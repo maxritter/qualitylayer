@@ -4,7 +4,7 @@
 import { join, resolve } from "node:path"
 import { artifactOfCheck, artifactReviewFile } from "../../core/artifact-check.ts"
 import { REVIEWS_DIR } from "../../core/docs/names.ts"
-import { saveHelperResult } from "../../core/helpers.ts"
+import { reportProgress, saveHelperResult } from "../../core/helpers.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { parseArgs, requireTask } from "./shared.ts"
 
@@ -68,6 +68,8 @@ export async function helperCmd(
   if (!report.ok) return report
   const saved = await saveHelperResult(ctx, task.data, id, report.data)
   if (!saved.ok) return saved
+  // A helper whose final report was saved has finished: mark its progress done so Verify never stalls waiting on it.
+  await reportProgress(ctx, id, "done").catch(() => {})
   return formatHelperResult(ctx, task.data, id, report.data, saved.data)
 }
 

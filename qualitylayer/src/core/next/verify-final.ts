@@ -85,6 +85,8 @@ async function withdraw(
   const again = (await readEvents(ctx, task)).findLast(
     (e) => e.event === "verify_withdrawn" && e.iteration === task.iterations,
   )
+  if (red.timedOut !== true && again !== undefined && again.seen === seen)
+    return ok(await openExit(ctx, task, "red_check", { fixable: true }))
   if (again?.seen !== seen)
     await appendEvent(ctx, task, {
       event: "verify_withdrawn",

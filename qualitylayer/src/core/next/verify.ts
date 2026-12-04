@@ -107,13 +107,6 @@ async function verifyFixVerb(ctx: Ctx, task: Task, mode: string): Promise<Result
 async function verifyKeepRedVerb(ctx: Ctx, task: Task, mode: string): Promise<Result<NextPayload>> {
   if (mode === "yours")
     return ok(base(task, { already: true, message: "The person's review is open." }))
-  if (mode !== "asked")
-    return refused("No exit question waits for a Keep answer.", [
-      {
-        what: "an exit question the person answered Keep it red and review it",
-        move: "qualitylayer verify judge",
-      },
-    ])
   return runVerify(ctx, task, "keep")
 }
 

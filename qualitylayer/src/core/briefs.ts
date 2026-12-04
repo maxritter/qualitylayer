@@ -7,6 +7,7 @@
 
 import { randomUUID } from "node:crypto"
 import { realpath } from "node:fs/promises"
+import { hostname } from "node:os"
 import { join } from "node:path"
 import { phaseText } from "#workflow"
 import type { Ctx } from "../ctx.ts"
@@ -140,6 +141,7 @@ async function briefInvocation(ctx: Ctx): Promise<string[]> {
 function commandSection(invocation = selfCommand([])): string {
   return (
     "## QualityLayer command\n\n" +
+    `**Machine:** \`${hostname()}\` (${process.platform}/${process.arch}) — this is the machine you are running on now. Use only machines already paired in QualityLayer; never propose pairing with unknown devices discovered on the local network.\n\n` +
     "Every `qualitylayer` command below uses this exact invocation, adding the stated arguments. " +
     "Keep this executable instead of resolving another version from PATH. " +
     "The JSON array preserves argument boundaries; use your shell's executable syntax.\n\n" +

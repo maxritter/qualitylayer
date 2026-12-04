@@ -1,6 +1,5 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import { canSetBuildWorkers } from "../agents/model-values.ts"
 import { readConfig, writeConfig } from "../config.ts"
 import { type PlanningLaunch, planningLaunchOf } from "../config-values.ts"
 import type { Task } from "../task/store.ts"
@@ -45,11 +44,14 @@ function selectedPlanningSettings(ctx: Ctx, run: RunRecord) {
 
 /** Build Here takes model and effort from the exact native planning session it will resume. */
 export function resumedPlanningModels(ctx: Ctx, task: Task, request: StartRequest) {
-  if (!request.resumeNative || !canSetBuildWorkers(request.agent)) return undefined
+  if (!request.resumeNative || request.agent === "other") return undefined
   if (request.purpose.kind !== "task" || request.purpose.phase === "planning") return undefined
   const planner = readyPlanner(ctx, task, { agent: request.agent, session: request.resumeNative })
   if (!planner) return undefined
-  const { model, effort } = selectedPlanningSettings(ctx, planner)
+  const selected = selectedPlanningSettings(ctx, planner)
+  const fallbackCopilot = planner.agent === "copilot"
+  const model = selected.model ?? (fallbackCopilot ? planner.settings?.model : undefined)
+  const effort = selected.effort ?? (fallbackCopilot ? planner.settings?.effort : undefined)
   return { model, effort }
 }
 
@@ -60,12 +62,19 @@ export async function readPlanningStart(
 ): Promise<PlanningLaunch | null> {
   const latest = readyPlanner(ctx, task)
   if (latest?.settings) {
-    const { model: _model, effort: _effort, ...stable } = latest.settings
+    const { model: savedModel, effort: savedEffort, ...stable } = latest.settings
+    const selected = selectedPlanningSettings(ctx, latest)
+    const fallbackCopilot = latest.agent === "copilot"
     const choice = planningStartOf(
       {
         ...latest,
         status: "running",
-        settings: { ...stable, ...selectedPlanningSettings(ctx, latest) },
+        settings: {
+          ...stable,
+          ...(fallbackCopilot && savedModel ? { model: savedModel } : {}),
+          ...(fallbackCopilot && savedEffort ? { effort: savedEffort } : {}),
+          ...selected,
+        },
       },
       {},
     )

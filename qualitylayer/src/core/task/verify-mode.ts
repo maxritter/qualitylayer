@@ -58,6 +58,7 @@ const exitGoneChecks: Partial<
     const { red, excused } = await projectRedState(ctx, task)
     return !red.some((r) => excused.standing.get(r)?.state === "unmatched")
   },
+  red_check: async (ctx, task) => (await projectRedState(ctx, task)).red.length === 0,
 }
 
 /**

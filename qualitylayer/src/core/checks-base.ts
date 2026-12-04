@@ -95,7 +95,7 @@ async function worktreeOf(ctx: Ctx, task: Task, commit: string): Promise<Result<
       const target = join(dir, folder)
       await mkdir(dirname(target), { recursive: true })
       if (useClone) {
-        const cloned = spawnSync("cp", ["-cR", source, target], { stdio: "ignore" })
+        const cloned = spawnSync("/bin/cp", ["-cR", source, target], { stdio: "ignore" })
         if (cloned.status === 0) continue
         await ctx.fs.remove(target).catch(() => {})
       }

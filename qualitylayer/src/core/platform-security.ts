@@ -1,7 +1,7 @@
 // Filesystem ownership, POSIX permissions and Windows ACL verification helpers.
 
-import { lstat, open } from "node:fs/promises"
-import { dirname, resolve } from "node:path"
+import { lstat, open, readlink } from "node:fs/promises"
+import { dirname, relative, resolve } from "node:path"
 import { ownerOnlyFile, powershell, windowsUserSid } from "./platform-windows.ts"
 
 const windows = process.platform === "win32"
@@ -71,17 +71,40 @@ function ancestorPaths(path: string): string[] {
   return paths
 }
 
-async function existingSafeAncestors(paths: readonly string[]): Promise<string[]> {
+const MAX_SYSTEM_SYMLINK_DEPTH = 4
+
+function isTrustedSystemSymlink(
+  entry: { uid: number; isSymbolicLink(): boolean },
+  isLeaf: boolean,
+  parentNonWritable: boolean,
+  depth: number,
+): boolean {
+  if (windows || isLeaf || !parentNonWritable || depth >= MAX_SYSTEM_SYMLINK_DEPTH) return false
+  return entry.isSymbolicLink() && entry.uid === 0
+}
+
+async function existingSafeAncestors(targetPath: string, depth = 0): Promise<string[]> {
+  const full = resolve(targetPath)
+  const paths = ancestorPaths(full)
   const existing: string[] = []
-  for (const directory of paths) {
+  let parentNonWritable = true
+  for (let i = 0; i < paths.length; i++) {
+    const directory = paths[i] as string
     const entry = await lstat(directory).catch((cause) => {
       if ((cause as NodeJS.ErrnoException).code === "ENOENT") return null
       throw cause
     })
     if (entry === null) continue
-    if (!entry.isDirectory() || entry.isSymbolicLink()) throw new Error("Unsafe directory entry")
+    const isLeaf = i === paths.length - 1
+    if (isTrustedSystemSymlink(entry, isLeaf, parentNonWritable, depth)) {
+      const target = resolve(dirname(directory), await readlink(directory))
+      return existingSafeAncestors(resolve(target, relative(directory, full)), depth + 1)
+    }
+    if (!entry.isDirectory() || entry.isSymbolicLink())
+      throw new Error(`Unsafe directory entry: ${directory}`)
     if (!windows && !safePosixDirectory(entry, process.getuid?.() ?? -1))
-      throw new Error("Unsafe directory ownership or permissions")
+      throw new Error(`Unsafe directory ownership or permissions: ${directory}`)
+    parentNonWritable = !windows && (entry.mode & 0o022) === 0
     existing.push(directory)
   }
   return existing
@@ -125,7 +148,7 @@ function assertWindowsDirectoryAcls(existing: readonly string[]): void {
 
 /** Read-only filesystem capability. Existing directories' permissions are never changed. */
 export async function assertSafeDirectory(path: string): Promise<void> {
-  const existing = await existingSafeAncestors(ancestorPaths(path))
+  const existing = await existingSafeAncestors(path)
   if (windows) assertWindowsDirectoryAcls(existing)
 }
 

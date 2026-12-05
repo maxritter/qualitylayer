@@ -173,6 +173,8 @@ export async function readModelList(
   timeoutMs: number = MODEL_LIST_TIMEOUT_MS,
 ): Promise<StoredModelList | null> {
   if (!listsModels(agent)) return null
+  const config = await readConfig(ctx)
+  if (!config.agents[agent].enabled) return null
   const held = (await storedModelLists(ctx))[agent]
   const binary = await agentBinary(ctx, agent)
   if (binary === null) return held ?? null
@@ -183,7 +185,7 @@ export async function readModelList(
       !(await codexCacheChanged(
         ctx,
         Math.max(held.checkedAt, held.failedAt ?? 0),
-        configDirEnvironment(ctx.env, (await readConfig(ctx)).agents),
+        configDirEnvironment(ctx.env, config.agents),
       ))
     )
       return held ?? null

@@ -40,8 +40,14 @@ async function stopOne(ctx: Ctx, task: string, saved: RunRecord): Promise<void> 
     throw new Error("Owned processes are still running or unverified")
 }
 
-/** The person's permanent Delete stops only this task's managed sessions, using normal Stop. */
-export async function stopTaskRuns(ctx: Ctx, task: string): Promise<Result<null>> {
+/** Stopping a task's managed sessions before archiving or deleting, using normal Stop. */
+export async function stopTaskRuns(
+  ctx: Ctx,
+  task: string,
+  action: "delete" | "archive" = "delete",
+): Promise<Result<null>> {
+  const past = action === "archive" ? "archived" : "deleted"
+  const gerund = action === "archive" ? "archiving" : "deleting"
   const runs = listRuns(ctx.home).filter((run) => belongsToTask(run, task))
   for (const saved of runs) {
     try {
@@ -49,7 +55,7 @@ export async function stopTaskRuns(ctx: Ctx, task: string): Promise<Result<null>
     } catch (cause) {
       return err({
         code: "held",
-        message: `The task was not deleted because session ${saved.id} could not be stopped: ${cause instanceof Error ? cause.message : String(cause)}. Stop it and try deleting again.`,
+        message: `The task was not ${past} because session ${saved.id} could not be stopped: ${cause instanceof Error ? cause.message : String(cause)}. Stop it and try ${gerund} again.`,
       })
     }
   }
@@ -57,8 +63,7 @@ export async function stopTaskRuns(ctx: Ctx, task: string): Promise<Result<null>
   if (remaining.some((run) => !stopped(ctx, run)))
     return err({
       code: "held",
-      message:
-        "The task was not deleted because a session is still active. Stop it and try deleting again.",
+      message: `The task was not ${past} because a session is still active. Stop it and try ${gerund} again.`,
     })
   return ok(null)
 }

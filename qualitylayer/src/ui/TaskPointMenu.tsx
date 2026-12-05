@@ -12,8 +12,11 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import type { Api, TaskSummary } from "./api.ts"
+import { ArchiveConfirmDialog } from "./chat/ChatPageDialogs.tsx"
+import { hasLiveTaskRun, useArchiveConfirm } from "./chat/use-chat-archive.ts"
 import type { Route } from "./hooks.ts"
 import { usePointMenu } from "./kit/PointMenu.tsx"
+import { useOptionalRuns } from "./run-context.tsx"
 
 function RenameTaskDialog({
   task,
@@ -186,6 +189,9 @@ async function runArchiveTask(opts: {
   task: TaskSummary
   api: Pick<Api, "archive">
   onChatArchive?: (task: TaskSummary) => void
+  onConfirmArchive?: (task: TaskSummary) => void
+  hasLiveRun: boolean
+  refreshRuns?: () => void
   leaveIfActive: (id: string) => void
   reload: () => void
 }): Promise<void> {
@@ -193,10 +199,15 @@ async function runArchiveTask(opts: {
     opts.onChatArchive(opts.task)
     return
   }
+  if (!opts.task.archived && opts.hasLiveRun && opts.onConfirmArchive) {
+    opts.onConfirmArchive(opts.task)
+    return
+  }
   try {
     await opts.api.archive(opts.task.id, !opts.task.archived)
     toast.success(opts.task.archived ? "Restored" : "Archived. It waits under Archived.")
     if (!opts.task.archived) opts.leaveIfActive(opts.task.id)
+    opts.refreshRuns?.()
     opts.reload()
   } catch (cause) {
     toast.error(cause instanceof Error ? cause.message : String(cause))
@@ -243,6 +254,7 @@ export function useTaskPointMenu({
   onChatArchive?: (task: TaskSummary) => void
 }) {
   const { open, menu } = usePointMenu()
+  const windows = useOptionalRuns()
   const [deleting, setDeleting] = useState<TaskSummary | null>(null)
   const [renaming, setRenaming] = useState<TaskSummary | null>(null)
   const [title, setTitle] = useState("")
@@ -250,6 +262,13 @@ export function useTaskPointMenu({
   const leaveIfActive = (id: string) => {
     if (route.view === "task" && route.id === id) go({ view: "home" })
   }
+  const archiveConfirm = useArchiveConfirm(async (taskId) => {
+    await api.archive(taskId, true)
+    toast.success("Archived. It waits under Archived.")
+    leaveIfActive(taskId)
+    void windows?.refresh()
+    reload()
+  })
   const onTaskMenu = (task: TaskSummary, event: React.MouseEvent) =>
     open(
       event,
@@ -261,7 +280,17 @@ export function useTaskPointMenu({
           setTitle(task.title)
           setRenaming(task)
         },
-        onArchive: () => void runArchiveTask({ task, api, onChatArchive, leaveIfActive, reload }),
+        onArchive: () =>
+          void runArchiveTask({
+            task,
+            api,
+            onChatArchive,
+            onConfirmArchive: (target) => archiveConfirm.request(target.id),
+            hasLiveRun: hasLiveTaskRun(windows?.runs ?? [], task.id),
+            refreshRuns: () => void windows?.refresh(),
+            leaveIfActive,
+            reload,
+          }),
         onDelete: () => setDeleting(task),
       }),
     )
@@ -299,6 +328,14 @@ export function useTaskPointMenu({
             reload,
           })
         }
+      />
+      <ArchiveConfirmDialog
+        open={archiveConfirm.open}
+        busy={archiveConfirm.busy}
+        problem={archiveConfirm.problem}
+        keepLabel="Keep working"
+        onClose={archiveConfirm.close}
+        onAccept={archiveConfirm.accept}
       />
     </>
   )

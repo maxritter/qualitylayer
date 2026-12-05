@@ -19,9 +19,13 @@ import { buildDoneVerb, buildStartVerb, verifyVerbCmd } from "./next-build.ts"
 import { afterDecision, shipVerb } from "./next-ship.ts"
 import { type RepoRef, resolveRepo } from "./paths.ts"
 import { noteTaskStatus } from "./peers/task-status.ts"
+import { reviewBrief } from "./review/review-only-brief.ts"
+import { findReviewStart } from "./review/review-only-source.ts"
+import { readReviewStart, saveReviewStart } from "./review/review-only-task.ts"
 import { adoptExistingPlan, ORIGINAL_FILE, type OriginalSource } from "./task/adoption.ts"
 import { isArchived } from "./task/archive.ts"
 import { advance } from "./task/machine.ts"
+import { renameTask } from "./task/rename.ts"
 import { startTask } from "./task/startup.ts"
 import {
   EARLIER_LAYOUT_REASON,
@@ -75,6 +79,10 @@ export async function usable(ctx: Ctx, task: Task): Promise<Result<Task>> {
     return refused("This is a Chat, outside the workflow's steps.", [
       { what: "a task made from it", move: "qualitylayer chat promote --type feature|bugfix" },
     ])
+  if (task.type === "review")
+    return refused("This is a review: one step, no Plan, no build, nothing to approve.", [
+      { what: "where the review stands", move: "qualitylayer next" },
+    ])
   return ok(task)
 }
 
@@ -95,7 +103,8 @@ export async function finish(ctx: Ctx, task: Task, _verb: string, result: Replie
           instructions: `${warning}\n\n${String(result.data.instructions ?? "")}`.trim(),
         }
       : {}),
-    moves: movesOf(state),
+    // A review keeps its own moves: the stage it shares with a Chat has none of the Chat's.
+    ...(now.type === "review" ? {} : { moves: movesOf(state) }),
   }
   // The calling session's line in `peers list` names this task and the step it is on now.
   await noteTaskStatus(ctx, now.slug)
@@ -140,7 +149,7 @@ async function startFromPlan(
   options: StartOptions,
 ): Reply {
   const adopted = await adoptExistingPlan(ctx, repo, source, {
-    type: options.type === "chat" ? undefined : options.type,
+    type: options.type === "feature" || options.type === "bugfix" ? options.type : undefined,
     title: options.title,
     answers: options.answers,
   })
@@ -161,6 +170,44 @@ async function startFromPlan(
   return finish(ctx, task, "task start", ok(deduped))
 }
 
+/**
+ * `task start --type review ["<pull request link>"]`: what it checks is found first, so a link gh cannot
+ * read starts no task; then the review's text.
+ */
+async function startReview(ctx: Ctx, repo: RepoRef, request: string, options: StartOptions): Reply {
+  const found = await findReviewStart(ctx, repo.root, request)
+  if (!found.ok) return found
+  const source = found.data.source
+  const title =
+    options.title ??
+    (source.kind === "pull-request"
+      ? source.title || `Pull request #${source.number}`
+      : source.branch)
+  const started = await startTask(ctx, repo, request, {
+    type: "review",
+    title,
+    ...(options.answers !== undefined ? { answers: options.answers } : {}),
+    ...(options.script === true ? { script: true as const } : {}),
+  })
+  if (!started.ok) return started
+  const { task, created } = started.data
+  if (created || (await readReviewStart(ctx, task)) === null) {
+    await saveReviewStart(ctx, task, found.data)
+    // A review the App started has its task already, named before the change was read.
+    if (!created && options.title === undefined && task.title !== title)
+      await renameTask(ctx, task, title)
+  }
+  // A script's start waits on Home for an agent, as any task a script starts.
+  if (options.script === true)
+    return ok({ task: task.slug, id: `${task.repoId}~${task.slug}`, title: task.title, step: null })
+  return finish(
+    ctx,
+    task,
+    "task start",
+    ok({ ...(await reviewBrief(ctx, task)), ...(created ? { created: true } : { already: true }) }),
+  )
+}
+
 /** `task start "<request>"`: a task at Plan, its brief, and the place question when nothing is chosen. */
 export async function taskStart(ctx: Ctx, request: string, options: StartOptions = {}): Reply {
   const repo = await resolveRepo(ctx)
@@ -168,6 +215,7 @@ export async function taskStart(ctx: Ctx, request: string, options: StartOptions
   await registerProject(ctx, repo.data)
   if (options.fromPlan !== undefined)
     return startFromPlan(ctx, repo.data, options.fromPlan, options)
+  if (options.type === "review") return startReview(ctx, repo.data, request, options)
   const started = await startTask(ctx, repo.data, request, {
     ...(options.type !== undefined ? { type: options.type } : {}),
     ...(options.title !== undefined ? { title: options.title } : {}),

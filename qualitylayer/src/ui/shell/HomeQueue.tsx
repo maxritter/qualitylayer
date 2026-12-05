@@ -35,11 +35,11 @@ const MARK: Record<RowTone, Who> = {
 
 /** Where the task is: one ring that fills a quarter per step, in its step's colour, and the step's name. */
 export function StepStrip({ step, tone }: { step: RowStep; tone: RowTone }) {
-  if (step === "artifact" || step === "chat")
+  if (step === "artifact" || step === "chat" || step === "review")
     return (
       <span className="hf-step">
         <span className="hf-step-h">
-          <b>{step === "chat" ? "Chat" : "Artifact"}</b>
+          <b>{{ chat: "Chat", review: "Review", artifact: "Artifact" }[step]}</b>
         </span>
       </span>
     )

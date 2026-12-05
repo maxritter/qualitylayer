@@ -936,6 +936,18 @@
       "note": "11 November 2026 (Max): one agent row on every start surface, agent · model (grouped by family) · effort, all in view, no Options fold (AgentLaunchFields, shared with Start the build, New artifact and the Agent tab's cards); Cursor and Antigravity show no effort pick. Extra planners: a closed row, off by default; opened, a muted cost line, each planner an agent row with its effort, sent with the start and kept as extra-planners.json. 9 November 2026: the Permissions line carries Agent settings and Model settings (Settings › Models on the chosen agent); either link closes the card first and keeps the request as the unfinished draft. The card opens on the agent the last planning start used, and Start the build on the agent the last build used, each kept apart and agent only (an agent no longer installed falls back to the default). Slice 17, 4 November 2026: In my own agent is the App's one terminal hand-off (prompt box with Copy, folder chip, one line; no footer Copy), shared with Start the build, New artifact and Run it in my terminal. built: a centred dialog with a backdrop and icons on Feature and Bugfix UI review (31 October 2026): Start planning keeps the right edge; where the agent runs is a Segmented with icons, the sentences are tooltips; Feature/Bugfix and Plan/Existing plan on one row (Chat is not a kind: the + menu opens New chat, see new-task-chat.html); Title takes the focus on open and its placeholder follows the choice. Reselecting the current agent keeps the explicitly chosen model and effort; only a genuine agent change selects that agent’s available default. Choosing an already selected value closes its picker normally without resetting the request, files or planner choices.",
       "gap": "Local-first shared shell and native contextual drafts are proposed; current production parity and full-view comparisons remain required."
     },
+    "new-review.html": {
+      "status": "built",
+      "files": [
+        "qualitylayer/src/ui/sidebar/NewMenu.tsx",
+        "qualitylayer/src/ui/NewTask.tsx",
+        "qualitylayer/src/ui/NewTaskParts.tsx",
+        "qualitylayer/src/ui/new-task-copy.tsx",
+        "qualitylayer/src/ui/new-task-link.tsx"
+      ],
+      "demo": "/app-demo/?moment=now&open=new-task-button,text*:A branch or pull request,fill:@new-task-field=https://github.com/acme/platform/pull/431#/home",
+      "note": "5 December 2026, approved by Max from the review-and-graph draft (app-menu.html): + names Task, Chat and Review; Review opens the New task card as New review with one field (a pull request link, or empty for the current branch), the pull request's card read with gh, the worktree line in place of the branch row, and the Reviewer. Captured from the source App demo in both themes at 1440 px; Start review then creates a review task and opens its page (Workflow review-only.html)."
+    },
     "new-task-link.html": {
       "status": "built",
       "files": [

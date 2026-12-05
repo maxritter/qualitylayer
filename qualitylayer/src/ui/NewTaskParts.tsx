@@ -1,8 +1,8 @@
 // The parts of New task that stand on their own: the request field, which grows with what is typed,
 // and the App's choices in the order of the card: the project with its branch, then the agent.
 
-import { BotIcon, HistoryIcon, NetworkIcon, WalletIcon } from "lucide-react"
-import { type MouseEvent, useEffect, useRef, useState } from "react"
+import { BotIcon, HistoryIcon, NetworkIcon, ScanEyeIcon, WalletIcon } from "lucide-react"
+import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react"
 import { DialogTitle } from "@/components/ui/dialog"
 import type { HistorySession } from "../core/agents/history-sessions.ts"
 import { isNativeAgent } from "../core/agents/ids.ts"
@@ -107,6 +107,11 @@ type StartFieldsProps = {
   onChoosing: (busy: boolean) => void
   /** A Chat has no planning phase: its model is the plain "Model", not the Planner. */
   chat?: boolean
+  /**
+   * A Review has no planning phase either: its agent is the Reviewer. It reads a change that already
+   * exists, so it picks no branch; this line stands where the branch row is.
+   */
+  review?: { checkout: ReactNode }
   branch: {
     state: LaunchBranchState
     resolved: LaunchBranchResolved
@@ -154,6 +159,7 @@ export function StartFields({
   canConfigure,
   onChoosing,
   chat = false,
+  review,
   branch,
   agent,
   planners,
@@ -173,20 +179,24 @@ export function StartFields({
         disabled={disabled}
         onBusy={onChoosing}
       />
-      <LaunchBranch
-        scope="New task"
-        icons
-        showPath={false}
-        state={branch.state}
-        resolved={branch.resolved}
-        current={branch.current}
-        checkout={target?.path ?? null}
-        disabled={disabled || !canConfigure}
-        onChange={branch.onChange}
-      />
+      {review !== undefined ? (
+        review.checkout
+      ) : (
+        <LaunchBranch
+          scope="New task"
+          icons
+          showPath={false}
+          state={branch.state}
+          resolved={branch.resolved}
+          current={branch.current}
+          checkout={target?.path ?? null}
+          disabled={disabled || !canConfigure}
+          onChange={branch.onChange}
+        />
+      )}
       <AgentLaunchFields
         scope="New task"
-        modelRole={chat ? undefined : "Planner"}
+        modelRole={chat || review !== undefined ? undefined : "Planner"}
         defaultModel={agent.defaultModel}
         installed={agent.installed}
         supported={agent.supported}
@@ -195,9 +205,11 @@ export function StartFields({
         location={false}
         nativeOnly
         heading={
-          chat
-            ? { label: "Agent", icon: <BotIcon size={13} aria-hidden="true" /> }
-            : { label: "Planner", icon: <NetworkIcon size={13} aria-hidden="true" /> }
+          review !== undefined
+            ? { label: "Reviewer", icon: <ScanEyeIcon size={13} aria-hidden="true" /> }
+            : chat
+              ? { label: "Agent", icon: <BotIcon size={13} aria-hidden="true" /> }
+              : { label: "Planner", icon: <NetworkIcon size={13} aria-hidden="true" /> }
         }
         value={agent.value}
         onChange={agent.onChange}

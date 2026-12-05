@@ -7,9 +7,10 @@ import { currentBranch } from "../git/repo.ts"
 import type { PullRequestView } from "../review/summary.ts"
 import type { Task } from "../task/store.ts"
 import { ensureDraftDescription } from "./closing-record.ts"
+// pr-notes posts and pr-threads reads through this module's `run`: they only call each other, never at load.
+import { accessFor } from "./pr-access.ts"
 import { bodyFilePath, pullRequestBody, writeBodyFile } from "./pr-body.ts"
 import { recordSeen } from "./pr-life.ts"
-// pr-notes posts and pr-threads reads through this module's `run`: they only call each other, never at load.
 import { postPullRequestNotes } from "./pr-notes.ts"
 import { checkOf, readPullRequestRecord, recordPath, writePullRequestRecord } from "./pr-record.ts"
 import { readConversation, remarkRowOf, rowOf } from "./pr-threads.ts"
@@ -64,7 +65,13 @@ async function keepRecord(ctx: Ctx, task: Task, pull: GhPull, branch: string): P
     const same = earlier?.url === pull.url ? earlier : null
     const read =
       state === "open" ? await readConversation(ctx, task, pull.url) : { threads: [], remarks: [] }
-    const threads = read !== null ? read.threads.map(rowOf) : (same?.threads ?? [])
+    // Each new thread author is asked once whether they can write to the repository; the record keeps the answers.
+    const access =
+      read !== null
+        ? await accessFor(ctx, task, pull.url, read.threads, same?.access ?? {})
+        : same?.access
+    const threads =
+      read !== null ? read.threads.map((t) => rowOf(t, access)) : (same?.threads ?? [])
     const remarks = read !== null ? read.remarks.map(remarkRowOf) : (same?.remarks ?? [])
     const checks = (pull.statusCheckRollup ?? []).map(checkOf)
     await writePullRequestRecord(ctx, task, {
@@ -89,6 +96,7 @@ async function keepRecord(ctx: Ctx, task: Task, pull: GhPull, branch: string): P
         : {}),
       reviewers: reviewersOf(pull),
       stats: statsOf(pull),
+      ...(access !== undefined ? { access } : {}),
       readAt: ctx.clock.now(),
     })
     // Whoever made this read, a merge and the time something began to wait are noted from it.

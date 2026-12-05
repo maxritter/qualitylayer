@@ -37,6 +37,8 @@ const STRIP_TONE: Record<RowMark, RowTone> = {
 function stripOf(task: TaskSummary, look: RowLook): RowStrip | undefined {
   if (task.archived || task.handedBack !== undefined || task.earlier === true) return undefined
   if (task.type === "chat" && task.stage !== "shipped") return undefined
+  // A review has one step: its row says "Review" as a chat's says "Chat", without the three-step ring.
+  if (task.type === "review") return undefined
   if (task.stage === "shipped") return { step: null, tone: "done", label: "Shipped" }
   const step = flowStepOf(task.stage)
   return step === null ? undefined : { step, tone: STRIP_TONE[look.mark], label: stepLabel(step) }

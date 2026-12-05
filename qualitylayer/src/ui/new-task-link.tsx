@@ -125,7 +125,14 @@ const markOf = (link: TicketLink) =>
   )
 
 /** One quiet line without a link; the ticket's card with one; what to do when it cannot be read. */
-export function TicketCard({ ticket }: { ticket: TicketState }) {
+export function TicketCard({
+  ticket,
+  unread = "Describe the work beside the link to start anyway; the task keeps the link",
+}: {
+  ticket: TicketState
+  /** The line under a link the App could not read: what happens to it when the work starts. */
+  unread?: string
+}) {
   if (ticket.state === "none")
     return (
       <p className="q-nt-hint q-nt-tk-hint" data-testid="ticket-hint">
@@ -150,9 +157,7 @@ export function TicketCard({ ticket }: { ticket: TicketState }) {
           <LinkIcon className={ICON} aria-hidden="true" />
           <span className="q-nt-tk-title">{ticket.problem}</span>
         </p>
-        <p className="q-nt-tk-meta">
-          Describe the work beside the link to start anyway; the task keeps the link
-        </p>
+        <p className="q-nt-tk-meta">{unread}</p>
       </div>
     )
   const { ticket: read } = ticket

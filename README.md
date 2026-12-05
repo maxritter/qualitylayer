@@ -100,7 +100,7 @@ Run `pilot update` or download the App. An active Pilot Shell licence works with
 
 ### First steps
 
-In the App or browser, choose **+**, then **Task** (Feature or Bugfix) or **Chat**. Pick your repository and agent, and describe what you need:
+In the App or browser, choose **+**, then **Task** (Feature or Bugfix), **Chat** or **Review**. Pick your repository and agent, and describe what you need:
 
 ```text
 Plan retries for failed webhooks and stop after a few tries.
@@ -110,7 +110,7 @@ Plan retries for failed webhooks and stop after a few tries.
 2. Approve the Plan. Your agent builds and verifies the change.
 3. Review the result and recorded checks, then approve it. Ask your agent to merge, deploy or make further changes.
 
-Prefer your terminal, IDE or agent app? Choose **In my own agent**, or ask there: “Using QualityLayer, plan retries for failed webhooks.” Other agents use the CLI ([supported agents](https://qualitylayer.dev/docs/agents/native)). **Chat** skips the workflow steps ([Chat guide](https://qualitylayer.dev/docs/chat)). QualityLayer runs only when you ask for it. [Your first task](https://qualitylayer.dev/docs/first-task).
+Prefer your terminal, IDE or agent app? Choose **In my own agent**, or ask there: “Using QualityLayer, plan retries for failed webhooks.” Other agents use the CLI ([supported agents](https://qualitylayer.dev/docs/agents/native)). **Chat** skips the workflow steps ([Chat guide](https://qualitylayer.dev/docs/chat)). **Review** checks a pull request or branch that already exists ([Review guide](https://qualitylayer.dev/docs/steps/verify#review-only)). QualityLayer runs only when you ask for it. [Your first task](https://qualitylayer.dev/docs/first-task).
 
 ### Skills your agent gets
 
@@ -133,6 +133,27 @@ Setup adds these skills. Ask in plain words, in any language.
 
 Three steps, two approvals. You plan and you verify; agents do everything between. Each step is one page in the App and one Markdown file in your repository, and existing plans start at Plan.
 
+```text
+             You ask
+                ▼
+             [ Plan ]         questions, diagrams, screens
+                ▼
+    ══ You approve the Plan ══
+                ▼
+          [ Implement ] ◀───────────────────────────────────────┐
+                ▼                                               │
+            [ Checks ]        tests, types, lint, scans         │
+                ▼                                               │ fix
+      [ Independent review ]  security, design, second opinion  │
+                ├── a point fails ──────────────────────────────┤
+                ▼ every point passes                            │
+   ══ You review and approve ══                                 │
+                ▼                                               │
+         [ Pull request ] ── a check fails ─────────────────────┘
+                ▼
+            You merge
+```
+
 ### 1 · Plan, approved by you
 
 Your agent reads the code, asks what only you can answer and writes one Plan: **Done means**, named diagrams and clickable screens. Compare revisions after feedback. Bugs are reproduced and diagnosed here. [Plan guide](https://qualitylayer.dev/docs/steps/plan)
@@ -153,23 +174,14 @@ Your agent cuts the Plan into slices and task cards, writes a failing test befor
 
 ### 3 · Verify, then approved by you
 
-Agents that did not write the code check every point and fix what fails. Then the same page is your review: an ordered stack of slices, a slice dependency graph, built screens and each point as it ran. [Verify guide](https://qualitylayer.dev/docs/steps/verify)
+Your project's checks, [code health](https://qualitylayer.dev/docs/reference/code-health) and security scans run first; then agents that did not write the code check every point and fix what fails. The same page is your review: an ordered stack of slices, a slice dependency graph, built screens and each point as it ran. [Verify guide](https://qualitylayer.dev/docs/steps/verify)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/verify-dark.webp">
   <img src="docs/site/public/product/verify-light.webp" alt="Verify in the App: the summary, ordered slice stack with viewed progress, and final approval for the billing change. Fictional project." width="1000">
 </picture>
 
-**Then the pull request.** Your agent fixes failing checks and routine review threads; the task stays open until you merge. [Pull request guide](https://qualitylayer.dev/docs/steps/pull-request)
-
-## Checks and independent review
-
-Your project's checks, [code health](https://qualitylayer.dev/docs/reference/code-health) and security scans run first. Then a separate agent reviews the change against your request. [How Verify works](https://qualitylayer.dev/docs/steps/verify).
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/verification-dark.webp">
-  <img src="docs/img/verification-light.webp" alt="Project checks: tests and types, linters, code health and recorded proof. Independent agents: security review, independent review, design review and an optional second opinion from another coding agent." width="640">
-</picture>
+**Then the pull request.** Your agent fixes failing checks and routine review threads from people who can write to the repository; others wait for you. The task stays open until you merge. [Pull request guide](https://qualitylayer.dev/docs/steps/pull-request)
 
 ## QualityLayer App
 

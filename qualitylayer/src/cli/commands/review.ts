@@ -7,12 +7,13 @@ import { runAnswers } from "../../core/review/answers.ts"
 import { decidedStepOf, type ReviewPoint, runCrossReview } from "../../core/review/cross.ts"
 import { decideThread, openThreads } from "../../core/review/triage.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { REVIEW_ONLY_VERBS, reviewOnlyCmd } from "./review-only.ts"
 import { parseArgs, requireTask } from "./shared.ts"
 
 const POINTS: ReviewPoint[] = ["plan", "build", "verify"]
 
 const USAGE =
-  'usage: qualitylayer review plan | build | verify · review threads · review decide <thread> --as fix|other|answer|replan --note "…"'
+  'usage: qualitylayer review plan | build | verify · review threads · review decide <thread> --as fix|other|answer|replan --note "…" · on a review task: review brief | independent | save | post'
 
 /** `review threads`: the open threads of this task's Review. `review decide`: how the author settled one. */
 async function threadsCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
@@ -81,6 +82,7 @@ async function crossReviewCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>
 }
 
 export async function reviewCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
+  if (args[0] !== undefined && REVIEW_ONLY_VERBS.includes(args[0])) return reviewOnlyCmd(ctx, args)
   if (args[0] === "threads" || args[0] === "decide") return threadsCmd(ctx, args)
   // The worker a question on a line of the change starts: it answers through the waiting session or
   // a fresh helper, and ends once every question is settled.

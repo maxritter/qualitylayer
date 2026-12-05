@@ -36,7 +36,7 @@ export type ContractSource = {
  * agents' file and the program design in Implement's file, so a card names an H3 of any.
  */
 export function contractSource(type: DocType): ContractSource {
-  if (type === "chat") return { places: [], wholeSections: false }
+  if (type === "chat" || type === "review") return { places: [], wholeSections: false }
   const places = [
     {
       doc: folderDoc("plan"),

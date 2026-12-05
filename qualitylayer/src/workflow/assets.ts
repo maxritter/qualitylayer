@@ -30,6 +30,7 @@ import planBugfix from "./phases/plan-bugfix.md" with { type: "text" }
 import qualitySecurity from "./phases/quality-security.md" with { type: "text" }
 import qualitySecurityRecheck from "./phases/quality-security-recheck.md" with { type: "text" }
 import researchHelper from "./phases/research-helper.md" with { type: "text" }
+import review from "./phases/review.md" with { type: "text" }
 import reviewTriage from "./phases/review-triage.md" with { type: "text" }
 import ship from "./phases/ship.md" with { type: "text" }
 import showMe from "./phases/show-me.md" with { type: "text" }
@@ -86,6 +87,8 @@ const phases: Record<string, string> = {
   "judge-bugfix": join(judgeBugfix),
   final: join(final),
   "review-triage": join(reviewTriage),
+  // A review-only task: Verify's checks and fresh reviewer on a change that already exists.
+  review: join(review),
   ship: join(ship),
   "show-me": join(showMe),
   // A question on a line of the change, answered by a fresh read-only helper (review/answers.ts).
@@ -137,6 +140,7 @@ export const PHASES = [
   "judge",
   "final",
   "review-triage",
+  "review",
   "ship",
   "show-me",
 ]

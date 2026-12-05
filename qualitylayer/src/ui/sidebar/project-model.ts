@@ -266,6 +266,8 @@ export function rowEnd(task: TaskSummary): string {
   if (task.handedBack !== undefined) return "Handed back"
   if (task.earlier === true) return "Earlier workflow"
   if (task.type === "chat" && task.stage !== "shipped" && task.stage !== "abandoned") return "Chat"
+  // A review has one step, and it is named for what it does.
+  if (task.type === "review" && task.stage !== "abandoned") return "Review"
   return teamStageWord(task.stage)
 }
 

@@ -20,7 +20,7 @@ export type NewTaskChoice = {
   where: DefaultsWhere
   perm?: "own" | "fewer" | "bypass"
   /** The explicit task kind determines the startup words and branch prefix. */
-  type?: "feature" | "bugfix" | "chat"
+  type?: "feature" | "bugfix" | "chat" | "review"
   /** The project's checkout, so a worktree line names its real folder. */
   checkout?: string
   /** The worktree's name; otherwise a slug of the request. */
@@ -67,7 +67,9 @@ export function newTaskCommand(choice: NewTaskChoice, typed: string): NewTaskCom
   const prompt =
     choice.fromPlan !== undefined
       ? `${agentInvocation(choice.agent, choice.answers)} implement my existing plan in ${JSON.stringify(choice.fromPlan)}. Start the task with: qualitylayer task start --from-plan ${shellQuote(choice.fromPlan)}${type === "bugfix" ? " --type bug" : ""}`
-      : `${agentInvocation(choice.agent, choice.answers)} start ${type === "chat" ? "chat" : type === "bugfix" ? "bug" : "feature"}: ${request}`
+      : type === "review"
+        ? `${agentInvocation(choice.agent, choice.answers)} start review: ${request === "" ? "the current branch" : request}`
+        : `${agentInvocation(choice.agent, choice.answers)} start ${type === "chat" ? "chat" : type === "bugfix" ? "bug" : "feature"}: ${request}`
   const files = choice.files?.length
     ? `\n\nAttached files:\n${choice.files.map((path) => `- ${path}`).join("\n")}`
     : ""

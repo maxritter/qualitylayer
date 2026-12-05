@@ -6,8 +6,11 @@
 import { inReview } from "../../model.ts"
 import type { StepPageProps } from "../page-props.ts"
 import { VerifyBoardPage } from "./BoardPage.tsx"
+import { ReviewOnlyPage } from "./ReviewOnlyPage.tsx"
 import { ReviewStepPage } from "./ReviewPage.tsx"
 
 export function VerifyStepPage(props: StepPageProps) {
+  // A review-only task has no Plan and no build behind it: its page shows what the review found.
+  if (props.task.type === "review") return <ReviewOnlyPage {...props} />
   return inReview(props.task) ? <ReviewStepPage {...props} /> : <VerifyBoardPage {...props} />
 }

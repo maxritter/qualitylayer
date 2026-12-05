@@ -1,9 +1,10 @@
 // The one + that starts new work, in the sidebar's header and the compact top bar. It opens a small menu
-// that names both kinds with an icon and a line each: Task (Feature or bug fix, the workflow) and Chat
-// (Free-form, no steps). Each opens the same New task card with its kind. The menu is the library's, so
-// the arrows, Enter and Esc work as in any menu and Esc gives focus back to the +. No keyboard shortcut.
+// that names each kind with an icon and a line: Task (Feature or bug fix, the workflow), Chat (Free-form,
+// no steps) and Review (A branch or pull request, checked without a Plan or a build). Each opens the same
+// New task card with its kind. The menu is the library's, so the arrows, Enter and Esc work as in any menu
+// and Esc gives focus back to the +. No keyboard shortcut.
 
-import { ListChecksIcon, MessageSquareIcon, PlusIcon } from "lucide-react"
+import { ListChecksIcon, MessageSquareIcon, PlusIcon, ScanEyeIcon } from "lucide-react"
 import { type ReactNode, useRef, useState } from "react"
 import {
   DropdownMenu,
@@ -13,8 +14,8 @@ import {
 } from "@/components/ui/dropdown-menu"
 import "./new-menu.css"
 
-/** What the card is opened for: a Feature or Bugfix (the workflow), or a Chat. */
-export type NewKind = "task" | "chat"
+/** What the card is opened for: a Feature or Bugfix (the workflow), a Chat, or a Review of a change that exists. */
+export type NewKind = "task" | "chat" | "review"
 
 const KINDS: { kind: NewKind; label: string; hint: string; icon: ReactNode }[] = [
   {
@@ -28,6 +29,12 @@ const KINDS: { kind: NewKind; label: string; hint: string; icon: ReactNode }[] =
     label: "Chat",
     hint: "Free-form, no steps",
     icon: <MessageSquareIcon aria-hidden="true" />,
+  },
+  {
+    kind: "review",
+    label: "Review",
+    hint: "A branch or pull request",
+    icon: <ScanEyeIcon aria-hidden="true" />,
   },
 ]
 

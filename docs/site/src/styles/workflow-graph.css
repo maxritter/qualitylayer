@@ -1,0 +1,87 @@
+/* One change as a graph (#checks), in the .mx-pr card shape. The hues are editorial.css's: amber marks what you decide, blue what agents do,
+   violet what agents check. Wide: nine columns left to right with the way back for a fix below them. Narrow: the same nodes top to bottom
+   with the way back on the right. Before a run plays and after it ends every node rests in its colour; while it plays, a node is open, at work, done or sent back. */
+#checks .wg{--wg-tile:48px;--wg-on:color-mix(in srgb,var(--mx-ink3) 72%,var(--mx-panel));--wg-off:var(--mx-line2);--wg-line:var(--wg-on);padding:22px 28px 22px;border:1px solid var(--mx-line2);border-radius:20px;background:var(--mx-panel)}
+#checks .wg[data-run]{--wg-line:var(--wg-off)}
+#checks .wg-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;margin-bottom:22px}
+#checks .wg-tag{margin:0;font-size:13.5px;line-height:1.4;font-weight:600;color:var(--mx-ink3)}
+#checks .wg-ctl{display:flex;flex-wrap:wrap;gap:8px}
+#checks .wg-btn{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 14px;border:1px solid var(--mx-line2);border-radius:999px;background:var(--mx-panel);color:var(--mx-ink);font:600 14px/1 Geist,system-ui,sans-serif;cursor:pointer;transition:background-color .16s var(--ql-ease)}
+@media(hover:hover){#checks .wg-btn:hover{background:var(--mx-sunk)}}
+#checks .wg-btn:focus-visible{outline:2px solid var(--ql-accent);outline-offset:2px}
+
+/* The nodes. A column's connector runs from its node to the next one: --c-left is where it starts, --c-width how far it goes. */
+#checks .wg-flow{--wg-top:56px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) minmax(0,1.9fr) repeat(3,minmax(0,1fr));margin:0;padding:0;list-style:none}
+#checks .wg-col{--c-left:calc(50% + 34px);--c-width:calc(100% - 68px);--c-top:calc(var(--wg-top) + var(--wg-tile) / 2);position:relative;grid-row:1;display:flex;justify-content:center;align-items:flex-start;padding-top:var(--wg-top)}
+#checks .wg-col[data-next="group"]{--c-width:calc(50% - 28px)}
+#checks .wg-col.wg-group{--c-left:calc(100% - 6px);--c-width:calc(100% / 3.8 - 28px);padding-top:0}
+#checks .wg-col[data-lit]{--wg-line:var(--wg-on)}
+#checks .wg-col:after{content:"";position:absolute;left:var(--c-left);top:calc(var(--c-top) - 1px);width:var(--c-width);height:2px;border-radius:2px;background:var(--wg-line);transition:background-color .3s var(--ql-ease)}
+#checks .wg-col:before{content:"";position:absolute;left:calc(var(--c-left) + var(--c-width) - 9px);top:calc(var(--c-top) - 5px);width:8px;height:8px;border:solid var(--wg-line);border-width:2px 2px 0 0;rotate:45deg;transition:border-color .3s var(--ql-ease)}
+#checks .wg-col:nth-child(9):before,#checks .wg-col:nth-child(9):after{content:none}
+
+#checks .wg-node{--tile-bg:color-mix(in srgb,var(--hue) 10%,var(--mx-panel));--tile-line:color-mix(in srgb,var(--hue) 45%,var(--mx-line2));--tile-ink:var(--ink);--name-ink:var(--mx-ink);position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:10px;padding:0;border:0;background:none;font:inherit;text-align:center;cursor:pointer}
+#checks .wg-node[data-state="todo"]{--tile-bg:var(--mx-sunk);--tile-line:var(--mx-line);--tile-ink:var(--mx-ink3);--name-ink:var(--mx-ink3)}
+#checks .wg-node[data-state="now"]{--tile-bg:var(--hue);--tile-line:var(--hue);--tile-ink:var(--on)}
+#checks .wg-node[data-state="back"]{--tile-bg:var(--mx-panel);--tile-line:var(--hue);--name-ink:var(--ink)}
+#checks .wg-tile{display:grid;place-items:center;flex:none;width:var(--wg-tile);height:var(--wg-tile);border-radius:13px;border:1px solid var(--tile-line);background:var(--tile-bg);color:var(--tile-ink);transition:background-color .3s var(--ql-ease),border-color .3s var(--ql-ease),color .3s var(--ql-ease),box-shadow .3s var(--ql-ease)}
+#checks .wg-node[data-who="you"] .wg-tile{border-radius:50%}
+#checks .wg-node[data-state="now"] .wg-tile{box-shadow:0 0 0 5px color-mix(in srgb,var(--hue) 24%,transparent)}
+#checks .wg-node[data-state="back"] .wg-tile{border:2px dashed var(--tile-line)}
+#checks .wg-node[aria-pressed="true"] .wg-tile{box-shadow:0 0 0 2px var(--mx-panel),0 0 0 4px var(--ink)}
+#checks .wg-node:focus-visible{outline:none}
+#checks .wg-node:focus-visible .wg-tile{outline:2px solid var(--ql-accent);outline-offset:3px}
+@media(hover:hover){#checks .wg-node:hover .wg-tile{border-color:var(--ink)}}
+#checks .wg-name{font-size:14.5px;line-height:1.25;font-weight:600;color:var(--name-ink);white-space:nowrap;transition:color .3s var(--ql-ease)}
+
+/* The reviewers that run side by side: one box, as tall as its connector's height asks (four 36px rows and 8px of padding put its middle on the tiles' middle). */
+#checks .wg-box{display:flex;flex-direction:column;justify-content:center;width:calc(100% - 12px);height:160px;padding:8px;border:1px dashed var(--mx-line2);border-radius:16px;background:var(--mx-panel)}
+#checks .wg-row{flex-direction:row;justify-content:flex-start;gap:10px;height:36px;padding:0 6px;text-align:left}
+#checks .wg-row .wg-tile{width:28px;height:28px;border-radius:8px}
+#checks .wg-row .wg-name{font-size:13.5px;line-height:1.2;white-space:normal;text-wrap:balance}
+
+/* The way back: from the reviewers and from the pull request down to one line that returns to Implement. */
+#checks .wg-rail{display:contents}
+#checks .wg-rail i{--rc:var(--wg-line);position:relative;grid-row:2;font-style:normal;transition:background-color .3s var(--ql-ease)}
+#checks .wg-rail-h{grid-column:4 / 9;align-self:end;height:2px;margin-inline:calc(100% * .5 / 5.9);border-radius:2px;background:var(--rc)}
+#checks .wg-rail-a,#checks .wg-rail-b,#checks .wg-rail-c{justify-self:center;width:2px;height:54px;background:var(--rc)}
+#checks .wg-rail-a{grid-column:4;margin-top:-16px;height:70px}
+#checks .wg-rail-b{grid-column:6;margin-top:8px;height:46px}
+#checks .wg-rail-c{grid-column:8;margin-top:-16px;height:70px}
+#checks .wg-rail-a:before{content:"";position:absolute;left:-4px;top:0;width:8px;height:8px;border:solid var(--rc);border-width:2px 0 0 2px;rotate:45deg}
+#checks .wg-rail b{position:absolute;left:12px;top:50%;translate:0 -50%;font-size:13px;line-height:1.2;font-weight:600;white-space:nowrap;color:var(--mx-ink2)}
+#checks .wg-rail-c b{left:auto;right:12px}
+#checks .wg[data-rail] .wg-rail-a,#checks .wg[data-rail="review"] .wg-rail-b,#checks .wg[data-rail="pr"] .wg-rail-c{--rc:var(--ql-accent)}
+#checks .wg[data-rail="review"] .wg-rail-h{background:linear-gradient(90deg,var(--ql-accent) 50%,var(--rc) 50%)}
+#checks .wg[data-rail="pr"] .wg-rail-h{--rc:var(--ql-accent)}
+
+/* What is happening now, or what the chosen node does. Two lines of room, so the card never changes height while the run plays. */
+#checks .wg-now{display:flex;align-items:baseline;gap:10px;min-height:calc(2.9em + 21px);margin:24px 0 0;padding-top:20px;border-top:1px solid var(--mx-line);font-size:17px;line-height:1.45;color:var(--mx-ink);text-wrap:pretty}
+#checks .wg-now .ed-dot{translate:0 -1px}
+#checks .wg-now b{font-weight:700}
+#checks .wg-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#checks .ed-outcome{margin-top:32px}
+
+/* Narrow: top to bottom. Each node is a row, its connector sits in the row's bottom padding, and the way back runs down the right. */
+@container page (max-width:959px){
+  #checks .wg{padding:20px 16px 18px}
+  #checks .wg-flow{grid-template-columns:minmax(0,1fr) 96px}
+  #checks .wg-col,#checks .wg-col.wg-group{grid-column:1;grid-row:var(--wg-at);justify-content:flex-start;padding:0 0 24px}
+  #checks .wg-col:after{left:23px;top:auto;bottom:5px;width:2px;height:14px}
+  #checks .wg-col:before{left:20px;top:auto;bottom:5px;rotate:135deg}
+  #checks .wg-node{flex-direction:row;gap:14px;min-height:var(--wg-tile);text-align:left}
+  #checks .wg-name{font-size:16px;white-space:normal}
+  #checks .wg-box{width:100%;height:auto;padding:6px 6px 6px 0;border-style:dashed}
+  #checks .wg-row{gap:14px;height:44px;padding:0 0 0 10px}
+  #checks .wg-row .wg-name{font-size:15px}
+  #checks .wg-rail .wg-rail-h{grid-column:2;grid-row:4 / 9;justify-self:end;align-self:stretch;width:2px;height:auto;margin:24px 6px 48px 0}
+  #checks .wg-rail .wg-rail-a,#checks .wg-rail .wg-rail-b,#checks .wg-rail .wg-rail-c{grid-column:2;justify-self:stretch;align-self:start;width:auto;height:2px;margin:23px 6px 0 6px}
+  #checks .wg-rail .wg-rail-a{grid-row:4}
+  #checks .wg-rail .wg-rail-b{grid-row:6;align-self:center;margin-top:-24px}
+  #checks .wg-rail .wg-rail-c{grid-row:8}
+  #checks .wg-rail .wg-rail-a:before{left:0;top:-3px;rotate:-45deg}
+  #checks .wg-rail b,#checks .wg-rail .wg-rail-c b{left:auto;right:8px;top:auto;bottom:7px;translate:none}
+  #checks .wg[data-rail="review"] .wg-rail-h{background:linear-gradient(180deg,var(--ql-accent) 50%,var(--rc) 50%)}
+  #checks .wg-now{min-height:calc(4.35em + 21px);font-size:16px}
+  #checks .wg-btn{min-height:44px}
+}

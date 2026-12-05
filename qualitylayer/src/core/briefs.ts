@@ -33,6 +33,7 @@ import {
 import { writeGeneratedBrief } from "./run/bind.ts"
 import type { HelperRole } from "./scaling.ts"
 import { selfCommand } from "./self.ts"
+import { isOneStepType } from "./task/kinds.ts"
 import type { Task } from "./task/store.ts"
 
 export { type ArtifactReview, artifactCheckHelper, judgeHelper }
@@ -100,11 +101,11 @@ export async function withBriefFiles(
       const file = join(dir, `${helper.id ?? salt(ctx)}.md`)
       const step = ROLE_STEP[helper.role]
       const instructions =
-        step === undefined || task.type === "chat"
+        step === undefined || isOneStepType(task.type)
           ? null
           : await instructionsSection(ctx, task, step)
       const parts =
-        helper.role === "judge" && task.type !== "chat"
+        helper.role === "judge" && !isOneStepType(task.type)
           ? await judgeParts(ctx, task, helper.rechecks)
           : []
       await writeGeneratedBrief(

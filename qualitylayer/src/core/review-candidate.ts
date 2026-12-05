@@ -122,6 +122,7 @@ async function canOffer(ctx: Ctx, task: Task): Promise<boolean> {
     task.stage !== "verify" ||
     task.earlier ||
     task.type === "chat" ||
+    task.type === "review" ||
     (await isArchived(ctx, task))
   )
     return false

@@ -8,6 +8,7 @@ import type { Answers } from "../config-values.ts"
 import { projectRuntimeDir, type RepoRef } from "../paths.ts"
 import { placeFor } from "./answers.ts"
 import { sessionKey } from "./binding.ts"
+import { isOneStepType } from "./kinds.ts"
 import { askPlace } from "./question-app.ts"
 import {
   createTask,
@@ -35,7 +36,7 @@ const validSlug = (slug: unknown): slug is string =>
   typeof slug === "string" && /^\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)
 const bad = (message: string) => err({ code: "bad_args", message })
 
-const TASK_TYPES = new Set<string>(["feature", "bugfix", "chat"])
+const TASK_TYPES = new Set<string>(["feature", "bugfix", "chat", "review"])
 const ANSWER_PLACES = new Set<string>(["app", "terminal"])
 
 function validRecord(value: Startup, key: string, repo: RepoRef): boolean {
@@ -191,7 +192,7 @@ export async function startTask(
   if (options.script)
     return startScriptTask(ctx, repo, { request, title, type, answers: options.answers })
   // With nothing chosen, a workflow task started in an agent first asks where to answer from now on.
-  const ask = type !== "chat" && placeFor(await readConfig(ctx), ctx.env, options.answers).ask
+  const ask = !isOneStepType(type) && placeFor(await readConfig(ctx), ctx.env, options.answers).ask
   const finish = async (task: Task, created: boolean) => {
     if (ask && created) await askPlace(ctx, task, detectAgent(ctx.env))
     return ok({ task, created })

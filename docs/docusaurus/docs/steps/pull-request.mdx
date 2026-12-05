@@ -35,7 +35,7 @@ Your agent runs `qualitylayer pr watch` until the checks pass:
 ![Review threads and failing checks come back to you; you push the fix for review threads; you merge](pathname:///img/diagrams/pull-request-light.svg)
 ![Review threads and failing checks come back to you; you push the fix for review threads; you merge](pathname:///img/diagrams/pull-request-dark.svg)
 
-Failing checks, review threads and conflicts appear in **Needs you** while the App is open. [Watch pull requests](../reference/settings.mdx#git-and-editor) can wake or resume your agent, also for new comments.
+Failing checks, review threads and conflicts appear in **Needs you** while the App is open. A thread by someone who cannot write to the repository stays under **Reviews** and never reaches your agent until you press **Hand to agent** (or run `qualitylayer pr hand <thread>`). [Watch pull requests](../reference/settings.mdx#git-and-editor) can wake or resume your agent, also for new comments.
 
 <Steps>
   <Step title="Ask your agent">"Using QL, review task retry-webhooks", with your task's name.</Step>

@@ -39,6 +39,7 @@ const PHASE_INPUTS: Record<string, string[]> = {
   "judge-bugfix": ["judge-bugfix"],
   final: ["final"],
   "review-triage": ["review-triage"],
+  review: ["review"],
   ship: ["ship"],
   "show-me": ["show-me"],
   "line-question": ["line-question"],

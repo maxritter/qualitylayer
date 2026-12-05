@@ -1,6 +1,6 @@
 ---
 name: ql-workflow
-description: 'Plan, implement, verify, review, or continue a task with QualityLayer or QL in any language, handle feedback, or recover a stopped agent; offer once when asked to plan without naming it. Ordinary requests do not start a workflow; not for artifacts, peers, or admin.'
+description: 'Plan, implement, verify, review (a pull request or branch), or continue a task with QualityLayer or QL in any language, handle feedback, or recover a stopped agent; offer once when asked to plan without naming it. Ordinary requests do not start a workflow; not for artifacts, peers, or admin.'
 ---
 
 QualityLayer is commercial software. These workflow instructions are covered by the QualityLayer licence. Source inspection and contributions do not grant complete product build or standalone distribution rights.
@@ -37,6 +37,7 @@ When asked to plan/design without naming QualityLayer and `qualitylayer settings
    | planning continued, Plan feedback handled | `qualitylayer next --json --task <task>`, then the move it names |
    | an approved Plan built, a build resumed | `qualitylayer build start --json --task <task>` (without a name: the one approved Plan) |
    | their own written plan built | save unedited to `.md`, then `qualitylayer task start --json --from-plan <file>` (`--type bug` for a fix); evidence, never approval |
+   | a change reviewed that already exists ("review pull request 431", "start review: <link>") | `qualitylayer task start --type review --json "<the link or number, exactly as given>"`; for the current branch, no words at all. One step: check, report; post or fix only when asked |
    | a task looked at | `qualitylayer next --json --task <task>` |
 
    Add `--terminal` when they say headless / in the terminal / without the App. `created: true` means proceed with that task. Words after `next` change nothing. A planning-only session stops at the approved Plan: it never runs `build start` unless the person asked it to build.

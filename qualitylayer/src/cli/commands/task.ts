@@ -22,7 +22,7 @@ import { startTaskCmd } from "./task-start.ts"
 export { commentsCmd }
 
 const TASK_USAGE =
-  'usage: qualitylayer task start "<request>" [--type feature|bug|chat] [--title <words>] [--from <ticket link> | --from-plan <file|->] [--plan [--agent <id>]] · task handback "<reason>" --prompt "<prompt>" · task abandon · task set answers=app|terminal approvals=app|terminal type=feature|bugfix ui=true|false profile=small|full title=<short name> · task override <+name|-name>… · task archive|restore <task>'
+  'usage: qualitylayer task start "<request>" [--type feature|bug|chat|review] [--title <words>] [--from <ticket link> | --from-plan <file|->] [--plan [--agent <id>]] · task handback "<reason>" --prompt "<prompt>" · task abandon · task set answers=app|terminal approvals=app|terminal type=feature|bugfix ui=true|false profile=small|full title=<short name> · task override <+name|-name>… · task archive|restore <task>'
 
 /** `task handback "<reason>" --prompt "<prompt>"`: close the Plan task and keep the plain prompt. */
 async function handbackCmd(ctx: Ctx, words: string[]): Promise<Result<unknown>> {
@@ -111,6 +111,11 @@ async function setTaskCmd(ctx: Ctx, pairs: string[]): Promise<Result<unknown>> {
   const stage = task.data.stage
   if (task.data.type === "chat" && pairs.some((pair) => !/^(answers|approvals|title)=/.test(pair)))
     return err({ code: "bad_args", message: "this is a Chat; Convert to task first" })
+  if (task.data.type === "review" && pairs.some((pair) => !/^title=/.test(pair)))
+    return err({
+      code: "bad_args",
+      message: "a review has only a title to set: title=<short name>",
+    })
   if (
     stage !== "chat" &&
     stage !== "plan" &&

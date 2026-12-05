@@ -110,7 +110,7 @@ function StepTabButton({
         {tab.label}
         {note}
       </span>
-      {approves ? <ApprovesIcon step={tab.step} /> : null}
+      {approves && tab.approves !== false ? <ApprovesIcon step={tab.step} /> : null}
     </button>
   )
 }

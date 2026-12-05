@@ -26,6 +26,7 @@ import { projectRuntimeDir, type RepoRef, taskDir, taskRuntimeDir } from "../pat
 import { answerModeStamp, approvalModeStamp } from "./answer-mode.ts"
 import { placeFor } from "./answers.ts"
 // Type-only import: store must not import machine values (machine imports store).
+import { isOneStepType } from "./kinds.ts"
 import type { Stage } from "./machine.ts"
 import { TERMINAL_STAGES } from "./stages.ts"
 import { claimTaskReservation } from "./store-reservation.ts"
@@ -51,7 +52,7 @@ export {
 } from "./store-session.ts"
 export { slugify, taskTitle, withoutBareSlots } from "./store-title.ts"
 
-export type TaskType = "feature" | "bugfix" | "chat"
+export type TaskType = "feature" | "bugfix" | "chat" | "review"
 /** How the task runs: a small change (one page, one build step, one review) or the full workflow. */
 export type Profile = "small" | "full"
 
@@ -248,7 +249,8 @@ export async function createTask(
   const approvals = options.approvals ?? place.approvals
   const split = approvals !== answers
   const type = options.type ?? "feature"
-  const commitTiming = type === "chat" ? "slice" : config.commitTiming
+  const oneStep = isOneStepType(type)
+  const commitTiming = oneStep ? "slice" : config.commitTiming
   const task: Task = {
     ...(commitTiming !== "slice" ? { commitTiming } : {}),
     answers,
@@ -258,7 +260,7 @@ export async function createTask(
     type,
     ui: false,
     overrides: [],
-    stage: type === "chat" ? "chat" : "plan",
+    stage: oneStep ? "chat" : "plan",
     iterations: 0,
     ...(options.origin ? { origin: options.origin } : {}),
     created,
@@ -288,7 +290,7 @@ export async function createTask(
     ...(reserved ? { startup_owner: reserved.owner } : {}),
     layout: LAYOUT,
   }
-  const plain = type === "chat" || options.origin === "existing-plan"
+  const plain = oneStep || options.origin === "existing-plan"
   await writeNewTaskFiles(ctx, task, frontmatter, request, plain)
   await appendEvent(ctx, task, { event: "task_created", type: task.type })
   return task

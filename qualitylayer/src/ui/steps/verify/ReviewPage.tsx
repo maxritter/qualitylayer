@@ -50,7 +50,12 @@ export function ReviewStepPage(props: StepPageProps) {
       {life !== undefined && props.api !== undefined ? (
         <div className="pr-top" data-testid="pull-request-top">
           <PullRequestTurn task={props.task} api={props.api} reload={props.reload} />
-          <PullRequestCard life={life} />
+          <PullRequestCard
+            life={life}
+            taskId={props.task.id}
+            api={props.api}
+            reload={props.reload}
+          />
         </div>
       ) : null}
       {live && props.api !== undefined ? (

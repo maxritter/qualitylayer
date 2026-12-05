@@ -11,6 +11,7 @@ import { artifactCheckHelpers } from "../../core/next/plan.ts"
 import { capturePlanAssets } from "../../core/plan-assets.ts"
 import { withTaskComments } from "../../core/planning-comments.ts"
 import { managedPlanningContext } from "../../core/run/bind.ts"
+import { isOneStepType } from "../../core/task/kinds.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { renderPlanFences } from "../../server/render.ts"
 import { chromeRenderer, EXPORT_USAGE, exportCmd } from "./plan-export.ts"
@@ -111,7 +112,8 @@ async function amendCmd(ctx: Ctx, rest: string[]): Promise<Result<unknown>> {
 
 export async function planCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const selected = await requireTask(ctx)
-  if (selected.ok && selected.data.type === "chat") return chatWorkflowRefusal()
+  if (selected.ok && isOneStepType(selected.data.type))
+    return chatWorkflowRefusal(selected.data.type)
   const [sub, ...rest] = args
   if (sub === "draft") return draftCmd(ctx)
   if (sub === "amend") return amendCmd(ctx, rest)

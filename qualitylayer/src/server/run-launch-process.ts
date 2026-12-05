@@ -173,7 +173,8 @@ export async function prepareStartProcess(
     toolsFolder: dirname(agentEntry(ctx)),
     answers: context.task?.answers ?? current.settings?.answers,
     artifactPrompt: await resolveArtifactPrompt(ctx, current, context),
-    stage: context.task?.stage,
+    // A review shares the Chat's stage; its prompt names it a review.
+    stage: context.task?.type === "review" ? "review" : context.task?.stage,
     purpose: context.task ? { kind: "task", task: context.task.slug } : current.purpose,
     managed: true,
     session: current.nativeSession,

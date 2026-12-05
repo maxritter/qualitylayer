@@ -211,7 +211,7 @@ export function StatusPanel({
             running={view.isRunning}
           />
           <b>{view.name}</b>
-          <span className="sc-role">Lead · {stepLabelOf(task.stage)}</span>
+          <span className="sc-role">Lead · {stepLabelOf(task.stage, task.type)}</span>
           {onClose ? (
             <button
               type="button"

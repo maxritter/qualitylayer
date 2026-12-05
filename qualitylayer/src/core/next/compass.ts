@@ -8,6 +8,7 @@ import { flowStepOf } from "../flow.ts"
 import { planReviewQuestionMove, readGate } from "../gate/gate.ts"
 import { matchingStartRoute, readStart } from "../handoff/start.ts"
 import { type RepoRef, resolveRepo } from "../paths.ts"
+import { reviewCompass } from "../review/review-only-brief.ts"
 import { isArchived } from "../task/archive.ts"
 import { sessionKey } from "../task/binding.ts"
 import type { VerifyMode } from "../task/stages.ts"
@@ -143,6 +144,7 @@ export async function compass(ctx: Ctx, rawWords = ""): Promise<Result<Compass>>
       code: "bad_args",
       message: `${task.slug} is archived. Restore it with qualitylayer task restore ${task.slug} before continuing.`,
     })
+  if (task.type === "review") return ok(await reviewCompass(ctx, task))
   return taskCompass(ctx, task, words)
 }
 

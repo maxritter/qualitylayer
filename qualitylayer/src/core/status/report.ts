@@ -216,9 +216,9 @@ export async function statusFor(
   const gateFile = await readGate(ctx, task)
   const activities = await activity(ctx, task, { remember: false })
   const management = await managerStatus(ctx, task, activities, gateFile)
-  if (task.type === "chat") {
+  if (task.type === "chat" || task.type === "review") {
     return {
-      task: taskSummaryHeader(task, "Chat"),
+      task: taskSummaryHeader(task, task.type === "chat" ? "Chat" : "Review"),
       track: [],
       gate: null,
       build: null,

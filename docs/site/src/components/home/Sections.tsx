@@ -6,7 +6,7 @@ import { FAQS } from "@/lib/content";
 import { BRAND_LINE } from "@/lib/product";
 import Intro, { Principles } from "./Intro";
 import Editorial from "./Editorial";
-import Verification from "./Verification";
+import WorkflowGraph from "./WorkflowGraph";
 
 function Install() {
   const download = useDownload();
@@ -32,8 +32,8 @@ function Install() {
 export default function Sections() {
   return (
     <>
-      {/* One change from request to pull request first: the tour, the plan cards, the checks, then Also in the App. Compatibility and setup follow. */}
-      <Editorial between={<><Principles /><Verification /></>} />
+      {/* One change from request to pull request first: the tour, the plan cards, the workflow graph, then Also in the App. Compatibility and setup follow. */}
+      <Editorial between={<><Principles /><WorkflowGraph /></>} />
       <Intro />
       <Questions faqs={FAQS} />
       <Install />

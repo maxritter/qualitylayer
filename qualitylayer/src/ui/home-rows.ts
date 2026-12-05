@@ -22,7 +22,7 @@ import {
 export type RowTone = "you" | "work" | "quiet" | "stop" | "wait" | "done"
 
 /** The step a row is at; a teammate's artifact has no steps, only its name. */
-export type RowStep = FlowStepId | "artifact" | "chat"
+export type RowStep = FlowStepId | "artifact" | "chat" | "review"
 
 export type HomeRow = {
   /** The row's test id: the one the old rows carried, so a kind of row stays findable. */
@@ -60,8 +60,12 @@ export type HomeRow = {
 const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 
 /** The step a task is at: the shipped task whose pull request is open is still at Verify. */
-export const stepOf = (task: Pick<TaskSummary, "stage">): RowStep =>
-  task.stage === "chat" ? "chat" : (flowStepOf(task.stage) ?? "plan")
+export const stepOf = (task: Pick<TaskSummary, "stage" | "type">): RowStep =>
+  task.stage === "chat"
+    ? task.type === "review"
+      ? "review"
+      : "chat"
+    : (flowStepOf(task.stage) ?? "plan")
 
 /**
  * What a finished task says in Home's Shipped lists: its pull request as the chip ("Opening pull
@@ -130,7 +134,7 @@ export function runningRow(
   const age = since ? { note: ago(since, now) } : {}
   // An approved task is never a row here: nothing runs, so it stands with the finished ones (`doneWords`).
   // A Chat is read from its hooks: the agent's own line, and whose move it is (Your turn is not work).
-  const chat = task.type === "chat" ? liveRow(task, now) : null
+  const chat = task.type === "chat" || task.type === "review" ? liveRow(task, now) : null
   const line = sentence(chat?.line ?? session?.text ?? doing)
   if (chat?.state === "turn") return { ...base, tone: "done", work: line, move: "Your turn" }
   if (!atWork) return { ...base, tone: "wait", work: line, move: "Nothing running" }

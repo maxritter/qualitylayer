@@ -1,6 +1,6 @@
 {
-  "sourceCommit": "3c4ed9ff8bffd9c8b9bbbb831415de3f338beb89",
-  "sourceTree": "42a6e86d0f3231e61de22d4edcef2c291f44dcff",
+  "sourceCommit": "94395c103f7bdda44f6e8672ab764b38e56c6710",
+  "sourceTree": "e7eaa93b55e4e42ce4a248e8ed7a72f0a87d310d",
   "sourceInputs": {
     "docs/site/app-demo/index.html": "2ba81256d7cdf9b9e8aa7320433bd17ecaa007b78ca6706d9f8846b7f8967ead",
     "docs/site/package-lock.json": "9b53243f526ab182a32f3ad07dcb500816374153ad3869f78a3fc1388170d66a",
@@ -1184,7 +1184,7 @@
     "qualitylayer/src/ui/steps/verify/review-candidate.css": "c173502ada050d3fc7ca7930f6f991a14b2aa1e6c48b1d9d0c4077bf7a0e6098",
     "qualitylayer/src/ui/steps/verify/review-final.css": "fbd653cb91345a0a2e504ff2f3445312fc4a17e818fa0191e0be29ab486f609e",
     "qualitylayer/src/ui/steps/verify/review-header.ts": "b5ff3eb6f01d8986986e3f2e3a152a74621c282de07f283a8a3a1d4e8b574c32",
-    "qualitylayer/src/ui/steps/verify/review-only.css": "19bbb52d748640b7d64d0b69363af83b1b6de2ea0da988de00293b510aa787ce",
+    "qualitylayer/src/ui/steps/verify/review-only.css": "314bf790d58f30ae9d8821570ca7983ea5bf8455ce241897e08de3f247f321d0",
     "qualitylayer/src/ui/steps/verify/screens-api.ts": "fdd8d8c0b0b925e11f1dd63b296909cf7c2acb66945b70a134c20af05ddac319",
     "qualitylayer/src/ui/steps/verify/use-recorded-screens.ts": "09e3ce8ff69f0c0cd25e5ea92b77556a54a7bed026a227d57749f4413d66a6da",
     "qualitylayer/src/ui/steps/verify/use-review-queue.ts": "55bb42a8805c9c20ea157fbab32a6d8dac21855a7f06d4d63c100ce2928bc8fe",
@@ -2555,7 +2555,7 @@
     "qualitylayer/src/ui/steps/verify/review-candidate.css": "c173502ada050d3fc7ca7930f6f991a14b2aa1e6c48b1d9d0c4077bf7a0e6098",
     "qualitylayer/src/ui/steps/verify/review-final.css": "fbd653cb91345a0a2e504ff2f3445312fc4a17e818fa0191e0be29ab486f609e",
     "qualitylayer/src/ui/steps/verify/review-header.ts": "b5ff3eb6f01d8986986e3f2e3a152a74621c282de07f283a8a3a1d4e8b574c32",
-    "qualitylayer/src/ui/steps/verify/review-only.css": "19bbb52d748640b7d64d0b69363af83b1b6de2ea0da988de00293b510aa787ce",
+    "qualitylayer/src/ui/steps/verify/review-only.css": "314bf790d58f30ae9d8821570ca7983ea5bf8455ce241897e08de3f247f321d0",
     "qualitylayer/src/ui/steps/verify/screens-api.ts": "fdd8d8c0b0b925e11f1dd63b296909cf7c2acb66945b70a134c20af05ddac319",
     "qualitylayer/src/ui/steps/verify/use-recorded-screens.ts": "09e3ce8ff69f0c0cd25e5ea92b77556a54a7bed026a227d57749f4413d66a6da",
     "qualitylayer/src/ui/steps/verify/use-review-queue.ts": "55bb42a8805c9c20ea157fbab32a6d8dac21855a7f06d4d63c100ce2928bc8fe",
@@ -2746,7 +2746,7 @@
   "sourceDirtyFiles": [],
   "status": "passed",
   "mode": "private-source-build",
-  "checkedAt": "2026-12-06T00:16:39.686Z",
+  "checkedAt": "2026-12-06T01:20:45.575Z",
   "chapters": [
     "setup",
     "welcome",

@@ -179,6 +179,19 @@ function endOf(event: string, payload: HookPayload): EndKind | undefined {
   return EVENT_ENDS[event]
 }
 
+/** A review's page shows its checks stage from the first check command its agent runs. */
+async function noteReviewCheck(
+  ctx: Ctx,
+  task: BoundTask,
+  event: string,
+  payload: HookPayload,
+  now: number,
+): Promise<void> {
+  if (task.type !== "review" || event !== "PreToolUse") return
+  const command = shellCommandOf(str(payload.tool_name), payload.tool_input)
+  if (command !== null && isCheckCommand(command)) await markReviewChecks(ctx, task.runtimeDir, now)
+}
+
 /**
  * One hook of an agent: what it did, when, and for a tool call whether it is still running. Only
  * for the task the session is bound to (or the one named by QUALITYLAYER_TASK): a session that
@@ -221,12 +234,7 @@ export async function recordHook(
       await recordNativePlan(ctx, payload, fallbackEvent)
     }
     const words = await recordHookActivity(ctx, { dir, now, event, end, payload })
-    // A review's page shows its checks stage from the first check command its agent runs.
-    if (task.type === "review" && event === "PreToolUse") {
-      const command = shellCommandOf(str(payload.tool_name), payload.tool_input)
-      if (command !== null && isCheckCommand(command))
-        await markReviewChecks(ctx, task.runtimeDir, now)
-    }
+    await noteReviewCheck(ctx, task, event, payload, now)
     // A turn or a session that ended runs no tool any more.
     if (end === "turn-end" || end === "session-end") await ctx.fs.remove(join(dir, "open"))
     await write(ctx, join(dir, "hook.json"), {

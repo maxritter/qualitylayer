@@ -1,5 +1,6 @@
 import type { Ctx } from "../../ctx.ts"
 import { type RepoRef, resolveRepo } from "../paths.ts"
+import { startReviewTask } from "../review/review-only-start.ts"
 import { adoptExistingPlan, PASTED_PLAN_FILE } from "../task/adoption.ts"
 import { startTask } from "../task/startup.ts"
 import { loadTask, type Task } from "../task/store.ts"
@@ -73,11 +74,17 @@ async function createPlanningTask(
             answers: run.settings?.answers,
           },
         )
-      : await startTask(startup, repo, run.purpose.request, {
-          title: run.purpose.title,
-          type: run.purpose.type,
-          answers: run.settings?.answers,
-        })
+      : run.purpose.type === "review"
+        ? // A review reads what it reviews and records it before its agent starts, as the CLI's start.
+          await startReviewTask(startup, repo, run.purpose.request, {
+            ...(run.purpose.title !== undefined ? { title: run.purpose.title } : {}),
+            ...(run.settings?.answers !== undefined ? { answers: run.settings.answers } : {}),
+          })
+        : await startTask(startup, repo, run.purpose.request, {
+            title: run.purpose.title,
+            type: run.purpose.type,
+            answers: run.settings?.answers,
+          })
   if (!created.ok) throw new Error(created.error.message)
   return created.data.task
 }

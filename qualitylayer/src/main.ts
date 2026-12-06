@@ -320,6 +320,12 @@ const KEEPS_ALIVE = new Set([
   "limit",
   "instructions",
 ])
+/**
+ * A review task's brief joins its session to the task, as `brief` does for a step, so the agent's hooks
+ * report its turns to Home. Its other `review` verbs stay a sign of life only: Verify's helpers run them too.
+ */
+const keepsAlive = (command: string, rest: string[]): boolean =>
+  KEEPS_ALIVE.has(command) || (command === "review" && rest[0] === "brief")
 // With `--task`, these ask about, answer, wait on or read the task they name: a coordinating session
 // that runs them stays its own, while a command that does the task's work joins it.
 const VISITS = new Set(["question", "need", "wait", "comments", "validate"])
@@ -422,7 +428,8 @@ async function runRegisteredCommand(
   const resolved = await resolveWorkflowEffects(ctx, command, rest)
   // `next` reads only: none of the effects below (a sign of life, a saved reply, a refresh) run for it.
   if (command === "next") return emit(await handler(resolved.ctx, rest), json)
-  if (resolved.workflowEffects && KEEPS_ALIVE.has(command)) await keepAlive(resolved.ctx, "command")
+  if (resolved.workflowEffects && keepsAlive(command, rest))
+    await keepAlive(resolved.ctx, "command")
   const initial = await handler(resolved.ctx, rest)
   const result = await applyPostCommandEffects(resolved.ctx, command, rest, initial, {
     workflowEffects: resolved.workflowEffects,

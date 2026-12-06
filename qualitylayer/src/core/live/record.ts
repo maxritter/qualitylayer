@@ -17,18 +17,19 @@ import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { nativePlanReceipt, recordNativePlan } from "../conversation/native-plan.ts"
 import { type RepoRef, resolveRepo } from "../paths.ts"
+import { isCheckCommand, markReviewChecks } from "../review/review-only-progress.ts"
 import { recordRunHook } from "../run/bind.ts"
 import { readRun } from "../run/registry.ts"
 import { isArchived } from "../task/archive.ts"
 import { boundSlug, keyOf, sessionKey } from "../task/binding.ts"
 import { observedTarget } from "../task/bound-target.ts"
-import { loadTask } from "../task/store.ts"
+import { loadTask, type Task } from "../task/store.ts"
 import type { EndKind } from "./liveness.ts"
 import { agentProcess, lookupProbe, ownAgentProcess, type ProcessProbe } from "./process-probe.ts"
 import { recordCall } from "./record-call.ts"
 import { recordHookActivity, syncHookProcess } from "./record-hook-state.ts"
 import { recordTodo } from "./todo.ts"
-import { toolWords } from "./tool-words.ts"
+import { shellCommandOf, toolWords } from "./tool-words.ts"
 import { agentOf, ownTranscript } from "./transcript.ts"
 
 export {
@@ -112,22 +113,17 @@ export const sessionDir = (runtimeDir: string, key: string) => join(runtimeDir, 
 
 const str = (value: unknown): string => (typeof value === "string" ? value : "")
 
-async function activeTask(
-  ctx: Ctx,
-  repo: RepoRef,
-  slug: string,
-): Promise<{ repo: RepoRef; slug: string; runtimeDir: string } | null> {
+async function activeTask(ctx: Ctx, repo: RepoRef, slug: string): Promise<BoundTask | null> {
   const task = await loadTask(ctx, repo, slug)
   return task && !(await isArchived(ctx, task))
-    ? { repo, slug: task.slug, runtimeDir: task.runtimeDir }
+    ? { repo, slug: task.slug, runtimeDir: task.runtimeDir, type: task.type }
     : null
 }
 
+type BoundTask = { repo: RepoRef; slug: string; runtimeDir: string; type: Task["type"] }
+
 /** The task a session works on in this checkout: only one it is bound to, or the one named. */
-export async function boundTask(
-  ctx: Ctx,
-  key: string | null,
-): Promise<{ repo: RepoRef; slug: string; runtimeDir: string } | null> {
+export async function boundTask(ctx: Ctx, key: string | null): Promise<BoundTask | null> {
   if (key !== null) {
     const target = await observedTarget(ctx, key)
     if (target.kind === "blocked") return null
@@ -225,6 +221,12 @@ export async function recordHook(
       await recordNativePlan(ctx, payload, fallbackEvent)
     }
     const words = await recordHookActivity(ctx, { dir, now, event, end, payload })
+    // A review's page shows its checks stage from the first check command its agent runs.
+    if (task.type === "review" && event === "PreToolUse") {
+      const command = shellCommandOf(str(payload.tool_name), payload.tool_input)
+      if (command !== null && isCheckCommand(command))
+        await markReviewChecks(ctx, task.runtimeDir, now)
+    }
     // A turn or a session that ended runs no tool any more.
     if (end === "turn-end" || end === "session-end") await ctx.fs.remove(join(dir, "open"))
     await write(ctx, join(dir, "hook.json"), {

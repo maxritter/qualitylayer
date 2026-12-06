@@ -260,15 +260,22 @@ export function tasksOfShownProjects(
 
 // ---------------------------------------------------------------- one-line rows and the chip
 
+const ROW_END_RULES: [(task: TaskSummary) => boolean, string][] = [
+  [(task) => Boolean(task.archived), "Archived"],
+  [(task) => task.handedBack !== undefined, "Handed back"],
+  [(task) => task.earlier === true, "Earlier workflow"],
+  [
+    (task) => task.type === "chat" && task.stage !== "shipped" && task.stage !== "abandoned",
+    "Chat",
+  ],
+  // A review has one step, and it is named for what it does.
+  [(task) => task.type === "review" && task.stage !== "abandoned", "Review"],
+]
+
 /** The recorded workflow stage or terminal state; last-change time is available separately. */
 export function rowEnd(task: TaskSummary): string {
-  if (task.archived) return "Archived"
-  if (task.handedBack !== undefined) return "Handed back"
-  if (task.earlier === true) return "Earlier workflow"
-  if (task.type === "chat" && task.stage !== "shipped" && task.stage !== "abandoned") return "Chat"
-  // A review has one step, and it is named for what it does.
-  if (task.type === "review" && task.stage !== "abandoned") return "Review"
-  return teamStageWord(task.stage)
+  const rule = ROW_END_RULES.find(([applies]) => applies(task))
+  return rule !== undefined ? rule[1] : teamStageWord(task.stage)
 }
 
 /** The words on the filter chip, in the View menu's wording: what Find typed, the Show choice, the agent, the project. */

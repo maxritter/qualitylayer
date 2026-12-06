@@ -941,6 +941,8 @@
       "files": [
         "qualitylayer/src/ui/sidebar/NewMenu.tsx",
         "qualitylayer/src/ui/NewTask.tsx",
+        "qualitylayer/src/ui/NewTaskReview.tsx",
+        "qualitylayer/src/ui/NewTaskLaunch.tsx",
         "qualitylayer/src/ui/NewTaskParts.tsx",
         "qualitylayer/src/ui/new-task-copy.tsx",
         "qualitylayer/src/ui/new-task-link.tsx"

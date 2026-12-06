@@ -7,6 +7,15 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type { Task } from "../task/store.ts"
+import {
+  accessOf,
+  isRecord,
+  remarkRows,
+  reviewerRows,
+  rowsOf,
+  statsOf,
+  threadRows,
+} from "./pr-record-rows.ts"
 
 export type PrCheckResult = "running" | "passed" | "failed"
 
@@ -167,51 +176,9 @@ export const recordPath = (task: Pick<Task, "runtimeDir">) =>
 
 const PULL_NUMBER = /\/pull\/(\d+)\/?$/
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
-
-const REVIEWER_STATES = ["asked", "approved", "changes", "commented", "dismissed"]
-
-function latestOf(value: unknown): PrLatest | null {
-  if (!isRecord(value) || typeof value.id !== "string") return null
-  return {
-    id: value.id,
-    by: String(value.by ?? "someone"),
-    at: typeof value.at === "number" ? value.at : 0,
-    mine: value.mine === true,
-    ...(value.bot === true ? { bot: true as const } : {}),
-  }
-}
-
-function remarkRows(value: unknown): PrRemarkRow[] {
-  return rowsOf(
-    value,
-    (row): row is PrRemarkRow => isRecord(row) && typeof row.id === "string",
-  ).map((r) => ({
-    id: r.id,
-    by: String(r.by ?? "someone"),
-    at: typeof r.at === "number" ? r.at : 0,
-    ...(r.bot === true ? { bot: true as const } : {}),
-  }))
-}
-
 /** The remarks field, kept only when the record has some. */
 const remarksField = (rows: PrRemarkRow[] | undefined): { remarks?: PrRemarkRow[] } =>
   rows === undefined || rows.length === 0 ? {} : { remarks: rows }
-
-function statsOf(value: unknown): PrStats | null {
-  if (!isRecord(value)) return null
-  const n = (key: string) => (typeof value[key] === "number" ? (value[key] as number) : null)
-  const [commits, files, additions, deletions] = [
-    n("commits"),
-    n("files"),
-    n("additions"),
-    n("deletions"),
-  ]
-  return commits === null || files === null || additions === null || deletions === null
-    ? null
-    : { commits, files, additions, deletions }
-}
 
 /** What the wake-up tells apart besides the head commit: the review that asked for changes, a conflict. Kept only when there is one. */
 function wakeFields(from: { changesReview?: unknown; conflicting?: unknown }): {
@@ -224,10 +191,6 @@ function wakeFields(from: { changesReview?: unknown; conflicting?: unknown }): {
     ...(from.conflicting === true ? { conflicting: true as const } : {}),
   }
 }
-
-/** The rows of a list in the record that have what a reader needs; the rest are dropped. */
-const rowsOf = <T>(value: unknown, keep: (row: unknown) => row is T): T[] =>
-  Array.isArray(value) ? (value as unknown[]).filter(keep) : []
 
 function checkRows(value: unknown): PrCheck[] {
   return rowsOf(
@@ -244,36 +207,6 @@ function checkRows(value: unknown): PrCheck[] {
   }))
 }
 
-function threadRows(value: unknown): PrThreadRow[] {
-  return rowsOf(
-    value,
-    (row): row is PrThreadRow => isRecord(row) && typeof row.id === "string",
-  ).map((t) => ({
-    id: t.id,
-    path: String(t.path ?? ""),
-    line: typeof t.line === "number" ? t.line : null,
-    by: String(t.by ?? "someone"),
-    text: String(t.text ?? ""),
-    via: "github" as const,
-    url: typeof t.url === "string" ? t.url : "",
-    latest: latestOf(t.latest),
-    ...heldFields(t),
-  }))
-}
-
-/** A held row's fields as the record keeps them: an outside row lists the comments that hold it. */
-function heldFields(t: Record<string, unknown>): Partial<PrThreadRow> {
-  if (t.outside !== true) return {}
-  const ids = Array.isArray(t.heldComments)
-    ? t.heldComments.filter((id): id is string => typeof id === "string")
-    : []
-  return {
-    outside: true,
-    heldComments: ids,
-    ...(typeof t.heldBy === "string" ? { heldBy: t.heldBy } : {}),
-  }
-}
-
 /**
  * A held row the person handed over is ordinary when the hand-over covers every outside comment it
  * holds; a later outside comment holds it again.
@@ -284,15 +217,6 @@ function withHandOver(row: PrThreadRow, handed: Map<string, PrHanded>): PrThread
   if (!(row.heldComments ?? []).every((id) => over.comments.includes(id))) return row
   const { outside: _held, heldComments: _ids, heldBy: _by, ...ordinary } = row
   return { ...ordinary, handed: over.at }
-}
-
-function accessOf(value: unknown): PrAccess {
-  if (!isRecord(value)) return {}
-  return Object.fromEntries(
-    Object.entries(value).filter(
-      (entry): entry is [string, "write" | "none"] => entry[1] === "write" || entry[1] === "none",
-    ),
-  )
 }
 
 /** The access field, kept only when someone was asked. */
@@ -325,16 +249,6 @@ export async function readHanded(
     // no hand-over yet
   }
   return handed
-}
-
-function reviewerRows(value: unknown): PrReviewer[] {
-  return rowsOf(
-    value,
-    (row): row is PrReviewer =>
-      isRecord(row) &&
-      typeof row.name === "string" &&
-      (REVIEWER_STATES as unknown[]).includes(row.state),
-  ).map((r) => ({ name: r.name, state: r.state }))
 }
 
 /** The last known state; a file that holds only the address reads as an open pull request not yet read. */

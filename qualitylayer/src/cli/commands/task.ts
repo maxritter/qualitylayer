@@ -11,6 +11,7 @@ import {
   listTasks,
   patchReadme,
   readmePath,
+  type Task,
   taskTitle,
 } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
@@ -103,30 +104,25 @@ function parseSetPairs(pairs: string[]): Result<Record<string, string | boolean>
   return ok(patch)
 }
 
+/** Why `task set` refuses these pairs for this task, or null when it may set them. */
+function setRefusal(task: Pick<Task, "stage" | "type">, pairs: string[]): string | null {
+  const only = (allowed: RegExp) => pairs.every((pair) => allowed.test(pair))
+  if (task.type === "chat" && !only(/^(answers|approvals|title)=/))
+    return "this is a Chat; Convert to task first"
+  if (task.type === "review" && !only(/^title=/))
+    return "a review has only a title to set: title=<short name>"
+  // A task is classified while it is planned; once the Plan is approved, its kind is part of what
+  // the user approved.
+  if (task.stage !== "chat" && task.stage !== "plan" && !only(/^(answers|approvals)=/))
+    return "the task's type, ui flag, profile and title are set in the Plan, before it is approved"
+  return null
+}
+
 async function setTaskCmd(ctx: Ctx, pairs: string[]): Promise<Result<unknown>> {
   const task = await requireTask(ctx)
   if (!task.ok) return task
-  // A task is classified while it is planned; once the Plan is approved, its kind is part of what
-  // the user approved.
-  const stage = task.data.stage
-  if (task.data.type === "chat" && pairs.some((pair) => !/^(answers|approvals|title)=/.test(pair)))
-    return err({ code: "bad_args", message: "this is a Chat; Convert to task first" })
-  if (task.data.type === "review" && pairs.some((pair) => !/^title=/.test(pair)))
-    return err({
-      code: "bad_args",
-      message: "a review has only a title to set: title=<short name>",
-    })
-  if (
-    stage !== "chat" &&
-    stage !== "plan" &&
-    pairs.some((pair) => !/^(answers|approvals)=/.test(pair))
-  ) {
-    return err({
-      code: "bad_args",
-      message:
-        "the task's type, ui flag, profile and title are set in the Plan, before it is approved",
-    })
-  }
+  const refused = setRefusal(task.data, pairs)
+  if (refused !== null) return err({ code: "bad_args", message: refused })
   const parsed = parseSetPairs(pairs)
   if (!parsed.ok) return parsed
   const patch = parsed.data

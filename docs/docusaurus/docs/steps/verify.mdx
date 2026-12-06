@@ -103,7 +103,7 @@ QualityLayer recognizes local merges, including squash and rebase, and pull requ
 
 Choose **+ › Review**, or ask your agent: “Using QualityLayer, review pull request 431.” Paste a pull request link, or leave the field empty to review the current branch. The same checks and a fresh reviewer test every point the change claims; there is no Plan and nothing to approve.
 
-The page shows each point as it ran, what was found and a drafted comment. **Post comment** posts it as you with your own `gh`; on your own branch, **Fix what fails** asks your agent to fix it test first, without pushing. A pull request from someone who cannot write to the repository is read, not run, until you say so.
+While it runs, the page shows its stages: Read the change, Checks, Fresh reviewer and Saved. Once saved, it shows what was found first, each point as it was run or read, and a drafted comment, and waits on Home under **Needs you**. **Post comment** posts it as you with your own `gh`; on your own branch, **Fix what fails** asks your agent to fix it test first, without pushing. A pull request from someone who cannot write to the repository is read, not run, until you say so.
 
 <NextSteps items={[
   { title: "Pull request", href: "/docs/steps/pull-request", text: "Checks and review threads until you merge." },

@@ -407,6 +407,8 @@
     { id: "ledger-export", title: "Ledger export to S3", project: "platform", group: "shipped", earlier: true, attention: 5, mark: "done", sub: "Files only", end: "Earlier workflow", agent: "Claude Code" },
     { id: "webhooks", title: "Deliver webhooks reliably", project: "web", group: "running", attention: 3, mark: "quiet", sub: "Quiet 12 min", end: "Verify", agent: "Codex" },
     { id: "queue", title: "Move jobs to the new queue", project: "infra", group: "running", attention: 2, mark: "work", sub: "Implement · slice 4 of 9", end: "Implement", agent: "Claude Code" },
+    // A saved review (+ › Review, Max, 6 Dec 2026): one step, no Plan, waits under Needs you as Review ready (Workflow review-only.html).
+    { id: "usage-review", title: "Usage export as CSV", project: "platform", group: "you", review: true, attention: 1, mark: "you", sub: "Your turn · now", end: "Review", agent: "Claude Code" },
     // A Copilot Chat whose turn ended, so every first-class agent shows in the sidebar.
     { id: "receipts-chat", title: "Why do offline receipts sync twice?", project: "mobile", group: "running", attention: 3, mark: "done", sub: "Chat · Your turn · 4 min", end: "Chat", agent: "GitHub Copilot" },
   ];

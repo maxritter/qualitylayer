@@ -126,7 +126,7 @@ export async function buildRouteOpen(ctx: Ctx, task: Task): Promise<boolean> {
 export async function implementStop(
   ctx: Ctx,
   task: Task,
-  _chosen?: { compact?: boolean },
+  chosen?: { compact?: boolean },
 ): Promise<NextPayload> {
   const flow = await taskFlow(ctx, task)
   const agent = detectAgent(ctx.env)
@@ -148,7 +148,19 @@ export async function implementStop(
   const build = `qualitylayer build start --task ${task.slug}`
   // Start implementation immediately upon Plan approval (both inside and outside the App):
   // modern agents auto-compact, so never pause to ask for `/compact` + "build here".
+  if (chosen !== undefined) {
+    return base(task, {
+      next: build,
+      prompt: stop.prompt,
+      ...flowFields(flow),
+      message: `Plan approved · ${task.slug}. Starting implementation now.`,
+      instructions: `Plan is approved. Start implementation immediately by running \`${build}\` (no manual compact step needed).`,
+    })
+  }
+  await touchSession(ctx, task, agent, "waiting")
+  await appendEvent(ctx, task, { event: "implement_stop_shown" })
   return base(task, {
+    stop: "implement",
     next: build,
     prompt: stop.prompt,
     advice: stop.advice,

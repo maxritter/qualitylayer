@@ -316,6 +316,7 @@
 /* Home and Team without their subtitle lines: one 32 px row, the words in the tooltip. */
 .q-model-side[data-interaction="true"] .ir-home-nav,
 .q-model-side[data-interaction="true"] .ir-team-nav,
+.q-model-side[data-interaction="true"] .ir-product-nav,
 .q-model-side[data-interaction="true"] .ir-artifacts-nav {
   align-items: center;
   gap: 0 10px;

@@ -1000,6 +1000,7 @@
 }
 .ir-home-nav,
 .ir-team-nav,
+.ir-product-nav,
 .ir-artifacts-nav {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

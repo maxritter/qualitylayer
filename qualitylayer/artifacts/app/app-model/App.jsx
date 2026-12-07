@@ -161,7 +161,7 @@
       // A focused page may open an earlier step of the moment's task (?step=outline), as clicking its tab would.
       const stepPreview = new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("step") || window.QL_STEP_PREVIEW;
       const step = STEPS.includes(stepPreview) ? stepPreview : baseOf(moment) === "impl-start" ? "outline" : momentOf(moment).stage;
-      const state = Object.assign(initial(), presetFor(moment, initial()), { moment, route:{view:task?"task":view==="settings"?"settings":view==="artifact"?"lasting":"home",step,file:null,tab:"workflow",artifactId:null}, navOpen:!task, railOpen:task === true, pop:view==="new"?"new":null });
+      const state = Object.assign(initial(), presetFor(moment, initial()), { moment, route:{view:task?"task":view==="settings"?"settings":view==="artifact"?"lasting":"home",step,file:null,tab:"workflow",artifactId:null}, navOpen:!task, railOpen:task === true, pop:["new","new-review","new-menu"].includes(view)?view:null });
       if (window.QL_LAUNCH_FILES_PREVIEW) {
         const files=[new File(["Illustrative crash log"],"browser-session.log",{type:"text/plain"}),new File(["%PDF-1.4\nIllustrative brief"],"task-brief.pdf",{type:"application/pdf"})];
         state.newTaskDraft={text:"Investigate the attached browser log and PDF brief",project:QL.data.task.project,files};
@@ -402,7 +402,7 @@
     });
     // A task approved without a pull request reads Approved: QualityLayer's part ended, the person's own route took it on.
     const otherTask = (t) => Object.assign(otherRow(t), { sub: t.archived ? STEP_LABEL[t.stage] + " · archived" : (t.pr === false ? "approved · " : "shipped · ") + (SHIPPED_ON[t.id] || "Mon"), approved: t.pr === false, project: t.project, agent: t.agent === "Codex" ? "codex" : "claude", group: t.archived ? "archived" : "shipped", attention: 4, end: t.archived ? "Archived" : SHIPPED_ON[t.id] || "Shipped" });
-    const openTask = (t) => ({ id: t.id, title: t.title, sub: t.sub, mark: t.mark, on: false, go: () => app.openTask(t.id), project: t.project, agent: t.agent === "Codex" ? "codex" : t.agent === "GitHub Copilot" ? "copilot" : "claude", group: t.group, attention: t.attention, end: t.end, earlier: t.earlier });
+    const openTask = (t) => ({ id: t.id, title: t.title, sub: t.sub, mark: t.mark, on: false, go: () => app.openTask(t.id), project: t.project, agent: t.agent === "Codex" ? "codex" : t.agent === "GitHub Copilot" ? "copilot" : "claude", group: t.group, attention: t.attention, end: t.end, earlier: t.earlier, review: t.review });
     // Chats opened from New chat, and the one they replaced in view, are rows too.
     const navTasks = [myTask].concat(QL.sesExtraRows ? QL.sesExtraRows(() => app) : [], D.projectTasks.map(openTask), D.otherTasks.map(otherTask));
     const activeTask = s.route.view === "task" ? myTask : null;
@@ -419,7 +419,7 @@
     const homeNeeds = yourTurn ? [{ title: T.title, sub: yourTurn.words.replace(" · ", " · ") + " · since " + (yourTurn.since || fmt.clock(D.T0 - 3 * 60000)), action: yourTurn.action, mark: yourTurn.mark, project: T.project, go: myRow.go }] : [];
     const homeRunMine = s.moment === "pr-open" ? [{ title: T.title, sub: agentLine + " · GitHub runs the checks", mark: "work", time: "3 min", next: "when a review or a failing check needs you", project: T.project, go: myRow.go }] : stage !== "shipped" && !s.archived && ["working","quiet"].includes(agent.state) ? [{ title: T.title, sub: agentLine + " · " + agent.name + (agent.state === "working" ? " " + agent.words : ""), mark: agent.mark, time: agent.time || fmt.clock(D.T0), next: yourTurn ? yourTurn.words : "when " + agent.name + " asks you to review", project: T.project, go: myRow.go }] : [];
     // The other projects' open tasks that no one waits on run alongside: Home's Running lists them with their project.
-    const homeRunning = homeRunMine.concat(D.projectTasks.filter((t) => !t.earlier).map((t) => ({ title: t.title, sub: t.end + " · " + t.sub, mark: t.mark === "done" ? "work" : t.mark, time: t.mark === "quiet" ? "12 min" : "40 min", next: "when it needs you", project: t.project, go: () => app.openTask(t.id) })));
+    const homeRunning = homeRunMine.concat(D.projectTasks.filter((t) => !t.earlier && !(t.review && t.group === "you")).map((t) => ({ title: t.title, sub: t.end + " · " + t.sub, mark: t.mark === "done" ? "work" : t.mark, time: t.mark === "quiet" ? "12 min" : "40 min", next: "when it needs you", project: t.project, go: () => app.openTask(t.id) })));
     const stepStates = (() => {
       const cur = stage === "shipped" ? STEPS.length : STEPS.indexOf(stage);
       const out = {};
@@ -440,7 +440,7 @@
       { id: "product-brief", key: "product-brief", title: "Orders keep their place", project: T.project, tile: projectTile(T.project), step: "discuss", group: "running", tone: "wait", mark: "quiet", attention: 3, agent: "Claude Code", label: "Session waiting", work: "Plan", sub: "No question is waiting on you", go: () => app.openTask("product-brief") },
     ] : [];
     const tourHome = touring ? { needs: [], running: tourRows } : null;
-    const v = { stage, agent, gate, gateStep, yourTurn, yourTurnCount: (yourTurn ? 1 : 0) + (QL.CHAT_TASK && QL.liveOf && QL.liveOf({ id: "billing" }, { s })?.state === "needs" ? 1 : 0) + (QL.liveOf ? D.projectTasks.filter((t) => QL.liveOf(t, { s })?.state === "stop").length : 0), navTasks: touring ? [myTask].concat(tourRows) : navTasks, activeTask, projects: touring && !["artifacts", "artifact", "lasting", "team-artifact"].includes(s.route.view) ? projects.filter((project) => project.id === T.project) : projects, projectTile, taskProject: projectTile(T.project), activeRow: myRow, bell, earlier, homeNeeds: touring ? tourHome.needs : homeNeeds, homeRunning: touring ? tourHome.running : homeRunning, tourHome, stepStates, openComments, resumeCommand, sidebarLine, planSettled: STEPS.indexOf(stage) > STEPS.indexOf("plan") || stage === "shipped", agentLine, openQ, openR };
+    const v = { stage, agent, gate, gateStep, yourTurn, yourTurnCount: (yourTurn ? 1 : 0) + (QL.CHAT_TASK && QL.liveOf && QL.liveOf({ id: "billing" }, { s })?.state === "needs" ? 1 : 0) + (QL.liveOf ? D.projectTasks.filter((t) => QL.liveOf(t, { s })?.state === "stop").length : 0) + D.projectTasks.filter((t) => t.review && t.group === "you").length, navTasks: touring ? [myTask].concat(tourRows) : navTasks, activeTask, projects: touring && !["artifacts", "artifact", "lasting", "team-artifact"].includes(s.route.view) ? projects.filter((project) => project.id === T.project) : projects, projectTile, taskProject: projectTile(T.project), activeRow: myRow, bell, earlier, homeNeeds: touring ? tourHome.needs : homeNeeds, homeRunning: touring ? tourHome.running : homeRunning, tourHome, stepStates, openComments, resumeCommand, sidebarLine, planSettled: STEPS.indexOf(stage) > STEPS.indexOf("plan") || stage === "shipped", agentLine, openQ, openR };
 
     /* ── actions ── */
     const go = useCallback((route) => setS((p) => {
@@ -934,7 +934,7 @@
           {narrow ? <div style={{ position: "absolute", left: 8, right: 8, top: 54, zIndex: 35 }}><QL.NewTaskPop app={app} phone /></div> : null}
           {narrow && s.sheet ? <div className="sheet-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) app.set({ sheet: false, ctx: null }); }}><div className="sheet-nav"><QL.Nav app={app} sheet /></div></div> : null}
           <QL.CommandBox app={app} />
-          {s.pop === "new" || s.pop === "new-chat" ? <QL.NewTaskPop app={app} page/> : null}
+          {s.pop === "new" || s.pop === "new-chat" || s.pop === "new-review" ? <QL.NewTaskPop app={app} page/> : null}
           <QL.Dialogs app={app} />
           <QL.AgentDialog app={app} />          <QL.LibDialogs app={app} />
           <QL.Onboarding app={app} />

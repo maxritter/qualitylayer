@@ -19,6 +19,7 @@ import {
   statsWords,
   watchWords,
 } from "../../../core/ship/pr-words.ts"
+import type { Api } from "../../api.ts"
 import { WhoMark } from "../../kit/WhoMark.tsx"
 
 /** The checks that need a look first: failed, then running, then the ones that passed. */
@@ -137,6 +138,74 @@ function ThreadRow({ thread, settled }: { thread: PrThreadRow; settled: boolean 
   )
 }
 
+/** The App's way to hand a held thread to the agent; absent where the card only shows. */
+export type HandThread = (thread: string) => Promise<void>
+
+/**
+ * A thread from someone who cannot write to the repository is held: the agent is not woken about it and
+ * does not read it until the person hands it over. The person reads it here and decides.
+ */
+function HeldThreadRow({ thread, hand }: { thread: PrThreadRow; hand: HandThread | undefined }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const handOver = async () => {
+    if (hand === undefined) return
+    setBusy(true)
+    setError(null)
+    try {
+      await hand(thread.id)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "That did not go through. Try again.")
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <li className="pr-row" data-kind="thread" data-held="held">
+      <WhoMark who="quiet" />
+      <span className="pr-what">
+        <b>{thread.by}</b> on{" "}
+        <code>
+          {tail(thread.path)}
+          {thread.line !== null ? `:${thread.line}` : ""}
+        </code>
+        <span className="pr-words"> · {thread.text}</span>
+        <span className="pr-held">
+          {thread.heldBy ?? thread.by} cannot write to this repository, so your agent has not read
+          this.
+          {thread.url !== "" ? (
+            <>
+              {" "}
+              <a href={thread.url} target="_blank" rel="noreferrer">
+                Open the line
+              </a>
+            </>
+          ) : null}
+        </span>
+        {error !== null ? (
+          <span className="pr-held" role="alert">
+            {error}
+          </span>
+        ) : null}
+      </span>
+      {/* Handed over, the thread waits in Your turn like any other and the agent is woken about it. */}
+      {hand !== undefined ? (
+        <button
+          type="button"
+          className="q-btn xs pr-hand"
+          disabled={busy}
+          onClick={handOver}
+          data-testid="hand-to-agent"
+        >
+          Hand to agent
+        </button>
+      ) : (
+        <span className="pr-side" />
+      )}
+    </li>
+  )
+}
+
 /** What the card's last line says, by the pull request's state; a merged pull request needs none. */
 function footer(life: PullRequestLife): string | null {
   if (!life.followed) return "The pull request is not followed here: gh is not installed."
@@ -199,7 +268,15 @@ function ChecksList({ checks, yourTurn }: { checks: readonly PrCheck[]; yourTurn
   )
 }
 
-function ReviewsSection({ life, yourTurn }: { life: PullRequestLife; yourTurn: boolean }) {
+function ReviewsSection({
+  life,
+  yourTurn,
+  hand,
+}: {
+  life: PullRequestLife
+  yourTurn: boolean
+  hand: HandThread | undefined
+}) {
   if (life.state !== "open") return null
   const reviews = life.threads.filter(
     (thread) => !(yourTurn && life.waiting.threadIds.includes(thread.id)),
@@ -219,13 +296,17 @@ function ReviewsSection({ life, yourTurn }: { life: PullRequestLife; yourTurn: b
             <span className="pr-side" />
           </li>
         ))}
-        {reviews.map((thread) => (
-          <ThreadRow
-            key={thread.id}
-            thread={thread}
-            settled={!life.waiting.left && !life.waiting.threadIds.includes(thread.id)}
-          />
-        ))}
+        {reviews.map((thread) =>
+          thread.outside === true ? (
+            <HeldThreadRow key={thread.id} thread={thread} hand={hand} />
+          ) : (
+            <ThreadRow
+              key={thread.id}
+              thread={thread}
+              settled={!life.waiting.left && !life.waiting.threadIds.includes(thread.id)}
+            />
+          ),
+        )}
         {unnamedChanges ? (
           <li className="pr-row" data-kind="changes">
             <WhoMark who="stop" />
@@ -238,7 +319,25 @@ function ReviewsSection({ life, yourTurn }: { life: PullRequestLife; yourTurn: b
   )
 }
 
-export function PullRequestCard({ life }: { life: PullRequestLife }) {
+export function PullRequestCard({
+  life,
+  taskId,
+  api,
+  reload,
+}: {
+  life: PullRequestLife
+  /** With the task and the App's api, a held thread offers Hand to agent. */
+  taskId?: string
+  api?: Pick<Api, "handPullRequestThread">
+  reload?: () => void
+}) {
+  const hand: HandThread | undefined =
+    taskId !== undefined && api !== undefined
+      ? async (thread) => {
+          await api.handPullRequestThread(taskId, thread)
+          reload?.()
+        }
+      : undefined
   const open = life.state === "open"
   // What waits on the person stands in the Your turn card above: its threads are not listed twice.
   const yourTurn = open && isWaiting(life.waiting)
@@ -274,7 +373,7 @@ export function PullRequestCard({ life }: { life: PullRequestLife }) {
             <ChecksList checks={life.checks} yourTurn={yourTurn} />
           )}
         </div>
-        <ReviewsSection life={life} yourTurn={yourTurn} />
+        <ReviewsSection life={life} yourTurn={yourTurn} hand={hand} />
       </div>
       {foot !== null ? <p className="pr-foot">{foot}</p> : null}
     </section>

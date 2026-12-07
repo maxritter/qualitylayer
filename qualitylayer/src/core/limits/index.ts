@@ -7,6 +7,7 @@ import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { agentBinary, configuredBinary } from "../agents/binary.ts"
 import { AGENT_NAMES, NATIVE_AGENTS, type NativeAgent } from "../agents/ids.ts"
+import { readConfig } from "../config.ts"
 import { roots } from "../install/agent-settings.ts"
 import { findAgentBinary, PASSED } from "../install/agents-found.ts"
 import { pickEnv } from "../platform.ts"
@@ -202,10 +203,17 @@ export async function agentLimits(
   agent: NativeAgent,
   sources: LimitSources,
   refresh = false,
+  enabled?: boolean,
 ): Promise<AgentLimits> {
   const source = AGENT_CAPABILITIES[agent].limits
   if (source === null)
     return unavailable(agent, `Not reported by ${AGENT_NAMES[agent]}`, "unreported")
+  if (!(enabled ?? (await readConfig(ctx)).agents[agent].enabled))
+    return unavailable(
+      agent,
+      `${AGENT_NAMES[agent]} is turned off in Settings › Agents.`,
+      "unreported",
+    )
   const answer = await READERS[source](ctx, sources, refresh, agent)
   if ("reason" in answer) return unavailable(agent, answer.reason, answer.cause)
   const credits = (answer as { credits?: { balance: string | null } }).credits
@@ -229,5 +237,8 @@ export async function readLimits(
   sources: LimitSources = limitSources(),
   refresh = false,
 ): Promise<AgentLimits[]> {
-  return Promise.all(NATIVE_AGENTS.map((agent) => agentLimits(ctx, agent, sources, refresh)))
+  const { agents } = await readConfig(ctx)
+  return Promise.all(
+    NATIVE_AGENTS.map((agent) => agentLimits(ctx, agent, sources, refresh, agents[agent].enabled)),
+  )
 }

@@ -157,6 +157,11 @@
 .hf-step-h b {
   font-weight: 500;
 }
+.hf-step-h > .hf-step-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
 .hf-work {
   font-size: 12.5px;
   line-height: 1.45;

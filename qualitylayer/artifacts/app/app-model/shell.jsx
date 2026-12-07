@@ -37,13 +37,15 @@
   }
   // The step a row names is one of the three (QL.STEP3 folds the model's finer stages); other ends keep their word.
   const step3 = (word) => QL.STEP3_LABEL[QL.STEP3[String(word || "").toLowerCase()]];
-  const navStage = (t) => t.earlier ? "Earlier workflow" : t.group === "archived" ? "Archived" : t.group === "shipped" ? (t.approved ? "Approved" : "Shipped") : t.id === "billing" && window.QL_CHAT_PREVIEW ? "Chat" : step3(t.step) || step3(t.end) || t.end || t.work || "Stage unavailable";
+  const navStage = (t) => t.earlier ? "Earlier workflow" : t.group === "archived" ? "Archived" : t.group === "shipped" ? (t.approved ? "Approved" : "Shipped") : t.id === "billing" && window.QL_CHAT_PREVIEW ? "Chat" : t.review ? "Review" : step3(t.step) || step3(t.end) || t.end || t.work || "Stage unavailable";
   /** The third line's step: the current step's mark from the header's three icons, in the tone of whose move it is (the App's RowMeta).
       A chat, an archived or handed-back task keeps its word; an earlier-workflow task says so. */
   const VM_MARK = { you: "you", running: "work", shipped: "done" };
   const NAV_TONE = { you: "you", work: "work", quiet: "quiet", stop: "stop", err: "stop", done: "done" };
   const navStrip = (t, stage) => {
     if (t.earlier) return <span className="nav-stage">Earlier workflow</span>;
+    // A review has one step and no ring: the review's icon and its word (the App's RowMeta tm-stage).
+    if (t.review) return <span className="nav-stage" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Icon name={QL.ICON["task.review"]} size={13} />Review</span>;
     const raw = t.group === "archived" || stage === "Chat" ? null : String(t.step || t.end || stage).toLowerCase();
     const shipped = t.group === "shipped";
     const step = raw && QL.STEP3[raw];
@@ -697,7 +699,7 @@
      The initial request, attachments and chosen project travel with every kind.
      The settings come from Settings › Workflow › Planning; one line shows them, "Change" opens them. ── */
   function NewTaskPop({ app, page = false }) {
-    return page && app.s.pop === "new" ? <QL.TaskLaunchCard app={app}/> : page && app.s.pop === "new-chat" ? <QL.TaskLaunchCard app={app} chat /> : null;
+    return page && app.s.pop === "new" ? <QL.TaskLaunchCard app={app}/> : page && app.s.pop === "new-chat" ? <QL.TaskLaunchCard app={app} chat /> : page && app.s.pop === "new-review" ? <QL.TaskLaunchCard app={app} review /> : null;
   }
 
   /* The sidebar's one +. Its menu names both kinds in words, so no icon has to be told apart: Chat (a conversation,
@@ -713,11 +715,12 @@
     );
     return (
       <span style={{ position: "relative" }}>
-        <button type="button" className={"btn sm" + (open || s.pop === "new" || s.pop === "new-chat" ? " on" : "")} aria-label="New" aria-haspopup="menu" aria-expanded={open} data-tip="New" data-tip-side="left" data-pop-anchor style={{ width: 28, height: 28, padding: 0, justifyContent: "center" }} onClick={() => app.set({ pop: open ? null : "new-menu" })}><Icon name="plus" size={13} /></button>
+        <button type="button" className={"btn sm" + (open || s.pop === "new" || s.pop === "new-chat" || s.pop === "new-review" ? " on" : "")} aria-label="New" aria-haspopup="menu" aria-expanded={open} data-tip="New" data-tip-side="left" data-pop-anchor style={{ width: 28, height: 28, padding: 0, justifyContent: "center" }} onClick={() => app.set({ pop: open ? null : "new-menu" })}><Icon name="plus" size={13} /></button>
         <Popover open={open} onClose={close} label="New" className="ses-new-menu" style={{ width: 208 }}>
           <div className="menu" role="menu">
             {row("task", "list-checks", "Task", "Feature or bug fix", () => app.set({ newProject: null, pop: "new" }))}
             {row("chat", QL.ICON["kind.chat"], "Chat", "Free-form, no steps", () => app.set({ pop: "new-chat" }))}
+            {row("review", QL.ICON["task.review"], "Review", "A branch or pull request", () => app.set({ pop: "new-review" }))}
           </div>
         </Popover>
       </span>

@@ -8,6 +8,7 @@ import { flowStepOf } from "../flow.ts"
 import { planReviewQuestionMove, readGate } from "../gate/gate.ts"
 import { matchingStartRoute, readStart } from "../handoff/start.ts"
 import { type RepoRef, resolveRepo } from "../paths.ts"
+import { reviewCompass } from "../review/review-only-brief.ts"
 import { isArchived } from "../task/archive.ts"
 import { sessionKey } from "../task/binding.ts"
 import type { VerifyMode } from "../task/stages.ts"
@@ -130,6 +131,14 @@ export async function compass(ctx: Ctx, rawWords = ""): Promise<Result<Compass>>
   const words = stripInvocation(rawWords)
   const task = await resolveTask(ctx, repo.data, words)
   if (task === null) return noTaskCompass(ctx, repo.data, words)
+  const outside = await outsideWorkflow(ctx, task)
+  if (outside !== null) return outside
+  if (task.type === "review") return ok(await reviewCompass(ctx, task))
+  return taskCompass(ctx, task, words)
+}
+
+/** The reply for a task of an earlier layout or an archived one; null when the task can go on. */
+async function outsideWorkflow(ctx: Ctx, task: Task): Promise<Result<Compass> | null> {
   if (!isCurrentLayout(task))
     return ok({
       task: task.slug,
@@ -143,7 +152,7 @@ export async function compass(ctx: Ctx, rawWords = ""): Promise<Result<Compass>>
       code: "bad_args",
       message: `${task.slug} is archived. Restore it with qualitylayer task restore ${task.slug} before continuing.`,
     })
-  return taskCompass(ctx, task, words)
+  return null
 }
 
 /** New words that name no verb ask for a new task: the command that starts it. */

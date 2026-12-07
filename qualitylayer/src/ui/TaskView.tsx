@@ -8,6 +8,7 @@ import { useCallback, useRef, useState } from "react"
 import type { Item } from "../core/items.ts"
 import { artifactFileOfView, planningOver, TaskArtifactsTab } from "./artifact/TaskArtifact.tsx"
 import { ChatPage } from "./chat/ChatPage.tsx"
+import { ArchiveConfirmDialog } from "./chat/ChatPageDialogs.tsx"
 import { viewFile } from "./DocPathChip.tsx"
 import { DocumentWorkspace } from "./docs/DocumentWorkspace.tsx"
 import { useDocumentRecord } from "./docs/mode.ts"
@@ -441,6 +442,14 @@ function TaskViewContent(props: TaskViewProps) {
             task={c.task}
             onArchive={() => void c.archive(true)}
             onDelete={() => void c.remove()}
+          />
+          <ArchiveConfirmDialog
+            open={c.archiveConfirm.open}
+            busy={c.archiveConfirm.busy}
+            problem={c.archiveConfirm.problem}
+            keepLabel="Keep working"
+            onClose={c.archiveConfirm.close}
+            onAccept={c.archiveConfirm.accept}
           />
           <TaskWorkspace now={<YourTurn {...surfaceProps} />}>
             <DocumentWorkspace {...surfaceProps}>

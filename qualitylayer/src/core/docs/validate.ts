@@ -163,8 +163,14 @@ async function validateSnapshot(
 ): Promise<Result<ValidationReport>> {
   const name = resolveDocName(ctx, taskDir, docName)
   const task = await taskFacts(ctx, taskDir)
-  if (task.type === "chat")
-    return err({ code: "bad_args", message: "this is a Chat; Convert to task first" })
+  if (task.type === "chat" || task.type === "review")
+    return err({
+      code: "bad_args",
+      message:
+        task.type === "chat"
+          ? "this is a Chat; Convert to task first"
+          : "a review has no step documents to validate",
+    })
   const schema = schemaForDoc(name, task)
   if (schema === undefined)
     return err({ code: "bad_args", message: `no schema for document "${name}"` })

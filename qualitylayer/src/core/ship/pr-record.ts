@@ -7,6 +7,15 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type { Task } from "../task/store.ts"
+import {
+  accessOf,
+  isRecord,
+  remarkRows,
+  reviewerRows,
+  rowsOf,
+  statsOf,
+  threadRows,
+} from "./pr-record-rows.ts"
 
 export type PrCheckResult = "running" | "passed" | "failed"
 
@@ -50,7 +59,26 @@ export type PrThreadRow = {
   via: "github"
   url: string
   latest: PrLatest | null
+  /**
+   * A comment in it is by someone who cannot write to the repository (and is no installed app): the
+   * thread is held. It does not wait on the person, does not wake the agent, and no agent-facing reply
+   * carries its words until the person hands it over (`pr-hand.ts`); then it is an ordinary thread and
+   * this is absent, until another such comment comes.
+   */
+  outside?: true
+  /** With `outside`: the ids of the comments by people without write access, which a hand-over covers. */
+  heldComments?: string[]
+  /** With `outside`: who wrote the last of them, as the card names them. */
+  heldBy?: string
+  /** When the person handed this thread over: it was held. Read from `pull-request-handed.json`, never kept in the record. */
+  handed?: number
 }
+
+/** A hand-over: when, and which outside comments the thread held then. */
+export type PrHanded = { at: number; comments: string[] }
+
+/** Whether each commenter of the pull request can write to the repository, asked once per person. */
+export type PrAccess = Record<string, "write" | "none">
 
 export type PrReviewerState = "asked" | "approved" | "changes" | "commented" | "dismissed"
 
@@ -83,6 +111,8 @@ export type PullRequestRecord = {
   reviewers: PrReviewer[]
   /** Null for a record read before GitHub's counts were kept. */
   stats: PrStats | null
+  /** Who can write to the repository, for the threads' authors asked so far; absent until one was asked. */
+  access?: PrAccess
   /** When `gh` was last asked; 0 for a record that holds only the address. */
   readAt: number
 }
@@ -146,51 +176,9 @@ export const recordPath = (task: Pick<Task, "runtimeDir">) =>
 
 const PULL_NUMBER = /\/pull\/(\d+)\/?$/
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
-
-const REVIEWER_STATES = ["asked", "approved", "changes", "commented", "dismissed"]
-
-function latestOf(value: unknown): PrLatest | null {
-  if (!isRecord(value) || typeof value.id !== "string") return null
-  return {
-    id: value.id,
-    by: String(value.by ?? "someone"),
-    at: typeof value.at === "number" ? value.at : 0,
-    mine: value.mine === true,
-    ...(value.bot === true ? { bot: true as const } : {}),
-  }
-}
-
-function remarkRows(value: unknown): PrRemarkRow[] {
-  return rowsOf(
-    value,
-    (row): row is PrRemarkRow => isRecord(row) && typeof row.id === "string",
-  ).map((r) => ({
-    id: r.id,
-    by: String(r.by ?? "someone"),
-    at: typeof r.at === "number" ? r.at : 0,
-    ...(r.bot === true ? { bot: true as const } : {}),
-  }))
-}
-
 /** The remarks field, kept only when the record has some. */
 const remarksField = (rows: PrRemarkRow[] | undefined): { remarks?: PrRemarkRow[] } =>
   rows === undefined || rows.length === 0 ? {} : { remarks: rows }
-
-function statsOf(value: unknown): PrStats | null {
-  if (!isRecord(value)) return null
-  const n = (key: string) => (typeof value[key] === "number" ? (value[key] as number) : null)
-  const [commits, files, additions, deletions] = [
-    n("commits"),
-    n("files"),
-    n("additions"),
-    n("deletions"),
-  ]
-  return commits === null || files === null || additions === null || deletions === null
-    ? null
-    : { commits, files, additions, deletions }
-}
 
 /** What the wake-up tells apart besides the head commit: the review that asked for changes, a conflict. Kept only when there is one. */
 function wakeFields(from: { changesReview?: unknown; conflicting?: unknown }): {
@@ -203,10 +191,6 @@ function wakeFields(from: { changesReview?: unknown; conflicting?: unknown }): {
     ...(from.conflicting === true ? { conflicting: true as const } : {}),
   }
 }
-
-/** The rows of a list in the record that have what a reader needs; the rest are dropped. */
-const rowsOf = <T>(value: unknown, keep: (row: unknown) => row is T): T[] =>
-  Array.isArray(value) ? (value as unknown[]).filter(keep) : []
 
 function checkRows(value: unknown): PrCheck[] {
   return rowsOf(
@@ -223,30 +207,48 @@ function checkRows(value: unknown): PrCheck[] {
   }))
 }
 
-function threadRows(value: unknown): PrThreadRow[] {
-  return rowsOf(
-    value,
-    (row): row is PrThreadRow => isRecord(row) && typeof row.id === "string",
-  ).map((t) => ({
-    id: t.id,
-    path: String(t.path ?? ""),
-    line: typeof t.line === "number" ? t.line : null,
-    by: String(t.by ?? "someone"),
-    text: String(t.text ?? ""),
-    via: "github" as const,
-    url: typeof t.url === "string" ? t.url : "",
-    latest: latestOf(t.latest),
-  }))
+/**
+ * A held row the person handed over is ordinary when the hand-over covers every outside comment it
+ * holds; a later outside comment holds it again.
+ */
+function withHandOver(row: PrThreadRow, handed: Map<string, PrHanded>): PrThreadRow {
+  const over = handed.get(row.id)
+  if (row.outside !== true || over === undefined) return row
+  if (!(row.heldComments ?? []).every((id) => over.comments.includes(id))) return row
+  const { outside: _held, heldComments: _ids, heldBy: _by, ...ordinary } = row
+  return { ...ordinary, handed: over.at }
 }
 
-function reviewerRows(value: unknown): PrReviewer[] {
-  return rowsOf(
-    value,
-    (row): row is PrReviewer =>
-      isRecord(row) &&
-      typeof row.name === "string" &&
-      (REVIEWER_STATES as unknown[]).includes(row.state),
-  ).map((r) => ({ name: r.name, state: r.state }))
+/** The access field, kept only when someone was asked. */
+const accessField = (access: PrAccess | undefined): { access?: PrAccess } =>
+  access === undefined || Object.keys(access).length === 0 ? {} : { access }
+
+export const handedPath = (task: Pick<Task, "runtimeDir">) =>
+  join(task.runtimeDir, "pull-request-handed.json")
+
+/**
+ * The held threads the person handed to the agent, by GitHub's id, with when and the outside comments
+ * the hand-over covers: only the person writes this file (`pr-hand.ts`), so a read of the pull request
+ * never loses a hand-over it did not see.
+ */
+export async function readHanded(
+  ctx: Ctx,
+  task: Pick<Task, "runtimeDir">,
+  url: string,
+): Promise<Map<string, PrHanded>> {
+  const handed = new Map<string, PrHanded>()
+  try {
+    const kept = JSON.parse(await ctx.fs.readFile(handedPath(task))) as unknown
+    if (!isRecord(kept) || kept.url !== url || !isRecord(kept.threads)) return handed
+    for (const [id, over] of Object.entries(kept.threads)) {
+      if (!isRecord(over) || typeof over.at !== "number" || !Array.isArray(over.comments)) continue
+      const comments = over.comments.filter((c): c is string => typeof c === "string")
+      handed.set(id, { at: over.at, comments })
+    }
+  } catch {
+    // no hand-over yet
+  }
+  return handed
 }
 
 /** The last known state; a file that holds only the address reads as an open pull request not yet read. */
@@ -266,6 +268,9 @@ export async function readPullRequestRecord(
     typeof parsed.number === "number"
       ? parsed.number
       : Number(PULL_NUMBER.exec(parsed.url)?.[1] ?? Number.NaN)
+  const handed = await readHanded(ctx, task, parsed.url)
+  // A thread the person handed over is an ordinary thread, until another outside comment comes.
+  const threads = threadRows(parsed.threads).map((row) => withHandOver(row, handed))
   return {
     url: parsed.url,
     number: Number.isFinite(number) ? number : null,
@@ -277,12 +282,13 @@ export async function readPullRequestRecord(
     base: text("base"),
     branch: text("branch"),
     checks: checkRows(parsed.checks),
-    threads: threadRows(parsed.threads),
+    threads,
     ...remarksField(remarkRows(parsed.remarks)),
     changesRequested: parsed.changesRequested === true,
     ...wakeFields(parsed),
     reviewers: reviewerRows(parsed.reviewers),
     stats: statsOf(parsed.stats),
+    ...accessField(accessOf(parsed.access)),
     readAt: typeof parsed.readAt === "number" ? parsed.readAt : 0,
   }
 }
@@ -302,12 +308,14 @@ export async function writePullRequestRecord(
     base: record.base,
     branch: record.branch,
     checks: record.checks,
-    threads: record.threads,
+    // The hand-over lives in its own file: the record keeps only who wrote the thread.
+    threads: record.threads.map(({ handed: _handed, ...row }) => row),
     ...remarksField(record.remarks),
     changesRequested: record.changesRequested,
     ...wakeFields(record),
     reviewers: record.reviewers,
     stats: record.stats,
+    ...accessField(record.access),
     readAt: record.readAt,
   }
   await ctx.fs.atomicWrite(recordPath(task), `${JSON.stringify(ordered, null, 2)}\n`)

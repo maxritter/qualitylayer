@@ -34,6 +34,8 @@ export function growPullRequest(task: TaskDetail): void {
     ...(check.result === "failed" && k % 3 !== 0 ? { summary: undefined } : {}),
   }))
   const failing = checks.filter((check) => check.result === "failed").length
+  // A held thread (a comment in it by someone who cannot write to the repository) waits for the person's hand-over, not in Your turn.
+  const asking = threads.filter((t) => t.outside !== true)
   task.pullRequest = {
     ...pr,
     threads,
@@ -43,8 +45,8 @@ export function growPullRequest(task: TaskDetail): void {
       : {
           waiting: {
             ...pr.waiting,
-            threads: threads.length,
-            threadIds: threads.map((t) => t.id),
+            threads: asking.length,
+            threadIds: asking.map((t) => t.id),
             failing,
           },
         }),

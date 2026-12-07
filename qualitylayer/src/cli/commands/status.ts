@@ -5,6 +5,7 @@
 import { realpathSync } from "node:fs"
 import { moveStateOf } from "../../core/next/compass.ts"
 import { movesOf } from "../../core/next/moves.ts"
+import { reviewCompass } from "../../core/review/review-only-brief.ts"
 import { readBoard } from "../../core/status/board.ts"
 import { probeCheckout, statusFor } from "../../core/status/report.ts"
 import { loadTask, resolveTask } from "../../core/task/store.ts"
@@ -51,7 +52,12 @@ async function readCheckoutStatus(ctx: Ctx, session: string): Promise<Result<unk
   if (report === null || checkout === null) return ok({ task: null })
   // The same moves `next` lists, from the one table, so the two can never disagree.
   const task = selected ?? (await loadTask(ctx, checkout.repo, report.task.slug))
-  const moves = task === null ? [] : movesOf((await moveStateOf(ctx, task)).state)
+  const moves =
+    task === null
+      ? []
+      : task.type === "review"
+        ? (await reviewCompass(ctx, task)).moves
+        : movesOf((await moveStateOf(ctx, task)).state)
   return ok({ ...report, moves })
 }
 

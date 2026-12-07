@@ -1909,6 +1909,7 @@ qualitylayer/src/workflow/phases/quality-security-recheck.md !filter !diff
 qualitylayer/src/workflow/phases/quality-security.md !filter !diff
 qualitylayer/src/workflow/phases/research-helper.md !filter !diff
 qualitylayer/src/workflow/phases/review-triage.md !filter !diff
+qualitylayer/src/workflow/phases/review.md !filter !diff
 qualitylayer/src/workflow/phases/ship.md !filter !diff
 qualitylayer/src/workflow/phases/show-me.md !filter !diff
 qualitylayer/src/workflow/phases/verify-bugfix.md !filter !diff

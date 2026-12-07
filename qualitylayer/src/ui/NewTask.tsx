@@ -4,26 +4,21 @@
 // session keeps its own settings and conversation; neither way clears it or changes its model.
 
 import { Dialog, DialogContent, DialogDescription } from "@/components/ui/dialog"
-import { permissionDescription } from "../core/run/launch-spec.ts"
 import { InfoHint } from "./kit/InfoHint.tsx"
-import {
-  NewTaskFooter,
-  NewTaskHeader,
-  RequestField,
-  ResumeList,
-  StartFields,
-} from "./NewTaskParts.tsx"
-import { EXISTING, KIND_ICONS, KINDS, STARTS, WHERE } from "./new-task-copy.tsx"
+import { NewTaskLaunchSection } from "./NewTaskLaunch.tsx"
+import { NewTaskFooter, NewTaskHeader, RequestField } from "./NewTaskParts.tsx"
+import { ReviewSource } from "./NewTaskReview.tsx"
+import { EXISTING, KIND_ICONS, KINDS, REVIEW, STARTS, WHERE } from "./new-task-copy.tsx"
 import { TicketCard } from "./new-task-link.tsx"
 import { type NewTaskProps, useNewTaskModel } from "./new-task-model.ts"
-import { ExtraPlanners } from "./run/ExtraPlanners.tsx"
 import { LaunchAttachments } from "./run/LaunchAttachments.tsx"
-import { TerminalHandoff } from "./run/LaunchPrompt.tsx"
 import { Segmented } from "./Segmented.tsx"
 import "./start-model.css"
 import "./project-picker.css"
 
-function NewTaskKindControls({ m }: { m: ReturnType<typeof useNewTaskModel> }) {
+type NewTaskModel = ReturnType<typeof useNewTaskModel>
+
+function NewTaskKindControls({ m }: { m: NewTaskModel }) {
   return (
     <div className="q-nt-kind">
       <Segmented
@@ -58,93 +53,7 @@ function NewTaskKindControls({ m }: { m: ReturnType<typeof useNewTaskModel> }) {
   )
 }
 
-function NewTaskLaunchSection({
-  props,
-  m,
-}: {
-  props: NewTaskProps
-  m: ReturnType<typeof useNewTaskModel>
-}) {
-  const defaults = props.config.planning.defaults
-  return (
-    <>
-      {m.inApp ? (
-        <StartFields
-          permissions={permissionDescription(m.agent, m.permission.perm, m.permission.permMode)}
-          projects={props.projects}
-          target={m.target}
-          onTarget={m.chooseTarget}
-          folderApi={props.folderApi}
-          canConfigure={m.canConfigure}
-          onChoosing={m.setChoosingFolder}
-          chat={m.kind === "chat"}
-          disabled={m.starting}
-          onLeave={props.onClose}
-          branch={{
-            state: m.branchState,
-            resolved: m.resolved,
-            current: m.shownBranch,
-            onChange: (patch) => {
-              m.setBranchState((current) => ({ ...current, ...patch }))
-              m.setProblem(null)
-            },
-          }}
-          agent={{
-            value: {
-              agent: m.agent,
-              model: m.values.model,
-              effort: m.values.effort,
-              runWhere: "app",
-            },
-            installed: props.installed,
-            supported: m.supported,
-            defaultModel: m.own ? defaults[m.own].model : undefined,
-            onChange: m.changeAgent,
-          }}
-          {...(m.plannable ? { planners: { value: m.planners, onChange: m.setPlanners } } : {})}
-        />
-      ) : m.plannable ? (
-        <ExtraPlanners
-          main="other"
-          installed={props.installed}
-          value={m.planners}
-          onChange={m.setPlanners}
-          disabled={m.copying}
-        />
-      ) : null}
-      {m.chatCard && m.inApp && m.target !== null && m.target.available !== false ? (
-        <ResumeList
-          label={m.target.project.name}
-          path={m.target.path}
-          list={m.sessions}
-          busy={m.resuming}
-          disabled={!m.canStart || m.starting}
-          onResume={(session) => void m.resume(session)}
-        />
-      ) : null}
-      {m.inApp ? null : (
-        <TerminalHandoff
-          prompt={m.done && m.copied ? m.copied.text : m.previewText}
-          files={m.files.length}
-          empty={m.empty}
-          testId="new-task-command"
-          copyTestId="new-task-copy"
-          disabled={m.copyBlocked}
-          onCopy={() => void m.copy()}
-          copied={m.done}
-          copying={m.copying}
-          folder={m.target && m.target.available !== false ? m.target.path : null}
-          folderLabel="project folder"
-          onCopyFolder={async (path) =>
-            (await props.onCopy(path, "Copied the project folder")) !== false
-          }
-        />
-      )}
-    </>
-  )
-}
-
-function NewTaskWhereSection({ m }: { m: ReturnType<typeof useNewTaskModel> }) {
+function NewTaskWhereSection({ m }: { m: NewTaskModel }) {
   return (
     <section className="q-nt-sec" aria-labelledby={m.whereId}>
       <div className="q-nt-where">
@@ -171,11 +80,46 @@ function NewTaskWhereSection({ m }: { m: ReturnType<typeof useNewTaskModel> }) {
   )
 }
 
+// The dialog's title, screen-reader description and Start label for a review, a chat or a task.
+const DIALOG_WORDS = {
+  review: {
+    title: REVIEW.title,
+    description:
+      "Name the pull request or branch to review, choose the project and agent, and start the review.",
+  },
+  chat: {
+    title: "New chat",
+    description:
+      "Describe what you want to work on, choose the project and agent, and start a chat.",
+  },
+  task: {
+    title: "New task",
+    description:
+      "Describe what you want to work on, choose the project and agent, and start a task.",
+  },
+}
+
+function dialogWords(m: NewTaskModel) {
+  if (m.kind === "review") return { ...DIALOG_WORDS.review, start: REVIEW.start }
+  const words = m.chatCard ? DIALOG_WORDS.chat : DIALOG_WORDS.task
+  if (m.kind === "chat") return { ...words, start: "Start chat" }
+  return { ...words, start: m.existing ? "Start from this plan" : "Start planning" }
+}
+
+/** Under the request: a review's pull request or branch, or a task's ticket link. */
+function RequestSource({ m }: { m: NewTaskModel }) {
+  if (m.kind === "review") {
+    const needsProject = m.inApp && (m.target === null || m.target.available === false)
+    return <ReviewSource text={m.prompt} branch={m.shownBranch} needsProject={needsProject} />
+  }
+  if (m.kind === "chat" || m.existing) return null
+  return <TicketCard ticket={m.ticket} />
+}
+
 export function NewTask(props: NewTaskProps) {
   const m = useNewTaskModel(props)
   const words = KINDS[m.kind]
-  const startLabel =
-    m.kind === "chat" ? "Start chat" : m.existing ? "Start from this plan" : "Start planning"
+  const dialog = dialogWords(m)
   return (
     // Esc, a press on the dimmed page and the close button all close it; a menu open inside closes first.
     <Dialog open onOpenChange={(open) => !open && props.onClose()}>
@@ -186,12 +130,8 @@ export function NewTask(props: NewTaskProps) {
         data-agent={m.agent}
         finalFocus={() => !m.startedChat.current}
       >
-        <NewTaskHeader title={m.chatCard ? "New chat" : "New task"} />
-        <DialogDescription className="sr-only">
-          {m.chatCard
-            ? "Describe what you want to work on, choose the project and agent, and start a chat."
-            : "Describe what you want to work on, choose the project and agent, and start a task."}
-        </DialogDescription>
+        <NewTaskHeader title={dialog.title} />
+        <DialogDescription className="sr-only">{dialog.description}</DialogDescription>
         <div className="q-nt-body">
           {m.chatCard ? null : <NewTaskKindControls m={m} />}
           <RequestField
@@ -206,7 +146,7 @@ export function NewTask(props: NewTaskProps) {
               if (m.inApp) void m.start()
             }}
           />
-          {m.kind === "chat" || m.existing ? null : <TicketCard ticket={m.ticket} />}
+          <RequestSource m={m} />
           <LaunchAttachments
             scope="New task"
             files={m.files}
@@ -225,7 +165,7 @@ export function NewTask(props: NewTaskProps) {
           ) : null}
         </div>
         <NewTaskFooter
-          startLabel={startLabel}
+          startLabel={dialog.start}
           credits={m.credits}
           reason={m.reason}
           inApp={m.inApp}

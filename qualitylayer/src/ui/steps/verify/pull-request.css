@@ -139,7 +139,32 @@
     font-size: 12.5px;
     line-height: 1.5;
   }
+  /* A held thread: someone in it cannot write to the repository, so it waits for the person's hand-over. */
+  .pr-card .pr-held {
+    display: block;
+    margin-top: 2px;
+    color: var(--ql-text-dim);
+    font-size: 12.5px;
+  }
+  /* The way to the line the thread is about, as the Your turn card offers it. */
+  .pr-card .pr-held a {
+    color: var(--ql-accent);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .pr-card .pr-row[data-held="held"] .pr-what > b,
+  .pr-card .pr-row[data-held="held"] .pr-words {
+    color: var(--ql-text-muted);
+  }
+  .pr-card .pr-hand {
+    align-self: start;
+  }
   @container pr (max-width: 520px) {
+    .pr-card .pr-hand {
+      grid-column: 2;
+      justify-self: start;
+      margin-top: 4px;
+    }
     .pr-b {
       grid-template-columns: minmax(0, 1fr);
       gap: 4px;

@@ -2,7 +2,7 @@
 // whose move it is. App Model: Home (attention.jsx, Queue / Row / StepStrip). The title is the row's
 // button and its hit area covers the row; a control inside a row (Remind) stays reachable above it.
 
-import { ChevronRightIcon, MessageSquareIcon, UserRoundIcon } from "lucide-react"
+import { ChevronRightIcon, MessageSquareIcon, ScanEyeIcon, UserRoundIcon } from "lucide-react"
 import { Fragment, type ReactNode, useId } from "react"
 import type { HomeRow, RowStep, RowTone } from "../home-rows.ts"
 import { Avatar } from "../kit/Avatar.tsx"
@@ -35,11 +35,12 @@ const MARK: Record<RowTone, Who> = {
 
 /** Where the task is: one ring that fills a quarter per step, in its step's colour, and the step's name. */
 export function StepStrip({ step, tone }: { step: RowStep; tone: RowTone }) {
-  if (step === "artifact" || step === "chat")
+  if (step === "artifact" || step === "chat" || step === "review")
     return (
       <span className="hf-step">
         <span className="hf-step-h">
-          <b>{step === "chat" ? "Chat" : "Artifact"}</b>
+          {step === "review" ? <ScanEyeIcon className="hf-step-icon" aria-hidden="true" /> : null}
+          <b>{{ chat: "Chat", review: "Review", artifact: "Artifact" }[step]}</b>
         </span>
       </span>
     )

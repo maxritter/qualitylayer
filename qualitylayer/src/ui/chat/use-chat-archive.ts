@@ -4,8 +4,46 @@ import type { Api, TaskDetail } from "../api.ts"
 import type { RunWindow } from "../run-context.tsx"
 import { runTaskId } from "../runs-api.ts"
 
-const hasLiveTaskRun = (runs: readonly RunWindow[], task: string) =>
+export const hasLiveTaskRun = (runs: readonly RunWindow[], task: string) =>
   runs.some((run) => runTaskId(run) === task && !["stopped", "failed"].includes(run.status))
+
+/** Shared confirmation state for archiving a workflow task whose managed session is still running. */
+export function useArchiveConfirm(onConfirm: (taskId: string) => Promise<void>) {
+  const [target, setTarget] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string>()
+  const flight = useRef(false)
+  return {
+    open: target !== null,
+    busy,
+    problem,
+    request: (taskId: string) => {
+      setProblem(undefined)
+      setTarget(taskId)
+    },
+    accept: async () => {
+      if (target === null || flight.current) return
+      flight.current = true
+      setBusy(true)
+      setProblem(undefined)
+      try {
+        await onConfirm(target)
+        setTarget(null)
+      } catch (error) {
+        setProblem(error instanceof Error ? error.message : "Could not archive. Try again.")
+      } finally {
+        flight.current = false
+        setBusy(false)
+      }
+    },
+    close: (open: boolean) => {
+      if (!open && !flight.current) {
+        setTarget(null)
+        setProblem(undefined)
+      }
+    },
+  }
+}
 
 async function stopForArchive(live: boolean, controls: TaskAgentControls | undefined) {
   if (!live) return

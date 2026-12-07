@@ -5,6 +5,7 @@
 // end in the same record().
 
 import { chatWorkflowRefusal } from "../../core/chat/task.ts"
+import { isOneStepType } from "../../core/task/kinds.ts"
 import { type Ctx, err, type Result } from "../../ctx.ts"
 import { decideGateCmd } from "./gate-decide.ts"
 import { openGateCmd } from "./gate-open.ts"
@@ -13,7 +14,7 @@ import { requireTask } from "./shared.ts"
 export async function gateCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const [sub, ...rest] = args
   const task = await requireTask(ctx)
-  if (task.ok && task.data.type === "chat") return chatWorkflowRefusal()
+  if (task.ok && isOneStepType(task.data.type)) return chatWorkflowRefusal(task.data.type)
   if (sub === "open") return openGateCmd(ctx, task, rest)
   if (sub === "decide") return task.ok ? decideGateCmd(ctx, task.data, rest) : task
   return err({

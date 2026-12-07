@@ -79,6 +79,14 @@ async function changedDependencies(ctx: Ctx, task: Task, base: string): Promise<
   )
 }
 
+/** A base run that ran and could not execute cleanly (e.g. broken base environment or missing script). */
+const baseNotRunnable = (run: CheckRecord | undefined): run is CheckRecord =>
+  Boolean(
+    run?.ran &&
+      run.timedOut !== true &&
+      (run.notRun !== undefined || (run.exit !== null && run.exit >= 126)),
+  )
+
 /** A red result and the base run of its command, both ended the ordinary way: how they compare. */
 async function againstBase(
   ctx: Ctx,
@@ -92,6 +100,24 @@ async function againstBase(
   return same.state === "fresh"
     ? { state: "new_failures", names: same.fresh, known: same.known }
     : { state: "unmatched" }
+}
+
+async function standingForCheck(
+  ctx: Ctx,
+  result: CheckRecord,
+  ran: CheckRecord | undefined,
+  unfair: boolean,
+  kept: ReadonlySet<string>,
+): Promise<RedStanding | undefined> {
+  let found: RedStanding | undefined
+  if (ordinaryRed(result) && ordinaryRed(ran)) {
+    found = await againstBase(ctx, result, ran, unfair)
+  } else if (ordinaryRed(result) && baseNotRunnable(ran)) {
+    found = { state: "unmatched" }
+  }
+  if (found?.state === "on_base") return found
+  if (kept.has(result.command)) return { state: "kept" }
+  return found
 }
 
 /**
@@ -125,14 +151,14 @@ export async function excusedChecks(
     // A run that stands as recorded is excused like one on this revision: the person's Keep and
     // the base run cover it too.
     if (!asRecorded && result.revision !== revision) continue
-    const ran = baseOf.get(result.command)
-    const found =
-      ordinaryRed(result) && ordinaryRed(ran)
-        ? await againstBase(ctx, result, ran, unfair.length > 0)
-        : undefined
-    if (found?.state === "on_base") standing.set(result, found)
-    else if (kept.has(result.command)) standing.set(result, { state: "kept" })
-    else if (found !== undefined) standing.set(result, found)
+    const found = await standingForCheck(
+      ctx,
+      result,
+      baseOf.get(result.command),
+      unfair.length > 0,
+      kept,
+    )
+    if (found !== undefined) standing.set(result, found)
   }
   return { standing, unfair }
 }

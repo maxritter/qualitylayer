@@ -105,7 +105,8 @@ export async function readerPackage(
   task: Task,
   first: string[] = [],
 ): Promise<ReaderPackage> {
-  if (task.type === "chat") return { read: [taskDocPath(task, "plan")], onDemand: [] }
+  if (task.type === "chat" || task.type === "review")
+    return { read: [taskDocPath(task, "plan")], onDemand: [] }
   const existing = async (paths: string[]) => {
     const out: string[] = []
     for (const path of new Set(paths)) if (await ctx.fs.exists(path)) out.push(path)

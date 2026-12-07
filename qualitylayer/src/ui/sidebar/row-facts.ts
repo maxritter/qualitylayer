@@ -52,7 +52,7 @@ export const changeKey = (task: TaskSummary): string =>
     task.session?.state ?? "",
     task.session?.since ?? "",
     // A Chat whose turn ended is yours to read: each turn end is a change.
-    task.type === "chat" && task.live?.signals?.end?.kind === "turn-end"
+    (task.type === "chat" || task.type === "review") && task.live?.signals?.end?.kind === "turn-end"
       ? task.live.signals.end.at
       : "",
     task.closing?.shipped ?? "",

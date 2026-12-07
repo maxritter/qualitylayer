@@ -57,6 +57,7 @@ export {
   getLandingDiff,
   openChosenPullRequest,
   postApproveChange,
+  postHandThread,
   postLeavePullRequest,
   postMarkMerged,
   postPush,

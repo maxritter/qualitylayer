@@ -412,6 +412,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }).then((r) => r.findings),
+  /** A review's drafted comment, posted on the pull request as the person, with their own gh. */
+  postReviewComment: (id: string) =>
+    call<{ url: string }>(`/api/tasks/${enc(id)}/review-post`, { method: "POST" }).then(
+      (r) => r.url,
+    ),
   /** Ask another reviewer: one file, or the whole change when `file` is null. */
   anotherReview: (id: string, file: string | null) =>
     call<{ run: Omit<AnotherRun, "findings" | "pid"> }>(`/api/tasks/${enc(id)}/another-review`, {
@@ -521,6 +526,12 @@ export const api = {
     call<{ left: true; pullRequest: PullRequestLife | null }>(
       `/api/tasks/${enc(id)}/pull-request/leave`,
       { method: "POST" },
+    ),
+  /** *Hand to agent*: a held review thread (a comment in it by someone who cannot write to the repository) goes to the agent like any other. */
+  handPullRequestThread: (id: string, thread: string) =>
+    call<{ handed: true; pullRequest: PullRequestLife | null }>(
+      `/api/tasks/${enc(id)}/pull-request/hand`,
+      { method: "POST", body: JSON.stringify({ thread }) },
     ),
   /** *Mark as merged*: the person says an approved task's change landed, for a merge git cannot show. */
   markMerged: (id: string, scope?: string) =>

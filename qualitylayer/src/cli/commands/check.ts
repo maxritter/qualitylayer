@@ -9,6 +9,7 @@ import { runBaseCheck } from "../../core/checks-base.ts"
 import { ciParityWarning } from "../../core/ci-parity.ts"
 import { runStep } from "../../core/next/steps.ts"
 import { selectedReviewCandidate } from "../../core/review-candidate.ts"
+import { isOneStepType } from "../../core/task/kinds.ts"
 import { type Ctx, err, type Result } from "../../ctx.ts"
 import { type CheckArgs, parseCheckArgs } from "./check-args.ts"
 import { requireTask } from "./shared.ts"
@@ -43,7 +44,7 @@ async function runScopedCheck(
 async function resolveCheckTask(ctx: Ctx): Promise<Result<LoadedTask>> {
   const task = await requireTask(ctx)
   if (!task.ok) return task
-  if (task.data.type === "chat") return chatWorkflowRefusal()
+  if (isOneStepType(task.data.type)) return chatWorkflowRefusal(task.data.type)
   const stage = task.data.stage
   // A shipped task's fix is checked again before the person pushes it to the open pull request.
   if (stage !== "implement" && stage !== "verify" && stage !== "shipped") {
@@ -69,7 +70,7 @@ async function stepCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
     return err({ code: "bad_args", message: USAGE })
   const task = await requireTask(ctx)
   if (!task.ok) return task
-  if (task.data.type === "chat") return chatWorkflowRefusal()
+  if (isOneStepType(task.data.type)) return chatWorkflowRefusal(task.data.type)
   if (task.data.stage !== "implement" && task.data.stage !== "verify")
     return err({
       code: "bad_args",

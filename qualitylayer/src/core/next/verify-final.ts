@@ -35,7 +35,11 @@ export async function inFixRound(ctx: Ctx, task: Task): Promise<boolean> {
  * also have run on the final source: after a fix round, and after a commit the pass carries without
  * a reviewer (the reviewer's own tests, a later test-only commit).
  */
-export async function finalCheckGate(ctx: Ctx, task: Task): Promise<Result<NextPayload> | null> {
+export async function finalCheckGate(
+  ctx: Ctx,
+  task: Task,
+  explicitJudge = false,
+): Promise<Result<NextPayload> | null> {
   const ready = await checksReadyForReview(ctx, task)
   const recorded = !ready && (await checksRanSinceAsked(ctx, task))
   if (!ready && !recorded) {
@@ -51,7 +55,7 @@ export async function finalCheckGate(ctx: Ctx, task: Task): Promise<Result<NextP
       }),
     )
   }
-  return redCheckGate(ctx, task, recorded)
+  return redCheckGate(ctx, task, recorded, explicitJudge)
 }
 
 /**
@@ -63,10 +67,13 @@ export async function redCheckGate(
   ctx: Ctx,
   task: Task,
   asRecorded = false,
+  explicitJudge = false,
 ): Promise<Result<NextPayload> | null> {
   const { red, excused } = await projectRedState(ctx, task, undefined, asRecorded)
   const [first] = red
-  return first === undefined ? null : withdraw(ctx, task, first, excused.standing.get(first))
+  return first === undefined
+    ? null
+    : withdraw(ctx, task, first, excused.standing.get(first), explicitJudge)
 }
 
 /** A red result on the final source: the pass no longer stands; the way on is a fix or the exit question. */
@@ -75,6 +82,7 @@ async function withdraw(
   task: Task,
   red: CheckRecord,
   standing: RedStanding | undefined,
+  explicitJudge = false,
 ): Promise<Result<NextPayload>> {
   // Red on the base too, with no test name to match: a fix round cannot tell whether the task broke
   // it, so the person decides whether to keep it red.
@@ -85,6 +93,8 @@ async function withdraw(
   const again = (await readEvents(ctx, task)).findLast(
     (e) => e.event === "verify_withdrawn" && e.iteration === task.iterations,
   )
+  if (explicitJudge && red.timedOut !== true && again !== undefined && again.seen === seen)
+    return ok(await openExit(ctx, task, "red_check", { fixable: true }))
   if (again?.seen !== seen)
     await appendEvent(ctx, task, {
       event: "verify_withdrawn",

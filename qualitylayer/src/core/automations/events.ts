@@ -114,7 +114,10 @@ function stepChanged(record: LogRecord): Mapped | null {
 
 /** One short mapper per record name of the task log; a name that is no entry is looked at as a stage move. */
 const MAPPERS: ReadonlyMap<string, Mapper> = new Map<string, Mapper>([
-  ["task_created", (r) => (r.type === "chat" ? null : { event: "task.created", data: {} })],
+  [
+    "task_created",
+    (r) => (r.type === "chat" || r.type === "review" ? null : { event: "task.created", data: {} }),
+  ],
   ["question_asked", questionAsked],
   ["question_answered", questionAnswered],
   ["gate_opened", gateOpened],

@@ -20,7 +20,7 @@ export type NewTaskChoice = {
   where: DefaultsWhere
   perm?: "own" | "fewer" | "bypass"
   /** The explicit task kind determines the startup words and branch prefix. */
-  type?: "feature" | "bugfix" | "chat"
+  type?: "feature" | "bugfix" | "chat" | "review"
   /** The project's checkout, so a worktree line names its real folder. */
   checkout?: string
   /** The worktree's name; otherwise a slug of the request. */
@@ -55,35 +55,54 @@ function hasInvalidAgentArgs(choice: NewTaskChoice): boolean {
   return checksEffort && choice.effort.includes("\0")
 }
 
+type TaskKind = NonNullable<NewTaskChoice["type"]>
+
+/** The startup word each kind of request is started with. */
+const START_WORDS: Record<Exclude<TaskKind, "review">, string> = {
+  feature: "feature",
+  bugfix: "bug",
+  chat: "chat",
+}
+
+function promptOf(choice: NewTaskChoice, type: TaskKind, request: string): string {
+  const invocation = agentInvocation(choice.agent, choice.answers)
+  // An existing plan is handed over as its file, kept exactly as given: the agent starts the task with
+  // `task start --from-plan` and maps the plan instead of planning it again.
+  if (choice.fromPlan !== undefined)
+    return `${invocation} implement my existing plan in ${JSON.stringify(choice.fromPlan)}. Start the task with: qualitylayer task start --from-plan ${shellQuote(choice.fromPlan)}${type === "bugfix" ? " --type bug" : ""}`
+  if (type === "review")
+    return `${invocation} start review: ${request === "" ? "the current branch" : request}`
+  return `${invocation} start ${START_WORDS[type]}: ${request}`
+}
+
+function workspaceLine(choice: NewTaskChoice, typed: string, type: TaskKind): string {
+  if (choice.where !== "worktree") return ""
+  const name = choice.worktreeName ?? worktreeName(typed)
+  // Without a checkout the folder is described relative to the project the agent starts in.
+  const plan = worktreePlan(choice.checkout ?? "../<project folder>", name, branchPrefix(type))
+  return `\nUse a new worktree at ${plan.folder} with branch ${plan.branch}; preserve existing work.`
+}
+
+function plannersLine(choice: NewTaskChoice, type: TaskKind): string {
+  return choice.planners?.length && type === "feature" && choice.fromPlan === undefined
+    ? `\nStart this task with --planners ${choice.planners.join(",")}.`
+    : ""
+}
+
 /** The command for a prompt and the planning picks. */
 export function newTaskCommand(choice: NewTaskChoice, typed: string): NewTaskCommand {
   // Throws for a permission override the agent does not support.
   resolvePermission(choice.agent, choice.perm)
   if (hasInvalidAgentArgs(choice)) throw new Error("Invalid agent program or arguments")
   const type = choice.type ?? "feature"
-  const request = typed.trim()
-  // An existing plan is handed over as its file, kept exactly as given: the agent starts the task with
-  // `task start --from-plan` and maps the plan instead of planning it again.
-  const prompt =
-    choice.fromPlan !== undefined
-      ? `${agentInvocation(choice.agent, choice.answers)} implement my existing plan in ${JSON.stringify(choice.fromPlan)}. Start the task with: qualitylayer task start --from-plan ${shellQuote(choice.fromPlan)}${type === "bugfix" ? " --type bug" : ""}`
-      : `${agentInvocation(choice.agent, choice.answers)} start ${type === "chat" ? "chat" : type === "bugfix" ? "bug" : "feature"}: ${request}`
+  const prompt = promptOf(choice, type, typed.trim())
   const files = choice.files?.length
     ? `\n\nAttached files:\n${choice.files.map((path) => `- ${path}`).join("\n")}`
     : ""
   const answers =
     choice.answers === "app" ? "\nAnswer in QualityLayer; start this task with --app." : ""
-  let workspace = ""
-  if (choice.where === "worktree") {
-    const name = choice.worktreeName ?? worktreeName(typed)
-    // Without a checkout the folder is described relative to the project the agent starts in.
-    const plan = worktreePlan(choice.checkout ?? "../<project folder>", name, branchPrefix(type))
-    workspace = `\nUse a new worktree at ${plan.folder} with branch ${plan.branch}; preserve existing work.`
-  }
-  const planners =
-    choice.planners?.length && type === "feature" && choice.fromPlan === undefined
-      ? `\nStart this task with --planners ${choice.planners.join(",")}.`
-      : ""
+  const workspace = workspaceLine(choice, typed, type)
+  const planners = plannersLine(choice, type)
   return { first: [], command: `${prompt}${files}${answers}${planners}${workspace}` }
 }
 

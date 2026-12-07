@@ -121,16 +121,16 @@ export type TaskFile = {
   exists: boolean
 }
 
-/** The steps a task of this type has: a feature and a bug have the same three; a Chat has none. */
-export function taskRoles(type: "feature" | "bugfix" | "chat"): DocRole[] {
-  return type === "chat" ? [] : [...STEPS]
+/** The steps a task of this type has: a feature and a bug have the same three; a Chat and a Review none. */
+export function taskRoles(type: "feature" | "bugfix" | "chat" | "review"): DocRole[] {
+  return type === "chat" || type === "review" ? [] : [...STEPS]
 }
 
 /** The files the App shows for a task: every step with its name, display path and whether it exists. */
 export function taskFiles(
   project: string,
   slug: string,
-  type: "feature" | "bugfix" | "chat",
+  type: "feature" | "bugfix" | "chat" | "review",
   exists: (role: DocRole) => boolean,
 ): TaskFile[] {
   return taskRoles(type).map((role) => {

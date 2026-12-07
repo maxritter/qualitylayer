@@ -107,7 +107,7 @@ jobs:
         LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
         RANGE="${LAST_TAG:+$LAST_TAG..}HEAD"
         COMMIT_MSGS=$(git log "$RANGE" --pretty=%B)
-        if echo "$COMMIT_MSGS" | grep -qE "(^|\* )(fix|feat|perf)(\([^)]*\))?!?:"; then
+        if grep -qE "(^|\* )(fix|feat|perf)(\([^)]*\))?!?:" <<< "$COMMIT_MSGS"; then
           echo "Release commit found in $RANGE"
           echo "should_run=true" >> "$GITHUB_OUTPUT"
           exit 0

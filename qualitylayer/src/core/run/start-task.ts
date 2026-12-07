@@ -1,5 +1,6 @@
 import type { Ctx } from "../../ctx.ts"
 import { type RepoRef, resolveRepo } from "../paths.ts"
+import { startReviewTask } from "../review/review-only-start.ts"
 import { adoptExistingPlan, PASTED_PLAN_FILE } from "../task/adoption.ts"
 import { startTask } from "../task/startup.ts"
 import { loadTask, type Task } from "../task/store.ts"
@@ -56,30 +57,40 @@ async function createPlanningTask(
   // any other new task starts at Discuss through the same startup journal.
   const created =
     original !== undefined
-      ? await adoptExistingPlan(
-          startup,
-          repo,
-          original.name === PASTED_PLAN_FILE
-            ? {
-                kind: "pasted",
-                bytes: startup.fs.readBytes
-                  ? await startup.fs.readBytes(original.path)
-                  : new TextEncoder().encode(await startup.fs.readFile(original.path)),
-              }
-            : { kind: "file", path: original.path },
-          {
-            title: run.purpose.title,
-            type: run.purpose.type === "bugfix" ? "bugfix" : "feature",
-            answers: run.settings?.answers,
-          },
-        )
-      : await startTask(startup, repo, run.purpose.request, {
+      ? await adoptExistingPlan(startup, repo, await planSource(startup, original), {
           title: run.purpose.title,
-          type: run.purpose.type,
+          type: run.purpose.type === "bugfix" ? "bugfix" : "feature",
           answers: run.settings?.answers,
         })
+      : await startNewTask(startup, repo, run)
   if (!created.ok) throw new Error(created.error.message)
   return created.data.task
+}
+
+type NewTaskRun = RunRecord & { purpose: Extract<RunRecord["purpose"], { kind: "new-task" }> }
+
+/** The person's own plan as the launch carries it: pasted bytes or a file. */
+async function planSource(startup: Ctx, original: { name: string; path: string }) {
+  if (original.name !== PASTED_PLAN_FILE) return { kind: "file" as const, path: original.path }
+  const bytes = startup.fs.readBytes
+    ? await startup.fs.readBytes(original.path)
+    : new TextEncoder().encode(await startup.fs.readFile(original.path))
+  return { kind: "pasted" as const, bytes }
+}
+
+/** A new task; a review reads what it reviews and records it before its agent starts, as the CLI's start. */
+function startNewTask(startup: Ctx, repo: RepoRef, run: NewTaskRun) {
+  const { purpose, settings } = run
+  if (purpose.type === "review")
+    return startReviewTask(startup, repo, purpose.request, {
+      ...(purpose.title !== undefined ? { title: purpose.title } : {}),
+      ...(settings?.answers !== undefined ? { answers: settings.answers } : {}),
+    })
+  return startTask(startup, repo, purpose.request, {
+    title: purpose.title,
+    type: purpose.type,
+    answers: settings?.answers,
+  })
 }
 
 /** The server reserves through the same retry journal as CLI intake, owned by this run. */

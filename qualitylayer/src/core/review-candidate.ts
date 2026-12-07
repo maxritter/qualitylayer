@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto"
-import { isAbsolute, join } from "node:path"
+import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { folderDoc } from "./docs/names.ts"
 import { readGate } from "./gate/gate.ts"
@@ -9,13 +9,13 @@ import { sliceCommits } from "./git/build-start.ts"
 import { judgeInputs, RecordedHistoryRewritten } from "./git/judge-inputs.ts"
 import {
   choicesFor,
-  commitId,
   physical,
   readReviewWorktree,
   requireCleanReviewWorktree,
   staleCount,
 } from "./git/review-worktrees.ts"
 import { readOptionalRecordBytes, writeRecordText } from "./records/files.ts"
+import { isReviewCandidateInput, validChoiceShape } from "./review-candidate-input.ts"
 import { currentTaskRecordOwner } from "./task/answer-migration.ts"
 import { isArchived } from "./task/archive.ts"
 import { readmeFrontmatter, type Task } from "./task/store.ts"
@@ -50,6 +50,8 @@ export type ReviewCandidateState = {
   version: string
   selected?: ReviewCandidateChoice & { selectedAt: number; state: "pending" | "assigned" | "stale" }
 }
+export { isReviewCandidateInput }
+
 const stamp = (task: Task) => join(task.runtimeDir, "review-candidate.json")
 export const hasReviewCandidate = (ctx: Ctx, task: Task) => ctx.fs.exists(stamp(task))
 export const withReviewCandidateLock = <T>(ctx: Ctx, task: Task, run: () => Promise<T>) =>
@@ -65,20 +67,6 @@ function equal(
     choice.head === input.head
   )
 }
-function validChoiceShape(choice: Partial<ReviewCandidateChoice> | undefined): boolean {
-  if (!choice) return false
-  const validPath =
-    typeof choice.checkout === "string" &&
-    isAbsolute(choice.checkout) &&
-    (choice.branch === null || typeof choice.branch === "string")
-  const validMeta =
-    typeof choice.shared === "boolean" &&
-    typeof choice.subject === "string" &&
-    typeof choice.head === "string" &&
-    commitId.test(choice.head)
-  return validPath && validMeta
-}
-
 function validReceipt(row: Selection): boolean {
   const validId = typeof row.id === "string" && /^[a-f0-9-]{36}$/.test(row.id)
   const validScope =
@@ -118,13 +106,9 @@ async function hasRecordedAuthority(ctx: Ctx, task: Task): Promise<boolean> {
 }
 
 async function canOffer(ctx: Ctx, task: Task): Promise<boolean> {
-  if (
-    task.stage !== "verify" ||
-    task.earlier ||
-    task.type === "chat" ||
-    (await isArchived(ctx, task))
-  )
-    return false
+  const inVerify = task.stage === "verify" && !task.earlier
+  const builds = task.type !== "chat" && task.type !== "review"
+  if (!inVerify || !builds || (await isArchived(ctx, task))) return false
   const gate = await readGate(ctx, task)
   return gate?.target !== "final" || gate.decision !== "approved"
 }
@@ -208,23 +192,6 @@ async function snapshot(ctx: Ctx, task: Task) {
 
 export async function readReviewCandidates(ctx: Ctx, task: Task): Promise<ReviewCandidateState> {
   return (await snapshot(ctx, task)).state
-}
-
-function isValidBranchInput(branch: unknown): boolean {
-  return (
-    branch === null || (typeof branch === "string" && branch.length > 0 && branch.length <= 256)
-  )
-}
-
-export function isReviewCandidateInput(input: unknown): input is ReviewCandidateInput {
-  if (typeof input !== "object" || input === null || Array.isArray(input)) return false
-  const { version, checkout, branch, head, acknowledgeShared } = input as Record<string, unknown>
-  const validVersion = typeof version === "string" && /^[a-f0-9]{64}$/.test(version)
-  const validCheckout =
-    typeof checkout === "string" && checkout.length <= 4096 && isAbsolute(checkout)
-  const validHead = typeof head === "string" && commitId.test(head)
-  if (!validVersion || !validCheckout || !validHead) return false
-  return isValidBranchInput(branch) && typeof acknowledgeShared === "boolean"
 }
 
 async function recordSelection(ctx: Ctx, task: Task, row: Selection) {

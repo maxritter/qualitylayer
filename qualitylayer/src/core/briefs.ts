@@ -7,6 +7,7 @@
 
 import { randomUUID } from "node:crypto"
 import { realpath } from "node:fs/promises"
+import { hostname } from "node:os"
 import { join } from "node:path"
 import { phaseText } from "#workflow"
 import type { Ctx } from "../ctx.ts"
@@ -32,6 +33,7 @@ import {
 import { writeGeneratedBrief } from "./run/bind.ts"
 import type { HelperRole } from "./scaling.ts"
 import { selfCommand } from "./self.ts"
+import { isOneStepType } from "./task/kinds.ts"
 import type { Task } from "./task/store.ts"
 
 export { type ArtifactReview, artifactCheckHelper, judgeHelper }
@@ -99,11 +101,11 @@ export async function withBriefFiles(
       const file = join(dir, `${helper.id ?? salt(ctx)}.md`)
       const step = ROLE_STEP[helper.role]
       const instructions =
-        step === undefined || task.type === "chat"
+        step === undefined || isOneStepType(task.type)
           ? null
           : await instructionsSection(ctx, task, step)
       const parts =
-        helper.role === "judge" && task.type !== "chat"
+        helper.role === "judge" && !isOneStepType(task.type)
           ? await judgeParts(ctx, task, helper.rechecks)
           : []
       await writeGeneratedBrief(
@@ -140,6 +142,7 @@ async function briefInvocation(ctx: Ctx): Promise<string[]> {
 function commandSection(invocation = selfCommand([])): string {
   return (
     "## QualityLayer command\n\n" +
+    `**Machine:** \`${hostname()}\` (${process.platform}/${process.arch}) — this is the machine you are running on now. Use only machines already paired in QualityLayer; never propose pairing with unknown devices discovered on the local network.\n\n` +
     "Every `qualitylayer` command below uses this exact invocation, adding the stated arguments. " +
     "Keep this executable instead of resolving another version from PATH. " +
     "The JSON array preserves argument boundaries; use your shell's executable syntax.\n\n" +

@@ -20,6 +20,7 @@ Name **QualityLayer** or **QL** in a plain request; your agent picks the [skill]
 | “Using QualityLayer, plan a CSV export” | Starts a task at [Plan](../steps/plan.mdx) |
 | “Using QL, implement the approved plan for task retry-webhooks” | Builds an approved Plan ([Implement](../steps/implement.mdx#start-implement)) |
 | “Using QL, review task retry-webhooks” | Reviews the result or follows [pull request](../steps/pull-request.mdx) review threads |
+| “Using QL, review pull request 431” | [Reviews a change that already exists](../steps/verify.mdx#review-only): a pull request, or with no link the current branch |
 | “Open the current QualityLayer artifact in my browser at Billing” | Opens that artifact page and section |
 
 ## Existing plans {#existing-plans}
@@ -44,6 +45,17 @@ For a GitHub.com repository, `qualitylayer gate open final --via github` or **Pu
 | `chat build [--file <cards>]` · `--stop <slice>` | Start or resume slice helpers, or record one stopped |
 | `chat check [--slice <n>]` · `chat review` | Print validation commands, or brief a fresh reviewer |
 | `chat promote --type feature\|bugfix [--from-saved-plan]` | Move into the workflow at Plan, from the conversation or the saved plan |
+
+## Review {#review}
+
+`qualitylayer task start --type review "<pull request link or number>"` starts a [review](../steps/verify.mdx#review-only) of a pull request; with no link it reviews the current branch against its base.
+
+| Command | What it does |
+| --- | --- |
+| `review independent --points <file> [--checkout <dir>]` · `--done --id <id> --report <file>` | Start the fresh reviewer on the points, then record its report |
+| `review independent --unavailable --why "<reason>"` | Record that no separate reviewer could start; the review says so |
+| `review save --file <review.json>` | Save the review and its readable `01-review.md` |
+| `review post` | Post the drafted comment on the pull request, as you, with your `gh` |
 
 ## Answer in your agent {#terminal-mode}
 
@@ -80,7 +92,7 @@ Prefix each command with `qualitylayer`, for example `qualitylayer gate open pla
 | Questions | `question ask` · `question show` · `question answered` · `question link` |
 | Building | `build start` · `build done` · `check task T<n>\|slice <n>\|step A<n>\|all` · `commit slice <n>\|slices\|fix [--commit <hash>]\|task [--diff <file>]` · `card T<n>` · `need "<what. why>" --for T<n>` · `limit add` · `progress` |
 | Checking | `verify judge\|recheck\|fix\|keep-red` · `verdict` · `verdict finish` · `verdict run` · `attest` · `evidence shot` · `validate` |
-| Shipping | `ship` · `pr watch` |
+| Shipping | `ship` · `pr watch` · `pr hand <thread-id>` (hand a held thread to the agent) |
 
 For a second checkout, add a line such as `` - **Repository:** `/work/evaluation` `` under **Scope → In scope** before Plan approval. Use that exact checkout with `check task T<n> --repo /work/evaluation` and `commit slice <n> --repo /work/evaluation --commit <hash>`.
 

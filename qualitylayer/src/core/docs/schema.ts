@@ -87,7 +87,7 @@ export type DocSchema = {
   agentRules?: string[]
 }
 
-export type DocType = "feature" | "bugfix" | "chat"
+export type DocType = "feature" | "bugfix" | "chat" | "review"
 /** What picks a document's schema: the task's kind and, for a task started from an existing plan, its origin. */
 export type DocFacts = {
   type: DocType
@@ -101,7 +101,7 @@ export type DocFacts = {
 
 /** Known task kinds remain distinct; unknown metadata keeps the Feature default. */
 export const docTypeOf = (value: unknown): DocType =>
-  value === "chat" ? "chat" : value === "bugfix" ? "bugfix" : "feature"
+  value === "chat" || value === "review" || value === "bugfix" ? value : "feature"
 
 /** The research helpers' report (the base of their reply template), then the three steps' schemas. */
 const SCHEMA_NAMES = ["research", "plan", "plan-bugfix", "plan-adopted", "implement", "verify"]
@@ -128,7 +128,7 @@ export const PLAN_GATE_DOCS: readonly string[] = [IDENTITY_FILE]
  * original (plan-adopted).
  */
 function schemaName(role: DocRole, facts: DocFacts): string | undefined {
-  if (facts.type === "chat") return undefined
+  if (facts.type === "chat" || facts.type === "review") return undefined
   if (role !== "plan") return role
   if (facts.origin === "existing-plan") return "plan-adopted"
   return facts.type === "bugfix" ? "plan-bugfix" : "plan"

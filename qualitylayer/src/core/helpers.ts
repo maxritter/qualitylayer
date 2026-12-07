@@ -38,6 +38,7 @@ import {
   rememberSet,
   unfinishedQualityOffers,
 } from "./helpers-store.ts"
+import { isOneStepType } from "./task/kinds.ts"
 import { loadTask, type Task } from "./task/store.ts"
 
 export {
@@ -69,8 +70,9 @@ const unfinishedSlices = (file: HelperFile) =>
 
 function carriedHelperIds(previous: HelperFile | null, task: Task): string[] {
   if (previous === null || previous.stage !== task.stage) return []
-  const chatOpen =
-    task.type === "chat" ? previous.ids.filter((id) => previous.lines[id]?.done !== true) : []
+  const chatOpen = isOneStepType(task.type)
+    ? previous.ids.filter((id) => previous.lines[id]?.done !== true)
+    : []
   return [...chatOpen, ...unfinishedSlices(previous)]
 }
 
@@ -121,13 +123,13 @@ export async function startHelpers(
   if (helpers.every((helper) => helper.id === undefined)) return
   await ctx.fs.mkdir(task.runtimeDir)
   await ctx.fs.withLock(helpersLockPath(task), async () => {
-    if (task.type === "chat") {
+    if (isOneStepType(task.type)) {
       const current = await loadTask(
         ctx,
         { root: task.repoRoot, id: task.repoId, commonDir: "" },
         task.slug,
       )
-      if (current?.type !== "chat" || current.stage !== "chat")
+      if (current?.type !== task.type || current.stage !== "chat")
         throw new Error("This task left Chat before its helpers could start")
     }
     await startHelpersWithin(ctx, task, helpers, sliceOf)

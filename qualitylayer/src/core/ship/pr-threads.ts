@@ -5,10 +5,13 @@
 
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type { Task } from "../task/store.ts"
+import { accessFor, isHeld, outsideComments } from "./pr-access.ts"
 import { recordSeen } from "./pr-life.ts"
 import {
+  type PrAccess,
   type PrRemarkRow,
   type PrThreadRow,
+  readHanded,
   readPullRequestRecord,
   writePullRequestRecord,
 } from "./pr-record.ts"
@@ -185,8 +188,8 @@ const commentOf = (c: NonNullable<GhComments["nodes"]>[number]): PrComment => ({
   bot: c.author?.__typename === "Bot",
 })
 
-/** A thread as the task's `pull-request.json` keeps it: its first comment, and who wrote last. */
-export const rowOf = (thread: PrThread): PrThreadRow => {
+/** A thread as the task's `pull-request.json` keeps it: its first comment, who wrote last, and whether it is held. */
+export const rowOf = (thread: PrThread, access: PrAccess = {}): PrThreadRow => {
   const last = thread.comments.at(-1)
   return {
     id: thread.id,
@@ -206,7 +209,17 @@ export const rowOf = (thread: PrThread): PrThreadRow => {
             mine: last.mine,
             ...(last.bot ? { bot: true as const } : {}),
           },
+    ...heldOf(thread, access),
   }
+}
+
+/** A thread with comments by people without write access is held: which comments, and who wrote the last. */
+function heldOf(thread: PrThread, access: PrAccess): Partial<PrThreadRow> {
+  const outside = outsideComments(thread, access)
+  const last = outside.at(-1)
+  return last === undefined
+    ? {}
+    : { outside: true, heldComments: outside.map((c) => c.id), heldBy: last.by }
 }
 
 /** Every comment of a thread: the page it came with, then the pages after it. */
@@ -234,8 +247,10 @@ async function commentsOf(
 }
 
 /**
- * The pull request's unresolved code comments, when `gh` is there and signed in; none otherwise. A
- * caller that already knows the address passes it, and the pull request is not looked up again.
+ * The pull request's unresolved code comments the agent may read, when `gh` is there and signed in;
+ * none otherwise. A thread with any comment by someone who cannot write to the repository is held
+ * until the person hands it over (`pr-access.ts`), and is left out. A caller that already knows the address passes it, and the pull request
+ * is not looked up again.
  */
 export async function pullRequestThreads(
   ctx: Ctx,
@@ -246,16 +261,37 @@ export async function pullRequestThreads(
   if (url === null) return []
   const threads = await readThreads(ctx, task, url)
   if (threads === null) return []
-  await keepThreads(ctx, task, url, threads)
-  return threads
+  const record = await readPullRequestRecord(ctx, task).catch(() => null)
+  const access = await accessFor(
+    ctx,
+    task,
+    url,
+    threads,
+    record?.url === url ? (record.access ?? {}) : {},
+  )
+  await keepThreads(ctx, task, url, threads, access)
+  const handed = await readHanded(ctx, task, url)
+  return threads.filter(
+    (thread) => !isHeld(thread, access, new Set(handed.get(thread.id)?.comments ?? [])),
+  )
 }
 
 /** The threads just read are the ones the task's `pull-request.json` holds for this open pull request. */
-async function keepThreads(ctx: Ctx, task: Task, url: string, threads: PrThread[]): Promise<void> {
+async function keepThreads(
+  ctx: Ctx,
+  task: Task,
+  url: string,
+  threads: PrThread[],
+  access: PrAccess,
+): Promise<void> {
   try {
     const record = await readPullRequestRecord(ctx, task)
     if (record === null || record.url !== url || record.state !== "open") return
-    await writePullRequestRecord(ctx, task, { ...record, threads: threads.map(rowOf) })
+    await writePullRequestRecord(ctx, task, {
+      ...record,
+      threads: threads.map((thread) => rowOf(thread, access)),
+      access,
+    })
     await recordSeen(ctx, task)
   } catch {
     // The next read of the pull request writes it again.

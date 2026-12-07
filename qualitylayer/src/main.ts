@@ -106,6 +106,7 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer commit slices <n> <m> ... [--message "<text>"] [--take <file>]... [--take-staged <file>]... [--accept-edits <file|dir/|all>]...   (commits explicitly grouped completed and checked slices as one tree, with their checks and repository hooks; --take claims captured unstaged pre-build content of an approved card file)
   qualitylayer branch new [name]   (start the build on a new branch: creates it and switches to it, ql/<the task's name> or the name you give; only when you run it)
   qualitylayer pr watch [--wait <seconds>] [--limit <seconds>] [--again]   (after the pull request is open: wait for its checks and answer green, failing with the failed logs, conflict, no-checks, pending or gave-up after three fix attempts)
+  qualitylayer pr hand <thread-id>   (the person's call only: a review thread with any comment by someone who cannot write to the repository is held from the agent until the person hands it over by the id they name)
   qualitylayer verdict <assignment> <item> pass|fail|missing|user|note "<text>" [--evidence <file>] [--run <id> --mode scripted|real-session] [--share <n>]   (an agent that checks records one result as it finishes it)
   qualitylayer verdict finish <assignment> [--judge "<label>"] [--share <n>]   (writes and validates the canonical Verify iteration or share block from recorded verdicts under a lock)
   qualitylayer verdict run <assignment> [--name <file>] [--timeout <seconds>] -- <program> [args…]   (a judge runs one project command in its own tree with its environment and keeps the output under evidence/; one program, no shell script)
@@ -325,6 +326,12 @@ const KEEPS_ALIVE = new Set([
   "limit",
   "instructions",
 ])
+/**
+ * A review task's brief joins its session to the task, as `brief` does for a step, so the agent's hooks
+ * report its turns to Home. Its other `review` verbs stay a sign of life only: Verify's helpers run them too.
+ */
+const keepsAlive = (command: string, rest: string[]): boolean =>
+  KEEPS_ALIVE.has(command) || (command === "review" && rest[0] === "brief")
 // With `--task`, these ask about, answer, wait on or read the task they name: a coordinating session
 // that runs them stays its own, while a command that does the task's work joins it.
 const VISITS = new Set(["question", "need", "wait", "comments", "validate"])
@@ -427,7 +434,8 @@ async function runRegisteredCommand(
   const resolved = await resolveWorkflowEffects(ctx, command, rest)
   // `next` reads only: none of the effects below (a sign of life, a saved reply, a refresh) run for it.
   if (command === "next") return emit(await handler(resolved.ctx, rest), json)
-  if (resolved.workflowEffects && KEEPS_ALIVE.has(command)) await keepAlive(resolved.ctx, "command")
+  if (resolved.workflowEffects && keepsAlive(command, rest))
+    await keepAlive(resolved.ctx, "command")
   const initial = await handler(resolved.ctx, rest)
   const result = await applyPostCommandEffects(resolved.ctx, command, rest, initial, {
     workflowEffects: resolved.workflowEffects,

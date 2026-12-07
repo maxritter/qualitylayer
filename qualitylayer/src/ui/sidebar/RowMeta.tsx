@@ -3,7 +3,13 @@
 // name is its tooltip, and shows beside the mark only when the sidebar is wide enough for it.
 
 import { cn } from "cn"
-import { CircleCheckIcon, CircleXIcon, GitBranchIcon, GitPullRequestIcon } from "lucide-react"
+import {
+  CircleCheckIcon,
+  CircleXIcon,
+  GitBranchIcon,
+  GitPullRequestIcon,
+  ScanEyeIcon,
+} from "lucide-react"
 import type { FlowStepId } from "../../core/flow.ts"
 import { agentName } from "../../core/live/liveness.ts"
 import type { RowTone } from "../home-rows.ts"
@@ -72,6 +78,8 @@ export function RowMeta({
       {strip !== undefined ? <StepOf strip={strip} /> : null}
       {stage !== undefined ? (
         <span className="tm-stage" data-testid="task-item-stage">
+          {/* A review wears its own icon, as on Home and in the header (App Model: task.review). */}
+          {stage === "Review" ? <ScanEyeIcon aria-hidden="true" /> : null}
           {stage}
         </span>
       ) : null}

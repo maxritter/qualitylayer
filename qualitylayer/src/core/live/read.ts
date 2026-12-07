@@ -5,9 +5,8 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { acceptedTurnBoundary } from "../run/bind.ts"
-import type { ProcessIdentity, RunRecord } from "../run/contracts.ts"
-import { identityState, readRun } from "../run/registry.ts"
-import { keyOf } from "../task/binding.ts"
+import type { RunRecord } from "../run/contracts.ts"
+import { readRun } from "../run/registry.ts"
 import { readSession, type Task } from "../task/store.ts"
 import type { EndKind, LiveSignals } from "./liveness.ts"
 import { processGonePath, watchProcess } from "./monitor.ts"
@@ -31,6 +30,7 @@ import {
   type Probe,
   realProbe,
 } from "./read-limit.ts"
+import { resolveManagedProcess } from "./read-process.ts"
 import { type HookRow, liveDir, type OwnerRow, type ProcessRow } from "./record.ts"
 import { readTodo } from "./todo.ts"
 
@@ -46,30 +46,6 @@ export {
   readLimit,
   readRefusal,
   realProbe,
-}
-
-function managedLeadOf(
-  run: RunRecord | null,
-  hook: HookRow | null,
-  owner: string | null,
-  runtimeDir: string,
-): ProcessIdentity | null {
-  if (!run || run.generation !== hook?.run?.generation || !run.nativeSession) return null
-  if (keyOf(run.nativeSession) !== owner) return null
-  if (run.taskRuntimeDir !== undefined && run.taskRuntimeDir !== runtimeDir) return null
-  return run.lead?.knownBy === "lead" ? run.lead : null
-}
-
-function processStateOf(
-  probe: Probe,
-  pid: number | undefined,
-  lead: ProcessIdentity | null,
-): LiveSignals["process"] {
-  if (lead !== null) {
-    const state = (probe.identity ?? identityState)(lead)
-    return state === "live" ? "alive" : state === "dead" ? "gone" : "unknown"
-  }
-  return pid === undefined ? "unknown" : probe.alive(pid) ? "alive" : "gone"
 }
 
 function isBlockedManagedEnd(
@@ -164,9 +140,14 @@ export async function readLive(
   const proc =
     owner !== null ? await readJson<ProcessRow>(ctx, join(dir, owner, "process.json")) : null
   const run = ownHook?.run ? readRun(ctx.home, ownHook.run.id) : null
-  const lead = managedLeadOf(run, ownHook, owner, task.runtimeDir)
-  const pid = lead?.pid ?? proc?.pid
-  const processState = processStateOf(probe, pid, lead)
+  const { pid, processState, plannedStopEnd } = resolveManagedProcess({
+    run,
+    ownHook,
+    owner,
+    runtimeDir: task.runtimeDir,
+    proc,
+    probe,
+  })
   const gone =
     owner === null
       ? null
@@ -179,7 +160,7 @@ export async function readLive(
   const agents = owner !== null ? await readSubagents(ctx, dir, owner) : []
   const todo = owner !== null ? await readTodo(ctx, join(dir, owner)) : null
   const { transcript, tail } = transcriptTailOf(proc, probe)
-  let end = resolveEnd(ownHook, run, transcript, tail)
+  let end = resolveEnd(ownHook, run, transcript, tail) ?? plannedStopEnd(now)
 
   const agent = ownHook?.agent ?? proc?.agent ?? newest?.agent ?? session?.agent ?? null
   const limit =

@@ -84,8 +84,8 @@ it("draws what the page puts between the tour and Also in the App in that place"
 });
 
 it("keeps each id to one element: the Checks section does not share the tour's Verify tab id", async () => {
-  const { default: Verification } = await import("./Verification");
-  const { container } = render(<MemoryRouter><Editorial between={<Verification />} /></MemoryRouter>);
+  const { default: WorkflowGraph } = await import("./WorkflowGraph");
+  const { container } = render(<MemoryRouter><Editorial between={<WorkflowGraph />} /></MemoryRouter>);
   expect(container.querySelectorAll('[id="verify"]')).toHaveLength(1);
   expect(container.querySelector("#verify")?.closest("ol.ed-tour")).toBeTruthy();
   expect(container.querySelector("section#checks")).toBeTruthy();

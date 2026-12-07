@@ -4,6 +4,7 @@
 // is the person's to see and never holds Review. A test that fails now and not there is new, and
 // output that names no test can excuse nothing. The agent's word is not that evidence; this run is.
 
+import { spawnSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { mkdir, symlink } from "node:fs/promises"
 import { dirname, join } from "node:path"
@@ -85,11 +86,20 @@ async function worktreeOf(ctx: Ctx, task: Task, commit: string): Promise<Result<
       "--exclude-standard",
       "--directory",
     ])
+    const useClone =
+      process.platform === "darwin" && (await ctx.fs.exists(join(task.repoRoot, "pnpm-lock.yaml")))
     for (const entry of ignored.stdout.split("\n")) {
       const folder = entry.replace(/\/$/, "")
       if (!/(^|\/)node_modules$/.test(folder)) continue
-      await mkdir(dirname(join(dir, folder)), { recursive: true })
-      await symlink(join(task.repoRoot, folder), join(dir, folder))
+      const source = join(task.repoRoot, folder)
+      const target = join(dir, folder)
+      await mkdir(dirname(target), { recursive: true })
+      if (useClone) {
+        const cloned = spawnSync("/bin/cp", ["-cR", source, target], { stdio: "ignore" })
+        if (cloned.status === 0) continue
+        await ctx.fs.remove(target).catch(() => {})
+      }
+      await symlink(source, target)
     }
   } catch (cause) {
     await takeDown(ctx, task, dir)
@@ -120,8 +130,14 @@ async function comparison(ctx: Ctx, task: Task): Promise<string> {
           return `${name} is kept red by the person.`
         case "new_failures":
           return `${name}: ${failureWords(found.names)}; the others also fail on the base. It stays open.`
-        case "unmatched":
+        case "unmatched": {
+          const baseRun = latestRuns(records.filter((r) => r.scope === "base")).find(
+            (r) => r.command === now.command,
+          )
+          if (baseRun && (baseRun.notRun !== undefined || (baseRun.exit ?? 0) >= 126))
+            return `${name} could not run on the base (${baseRun.notRun ?? `exit ${baseRun.exit}`}), so it is recorded as base not runnable and stays open. \`qualitylayer next\` asks the person now (including Keep it red and review it); no fix round is spent.`
           return `${name} is red on the base too, but its failing tests could not be matched by name (a lint, type or build check, or output with no test names), so it stays open. \`qualitylayer next\` asks the person now; no fix round is spent.`
+        }
         default:
           return `${name} stays open: the base run did not fail the same way (it passed, ran out of time or did not run the command).`
       }

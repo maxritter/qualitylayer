@@ -39,7 +39,11 @@ export async function subagentModel(
 function startLine(agent: string, hasModel: boolean): string {
   if (agent === "pi" || agent === "opencode")
     return "Run each helper with ql_helper, passing only the path of its `brief_file` with its model, effort and minutes."
+  if (agent === "copilot")
+    return 'Start each helper in an independent subagent via your `task` tool (or a separate headless `copilot -p` process — never in this session), passing only the path of its `brief_file` (with its `model` when set) and the words "Read it in full and follow it".'
   if (agent === "unknown") return ""
+  if (agent === "codex")
+    return 'Start each helper in a subagent with your `spawn_agent` tool (never in this session), giving it only the path of its `brief_file` and the words "Read it in full and follow it", and wait for its answer.'
   const claudeArgs =
     agent !== "claude-code"
       ? ""

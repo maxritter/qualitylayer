@@ -6,7 +6,7 @@
 // keeps the strip under it instead: the rings above their names, joined by a rail that darkens behind
 // finished steps.
 
-import { CodeXmlIcon, NetworkIcon, ShieldCheckIcon } from "lucide-react"
+import { CodeXmlIcon, NetworkIcon, ScanEyeIcon, ShieldCheckIcon } from "lucide-react"
 import { type KeyboardEvent, useLayoutEffect, useRef } from "react"
 import type { FlowStepId } from "../../core/flow.ts"
 import type { StageTab } from "../model.ts"
@@ -104,13 +104,17 @@ function StepTabButton({
         data-step={tab.step}
         data-who={TONE_WHO[tab.tone] ?? "todo"}
       >
-        <StepRing fill={fill} size={look === "header" ? 14 : 16} />
+        {tab.review ? (
+          <ScanEyeIcon size={look === "header" ? 14 : 16} />
+        ) : (
+          <StepRing fill={fill} size={look === "header" ? 14 : 16} />
+        )}
       </span>
       <span className="ir-track-label">
         {tab.label}
         {note}
       </span>
-      {approves ? <ApprovesIcon step={tab.step} /> : null}
+      {approves && tab.approves !== false ? <ApprovesIcon step={tab.step} /> : null}
     </button>
   )
 }

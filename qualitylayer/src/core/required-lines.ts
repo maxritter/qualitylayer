@@ -132,7 +132,8 @@ async function newRunsOf(ctx: Ctx, lines: RequiredLine[]): Promise<string[]> {
  */
 export async function taskLines(ctx: Ctx, task: Task): Promise<Stored> {
   // A Chat keeps no lines and takes none: a Chat promoted to a workflow takes them then.
-  if (task.type === "chat") return { taken: 0, lines: [], newRuns: [], records: {}, reminded: [] }
+  if (task.type === "chat" || task.type === "review")
+    return { taken: 0, lines: [], newRuns: [], records: {}, reminded: [] }
   const stored = await readStored(ctx, task)
   if (stored !== null) return stored
   return ctx.fs.withLock(`${path(task)}.lock`, async () => {

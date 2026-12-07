@@ -93,7 +93,7 @@ type Picks = Partial<Record<DefaultsAgent, Partial<PlanningDefaults>>>
 export type NewTaskDraft = {
   request: string
   where: "app" | "terminal"
-  kind: "feature" | "bugfix" | "chat"
+  kind: "feature" | "bugfix" | "chat" | "review"
   /** How a Feature or Bugfix starts: planned here, or from the person's existing plan. Kept only with unfinished work. */
   start?: "plan" | "existing"
   files: File[]

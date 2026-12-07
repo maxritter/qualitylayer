@@ -7,4 +7,4 @@ Start the reviewer(s) on their exact `brief_file`, `model` and `effort` (followi
 - **If the reviewer stopped early**, follow up with that same agent; never start a duplicate reviewer for an idle worker. Never invent its verdict or turn a FAIL or MISSING into a PASS.
 - **An `environment:` blocker** is cleared once after the round (fix it yourself, or open `qualitylayer need "<what to set up, and why you cannot>" --for T<n>`). Never send another reviewer into an unchanged blocker.
 
-With no helpers available, run the brief yourself, label the judge as the build session, and tell the person it was not independent.
+With no subagent tool available, launch a separate headless agent process on `brief_file`; only if no fresh process can run, follow the brief yourself, label the judge as the build session, and tell the person it was not independent.

@@ -138,7 +138,8 @@ async function computeUsageDisplay(
     usage = result.ok ? { data: result.data, dirty: false } : null
     if (result.ok) checked = { home: ctx.home, at: ctx.clock.now() }
   }
-  const selectedClaude = selectsQuota(config.usage, "claude-code")
+  const selectedClaude =
+    config.agents["claude-code"].enabled && selectsQuota(config.usage, "claude-code")
   const values = await readUsageLimits(
     ctx,
     sources,

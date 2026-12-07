@@ -103,8 +103,8 @@ export async function queueTaskEvent(
       )
       if (taking.length === 0) continue
       const payload = await eventPayload(ctx, task, record, mapped)
-      // A Chat is no task for anyone else to follow.
-      if (payload.task.type === "chat") return
+      // A Chat or a review is no task for anyone else to follow.
+      if (payload.task.type === "chat" || payload.task.type === "review") return
       await ctx.fs.mkdir(automationsDir(ctx), { mode: 0o700 })
       await ctx.fs.mkdir(queueDir(ctx), { mode: 0o700 })
       const now = ctx.clock.now()

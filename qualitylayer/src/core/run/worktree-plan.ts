@@ -22,8 +22,10 @@ export function worktreeName(prompt: string): string {
 }
 
 /** The branch namespace follows the explicitly selected task kind. */
-export const branchPrefix = (type: "feature" | "bugfix" | "chat"): "feat/" | "fix/" | "chat/" =>
-  type === "chat" ? "chat/" : type === "bugfix" ? "fix/" : "feat/"
+export const branchPrefix = (
+  type: "feature" | "bugfix" | "chat" | "review",
+): "feat/" | "fix/" | "chat/" | "review/" =>
+  type === "chat" ? "chat/" : type === "review" ? "review/" : type === "bugfix" ? "fix/" : "feat/"
 
 /** Why this cannot be a worktree's name, in a sentence for the person, or null. */
 export function worktreeNameProblem(name: string): string | null {

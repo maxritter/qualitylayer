@@ -4,7 +4,7 @@
 
 import type { Ctx } from "../../ctx.ts"
 import { parseDoc } from "../docs/frontmatter.ts"
-import { pullRequestThreads } from "../ship/pr-threads.ts"
+import { type PrThread, pullRequestThreads } from "../ship/pr-threads.ts"
 import { type Task, taskDocPath } from "../task/store.ts"
 import { doneMeansOf } from "./detail.ts"
 import {
@@ -84,9 +84,17 @@ export async function fixesBuilt(ctx: Ctx, task: Task): Promise<boolean> {
   return fixes.some((t) => t.decision !== undefined && t.decision.head !== head)
 }
 
-/** The review's open threads, each with its context, for `review threads`; `url` when the pull request is known. */
-export async function openThreads(ctx: Ctx, task: Task, url?: string): Promise<TriageThread[]> {
-  const remote = await pullRequestThreads(ctx, task, url)
+/**
+ * The review's open threads, each with its context, for `review threads`; `url` when the pull request
+ * is known, and `read` when the caller already read its threads (the ones the agent may see).
+ */
+export async function openThreads(
+  ctx: Ctx,
+  task: Task,
+  url?: string,
+  read?: PrThread[],
+): Promise<TriageThread[]> {
+  const remote = read ?? (await pullRequestThreads(ctx, task, url))
   await takeInNewReplies(ctx, task, remote)
   const state = await readReview(ctx, task)
   const out: TriageThread[] = []

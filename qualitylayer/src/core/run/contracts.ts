@@ -86,7 +86,7 @@ export type RunPurpose =
       kind: "new-task"
       request: string
       title?: string
-      type?: "feature" | "bugfix" | "chat"
+      type?: "feature" | "bugfix" | "chat" | "review"
       /**
        * The task starts from the person's own plan: the name of the launch file that holds it (one
        * Markdown or text file; a pasted plan travels as `pasted-plan.md`). The server adopts it when it
@@ -418,7 +418,9 @@ export function isRunPurpose(value: unknown): value is RunPurpose {
   const v = value as Record<string, unknown>
   const text = (key: string) => typeof v[key] === "string" && (v[key] as string).length > 0
   if (v.kind === "task") return text("task")
-  if (v.kind === "new-task") return text("request")
+  // A review's request may be empty: it then reviews the current branch.
+  if (v.kind === "new-task")
+    return v.type === "review" ? typeof v.request === "string" : text("request")
   if (v.kind === "terminal") {
     const validShell = v.shell === undefined || v.shell === true
     return validShell && (v.context === undefined || isTerminalContext(v.context))

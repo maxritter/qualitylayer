@@ -97,9 +97,16 @@
   margin-left: auto;
 }
 .tmeta > .tm-stage {
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  gap: 4px;
   font-size: 12px;
   white-space: nowrap;
+}
+.tmeta > .tm-stage > svg {
+  width: 13px;
+  height: 13px;
 }
 /* The current step's ring and name (StepMark.tsx). */
 .tmeta > .tm-step {

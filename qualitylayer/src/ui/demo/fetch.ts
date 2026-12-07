@@ -8,6 +8,19 @@ import { createDemoOutsideApproval } from "./outside-approval.ts"
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
 
+const DEMO_PULL_REQUEST = {
+  ok: true,
+  ticket: {
+    kind: "github-pr",
+    url: "https://github.com/acme/platform/pull/431",
+    label: "Pull request #431",
+    title: "Usage export as CSV",
+    bug: false,
+    comments: 3,
+    attachments: 0,
+  },
+}
+
 const requestHref = (input: RequestInfo | URL): string =>
   typeof input === "string" ? input : input instanceof URL ? input.href : input.url
 
@@ -40,6 +53,12 @@ export function demoAnswers(search: string) {
   return async (input: RequestInfo | URL, init?: RequestInit): Promise<Response | null> => {
     const url = new URL(requestHref(input), window.location.href)
     if (url.origin !== window.location.origin) return null
+    // The example pull request a New review card reads; any other link stays unread, as without gh.
+    if (
+      url.pathname === "/api/integrations/ticket" &&
+      url.searchParams.get("url") === DEMO_PULL_REQUEST.ticket.url
+    )
+      return json(DEMO_PULL_REQUEST)
     return matchDemoEndpoint(url.pathname, requestMethod(input, init), approval)
   }
 }

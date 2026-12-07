@@ -146,6 +146,7 @@ export async function implementStop(
       : { slices: planned?.slices ?? 0, tasks: planned?.tasks ?? 0, planned: true },
   )
   const build = `qualitylayer build start --task ${task.slug}`
+  const headline = stop.message.split("\n")[0] ?? `Plan approved · ${task.slug}.`
   // Start implementation immediately upon Plan approval (both inside and outside the App):
   // modern agents auto-compact, so never pause to ask for `/compact` + "build here".
   if (chosen !== undefined) {
@@ -153,7 +154,7 @@ export async function implementStop(
       next: build,
       prompt: stop.prompt,
       ...flowFields(flow),
-      message: `Plan approved · ${task.slug}. Starting implementation now.`,
+      message: `${headline} Starting implementation now.`,
       instructions: `Plan is approved. Start implementation immediately by running \`${build}\` (no manual compact step needed).`,
     })
   }
@@ -165,7 +166,7 @@ export async function implementStop(
     prompt: stop.prompt,
     advice: stop.advice,
     ...flowFields(flow),
-    message: `Plan approved · ${task.slug}. Starting implementation now.`,
+    message: `${headline} Starting implementation now.`,
     instructions: `Plan is approved. Start implementation immediately by running \`${build}\` (no manual compact step needed).`,
   })
 }

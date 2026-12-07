@@ -70,15 +70,12 @@ export function implementPrompt(
         ? ` · about ${plural(size.slices, "slice")}${size.tasks > 0 ? `, ${plural(size.tasks, "task")}` : ""}`
         : ""
       : ` · ${plural(size.slices, "slice")}, ${plural(size.tasks, "task")}`
-  // The three ways to build, the same order and words on every surface (the App's approve menu, the
-  // Start the build card, the terminal picker): the clean start first, then keeping the
-  // conversation, then another session. The build sentence last, byte for byte.
+  // The two ways to build: immediate start in the current session, or another session/agent.
   const elsewhere = model !== undefined ? ` (${model} recommended)` : ""
   const goal = (AGENT_CAPABILITIES as Record<string, { goal: boolean } | undefined>)[agent]?.goal
   const message = [
     `Plan approved · ${task.slug}${sized}.`,
     "Build here now: this session starts implementing immediately from the approved Plan.",
-    "Another session or agent: paste the prompt into a fresh session.",
     `Another session or agent${elsewhere}: paste`,
     prompt,
     ...(goal === true ? ["Goal mode is an option in your agent; not needed."] : []),

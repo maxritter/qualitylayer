@@ -101,7 +101,10 @@ export function folderArtifactOf(
   )
   if (match === null) return null
   const page = match[3] as string
-  if (!ARTIFACT_PAGE_NAME.test(page) && page !== DESIGN_ENTRY) return null
+  // A structured design's `design.json` lives only under the current artifact folders; under the
+  // older design folders that name is the earlier manifest, never a page.
+  const designEntry = page === DESIGN_ENTRY && !(match[1] as string).includes("design")
+  if (!ARTIFACT_PAGE_NAME.test(page) && !designEntry) return null
   return {
     root: match[1] as FolderArtifactRoot,
     name: match[2] as string,

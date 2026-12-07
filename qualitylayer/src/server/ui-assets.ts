@@ -7,6 +7,7 @@ import cssPath from "./ui/app.css.bundle" with { type: "file" }
 import jsPath from "./ui/app.js.bundle" with { type: "file" }
 import diffsPath from "./ui/diffs.js.bundle" with { type: "file" }
 import diffsWorkerPath from "./ui/diffs-worker.js.bundle" with { type: "file" }
+import elkPath from "./ui/elk.js.bundle" with { type: "file" }
 import fragmentsPath from "./ui/fragments.js.bundle" with { type: "file" }
 import geistBoldPath from "./ui/GeistMono-Bold.woff2.bundle" with { type: "file" }
 import geistRegularPath from "./ui/GeistMono-Regular.woff2.bundle" with { type: "file" }
@@ -24,6 +25,8 @@ export const UI_JS_PATH: string = jsPath
 export const UI_CSS_PATH: string = cssPath
 /** Mermaid, fetched by the page the first time it draws a diagram. */
 export const UI_MERMAID_PATH: string = mermaidPath
+/** ELK's layered layout, fetched the first time a design artifact's flow graph is laid out. */
+export const UI_ELK_PATH: string = elkPath
 /** The HTML and CSS parsers for wireframes, panels and shared artboards, fetched once the page has started. */
 export const UI_FRAGMENTS_PATH: string = fragmentsPath
 /** The tour and its example task, fetched by the page only when someone asks for the tour. */

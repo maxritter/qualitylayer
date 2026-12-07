@@ -41,6 +41,7 @@ export {
   questionIsOf,
   type ReviewStanding,
   readGate,
+  withFollowUpCommand,
 } from "./gate-types.ts"
 export { SLICE_MS, STATUS_MS, TOTAL_CAP_MS, wait } from "./gate-wait.ts"
 export { lockPath } from "./lock.ts"

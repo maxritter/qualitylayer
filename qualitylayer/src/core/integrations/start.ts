@@ -3,6 +3,7 @@
 // request, and the task keeps the link in its frontmatter (`from:`).
 
 import { type Ctx, ok, type Result } from "../../ctx.ts"
+import { readLabs } from "../labs.ts"
 import { missingOf, refused } from "../next/refusal.ts"
 import { taskStart } from "../next.ts"
 import { type RepoRef, resolveRepo } from "../paths.ts"
@@ -42,7 +43,7 @@ export async function linkedRequest(
   words: string,
   options: { type?: TaskType; title?: string } = {},
 ): Promise<Result<LinkedRequest>> {
-  if (isProductStoryScheme(from)) {
+  if (isProductStoryScheme(from) && (await readLabs(ctx)).product) {
     const resolved = await resolveProductStoryRequest(ctx, from, words)
     if (!resolved.ok) return resolved
     return ok({

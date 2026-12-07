@@ -2644,7 +2644,7 @@
         "qualitylayer/src/ui/product/product.css"
       ],
       "demo": null,
-      "note": "Approved 27 November 2026 (2026-11-27-integrate-makekit-into-qualitylayer): Peer Product navigation item between Home and Artifacts with #/product/:projectId/:tab route, project selector, uninitialized empty state, Goal KPIs, Brief & Principles with Human/Agent dual docs, Personas, Initiatives & PRD with live task badges and idempotent Start task bridge."
+      "note": "Approved 27 November 2026 (2026-11-27-integrate-makekit-into-qualitylayer): Peer Product navigation item between Home and Artifacts with #/product/:projectId/:tab route, project selector, uninitialized empty state, Goal KPIs, Brief & Principles with Human/Agent dual docs, Personas, Initiatives & PRD with live task badges and idempotent Start task bridge. Shown only with the local labs switch (labs.json product: true); without it the App, CLI and routes match the release."
     },
     "design-artifact.html": {
       "status": "built",
@@ -2657,7 +2657,7 @@
         "qualitylayer/src/ui/design/design.css"
       ],
       "demo": null,
-      "note": "Approved 27 November 2026 (2026-11-27-integrate-makekit-into-qualitylayer): Structured kind='design' lasting artifact viewer inside Artifacts with Screen/Flow(elkjs)/Components(22 core stays parts + custom SVG)/Checks views, Low/Medium/High fidelity switcher initialized from Settings > Workflow > Artifact fidelity, clickable Play hotspots, Breakdown sheet state, inert static HTML export, and Conversation/Terminal/Files right sidebar."
+      "note": "Approved 27 November 2026 (2026-11-27-integrate-makekit-into-qualitylayer): Structured kind='design' lasting artifact viewer inside Artifacts with Screen/Flow(elkjs)/Components(22 core stays parts + custom SVG)/Checks views, Low/Medium/High fidelity switcher initialized from Settings > Workflow > Artifact fidelity, clickable Play hotspots, Breakdown sheet state, inert static HTML export, and Conversation/Terminal/Files right sidebar. Shown only with the local labs switch (labs.json product: true), as is the Settings fidelity row."
     }
   }
 }

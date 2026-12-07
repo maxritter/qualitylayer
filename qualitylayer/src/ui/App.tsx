@@ -4,7 +4,7 @@
 // gets narrower; closed, they take none.
 
 import { cn } from "cn"
-import { type ContextType, type ReactNode, useCallback, useMemo, useState } from "react"
+import { type ContextType, type ReactNode, useCallback, useEffect, useMemo, useState } from "react"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { taskContextTarget } from "./agent-window/conversation/context-draft.ts"
 import { TerminalLayoutProvider } from "./agent-window/layout.tsx"
@@ -35,6 +35,7 @@ import { type OutsideConversationInterest, OutsideConversationInterestContext } 
 import { taskFileEntries } from "./kit/command-files.ts"
 import { useAppPointMenu } from "./kit/PointMenu.tsx"
 import { useCommandApp } from "./kit/use-command-app.ts"
+import { loadLabs } from "./labs.ts"
 import { MachineLayer, type MachinePage, type ReadMachines } from "./machines/MachineFrames.tsx"
 import type { Theme } from "./machines/relay.ts"
 import { nativeShell } from "./native-shell.ts"
@@ -103,6 +104,10 @@ export function App({
   )
   const adapter = runAdapter ?? ((props.api ?? defaultApi) === defaultApi ? runsApi : undefined)
   const sourceApi = props.api ?? defaultApi
+  const production = sourceApi === defaultApi
+  useEffect(() => {
+    if (production) void loadLabs()
+  }, [production])
   const scope = taskDispositionScope(sourceApi, originalTaskApi(sourceApi) === defaultApi)
   const content = adapter ? (
     <RunProvider adapter={adapter} taskDispositions={scope.store}>

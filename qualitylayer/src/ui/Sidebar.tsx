@@ -11,6 +11,7 @@ import { type LookPatch, NO_LOOKS, type ProjectLooks } from "../core/project-loo
 import type { HomeQuestion, Licence, Project, TaskSummary } from "./api.ts"
 import { type Route, useNow } from "./hooks.ts"
 import { NavLoading } from "./kit/LoadingState.tsx"
+import { labsAction, useLabs } from "./labs.ts"
 import { useSwitchView } from "./machines/MachineSwitch.tsx"
 import type { TaskFilter } from "./model.ts"
 import { PREF, useIdSet, usePref } from "./prefs.ts"
@@ -209,12 +210,18 @@ export function Sidebar(props: Props) {
   const looks = props.looks ?? NO_LOOKS
   const windows = useOptionalRuns()
   const prefs = useSidebarPrefs()
+  const labs = useLabs()
   const byProject = prefs.groupBy === "project"
   const oneLine = prefs.rows === "one"
   const detailed = prefs.rows === "detailed"
   const query = prefs.typed.trim()
   const searching = query !== ""
   const closeFind = () => prefs.setTyped("")
+  // Product is unreleased: it shows only with the local labs switch on.
+  const openProduct = labsAction(labs.product, () => {
+    closeFind()
+    go({ view: "product" })
+  })
   const { managedRuns, unboundRuns } = sidebarManagedRuns(windows?.runs, filter, tasks, searching)
   const openRun = (run: RunWindow) => {
     windows?.select(run.id)
@@ -335,7 +342,7 @@ export function Sidebar(props: Props) {
         projectOf={factsOf}
         homeWaiting={homeWaiting}
         onHome={home}
-        onProduct={() => go({ view: "product" })}
+        onProduct={openProduct}
         onArtifacts={() => go({ view: "artifacts" })}
         onExpand={props.rail.onExpand}
         machines={machines}
@@ -380,10 +387,7 @@ export function Sidebar(props: Props) {
         route={route}
         interaction={props.interaction}
         homeWaiting={homeWaiting}
-        onProduct={() => {
-          closeFind()
-          go({ view: "product" })
-        }}
+        onProduct={openProduct}
         onArtifacts={() => {
           closeFind()
           go({ view: "artifacts" })

@@ -57,11 +57,7 @@ export async function signedOutAgents(ctx: Ctx): Promise<NativeAgent[]> {
  * Claude): when set to Agent's settings without a live transcript or managed run model, leave the
  * builder model unknown rather than fabricating one maker from the catalog fallback.
  */
-const MULTI_MAKER_OWN_AGENTS: ReadonlySet<NativeAgent> = new Set([
-  "antigravity",
-  "cursor",
-  "copilot",
-])
+const MULTI_MAKER_OWN_AGENTS: ReadonlySet<NativeAgent> = new Set(["antigravity"])
 
 /**
  * The model the building session runs: the live session's actual transcript model first, then the

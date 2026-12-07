@@ -956,7 +956,7 @@
     "qualitylayer/src/core/review/threads.ts": "7fef302c4d10b90d4b1806e0d31156a786a7de2adb52b6f7c469583a71e58243",
     "qualitylayer/src/core/review/triage.ts": "44946930dd1752a74cf0f1dc2b518cbfbde4dcc3c80e4f47990b4b92e84fd99a",
     "qualitylayer/src/core/review/try-it.ts": "8ba22a3587db2e6abae5b0f8c0c2dff821a2549866295cc0f084e0c40d0278b0",
-    "qualitylayer/src/core/review/vendors.ts": "259d3d075ffe0cb052413af4279125ef845b83c90a878d292f225d6874864f4d",
+    "qualitylayer/src/core/review/vendors.ts": "d9f81b16c1b11781d9bbc30d6d35d68f8eef8de9ee52d686e113c37e25d2e0fc",
     "qualitylayer/src/core/review/walkthrough.ts": "9f037494fbe13b92ac98972f741be1c8544f64240b5aa1ad26571361b4d5dfa6",
     "qualitylayer/src/core/reviewer-tests.ts": "f3e588f1ba3dc5a21e54dd63fff6be4c59427c2f94121e6212fac2ba6ba1ccd6",
     "qualitylayer/src/core/run/abandoned.ts": "c868d94aefcac85a15e85fc6afb2325a4d77bfd932ddeb5d0b726427ef84dc27",

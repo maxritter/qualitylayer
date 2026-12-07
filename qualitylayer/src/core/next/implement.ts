@@ -166,7 +166,7 @@ export async function implementStop(
     prompt: stop.prompt,
     advice: stop.advice,
     ...flowFields(flow),
-    message: `${headline} Starting implementation now.`,
+    message: stop.message,
     instructions: `Plan is approved. Start implementation immediately by running \`${build}\` (no manual compact step needed).`,
   })
 }

@@ -100,20 +100,14 @@ function useCodeSummarySync(
   useEffect(() => (mode === "live" ? () => publishCodeSummary(null) : undefined), [mode])
 }
 
-function ReviewPage(props: StepPageProps & { afterHeader: ReactNode }) {
-  const { task, document: doc, sections, api, state, mode } = props
-  const live = state.closed || mode !== "live" ? undefined : props.live
-  const root = useRef<HTMLDivElement | null>(null)
-  // Selected words open the quick field here as on the other step pages.
-  useSelectionMark(root, live)
-  const stamp = JSON.stringify([doc.markdown, task.gate?.revision])
-  const view = useWalkthrough(mode === "live" ? api : undefined, task.id, stamp)
-  const walk = view.data
-  useCodeSummarySync(task, mode, walk)
-
-  const record = useMemo(() => reviewRecord(sections, walk?.why.sentence), [sections, walk?.why])
-  const header = reviewHeaderState(task, state, walk)
-  const gist = {
+function reviewGistOf(
+  task: StepPageProps["task"],
+  doc: StepPageProps["document"],
+  sections: StepPageProps["sections"],
+  header: ReturnType<typeof reviewHeaderState>,
+  live: StepPageProps["live"] | undefined,
+) {
+  return {
     title: STEP_TITLES.verify,
     actions: (
       <>
@@ -137,6 +131,22 @@ function ReviewPage(props: StepPageProps & { afterHeader: ReactNode }) {
         }
       : {}),
   }
+}
+
+function ReviewPage(props: StepPageProps & { afterHeader: ReactNode }) {
+  const { task, document: doc, sections, api, state, mode } = props
+  const live = state.closed || mode !== "live" ? undefined : props.live
+  const root = useRef<HTMLDivElement | null>(null)
+  // Selected words open the quick field here as on the other step pages.
+  useSelectionMark(root, live)
+  const stamp = JSON.stringify([doc.markdown, task.gate?.revision])
+  const view = useWalkthrough(mode === "live" ? api : undefined, task.id, stamp)
+  const walk = view.data
+  useCodeSummarySync(task, mode, walk)
+
+  const record = useMemo(() => reviewRecord(sections, walk?.why.sentence), [sections, walk?.why])
+  const header = reviewHeaderState(task, state, walk)
+  const gist = reviewGistOf(task, doc, sections, header, live)
   const screens = walk?.screens ?? []
   const acceptance = walk?.acceptance
   // One run can mix scripted steps and real sessions: the heading never names one mode for both.

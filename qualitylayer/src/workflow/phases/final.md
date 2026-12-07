@@ -13,7 +13,7 @@ Every check passed, so Verify turns to the person to review and ship. Complete t
 
 ## Hand over
 
-Follow `then`. Both the App UI and chat accept approval and feedback interchangeably (first answer wins). Announce concisely what is ready (and in chat, show `{verify_doc}` with `qualitylayer read`), then **end your turn cleanly** without blocking in a `qualitylayer wait` loop — QualityLayer wakes this build session automatically if the person submits annotations or requests changes. A goal ends at this approval, never through it.
+Follow `then`. Both the App UI and chat accept approval and feedback interchangeably (first answer wins): send any `chat_review` entry with `qualitylayer question ask '<entry>'` first, announce concisely what is ready (and in chat, show `{verify_doc}` with `qualitylayer read` and record an approval only via `qualitylayer gate decide approve --asked "<their words>"`), then **end your turn cleanly** without blocking in a `qualitylayer wait` loop — QualityLayer wakes this build session automatically if the person submits annotations or requests changes. A goal ends at this approval, never through it.
 
 ## While they review
 

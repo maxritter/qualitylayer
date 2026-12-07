@@ -54,7 +54,10 @@ export function Segmented<T extends string>({
       value={value}
       onValueChange={(next) => onChange(next)}
       aria-label={label}
-      className={cn("flex w-fit flex-row flex-wrap items-center justify-self-start", look.group)}
+      className={cn(
+        "relative flex w-fit flex-row flex-wrap items-center justify-self-start",
+        look.group,
+      )}
     >
       {options.map((o) => (
         <RadioGroupItem

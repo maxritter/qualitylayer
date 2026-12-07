@@ -12,21 +12,35 @@ import { sectionId } from "../../step-page/sections.ts"
 import { IconPart } from "./heads.tsx"
 import type { Scope } from "./scope-model.ts"
 
-const REPO_BULLET = /^\*\*Repository:\*\*\s*`?([^`\n]+)`?\s*$/i
+const REPO_PREFIX = "**repository:**"
+
+function parseRepoBullet(item: string): string | null {
+  const trimmed = item.trim()
+  if (!trimmed.toLowerCase().startsWith(REPO_PREFIX)) return null
+  let value = trimmed.slice(REPO_PREFIX.length).trim()
+  if (value.startsWith("`")) value = value.slice(1)
+  if (value.endsWith("`")) value = value.slice(0, -1)
+  value = value.trim()
+  if (value === "" || value.includes("\n") || value.includes("`")) return null
+  return value
+}
 
 function splitRepos(items: readonly string[]): { repos: string[]; points: string[] } {
   const repos: string[] = []
   const points: string[] = []
   for (const item of items) {
-    const match = REPO_BULLET.exec(item.trim())
-    if (match?.[1]) repos.push(match[1].trim())
+    const repo = parseRepoBullet(item)
+    if (repo !== null) repos.push(repo)
     else points.push(item)
   }
   return { repos, points }
 }
 
 function shortRepoName(path: string): string {
-  const parts = path.replace(/\/+$/, "").split("/")
+  let end = path.length
+  while (end > 0 && path.charCodeAt(end - 1) === 47) end -= 1
+  const clean = path.slice(0, end)
+  const parts = clean.split("/")
   return parts.at(-1) || path
 }
 

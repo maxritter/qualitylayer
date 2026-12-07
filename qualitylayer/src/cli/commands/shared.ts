@@ -22,6 +22,37 @@ export async function requireTask(ctx: Ctx, restore = false): Promise<Result<Tas
   return ok(task)
 }
 
+/** Return a context scoped to the named task slug via QUALITYLAYER_TASK. */
+export function withTask(ctx: Ctx, slug: string): Ctx {
+  const inner = ctx.env
+  return {
+    ...ctx,
+    env: { cwd: inner.cwd, get: (name) => (name === "QUALITYLAYER_TASK" ? slug : inner.get(name)) },
+  }
+}
+
+/** Extract `--task <slug>` or `--task=<slug>` from args; returns `bad: true` if `--task` has no value. */
+export function extractTaskFlag(args: string[]): {
+  args: string[]
+  slug?: string
+  bad?: boolean
+} {
+  const flagIndex = args.indexOf("--task")
+  if (flagIndex !== -1) {
+    const slug = args[flagIndex + 1]?.trim()
+    const rest = args.filter((_, index) => index !== flagIndex && index !== flagIndex + 1)
+    if (!slug || slug.startsWith("-")) return { args: rest, bad: true }
+    return { args: rest, slug }
+  }
+  const eqIndex = args.findIndex((arg) => arg.startsWith("--task="))
+  if (eqIndex !== -1) {
+    const slug = args[eqIndex]?.slice("--task=".length).trim()
+    const rest = args.filter((_, index) => index !== eqIndex)
+    return slug ? { args: rest, slug } : { args: rest, bad: true }
+  }
+  return { args }
+}
+
 /** Split `--flag value` / `--flag` options from positional arguments. */
 export function parseArgs(
   args: string[],

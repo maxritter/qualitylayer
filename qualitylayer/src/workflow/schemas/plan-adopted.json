@@ -152,7 +152,7 @@
       "required": true,
       "show": "detail",
       "writer": "agent",
-      "hint": "`**Project checks:**` followed only by the runnable commands, each whole command in its own backticks (every backticked span runs), the original's named tests among them; approving the Plan covers running them"
+      "hint": "on the same line as `**Project checks:**`, list only the runnable commands, each whole command in its own backticks (every backticked span runs), the original's named tests among them; approving the Plan covers running them"
     },
     {
       "heading": "Rejected approaches",

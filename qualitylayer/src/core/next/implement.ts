@@ -14,6 +14,7 @@ import {
   stagedBaseline,
   withStagedBaseline,
 } from "../git/build-start.ts"
+import { externalSlices } from "../git/implement-repository.ts"
 import { finishPlannerForOutsideBuild } from "../handoff/outside.ts"
 import { implementPrompt } from "../handoff/prompt.ts"
 import { humanNeedBlockedTasks } from "../open-items.ts"
@@ -222,16 +223,28 @@ export async function buildStart(ctx: Ctx, task: Task): Promise<Result<NextPaylo
   })
 }
 
+function needsSliceCommitReceipt(
+  slice: Outline["slices"][number],
+  committed: Set<number>,
+  blocked: Record<number, unknown>,
+): boolean {
+  if (slice.tasks.length === 0 || committed.has(slice.n) || Object.hasOwn(blocked, slice.n))
+    return false
+  return (
+    slice.tasks.every((card) => card.checked) && slice.tasks.some((card) => card.files.length > 0)
+  )
+}
+
 async function unregisteredTickedSlices(ctx: Ctx, task: Task, outline: Outline) {
   if (task.commitTiming && task.commitTiming !== "slice") return []
-  const committed = new Set(await committedSlices(ctx, task))
+  const external = await externalSlices(ctx, task)
+  const committed = new Set([
+    ...(await committedSlices(ctx, task)),
+    ...external.map((receipt) => receipt.slice),
+  ])
   const blocked = await commitBlockedSlices(ctx, task)
-  const missing = outline.slices.filter(
-    (slice) =>
-      slice.tasks.length > 0 &&
-      slice.tasks.every((card) => card.checked) &&
-      !committed.has(slice.n) &&
-      !Object.hasOwn(blocked, slice.n),
+  const missing = outline.slices.filter((slice) =>
+    needsSliceCommitReceipt(slice, committed, blocked),
   )
   if (missing.length === 0) return []
   if (committed.size > 0) return missing

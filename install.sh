@@ -147,7 +147,7 @@ screen_of() {
 		echo ssh
 	elif [ "$os" = "darwin" ]; then
 		echo desktop
-	elif is_set WSL_DISTRO_NAME || is_set WSL_INTEROP || uname -r | grep -qi microsoft; then
+	elif is_set WSL_DISTRO_NAME || is_set WSL_INTEROP || grep -qi microsoft <<<"$(uname -r)"; then
 		echo wsl
 	elif [ -e /.dockerenv ] || [ -e /run/.containerenv ] || is_set REMOTE_CONTAINERS || is_set CODESPACES || is_set DEVCONTAINER; then
 		echo container

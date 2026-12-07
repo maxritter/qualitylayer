@@ -51,10 +51,10 @@ const brief = (step: string): Move => ({
   does: "the step's text, once per session",
   by: "agent",
 })
-const wait = (what: string, does: string): Move => ({
+const wait = (what: string, does: string, by: Move["by"] = "person"): Move => ({
   command: `qualitylayer wait --for ${what}`,
   does,
-  by: "person",
+  by,
 })
 const abandon: Move = {
   command: "qualitylayer task abandon",
@@ -105,7 +105,7 @@ const PLAN_NONE_MOVES: Move[] = [
 ]
 
 const PLAN_GATE_MOVES: Record<PlanGate, Move[]> = {
-  reviewing: [wait("review", "until the Plan's reviewers finish"), brief("plan")],
+  reviewing: [wait("review", "until the Plan's reviewers finish", "agent"), brief("plan")],
   reviewed: [
     {
       command: "qualitylayer gate open plan",

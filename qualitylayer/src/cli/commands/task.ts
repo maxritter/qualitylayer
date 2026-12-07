@@ -16,14 +16,14 @@ import {
 } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { putArchived } from "../../server/api.ts"
-import { parseArgs, requireTask } from "./shared.ts"
+import { extractTaskFlag, parseArgs, requireTask, withTask } from "./shared.ts"
 import { commentsCmd } from "./task-comments.ts"
 import { startTaskCmd } from "./task-start.ts"
 
 export { commentsCmd }
 
 const TASK_USAGE =
-  'usage: qualitylayer task start "<request>" [--type feature|bug|chat|review] [--title <words>] [--from <ticket link> | --from-plan <file|->] [--plan [--agent <id>]] · task handback "<reason>" --prompt "<prompt>" · task abandon · task set answers=app|terminal approvals=app|terminal type=feature|bugfix ui=true|false profile=small|full title=<short name> · task override <+name|-name>… · task archive|restore <task>'
+  'usage: qualitylayer task start "<request>" [--type feature|bug|chat|review] [--title <words>] [--from <ticket link> | --from-plan <file|->] [--plan [--agent <id>]] · task handback "<reason>" --prompt "<prompt>" · task abandon · task set answers=app|terminal approvals=app|terminal type=feature|bugfix ui=true|false profile=small|full title=<short name> [--task <slug>] · task override <+name|-name>… · task archive|restore <task>'
 
 /** `task handback "<reason>" --prompt "<prompt>"`: close the Plan task and keep the plain prompt. */
 async function handbackCmd(ctx: Ctx, words: string[]): Promise<Result<unknown>> {
@@ -118,22 +118,36 @@ function setRefusal(task: Pick<Task, "stage" | "type">, pairs: string[]): string
   return null
 }
 
-async function setTaskCmd(ctx: Ctx, pairs: string[]): Promise<Result<unknown>> {
-  const task = await requireTask(ctx)
+function scopeSetTask(ctx: Ctx, rawPairs: string[]): Result<{ ctx: Ctx; pairs: string[] }> {
+  const extracted = extractTaskFlag(rawPairs)
+  if (extracted.bad) return err({ code: "bad_args", message: "--task needs a task slug" })
+  if (extracted.args.length === 0) return err({ code: "bad_args", message: TASK_USAGE })
+  const scoped =
+    extracted.slug !== undefined
+      ? { ...withTask(ctx, extracted.slug), invocationTask: extracted.slug }
+      : ctx
+  return ok({ ctx: scoped, pairs: extracted.args })
+}
+
+async function setTaskCmd(ctx: Ctx, rawPairs: string[]): Promise<Result<unknown>> {
+  const extracted = scopeSetTask(ctx, rawPairs)
+  if (!extracted.ok) return extracted
+  const { ctx: scoped, pairs } = extracted.data
+  const task = await requireTask(scoped)
   if (!task.ok) return task
   const refused = setRefusal(task.data, pairs)
   if (refused !== null) return err({ code: "bad_args", message: refused })
   const parsed = parseSetPairs(pairs)
   if (!parsed.ok) return parsed
   const patch = parsed.data
-  await patchReadme(ctx, task.data, patch, "task_set")
+  await patchReadme(scoped, task.data, patch, "task_set")
   // The document's heading is the title the App shows above it.
   if (typeof patch.title === "string") {
     const path = readmePath(task.data)
-    const text = await ctx.fs.readFile(path)
-    await ctx.fs.writeFile(path, text.replace(/^# .*$/m, `# ${patch.title}`))
+    const text = await scoped.fs.readFile(path)
+    await scoped.fs.writeFile(path, text.replace(/^# .*$/m, `# ${patch.title}`))
   }
-  await appendEvent(ctx, task.data, { event: "task_classified", ...patch })
+  await appendEvent(scoped, task.data, { event: "task_classified", ...patch })
   // The document was rewritten under the agent that read it; its next whole-file Write would fail.
   return ok({
     task: task.data.slug,

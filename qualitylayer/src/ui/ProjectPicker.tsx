@@ -168,7 +168,7 @@ export function ProjectPicker({
   }
   const choosing = loading || manual || folder !== null
   const onTypedPath =
-    typedOnly && api && canChoose && !disabled
+    api && canChoose && !disabled
       ? (typed: string) => {
           setPath(typed)
           void inspectFolderPath(flow, loading, manual, typed)

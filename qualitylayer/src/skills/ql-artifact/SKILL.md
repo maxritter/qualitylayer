@@ -32,16 +32,17 @@ not its project's application source.
 
 In Terminal mode, use `qualitylayer artifact show <name> --page <page> --terminal` and
 show its returned text sketch and screenshot path, or missing-Chrome guidance.
-Keep `--open` and browser launches out of that path. Record typed feedback with
-`qualitylayer artifact comments add <name> --page <page> --section <id> --asked
+Keep `--open` and browser launches out of that path. For a workflow task artifact in
+Terminal mode, record typed feedback with `qualitylayer artifact comments add <name> --page <page> --section <id> --asked
 "<the person's exact words>"`; retain the requested page and section and follow
-any verification refusal instead of guessing another target.
+any verification refusal instead of guessing another target. Standalone project artifact
+feedback is retired, so do not run `artifact comments` on standalone project artifacts.
 
 A standalone request stays in the project artifact workspace. For a workflow
-artifact, keep the task's draft ancestry and approval boundaries. Read the
-artifact's feedback, make the requested change, show it in QualityLayer, then
-answer the addressed feedback through the CLI. Resolve a question or missing
-anchor before changing a different part of the artifact.
+artifact, keep the task's draft ancestry and approval boundaries, read its
+feedback, make the requested change, show it in QualityLayer, then answer the
+addressed feedback through the CLI. Resolve a question or missing anchor before
+changing a different part of the artifact.
 
 When implementation is covered by a project's lasting App, backend, workflow or
 website artifact, keep every affected model and its implementation in the same

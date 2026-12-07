@@ -6,7 +6,7 @@ import type { Ctx } from "../../ctx.ts"
 import { installedBinary, type Reviewer } from "../agents/binary.ts"
 import { readAgentHealth } from "../agents/health.ts"
 import { isNativeAgent, NATIVE_AGENTS, type NativeAgent } from "../agents/ids.ts"
-import { buildingOn } from "../agents/model-values.ts"
+import { AGENT_OWN, buildingOn } from "../agents/model-values.ts"
 import { pickReviewer, type ReviewerContext, type ReviewerPick } from "../agents/reviewer-pick.ts"
 import { readConfig } from "../config.ts"
 import { DEFAULT_CONFIG, SESSION_MODEL } from "../config-values.ts"
@@ -14,6 +14,7 @@ import { withAgentFolders } from "../install/agent-folders.ts"
 import { roots } from "../install/agent-settings.ts"
 import { listRuns } from "../run/registry.ts"
 import { readSession, type Task } from "../task/store.ts"
+import { liveSessionModel } from "./session-model.ts"
 
 /**
  * Agents that are set up (their config folder exists, where Settings says it is) and can be
@@ -52,8 +53,20 @@ export async function signedOutAgents(ctx: Ctx): Promise<NativeAgent[]> {
 }
 
 /**
- * The model the building session runs: the one its newest run of this task was started with, else
- * the model the Implement start opens with for that agent. Null when neither is known.
+ * Agents whose own settings routinely span multiple model makers (e.g. Antigravity runs Gemini and
+ * Claude): when set to Agent's settings without a live transcript or managed run model, leave the
+ * builder model unknown rather than fabricating one maker from the catalog fallback.
+ */
+const MULTI_MAKER_OWN_AGENTS: ReadonlySet<NativeAgent> = new Set([
+  "antigravity",
+  "cursor",
+  "copilot",
+])
+
+/**
+ * The model the building session runs: the live session's actual transcript model first, then the
+ * model its newest managed run of this task was started with, else the configured default. Null
+ * when unknown (including multi-maker agents on Agent's settings with no observed session model).
  */
 export async function buildingModel(
   ctx: Ctx,
@@ -61,6 +74,8 @@ export async function buildingModel(
   task?: Pick<Task, "runtimeDir">,
 ): Promise<string | null> {
   if (!isNativeAgent(working)) return null
+  const observed = await liveSessionModel(ctx, working, task)
+  if (observed !== null) return observed
   if (task !== undefined) {
     const run = listRuns(ctx.home)
       .filter(
@@ -73,7 +88,9 @@ export async function buildingModel(
       .sort((a, b) => (Date.parse(b.startedAt) || 0) - (Date.parse(a.startedAt) || 0))[0]
     if (run?.settings?.model !== undefined) return run.settings.model
   }
-  return buildingOn(working, (await readConfig(ctx)).implement.defaults[working].orchestrator)
+  const orchestrator = (await readConfig(ctx)).implement.defaults[working].orchestrator
+  if (orchestrator === AGENT_OWN && MULTI_MAKER_OWN_AGENTS.has(working)) return null
+  return buildingOn(working, orchestrator)
 }
 
 /**

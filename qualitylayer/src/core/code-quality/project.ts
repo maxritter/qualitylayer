@@ -20,7 +20,12 @@ import {
   QualityStoreFullError,
   qualityProjectsBase,
 } from "./project-prune.ts"
-import { applyReviews, buildReviewedFindings, SCAN_BUSY } from "./project-review.ts"
+import {
+  applyReviews,
+  baseFileComplexityFindings,
+  buildReviewedFindings,
+  SCAN_BUSY,
+} from "./project-review.ts"
 import {
   createAnalysisSnapshot,
   pruneOldSnapshots,
@@ -204,9 +209,16 @@ async function runProjectCheckLocked(check: CheckContext): Promise<QualityProjec
         elapsedMs: result.elapsedMs,
       }
     if (mode === "lint") await verifyLintStability(ctx, project.root, sources, configurationHash)
+    const baseFindings = await baseFileComplexityFindings(
+      { ctx, project, mode, binary, timeoutMs: options.timeoutMs, run },
+      config,
+      result.findings,
+      previous,
+    )
     const findings = buildReviewedFindings(result.findings, sources, previous, {
       configurationHash,
       analyzer: result.version ?? binary,
+      baseFindings,
     })
     const report: QualityProjectReport = {
       ...empty,

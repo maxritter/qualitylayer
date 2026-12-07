@@ -75,6 +75,6 @@ export const verifySections: SectionWriters = {
         ? (lane.why ?? "Not run: the change is not risky.")
         : "Not started yet."
     }
-    return reviewedByText({ ...state, planReview: state.records.second })
+    return reviewedByText({ ...state, planReview: state.records.second }, "the change")
   },
 }

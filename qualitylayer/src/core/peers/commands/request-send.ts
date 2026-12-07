@@ -28,7 +28,7 @@ import { expandBuddy } from "./buddy-context.ts"
 import { deliverClaude } from "./claude-delivery.ts"
 import { resolveClaudeRecord } from "./claude-targets.ts"
 import { liveCodexTarget } from "./codex-delivery.ts"
-import { deliverPeer, KIND_PREFIXES } from "./delivery.ts"
+import { deliverPeer, KIND_PREFIXES, missingDeliveryFlags } from "./delivery.ts"
 import { callerIdentity, threadFromArgs } from "./identity.ts"
 import { requestEnvelope } from "./request-format.ts"
 import { cleanupExpiredRequests } from "./request-retention.ts"
@@ -45,13 +45,9 @@ export function boundedTimeout(value: string | undefined): number {
 }
 
 export async function openRequest(args: Args, purpose: "ask" | "dispatch") {
-  let to = opt(args, "to")
-  if (to === undefined)
-    throw new PeerError(
-      `--to is required: ${KIND_PREFIXES} followed by a name or UUID, or buddy`,
-      2,
-    )
-  to = expandBuddy(to, args, purpose)
+  const missing = missingDeliveryFlags(args, purpose)
+  if (missing !== null) throw new PeerError(missing, 2)
+  const to = expandBuddy(opt(args, "to") as string, args, purpose)
   if (!BUDDY_KINDS.some((kind) => to?.startsWith(`${kind}:`)))
     throw new PeerError(`${purpose} --to must start with ${KIND_PREFIXES}`, 2)
   if (to.startsWith("codex:")) {

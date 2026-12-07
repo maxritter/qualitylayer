@@ -45,11 +45,11 @@ export function verdictWords(verdict: string | null): string | null {
 
 type PlanReview = NonNullable<PageState["planReview"]>
 
-function pendingReviewText(review: PlanReview): string | null {
+function pendingReviewText(review: PlanReview, target = "the Plan"): string | null {
   if (review.state === "running") {
     return review.round !== undefined
-      ? `**${review.label}** · round ${review.round} of 2, ${review.round === 1 ? "reading the Plan" : "answering each other's findings"}.`
-      : `**${review.label}** · reading the Plan now.`
+      ? `**${review.label}** · round ${review.round} of 2, ${review.round === 1 ? `reading ${target}` : "answering each other's findings"}.`
+      : `**${review.label}** · reading ${target} now.`
   }
   if (review.state === "timed_out") return `**${review.label}** · ran out of time; no findings.`
   // A review that could not run is said plainly, never passed over (D19); the details stay in reviews/plan.md.
@@ -79,11 +79,11 @@ function completedReviewText(review: PlanReview): string {
   return [head, ...lines].join("\n")
 }
 
-/** The reviewer, its verdict and each finding with its answer, from reviews/plan.md. */
-export function reviewedByText(state: PageState): string | null {
+/** The reviewer, its verdict and each finding with its answer, from reviews/plan.md (or reviews/verify.md). */
+export function reviewedByText(state: PageState, target = "the Plan"): string | null {
   const review = state.planReview
   if (review === undefined) return null
-  return pendingReviewText(review) ?? completedReviewText(review)
+  return pendingReviewText(review, target) ?? completedReviewText(review)
 }
 
 /** The fresh check of the Plan's designs in one line: how many findings were fixed, kept or are still open. */

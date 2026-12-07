@@ -9,15 +9,46 @@ import { reconcile } from "../task/reconcile.ts"
 import type { Task } from "../task/store.ts"
 import { existingSliceCommit } from "./slice-commit.ts"
 
-async function approvedRepositories(ctx: Ctx, task: Task): Promise<(string | undefined)[]> {
-  const plan = await ctx.fs.readFile(join(task.dir, folderDoc("plan")))
+const REPO_MARKER = "**repository:**"
+const REPO_MARKER_ALT = "**repository**:"
+
+function parseRepositoryBulletLine(line: string): string | null {
+  const trimmed = line.trimStart()
+  if (trimmed.length < 4 || (trimmed[0] !== "-" && trimmed[0] !== "*")) return null
+  const afterBullet = trimmed.slice(1).trimStart()
+  const lower = afterBullet.toLowerCase()
+  let rest = ""
+  if (lower.startsWith(REPO_MARKER)) rest = afterBullet.slice(REPO_MARKER.length).trim()
+  else if (lower.startsWith(REPO_MARKER_ALT))
+    rest = afterBullet.slice(REPO_MARKER_ALT.length).trim()
+  else return null
+  if (rest.startsWith("`") && rest.endsWith("`") && rest.length >= 2)
+    rest = rest.slice(1, -1).trim()
+  if (rest === "" || rest.includes("`") || rest.includes("\n")) return null
+  return resolve(rest)
+}
+
+/** Extract approved additional repository roots from a Plan's Scope (`### In scope`, excluding Out of scope). */
+export function approvedRepositoriesFromPlan(plan: string): string[] {
   const scope = proseLines(sectionText(plan, "Scope").replace(/<!--[\s\S]*?(?:-->|$)/g, ""))
     .map(({ text }) => text)
     .join("\n")
-  const inScope = scope.split(/^### In scope[ \t]*$/m)[1]?.split(/^### /m)[0] ?? ""
-  return [...inScope.matchAll(/^ {0,3}- \*\*Repository:\*\* `([^`\r\n]+)`[ \t]*$/gm)].map(
-    (entry) => entry[1],
-  )
+  const inScopeMatch = scope.split(/^### In scope[ \t]*$/m)[1]
+  const section =
+    inScopeMatch !== undefined
+      ? (inScopeMatch.split(/^### /m)[0] ?? "")
+      : (scope.split(/^### Out of scope[ \t]*$/m)[0] ?? "")
+  const repos: string[] = []
+  for (const line of section.split("\n")) {
+    const parsed = parseRepositoryBulletLine(line)
+    if (parsed !== null) repos.push(parsed)
+  }
+  return repos
+}
+
+async function approvedRepositories(ctx: Ctx, task: Task): Promise<string[]> {
+  const plan = await ctx.fs.readFile(join(task.dir, folderDoc("plan")))
+  return approvedRepositoriesFromPlan(plan)
 }
 
 async function resolveExtraCheckout(ctx: Ctx, task: Task, root: string): Promise<Result<RepoRef>> {
@@ -25,10 +56,12 @@ async function resolveExtraCheckout(ctx: Ctx, task: Task, root: string): Promise
   const canonical = await realpath(root).catch(() => null)
   if (canonical === null || canonical !== root)
     return refused(`${root} is not the exact local path of a checkout root.`)
+  const primaryCanonical = await realpath(task.repoRoot).catch(() => resolve(task.repoRoot))
+  if (canonical === primaryCanonical)
+    return refused("Use the task’s primary checkout without --repo.")
   const [top, commonDir] = await Promise.all([ctx.git.topLevel(root), ctx.git.commonDir(root)])
   if (top !== root || commonDir === null) return refused(`${root} is not a Git working tree root.`)
   const id = repoIdFrom(commonDir)
-  if (id === task.repoId) return refused("Use the task’s primary checkout without --repo.")
   return ok({ root, commonDir, id })
 }
 

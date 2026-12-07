@@ -26,6 +26,7 @@ import {
   recordsPath,
   shellRunner,
 } from "./checks.ts"
+import { linkIgnoredCheckWrappers } from "./checks-base-links.ts"
 import { buildRevision } from "./gate/revision.ts"
 import { buildBase } from "./git/base.ts"
 import { excusedChecks } from "./red-checks.ts"
@@ -58,7 +59,12 @@ async function sweepLeftovers(ctx: Ctx, task: Task): Promise<void> {
  * Installed dependencies are not tracked, so the checkout's `node_modules` folders point at the
  * working checkout's.
  */
-async function worktreeOf(ctx: Ctx, task: Task, commit: string): Promise<Result<BaseCheckout>> {
+async function worktreeOf(
+  ctx: Ctx,
+  task: Task,
+  commit: string,
+  commands: readonly string[] = [],
+): Promise<Result<BaseCheckout>> {
   await sweepLeftovers(ctx, task)
   const dir = join(checkoutsIn(task), randomUUID().slice(0, 8))
   await ctx.fs.mkdir(checkoutsIn(task))
@@ -101,6 +107,7 @@ async function worktreeOf(ctx: Ctx, task: Task, commit: string): Promise<Result<
       }
       await symlink(source, target)
     }
+    if (commands.length > 0) await linkIgnoredCheckWrappers(ctx, task.repoRoot, dir, commands)
   } catch (cause) {
     await takeDown(ctx, task, dir)
     return err({
@@ -199,7 +206,7 @@ export async function runBaseCheck(
   return ctx.fs.withLock(
     lockPath(task),
     async () => {
-      const made = await (options.checkout ?? worktreeOf)(ctx, task, base)
+      const made = await (options.checkout ?? worktreeOf)(ctx, task, base, commands)
       if (!made.ok) return made
       // Everything after the checkout exists is inside this try, so it is always taken down.
       try {

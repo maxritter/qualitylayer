@@ -9,6 +9,7 @@ import type { Ctx, ValidationError } from "../ctx.ts"
 import { folderArtifactOf } from "./artifact/format.ts"
 import { artifactsInPlan } from "./artifact/store.ts"
 import { takeStoredName } from "./artifact/stored-state.ts"
+import { adoptCompletedReviews } from "./artifact-check-reuse.ts"
 import { artifactCheckHelper, type Helper, salt } from "./briefs.ts"
 import { readConfig } from "./config.ts"
 import { sectionText } from "./docs/build-log.ts"
@@ -112,10 +113,23 @@ async function draftsInPlan(ctx: Ctx, task: Pick<Task, "dir">, plan: string): Pr
   return [...drafts.values()]
 }
 
+const reuseHelpers = (task: Pick<Task, "runtimeDir">) => ({
+  isWireframe,
+  reviewFile: artifactReviewFile,
+  offeredPath: offeredPath(task),
+})
+
 /** The finished drafts the Plan shows that were never handed to a fresh check: their wireframe pages left out, none already offered. */
 async function uncheckedArtifacts(ctx: Ctx, task: Task, plan: string): Promise<Draft[]> {
-  const before = await offered(ctx, task)
-  return (await draftsInPlan(ctx, task, plan))
+  const drafts = await draftsInPlan(ctx, task, plan)
+  const before = await adoptCompletedReviews(
+    ctx,
+    task,
+    drafts,
+    await offered(ctx, task),
+    reuseHelpers(task),
+  )
+  return drafts
     .filter((draft) => before[draft.key] === undefined)
     .map((draft) => ({ ...draft, pages: draft.pages.filter((p) => !isWireframe(p.html)) }))
     .filter((draft) => draft.pages.length > 0)
@@ -277,8 +291,14 @@ export async function pendingArtifactChecks(ctx: Ctx, task: Task): Promise<Valid
   if (!(await reviewsDesigns(ctx, task))) return []
   const planPath = join(task.dir, folderDoc("plan"))
   if (!(await ctx.fs.exists(planPath))) return []
-  const handed = await offered(ctx, task)
   const drafts = await draftsInPlan(ctx, task, await ctx.fs.readFile(planPath))
+  const handed = await adoptCompletedReviews(
+    ctx,
+    task,
+    drafts,
+    await offered(ctx, task),
+    reuseHelpers(task),
+  )
   const found = await Promise.all(drafts.map((d) => pendingCheckError(ctx, task, d, handed)))
   return found.filter((error): error is ValidationError => error !== null)
 }
@@ -291,7 +311,7 @@ export async function unansweredArtifactFindings(ctx: Ctx, task: Task): Promise<
   const folder = join(task.dir, REVIEWS_DIR)
   if (!(await ctx.fs.exists(folder))) return []
   const errors: ValidationError[] = []
-  for (const file of (await ctx.fs.readdir(folder)).sort()) {
+  for (const file of (await ctx.fs.readdir(folder)).sort((a, b) => a.localeCompare(b))) {
     if (!/^artifact-[a-z0-9-]+\.md$/.test(file)) continue
     const findings = reviewFindings(await ctx.fs.readFile(join(folder, file)))
     findings.forEach((finding, index) => {

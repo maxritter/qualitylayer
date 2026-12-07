@@ -1,5 +1,6 @@
 import { parse } from "parse5"
 import { networkUses } from "../docs/visuals.ts"
+import { withFollowUpCommand } from "../gate/gate-types.ts"
 import { artifactMeta, metaContent } from "./format.ts"
 
 type SourceNode = {
@@ -125,9 +126,12 @@ function checkNetworkUses(html: string, findings: Finding[], notes: string[]): v
         )
       continue
     }
+    const previewHint = ["a fetch() call", "a network API"].includes(hit.what)
+      ? ' (for a source-preview offline fixture, include <meta name="ql:source-digest" content="<64-hex>">, class="source-preview", and a window.fetch override)'
+      : ""
     findings.push({
       rule: "local-assets",
-      message: `line ${hit.line}: ${hit.what}; embed local assets instead`,
+      message: `line ${hit.line}: ${hit.what}; embed local assets instead${previewHint}`,
     })
   }
 }
@@ -169,12 +173,15 @@ export function checkArtifactSource(html: string) {
   checkDocumentStructure(html, titleOf(document), meta.purpose, findings)
   checkNetworkUses(html, findings, notes)
   checkRolesAndIds(document, new Set<string>(), findings)
-  return {
-    valid: findings.length === 0,
-    findings,
-    ...(notes.length > 0 ? { notes } : {}),
-    sections: meta.sections,
-    verification: "source only",
-    then: "Render at 1440 and 390 in light and dark with artifact shot, inspect the pictures, and exercise the main path and recovery. Source validation does not establish visual quality.",
-  }
+  const width = meta.width ?? 1280
+  return withFollowUpCommand(
+    {
+      valid: findings.length === 0,
+      findings,
+      ...(notes.length > 0 ? { notes } : {}),
+      sections: meta.sections,
+      verification: "source only",
+    },
+    `Render at ${width} and 390 in light and dark with artifact shot --matrix, inspect the pictures, and exercise the main path and recovery. Source validation does not establish visual quality.`,
+  )
 }

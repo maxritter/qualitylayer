@@ -102,6 +102,18 @@ function qualityModeOf(verb: string, duplication: boolean): QualityMode {
   return duplication ? "duplication" : "structure"
 }
 
+function findingCounts(findings: Awaited<ReturnType<typeof checkProjectQuality>>["findings"]): {
+  total: number
+  new: number
+  worsened: number
+  known: number
+  acknowledged: number
+} {
+  const counts = { total: findings.length, new: 0, worsened: 0, known: 0, acknowledged: 0 }
+  for (const finding of findings) counts[finding.state]++
+  return counts
+}
+
 function formatQualityReport(
   report: Awaited<ReturnType<typeof checkProjectQuality>>,
   failOnNew: boolean,
@@ -131,7 +143,7 @@ function formatQualityReport(
         severity: "error" as const,
       })),
     })
-  return ok({ ...report, needsReview: unreviewed.length })
+  return ok({ ...report, needsReview: unreviewed.length, counts: findingCounts(report.findings) })
 }
 
 async function checkModeCommand(

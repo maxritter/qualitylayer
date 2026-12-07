@@ -1,8 +1,10 @@
 // A slice's Validation runs test files that exist, or that a card writes. A file neither there nor
 // on any card's Files makes `check slice` fail on a path no one will create.
 
-import { join, posix } from "node:path"
+import { isAbsolute, join, posix } from "node:path"
+import { approvedRepositoriesFromPlan } from "../../git/implement-repository.ts"
 import { sliceCommands } from "../commands.ts"
+import { folderDoc } from "../names.ts"
 import { allTasks } from "../outline.ts"
 import { type Rule, type RuleInput, verr } from "./types.ts"
 
@@ -11,7 +13,10 @@ const TEST_FILE = /(?:\.(?:test|spec)\.[cm]?[jt]sx?|(?:^|\/)test_[^/]+\.py|_test
 /** A glob, an absolute or home path and a placeholder name no one file. */
 const NOT_A_FILE = /^[-~/$]|[*?<>{}]/
 
-const normalize = (path: string) => posix.normalize(path).replace(/\/$/, "")
+const normalize = (path: string) => {
+  const clean = posix.normalize(path)
+  return clean.length > 1 && clean.endsWith("/") ? clean.slice(0, -1) : clean
+}
 
 /**
  * The test files a command names, as written and as paths from the repository root: `cd pkg && bun
@@ -32,6 +37,14 @@ export function testFilesIn(command: string): { token: string; places: string[] 
   return found
 }
 
+async function approvedReposForRule(input: RuleInput): Promise<string[]> {
+  if (!input.taskDir) return []
+  const planPath = join(input.taskDir, folderDoc("plan"))
+  if (!(await input.ctx.fs.exists(planPath))) return []
+  const plan = await input.ctx.fs.readFile(planPath).catch(() => "")
+  return approvedRepositoriesFromPlan(plan)
+}
+
 /** Whether a place is a file a card writes, in the repository's listing or on disk. */
 async function placeExists(
   input: RuleInput,
@@ -39,13 +52,21 @@ async function placeExists(
 ): Promise<(places: string[]) => Promise<boolean>> {
   const declared = allTasks(input.outline()).flatMap((task) => task.files.map(normalize))
   const known = (await input.repoFiles?.()) ?? []
+  const approved = await approvedReposForRule(input)
   const listed = (place: string) =>
     declared.some(
       (file) => file === place || file.endsWith(`/${place}`) || place.startsWith(`${file}/`),
     ) || known.some((file) => file === place || file.endsWith(`/${place}`))
+  const checkPath = (place: string) => {
+    if (isAbsolute(place)) {
+      const allowed = approved.some((repo) => place === repo || place.startsWith(`${repo}/`))
+      return allowed ? input.ctx.fs.exists(place) : Promise.resolve(false)
+    }
+    return input.ctx.fs.exists(join(root, place))
+  }
   return async (places) => {
     if (places.some(listed)) return true
-    const found = await Promise.all(places.map((p) => input.ctx.fs.exists(join(root, p))))
+    const found = await Promise.all(places.map(checkPath))
     return found.includes(true)
   }
 }

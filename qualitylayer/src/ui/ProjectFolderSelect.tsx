@@ -147,6 +147,7 @@ function ProjectFolderMenu({
   search,
   typedPath,
   pathTyped,
+  canTypePath,
   onSearch,
   onKeyDown,
   onActive,
@@ -164,6 +165,7 @@ function ProjectFolderMenu({
   search: string
   typedPath: string
   pathTyped: boolean
+  canTypePath: boolean
   onSearch: (next: string) => void
   onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => void
   onActive: (path: string) => void
@@ -231,7 +233,11 @@ function ProjectFolderMenu({
             <span className="q-project-option-mark" />
           </button>
         ) : !shown.length ? (
-          <p>No matching project folders.</p>
+          <p>
+            {canTypePath
+              ? "No matching project folders. Type an absolute path to use another folder."
+              : "No matching project folders."}
+          </p>
         ) : null}
       </div>
     </PopoverContent>
@@ -330,6 +336,7 @@ export function ProjectFolderSelect({
         search={search}
         typedPath={typedPath}
         pathTyped={pathTyped}
+        canTypePath={onPath !== undefined}
         onSearch={setSearch}
         onKeyDown={(event) =>
           handleFolderSearchKey(event, {

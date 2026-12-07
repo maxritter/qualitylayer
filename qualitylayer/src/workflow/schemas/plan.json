@@ -295,7 +295,7 @@
       "required": true,
       "show": "detail",
       "writer": "agent",
-      "hint": "`**Project checks:**` followed only by the repository's runnable test, lint, type and build commands, each whole command in its own backticks and nothing else in backticks (every backticked span runs); then the commands the build and Verify run, one per line from the repository root; approving the Plan covers running them"
+      "hint": "on the same line as `**Project checks:**`, list only the repository's runnable test, lint, type and build commands, each whole command in its own backticks and nothing else in backticks (every backticked span runs); then the commands the build and Verify run, one per line from the repository root; approving the Plan covers running them"
     },
     {
       "heading": "Rejected approaches",

@@ -19,12 +19,24 @@ import { sendCodex } from "./codex-delivery.ts"
 import { callerIdentity } from "./identity.ts"
 import { saveOrdinaryForCaller } from "./inbox.ts"
 
+export function missingDeliveryFlags(
+  args: Args,
+  command: "send" | "ask" | "dispatch",
+): string | null {
+  const missing: string[] = []
+  if (opt(args, "to") === undefined)
+    missing.push(`--to (${KIND_PREFIXES} followed by a name or UUID, or buddy)`)
+  if (opt(args, "message") === undefined && opt(args, "message-file") === undefined)
+    missing.push("--message <text> or --message-file <path|->")
+  if (missing.length === 0) return null
+  return `missing required ${missing.join(" and ")}. usage: qualitylayer peers ${command} --to <target> (--message "<text>" | --message-file <path|->)`
+}
+
 export async function cmdSend(args: Args): Promise<number> {
   warnVersions()
-  let to = opt(args, "to")
-  if (to === undefined)
-    return fail(`--to is required: ${KIND_PREFIXES} followed by a name or UUID, or buddy`, 2)
-  to = expandBuddy(to, args, "send")
+  const missing = missingDeliveryFlags(args, "send")
+  if (missing !== null) return fail(missing, 2)
+  const to = expandBuddy(opt(args, "to") as string, args, "send")
   const message = messageFrom(args)
   const native = nativeCaller()
   if (native) nativeReplyBudget(native)

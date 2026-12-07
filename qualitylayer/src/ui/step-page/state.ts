@@ -74,7 +74,6 @@ export function stepState(
     agent: agentInfo(task.session?.agent).name,
     at: now,
     closed: task.archived || task.stage === "shipped" || task.stage === "abandoned",
-    ...(mode === "live" && task.answers === "terminal" ? { outside: true as const } : {}),
     ...(mode === "live" ? { preparing: planPreparation(task, doc) } : {}),
   }
   const implement = step === "implement" ? implementView(task, mode, now) : undefined

@@ -134,7 +134,7 @@ export function PlanStepPage({
 
   // An answered Plan call reopens as the question layout asks it again (Undo), while the Plan is open.
   const reopen =
-    acts !== undefined && !approvesOutside(task) && approve?.phase === "open"
+    acts !== undefined && approve?.phase === "open"
       ? (card: ItemCard) => acts.answer(card.id, null)
       : undefined
   const reviewsOpen =

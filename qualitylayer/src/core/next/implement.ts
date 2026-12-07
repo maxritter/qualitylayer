@@ -18,7 +18,6 @@ import { finishPlannerForOutsideBuild } from "../handoff/outside.ts"
 import { implementPrompt } from "../handoff/prompt.ts"
 import { humanNeedBlockedTasks } from "../open-items.ts"
 import { sessionKey } from "../task/binding.ts"
-import { chatQuestions } from "../task/chat-questions.ts"
 import { advance } from "../task/machine.ts"
 import { advanceWithTaskCommit } from "../task/precommit.ts"
 import type { Question } from "../task/question.ts"
@@ -96,14 +95,8 @@ export const BUILD_ROUTE: Question = {
   question: "How do you want to build?",
   choices: [
     {
-      label: "Build here, from the Plan",
-      detail:
-        "Run your agent's compact command, then say \"build here\". The Plan's files carry everything.",
-    },
-    {
-      label: "Keep this conversation",
-      detail:
-        "This session cuts the cards and builds; every build call reads the planning talk again.",
+      label: "Build here now",
+      detail: "This session starts building immediately from the approved Plan.",
     },
     {
       label: "Another session or agent",
@@ -111,7 +104,7 @@ export const BUILD_ROUTE: Question = {
     },
   ],
   recommended: 0,
-  why: "The build reads the saved Plan, so it does not need the planning conversation.",
+  why: "Modern agents compact automatically, so building starts right away without a manual compact step.",
   number: 1,
   asked: 0,
 }
@@ -133,7 +126,7 @@ export async function buildRouteOpen(ctx: Ctx, task: Task): Promise<boolean> {
 export async function implementStop(
   ctx: Ctx,
   task: Task,
-  chosen?: { compact?: boolean },
+  _chosen?: { compact?: boolean },
 ): Promise<NextPayload> {
   const flow = await taskFlow(ctx, task)
   const agent = detectAgent(ctx.env)
@@ -153,39 +146,15 @@ export async function implementStop(
       : { slices: planned?.slices ?? 0, tasks: planned?.tasks ?? 0, planned: true },
   )
   const build = `qualitylayer build start --task ${task.slug}`
-  if (chosen !== undefined && chosen.compact !== true)
-    return base(task, {
-      next: build,
-      prompt: stop.prompt,
-      ...flowFields(flow),
-      message: `Plan approved · ${task.slug}. The person chose Keep this conversation; this session builds it next.`,
-      instructions: `Continue here with \`${build}\`.`,
-    })
-  await touchSession(ctx, task, agent, "waiting")
-  await appendEvent(ctx, task, { event: "implement_stop_shown" })
-  // The person chose Compact first in the App: this session builds, after its conversation is compacted.
-  if (chosen?.compact === true)
-    return base(task, {
-      stop: "implement",
-      prompt: stop.prompt,
-      ...flowFields(flow),
-      message: `Plan approved · ${task.slug}. To build here, from the Plan, run your agent's compact command, then say "build here".`,
-      instructions: `Show \`message\` and end your turn. When the person says "build here", run \`${build}\`.`,
-    })
-  // The build choice belongs to the approval: it is asked where the person approved.
-  const terminal = approvesInAgent(task)
+  // Start implementation immediately upon Plan approval (both inside and outside the App):
+  // modern agents auto-compact, so never pause to ask for `/compact` + "build here".
   return base(task, {
-    stop: "implement",
+    next: build,
     prompt: stop.prompt,
     advice: stop.advice,
     ...flowFields(flow),
-    message: stop.message,
-    // A terminal task asks the same three choices in the agent's own picker.
-    ...(terminal ? { chat_questions: await chatQuestions(ctx, [BUILD_ROUTE]) } : {}),
-    // The person chooses where the build runs: planning ends here.
-    instructions: terminal
-      ? `Planning is complete. Ask \`chat_questions\` in your native picker. Build here, from the Plan: tell the person to run their agent's compact command, then say "build here", and end your turn; when they say it, run \`${build}\`. Keep this conversation: run \`${build}\`. Another session or agent: show \`message\` and end your turn.`
-      : `Planning is complete and the person chooses where the build runs: show \`message\` and end your turn. If they ask you to build here, run \`${build}\`.`,
+    message: `Plan approved · ${task.slug}. Starting implementation now.`,
+    instructions: `Plan is approved. Start implementation immediately by running \`${build}\` (no manual compact step needed).`,
   })
 }
 

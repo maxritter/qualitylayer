@@ -4,8 +4,10 @@
 // opens the quick field, which sends to the task's session. In a narrow window the sidebar is a sheet.
 
 import { cn } from "cn"
-import { useCallback, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { resolveTaskAttention } from "../core/interaction-shell/attention.ts"
 import type { Item } from "../core/items.ts"
+import type { TaskAttention } from "../interaction/contracts.ts"
 import { artifactFileOfView, planningOver, TaskArtifactsTab } from "./artifact/TaskArtifact.tsx"
 import { ChatPage } from "./chat/ChatPage.tsx"
 import { ArchiveConfirmDialog } from "./chat/ChatPageDialogs.tsx"
@@ -23,6 +25,7 @@ import { ReviewWorkspaceHost } from "./review-workspace/Host.tsx"
 import type { CodeMark } from "./review-workspace/ReviewWorkspace.tsx"
 import { useOptionalRuns } from "./run-context.tsx"
 import { buildRunForTask } from "./runs-api.ts"
+import { AttentionBanner } from "./shell/AttentionBanner.tsx"
 import { SidebarButton } from "./sidebar/HeaderButtons.tsx"
 import { RightSidebar } from "./sidebar/RightSidebar.tsx"
 import { StatusPill } from "./status/StatusPill.tsx"
@@ -172,6 +175,36 @@ function TaskViewContent(props: TaskViewProps) {
     menu = null,
   } = props
   const c = useTaskViewController(props)
+  const taskAttention = resolveTaskAttention(c.visibleTask)
+  const autoOpenedTerminal = useRef<string | null>(null)
+  useEffect(() => {
+    if (taskAttention?.target.surface !== "terminal") {
+      autoOpenedTerminal.current = null
+      return
+    }
+    const key = `${c.task.id}:${taskAttention.kind}:${taskAttention.since}`
+    if (autoOpenedTerminal.current === key) return
+    autoOpenedTerminal.current = key
+    c.terminalLayout?.setPanel("terminal")
+    onRail(true)
+  }, [c.task.id, c.terminalLayout, onRail, taskAttention])
+
+  const handleAttentionAction = (attention: TaskAttention) => {
+    if (attention.target.surface === "terminal") {
+      c.terminalLayout?.setPanel("terminal")
+      onRail(true)
+      return
+    }
+    if (attention.target.surface === "conversation") {
+      c.sidebarState.showConversation()
+      return
+    }
+    if (attention.target.surface === "verify-review") {
+      c.open("verify")
+      return
+    }
+    c.open(attention.target.step)
+  }
   const forAgent = forAgentOf(c.task)
   const outsideTask = c.outsideTask
   const agentTabVisible =
@@ -425,6 +458,7 @@ function TaskViewContent(props: TaskViewProps) {
           onOpen={c.open}
         />
         <main className="@container flex min-h-0 min-w-0 flex-col">
+          <AttentionBanner attention={taskAttention} onAction={handleAttentionAction} />
           <TaskBanners
             task={c.task}
             decisionError={c.approval.decisionError}

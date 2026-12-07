@@ -104,7 +104,7 @@ async function taskCompass(ctx: Ctx, task: Task, words: string): Promise<Result<
     chosen === null
       ? (findingQuestion?.message ?? messageOf(task, state))
       : chosen.compact === true
-        ? 'Implement: Build here, from the Plan was chosen. Compact in your agent, then say "build here".'
+        ? "Implement: Plan approved. Building directly from the Plan."
         : "Implement: Keep this conversation was chosen; this session builds it next."
   return ok({
     task: task.slug,

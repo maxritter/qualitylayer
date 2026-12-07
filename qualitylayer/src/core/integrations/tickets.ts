@@ -8,6 +8,7 @@ import { tmpdir } from "node:os"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { type Missing, refused } from "../next/refusal.ts"
 import { run } from "../ship/pull-request.ts"
+import { readJiraIssue } from "./jira-sync.ts"
 import { KIND_LABEL, type LinkKind, parseTicketLink, shortRef, type TicketLink } from "./links.ts"
 
 export type Ticket = {
@@ -52,7 +53,7 @@ const NOT_A_TICKET =
   "QualityLayer starts tasks from GitHub issues and pull requests, GitLab issues and merge requests, Jira issues and Confluence pages, from an https link."
 
 /** Read the ticket a link names. Every refusal names the move that settles it. */
-export async function readTicket(ctx: Ctx, text: string): Promise<Result<Ticket>> {
+export async function readTicket(ctx: Ctx, text: string, repoId?: string): Promise<Result<Ticket>> {
   const link = parseTicketLink(text)
   if (link === null)
     return refused(`${NOT_A_TICKET} This link is not one of them.`, [
@@ -63,7 +64,11 @@ export async function readTicket(ctx: Ctx, text: string): Promise<Result<Ticket>
     ])
   if (link.kind === "github-issue" || link.kind === "github-pr") return readGitHub(ctx, link)
   if (link.kind === "gitlab-issue" || link.kind === "gitlab-mr") return readGitLab(ctx, link)
-  // Jira and Confluence: the link only; the agent reads it with its own tools.
+  if (link.kind === "jira") {
+    const direct = await readJiraIssue(ctx, repoId, link)
+    if (direct !== null) return ok(direct)
+  }
+  // Jira (without local PAT/CLI) and Confluence: the link only; the agent reads it with its own tools.
   const label = `${KIND_LABEL[link.kind]} ${link.ref}`
   return ok({
     kind: link.kind,

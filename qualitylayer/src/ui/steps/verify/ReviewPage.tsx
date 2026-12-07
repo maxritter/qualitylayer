@@ -32,6 +32,7 @@ import type { StepPageProps } from "../page-props.ts"
 import { RunKindMark } from "../plan/Pictures.tsx"
 import { runKindsOf } from "../plan/plan-model.ts"
 import { CodeRow } from "./CodeRow.tsx"
+import { JiraSyncCard } from "./JiraSyncCard.tsx"
 import { LandingCard } from "./LandingCard.tsx"
 import { PullRequestCard } from "./PullRequestCard.tsx"
 import { ReviewFolds } from "./ReviewFolds.tsx"
@@ -60,6 +61,16 @@ export function ReviewStepPage(props: StepPageProps) {
       ) : null}
       {live && props.api !== undefined ? (
         <LandingCard task={props.task} api={props.api} reload={props.reload ?? (() => {})} />
+      ) : null}
+      {live && props.task.ticket?.kind === "jira" && props.task.ticket.url ? (
+        <JiraSyncCard
+          taskId={props.task.id}
+          ticketKey={
+            props.task.ticket.label.replace(/^Jira issue\s+/i, "") || props.task.ticket.label
+          }
+          ticketUrl={props.task.ticket.url}
+          onSynced={props.reload}
+        />
       ) : null}
     </>
   )
@@ -188,6 +199,8 @@ function ReviewPage(props: StepPageProps & { afterHeader: ReactNode }) {
                   screens={screens}
                   loadEvidence={loadEvidence}
                   onOpen={live?.openArtifact}
+                  taskId={mode === "live" ? task.id : undefined}
+                  onReload={props.reload}
                 />
               </PageSection>
             ) : null}

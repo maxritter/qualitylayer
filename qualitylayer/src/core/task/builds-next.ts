@@ -26,6 +26,6 @@ export function buildsNextLine(
   const agent = name(start.agent ?? "")
   const when = approvedAt !== undefined ? `approved ${hourMinute(approvedAt)}` : "approved"
   return start.compact === true
-    ? `${when} · compact in ${agent}, then say “build here”`
+    ? `${when} · building in ${agent}`
     : `${when} · ${agent} builds it next, in its own window`
 }

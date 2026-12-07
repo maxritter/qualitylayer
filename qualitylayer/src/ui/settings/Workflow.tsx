@@ -3,14 +3,17 @@
 import {
   AppWindowIcon,
   BadgeCheckIcon,
+  CheckCircle2Icon,
   MessageCircleQuestionMarkIcon,
   MessageSquarePlusIcon,
   ScrollTextIcon,
   ShapesIcon,
+  ShieldCheckIcon,
   SignalHighIcon,
   SignalLowIcon,
   SignalMediumIcon,
   SquareTerminalIcon,
+  ZapIcon,
 } from "lucide-react"
 import { type ReactNode, useEffect, useState } from "react"
 import { Switch } from "@/components/ui/switch"
@@ -18,6 +21,8 @@ import {
   type Answers,
   type ArtifactFidelity,
   artifactFidelityOf,
+  type GateMode,
+  gateModeOf,
 } from "../../core/config-values.ts"
 import { requiredLines } from "../../core/required-parse.ts"
 import type { Api, Config, InstructionsText, SubagentModels } from "../api.ts"
@@ -138,6 +143,27 @@ export function placePatch(
  * How your agent works with you: whether it offers QualityLayer, your instructions, and where a task
  * started in your own agent asks its questions and its approvals.
  */
+const GATE_MODE_CHOICES: { id: GateMode; name: string; icon: ReactNode; hint: string }[] = [
+  {
+    id: "two-gates",
+    name: "Plan + Verify",
+    icon: <ShieldCheckIcon className="size-[13px]" />,
+    hint: "Approve the Plan before code, then approve the result in Verify.",
+  },
+  {
+    id: "verify-only",
+    name: "Verify only",
+    icon: <CheckCircle2Icon className="size-[13px]" />,
+    hint: "Draft the Plan and build straight through; review once in Verify.",
+  },
+  {
+    id: "autonomous",
+    name: "Autonomous",
+    icon: <ZapIcon className="size-[13px]" />,
+    hint: "Plan, build and verify end-to-end; inspect or ship when ready.",
+  },
+]
+
 function YourAgentGroup({
   config,
   onChange,
@@ -148,8 +174,22 @@ function YourAgentGroup({
   api?: Api | undefined
 }) {
   const { answers, approvals } = placeOf(config)
+  const gateMode = gateModeOf(config.gateMode)
   return (
     <SettingsGroup title="Your agent" testId="in-your-agent">
+      <SettingRow
+        icon={<ShieldCheckIcon className="size-[15px]" />}
+        label="Approval cadence"
+        hint="How many approval stops new tasks take. Genuine blocking questions still ask."
+        testId="gate-mode-row"
+      >
+        <Choice
+          label="Approval cadence"
+          value={gateMode}
+          options={GATE_MODE_CHOICES}
+          onChange={(next) => onChange({ gateMode: next })}
+        />
+      </SettingRow>
       <SettingRow
         icon={<MessageSquarePlusIcon className="size-[15px]" />}
         label="Offer QualityLayer"
@@ -178,7 +218,7 @@ function YourAgentGroup({
       <SettingRow
         icon={<BadgeCheckIcon className="size-[15px]" />}
         label="Approve in"
-        hint="Where you approve the Plan and the change."
+        hint="Preferred surface. Both the App and your agent’s chat always accept approvals — first answer wins."
       >
         <Choice
           label="Approve in"

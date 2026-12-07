@@ -106,9 +106,9 @@ In the App or browser, choose **+**, then **Task** (Feature or Bugfix), **Chat**
 Plan retries for failed webhooks and stop after a few tries.
 ```
 
-1. Answer questions and ask your agent to revise the Plan.
-2. Approve the Plan. Your agent builds and verifies the change.
-3. Review the result and recorded checks, then approve it. Ask your agent to merge, deploy or make further changes.
+1. Answer questions and ask your agent to revise the Plan — in the App or directly in your agent's chat (first answer wins).
+2. Approve the Plan (or pick **Verify only** / **Autonomous** cadence in Settings › Workflow to go straight through). Your agent builds and verifies the change without stalling in wait loops.
+3. Review the code, annotate built screens or compare rounds side-by-side, then approve. Sync decisions and release notes back to a linked Jira ticket in one click.
 
 Prefer your terminal, IDE or agent app? Choose **In my own agent**, or ask there: “Using QualityLayer, plan retries for failed webhooks.” Other agents use the CLI ([supported agents](https://qualitylayer.dev/docs/agents/native)). **Chat** skips the workflow steps ([Chat guide](https://qualitylayer.dev/docs/chat)). **Review** checks a pull request or branch that already exists ([Review guide](https://qualitylayer.dev/docs/steps/verify#review-only)). QualityLayer runs only when you ask for it. [Your first task](https://qualitylayer.dev/docs/first-task).
 
@@ -131,7 +131,7 @@ Setup adds these skills. Ask in plain words, in any language.
 
 <h2 id="features">The workflow</h2>
 
-Three steps, two approvals. You plan and you verify; agents do everything between. Each step is one page in the App and one Markdown file in your repository, and existing plans start at Plan.
+Three steps, configurable approval cadence (**Plan + Verify** by default, or **Verify only** / **Autonomous**). Both the App and your agent's chat accept answers and approvals interchangeably; each step is one page in the App and one Markdown file in your repository, and existing plans start at Plan.
 
 ```text
              You ask

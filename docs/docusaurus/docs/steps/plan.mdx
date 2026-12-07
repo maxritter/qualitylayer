@@ -7,7 +7,7 @@ mdx:
 
 import { Card, CardGroup, Steps, Step, Tabs, Tab, Tip, Note, Screenshot, NextSteps } from "@site/src/components/kit";
 
-Your agent reads the code, asks what only you can answer and writes one Plan. You approve it once, before any code is written.
+Your agent reads the code, asks what only you can answer and writes one Plan. By default you approve it once before any code is written, in either the App or your agent's chat (or choose **Verify only** / **Autonomous** in [Settings](../reference/settings.mdx#workflow) to advance straight into Implement once questions are settled).
 
 <Screenshot name="plan" alt="A Plan in the App: one open decision with both paths drawn, beside the agent's conversation" caption="An example task in a fictional project." />
 
@@ -62,8 +62,8 @@ Your agent asks only about choices the code leaves open, each with a recommendat
   <Step title="Ask for changes">Mark a passage, diagram or screen to open the quick feedback field. Write what should change and send it. Use **Compare rev** in the header to see what changed since the previous revision.</Step>
   <Step title="Approve">
     <Tabs groupId="where">
-      <Tab value="app" label="In the App">**Approve and build here** builds in the planning session. Under the arrow, **Schedule build…** approves the Plan now and starts at a chosen time or next quota window reset, and **Choose where to build** picks another agent or workspace.</Tab>
-      <Tab value="agent" label="In my own agent">Choose **Build in &lt;agent&gt;**, compact your agent's session, then say "build here"—or choose **Start building here instead** in the App to hand the build to an in-App session.</Tab>
+      <Tab value="app" label="In the App">**Approve and build here** wakes or resumes your session immediately. Under the arrow, **Schedule build…** approves the Plan now and starts at a chosen time or next quota window reset, and **Choose where to build** picks another agent or workspace.</Tab>
+      <Tab value="agent" label="In my own agent">Approve directly in the App or in your agent's chat—both surfaces stay live and the first decision wins. External IDE sessions pick up App decisions automatically on the next hook, or choose **Continue in QualityLayer** to resume the same native session in the App.</Tab>
     </Tabs>
   </Step>
 </Steps>

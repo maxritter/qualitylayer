@@ -14,8 +14,12 @@ import { finalApproved, historyAt, openWaits } from "./lines.ts"
 function needsPersonAttention(t: TaskSummary, now: number): boolean {
   const s = shellStatus(t, now)
   if (s.openItems > 0 || t.live?.question != null || t.action !== null) return true
-  // The final review stays available during a recheck. An exit question counts only while open.
-  if (t.stage === "verify" && (t.verifyMode === "yours" || t.verifyMode === "rechecking")) {
+  // The final review stays available during a recheck, unless autonomous gate mode finished quietly.
+  if (
+    t.stage === "verify" &&
+    (t.verifyMode === "yours" || t.verifyMode === "rechecking") &&
+    (t as { gateMode?: string }).gateMode !== "autonomous"
+  ) {
     return true
   }
   if (s.state === "stopped" || s.state === "waits-for-you") return true

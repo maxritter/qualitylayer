@@ -37,10 +37,13 @@ function jumpToCall(id: string): void {
   el?.focus?.({ preventScroll: true })
 }
 
-function outsideContextWords(surface: TaskSurfaceProps, terminal: boolean, here: boolean): string {
-  if (terminal) return here ? "Waiting in your own agent" : "Stopped in your own agent"
+function outsideContextWords(
+  surface: TaskSurfaceProps,
+  _terminal: boolean,
+  _here: boolean,
+): string {
   const name = agentName(surface.task.outside?.agent ?? agentIdOf(surface.task))
-  return `${name} stays outside the App. You can approve here, or mark what should change, without moving the agent.`
+  return `${name} runs outside the App · approve here or in chat (first answer wins).`
 }
 
 async function submitPlanDecision(
@@ -109,14 +112,14 @@ function CallsLeftChip({
   )
 }
 
-function usePlanDecider(surface: TaskSurfaceProps, here: boolean, terminal: boolean) {
+function usePlanDecider(surface: TaskSurfaceProps, here: boolean, _terminal: boolean) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // biome-ignore lint/correctness/useExhaustiveDependencies: another task clears this one's error
   useEffect(() => {
     setError(null)
   }, [surface.task.id])
-  const defaultRoute: DecisionRoute = here ? (terminal ? "compact" : "here") : "choose"
+  const defaultRoute: DecisionRoute = here ? "here" : "choose"
   const decide = async (
     decision: "approved" | "changes",
     remark?: string,

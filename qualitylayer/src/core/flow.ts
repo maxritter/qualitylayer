@@ -39,6 +39,22 @@ export const FLOW_STEPS: readonly FlowStep[] = [
 export const APPROVAL_STEPS: readonly FlowStepId[] = ["plan", "verify"]
 
 /**
+ * How many approval gates a task pauses at:
+ * - `two-gates` (default): approve Plan before code, then approve the result in Verify.
+ * - `verify-only`: draft Plan for transparency, auto-advance straight to Implement, review once in Verify.
+ * - `autonomous`: plan, build, verify and fix end-to-end; land quietly on Verify ready to inspect or ship.
+ */
+export type GateMode = "two-gates" | "verify-only" | "autonomous"
+export const GATE_MODES: readonly GateMode[] = ["two-gates", "verify-only", "autonomous"]
+
+export function gateModeOf(value: unknown): GateMode {
+  return value === "verify-only" || value === "autonomous" ? value : "two-gates"
+}
+
+export const skipsPlanGate = (mode: GateMode): boolean =>
+  mode === "verify-only" || mode === "autonomous"
+
+/**
  * Whether the agents work on their own: Implement, and Verify while its mode is not `yours`. A
  * question asked meanwhile holds nothing (plan §3.6 point 10): the agents go on. While they work,
  * the person's follow-ups wait for their review and the agent's own question tool is held.

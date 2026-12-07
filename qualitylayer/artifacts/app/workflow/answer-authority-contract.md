@@ -50,6 +50,14 @@ The current answer projection carries its independently bound digest explicitly.
 
 Current-format App mutations carry one stable action identity per person's action, reused for its transport retries. It identifies the saved record and never proves approval or native consumption. A retry of an earlier action after a later withdrawal returns its historical result without reactivating authority. Even an unsent withdrawal retains an inert action record so its own later retry cannot withdraw a newer answer. Answer and word-agreement updates share the existing answer transaction; retry reconciles an incomplete word update only while that action remains current. Current-format activation requires the matching App request transport.
 
+## Dual-surface decisions & event-driven wake · approved 7 December 2026
+
+Questions, Plan approval, Verify approval, and Verify feedback are always actionable in both the App UI and the agent's own chat/CLI. The mutually exclusive `answers` / `approvals` surface lock (`OutsideBar` read-only walls and `approvalFloor = Infinity`) is retired: whichever surface records a valid decision first wins atomically under the task lock and updates the other immediately.
+
+Opening a gate or asking questions ends the agent's turn cleanly without requiring a blocking `qualitylayer wait` loop. App mutations (`POST /gate`, `POST /turn/answer`, `POST /verify-feedback`, `POST /needs`) invoke the server wake coordinator (`task-wake.ts`): live idle managed runs receive the structured update directly, stopped/idle-exited managed runs auto-resume on their recorded `nativeSession`, and external IDE/terminal sessions receive durable hook pickup (`pending-wake.json` on the next `UserPromptSubmit` / `PreToolUse` / `Stop` hook) alongside one-click **Continue in QualityLayer** session takeover.
+
+Tasks support three explicit gate modes (`two-gates` default, `verify-only` skipping Plan approval once `plan draft` passes with no open human questions, and `autonomous` running end-to-end through Verify without blocking gates).
+
 ## Questions in the App when the terminal is preferred
 
 A terminal-configured question returns its existing single native picker request to the

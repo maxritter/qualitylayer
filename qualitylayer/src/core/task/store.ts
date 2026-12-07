@@ -5,7 +5,7 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { readConfig } from "../config.ts"
-import type { Answers, CommitTiming } from "../config-values.ts"
+import type { Answers, CommitTiming, GateMode } from "../config-values.ts"
 import {
   type Frontmatter,
   parseDoc,
@@ -66,6 +66,8 @@ export type Task = {
   type: TaskType
   /** The task changes a user interface; the Plan must then embed a mockup. */
   ui: boolean
+  /** Optional approval cadence override for this task (defaults to Settings › Workflow › gateMode). */
+  gateMode?: GateMode
   /** The way the task runs, proposed from the Plan's first look; QualityLayer measures the bounds (`small-change.ts`). Absent means full. */
   profile?: Profile
   /** The user's words recorded as switches of the scaling rules, e.g. `+security`, `-checkpoint`. */

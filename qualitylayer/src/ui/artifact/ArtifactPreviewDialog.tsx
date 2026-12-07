@@ -11,7 +11,12 @@ import {
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { FullscreenDialog } from "../reader/VisualParts.tsx"
 import { ArtifactAnnotateTray, type StagedAnnotation } from "./ArtifactAnnotateTray.tsx"
-import { type ArtifactLayout, ArtifactPageFrame } from "./ArtifactPageFrame.tsx"
+import {
+  type ArtifactLayout,
+  ArtifactPageFrame,
+  type ArtifactScroll,
+} from "./ArtifactPageFrame.tsx"
+import { scrollUnitMultiplier } from "./artifact-page-keys.ts"
 import { usePreviewAnnotations } from "./use-preview-annotations.ts"
 import {
   type PreviewScreenEntry,
@@ -210,6 +215,24 @@ function useScrollOnPageChange(
   }, [safeIndex, viewport, focusedTop, scale])
 }
 
+function scrollPreviewViewport(
+  viewport: HTMLDivElement | null,
+  scroll: ArtifactScroll,
+  scale: number,
+  onScroll: (scrollTop: number) => void,
+) {
+  if (!viewport) return
+  const left = scroll.x * scrollUnitMultiplier(scroll.unit, viewport.clientWidth, scale)
+  const top = scroll.y * scrollUnitMultiplier(scroll.unit, viewport.clientHeight, scale)
+  if (typeof viewport.scrollBy === "function") {
+    viewport.scrollBy({ left, top })
+  } else {
+    viewport.scrollLeft += left
+    viewport.scrollTop += top
+  }
+  onScroll(viewport.scrollTop)
+}
+
 function handlePreviewFrameKey(
   key: string,
   totalScreens: number,
@@ -309,6 +332,8 @@ export function ArtifactPreviewDialog({
   }
   const onFrameKey = (key: string) =>
     handlePreviewFrameKey(key, paging.totalScreens, ann.handleEscape, paging.pageBy)
+  const handleFrameScroll = (scroll: ArtifactScroll) =>
+    scrollPreviewViewport(viewport, scroll, scale, metrics.onScroll)
 
   return (
     <FullscreenDialog
@@ -350,7 +375,7 @@ export function ArtifactPreviewDialog({
               html={paging.shownHtml}
               title={`${paging.activeTitle}, enlarged preview`}
               width={width}
-              height={Math.max(900, measured?.height ?? 900)}
+              height={Math.max(900, height)}
               scale={scale}
               theme={theme}
               armed={ann.armed}
@@ -359,6 +384,7 @@ export function ArtifactPreviewDialog({
               onMark={ann.canAnnotate ? ann.handleMark : undefined}
               onLayout={setCurrent}
               onKey={onFrameKey}
+              onScroll={handleFrameScroll}
               className="dg-preview-dialog-frame"
             />
           </div>

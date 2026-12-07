@@ -4,8 +4,6 @@ import type { AnswerKind, Item, ItemAnswer } from "../../core/items.ts"
 import { ItemMedia } from "../ItemMedia.tsx"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
 import { Disclosure } from "../kit/Fold.tsx"
-import { pendingGate, personVerify } from "../model.ts"
-import { approvesOutside } from "../outside.ts"
 import { InlineMarkdown } from "../reader/DocReader.tsx"
 import { clearDraft, draftFor, useQuestionDraft, writeDraft } from "../turn/drafts.ts"
 import { ItemNote, StepItemButtons } from "./StepItemParts.tsx"
@@ -105,10 +103,9 @@ function StepItemHeader({ item, props }: { item: Item; props: TaskSurfaceProps }
   )
 }
 
-function isOutsideItem(item: Item, task: TaskSurfaceProps["task"]): boolean {
-  const finalConfirmation =
-    item.kind === "confirm" && personVerify(task) && pendingGate(task) === "final"
-  return approvesOutside(task) && !finalConfirmation
+function isOutsideItem(_item: Item, _task: TaskSurfaceProps["task"]): boolean {
+  // Dual-surface contract: App controls stay live even when the agent runs outside the App.
+  return false
 }
 
 function useStepItemState(

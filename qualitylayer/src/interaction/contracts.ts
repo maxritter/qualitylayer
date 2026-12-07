@@ -11,6 +11,34 @@ import type { ThreadReply } from "../core/team/thread-publication.ts"
 import type { DocEntry } from "../server/api.ts"
 
 export type AgentState = "working" | "waits-for-you" | "quiet" | "stopped" | "step-done"
+
+export type AttentionKind =
+  | "startup-prompt"
+  | "permission"
+  | "questions"
+  | "plan-calls"
+  | "plan-approval"
+  | "build-start"
+  | "verify-need"
+  | "verify-approval"
+  | "session-stalled"
+  | "pr-attention"
+
+export type AttentionTarget =
+  | { surface: "terminal" }
+  | { surface: "conversation" }
+  | { surface: "step"; step: FlowStepId }
+  | { surface: "verify-review" }
+
+/** Single canonical Needs-you contract shared across Sidebar, Home, notifications, and TaskView. */
+export type TaskAttention = {
+  kind: AttentionKind
+  summary: string
+  actionLabel: string
+  target: AttentionTarget
+  urgent?: "amber" | "danger"
+  since: number
+}
 export type ItemTarget = {
   taskId: string
   step: FlowStepId

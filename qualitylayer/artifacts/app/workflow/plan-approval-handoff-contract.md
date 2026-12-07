@@ -1,5 +1,9 @@
 # Plan gate handoff matches the current move
 
+## Dual-surface Plan handoff & zero-wait turn end · approved 7 December 2026
+
+Plan approval stays live in both the App header and the agent's chat without blocking on `qualitylayer wait --for approval`. When `gateMode` is `verify-only` or `autonomous` and `plan draft` passes with zero open human questions, `next` records an explicit `gate_approved` transition (`by: "auto-mode"`) and advances straight into Implement.
+
 The Plan handoff invites reading or feedback. Its generic wording does not assert that Approve is currently available: existing review work, unanswered questions or a saved late answer can still keep it locked. The main reply and its next move explain that work. Pending-review wording retains its specific explanation.
 
 This is a words-only correction. Presentation adds no lock read, readiness flag, gate guard, answer receipt, acknowledgement command, timer or workflow step. The existing gate remains authoritative: it refuses approval while work is pending and accepts the person's decision after the normal answer pickup and reply. App controls and their permissions stay unchanged.

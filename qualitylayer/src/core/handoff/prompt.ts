@@ -77,8 +77,8 @@ export function implementPrompt(
   const goal = (AGENT_CAPABILITIES as Record<string, { goal: boolean } | undefined>)[agent]?.goal
   const message = [
     `Plan approved · ${task.slug}${sized}.`,
-    'Build here, from the Plan: run your agent\'s compact command, then say "build here".',
-    'Keep this conversation: say "build here" without compacting.',
+    "Build here now: this session starts implementing immediately from the approved Plan.",
+    "Another session or agent: paste the prompt into a fresh session.",
     `Another session or agent${elsewhere}: paste`,
     prompt,
     ...(goal === true ? ["Goal mode is an option in your agent; not needed."] : []),

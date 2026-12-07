@@ -52,7 +52,7 @@ When Git proves that task commits were replaced, Verify checks the working tree 
 <CardGroup cols={2}>
   <Card title="Why" icon="file-text">The request in one sentence, then a release-note line for each change users see.</Card>
   <Card title="Code" icon="code-xml">An ordered stack of slices with viewed progress and Done means links. Click any slice to open its files first.</Card>
-  <Card title="Diagrams and screens" icon="shapes">Named diagrams beside an interactive, wave-filtered **Slice flow** map with zoom, pan and full-size view, and each screen switched between **Designed**, **Built**, or **Compare** when both are images.</Card>
+  <Card title="Diagrams and screens" icon="shapes">Named diagrams beside an interactive **Slice flow** map, plus **Designed**, **Built**, **Side-by-side** (Round N-1 vs. Round N), and **Swipe** screen comparison. Click **Annotate** on Built screens to drop numbered pins and batch all fixes into one single-session round on the task branch.</Card>
   <Card title="Done means" icon="badge-check">Each point as it ran, with its picture or output, and whether it ran as a script or in a real agent session.</Card>
 </CardGroup>
 
@@ -80,7 +80,7 @@ Security and second-opinion findings appear on their lines. Request a change, or
 
 ## Approve {#approve}
 
-Approve the whole change in the page header, also when its agent has stopped. Your approval always saves, even when the code moved after the checks or a recheck is running.
+Approve the whole change in the page header or in your agent's chat—both surfaces stay live, even when the agent has stopped. Your approval always saves, even when the code moved after the checks or a recheck is running. For tasks linked to a Jira issue, **Sync** posts a structured summary (release note, decisions, amendments, and PR link) directly via an optional local project PAT/CLI or through your agent's Jira MCP.
 
 <CardGroup cols={2}>
   <Card title="Approve" icon="badge-check" tone="verify">Approves the change and never pushes. The conversation stays open for merge, deploy and tweaks.</Card>

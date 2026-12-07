@@ -13,11 +13,11 @@ Every check passed, so Verify turns to the person to review and ship. Complete t
 
 ## Hand over
 
-Follow `then`. In App mode, announce once that the change is ready there. In chat mode, say `your_turn`, show `{verify_doc}` with `qualitylayer read`, send each `chat_review` entry with `qualitylayer question ask '<entry>'` and ask its `chat_questions`. Record typed approval via `qualitylayer gate decide approve --asked "<their words>"`, then `qualitylayer wait --for approval`. A goal ends at this approval, never through it.
+Follow `then`. Both the App UI and chat accept approval and feedback interchangeably (first answer wins). Announce concisely what is ready (and in chat, show `{verify_doc}` with `qualitylayer read`), then **end your turn cleanly** without blocking in a `qualitylayer wait` loop — QualityLayer wakes this build session automatically if the person submits annotations or requests changes. A goal ends at this approval, never through it.
 
 ## While they review
 
-Fix issues immediately and recheck — never hand back a list. Reproduce defects test-first, commit with `qualitylayer commit fix`, keep `{verify_doc}` synced with the diff, and resolve each comment with `qualitylayer comments resolve <id> --answer "<one line>"`. Ask whether new scope is a fix or follow-up.
+Fix every reported finding or visual annotation **in this single build session on the task branch** (never spawn parallel sessions on `main`), commit with `qualitylayer commit fix`, keep `{verify_doc}` synced with the diff, and resolve each comment with `qualitylayer comments resolve <id> --answer "<one line>"`. Ask whether new scope is a fix or follow-up.
 
 - The person's comment approves the change it asks for.
 - Contract or Done means changes: `qualitylayer plan amend --by user --note "<comment>"`.

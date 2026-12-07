@@ -27,7 +27,7 @@ export function ApprovedOutside({
           hour12: false,
         })}`
   const compact = task.start?.compact === true
-  const compactLine = `Compact in ${agent}, then say “build here”.`
+  const compactLine = `Building directly in ${agent}.`
   const plan = task.implementStart
   const size = [
     plan && plan.slices > 0 ? `${plan.slices} ${plan.slices === 1 ? "slice" : "slices"}` : "",
@@ -91,7 +91,7 @@ export function ApprovedOutside({
             <h2 className="m-0 text-[15px] font-semibold">
               {compact ? "Build without compacting" : "Compact first"}
             </h2>
-            <p className="m-0">{compact ? `Say “build here” in ${agent}.` : compactLine}</p>
+            <p className="m-0">{compact ? `Building directly in ${agent}.` : compactLine}</p>
           </div>
           <div className="grid min-w-0 gap-1">
             <h2 className="m-0 text-[15px] font-semibold">Another session or agent</h2>

@@ -22,6 +22,8 @@ export type WalkScreen = Partial<EvidenceSource> & {
   artifact?: { kind: "wireframe" | "html"; source: string }
   image?: string
   built?: string
+  /** Preserved per-round built captures so Verify can compare Round N-1 vs Round N side-by-side. */
+  rounds?: { round: number; at?: number; built: string; verdict?: string }[]
   verdict: string
 }
 

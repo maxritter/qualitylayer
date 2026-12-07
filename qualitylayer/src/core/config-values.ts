@@ -13,7 +13,10 @@ import {
   smallChangeModel,
   startsOnOwnModel,
 } from "./agents/model-values.ts"
+import { type GateMode, gateModeOf } from "./flow.ts"
 import { DEFAULT_USAGE_DISPLAY, type UsageDisplay } from "./usage-display.ts"
+
+export { type GateMode, gateModeOf }
 
 /** `system` follows the operating system; light and dark are an explicit choice. */
 export type Theme = "system" | "light" | "dark"
@@ -349,6 +352,8 @@ export type Config = {
   uiFont: UiFont
   /** Default granularity for new Plan mockups and Design Artifacts: low wireframe, medium structured, or high product-fidelity. */
   artifactFidelity: ArtifactFidelity
+  /** Settings › Workflow › Approval cadence: two-gates (default), verify-only, or autonomous. */
+  gateMode: GateMode
   /**
    * The models an agent's helpers run on: `helpers` for research, Chat slices, fixes and
    * security, `judge` for the fresh judge (Settings › Models › Independent review), `design` for
@@ -512,6 +517,7 @@ export const DEFAULT_CONFIG: Config = {
   textSize: 100,
   uiFont: "geist",
   artifactFidelity: "high",
+  gateMode: "two-gates",
   addedModels: {
     "claude-code": [],
     codex: [],

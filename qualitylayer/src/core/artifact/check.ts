@@ -1,6 +1,6 @@
 import { parse } from "parse5"
 import { networkUses } from "../docs/visuals.ts"
-import { withFollowUpCommand } from "../gate/gate-types.ts"
+import { withFollowUpCommand } from "../follow-up.ts"
 import { artifactMeta, metaContent } from "./format.ts"
 
 type SourceNode = {

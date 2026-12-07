@@ -4,6 +4,7 @@
 // applies a decision exactly once, through `wait`, a verb (`build start`, `ship`) or the App; `next`
 // only reads it. Two targets: the Plan (01-plan.md, before any code) and `final`.
 
+export { withFollowUpCommand } from "../follow-up.ts"
 export { applyGatePick } from "./gate-apply-pick.ts"
 export { finalChatReview } from "./gate-chat.ts"
 export { ensureFinalReview } from "./gate-final-review.ts"
@@ -41,7 +42,6 @@ export {
   questionIsOf,
   type ReviewStanding,
   readGate,
-  withFollowUpCommand,
 } from "./gate-types.ts"
 export { SLICE_MS, STATUS_MS, TOTAL_CAP_MS, wait } from "./gate-wait.ts"
 export { lockPath } from "./lock.ts"

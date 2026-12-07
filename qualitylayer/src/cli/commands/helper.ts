@@ -4,7 +4,7 @@
 import { join, resolve } from "node:path"
 import { artifactOfCheck, artifactReviewFile } from "../../core/artifact-check.ts"
 import { REVIEWS_DIR } from "../../core/docs/names.ts"
-import { withFollowUpCommand } from "../../core/gate/gate-types.ts"
+import { withFollowUpCommand } from "../../core/follow-up.ts"
 import { reportProgress, saveHelperResult } from "../../core/helpers.ts"
 import { recordSecurityReport } from "../../core/polish-record.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"

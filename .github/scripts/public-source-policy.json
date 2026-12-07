@@ -1854,7 +1854,7 @@
     "qualitylayer/src/ui/settings/SettingsNav.tsx": "580e545ef7691b28f5a2208d6570cfaba67793efc0483fb98e6b6f019106641f",
     "qualitylayer/src/ui/settings/Usage.tsx": "94bb3b5794abfd3a428e45bfdbdac334d3d6b91419e0bf4f2aed572e3e87b980",
     "qualitylayer/src/ui/settings/UsageDisplay.tsx": "5cfa2be4ac7e2892a92667f5a5f182ca01cb1c0b77c96be6576351157525ef9c",
-    "qualitylayer/src/ui/settings/Workflow.tsx": "35fe9c48850cd9a53e3f075b7772fbe5c9fbd6e9426d902a04d4b9229e7ceec2",
+    "qualitylayer/src/ui/settings/Workflow.tsx": "e340c0412a3e38940a87e849e885857752d440dd034520a5abd3300edce1ec50",
     "qualitylayer/src/ui/settings/agent-facts.tsx": "9ce311c3aae2529c9728cdaddf5cf8490e2077797882482611ce78922bea3a20",
     "qualitylayer/src/ui/settings/agent-table.css": "f39f89d9e510a107ee79521ffc30ad15c93f33d5c04107b1ed607cebc684584b",
     "qualitylayer/src/ui/settings/appearance.css": "5f03c73b1333e94a1adfea30a9b014a7d02709ed0a5a6510fd8a1feb32eb6d3c",

@@ -143,25 +143,34 @@ export function placePatch(
  * How your agent works with you: whether it offers QualityLayer, your instructions, and where a task
  * started in your own agent asks its questions and its approvals.
  */
-const GATE_MODE_CHOICES: { id: GateMode; name: string; icon: ReactNode; hint: string }[] = [
-  {
-    id: "two-gates",
-    name: "Plan + Verify",
-    icon: <ShieldCheckIcon className="size-[13px]" />,
-    hint: "Approve the Plan before code, then approve the result in Verify.",
-  },
-  {
-    id: "verify-only",
-    name: "Verify only",
-    icon: <CheckCircle2Icon className="size-[13px]" />,
-    hint: "Draft the Plan and build straight through; review once in Verify.",
-  },
-  {
-    id: "autonomous",
-    name: "Autonomous",
-    icon: <ZapIcon className="size-[13px]" />,
-    hint: "Plan, build and verify end-to-end; inspect or ship when ready.",
-  },
+function choiceOption<T extends string>(
+  id: T,
+  name: string,
+  icon: ReactNode,
+  hint: string,
+): { id: T; name: string; icon: ReactNode; hint: string } {
+  return { id, name, icon, hint }
+}
+
+const GATE_MODE_CHOICES = [
+  choiceOption(
+    "two-gates" as GateMode,
+    "Plan + Verify",
+    <ShieldCheckIcon className="size-[13px]" />,
+    "Approve the Plan before code, then approve the result in Verify.",
+  ),
+  choiceOption(
+    "verify-only" as GateMode,
+    "Verify only",
+    <CheckCircle2Icon className="size-[13px]" />,
+    "Draft the Plan and build straight through; review once in Verify.",
+  ),
+  choiceOption(
+    "autonomous" as GateMode,
+    "Autonomous",
+    <ZapIcon className="size-[13px]" />,
+    "Plan, build and verify end-to-end; inspect or ship when ready.",
+  ),
 ]
 
 function YourAgentGroup({
@@ -231,25 +240,25 @@ function YourAgentGroup({
   )
 }
 
-const FIDELITY_CHOICES: { id: ArtifactFidelity; name: string; icon: ReactNode; hint?: string }[] = [
-  {
-    id: "low",
-    name: "Low",
-    icon: <SignalLowIcon className="size-[13px]" />,
-    hint: "Structural wireframes: headings and actions read; secondary copy renders as grey bars.",
-  },
-  {
-    id: "medium",
-    name: "Medium",
-    icon: <SignalMediumIcon className="size-[13px]" />,
-    hint: "Structured labels, metrics and prices with simplified secondary descriptions.",
-  },
-  {
-    id: "high",
-    name: "High",
-    icon: <SignalHighIcon className="size-[13px]" />,
-    hint: "Product-fidelity components, real icons, states and realistic domain visuals.",
-  },
+const FIDELITY_CHOICES = [
+  choiceOption(
+    "low" as ArtifactFidelity,
+    "Low",
+    <SignalLowIcon className="size-[13px]" />,
+    "Structural wireframes: headings and actions read; secondary copy renders as grey bars.",
+  ),
+  choiceOption(
+    "medium" as ArtifactFidelity,
+    "Medium",
+    <SignalMediumIcon className="size-[13px]" />,
+    "Structured labels, metrics and prices with simplified secondary descriptions.",
+  ),
+  choiceOption(
+    "high" as ArtifactFidelity,
+    "High",
+    <SignalHighIcon className="size-[13px]" />,
+    "Product-fidelity components, real icons, states and realistic domain visuals.",
+  ),
 ]
 
 function ArtifactsGroup({

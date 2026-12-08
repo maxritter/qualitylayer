@@ -103,7 +103,9 @@ export async function workingTreeDiffSummary(
   const committed = committedRun.code === 0 ? committedRun.stdout.split("\0").filter(Boolean) : []
   const working = workingRun.code === 0 ? workingRun.stdout.split("\0").filter(Boolean) : []
   const untracked = rawUntracked.filter((path) => !path.startsWith("docs/plans/"))
-  const allFiles = [...new Set([...committed, ...working, ...untracked])].sort()
+  const allFiles = [...new Set([...committed, ...working, ...untracked])].sort((a, b) =>
+    a.localeCompare(b),
+  )
   return { base: base ?? null, head, committed, working, untracked, allFiles }
 }
 

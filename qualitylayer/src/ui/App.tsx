@@ -6,13 +6,10 @@
 import { cn } from "cn"
 import { type ContextType, type ReactNode, useCallback, useEffect, useMemo, useState } from "react"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { asksInChat } from "../core/interaction-shell/status.ts"
-import { taskContextTarget } from "./agent-window/conversation/context-draft.ts"
 import { TerminalLayoutProvider } from "./agent-window/layout.tsx"
 import { type Api, api as defaultApi } from "./api.ts"
 import { useAppPageController, useAppTaskSessionBindings } from "./app-controller.ts"
 import { AppRunDock } from "./app-dock.tsx"
-import { TASK_RAIL } from "./app-layout.ts"
 import { AppOverlays } from "./app-overlays.tsx"
 import { artifactRunFor } from "./app-runs.ts"
 import {
@@ -23,17 +20,16 @@ import {
   useAppFeedbackAndCopy,
   useAppWorkspaceModes,
 } from "./app-shell-parts.tsx"
+import { deriveAppShellState, jumpToNeedsYouItem } from "./app-shell-state.ts"
 import { AppMainRoutes, AppQuitFailureAlert, AppTopChrome } from "./app-views.tsx"
 import { useArtifactBinding } from "./app-workspace.ts"
 import {
   type ArtifactFeedbackApi,
   artifactFeedbackApi as realArtifactFeedbackApi,
 } from "./artifact/feedback-api.ts"
-import { artifactContextTarget } from "./artifacts/artifact-context.ts"
 import { BuildHereContinuation } from "./BuildHereContinuation.tsx"
 import { useNativeDownloads } from "./export/useNativeDownloads.ts"
 import { type OutsideConversationInterest, OutsideConversationInterestContext } from "./hooks.ts"
-import { jumpToItem } from "./jump.ts"
 import { taskFileEntries } from "./kit/command-files.ts"
 import { useAppPointMenu } from "./kit/PointMenu.tsx"
 import { useCommandApp } from "./kit/use-command-app.ts"
@@ -42,7 +38,6 @@ import { MachineLayer, type MachinePage, type ReadMachines } from "./machines/Ma
 import type { Theme } from "./machines/relay.ts"
 import type { ForYouItem } from "./model.ts"
 import { nativeShell } from "./native-shell.ts"
-import { runAttention } from "./run-attention.ts"
 import { type RunAdapter, RunProvider } from "./run-context.tsx"
 import { runsApi } from "./runs-api.ts"
 import { defaultSetupPageApi, type SetupPageApi } from "./Setup.tsx"
@@ -52,7 +47,7 @@ import { NeedsYouCountProvider } from "./shell/needs-you-count.tsx"
 import type { LookApi } from "./sidebar/look-api.ts"
 import { ProjectLooksContext } from "./sidebar/look-context.tsx"
 import { useTaskPointMenu } from "./TaskPointMenu.tsx"
-import { ServerDown, unreachable } from "./Trouble.tsx"
+import { ServerDown } from "./Trouble.tsx"
 import { originalTaskApi, taskDispositionScope } from "./task-disposition.ts"
 import { tourLocation } from "./tour/location.ts"
 import { useUpdates } from "./Updates.tsx"
@@ -201,50 +196,6 @@ function buildSidebarNode(opts: {
   )
 }
 
-function deriveAppShellState(
-  c: ReturnType<typeof useAppPageController>,
-  artifactAddress: ReturnType<typeof useArtifactBinding>["artifactAddress"],
-) {
-  const { route, q, layout, streamed, runs } = c
-  const allProjects = q.projects.data ?? []
-  const opening =
-    route.view === "task" ? q.allTasks.find((task) => task.id === route.id) : undefined
-  const serverDown =
-    streamed.disconnected || unreachable(q.tasks.error) || unreachable(q.open.error)
-  const artifactMenu =
-    !layout.navOpen && !layout.taskRail
-      ? { compact: layout.compact, onOpen: () => layout.setNav("open") }
-      : null
-  const draftTarget =
-    route.view === "task" && q.open.data?.id === route.id
-      ? taskContextTarget(window.location.href, q.open.data)
-      : (route.view === "artifact" || route.view === "product") &&
-          artifactAddress?.scope === "project"
-        ? artifactContextTarget(window.location.href, artifactAddress.id, artifactAddress.file)
-        : undefined
-  const gridTemplateColumns =
-    layout.navOpen && !layout.compact
-      ? `${layout.navWidth}px minmax(0,1fr)`
-      : `${layout.taskRail ? TASK_RAIL : 0}px minmax(0,1fr)`
-  const attentionItems = runAttention(
-    { tasks: q.allTasks, project: c.project, agent: c.agent, now: Date.now() },
-    runs?.runs ?? [],
-  ).items
-  const openHomeQuestionCount =
-    q.homeQuestions.data?.filter((entry) => entry.question !== null).length ?? 0
-  const attentionCount = attentionItems.length + openHomeQuestionCount
-  return {
-    allProjects,
-    opening,
-    serverDown,
-    artifactMenu,
-    draftTarget,
-    gridTemplateColumns,
-    attentionItems,
-    attentionCount,
-  }
-}
-
 function AppPage({
   api = defaultApi,
   look,
@@ -345,12 +296,7 @@ function AppPage({
     attentionItems,
     attentionCount,
   } = deriveAppShellState(c, artifactAddress)
-  const jumpNeedsYou = (item: ForYouItem) => {
-    if (item.agentIssue) runs?.select(item.agentIssue.run)
-    go(item.action.route)
-    if (asksInChat(item.own.task, Date.now())) terminalLayout?.setPanel("terminal")
-    if (item.focus) jumpToItem(item.focus)
-  }
+  const jumpNeedsYou = (item: ForYouItem) => jumpToNeedsYouItem(item, c)
   const retry = () => {
     q.tasks.reload()
     q.projects.reload()

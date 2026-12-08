@@ -306,34 +306,47 @@ export function CompareView({ api, task, project, artifact, draft, page }: Compa
         />
       ) : (
         <div className={mode === "side-by-side" ? "cmp-cols" : "cmp-single"}>
-          {mode !== "after" ? (
+          {[
+            ...(mode !== "after"
+              ? [
+                  {
+                    side: "before" as const,
+                    key: `lasting:${current}`,
+                    label: "Before",
+                    testid: "compare-lasting",
+                    title: `${artifact.title}, ${theirs?.title ?? current}`,
+                    load: beforeLoad,
+                    empty: "New page in this draft.",
+                  },
+                ]
+              : []),
+            ...(mode !== "before"
+              ? [
+                  {
+                    side: "after" as const,
+                    key: `draft:${current}`,
+                    label: "After",
+                    testid: "compare-draft",
+                    title: `${draft.title}, ${mine?.title ?? current}`,
+                    load: afterLoad,
+                    empty: "Not present in draft.",
+                  },
+                ]
+              : []),
+          ].map((pane) => (
             <Side
-              key={`lasting:${current}`}
-              label="Before"
-              testid="compare-lasting"
-              title={`${artifact.title}, ${theirs?.title ?? current}`}
-              load={beforeLoad}
-              empty="New page in this draft."
+              key={pane.key}
+              label={pane.label}
+              testid={pane.testid}
+              title={pane.title}
+              load={pane.load}
+              empty={pane.empty}
               onPage={open}
               armed={pinArmed}
-              pins={pins.filter((p) => p.side === "before")}
-              onDropPin={(x, y) => setPendingPin({ side: "before", x, y })}
+              pins={pins.filter((p) => p.side === pane.side)}
+              onDropPin={(x, y) => setPendingPin({ side: pane.side, x, y })}
             />
-          ) : null}
-          {mode !== "before" ? (
-            <Side
-              key={`draft:${current}`}
-              label="After"
-              testid="compare-draft"
-              title={`${draft.title}, ${mine?.title ?? current}`}
-              load={afterLoad}
-              empty="Not present in draft."
-              onPage={open}
-              armed={pinArmed}
-              pins={pins.filter((p) => p.side === "after")}
-              onDropPin={(x, y) => setPendingPin({ side: "after", x, y })}
-            />
-          ) : null}
+          ))}
         </div>
       )}
       <ComparePinTray

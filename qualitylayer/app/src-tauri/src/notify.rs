@@ -71,7 +71,6 @@ mod system {
         UNNotificationRequest, UNNotificationSettings, UNUserNotificationCenter,
     };
     use std::ptr::NonNull;
-    use std::sync::atomic::{AtomicU64, Ordering};
     use std::sync::mpsc;
     use std::time::Duration;
 
@@ -128,12 +127,18 @@ mod system {
         }
     }
 
-    pub fn show(title: &str, body: &str) -> Result<(), String> {
-        static COUNT: AtomicU64 = AtomicU64::new(0);
+    fn stable_request_id(key: &str) -> String {
+        let hash = key.bytes().fold(0xcbf2_9ce4_8422_2325u64, |acc, b| {
+            (acc ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+        });
+        format!("ql-{hash:016x}")
+    }
+
+    pub fn show(key: &str, title: &str, body: &str) -> Result<(), String> {
         let content = UNMutableNotificationContent::new();
         content.setTitle(&NSString::from_str(title));
         content.setBody(&NSString::from_str(body));
-        let id = format!("ql-{}", COUNT.fetch_add(1, Ordering::SeqCst));
+        let id = stable_request_id(key);
         let request = UNNotificationRequest::requestWithIdentifier_content_trigger(
             &NSString::from_str(&id),
             &content,
@@ -228,6 +233,7 @@ fn is_click(response: &notify_rust::NotificationResponse) -> bool {
 #[cfg_attr(target_os = "macos", allow(unused_variables))]
 pub fn deliver(
     app: &tauri::AppHandle,
+    key: &str,
     title: &str,
     body: &str,
     on_click: impl FnOnce() + Send + 'static,
@@ -235,7 +241,7 @@ pub fn deliver(
     #[cfg(target_os = "macos")]
     {
         if system::usable() {
-            if let Err(reason) = system::show(title, body) {
+            if let Err(reason) = system::show(key, title, body) {
                 qualitylayer_launcher::say_err!(
                     "QualityLayer: cannot show a notification: {reason}"
                 );

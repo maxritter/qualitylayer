@@ -416,7 +416,7 @@
     bell.push(...D.team.asks.filter((a) => !(s.teamAnswered || {})[a.id]).map((a) => ({ id: a.id, title: a.from + " asked you", sub: a.q, when: a.when.replace(" ago", ""), go: () => go({ view: "team" }) })));
     bell.push(...D.team.feed.filter((entry) => entry.text.startsWith("answered your question")).map((entry) => ({ id: "reply-" + entry.task, title: entry.name + " answered you", sub: entry.task + " · " + entry.text.replace("answered your question: ", ""), when: entry.when, go: () => go({ view: "team" }) })));
     const earlier = [{ title: "Export invoices as CSV shipped", sub: "Pull request opened", when: "yesterday", go: () => app.openTask("csv-export") }, { title: T.title + ": the Plan was approved", sub: "Cut into " + T.outline.sliceCount + " slices · " + T.outline.taskCount + " tasks", when: fmt.ago(D.T0 - T.plan.approvedAt), go: () => go({ view: "task", step: "plan" }) }];
-    const homeNeeds = yourTurn ? [{ title: T.title, sub: yourTurn.words.replace(" · ", " · ") + " · since " + (yourTurn.since || fmt.clock(D.T0 - 3 * 60000)), action: yourTurn.action, mark: yourTurn.mark, project: T.project, go: myRow.go }] : [];
+    const homeNeeds = yourTurn ? [{ title: T.title, sub: yourTurn.words + " · since " + (yourTurn.since || fmt.clock(D.T0 - 3 * 60000)), action: yourTurn.action, mark: yourTurn.mark, project: T.project, go: myRow.go }] : [];
     const homeRunMine = s.moment === "pr-open" ? [{ title: T.title, sub: agentLine + " · GitHub runs the checks", mark: "work", time: "3 min", next: "when a review or a failing check needs you", project: T.project, go: myRow.go }] : stage !== "shipped" && !s.archived && ["working","quiet"].includes(agent.state) ? [{ title: T.title, sub: agentLine + " · " + agent.name + (agent.state === "working" ? " " + agent.words : ""), mark: agent.mark, time: agent.time || fmt.clock(D.T0), next: yourTurn ? yourTurn.words : "when " + agent.name + " asks you to review", project: T.project, go: myRow.go }] : [];
     // The other projects' open tasks that no one waits on run alongside: Home's Running lists them with their project.
     const homeRunning = homeRunMine.concat(D.projectTasks.filter((t) => !t.earlier && !(t.review && t.group === "you")).map((t) => ({ title: t.title, sub: t.end + " · " + t.sub, mark: t.mark === "done" ? "work" : t.mark, time: t.mark === "quiet" ? "12 min" : "40 min", next: "when it needs you", project: t.project, go: () => app.openTask(t.id) })));
@@ -432,7 +432,7 @@
       return T.comments.filter((c) => c.artifactId === id || c.on === "artifact " + id).concat((s.myComments || []).filter((c) => c.artifactId === id), (s.myAsks || []).filter((a) => a.artifactId === id)).filter((c) => !(context.resolved?.[c.id] ?? ((context.threads?.[c.id]?.goes || c.goes) === "resolved"))).length;
     })() : T.comments.filter((c) => c.goes !== "resolved").length + (s.myComments || []).filter((c) => c.goes !== "resolved").length;
     const navMax = Math.max(168, width - (s.railOpen && ["task", "artifact", "lasting", "team-artifact"].includes(s.route.view) ? s.railWidth : 0) - 520);
-    const railMax = Math.max(320, Math.min(760, width - (s.navOpen ? s.navWidth : 0) - 360));
+    const railMax = Math.max(320, width - (s.navOpen ? s.navWidth : 0) - 360);
     const navWidth = Math.min(s.navWidth, navMax), railWidth = Math.min(s.railWidth, railMax);
 
     const touring = s.onb === "tour";

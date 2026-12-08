@@ -6,6 +6,7 @@ import { join } from "node:path"
 import { phaseText } from "#workflow"
 import type { Ctx } from "../../ctx.ts"
 import { showMeName } from "../docs/visuals.ts"
+import { waitForPathChange } from "../fs-watch.ts"
 import { buildBase } from "../git/base.ts"
 import { currentBranch } from "../git/repo.ts"
 import { projectRuntimeDir, type RepoRef } from "../paths.ts"
@@ -173,7 +174,10 @@ async function shipChoiceFields(ctx: Ctx, task: Task): Promise<Record<string, un
   let record = await readShipRecord(ctx, task)
   const until = ctx.clock.now() + PULL_REQUEST_WAIT_MS
   while (record?.state === "opening" && ctx.clock.now() < until) {
-    await ctx.clock.sleep(PULL_REQUEST_POLL_MS)
+    const remaining = Math.min(PULL_REQUEST_WAIT_MS, Math.max(50, until - ctx.clock.now()))
+    await waitForPathChange(task.runtimeDir, remaining, (ms) =>
+      ctx.clock.sleep(Math.min(ms, PULL_REQUEST_POLL_MS)),
+    )
     record = await readShipRecord(ctx, task)
   }
   const url = (await storedUrl(ctx, task)) ?? record?.url ?? null

@@ -10,6 +10,7 @@ import { Chip } from "../../step-page/bands/Chip.tsx"
 import { CommentBlock } from "../../step-page/DocMarkdown.tsx"
 import { LeadBullets } from "../../step-page/kit/LeadBullets.tsx"
 import { NumberedRows, ROWS_SHOWN } from "../../step-page/kit/NumberedRows.tsx"
+import { stripHtmlComments } from "../../step-page/strip-comments.ts"
 import { SupportingRecords } from "../supporting-evidence.tsx"
 import type { DataRow, ReasonRow } from "./plan-model.ts"
 
@@ -118,7 +119,7 @@ const isPrerequisiteHeaders = (names: readonly string[]): boolean => {
 /** The Prerequisites table (`#`, Prerequisite, Met by, Status), or null for any other shape. */
 export function prerequisiteTable(markdown: string): Tokens.Table | null {
   const table = marked
-    .lexer(markdown.replace(/^## .*\n?/, "").replace(/<!--[\s\S]*?-->/g, ""))
+    .lexer(stripHtmlComments(markdown.replace(/^## .*\n?/, "")))
     .find((token) => token.type === "table") as Tokens.Table | undefined
   if (table === undefined || table.rows.length === 0) return null
   const names = table.header.map((cell) => cell.text.trim().toLowerCase())

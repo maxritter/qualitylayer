@@ -54,9 +54,14 @@ export function demoLimits(search = ""): AgentLimits[] {
       window("5 hours", 300, 64, 114),
       window("This week", week, 42, 5_100),
     ]),
+    antigravity: report("antigravity", [
+      window("5 hours", 300, 72, 165),
+      window("This week", week, 59, 6_400),
+    ]),
     codex: report("codex", [window("5 hours", 300, 97, 210), window("This week", week, 18, 4_200)]),
     copilot: report("copilot", [window("This month", month, 62, 24_480)]),
   }
+  const antigravity = reporting.antigravity as AgentLimits
   const codex = reporting.codex as AgentLimits
   const copilot = reporting.copilot as AgentLimits
   const scenarios: Record<string, Partial<Record<NativeAgent, AgentLimits>>> = {
@@ -65,6 +70,7 @@ export function demoLimits(search = ""): AgentLimits[] {
         window("This week", week, 93, 5100),
         window("This week · Fable", week, 99, 5100),
       ]),
+      antigravity,
       codex,
       copilot,
     },
@@ -75,6 +81,7 @@ export function demoLimits(search = ""): AgentLimits[] {
         "no-plan",
         "Claude Code is signed in with an API key, which has no plan limits",
       ),
+      antigravity,
       codex,
       copilot,
     },
@@ -84,11 +91,13 @@ export function demoLimits(search = ""): AgentLimits[] {
         "failed",
         "Claude Code didn't answer its /usage command",
       ),
+      antigravity,
       codex,
       copilot,
     },
     credits: {
       "claude-code": reporting["claude-code"] as AgentLimits,
+      antigravity,
       codex: {
         ...report("codex", [window("5 hours", 300, 97, 210), window("This week", week, 0, 4_200)]),
         credits: { balance: "12999.67" },
@@ -101,6 +110,7 @@ export function demoLimits(search = ""): AgentLimits[] {
         window("This week", week, 0, 4_100),
         window("This week · Claude Fable Preview", week, 100, 4_100),
       ]),
+      antigravity,
       codex: without("codex", "not-read", "No Codex session has reported plan limits yet."),
       copilot,
     },

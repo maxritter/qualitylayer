@@ -177,8 +177,8 @@ export async function exitReply(
           recommended: waiting.choices[waiting.recommended]?.label ?? null,
           ...(waiting.why !== undefined ? { why: waiting.why } : {}),
         },
-        instructions: `${note}${SAYS[exit.reason]} The question is with the person since ${since}: it is asked once, so do not send it again. Go on with what does not depend on the answer (a follow-up for what lies outside the task, under *Fix rounds* in the agents' file). With nothing left that does not, \`qualitylayer wait --for answer\` hears their answer.`,
-        then: "qualitylayer wait --for answer",
+        instructions: `${note}${SAYS[exit.reason]} The question is with the person since ${since}: it is asked once, so do not send it again. Go on with what does not depend on the answer, or end your turn cleanly until they reply; \`qualitylayer next\` checks their answer.`,
+        then: "qualitylayer next",
       })
     }
     return base(task, {
@@ -202,7 +202,7 @@ export async function exitReply(
 async function missingExitAnswer(ctx: Ctx, task: Task, id: string): Promise<Result<never>> {
   return (await openExitQuestion(ctx, task, id))
     ? refused(`The person has not answered the exit question (id ${id}) yet.`, [
-        { what: "their answer", move: "qualitylayer wait --for answer" },
+        { what: "their answer", move: "qualitylayer next" },
       ])
     : refused(`Verify's exit question (id ${id}) has not been asked.`, [
         { what: "the exit question to ask", move: "qualitylayer brief verify" },

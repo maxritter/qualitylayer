@@ -214,10 +214,14 @@ export function startLimitTurns(ctx: Ctx, hub: Hub, given: LimitSources = source
     if (event.type === "turn-recorded") markUsageDirty()
     const id =
       event.type === "turn-recorded" && event.path ? RUN_OF_PATH.exec(event.path)?.[1] : undefined
-    if (id === undefined || readRun(ctx.home, id)?.agent !== "claude-code") return
-    forgetReached(ctx)
-    void given.claude
-      .turnEnded(ctx)
+    const agent = id === undefined ? undefined : readRun(ctx.home, id)?.agent
+    if (agent !== "claude-code" && agent !== "antigravity") return
+    if (agent === "claude-code") forgetReached(ctx)
+    const turnEnded =
+      agent === "claude-code"
+        ? given.claude.turnEnded(ctx)
+        : (given.antigravity?.turnEnded(ctx) ?? Promise.resolve(false))
+    void turnEnded
       .then(async (asked) => {
         if (!asked) return
         markUsageDirty()

@@ -65,7 +65,9 @@ export function antigravityUsageParser(): ChunkParser {
         ? row.model
         : typeof row.model_id === "string"
           ? row.model_id
-          : "unknown"
+          : typeof row.model_name === "string"
+            ? row.model_name
+            : "unknown"
     return [
       {
         id: `step:${row.step_index}`,
@@ -77,7 +79,7 @@ export function antigravityUsageParser(): ChunkParser {
           output: nonNegativeCount(row.output_tokens),
           cacheRead: nonNegativeCount(row.cache_read_tokens),
         },
-        billing: "unknown",
+        billing: "plan",
         missingTokens: ![row.input_tokens, row.output_tokens, row.cache_read_tokens].some(
           (value) => typeof value === "number" && Number.isFinite(value),
         ),

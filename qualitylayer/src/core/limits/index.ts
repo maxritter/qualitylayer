@@ -12,6 +12,11 @@ import { roots } from "../install/agent-settings.ts"
 import { findAgentBinary, PASSED } from "../install/agents-found.ts"
 import { pickEnv } from "../platform.ts"
 import { AGENT_CAPABILITIES } from "../run/launch-spec.ts"
+import {
+  ANTIGRAVITY_NOT_READ,
+  type AntigravityLimits,
+  antigravityLimits,
+} from "./antigravity-usage.ts"
 import { claudeReached } from "./claude.ts"
 import { CLAUDE_NOT_READ, type ClaudeLimits, claudeLimits } from "./claude-usage.ts"
 import { accountReading, type CodexReading } from "./codex.ts"
@@ -102,11 +107,16 @@ async function codexIdentity(ctx: Ctx, home: string): Promise<string | undefined
 }
 
 /** What reads the limits that cost a process: each is kept and asked for once at a time. */
-export type LimitSources = { account: AccountLimits; claude: ClaudeLimits }
+export type LimitSources = {
+  account: AccountLimits
+  claude: ClaudeLimits
+  antigravity?: AntigravityLimits
+}
 
 export const limitSources = (given: Partial<LimitSources> = {}): LimitSources => ({
   account: given.account ?? accountLimits(),
   claude: given.claude ?? claudeLimits(),
+  antigravity: given.antigravity ?? antigravityLimits(),
 })
 
 type Reading = { source: LimitSource; at: number; plan: string | null; windows: LimitWindow[] }
@@ -144,7 +154,24 @@ function withReached(
 }
 
 const READERS: Record<"usage-command" | "session-record", Reader> = {
-  "usage-command": async (ctx, { claude }, refresh) => {
+  "usage-command": async (ctx, sources, refresh, agent) => {
+    if (agent === "antigravity") {
+      const reader = sources.antigravity ?? antigravityLimits()
+      const report = refresh ? await reader.refresh(ctx) : await reader.cached(ctx)
+      const now = ctx.clock.now()
+      if (report !== null && "windows" in report) {
+        return {
+          source: "usage-command",
+          at: report.at,
+          plan: null,
+          windows: report.windows.map((window) => shownWindow(window, now)),
+        }
+      }
+      return report !== null && "reason" in report
+        ? report
+        : { reason: ANTIGRAVITY_NOT_READ, cause: "not-read" }
+    }
+    const { claude } = sources
     // Only an explicit ask runs Claude Code; otherwise this is the last reading, read from disk.
     const report = refresh ? await claude.refresh(ctx) : await claude.cached(ctx)
     const now = ctx.clock.now()

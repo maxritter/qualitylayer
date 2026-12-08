@@ -2,6 +2,7 @@ import { shellStatus } from "../../core/interaction-shell/status.ts"
 import { agoShort } from "../../core/live/liveness.ts"
 import type { TaskDetail } from "../api.ts"
 import type { ImplementView } from "../step-page/state.ts"
+import { stripHtmlComments } from "../step-page/strip-comments.ts"
 
 const QUIET_THINKING_MS = 15_000
 const GENERIC_HOOK_WORDS = new Set(["you wrote to it", "its turn ended", "the session ended"])
@@ -47,8 +48,7 @@ export function stepActivity(task: TaskDetail, now = Date.now()): string | undef
 
 const named = (title: string, fallback: string): boolean => {
   const label =
-    title
-      .replace(/<!--[\s\S]*?(?:-->|$)/g, "")
+    stripHtmlComments(title, true)
       .replace(/[`*_~]/g, "")
       .match(/[\p{L}\p{N}](?:[\s\S]*[\p{L}\p{N}])?/u)?.[0] ?? ""
   return (

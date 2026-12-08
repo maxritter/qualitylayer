@@ -8,7 +8,7 @@ mdx:
 
 import { Card, CardGroup, Note, Tip, Screenshot, NextSteps } from "@site/src/components/kit";
 
-Plan a change with your coding agent, let it build and check the work, then review the result. By default you approve twice—the Plan and the finished change—or pick **Verify only** or **Autonomous** cadence in Settings. Answers and approvals work in both the App and your agent's chat; the first decision wins and wakes your session automatically.
+Plan a change with your coding agent, let it build and check the work, then review the result. By default you approve twice—the Plan and the finished change—or pick **Verify only** or **Autonomous** cadence in Settings. Answers and approvals use a single atomic gate in both the App and your agent's chat; the first decision wins with no wait loops or auto-commits.
 
 <Screenshot name="home" alt="Home in the QualityLayer App: two tasks wait for you, one is building" />
 
@@ -50,7 +50,7 @@ Plan a change with your coding agent, let it build and check the work, then revi
 
 Claude Code, Codex, Cursor, Grok, Antigravity, Pi, OpenCode and GitHub Copilot [run natively](agents/native.mdx). Any other agent [uses the CLI](agents/other.mdx). Each keeps its own login and provider.
 
-<Note><span id="how-it-fits-together"></span>Each task leaves `01-plan.md`, `02-implement.md` and `03-verify.md` in your repository. They stay when you uninstall ([files and privacy](reference/files.mdx#documents)).</Note>
+<Note><span id="how-it-fits-together"></span>Each task lives in a flexible visual folder under `docs/plans/` (`plan.md`, raw `.html` mockups and `.mmd` diagrams). Files stay on disk when you uninstall ([files and privacy](reference/files.mdx#documents)).</Note>
 
 <NextSteps items={[
   { title: "Artifacts", href: "/docs/artifacts", text: "The diagrams and clickable screens your agent draws." },

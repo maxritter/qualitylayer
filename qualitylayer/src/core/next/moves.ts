@@ -51,8 +51,8 @@ const brief = (step: string): Move => ({
   does: "the step's text, once per session",
   by: "agent",
 })
-const wait = (what: string, does: string, by: Move["by"] = "person"): Move => ({
-  command: `qualitylayer wait --for ${what}`,
+const wait = (_what: string, does: string, by: Move["by"] = "person"): Move => ({
+  command: "qualitylayer next",
   does,
   by,
 })
@@ -136,7 +136,7 @@ const PLAN_GATE_MOVES: Record<PlanGate, Move[]> = {
   ],
   changes: [
     {
-      command: "qualitylayer wait --for approval",
+      command: "qualitylayer next",
       does: "hear the person's comments, then apply them",
       by: "agent",
     },
@@ -187,7 +187,6 @@ function implementMoves(state: Extract<MoveState, { stage: "implement" }>): Move
       by: "agent",
     },
     { command: "qualitylayer check task T<n>", does: "record a card's focused check", by: "agent" },
-    { command: "qualitylayer commit slice <n>", does: "commit a finished slice", by: "agent" },
   ]
   if (state.unproven > 0)
     moves.push({
@@ -225,7 +224,6 @@ function verifyMoves(mode: VerifyMode): Move[] {
           does: "fix actionable failures within the approved scope",
           by: "agent",
         },
-        { command: "qualitylayer commit fix", does: "commit a fix", by: "agent" },
         {
           command: "qualitylayer verify recheck",
           does: "a fresh reviewer rechecks what failed and what the change affected",
@@ -235,8 +233,8 @@ function verifyMoves(mode: VerifyMode): Move[] {
     case "asked":
       return [
         {
-          command: "qualitylayer wait --for answer",
-          does: "hear the person's answer to the exit question; it holds nothing open, so with no answer yet end your turn",
+          command: "qualitylayer next",
+          does: "check the person's answer to the exit question; end your turn cleanly until answered",
           by: "agent",
         },
         {
@@ -253,7 +251,6 @@ function verifyMoves(mode: VerifyMode): Move[] {
     case "yours":
       return [
         wait("approval", "until the person approves the change"),
-        { command: "qualitylayer commit fix", does: "commit a fix for their comment", by: "agent" },
         { command: "qualitylayer verify recheck", does: "recheck after a fix", by: "agent" },
       ]
     case "rechecking":
@@ -305,7 +302,7 @@ const STATIC_MEANT_VERBS: Record<string, string> = {
   keep: "qualitylayer verify keep-red",
   abandon: "qualitylayer task abandon",
   implement: "qualitylayer build start",
-  accept: "qualitylayer wait --for approval",
+  accept: "qualitylayer next",
   "outline-early": "qualitylayer build start, once the Plan is approved",
 }
 

@@ -13,11 +13,11 @@ Read the task on the left and work with your agent on the right. Use the desktop
 
 <CardGroup cols={3}>
   <Card title="Sidebar" icon="list-todo" href="#sidebar">Search, Home, Artifacts and your tasks and Chats by project. **+** starts a **Task**, a [Chat](chat.mdx) or a [Review](steps/verify.mdx#review-only).</Card>
-  <Card title="Step page" icon="network" href="/docs/steps/plan">Where the task stands, and its result. A person icon marks the two steps you approve.</Card>
-  <Card title="Right sidebar" icon="message-square" href="#agent-runs">**Conversation**, **Terminal** and **Files**, beside the page.</Card>
+  <Card title="Step page" icon="network" href="/docs/steps/plan">Icon-forward visual Plan or Review surface with an inline **Needs you** banner whenever you have a decision to make.</Card>
+  <Card title="Right dock" icon="message-square" href="#agent-runs">**Conversation**, uncapped **Terminal** with **Expand / Restore**, and **Files**, beside the page.</Card>
 </CardGroup>
 
-The **Agent status** chip in the top bar says whether your agent is working, needs you, is quiet or has stopped.
+The **Agent status** chip and top-bar amber **Needs you** beacon list every waiting task or question in a click-to-jump popover. An inline Action Banner highlights the active task when it waits on you.
 
 ## The sidebar {#sidebar}
 
@@ -52,7 +52,7 @@ A focused Terminal keeps the agent's keys, including **Ctrl+Enter** for Claude C
   <Card title="Shipped lately" icon="git-pull-request" tone="verify">Your three newest shipped tasks.</Card>
 </CardGroup>
 
-When nothing waits or runs, one **All clear** line offers **New task**. A request you typed into New task and closed waits on Home with **Continue**. Notifications arrive when you can act: an agent needs you, it is your turn, or a run stopped early.
+When nothing waits or runs, one **All clear** line offers **New task**. A request you typed into New task and closed waits on Home with **Continue**. Confirmed-only OS notifications fire after a 2-second hold (deduplicated in the tray) and focus the waiting task when clicked.
 
 ## Answering questions {#questions}
 
@@ -76,13 +76,13 @@ When nothing waits or runs, one **All clear** line offers **New task**. A reques
 ## Documents and your agent {#comments-and-artifacts}
 
 <CardGroup cols={2}>
-  <Card title="Files" icon="file-text">Every document, artifact, review and record, plus **Review the code** and **View changes**. **Records** opens `records/`, `evidence/` and `agents/`.</Card>
-  <Card title="Reader" icon="app-window">A whole document, with **On this page** and **Copy document**. Step documents end with **For agents**.</Card>
+  <Card title="Files" icon="file-text">Every document, HTML mockup, Mermaid diagram, review and record, plus **Review the code** and **View changes**. **Records** opens `records/` and `evidence/`.</Card>
+  <Card title="Reader" icon="app-window">A whole document, with **On this page** and **Copy document**.</Card>
 </CardGroup>
 
 **Copy as Markdown** keeps Mermaid and local picture names; **Copy formatted** includes PNG pictures. Working artifacts are compact entries in **Files**; **Open full size** opens the whole page.
 
-Select a passage or mark code lines to leave quick feedback. For an artifact, choose **Feedback**, then mark a spot or area. Write your remark, add files or paste an image, then send it to your agent’s Conversation or Terminal. A request never approves a Plan, changes approved scope or settles the final approval.
+Compare visual revisions with **Before / Split / Side-by-Side / After** and drop click-to-pin annotations directly on built screens or artifact spots. Select a passage or mark code lines to leave quick feedback, add files or paste an image, and send it to your agent’s Conversation or Terminal. A request never approves a Plan, changes approved scope or settles the final approval.
 
 ## Code review {#code-review}
 
@@ -105,7 +105,7 @@ When you start a task or the build, choose where the agent runs:
 
 Closing the sidebar keeps the run. The agent’s menu has **Interrupt** (**Esc**), **Stop session** and **Move to my own agent…**; **Resume** returns. **Continue in another agent…** lets you choose a new agent, model and effort for this task. The previous conversation stays available in history.
 
-**Conversation** folds finished turns to one line; **Terminal** shows the agent's own program. Below the message box sit activity, model, effort, [permissions](agents/native.mdx#permission-modes), pacing and context; each opens its own details. Paste or drop files in either view.
+**Conversation** folds finished turns to one line; **Terminal** shows the agent's own program in an uncapped dock (down to a 360 px task pane) with a one-click **Expand / Restore** toggle. Below the message box sit activity, model, effort, [permissions](agents/native.mdx#permission-modes), pacing and context; each opens its own details. Paste or drop files in either view.
 
 <Tip>**Messages while working** steers your agent at its next step where it supports that, and otherwise queues without interrupting. Choose **Queue until the turn ends** to wait instead. Thinking can be hidden, collapsed or expanded under **Agent controls › Appearance…**.</Tip>
 

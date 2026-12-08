@@ -13,12 +13,12 @@ Agents that did not write the code check every **Done means** point and fix what
 
 ## The checks {#lanes}
 
-Project commands and scans produce recorded results:
+Deterministic 0-token `ql verify` runs your project checks and scans across `git diff <base>...HEAD`, your working tree, and untracked files:
 
 <CardGroup cols={2}>
-  <Card title="Project checks" icon="square-terminal">Open **Check results and checkout** to see each command’s outcome, the checked revision and the current checkout.</Card>
-  <Card title="Code health" icon="badge-check" href="/docs/reference/code-health">Complexity and duplication in the files your agent changed, fed back to it after each turn.</Card>
-  <Card title="Security scans" icon="shield-check" href="/docs/reference/code-health#security-scans">Secrets, dependency advisories, GitHub workflows and risky code. An unavailable scan stays **not checked**.</Card>
+  <Card title="Project checks" icon="square-terminal">Open **Check results and checkout** to see each command’s outcome across committed, working-tree and untracked changes.</Card>
+  <Card title="Code health" icon="badge-check" href="/docs/reference/code-health">Qlty complexity and duplication checks, plus optional Sonar or formal `tla-ts` verification.</Card>
+  <Card title="Security scans" icon="shield-check" href="/docs/reference/code-health#security-scans">Diff-scoped Betterleaks, OSV-Scanner, zizmor and OpenGrep. An unavailable scan stays **not checked**.</Card>
   <Card title="Recorded proof" icon="file-text">A point passes only with evidence: a check's output, a captured response, a screenshot or a file.</Card>
 </CardGroup>
 
@@ -35,24 +35,24 @@ Separate agents review the code and its behavior:
 
 ## Fix and recheck {#rounds}
 
-A review fails on a **Done means** point, a red check, a critical or high security finding, lost data, or a bug it reproduces in the changed lines. Your agent fixes it and commits, re-runs prior failing cases alongside the fix, and a fresh reviewer rechecks what failed and what the fix changed. Unchanged environment blockers are parked as an owner request instead of looping another round. Your agent continues while it can make progress within the approved scope.
+A review fails on a **Done means** point, a red check, a critical or high security finding, lost data, or a bug it reproduces in the changed lines. Your agent fixes the issue without auto-committing, re-runs `ql verify`, and a fresh reviewer rechecks what failed and what changed. Unchanged environment blockers are parked as an owner request instead of looping another round. Your agent continues while it can make progress within the approved scope.
 
 ## When the checks cannot finish {#when-it-stops}
 
 If a check needs access or a decision only you can provide, your agent asks for it. In the App, **Owner requests** shows each open decision or evidence request. Other checks can continue while a request is open. A failing point still needs recorded evidence to pass.
 
-When Git proves that task commits were replaced, Verify checks the working tree in a fresh review. When Verify offers **Choose review commit**, select the checkout and commit you want reviewed. A shared checkout asks you to include other tasks’ changes. The new review checks the whole candidate against the approved Plan. Earlier evidence stays with its original revision.
+Because QualityLayer never auto-commits, Verify always reads the live repository state (`git diff <base>...HEAD`, your working tree, and untracked files) directly against the approved Plan. Earlier evidence stays with its original snapshot.
 
 ## Review the result {#items}
 
 <Screenshot name="verify" alt="Verify ready for you: the code review first, then what changed, the screens and Done means as it ran, with one final approval in the page header" />
 
-<span id="live"></span>While checks run, the progress bar counts the points proven. Open agent activity for recorded outcomes and any action the agent needs from you. **Read the record** opens `agents/03-verify.md` with findings, commands and every judged round.
+<span id="live"></span>While checks run, each point shows its evidence as it comes in. Open agent activity for recorded outcomes and any action the agent needs from you. **Read the record** opens the verification report with findings, commands and every judged round.
 
 <CardGroup cols={2}>
   <Card title="Why" icon="file-text">The request in one sentence, then a release-note line for each change users see.</Card>
   <Card title="Code" icon="code-xml">An ordered stack of slices with viewed progress and Done means links. Click any slice to open its files first.</Card>
-  <Card title="Diagrams and screens" icon="shapes">Named diagrams beside an interactive **Slice flow** map, plus **Designed**, **Built**, **Side-by-side** (Round N-1 vs. Round N), and **Swipe** screen comparison. Click **Annotate** on Built screens to drop numbered pins and batch all fixes into one single-session round on the task branch.</Card>
+  <Card title="Diagrams and screens" icon="shapes">Named diagrams beside an interactive **Slice flow** map, plus **Before**, **Split**, **Side-by-Side**, and **After** screen comparison. Click **Annotate** on Built screens to drop numbered pins and batch all fixes into one single-session round on the task branch.</Card>
   <Card title="Done means" icon="badge-check">Each point as it ran, with its picture or output, and whether it ran as a script or in a real agent session.</Card>
 </CardGroup>
 
@@ -80,7 +80,7 @@ Security and second-opinion findings appear on their lines. Request a change, or
 
 ## Approve {#approve}
 
-Approve the whole change in the page header or in your agent's chat—both surfaces stay live, even when the agent has stopped. Your approval always saves, even when the code moved after the checks or a recheck is running. For tasks linked to a Jira issue, **Sync** posts a structured summary (release note, decisions, amendments, and PR link) directly via an optional local project PAT/CLI or through your agent's Jira MCP.
+Approve the change in the header or your agent's chat—both stay live even when the agent stops. Your approval always saves, even during a recheck. For a linked Jira issue, **Sync** posts a summary (release note, decisions, amendments, and PR link) via local PAT/CLI or your agent's Jira MCP.
 
 <CardGroup cols={2}>
   <Card title="Approve" icon="badge-check" tone="verify">Approves the change and never pushes. The conversation stays open for merge, deploy and tweaks.</Card>

@@ -20,7 +20,6 @@ export const CHECK_LOG_MAX_BYTES = 1024 * 1024
 /** Files kept in the folders of small records: cost timelines, bridge messages and requests. */
 export const COST_SESSIONS_KEPT = 300
 export const COST_SESSION_LINES_KEPT = 200
-export const PEER_FILES_KEPT = 500
 /** Reviewed public reports retain consent and sanitized PNGs; pending delivery is never evicted for admission. */
 export const PUBLIC_FEEDBACK_ENTRIES_MAX = 20
 export const PUBLIC_FEEDBACK_BYTES_MAX = 64 * 1024 * 1024

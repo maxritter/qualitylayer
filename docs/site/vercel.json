@@ -35,7 +35,7 @@
       "destination": "/docs",
       "permanent": true
     },
-    { "source": "/docs/reference/peers", "destination": "/docs/reference/commands#session-messaging", "permanent": true },
+    { "source": "/docs/reference/peers", "destination": "/docs/reference/commands#inbox", "permanent": true },
     { "source": "/docs/reference/reviews", "destination": "/docs/reference/settings#second-opinion", "permanent": true },
     { "source": "/docs/tutorials/first-task", "destination": "/docs/first-task", "permanent": true },
     { "source": "/docs/guides/phases", "destination": "/docs#the-three-steps", "permanent": true },

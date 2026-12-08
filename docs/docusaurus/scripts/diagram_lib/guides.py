@@ -3,33 +3,6 @@ from .primitives import T, Theme, abtn_svg, arrow, card, curve, diamond, lock, n
 from .app_chrome import sidebar
 
 
-def peers(c: Theme) -> str:
-    W, H = 1000, 270
-    b = []
-    pos = {'a': (60, 40, 'Claude Code', 'Building the export', 'blue'), 'b': (60, 190, 'Claude Code', 'Fixing a flaky test', 'blue'),
-           'c': (700, 40, 'Codex', 'Reviewing the Plan', 'violet'), 'd': (700, 190, 'Codex', 'Idle', 'violet')}
-    links = [('a', 'c', 'Asks for a review'), ('b', 'd', 'Hands over a task'), ('a', 'b', 'Talks a problem through')]
-    for f, t, lab in links:
-        x1, y1 = pos[f][0] + 240, pos[f][1] + 36
-        x2 = pos[t][0]
-        if f == 'a' and t == 'b':
-            mid_y = (pos[f][1] + 72 + pos[t][1]) / 2
-            b.append(f'<path d="M{pos[f][0] + 120} {pos[f][1] + 72} V{pos[t][1]}" stroke="{c["line"]}" stroke-width="2"/>')
-            b.append(f'<rect x="{pos[f][0] + 40}" y="{mid_y - 13}" width="160" height="26" rx="13" fill="{c["bg"]}" stroke="{c["cardline"]}"/>')
-            b.append(T(c, (pos[f][0] + 120, mid_y + 4), lab, size=12, fill='muted', weight=500, anchor='middle'))
-            continue
-        b.append(f'<path d="M{x1} {y1} H{x2}" stroke="{c["line"]}" stroke-width="2"/>')
-        b.append(f'<path d="M{x2 - 8} {y1 - 5} l8 5 l-8 5" fill="none" stroke="{c["line"]}" stroke-width="2"/>')
-        b.append(f'<rect x="{(x1 + x2) / 2 - 80}" y="{y1 - 13}" width="160" height="26" rx="13" fill="{c["bg"]}" stroke="{c["cardline"]}"/>')
-        b.append(T(c, ((x1 + x2) / 2, y1 + 4), lab, size=12, fill='muted', weight=500, anchor='middle'))
-    for x, y, name, what, col in pos.values():
-        b.append(f'<rect x="{x}" y="{y}" width="240" height="72" rx="12" fill="{c["card"]}" stroke="{c["cardline"]}"/>')
-        b.append(f'<circle cx="{x + 22}" cy="{y + 25}" r="6" fill="{c[col]}"/>')
-        b.append(T(c, (x + 38, y + 30), name, size=15, fill='text', weight=650))
-        b.append(T(c, (x + 22, y + 52), what, size=13, fill='muted'))
-    return svg((W, H), ''.join(b), 'Claude Code and Codex sessions on one computer messaging each other')
-
-
 def install_ill(c: Theme) -> str:
     W, H = 1000, 270
     b = [

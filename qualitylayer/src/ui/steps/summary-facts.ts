@@ -5,12 +5,11 @@
 
 import { isLineText, skipWhitespace } from "../../core/text-boundaries.ts"
 import type { Fact } from "../step-page/bands/FactRow.tsx"
+import { stripHtmlComments } from "../step-page/strip-comments.ts"
 
 /** A section's text without comments and its `##` heading: the lines a person reads. */
 const linesOf = (markdown: string): string[] =>
-  markdown
-    .replace(/^## .*\n?/, "")
-    .replace(/<!--[\s\S]*?-->/g, "")
+  stripHtmlComments(markdown.replace(/^## .*\n?/, ""))
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter((l) => l !== "")

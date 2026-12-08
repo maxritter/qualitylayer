@@ -112,12 +112,12 @@ function agentUsage(
 
 const SOURCE_AGENTS = new Set<NativeAgent>([
   "claude-code",
+  "antigravity",
   "codex",
   "pi",
   "opencode",
   "copilot",
   "grok",
-  "antigravity",
 ])
 
 export function demoUsage(

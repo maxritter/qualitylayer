@@ -143,7 +143,7 @@ export async function billingOf(
   if (agent === "claude-code") return claudeBilling(ctx, hints)
   if (agent === "codex") return codexBilling(ctx)
   if (agent === "pi" || agent === "opencode") return providerBilling(models)
-  // Copilot is a plan (AI credits, or premium requests on a legacy plan), never a per-token bill.
-  if (agent === "copilot") return "plan"
+  // Copilot and Antigravity are subscription plans (limits, never a per-token bill).
+  if (agent === "copilot" || agent === "antigravity") return "plan"
   return "unknown"
 }

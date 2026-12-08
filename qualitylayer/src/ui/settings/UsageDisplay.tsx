@@ -1,5 +1,6 @@
 import { CalculatorIcon, GaugeIcon, MonitorIcon, SlidersHorizontalIcon } from "lucide-react"
 import { Switch } from "@/components/ui/switch"
+import { NATIVE_AGENTS, type NativeAgent } from "../../core/agents/ids.ts"
 import { readingOptions, readingText, selectedReadings } from "../../core/cost/display.ts"
 import type { Usage } from "../../core/cost/usage.ts"
 import type { AgentLimits } from "../../core/limits/index.ts"
@@ -22,7 +23,13 @@ export function UsageDisplaySettings({
 }) {
   const options = readingOptions(limits, usage, Date.now())
   const selected = selectedReadings(value, options)
-  const agents = [...new Set(options.map((option) => option.agent))]
+  const rank = (agent: NativeAgent) => {
+    const idx = NATIVE_AGENTS.indexOf(agent)
+    return idx === -1 ? NATIVE_AGENTS.length : idx
+  }
+  const agents = [...new Set(options.map((option) => option.agent))].sort(
+    (a, b) => rank(a) - rank(b),
+  )
   const totalMode = !value.total ? "off" : value.money
   const toggle = (id: string) => {
     const ids = selected.map((option) => option.id)

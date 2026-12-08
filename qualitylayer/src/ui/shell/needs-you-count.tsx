@@ -1,15 +1,53 @@
-// How many rows Home lists under Needs you. The App computes it from the same inputs as Home and the
-// sidebar's Home badge and shares it here, so the "Show the task list" button can carry it while the
-// sidebar (the other place the count lives) is hidden.
+// Shared Needs-you inbox state: count, waiting items, and jump handler provided at App root so
+// the top-bar amber beacon, collapsed task-list toggle, and task header all agree on one source.
 
-import { createContext, type ReactNode, useContext } from "react"
+import { createContext, type ReactNode, useContext, useMemo } from "react"
+import type { HomeQuestion } from "../api.ts"
+import type { ForYouItem } from "../model.ts"
 
-const NeedsYouCount = createContext(0)
+export type NeedsYouInbox = {
+  count: number
+  items: readonly ForYouItem[]
+  questions: readonly HomeQuestion[]
+  onJump: (item: ForYouItem) => void
+  onOpenHome?: () => void
+}
 
-export function NeedsYouCountProvider({ count, children }: { count: number; children: ReactNode }) {
-  return <NeedsYouCount.Provider value={count}>{children}</NeedsYouCount.Provider>
+const EMPTY_INBOX: NeedsYouInbox = {
+  count: 0,
+  items: [],
+  questions: [],
+  onJump: () => {},
+}
+
+const NeedsYouContext = createContext<NeedsYouInbox>(EMPTY_INBOX)
+
+export function NeedsYouCountProvider({
+  count,
+  items = [],
+  questions = [],
+  onJump = EMPTY_INBOX.onJump,
+  onOpenHome,
+  children,
+}: {
+  count: number
+  items?: readonly ForYouItem[]
+  questions?: readonly HomeQuestion[]
+  onJump?: (item: ForYouItem) => void
+  onOpenHome?: () => void
+  children: ReactNode
+}) {
+  const value = useMemo<NeedsYouInbox>(
+    () => ({ count, items, questions, onJump, ...(onOpenHome ? { onOpenHome } : {}) }),
+    [count, items, questions, onJump, onOpenHome],
+  )
+  return <NeedsYouContext.Provider value={value}>{children}</NeedsYouContext.Provider>
 }
 
 export function useNeedsYouCount(): number {
-  return useContext(NeedsYouCount)
+  return useContext(NeedsYouContext).count
+}
+
+export function useNeedsYouInbox(): NeedsYouInbox {
+  return useContext(NeedsYouContext)
 }

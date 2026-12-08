@@ -57,7 +57,33 @@ function blocks(tokens: Token[]): ReactNode {
   });
 }
 
+function stripHtmlComments(input: string): string {
+  let current = input;
+  for (;;) {
+    let out = '';
+    let i = 0;
+    let changed = false;
+    while (i < current.length) {
+      const start = current.indexOf('<!--', i);
+      if (start === -1) {
+        out += current.slice(i);
+        break;
+      }
+      const end = current.indexOf('-->', start + 4);
+      if (end === -1) {
+        out += current.slice(i);
+        break;
+      }
+      out += current.slice(i, start);
+      i = end + 3;
+      changed = true;
+    }
+    if (!changed) return out;
+    current = out;
+  }
+}
+
 /** The App's token-to-React approach: release text never becomes HTML or executable MDX. */
 export default function ReleaseMarkdown({ notes }: { notes: string }) {
-  return <>{blocks(Lexer.lex(notes.replace(/<!--[\s\S]*?-->/g, '')))}</>;
+  return <>{blocks(Lexer.lex(stripHtmlComments(notes)))}</>;
 }

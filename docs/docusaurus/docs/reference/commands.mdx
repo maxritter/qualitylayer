@@ -31,7 +31,7 @@ Name **QualityLayer** or **QL** in a plain request; your agent picks the [skill]
 
 `qualitylayer task start --from <link>` starts at Plan from a GitHub or GitLab issue or pull request, a Jira issue or a Confluence page, and the task keeps the link. QualityLayer reads GitHub and GitLab with your own `gh` or `glab`: the ticket's title and text become the request, and images and attachments stay links. It signs in to nothing itself, so your agent reads a Jira or Confluence link with its own tools. In the App, paste the link into New task.
 
-For a GitHub.com repository, `qualitylayer gate open plan --via github` or **Pull request** in the App's header pushes the Plan on its own branch and opens GitHub's compare page with the title and description filled in. You create the pull request there. An approving review on it, by someone else with write access, approves the Plan, and every comment comes back to the agent as feedback. If you approve the Plan in QualityLayer instead, the pull request gets a note, closes and its branch is deleted.
+On GitHub.com, `qualitylayer gate open plan --via github` or **Pull request** pushes the Plan branch and opens a prefilled compare page. You create the pull request there. An approving review from someone with write access approves the Plan, and comments return to your agent as feedback. Approving in QualityLayer instead adds a note, closes the pull request, and deletes its branch.
 
 For a GitHub.com repository, `qualitylayer gate open final --via github` or **Pull request** on Verify pushes the task's branch and opens GitHub's compare page with the Verify page as the description. An approving review there, by someone else with write access, approves the change, and its comments go to the agents as review feedback. Pull requests for approval work with GitHub only.
 
@@ -75,6 +75,7 @@ Prefix each command with `qualitylayer`, for example `qualitylayer gate open pla
 
 | Group | Commands |
 | --- | --- |
+| Core primitives | `plan` · `verify` · `review` · `inbox` · `artifact` · `status` · `usage` · `memory` |
 | [Step checks](settings.mdx#step-checks) | `instructions` · `instructions add <step> "<line>"` · `instructions done\|skip <step> <n>` |
 | [Automations](../automations.mdx) | `automations list` · `automations add --url <url> \| --command "<command>"` · `automations set\|remove\|test\|log\|secret <id>` · `automations events` |
 | Tasks | `find` · `tasks` · `status` · `task set` · `task start` · `task override` · `task archive\|restore` · `branch new` |
@@ -88,13 +89,10 @@ Prefix each command with `qualitylayer`, for example `qualitylayer gate open pla
 
 | Group | Commands |
 | --- | --- |
-| Workflow | `next` (reads only) · `brief plan\|implement\|verify` · `task start` · `plan draft` · `gate open plan\|final` · `plan amend` · `plan export` · `wait`. `wait --for approval --until-decided` returns on a decision, a comment, a review to address, a saved answer to fold in, or timeout. |
-| Questions | `question ask` · `question show` · `question answered` · `question link` |
-| Building | `build start` · `build done` · `check task T<n>\|slice <n>\|step A<n>\|all` · `commit slice <n>\|slices\|fix [--commit <hash>]\|task [--diff <file>]` · `card T<n>` · `need "<what. why>" --for T<n>` · `limit add` · `progress` |
-| Checking | `verify judge\|recheck\|fix\|keep-red` · `verdict` · `verdict finish` · `verdict run` · `attest` · `evidence shot` · `validate` |
-| Shipping | `ship` · `pr watch` · `pr hand <thread-id>` (hand a held thread to the agent) |
-
-For a second checkout, add a line such as `` - **Repository:** `/work/evaluation` `` under **Scope → In scope** before Plan approval. Use that exact checkout with `check task T<n> --repo /work/evaluation` and `commit slice <n> --repo /work/evaluation --commit <hash>`.
+| Planning | `ql plan` · `task start` · `gate open plan\|final` (single-file atomic idempotent gate) · `plan amend` · `plan export` |
+| Questions & Inbox | `ql inbox` · `question ask` · `question show` · `question answered` · MCP Inbox server (`qualitylayer inbox mcp`) |
+| Checking | `ql verify` (0-token repo checks + diff-scoped Betterleaks, OSV-Scanner, zizmor, OpenGrep, Qlty, optional Sonar / `tla-ts`) · `ql review` · `evidence shot` |
+| Shipping | `ship` · `pr watch` · `pr hand <thread-id>` (QualityLayer never auto-commits; you control Git commits and merges) |
 
 </details>
 
@@ -108,7 +106,7 @@ For a second checkout, add a line such as `` - **Repository:** `/work/evaluation
 | `artifact list` | List local artifacts |
 | `artifact check\|shot <name> [--page <page>]` · `artifact review <name>` | Check the HTML, take pictures, or brief a design check |
 | `artifact tokens <name> [--refresh]` | Fix values that differ from the project's design file |
-| `artifact library inspect\|rename\|copy\|archive\|restore\|delete <name>` | Manage lasting artifacts |
+| `artifact library inspect\|rename\|copy\|archive\|restore\|delete <name>` | Manage lasting artifacts (`artifact delete <name> [--project]` removes single-file or folder drafts in one command) |
 
 Artifact edits take `--if-match <revision>` from `artifact inspect` or `artifact library inspect`. `artifact shot` and `artifact check --render` need Chrome.
 
@@ -155,30 +153,23 @@ Other computers and dev containers you reach over ssh ([Machines](../machines.md
 | `machines trust <name> [--fingerprint …]` | Trust a machine's changed host key |
 | `machines rename <name> <new>` · `machines remove <name> [--release] [--keep-key]` | Rename one, or remove it; `--release` frees its licence, `--keep-key` leaves QualityLayer's key on it |
 
-## Session messaging {#session-messaging}
+## Inbox and task status {#session-messaging}
 
-To oversee a task, ask your agent to run `qualitylayer status --json --task <task>` from its checkout. Read the task documents for verification evidence.
+<span id="inbox"></span>Use thin, idempotent CLI primitives or the event-driven MCP Inbox server (`qualitylayer inbox mcp`, exposing `inbox_list`, `inbox_show`, `inbox_comment`, `inbox_decide`, and `verify_run`) to inspect plain task folders (`plan.md`, `.html`, `.mmd`), open questions and pending approvals without polling loops:
+
+```bash
+qualitylayer status --json --task <task>
+qualitylayer inbox --json
+qualitylayer inbox mcp
+```
 
 | Status field | What it reports |
 | --- | --- |
-| `waiting_on` | A human action, agent or helper work, or unknown activity. Native permission requests use `reason: agent_permission` |
-| `last_decision` | Approvals and requested changes |
+| `waiting_on` | A human action, agent work, or unknown activity. Native permission requests use `reason: agent_permission` |
+| `last_decision` | Atomic gate approvals and requested changes |
 | `answer_mode` | Where you answer, with its recorded origin |
 
-<Note>Sessions on this computer coordinate through `ql-peer` within the work you authorize. You choose the build session and approve the Plan and the finished change.</Note>
-
-```bash
-qualitylayer peers list
-qualitylayer peers send --to 'cc:<name-or-uuid>' --message-file ./review-request.txt --json
-```
-
-Address `cc:`, `codex:`, `pi:`, `opencode:`, `copilot:`, `grok:`, `cursor:` or `antigravity:` plus a name or UUID. `peers help` lists the reply commands; `peers doctor` finds a missing session.
-
-GitHub Copilot, Grok, Cursor and Antigravity sessions join the list at their first hook. Messages arrive:
-
-- At once in a waiting App session.
-- At turn end or the next prompt while the agent works.
-- At the next turn in an idle session.
+<Note>Decisions settle through a single-file atomic gate: answering or approving in the App or your agent's chat records once without lockups or wait loops.</Note>
 
 <NextSteps items={[
   { title: "Settings", href: "/docs/reference/settings", text: "Every setting, in the App and by command." },

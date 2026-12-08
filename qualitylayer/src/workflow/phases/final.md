@@ -1,25 +1,20 @@
-# Your review: the description is the map, the person ships
+# Your review: concise summary, ready to approve and ship
 
-Every check passed, so Verify turns to the person to review and ship. Complete this 4-item closing checklist before following `then` (the final gate is already open — do not re-open it):
+Every check passed, so Verify turns to the person to review and ship. The final gate is open — do not re-open it.
 
-**Done when** the task's changes are committed, `{verify_doc}` describes the diff, every second-opinion finding is answered and `gaps` are closed.
+**Done when** `{verify_doc}` accurately describes the current diff (`git diff <base>...HEAD` + working tree), every second-opinion finding is answered, and open gaps are closed.
 
-## Closing checklist (before `then`)
+## Closing checklist
 
-1. **Commit this task's source hunks only** (one commit per slice, leaving unrelated edits untouched). Workflow documents and evidence stay on disk unless the person commits them. Push nothing except a Plan-granted verification redeploy.
-2. **Fill `{verify_doc}` from the actual `diff`** — leave zero `<!-- fill: ... -->` placeholders behind: write **Why** in one plain sentence, one release-note line per visible change, and named diagrams where helpful (`ql:` blocks auto-fill). In `agents/{verify_doc}` record ship steps, review fixes, follow-ups (including `judge_notes` with owner), lessons and drafts to delete.
-3. **Answer every finding in `{reviews_dir}/verify.md`**: add `Answer: Taken · <change>` or `Answer: Kept · <why>` (fix confirmed bugs minimally). Send genuine user decisions via `question ask` (`"settles": ["verify:finding:<n>"]` + `kind` per choice) and write `Answer: Ask · <question>`.
-4. **Fold artifact drafts** into lasting artifacts with the guarded artifact command after refreshing against the built result; never overwrite newer work, and note any intentional design change.
+1. **Keep the working tree clean of unrelated noise:** leave changes in the working tree (commit with plain `git` only if the person asked). Never auto-commit or push unasked.
+2. **Fill `{verify_doc}` from the actual diff:** leave zero `<!-- fill: ... -->` placeholders. Write **Why** in one plain sentence, one concise line per visible change, and before/after visuals or diagrams where helpful.
+3. **Answer every finding in `{reviews_dir}/verify.md`:** add `Answer: Taken · <change>` or `Answer: Kept · <why>` (ask genuine user choices via `question ask` with `Answer: Ask · <question>`).
+4. **Fold artifact drafts** into lasting artifacts when applicable, preserving newer work.
 
-## Hand over
+## Hand over (no polling)
 
-Follow `then`. Both the App UI and chat accept approval and feedback interchangeably (first answer wins): send any `chat_review` entry with `qualitylayer question ask '<entry>'` first, announce concisely what is ready (and in chat, show `{verify_doc}` with `qualitylayer read` and record an approval only via `qualitylayer gate decide approve --asked "<their words>"`), then **end your turn cleanly** without blocking in a `qualitylayer wait` loop — QualityLayer wakes this build session automatically if the person submits annotations or requests changes. A goal ends at this approval, never through it.
+Present any `chat_review` picker or announce concisely what is ready to review in the App/Inbox, then **end your turn cleanly** — QualityLayer wakes this session automatically when the person approves or pins comments. Never block in a `wait` loop.
 
 ## While they review
 
-Fix every reported finding or visual annotation **in this single build session on the task branch** (never spawn parallel sessions on `main`), commit with `qualitylayer commit fix`, keep `{verify_doc}` synced with the diff, and resolve each comment with `qualitylayer comments resolve <id> --answer "<one line>"`. Ask whether new scope is a fix or follow-up.
-
-- The person's comment approves the change it asks for.
-- Contract or Done means changes: `qualitylayer plan amend --by user --note "<comment>"`.
-- `record` answer on `verify:confirm:<point>`: `qualitylayer attest <point> "<their words>"` (with `--evidence <file>` under `evidence/` when asked to verify).
-- After production code edits run `qualitylayer verify recheck` (tests/docs only: `qualitylayer check all`).
+Apply every pinned comment or requested change in the working tree, verify with `qualitylayer verify` / `qualitylayer verify recheck` (or `qualitylayer check all` for test/doc-only edits), update `{verify_doc}`, and resolve each comment with `qualitylayer comments resolve <id> --answer "<one line>"`. Record person-confirmed points with `qualitylayer attest <point> "<their words>"`.

@@ -82,10 +82,6 @@ function PlanLimitsGroup({
         </span>
       }
     >
-      <p className="q-sg-foot">
-        Visible plan readings refresh every five minutes. Copilot depends on its latest local
-        session snapshot.
-      </p>
       <PlanLimitsBody limits={limits} reload={reload} status={status} now={now} />
     </SettingsGroup>
   )

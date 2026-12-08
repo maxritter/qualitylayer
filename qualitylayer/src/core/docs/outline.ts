@@ -28,7 +28,6 @@ export {
   evidenceIn,
   extractPaths,
   isLineReference,
-  isPathLike,
 } from "./outline-paths.ts"
 export { isGrantAtApproval, parsePrerequisites, prerequisiteSettled } from "./outline-prereqs.ts"
 export {
@@ -37,8 +36,6 @@ export {
   emptyOutline,
   type Outline,
   type OutlineTask,
-  type Prerequisite,
-  type ProofOrderLine,
   progress,
   type Slice,
   type SliceColumn,
@@ -47,8 +44,6 @@ export {
 } from "./outline-types.ts"
 export {
   buildWaves,
-  commitGroup,
-  committable,
   dependenciesOf,
   sliceColumns,
   waveWidth,

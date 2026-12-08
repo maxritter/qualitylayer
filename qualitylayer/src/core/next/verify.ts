@@ -31,7 +31,7 @@ export type VerifyVerb = "judge" | "recheck" | "fix" | "keep-red"
 
 const ANSWER_FIRST = {
   what: "the person's answer to Verify's exit question",
-  move: "qualitylayer wait --for answer",
+  move: "qualitylayer next",
 }
 
 /** `brief verify`: Verify's text and what runs first (the security review, the checks, the review). */
@@ -67,7 +67,7 @@ async function verifyRecheckVerb(ctx: Ctx, task: Task, mode: string): Promise<Re
     const reopened = await reopenVerify(ctx, task)
     if (reopened === null)
       return refused("The person's approval is saved, and it closes the task as approved.", [
-        { what: "the saved approval, applied", move: "qualitylayer wait --for approval" },
+        { what: "the saved approval, applied", move: "qualitylayer next" },
       ])
     if (!reopened.ok) return reopened
   }

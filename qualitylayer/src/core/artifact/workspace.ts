@@ -27,7 +27,7 @@ export type ArtifactMutation =
   | { action: "write"; html: string; expected: string; siblings?: SiblingWrite[] }
   | { action: "metadata"; title?: string; purpose?: string; expected: string }
   | { action: "copy" | "rename"; name: string; expected: string }
-  | { action: "delete"; expected: string }
+  | { action: "delete"; expected: string; folderDir?: string }
   | { action: "restore"; id: string; expected: string }
 
 export const sourceRevision = (html: string): string =>

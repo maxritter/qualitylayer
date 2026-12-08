@@ -6,6 +6,7 @@
 import { cn } from "cn"
 import { type ContextType, type ReactNode, useCallback, useEffect, useMemo, useState } from "react"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { asksInChat } from "../core/interaction-shell/status.ts"
 import { taskContextTarget } from "./agent-window/conversation/context-draft.ts"
 import { TerminalLayoutProvider } from "./agent-window/layout.tsx"
 import { type Api, api as defaultApi } from "./api.ts"
@@ -32,12 +33,14 @@ import { artifactContextTarget } from "./artifacts/artifact-context.ts"
 import { BuildHereContinuation } from "./BuildHereContinuation.tsx"
 import { useNativeDownloads } from "./export/useNativeDownloads.ts"
 import { type OutsideConversationInterest, OutsideConversationInterestContext } from "./hooks.ts"
+import { jumpToItem } from "./jump.ts"
 import { taskFileEntries } from "./kit/command-files.ts"
 import { useAppPointMenu } from "./kit/PointMenu.tsx"
 import { useCommandApp } from "./kit/use-command-app.ts"
 import { loadLabs } from "./labs.ts"
 import { MachineLayer, type MachinePage, type ReadMachines } from "./machines/MachineFrames.tsx"
 import type { Theme } from "./machines/relay.ts"
+import type { ForYouItem } from "./model.ts"
 import { nativeShell } from "./native-shell.ts"
 import { runAttention } from "./run-attention.ts"
 import { type RunAdapter, RunProvider } from "./run-context.tsx"
@@ -58,6 +61,10 @@ import { UsageDisplayProvider } from "./usage/display-context.tsx"
 function ShellContexts({
   looks,
   needsYou,
+  needsYouItems,
+  homeQuestions,
+  onJumpNeedsYou,
+  onOpenHome,
   machines,
   machinePage,
   theme,
@@ -70,11 +77,21 @@ function ShellContexts({
   machinePage: MachinePage | undefined
   looks: ContextType<typeof ProjectLooksContext>
   needsYou: number
+  needsYouItems: readonly ForYouItem[]
+  homeQuestions: Parameters<typeof NeedsYouCountProvider>[0]["questions"]
+  onJumpNeedsYou: (item: ForYouItem) => void
+  onOpenHome: () => void
   children: ReactNode
 }) {
   return (
     <ProjectLooksContext.Provider value={looks}>
-      <NeedsYouCountProvider count={needsYou}>
+      <NeedsYouCountProvider
+        count={needsYou}
+        items={needsYouItems}
+        questions={homeQuestions}
+        onJump={onJumpNeedsYou}
+        onOpenHome={onOpenHome}
+      >
         {children}
         <MachineLayer
           needsYou={needsYou}
@@ -209,10 +226,13 @@ function deriveAppShellState(
     layout.navOpen && !layout.compact
       ? `${layout.navWidth}px minmax(0,1fr)`
       : `${layout.taskRail ? TASK_RAIL : 0}px minmax(0,1fr)`
-  const attentionCount = runAttention(
+  const attentionItems = runAttention(
     { tasks: q.allTasks, project: c.project, agent: c.agent, now: Date.now() },
     runs?.runs ?? [],
-  ).items.length
+  ).items
+  const openHomeQuestionCount =
+    q.homeQuestions.data?.filter((entry) => entry.question !== null).length ?? 0
+  const attentionCount = attentionItems.length + openHomeQuestionCount
   return {
     allProjects,
     opening,
@@ -220,6 +240,7 @@ function deriveAppShellState(
     artifactMenu,
     draftTarget,
     gridTemplateColumns,
+    attentionItems,
     attentionCount,
   }
 }
@@ -321,8 +342,15 @@ function AppPage({
     artifactMenu,
     draftTarget,
     gridTemplateColumns,
+    attentionItems,
     attentionCount,
   } = deriveAppShellState(c, artifactAddress)
+  const jumpNeedsYou = (item: ForYouItem) => {
+    if (item.agentIssue) runs?.select(item.agentIssue.run)
+    go(item.action.route)
+    if (asksInChat(item.own.task, Date.now())) terminalLayout?.setPanel("terminal")
+    if (item.focus) jumpToItem(item.focus)
+  }
   const retry = () => {
     q.tasks.reload()
     q.projects.reload()
@@ -344,6 +372,10 @@ function AppPage({
         <ShellContexts
           looks={q.looks}
           needsYou={attentionCount}
+          needsYouItems={attentionItems}
+          homeQuestions={q.homeQuestions.data ?? []}
+          onJumpNeedsYou={jumpNeedsYou}
+          onOpenHome={() => go({ view: "home" })}
           machines={api.machines ?? null}
           machinePage={api.machinePage}
           theme={c.theme}

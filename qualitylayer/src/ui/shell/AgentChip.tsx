@@ -112,6 +112,19 @@ function resolveChipStatus({
   run: ObservedRun | undefined
   now: number
 }): AgentStatus {
+  if (task.archived) {
+    return {
+      agent: agentIdOf(projected),
+      state: "step-done",
+      doing: "Archived",
+      signals: null,
+      since: null,
+      lastActivity: null,
+      openItems: 0,
+      blocked: false,
+      resume: null,
+    }
+  }
   const openItems =
     observedCount === undefined || hasTurn
       ? projected.openItems
@@ -159,14 +172,15 @@ export function AgentChip({
   const [open, setOpen] = useState(false)
   const turn = useTurnSnapshot(task.id)
   const projected = useTurnTask(task)
-  const now = useNow(task.stage !== "shipped", open ? 1000 : 5000)
+  const now = useNow(task.stage !== "shipped" && !task.archived, open ? 1000 : 5000)
   // The agent waits on its own start-up question (trust this folder, …): the same signal as the
   // card on the task page and in the Agent tab.
   const runs = useOptionalRuns()
-  const startupPrompt = runs ? startupRunFor(runs.runs, task.id)?.startupPrompt : undefined
-  const waitingRun = runs?.runs.find(
-    (run) => runTaskId(run) === task.id && runPermissionWaiting(run),
-  )
+  const startupPrompt =
+    !task.archived && runs ? startupRunFor(runs.runs, task.id)?.startupPrompt : undefined
+  const waitingRun = task.archived
+    ? undefined
+    : runs?.runs.find((run) => runTaskId(run) === task.id && runPermissionWaiting(run))
   // The server's count of what waits adds up what the page already holds: the task's open items, the
   // agent's open needs and its question, and the question batch on disk, which a file
   // event moves. A sign of life changes none of them, so it does not read the count again, and

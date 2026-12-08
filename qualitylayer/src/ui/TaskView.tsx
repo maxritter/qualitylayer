@@ -4,7 +4,7 @@
 // opens the quick field, which sends to the task's session. In a narrow window the sidebar is a sheet.
 
 import { cn } from "cn"
-import { useCallback, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import type { Item } from "../core/items.ts"
 import { artifactFileOfView, planningOver, TaskArtifactsTab } from "./artifact/TaskArtifact.tsx"
 import { ChatPage } from "./chat/ChatPage.tsx"
@@ -152,6 +152,38 @@ function taskFrameColumns(railOpen: boolean, compact: boolean, effectiveRailWidt
   return railOpen && !compact ? `minmax(0,1fr) ${effectiveRailWidth}px` : "minmax(0,1fr) 0px"
 }
 
+function useTaskFocusSurface(opts: {
+  taskId: string
+  focusSurface: TaskViewProps["focusSurface"]
+  setPanel?: (panel: "terminal") => void
+  onRail: (open: boolean) => void
+  showConversation: () => void
+  open: (step: string) => void
+  revealQuestion: () => void
+}) {
+  const { taskId, focusSurface, setPanel, onRail, showConversation, open, revealQuestion } = opts
+  const focused = useRef<string | null>(null)
+  useEffect(() => {
+    if (!focusSurface) {
+      focused.current = null
+      return
+    }
+    const key = `${taskId}:${focusSurface}`
+    if (focused.current === key) return
+    focused.current = key
+    if (focusSurface === "terminal") {
+      setPanel?.("terminal")
+      onRail(true)
+    } else if (focusSurface === "conversation") {
+      showConversation()
+    } else if (focusSurface === "verify") {
+      open("verify")
+    } else if (focusSurface === "plan") {
+      revealQuestion()
+    }
+  }, [focusSurface, onRail, open, revealQuestion, setPanel, showConversation, taskId])
+}
+
 function TaskViewContent(props: TaskViewProps) {
   const {
     at,
@@ -182,6 +214,18 @@ function TaskViewContent(props: TaskViewProps) {
     onRail,
     showConversation: c.sidebarState.showConversation,
     openStep: c.open,
+    onRevealTurn: () => {
+      c.turnFocusState.revealQuestion()
+    },
+  })
+  useTaskFocusSurface({
+    taskId: c.task.id,
+    focusSurface: props.focusSurface,
+    setPanel: c.terminalLayout?.setPanel,
+    onRail,
+    showConversation: c.sidebarState.showConversation,
+    open: c.open,
+    revealQuestion: c.turnFocusState.revealQuestion,
   })
   const forAgent = forAgentOf(c.task)
   const outsideTask = c.outsideTask

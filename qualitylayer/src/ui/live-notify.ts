@@ -12,6 +12,7 @@ import { type RunSummary, runPermissionWaiting } from "../core/run/contracts.ts"
 import { askedInAgent } from "../core/task/sides.ts"
 import type { Notification } from "../interaction/contracts.ts"
 import type { TaskSummary } from "./api.ts"
+import { NOTICE_HOLD_MS } from "./live-notify-app.ts"
 import { liveNoticeOf, noticeWakeAt } from "./live-notify-moments.ts"
 import {
   machineNoticeOf,
@@ -70,22 +71,25 @@ function isChatHandledByHooks(run: RunNoticeInput): boolean {
 }
 
 function isRunNoticeEligible(run: RunNoticeInput, now: number): boolean {
-  if (isChatHandledByHooks(run)) return false
-  if (!run.terminalPrompt && run.settings?.answers === "terminal") return false
-  if (run.agent === "other" || !run.waitSince || now - Date.parse(run.waitSince) < 3000)
+  if (isChatHandledByHooks(run) || run.taskLifecycle?.archived || run.agent === "other")
     return false
-  return run.status === "running" || run.status === "starting"
+  const confirmedWait = runPermissionWaiting(run) || Boolean(run.terminalPrompt)
+  if (!confirmedWait || (!run.terminalPrompt && run.settings?.answers === "terminal")) return false
+  const heldLongEnough =
+    Boolean(run.waitSince) && now - Date.parse(run.waitSince ?? "") >= NOTICE_HOLD_MS
+  return heldLongEnough && (run.status === "running" || run.status === "starting")
 }
 
 /** A managed permission wait uses the same native notification channel as task activity. */
 export function runLiveNoticeOf(run: RunNoticeInput, now: number): LiveNotice | null {
   if (!isRunNoticeEligible(run, now)) return null
   const name = AGENT_NAMES[run.agent as Exclude<RunNoticeInput["agent"], "other">]
+  const surface = run.terminalPrompt === "permission" ? "terminal" : "conversation"
   return {
     key: `run|${run.id}|${run.generation}|permission|${run.waitSince}`,
     title: `${name} asks for permission`,
     body: `Allow it in its agent window to go on.\n${run.title}`,
-    route: run.task ? `#/task/${encodeURIComponent(run.task)}` : "#/",
+    route: run.task ? `#/task/${encodeURIComponent(run.task)}?focus=${surface}` : "#/",
   }
 }
 

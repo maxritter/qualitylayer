@@ -221,17 +221,6 @@ export const markReopened = (ctx: Ctx, task: Pick<Task, "runtimeDir">, word: str
 export const checkThen = (need: Need): string =>
   `${need.check !== null ? `Check that ${need.check} exists` : "Check that it is there"} without printing its value, then run \`qualitylayer need resolved ${need.for}\`, or \`qualitylayer need reopen ${need.for} "<what you did not find>"\`.`
 
-/** The build has work again: no need is waited for alone. */
-export async function stopWaiting(ctx: Ctx, task: Pick<Task, "runtimeDir">): Promise<void> {
-  const needs = await readNeeds(ctx, task)
-  if (!needs.some((n) => n.waiting !== null)) return
-  await writeNeeds(
-    ctx,
-    task,
-    needs.map((n) => ({ ...n, waiting: null })),
-  )
-}
-
 /** The needs the person set that the agent has not been told about yet; they are marked told. */
 export async function takeSetNeeds(ctx: Ctx, task: Pick<Task, "runtimeDir">): Promise<Need[]> {
   const needs = await readNeeds(ctx, task)

@@ -17,10 +17,8 @@ export { open } from "./gate-open.ts"
 export {
   answerableGate,
   approvalFloor,
-  finalApprovalUnheard,
   invalidateGate,
   markGateShown,
-  planApprovalUnheard,
   recheckedReview,
   reopenVerify,
 } from "./gate-phase.ts"
@@ -37,7 +35,6 @@ export {
   isApproval,
   NOT_SHOWN_YET,
   ONE_GATE,
-  openGate,
   pendingDecision,
   questionIsOf,
   type ReviewStanding,

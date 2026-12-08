@@ -19,7 +19,15 @@ const LINES: [string, string][] = [
   ["#e7e7e7", '{"error":"export_limit","retry_after":17}'],
 ]
 
-const markup = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;")
+const HTML_ESCAPES: Readonly<Record<string, string>> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+}
+
+const markup = (text: string) => text.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char] ?? char)
 
 // An SVG image follows its embedding element's color-scheme, including a manual App theme.
 // Keep the illustrative evidence readable when the visitor switches themes after opening it.
@@ -45,15 +53,17 @@ const picturePalette: Record<string, string> = {
   "#c4cad4": "line",
   "#c4372f": "danger",
 }
-const themedPicture = (svg: string): string =>
-  svg
-    .replace(/#[\da-f]{3,6}\b/g, (color) =>
-      picturePalette[color] ? `var(--picture-${picturePalette[color]})` : color,
-    )
-    .replace(
-      ">",
-      "><style>:root{--picture-bg:#ffffff;--picture-panel:#fafafa;--picture-ink:#171717;--picture-muted:#4d4d4d;--picture-blue:#2076c5;--picture-blue-soft:#eef3ff;--picture-amber:#9d6607;--picture-line:#e6e6e6;--picture-danger:#c4372f;--picture-on-blue:#ffffff}@media(prefers-color-scheme:dark){:root{--picture-bg:#0a0a0a;--picture-panel:#1a1a1a;--picture-ink:#ededed;--picture-muted:#a1a1a1;--picture-blue:#5da3e5;--picture-blue-soft:#132235;--picture-amber:#f7b23b;--picture-line:#2e2e2e;--picture-danger:#ff6369;--picture-on-blue:#081522}}</style>",
-    )
+const PICTURE_STYLE =
+  "<style>:root{--picture-bg:#ffffff;--picture-panel:#fafafa;--picture-ink:#171717;--picture-muted:#4d4d4d;--picture-blue:#2076c5;--picture-blue-soft:#eef3ff;--picture-amber:#9d6607;--picture-line:#e6e6e6;--picture-danger:#c4372f;--picture-on-blue:#ffffff}@media(prefers-color-scheme:dark){:root{--picture-bg:#0a0a0a;--picture-panel:#1a1a1a;--picture-ink:#ededed;--picture-muted:#a1a1a1;--picture-blue:#5da3e5;--picture-blue-soft:#132235;--picture-amber:#f7b23b;--picture-line:#2e2e2e;--picture-danger:#ff6369;--picture-on-blue:#081522}}</style>"
+
+const themedPicture = (svg: string): string => {
+  const themed = svg.replace(/#[\da-f]{3,6}\b/g, (color) =>
+    picturePalette[color] ? `var(--picture-${picturePalette[color]})` : color,
+  )
+  const openTagEnd = themed.indexOf(">")
+  if (openTagEnd === -1) return themed
+  return `${themed.slice(0, openTagEnd + 1)}${PICTURE_STYLE}${themed.slice(openTagEnd + 1)}`
+}
 
 /** The picture as an SVG document: a terminal window, 720 by 370. */
 export function refusedExportSvg(): string {

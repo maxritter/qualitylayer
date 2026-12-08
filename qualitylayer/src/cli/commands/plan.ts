@@ -7,6 +7,7 @@
 import { chatWorkflowRefusal } from "../../core/chat/task.ts"
 import { amendPlan } from "../../core/gate/amend.ts"
 import { draftPlan, draftWarningsAside } from "../../core/gate/draft.ts"
+import { inspectInboxTask } from "../../core/inbox/inbox.ts"
 import { artifactCheckHelpers } from "../../core/next/plan.ts"
 import { capturePlanAssets } from "../../core/plan-assets.ts"
 import { withTaskComments } from "../../core/planning-comments.ts"
@@ -110,16 +111,20 @@ async function amendCmd(ctx: Ctx, rest: string[]): Promise<Result<unknown>> {
   })
 }
 
+const PLAN_SUBS: Record<string, (ctx: Ctx, rest: string[]) => Promise<Result<unknown>>> = {
+  draft: (ctx) => draftCmd(ctx),
+  amend: (ctx, rest) => amendCmd(ctx, rest),
+  export: (ctx, rest) => exportCmd(ctx, rest),
+}
+
 export async function planCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const selected = await requireTask(ctx)
   if (selected.ok && isOneStepType(selected.data.type))
     return chatWorkflowRefusal(selected.data.type)
   const [sub, ...rest] = args
-  if (sub === "draft") return draftCmd(ctx)
-  if (sub === "amend") return amendCmd(ctx, rest)
-  if (sub === "export") return exportCmd(ctx, rest)
-  return err({
-    code: "bad_args",
-    message: `${USAGE}\n${DRAFT_USAGE}\n${EXPORT_USAGE}`,
-  })
+  if (sub === undefined) return inspectInboxTask(ctx, selected.ok ? selected.data.slug : undefined)
+  const handler = PLAN_SUBS[sub]
+  return handler
+    ? handler(ctx, rest)
+    : err({ code: "bad_args", message: `${USAGE}\n${DRAFT_USAGE}\n${EXPORT_USAGE}` })
 }

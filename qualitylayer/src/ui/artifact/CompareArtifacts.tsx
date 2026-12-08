@@ -1,9 +1,7 @@
-// Compare a task's draft with the lasting artifact it drafts on: two interactive frames side by side, the
-// lasting page and the draft's page, one page at a time with the page tabs; one column on a phone. The
-// frames are the sandboxed ones an artifact opens in (scripts run, no network). `CompareView` is the view
-// itself; `CompareDialog` puts it in a dialog, which the Files tab and the Review card both use.
+// Visual comparison for a task's draft vs its base artifact:
+// Before / Split / Side-by-Side / After modes with interactive split slider and click-to-pin inline comments.
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react"
 import {
   Dialog,
   DialogContent,
@@ -14,6 +12,13 @@ import {
 import type { Api } from "../api.ts"
 import { DEFAULT_WIDTH } from "./ArtifactPage.tsx"
 import { type ArtifactLayout, ArtifactPageFrame } from "./ArtifactPageFrame.tsx"
+import {
+  type CompareMode,
+  type ComparePin,
+  ComparePinTray,
+  CompareToolbar,
+  PinOverlay,
+} from "./CompareArtifactsParts.tsx"
 import "./task-lasting.css"
 
 /** One page of either side: its name in the artifact, its title and the file the artifact routes know it by. */
@@ -68,7 +73,6 @@ function useElementWidth(box: React.RefObject<HTMLDivElement | null>): number {
   return room
 }
 
-/** One side: a label and the page in its frame, or why there is none. */
 function Side({
   label,
   testid,
@@ -76,6 +80,9 @@ function Side({
   title,
   empty,
   onPage,
+  armed,
+  pins,
+  onDropPin,
 }: {
   label: string
   testid: string
@@ -83,6 +90,9 @@ function Side({
   title: string
   empty: string
   onPage: (page: string) => void
+  armed: boolean
+  pins: readonly ComparePin[]
+  onDropPin: (x: number, y: number) => void
 }) {
   const { html, error } = useSideHtml(load)
   const [layout, setLayout] = useState<ArtifactLayout | null>(null)
@@ -102,7 +112,7 @@ function Side({
           <p className="cmp-empty">{empty}</p>
         ) : html === null ? (
           <p className="cmp-empty" role="status">
-            Reading the page…
+            Loading…
           </p>
         ) : (
           <ArtifactPageFrame
@@ -116,8 +126,123 @@ function Side({
             className="cmp-frame"
           />
         )}
+        <PinOverlay armed={armed} pins={pins} onDrop={onDropPin} />
       </div>
     </section>
+  )
+}
+
+function SplitStage({
+  beforeLoad,
+  afterLoad,
+  beforeTitle,
+  afterTitle,
+  onPage,
+  armed,
+  pins,
+  onDropPin,
+}: {
+  beforeLoad: (() => Promise<string>) | null
+  afterLoad: (() => Promise<string>) | null
+  beforeTitle: string
+  afterTitle: string
+  onPage: (page: string) => void
+  armed: boolean
+  pins: readonly ComparePin[]
+  onDropPin: (x: number, y: number) => void
+}) {
+  const before = useSideHtml(beforeLoad)
+  const after = useSideHtml(afterLoad)
+  const [split, setSplit] = useState(50)
+  const [layout, setLayout] = useState<ArtifactLayout | null>(null)
+  const box = useRef<HTMLDivElement | null>(null)
+  const room = useElementWidth(box)
+  const width = Math.max(DEFAULT_WIDTH, layout?.width ?? 0)
+  const scale = room > 0 ? Math.min(1, room / width) : 0.5
+  const frameHeight = Math.ceil(HEIGHT / scale)
+
+  return (
+    <section className="cmp-side" aria-label="Split comparison" data-testid="compare-split">
+      <div
+        ref={box}
+        className="cmp-shot cmp-split-stage"
+        style={{ height: HEIGHT, "--cmp-split": `${split}%` } as CSSProperties}
+      >
+        {after.html !== null ? (
+          <ArtifactPageFrame
+            html={after.html}
+            title={afterTitle}
+            width={width}
+            height={frameHeight}
+            scale={scale}
+            onLayout={setLayout}
+            onPage={onPage}
+            className="cmp-frame"
+          />
+        ) : (
+          <p className="cmp-empty">{after.error ?? "Loading After…"}</p>
+        )}
+        {before.html !== null ? (
+          <div className="cmp-split-overlay">
+            <ArtifactPageFrame
+              html={before.html}
+              title={beforeTitle}
+              width={width}
+              height={frameHeight}
+              scale={scale}
+              onPage={onPage}
+              className="cmp-frame"
+            />
+          </div>
+        ) : null}
+        <span className="cmp-split-tag left">Before</span>
+        <span className="cmp-split-tag right">After</span>
+        <div className="cmp-split-line" aria-hidden="true" />
+        <PinOverlay armed={armed} pins={pins} onDrop={onDropPin} />
+      </div>
+      <input
+        type="range"
+        className="cmp-split-range"
+        min={5}
+        max={95}
+        value={split}
+        aria-label="Drag to split Before and After"
+        onChange={(e) => setSplit(Number(e.target.value))}
+      />
+    </section>
+  )
+}
+
+function ComparePageTabs({
+  pages,
+  artifactPages,
+  current,
+  onSelect,
+}: {
+  pages: readonly ComparePage[]
+  artifactPages: readonly ComparePage[]
+  current: string
+  onSelect: (page: string) => void
+}) {
+  if (pages.length <= 1) return null
+  return (
+    <div className="cmp-tabs" role="tablist" aria-label="Pages">
+      {pages.map((each) => (
+        <button
+          key={each.page}
+          type="button"
+          role="tab"
+          aria-selected={each.page === current}
+          className="cmp-tab"
+          onClick={() => onSelect(each.page)}
+        >
+          {each.title}
+          {artifactPages.some((other) => other.page === each.page) ? null : (
+            <span className="cmp-new">new</span>
+          )}
+        </button>
+      ))}
+    </div>
   )
 }
 
@@ -126,60 +251,100 @@ export function CompareView({ api, task, project, artifact, draft, page }: Compa
   const [current, setCurrent] = useState(
     pages.find((each) => each.page === page)?.page ?? pages[0]?.page ?? "",
   )
+  const [mode, setMode] = useState<CompareMode>("side-by-side")
+  const [pinArmed, setPinArmed] = useState(false)
+  const [pins, setPins] = useState<ComparePin[]>([])
+  const [pendingPin, setPendingPin] = useState<{
+    side: ComparePin["side"]
+    x: number
+    y: number
+  } | null>(null)
+  const [draftNote, setDraftNote] = useState("")
+
   const mine = pages.find((each) => each.page === current)
   const theirs = artifact.pages.find((each) => each.page === current)
   const open = (name: string) => {
     if (pages.some((each) => each.page === name)) setCurrent(name)
   }
+  const beforeLoad = theirs
+    ? () => api.artifactPage({ scope: "project", id: project }, theirs.file)
+    : null
+  const afterLoad = mine ? () => api.artifactPage({ scope: "task", id: task.id }, mine.file) : null
+  const commitPin = () => {
+    if (!pendingPin || draftNote.trim() === "") return
+    setPins((prev) => [...prev, { id: prev.length + 1, ...pendingPin, note: draftNote.trim() }])
+    setPendingPin(null)
+    setDraftNote("")
+  }
+
   return (
-    <div className="cmp" data-testid="compare">
-      {pages.length > 1 ? (
-        <div className="cmp-tabs" role="tablist" aria-label="Pages">
-          {pages.map((each) => (
-            <button
-              key={each.page}
-              type="button"
-              role="tab"
-              aria-selected={each.page === current}
-              className="cmp-tab"
-              onClick={() => setCurrent(each.page)}
-            >
-              {each.title}
-              {artifact.pages.some((other) => other.page === each.page) ? null : (
-                <span className="cmp-new">new</span>
-              )}
-            </button>
-          ))}
+    <div className="cmp" data-testid="compare" data-compare-mode={mode}>
+      <CompareToolbar
+        mode={mode}
+        pinArmed={pinArmed}
+        pinCount={pins.length}
+        onMode={setMode}
+        onTogglePin={() => setPinArmed((on) => !on)}
+      />
+      <ComparePageTabs
+        pages={pages}
+        artifactPages={artifact.pages}
+        current={current}
+        onSelect={setCurrent}
+      />
+      {mode === "split" ? (
+        <SplitStage
+          key={`split:${current}`}
+          beforeLoad={beforeLoad}
+          afterLoad={afterLoad}
+          beforeTitle={`${artifact.title}, ${theirs?.title ?? current}`}
+          afterTitle={`${draft.title}, ${mine?.title ?? current}`}
+          onPage={open}
+          armed={pinArmed}
+          pins={pins.filter((p) => p.side === "split")}
+          onDropPin={(x, y) => setPendingPin({ side: "split", x, y })}
+        />
+      ) : (
+        <div className={mode === "side-by-side" ? "cmp-cols" : "cmp-single"}>
+          {mode !== "after" ? (
+            <Side
+              key={`lasting:${current}`}
+              label="Before"
+              testid="compare-lasting"
+              title={`${artifact.title}, ${theirs?.title ?? current}`}
+              load={beforeLoad}
+              empty="New page in this draft."
+              onPage={open}
+              armed={pinArmed}
+              pins={pins.filter((p) => p.side === "before")}
+              onDropPin={(x, y) => setPendingPin({ side: "before", x, y })}
+            />
+          ) : null}
+          {mode !== "before" ? (
+            <Side
+              key={`draft:${current}`}
+              label="After"
+              testid="compare-draft"
+              title={`${draft.title}, ${mine?.title ?? current}`}
+              load={afterLoad}
+              empty="Not present in draft."
+              onPage={open}
+              armed={pinArmed}
+              pins={pins.filter((p) => p.side === "after")}
+              onDropPin={(x, y) => setPendingPin({ side: "after", x, y })}
+            />
+          ) : null}
         </div>
-      ) : null}
-      <div className="cmp-cols">
-        <Side
-          key={`lasting:${current}`}
-          label={`${artifact.title}, as it is now`}
-          testid="compare-lasting"
-          title={`${artifact.title}, ${theirs?.title ?? current}`}
-          load={
-            theirs === undefined
-              ? null
-              : () => api.artifactPage({ scope: "project", id: project }, theirs.file)
-          }
-          empty={`${artifact.title} has no page ${current} yet. The draft would add it.`}
-          onPage={open}
-        />
-        <Side
-          key={`draft:${current}`}
-          label="This task's draft"
-          testid="compare-draft"
-          title={`${draft.title}, ${mine?.title ?? current}`}
-          load={
-            mine === undefined
-              ? null
-              : () => api.artifactPage({ scope: "task", id: task.id }, mine.file)
-          }
-          empty="The draft has no such page."
-          onPage={open}
-        />
-      </div>
+      )}
+      <ComparePinTray
+        pins={pins}
+        pendingPin={pendingPin}
+        draftNote={draftNote}
+        onDraftNote={setDraftNote}
+        onCommit={commitPin}
+        onCancel={() => setPendingPin(null)}
+        onRemove={(id) => setPins((prev) => prev.filter((item) => item.id !== id))}
+      />
     </div>
   )
 }
@@ -200,10 +365,10 @@ export function CompareDialog({
         >
           <DialogHeader>
             <DialogTitle>
-              Compare {sides.artifact.title} with {sides.draft.title}
+              {sides.artifact.title} → {sides.draft.title}
             </DialogTitle>
-            <DialogDescription>
-              Both pages work as they do in the App. The draft changes only this task's copy.
+            <DialogDescription className="sr-only">
+              Visual comparison of Before and After screens with pin annotations.
             </DialogDescription>
           </DialogHeader>
           <CompareView {...sides} />

@@ -345,6 +345,237 @@ span.dg-on {
   max-height: calc(100dvh - 2rem);
   overflow-y: auto;
 }
+.cmp-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cmp-modes {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--ql-border);
+  border-radius: 8px;
+  background: var(--ql-bg-sunken);
+}
+.cmp-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ql-text-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.cmp-mode-btn:hover {
+  color: var(--ql-text);
+}
+.cmp-mode-btn[aria-selected="true"] {
+  background: var(--ql-surface);
+  color: var(--ql-text);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+}
+.cmp-pin-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--ql-border);
+  border-radius: 8px;
+  background: var(--ql-surface);
+  color: var(--ql-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.cmp-pin-btn.active {
+  border-color: var(--ql-amber-edge);
+  color: var(--ql-amber-ink);
+}
+.cmp-pin-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--ql-amber);
+  color: #171717;
+  font-size: 11px;
+  font-weight: 700;
+}
+.cmp-single {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.cmp-split-stage {
+  position: relative;
+}
+.cmp-split-overlay {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0 calc(100% - var(--cmp-split, 50%)) 0 0);
+  pointer-events: none;
+}
+.cmp-split-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--cmp-split, 50%);
+  width: 2px;
+  background: var(--ql-accent);
+  pointer-events: none;
+}
+.cmp-split-tag {
+  position: absolute;
+  top: 10px;
+  z-index: 2;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(15 15 15 / 72%);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.cmp-split-tag.left {
+  left: 10px;
+}
+.cmp-split-tag.right {
+  right: 10px;
+}
+.cmp-split-range {
+  width: 100%;
+  accent-color: var(--ql-accent);
+  cursor: ew-resize;
+}
+.cmp-pin-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.cmp-pin-capture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: crosshair;
+  pointer-events: auto;
+}
+.cmp-pin-dot {
+  position: absolute;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid #ffffff;
+  border-radius: 999px;
+  background: var(--ql-amber);
+  color: #171717;
+  font-size: 11px;
+  font-weight: 700;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 28%);
+  pointer-events: auto;
+}
+.cmp-pin-composer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--ql-border);
+  border-radius: 8px;
+  background: var(--ql-bg-sunken);
+}
+.cmp-pin-badge {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ql-amber-ink);
+  font-variant-numeric: tabular-nums;
+}
+.cmp-pin-input {
+  flex: 1;
+  min-width: 180px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--ql-border);
+  border-radius: 6px;
+  background: var(--ql-bg);
+  color: var(--ql-text);
+  font: inherit;
+  font-size: 12.5px;
+}
+.cmp-pin-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cmp-pin-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--ql-line);
+  border-radius: 8px;
+  background: var(--ql-surface);
+  font-size: 12.5px;
+}
+.cmp-pin-dot-inline {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--ql-amber);
+  color: #171717;
+  font-size: 11px;
+  font-weight: 700;
+}
+.cmp-pin-text {
+  flex: 1;
+  min-width: 0;
+  color: var(--ql-text);
+}
+.cmp-pin-meta {
+  flex: none;
+  color: var(--ql-text-dim);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.cmp-pin-del {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ql-text-dim);
+  cursor: pointer;
+}
+.cmp-pin-del:hover {
+  background: var(--ql-surface-2);
+  color: var(--ql-text);
+}
 
 /* Save to library: the one line that says what the selected place means, and its path in a tooltip. */
 .kd-consequence {

@@ -8,6 +8,7 @@ import type { DocSection, DocSections } from "../api.ts"
 import { foldsOnPage } from "../steps/fold.ts"
 import type { Fact } from "./bands/FactRow.tsx"
 import { factsOfLine, isDivider, plain } from "./section-text.ts"
+import { stripHtmlComments } from "./strip-comments.ts"
 
 export { factsOfLine } from "./section-text.ts"
 
@@ -16,10 +17,7 @@ export const sectionId = (title: string): string => `bd-sec-${headingSlug(title)
 
 /** A section's text without its `##` heading line and without the comments QualityLayer keeps. */
 export function bodyOf(markdown: string): string {
-  return markdown
-    .replace(/^## .*\n?/, "")
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .trim()
+  return stripHtmlComments(markdown.replace(/^## .*\n?/, "")).trim()
 }
 
 function updateFence(

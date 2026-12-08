@@ -27,7 +27,7 @@ export async function updateNotice(
   const when = safe
     ? "Upgrading is safe now: no helper is running."
     : task.stage === "implement"
-      ? "Wait for a step boundary before upgrading: after the current slice's commit (`qualitylayer commit slice N`), with no helper running, since every helper calls the binary an upgrade replaces."
+      ? "Wait for a step boundary before upgrading, with no helper running, since every helper calls the binary an upgrade replaces."
       : "Wait for a step boundary before upgrading: once the running helpers have reported, since every helper calls the binary an upgrade replaces."
   return {
     notice: { version: update.available, safe_now: safe },

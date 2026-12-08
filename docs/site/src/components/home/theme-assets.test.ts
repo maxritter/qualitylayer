@@ -16,15 +16,17 @@ const contrast = (foreground: string, background: string) => {
   return (high + 0.05) / (low + 0.05);
 };
 
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 describe("illustrations in both themes", () => {
   it("keeps README theme pairs, the visible demo link, and the film and deep dive as buttons", () => {
     const markdown = read("README.md");
     const pictures = [...markdown.matchAll(/<picture>([\s\S]*?)<\/picture>/g)];
     expect(pictures.length).toBeGreaterThan(0);
-    const film = new RegExp(`<a href="${OVERVIEW_VIDEO_URL.replace(/[.?]/g, "\\$&")}"><img src="docs/img/watch-the-film\\.svg"[^>]*></a>`);
+    const film = new RegExp(`<a href="${escapeRegExp(OVERVIEW_VIDEO_URL)}"><img src="docs/img/watch-the-film\\.svg"[^>]*></a>`);
     expect(markdown, "README film button opens the film on the media host").toMatch(film);
     expect(existsSync(resolve(root, "docs/img/watch-the-film.svg"))).toBe(true);
-    const deepDive = new RegExp(`<a href="${SITE_URL}${DEEP_DIVE.href}"><img src="docs/img/inside-qualitylayer-deep-dive.svg"[^>]*></a>`);
+    const deepDive = new RegExp(`<a href="${escapeRegExp(`${SITE_URL}${DEEP_DIVE.href}`)}"><img src="docs/img/inside-qualitylayer-deep-dive.svg"[^>]*></a>`);
     expect(markdown).toMatch(deepDive);
     expect(existsSync(resolve(root, "docs/img/inside-qualitylayer-deep-dive.svg"))).toBe(true);
     expect(markdown, "the walkthrough caption opens the App demo").toContain(`[try the demo](${SITE_URL}/app-demo/?story&guide) in your browser`);

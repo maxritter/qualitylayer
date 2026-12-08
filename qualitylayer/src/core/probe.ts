@@ -94,19 +94,27 @@ function collectProbeOutput(
   child.on("close", (code) => finish({ status: timedOut ? null : code, stdout, stderr, timedOut }))
 }
 
+function invalidProbeArg(value: string): boolean {
+  return value.includes("\0")
+}
+
+function validateProbeArgv(argv: string[]): { program: string; args: string[] } | ProbeResult {
+  const [program, ...args] = argv
+  if (program === undefined || program.trim() === "") {
+    return { status: null, stdout: "", stderr: "", timedOut: false, error: "no command" }
+  }
+  if (invalidProbeArg(program) || args.some(invalidProbeArg)) {
+    return { status: null, stdout: "", stderr: "", timedOut: false, error: "EINVAL" }
+  }
+  return { program, args }
+}
+
 /** Runs `argv` in its own process group; killed, with everything it started, after the timeout. */
 export function probe(argv: string[], options: ProbeOptions = {}): Promise<ProbeResult> {
-  const [program, ...args] = argv
+  const checked = validateProbeArgv(argv)
+  if ("timedOut" in checked) return Promise.resolve(checked)
+  const { program, args } = checked
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
-  if (program === undefined) {
-    return Promise.resolve({
-      status: null,
-      stdout: "",
-      stderr: "",
-      timedOut: false,
-      error: "no command",
-    })
-  }
   let child: ReturnType<typeof spawn>
   try {
     child = spawn(program, args, {
@@ -114,6 +122,7 @@ export function probe(argv: string[], options: ProbeOptions = {}): Promise<Probe
       cwd: options.cwd,
       stdio: ["ignore", "pipe", "pipe"],
       detached: !windows,
+      shell: false,
       windowsHide: true,
     })
   } catch (error) {
@@ -128,79 +137,143 @@ export function probe(argv: string[], options: ProbeOptions = {}): Promise<Probe
   return new Promise((resolve) => collectProbeOutput(child, timeoutMs, resolve))
 }
 
-/**
- * Starts "$@" in a group of its own, waits for it, and kills the group when the timer (a second
- * group) fires or when the program is done. `setsid` makes the groups where it exists (Linux);
- * dash, the usual /bin/sh there, turns `set -m` off without a terminal ("can't access tty") and
- * would leave everything in our group. macOS has no `setsid`, and its sh keeps `set -m` without
- * a terminal.
- */
-const SUPERVISOR = [
-  // job-control notices ("Done", "Killed") go to the shell's own stderr, which is thrown away;
-  // the program's stderr is the real one, kept on fd 3
-  "exec 3>&2 2>/dev/null",
-  // under `set -m` the job is already a group leader, and setsid would fork: one or the other
-  "if command -v setsid >/dev/null; then g=setsid; else g=; set -m; fi",
-  '$g "$@" 2>&3 & job=$!',
-  '$g sh -c \'sleep "$1"; kill -s KILL -- "-$2"\' sh "$QL_PROBE_SECONDS" "$job" >/dev/null 2>&1 & timer=$!',
-  'wait "$job"; code=$?',
-  'kill -s KILL -- "-$job" "-$timer" 2>/dev/null',
-  "exit $code",
-].join("\n")
-
-/** `probe`, for callers that cannot wait asynchronously. */
-export function probeSync(argv: string[], options: ProbeOptions = {}): ProbeResult {
-  const [program, ...args] = argv
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
-  if (program === undefined) {
-    return { status: null, stdout: "", stderr: "", timedOut: false, error: "no command" }
-  }
-  const started = Date.now()
-  if (windows) {
-    const run = spawnSync(program, args, {
-      encoding: "utf8",
-      env: options.env as NodeJS.ProcessEnv | undefined,
-      cwd: options.cwd,
-      stdio: ["ignore", "pipe", "pipe"],
-      timeout: timeoutMs,
-      windowsHide: true,
-    })
-    const timedOut = (run.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT"
-    if (timedOut && run.pid !== undefined) killGroup(run.pid)
-    return {
-      status: run.error === undefined ? run.status : null,
-      stdout: run.stdout ?? "",
-      stderr: run.stderr ?? "",
-      timedOut,
-      ...(run.error !== undefined && !timedOut
-        ? { error: (run.error as NodeJS.ErrnoException).code }
-        : {}),
+const SYNC_WORKER_BUFFER_BYTES = 262_144
+const SYNC_WORKER_SOURCE = `
+import { spawn } from "node:child_process";
+const MAX_OUTPUT = 120_000;
+self.onmessage = ({ data }) => {
+  const { sab, program, args, timeoutMs, cwd, env } = data;
+  const ctrl = new Int32Array(sab, 0, 1);
+  const out = new Uint8Array(sab, 4);
+  let stdout = "";
+  let stderr = "";
+  let timedOut = false;
+  let settled = false;
+  let child;
+  const kill = () => {
+    if (child?.pid !== undefined) {
+      try { process.kill(-child.pid, "SIGKILL"); } catch {}
     }
+  };
+  const finish = (result) => {
+    if (settled) return;
+    settled = true;
+    kill();
+    const encoded = new TextEncoder().encode(JSON.stringify(result));
+    const size = Math.min(encoded.length, out.length);
+    out.set(encoded.subarray(0, size));
+    Atomics.store(ctrl, 0, size + 1);
+    Atomics.notify(ctrl, 0);
+  };
+  try {
+    child = spawn(program, args, {
+      env,
+      cwd,
+      stdio: ["ignore", "pipe", "pipe"],
+      detached: true,
+      shell: false,
+      windowsHide: true,
+    });
+  } catch (error) {
+    finish({ status: null, stdout: "", stderr: "", timedOut: false, error: error?.code ?? String(error) });
+    return;
   }
-  const run = spawnSync("/bin/sh", ["-c", SUPERVISOR, "probe", program, ...args], {
+  child.stdout?.setEncoding("utf8");
+  child.stdout?.on("data", (chunk) => {
+    if (stdout.length < MAX_OUTPUT) stdout += chunk.slice(0, MAX_OUTPUT - stdout.length);
+  });
+  child.stderr?.setEncoding("utf8");
+  child.stderr?.on("data", (chunk) => {
+    if (stderr.length < MAX_OUTPUT) stderr += chunk.slice(0, MAX_OUTPUT - stderr.length);
+  });
+  const timer = setTimeout(() => { timedOut = true; kill(); }, timeoutMs);
+  child.on("exit", kill);
+  child.on("error", (error) => {
+    clearTimeout(timer);
+    finish({ status: null, stdout, stderr, timedOut, error: error?.code ?? String(error) });
+  });
+  child.on("close", (code) => {
+    clearTimeout(timer);
+    finish({ status: timedOut ? null : code, stdout, stderr, timedOut });
+  });
+};
+`
+
+function spawnDirectSync(
+  program: string,
+  args: string[],
+  options: ProbeOptions,
+  timeoutMs: number,
+): ProbeResult {
+  const run = spawnSync(program, args, {
     encoding: "utf8",
-    env: {
-      ...((options.env ?? process.env) as NodeJS.ProcessEnv),
-      QL_PROBE_SECONDS: String(Math.max(timeoutMs, 1) / 1000),
-    },
+    env: options.env as NodeJS.ProcessEnv | undefined,
     cwd: options.cwd,
     stdio: ["ignore", "pipe", "pipe"],
-    // The supervisor ends the job itself; this only guards a supervisor that hangs.
-    timeout: timeoutMs + 3_000,
+    timeout: timeoutMs,
     killSignal: "SIGKILL",
+    shell: false,
+    windowsHide: true,
   })
-  const timedOut =
-    (run.status !== null && run.status >= 128 && Date.now() - started >= timeoutMs - 50) ||
-    (run.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT"
-  // "$@" that does not exist: the shell says 127 and the caller sees a missing program.
-  if (run.status === 127)
-    return { status: null, stdout: "", stderr: "", timedOut: false, error: "ENOENT" }
+  const timedOut = (run.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT"
+  if (timedOut && run.pid !== undefined && windows) killGroup(run.pid)
   return {
-    status: timedOut ? null : run.status,
+    status: run.error === undefined ? run.status : null,
     stdout: run.stdout ?? "",
     stderr: run.stderr ?? "",
     timedOut,
+    ...(run.error !== undefined && !timedOut
+      ? { error: (run.error as NodeJS.ErrnoException).code }
+      : {}),
   }
+}
+
+function probePosixDetachedSync(
+  program: string,
+  args: string[],
+  options: ProbeOptions,
+  timeoutMs: number,
+): ProbeResult | null {
+  if (typeof SharedArrayBuffer === "undefined" || typeof Worker === "undefined") return null
+  let url: string | null = null
+  let worker: Worker | null = null
+  try {
+    const sab = new SharedArrayBuffer(4 + SYNC_WORKER_BUFFER_BYTES)
+    const ctrl = new Int32Array(sab, 0, 1)
+    const data = new Uint8Array(sab, 4)
+    url = URL.createObjectURL(new Blob([SYNC_WORKER_SOURCE], { type: "application/javascript" }))
+    worker = new Worker(url)
+    worker.postMessage({
+      sab,
+      program,
+      args,
+      timeoutMs,
+      cwd: options.cwd,
+      env: options.env,
+    })
+    Atomics.wait(ctrl, 0, 0, timeoutMs + 3_000)
+    const written = Atomics.load(ctrl, 0) - 1
+    if (written <= 0) return { status: null, stdout: "", stderr: "", timedOut: true }
+    return JSON.parse(new TextDecoder().decode(data.slice(0, written))) as ProbeResult
+  } catch {
+    return null
+  } finally {
+    worker?.terminate()
+    if (url !== null) URL.revokeObjectURL(url)
+  }
+}
+
+/** `probe`, for callers that cannot wait asynchronously. Executes directly with `shell: false`. */
+export function probeSync(argv: string[], options: ProbeOptions = {}): ProbeResult {
+  const checked = validateProbeArgv(argv)
+  if ("timedOut" in checked) return checked
+  const { program, args } = checked
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  if (windows) return spawnDirectSync(program, args, options, timeoutMs)
+  return (
+    probePosixDetachedSync(program, args, options, timeoutMs) ??
+    spawnDirectSync(program, args, options, timeoutMs)
+  )
 }
 
 const answers = new Map<string, string | null>()

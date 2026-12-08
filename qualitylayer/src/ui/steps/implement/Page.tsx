@@ -19,6 +19,7 @@ import { YourMove } from "../../step-page/bands/YourMove.tsx"
 import { StepTools } from "../../step-page/StepTools.tsx"
 import { sectionId } from "../../step-page/sections.ts"
 import { useSteadyStep } from "../../step-page/steady.ts"
+import { stripHtmlComments } from "../../step-page/strip-comments.ts"
 import { STEP_TITLES, stepTitleOf } from "../../step-page/titles.ts"
 import { useStepSupporting, useStepsNow } from "../context.ts"
 import type { StepPageProps } from "../page-props.ts"
@@ -200,8 +201,7 @@ export function ImplementStepPage(props: StepPageProps) {
   const header = headerOf(view, mode === "live" ? task.live?.progress?.underWay : undefined)
   const limitsText = document.markers.find((m) => m.name === "limits")?.fallback ?? ""
   const limits = useMemo(() => limitsOf(limitsText), [limitsText])
-  const limitsRecorded =
-    (whole || steady.held) && limitsText.replace(/<!--[\s\S]*?-->/g, "").trim() !== ""
+  const limitsRecorded = (whole || steady.held) && stripHtmlComments(limitsText).trim() !== ""
   const decisions = useMemo(
     () => (view?.decisions ?? []).map((d, index) => decisionRowOf(d, index)),
     [view?.decisions],

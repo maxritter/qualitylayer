@@ -1,24 +1,51 @@
-// verify judge | recheck | fix | keep-red: hand out the fresh reviewer (and read its verdicts), ask
-// for a recheck, start a fix round, or keep a red check red on the person's answer. Thin parsing over
-// core/next.ts.
+// `qualitylayer verify` (deterministic 0-token verification over git diff <base>...HEAD + working
+// tree + untracked files: checks, diff-scoped security, Qlty, optional tla-ts/Sonar) and workflow
+// verbs `verify judge | recheck | fix | keep-red`.
 
 import type { VerifyVerb } from "../../core/next/verify.ts"
 import { type NextPayload, verifyVerbCmd } from "../../core/next.ts"
 import { withManagedRunNext } from "../../core/run/bind.ts"
-import { type Ctx, err, type Result } from "../../ctx.ts"
+import {
+  type DeterministicVerifyReport,
+  runDeterministicVerify,
+} from "../../core/verify-deterministic.ts"
+import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { withTaskExtras } from "./next.ts"
+import { parseArgs } from "./shared.ts"
 
 const VERBS: readonly VerifyVerb[] = ["judge", "recheck", "fix", "keep-red"]
 
-export async function verifyCmd(ctx: Ctx, args: string[]): Promise<Result<NextPayload>> {
-  const [verb, ...rest] = args
-  if (rest.length > 0 || !VERBS.includes(verb as VerifyVerb))
+export async function verifyCmd(
+  ctx: Ctx,
+  args: string[],
+): Promise<Result<NextPayload | DeterministicVerifyReport>> {
+  const [first, ...rest] = args
+  if (first !== undefined && VERBS.includes(first as VerifyVerb)) {
+    if (rest.length > 0)
+      return err({
+        code: "bad_args",
+        message:
+          "usage: qualitylayer verify [run] [--base <rev>] [--no-security] [--no-qlty] [--no-formal] [--no-checks] · verify judge | recheck | fix | keep-red",
+      })
+    return withManagedRunNext(ctx, [], async (bound) =>
+      withTaskExtras(bound, await verifyVerbCmd(bound, first as VerifyVerb)),
+    )
+  }
+  const flagArgs = first === "run" ? rest : args
+  const { positional, flags } = parseArgs(flagArgs, ["base"])
+  if (positional.length > 0) {
     return err({
       code: "bad_args",
       message:
-        "usage: qualitylayer verify judge | recheck | fix | keep-red. Use fix for actionable failures and recheck after a change. Record a service blocker with qualitylayer need --kind service; continue independent work and ask the person only for a decision they own. Keep-red requires the person's recorded choice.",
+        "usage: qualitylayer verify [--base <rev>] [--no-security] [--no-qlty] [--no-formal] [--no-checks] · verify judge | recheck | fix | keep-red",
     })
-  return withManagedRunNext(ctx, [], async (bound) =>
-    withTaskExtras(bound, await verifyVerbCmd(bound, verb as VerifyVerb)),
-  )
+  }
+  const report = await runDeterministicVerify(ctx, {
+    base: typeof flags.base === "string" ? flags.base : undefined,
+    includeSecurity: flags["no-security"] !== true,
+    includeQlty: flags["no-qlty"] !== true,
+    includeFormal: flags["no-formal"] !== true,
+    includeChecks: flags["no-checks"] !== true,
+  })
+  return ok(report)
 }

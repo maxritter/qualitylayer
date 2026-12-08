@@ -12,14 +12,55 @@ const page = (route) => {
   return readFileSync(url, "utf8");
 };
 
+const ENTITIES = {
+  "&amp;": "&",
+  "&#x27;": "'",
+  "&#39;": "'",
+  "&quot;": '"',
+  "&lt;": "<",
+  "&gt;": ">",
+};
+const decodeEntities = (value) => value.replace(/&(amp|#x27|#39|quot|lt|gt);/g, (entity) => ENTITIES[entity] ?? entity);
+const htmlToText = (html, tagSeparator = " ") => {
+  const lower = html.toLowerCase();
+  let out = "";
+  let i = 0;
+  let skipTag = null;
+  while (i < html.length) {
+    if (skipTag) {
+      const close = `</${skipTag}`;
+      const idx = lower.indexOf(close, i);
+      if (idx === -1) break;
+      const end = html.indexOf(">", idx + close.length);
+      if (end === -1) break;
+      i = end + 1;
+      skipTag = null;
+      continue;
+    }
+    if (html[i] === "<") {
+      if (html.startsWith("<!--", i)) {
+        const end = html.indexOf("-->", i + 4);
+        i = end === -1 ? html.length : end + 3;
+        continue;
+      }
+      const end = html.indexOf(">", i + 1);
+      if (end === -1) break;
+      const tagBody = html.slice(i + 1, end).trim();
+      const tagName = tagBody.split(/[\s/>]/, 1)[0].toLowerCase();
+      if ((tagName === "script" || tagName === "style") && !tagBody.endsWith("/")) {
+        skipTag = tagName;
+      } else {
+        out += tagSeparator;
+      }
+      i = end + 1;
+      continue;
+    }
+    out += html[i++];
+  }
+  return decodeEntities(out);
+};
 const article = (route) => page(route).match(/<article\b[^>]*>([\s\S]*?)<\/article>/)?.[1] ?? assert.fail(`${route}: no guide article`);
-const text = (route) => article(route)
-  .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
-  .replace(/<[^>]+>/g, " ")
-  .replace(/&amp;/g, "&")
-  .replace(/&#x27;|&#39;/g, "'")
-  .replace(/&quot;/g, '"')
-  .replace(/\s+/g, " ");
+const text = (route) => htmlToText(article(route), " ").replace(/\s+/g, " ");
 
 // Every guide in the sidebar, by route. The changelog reads GitHub Releases and is checked on its own.
 const guides = [
@@ -162,7 +203,7 @@ test("navigation names supported agents without changing their route", () => {
   const html = page("memory/");
   const links = [...html.matchAll(/<a\b[^>]*href="\/docs\/agents\/native"[^>]*>([\s\S]*?)<\/a>/g)].filter((m) => m[0].includes("menu__link"));
   assert.equal(links.length, 1);
-  assert.equal(links[0][1].replace(/<[^>]+>/g, ""), "Supported agents");
+  assert.equal(htmlToText(links[0][1], ""), "Supported agents");
   for (const name of ["Claude Code", "Codex", "Cursor", "Grok", "Antigravity", "Pi", "OpenCode", "GitHub Copilot"]) assert.ok(text("agents/native/").includes(name), name);
   assert.match(page("reference/settings/"), /id="defaults"/);
 });

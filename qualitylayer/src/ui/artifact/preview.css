@@ -253,11 +253,17 @@
   /* The preview's facts and Open in card at the end of a row that names the screen (a tab row) */
   .preview-actions-row {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 6px 10px;
     min-width: 0;
     color: var(--ql-text-dim);
     font-size: 12.5px;
+  }
+  @container bands (max-width: 440px) {
+    .preview-actions-row .meta {
+      display: none;
+    }
   }
   .preview-actions-row .meta {
     min-width: 0;

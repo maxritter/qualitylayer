@@ -26,18 +26,19 @@ Checks never start another agent turn; findings reach your agent when the conver
 
 ## Security scans {#security-scans}
 
-In [Verify](../steps/verify.mdx#lanes), the scans read what the task changed, beside your project checks. Each reads only the files it knows:
+In [Verify](../steps/verify.mdx#lanes), deterministic 0-token `ql verify` runs your project checks, Qlty code health, optional Sonar or formal `tla-ts` checks, and diff-scoped security scans across `git diff <base>...HEAD`, your working tree, and untracked files:
 
 | Scan | Reads | Tool |
 | --- | --- | --- |
-| Secrets | Every changed file | Betterleaks |
-| Dependencies | A changed lockfile | OSV-Scanner |
-| GitHub workflows | A changed workflow or action | zizmor |
+| Secrets | Every changed and untracked file | Betterleaks |
+| Dependencies | Changed lockfiles | OSV-Scanner |
+| GitHub workflows | Changed workflows or actions | zizmor |
 | Code | Changed JavaScript, TypeScript and Python | OpenGrep, with QualityLayer's rules |
+| Maintainability | Changed source files | Qlty (plus optional Sonar / `tla-ts`) |
 
 The Security review starts from the findings; the Independent review rules on them. A scan with no file to read is **not needed**. A scan that could not read a file says **not checked**, never clean.
 
-Verify scans the task's registered commits and its recorded edits to tracked files; another task's changes stay outside. Untracked files are not scanned there, but the secrets scan after each agent turn still reads them. Secrets found in the task's records are removed before commit.
+QualityLayer never auto-commits, so `ql verify` always inspects your committed branch diff, uncommitted working tree edits, and untracked files together. Secrets found in task records are removed before you commit.
 
 <Note>Only dependency advisories leave your computer: when a lockfile changes, its package names and versions are checked against osv.dev. Choose **Local copy** in [Settings](settings.mdx#security-scans) to keep them here; the database is about 250 MB.</Note>
 

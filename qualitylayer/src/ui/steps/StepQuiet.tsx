@@ -19,10 +19,9 @@ const FUTURE_HEADING: Record<FlowStepId, string> = {
  * (`StepEmpty` in artifacts/app/app-model/task.jsx): the line under the heading.
  */
 export const FUTURE_LINE: Record<FlowStepId, string> = {
-  plan: "The agent reads the code, asks what it cannot settle and writes the Plan here for your approval.",
-  implement: "Build work appears here once you approve the Plan and start the build.",
-  verify:
-    "The built change will be checked here after implementation; then you review it and ship.",
+  plan: "Plan, diagrams, and mockups appear here for approval.",
+  implement: "Slices and build progress appear after Plan approval.",
+  verify: "Checks, diffs, and visual review appear after the build.",
 }
 
 const WRITING_HEADING: Record<FlowStepId, string> = {

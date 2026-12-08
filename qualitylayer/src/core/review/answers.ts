@@ -17,6 +17,7 @@ import { otherReviewers } from "../agents/reviewer-pick.ts"
 import { type AgentReach, pickDeadline } from "../comment-handling.ts"
 import { readConfig } from "../config.ts"
 import { DEFAULT_CONFIG, SESSION_MODEL } from "../config-values.ts"
+import { waitForPathChange } from "../fs-watch.ts"
 import {
   type Comment,
   claimForHelper,
@@ -242,7 +243,7 @@ export async function runAnswers(
       )
       if (open) idleSince = ctx.clock.now()
       else if (ctx.clock.now() - idleSince >= IDLE_EXIT_MS) break
-      await ctx.clock.sleep(POLL_MS)
+      await waitForPathChange(task.runtimeDir, POLL_MS, (ms) => ctx.clock.sleep(ms))
     }
   } finally {
     const last = await readAnswerRun(ctx, task)

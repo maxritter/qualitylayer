@@ -133,38 +133,6 @@ async function writeBlocked(
   await ctx.fs.atomicWrite(blockedPath(task), `${JSON.stringify(blocked)}\n`)
 }
 
-/** `commit slice` refused or failed for these slices: the build goes on, the commit is carried. */
-export async function recordCommitBlocked(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir">,
-  slices: number[],
-  reason: string,
-  failure?: "hook",
-): Promise<void> {
-  const blocked = await commitBlockedSlices(ctx, task)
-  const bytes = new TextEncoder().encode(reason)
-  const detail = new TextDecoder().decode(bytes.subarray(0, 32 * 1024), { stream: true })
-  for (const n of slices) {
-    const before = blocked[n]?.attempt
-    const attempt =
-      typeof before === "number" &&
-      Number.isSafeInteger(before) &&
-      before >= 0 &&
-      before < Number.MAX_SAFE_INTEGER
-        ? before + 1
-        : 1
-    blocked[n] = {
-      at: ctx.clock.now(),
-      reason: reason.slice(0, 400),
-      attempt,
-      ...(failure === undefined
-        ? {}
-        : { failure, detail, ...(bytes.length > 32 * 1024 ? { truncated: true as const } : {}) }),
-    }
-  }
-  await writeBlocked(ctx, task, blocked)
-}
-
 export async function recordCommittedSlice(
   ctx: Ctx,
   task: Pick<Task, "runtimeDir">,

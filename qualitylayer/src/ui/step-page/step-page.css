@@ -120,19 +120,23 @@
   /* The step's document tools (Copy, Sections) at the end of its title row. */
   .bd-gist-title-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
+    gap: 8px 12px;
     min-width: 0;
   }
   .bd-gist-title-row > h1 {
-    flex: 1 1 auto;
-    min-width: 0;
+    flex: 1 0 auto;
+    min-width: max-content;
   }
   .bd-gist-actions {
     display: inline-flex;
-    flex: none;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
+    min-width: 0;
+    max-width: 100%;
   }
 
   /* A Summary bullet's bold headline opens the rest of its words. */

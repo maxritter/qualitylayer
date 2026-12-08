@@ -16,18 +16,16 @@ type DemoState = (typeof DEMO_STATES)[number]
 
 const NOTES = `### New
 
-- Plan limits show in the sidebar, in Settings and under the message box
-- Cursor, Grok, Antigravity and GitHub Copilot run next to Claude Code, Codex, Pi and OpenCode
-- Long conversations fold finished turns into one line and list the files each turn changed
+- Flexible visual Plans: plain folders with \`plan.md\`, interactive \`.html\` mockups, and \`.mmd\` Mermaid diagrams
+- Before / Split / Side-by-Side / After visual comparison with click-to-pin inline comments
+- Uncapped embedded terminal dock with one-click Expand / Restore
+- Top-bar amber Needs you beacon with click-to-jump popover and inline Action Banner
+- Antigravity 5-hour and weekly quota limits right beside Claude Code and Codex
 
 ### Fixed
 
-- The App counts a task's changes when it was started from the Dock
-- Opening a file from a task uses the editor you chose in Settings
-
-### Good to know
-
-- Moving from an earlier version asks nothing; your tools and memories stay.
+- OS notifications wait for a 2-second confirmation hold, deduplicate across tray and webview, and focus the exact waiting surface
+- Archived tasks never display a spurious running status badge
 `
 
 const CURRENT = DEMO_VERSION

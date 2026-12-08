@@ -71,6 +71,13 @@ export const SOURCES: Source[] = [
     sharedIds: true,
   },
   {
+    agent: "antigravity",
+    folder: (dirs) => dirs.antigravity,
+    files: antigravityUsageFiles,
+    parse: antigravityUsageParser,
+    sharedIds: false,
+  },
+  {
     agent: "codex",
     folder: (dirs) => dirs.codex,
     files: codexFiles,
@@ -91,13 +98,6 @@ export const SOURCES: Source[] = [
     files: grokUsageFiles,
     parse: grokUsageParser,
     sharedIds: true,
-  },
-  {
-    agent: "antigravity",
-    folder: (dirs) => dirs.antigravity,
-    files: antigravityUsageFiles,
-    parse: antigravityUsageParser,
-    sharedIds: false,
   },
   {
     agent: "copilot",

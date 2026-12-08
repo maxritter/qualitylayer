@@ -97,7 +97,9 @@ export async function readUsageLimits(
     return readUsageLimits(ctx, sources, refresh, automatic)
   }
   const read = async () => {
-    const attempted = automatic ? await sources.claude.automatic?.(ctx) : false
+    const claudeAttempted = automatic ? await sources.claude.automatic?.(ctx) : false
+    const antigravityAttempted = automatic ? await sources.antigravity?.automatic?.(ctx) : false
+    const attempted = Boolean(claudeAttempted || antigravityAttempted)
     const held = quotas.get(ctx)
     if (isQuotaFresh(ctx, held, refresh, attempted)) return held.values
     const values = await readLimits(ctx, sources, refresh)
@@ -140,11 +142,13 @@ async function computeUsageDisplay(
   }
   const selectedClaude =
     config.agents["claude-code"].enabled && selectsQuota(config.usage, "claude-code")
+  const selectedAntigravity =
+    config.agents.antigravity.enabled && selectsQuota(config.usage, "antigravity")
   const values = await readUsageLimits(
     ctx,
     sources,
     refresh,
-    !refresh && config.usage.menuBar && selectedClaude,
+    !refresh && config.usage.menuBar && (selectedClaude || selectedAntigravity),
   )
   return usageSnapshot(config.usage, values, usage?.data ?? null, ctx.clock.now(), includeMenu)
 }

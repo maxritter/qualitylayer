@@ -7,7 +7,7 @@ mdx:
 
 import { Card, CardGroup, Steps, Step, Tabs, Tab, Tip, Note, Screenshot, NextSteps } from "@site/src/components/kit";
 
-Your agent reads the code, asks what only you can answer and writes one Plan. By default you approve it once before any code is written, in either the App or your agent's chat (or choose **Verify only** / **Autonomous** in [Settings](../reference/settings.mdx#workflow) to advance straight into Implement once questions are settled).
+Your agent reads the code, asks what only you can answer and writes a visual Plan folder. By default you approve once before code changes, in the App or your agent's chat. Or pick **Verify only** / **Autonomous** in [Settings](../reference/settings.mdx#workflow) to build right away.
 
 <Screenshot name="plan" alt="A Plan in the App: one open decision with both paths drawn, beside the agent's conversation" caption="An example task in a fictional project." />
 
@@ -48,10 +48,10 @@ Your agent asks only about choices the code leaves open, each with a recommendat
   <Card title="Summary" icon="file-text">What users get and the estimated size. When the Plan identifies a specific risk or names the systems it connects, open the indicator to see the acceptance test or approach.</Card>
   <Card title="Done means" icon="badge-check">The numbered results you accept the change by. Verify shows each one as it ran.</Card>
   <Card title="Diagrams" icon="spline">Switch diagrams from compact top tabs to follow a request, decision or tool sequence at full reading width. Open any diagram full size for a closer look.</Card>
-  <Card title="Interface" icon="shapes">Step through screens with the `< k / N >` preview pager, choose **Annotate** to pin areas or collect elements across screens (**Multi**) with their DOM IDs, or open its [artifact](../artifacts.mdx) to try it.</Card>
+  <Card title="Interface" icon="shapes">Step through screens with `< k / N >`, click **Annotate** to pin spots or **Multi** to pick elements across screens, or open the [artifact](../artifacts.mdx).</Card>
 </CardGroup>
 
-<Note>**Export** saves the Plan as PDF, Markdown with pictures or a web page. Build notes stay in `agents/01-plan.md`, under **For agents** in the Reader. The CLI also supports `qualitylayer plan export --out <folder>`.</Note>
+<Note>Plans live in flexible visual folders (`plan.md`, raw `.html` mockups and `.mmd` diagrams) with zero schema refusals and no duplicate `agents/*` files. **Export** saves the Plan as PDF, Markdown with pictures or a web page; the CLI also supports `qualitylayer plan export --out <folder>`.</Note>
 
 ## Approve {#answering}
 
@@ -62,7 +62,7 @@ Your agent asks only about choices the code leaves open, each with a recommendat
   <Step title="Ask for changes">Mark a passage, diagram or screen to open the quick feedback field. Write what should change and send it. Use **Compare rev** in the header to see what changed since the previous revision.</Step>
   <Step title="Approve">
     <Tabs groupId="where">
-      <Tab value="app" label="In the App">**Approve and build here** wakes or resumes your session immediately. Under the arrow, **Schedule build…** approves the Plan now and starts at a chosen time or next quota window reset, and **Choose where to build** picks another agent or workspace.</Tab>
+      <Tab value="app" label="In the App">**Approve and build here** wakes your session immediately. Under the arrow, **Schedule build…** starts at a chosen time or next quota reset, and **Choose where to build** picks another agent or workspace.</Tab>
       <Tab value="agent" label="In my own agent">Approve directly in the App or in your agent's chat—both surfaces stay live and the first decision wins. External IDE sessions pick up App decisions automatically on the next hook, or choose **Continue in QualityLayer** to resume the same native session in the App.</Tab>
     </Tabs>
   </Step>
@@ -94,7 +94,7 @@ The Plan finds the cause in the code first, then states the bug in four parts. *
     Ask for a PRD, or leave what to build open: the Plan adds a success measure and a first release. **Copy** exports it.
   </Tab>
   <Tab value="existing" label="Your plan">
-    Start from **Existing plan**, or **Saved plan** in a Chat. The original stays as `original-plan.md`; your agent maps it into `01-plan.md` and draws changed screens under **Interface** to annotate before approval.
+    Start from **Existing plan**, or **Saved plan** in a Chat. The original stays as `original-plan.md`; your agent prepares `plan.md` alongside any `.html` mockups or `.mmd` diagrams to annotate before approval.
   </Tab>
 </Tabs>
 

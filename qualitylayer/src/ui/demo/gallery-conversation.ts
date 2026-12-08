@@ -100,9 +100,9 @@ const scenes: Record<string, Scene> = {
     command: "bun test tests/billing/replay.test.ts",
     result: "Ninety-day replay matched · no duplicate ledger entries",
     answer:
-      "Six points have passing evidence. Retry, invoicing, seat-invoice compatibility and replay checks are recorded in `agents/03-verify.md`.\n\nI’m checking invoice-line tracing now. The Finance account check is settled through a question before Verify turns to you.",
+      "Six points have passing evidence. Retry, invoicing, seat-invoice compatibility and replay checks are recorded in `03-verify.md`.\n\nI’m checking invoice-line tracing now. The Finance account check is settled through a question before Verify turns to you.",
     working: true,
-    changed: [["docs/plans/usage-based-billing/agents/03-verify.md", 41, 3]],
+    changed: [["docs/plans/usage-based-billing/03-verify.md", 41, 3]],
   },
   verify: {
     request: "Show me the finished change and its proof.",
@@ -139,7 +139,7 @@ const scenes: Record<string, Scene> = {
     result: "Four questions ready in the Plan",
     answer:
       "The first question is yours to decide: about 400 accounts pay by seat today. I recommend keeping them on the invoices they know until Finance moves each one.\n\nFour questions settle what done means: existing seat customers, the free allowance, late events and currency. Three helpers read the code meanwhile; their reports go to `research/`.",
-    changed: [["docs/plans/usage-based-billing/agents/01-plan.md", 38, 0]],
+    changed: [["docs/plans/usage-based-billing/plan.md", 38, 0]],
   },
   "billing-plan-reading": {
     followup: [
@@ -179,9 +179,9 @@ const scenes: Record<string, Scene> = {
       "Because it changes what your customers' products do at the limit: blocking protects their budget but can stop them mid-month. The Plan recommends A and shows both paths.",
     ],
     request: "Turn the answers and the reading into a Plan I can approve.",
-    reads: ["docs/plans/usage-based-billing/agents/01-plan.md", "reviews/plan.md"],
-    command: "qualitylayer plan draft",
-    result: "Plan validates · one call is yours",
+    reads: ["docs/plans/usage-based-billing/plan.md", "reviews/plan.md"],
+    command: "qualitylayer plan",
+    result: "Plan ready · one call is yours",
     answer:
       "The Plan counts each request once at the gateway, writes each five-minute window once and sends usage lines through the existing invoice outbox.\n\nOne call is yours before you can approve: what happens when a customer reaches their limit. I recommend A, keep serving and alert at 80 % and 100 %. The Codex review is folded in: 7 taken, 1 kept, 1 asked of you.",
     changed: [["docs/plans/usage-based-billing/01-plan.md", 212, 0]],
@@ -193,8 +193,8 @@ const scenes: Record<string, Scene> = {
     ],
     request: "Turn the answers and the reading into a Plan I can approve.",
     reads: ["docs/plans/usage-based-billing/01-plan.md"],
-    command: "qualitylayer plan draft",
-    result: "Plan validates · ready for your approval",
+    command: "qualitylayer plan",
+    result: "Plan ready for your approval",
     answer:
       "You chose A: keep serving, bill the overage and alert at 80 % and 100 %. The Plan is ready for your approval.\n\nAfter approval, the build session cuts it into slices and builds them.",
     changed: [["docs/plans/usage-based-billing/01-plan.md", 14, 3]],
@@ -205,13 +205,13 @@ const scenes: Record<string, Scene> = {
       "Point 7: Finance switching an account's billing mode on the live admin. In this example, a simulated question settles that answer before Verify turns to you.",
     ],
     request: "Check the completed change against every agreed point.",
-    reads: ["docs/plans/usage-based-billing/agents/02-implement.md", "reviews/security.md"],
+    reads: ["docs/plans/usage-based-billing/02-implement.md", "reviews/security.md"],
     command: "npm run test:integration -- billing",
     result: "Run 1 of 2 · 4 of 12 points passed so far",
     answer:
       "Four of twelve points have passing evidence so far; the independent review is reading point 6 now, with the second opinion beside it.\n\nWhat fails goes to the build session as a fix round. The Finance account check is settled through a question before Verify turns to you.",
     working: true,
-    changed: [["docs/plans/usage-based-billing/agents/03-verify.md", 41, 3]],
+    changed: [["docs/plans/usage-based-billing/03-verify.md", 41, 3]],
   },
   "billing-verify": {
     request: "Show me the finished change and its proof.",

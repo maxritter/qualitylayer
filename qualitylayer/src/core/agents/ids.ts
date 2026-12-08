@@ -2,18 +2,18 @@ import agentsJson from "./agents.json" with { type: "json" }
 
 export const NATIVE_AGENTS = [
   "claude-code",
+  "antigravity",
   "codex",
   "pi",
   "opencode",
   "cursor",
   "grok",
-  "antigravity",
   "copilot",
 ] as const
 export type NativeAgent = (typeof NATIVE_AGENTS)[number]
 
 /** Human-facing order. Agent discovery and automatic reviewer selection keep their own priorities. */
-const firstInPickers: readonly NativeAgent[] = ["claude-code", "codex", "antigravity"]
+const firstInPickers: readonly NativeAgent[] = ["claude-code", "antigravity", "codex"]
 export const AGENT_DISPLAY_ORDER: readonly NativeAgent[] = [
   ...firstInPickers,
   ...NATIVE_AGENTS.filter((agent) => !firstInPickers.includes(agent)),

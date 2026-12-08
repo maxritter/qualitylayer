@@ -19,7 +19,7 @@ from diagram_lib.around import (
     privacy_ill,
     update_ill,
 )
-from diagram_lib.guides import decision_ill, diagnose_ill, files_ill, home_ill, install_ill, items_ill, peers, remote_ill
+from diagram_lib.guides import decision_ill, diagnose_ill, files_ill, home_ill, install_ill, items_ill, remote_ill
 from diagram_lib.primitives import STEPS_PR, Theme
 from diagram_lib.workflow import comments_ill, flow, implement_ill, plan_ill, pull_request_ill, review_ill, slices, track, verify_ill
 
@@ -55,7 +55,6 @@ DRAWINGS = [
     ('feedback', feedback_ill),
     ('agents-other', agents_other_ill),
     ('agents-mix', agents_mix_ill),
-    ('peers', peers),
     ('install', install_ill),
     ('remote', remote_ill),
     ('firsttask', firsttask_ill),

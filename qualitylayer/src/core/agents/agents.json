@@ -899,7 +899,7 @@
       "conversationMissing": ["approvals"],
       "effort": "in-model",
       "efforts": [],
-      "limits": null,
+      "limits": "usage-command",
       "account": { "command": ["models"], "reads": "antigravity-models", "startedFile": null },
       "modelIds": "native",
       "modelList": {

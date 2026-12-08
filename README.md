@@ -107,8 +107,8 @@ Plan retries for failed webhooks and stop after a few tries.
 ```
 
 1. Answer questions and ask your agent to revise the Plan — in the App or directly in your agent's chat (first answer wins).
-2. Approve the Plan (or pick **Verify only** / **Autonomous** cadence in Settings › Workflow to go straight through). Your agent builds and verifies the change without stalling in wait loops.
-3. Review the code, annotate built screens or compare rounds side-by-side, then approve. Sync decisions and release notes back to a linked Jira ticket in one click.
+2. Approve the Plan (or pick **Verify only** / **Autonomous** cadence in Settings › Workflow). Your agent builds and checks the change without wait loops or auto-commits.
+3. Review the code, compare screens (**Before / Split / Side-by-Side / After**) with click-to-pin annotations, then approve. Sync decisions and release notes to a linked Jira ticket in one click.
 
 Prefer your terminal, IDE or agent app? Choose **In my own agent**, or ask there: “Using QualityLayer, plan retries for failed webhooks.” Other agents use the CLI ([supported agents](https://qualitylayer.dev/docs/agents/native)). **Chat** skips the workflow steps ([Chat guide](https://qualitylayer.dev/docs/chat)). **Review** checks a pull request or branch that already exists ([Review guide](https://qualitylayer.dev/docs/steps/verify#review-only)). QualityLayer runs only when you ask for it. [Your first task](https://qualitylayer.dev/docs/first-task).
 
@@ -118,7 +118,6 @@ Setup adds these skills. Ask in plain words, in any language.
 
 | Skill | For | You say |
 | --- | --- | --- |
-| `ql-peer` | Agents talking to each other | “Ask Codex to review what you just built.” |
 | `ql-workflow` | Plan, implement and verify a change | “Using QualityLayer, add rate limits to the export API.” |
 | `ql-chat` | Chat without workflow steps | “Using QualityLayer, chat about the billing refactor.” |
 | `ql-artifact` | Designs, diagrams and pages | “Open the settings design in my browser.” |
@@ -156,7 +155,7 @@ Three steps, configurable approval cadence (**Plan + Verify** by default, or **V
 
 ### 1 · Plan, approved by you
 
-Your agent reads the code, asks what only you can answer and writes one Plan: **Done means**, named diagrams and clickable screens. Compare revisions after feedback. Bugs are reproduced and diagnosed here. [Plan guide](https://qualitylayer.dev/docs/steps/plan)
+Your agent reads the code, asks what only you can answer and writes a flexible visual Plan folder (`plan.md`, raw `.html` mockups and `.mmd` diagrams — no rigid schema rejections). Compare revisions after feedback. Bugs are reproduced and diagnosed here. [Plan guide](https://qualitylayer.dev/docs/steps/plan)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/plan-dark.webp">
@@ -165,7 +164,7 @@ Your agent reads the code, asks what only you can answer and writes one Plan: **
 
 ### 2 · Implement, by your agents
 
-Your agent cuts the Plan into slices and task cards, writes a failing test before each change and hands independent slices to other agents. Follow progress on the slice board or dependency graph, and open any finished slice's diff. By default it commits after each checked slice; you can choose one commit before Verify or review the checked worktree diff first. [Implement guide](https://qualitylayer.dev/docs/steps/implement)
+Your agent builds the approved Plan test first and delegates independent work when useful. QualityLayer never auto-commits — you keep full control of Git while Verify and Review read `git diff <base>...HEAD`, your working tree and untracked files. [Implement guide](https://qualitylayer.dev/docs/steps/implement)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/implement-dark.webp">
@@ -174,7 +173,7 @@ Your agent cuts the Plan into slices and task cards, writes a failing test befor
 
 ### 3 · Verify, then approved by you
 
-Your project's checks, [code health](https://qualitylayer.dev/docs/reference/code-health) and security scans run first; then agents that did not write the code check every point and fix what fails. The same page is your review: an ordered stack of slices, a slice dependency graph, built screens and each point as it ran. [Verify guide](https://qualitylayer.dev/docs/steps/verify)
+Deterministic `ql verify` runs your project checks, diff-scoped security scans (Betterleaks, OSV-Scanner, zizmor, OpenGrep), [code health](https://qualitylayer.dev/docs/reference/code-health) (Qlty, plus optional Sonar or `tla-ts`) with zero model tokens; then an independent reviewer checks every point. Review the code, compare screens (**Before / Split / Side-by-Side / After**) and pin annotations directly on built screens. [Verify guide](https://qualitylayer.dev/docs/steps/verify)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/verify-dark.webp">
@@ -192,12 +191,12 @@ Your project's checks, [code health](https://qualitylayer.dev/docs/reference/cod
 
 | In the App | What you can do |
 | --- | --- |
-| **Chat or a planned task** | Talk directly with your agent or follow the workflow. See agent activity and get notified when one needs you. |
-| **Conversation and terminal** | Read the agent's conversation or its terminal beside the task. Answer questions and send quick feedback on marked text, code or artifact spots. |
-| **Artifacts** | Try clickable designs, keep them in your repository, and export designs, Plans and Reviews for teammates. [Artifacts guide](https://qualitylayer.dev/docs/artifacts). |
-| **Checks and code review** | Read the evidence, review diffs slice by slice or since the last check round, and ask your agent about any line. |
-| **Agent controls and usage** | Switch agents, choose model, effort and permissions; track limits and daily costs, including in the macOS menu bar. [Settings](https://qualitylayer.dev/docs/reference/settings). |
-| **Local memory** | Reuse [project lessons](https://qualitylayer.dev/docs/memory), with optional project Git export and explicit repository import. |
+| **Inbox-first workspace** | Top-bar amber beacon, inline **Needs you** banner and confirmed-only OS notifications (click to focus) show what waits on you without noise. |
+| **Conversation and uncapped terminal** | Switch between Conversation and an uncapped embedded terminal with one-click **Expand / Restore**, beside your task or artifact. |
+| **Visual compare and artifacts** | Inspect HTML mockups and Mermaid diagrams with **Before / Split / Side-by-Side / After** compare and click-to-pin annotations. [Artifacts guide](https://qualitylayer.dev/docs/artifacts). |
+| **Deterministic checks and review** | Run 0-token `ql verify` across committed, working-tree and untracked changes, review diffs and ask your agent about any line. |
+| **Agent controls, usage and Jira** | Switch agents, choose model, effort and permissions; track plan limits and daily costs in the App or macOS menu bar, and sync with Jira. [Settings](https://qualitylayer.dev/docs/reference/settings). |
+| **Local memory and team sharing** | Reuse [project lessons](https://qualitylayer.dev/docs/memory) locally or over Git, and share encrypted Plans and Reviews with teammates. |
 
 QualityLayer keeps tasks, Chats, artifacts and memories on machines you control. Your coding agent uses its own provider. [Files and privacy](https://qualitylayer.dev/docs/reference/files#privacy).
 

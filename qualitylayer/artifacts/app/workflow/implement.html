@@ -701,23 +701,113 @@ What to open, and in which state.
 <script>
   // A task row opens its detail; one of Files, Test first or Done when opens at a time.
   // Tasks without a drawn detail get one from this task's real card (implement-cards.js).
-  const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;")
-  const md = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>")
+  const SVG_NS = "http://www.w3.org/2000/svg"
+  const iconEl = (cls, href) => {
+    const svg = document.createElementNS(SVG_NS, "svg")
+    svg.setAttribute("class", cls)
+    const use = document.createElementNS(SVG_NS, "use")
+    use.setAttribute("href", href)
+    svg.append(use)
+    return svg
+  }
+  const appendMd = (parent, text) => {
+    const tokenRe = /\*\*(.+?)\*\*|`([^`]+)`/g
+    let last = 0
+    for (const match of String(text).matchAll(tokenRe)) {
+      if (match.index > last) parent.append(document.createTextNode(text.slice(last, match.index)))
+      const el = document.createElement(match[1] !== undefined ? "b" : "code")
+      el.textContent = match[1] ?? match[2]
+      parent.append(el)
+      last = match.index + match[0].length
+    }
+    if (last < text.length) parent.append(document.createTextNode(text.slice(last)))
+  }
   const detailOf = (id, done) => {
-    const c = (window.IMPL_CARDS || {})[id]
+    const cards = window.IMPL_CARDS || {}
+    if (!Object.prototype.hasOwnProperty.call(cards, id)) return null
+    const c = cards[id]
     if (!c) return null
     const k = id.toLowerCase()
     const div = document.createElement("div")
     div.className = "tdet"
-    div.innerHTML = `<p class="tsen">${md(c.sentence)}</p>` +
-      `<div class="ttog" role="group" aria-label="From the agents' card, ${id}"><span class="tlab"><svg class="ic s12"><use href="#i-bot"/></svg>Agents' card</span>` +
-      `<button type="button" class="tg" aria-expanded="false" data-tg="${k}-files"><svg class="ic s13"><use href="#i-files"/></svg>Files<span class="n">${c.files.length}</span></button>` +
-      `<button type="button" class="tg" aria-expanded="false" data-tg="${k}-test"><svg class="ic s13"><use href="#i-flask"/></svg>Test first</button>` +
-      `<button type="button" class="tg" aria-expanded="false" data-tg="${k}-done"><svg class="ic s13"><use href="#i-listc"/></svg>Done when<span class="n">${c.done.length}</span></button></div>` +
-      `<div class="tpane" id="${k}-files" hidden><ul class="tfiles">${c.files.map((f) => `<li><code>${esc(f)}</code></li>`).join("")}</ul></div>` +
-      `<div class="tpane" id="${k}-test" hidden><p>${md(c.test)}</p></div>` +
-      `<div class="tpane" id="${k}-done" hidden><ul class="tdone">${c.done.map((d) => `<li>${md(d)}</li>`).join("")}</ul></div>`
-    div.querySelectorAll(".tg").forEach(bindToggle)
+
+    const tsen = document.createElement("p")
+    tsen.className = "tsen"
+    appendMd(tsen, c.sentence)
+    div.append(tsen)
+
+    const ttog = document.createElement("div")
+    ttog.className = "ttog"
+    ttog.setAttribute("role", "group")
+    ttog.setAttribute("aria-label", `From the agents' card, ${id}`)
+
+    const tlab = document.createElement("span")
+    tlab.className = "tlab"
+    tlab.append(iconEl("ic s12", "#i-bot"), document.createTextNode("Agents' card"))
+    ttog.append(tlab)
+
+    const makeToggle = (suffix, iconHref, label, count) => {
+      const btn = document.createElement("button")
+      btn.type = "button"
+      btn.className = "tg"
+      btn.setAttribute("aria-expanded", "false")
+      btn.dataset.tg = `${k}-${suffix}`
+      btn.append(iconEl("ic s13", iconHref), document.createTextNode(label))
+      if (count !== undefined) {
+        const span = document.createElement("span")
+        span.className = "n"
+        span.textContent = String(count)
+        btn.append(span)
+      }
+      bindToggle(btn)
+      return btn
+    }
+    ttog.append(
+      makeToggle("files", "#i-files", "Files", c.files.length),
+      makeToggle("test", "#i-flask", "Test first"),
+      makeToggle("done", "#i-listc", "Done when", c.done.length),
+    )
+    div.append(ttog)
+
+    const filesPane = document.createElement("div")
+    filesPane.className = "tpane"
+    filesPane.id = `${k}-files`
+    filesPane.hidden = true
+    const filesList = document.createElement("ul")
+    filesList.className = "tfiles"
+    for (const f of c.files) {
+      const li = document.createElement("li")
+      const code = document.createElement("code")
+      code.textContent = f
+      li.append(code)
+      filesList.append(li)
+    }
+    filesPane.append(filesList)
+    div.append(filesPane)
+
+    const testPane = document.createElement("div")
+    testPane.className = "tpane"
+    testPane.id = `${k}-test`
+    testPane.hidden = true
+    const testP = document.createElement("p")
+    appendMd(testP, c.test)
+    testPane.append(testP)
+    div.append(testPane)
+
+    const donePane = document.createElement("div")
+    donePane.className = "tpane"
+    donePane.id = `${k}-done`
+    donePane.hidden = true
+    const doneList = document.createElement("ul")
+    doneList.className = "tdone"
+    for (const d of c.done) {
+      const li = document.createElement("li")
+      appendMd(li, d)
+      doneList.append(li)
+    }
+    donePane.append(doneList)
+    div.append(donePane)
+
     return div
   }
   document.querySelectorAll(".btasks .trow").forEach((row) => row.addEventListener("click", () => {

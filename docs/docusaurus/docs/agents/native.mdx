@@ -31,7 +31,7 @@ Eight coding agents run natively: QualityLayer adds its skills and hooks to each
 
 <Note>Cursor, Grok and Antigravity are set up only after you have started them once from a terminal. GitHub Copilot Business and Enterprise need an organization admin to enable Copilot CLI in the Copilot policies.</Note>
 
-## The six skills {#the-six-skills}
+## The five skills {#the-six-skills}
 
 Ask in plain words; your agent picks the skill. An ordinary coding request does not start a workflow.
 
@@ -39,7 +39,6 @@ Ask in plain words; your agent picks the skill. An ordinary coding request does 
   <Card title="ql-workflow" icon="network" tone="plan" href="/docs/steps/plan">Plan, build, verify and review a change. The only skill that starts a task.</Card>
   <Card title="ql-artifact" icon="shapes" href="/docs/artifacts">Mockups, diagrams and clickable pages.</Card>
   <Card title="ql-manage" icon="list-todo" href="/docs/memory">Tasks, memory, settings and setup.</Card>
-  <Card title="ql-peer" icon="messages-square" href="/docs/reference/commands#session-messaging">Sessions of any of these agents review each other or hand over a task.</Card>
   <Card title="ql-quality" icon="badge-check" href="/docs/reference/code-health">Code complexity, structure and duplication.</Card>
   <Card title="ql-chat" icon="message-square" href="/docs/chat">A Chat without workflow steps.</Card>
 </CardGroup>
@@ -95,7 +94,7 @@ New managed sessions start in Bypass unless you saved a global or per-agent mode
 
 ### Plan limits {#plan-limits}
 
-**Claude Code**, **Codex** and **GitHub Copilot** show the usage windows their records report, such as **Week · 58 % used**; [Usage display](../reference/settings.mdx#usage) switches the App and the macOS menu bar to **Remaining**. Missing or reset readings stay unknown. Agents billed by use show the session's estimated cost instead.
+**Claude Code**, **Antigravity**, **Codex** and **GitHub Copilot** show the usage windows their records report, such as **5 hours** and **This week · 58 % used**; [Usage display](../reference/settings.mdx#usage) lists Antigravity second (right after Claude Code) and switches the App and macOS menu bar to **Remaining**. Missing or reset readings stay unknown. Agents billed by use show the session's estimated cost instead.
 
 When one of them stops at its limit, the task shows **Limit · resets 17:23**. With **Resume when a limit resets** on, QualityLayer continues the session then; **Cancel resume** stops that. Otherwise copy the command that continues it.
 

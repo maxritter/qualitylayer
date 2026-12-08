@@ -20,11 +20,23 @@ function headingTitle(line: string): string | null {
   return title || rest.slice(-1)
 }
 
+/** Strip HTML comments iteratively via index scanning so reconstructed/nested comments cannot survive. */
+export function stripHtmlComments(markdown: string): string {
+  let text = markdown
+  for (;;) {
+    const start = text.indexOf("<!--")
+    if (start === -1) return text
+    const close = text.indexOf("-->", start + 4)
+    if (close === -1) return text
+    text = `${text.slice(0, start)}${text.slice(close + 3)}`
+  }
+}
+
 /** The groups of one section's Markdown; each item is its Markdown text, continuation lines joined. */
 export function parseNotes(markdown: string): NoteGroup[] {
   const groups: NoteGroup[] = []
   let group: NoteGroup | null = null
-  for (const { text: line } of proseLines(markdown.replace(/<!--[\s\S]*?-->/g, ""))) {
+  for (const { text: line } of proseLines(stripHtmlComments(markdown))) {
     const heading = headingTitle(line)
     if (heading !== null) {
       group = { title: heading, items: [] }

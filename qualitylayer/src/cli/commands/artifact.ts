@@ -72,6 +72,8 @@ const SUB_USAGE = {
     "  --on <artifact>     Draft on a lasting Library artifact (optionally /<page>[,<page>…])",
   ].join("\n"),
   keep: 'qualitylayer artifact keep <name> [--only-here] [--title "<title>"] [--purpose "<line>"]',
+  delete:
+    "qualitylayer artifact delete <name> [--project] [--task <slug>] [--page <page>] [--if-match <revision>]",
   list: "qualitylayer artifact list [--project] [--task <slug>] [--lasting] [--name <name or title>] [--compact]",
   comments:
     'qualitylayer artifact comments <name> [--project] [--page <page>] [resolve <id…|all> [--answer "<one line>"]] · artifact comments add <name> [--project] [--page <page>] [--section <id>] --asked "<the person\'s words>"',
@@ -162,7 +164,7 @@ function validatePreDispatch(
   if (
     ctx.invocationTask !== undefined &&
     flags.project === true &&
-    ["open", "show", "check", "list", "review"].includes(sub)
+    ["open", "show", "check", "list", "review", "delete"].includes(sub)
   )
     return badArgs(
       `artifact ${sub}: --task selects a task's drafts and --project the project's; use one of them`,

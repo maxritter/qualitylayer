@@ -14,14 +14,13 @@ import { store, stored } from "../prefs.ts"
 export const TERMINAL_LAYOUT_KEY = "qualitylayer-terminal-layout"
 export type TerminalPanel = "terminal" | "files" | "comments" | "activity" | "details"
 type Preference = { width: number }
+const TASK_PANE_MIN = 360
 const defaults: Preference = { width: 520 }
 export function terminalLayoutPreference(value: string): Preference {
   try {
     const parsed = JSON.parse(value) as Partial<Preference>
     return {
-      width: Number.isFinite(parsed.width)
-        ? Math.max(320, Math.min(760, parsed.width as number))
-        : defaults.width,
+      width: Number.isFinite(parsed.width) ? Math.max(320, parsed.width as number) : defaults.width,
     }
   } catch {
     return { ...defaults }
@@ -38,6 +37,8 @@ type Layout = {
   rightActive: boolean
   width: number
   maxWidth: number
+  expanded: boolean
+  toggleExpand(): void
   panel: TerminalPanel
   sidebarRect: Rect | null
   sidebarSheetHost: HTMLElement | null
@@ -158,8 +159,25 @@ export function TerminalLayoutProvider({ children }: { children: ReactNode }) {
   }, [])
   const measured = useMeasuredNodes(viewportWidth)
   const rightActive = taskAgent !== undefined
-  const maxWidth = Math.max(320, Math.min(760, measured.available - 360))
-  const width = Math.min(preference.width, maxWidth)
+  const maxWidth = Math.max(320, measured.available - TASK_PANE_MIN)
+  const [expanded, setExpanded] = useState(false)
+  const restoreWidth = useRef<number>(defaults.width)
+  const width = expanded ? maxWidth : Math.min(preference.width, maxWidth)
+  const isExpanded = expanded || (maxWidth > defaults.width + 24 && width >= maxWidth - 2)
+  const toggleExpand = useCallback(() => {
+    if (isExpanded) {
+      setExpanded(false)
+      const target =
+        restoreWidth.current < maxWidth - 24
+          ? restoreWidth.current
+          : Math.min(defaults.width, maxWidth)
+      keep({ width: Math.max(320, target) })
+      return
+    }
+    restoreWidth.current = Math.min(preference.width, maxWidth)
+    setExpanded(true)
+    keep({ width: maxWidth })
+  }, [isExpanded, keep, maxWidth, preference.width])
   const value = useMemo<Layout>(
     () => ({
       taskAgent,
@@ -175,6 +193,8 @@ export function TerminalLayoutProvider({ children }: { children: ReactNode }) {
       rightActive,
       width,
       maxWidth,
+      expanded: isExpanded,
+      toggleExpand,
       panel,
       sidebarRect: measured.sidebarRect,
       sidebarSheetHost: measured.sidebarSheetHost,
@@ -190,9 +210,12 @@ export function TerminalLayoutProvider({ children }: { children: ReactNode }) {
         setPanel(lastSidebar.current)
       },
       resize(size) {
-        keep({ width: Math.max(320, Math.min(maxWidth, size)) })
+        const clamped = Math.max(320, Math.min(maxWidth, size))
+        setExpanded(clamped >= maxWidth - 2 && maxWidth > defaults.width + 24)
+        keep({ width: clamped })
       },
       reset() {
+        setExpanded(false)
         keep({ width: defaults.width })
       },
       sidebarBody: measured.sidebarBody,
@@ -207,6 +230,8 @@ export function TerminalLayoutProvider({ children }: { children: ReactNode }) {
       views,
       width,
       maxWidth,
+      isExpanded,
+      toggleExpand,
       panel,
       measured.sidebarRect,
       measured.sidebarSheetHost,

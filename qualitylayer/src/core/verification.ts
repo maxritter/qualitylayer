@@ -29,6 +29,5 @@ export {
   type Assignment,
   codeDiff,
   codeDiffCode,
-  REVIEWER_TEST_PATHS,
   REVIEWER_TEST_SPECS,
 } from "./verification-types.ts"

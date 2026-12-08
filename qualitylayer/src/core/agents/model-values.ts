@@ -95,7 +95,8 @@ function withListed(agent: StepAgent, catalog: Model[]): Model[] {
 export function notOffered(agent: StepAgent, id: string): boolean {
   const from = knownModels(agent)
   if (from === null || from.listed.length === 0) return false
-  const requiresListing = agent === "pi" && /^openai\/gpt-6\.2-(sol|astra)$/.test(id)
+  const requiresListing =
+    (agent === "pi" || agent === "oh-my-pi") && /^openai\/gpt-6\.2-(sol|astra)$/.test(id)
   if (!requiresListing && agentCapabilities(agent)?.modelList?.complete !== true) return false
   return catalogIds(agent).includes(id) && !from.listed.includes(id)
 }
@@ -142,7 +143,7 @@ export function renamedProvider(
   if (from === null || slash < 0 || agentCapabilities(agent)?.modelList?.complete === true)
     return null
   if (from.listed.includes(value)) return null
-  if (agent === "pi") return renamedPiProvider(value, slash, from.listed)
+  if (agent === "pi" || agent === "oh-my-pi") return renamedPiProvider(value, slash, from.listed)
   if (!catalogIds(agent).includes(value)) return null
   const same = from.listed.filter((id) => id.slice(id.indexOf("/") + 1) === value.slice(slash + 1))
   return same.length === 1 ? (same[0] as string) : null
@@ -163,7 +164,7 @@ export function usableDefault(
   const moved = renamedProvider(agent, value, from)
   if (moved !== null) return moved
   if (
-    agent === "pi" &&
+    (agent === "pi" || agent === "oh-my-pi") &&
     (value === PI_ASTRA_MODEL || value === PI_SOL_MODEL) &&
     !from?.listed.includes(value)
   )

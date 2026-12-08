@@ -5,6 +5,7 @@ export const NATIVE_AGENTS = [
   "antigravity",
   "codex",
   "pi",
+  "oh-my-pi",
   "opencode",
   "cursor",
   "grok",
@@ -31,22 +32,24 @@ export const readOnlyEnforced = (agent: NativeAgent): boolean =>
 
 export const BINARIES: Record<NativeAgent, string> = {
   "claude-code": "claude",
+  antigravity: "agy",
   codex: "codex",
   pi: "pi",
+  "oh-my-pi": "omp",
   opencode: "opencode",
   cursor: "cursor-agent",
   grok: "grok",
-  antigravity: "agy",
   copilot: "copilot",
 }
 export const AGENT_NAMES: Record<NativeAgent, string> = {
   "claude-code": "Claude Code",
+  antigravity: "Antigravity",
   codex: "Codex",
   pi: "Pi",
+  "oh-my-pi": "Oh My Pi",
   opencode: "OpenCode",
   cursor: "Cursor",
   grok: "Grok",
-  antigravity: "Antigravity",
   copilot: "GitHub Copilot",
 }
 export const isNativeAgent = (value: unknown): value is NativeAgent =>
@@ -65,6 +68,7 @@ const MODEL_ID: Record<NativeAgent, (value: string) => boolean> = {
   "claude-code": (value) => value.length <= 64 && CLAUDE_MODEL.test(value) && !value.includes(".."),
   codex: (value) => PLAIN_MODEL.test(value),
   pi: providerModel,
+  "oh-my-pi": providerModel,
   opencode: providerModel,
   cursor: (value) => CURSOR_MODEL.test(value),
   grok: (value) => PLAIN_MODEL.test(value),

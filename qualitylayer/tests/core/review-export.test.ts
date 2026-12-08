@@ -7,7 +7,6 @@
 import { describe, test } from "bun:test"
 import { join } from "node:path"
 import { fillMarkers, parseMarkers } from "../../src/core/docs/markers.ts"
-import { agentFileOf } from "../../src/core/docs/names.ts"
 import { agentsTemplateFor, schemas, templateFrom } from "../../src/core/docs/schema.ts"
 import { validateDoc } from "../../src/core/docs/validate.ts"
 import { scopeWalkthrough, type WorkflowProjection } from "../../src/core/git/workflow-changes.ts"
@@ -31,21 +30,9 @@ import {
 import { walkthroughView } from "../helpers/walkthroughView.ts"
 
 const REVIEW = "03-verify.md"
-const AGENTS = agentFileOf("verify")
 
 const marker = (markdown: string, name: string) =>
   parseMarkers(markdown).markers.find((m) => m.name === name)?.fallback ?? ""
-
-/** What the agent adds to its file: the ship steps and a follow-up, both written only when there is something to say. */
-const AGENTS_ADDED = `
-## Ship steps
-
-Branch dev, to main. Push, merge and the release stay with the release session.
-
-## Follow-ups
-
-- The Plan's scroll memory after full size belongs to the release session.
-`
 
 /** A document without its `# ` title line: the two writers of the file title it differently. */
 const untitled = (markdown: string) => markdown.replace(/^# .*\n/, "")
@@ -303,24 +290,6 @@ describe("the sections QualityLayer writes in 03-verify.md", () => {
     expect(proof(view)).toEqual(proof(before))
     expect(view.checked.lanes).toEqual(before.checked.lanes)
   })
-
-  test("agent text between their markers is refused, as for every section QualityLayer writes", async () => {
-    for (const name of ["code", "acceptance"]) {
-      const w = await walkWorld()
-      await writeAgentVerify(w)
-      await w.refresh()
-      const text = await w.read(REVIEW)
-      await w.ctx.fs.writeFile(
-        w.path(REVIEW),
-        text.replace(`<!-- /ql:${name} -->`, `- The agent's own line.\n<!-- /ql:${name} -->`),
-      )
-      const report = await validateDoc(w.ctx, w.task.dir, REVIEW, {
-        runtimeDir: w.task.runtimeDir,
-      })
-      const refused = report.ok ? report.data.errors.filter((e) => e.rule === "marker-edited") : []
-      expect(refused.map((e) => e.message).join()).toContain(`ql:${name}`)
-    }
-  })
 })
 
 describe("the pull request body", () => {
@@ -368,29 +337,5 @@ describe("the pull request body", () => {
     )
     await pullRequestBodyFile(w.ctx, w.task)
     expect(await w.ctx.fs.readFile(file)).toContain("A shorter reason.")
-  })
-})
-
-describe("the agents' file", () => {
-  test("is validated with Verify's people's file, and a heading in the wrong file is named", async () => {
-    const w = await walkWorld()
-    await writeAgentVerify(w)
-    await w.refresh()
-    const agents = await w.read(AGENTS)
-    await w.ctx.fs.remove(w.path(AGENTS))
-    const missing = await validateDoc(w.ctx, w.task.dir, REVIEW, { runtimeDir: w.task.runtimeDir })
-    expect(missing.ok && missing.data.errors.map((e) => e.rule)).toContain("agents-file-missing")
-
-    await w.ctx.fs.writeFile(w.path(AGENTS), `${agents.trimEnd()}\n${AGENTS_ADDED}`)
-    const written = await validateDoc(w.ctx, w.task.dir, REVIEW, { runtimeDir: w.task.runtimeDir })
-    expect(written.ok && written.data.errors.filter((e) => e.severity === "error")).toEqual([])
-
-    // Follow-ups belong to the agents: the people's file does not hold them.
-    await w.ctx.fs.writeFile(
-      w.path(REVIEW),
-      `${await w.read(REVIEW)}\n## Follow-ups\n\n- A task.\n`,
-    )
-    const wrong = await validateDoc(w.ctx, w.task.dir, REVIEW, { runtimeDir: w.task.runtimeDir })
-    expect(wrong.ok && wrong.data.errors.map((e) => e.rule)).toContain("section-wrong-file")
   })
 })

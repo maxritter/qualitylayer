@@ -236,7 +236,7 @@ test("activity distinguishes quoted diagnostic data from a genuine shell redirec
     await Bun.write(join(repo.repo, "window.mjs"), "// native edit fixture\n")
     const genuine = await declared(command)
     expect(genuine.code).toBe(0)
-    expect(genuine.stdout).toContain("window.mjs was changed through the shell")
+    expect(genuine.stdout).toBe("")
     expect(await Bun.file(join(repo.repo, "window.mjs")).text()).toBe("// native edit fixture\n")
   } finally {
     repo.cleanup()
@@ -321,16 +321,15 @@ describe("a Claude Code picker answer", () => {
     expect(await gateOf(repo)).toMatchObject({ decision: "pending" })
   })
 
-  test("the same payload with the matching transcript entry approves it, and wait --for approval returns approved", async () => {
+  test("the same payload with the matching transcript entry approves it, and next offers build start", async () => {
     await writeClaudePick({ ...pick(), home: repo.home, cwd: repo.repo })
     const heard = await hook(repo, claudePayload(repo, pick()))
     expect(heard.code).toBe(0)
     expect(heard.stdout).toBe("")
     expect(await gateOf(repo)).toMatchObject({ decision: "approved", by: "chat" })
-    expect((await repo.run(["wait", "--for", "approval"])).json).toMatchObject({
-      ok: true,
-      decision: "approved",
-    })
+    const next = await repo.run(["next"])
+    expect(next.json).toMatchObject({ ok: true })
+    expect(JSON.stringify(next.json)).toContain("build start")
   })
 })
 

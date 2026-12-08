@@ -5,6 +5,11 @@ import type { Task } from "../task/store.ts"
 /** A running helper older than this without a report is treated as stale. */
 export const HELPER_STALE_MS = 30 * 60_000
 
+const object = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value)
+const time = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value)
+
 /** Whether a session has a live subagent marker recorded under its task runtime dir. */
 export async function helperRunning(
   ctx: Ctx,
@@ -19,14 +24,10 @@ export async function helperRunning(
     if (!name.endsWith(".json")) continue
     const row = await ctx.fs
       .readFile(join(dir, name))
-      .then((text) => JSON.parse(text) as { started?: unknown })
+      .then((text) => JSON.parse(text) as { started?: unknown; stopped?: unknown })
       .catch(() => null)
-    if (
-      typeof row?.started === "number" &&
-      Number.isFinite(row.started) &&
-      row.started >= since &&
-      now - row.started < HELPER_STALE_MS
-    )
+    if (row === null || row.stopped != null) continue
+    if (time(row.started) && row.started >= since && now - row.started < HELPER_STALE_MS)
       return true
   }
   return false
@@ -40,11 +41,6 @@ export type HelperWaitSummary = {
   latestAt: number
   expiresAt: number
 }
-
-const object = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === "object" && !Array.isArray(value)
-const time = (value: unknown): value is number =>
-  typeof value === "number" && Number.isFinite(value)
 
 type ActiveHelper = { role: string; started: number; at: number; line: string | null }
 

@@ -421,7 +421,7 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
   const root = useFocusLayer<HTMLDivElement>()
   const read = derived.allReadableOrder.filter(isViewed).length
   const currentIndex = derived.order.findIndex((file) => file.path === derived.current)
-  const mainLabel = ui.showDiagrams ? "Slice flow" : ui.mode === "diff" ? "Diff" : "Full file"
+  const mainLabel = ui.showDiagrams ? "Change flow" : ui.mode === "diff" ? "Diff" : "Full file"
   const workspaceClass = cn(
     "rw",
     ui.focus && "rw-focused",

@@ -26,6 +26,7 @@ Eight coding agents run natively: QualityLayer adds its skills and hooks to each
 | [Grok](https://docs.x.ai/build/overview) | 1.0.62 | Skills and hooks, in its own hooks folder |
 | [Antigravity](https://antigravity.google/docs/getting-started/) | 1.4.12 | Skills, a workflow command and lifecycle hooks |
 | [Pi](https://pi.dev/docs/latest/quickstart) | 1.2.0 | Skills, a lifecycle extension and fresh helper sessions |
+| [Oh My Pi](https://github.com/can1357/oh-my-pi) | 19.4.9 | Skills and a lifecycle extension, as in Pi |
 | [OpenCode](https://opencode.ai/docs/) | 2.0.29 | Skills, a command and a lifecycle plugin |
 | [GitHub Copilot](https://docs.github.com/copilot/how-tos/copilot-cli) | 1.0.105 | Skills, a hook file and the memory server |
 
@@ -50,7 +51,7 @@ Pick the agent, model and effort for each task. High is the default. OpenCode mo
 | Agent | Model choices |
 | --- | --- |
 | Codex | The models your Codex account offers, as Codex lists them; a default your plan lacks moves to Codex's own model |
-| Pi / OpenCode | Provider-qualified IDs: `openai-codex/gpt-6.1-sol` / `openai/gpt-6.1-sol`; both can use a Copilot subscription |
+| Pi / Oh My Pi / OpenCode | Provider-qualified IDs: `openai-codex/gpt-6.1-sol` / `openai-codex/gpt-6.1-sol` / `openai/gpt-6.1-sol`; both can use a Copilot subscription |
 | Cursor / Antigravity | Effort is part of the model name, such as Opus 5.5 (High) |
 | GitHub Copilot | Auto works on every plan; paid plans can choose Claude Opus 5.5 |
 
@@ -64,7 +65,7 @@ The **Conversation** view reads each agent's session record ([controls](../app.m
 
 | Agent | What its Conversation lacks |
 | --- | --- |
-| Claude Code, Codex, Pi, OpenCode | Nothing |
+| Claude Code, Codex, Pi, Oh My Pi, OpenCode | Nothing |
 | Grok | Context fill, permission questions |
 | Antigravity | Permission questions |
 | Cursor | Thinking, tool output, token counts, context fill, permission questions |
@@ -87,6 +88,7 @@ New managed sessions start in Bypass unless you saved a global or per-agent mode
 | Antigravity | Ask first, Auto, Accept edits, Bypass |
 | OpenCode | Agent settings, Auto-approve |
 | Pi | None; its own tool permissions apply |
+| Oh My Pi | Ask first, Accept edits, Run everything |
 | GitHub Copilot | Manual Approval, Assisted Permissions, Allow All; older sessions use the Terminal view's `/permissions` menu |
 
 <Warning>Switching a running session to Bypass, Full access or Run everything asks you to confirm. **Apply and continue** changes permissions at a supported prompt and resumes the conversation. Pi has no bypass switch, and OpenCode keeps explicit denials. Your Plan and final approvals stay separate.</Warning>
@@ -117,7 +119,7 @@ When one of them stops at its limit, the task shows **Limit · resets 17:23**. W
 
 ## Setup and removal
 
-`qualitylayer agents list` and `qualitylayer agents check` match **Settings › Agents**. Pi's files go to `~/.pi/agent`, OpenCode's to `~/.config/opencode`, GitHub Copilot's to `~/.copilot`. Updates replace only unchanged files QualityLayer owns; uninstall keeps your logins, settings, session history and edited files.
+`qualitylayer agents list` and `qualitylayer agents check` match **Settings › Agents**. Pi's files go to `~/.pi/agent`, Oh My Pi's to `~/.omp/agent`, OpenCode's to `~/.config/opencode`, GitHub Copilot's to `~/.copilot`. Updates replace only unchanged files QualityLayer owns; uninstall keeps your logins, settings, session history and edited files.
 
 <NextSteps items={[
   { title: "Other agents", href: "/docs/agents/other", text: "Any agent that runs shell commands, through the CLI." },

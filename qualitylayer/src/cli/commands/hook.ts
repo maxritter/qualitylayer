@@ -13,10 +13,10 @@ import {
   memoryCompact,
   promptHook,
 } from "./hook-prompt.ts"
-import { pickedAnswers, shellPatchWarning } from "./hook-shared.ts"
+import { pickedAnswers } from "./hook-shared.ts"
 import { activityHook, pickerHook } from "./hook-work.ts"
 
-export { ASK_DENIED, pickedAnswers, shellPatchWarning }
+export { ASK_DENIED, pickedAnswers }
 
 /**
  * `--agent <id>` ends the arguments of a hook an agent runs from its own hook file. The agent it

@@ -24,6 +24,7 @@ const COLLECTORS: Record<NativeAgent, (c: CollectorContext) => Promise<void>> = 
   "claude-code": collectClaudeCode,
   codex: collectCodex,
   pi: collectPi,
+  "oh-my-pi": collectPi,
   opencode: collectOpencode,
   cursor: (c) => collectFolderAgent(c, "cursor"),
   grok: (c) => collectFolderAgent(c, "grok"),

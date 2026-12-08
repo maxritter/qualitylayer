@@ -60,7 +60,7 @@ const FLAGSHIP_PR_DESCRIPTION =
   "# Usage-based billing\n\nAPI customers are billed for what they use. A billable request is metered in the gateway, counted once in Kafka and the ledger, and billed in tiers with proration; seat customers are unchanged.\n\n## What changed\n\n- The gateway emits one meter event per billable request, keyed by its request id, and never waits on Kafka.\n- A stream job drops duplicates and closes 5-minute usage windows; the ledger writes each window once.\n- Invoices carry tiered usage lines with proration, through the existing outbox.\n- The Plan and limits page lets an owner pick a tier, set each limit and an alert threshold; finance switches billing mode in the admin.\n- A backfill rebuilt 90 days from the warehouse; the parity report is within 0.1%.\n\n## Validation\n\n- 8 end-to-end scenarios, including a retry storm, a Kafka outage and the 90-day backfill.\n- The acceptance test: a replayed day's ledger usage equals the gateway's billable count.\n- 12 golden seat invoices unchanged; gateway overhead +1.1 ms at p99.\n\nAll services, paths, checks and numbers in this demo are illustrative."
 
 const FLOW_LINE =
-  "Flow: 7 slices built in this session, test first · security review (money paths) · the independent reviewer also adds the missing tests."
+  "Flow: built in this session, test first · security review (money paths) · deterministic checks and independent review."
 
 const STAGE_STEP: Record<FlagshipStage, Step> = {
   plan: "plan",

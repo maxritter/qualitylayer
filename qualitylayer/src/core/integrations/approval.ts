@@ -161,7 +161,7 @@ export async function sendFinal(ctx: Ctx, task: Task): Promise<Result<Sent>> {
   const { sender, base, repo } = ready.data
   const inApp = {
     what: "the person's approval in the App",
-    move: "qualitylayer wait --for approval",
+    move: "qualitylayer next",
   }
   const problem = await finalBranchProblem(ctx, task)
   const branch = await currentBranch(ctx, root)

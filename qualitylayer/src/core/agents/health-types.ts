@@ -68,6 +68,7 @@ export const AGENT_SETUP: Record<NativeAgent, string> = {
   "claude-code": "https://code.claude.com/docs/en/setup",
   codex: "https://developers.openai.com/codex/cli",
   pi: "https://pi.dev/docs/latest/quickstart",
+  "oh-my-pi": "https://github.com/can1357/oh-my-pi",
   opencode: "https://opencode.ai/docs/",
   cursor: "https://cursor.com/docs/cli/installation",
   grok: "https://docs.x.ai/build/overview",

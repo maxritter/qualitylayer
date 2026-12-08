@@ -34,7 +34,7 @@ async function collectSessionNote(
   claimed: boolean,
 ): Promise<void> {
   if (note.agent === "claude-code") return collectClaudeNote(collector, note, claimed)
-  if (note.agent === "pi" || note.agent === "opencode")
+  if (note.agent === "pi" || note.agent === "oh-my-pi" || note.agent === "opencode")
     return collectNativeNote(collector, note, claimed)
   if (readsRecordCost(note.agent)) return collectRecordNote(collector, note, claimed)
   if (note.agent === "codex") return collectCodexNote(collector, note, claimed)

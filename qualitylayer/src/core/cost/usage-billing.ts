@@ -142,7 +142,7 @@ export async function billingOf(
 ): Promise<UsageBilling> {
   if (agent === "claude-code") return claudeBilling(ctx, hints)
   if (agent === "codex") return codexBilling(ctx)
-  if (agent === "pi" || agent === "opencode") return providerBilling(models)
+  if (agent === "pi" || agent === "oh-my-pi" || agent === "opencode") return providerBilling(models)
   // Copilot and Antigravity are subscription plans (limits, never a per-token bill).
   if (agent === "copilot" || agent === "antigravity") return "plan"
   return "unknown"

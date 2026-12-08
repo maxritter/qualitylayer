@@ -12,8 +12,10 @@ Verify proves the built change over `git diff <base>...HEAD` + staged/unstaged w
 4. **Second opinion (when enabled):** answer each finding `Answer: Taken · <what changed>` or `Answer: Kept · <why>`.
 5. **Fix and recheck:** run `qualitylayer verify fix`, fix bugs test-first in the working tree (never auto-commit), re-run previous failing cases alongside the fix, and run `qualitylayer verify recheck`.
 
-## Failure bar & exits
+## Review presentation & failure bar
+
+Keep Verify summaries visual-first (**big pictures, little words**): show Before/After screenshots, concrete check outputs, and diff highlights up front; write terse, jargon-free bullets that never repeat what visuals or diffs already show, without withholding real caveats or edge cases.
 
 Unmet Done means, build-caused red checks, critical/high security findings, data loss, or any reproduced bug in changed lines must be fixed (never marked Kept). Use `qualitylayer check all --base` only to prove a failure predated the task.
 
-If blocked by an unchanged external/environment outage or a person-only decision, park it after one round via `qualitylayer need` or ask once with `qualitylayer question ask` (**Change what Done means**, **One more fix round**, **Stop the task**, or **Keep it red and review it**), then end your turn cleanly.
+If blocked by an unchanged external/environment outage or a person-only decision, park it after one round via `qualitylayer need` or ask once with `qualitylayer question ask` (**Change what Done means**, **One more fix round**, **Stop the task**, or **Keep it red and review it**), then end your turn cleanly. Closing a review without explicit approval is never approval.

@@ -5,12 +5,11 @@
 // the agents' file, which the Reader lists. The person's move is never here except the agent's own
 // card (the build to start, or a stopped session).
 
-import { BanIcon, LayersIcon, ListIcon, SplitIcon, WorkflowIcon } from "lucide-react"
-import { useMemo, useState } from "react"
+import { BanIcon, ListChecksIcon, SplitIcon } from "lucide-react"
+import { useMemo } from "react"
 import { shellStatus } from "../../../core/interaction-shell/status.ts"
 import { agentName } from "../../../core/live/liveness.ts"
 import { buildsNextLine } from "../../outside.ts"
-import { Segmented } from "../../Segmented.tsx"
 import { AgentTurn } from "../../shell/AgentTurn.tsx"
 import { Bands } from "../../step-page/bands/Bands.tsx"
 import { FoldedGroup } from "../../step-page/bands/FoldedGroup.tsx"
@@ -32,7 +31,6 @@ import { Board } from "./Board.tsx"
 import { DecisionRows, decisionRowOf, LimitRows, limitsOf } from "./Changes.tsx"
 import { IconFold, IconPart, ReadRow } from "./heads.tsx"
 import { headerOf } from "./progress.ts"
-import { StackGraph } from "./StackGraph.tsx"
 
 /** An agent's name in the page's words; one the App does not know is the person's own agent. */
 const nameOf = (agent: string) =>
@@ -41,61 +39,16 @@ const nameOf = (agent: string) =>
 /** Implement's Technical part: how the build shaped the code, one closed fold (Workflow model: Implement). */
 const PROGRAM_DESIGN = [{ title: "Program design", icon: SplitIcon }] as const
 
-function SlicesSection({
+function ChecklistSection({
   slices,
-  columns,
   taskId,
 }: {
   slices: NonNullable<ReturnType<typeof readableBuild>["view"]>["slices"]
-  columns?: NonNullable<ReturnType<typeof readableBuild>["view"]>["columns"]
   taskId?: string
 }) {
-  const hasGraph = slices.length >= 2
-  const [sliceView, setSliceView] = useState<"board" | "graph">("board")
-  const [focusSlice, setFocusSlice] = useState<{ n: number; seq: number } | null>(null)
-  const showGraph = hasGraph && sliceView === "graph"
   return (
-    <IconPart
-      id={`${sectionId("Slices")}-h`}
-      title="Slices"
-      icon={LayersIcon}
-      action={
-        hasGraph ? (
-          <Segmented
-            value={showGraph ? "graph" : "board"}
-            options={[
-              {
-                id: "board" as const,
-                label: "Board",
-                icon: <ListIcon className="size-3.5" aria-hidden="true" />,
-              },
-              {
-                id: "graph" as const,
-                label: "Stack graph",
-                icon: <WorkflowIcon className="size-3.5" aria-hidden="true" />,
-              },
-            ]}
-            onChange={setSliceView}
-            label="Slices view"
-            size="sm"
-          />
-        ) : undefined
-      }
-    >
-      {showGraph ? (
-        <StackGraph
-          slices={slices}
-          columns={columns}
-          taskId={taskId}
-          onSelect={(n) => setFocusSlice((old) => ({ n, seq: (old?.seq ?? 0) + 1 }))}
-          onOpenBoard={(n) => {
-            setFocusSlice((old) => ({ n, seq: (old?.seq ?? 0) + 1 }))
-            setSliceView("board")
-          }}
-        />
-      ) : (
-        <Board key={taskId ?? "static"} slices={slices} taskId={taskId} focusSlice={focusSlice} />
-      )}
+    <IconPart id={`${sectionId("Checklist")}-h`} title="Checklist" icon={ListChecksIcon}>
+      <Board key={taskId ?? "static"} slices={slices} taskId={taskId} />
     </IconPart>
   )
 }
@@ -124,20 +77,7 @@ function LimitsSection({
   recorded: boolean
   limits: ReturnType<typeof limitsOf>
 }) {
-  if (!recorded) return null
-  if (limits.length === 0) {
-    return (
-      <p
-        className="ib-none"
-        id={sectionId("Known limits")}
-        data-testid="known-limits"
-        data-passage-section="known-limits"
-        tabIndex={-1}
-      >
-        Known limits: none left.
-      </p>
-    )
-  }
+  if (!recorded || limits.length === 0) return null
   return (
     <FoldedGroup>
       <IconFold
@@ -244,9 +184,8 @@ export function ImplementStepPage(props: StepPageProps) {
         core={
           <>
             {view !== undefined && view.slices.length > 0 ? (
-              <SlicesSection
+              <ChecklistSection
                 slices={view.slices}
-                columns={view.columns}
                 taskId={mode === "live" ? task.id : undefined}
               />
             ) : null}
@@ -280,12 +219,7 @@ export function ImplementStepPage(props: StepPageProps) {
                 mode={mode}
                 live={liveActs}
               />
-              <ReadRow
-                taskId={task.id}
-                file={document.file}
-                label="Read the record"
-                text="the build record, as Copy gives it"
-              />
+              <ReadRow taskId={task.id} file={document.file} label="Build log" text="Raw record" />
             </>
           )
         }

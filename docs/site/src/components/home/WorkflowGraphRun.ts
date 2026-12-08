@@ -11,13 +11,13 @@ export const NODES: Record<NodeId, Node> = {
   ask: { id: "ask", name: "You ask", who: "you", icon: MessageSquare, about: "Describe the change in plain words, or start from an issue link." },
   plan: { id: "plan", name: "Plan", who: "agent", icon: Network, about: "Your agent reads the code, asks what only you can answer and writes one Plan with diagrams and clickable screens." },
   approve: { id: "approve", name: "You approve", who: "you", icon: Check, about: "The one approval before any code." },
-  implement: { id: "implement", name: "Implement", who: "agent", icon: CodeXml, about: "Slices and task cards, a failing test before each change, independent slices in parallel." },
+  implement: { id: "implement", name: "Implement", who: "agent", icon: CodeXml, about: "A clean build checklist, a failing test before each change, and zero auto-commits." },
   checks: { id: "checks", name: "Checks", who: "check", icon: FlaskConical, about: "Your project's tests, types and linters, with code health and security scans. Every result is recorded." },
   security: { id: "security", name: "Security review", who: "check", icon: ShieldCheck, about: "A separate agent checks inputs, access and secrets." },
   review: { id: "review", name: "Independent review", who: "check", icon: ScanEye, about: "An agent that did not write the code runs the change against every Done means point." },
   design: { id: "design", name: "Design review", who: "check", icon: Palette, about: "A separate agent checks each finished design." },
   second: { id: "second", name: "Second opinion", who: "check", icon: Users, about: "Another coding agent reads the change. Optional." },
-  look: { id: "look", name: "You review", who: "you", icon: Eye, about: "The finished change: ordered slices, screens and each point as it ran. You approve it." },
+  look: { id: "look", name: "You review", who: "you", icon: Eye, about: "The finished change: code diffs, Before/After screens and each point as it ran. You approve it." },
   pr: { id: "pr", name: "Pull request", who: "agent", icon: GitPullRequest, about: "Your agent fixes failing checks and routine review threads." },
   merge: { id: "merge", name: "You merge", who: "you", icon: GitMerge, about: "Merging stays yours." },
 };
@@ -30,12 +30,12 @@ export type Rail = "review" | "pr" | null;
 /** One moment of the example run: the nodes at work, the one sent back, the way back that is in use, and its line. */
 type Beat = { now: NodeId[]; back?: NodeId; rail?: Rail; who: Who; say: string };
 
-/** The demo's billing change: twelve points, eleven slices, two rounds, pull request #412. */
+/** The demo's billing change: twelve points, two check passes, pull request #412. */
 const RUN: Beat[] = [
   { now: ["ask"], who: "you", say: "You ask for usage-based billing." },
   { now: ["plan"], who: "agent", say: "Your agent reads the code, asks four questions and writes the Plan." },
   { now: ["approve"], who: "you", say: "You approve the Plan." },
-  { now: ["implement"], who: "agent", say: "Agents build eleven slices, a failing test before each change." },
+  { now: ["implement"], who: "agent", say: "Your agent works through the checklist, a failing test before each change." },
   { now: ["checks"], who: "check", say: "Tests, types, linters, code health and security scans run." },
   { now: ["security", "review", "design", "second"], who: "check", say: "Agents that did not write the code run the change against twelve points." },
   { now: [], back: "review", rail: "review", who: "check", say: "Independent review sends it back: a retried request was metered twice." },

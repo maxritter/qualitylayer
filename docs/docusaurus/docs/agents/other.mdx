@@ -35,18 +35,16 @@ On **Start the build**, choose **In my own agent**, then ask your agent in the p
 | --- | --- | --- |
 | Setup | Done when you install | Ask in your own words |
 | Model and effort | Set in QualityLayer | Set in your agent |
-| Building | One session builds the slices; it can use its agent's own subagents | One session builds the slices with its own tools |
+| Building | One session builds the Plan; it can use its agent's own subagents | One session builds the Plan with its own tools |
 | Sessions | The App's **Conversation** and session controls | Your agent's own window and controls |
 | Cost panel | Per step, when the agent's records hold token counts | Not shown |
 
 <details>
 <summary>For the agent's author</summary>
 
-The prompt asks the agent to run `qualitylayer next --json`, follow the reply and read the files it names, until the reply says done or stop.
+The prompt asks the agent to run `qualitylayer next --json` or `qualitylayer inbox --json`, follow the reply and read the files it names, until the reply says done or stop.
 
-To keep working after a question, run `qualitylayer wait --until-event` in the background. It returns on an answer, review result or finished check, or after 30 minutes.
-
-Checks run on a clean copy of the commit, without `.venv` or `node_modules`. Use `$QL_REPO_ROOT` to reach your folder, for example `"$QL_REPO_ROOT/.venv/bin/python" -m pytest`.
+QualityLayer never auto-commits, and `qualitylayer verify` inspects `git diff <base>...HEAD`, your working tree, and untracked files directly in your checkout.
 
 </details>
 

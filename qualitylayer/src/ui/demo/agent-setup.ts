@@ -23,6 +23,7 @@ const DEMO_ACCOUNTS: Record<NativeAgent, Pick<AgentAccount, "state" | "plan" | "
   "claude-code": { state: "signed-in", plan: "Claude Max" },
   codex: { state: "signed-in", plan: "ChatGPT Pro" },
   pi: { state: "signed-in", providers: 3 },
+  "oh-my-pi": { state: "signed-in", providers: 3 },
   opencode: { state: "signed-in", providers: 2 },
   cursor: { state: "signed-in", plan: "Cursor Pro" },
   grok: { state: "signed-in", plan: "grok.com" },

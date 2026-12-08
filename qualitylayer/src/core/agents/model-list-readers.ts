@@ -50,7 +50,8 @@ function folderOf(ctx: Ctx, agent: NativeAgent, env: Record<string, string>): st
   const variable = configDirVariable(agent)
   const moved = variable === null ? undefined : env[variable] || ctx.env.get(variable)
   const dirs = roots(ctx)
-  return moved || (dirs === null ? null : dirs[agent === "claude-code" ? "claude" : agent])
+  const key = agent === "claude-code" ? "claude" : agent === "oh-my-pi" ? "omp" : agent
+  return moved || (dirs === null ? null : dirs[key])
 }
 
 type Reader = (ctx: Ctx, agent: NativeAgent, folder: string) => Promise<string | null>

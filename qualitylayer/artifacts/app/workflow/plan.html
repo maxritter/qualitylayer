@@ -376,7 +376,6 @@ details.tfold[open] > summary .chev { transform: rotate(90deg); }
   <div class="appf">
     <div class="task-h">
       <b>Use QualityLayer from your agent, without the App</b>
-      <button type="button" class="q-btn sm"><svg class="ic s14"><use href="#i-pr"/></svg>Pull request</button>
       <span class="split"><button type="button" class="q-btn sm primary"><svg class="ic s14"><use href="#i-check"/></svg>Approve and build here</button><button type="button" class="q-btn sm primary" aria-label="Other ways to build"><svg class="ic s14"><use href="#i-chevd"/></svg></button></span>
     </div>
     <div class="appf-bar"><span class="steps"><span class="on"><svg class="ic"><use href="#s-plan"/></svg>Plan</span><span><svg class="ic"><use href="#s-implement"/></svg>Implement</span><span><svg class="ic"><use href="#s-verify"/></svg>Verify</span></span></div>
@@ -394,9 +393,6 @@ details.tfold[open] > summary .chev { transform: rotate(90deg); }
             </span>
           </div>
           <div class="sp-meta">ready to approve · Codex reviewed it, 2 changes taken</div>
-          <div class="facts2">
-            <span><svg class="ic s14"><use href="#i-layers"/></svg><b>≈7 slices</b>· ≈39 tasks</span>
-          </div>
         </header>
         <section class="pl-rev-panel" id="plan-rev-panel" aria-label="Changes since revision 1" hidden>
           <div class="pl-rev-head">
@@ -410,7 +406,7 @@ details.tfold[open] > summary .chev { transform: rotate(90deg); }
             <li class="add"><span class="sig">+</span><span>Each supported agent's picker works after setup, and doctor reports its state.</span></li>
           </ul>
         </section>
-        <p class="note2">When a Plan names a specific exposure, Risk opens its consequence and links to Done means. Complexity counts distinct integrations named in Approach. A Plan without those details shows its size alone.</p>
+        <p class="note2">V15 Plan header removes slice counts, Risk, Complexity, and Pull request chrome so one primary approval action stays clear. Plain <code>plan.md</code> folders also render sibling <code>.html</code> mockups and <code>.mmd</code> diagrams inline.</p>
 
         <section class="sp-part" id="summary" aria-label="Summary" data-screen-label="Summary">
           <h2><svg class="ic s14"><use href="#x-list"/></svg>Summary</h2>
@@ -827,7 +823,7 @@ Plan this with QualityLayer?
     <div><b>An approval for an older revision</b><span data-l="On this page">Refused, with the revision it was for and the one that is current</span><span data-l="How it is trusted">An approval never carries over to a Plan that changed</span></div>
   </div>
   <pre class="code cmd">qualitylayer gate open plan --via github          <span class="c"># push the Plan, print and open GitHub's prefilled compare page</span>
-qualitylayer wait --for approval                  <span class="c"># an approval there, or its comments as Plan feedback</span></pre>
+qualitylayer next --json                          <span class="c"># read the recorded approval or Plan feedback without polling</span></pre>
 
   <h3 style="margin:24px 0 10px;font-size:14px;font-weight:600">Starting from an issue or a ticket</h3>
   <p class="lead">A task can also start from a link. Paste a GitHub issue, a Jira or a Linear link into the new-task box (several are fine), or let a label start it. The Plan's header names where it came from, and the issue hears back when the pull request opens and when it ships.</p>

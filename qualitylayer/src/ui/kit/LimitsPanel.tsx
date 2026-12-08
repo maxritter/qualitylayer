@@ -60,6 +60,8 @@ function LimitBar({ window, now }: { window: LimitWindow; now: number }) {
   const description =
     left === null ? words : words.replace(`${left} % left`, `${amount} % ${percent}`)
   const low = left !== null && left < LOW_LEFT
+  const used = left === null ? 0 : 100 - left
+  const showAhead = ahead && used >= 70
   return (
     <div className={cn("q-lim-w", low && "low")} data-testid="limit-window">
       <span className="q-lim-l" title={window.label}>
@@ -73,7 +75,7 @@ function LimitBar({ window, now }: { window: LimitWindow; now: number }) {
       </span>
       <span className="q-lim-n">{amount === null ? "—" : `${amount} %`}</span>
       <span className="q-lim-r">{resets ?? "—"}</span>
-      {ahead ? (
+      {showAhead ? (
         <span className="q-lim-ahead">
           <TrendingUpIcon className="size-3" aria-hidden="true" />
           ahead of pace
@@ -258,7 +260,9 @@ export function UnreportedLimits({ limits }: { limits: readonly AgentLimits[] })
   return (
     <div className="q-lim-unreported" data-testid="limits-unreported" title={UNREPORTED_WORDS}>
       <span className="q-lim-silent-row">{marks}</span>
-      <span className="q-lim-silent-words">report no limits</span>
+      <span className="q-lim-silent-words">
+        {joinNames(silent.map((agent) => agent.name))} report no limits
+      </span>
     </div>
   )
 }

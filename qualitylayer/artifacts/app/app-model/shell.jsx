@@ -20,7 +20,7 @@
      + and ⋯ on hover), its open tasks indented under it, one fold row for what shipped, a line for a project with nothing open,
      and the hidden projects folded at the bottom. As src/ui/sidebar/ProjectList.tsx draws it (the built App wins over the boards).
      Foot: update line only when true · you · Settings, Docs, Theme · Feedback (with its word while the pane is wide enough). */
-  const AGENT_WORD = { claude: "Claude Code", codex: "Codex", pi: "Pi", opencode: "OpenCode", cursor: "Cursor", grok: "Grok", antigravity: "Antigravity", copilot: "GitHub Copilot" };
+  const AGENT_WORD = { claude: "Claude Code", codex: "Codex", pi: "Pi", "oh-my-pi": "Oh My Pi", opencode: "OpenCode", cursor: "Cursor", grok: "Grok", antigravity: "Antigravity", copilot: "GitHub Copilot" };
   const SHOW_WORD = { "": "All open", you: "What needs you", running: "Running", shipped: "Shipped" };
   const NOTHING_WORD = { "": "matches", you: "needs you", running: "is running", shipped: "shipped" };
   const PAST_SHOWN = 12;

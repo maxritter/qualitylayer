@@ -109,6 +109,23 @@ const opencodeAuth: Reader = (output) => {
   return Array.isArray(providers) ? counted(providers.filter(connected).length) : UNKNOWN
 }
 
+/** `omp models --json` returns `{ models: [{ provider, id, selector, ... }] }`. */
+const ompModels: Reader = (output) => {
+  if (output.code !== 0) return UNKNOWN
+  try {
+    const models = record(JSON.parse(output.stdout))?.models
+    if (!Array.isArray(models)) return UNKNOWN
+    const providers = new Set(
+      models
+        .map((entry) => record(entry)?.provider)
+        .filter((provider): provider is string => typeof provider === "string" && provider !== ""),
+    )
+    return counted(providers.size)
+  } catch {
+    return UNKNOWN
+  }
+}
+
 /** The readers `agents.json` names in each agent's `account.reads`. */
 export const ACCOUNT_READERS: Record<string, Reader> = {
   "claude-auth": claudeAuth,
@@ -117,5 +134,6 @@ export const ACCOUNT_READERS: Record<string, Reader> = {
   "grok-models": grokModels,
   "antigravity-models": antigravityModels,
   "pi-models": piModels,
+  "omp-models": ompModels,
   "opencode-auth": opencodeAuth,
 }

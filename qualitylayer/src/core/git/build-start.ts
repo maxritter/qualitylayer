@@ -189,7 +189,7 @@ export function stagedBaselineText(found: StagedBaseline): string {
       : ""
   return (
     `**${found.files} file${found.files === 1 ? " is" : "s are"} staged and not committed**, from before the build${named}. ` +
-    "`qualitylayer commit slice N` keeps staged edits out of each slice's commit, and where a slice changes a staged file it cannot tell the two apart. " +
+    "Keep staged edits separate from this task's working-tree changes so Verify reviews only this task's work. " +
     "When they are the build's own groundwork (what *Before the build* set up, a base copy), commit them first, on their own, before any slice: " +
     '`git commit -m "<what they are>"`. Staged work that is someone else\'s stays theirs: leave it, and note it as a `- Baseline:` line.'
   )

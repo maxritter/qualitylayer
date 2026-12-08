@@ -1,13 +1,16 @@
 import type { Ctx } from "../../ctx.ts"
 import { killProcessTree, nativeCommand } from "../platform.ts"
 import { agentBinary } from "./binary.ts"
+import { detectAgent } from "./detect.ts"
+import { AGENT_NAMES } from "./ids.ts"
 
-/** Pi's fresh helper keeps native argv and stdin across platforms, including Windows npm shims. */
+/** Pi/Oh My Pi fresh helper keeps native argv and stdin across platforms, including Windows npm shims. */
 export async function nativeHelper(ctx: Ctx, args: string[]): Promise<number> {
   if (ctx.env.get("QUALITYLAYER_REVIEW_READ_ONLY") === "1")
     throw new Error("A read-only reviewer cannot start a helper")
-  const binary = await agentBinary(ctx, "pi")
-  if (!binary) throw new Error("Pi is not available for this helper")
+  const agent = detectAgent(ctx.env) === "oh-my-pi" ? "oh-my-pi" : "pi"
+  const binary = await agentBinary(ctx, agent)
+  if (!binary) throw new Error(`${AGENT_NAMES[agent]} is not available for this helper`)
   const child = Bun.spawn(nativeCommand(binary, args), {
     cwd: ctx.env.cwd(),
     env: { ...process.env, PWD: ctx.env.cwd() },

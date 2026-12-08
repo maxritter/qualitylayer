@@ -18,7 +18,6 @@ export {
   reproductionOf,
 } from "./plan-diagrams.ts"
 export {
-  type PlanIndicator,
   planIndicators,
   planMeta,
   sizeFact,

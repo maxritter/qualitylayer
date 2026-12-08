@@ -8,7 +8,7 @@ import { isGeneratedPath } from "../../../core/review/generated.ts"
 import type { WalkFile, WalkSlice, Walkthrough } from "../../../core/review/walkthrough.ts"
 import type { Query } from "../../hooks.ts"
 import { openReviewWorkspace, useCodeSummary } from "../../review-workspace/open.ts"
-import { compactDmLabel, stripInlineCode } from "../../step-page/graph-edges.tsx"
+import { stripInlineCode } from "../../step-page/graph-edges.tsx"
 import { rowsOf } from "../../timeline/Walkthrough.tsx"
 
 const SHOW_SLICES = 6
@@ -24,13 +24,6 @@ function readViewedMarks(taskId: string): Record<string, string> {
   } catch {
     return {}
   }
-}
-
-function nonLinearDeps(slice: WalkSlice, index: number): number[] {
-  const deps = slice.dependsOn ?? []
-  if (deps.length === 0) return []
-  if (deps.length === 1 && index > 0 && deps[0] === slice.n - 1 && !slice.dependsReason) return []
-  return deps
 }
 
 function generatedCountOf(walk: Walkthrough | null): number {
@@ -65,18 +58,14 @@ function SliceMeta({ slice, readable }: { slice: WalkSlice; readable: readonly W
 function ChangeStackRow({
   taskId,
   slice,
-  index,
   isFileViewed,
 }: {
   taskId: string
   slice: WalkSlice
-  index: number
   isFileViewed: (file: WalkFile) => boolean
 }) {
   const readable = slice.files.filter((f) => !isGeneratedPath(f.path))
   const done = readable.length > 0 && readable.every(isFileViewed)
-  const deps = nonLinearDeps(slice, index)
-  const dm = slice.points?.length ? compactDmLabel(slice.points) : null
   return (
     <li>
       <button
@@ -94,20 +83,12 @@ function ChangeStackRow({
           {done ? <CheckIcon className="size-3" strokeWidth={2.5} /> : slice.n}
         </span>
         <span className="sr-only">
-          Slice {slice.n}
+          Group {slice.n}
           {done ? ", viewed" : ""}:{" "}
         </span>
         <span className="rvw-stack-body">
           <span className="rvw-stack-title">
             <b>{slice.title}</b>
-            {deps.length > 0 ? (
-              <span className="rvw-chip">Depends on {deps.map((n) => `S${n}`).join(", ")}</span>
-            ) : null}
-            {dm ? (
-              <span className="rvw-chip pass" title={dm.title}>
-                {dm.label}
-              </span>
-            ) : null}
           </span>
           {slice.summary !== "" ? (
             <span className="rvw-stack-sum">{stripInlineCode(slice.summary)}</span>
@@ -206,13 +187,12 @@ export function CodeRow({ taskId, view }: { taskId: string; view: Query<Walkthro
         <CodeSummaryBar taskId={taskId} summary={summary} generated={generated} />
       ) : null}
       {shownSlices.length > 0 ? (
-        <ol className="rvw-stack" aria-label="Change stack" data-testid="review-change-stack">
-          {shownSlices.map((slice, index) => (
+        <ol className="rvw-stack" aria-label="Changed files" data-testid="review-change-stack">
+          {shownSlices.map((slice) => (
             <ChangeStackRow
               key={slice.n}
               taskId={taskId}
               slice={slice}
-              index={index}
               isFileViewed={isFileViewed}
             />
           ))}
@@ -228,7 +208,7 @@ export function CodeRow({ taskId, view }: { taskId: string; view: Query<Walkthro
             className={`size-3.5${expanded ? " rotate-180" : ""}`}
             aria-hidden="true"
           />
-          {expanded ? "Show fewer slices" : `Show all ${slices.length} slices`}
+          {expanded ? "Show fewer" : `Show all ${slices.length} change groups`}
         </button>
       ) : null}
       <CodeNotice taskId={taskId} view={view} />

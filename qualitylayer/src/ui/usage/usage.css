@@ -438,7 +438,7 @@
 }
 .q-ug-big small {
   color: var(--ql-text-muted);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
   letter-spacing: 0;
 }
@@ -489,7 +489,7 @@
   color: var(--ql-text-dim);
 }
 .q-ug-tile .q-ug-big {
-  font-size: 24px;
+  font-size: 19px;
 }
 .q-ug-value {
   color: var(--ql-text-dim);

@@ -27,18 +27,25 @@ import { FINANCE_CONFIRMATION } from "./story.ts"
 import { BUILD_DECISIONS, DEMO_SLICE_COLUMNS, DONE_MEANS, SLICES } from "./story-data.ts"
 import { demoLanes } from "./verify.ts"
 
+const BUILT_BILLING_STYLE =
+  "<style>:root{--bm-bg:#ffffff;--bm-panel:#fafafa;--bm-ink:#171717;--bm-muted:#525252;--bm-line:#e4e4e7;--bm-blue:#2076c5;--bm-blue-soft:#eaf2fc;--bm-chip:#edf2f7;--bm-green:#0f7b4f;--bm-amber:#b45309;--bm-on-blue:#ffffff;--bm-dim:#71717a}@media(prefers-color-scheme:dark){:root{--bm-bg:#0a0a0a;--bm-panel:#141414;--bm-ink:#ededed;--bm-muted:#a1a1a1;--bm-line:#2e2e2e;--bm-blue:#5da3e5;--bm-blue-soft:#16222e;--bm-chip:#1f2b38;--bm-green:#3ecf8e;--bm-amber:#f7b23b;--bm-on-blue:#0a0a0a;--bm-dim:#6b7079}}</style>"
+
 /**
- * The billing-mode page as the build drew it, in the dark theme the review captured it in: the approved
+ * The billing-mode page as the build drew it, adapting cleanly to light and dark themes: the approved
  * design's account page with a reason typed, at 840 wide. Drawn when read, as flagship.ts may still be loading.
  */
 function builtBillingMode(): string {
-  const ink = "#ededed"
-  const muted = "#a1a1a1"
-  const line = "#2e2e2e"
-  const panel = "#141414"
-  const blue = "#5da3e5"
-  const green = "#3ecf8e"
-  const amber = "#f7b23b"
+  const bg = "var(--bm-bg)"
+  const ink = "var(--bm-ink)"
+  const muted = "var(--bm-muted)"
+  const line = "var(--bm-line)"
+  const panel = "var(--bm-panel)"
+  const blue = "var(--bm-blue)"
+  const blueSoft = "var(--bm-blue-soft)"
+  const chip = "var(--bm-chip)"
+  const green = "var(--bm-green)"
+  const amber = "var(--bm-amber)"
+  const onBlue = "var(--bm-on-blue)"
   const box = (x: number, y: number, w: number, h: number, extra = "") =>
     `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${panel}" stroke="${line}"${extra}/>`
   const text = (
@@ -83,22 +90,22 @@ function builtBillingMode(): string {
   ]
     .map(([who, what, when], i) => {
       const y = 444 + i * 28
-      return `<circle cx="572" cy="${y}" r="10" fill="#1f2b38"/>${text(572, y + 3, who ?? "", { size: 8, fill: ink, more: `${bold} text-anchor="middle"` })}${text(590, y - 1, what ?? "", { size: 10.5, fill: ink, more: bold })}${text(590, y + 12, when ?? "", { size: 9.5 })}`
+      return `<circle cx="572" cy="${y}" r="10" fill="${chip}"/>${text(572, y + 3, who ?? "", { size: 8, fill: ink, more: `${bold} text-anchor="middle"` })}${text(590, y - 1, what ?? "", { size: 10.5, fill: ink, more: bold })}${text(590, y + 12, when ?? "", { size: 9.5 })}`
     })
     .join("")
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="840" height="552" viewBox="0 0 840 552"><rect width="840" height="552" fill="#0a0a0a"/><g font-family="system-ui,sans-serif">
-<rect width="840" height="36" fill="${panel}"/><line x1="0" x2="840" y1="36" y2="36" stroke="${line}"/><rect x="24" y="11" width="14" height="14" rx="4" fill="${blue}"/>${text(46, 22, "Acme admin", { size: 11.5, fill: ink, more: bold })}${text(132, 22, "Accounts")}<rect x="190" y="9" width="50" height="19" rx="5" fill="#0a0a0a" stroke="${line}"/>${text(200, 22, "Billing", { size: 11, fill: ink })}${text(252, 22, "Invoices")}${text(306, 22, "Refunds")}${text(364, 22, "Audit log")}${text(790, 22, "Priya Shah · Finance", { size: 10.5, fill: muted, more: end })}<circle cx="806" cy="18" r="10" fill="#1f2b38"/>${text(806, 21, "PS", { size: 8, fill: ink, more: `${bold} text-anchor="middle"` })}
-<rect x="24" y="52" width="36" height="36" rx="8" fill="#14202c" stroke="${line}"/>${text(42, 74, "NT", { size: 12, fill: blue, more: `${bold} text-anchor="middle"` })}${text(70, 68, "Northwind Traders", { size: 16, fill: ink, more: bold })}${text(70, 84, "Account 42 · Growth tier · on seats since 2 August", { size: 10.5 })}
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="840" height="552" viewBox="0 0 840 552">${BUILT_BILLING_STYLE}<rect width="840" height="552" fill="${bg}"/><g font-family="system-ui,sans-serif">
+<rect width="840" height="36" fill="${panel}"/><line x1="0" x2="840" y1="36" y2="36" stroke="${line}"/><rect x="24" y="11" width="14" height="14" rx="4" fill="${blue}"/>${text(46, 22, "Acme admin", { size: 11.5, fill: ink, more: bold })}${text(132, 22, "Accounts")}<rect x="190" y="9" width="50" height="19" rx="5" fill="${bg}" stroke="${line}"/>${text(200, 22, "Billing", { size: 11, fill: ink })}${text(252, 22, "Invoices")}${text(306, 22, "Refunds")}${text(364, 22, "Audit log")}${text(790, 22, "Priya Shah · Finance", { size: 10.5, fill: muted, more: end })}<circle cx="806" cy="18" r="10" fill="${chip}"/>${text(806, 21, "PS", { size: 8, fill: ink, more: `${bold} text-anchor="middle"` })}
+<rect x="24" y="52" width="36" height="36" rx="8" fill="${blueSoft}" stroke="${line}"/>${text(42, 74, "NT", { size: 12, fill: blue, more: `${bold} text-anchor="middle"` })}${text(70, 68, "Northwind Traders", { size: 16, fill: ink, more: bold })}${text(70, 84, "Account 42 · Growth tier · on seats since 2 August", { size: 10.5 })}
 ${kpis}
 ${box(24, 178, 508, 178)}${text(40, 198, "Requests per day", { size: 12, fill: ink, more: bold })}${text(516, 198, "4,462 a day on average", { size: 10, fill: amber, more: end })}${grid}${bars}<line x1="60" x2="512" y1="${avg}" y2="${avg}" stroke="${amber}" stroke-width="1.5" stroke-dasharray="5 4"/><line x1="60" x2="512" y1="${baseline}" y2="${baseline}" stroke="${line}"/>
 ${box(24, 368, 508, 140)}${text(40, 388, "November, both ways", { size: 12, fill: ink, more: bold })}${text(516, 388, "priced at October's volume", { size: 10, fill: muted, more: end })}
-<rect x="40" y="400" width="230" height="94" rx="7" fill="#0a0a0a" stroke="${line}"/>${text(54, 418, "Seats", { size: 11, fill: ink, more: bold })}${text(54, 442, "$826.00", { size: 17, fill: ink, more: bold })}<rect x="54" y="452" width="202" height="5" rx="2.5" fill="${line}"/><rect x="54" y="452" width="141" height="5" rx="2.5" fill="${muted}"/>${text(54, 478, "14 seats × $59")}${text(256, 478, "$826.00", { size: 11, fill: muted, more: end })}
-<rect x="286" y="400" width="230" height="94" rx="7" fill="#0a0a0a" stroke="${blue}" stroke-width="1.5"/>${text(300, 418, "Usage", { size: 11, fill: ink, more: bold })}${text(502, 418, "from 1 November", { size: 9.5, fill: blue, more: end })}${text(300, 442, "$1,184.40", { size: 17, fill: ink, more: bold })}<rect x="300" y="452" width="202" height="5" rx="2.5" fill="${blue}"/>${text(300, 472, "Growth, 138,320 × $0.0080", { size: 10 })}${text(502, 472, "$1,106.56", { size: 10, fill: muted, more: end })}${text(300, 486, "Starter and platform fee", { size: 10 })}${text(502, 486, "$77.84", { size: 10, fill: muted, more: end })}
-${box(544, 178, 272, 214)}${text(560, 198, "Billing mode", { size: 12, fill: ink, more: bold })}${text(800, 198, "Finance only", { size: 10, fill: muted, more: end })}<rect x="560" y="210" width="240" height="28" rx="6" fill="#0a0a0a" stroke="${line}"/><rect x="680" y="210" width="120" height="28" rx="6" fill="#16222e"/>${text(620, 228, "Seats", { size: 11, fill: ink, more: ' text-anchor="middle"' })}${text(740, 228, "Usage", { size: 11, fill: blue, more: ' text-anchor="middle"' })}
+<rect x="40" y="400" width="230" height="94" rx="7" fill="${bg}" stroke="${line}"/>${text(54, 418, "Seats", { size: 11, fill: ink, more: bold })}${text(54, 442, "$826.00", { size: 17, fill: ink, more: bold })}<rect x="54" y="452" width="202" height="5" rx="2.5" fill="${line}"/><rect x="54" y="452" width="141" height="5" rx="2.5" fill="${muted}"/>${text(54, 478, "14 seats × $59")}${text(256, 478, "$826.00", { size: 11, fill: muted, more: end })}
+<rect x="286" y="400" width="230" height="94" rx="7" fill="${bg}" stroke="${blue}" stroke-width="1.5"/>${text(300, 418, "Usage", { size: 11, fill: ink, more: bold })}${text(502, 418, "from 1 November", { size: 9.5, fill: blue, more: end })}${text(300, 442, "$1,184.40", { size: 17, fill: ink, more: bold })}<rect x="300" y="452" width="202" height="5" rx="2.5" fill="${blue}"/>${text(300, 472, "Growth, 138,320 × $0.0080", { size: 10 })}${text(502, 472, "$1,106.56", { size: 10, fill: muted, more: end })}${text(300, 486, "Starter and platform fee", { size: 10 })}${text(502, 486, "$77.84", { size: 10, fill: muted, more: end })}
+${box(544, 178, 272, 214)}${text(560, 198, "Billing mode", { size: 12, fill: ink, more: bold })}${text(800, 198, "Finance only", { size: 10, fill: muted, more: end })}<rect x="560" y="210" width="240" height="28" rx="6" fill="${bg}" stroke="${line}"/><rect x="680" y="210" width="120" height="28" rx="6" fill="${blueSoft}"/>${text(620, 228, "Seats", { size: 11, fill: ink, more: ' text-anchor="middle"' })}${text(740, 228, "Usage", { size: 11, fill: blue, more: ' text-anchor="middle"' })}
 <line x1="566" x2="566" y1="252" y2="292" stroke="${line}" stroke-width="2"/><circle cx="566" cy="254" r="4" fill="${line}"/><circle cx="566" cy="284" r="4" fill="${blue}"/>${text(578, 258, "Until 31 October", { size: 11, fill: ink, more: bold })}${text(686, 258, "seats, as today", { size: 10 })}${text(578, 288, "From 1 November", { size: 11, fill: ink, more: bold })}${text(686, 288, "usage, priced by tier", { size: 10 })}
-<rect x="560" y="306" width="240" height="28" rx="6" fill="#0a0a0a" stroke="${line}"/>${text(570, 324, "The customer moves to the API plan", { size: 10.5, fill: ink })}<rect x="560" y="344" width="104" height="28" rx="6" fill="${blue}"/>${text(612, 362, "Switch to usage", { size: 10.5, fill: "#0a0a0a", more: `${bold} text-anchor="middle"` })}${text(672, 355, "Every switch is audited:", { size: 9.5 })}${text(672, 367, "who, when and why.", { size: 9.5 })}
+<rect x="560" y="306" width="240" height="28" rx="6" fill="${bg}" stroke="${line}"/>${text(570, 324, "The customer moves to the API plan", { size: 10.5, fill: ink })}<rect x="560" y="344" width="104" height="28" rx="6" fill="${blue}"/>${text(612, 362, "Switch to usage", { size: 10.5, fill: onBlue, more: `${bold} text-anchor="middle"` })}${text(672, 355, "Every switch is audited:", { size: 9.5 })}${text(672, 367, "who, when and why.", { size: 9.5 })}
 ${box(544, 404, 272, 116)}${text(560, 422, "Audit log", { size: 12, fill: ink, more: bold })}${log}
-${text(24, 540, "Illustrative built screen · demo data", { size: 10, fill: "#6b7079" })}</g></svg>`
+${text(24, 540, "Illustrative built screen · demo data", { size: 10, fill: "var(--bm-dim)" })}</g></svg>`
 }
 
 /** The agent's *Why the change* and *What a reviewer must know*, as the demo's 03-verify.md has them. */

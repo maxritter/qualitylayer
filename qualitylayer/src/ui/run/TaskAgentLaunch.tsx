@@ -294,7 +294,12 @@ export function TaskAgentLaunch({
           reason={runs?.support?.reason}
           inApp={supported && own !== null}
           ready={ready}
-          headerPrimary={taskApprovalReady(task) !== null}
+          headerPrimary={
+            taskApprovalReady(task) !== null ||
+            task.gate?.decision === "pending" ||
+            task.action === "final" ||
+            task.action === "review"
+          }
           outside={outside}
           command={command}
           terminal={terminal}

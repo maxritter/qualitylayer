@@ -55,6 +55,9 @@ export function detectAgents(env: Env, home: string): AgentTarget[] {
   }
   const pi = configured(env, "PI_CODING_AGENT_DIR", join(home, ".pi", "agent"))
   if (existsSync(pi)) targets.push({ agent: "pi", label: "Pi", skills: join(pi, "skills") })
+  const omp = configured(env, "PI_CODING_AGENT_DIR", join(home, ".omp", "agent"))
+  if (omp !== pi && existsSync(omp))
+    targets.push({ agent: "oh-my-pi", label: "Oh My Pi", skills: join(omp, "skills") })
   const xdg = configured(env, "XDG_CONFIG_HOME", join(home, ".config"))
   const opencode = configured(env, "OPENCODE_CONFIG_DIR", join(xdg, "opencode"))
   if (existsSync(opencode))
@@ -149,12 +152,13 @@ export function renderSkills(binary: string, agent: AgentTarget["agent"]): Skill
         path: "agents/openai.yaml",
         text: "policy:\n  allow_implicit_invocation: true\n",
       })
-  if (agent === "pi") {
+  if (agent === "pi" || agent === "oh-my-pi") {
+    const label = agent === "oh-my-pi" ? "Oh My Pi" : "Pi"
     const skill = files.find((file) => file.name === SKILL_NAME && file.path === "SKILL.md")
     if (skill)
       skill.text = skill.text.replace(
         "\n## Activation",
-        "\nIn Pi, a natural-language QualityLayer request selects this skill. If Pi expands `/skill:ql-workflow`, the text after the closing `</skill>` is the person's request. Run fresh helpers with `ql_helper`, passing the returned `brief_file` path, model and effort.\n\n## Activation",
+        `\nIn ${label}, a natural-language QualityLayer request selects this skill. If ${label} expands \`/skill:ql-workflow\`, the text after the closing \`</skill>\` is the person's request. Run fresh helpers with \`ql_helper\`, passing the returned \`brief_file\` path, model and effort.\n\n## Activation`,
       )
   }
   return files

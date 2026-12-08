@@ -7,8 +7,16 @@ import { type LaunchDiagnostic, launchDiagnosticRows } from "../run/launch-diagn
 /** The `Diagnostics` field that holds an agent's version: its id, but camel case for Claude Code. */
 export const versionKey = (
   agent: NativeAgent,
-): "claudeCode" | "codex" | "pi" | "opencode" | "cursor" | "grok" | "antigravity" | "copilot" =>
-  agent === "claude-code" ? "claudeCode" : agent
+):
+  | "claudeCode"
+  | "codex"
+  | "pi"
+  | "ohMyPi"
+  | "opencode"
+  | "cursor"
+  | "grok"
+  | "antigravity"
+  | "copilot" => (agent === "claude-code" ? "claudeCode" : agent === "oh-my-pi" ? "ohMyPi" : agent)
 
 export const ERROR_KINDS = [
   "network",
@@ -30,6 +38,7 @@ export type Diagnostics = {
   claudeCode?: string
   codex?: string
   pi?: string
+  ohMyPi?: string
   opencode?: string
   cursor?: string
   grok?: string

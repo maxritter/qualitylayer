@@ -50,7 +50,7 @@ function ComparisonCards({ current }: { current?: string }) {
 const QUALITYLAYER_ROW = {
   bestFor: "Approving a visual Plan, then reviewing evidence that the change works",
   plansWith: "A Plan with diagrams and clickable artifacts, written once your agent has read the code",
-  runsIn: "Claude Code, Codex, Cursor, Grok, Antigravity, Pi, OpenCode and GitHub Copilot, with the App",
+  runsIn: "Claude Code, Codex, Cursor, Grok, Antigravity, Pi, Oh My Pi, OpenCode and GitHub Copilot, with the App",
 };
 
 /** One row per tool, QualityLayer first, the same three questions for each. */

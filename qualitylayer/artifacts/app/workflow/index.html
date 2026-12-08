@@ -266,17 +266,17 @@ details.tfold[open] > summary .chev { transform: rotate(90deg); }
     <li>
       <span class="st"><svg class="ic s14"><use href="#s-plan"/></svg><a href="plan.html">Plan</a></span>
       <span class="who you"><svg class="ic s12"><use href="#i-user1"/></svg>The agent prepares it, you answer and approve</span>
-      <p>The agent reads the code, asks what only you can answer and writes one Plan. You approve it once, before any code. Its Pull request action opens GitHub's compare page.</p>
+      <p>The agent reads the code, asks what only you can answer and writes a visual Plan folder (<code>plan.md</code>, raw <code>.html</code> mockups and <code>.mmd</code> diagrams). Single primary approval CTA before code changes.</p>
     </li>
     <li>
       <span class="st"><svg class="ic s14"><use href="#s-implement"/></svg><a href="implement.html">Implement</a></span>
       <span class="who"><svg class="ic s12"><use href="#i-bot1"/></svg>Agents</span>
-      <p>The agents cut the Plan into slices and task cards and build them test first, without a stop. The board shows progress at a glance.</p>
+      <p>The agent builds the approved Plan test first on a clean icon-first <b>Checklist</b> — no slices, no wait loops, and no auto-commits.</p>
     </li>
     <li>
       <span class="st"><svg class="ic s14"><use href="#s-verify"/></svg><a href="verify.html">Verify</a></span>
       <span class="who you"><svg class="ic s12"><use href="#i-user1"/></svg>Agents check it, then you review and ship</span>
-      <p><a href="verify-checking.html">Agents that did not write the code check</a> every Done means point and the diff, and the build session fixes what fails. Then the same page is <a href="verify.html">your review</a> and the pull request.</p>
+      <p>Deterministic 0-token <code>ql verify</code> runs checks and scans across committed, working-tree and untracked changes; then <a href="verify-checking.html">an independent reviewer checks</a> every point. The same page becomes <a href="verify.html">your review</a> with <b>Before / Split / Side-by-Side / After</b> visual compare and click-to-pin annotations.</p>
     </li>
   </ol>
   <ul class="steps7" style="margin-top:16px">
@@ -297,16 +297,14 @@ details.tfold[open] > summary .chev { transform: rotate(90deg); }
 
 <section class="part" id="files" data-screen-label="A task's files">
   <h2>A task's files</h2>
-  <p class="lead">Each step has one file for people and one for agents. Each fact is written once, in one section of one file; QualityLayer copies nothing between them. <a href="agent-files.html">Files</a> shows where each kind of fact lives.</p>
+  <p class="lead">Flexible visual folders with zero schema refusals and no duplicate <code>agents/*</code> mirror files. Edit any file directly; QualityLayer reads what is on disk.</p>
   <pre class="tree code">docs/plans/&lt;date&gt;-&lt;slug&gt;/
-  01-plan.md              <span class="dim">what you approve; its frontmatter holds the task's identity</span>
-  02-implement.md         <span class="dim">the build at a glance</span>
-  03-verify.md            <span class="dim">the review, and the pull request description</span>
-  agents/01-plan.md       <span class="dim">what the build needs: constraints, findings, checks</span>
-  agents/02-implement.md  <span class="dim">the task cards and the build's notes</span>
-  agents/03-verify.md     <span class="dim">verdicts, findings, fix rounds, ship steps</span>
-  research/r1.md …        <span class="dim">the helpers' reports, read on demand</span>
-  artifacts/ assets/ evidence/ records/ reviews/</pre>
+  plan.md                 <span class="dim">what you approve: goal, Done means, scope, decisions</span>
+  *.html                  <span class="dim">raw interactive mockups rendered inline in Plan &amp; Verify</span>
+  *.mmd                   <span class="dim">Mermaid diagrams rendered inline</span>
+  verify.md               <span class="dim">the review and pull request description</span>
+  gate.json               <span class="dim">single-file atomic idempotent gate (answers &amp; approvals)</span>
+  artifacts/ evidence/ records/ reviews/</pre>
 </section>
 
 <section class="part" id="bug" data-screen-label="A bug">
@@ -337,13 +335,13 @@ details.tfold[open] > summary .chev { transform: rotate(90deg); }
   </ul>
 </section>
 
-<section class="part" id="v14-consolidation" data-screen-label="Consolidated v14 workflow contract">
-  <h2>One current workflow</h2>
-  <p class="lead">This is the current Plan, Implement and Verify model. The retained app-13-1, ui-13-1 and Plan-on-GitHub draft material has one destination here: concise documents, acceptance as it actually ran, and revision-bound approvals. Earlier seven-step examples remain history, never a second current workflow.</p>
+<section class="part" id="v14-consolidation" data-screen-label="V15 radical minimalist workflow">
+  <h2>V15 workflow contract</h2>
+  <p class="lead">Ultra-clean, icon-forward Plan, Implement and Verify. No slices, no Risk/Complexity pills, no auto-commits, no wait loops, and no <code>ql-peer</code>.</p>
   <ul class="princ">
-    <li><svg class="ic"><use href="#i-file"/></svg><span><b>GitHub is the retained external review destination.</b> The <a href="plan.html#get-approval">Plan's Pull request contract</a> keeps its people-facing Markdown order, Mermaid and screens, exact revision and comments returning to the planner. It does not restore GitLab, Confluence, Notion or a manual external-approval claim.</span></li>
-    <li><svg class="ic"><use href="#i-file"/></svg><span><b>Plans stay concise.</b> The <a href="plan.html#small-task">small-task example</a> keeps the behavior, approach and proof without a word quota or extra task mode. Machine Setup and cross-agent continuation stay in the App Model's after-v14 contract.</span></li>
-    <li><svg class="ic"><use href="#i-file"/></svg><span><b>Implementation and evidence remain separate.</b> The step pages and their people/agent files keep their schema and writer contracts. Model captures, draft adoption and source hashes never substitute for the actual acceptance run, the independent verdict or either human approval.</span></li>
+    <li><svg class="ic"><use href="#i-file"/></svg><span><b>Flexible visual Plans.</b> Plain <code>plan.md</code> folders with sibling <code>.html</code> mockups and <code>.mmd</code> diagrams render inline with zero schema refusals.</span></li>
+    <li><svg class="ic"><use href="#i-file"/></svg><span><b>Zero auto-commits.</b> You control Git commits and merges; 0-token <code>ql verify</code> and Review always read <code>git diff &lt;base&gt;...HEAD</code>, working tree edits and untracked files.</span></li>
+    <li><svg class="ic"><use href="#i-file"/></svg><span><b>Single-file atomic gate.</b> Approvals and answers settle once in <code>gate.json</code> from either the App or your agent's chat, with readable <b>Plan — Implement — Verify</b> labels and a single primary CTA.</span></li>
   </ul>
 </section>
 

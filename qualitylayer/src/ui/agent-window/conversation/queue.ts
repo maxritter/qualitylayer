@@ -12,7 +12,7 @@ export type Held = MessageDraft & { key: number }
 
 /** Plain Enter steers these native clients without the App sending an interrupt. */
 export const nativeSteering = (agent: RunWindow["agent"]): boolean =>
-  ["claude-code", "codex", "copilot", "pi", "opencode", "cursor"].includes(agent)
+  ["claude-code", "codex", "copilot", "pi", "oh-my-pi", "opencode", "cursor"].includes(agent)
 
 export function sameQueue(
   queue: RetainedQueue,

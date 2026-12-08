@@ -298,17 +298,17 @@
     right: 6px;
   }
   .gal .visual[data-enlarge="true"] .visual-enlarge button:hover,
-  .gal-fig .preview-actions-row .q-btn:hover:not(:disabled) {
+  .gal-fig .preview-actions-row .q-btn[data-preview-expand="true"]:hover:not(:disabled) {
     background: var(--ql-surface-2);
   }
   /* Open in card keeps its name for screen readers and draws the diagrams' expand mark. */
-  .gal-fig .preview-actions-row .q-btn {
+  .gal-fig .preview-actions-row .q-btn[data-preview-expand="true"] {
     font-size: 0;
   }
-  .gal-fig .preview-actions-row .q-btn > svg {
+  .gal-fig .preview-actions-row .q-btn[data-preview-expand="true"] > svg {
     display: none;
   }
-  .gal-fig .preview-actions-row .q-btn::before {
+  .gal-fig .preview-actions-row .q-btn[data-preview-expand="true"]::before {
     content: "";
     width: 14px;
     height: 14px;

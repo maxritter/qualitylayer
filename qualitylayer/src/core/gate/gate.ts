@@ -27,7 +27,6 @@ export { record, saveDecision } from "./gate-record.ts"
 export { settle } from "./gate-settle.ts"
 export { approvalWouldAskChanges, reviewSettled, reviewStanding } from "./gate-standing.ts"
 export {
-  CHAT_APPROVAL,
   type ChatQuestion,
   FINAL,
   type GateFile,
@@ -40,5 +39,5 @@ export {
   type ReviewStanding,
   readGate,
 } from "./gate-types.ts"
-export { SLICE_MS, STATUS_MS, TOTAL_CAP_MS, wait } from "./gate-wait.ts"
+export { wait } from "./gate-wait.ts"
 export { lockPath } from "./lock.ts"

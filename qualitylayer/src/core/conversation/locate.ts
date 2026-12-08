@@ -12,6 +12,8 @@ import {
   cursorProjectSlug,
   cursorProjectsDirectory,
   grokSessionsDirectory,
+  ompSessionDirectory,
+  ompSessionRoots,
   opencodeDatabase,
   piSessionDirectory,
 } from "../agents/storage.ts"
@@ -119,14 +121,31 @@ function codexTranscript(ctx: Ctx, run: RunRecord, session: string): string | nu
   return null
 }
 
-function piTranscript(ctx: Ctx, run: RunRecord, session: string): string | null {
+function piStyleTranscript(
+  dirOf: (ctx: Ctx, cwd: string) => string | null,
+  ctx: Ctx,
+  run: RunRecord,
+  session: string,
+): string | null {
   for (const cwd of new Set([run.cwd, run.worktreePath].filter((dir) => !!dir) as string[])) {
-    const dir = piSessionDirectory(ctx, cwd)
+    const dir = dirOf(ctx, cwd)
     if (dir === null) continue
     const found = names(dir).find((name) => name.endsWith(`_${session}.jsonl`))
     if (found !== undefined) return join(dir, found)
   }
   return null
+}
+
+const piTranscript = (ctx: Ctx, run: RunRecord, session: string) =>
+  piStyleTranscript(piSessionDirectory, ctx, run, session)
+
+function ompTranscript(ctx: Ctx, run: RunRecord, session: string): string | null {
+  const direct = piStyleTranscript(ompSessionDirectory, ctx, run, session)
+  if (direct !== null) return direct
+  const dirs = ompSessionRoots(ctx).flatMap((root) => names(root).map((name) => join(root, name)))
+  const match = dirs.find((dir) => names(dir).some((name) => name.endsWith(`_${session}.jsonl`)))
+  const file = match ? names(match).find((name) => name.endsWith(`_${session}.jsonl`)) : undefined
+  return match && file ? join(match, file) : null
 }
 
 export { cursorProjectSlug }
@@ -174,6 +193,7 @@ const FINDERS: Record<
   "claude-code": claudeTranscript,
   codex: codexTranscript,
   pi: piTranscript,
+  "oh-my-pi": ompTranscript,
   cursor: cursorTranscript,
   grok: grokTranscript,
   copilot: copilotTranscript,

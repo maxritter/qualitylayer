@@ -102,7 +102,8 @@ function InstructionsRow({ api }: { api: Api }) {
 }
 
 /** What "In my own agent" covers (Max, 11 November 2026). */
-export const OWN_AGENT_HINT = "Your terminal, IDE or agent app: Claude Code, Codex, T3 Code, Orca…"
+export const OWN_AGENT_HINT =
+  "Your terminal, IDE or agent app: Claude Code, Antigravity, Codex, T3 Code, Orca…"
 
 /** App or your own agent, each led by its icon: the two places a task started in an agent can use. */
 export const PLACES: { id: Answers; name: string; icon: ReactNode; hint?: string }[] = [

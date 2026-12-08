@@ -123,7 +123,7 @@ export const SYNTHETIC_AGENT_OUTPUT = {
     "  Opus 5.5 · high effort · ? for shortcuts",
   ].join("\n"),
   waiting:
-    "Synthetic demonstration\n\nWould you like to run the following command?\nReason: Commit this slice; it writes .git, which the sandbox keeps read-only.\n\n$ qualitylayer commit slice 1\n\n1. Yes, proceed\n2. Yes, and don't ask again for commands that start with qualitylayer commit\n3. No, and tell the agent what to do differently\n\nPress enter to confirm or esc to cancel",
+    "Synthetic demonstration\n\nWould you like to run the following command?\nReason: Run deterministic verification checks against the working tree.\n\n$ qualitylayer verify\n\n1. Yes, proceed\n2. Yes, and don't ask again for commands that start with qualitylayer verify\n3. No, and tell the agent what to do differently\n\nPress enter to confirm or esc to cancel",
   stopped: "Synthetic demonstration\n\nThe current slice's work is kept.\n[session ended · exit 1]",
   other:
     "Synthetic demonstration\n\nAnother agent is ready.\nUse Send the request when you want to begin.",

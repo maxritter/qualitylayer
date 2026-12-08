@@ -298,6 +298,7 @@ const WINDOWS = {
   "claude-code": 1_000_000,
   codex: 400_000,
   pi: 400_000,
+  "oh-my-pi": 400_000,
   opencode: 400_000,
   cursor: 200_000,
   grok: 256_000,
@@ -310,12 +311,16 @@ const SESSIONS = {
   "claude-code": { model: "claude-opus-5-5", used: 180_000 },
   codex: { model: "gpt-6.1-sol", used: 331_000 },
   pi: { model: "openai-codex/gpt-6.1-sol", used: 61_000 },
+  "oh-my-pi": { model: "openai-codex/gpt-6.1-sol", used: 58_000 },
   opencode: { model: "openai/gpt-6.1-sol", used: 94_000 },
   cursor: { model: "auto", used: 64_000 },
   grok: { model: "grok-4.7", used: 90_000 },
   antigravity: { model: "gemini-3.8-flash-high", used: 120_000 },
   copilot: { model: "claude-sonnet-5.5", used: 76_000 },
 } as const
+
+/** Pi and Oh My Pi sessions never raise a question in the demo. */
+const PI_FAMILY: ReadonlySet<string> = new Set(["pi", "oh-my-pi"])
 
 const ESTIMATES: Partial<Record<keyof typeof SESSIONS, number>> = {
   "claude-code": 0.84,
@@ -494,7 +499,7 @@ export function demoConversation(
 ): ConversationSnapshot | undefined {
   if (run.agent === "other") return undefined
   const asks =
-    run.agent !== "pi" &&
+    !PI_FAMILY.has(run.agent) &&
     run.attention === "waiting" &&
     run.status === "running" &&
     !answered.has(run.id)

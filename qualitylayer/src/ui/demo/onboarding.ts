@@ -129,12 +129,13 @@ function setupAgents(found: boolean, moment: SetupMoment | undefined): SetupStat
     agent(name, there ? version : null)
   return [
     installed("claude-code", "2.1.289"),
+    installed("antigravity", "1.4.4"),
     installed("codex", "0.160.0", found && moment !== "done"),
     installed("pi", "1.2.0"),
+    installed("oh-my-pi", "19.4.9"),
     installed("opencode", "2.0.29"),
     installed("cursor", "2026.10.19"),
     installed("grok", "1.0.62"),
-    installed("antigravity", "1.4.4"),
     installed("copilot", "1.0.105"),
   ]
 }

@@ -99,6 +99,12 @@ export function fixRoundsOf(events: readonly Record<string, unknown>[]): {
  */
 export type VerifyMode = "checking" | "fixing" | "asked" | "yours" | "rechecking"
 
+function reopensVerifyReview(event: Record<string, unknown>): boolean {
+  if (event.event === "verify_reopened") return true
+  if (event.event !== "gate_settled") return false
+  return event.target === "final" && event.decision === "changes"
+}
+
 export function verifyModeOf(
   events: readonly Record<string, unknown>[],
   openExit: boolean,
@@ -108,7 +114,7 @@ export function verifyModeOf(
   for (const event of events) {
     if (event.event === "verify_result") mode = event.passed === true ? "yours" : "fixing"
     else if (event.event === "verify_withdrawn") mode = "fixing"
-    else if (event.event === "verify_reopened" && mode === "yours") mode = "rechecking"
+    else if (mode === "yours" && reopensVerifyReview(event)) mode = "rechecking"
     else if (event.event === "plan_amended" && event.by === "user") mode = "checking"
   }
   return mode

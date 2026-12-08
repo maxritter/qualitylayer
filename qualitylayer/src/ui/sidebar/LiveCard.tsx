@@ -119,21 +119,11 @@ function useTogglePadding(
   }, [card, sum])
 }
 
-function TodoSummary({ todo, tone }: { todo: Todo; tone: RowTone }) {
+function TodoSummary({ todo }: { todo: Todo }) {
   const done = todo.filter((i) => i.state === "done").length
   return (
     <>
       <ListTodoIcon className="size-3" aria-hidden="true" />
-      <span className="tm-strip ses-strip" data-droppable="bars" aria-hidden="true">
-        {todo.map((item, i) => (
-          <i
-            // biome-ignore lint/suspicious/noArrayIndexKey: bars are positions in the agent's list
-            key={i}
-            data-s={item.state === "done" ? "past" : item.state}
-            data-tone={item.state === "now" ? tone : undefined}
-          />
-        ))}
-      </span>
       <span className="ses-n">
         {done}/{todo.length}
       </span>
@@ -172,7 +162,7 @@ export function LiveCard({ row, children }: { row: LiveRow; children: React.Reac
           title={open ? `Hide ${label}` : `Show ${label}`}
           onClick={() => setOpen(!open)}
         >
-          {row.todo !== null ? <TodoSummary todo={row.todo} tone={TONE[row.state]} /> : null}
+          {row.todo !== null ? <TodoSummary todo={row.todo} /> : null}
           {helpers > 0 ? (
             <span className="ses-bots">
               <BotIcon className="size-3" aria-hidden="true" />

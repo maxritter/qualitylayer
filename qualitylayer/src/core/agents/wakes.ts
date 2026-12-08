@@ -37,6 +37,7 @@ export const AGENT_WAKES: Readonly<Record<NativeAgent, Wakes>> = {
   // Its tools are read, bash, edit and write, and QualityLayer's extension sends with
   // `triggerTurn: false`: 31 turn ends, every next turn the person's.
   pi: { wakes: "alone" },
+  "oh-my-pi": { wakes: "alone" },
   // Background jobs, schedules and queued deliveries (job, schedule, session_inbox) can start a turn.
   opencode: { wakes: "record", record: "opencode-database" },
   // A `Shell` call may outlast `block_until_ms`, and the transcript has no tool results and no times.

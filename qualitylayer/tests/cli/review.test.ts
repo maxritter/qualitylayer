@@ -116,7 +116,7 @@ test("failed and timed-out reviews report named status without deciding a gate",
     expect(handle.status).toContain("Codex")
     expect(handle.instructions).toContain("not an approval")
     // `review wait` is gone: the one way to wait for the other agent's review.
-    expect(handle.wait).toBe("qualitylayer wait --for review")
+    expect(handle.wait).toBe("qualitylayer next")
   }
 })
 

@@ -24,10 +24,8 @@ export {
 export {
   type AnswerChange,
   type AnsweredQuestion,
-  ASK_SLICE_MS,
   type AskReply,
   evidenceAsAsked,
-  HEARTBEAT_MS,
   type Heartbeat,
   type Meanwhile,
   type MoreRequest,

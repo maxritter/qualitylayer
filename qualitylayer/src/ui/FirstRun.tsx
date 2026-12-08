@@ -113,7 +113,7 @@ function StayInAgent({ place, onPlace }: { place: SavedPlace; onPlace: (patch: u
         Or stay in your agent
       </h2>
       <p className="q-fr-sia-l">
-        Say “Using QualityLayer, plan …” in Claude Code, Codex or another agent.
+        Say “Using QualityLayer, plan …” in Claude Code, Antigravity, Codex or another agent.
       </p>
       <div className="q-fr-sia-rows">
         <SettingRow

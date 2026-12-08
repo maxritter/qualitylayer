@@ -1,7 +1,7 @@
-// A comment the person leaves on a passage of a planning document reaches the agent within the
-// minute: every reply of a task's planning step (`next`, `plan draft`, `gate open`) carries
+// A comment the person leaves on a passage of a planning document reaches the agent on the next
+// command: every reply of a task's planning step (`next`, `plan draft`, `gate open`) carries
 // the comments not handed over yet, open gate or not, and the agent applies and answers each
-// before anything else. `qualitylayer wait` wakes for them as well (core/wait.ts).
+// before anything else.
 
 import type { Ctx } from "../ctx.ts"
 import { leadInstructions } from "../workflow/notice.ts"

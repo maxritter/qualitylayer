@@ -54,12 +54,6 @@ function slicesOf(id: string, all = false): TaskDetail["slices"] {
 
 /** What the scaling rules applied to a demo task's slices, as the CLI says it at the Implement start. */
 function flowOf(id: string): { flow: NonNullable<TaskDetail["flow"]>; line: string } {
-  const slices = demoSlices(id)
-  const risky = slices.filter((s) => s.risky !== undefined).map((s) => s.n)
-  const after =
-    risky.length === 0
-      ? ""
-      : `, the scenarios of slice ${risky.join(" and ")} first in the independent review`
   return {
     flow: {
       researchHelpers: false,
@@ -68,7 +62,7 @@ function flowOf(id: string): { flow: NonNullable<TaskDetail["flow"]>; line: stri
       changeSecondOpinion: false,
       splitProposal: false,
     },
-    line: `Flow: ${slices.length} slices built in this session${after}.`,
+    line: "Flow: built in this session · working-tree verification before review.",
   }
 }
 
@@ -526,7 +520,7 @@ export function makeTasks(variant: DemoVariant = {}): TaskDetail[] {
           state: "running",
           started: Date.now() - 4 * 60_000,
           typical: 420_000,
-          line: "slice 2 · writing the failing test for the swatch contrast",
+          line: "writing the failing test for the swatch contrast",
           at: Date.now(),
         },
       ],

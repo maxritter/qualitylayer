@@ -1,7 +1,6 @@
-// The tests the independent reviewer adds are part of its verdict. When QualityLayer reads a passing
-// round it commits them, so the commit the reviewer judged is the commit the person reviews and no
-// later commit of them asks for another review. A refused commit stops nothing: the reply names the
-// files and the session commits them with `qualitylayer commit fix`.
+// The tests the independent reviewer adds are part of its verdict. In v15, Verify inspects the
+// working tree and git diff directly without auto-committing, so reviewer additions stay visible
+// in the working tree alongside the change.
 
 import { join, relative } from "node:path"
 import type { Ctx } from "../ctx.ts"

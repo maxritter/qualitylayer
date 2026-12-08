@@ -228,10 +228,11 @@ function codexLaunchHooks(input: ResolvedHooksInput): LaunchHooks {
 }
 
 function piLaunchHooks(input: ResolvedHooksInput): LaunchHooks {
-  const dir = join(input.folder, "pi")
+  const dir = join(input.folder, input.agent)
+  const label = input.agent === "oh-my-pi" ? "Oh My Pi" : "Pi"
   const files = nativeIntegrationFiles(
     input.binary,
-    { agent: "pi", label: "Pi", skills: join(dir, "skills") },
+    { agent: input.agent, label, skills: join(dir, "skills") },
     { launch: true },
   ).filter((file) => file.path.includes(join("extensions", "qualitylayer")))
   const entry = files.find((file) => file.path.endsWith("index.ts"))
@@ -271,6 +272,7 @@ const HOOK_BUILDERS: Partial<Record<NativeAgent, (input: ResolvedHooksInput) => 
   "claude-code": claudeLaunchHooks,
   codex: codexLaunchHooks,
   pi: piLaunchHooks,
+  "oh-my-pi": piLaunchHooks,
   opencode: opencodeLaunchHooks,
 }
 

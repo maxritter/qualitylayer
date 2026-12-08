@@ -45,6 +45,12 @@ export const AGENT_LOGOS: Record<NativeAgent, AgentLogo> = {
     source: "https://github.com/simple-icons/simple-icons/blob/16.35.0/icons/pi.svg",
     licence: "CC0 1.0",
   },
+  "oh-my-pi": {
+    viewBox: "0 0 24 24",
+    paths: [{ d: "M2 3h20v4h-3v14h-4V7h-2v14H9V7H6v14H2V7Z" }],
+    source: "QualityLayer drawing after the Pi mark, with a third stem",
+    licence: "QualityLayer",
+  },
   opencode: {
     viewBox: "128 96 256 320",
     paths: [

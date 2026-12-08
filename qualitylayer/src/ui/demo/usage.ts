@@ -115,6 +115,7 @@ const SOURCE_AGENTS = new Set<NativeAgent>([
   "antigravity",
   "codex",
   "pi",
+  "oh-my-pi",
   "opencode",
   "copilot",
   "grok",

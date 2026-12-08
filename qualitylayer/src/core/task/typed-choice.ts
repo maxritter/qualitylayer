@@ -168,5 +168,5 @@ export function typedChoiceRefusal(
       : `"${said}" is none of this question's choices (${named(choices.map((_, i) => i))}); nothing changed. Ask the person to pick one by its words or number`
   return gate === undefined
     ? `${ask}.`
-    : `${ask}, once; then your move is \`qualitylayer wait --for approval\`, again while it says pending: it returns when they approve or comment, here or in the App.`
+    : `${ask}, once; then wait for the person to approve or comment here or in the App and run \`qualitylayer next\`.`
 }

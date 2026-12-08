@@ -25,15 +25,13 @@ export function headerOf(
     0,
   )
   const under = underWayWords(underWay)
-  const settled = view.slices.filter((slice) => slice.status === "done").length
-  const slices = `${settled} of ${view.slices.length} slices`
   return {
     facts: [
       {
         value: `${done} of ${tasks}`,
         label: "tasks",
         bar: { done, total: tasks },
-        sub: under !== null ? [under, slices] : slices,
+        ...(under !== null ? { sub: under } : {}),
       },
     ],
     now: view.now === undefined ? undefined : { id: view.now.id, label: clip(view.now.title, 32) },

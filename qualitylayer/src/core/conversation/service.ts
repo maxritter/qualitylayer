@@ -104,6 +104,10 @@ const defaultDeps: ConversationDeps = {
       state: piState,
       map: (lines, state) => mapPi(lines, state as ReturnType<typeof piState>),
     },
+    "oh-my-pi": {
+      state: piState,
+      map: (lines, state) => mapPi(lines, state as ReturnType<typeof piState>),
+    },
     cursor: {
       state: cursorState,
       map: (lines, state) => mapCursor(lines, state as CursorState),

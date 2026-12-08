@@ -227,7 +227,7 @@ export async function requireOwnedTreeCurrent(
         .map((row) => row.path)
         .join(
           ", ",
-        )}). Inspect each actual commit, then register its full SHA: a slice's with qualitylayer commit slice <n> --commit <fullsha>, a fix's with qualitylayer commit fix --commit <fullsha>. Add any new files to the relevant card first. No commit was adopted.`,
+        )}). Inspect the working tree and history, then run qualitylayer verify judge for a fresh working-tree review. No commit was adopted.`,
     )
   return state
 }

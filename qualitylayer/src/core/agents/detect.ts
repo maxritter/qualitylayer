@@ -34,6 +34,7 @@ export const sessionVariables = (agent: NativeAgent): readonly string[] => [
 const TIE_ORDER: readonly NativeAgent[] = [
   "codex",
   "pi",
+  "oh-my-pi",
   "opencode",
   "cursor",
   "grok",
@@ -120,6 +121,7 @@ const SKILL_FOLDERS: Record<
   "claude-code": { root: "claude", own: "skills", shared: false, project: ".claude/skills" },
   codex: { root: "codex", own: null, shared: true, project: null },
   pi: { root: "pi", own: "skills", shared: true, project: ".pi/skills" },
+  "oh-my-pi": { root: "omp", own: "skills", shared: true, project: ".omp/skills" },
   opencode: { root: "opencode", own: "skills", shared: true, project: ".opencode/skills" },
   cursor: { root: "cursor", own: "skills", shared: true, project: ".cursor/skills" },
   grok: { root: "grok", own: "skills", shared: false, project: ".grok/skills" },

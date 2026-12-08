@@ -10,7 +10,7 @@ This is a words-only correction. Presentation adds no lock read, readiness flag,
 
 Qualification distinguishes unresolved Ask, unanimous Kept without the person's choice, the person's Keep before the planner folds it in, and the ready state after that normal fold. A scripted review input is not evidence of a real model review.
 
-Put `late: true` and `settles: ["plan:finding:<n>"]` on each late question in a batch. When an open question names a review finding, the gate reply and `next` name that finding and question and offer `qualitylayer wait --for answer`.
+Put `late: true` and `settles: ["plan:finding:<n>"]` on each late question in a batch. When an open question names a review finding, the gate reply and `next` name that finding and question so the session ends its turn cleanly until the answer arrives via hook or `qualitylayer inbox`.
 
 An App answer is saved before the planner reads it. The tool hook names the batch and the poll command. Poll returns the answer and its receipt, which the planner uses to record the reply. An approval wait in the background also returns when the planner has work to do, including reviewing findings, folding a late answer or responding to comments.
 
@@ -22,7 +22,7 @@ A second opinion records the Plan it read. The planner folds its findings into t
 
 When the Plan needs prerequisites, the scaffold supplies the `## Prerequisites` heading and table together. The numbered finding title is part of the review shown in the Plan. A separate `Answer:` entry records what the planner did.
 
-The native picker hook points the planner to `qualitylayer question poll` when it is still waiting for saved evidence. Poll collects saved picker results. Repeating the same ask can read a saved single answer. Show the picker only once. If the person's answer appears as a message in the chat, the agent can record those exact words with `qualitylayer question answered --id <question-id> "<answer>"`. `wait --for answer` returns saved answer events, including a request for more context, or the normal timeout or task lifecycle result. Approval decisions have their own wait. The question help lists the choice fields and the fact limits for batches.
+The native picker hook points the planner to `qualitylayer question poll` when it is still waiting for saved evidence. Poll collects saved picker results. Repeating the same ask can read a saved single answer. Show the picker only once. If the person's answer appears as a message in the chat, the agent can record those exact words with `qualitylayer question answered --id <question-id> "<answer>"`. Saved answers and approvals settle atomically in `gate.json` and wake or resume the session via event-driven hooks or `qualitylayer inbox` without polling loops. The question help lists the choice fields and the fact limits for batches.
 
 The native approval picker identifies its tab as **Plan** and asks **Approve the Plan?**. Approve Plan says “Clears this revision for building.” Give feedback says “Say what should change first.” Show the Plan says “Print the Plan’s opening here.” The last two choices keep the gate open. The agent asks for changes or reads the Plan lead in chat, respectively. The host retains the native picker controls and its own escape choices. The gate ID still binds the saved choice.
 

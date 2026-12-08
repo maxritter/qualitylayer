@@ -3,7 +3,7 @@ import type { ChangePart } from "../review/walkthrough.ts"
 import type { Task } from "../task/store.ts"
 import { taskCommitDiff } from "./task-diff.ts"
 import type { VerifyRange } from "./verify-range.ts"
-import { commitParts, type RawFile } from "./workflow-parts-git.ts"
+import { commitParts, type RawFile, resolveBranchRange } from "./workflow-parts-git.ts"
 import type { WorkingOperation } from "./working-records.ts"
 import { digest, workingTaskKey } from "./working-records.ts"
 
@@ -93,6 +93,28 @@ function remember(key: string, parts: OwnedPart[], bytes: number, metadata = fal
   return commits
 }
 
+async function rangeCommittedParts(ctx: Ctx, task: Task, metadata: boolean) {
+  const range = await resolveBranchRange(ctx, task)
+  if (!range) return { parts: [] as OwnedPart[], commits: [] as string[], recorded: false }
+  const key = JSON.stringify([
+    task.repoRoot,
+    workingTaskKey(task),
+    range.base,
+    range.head,
+    metadata,
+    "range",
+  ])
+  const found = cached.get(key)
+  if (found) return { parts: found.parts, commits: range.commits, recorded: true }
+  const read = await commitParts(ctx, task, range.head, {
+    metadata,
+    limit: MAX_PATCH_BYTES,
+    base: range.base,
+  })
+  remember(key, read.parts, read.bytes, metadata)
+  return { parts: read.parts, commits: range.commits, recorded: true }
+}
+
 /** Registered metadata and patches have identical identities; only selected reads generate patches. */
 export async function committedParts(
   ctx: Ctx,
@@ -107,7 +129,7 @@ export async function committedParts(
   historical?: true
 }> {
   const owned = await taskCommitDiff(ctx, task, { history: options.browse ? "browse" : "report" })
-  if (!owned) return { parts: [], commits: [], recorded: false }
+  if (!owned) return rangeCommittedParts(ctx, task, options.metadata === true)
   const { staleCommits, unavailableCommits, historical } = owned
   const history = {
     ...(staleCommits ? { staleCommits } : {}),

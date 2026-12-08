@@ -179,7 +179,7 @@ export const STOPS: TourStop[] = [
     you: true,
     sel: "[data-testid=step-gist]",
     also: ".ir-header-decisions",
-    text: "Try the design, mark what should change to tell your agent, then approve the Plan.",
+    text: "Inspect the plan, diagrams and interactive mockups, pin feedback, then approve.",
     enter: hold({ nav: false, rail: false }),
   },
   {
@@ -232,7 +232,7 @@ export const STOPS: TourStop[] = [
     label: "Verify",
     icon: ShieldCheckIcon,
     sel: PROOF,
-    text: "Checks, security scans and independent agents verify the change; the evidence stays here.",
+    text: "Deterministic checks, security scans and independent review verify your working tree; evidence stays here.",
     enter: hold({ nav: false }),
   },
   {
@@ -242,7 +242,7 @@ export const STOPS: TourStop[] = [
     icon: BadgeCheckIcon,
     you: true,
     sel: "[data-testid=review-code-row]",
-    text: "Review the code, then approve the change or create a pull request.",
+    text: "Compare Before/After visuals, pin inline feedback, then approve or open a pull request.",
     card: "right",
     enter: hold({ nav: false, rail: false }),
   },

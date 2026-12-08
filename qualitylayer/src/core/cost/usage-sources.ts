@@ -1,7 +1,7 @@
 // The agents whose usage is counted (usage.ts): where each one's transcripts are, and how they are
 // read (usage-parsers.ts).
 
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type { NativeAgent } from "../agents/ids.ts"
 import type { roots } from "../install/agent-settings.ts"
@@ -61,6 +61,21 @@ async function piFiles(ctx: Ctx, base: string, since: number): Promise<Candidate
   return found.slice(0, FILES_MAX)
 }
 
+async function ompFiles(ctx: Ctx, base: string, since: number): Promise<Candidate[]> {
+  const dirs = [base, dirname(base)]
+  const seen = new Set<string>()
+  const found: Candidate[] = []
+  for (const root of dirs) {
+    for (const item of await piFiles(ctx, root, since)) {
+      if (seen.has(item.path)) continue
+      seen.add(item.path)
+      found.push(item)
+      if (found.length >= FILES_MAX) return found
+    }
+  }
+  return found
+}
+
 /** The agents whose usage is counted, each with where its transcripts are and how they are read. */
 export const SOURCES: Source[] = [
   {
@@ -85,6 +100,13 @@ export const SOURCES: Source[] = [
     sharedIds: false,
   },
   { agent: "pi", folder: (dirs) => dirs.pi, files: piFiles, parse: piParser, sharedIds: true },
+  {
+    agent: "oh-my-pi",
+    folder: (dirs) => dirs.omp,
+    files: ompFiles,
+    parse: piParser,
+    sharedIds: true,
+  },
   {
     agent: "cursor",
     folder: (dirs) => dirs.cursor,

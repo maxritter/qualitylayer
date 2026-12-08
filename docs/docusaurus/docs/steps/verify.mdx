@@ -51,8 +51,8 @@ Because QualityLayer never auto-commits, Verify always reads the live repository
 
 <CardGroup cols={2}>
   <Card title="Why" icon="file-text">The request in one sentence, then a release-note line for each change users see.</Card>
-  <Card title="Code" icon="code-xml">An ordered stack of slices with viewed progress and Done means links. Click any slice to open its files first.</Card>
-  <Card title="Diagrams and screens" icon="shapes">Named diagrams beside an interactive **Slice flow** map, plus **Before**, **Split**, **Side-by-Side**, and **After** screen comparison. Click **Annotate** on Built screens to drop numbered pins and batch all fixes into one single-session round on the task branch.</Card>
+  <Card title="Code" icon="code-xml">Grouped changes with viewed progress. Click any change group to open its files first.</Card>
+  <Card title="Diagrams and screens" icon="shapes">Named diagrams plus **Before**, **Split**, **Side-by-Side**, and **After** screen comparison. Click **Annotate** on Built screens to drop numbered pins and batch all fixes into one single-session round on the task branch.</Card>
   <Card title="Done means" icon="badge-check">Each point as it ran, with its picture or output, and whether it ran as a script or in a real agent session.</Card>
 </CardGroup>
 
@@ -62,9 +62,9 @@ Anything only you can check, such as your account or a device the agents cannot 
 
 ## Read the code {#code}
 
-<Screenshot name="verify-review" alt="Review the code: the slice-grouped file tree, slice context banner, Focus and round-delta controls, and a split diff of the example task" />
+<Screenshot name="verify-review" alt="Review the code: the grouped file tree, Focus and round-delta controls, and a split diff of the example task" />
 
-**Review the code** opens the file tree and a **Unified / Split** diff. Click any slice in the tree to focus on its files, use **Focus** to hide the tree for wide split diffs, switch to **Since R1** after fix rounds to read only what changed since an earlier round, or open **Slice flow** to jump between slices. **Viewed** and **Mark slice viewed** save your reading progress; **All viewed** and **Clear** apply to every file.
+**Review the code** opens the file tree and a **Unified / Split** diff. Click any change group in the tree to focus on its files, use **Focus** to hide the tree for wide split diffs, or switch to **Since R1** after fix rounds to read only what changed since an earlier round. **Viewed** saves your reading progress; **All viewed** and **Clear** apply to every file.
 
 ### Ask about any line {#line-comments}
 

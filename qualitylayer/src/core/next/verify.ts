@@ -12,7 +12,6 @@ import { base, type NextPayload } from "./shared.ts"
 import { pendingExit } from "./verify-exit.ts"
 import { runVerify } from "./verify-run.ts"
 
-export { verifyPayload } from "./verify-payload.ts"
 export { verifyRecordErrors } from "./verify-records.ts"
 export { checksFirst, finalPayload } from "./verify-shared.ts"
 

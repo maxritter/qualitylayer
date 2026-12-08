@@ -45,7 +45,7 @@ export function progressOf(agent: Reviewer, raw: string): string | null {
   if (reader !== undefined) return reader.progress(raw)
   const event = parse(raw)
   if (event === null) return null
-  if (agent === "pi")
+  if (agent === "pi" || agent === "oh-my-pi")
     return event.type === "tool_execution_start"
       ? clip(`${text(event.toolName)} ${hint(event.args)}`)
       : null
@@ -80,7 +80,7 @@ function nextAnswer(
   event: Record<string, unknown>,
   current: string,
 ): { value: string; done?: true } {
-  if (agent === "pi") return { value: piAnswer(event) || current }
+  if (agent === "pi" || agent === "oh-my-pi") return { value: piAnswer(event) || current }
   if (agent === "opencode") {
     const part = event.part as { text?: unknown } | undefined
     const chunk = event.type === "text" ? text(part?.text) : ""

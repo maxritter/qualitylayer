@@ -27,7 +27,7 @@ Plan a change with your coding agent, let it build and check the work, then revi
 
 <CardGroup cols={3}>
   <Card title="Plan" icon="network" tone="plan" href="/docs/steps/plan">Your agent reads the code, asks what only you can answer and writes the Plan. **You approve it.**</Card>
-  <Card title="Implement" icon="code-xml" tone="implement" href="/docs/steps/implement">Your agent cuts the Plan into slices and builds each one test first.</Card>
+  <Card title="Implement" icon="code-xml" tone="implement" href="/docs/steps/implement">Your agent builds the approved Plan test first with no wait loops or auto-commits.</Card>
   <Card title="Verify" icon="shield-check" tone="verify" href="/docs/steps/verify">Your checks run, then an agent that did not write the code checks every point. **You review and approve.**</Card>
 </CardGroup>
 
@@ -48,7 +48,7 @@ Plan a change with your coding agent, let it build and check the work, then revi
 
 ## Your agents {#who-it-is-for}
 
-Claude Code, Codex, Cursor, Grok, Antigravity, Pi, OpenCode and GitHub Copilot [run natively](agents/native.mdx). Any other agent [uses the CLI](agents/other.mdx). Each keeps its own login and provider.
+Claude Code, Codex, Cursor, Grok, Antigravity, Pi, Oh My Pi, OpenCode and GitHub Copilot [run natively](agents/native.mdx). Any other agent [uses the CLI](agents/other.mdx). Each keeps its own login and provider.
 
 <Note><span id="how-it-fits-together"></span>Each task lives in a flexible visual folder under `docs/plans/` (`plan.md`, raw `.html` mockups and `.mmd` diagrams). Files stay on disk when you uninstall ([files and privacy](reference/files.mdx#documents)).</Note>
 

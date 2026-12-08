@@ -10,6 +10,29 @@ export function piSessionDirectory(ctx: Ctx, cwd: string): string | null {
   return ctx.env.get("PI_CODING_AGENT_SESSION_DIR") || join(base, "sessions", own)
 }
 
+export function ompSessionDirectory(ctx: Ctx, cwd: string): string | null {
+  const home = homeVariable(ctx.env)
+  if (!home) return null
+  const base = ctx.env.get("PI_CODING_AGENT_DIR") || join(home, ".omp", "agent")
+  const own = `--${cwd.replace(/^[/\\]/, "").replace(/[/\\:]/g, "-")}--`
+  return ctx.env.get("PI_CODING_AGENT_SESSION_DIR") || join(base, "sessions", own)
+}
+
+export function ompSessionRoots(ctx: Ctx): string[] {
+  const home = homeVariable(ctx.env)
+  if (!home) return []
+  const base = ctx.env.get("PI_CODING_AGENT_DIR") || join(home, ".omp", "agent")
+  return [...new Set([join(base, "sessions"), join(home, ".omp", "sessions")])]
+}
+
+export async function ompSessionDirs(ctx: Ctx): Promise<string[]> {
+  const dirs: string[] = []
+  for (const base of ompSessionRoots(ctx))
+    for (const entry of await ctx.fs.entries(base).catch(() => []))
+      if (entry.kind === "directory") dirs.push(join(base, entry.name))
+  return dirs
+}
+
 export function opencodeDatabase(ctx: Ctx): string | null {
   const home = homeVariable(ctx.env)
   if (!home) return null

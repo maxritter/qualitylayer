@@ -77,6 +77,7 @@
   --ql-agent-claude-code: #d97757;
   --ql-agent-codex: #2a78d6;
   --ql-agent-pi: #1baf7a;
+  --ql-agent-oh-my-pi: #c98a1b;
   --ql-agent-opencode: #6250d6;
   --ql-agent-cursor: #5f6f82;
   --ql-agent-grok: #c7407a;
@@ -148,6 +149,7 @@
     --ql-agent-claude-code: #d9744f;
     --ql-agent-codex: #3987e5;
     --ql-agent-pi: #199e70;
+    --ql-agent-oh-my-pi: #d9a441;
     --ql-agent-opencode: #9085e9;
     --ql-agent-cursor: #8d9db0;
     --ql-agent-grok: #e2679b;
@@ -219,6 +221,7 @@
   --ql-agent-claude-code: #d9744f;
   --ql-agent-codex: #3987e5;
   --ql-agent-pi: #199e70;
+  --ql-agent-oh-my-pi: #d9a441;
   --ql-agent-opencode: #9085e9;
   --ql-agent-cursor: #8d9db0;
   --ql-agent-grok: #e2679b;

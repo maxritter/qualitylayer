@@ -20,6 +20,6 @@ export async function gateCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>
   return err({
     code: "bad_args",
     message:
-      'usage: qualitylayer gate open plan | final · gate decide changes "<remark>" (wait with qualitylayer wait --for approval)',
+      'usage: qualitylayer gate open plan | final · gate decide changes "<remark>" (check status with qualitylayer next)',
   })
 }

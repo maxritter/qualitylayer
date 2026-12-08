@@ -3,17 +3,10 @@
 // as it ran, a numbered row per step that opens to its picture or output. Each tab
 // leads with an icon; a result says how it was obtained.
 
-import {
-  BlocksIcon,
-  LayersIcon,
-  ListOrderedIcon,
-  type LucideIcon,
-  WorkflowIcon,
-} from "lucide-react"
+import { BlocksIcon, ListOrderedIcon, type LucideIcon, WorkflowIcon } from "lucide-react"
 import type { ReactNode } from "react"
 import type { Walkthrough } from "../../../core/review/walkthrough.ts"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
-import { openReviewWorkspace } from "../../review-workspace/open.ts"
 import { DocMarkdown } from "../../step-page/DocMarkdown.tsx"
 import { GalleryTabs } from "../../step-page/kit/GalleryTabs.tsx"
 import type { StepLive } from "../../step-page/live.ts"
@@ -21,7 +14,6 @@ import type { Mode, StepState } from "../../step-page/state.ts"
 import { AcceptanceTabs } from "./AcceptanceTabs.tsx"
 import type { ChangedDiagram } from "./record.ts"
 import { ScreenTabs } from "./ScreenTabs.tsx"
-import { SliceFlowGraph } from "./SliceFlowGraph.tsx"
 
 export { AcceptanceTabs, ScreenTabs }
 
@@ -38,13 +30,10 @@ const DIAGRAM_ICONS: Record<ChangedDiagram["kind"], LucideIcon> = {
 const Caption = ({ children, hidden }: { children: ReactNode; hidden?: boolean }) =>
   children === "" || hidden === true ? null : <p className="rvw-cap">{children}</p>
 
-/** Up to three diagrams in tabs, plus the deterministic Slice flow architecture graph when >=2 slices exist. */
+/** Up to three architecture/sequence/flow diagrams in tabs. */
 export function ChangedTabs({
   diagrams,
-  walk,
-  taskId,
   state,
-  mode,
   live,
 }: {
   diagrams: readonly ChangedDiagram[]
@@ -69,24 +58,6 @@ export function ChangedTabs({
       </>
     ),
   }))
-  if (walk && walk.slices.length >= 2) {
-    tabs.push({
-      id: "slice-flow",
-      icon: icon(LayersIcon),
-      label: "Slice flow",
-      panel: (
-        <SliceFlowGraph
-          walk={walk}
-          {...(mode === "live" && taskId !== undefined
-            ? {
-                onOpenSlice: (slice, file) =>
-                  openReviewWorkspace(taskId, { slice, file: file ?? null }),
-              }
-            : {})}
-        />
-      ),
-    })
-  }
   if (tabs.length === 0) return null
   return <GalleryTabs label="Diagrams" tabs={tabs} />
 }

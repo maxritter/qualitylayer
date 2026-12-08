@@ -279,9 +279,7 @@ for (const theme of ["light", "dark"] as const)
             knownLimits.getByText("Fixture limit from the build record."),
           ).toBeHidden()
           await update(() => Bun.write(person, withLimit("None left.")))
-          await webExpect(page.getByTestId("known-limits")).toHaveText("Known limits: none left.")
           await webExpect(knownLimits).toHaveCount(0)
-          await page.getByTestId("known-limits").scrollIntoViewIfNeeded()
           await capture("known-limits-quiet")
           await update(() => Bun.write(person, workingDocument))
           await page.getByTestId("task-scroll").evaluate((root) => {

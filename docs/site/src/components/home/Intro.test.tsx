@@ -22,9 +22,9 @@ it("shows the skills right after the models, led by an example exchange between 
   const ids = [...container.querySelectorAll("section")].map(section => section.id || section.getAttribute("aria-labelledby"));
   expect(ids).toEqual(["agents", "mod-h", "skills", "local"]);
   expect(container.querySelector("#change-map")).toBeNull();
-  const skills = screen.getByRole("region", { name: "Your agents can talk to each other" });
+  const skills = screen.getByRole("region", { name: "Independent review across models" });
   expect(skills.getAttribute("data-screen-label")).toBe("Skills");
-  const example = within(skills).getByRole("figure", { name: "Example: Claude Code asks Codex for a review" });
+  const example = within(skills).getByRole("figure", { name: "Example: Codex reviews a change built by Claude Code" });
   expect(within(example).getByText("Example")).toBeTruthy();
   expect([...example.querySelectorAll(".sk-win")].map(win => win.getAttribute("data-agent"))).toEqual(["claude-code", "codex"]);
   const more = within(skills).getByRole("list", { name: "More skills, with what you say" });

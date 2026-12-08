@@ -55,7 +55,7 @@ async function needReopen(ctx: Ctx, task: LoadedTask, rest: string[]): Promise<R
   return ok({
     need: back.data.for,
     state: "open",
-    ...(autonomous ? { deferred_until: "verify" } : { wait: "qualitylayer wait" }),
+    ...(autonomous ? { deferred_until: "verify" } : { wait: "qualitylayer next" }),
     instructions: autonomous
       ? `Recorded as unverified for the person's review in Verify. Continue available work with \`qualitylayer next\`; ${back.data.for} remains unresolved.`
       : `Open again; the App says what you did not find.`,
@@ -80,7 +80,7 @@ async function needRecord(ctx: Ctx, task: LoadedTask, args: string[]): Promise<R
   }
   return ok({
     need: need.for,
-    ...(autonomous ? { deferred_until: "verify" } : { wait: "qualitylayer wait" }),
+    ...(autonomous ? { deferred_until: "verify" } : { wait: "qualitylayer next" }),
     state: need.state,
     ...(need.place !== null ? { place: need.place } : {}),
     instructions: autonomous

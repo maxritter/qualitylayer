@@ -78,11 +78,11 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer brief [plan | implement | verify]   (the step's text and payload, once per session; may start the step's helpers)
   qualitylayer task start "<request>" [--type feature|bug|chat] [--title <words>] [--terminal | --app] [--from <ticket link> | --from-plan <file | ->] [--plan [--agent <id>]]   (a task at Plan, or a Chat with --type chat; from a script with no agent session the reply is {task, id, title, step, planning} and the task waits on Home, --plan also asks the local server to start the planning agent; --from reads a GitHub or GitLab issue or pull request with your own gh or glab, its text becomes the request and the task keeps the link, and a Jira or Confluence link goes to the agent to read with its own tools; --from-plan keeps the person's own plan as given)
   qualitylayer plan draft   (validates the Plan and starts its review; every error names its fix)
-  qualitylayer gate open plan | final [--via github [--asked "<the person's words>"]] · gate decide changes "<remark>"   (--via github also pushes the Plan on its own branch, or the task's branch for the final review, and opens GitHub's prefilled compare page, where the person creates the pull request; an approving review there by someone else with write access settles the gate when wait --for approval reads it, and every comment comes back as feedback)
+  qualitylayer gate open plan | final [--via github [--asked "<the person's words>"]] · gate decide changes "<remark>"   (--via github also pushes the Plan on its own branch, or the task's branch for the final review, and opens GitHub's prefilled compare page, where the person creates the pull request; an approving review there by someone else with write access settles the gate when QualityLayer reads it, and every comment comes back as feedback)
   qualitylayer gate decide approve --asked "<their exact words>"   (only when the person asked for the approval in this chat: their words from a message since the gate opened)
   qualitylayer comments list | take | resolve <id…> | all [--answer "<one line on what changed>"] [--changed]   (the person's comments on the task's pages: take hands over the new ones, resolve answers them)
   qualitylayer plan amend --by agent|user --note "<what changed and why>" [--for T<n>] [--because "<why it is needed>"]   (a visible change to the approved Plan; a card is the build's own and is edited, never amended)
-  qualitylayer plan export --out <folder>   (writes the Plan, its agents' file and assets/ with relative links for reading outside QualityLayer; lists every asset it could not capture)
+  qualitylayer plan export --out <folder>   (writes the Plan, its supporting files and assets/ with relative links for reading outside QualityLayer; lists every asset it could not capture)
   qualitylayer build start [--task <task>]   (this session takes the approved Plan's build and gets Implement's text and the cards' template; without a task it builds the one approved Plan, or lists those that wait)
   qualitylayer progress "<line>" [--for T<n>] [--agent <id>]   (one line on what is being done; progress done --agent <id> says a helper is over)
   qualitylayer check slice <n> | task T<n> [--repo <approved checkout>] | step A<n> [-- <command>] | all [--background] | all --base   (runs the commands the Plan approved and records them; step A<n> runs a Done means step on the built tree; --base runs the project checks on the task's base commit, to show a red check was red before the task)
@@ -98,7 +98,6 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer chat build [--file <outline-markdown> | --stop <slice>]
   qualitylayer chat check [--slice <n>] | review | promote --type feature|bugfix
   qualitylayer chat rename "<title>"   (gives the Chat a short title after the first reply)
-  qualitylayer check slice <n>   (runs the project's checks on the slice)
   qualitylayer branch new [name]   (start the build on a new branch: creates it and switches to it, ql/<the task's name> or the name you give; only when you run it)
   qualitylayer pr watch [--wait <seconds>] [--limit <seconds>] [--again]   (after the pull request is open: wait for its checks and answer green, failing with the failed logs, conflict, no-checks, pending or gave-up after three fix attempts)
   qualitylayer pr hand <thread-id>   (the person's call only: a review thread with any comment by someone who cannot write to the repository is held from the agent until the person hands it over by the id they name)
@@ -114,7 +113,7 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer question progress "<line>" | question show '<json>' | question show <id> (the open question as stored: recommended, why, since) | question answered "<what the person said in this chat>"
   qualitylayer need "<what. why>" --for T<n> [--kind secret|login|account|service|permission] [--check <ENV_VAR or file>] [--step "<text>"]   (the build needs something only the person can do; nothing stops)
   qualitylayer need resolved T<n> · need reopen T<n> "<why>"   (say whether you found what the person gave)
-  qualitylayer limit add [--for T<n>] "<the limit>" · limit list   (a limit the build or its reviews could not remove: Implement lists it under Known limits, and one outside the task is a follow-up with its owner in agents/02-implement.md; nothing stops)
+  qualitylayer limit add [--for T<n>] "<the limit>" · limit list   (a limit the build or its reviews could not remove: Implement records it as a known limit and follow-up; nothing stops)
   qualitylayer instructions [list] · instructions add <step> "<line>" · instructions done|skip <step> <n> --note|--reason "<sentence>"   (step checks: a "- [ ]" line under a step heading of your instructions; the agent does it or skips it with a reason, and Verify shows which)
   qualitylayer heavy hold --reason "<why>" [--until <HH:MM>] [--holder <name>] [--lease <id>] · heavy release --lease <id> · heavy status [--json]   (optional: say that this session runs a long measurement, for people and other heavy holders; check all and next never wait on it)
   qualitylayer task set answers=app|terminal approvals=app|terminal type=feature|bugfix ui=true|false profile=small|full title=<short name>
@@ -139,8 +138,8 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer guide   (the skill's rules as text, for a goal that names QualityLayer)
 
 app (the QualityLayer App, next to this command line):
-  qualitylayer agents list|check [all|claude-code|codex|pi|opencode|cursor|grok|copilot|antigravity]   (cached status or explicit executable/version checks; no model request)
-  qualitylayer agents repair <claude-code|codex|pi|opencode|cursor|grok|copilot|antigravity>   (put back QualityLayer's skills and hooks in one agent; yours stay)
+  qualitylayer agents list|check [all|claude-code|antigravity|codex|pi|oh-my-pi|opencode|cursor|grok|copilot]   (cached status or explicit executable/version checks; no model request)
+  qualitylayer agents repair <claude-code|antigravity|codex|pi|oh-my-pi|opencode|cursor|grok|copilot>   (put back QualityLayer's skills and hooks in one agent; yours stay)
   qualitylayer app [<task> | task/<id>[/<doc>]] · app pair · app ensure · app stop · app link <doc> ["<heading>"]
   qualitylayer app status   (the port the server listens on, and whether it had to take another) · app restart   (start it again, e.g. after settings set cockpit.port <port>; QUALITYLAYER_PORT=<port> sets the port for one start)
   qualitylayer serve [--port <n>]   (the App's server, as the App starts it)
@@ -154,7 +153,7 @@ local code health:
   qualitylayer quality prune [--keep <n>]   (remove stored quality data for gone worktrees, or trim oldest inactive checkouts to n)
 
 lookup and repair:
-  qualitylayer read <document | artifact <name>> [--page <page>] [--width <columns>] [--lead]   (documents and artifacts as terminal text; an agents' file as agents/NN-step.md)
+  qualitylayer read <document | artifact <name>> [--page <page>] [--width <columns>] [--lead]   (documents and artifacts as terminal text; supporting files by relative path)
   qualitylayer read <document | step> --structure [--json]   (the sections of one file, or of both files of a step: required or not, who writes it, its lines)
   qualitylayer settings get [<key>] · settings set <key> <value>   (read or change config.json; keys may use dotted paths, e.g. settings set models.codex.design gpt-6.2-astra or settings set secondOpinion.reviewers.claude-code.agent codex; a list takes commas)
   qualitylayer automations add --url <url> | --command "<command>" [--events <names>] [--projects <names or ids>] · automations list · automations events   (send the task's events to a URL as signed JSON, or run a command once with the event as JSON on its input; --events and --projects limit it, all by default; list shows each automation with its last delivery and a URL's secret masked; events names the ten)

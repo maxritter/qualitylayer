@@ -126,7 +126,7 @@ function SliceFlowToggle({
       onClick={onToggleDiagrams}
     >
       <WorkflowIcon size={13} aria-hidden="true" />
-      {showDiagrams ? "Back to diff" : "Slice flow"}
+      {showDiagrams ? "Back to diff" : "Change flow"}
     </button>
   )
 }

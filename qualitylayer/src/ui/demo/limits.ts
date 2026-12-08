@@ -126,7 +126,7 @@ export function demoLimits(search = ""): AgentLimits[] {
           "no-plan",
           `${AGENT_NAMES[agent]} is billed by use, which has no plan limits`,
         )
-      : agent === "copilot" && billing.copilot === undefined
+      : (agent === "copilot" || agent === "antigravity") && billing[agent] === undefined
         ? silent(agent)
         : (shown[agent] ?? silent(agent)),
   )

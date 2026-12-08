@@ -1,6 +1,12 @@
 // Implement opens every populated slice, including the group of completed slices.
 
-import { ChevronRightIcon, FileDiffIcon } from "lucide-react"
+import {
+  CheckCircle2Icon,
+  ChevronRightIcon,
+  CircleDotIcon,
+  CircleIcon,
+  FileDiffIcon,
+} from "lucide-react"
 import { useEffect, useState } from "react"
 import { Disclosure } from "../../kit/Fold.tsx"
 import { WhoMark } from "../../kit/WhoMark.tsx"
@@ -28,11 +34,14 @@ function Segments({ slice }: { slice: BoardSlice }) {
   )
 }
 
-function nonLinearDeps(slice: BoardSlice): number[] {
-  const deps = slice.dependsOn ?? []
-  if (deps.length === 0) return []
-  if (deps.length === 1 && deps[0] === slice.n - 1 && !slice.dependsReason) return []
-  return deps
+function SliceStatusIcon({ status }: { status: BoardSlice["status"] }) {
+  if (status === "done") {
+    return <CheckCircle2Icon className="size-3.5 text-[var(--ql-green)]" aria-hidden="true" />
+  }
+  if (status === "run") {
+    return <CircleDotIcon className="size-3.5 text-[var(--ql-accent)]" aria-hidden="true" />
+  }
+  return <CircleIcon className="size-3.5 text-[var(--ql-text-dim)]" aria-hidden="true" />
 }
 
 function SliceRow({
@@ -48,17 +57,12 @@ function SliceRow({
 }) {
   const expandable = slice.cards !== undefined && slice.cards.length > 0
   const state = slice.status === "done" ? "done" : slice.status === "run" ? "work" : "todo"
-  const deps = nonLinearDeps(slice)
   const canDiff = taskId !== undefined && slice.status === "done"
   const done = slice.status === "done"
   const head = (
     <>
-      <span
-        className={done ? "sp-no ib-done-no" : "sp-no"}
-        title={done ? `Slice ${slice.n} done` : undefined}
-      >
-        <span className="sr-only">Slice </span>
-        {slice.n}
+      <span className={done ? "sp-no ib-done-no" : "sp-no"} title={done ? "Completed" : undefined}>
+        <SliceStatusIcon status={slice.status} />
       </span>
       <span className="ib-title">
         {done ? (
@@ -68,11 +72,6 @@ function SliceRow({
             <InlineMarkdown text={slice.title} />
           </TitleWithState>
         )}
-        {deps.length > 0 ? (
-          <span className="ib-dep-chip" title={slice.dependsReason ?? undefined}>
-            Depends on {deps.map((n) => `S${n}`).join(", ")}
-          </span>
-        ) : null}
         {slice.filesChanged ? (
           <span className="ib-files-n">
             {slice.filesChanged === 1 ? "1 file" : `${slice.filesChanged} files`}
@@ -101,7 +100,7 @@ function SliceRow({
             type="button"
             className="ib-head"
             aria-expanded={open}
-            aria-label={`Slice ${slice.n}: ${slice.title}`}
+            aria-label={slice.title}
             onClick={onToggle}
           >
             {head}
@@ -173,7 +172,7 @@ export function Board({
           head={
             <>
               <WhoMark who="done" />
-              <b>{folded.length} slices done</b>
+              <b>{folded.length} completed</b>
               <span className="sp-done-n">{folded.reduce((sum, s) => sum + s.tasks, 0)} tasks</span>
             </>
           }

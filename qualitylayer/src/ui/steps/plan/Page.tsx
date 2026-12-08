@@ -18,6 +18,7 @@ import { bodyOf } from "../../step-page/sections.ts"
 import type { ItemCard } from "../../step-page/state.ts"
 import type { StepPageProps } from "../page-props.ts"
 import { IntakeRow } from "../small-change-parts.tsx"
+import { PlainFolderVisuals } from "./PlainFolderVisuals.tsx"
 import { PlanRevisionPanel, PlanRevisionToggle, usePlanRevisions } from "./PlanRevisionDiff.tsx"
 import { interfaceOf, planMeta, reviewMeta, reviewOf } from "./plan-model.ts"
 import { PlanBelow, planGist, planViews, prioritizePlanSections } from "./views.tsx"
@@ -141,6 +142,23 @@ export function PlanStepPage({
     task.helpers.find((helper) => helper.id === "review-plan")?.state === "running" ||
     (approve?.locked ?? null) !== null
 
+  const siblingVisuals =
+    api !== undefined ? (
+      <PlainFolderVisuals
+        api={api}
+        taskId={task.id}
+        documents={task.files.map((entry) => entry.name)}
+        hasInterfaceSection={sectionOf("Interface") !== undefined}
+        hasDiagramsSection={sectionOf("Diagrams") !== undefined}
+      />
+    ) : null
+  const beforeCore = (
+    <>
+      {revPanel}
+      {siblingVisuals}
+    </>
+  )
+
   return (
     <StepPage
       document={document}
@@ -150,7 +168,7 @@ export function PlanStepPage({
       mode={mode}
       live={live}
       gist={gist}
-      beforeCore={revPanel}
+      beforeCore={beforeCore}
       summaryIcon={ListIcon}
       sections={sections === null ? undefined : views}
       more={

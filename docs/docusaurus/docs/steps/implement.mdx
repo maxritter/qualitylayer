@@ -1,15 +1,15 @@
 ---
 title: Implement
-description: Start the build in the App or in your own agent. Your agent cuts the approved Plan into slices and builds them test first.
+description: Start the build in the App or in your own agent. Your agent builds the approved Plan test first without auto-commits.
 mdx:
   format: mdx
 ---
 
 import { Card, CardGroup, Steps, Step, Tabs, Tab, Tip, Note, Screenshot, NextSteps } from "@site/src/components/kit";
 
-Your agent cuts the approved Plan into slices and builds each one test first. You start the build, and it runs on its own.
+Your agent builds the approved Plan test first on a clean icon-first **Checklist**. You start the build, and it runs on its own without wait loops or auto-commits.
 
-<Screenshot name="implement" alt="Implement in the App: the slices and their progress, beside the agent's conversation" caption="An example task in a fictional project." />
+<Screenshot name="implement" alt="Implement in the App: the build checklist and its progress, beside the agent's conversation" caption="An example task in a fictional project." />
 
 ## Start the build {#start-implement}
 
@@ -49,14 +49,14 @@ A new branch or worktree starts at this checkout's HEAD. A worktree's name sets 
 ![Slices built test first, one after another, then the checks in Verify](pathname:///img/diagrams/slices-dark.svg)
 
 <Steps>
-  <Step title="Slices">Your agent cuts the Plan into slices that each work end to end, thinnest first, and each slice into task cards. For a bug, the reproduction comes before the repair.</Step>
-  <Step title="Test first">For each card it writes a failing test, builds the change and fixes failures. It may hand independent slices to subagents.</Step>
-  <Step title="Done means">Test runs are recorded with their commit and exit code, so [Verify](verify.mdx) can cite them. Each **Done means** step runs on the built tree before Verify starts.</Step>
+  <Step title="Checklist">Your agent tracks each part of the Plan on a clean icon-first Checklist. For a bug, the reproduction comes before the repair.</Step>
+  <Step title="Test first">For each item it writes a failing test, builds the change and fixes failures. It may delegate independent work to subagents.</Step>
+  <Step title="Done means">Each **Done means** step runs on the built working tree before Verify starts.</Step>
 </Steps>
 
 <CardGroup cols={3}>
-  <Card title="The board" icon="list-todo">Switch between **Board** and **Stack graph** in the Slices heading to follow parallel waves and dependencies; zoom, pan or open the map full size, or press **View diff** on a finished slice.</Card>
-  <Card title="Under the board" icon="file-text">**Known limits**, **Decided while building** and **Program design**. A decision says whether it is build order or an amendment to what you approved.</Card>
+  <Card title="The checklist" icon="list-todo">Follow progress at a glance without slice IDs or dependency chrome, and open any completed change's diff.</Card>
+  <Card title="Under the checklist" icon="file-text">**Decided while building** and **Program design**. A decision says whether it is build order or an amendment to what you approved.</Card>
   <Card title="Your part" icon="message-square">A matter only you can settle comes as one question; the build goes on while you answer.</Card>
 </CardGroup>
 

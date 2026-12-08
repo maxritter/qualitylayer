@@ -29,6 +29,7 @@ export function nativeIntegrationFiles(
   const launch = options.launch === true
   switch (target.agent) {
     case "pi":
+    case "oh-my-pi":
       return [
         {
           path: join(dirname(target.skills), "extensions", "qualitylayer", "index.ts"),

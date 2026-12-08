@@ -6,7 +6,6 @@ import type { TaskSurfaceProps } from "../interaction/props.ts"
 import { jumpToItem } from "../jump.ts"
 import { useMainShortcut } from "../kit/StepLine.tsx"
 import { WhoMark } from "../kit/WhoMark.tsx"
-import { fileOf } from "../model.ts"
 import { jumpId } from "../step-page/state.ts"
 import { ApprovePrimaryControl, ApproveStatusNotice } from "./ApproveCardMenus.tsx"
 import {
@@ -17,7 +16,6 @@ import {
   isFinalApprovalQuestion,
   isPlanApprovalQuestion,
 } from "./approve-card-state.ts"
-import { GetApproval } from "./GetApproval.tsx"
 import { OutsideBar } from "./OutsideBar.tsx"
 import { useTurnSnapshot } from "./projection.ts"
 
@@ -172,18 +170,6 @@ export function ApproveCard({
         {state.callsLeft ? (
           <CallsLeftChip taskId={surface.task.id} calls={state.calls} reason={state.reason} />
         ) : null}
-        <GetApproval
-          key={surface.task.id}
-          task={surface.task.id}
-          detail={surface.task}
-          readPlan={() =>
-            surface.api
-              .doc(surface.task.id, fileOf(surface.task, "plan"))
-              .then((value) => value.markdown)
-          }
-          disabled={state.disabled || saving}
-          onSettled={surface.reload}
-        />
         <span className="ir-plan-approve-group">
           <ApproveStatusNotice
             taskId={surface.task.id}

@@ -12,9 +12,7 @@ export const PLAN_DOCUMENT = `# Usage flows from the gateway through Kafka to th
 
 The gateway counts each billable request once, including retries and replay. Invoices price usage by tier while seat invoices keep their current path. Customers set limits and alerts; Finance schedules billing-mode changes for the next cycle.
 
-**Size:** about 7 slices and 23 tasks.
 **Trust boundary:** metered requests and the Finance-only billing-mode switch.
-**Risk:** Duplicate charges — Replaying the same usage event could charge a customer twice.
 **Integrations:** Gateway, Ledger
 
 ## Done means

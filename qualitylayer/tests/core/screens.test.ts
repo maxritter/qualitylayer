@@ -5,7 +5,6 @@ import { crc32, deflateSync } from "node:zlib"
 import { verifyLogPath } from "../../src/core/docs/build-log.ts"
 import { folderDoc } from "../../src/core/docs/names.ts"
 import { buildRevision } from "../../src/core/gate/revision.ts"
-import { recordSliceCommit } from "../../src/core/git/build-start.ts"
 import {
   acceptanceMarkdown,
   reviewSections,
@@ -35,10 +34,10 @@ import {
 } from "../../src/core/review/screens.ts"
 import { readWalkthrough } from "../../src/core/review/walkthrough.ts"
 import { pullRequestBody } from "../../src/core/ship/pr-body.ts"
-import { createTask, patchReadme, saveStage, type Task } from "../../src/core/task/store.ts"
+import { createTask, patchReadme, type Task } from "../../src/core/task/store.ts"
 import { type Ctx, realCtx } from "../../src/ctx.ts"
 import { cachingGit } from "../../src/server/git-cache.ts"
-import { cardsPath, writeCardsTo } from "../helpers/cardFiles.ts"
+import { cardsPath } from "../helpers/cardFiles.ts"
 import { cachedRepo } from "../helpers/fixtureCache.ts"
 import { replaceBody } from "../helpers/taskDocs.ts"
 import type { TmpRepo } from "../helpers/tmpRepo.ts"
@@ -716,32 +715,6 @@ test("a dirty planned source and a changed artifact mark captures stale with HEA
   expect((await screenPairs(f.ctx, f.task))[0]?.stale).toBe(true)
 })
 
-test("a recorded build keeps its pictures across unrelated peer commits but expires on owned source changes", async () => {
-  const f = await fixture()
-  await f.ctx.fs.writeFile(join(repo.repo, "src.ts"), "export const value = 1\n")
-  await repo.git(["add", "src.ts"])
-  await repo.git(["commit", "-qm", "Recorded task source"])
-  await recordSliceCommit(f.ctx, f.task, await repo.git(["rev-parse", "HEAD"]))
-  f.task = await saveStage(f.ctx, f.task, "verify")
-  await writeCardsTo(
-    f.ctx.fs,
-    cardsPath(f.task.dir),
-    "# Build\n\n## Task cards\n\n### Slice 1: Source\n\n- [x] T1 source\n\n**Validation:** automated: `bun test` · manual: none\n\n#### T1\n- **Objective:** Change the source.\n- **Files:** `src.ts`\n- **Trivial:** a one-line change.\n- **Done when:**\n  - the source changes\n  - verify: `bun test`\n",
-  )
-  const revision = await buildRevision(f.ctx, f.task)
-  await recordScreen(f.ctx, f.task, { ...f.input, buildRevision: revision }, png())
-  await f.ctx.fs.writeFile(join(repo.repo, "peer.ts"), "export const unrelated = true\n")
-  await repo.git(["add", "peer.ts"])
-  await repo.git(["commit", "-qm", "Unrelated peer work"])
-  expect(await buildRevision(f.ctx, f.task)).toBe(revision)
-  expect((await screenPairs(f.ctx, f.task))[0]?.stale).toBe(false)
-  await f.ctx.fs.writeFile(join(repo.repo, "src.ts"), "export const value = 2\n")
-  await repo.git(["add", "src.ts"])
-  await repo.git(["commit", "-qm", "Changed owned source"])
-  expect(await buildRevision(f.ctx, f.task)).not.toBe(revision)
-  expect((await screenPairs(f.ctx, f.task))[0]?.stale).toBe(true)
-})
-
 test("a folder artifact keeps its actual page key and pairs independently from a named fence", async () => {
   const f = await fixture()
   await f.ctx.fs.mkdir(join(f.task.dir, "artifacts", "review-demo"))
@@ -1216,15 +1189,15 @@ async function carriedScreens(
     })
   await f.ctx.fs.writeFile(
     join(f.task.runtimeDir, "verdicts", "round-1.jsonl"),
-    old
+    `${old
       .map((row, i) =>
         entry(`A${i + 1}`, row.file, i === 0 ? "fail" : "pass", "original-run", "real-session", 1),
       )
-      .join("\n") + "\n",
+      .join("\n")}\n`,
   )
   await f.ctx.fs.writeFile(
     join(f.task.runtimeDir, "verdicts", "round-2.jsonl"),
-    entry("A1", next.file, "pass", "scoped-recheck", "scripted", 2) + "\n",
+    `${entry("A1", next.file, "pass", "scoped-recheck", "scripted", 2)}\n`,
   )
   await f.ctx.fs.writeFile(
     verifyLogPath(f.task),

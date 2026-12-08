@@ -134,17 +134,17 @@ describe("Plan limits", () => {
     })
     await settle()
     const note = view.getByTestId("limits-unreported")
-    expect(note.textContent).toBe("report no limits")
+    expect(note.textContent).toBe("Pi, Oh My Pi, OpenCode, Cursor and Grok report no limits")
     expect(note.getAttribute("title")).toBe("These agents don't report plan limits")
     expect(note.querySelectorAll("svg")).toHaveLength(5)
     // Each mark names its own agent, as a tooltip and an accessible name.
     const marks = Array.from(note.querySelectorAll("[role=img]"))
     expect(marks.map((mark) => mark.getAttribute("aria-label"))).toEqual([
       "Pi reports no plan limits",
+      "Oh My Pi reports no plan limits",
       "OpenCode reports no plan limits",
       "Cursor reports no plan limits",
       "Grok reports no plan limits",
-      "Antigravity reports no plan limits",
     ])
     expect(marks[0]?.getAttribute("title")).toBe("Pi reports no plan limits")
   })
@@ -175,7 +175,9 @@ describe("Plan limits", () => {
     expect(codex.querySelector(".q-lim-st")?.getAttribute("title")).toBe(
       "No Codex session has reported plan limits yet.",
     )
-    expect(view.getByTestId("limits-unreported").textContent).toBe("report no limits")
+    expect(view.getByTestId("limits-unreported").textContent).toBe(
+      "Pi, Oh My Pi, OpenCode, Cursor and Grok report no limits",
+    )
     expect(
       Array.from(view.getByTestId("limits-unreported").querySelectorAll("[role=img]")).map((mark) =>
         mark.getAttribute("aria-label"),

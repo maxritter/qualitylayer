@@ -45,11 +45,14 @@ export function projectLabel(project: Pick<Project, "id" | "name">, looks: Proje
  */
 export function projectLetters(name: string): string {
   const trimmed = name.trim()
-  const words = trimmed.split(/[-_ .]+/).filter((w) => w !== "")
+  const base = trimmed.includes("/")
+    ? (trimmed.split("/").filter(Boolean).pop() ?? trimmed)
+    : trimmed
+  const words = base.split(/[-_ .]+/).filter((w) => w !== "")
   const letters =
     words.length >= 2
       ? `${Array.from(words[0] ?? "")[0] ?? ""}${Array.from(words[1] ?? "")[0] ?? ""}`
-      : Array.from(trimmed).slice(0, 2).join("")
+      : Array.from(base).slice(0, 2).join("")
   return letters === "" ? "?" : letters.toUpperCase()
 }
 

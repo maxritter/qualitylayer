@@ -65,25 +65,25 @@ const SKILLS: { icon: LucideIcon; title: string; ask: string }[] = [
 
 type Line = { kind: "you" | "did"; text: string } | { kind: "msg"; from: NativeAgent; label: string; verdict?: string; text: string };
 
-/** An example exchange between two agent sessions, labelled as an example on the page. */
+/** An example cross-model second opinion during Verify, labelled as an example on the page. */
 const EXCHANGE: { agent: NativeAgent; name: string; lines: Line[] }[] = [
   {
     agent: "claude-code",
     name: "Claude Code",
     lines: [
-      { kind: "you", text: "Ask Codex to review what you just built." },
-      { kind: "did", text: "Sent the rate-limit change to Codex." },
-      { kind: "msg", from: "codex", label: "from Codex", verdict: "REVISE: 2 items", text: "The limit resets per process, not per account." },
-      { kind: "did", text: "Fixing both items." },
+      { kind: "you", text: "Using QualityLayer, add rate limits to the export API." },
+      { kind: "did", text: "Built the change and ran ql verify." },
+      { kind: "msg", from: "codex", label: "Second opinion · Codex", verdict: "REVISE: 2 items", text: "The limit resets per process, not per account." },
+      { kind: "did", text: "Fixed both items and re-ran checks." },
     ],
   },
   {
     agent: "codex",
     name: "Codex",
     lines: [
-      { kind: "msg", from: "claude-code", label: "from Claude Code", text: "Please review the rate-limit change on feat/export-limits." },
-      { kind: "did", text: "Read the change and ran its tests." },
-      { kind: "msg", from: "codex", label: "to Claude Code", verdict: "REVISE: 2 items", text: "The limit resets per process, not per account." },
+      { kind: "msg", from: "claude-code", label: "Verify review", text: "Independent review of feat/export-limits diff." },
+      { kind: "did", text: "Read the diff and ran its tests." },
+      { kind: "msg", from: "codex", label: "Review findings", verdict: "REVISE: 2 items", text: "The limit resets per process, not per account." },
     ],
   },
 ];
@@ -172,13 +172,13 @@ export default function Intro() {
         </div>
       </section>
 
-      {/* Right after the agents and their models: the skills QualityLayer adds to them, led by two agents talking to each other. */}
+      {/* Right after the agents and their models: the skills QualityLayer adds to them, led by cross-model second opinion in Verify. */}
       <section id="skills" data-screen-label="Skills" className="mx-wrap mx-sec" aria-labelledby="skills-h">
         <div className="mx-head">
-          <h2 id="skills-h" className="mx-h2">Your agents can talk to each other</h2>
-          <p className="mx-lead">Connected agents get skills to plan, design and check work. Claude Code can ask Codex for a review and receive its reply in the same session.</p>
+          <h2 id="skills-h" className="mx-h2">Independent review across models</h2>
+          <p className="mx-lead">Connected agents get five skills to plan, design and check work. In Verify, a second model reviews the diff before you approve.</p>
         </div>
-        <figure className="sk-stage" aria-label="Example: Claude Code asks Codex for a review">
+        <figure className="sk-stage" aria-label="Example: Codex reviews a change built by Claude Code">
           <span className="sk-tag">Example</span>
           <Session {...EXCHANGE[0]} />
           <div className="sk-wire" aria-hidden="true">

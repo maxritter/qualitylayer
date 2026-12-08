@@ -116,6 +116,7 @@ export function PreviewActions({
         <button
           type="button"
           className="q-btn sm"
+          data-preview-expand="true"
           aria-label={`Open ${name} in card`}
           disabled={cardDisabled}
           onClick={onCard}

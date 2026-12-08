@@ -436,6 +436,166 @@
       ]
     }
   },
+  "oh-my-pi": {
+    "qualifiedVersion": "19.4.9",
+    "capabilities": {
+      "interruptKey": "\u001b",
+      "resume": "flag",
+      "resumeArg": "--resume",
+      "sessionId": "chosen",
+      "worktreeFlag": null,
+      "goal": false,
+      "permissionModes": [
+        {
+          "id": "ask",
+          "label": "Ask first",
+          "hint": "Asks before edits and commands",
+          "args": ["--approval-mode", "always-ask"],
+          "level": "own"
+        },
+        {
+          "id": "write",
+          "label": "Accept edits",
+          "hint": "Edits go ahead; commands still ask",
+          "args": ["--approval-mode", "write"],
+          "level": "fewer"
+        },
+        {
+          "id": "yolo",
+          "label": "Bypass",
+          "hint": "No permission checks",
+          "args": ["--approval-mode", "yolo"],
+          "aliases": [[["--auto-approve"]]],
+          "level": "bypass"
+        }
+      ],
+      "permissionSource": "Oh My Pi’s settings",
+      "turnEndHooks": ["agent_settled"],
+      "promptDelivery": "argument",
+      "promptFlag": null,
+      "managedArgs": [],
+      "conversation": true,
+      "effort": "separate",
+      "efforts": ["low", "medium", "high", "xhigh", "max"],
+      "limits": null,
+      "account": {
+        "command": ["models", "--json"],
+        "reads": "omp-models",
+        "startedFile": null
+      },
+      "modelIds": "native",
+      "modelList": {
+        "command": ["models", "--json"],
+        "format": "omp-json",
+        "complete": false,
+        "own": null
+      },
+      "customModel": {
+        "shape": "provider/model",
+        "placeholder": "provider/model",
+        "hint": "As “omp models” prints it (provider/model).",
+        "unlessListed": false
+      },
+      "configDirEnv": "PI_CODING_AGENT_DIR",
+      "picker": true,
+      "modelFlag": "--model",
+      "effortArgs": ["--thinking", "{effort}"],
+      "addDirFlag": "--add-dir",
+      "worktreeName": null,
+      "trustArgs": [],
+      "startSession": { "flag": "--session-id", "id": "uuid" },
+      "sessionEnv": null,
+      "identityEnv": ["OMP_SESSION_ID"],
+      "sessionIdEnv": ["OMP_SESSION_ID", "PI_SESSION_ID"],
+      "turnRecord": null
+    },
+    "name": "Oh My Pi",
+    "goal": null,
+    "invoke": "/skill:ql",
+    "helperModels": {
+      "openai/gpt-6.2-sol": "GPT-6.2 Sol",
+      "openai/gpt-6.2-astra": "GPT-6.2 Astra",
+      "openai-codex/gpt-6.1-sol": "GPT-6.1 Sol",
+      "openai-codex/gpt-6-astra": "GPT-6 Astra",
+      "openai-codex/gpt-6.1-terra": "GPT-6.1 Terra",
+      "openai-codex/gpt-6-luna": "GPT-6 Luna"
+    },
+    "modelOrder": [
+      "gpt-6.2-sol",
+      "gpt-6.2-astra",
+      "gpt-6.1-sol",
+      "gpt-6-astra",
+      "gpt-6.1-terra",
+      "gpt-6-luna"
+    ],
+    "modelCost": {
+      "gpt-6-luna": 1,
+      "gpt-6.1-terra": 2,
+      "gpt-6.1-sol": 3,
+      "gpt-6-astra": 4,
+      "gpt-6.2-sol": 3,
+      "gpt-6.2-astra": 5
+    },
+    "plan": {
+      "model": "openai/gpt-6.2-astra",
+      "models": [
+        { "id": "openai/gpt-6.2-astra", "name": "GPT-6.2 Astra" },
+        { "id": "openai/gpt-6.2-sol", "name": "GPT-6.2 Sol" },
+        { "id": "openai-codex/gpt-6.1-sol", "name": "GPT-6.1 Sol" },
+        { "id": "openai-codex/gpt-6-astra", "name": "GPT-6 Astra" },
+        { "id": "openai-codex/gpt-6.1-terra", "name": "GPT-6.1 Terra" },
+        { "id": "openai-codex/gpt-6-luna", "name": "GPT-6 Luna" }
+      ]
+    },
+    "build": {
+      "models": [
+        {
+          "id": "openai/gpt-6.2-sol",
+          "name": "GPT-6.2 Sol",
+          "why": "Builds from the approved Plan in a fresh Oh My Pi session."
+        },
+        {
+          "id": "openai/gpt-6.2-astra",
+          "name": "GPT-6.2 Astra",
+          "why": "An option for a build that needs more reasoning."
+        },
+        {
+          "id": "openai-codex/gpt-6.1-sol",
+          "name": "GPT-6.1 Sol",
+          "why": "Builds from the approved Plan in a fresh Oh My Pi session."
+        },
+        {
+          "id": "openai-codex/gpt-6-astra",
+          "name": "GPT-6 Astra",
+          "why": "An option for a build that needs more reasoning."
+        },
+        {
+          "id": "openai-codex/gpt-6.1-terra",
+          "name": "GPT-6.1 Terra",
+          "why": "An option between Sol and Luna in price."
+        },
+        {
+          "id": "openai-codex/gpt-6-luna",
+          "name": "GPT-6 Luna",
+          "why": "An option for focused work when speed and cost matter."
+        }
+      ],
+      "small": "openai/gpt-6.2-sol",
+      "orchestrator": {
+        "id": "openai/gpt-6.2-astra",
+        "name": "GPT-6.2 Astra",
+        "why": "Leads the build from the approved Plan and delegates independent parts."
+      },
+      "orchestrators": [
+        { "id": "openai/gpt-6.2-astra", "name": "GPT-6.2 Astra" },
+        { "id": "openai/gpt-6.2-sol", "name": "GPT-6.2 Sol" },
+        { "id": "openai-codex/gpt-6.1-sol", "name": "GPT-6.1 Sol" },
+        { "id": "openai-codex/gpt-6-astra", "name": "GPT-6 Astra" },
+        { "id": "openai-codex/gpt-6.1-terra", "name": "GPT-6.1 Terra" },
+        { "id": "openai-codex/gpt-6-luna", "name": "GPT-6 Luna" }
+      ]
+    }
+  },
   "opencode": {
     "qualifiedVersion": "2.0.29",
     "capabilities": {

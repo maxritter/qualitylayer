@@ -1,6 +1,6 @@
 import { dirname, join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import { piSessionDirectory } from "../agents/storage.ts"
+import { ompSessionDirs, piSessionDirectory } from "../agents/storage.ts"
 import { indexedTranscript } from "./ledger.ts"
 import { opencodeSessions } from "./native-opencode.ts"
 import type { codexCalls } from "./transcripts.ts"
@@ -34,14 +34,22 @@ async function piRoots(ctx: Ctx, cwd: string, wanted: string[]): Promise<string[
   const missing = new Set(wanted)
   consumeMatchingIds(await piNames(ctx, primary), missing)
   const base = dirname(primary)
-  const directories = await ctx.fs.entries(base).catch(() => [])
-  for (const directory of directories) {
+  for (const directory of await ctx.fs.entries(base).catch(() => [])) {
     if (missing.size === 0) break
     const path = join(base, directory.name)
-    if (directory.kind !== "directory" || path === primary) continue
-    if (consumeMatchingIds(await piNames(ctx, path), missing)) roots.push(path)
+    if (directory.kind === "directory" && path !== primary) {
+      if (consumeMatchingIds(await piNames(ctx, path), missing)) roots.push(path)
+    }
   }
   return roots
+}
+
+async function collectFromRoots(ctx: Ctx, roots: string[], wanted: string[]): Promise<Parsed[]> {
+  const result = new Map<string, Parsed>()
+  for (const root of roots)
+    for (const session of await piInDirectory(ctx, root, wanted))
+      if (session.id && !result.has(session.id)) result.set(session.id, session)
+  return [...result.values()]
 }
 
 export async function piSessions(
@@ -50,11 +58,11 @@ export async function piSessions(
   wanted: string[],
   claimed: string[] = [],
 ): Promise<Parsed[]> {
-  const result = new Map<string, Parsed>()
-  for (const root of await piRoots(ctx, cwd, claimed))
-    for (const session of await piInDirectory(ctx, root, wanted))
-      if (session.id && !result.has(session.id)) result.set(session.id, session)
-  return [...result.values()]
+  return collectFromRoots(ctx, await piRoots(ctx, cwd, claimed), wanted)
+}
+
+export async function ompSessions(ctx: Ctx, wanted: string[]): Promise<Parsed[]> {
+  return collectFromRoots(ctx, await ompSessionDirs(ctx), wanted)
 }
 
 type PiCandidate = { file: string; id: string; parent?: string }

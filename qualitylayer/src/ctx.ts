@@ -81,13 +81,6 @@ export type Fs = {
 export type GitResult = { code: number; stdout: string; stderr: string }
 
 export type Git = {
-  /** Commit only owned paths through the product's private-index writer, retaining normal hooks. */
-  commitPaths(
-    cwd: string,
-    paths: string[],
-    message: string,
-    authority?: (candidate: string) => Promise<Result<true>>,
-  ): Promise<Result<{ commit: string | null }>>
   /** Run git in a checkout; never throws, the exit code is data. */
   run(
     cwd: string,

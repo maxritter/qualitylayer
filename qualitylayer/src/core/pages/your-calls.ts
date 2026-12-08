@@ -3,8 +3,7 @@
 // picked, with the option's words as approved), so a later edit that reformats the block, say from
 // `**A:**` lines into prose, cannot take the row away or move the approved digest.
 
-import { isYourCall } from "../docs/rules/doc-rules.ts"
-import { proseLines } from "../docs/rules/types.ts"
+import { isYourCall, proseLines } from "../docs/rules/types.ts"
 
 /** A Your call as approved: the decision's title and the words of its two options. */
 export type YourCallRecord = { what: string; A?: string; B?: string; recommended?: "A" | "B" }

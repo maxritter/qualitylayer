@@ -1,7 +1,7 @@
 import { dlopen, ptr } from "bun:ffi"
 import { randomBytes } from "node:crypto"
-import { pidDomain } from "../peers/claude.ts"
 import { windowsUserSid } from "../platform.ts"
+import { pidDomain } from "../process-info.ts"
 import type { ProcessIdentity } from "./contracts.ts"
 
 export {

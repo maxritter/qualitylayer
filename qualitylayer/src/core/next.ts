@@ -17,7 +17,6 @@ import { buildDoneVerb, buildStartVerb, verifyVerbCmd } from "./next-build.ts"
 import { afterDecision, shipVerb } from "./next-ship.ts"
 import { type StartOptions, startFromPlan, startReview, startWorkflowTask } from "./next-start.ts"
 import { type RepoRef, resolveRepo } from "./paths.ts"
-import { noteTaskStatus } from "./peers/task-status.ts"
 import { isArchived } from "./task/archive.ts"
 import { advance } from "./task/machine.ts"
 import {
@@ -99,8 +98,6 @@ export async function finish(ctx: Ctx, task: Task, _verb: string, result: Replie
     // A review keeps its own moves: the stage it shares with a Chat has none of the Chat's.
     ...(now.type === "review" ? {} : { moves: movesOf(state) }),
   }
-  // The calling session's line in `peers list` names this task and the step it is on now.
-  await noteTaskStatus(ctx, now.slug)
   const wasOnce = data.instructions_once === true
   const out = await served(ctx, data)
   if (out.ok && !wasOnce) await commitBriefMarker(ctx, now, out.data)

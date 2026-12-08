@@ -9,10 +9,8 @@
 // anyway; and another open task drafting on the same page, which only warns.
 
 import { mkdir } from "node:fs/promises"
-import { dirname, join, relative, sep } from "node:path"
-import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { recordSliceCommit } from "../git/build-start.ts"
-import { commitSlice } from "../git/slice-commit.ts"
+import { dirname, join } from "node:path"
+import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { type FoldPreview, type FoldResult, LASTING_ARTIFACTS } from "./format.ts"
 import { adoptStored } from "./lasting.ts"
 import { changedInputs, updateBase } from "./lasting-fold-base.ts"
@@ -123,29 +121,8 @@ async function stageFoldFiles({
   }
 }
 
-async function reconcileHookWrites(
-  ctx: Ctx,
-  repoRoot: string,
-  commit: string | null,
-  written: Map<string, FileWitness>,
-): Promise<void> {
-  if (commit === null) return
-  // Hook formatting is accepted only when the current file is exactly the recorded commit's input.
-  for (const [at, own] of written) {
-    const current = await witness(at)
-    if (current.version === own.version) continue
-    const saved = await ctx.git.run(repoRoot, [
-      "cat-file",
-      "--filters",
-      `${commit}:${relative(repoRoot, at).split(sep).join("/")}`,
-    ])
-    if (saved.code === 0 && sha256(Buffer.from(saved.stdout)) === current.sha256)
-      written.set(at, current)
-  }
-}
-
 async function commitStagedFold(
-  ctx: Ctx,
+  _ctx: Ctx,
   task: WriteTask,
   state: FoldPlan,
   chosen: string[],
@@ -160,34 +137,11 @@ async function commitStagedFold(
     const kept = await restoreFoldFiles(written, before)
     return bad(`${cause instanceof Error ? cause.message : String(cause)}${rollbackNote(kept)}`)
   }
-  const committed = await commitSlice(task.repoRoot, paths, [], state.preview.message, {
-    named: paths,
-    records: [],
-    leave: [],
-    start: null,
-    written: Object.fromEntries(
-      [...written].map(([at, value]) => [
-        relative(task.repoRoot, at).split(sep).join("/"),
-        value.sha256 as string,
-      ]),
-    ),
-    foreign: async () =>
-      (await changedInputs(state, chosen, written)).length > 0
-        ? Object.fromEntries(paths.map((path) => [path, "another artifact writer"]))
-        : {},
-  })
-  if (!committed.ok) {
-    const kept = await restoreFoldFiles(written, before)
-    return err({ ...committed.error, message: committed.error.message + rollbackNote(kept) })
-  }
-  const { commit, subject } = committed.data
-  if (commit !== null) await recordSliceCommit(ctx, task, commit)
-  await reconcileHookWrites(ctx, task.repoRoot, commit, written)
   const rebased = await updateBase(state, chosen, written)
   return rebased.ok
-    ? ok({ folded: true, commit, subject, files: paths, preview: state.preview })
+    ? ok({ folded: true, commit: null, subject: null, files: paths, preview: state.preview })
     : bad(
-        `${commit === null ? "The fold matched the existing commit" : `Committed ${commit}`}, but ${rebased.error.message}. Refresh the draft before retrying.`,
+        `Folded files into the working tree, but ${rebased.error.message}. Refresh the draft before retrying.`,
       )
 }
 

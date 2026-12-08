@@ -4,7 +4,6 @@
 import artifactSkill from "../skills/ql-artifact/SKILL.md" with { type: "text" }
 import chatSkill from "../skills/ql-chat/SKILL.md" with { type: "text" }
 import manageSkill from "../skills/ql-manage/SKILL.md" with { type: "text" }
-import peersSkill from "../skills/ql-peer/SKILL.md" with { type: "text" }
 import qualitySkill from "../skills/ql-quality/SKILL.md" with { type: "text" }
 import skill from "../skills/ql-workflow/SKILL.md" with { type: "text" }
 import artifactTemplate from "./artifacts/artifact.html.tmpl" with { type: "text" }
@@ -122,7 +121,6 @@ export const schemaText = (name: string): string | undefined =>
 /** One page template (`artifact` or `wireframe`). */
 export const templateText = (name: string): string | undefined => templates[name]
 export const skillText = (): string => skill
-export const peersSkillText = (): string => peersSkill
 export const artifactSkillText = (): string => artifactSkill
 export const manageSkillText = (): string => manageSkill
 export const qualitySkillText = (): string => qualitySkill
@@ -155,7 +153,6 @@ export function everyText(): Record<string, string> {
   for (const name of Object.keys(schemas)) all[`schema:${name}`] = schemaText(name) as string
   for (const [name, text] of Object.entries(templates)) all[`template:${name}`] = text
   all["skill:main"] = skill
-  all["skill:peers"] = peersSkill
   all["skill:artifact"] = artifactSkill
   all["skill:manage"] = manageSkill
   all["skill:quality"] = qualitySkill

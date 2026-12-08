@@ -8,7 +8,7 @@ import { join, relative, sep } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { allTasks, type Outline } from "../docs/outline.ts"
 import type { Task } from "../task/store.ts"
-import { covers, stagedPaths, startBlobs, workState } from "./slice-commit.ts"
+import { covers, stagedPaths, startBlobs, workState } from "./worktree-status.ts"
 
 export {
   COMMIT_ALIAS_HINT,

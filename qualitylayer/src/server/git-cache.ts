@@ -202,13 +202,6 @@ class GitCacheStore {
     }
     return {
       run: this.run,
-      commitPaths: async (cwd, paths, message, authority) => {
-        try {
-          return await this.inner.commitPaths(cwd, paths, message, authority)
-        } finally {
-          await this.forgetAfterWrite(cwd, ["commit"])
-        }
-      },
       topLevel: stableMemo(this.tops, (cwd) => this.inner.topLevel(cwd), bump),
       commonDir: stableMemo(this.commons, (cwd) => this.inner.commonDir(cwd), bump),
       treeChanged: () => {

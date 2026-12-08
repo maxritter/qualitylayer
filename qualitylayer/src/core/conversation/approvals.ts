@@ -7,7 +7,7 @@
 
 import type { Ctx } from "../../ctx.ts"
 import { isNativeAgent, type NativeAgent } from "../agents/ids.ts"
-import { procStartChecked } from "../peers/claude.ts"
+import { procStartChecked } from "../process-info.ts"
 import {
   addPending,
   beatPending,

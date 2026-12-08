@@ -28,17 +28,9 @@ export type Invocation = {
 }
 
 const MARKER =
-  /(^|\s)(\/skill:ql(?:-workflow|-artifact|-peer|-manage|-chat)?|\/ql(?:-workflow|-artifact|-peer|-manage|-chat)?|\$ql(?:-workflow|-artifact|-peer|-manage|-chat)?|\/qualitylayer)(?=\s|$)/gi
+  /(^|\s)(\/skill:ql(?:-workflow|-artifact|-manage|-chat)?|\/ql(?:-workflow|-artifact|-manage|-chat)?|\$ql(?:-workflow|-artifact|-manage|-chat)?|\/qualitylayer)(?=\s|$)/gi
 /** The longest argument list passed on: a line of pasted text, not a document. */
 const MAX_ARGS = 400
-
-/**
- * A whole turn QualityLayer's own peers delivered: a Codex thread's `[session-peers from=@…]` tag
- * line, a `<session-peers-request>` block, or a Codex message as Claude Code receives it. Another
- * session wrote it, so no command or name in it is the person's.
- */
-const PEER_ENVELOPE =
-  /^\s*(?:\[session-peers from=@\S* sid=\S*(?: mid=\S*)?(?: ask=0)? reply=[^\]\n]*\]|<session-peers-request[\s>]|Message from Codex thread [^\n:]+:\n|Message from a peer session:\n)/
 
 function updateFence(
   fence: string | null,
@@ -55,7 +47,6 @@ function updateFence(
  * that nothing but blank lines came before it.
  */
 function* typedLines(promptText: string): Generator<{ text: string; first: boolean }> {
-  if (PEER_ENVELOPE.test(promptText)) return
   const prompt = withoutInjected(promptText)
   let fence: string | null = null
   let first = true

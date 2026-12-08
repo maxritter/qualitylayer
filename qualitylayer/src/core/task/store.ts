@@ -5,7 +5,7 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { readConfig } from "../config.ts"
-import type { Answers, CommitTiming, GateMode } from "../config-values.ts"
+import type { Answers, GateMode } from "../config-values.ts"
 import {
   type Frontmatter,
   parseDoc,
@@ -57,7 +57,6 @@ export type TaskType = "feature" | "bugfix" | "chat" | "review"
 export type Profile = "small" | "full"
 
 export type Task = {
-  commitTiming?: CommitTiming
   answers: Answers
   /** Where the task's approvals happen; unset, they follow `answers` (`approvalsOf`). */
   approvals?: Answers
@@ -252,9 +251,7 @@ export async function createTask(
   const split = approvals !== answers
   const type = options.type ?? "feature"
   const oneStep = isOneStepType(type)
-  const commitTiming = oneStep ? "slice" : config.commitTiming
   const task: Task = {
-    ...(commitTiming !== "slice" ? { commitTiming } : {}),
     answers,
     ...(split ? { approvals } : {}),
     slug,
@@ -275,7 +272,6 @@ export async function createTask(
   await ctx.fs.mkdir(runtimeDir)
   await registerProject(ctx, repo)
   const frontmatter: Frontmatter = {
-    ...(commitTiming !== "slice" ? { commit_timing: commitTiming } : {}),
     answers,
     ...answerModeStamp(ctx, null, answers, "initial"),
     ...(split ? { approvals, ...approvalModeStamp(ctx, null, approvals, "initial") } : {}),

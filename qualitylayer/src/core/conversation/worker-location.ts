@@ -2,7 +2,7 @@
 import { readFileSync, realpathSync, statSync } from "node:fs"
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import { findStateDb, openStateDb, spawnParentOf } from "../peers/codex.ts"
+import { findStateDb, openStateDb, spawnParentOf } from "../agents/codex-state.ts"
 import { homeVariable } from "../platform.ts"
 import type { RunRecord } from "../run/contracts.ts"
 import type { RecordLocation } from "./locate.ts"

@@ -70,4 +70,4 @@ in one batch and confirm with your own screenshots. One round. A workflow's Plan
 runs this check itself.
 
 Load another skill only for a distinct requested capability: `ql-workflow`
-for a planning/build workflow, or `ql-peer` to contact another agent session.
+for a planning/build workflow.

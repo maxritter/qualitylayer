@@ -15,7 +15,6 @@ import { buildCmd } from "./cli/commands/build.ts"
 import { chatCmd } from "./cli/commands/chat.ts"
 import { checkCmd } from "./cli/commands/check.ts"
 import { serveCmd } from "./cli/commands/cockpit.ts"
-import { commitCmd } from "./cli/commands/commit.ts"
 import { designCmd } from "./cli/commands/design.ts"
 import { evidenceCmd } from "./cli/commands/evidence.ts"
 import { feedbackCmd } from "./cli/commands/feedback.ts"
@@ -31,7 +30,6 @@ import { machinesCmd } from "./cli/commands/machines.ts"
 import { memoryCmd } from "./cli/commands/memory.ts"
 import { needCmd } from "./cli/commands/need.ts"
 import { nextCmd } from "./cli/commands/next.ts"
-import { peersCmd } from "./cli/commands/peers.ts"
 import { planCmd } from "./cli/commands/plan.ts"
 import { prCmd } from "./cli/commands/pr.ts"
 import { productCmd } from "./cli/commands/product.ts"
@@ -50,7 +48,6 @@ import { usageCmd } from "./cli/commands/usage.ts"
 import { validateCmd } from "./cli/commands/validate.ts"
 import { attestCmd, verdictCmd } from "./cli/commands/verdict.ts"
 import { verifyCmd } from "./cli/commands/verify.ts"
-import { waitCmd } from "./cli/commands/wait.ts"
 import { emit } from "./cli/output.ts"
 import { wakeServerToSend } from "./core/automations/queue.ts"
 import { FLOW_STEPS } from "./core/flow.ts"
@@ -83,7 +80,6 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer gate open plan | final [--via github [--asked "<the person's words>"]] · gate decide changes "<remark>"   (--via github also pushes the Plan on its own branch, or the task's branch for the final review, and opens GitHub's prefilled compare page, where the person creates the pull request; an approving review there by someone else with write access settles the gate when wait --for approval reads it, and every comment comes back as feedback)
   qualitylayer gate decide approve --asked "<their exact words>"   (only when the person asked for the approval in this chat: their words from a message since the gate opened)
   qualitylayer comments list | take | resolve <id…> | all [--answer "<one line on what changed>"] [--changed]   (the person's comments on the task's pages: take hands over the new ones, resolve answers them)
-  qualitylayer wait [--for answer | approval | review | helper] [--until-decided] [--until-event] [--batch <id>] [--quiet <s>] [--seconds 1..1800] [--home]   (without --for it waits for what the task waits for. With --for approval --until-decided it returns on a decision, a comment, a review to address, a saved Plan answer to fold in, or timeout. Decisions are applied once.)
   qualitylayer plan amend --by agent|user --note "<what changed and why>" [--for T<n>] [--because "<why it is needed>"]   (a visible change to the approved Plan; a card is the build's own and is edited, never amended)
   qualitylayer plan export --out <folder>   (writes the Plan, its agents' file and assets/ with relative links for reading outside QualityLayer; lists every asset it could not capture)
   qualitylayer build start [--task <task>]   (this session takes the approved Plan's build and gets Implement's text and the cards' template; without a task it builds the one approved Plan, or lists those that wait)
@@ -99,11 +95,7 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer chat build [--file <outline-markdown> | --stop <slice>]
   qualitylayer chat check [--slice <n>] | review | promote --type feature|bugfix
   qualitylayer chat rename "<title>"   (gives the Chat a short title after the first reply)
-  qualitylayer commit slice <n> [--message "<text>"] [--leave <path>]... [--take <file>]... [--take-staged <file>]... [--accept-edits <file|dir/|all>]...   (commits the slice's files; --take claims captured unstaged pre-build content; --accept-edits accepts unrecorded changes in listed files, a directory prefix, or \`all\` slice files after an ownership refusal; unrelated staging stays staged)
-  qualitylayer commit slice <n> --commit <hash> [--repo <approved checkout>]   (records an existing checked manual commit; creates no new commit; a reworded commit registered again replaces that slice's earlier entry)
-  qualitylayer commit fix --commit <hash>   (records a fix you committed by hand, beside the slice receipts and replacing none; creates no new commit)
-  qualitylayer commit fix [--message "<text>"] [--take-staged <file>]... [--accept-edits <file|dir/|all>]...   (commits the files this task's sessions edited and nothing else, the way commit slice does)
-  qualitylayer commit slices <n> <m> ... [--message "<text>"] [--take <file>]... [--take-staged <file>]... [--accept-edits <file|dir/|all>]...   (commits explicitly grouped completed and checked slices as one tree, with their checks and repository hooks; --take claims captured unstaged pre-build content of an approved card file)
+  qualitylayer check slice <n>   (runs the project's checks on the slice)
   qualitylayer branch new [name]   (start the build on a new branch: creates it and switches to it, ql/<the task's name> or the name you give; only when you run it)
   qualitylayer pr watch [--wait <seconds>] [--limit <seconds>] [--again]   (after the pull request is open: wait for its checks and answer green, failing with the failed logs, conflict, no-checks, pending or gave-up after three fix attempts)
   qualitylayer pr hand <thread-id>   (the person's call only: a review thread with any comment by someone who cannot write to the repository is held from the agent until the person hands it over by the id they name)
@@ -149,9 +141,6 @@ app (the QualityLayer App, next to this command line):
   qualitylayer app [<task> | task/<id>[/<doc>]] · app pair · app ensure · app stop · app link <doc> ["<heading>"]
   qualitylayer app status   (the port the server listens on, and whether it had to take another) · app restart   (start it again, e.g. after settings set cockpit.port <port>; QUALITYLAYER_PORT=<port> sets the port for one start)
   qualitylayer serve [--port <n>]   (the App's server, as the App starts it)
-
-agents talking to each other (Claude Code, Codex, Pi, OpenCode, GitHub Copilot, Grok, Cursor and Antigravity, any direction):
-  qualitylayer peers list · peers send --to cc:<name>|codex:<name> --message "<text>" · peers help
 
 local code health:
   qualitylayer quality setup | status | on | off   (managed Qlty installation and this project's automatic checks)
@@ -235,7 +224,6 @@ export const commands: Record<string, Handler> = {
   check: checkCmd,
   chat: chatCmd,
   quality: qualityCmd,
-  commit: commitCmd,
   branch: branchCmd,
   pr: prCmd,
   verdict: verdictCmd,
@@ -244,7 +232,6 @@ export const commands: Record<string, Handler> = {
   helper: helperCmd,
   review: reviewCmd,
   question: questionCmd,
-  wait: waitCmd,
   need: needCmd,
   limit: limitCmd,
   instructions: instructionsCmd,
@@ -275,7 +262,6 @@ export const commands: Record<string, Handler> = {
 const GATED = new Set([
   "chat",
   "evidence",
-  "wait",
   "next",
   "brief",
   "build",
@@ -287,7 +273,6 @@ const GATED = new Set([
   "artifact",
   "show",
   "check",
-  "commit",
   "branch",
   "pr",
   "verdict",
@@ -302,7 +287,6 @@ const GATED = new Set([
 const KEEPS_ALIVE = new Set([
   "chat",
   "evidence",
-  "wait",
   "question",
   "progress",
   "helper",
@@ -311,7 +295,6 @@ const KEEPS_ALIVE = new Set([
   "ship",
   "comments",
   "check",
-  "commit",
   "pr",
   "verdict",
   "verify",
@@ -332,7 +315,7 @@ const keepsAlive = (command: string, rest: string[]): boolean =>
   KEEPS_ALIVE.has(command) || (command === "review" && rest[0] === "brief")
 // With `--task`, these ask about, answer, wait on or read the task they name: a coordinating session
 // that runs them stays its own, while a command that does the task's work joins it.
-const VISITS = new Set(["question", "need", "wait", "comments", "validate"])
+const VISITS = new Set(["question", "need", "comments", "validate"])
 // The workflow commands that are a sign of life besides those: the band's own `status` never is.
 const SIGNS_OF_LIFE = new Set(["review"])
 // The commands that change a task's state: after each, the task's documents are brought up to
@@ -341,14 +324,12 @@ const REFRESHES = new Set([
   "evidence",
   "build",
   "ship",
-  "wait",
   "gate",
   "plan",
   "comments",
   "task",
   "question",
   "check",
-  "commit",
   "branch",
   "verdict",
   "verify",
@@ -446,8 +427,6 @@ async function runRegisteredCommand(
 }
 
 export async function run(argv: string[], baseCtx: Ctx): Promise<number> {
-  // Its own flags and plain output, like the status line: argv goes through untouched.
-  if (argv[0] === "peers") return peersCmd(argv.slice(1))
   const { json, ctx, command, rest } = parseInvocation(argv, baseCtx, VISITS)
   const specialCode = await runSpecialCommand(
     ctx,

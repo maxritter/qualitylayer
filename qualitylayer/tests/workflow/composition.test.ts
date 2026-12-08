@@ -38,7 +38,7 @@ describe("canonical workflow source composition", () => {
     const texts = assetTexts(await generateWorkflowBundle("13.1.0"))
     for (const file of MOD_FILES)
       expect(assetHash(texts[`bootstrap:mod/${file.path}`] as string)).toBe(assetHash(file.text))
-    for (const name of ["pi.ts.tmpl", "opencode.ts.tmpl", "peers.js.tmpl"])
+    for (const name of ["pi.ts.tmpl", "opencode.ts.tmpl"])
       expect(assetHash(texts[`native:${name}`] as string)).toBe(
         assetHash(await readFile(join(PACKAGE_ROOT, "src/workflow/native", name), "utf8")),
       )

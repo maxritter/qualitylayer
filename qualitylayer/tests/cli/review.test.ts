@@ -4,7 +4,6 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { gateCmd } from "../../src/cli/commands/gate.ts"
 import { questionCmd } from "../../src/cli/commands/question.ts"
-import { waitCmd } from "../../src/cli/commands/wait.ts"
 import { DEFAULT_CONFIG } from "../../src/core/config-values.ts"
 import { agentFileOf, NAMES } from "../../src/core/docs/names.ts"
 import { open, record } from "../../src/core/gate/gate.ts"
@@ -89,28 +88,14 @@ for (const working of ["claude-code", "codex"] as const)
     expect(JSON.parse(await mem.ctx.fs.readFile(join(task.runtimeDir, "gate.json"))).waitsFor).toBe(
       "plan",
     )
-    mem.clock.at(mem.clock.now() + 500, async () => {
-      await mem.ctx.fs.writeFile(
-        path,
-        JSON.stringify({ ...run, state: "done", ended: mem.clock.now(), findings: 1 }),
-      )
-      await mem.ctx.fs.writeFile(
-        join(task.dir, "reviews", "plan.md"),
-        "1. Check the boundary.\nAnswer: Taken · Boundary checked.\n",
-      )
-    })
-    const waited = await waitCmd(mem.ctx, ["--for", "review"])
-    if (!waited.ok) throw new Error(waited.error.message)
-    const data = waited.data as Record<string, unknown>
-    expect(data).toMatchObject({
-      name: run.name,
-      by: run.by,
-      started: run.started,
-      state: "done",
-      findings: 1,
-    })
-    expect(String(data.instructions)).toContain("Answer: Taken")
-    expect(String(data.instructions)).toContain("Answer: Kept")
+    await mem.ctx.fs.writeFile(
+      path,
+      JSON.stringify({ ...run, state: "done", ended: mem.clock.now(), findings: 1 }),
+    )
+    await mem.ctx.fs.writeFile(
+      join(task.dir, "reviews", "plan.md"),
+      "1. Check the boundary.\nAnswer: Taken · Boundary checked.\n",
+    )
     const reopened = await open(mem.ctx, task, target)
     if (!reopened.ok) throw new Error(reopened.error.message)
     expect(reopened.data.message).toContain("ready for the person in the App")

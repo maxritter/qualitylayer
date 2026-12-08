@@ -1,7 +1,36 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type { Task } from "../task/store.ts"
-import { HELPER_STALE_MS } from "../wait-rules.ts"
+
+/** A running helper older than this without a report is treated as stale. */
+export const HELPER_STALE_MS = 30 * 60_000
+
+/** Whether a session has a live subagent marker recorded under its task runtime dir. */
+export async function helperRunning(
+  ctx: Ctx,
+  task: Pick<Task, "runtimeDir">,
+  sessionKey: string,
+  since = 0,
+): Promise<boolean> {
+  const dir = join(task.runtimeDir, "live", sessionKey, "agents")
+  const names = await ctx.fs.readdir(dir).catch(() => [])
+  const now = ctx.clock.now()
+  for (const name of names) {
+    if (!name.endsWith(".json")) continue
+    const row = await ctx.fs
+      .readFile(join(dir, name))
+      .then((text) => JSON.parse(text) as { started?: unknown })
+      .catch(() => null)
+    if (
+      typeof row?.started === "number" &&
+      Number.isFinite(row.started) &&
+      row.started >= since &&
+      now - row.started < HELPER_STALE_MS
+    )
+      return true
+  }
+  return false
+}
 
 export type HelperWaitSummary = {
   count: number

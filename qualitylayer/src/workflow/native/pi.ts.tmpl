@@ -4,7 +4,6 @@ import { randomUUID } from "node:crypto"
 import { readFileSync, realpathSync, statSync } from "node:fs"
 import { isAbsolute } from "node:path"
 import { Type } from "typebox"
-import { peerBridge } from "./peers.js"
 
 const BIN = "{{QUALITYLAYER_BIN}}"
 const MEMORY_TOOLS: { name: string; description: string; inputSchema: object }[] = "{{MEMORY_TOOLS}}" as any
@@ -41,7 +40,6 @@ export default function qualitylayer(pi: any) {
   let interrupted = false
   let pendingContext = ""
   let compacted = false
-  let peers: any = null
   const toolInputs = new Map<string, unknown>()
   const pickerCompletions = new Set<Promise<void>>()
   let startedSession: { session_id: string; cwd: string; transcript_path: string } | null = null
@@ -221,12 +219,6 @@ export default function qualitylayer(pi: any) {
       await hook(ctx, "live", "SessionEnd", startedSession)
     startedSession = identity(ctx)
     compacted = false
-    await peers?.close()
-    peers = null
-    if (process.env.QUALITYLAYER_REVIEW_READ_ONLY !== "1" && !process.env.QUALITYLAYER_PARENT_SESSION) {
-      try { peers = await peerBridge(BIN, "pi", ctx.sessionManager.getSessionId(), ctx.cwd, async (text: string) => { pi.sendUserMessage(text, { deliverAs: "steer" }) }) }
-      catch (error) { ctx.ui?.notify(`QualityLayer peers: ${String(error)}`, "warning") }
-    }
     if (process.env.QUALITYLAYER_PARENT_SESSION) pi.appendEntry("qualitylayer-helper", { parentSession: process.env.QUALITYLAYER_PARENT_SESSION })
     await hook(ctx, "live", "SessionStart")
   })
@@ -243,10 +235,6 @@ export default function qualitylayer(pi: any) {
     }
   })
   pi.on("input", async (event: any, ctx: any) => {
-    const peer = peers?.consume(event.text) === true
-    if (peer) process.env.QUALITYLAYER_PEER_ORIGIN = "1"
-    else if (event.source !== "extension") delete process.env.QUALITYLAYER_PEER_ORIGIN
-    await peers?.state("busy", !peer && event.source !== "extension")
     const text = context(await hook(ctx, "prompt", "UserPromptSubmit", { prompt: event.text }))
     const explicit = /^\/skill:ql-workflow(?:\s|$)/.test(event.text)
       ? "The person explicitly invoked ql-workflow. The text after </skill> is the person's request; follow the skill's activation and execution instructions."
@@ -300,7 +288,7 @@ export default function qualitylayer(pi: any) {
   pi.on("agent_end", (event: any) => { interrupted = event.messages?.some((m: any) => m.role === "assistant" && m.stopReason === "aborted") === true })
   pi.on("agent_before_settle", async (_: any, ctx: any) => {
     const result = await hook(ctx, "stop", "Stop", interrupted ? { reason: "interrupted" } : {})
-    if (interrupted) { await peers?.state("idle"); return }
+    if (interrupted) return
     const advisory = result.split("\n").flatMap((line) => {
       try { const row = JSON.parse(line); return typeof row.hookSpecificOutput?.additionalContext === "string" ? [row.hookSpecificOutput.additionalContext] : [] }
       catch { return [] }
@@ -314,7 +302,6 @@ export default function qualitylayer(pi: any) {
         }
       } catch { /* Native diagnostics are not a stop decision. */ }
     }
-    await peers?.state("idle")
   })
-  pi.on("session_shutdown", async (_: any, ctx: any) => { await Promise.allSettled([...pickerCompletions]); await peers?.close(); peers = null; await hook(ctx, "live", "SessionEnd"); startedSession = null })
+  pi.on("session_shutdown", async (_: any, ctx: any) => { await Promise.allSettled([...pickerCompletions]); await hook(ctx, "live", "SessionEnd"); startedSession = null })
 }

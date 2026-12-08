@@ -7,20 +7,13 @@ import "./verify-activity.css"
 const clock = (at: number) =>
   new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
 
-const peerAt = (task: TaskDetail, now: number) => {
-  const peer = task.verifyActivity?.peer
-  return peer && peer.expires > now ? peer : undefined
-}
-
 export function verifyPause(task: TaskDetail, now: number) {
   if (task.stage !== "verify" || runningHelpers(task, now).length > 0) return null
   const signals = task.live?.signals
   const life = signals ? livenessOf(signals, now) : null
   const refusal = task.verifyActivity?.judgeRefusal
-  const peer = peerAt(task, now)
   if (life?.state === "permission" || life?.state === "stopped") return null
   const workingAt = life?.state === "working" ? life.last.at : 0
-  if (peer && workingAt <= peer.at) return { title: "Waiting for a peer agent", detail: peer.name }
   if (refusal && workingAt <= refusal.at)
     return { title: "Review could not start", detail: refusal.reason }
   return life?.state === "turn-end"
@@ -51,8 +44,6 @@ function liveEvents(task: TaskDetail, now: number): ActivityEvent[] {
   if (projectChecks?.commands.length)
     rows.push({ at: projectChecks.at, text: projectCheckWords(projectChecks.commands) })
   if (judgeRefusal) rows.push({ at: judgeRefusal.at, text: "Independent review could not start" })
-  const peer = peerAt(task, now)
-  if (peer) rows.push({ at: peer.at, text: `Asked peer agent ${peer.name}` })
   const signals = task.live?.signals
   if (signals) {
     const life = livenessOf(signals, now)

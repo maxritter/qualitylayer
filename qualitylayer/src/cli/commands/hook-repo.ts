@@ -33,14 +33,6 @@ export function activityRepository(ctx: Ctx, session: unknown): Ctx {
   if (typeof session !== "string" || !/^[A-Za-z0-9_.-]{1,128}$/.test(session.trim())) return ctx
   const { clear, read } = createRepoCache(ctx, ctx.env.cwd())
   const git: Git = {
-    commitPaths: async (where, paths, message, authority) => {
-      clear()
-      try {
-        return await ctx.git.commitPaths(where, paths, message, authority)
-      } finally {
-        clear()
-      }
-    },
     run: (where, args, options) => {
       clear()
       return ctx.git.run(where, args, options)

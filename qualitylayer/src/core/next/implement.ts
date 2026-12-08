@@ -7,20 +7,16 @@ import { allTasks, type Outline, progress } from "../docs/outline.ts"
 import { validateDoc } from "../docs/validate.ts"
 import { recordCheckout } from "../git/branch.ts"
 import {
-  commitBlockedSlices,
-  committedSlices,
   readBuildStart,
   recordBuildStart,
   stagedBaseline,
   withStagedBaseline,
 } from "../git/build-start.ts"
-import { externalSlices } from "../git/implement-repository.ts"
 import { finishPlannerForOutsideBuild } from "../handoff/outside.ts"
 import { implementPrompt } from "../handoff/prompt.ts"
 import { humanNeedBlockedTasks } from "../open-items.ts"
 import { sessionKey } from "../task/binding.ts"
 import { advance } from "../task/machine.ts"
-import { advanceWithTaskCommit } from "../task/precommit.ts"
 import type { Question } from "../task/question.ts"
 import { countLeftRound, ensureBuildLog, ensureVerifyLog } from "../task/reconcile.ts"
 import { approvesInAgent } from "../task/sides.ts"
@@ -223,39 +219,6 @@ export async function buildStart(ctx: Ctx, task: Task): Promise<Result<NextPaylo
   })
 }
 
-function needsSliceCommitReceipt(
-  slice: Outline["slices"][number],
-  committed: Set<number>,
-  blocked: Record<number, unknown>,
-): boolean {
-  if (slice.tasks.length === 0 || committed.has(slice.n) || Object.hasOwn(blocked, slice.n))
-    return false
-  return (
-    slice.tasks.every((card) => card.checked) && slice.tasks.some((card) => card.files.length > 0)
-  )
-}
-
-async function unregisteredTickedSlices(ctx: Ctx, task: Task, outline: Outline) {
-  if (task.commitTiming && task.commitTiming !== "slice") return []
-  const external = await externalSlices(ctx, task)
-  const committed = new Set([
-    ...(await committedSlices(ctx, task)),
-    ...external.map((receipt) => receipt.slice),
-  ])
-  const blocked = await commitBlockedSlices(ctx, task)
-  const missing = outline.slices.filter((slice) =>
-    needsSliceCommitReceipt(slice, committed, blocked),
-  )
-  if (missing.length === 0) return []
-  if (committed.size > 0) return missing
-  const start = await readBuildStart(ctx, task)
-  if (!start?.head) return []
-  const count = await ctx.git
-    .run(task.repoRoot, ["rev-list", "--count", `${start.head}..HEAD`])
-    .catch(() => null)
-  return count?.code === 0 && Number(count.stdout.trim()) > 0 ? missing : []
-}
-
 async function checkBuildDoneReady(
   ctx: Ctx,
   task: Task,
@@ -307,15 +270,6 @@ async function checkBuildDoneReady(
         },
       ],
     )
-  const unregistered = await unregisteredTickedSlices(ctx, task, outline)
-  if (unregistered.length > 0)
-    return refused(
-      `The build has ${unregistered.length} ticked slice(s) with no commit receipt: ${unregistered.map((s) => `Slice ${s.n}`).join(", ")}.`,
-      unregistered.map((slice) => ({
-        what: `Slice ${slice.n} is ticked with no commit receipt`,
-        move: `qualitylayer commit slice ${slice.n} --commit <hash> (or qualitylayer commit slice ${slice.n})`,
-      })),
-    )
   return ok({ outline, open, unproven })
 }
 
@@ -323,36 +277,25 @@ async function checkBuildDoneReady(
  * `build done [--defer "<why>"]`: the build is ready, Implement → Verify. Refused while the cards do
  * not validate, and, without `--defer`, while a card is open or a Done means step never ran green on
  * the built tree; each with the move that settles it. With `--defer` what is open goes to Verify,
- * named with the reason.
+ * named with the reason. QualityLayer never auto-commits.
  */
 export async function buildDone(
   ctx: Ctx,
   task: Task,
   defer: string | null,
-  pairedCommitReview = false,
 ): Promise<Result<NextPayload>> {
   const ready = await checkBuildDoneReady(ctx, task, defer)
   if (!ready.ok) return ready
   const { outline, open, unproven } = ready.data
   const { total, checked } = progress(outline)
-  const advanced = await advanceWithTaskCommit(
+  const log = await readBuildRecord(ctx, task)
+  // A failed round the session fixed without a verb counting it is counted before it leaves.
+  const building =
+    checked === total && !gapsResolved(log, outline, task) ? await countLeftRound(ctx, task) : task
+  const advanced = await advance(
     ctx,
-    task,
-    outline,
-    pairedCommitReview,
-    async (current) => {
-      const log = await readBuildRecord(ctx, current)
-      // A failed round the session fixed without a verb counting it is counted before it leaves.
-      const building =
-        checked === total && !gapsResolved(log, outline, current)
-          ? await countLeftRound(ctx, current)
-          : current
-      return advance(
-        ctx,
-        building,
-        checked === total && unproven.length === 0 ? "tasks_complete" : "work_deferred",
-      )
-    },
+    building,
+    checked === total && unproven.length === 0 ? "tasks_complete" : "work_deferred",
   )
   if (!advanced.ok) return advanced
   if (defer !== null && open.length + unproven.length > 0)

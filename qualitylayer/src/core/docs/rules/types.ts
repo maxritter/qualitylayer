@@ -53,6 +53,10 @@ export function proseLines(markdown: string): { text: string; line: number }[] {
   return out
 }
 
+/** A decision is the person's call when it says `late: true` (also `**Late:** true`). */
+export const isYourCall = (text: string): boolean =>
+  /^(?:\*\*late:\*\*|late:)\s*true\s*$/im.test(text.replace(/^\s+/gm, ""))
+
 /** Line range [start, end) of each `## ` section, keyed by heading text. */
 export function sectionRanges(markdown: string): { heading: string; start: number; end: number }[] {
   const lines = markdown.split(/\r?\n/)

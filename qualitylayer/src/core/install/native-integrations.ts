@@ -1,7 +1,6 @@
 import { dirname, join } from "node:path"
 import { MEMORY_TOOLS } from "../../memory-tools.ts"
 import opencode from "../../workflow/native/opencode.ts.tmpl" with { type: "text" }
-import peers from "../../workflow/native/peers.js.tmpl" with { type: "text" }
 import pi from "../../workflow/native/pi.ts.tmpl" with { type: "text" }
 import { SKILL_NAME } from "./skill-names.ts"
 import type { AgentTarget } from "./skills.ts"
@@ -35,20 +34,12 @@ export function nativeIntegrationFiles(
           path: join(dirname(target.skills), "extensions", "qualitylayer", "index.ts"),
           text: filled(pi, binary, launch),
         },
-        {
-          path: join(dirname(target.skills), "extensions", "qualitylayer", "peers.js"),
-          text: peers,
-        },
       ]
     case "opencode":
       return [
         {
           path: join(dirname(target.skills), "plugins", "qualitylayer", "index.ts"),
           text: filled(opencode, binary, launch),
-        },
-        {
-          path: join(dirname(target.skills), "plugins", "qualitylayer", "peers.js"),
-          text: peers,
         },
         {
           path: join(dirname(target.skills), "commands", `${SKILL_NAME}.md`),

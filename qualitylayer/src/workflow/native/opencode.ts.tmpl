@@ -2,7 +2,6 @@ import { spawn } from "node:child_process"
 import { readFileSync, realpathSync, statSync } from "node:fs"
 import { isAbsolute } from "node:path"
 import { Plugin } from "@opencode/plugin"
-import { peerBridge } from "./peers.js"
 
 const BIN = "{{QUALITYLAYER_BIN}}"
 const MEMORY_TOOLS: { name: string; description: string; inputSchema: object }[] = "{{MEMORY_TOOLS}}" as any
@@ -63,8 +62,6 @@ export default Plugin.define({
     const active = new Set<string>()
     const interrupted = new Set<string>()
     const configured = new Set<string>()
-    const peers = new Map<string, any>()
-    const peerOrigin = new Set<string>()
     const helperSessions = new Set<string>()
     const childSessions = new Set<string>()
     const runningHelpers = new Set<string>()
@@ -217,16 +214,6 @@ export default Plugin.define({
         if (session.parentID) remember(childSessions, session.id)
         if (session.metadata?.qualitylayerHelper === true) remember(helperSessions, session.id)
       }
-      if (!readOnly && !childSessions.has(event.sessionID) && !peers.has(event.sessionID)) {
-        const bridge = await peerBridge(BIN, "opencode", event.sessionID, ctx.location.directory, async (text: string) => { await ctx.session.prompt({ sessionID: event.sessionID, text, delivery: "queue" }) })
-        peers.set(event.sessionID, bridge)
-      }
-      const bridge = peers.get(event.sessionID)
-      const peer = bridge?.consume(event.prompt.text) === true
-      const human = !peer && event.metadata?.qualitylayerContinuation !== true
-      if (peer) peerOrigin.add(event.sessionID)
-      else if (human) peerOrigin.delete(event.sessionID)
-      await bridge?.state("busy", human)
       const selected = process.env.QUALITYLAYER_OPENCODE_MODEL
       if (!childSessions.has(event.sessionID) && !configured.has(event.sessionID)) {
         const agent = process.env.QUALITYLAYER_OPENCODE_AGENT
@@ -280,8 +267,6 @@ export default Plugin.define({
       }
     })
     await ctx.shell.hook("create.before", (event: any) => {
-      const session = event.env.OPENCODE_SESSION_ID
-      event.env.QUALITYLAYER_PEER_ORIGIN = peerOrigin.has(session) ? "1" : "0"
       event.env.QUALITYLAYER_AGENT = "opencode"
       event.env.QUALITYLAYER_NATIVE_PID = String(process.pid)
     })
@@ -295,7 +280,7 @@ export default Plugin.define({
           if (event.type === "session.deleted") {
             const id = event.data.sessionID
             for (const waiting of asking.values()) if (waiting.sessionID === id) waiting.controller.abort()
-            await peers.get(id)?.close(); peers.delete(id); peerOrigin.delete(id); helperSessions.delete(id); childSessions.delete(id); runningHelpers.delete(id); knownSessions.delete(id); pending.delete(id); compacting.delete(id); active.delete(id); interrupted.delete(id); configured.delete(id)
+            helperSessions.delete(id); childSessions.delete(id); runningHelpers.delete(id); knownSessions.delete(id); pending.delete(id); compacting.delete(id); active.delete(id); interrupted.delete(id); configured.delete(id)
             continue
           }
           if (event.type === "permission.asked") { if (!readOnly) void askView(event.data); continue }
@@ -312,7 +297,6 @@ export default Plugin.define({
           if (status.type === "busy") { active.add(sessionID); interrupted.delete(sessionID); continue }
           if (status.type !== "idle" || !active.delete(sessionID)) continue
           const aborted = interrupted.delete(sessionID)
-          await peers.get(sessionID)?.state("idle")
           const output = await hook(sessionID, "stop", "Stop", aborted ? { reason: "interrupted" } : {})
           if (!aborted) {
             const advisory = output.split("\n").flatMap((line) => {
@@ -334,6 +318,6 @@ export default Plugin.define({
         }
       } catch { /* Closing the private native server also closes this subscription. */ }
     })()
-    return async () => { await Promise.allSettled([...pickerCompletions]); controller.abort(); for (const waiting of asking.values()) waiting.controller.abort(); asking.clear(); await Promise.allSettled([...runningHelpers].map((sessionID) => ctx.session.interrupt({ sessionID }))); await Promise.allSettled([...peers.values()].map((bridge) => bridge.close())); peers.clear(); peerOrigin.clear(); helperSessions.clear(); childSessions.clear(); runningHelpers.clear(); knownSessions.clear(); pending.clear(); compacting.clear(); active.clear(); interrupted.clear(); configured.clear() }
+    return async () => { await Promise.allSettled([...pickerCompletions]); controller.abort(); for (const waiting of asking.values()) waiting.controller.abort(); asking.clear(); await Promise.allSettled([...runningHelpers].map((sessionID) => ctx.session.interrupt({ sessionID }))); helperSessions.clear(); childSessions.clear(); runningHelpers.clear(); knownSessions.clear(); pending.clear(); compacting.clear(); active.clear(); interrupted.clear(); configured.clear() }
   },
 })

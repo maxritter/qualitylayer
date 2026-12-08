@@ -7,7 +7,6 @@ import { proseLines } from "../docs/rules/types.ts"
 import { type RepoRef, repoIdFrom } from "../paths.ts"
 import { reconcile } from "../task/reconcile.ts"
 import type { Task } from "../task/store.ts"
-import { existingSliceCommit } from "./slice-commit.ts"
 
 const REPO_MARKER = "**repository:**"
 const REPO_MARKER_ALT = "**repository**:"
@@ -119,46 +118,4 @@ export async function externalSlices(
   return (
     await Promise.all(numbers.map((slice) => externalSlice(ctx, task, slice).catch(() => null)))
   ).filter((receipt) => receipt !== null)
-}
-
-/** Record a manual commit without changing either checkout or the primary release ledger. */
-export async function registerExternalSlice(
-  ctx: Ctx,
-  task: Task,
-  input: { slice: number; files: string[]; path: string; hash: string },
-): Promise<Result<ExternalSlice>> {
-  const { slice, files, path, hash } = input
-  await ctx.fs.mkdir(join(task.runtimeDir, "external-slices"))
-  await ctx.fs.assertSafeDirectory?.(join(task.runtimeDir, "external-slices"))
-  return ctx.fs.withLock(join(task.runtimeDir, "external-slices.lock"), async () => {
-    const repo = await implementRepository(ctx, task, path)
-    if (!repo.ok) return repo
-    const found = await existingSliceCommit(repo.data.root, hash, files, true)
-    if (!found.ok) return found
-    const previous = await externalSlice(ctx, task, slice)
-    if (previous && (previous.repository !== repo.data.root || previous.repoId !== repo.data.id))
-      return err({
-        code: "bad_args",
-        message: `Slice ${slice} already has a receipt in ${previous.repository}.`,
-      })
-    if (previous?.commit === found.data.commit) return ok(previous)
-    if (previous) {
-      const ancestry = await ctx.git.run(repo.data.root, [
-        "merge-base",
-        "--is-ancestor",
-        previous.commit,
-        "HEAD",
-      ])
-      if (ancestry.code !== 1)
-        return err({
-          code: "bad_args",
-          message: `Slice ${slice} already records ${previous.commit.slice(0, 9)} on this checkout’s history.`,
-        })
-    }
-    const receipt = { slice, repository: repo.data.root, repoId: repo.data.id, ...found.data }
-    await ctx.fs.atomicWrite(receiptPath(task, slice), `${JSON.stringify(receipt)}\n`, {
-      followSymlink: false,
-    })
-    return ok(receipt)
-  })
 }

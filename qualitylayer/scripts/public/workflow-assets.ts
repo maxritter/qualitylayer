@@ -51,7 +51,6 @@ const SCHEMAS = ["research", "plan", "plan-bugfix", "plan-adopted", "implement",
 
 const SKILLS = {
   main: "workflow",
-  peers: "peer",
   artifact: "artifact",
   manage: "manage",
   quality: "quality",
@@ -105,7 +104,7 @@ export const ASSET_DEFINITIONS: readonly AssetDefinition[] = [
       sources: [`src/skills/ql-${folder}/SKILL.md`],
     }),
   ),
-  ...["pi.ts.tmpl", "opencode.ts.tmpl", "peers.js.tmpl"].map(
+  ...["pi.ts.tmpl", "opencode.ts.tmpl"].map(
     (name): AssetDefinition => ({
       id: `native:${name}`,
       transform: "verbatim",

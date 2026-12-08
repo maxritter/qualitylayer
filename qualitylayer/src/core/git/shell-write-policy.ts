@@ -8,7 +8,7 @@ import type { Task } from "../task/store.ts"
 import { readOutline } from "../task-flow.ts"
 import { readBuildStart } from "./build-start.ts"
 import { literalWrites, POLICY_SHELLS } from "./shell-policy-writes.ts"
-import { covers } from "./slice-commit.ts"
+import { covers } from "./worktree-status.ts"
 
 const TOOLS = new Set(["Bash", "bash", "shell", "powershell", "exec_command", "local_shell"])
 export const shellWriteTool = (tool: unknown): tool is string =>

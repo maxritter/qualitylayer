@@ -2,7 +2,7 @@
 // (its own root folder exists) gets the skills; an agent's root is never
 // created. Any other agent is told which folder to copy.
 //
-// Skills expose the CLI's separate workflow, artifact, peer and management capabilities.
+// Skills expose the CLI's separate workflow, artifact and management capabilities.
 
 import { existsSync } from "node:fs"
 import { isAbsolute, join } from "node:path"
@@ -10,7 +10,6 @@ import {
   artifactSkillText,
   chatSkillText,
   manageSkillText,
-  peersSkillText,
   qualitySkillText,
   skillText,
 } from "#workflow"
@@ -22,13 +21,12 @@ import {
   ARTIFACT_NAME,
   CHAT_NAME,
   MANAGE_NAME,
-  PEERS_NAME,
   QUALITY_NAME,
   QUALITYLAYER_SKILLS,
   SKILL_NAME,
 } from "./skill-names.ts"
 
-export { ARTIFACT_NAME, MANAGE_NAME, PEERS_NAME, QUALITY_NAME, SKILL_NAME } from "./skill-names.ts"
+export { ARTIFACT_NAME, MANAGE_NAME, QUALITY_NAME, SKILL_NAME } from "./skill-names.ts"
 
 export type AgentTarget = {
   agent: NativeAgent
@@ -135,11 +133,6 @@ export function renderSkill(binary: string, platform: string = process.platform)
 export function renderSkills(binary: string, agent: AgentTarget["agent"]): SkillFile[] {
   const files: SkillFile[] = [
     { name: SKILL_NAME, path: "SKILL.md", text: renderSkill(binary) },
-    {
-      name: PEERS_NAME,
-      path: "SKILL.md",
-      text: renderText(peersSkillText(), binary),
-    },
     {
       name: ARTIFACT_NAME,
       path: "SKILL.md",

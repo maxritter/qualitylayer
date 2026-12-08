@@ -10,9 +10,8 @@ import { openQuestion } from "../task/question.ts"
 import { readBatch } from "../task/question-batch.ts"
 import type { Task } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
-import { helperRunning } from "../wait-rules.ts"
 import { INTENT_NO_PROGRESS, type RunIntent, type RunRecord } from "./contracts.ts"
-import { taskHelperWait } from "./helper-wait.ts"
+import { helperRunning, taskHelperWait } from "./helper-wait.ts"
 import {
   INTENT_HELPER_STALE,
   INTENT_HELPER_WAIT,

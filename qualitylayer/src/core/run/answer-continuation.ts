@@ -2,10 +2,8 @@ import type { Ctx } from "../../ctx.ts"
 import type { BatchContinuation, QuestionBatch } from "../../interaction/contracts.ts"
 import { nativeRun, readConversation } from "../conversation/service.ts"
 import { readGate } from "../gate/gate.ts"
-import { keyOf } from "../task/binding.ts"
 import { withCompletedBatch } from "../task/question-batch.ts"
 import type { Task } from "../task/store.ts"
-import { hasActiveWait } from "../wait.ts"
 import { acceptedStopEvent } from "./bind.ts"
 import type { RunRecord } from "./contracts.ts"
 import type { InputBoundary } from "./protocol.ts"
@@ -62,11 +60,7 @@ async function resolveReadyBoundary(
   }
   const inputAt = readHost(ctx.home, run.id)?.lastInputAt ?? 0
   if (!inputBoundaryMatches(run, boundary) || inputAt > Date.parse(stop.at)) return null
-  if (
-    (await hasActiveWait(ctx, task, keyOf(owner.nativeSession))) ||
-    (await readGate(ctx, task))?.decision === "approved"
-  )
-    return null
+  if ((await readGate(ctx, task))?.decision === "approved") return null
   return isConversationIdleForContinuation(ctx, run) ? boundary : null
 }
 

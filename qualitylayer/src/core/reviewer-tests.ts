@@ -3,16 +3,16 @@
 // later commit of them asks for another review. A refused commit stops nothing: the reply names the
 // files and the session commits them with `qualitylayer commit fix`.
 
-import { join } from "node:path"
+import { join, relative } from "node:path"
 import type { Ctx } from "../ctx.ts"
 import { fileRevision } from "./gate/revision.ts"
-import { recordSliceCommit } from "./git/build-start.ts"
 import { foreignEdits } from "./git/session-edits.ts"
-import { commitSlice } from "./git/slice-commit.ts"
 import { readSnapshot } from "./moved.ts"
-import { recordsFolder } from "./records-commit.ts"
 import type { Task } from "./task/store.ts"
 import { REVIEWER_TEST_SPECS } from "./verification.ts"
+
+const recordsFolder = (task: Pick<Task, "dir" | "repoRoot">): string =>
+  relative(task.repoRoot, task.dir).replaceAll("\\", "/")
 
 const zPaths = (out: string) => out.split("\0").filter((path) => path !== "")
 
@@ -59,27 +59,17 @@ export async function reviewerAdditions(
   return changed.filter((path) => theirs[path] === undefined).sort()
 }
 
-/** A test commit's subject: what it holds, as `commit fix` names a fix. */
-const subjectOf = (files: string[]): string => {
-  const names = [...new Set(files.map((f) => f.split("/").pop() ?? f))]
-  const more = names.length > 3 ? ` and ${names.length - 3} more` : ""
-  return `test: the independent review's ${names.slice(0, 3).join(", ")}${more}`
-}
-
 export type ReviewerTests = { files: string[]; commit: string | null; refused?: string }
 
-/** What the reply says of the reviewer's tests: committed, or the move when the commit was refused. */
+/** What the reply says of the reviewer's tests: QualityLayer never auto-commits them. */
 export function reviewerTestsWord(tests: ReviewerTests | null): string | null {
-  if (tests === null) return null
-  const files = tests.files.join(", ")
-  return tests.commit !== null
-    ? `QualityLayer committed the reviewer's tests with its pass (${tests.commit.slice(0, 9)}: ${files}).`
-    : `The reviewer's tests (${files}) are not committed: ${tests.refused ?? "the commit was refused"}. Commit them with \`qualitylayer commit fix\`.`
+  if (tests === null || tests.files.length === 0) return null
+  return `The independent reviewer added tests in the working tree: ${tests.files.join(", ")}.`
 }
 
 /**
- * Commit the reviewer's added tests and docs after its pass, as one of the task's own commits.
- * Null when there were none; otherwise the commit, or why it was not made.
+ * Inspect the reviewer's added tests and docs after its pass without auto-committing.
+ * Null when there were none.
  */
 export async function commitReviewerTests(
   ctx: Ctx,
@@ -88,9 +78,5 @@ export async function commitReviewerTests(
 ): Promise<ReviewerTests | null> {
   const files = await reviewerAdditions(ctx, task, assignment)
   if (files.length === 0) return null
-  const made = await commitSlice(task.repoRoot, files, [], subjectOf(files))
-  if (!made.ok) return { files, commit: null, refused: made.error.message }
-  if (made.data.commit === null) return null
-  await recordSliceCommit(ctx, task, made.data.commit)
-  return { files, commit: made.data.commit }
+  return { files, commit: null }
 }

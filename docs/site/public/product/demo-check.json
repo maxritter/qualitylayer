@@ -1,6 +1,6 @@
 {
-  "sourceCommit": "21ad81e91bfb25f91c1ac414ad6199a266a6e3b6",
-  "sourceTree": "864dcdf665e714b3a87bbb7140045b288c9b6cc5",
+  "sourceCommit": "f6ca8d3ba65906b4062cc0cd7db5b760395d2492",
+  "sourceTree": "77bade719a717ffd40e1448494b842b3d2c202d6",
   "sourceInputs": {
     "docs/site/app-demo/index.html": "2ba81256d7cdf9b9e8aa7320433bd17ecaa007b78ca6706d9f8846b7f8967ead",
     "docs/site/package-lock.json": "9b53243f526ab182a32f3ad07dcb500816374153ad3869f78a3fc1388170d66a",
@@ -1131,7 +1131,7 @@
     "qualitylayer/src/ui/steps/plan/Decisions.tsx": "01c5af66eb9a91fc9c1829911adb591f481fde0c98acae5304e639a890513283",
     "qualitylayer/src/ui/steps/plan/Page.tsx": "60bb65c7e3e1eeab43818eac09f7ea54bc0203b8bbfc798f1a65350d32f998ec",
     "qualitylayer/src/ui/steps/plan/Pictures.tsx": "047f5f8af90e3a990b4b1fec75ed880f2661cf0cf721c1179f83e15a5fe5f321",
-    "qualitylayer/src/ui/steps/plan/PlainFolderVisuals.tsx": "4afa7846b362bdc77fae2b2e4f01eced1c5148a8fd11fb846f71cafabe4a9aec",
+    "qualitylayer/src/ui/steps/plan/PlainFolderVisuals.tsx": "eed424477cb1fb12482c65f607ece938664b5ece9f277ed8b70bf149a154440a",
     "qualitylayer/src/ui/steps/plan/PlanRevisionDiff.tsx": "6a46c12e1753b0c8ba2ba2dc1f2e8bd95441630dc288f8b66eb1f2dab3b94c92",
     "qualitylayer/src/ui/steps/plan/Scope.tsx": "bd34ea6dd92c6091f177d9665003fe57b26714939b056ab5d840b8b2a65e1116",
     "qualitylayer/src/ui/steps/plan/Technical.tsx": "2bb4fb6d9b7b8d5b8c5ade1cb2aaefd61dac561dbc5dd2b1107f02aaae3f225f",
@@ -2528,7 +2528,7 @@
     "qualitylayer/src/ui/steps/plan/Decisions.tsx": "01c5af66eb9a91fc9c1829911adb591f481fde0c98acae5304e639a890513283",
     "qualitylayer/src/ui/steps/plan/Page.tsx": "60bb65c7e3e1eeab43818eac09f7ea54bc0203b8bbfc798f1a65350d32f998ec",
     "qualitylayer/src/ui/steps/plan/Pictures.tsx": "047f5f8af90e3a990b4b1fec75ed880f2661cf0cf721c1179f83e15a5fe5f321",
-    "qualitylayer/src/ui/steps/plan/PlainFolderVisuals.tsx": "4afa7846b362bdc77fae2b2e4f01eced1c5148a8fd11fb846f71cafabe4a9aec",
+    "qualitylayer/src/ui/steps/plan/PlainFolderVisuals.tsx": "eed424477cb1fb12482c65f607ece938664b5ece9f277ed8b70bf149a154440a",
     "qualitylayer/src/ui/steps/plan/PlanRevisionDiff.tsx": "6a46c12e1753b0c8ba2ba2dc1f2e8bd95441630dc288f8b66eb1f2dab3b94c92",
     "qualitylayer/src/ui/steps/plan/Scope.tsx": "bd34ea6dd92c6091f177d9665003fe57b26714939b056ab5d840b8b2a65e1116",
     "qualitylayer/src/ui/steps/plan/Technical.tsx": "2bb4fb6d9b7b8d5b8c5ade1cb2aaefd61dac561dbc5dd2b1107f02aaae3f225f",
@@ -2798,7 +2798,7 @@
   "sourceDirtyFiles": [],
   "status": "passed",
   "mode": "private-source-build",
-  "checkedAt": "2026-12-08T21:35:07.523Z",
+  "checkedAt": "2026-12-08T21:44:50.206Z",
   "chapters": [
     "setup",
     "welcome",

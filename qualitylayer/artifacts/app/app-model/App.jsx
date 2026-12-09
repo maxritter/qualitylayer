@@ -105,7 +105,7 @@
       // Notifications as the model simulates them: off, asking (a drawn system prompt), on, denied. No system permission is requested.
       notif: "off", teamView: "attention", teamOpen: null, teamAnswered: {},
       dm: null, artifactSpot: null, artifactCommenting: false, artifactTheme: null, artifactDevice: "desk", artifactZoom: 100,
-      config: { runWhere: "app", perm: "bypass", onQuit: "keep", typeFrom: "keyPaired", windowMode: "fold", planWorks: "checkout", buildWorks: "checkout", planAgent: "claude", planModel: "opus", planEffort: "high", planWhere: "this", buildAgent: "claude", orch: "opus", workers: "sonnet", buildEffort: "high", runsAs: "goal-new", review: true, reviewClaude: "opus", reviewCodex: "gpt-6.1-sol", second: false, secondAgent: "none", secondPlan: "risky", secondChange: "risky", secondCodex: "gpt-6.1-sol", secondClaude: "opus", notify: true, autoOpen: true, slack: true },
+      config: { runWhere: "app", perm: "bypass", onQuit: "keep", typeFrom: "keyPaired", windowMode: "fold", planWorks: "checkout", buildWorks: "checkout", planAgent: "claude", planModel: "opus", planEffort: "high", planWhere: "this", buildAgent: "claude", orch: "opus", workers: "sonnet", buildEffort: "medium", runsAs: "goal-new", review: false, designReview: "off", scans: "off", reviewClaude: "opus", reviewCodex: "gpt-6.1-sol", second: false, secondAgent: "none", secondPlan: "risky", secondChange: "risky", secondCodex: "gpt-6.1-sol", secondClaude: "opus", notify: true, autoOpen: true, slack: true },
     };
   }
 

@@ -426,7 +426,7 @@ export const api = {
       gateId?: string,
       /** The final approval's choice: open the pull request, approve only, or the git commands to run yourself. Never a merge. */
       ship?: "pull-request" | "only" | "commands",
-      options?: { revision?: string },
+      options?: { revision?: string; force?: boolean },
     ]
   ) => {
     const [id, decision, remark, gateId, ship, options] = args
@@ -437,10 +437,16 @@ export const api = {
         remark,
         gateId,
         ...(options?.revision !== undefined ? { revision: options.revision } : {}),
+        ...(options?.force === true ? { force: true } : {}),
         ...(ship !== undefined ? { ship } : {}),
       }),
     })
   },
+  wakeReview: (id: string) =>
+    call<{ wake: unknown }>(`/api/tasks/${enc(id)}/wake-review`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
   /**
    * Answer an item of the running build at once: Fine or Ask why on a choice it made, Add or Skip it on
    * an addition to the Plan, how to go on after a stop (`note` is the hint, or the change to the Plan).

@@ -18,13 +18,14 @@ Open **Settings** with the gear at the bottom of the sidebar; its search finds a
 | Setting | Choices |
 | --- | --- |
 | **Approval cadence** | **Plan + Verify** (default: approve Plan and result), **Verify only** (auto-advance Plan into Implement; review once in Verify), or **Autonomous** (run end-to-end and land quietly on Verify) |
+| **Default artifact fidelity** | **Low** (wireframe), **Medium** (default, structured), or **High** (product-fidelity) |
 | **Offer QualityLayer** | A switch: on (default), your agent asks once when you ask it to plan without naming QualityLayer |
 | [Your instructions](#instructions) | Standing instructions for every task |
 | **Answer questions in** · **Approve in** | Preferred surface (**In the App** or **In my own agent**). Both surfaces always stay live and the first recorded decision wins ([guide](../work-in-your-agent.mdx#where)) |
-| [Independent review](#independent-review) | A switch: on (recommended) or off. Runs in Verify and each recheck |
-| **Design review** | A switch: on (default), a separate agent checks each finished design in Plan before you see it. Wireframes are never reviewed |
-| [Second opinion](#second-opinion) | A switch: off (default); it turns on once a second coding agent is installed. Runs in Plan and Verify |
-| [Scan each change](#security-scans) | A switch: on (default) or off |
+| [Independent review](#independent-review) | A switch: off (default) or on. Runs in Verify and each recheck; spawns extra agent runs (more tokens and time) |
+| **Design review** | A switch: off (default) or on. When on, a separate agent checks each finished design in Plan before you see it. Wireframes are never reviewed |
+| [Second opinion](#second-opinion) | A switch: off (default); available once a second coding agent is installed. Runs in Plan and Verify |
+| [Scan each change](#security-scans) | A switch: off (default) or on. Runs local security scans in Verify and after each turn; adds verify time |
 | [Dependency advisories](#security-scans) | **osv.dev** (default) or **Local copy** |
 
 Each review row lists the model every installed agent uses for it; click a model to change it in [Models](#models).
@@ -73,7 +74,7 @@ Add one in **Your instructions** › **Steps**, ask your agent (“Add a Wiz sca
 
 ### Security scans {#security-scans}
 
-**Scan each change** runs the [security scans](code-health.mdx#security-scans) in Verify and the secrets scan after each agent turn. **Off**: Verify's Security scans lane says Off; the reviews still run.
+**Scan each change** (off by default) runs the [security scans](code-health.mdx#security-scans) in Verify and the secrets scan after each agent turn. Turn it on here or pass `--security` to `qualitylayer verify`. **Off**: Verify's Security scans lane says Off.
 
 **Dependency advisories**: **osv.dev** sends the package names and versions of a changed lockfile to Google's open vulnerability database; your code stays here. **Local copy** downloads that database (about 250 MB for npm and PyPI) the first time a project needs it, and nothing leaves this computer.
 
@@ -89,7 +90,7 @@ Add one in **Your instructions** › **Steps**, ask your agent (“Add a Wiz sca
 | **Command** | The program's absolute path. `QUALITYLAYER_CODEX_BIN`-style variables win over it |
 | **Extra arguments** | Added to every start; ones that switch off permission checks are refused |
 | **Config folder** | Where the agent keeps its settings |
-| **Default effort** | High is recommended; a per-task choice wins |
+| **Default effort** | High for Plan, Medium for Implement and Verify; a per-task choice wins |
 | **Default permission mode** | Bypass on first use; your saved mode or **Agent settings** wins ([modes](../agents/native.mdx#permission-modes)) |
 
 Only the App, or a browser paired with its key, can change these.

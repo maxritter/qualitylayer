@@ -9,6 +9,7 @@
 
 import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { wakeTaskSession } from "../../server/task-wake.ts"
 import type { Reviewer } from "../agents/binary.ts"
 import { type ReviewCost, recordReviewCost } from "../cost/reviews.ts"
 import { REVIEWS_DIR } from "../docs/names.ts"
@@ -264,6 +265,15 @@ async function settleSingleReview(
   await writeRun(ctx, task, settled)
   if (settled.state === "done" && settled.ended !== undefined) {
     await recordDuration(ctx, reviewKind(point, step.by), settled.ended - settled.started)
+  }
+  if (settled.state === "done" && (settled.findings ?? 0) > 0) {
+    await wakeTaskSession(ctx, task, {
+      kind: "review-done",
+      point: settled.point,
+      reviewer: settled.name,
+      file: step.file,
+      findings: settled.findings ?? 0,
+    }).catch(() => undefined)
   }
   return ok({ ...handleOf(task, settled), completed: good, timedOut: outcome.timedOut, verdict })
 }

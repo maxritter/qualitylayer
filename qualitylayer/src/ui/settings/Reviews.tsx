@@ -6,7 +6,9 @@
 import {
   ArrowRightIcon,
   ChevronRightIcon,
+  ClockIcon,
   CloudIcon,
+  CoinsIcon,
   DatabaseIcon,
   HardDriveIcon,
   NetworkIcon,
@@ -229,15 +231,25 @@ const ADVISORIES_SAY = {
 function SecurityScansGroup({ config, onChange }: { config: Config; onChange: Change }) {
   const scans = config.securityScans
   return (
-    <SettingsGroup title="Security scans" testId="security-scans" data-reviews="">
+    <SettingsGroup
+      title="Security scans"
+      testId="security-scans"
+      data-reviews=""
+      end={
+        <span className="q-rv-cost" data-testid="scans-tradeoff">
+          <ClockIcon className="size-3.5" aria-hidden="true" />
+          <span>Local scans · adds verify time</span>
+        </span>
+      }
+    >
       <div data-testid="scan-each-change" data-off={!scans.enabled}>
         <SettingRow
           icon={<ShieldCheckIcon className={ICON} />}
           label="Scan each change"
           hint={
             scans.enabled
-              ? "Each task's changes are scanned on this computer. The findings go to the reviews."
-              : "Changes are not scanned. Verify's Security scans lane says Off; the reviews still run."
+              ? "Each task's changes are scanned on this computer. Findings go to Verify and active reviews."
+              : "Off by default. Turn on to scan each change locally for secrets, advisories and risky code."
           }
           stay
         >
@@ -298,7 +310,17 @@ export function ReviewsGroups({
   const design = config.designReview === "designs"
   return (
     <>
-      <SettingsGroup title="Reviews" testId="reviews" data-reviews="">
+      <SettingsGroup
+        title="Reviews"
+        testId="reviews"
+        data-reviews=""
+        end={
+          <span className="q-rv-cost" data-testid="reviews-tradeoff">
+            <CoinsIcon className="size-3.5" aria-hidden="true" />
+            <span>Extra agent runs · more tokens &amp; time</span>
+          </span>
+        }
+      >
         <ReviewRow
           testId="independent-review"
           icon={<ScaleIcon className={ICON} />}
@@ -349,8 +371,10 @@ export function ReviewsGroups({
         />
         <SettingsMore summary="How the reviews work">
           <p className="q-sg-foot">
-            Each agent's review models are set in Models; click a model to open that agent. A second
-            opinion is read-only. A design review takes about a minute per design.
+            All reviews start off for faster runs and lower token use. Turning a review on spawns
+            extra agent sessions. Each agent's review models are set in Models; click a model to
+            open that agent. A second opinion is read-only. A design review takes about a minute per
+            design.
           </p>
         </SettingsMore>
       </SettingsGroup>

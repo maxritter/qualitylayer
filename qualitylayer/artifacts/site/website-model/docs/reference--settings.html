@@ -11,6 +11,10 @@
 <td><strong>Plan + Verify</strong> (default: approve Plan and result), <strong>Verify only</strong> (auto-advance Plan into Implement; review once in Verify), or <strong>Autonomous</strong> (run end-to-end and land quietly on Verify)</td>
 </tr>
 <tr>
+<td><strong>Default artifact fidelity</strong></td>
+<td><strong>Low</strong> (wireframe), <strong>Medium</strong> (default, structured), or <strong>High</strong> (product-fidelity)</td>
+</tr>
+<tr>
 <td><strong>Offer QualityLayer</strong></td>
 <td>A switch: on (default), your agent asks once when you ask it to plan without naming QualityLayer</td>
 </tr>
@@ -24,19 +28,19 @@
 </tr>
 <tr>
 <td><a href="#independent-review">Independent review</a></td>
-<td>A switch: on (recommended) or off. Runs in Verify and each recheck</td>
+<td>A switch: off (default) or on. Runs in Verify and each recheck; spawns extra agent runs (more tokens and time)</td>
 </tr>
 <tr>
 <td><strong>Design review</strong></td>
-<td>A switch: on (default), a separate agent checks each finished design in Plan before you see it. Wireframes are never reviewed</td>
+<td>A switch: off (default) or on. When on, a separate agent checks each finished design in Plan before you see it. Wireframes are never reviewed</td>
 </tr>
 <tr>
 <td><a href="#second-opinion">Second opinion</a></td>
-<td>A switch: off (default); it turns on once a second coding agent is installed. Runs in Plan and Verify</td>
+<td>A switch: off (default); available once a second coding agent is installed. Runs in Plan and Verify</td>
 </tr>
 <tr>
 <td><a href="#security-scans">Scan each change</a></td>
-<td>A switch: on (default) or off</td>
+<td>A switch: off (default) or on. Runs local security scans in Verify and after each turn; adds verify time</td>
 </tr>
 <tr>
 <td><a href="#security-scans">Dependency advisories</a></td>
@@ -80,7 +84,7 @@
 <li>Agents that enforce read-only come first, then Claude Code, Codex, Grok, Pi, Oh My Pi, OpenCode, Cursor, Antigravity, GitHub Copilot. Cursor and Antigravity review a disposable copy.</li>
 <li>When every agent here runs the same family, a fresh session reviews on its agent’s second-opinion model. <strong>Reviewed by</strong> in the Plan names who read it.</li>
 </ul>
-</details><h3 id="security-scans">Security scans</h3><p><strong>Scan each change</strong> runs the <a href="reference--code-health.html#security-scans">security scans</a> in Verify and the secrets scan after each agent turn. <strong>Off</strong>: Verify&#39;s Security scans lane says Off; the reviews still run.</p>
+</details><h3 id="security-scans">Security scans</h3><p><strong>Scan each change</strong> (off by default) runs the <a href="reference--code-health.html#security-scans">security scans</a> in Verify and the secrets scan after each agent turn. Turn it on here or pass <code>--security</code> to <code>qualitylayer verify</code>. <strong>Off</strong>: Verify&#39;s Security scans lane says Off.</p>
 <p><strong>Dependency advisories</strong>: <strong>osv.dev</strong> sends the package names and versions of a changed lockfile to Google&#39;s open vulnerability database; your code stays here. <strong>Local copy</strong> downloads that database (about 250 MB for npm and PyPI) the first time a project needs it, and nothing leaves this computer.</p>
 <h2 id="defaults">Agents</h2><p><strong>On this computer</strong> shows each agent&#39;s version, sign-in, integration check and <strong>Use</strong> switch. Problems offer <strong>Repair</strong>, <strong>Out of date</strong> or <strong>Not installed</strong>.</p>
 <ul>
@@ -108,7 +112,7 @@
 </tr>
 <tr>
 <td><strong>Default effort</strong></td>
-<td>High is recommended; a per-task choice wins</td>
+<td>High for Plan, Medium for Implement and Verify; a per-task choice wins</td>
 </tr>
 <tr>
 <td><strong>Default permission mode</strong></td>

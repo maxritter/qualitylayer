@@ -131,7 +131,7 @@ Your agent works through an icon-first checklist test first. QualityLayer never 
 
 ### 3 · Verify
 
-Zero-token `ql verify` runs repo checks, diff-scoped security scans (Betterleaks, OSV, zizmor, OpenGrep) and [code health](https://qualitylayer.dev/docs/reference/code-health) across committed, working-tree and untracked changes, followed by independent review. Compare screens (**Before / Split / Side-by-Side / After**), pin annotations, and approve. [Verify guide](https://qualitylayer.dev/docs/steps/verify)
+Zero-token `ql verify` runs repo checks, [code health](https://qualitylayer.dev/docs/reference/code-health), and optional diff-scoped security scans (Betterleaks, OSV, zizmor, OpenGrep) across committed, working-tree and untracked changes, with optional independent review. Compare screens (**Before / Split / Side-by-Side / After**), pin annotations, and approve. [Verify guide](https://qualitylayer.dev/docs/steps/verify)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/verify-dark.webp">

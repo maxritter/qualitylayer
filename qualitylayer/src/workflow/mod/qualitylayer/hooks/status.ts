@@ -21,13 +21,13 @@ const validReportCollections = (report: any): boolean =>
   [report.track, report.quality, report.helpers].every(Array.isArray)
 
 const validReportOptionals = (report: any): boolean =>
-  (report.gate === null || typeof report.gate?.target === 'string') &&
-  (report.build === null || Array.isArray(report.build?.slices))
+  (report.gate == null || typeof report.gate?.target === 'string') &&
+  (report.build == null || Array.isArray(report.build?.slices))
 
 /** Reject a payload its band or pane cannot read. */
 const validReport = (report: any): boolean => {
   if (!isObj(report) || Array.isArray(report) || report.ok === false) return false
-  if (report.task === null) return true
+  if (report.task == null) return true
   return [validTaskShape(report.task), validReportCollections(report), validReportOptionals(report)].every(Boolean)
 }
 
@@ -39,7 +39,15 @@ export function parseStatusReport(stdout: string): Snapshot | null {
     throw new Error('answered something else than JSON')
   }
   if (!validReport(report)) throw new Error('answered an invalid report')
-  return report !== null && report.task !== null ? (report as Snapshot) : null
+  if (report === null || report.task == null) return null
+  return {
+    ...report,
+    gate: report.gate ?? null,
+    build: report.build ?? null,
+    review: report.review ?? null,
+    question: report.question ?? null,
+    need: report.need ?? null,
+  } as Snapshot
 }
 
 const isSameImplementBuild = (

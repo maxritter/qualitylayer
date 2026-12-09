@@ -4,6 +4,7 @@
 
 import {
   BookOpenIcon,
+  CompassIcon,
   FlaskConicalIcon,
   HardDriveIcon,
   LifeBuoyIcon,
@@ -12,13 +13,15 @@ import {
   RefreshCwIcon,
   RouteIcon,
 } from "lucide-react"
-import { type ComponentProps, type ReactNode, useState } from "react"
+import { type ComponentProps, type ReactNode, useRef, useState } from "react"
+import { Switch } from "@/components/ui/switch"
 import type { UpdateChannel } from "../../core/config-values.ts"
 import { sizeWords } from "../../core/size-words.ts"
 import { compareVersions } from "../../core/update/versions.ts"
 import type { Api, Release } from "../api.ts"
 import { showFileInFolderLabel } from "../file-action-labels.ts"
 import { useQuery } from "../hooks.ts"
+import { setLabs, useLabs } from "../labs.ts"
 import { offersHostActions } from "../machines/framed.ts"
 import { requestFeedback } from "../report.ts"
 import { tourLocation } from "../tour/location.ts"
@@ -163,12 +166,50 @@ export function About({
   const earlier = all.filter((release) => compareVersions(release.version, shown) < 0)
   const { line, button } = describeUpdateStatus(updates, localRelease)
   const primaryUpdate = ready && info?.managed && info.state === "ready"
+  const labs = useLabs()
+  const [labsUnlocked, setLabsUnlocked] = useState(false)
+  const [labsBusy, setLabsBusy] = useState(false)
+  const [labsError, setLabsError] = useState<string | null>(null)
+  const tapCount = useRef(0)
+  const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const handleVersionTap = () => {
+    if (tapTimer.current !== null) clearTimeout(tapTimer.current)
+    tapCount.current += 1
+    if (tapCount.current >= 5) {
+      tapCount.current = 0
+      setLabsUnlocked(true)
+      return
+    }
+    tapTimer.current = setTimeout(() => {
+      tapCount.current = 0
+    }, 2000)
+  }
+
+  const handleProductToggle = (next: boolean) => {
+    setLabsBusy(true)
+    setLabsError(null)
+    void setLabs({ product: next })
+      .catch((cause: unknown) => {
+        setLabsError(cause instanceof Error ? cause.message : "Could not save setting.")
+      })
+      .finally(() => setLabsBusy(false))
+  }
 
   return (
     <div className="q-sgs">
       <SettingsGroup
         testId="about-version"
-        title={<>QualityLayer {running}</>}
+        title={
+          <button
+            type="button"
+            data-testid="about-version-label"
+            onClick={handleVersionTap}
+            className="bg-transparent border-0 p-0 font-inherit text-inherit cursor-default select-none text-left"
+          >
+            QualityLayer {running}
+          </button>
+        }
         end={<span data-testid="about-line">{line}</span>}
       >
         <SettingRow
@@ -204,6 +245,24 @@ export function About({
           />
         </SettingRow>
         {api?.diskUse !== undefined ? <DiskUseRow api={api} /> : null}
+        {labsUnlocked ? (
+          <SettingRow
+            label="Product integration (MakeKit)"
+            testId="about-labs-product"
+            stay
+            hint={
+              labsError ?? "Show the Product workspace in the sidebar for local MakeKit projects."
+            }
+            icon={<CompassIcon className={ICON} />}
+          >
+            <Switch
+              aria-label="Product integration (MakeKit)"
+              checked={labs.product}
+              disabled={labsBusy}
+              onCheckedChange={handleProductToggle}
+            />
+          </SettingRow>
+        ) : null}
       </SettingsGroup>
 
       <AboutReleaseNotes

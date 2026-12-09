@@ -345,12 +345,13 @@ export function PlanBelow({
         {prerequisites !== undefined ? (
           <Prerequisites section={prerequisites} taskId={taskId} {...where} />
         ) : null}
-        {reviews !== undefined ? <Reviews section={reviews} open={reviewsOpen} /> : null}
+        {reviews !== undefined ? (
+          <Reviews section={reviews} taskId={taskId} open={reviewsOpen} />
+        ) : null}
       </FoldedGroup>
       <TechnicalPart sections={sections} taskId={taskId} {...where} />
       <FileRow
         file={file}
-        text="the whole file, as Copy gives it"
         label="Read the Plan"
         onRead={() => {
           readWholeFile(taskId, file)

@@ -158,7 +158,7 @@
             // ?second=on previews the setting on before anyone has clicked it.
             const second = c.second || secondPreset ? "on" : "off";
             // Who reviews whom is set per agent in Models (QL.ReviewSetup in settings.jsx); this page only shows it.
-            const design = c.designReview || "designs";
+            const design = c.designReview || "off";
             // Effective App defaults stay selected; ?state=mixed shows a saved split preference. Nothing is saved.
             const mixed = new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("state") === "mixed";
             // In my own agent (Max, 11 November 2026): the wire value stays terminal; the hint names every place it can be.
@@ -166,7 +166,7 @@
             const answerIn = c.answerIn !== undefined ? c.answerIn : mixed ? "agent" : "app";
             const approveIn = c.approveIn !== undefined ? c.approveIn : "app";
             const offer = c.offerPlan !== undefined ? c.offerPlan : true;
-            const scans = c.scans || "on";
+            const scans = c.scans || "off";
             const advisories = c.advisories || "online";
             // Reviews (approved by Max, 11 November 2026): no Plan reviewers row. Each review row says where it runs, who runs it for
             // each agent here, and links to Models, where it is changed.
@@ -211,7 +211,7 @@
 
                 {/* Reviews: three compact rows. Each: where it runs (step pills), one line on what it does, who runs it per agent, the switch. */}
                 <section className="st-g st-reviews" id="settings-reviews" data-screen-label="Reviews">
-                  <h2>Reviews</h2>
+                  <h2>Reviews<span className="st-rec"><Icon name="coins" size={14} />Extra agent runs · more tokens &amp; time</span></h2>
                   <div className={"st-r rv-row" + (indie === "on" ? "" : " off")} id="review-independent" data-screen-label="Independent review">
                     <div className="st-l"><b><RowIcon m="review.independent" />Independent review</b>
                       <span>{where([[QL.ICON["step.verify"], "Verify"], ["rotate-cw", "Each recheck"]])}A fresh session checks the change and adds missing tests.</span>
@@ -234,14 +234,14 @@
                     </div>
                     <Switch on={second === "on" && enough} disabled={!enough} onChange={(v) => { setSecondPreset(false); set({ second: v }); }} label="Second opinion" />
                   </div>
-                  <details className="st-more"><summary><Icon name="chevron-right" size={14} />How the reviews work</summary><p className="st-foot">Each agent's review models are set in Models; click a model to open that agent. A second opinion is read-only. A design review takes about a minute per design.</p></details>
+                  <details className="st-more"><summary><Icon name="chevron-right" size={14} />How the reviews work</summary><p className="st-foot">All reviews start off for faster runs and lower token use. Turning a review on spawns extra agent sessions. Each agent's review models are set in Models; click a model to open that agent. A second opinion is read-only. A design review takes about a minute per design.</p></details>
                 </section>
 
                 {/* QualityLayer's own scans of what a task changed, run on this computer beside the project checks. Advisories are the one choice about what leaves it. */}
                 <section className="st-g st-reviews" id="security-scans" data-screen-label="Security scans">
-                  <h2>Security scans</h2>
+                  <h2>Security scans<span className="st-rec"><Icon name="clock" size={14} />Local scans · adds verify time</span></h2>
                   <div className="st-r">
-                    <div className="st-l"><b><RowIcon m="scan.security" />Scan each change</b><span>{scans === "on" ? "Each task's changes are scanned on this computer. The findings go to the reviews." : "Changes are not scanned. Verify's Security scans lane says Off; the reviews still run."}</span></div>
+                    <div className="st-l"><b><RowIcon m="scan.security" />Scan each change</b><span>{scans === "on" ? "Each task's changes are scanned on this computer. Findings go to Verify and active reviews." : "Off by default. Turn on to scan each change locally for secrets, advisories and risky code."}</span></div>
                     <Switch on={scans === "on"} onChange={(v) => set({ scans: v ? "on" : "off" })} label="Scan each change" />
                   </div>
                   {scans === "on" ? <div className="st-r">

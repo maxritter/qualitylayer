@@ -55,7 +55,7 @@ export async function verifyCmd(ctx: Ctx, args: string[]): Promise<Result<Verify
       return err({
         code: "bad_args",
         message:
-          "usage: qualitylayer verify [run] [--base <rev>] [--no-security] [--no-qlty] [--no-formal] [--no-checks] · verify judge | recheck | fix | keep-red",
+          "usage: qualitylayer verify [run] [--base <rev>] [--security] [--no-security] [--no-qlty] [--no-formal] [--no-checks] · verify judge | recheck | fix | keep-red",
       })
     return withManagedRunNext(ctx, [], async (bound) =>
       withTaskExtras(bound, await verifyVerbCmd(bound, first as VerifyVerb)),
@@ -67,10 +67,11 @@ export async function verifyCmd(ctx: Ctx, args: string[]): Promise<Result<Verify
     return err({
       code: "bad_args",
       message:
-        "usage: qualitylayer verify [--base <rev>] [--no-security] [--no-qlty] [--no-formal] [--no-checks] · verify judge | recheck | fix | keep-red",
+        "usage: qualitylayer verify [--base <rev>] [--security] [--no-security] [--no-qlty] [--no-formal] [--no-checks] · verify judge | recheck | fix | keep-red",
     })
   }
-  const includeSecurity = flags["no-security"] !== true
+  const includeSecurity =
+    flags["no-security"] === true ? false : flags.security === true ? true : undefined
   const includeQlty = flags["no-qlty"] !== true
   const includeChecks = flags["no-checks"] !== true
   const report = await runDeterministicVerify(ctx, {
@@ -81,6 +82,10 @@ export async function verifyCmd(ctx: Ctx, args: string[]): Promise<Result<Verify
     includeChecks,
   })
   return ok(
-    await maybeFastPassSmallTask(ctx, report, includeChecks && includeSecurity && includeQlty),
+    await maybeFastPassSmallTask(
+      ctx,
+      report,
+      includeChecks && flags["no-security"] !== true && includeQlty,
+    ),
   )
 }

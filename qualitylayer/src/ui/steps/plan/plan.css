@@ -90,35 +90,74 @@
   .pl-review {
     border: 1px solid var(--ql-border);
     border-radius: 10px;
+    background: var(--ql-surface);
     font-size: 13.5px;
+    overflow: hidden;
   }
   .pl-review-h {
-    display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr) auto;
-    gap: 10px;
-    align-items: baseline;
-    padding: 9px 12px;
-    line-height: 1.45;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding: 10px 14px;
+    line-height: 1.4;
   }
-  .pl-review-h .k {
-    color: var(--ql-text-muted);
+  .pl-review-who {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    min-width: 0;
+  }
+  .pl-review-name {
+    font-weight: 600;
+    color: var(--ql-text);
+  }
+  .pl-review-tag {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 999px;
+    border: 1px solid var(--ql-line);
+    background: var(--ql-surface-2);
+    color: var(--ql-text-dim);
+    font-size: 11.5px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .pl-review-pill {
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 999px;
     font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
   }
-  .pl-review-h .s {
-    color: var(--ql-text-muted);
+  .pl-review-pill.running {
+    background: var(--ql-accent-soft);
+    color: var(--ql-accent);
   }
-  @media (max-width: 640px) {
-    .pl-review-h {
-      grid-template-columns: auto minmax(0, 1fr);
-    }
-    .pl-review-h .v {
-      grid-column: 1 / -1;
-    }
-    /* The link takes its own row, so its width never widens the diamond's column. */
-    .pl-review-h .q-link {
-      grid-column: 1 / -1;
-      justify-self: start;
-    }
+  .pl-review-pill.waiting {
+    background: var(--ql-amber-soft);
+    color: var(--ql-amber-ink);
+  }
+  .pl-review-pill.done {
+    background: color-mix(in srgb, var(--ql-pass) 12%, transparent);
+    color: var(--ql-pass);
+  }
+  .pl-review-pill.muted {
+    background: var(--ql-surface-2);
+    color: var(--ql-text-dim);
+  }
+  .pl-review-acts {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
   }
   /* A review panel: the reviewers as agent marks beside the label. */
   .pl-panel {
@@ -126,7 +165,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 2px 10px;
-    margin-left: 6px;
+    margin-left: 4px;
     font-weight: 400;
   }
   .pl-panel span {
@@ -135,27 +174,78 @@
     gap: 5px;
     white-space: nowrap;
   }
-  .pl-findings {
+  .pl-findings-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
     border-top: 1px solid var(--ql-line);
   }
-  .pl-findings > summary {
+  .pl-finding-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 9px;
+    align-items: start;
+    padding: 9px 14px;
+    border-top: 1px solid var(--ql-line);
+    line-height: 1.45;
+  }
+  .pl-finding-row:first-child {
+    border-top: 0;
+  }
+  .pl-f-ic {
+    margin-top: 3px;
+    flex-shrink: 0;
+  }
+  .pl-f-ic.taken {
+    color: var(--ql-pass);
+  }
+  .pl-f-ic.kept {
+    color: var(--ql-text-dim);
+  }
+  .pl-f-ic.waiting {
+    color: var(--ql-amber-ink);
+  }
+  .pl-finding-body {
     display: flex;
-    min-height: 36px;
-    cursor: pointer;
-    list-style: none;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+  .pl-finding-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 8px;
+  }
+  .pl-finding-what {
+    color: var(--ql-text);
+  }
+  .pl-finding-chip {
+    display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 4px 12px;
-    color: var(--ql-text-muted);
+    height: 19px;
+    padding: 0 7px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .pl-finding-chip.taken {
+    background: color-mix(in srgb, var(--ql-pass) 12%, transparent);
+    color: var(--ql-pass);
+  }
+  .pl-finding-chip.kept {
+    background: var(--ql-surface-2);
+    color: var(--ql-text-dim);
+  }
+  .pl-finding-chip.ask,
+  .pl-finding-chip.pending {
+    background: var(--ql-amber-soft);
+    color: var(--ql-amber-ink);
+  }
+  .pl-finding-detail {
     font-size: 12.5px;
-  }
-  .pl-findings > summary::-webkit-details-marker {
-    display: none;
-  }
-  .pl-findings ul {
-    margin: 0;
-    padding: 2px 12px 10px 32px;
-    line-height: 1.5;
+    color: var(--ql-text-dim);
   }
   .pl-findings .a {
     color: var(--ql-text-muted);

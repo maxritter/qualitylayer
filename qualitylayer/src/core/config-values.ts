@@ -87,11 +87,11 @@ export function uiFontOf(value: unknown): UiFont {
 export type ArtifactFidelity = "low" | "medium" | "high"
 export const ARTIFACT_FIDELITIES: ArtifactFidelity[] = ["low", "medium", "high"]
 
-/** A value that is not a fidelity level defaults to high (product-fidelity). */
+/** A value that is not a fidelity level defaults to medium (structured). */
 export function artifactFidelityOf(value: unknown): ArtifactFidelity {
   return ARTIFACT_FIDELITIES.includes(value as ArtifactFidelity)
     ? (value as ArtifactFidelity)
-    : "high"
+    : "medium"
 }
 
 export type ReviewerAgent = NativeAgent
@@ -451,14 +451,14 @@ export function recommendedPlanning(agent: ReviewerAgent): PlanningDefaults {
   }
 }
 
-/** The build setup QualityLayer recommends for one agent: High, goal mode, this session. */
+/** The build setup QualityLayer recommends for one agent: Medium, goal mode, this session. */
 export function recommendedBuild(agent: ReviewerAgent): BuildDefaults {
   const own = startsOnOwnModel(agent)
   return {
     orchestrator: own ? AGENT_OWN : orchestratorModel(agent),
     builder: own ? AGENT_OWN : smallChangeModel(agent),
     subagents: agent === "claude-code" ? "sonnet" : agent === "codex" ? "gpt-6.2-sol" : AGENT_OWN,
-    effort: "high",
+    effort: "medium",
     goal: agents[agent].goal !== null,
     terminalSession: "this",
     buildingWorks: "checkout",
@@ -510,7 +510,7 @@ export const DEFAULT_CONFIG: Config = {
   animations: "system",
   textSize: 100,
   uiFont: "geist",
-  artifactFidelity: "high",
+  artifactFidelity: "medium",
   gateMode: "two-gates",
   addedModels: {
     "claude-code": [],
@@ -583,9 +583,9 @@ export const DEFAULT_CONFIG: Config = {
       copilot: AUTO_REVIEWER(),
     },
   },
-  independentReview: { enabled: true },
-  securityScans: { enabled: true, advisories: "online" },
-  designReview: "designs",
+  independentReview: { enabled: false },
+  securityScans: { enabled: false, advisories: "online" },
+  designReview: "off",
   profile: { name: "" },
   planning: {
     lastStart: null,

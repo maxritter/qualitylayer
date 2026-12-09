@@ -1,4 +1,13 @@
 import { useEffect, useState } from "react"
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { agentIdOf } from "../../core/interaction-shell/status.ts"
 import type { Item } from "../../core/items.ts"
 import { agentName } from "../../core/live/liveness.ts"
@@ -44,13 +53,19 @@ function outsideContextWords(
   return `${name} runs outside the App · approve here or in chat (first answer wins).`
 }
 
+type PlanDecisionInput = {
+  decision: "approved" | "changes"
+  remark?: string
+  route: DecisionRoute
+  here: boolean
+  force?: boolean
+}
+
 async function submitPlanDecision(
   surface: TaskSurfaceProps,
-  decision: "approved" | "changes",
-  remark: string | undefined,
-  route: DecisionRoute,
-  here: boolean,
+  input: PlanDecisionInput,
 ): Promise<string | null> {
+  const { decision, remark, route, here, force = false } = input
   try {
     if (decision === "approved" && route === "schedule") {
       window.dispatchEvent(
@@ -59,7 +74,13 @@ async function submitPlanDecision(
       return null
     }
     let saved: boolean | undefined
-    if (decision === "approved" && route !== "choose" && here && surface.buildHere) {
+    if (force && decision === "approved") {
+      await surface.api.gate(surface.task.id, decision, remark, surface.task.gate?.id, undefined, {
+        force: true,
+      })
+      surface.reload()
+      saved = true
+    } else if (decision === "approved" && route !== "choose" && here && surface.buildHere) {
       saved = await surface.buildHere.start(
         remark,
         route === "compact" ? { compact: true } : undefined,
@@ -122,14 +143,126 @@ function usePlanDecider(surface: TaskSurfaceProps, here: boolean, _terminal: boo
     decision: "approved" | "changes",
     remark?: string,
     route: DecisionRoute = defaultRoute,
+    force = false,
   ) => {
     setSaving(true)
     setError(null)
-    const err = await submitPlanDecision(surface, decision, remark, route, here)
+    const err = await submitPlanDecision(surface, { decision, remark, route, here, force })
     if (err !== null) setError(err)
     setSaving(false)
   }
-  return { saving, error, decide }
+  return { saving, error, setError, decide }
+}
+
+function useReviewConfirm(
+  surface: TaskSurfaceProps,
+  state: ReturnType<typeof computeApproveCardState>,
+  setError: (msg: string | null) => void,
+  decide: (
+    decision: "approved" | "changes",
+    remark?: string,
+    route?: DecisionRoute,
+    force?: boolean,
+  ) => Promise<void>,
+) {
+  const [confirmRoute, setConfirmRoute] = useState<DecisionRoute | null>(null)
+  const [waking, setWaking] = useState(false)
+
+  const handleDecision = (decision: "approved" | "changes", route?: DecisionRoute) => {
+    if (decision === "approved" && state.reviewPending && state.changes === 0) {
+      setConfirmRoute(route ?? (state.here ? "here" : "choose"))
+      return
+    }
+    void decide(decision, undefined, route)
+  }
+
+  const handleWake = async () => {
+    setWaking(true)
+    setError(null)
+    try {
+      await surface.api.wakeReview(surface.task.id)
+      surface.reload()
+      setConfirmRoute(null)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not wake the agent.")
+    } finally {
+      setWaking(false)
+    }
+  }
+
+  const handleApproveAnyway = () => {
+    const route = confirmRoute ?? undefined
+    setConfirmRoute(null)
+    void decide("approved", undefined, route, true)
+  }
+
+  return {
+    open: confirmRoute !== null,
+    waking,
+    close: () => setConfirmRoute(null),
+    handleDecision,
+    handleWake,
+    handleApproveAnyway,
+  }
+}
+
+function ApproveAnywayDialog({
+  open,
+  reviewState,
+  saving,
+  waking,
+  onClose,
+  onWake,
+  onApproveAnyway,
+}: {
+  open: boolean
+  reviewState: string | undefined
+  saving: boolean
+  waking: boolean
+  onClose: () => void
+  onWake: () => void
+  onApproveAnyway: () => void
+}) {
+  const running = reviewState === "running"
+  return (
+    <Dialog open={open} onOpenChange={(next) => (!next ? onClose() : undefined)}>
+      <DialogContent data-testid="approve-anyway-dialog">
+        <DialogHeader>
+          <DialogTitle>
+            {running ? "Review is still running" : "Review has unanswered findings"}
+          </DialogTitle>
+          <DialogDescription>
+            {running
+              ? "Approve anyway and continue without waiting for the review?"
+              : "Approve anyway and continue, or send the findings to your agent to fold into the Plan?"}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" disabled={saving || waking} onClick={onClose}>
+            Cancel
+          </Button>
+          {!running ? (
+            <Button
+              variant="outline"
+              disabled={saving || waking}
+              data-testid="send-findings-to-agent"
+              onClick={onWake}
+            >
+              {waking ? "Sending…" : "Send findings to agent"}
+            </Button>
+          ) : null}
+          <Button
+            variant="default"
+            disabled={saving || waking}
+            data-testid="approve-anyway-confirm"
+            onClick={onApproveAnyway}
+          >
+            {saving ? "Approving…" : "Approve anyway"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
 }
 
 /** The single Plan action bar. Feedback remains a draft until the guarded decision is saved. */
@@ -144,12 +277,13 @@ export function ApproveCard({
 }) {
   const turn = useTurnSnapshot(surface.task.id)
   const state = computeApproveCardState(items, turn, busy, surface)
-  const { saving, error, decide } = usePlanDecider(surface, state.here, state.terminal)
+  const { saving, error, setError, decide } = usePlanDecider(surface, state.here, state.terminal)
+  const confirm = useReviewConfirm(surface, state, setError, decide)
 
   useMainShortcut({
     label: state.approveLabel,
     disabled: state.disabled || saving,
-    onClick: () => void decide(state.changes ? "changes" : "approved"),
+    onClick: () => confirm.handleDecision(state.changes ? "changes" : "approved"),
   })
 
   return (
@@ -182,25 +316,32 @@ export function ApproveCard({
             reason={state.reason}
             locked={state.locked}
           />
-          {!state.reviewPending ? (
-            <ApprovePrimaryControl
-              taskId={surface.task.id}
-              disabled={state.disabled}
-              saving={saving}
-              notReady={state.notReady}
-              changes={state.changes}
-              reason={state.reason}
-              waiting={state.waiting}
-              explanation={state.explanation}
-              buildHere={state.buildHere}
-              terminal={state.terminal}
-              here={state.here}
-              approveLabel={state.approveLabel}
-              onDecide={(decision, route) => void decide(decision, undefined, route)}
-            />
-          ) : null}
+          <ApprovePrimaryControl
+            taskId={surface.task.id}
+            disabled={state.disabled}
+            saving={saving}
+            notReady={state.notReady}
+            changes={state.changes}
+            reason={state.reason}
+            waiting={state.waiting}
+            explanation={state.explanation}
+            buildHere={state.buildHere}
+            terminal={state.terminal}
+            here={state.here}
+            approveLabel={state.approveLabel}
+            onDecide={confirm.handleDecision}
+          />
         </span>
       </fieldset>
+      <ApproveAnywayDialog
+        open={confirm.open}
+        reviewState={state.review?.state}
+        saving={saving}
+        waking={confirm.waking}
+        onClose={confirm.close}
+        onWake={() => void confirm.handleWake()}
+        onApproveAnyway={confirm.handleApproveAnyway}
+      />
     </>
   )
 }

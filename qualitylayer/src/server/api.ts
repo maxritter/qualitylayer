@@ -28,7 +28,7 @@ export {
   openTaskFile,
   postChatPromote,
 } from "./api-docs.ts"
-export { postGate, putArchived, putProfile, removeTask } from "./api-gates.ts"
+export { postGate, postWakeReview, putArchived, putProfile, removeTask } from "./api-gates.ts"
 export {
   findAll,
   getConfig,

@@ -134,8 +134,9 @@
   }
   .q-sg-h {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 4px 10px;
     min-height: 44px;
     padding: 8px 16px;
     border-bottom: 1px solid var(--ql-line);
@@ -201,6 +202,16 @@
     text-wrap: pretty;
   }
   /* Workflow › Reviews: step pills before the row's one line, then who runs it as chips. */
+  .q-rv-cost {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--ql-text-dim);
+  }
+  .q-rv-cost svg {
+    flex-shrink: 0;
+  }
   .q-rv-where {
     display: inline-flex;
     gap: 4px;

@@ -184,6 +184,7 @@ export function createDemoApi(...args: DemoApiArgs) {
 
   const api: WalkthroughApi & ScreenEvidenceApi & { docsRoute: typeof interactionApi.taskRoute } = {
     ...demoReviewCandidate(),
+    wakeReview: async () => ({ wake: { status: "no-wake-needed" } }),
     currentTurnLayout: true,
     docsRoute: <T>(id: string, lane: string, action: string, init?: RequestInit) =>
       handleDocsRoute<T>(get(id), lane, action, init, onChange),

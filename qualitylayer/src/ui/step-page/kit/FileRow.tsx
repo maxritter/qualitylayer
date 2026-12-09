@@ -11,8 +11,8 @@ export function FileRow({
 }: {
   /** The file's name, drawn in mono: `01-plan.md`. */
   file: string
-  /** One quiet line about what the file holds. */
-  text: string
+  /** Optional quiet line about what the file holds. */
+  text?: string
   onRead: () => void
   /** The button's words; `Read` unless the step names the file's content. */
   label?: string
@@ -21,7 +21,7 @@ export function FileRow({
     <div className="fullplan" data-testid="file-row">
       <FileTextIcon className="size-3.5" aria-hidden="true" />
       <code>{file}</code>
-      <span className="what">{text}</span>
+      {text ? <span className="what">{text}</span> : null}
       <button type="button" className="q-btn sm" aria-label={`${label} ${file}`} onClick={onRead}>
         <BookOpenIcon className="size-3.5" aria-hidden="true" />
         {label}

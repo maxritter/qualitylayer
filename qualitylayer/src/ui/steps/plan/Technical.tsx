@@ -35,6 +35,7 @@ import { TakeawayRows } from "./Decisions.tsx"
 import { PlanPart } from "./Pictures.tsx"
 import { ReviewBlock } from "./parts.tsx"
 import { byYouRows, dataRowsOf, reasonRowsOf, reviewOf, reviewTotal } from "./plan-model.ts"
+import { parseReviewerIdentity } from "./review-status.ts"
 
 type Where = { state: StepState; mode: Mode; live: StepLive | undefined }
 
@@ -383,18 +384,28 @@ export function DecidedWithYou({
 }
 
 /** Reviews: who read the Plan and what the planner did with each finding; open while it waits on the review. */
-export function Reviews({ section, open }: { section: DocSection; open: boolean }) {
+export function Reviews({
+  section,
+  taskId,
+  open,
+}: {
+  section: DocSection
+  taskId?: string
+  open: boolean
+}) {
   const review = reviewOf(bodyOf(section.markdown))
   if (review === null) return null
+  const gist =
+    review.panel !== undefined ? review.panel.join(", ") : parseReviewerIdentity(review.label).title
   return (
     <TechFold
       icon={ScanSearchIcon}
       title="Reviews"
       count={reviewTotal(review)}
-      gist={review.summary}
+      gist={gist}
       open={open}
     >
-      <ReviewBlock review={review} />
+      <ReviewBlock review={review} taskId={taskId} />
     </TechFold>
   )
 }

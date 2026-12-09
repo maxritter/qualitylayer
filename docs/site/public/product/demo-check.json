@@ -1,6 +1,6 @@
 {
-  "sourceCommit": "1d1ffa0027ceaf2d697db32edfc261d93c355668",
-  "sourceTree": "334151ec844f33a29dcf46c0596444c4be35ba48",
+  "sourceCommit": "b391e2f8b1c3bac3bda30598a9599219938410bb",
+  "sourceTree": "6eb54f0974798f01ffe487591a2f6e39f69ccf61",
   "sourceInputs": {
     "docs/site/app-demo/index.html": "2ba81256d7cdf9b9e8aa7320433bd17ecaa007b78ca6706d9f8846b7f8967ead",
     "docs/site/package-lock.json": "9b53243f526ab182a32f3ad07dcb500816374153ad3869f78a3fc1388170d66a",
@@ -1363,7 +1363,7 @@
     "qualitylayer/src/workflow/mod/qualitylayer/hooks/pane.tsx": "75c525561eec40195a168ca294203232e02fef354c41e1c32d7f061801c98229",
     "qualitylayer/src/workflow/mod/qualitylayer/hooks/register.test.tsx": "05bb7a6d6b4fea7a30e4e8c077932008a5e563f664a5c6f0e4a257a8b42a5816",
     "qualitylayer/src/workflow/mod/qualitylayer/hooks/register.tsx": "f4b4f67a444173ed430b21a6820ed77102cf4788ef385d4f33b4813a83b5cd3c",
-    "qualitylayer/src/workflow/mod/qualitylayer/hooks/status.ts": "3602434e81b37167d4a29d99a765d18ca692cd7db1c8267519a621234d766cc1",
+    "qualitylayer/src/workflow/mod/qualitylayer/hooks/status.ts": "d94589783a39c0740d290dbe93384fcfe64bb5b3062e3a9cdf34e0aae19333be",
     "qualitylayer/src/workflow/mod/qualitylayer/types/index.d.ts": "94d0be3b1aaffed2ba08ae551fc0100d66efb9d06606235d930b66f3af1ae4b4",
     "qualitylayer/src/workflow/native/opencode.ts.tmpl": "6da598bd851ca82986fb641327497dc3e8bf3b2295041149ad682818ec961a66",
     "qualitylayer/src/workflow/native/pi.ts.tmpl": "3d0eb26a40b58d5fdaf586277b9678622454f97a93850e99d9c6e48063cfac99",
@@ -2765,7 +2765,7 @@
     "qualitylayer/src/workflow/mod/qualitylayer/hooks/pane.tsx": "75c525561eec40195a168ca294203232e02fef354c41e1c32d7f061801c98229",
     "qualitylayer/src/workflow/mod/qualitylayer/hooks/register.test.tsx": "05bb7a6d6b4fea7a30e4e8c077932008a5e563f664a5c6f0e4a257a8b42a5816",
     "qualitylayer/src/workflow/mod/qualitylayer/hooks/register.tsx": "f4b4f67a444173ed430b21a6820ed77102cf4788ef385d4f33b4813a83b5cd3c",
-    "qualitylayer/src/workflow/mod/qualitylayer/hooks/status.ts": "3602434e81b37167d4a29d99a765d18ca692cd7db1c8267519a621234d766cc1",
+    "qualitylayer/src/workflow/mod/qualitylayer/hooks/status.ts": "d94589783a39c0740d290dbe93384fcfe64bb5b3062e3a9cdf34e0aae19333be",
     "qualitylayer/src/workflow/mod/qualitylayer/types/index.d.ts": "94d0be3b1aaffed2ba08ae551fc0100d66efb9d06606235d930b66f3af1ae4b4",
     "qualitylayer/src/workflow/native/opencode.ts.tmpl": "6da598bd851ca82986fb641327497dc3e8bf3b2295041149ad682818ec961a66",
     "qualitylayer/src/workflow/native/pi.ts.tmpl": "3d0eb26a40b58d5fdaf586277b9678622454f97a93850e99d9c6e48063cfac99",
@@ -2808,7 +2808,7 @@
   "sourceDirtyFiles": [],
   "status": "passed",
   "mode": "private-source-build",
-  "checkedAt": "2026-12-09T08:12:40.657Z",
+  "checkedAt": "2026-12-09T08:48:41.999Z",
   "chapters": [
     "setup",
     "welcome",

@@ -6,6 +6,7 @@
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { flowStepOf } from "../flow.ts"
 import { planReviewQuestionMove, readGate } from "../gate/gate.ts"
+import { type SharedCheckoutOverlap, sharedOverlapNotice } from "../git/session-edits.ts"
 import { matchingStartRoute, readStart } from "../handoff/start.ts"
 import { hasBriefBeenSeen } from "../next-once.ts"
 import { type RepoRef, resolveRepo } from "../paths.ts"
@@ -44,6 +45,7 @@ export type Compass = {
   stage?: string
   pace?: "fast" | "thorough"
   timeout_seconds?: number
+  shared_checkout_overlap?: SharedCheckoutOverlap
   mode?: VerifyMode
   open?: CompassOpen
   waiting_for?: string
@@ -73,6 +75,27 @@ async function noTaskCompass(ctx: Ctx, repo: RepoRef, words: string): Promise<Re
     message: "No open task in this repository.",
     ...(meant !== null ? { meant } : {}),
   })
+}
+
+async function overlapFieldForStage(
+  ctx: Ctx,
+  task: Task,
+  stage: MoveState["stage"],
+): Promise<{ shared_checkout_overlap?: SharedCheckoutOverlap }> {
+  if (stage !== "implement" && stage !== "verify") return {}
+  return sharedOverlapNotice(ctx, { id: task.repoId, root: task.repoRoot }, task.slug)
+}
+
+function compassMessage(
+  task: Task,
+  state: MoveState,
+  chosen: ReturnType<typeof matchingStartRoute>,
+  findingMessage: string | undefined,
+): string {
+  if (chosen === null) return findingMessage ?? messageOf(task, state)
+  return chosen.compact === true
+    ? "Implement: Plan approved. Building directly from the Plan."
+    : "Implement: Keep this conversation was chosen; this session builds it next."
 }
 
 async function taskCompass(ctx: Ctx, task: Task, words: string): Promise<Result<Compass>> {
@@ -108,12 +131,7 @@ async function taskCompass(ctx: Ctx, task: Task, words: string): Promise<Result<
           },
           ...baseMoves,
         ]
-  const message =
-    chosen === null
-      ? (findingQuestion?.message ?? messageOf(task, state))
-      : chosen.compact === true
-        ? "Implement: Plan approved. Building directly from the Plan."
-        : "Implement: Keep this conversation was chosen; this session builds it next."
+  const message = compassMessage(task, state, chosen, findingQuestion?.message)
   return ok({
     task: task.slug,
     title: task.title,
@@ -121,6 +139,7 @@ async function taskCompass(ctx: Ctx, task: Task, words: string): Promise<Result<
     stage: task.stage,
     pace: task.profile === "small" ? "fast" : "thorough",
     ...timeoutSignal(ctx),
+    ...(await overlapFieldForStage(ctx, task, state.stage)),
     ...(state.stage === "verify" ? { mode: state.mode } : {}),
     ...(Object.keys(open).length > 0 ? { open } : {}),
     ...(waiting !== null ? { waiting_for: waiting } : {}),

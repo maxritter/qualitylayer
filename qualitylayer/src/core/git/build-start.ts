@@ -1,8 +1,6 @@
 // What the checkout held when the build started, recorded by the first `next` into Implement: the
-// paths git reported as changed and what each held, so `commit slice` can tell the build's own
-// edits from work that was there before it, and what was staged then. A large staged baseline (a
-// base copy *Before the build* made) is committed first, on its own: `commit slice` keeps staged
-// edits out of a slice's commit and cannot tell them from the slice's hunks in the same file.
+// paths git reported as changed and what each held, so Verify and build prompts can distinguish
+// pre-existing edits and staged baselines from this task's own working-tree changes.
 
 import { join, relative, sep } from "node:path"
 import type { Ctx } from "../../ctx.ts"
@@ -76,83 +74,7 @@ export async function readBuildStart(
   }
 }
 
-const committedPath = (task: Pick<Task, "runtimeDir">) =>
-  join(task.runtimeDir, "committed-slices.json")
-
-/**
- * The slices whose `commit slice` succeeded, by number: a slice not among them still owns the files
- * its cards name, a committed one no longer does (another slice may change them again).
- */
-export async function committedSlices(ctx: Ctx, task: Pick<Task, "runtimeDir">): Promise<number[]> {
-  try {
-    const parsed = JSON.parse(await ctx.fs.readFile(committedPath(task))) as unknown
-    if (
-      !Array.isArray(parsed) ||
-      !parsed.every((n): n is number => typeof n === "number" && Number.isSafeInteger(n) && n > 0)
-    )
-      return []
-    return [...new Set(parsed)]
-  } catch {
-    return []
-  }
-}
-
-const blockedPath = (task: Pick<Task, "runtimeDir">) =>
-  join(task.runtimeDir, "commit-blocked-slices.json")
-
-export type CommitBlock = {
-  at: number
-  reason: string
-  attempt?: number
-  failure?: "hook"
-  detail?: string
-  truncated?: true
-}
-
-/** Why a slice could not be committed cleanly, by slice number: its commit is carried, never a stop. */
-export async function commitBlockedSlices(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir">,
-): Promise<Record<number, CommitBlock>> {
-  try {
-    const parsed = JSON.parse(await ctx.fs.readFile(blockedPath(task))) as unknown
-    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
-      ? (parsed as Record<number, CommitBlock>)
-      : {}
-  } catch {
-    return {}
-  }
-}
-
-async function writeBlocked(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir">,
-  blocked: Record<number, CommitBlock>,
-): Promise<void> {
-  await ctx.fs.mkdir(task.runtimeDir)
-  await ctx.fs.atomicWrite(blockedPath(task), `${JSON.stringify(blocked)}\n`)
-}
-
-export async function recordCommittedSlice(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir">,
-  n: number,
-): Promise<void> {
-  const blocked = await commitBlockedSlices(ctx, task)
-  if (blocked[n] !== undefined) {
-    delete blocked[n]
-    await writeBlocked(ctx, task, blocked)
-  }
-  const all = await committedSlices(ctx, task)
-  if (all.includes(n)) return
-  await ctx.fs.mkdir(task.runtimeDir)
-  await ctx.fs.atomicWrite(
-    committedPath(task),
-    `${JSON.stringify([...all, n].sort((a, b) => a - b))}\n`,
-  )
-}
-
-/** A staged baseline this large is committed before the first slice, whatever its files are. */
+/** A staged baseline this large is surfaced before the first slice, whatever its files are. */
 export const LARGE_STAGED = 20
 
 export type StagedBaseline = { files: number; named_by_cards: string[] }

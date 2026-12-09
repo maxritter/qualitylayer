@@ -34,8 +34,6 @@ export type MoveState =
       started: boolean
       unticked: number
       unproven: number
-      /** Another session took the build (or this one was resumed under a new id). */
-      ledElsewhere?: boolean
     }
   | { stage: "verify"; mode: VerifyMode }
   | { stage: "shipped" }
@@ -160,15 +158,6 @@ function implementMoves(state: Extract<MoveState, { stage: "implement" }>): Move
       },
     ]
   const moves: Move[] = [
-    ...(state.ledElsewhere === true
-      ? [
-          {
-            command: "qualitylayer build start",
-            does: "take the build over in this session (a resumed or new one)",
-            by: "agent" as const,
-          },
-        ]
-      : []),
     {
       command: 'qualitylayer progress "<line>" --for T<n>',
       does: "say what is being built",

@@ -23,8 +23,6 @@ export type RuleInput = {
   }
   /** The task's runtime folder, where QualityLayer records what it wrote; null when unknown. */
   runtimeDir: string | null
-  /** Successful scoped commit releases, supplied only for a recorded running task. */
-  committedSlices?: ReadonlySet<number>
   /** The document's slices and cards, parsed lazily, once per validation run. */
   outline(): Outline
   fences(): Fence[]

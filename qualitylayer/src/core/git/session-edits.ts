@@ -15,6 +15,8 @@ export {
   recordEdits,
   recordedBytes,
   recordShellEdits,
+  type SharedCheckoutOverlap,
+  sharedOverlapNotice,
   sharedTaskOverlaps,
 } from "./session-edits/records.ts"
 export { editedPaths, shellCommits, shellPatchedPaths } from "./session-edits/shell.ts"

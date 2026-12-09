@@ -85,8 +85,8 @@ when the theme changes. When `window.parent !== window`, a viewport-height tour 
 viewport, and fragment links are handled locally.
 
 Draw each state the flow reaches at a wide width and at 390, in each theme, and record any width, theme or
-path you did not check. Open every picture; write findings evidence first, then the user's cost, then the
-fix. Outside a workflow, run `qualitylayer artifact review <name>` before you call a finished design ready
-and record its report with `--done --report <file>`. In a workflow the Plan step hands each finished
-artifact to that check once (`reviews/artifact-<name>.md`): answer each finding `Answer: Taken · <what
-changed>` or `Answer: Kept · <why>` before `plan draft`.
+path you did not check. Open every picture; fix concrete visual defects directly. Only when Design review is
+enabled in Settings › Workflow › Reviews (`auto` or `always`), run `qualitylayer artifact review <name>` and
+record its report with `--done --report <file>` (answering findings `Answer: Taken · <what changed>` or
+`Answer: Kept · <why>` before `plan draft`). When Design review is `off` (default), present the checked
+screenshots directly to the person.

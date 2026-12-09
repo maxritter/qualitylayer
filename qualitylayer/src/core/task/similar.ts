@@ -112,5 +112,5 @@ export function similarLine(similar: SimilarTask[]): string {
     (s) =>
       `\`${s.task}\` (${s.stage}${s.files.length > 0 ? `; plans ${s.files.map((f) => `\`${f}\``).join(", ")}` : ""})`,
   )
-  return `This project already has ${similar.length === 1 ? "an open task" : "open tasks"} that ${similar.length === 1 ? "looks" : "look"} like the same work: ${parts.join("; ")}. Tell the user, and reuse ${similar.length === 1 ? "it" : "one"}, archive ${similar.length === 1 ? "it" : "one"} (\`qualitylayer task archive <task>\`) or deliberately diverge, so two builds do not write the same files.`
+  return `This project already has ${similar.length === 1 ? "an open task" : "open tasks"} that ${similar.length === 1 ? "looks" : "look"} like the same work: ${parts.join("; ")}. Ask the user whether to reuse ${similar.length === 1 ? "it" : "one"} or start a separate task (never archive an existing task unless the user explicitly asks).`
 }

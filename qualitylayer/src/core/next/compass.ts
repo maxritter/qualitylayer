@@ -22,6 +22,7 @@ import {
 } from "../task/store.ts"
 import { type CompassOpen, messageOf, moveStateOf } from "./compass-state.ts"
 import { briefStepOf, type Move, type MoveState, meantVerb, movesOf, waitingFor } from "./moves.ts"
+import { timeoutSignal } from "./shared.ts"
 
 export { moveStateOf } from "./compass-state.ts"
 
@@ -41,6 +42,8 @@ export type Compass = {
   title?: string
   step: "plan" | "implement" | "verify" | null
   stage?: string
+  pace?: "fast" | "thorough"
+  timeout_seconds?: number
   mode?: VerifyMode
   open?: CompassOpen
   waiting_for?: string
@@ -116,6 +119,8 @@ async function taskCompass(ctx: Ctx, task: Task, words: string): Promise<Result<
     title: task.title,
     step: flowStepOf(task.stage),
     stage: task.stage,
+    pace: task.profile === "small" ? "fast" : "thorough",
+    ...timeoutSignal(ctx),
     ...(state.stage === "verify" ? { mode: state.mode } : {}),
     ...(Object.keys(open).length > 0 ? { open } : {}),
     ...(waiting !== null ? { waiting_for: waiting } : {}),

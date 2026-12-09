@@ -15,6 +15,7 @@ export {
   recordEdits,
   recordedBytes,
   recordShellEdits,
+  sharedTaskOverlaps,
 } from "./session-edits/records.ts"
 export { editedPaths, shellCommits, shellPatchedPaths } from "./session-edits/shell.ts"
 export type { OwnChange, OwnChanges } from "./session-edits/task-changes.ts"

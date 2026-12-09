@@ -3,27 +3,25 @@
 
 import { folderDoc } from "../../core/docs/names.ts"
 import { taskAbandon, taskHandback } from "../../core/next.ts"
-import { resolveBoundRepo } from "../../core/paths.ts"
 import { applyOverrides } from "../../core/scaling.ts"
 import {
   appendEvent,
   isTerminal,
-  listTasks,
   patchReadme,
   readmePath,
   type Task,
   taskTitle,
 } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { putArchived } from "../../server/api.ts"
 import { extractTaskFlag, parseArgs, requireTask, withTask } from "./shared.ts"
 import { commentsCmd } from "./task-comments.ts"
+import { frictionCmd, lifecycleCmd } from "./task-lifecycle.ts"
 import { startTaskCmd } from "./task-start.ts"
 
 export { commentsCmd }
 
 const TASK_USAGE =
-  'usage: qualitylayer task start "<request>" [--type feature|bug|chat|review] [--title <words>] [--from <ticket link> | --from-plan <file|->] [--plan [--agent <id>]] · task handback "<reason>" --prompt "<prompt>" · task abandon · task set answers=app|terminal approvals=app|terminal type=feature|bugfix ui=true|false profile=small|full title=<short name> [--task <slug>] · task override <+name|-name>… · task archive|restore <task>'
+  'usage: qualitylayer task start "<request>" [--type feature|bug|chat|review] [--title <words>] [--from <ticket link> | --from-plan <file|->] [--plan [--agent <id>]] · task handback "<reason>" --prompt "<prompt>" · task abandon · task set answers=app|terminal approvals=app|terminal type=feature|bugfix ui=true|false profile=small|full title=<short name> [--task <slug>] · task override <+name|-name>… · task archive <task> [--asked "<their words>"] · task restore <task> · task friction "<what happened>" [--kind environment|harness]'
 
 /** `task handback "<reason>" --prompt "<prompt>"`: close the Plan task and keep the plain prompt. */
 async function handbackCmd(ctx: Ctx, words: string[]): Promise<Result<unknown>> {
@@ -36,32 +34,6 @@ async function handbackCmd(ctx: Ctx, words: string[]): Promise<Result<unknown>> 
   return taskHandback(ctx, positional.join(" ").trim(), {
     ...(typeof flags.prompt === "string" ? { prompt: flags.prompt } : {}),
     ...(typeof flags.title === "string" ? { title: flags.title } : {}),
-  })
-}
-
-async function lifecycleCmd(ctx: Ctx, action: "archive" | "restore", names: string[]) {
-  if (names.length !== 1 || !names[0]?.trim())
-    return err({ code: "bad_args", message: `usage: qualitylayer task ${action} <task>` })
-  const repo = await resolveBoundRepo(ctx)
-  if (!repo.ok) return repo
-  const task = (await listTasks(ctx, repo.data)).find(
-    (task) => task.slug === names[0] || `${task.repoId}~${task.slug}` === names[0],
-  )
-  if (!task)
-    return err({ code: "no_task", message: `No task named ${names[0]} in this repository.` })
-  const archived = action === "archive"
-  const result = await putArchived(ctx, `${task.repoId}~${task.slug}`, { archived })
-  if (!result.ok) return result
-  return ok({
-    task: task.slug,
-    stage: task.stage,
-    archived,
-    message: archived
-      ? "Task archived. Its stage, documents, approvals and evidence are kept. Restore it before continuing."
-      : "Task restored. No agent was started.",
-    then: archived
-      ? `qualitylayer task restore ${task.slug}`
-      : `qualitylayer status --json --task ${task.slug}`,
   })
 }
 
@@ -166,6 +138,7 @@ const TASK_SUBS: Record<string, (ctx: Ctx, pairs: string[]) => Promise<Result<un
       : taskAbandon(ctx),
   archive: (ctx, pairs) => lifecycleCmd(ctx, "archive", pairs),
   restore: (ctx, pairs) => lifecycleCmd(ctx, "restore", pairs),
+  friction: frictionCmd,
   override: overrideCmd,
 }
 

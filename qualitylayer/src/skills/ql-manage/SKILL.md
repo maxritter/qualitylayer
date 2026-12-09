@@ -24,7 +24,7 @@ person where to change them. Switch the selected
 task's answer destination with `qualitylayer task set answers=terminal` or
 `qualitylayer task set answers=app`. Follow validation errors and the returned
 task identity. Choosing Terminal mode does not start a planning/build workflow.
-Archive a named task with `qualitylayer task archive <task>`; restore it with
+Archive a named task only when the person explicitly asks, with `qualitylayer task archive <task> --asked "<their exact words>"` (from a human terminal, `--asked` is optional); restore it with
 `qualitylayer task restore <task>`. These operations preserve the task’s stage,
 approvals and evidence. Restoring it does not start an agent.
 

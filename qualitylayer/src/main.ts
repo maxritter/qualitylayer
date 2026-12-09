@@ -118,7 +118,8 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer heavy hold --reason "<why>" [--until <HH:MM>] [--holder <name>] [--lease <id>] · heavy release --lease <id> · heavy status [--json]   (optional: say that this session runs a long measurement, for people and other heavy holders; check all and next never wait on it)
   qualitylayer task set answers=app|terminal approvals=app|terminal type=feature|bugfix ui=true|false profile=small|full title=<short name>
   qualitylayer task override +security|-security|+second-opinion|-second-opinion|+second-opinion:plan|-second-opinion:plan|+second-opinion:change|-second-opinion:change|+small|-small
-  qualitylayer task archive|restore <task>   (keep stage and evidence; restore before continuing)
+  qualitylayer task archive <task> [--asked "<their exact words>"] · task restore <task>   (keep stage and evidence; archiving inside an agent requires the person's explicit words)
+  qualitylayer task friction "<what happened>" [--kind environment|harness]   (log a non-blocking environment or harness snag during unattended work without stopping the task)
   qualitylayer artifact guide [authoring|review]   (local artifact prompts; no task or repository needed)
   qualitylayer artifact adopt <draft> --into <lasting> --if-match <adoption_revision> --target-revision <library_revision> [--project]   (records the standalone draft revision implemented in the canonical artifact; preserves both sources)
   qualitylayer artifact new <name> [--purpose "<one line>"] [--project] [--wire] [--folder] [--on <artifact>[/<page>[,<page>…]]]   (a page you draw for the person: the task's artifacts/, or docs/artifacts/ with no task; --wire writes a wireframe, two layouts side by side when the name ends in -options; --folder starts a multi-file artifact; --on drafts on a lasting artifact of the project)

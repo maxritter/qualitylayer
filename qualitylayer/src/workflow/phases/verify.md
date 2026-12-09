@@ -2,15 +2,15 @@
 
 Verify proves the built change over `git diff <base>...HEAD` + staged/unstaged working tree + untracked files (zero auto-commit) and fixes every gap before turning to the person.
 
-**Done when** deterministic verification (`qualitylayer verify` / `qualitylayer check all`) passes on the current working tree and every Done means point passes as approved or amended.
+**Done when** deterministic verification (`qualitylayer verify --json`) passes on the current working tree and every Done means point passes as approved or amended.
 
 ## Verification order
 
-1. **Deterministic 0-token pass first:** run `qualitylayer verify --json` (and `qualitylayer check all` when task receipts are required) to run project checks, diff-scoped security scans (Betterleaks, OSV-Scanner, zizmor, OpenGrep), Qlty, and any `.tla.ts` formal models with zero LLM token burn. On `profile=small` tasks, a passing `qualitylayer verify --json` unlocks `qualitylayer gate open final` directly without `verify judge` ceremony. Fix actionable failures before calling a reviewer. Save visual/terminal proof with `qualitylayer evidence add` or `qualitylayer evidence shot`.
+1. **Deterministic 0-token pass once on the finished tree:** run `qualitylayer verify --json` to run project checks, diff-scoped security scans (Betterleaks, OSV-Scanner, zizmor, OpenGrep), Qlty, and any `.tla.ts` formal models with zero LLM token burn. On `profile=small` tasks, a passing `qualitylayer verify --json` unlocks `qualitylayer gate open final` directly without `verify judge` ceremony. Fix actionable failures before calling a reviewer. Save visual/terminal proof with `qualitylayer evidence add` or `qualitylayer evidence shot`.
 2. **Security review when a trust boundary changes:** fix critical/high findings before judging; unreached scope stays `**Result:** unverified`, never clean.
-3. **Independent review (`qualitylayer verify judge`):** starts the fresh reviewer on the current working tree and diff. Never edit verdicts yourself; send factual disagreements back to the reviewer.
+3. **Independent review (`qualitylayer verify judge`, when enabled/triggered):** starts the fresh reviewer on the current working tree and diff. Never edit verdicts yourself; send factual disagreements back to the reviewer.
 4. **Second opinion (when enabled):** answer each finding `Answer: Taken · <what changed>` or `Answer: Kept · <why>`.
-5. **Fix and recheck:** run `qualitylayer verify fix`, fix bugs test-first in the working tree (never auto-commit), re-run previous failing cases alongside the fix, and run `qualitylayer verify recheck`.
+5. **Fix and recheck:** run `qualitylayer verify fix`, fix bugs test-first in the working tree (never auto-commit or `git commit --amend`), re-run failing cases alongside the fix, and run `qualitylayer verify recheck`.
 
 ## Review presentation & failure bar
 

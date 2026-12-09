@@ -10,6 +10,7 @@ export {
   ownRecordSpan,
   recordedBytes,
 } from "./records-query.ts"
+export { sharedTaskOverlaps } from "./shared-overlaps.ts"
 
 export type SessionEdits = {
   task: string

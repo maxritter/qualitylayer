@@ -16,13 +16,13 @@ Three steps carry a task: **Plan** (read code, ask only what the person must dec
 - `qualitylayer next --json`: read-only state and open `moves`.
 - `qualitylayer inbox [list | show | comment | resolve | approve | changes | mcp]`: plain git task folder (`plan.md` / `01-plan.md`, `.html` mockups, `.mmd` diagrams), inline comment threads, atomic gate decisions, and stdio MCP server.
 - `qualitylayer plan [draft | amend | export]` · `qualitylayer gate open plan|final` · `qualitylayer gate decide approve|changes`.
-- `qualitylayer build start|done` · `qualitylayer progress "<line>"`.
+- `qualitylayer build start|done` · `qualitylayer progress "<line>"` · `qualitylayer task friction "<what happened>" [--kind environment|harness]`.
 - `qualitylayer verify` (deterministic 0-token checks + diff-scoped security + Qlty + optional `tla-ts`) · `qualitylayer verify judge|recheck|fix|keep-red`.
 - `qualitylayer review` · `qualitylayer ship` · `qualitylayer status --json` · `qualitylayer usage` · `qualitylayer memory`.
 
 You drive. Adapt when a reply does not fit what you see. Three boundaries stay fixed:
 
-- **The person decides.** Only they approve the Plan and the change, answer questions, commit/push, deploy, merge or switch branches. Never approve or commit unasked.
+- **The person decides.** Only they approve the Plan and the change, answer questions, archive or abandon tasks, take over another session's build, commit/amend/push, deploy, merge or switch branches. Never approve or commit unasked. On a refusal you cannot resolve honestly, explain the blocker to the person and end your turn — never archive other tasks, edit `.qualitylayer` state files, or `git commit --amend` to work around it.
 - **Evidence is what ran.** A pass requires a recorded check or verdict on the current working tree.
 - **Approved Plan changes are visible**, via `qualitylayer plan amend`.
 

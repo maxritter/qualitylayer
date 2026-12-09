@@ -8,7 +8,7 @@ Plan is step 1 of 3. Understand the codebase, settle only what the person must d
 
 1. **Read touched code and prior lessons first** (`memory_search` / `qualitylayer memory search`, `qualitylayer find "<words>"`). Never re-ask a settled decision.
 2. **Name and size the task:** `qualitylayer task set title="<2-8 words>"` if unnamed, set `type=bugfix|feature`, `ui=true` for visible changes, and `profile=small` for focused single-module changes.
-3. **Read proportionally:** inspect small changes directly. For broad multi-subsystem changes, dispatch parallel research helpers via `qualitylayer brief plan` and save reports with `qualitylayer helper result <id> --file <path>` into `{research_dir}/`.
+3. **Read proportionally:** inspect small changes directly. For broad multi-subsystem changes, use your harness's native subagents or parallel search freely to read the touched areas (optional: `qualitylayer brief plan` when a harness has no native subagents).
 
 ## 2. Ask only what you cannot decide
 

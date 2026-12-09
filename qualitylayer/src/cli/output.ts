@@ -105,7 +105,7 @@ export function emit(result: Result<unknown>, json: boolean): number {
               ? { ...result.error, ...splitFindings(result.error.errors) }
               : result.error,
         }
-    process.stdout.write(`${JSON.stringify(envelope, null, 2)}\n`)
+    process.stdout.write(`${JSON.stringify(envelope)}\n`)
   } else {
     process.stdout.write(`${renderText(result)}\n`)
   }

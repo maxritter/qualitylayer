@@ -4,7 +4,10 @@
 
 import type { VerifyVerb } from "../../core/next/verify.ts"
 import { type NextPayload, verifyVerbCmd } from "../../core/next.ts"
+import { resolveRepo } from "../../core/paths.ts"
 import { withManagedRunNext } from "../../core/run/bind.ts"
+import { verifyModeOf } from "../../core/task/stages.ts"
+import { appendEvent, readEvents, resolveTask } from "../../core/task/store.ts"
 import {
   type DeterministicVerifyReport,
   runDeterministicVerify,
@@ -15,10 +18,37 @@ import { parseArgs } from "./shared.ts"
 
 const VERBS: readonly VerifyVerb[] = ["judge", "recheck", "fix", "keep-red"]
 
-export async function verifyCmd(
+type VerifyCommandReply =
+  | NextPayload
+  | (DeterministicVerifyReport & { fast_path?: "small"; next?: string })
+
+/**
+ * On `profile=small` tasks in Verify, a full green deterministic pass (checks + security + Qlty)
+ * records a standing `verify_result` pass so the agent can open the final gate directly without
+ * multi-turn judge choreography.
+ */
+async function maybeFastPassSmallTask(
   ctx: Ctx,
-  args: string[],
-): Promise<Result<NextPayload | DeterministicVerifyReport>> {
+  report: DeterministicVerifyReport,
+  fullPass: boolean,
+): Promise<DeterministicVerifyReport & { fast_path?: "small"; next?: string }> {
+  if (!fullPass || !report.ok || report.qlty.needsReview > 0) return report
+  const repo = await resolveRepo(ctx)
+  if (!repo.ok) return report
+  const task = await resolveTask(ctx, repo.data)
+  if (task === null || task.stage !== "verify" || task.profile !== "small") return report
+  const events = await readEvents(ctx, task)
+  if (verifyModeOf(events, false) !== "yours") {
+    await appendEvent(ctx, task, {
+      event: "verify_result",
+      passed: true,
+      fast_path: "small_deterministic",
+    })
+  }
+  return { ...report, fast_path: "small", next: "qualitylayer gate open final" }
+}
+
+export async function verifyCmd(ctx: Ctx, args: string[]): Promise<Result<VerifyCommandReply>> {
   const [first, ...rest] = args
   if (first !== undefined && VERBS.includes(first as VerifyVerb)) {
     if (rest.length > 0)
@@ -40,12 +70,17 @@ export async function verifyCmd(
         "usage: qualitylayer verify [--base <rev>] [--no-security] [--no-qlty] [--no-formal] [--no-checks] · verify judge | recheck | fix | keep-red",
     })
   }
+  const includeSecurity = flags["no-security"] !== true
+  const includeQlty = flags["no-qlty"] !== true
+  const includeChecks = flags["no-checks"] !== true
   const report = await runDeterministicVerify(ctx, {
     base: typeof flags.base === "string" ? flags.base : undefined,
-    includeSecurity: flags["no-security"] !== true,
-    includeQlty: flags["no-qlty"] !== true,
+    includeSecurity,
+    includeQlty,
     includeFormal: flags["no-formal"] !== true,
-    includeChecks: flags["no-checks"] !== true,
+    includeChecks,
   })
-  return ok(report)
+  return ok(
+    await maybeFastPassSmallTask(ctx, report, includeChecks && includeSecurity && includeQlty),
+  )
 }

@@ -5,11 +5,21 @@
 import { realpathSync } from "node:fs"
 import { moveStateOf } from "../../core/next/compass.ts"
 import { movesOf } from "../../core/next/moves.ts"
+import { hasBriefBeenSeen } from "../../core/next-once.ts"
 import { reviewCompass } from "../../core/review/review-only-brief.ts"
 import { readBoard } from "../../core/status/board.ts"
 import { probeCheckout, statusFor } from "../../core/status/report.ts"
 import { loadTask, resolveTask } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+
+/** Strip null optional keys from an active task status report to keep CLI JSON payloads compact. */
+function compactReport<T extends Record<string, unknown>>(report: T): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(report)) {
+    if (value !== null) out[key] = value
+  }
+  return out
+}
 
 /**
  * `--board [--except <task>]`: every other task's row for the mod, read on its own slower clock so
@@ -52,13 +62,22 @@ async function readCheckoutStatus(ctx: Ctx, session: string): Promise<Result<unk
   if (report === null || checkout === null) return ok({ task: null })
   // The same moves `next` lists, from the one table, so the two can never disagree.
   const task = selected ?? (await loadTask(ctx, checkout.repo, report.task.slug))
-  const moves =
+  const rawMoves =
     task === null
       ? []
       : task.type === "review"
         ? (await reviewCompass(ctx, task)).moves
         : movesOf((await moveStateOf(ctx, task)).state)
-  return ok({ ...report, moves })
+  const step =
+    task !== null &&
+    (task.stage === "plan" || task.stage === "implement" || task.stage === "verify")
+      ? task.stage
+      : null
+  const moves =
+    task !== null && step !== null && (await hasBriefBeenSeen(ctx, task, step))
+      ? rawMoves.filter((move) => move.command !== `qualitylayer brief ${step}`)
+      : rawMoves
+  return ok({ ...compactReport(report), moves })
 }
 
 /**

@@ -14,6 +14,7 @@ import { showMePayload } from "./next/ship.ts"
 import { handback } from "./next/start.ts"
 import { type BriefStep, brief, commitBriefMarker } from "./next-brief.ts"
 import { buildDoneVerb, buildStartVerb, verifyVerbCmd } from "./next-build.ts"
+import { hasBriefBeenSeen } from "./next-once.ts"
 import { afterDecision, shipVerb } from "./next-ship.ts"
 import { type StartOptions, startFromPlan, startReview, startWorkflowTask } from "./next-start.ts"
 import { type RepoRef, resolveRepo } from "./paths.ts"
@@ -82,11 +83,34 @@ export async function usable(ctx: Ctx, task: Task): Promise<Result<Task>> {
  * A verb's reply as it leaves: a refusal made actionable; a success
  * with the moves open after it, the CI warning, and the texts filled and marked (`served`).
  */
+async function movesForReply(
+  ctx: Ctx,
+  task: Task,
+  state: Parameters<typeof movesOf>[0],
+  payload: NextPayload,
+) {
+  const raw = movesOf(state)
+  const step =
+    state.stage === "plan" || state.stage === "implement" || state.stage === "verify"
+      ? state.stage
+      : null
+  if (step === null) return raw
+  const justServed =
+    payload.phase === step &&
+    typeof payload.instructions === "string" &&
+    payload.instructions.trim() !== ""
+  if (!justServed && !(await hasBriefBeenSeen(ctx, task, step))) return raw
+  const briefCommand = `qualitylayer brief ${step}`
+  return raw.filter((move) => move.command !== briefCommand)
+}
+
 export async function finish(ctx: Ctx, task: Task, _verb: string, result: Replied): Reply {
   if (!result.ok) return { ok: false, error: actionable(result.error) }
   const now = (await loadTask(ctx, { root: task.repoRoot, id: task.repoId }, task.slug)) ?? task
   const { state } = await moveStateOf(ctx, now)
   const warning = isCurrentLayout(now) ? await ciParityWarning(ctx, now) : null
+  const moves =
+    now.type === "review" ? undefined : await movesForReply(ctx, now, state, result.data)
   const data: NextPayload = {
     ...result.data,
     ...(warning !== null
@@ -96,7 +120,7 @@ export async function finish(ctx: Ctx, task: Task, _verb: string, result: Replie
         }
       : {}),
     // A review keeps its own moves: the stage it shares with a Chat has none of the Chat's.
-    ...(now.type === "review" ? {} : { moves: movesOf(state) }),
+    ...(moves !== undefined ? { moves } : {}),
   }
   const wasOnce = data.instructions_once === true
   const out = await served(ctx, data)

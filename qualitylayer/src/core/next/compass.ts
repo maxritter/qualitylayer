@@ -7,6 +7,7 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { flowStepOf } from "../flow.ts"
 import { planReviewQuestionMove, readGate } from "../gate/gate.ts"
 import { matchingStartRoute, readStart } from "../handoff/start.ts"
+import { hasBriefBeenSeen } from "../next-once.ts"
 import { type RepoRef, resolveRepo } from "../paths.ts"
 import { reviewCompass } from "../review/review-only-brief.ts"
 import { isArchived } from "../task/archive.ts"
@@ -86,19 +87,23 @@ async function taskCompass(ctx: Ctx, task: Task, words: string): Promise<Result<
         )
       : null
   const briefed = briefStepOf(state)
+  const briefSeen = briefed !== null && (await hasBriefBeenSeen(ctx, task, briefed))
   const waiting = waitingFor(state)
   const named = words.toLowerCase().includes(task.slug)
   const meant = words === "" || named ? null : (meantVerb(words, state) ?? startOf(words))
+  const baseMoves = briefSeen
+    ? movesOf(state).filter((move) => move.command !== `qualitylayer brief ${briefed}`)
+    : movesOf(state)
   const moves =
     findingQuestion === null
-      ? movesOf(state)
+      ? baseMoves
       : [
           {
             command: findingQuestion.then,
             does: "hear the answer to the review question",
             by: "person" as const,
           },
-          ...movesOf(state),
+          ...baseMoves,
         ]
   const message =
     chosen === null

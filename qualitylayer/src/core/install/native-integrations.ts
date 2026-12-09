@@ -12,10 +12,18 @@ export type NativeIntegrationFile = { path: string; text: string }
  * copy (`launch-hooks.ts`) is the same text with `LAUNCH` true: it reports with `--launch`, and the
  * installed copy steps aside while a launch sets `QUALITYLAYER_SESSION_HOOKS`.
  */
-function filled(template: string, binary: string, launch: boolean): string {
+function filled(
+  template: string,
+  binary: string,
+  launch: boolean,
+  agent?: AgentTarget["agent"],
+): string {
   const tools = JSON.stringify(MEMORY_TOOLS)
+  const tuiModule = agent === "oh-my-pi" ? "@oh-my-pi/pi-tui" : "@earendil-works/pi-tui"
   return template
     .replace('"{{QUALITYLAYER_BIN}}"', () => JSON.stringify(binary))
+    .replace('"{{QUALITYLAYER_AGENT}}"', () => JSON.stringify(agent ?? "pi"))
+    .replace('"{{PI_TUI_MODULE}}"', () => JSON.stringify(tuiModule))
     .replace('"{{MEMORY_TOOLS}}"', () => tools)
     .replace('"{{QUALITYLAYER_LAUNCH}}"', () => String(launch))
 }
@@ -33,7 +41,7 @@ export function nativeIntegrationFiles(
       return [
         {
           path: join(dirname(target.skills), "extensions", "qualitylayer", "index.ts"),
-          text: filled(pi, binary, launch),
+          text: filled(pi, binary, launch, target.agent),
         },
       ]
     case "opencode":

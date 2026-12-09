@@ -56,11 +56,6 @@ const wait = (_what: string, does: string, by: Move["by"] = "person"): Move => (
   does,
   by,
 })
-const abandon: Move = {
-  command: "qualitylayer task abandon",
-  does: "stop the task; its files stay",
-  by: "agent",
-}
 
 const STATIC_STAGE_MOVES: Record<"none" | "chat" | "shipped" | "abandoned", Move[]> = {
   none: [START],
@@ -96,12 +91,6 @@ const PLAN_NONE_MOVES: Move[] = [
     does: "ask the person to approve the Plan",
     by: "agent",
   },
-  {
-    command: 'qualitylayer task handback "<reason>" --prompt "<prompt>"',
-    does: "hand back a plain prompt",
-    by: "agent",
-  },
-  abandon,
 ]
 
 const PLAN_GATE_MOVES: Record<PlanGate, Move[]> = {
@@ -169,7 +158,6 @@ function implementMoves(state: Extract<MoveState, { stage: "implement" }>): Move
         does: "take the build here and get its text",
         by: "agent",
       },
-      abandon,
     ]
   const moves: Move[] = [
     ...(state.ledElsewhere === true
@@ -206,7 +194,7 @@ function implementMoves(state: Extract<MoveState, { stage: "implement" }>): Move
       does: "start Verify with cards or steps still open",
       by: "agent",
     })
-  return [...moves, brief("implement"), abandon]
+  return [...moves, brief("implement")]
 }
 
 function verifyMoves(mode: VerifyMode): Move[] {

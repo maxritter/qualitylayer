@@ -137,6 +137,55 @@ function HelpGroup() {
   )
 }
 
+function useFiveTapUnlock() {
+  const [unlocked, setUnlocked] = useState(false)
+  const tapCount = useRef(0)
+  const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const onTap = () => {
+    if (tapTimer.current !== null) clearTimeout(tapTimer.current)
+    tapCount.current += 1
+    if (tapCount.current >= 5) {
+      tapCount.current = 0
+      setUnlocked(true)
+      return
+    }
+    tapTimer.current = setTimeout(() => {
+      tapCount.current = 0
+    }, 2000)
+  }
+  return { unlocked, onTap }
+}
+
+function LabsProductRow({ checked }: { checked: boolean }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const onToggle = (next: boolean) => {
+    setBusy(true)
+    setError(null)
+    void setLabs({ product: next })
+      .catch((cause: unknown) => {
+        setError(cause instanceof Error ? cause.message : "Could not save setting.")
+      })
+      .finally(() => setBusy(false))
+  }
+  return (
+    <SettingRow
+      label="Product integration (MakeKit)"
+      testId="about-labs-product"
+      stay
+      hint={error ?? "Show the Product workspace in the sidebar for local MakeKit projects."}
+      icon={<CompassIcon className={ICON} />}
+    >
+      <Switch
+        aria-label="Product integration (MakeKit)"
+        checked={checked}
+        disabled={busy}
+        onCheckedChange={onToggle}
+      />
+    </SettingRow>
+  )
+}
+
 export function About({
   api,
   updates,
@@ -167,34 +216,7 @@ export function About({
   const { line, button } = describeUpdateStatus(updates, localRelease)
   const primaryUpdate = ready && info?.managed && info.state === "ready"
   const labs = useLabs()
-  const [labsUnlocked, setLabsUnlocked] = useState(false)
-  const [labsBusy, setLabsBusy] = useState(false)
-  const [labsError, setLabsError] = useState<string | null>(null)
-  const tapCount = useRef(0)
-  const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  const handleVersionTap = () => {
-    if (tapTimer.current !== null) clearTimeout(tapTimer.current)
-    tapCount.current += 1
-    if (tapCount.current >= 5) {
-      tapCount.current = 0
-      setLabsUnlocked(true)
-      return
-    }
-    tapTimer.current = setTimeout(() => {
-      tapCount.current = 0
-    }, 2000)
-  }
-
-  const handleProductToggle = (next: boolean) => {
-    setLabsBusy(true)
-    setLabsError(null)
-    void setLabs({ product: next })
-      .catch((cause: unknown) => {
-        setLabsError(cause instanceof Error ? cause.message : "Could not save setting.")
-      })
-      .finally(() => setLabsBusy(false))
-  }
+  const { unlocked: labsUnlocked, onTap: handleVersionTap } = useFiveTapUnlock()
 
   return (
     <div className="q-sgs">
@@ -245,24 +267,7 @@ export function About({
           />
         </SettingRow>
         {api?.diskUse !== undefined ? <DiskUseRow api={api} /> : null}
-        {labsUnlocked ? (
-          <SettingRow
-            label="Product integration (MakeKit)"
-            testId="about-labs-product"
-            stay
-            hint={
-              labsError ?? "Show the Product workspace in the sidebar for local MakeKit projects."
-            }
-            icon={<CompassIcon className={ICON} />}
-          >
-            <Switch
-              aria-label="Product integration (MakeKit)"
-              checked={labs.product}
-              disabled={labsBusy}
-              onCheckedChange={handleProductToggle}
-            />
-          </SettingRow>
-        ) : null}
+        {labsUnlocked ? <LabsProductRow checked={labs.product} /> : null}
       </SettingsGroup>
 
       <AboutReleaseNotes

@@ -1,6 +1,6 @@
 {
-  "sourceCommit": "237f3790a016dfd95d998a3e428468092807dd97",
-  "sourceTree": "57e5893f9d66f00b5cb907883e21442f75996806",
+  "sourceCommit": "40c93e9087d3ac9bb0038912fc72bacbb7118439",
+  "sourceTree": "f80a040b9358b1e0a861e17bbc23a8dd17b413d3",
   "sourceInputs": {
     "docs/site/app-demo/index.html": "2ba81256d7cdf9b9e8aa7320433bd17ecaa007b78ca6706d9f8846b7f8967ead",
     "docs/site/package-lock.json": "9b53243f526ab182a32f3ad07dcb500816374153ad3869f78a3fc1388170d66a",
@@ -1150,7 +1150,7 @@
     "qualitylayer/src/ui/steps/plan/plan-scan.ts": "e0f5410a6677b48dc8352c4e6a66eb0222987eaf711c12e1bc86dc717fc79e14",
     "qualitylayer/src/ui/steps/plan/plan-technical.ts": "c0aa69e17b8d144702c5fa00bed8c7f6e722d0e899a2a6ea339def494805c54b",
     "qualitylayer/src/ui/steps/plan/plan.css": "b1f02b0966531dcaa20e32d71e82ac40e5274685ee5d2050bc997a1e91af49a6",
-    "qualitylayer/src/ui/steps/plan/review-status.ts": "25412e7c4195925640bae511729e1a0f9bcd4c5a147d925e55ae12c7b7faa38c",
+    "qualitylayer/src/ui/steps/plan/review-status.ts": "172fdeaddec7edf49f992abac986b1f020d3932bcb56fa8d1ce65473805c66b5",
     "qualitylayer/src/ui/steps/plan/rows.css": "118c79975b9e2fabdfa0ca356b179c869f2df8418b31b7f5f31ee4597595f198",
     "qualitylayer/src/ui/steps/plan/scope-model.ts": "e10b43a7adcd3a5fc2a8ae45431ddac44879739864a88a61ffed679eb66553b9",
     "qualitylayer/src/ui/steps/plan/views.tsx": "fdb85065570fc05b37c5c4ed5caa7cb3331a91144e9c7d56dc525c45cbff1d18",
@@ -2549,7 +2549,7 @@
     "qualitylayer/src/ui/steps/plan/plan-scan.ts": "e0f5410a6677b48dc8352c4e6a66eb0222987eaf711c12e1bc86dc717fc79e14",
     "qualitylayer/src/ui/steps/plan/plan-technical.ts": "c0aa69e17b8d144702c5fa00bed8c7f6e722d0e899a2a6ea339def494805c54b",
     "qualitylayer/src/ui/steps/plan/plan.css": "b1f02b0966531dcaa20e32d71e82ac40e5274685ee5d2050bc997a1e91af49a6",
-    "qualitylayer/src/ui/steps/plan/review-status.ts": "25412e7c4195925640bae511729e1a0f9bcd4c5a147d925e55ae12c7b7faa38c",
+    "qualitylayer/src/ui/steps/plan/review-status.ts": "172fdeaddec7edf49f992abac986b1f020d3932bcb56fa8d1ce65473805c66b5",
     "qualitylayer/src/ui/steps/plan/rows.css": "118c79975b9e2fabdfa0ca356b179c869f2df8418b31b7f5f31ee4597595f198",
     "qualitylayer/src/ui/steps/plan/scope-model.ts": "e10b43a7adcd3a5fc2a8ae45431ddac44879739864a88a61ffed679eb66553b9",
     "qualitylayer/src/ui/steps/plan/views.tsx": "fdb85065570fc05b37c5c4ed5caa7cb3331a91144e9c7d56dc525c45cbff1d18",
@@ -2802,7 +2802,7 @@
   "sourceDirtyFiles": [],
   "status": "passed",
   "mode": "private-source-build",
-  "checkedAt": "2026-12-09T07:33:09.346Z",
+  "checkedAt": "2026-12-09T07:58:31.350Z",
   "chapters": [
     "setup",
     "welcome",

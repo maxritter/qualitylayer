@@ -1,12 +1,12 @@
-// Settings › Workflow › Reviews and Security scans. Reviews is three compact rows (Max approved the
-// review-models draft, 11 November 2026): Independent review, Design review and Second opinion, each
-// with where it runs, who runs it for each agent here as chips that open Settings › Models, and its
-// switch. The models are changed in Models; the scans of each change and their advisories follow.
+// Settings › Workflow › Reviews and Security scans. Unified 3-way `Off | Auto | Always` controls
+// across Independent review, Design review, Second opinion, and Security scans, with honest
+// trade-off headers and dynamic 1-line hints per selected mode.
 
 import {
   ArrowRightIcon,
+  CheckIcon,
   ChevronRightIcon,
-  ClockIcon,
+  CircleOffIcon,
   CloudIcon,
   CoinsIcon,
   DatabaseIcon,
@@ -17,12 +17,20 @@ import {
   ScaleIcon,
   ScanEyeIcon,
   ShieldCheckIcon,
+  SparklesIcon,
   UserCheckIcon,
+  ZapIcon,
 } from "lucide-react"
 import type { ReactNode } from "react"
-import { Switch } from "@/components/ui/switch"
 import { AGENT_NAMES, type NativeAgent } from "../../core/agents/ids.ts"
 import { modelName } from "../../core/agents/model-values.ts"
+import {
+  designReviewOf,
+  independentReviewModeOf,
+  type ReviewMode,
+  secondOpinionModeOf,
+  securityScansModeOf,
+} from "../../core/config-values.ts"
 import type { Config } from "../api.ts"
 import { routeHash } from "../hooks.ts"
 import { AgentMark } from "../kit/marks/index.ts"
@@ -158,40 +166,93 @@ function SecondOpinionPairs({ config, here }: { config: Config; here: readonly N
   )
 }
 
+/** Shared Off | Auto | Always options for the 3-way segmented control. */
+function modeOptions(disableActive?: { why: string }): {
+  id: ReviewMode
+  name: string
+  icon: ReactNode
+  disabled?: boolean
+  why?: string
+}[] {
+  return [
+    { id: "off", name: "Off", icon: <CircleOffIcon className={SEG} /> },
+    {
+      id: "auto",
+      name: "Auto",
+      icon: <SparklesIcon className={SEG} />,
+      ...(disableActive ? { disabled: true, why: disableActive.why } : {}),
+    },
+    {
+      id: "always",
+      name: "Always",
+      icon: <CheckIcon className={SEG} />,
+      ...(disableActive ? { disabled: true, why: disableActive.why } : {}),
+    },
+  ]
+}
+
 /** Each review's step pills, with the icons the step header uses (DESIGN.md › Icons). */
 const PILL = "size-3"
 const AT_VERIFY: [ReactNode, string] = [<ShieldCheckIcon key="v" className={PILL} />, "Verify"]
 const AT_PLAN: [ReactNode, string] = [<NetworkIcon key="p" className={PILL} />, "Plan"]
 
+const INDEPENDENT_HINTS: Record<ReviewMode, string> = {
+  off: "Off. Checks run, and you do the final review yourself.",
+  auto: "Auto (default). Skips small tasks; runs a fresh reviewer on full or security-sensitive changes.",
+  always: "Always. A fresh session checks every Verify round and adds missing tests.",
+}
+
+const DESIGN_HINTS: Record<ReviewMode, string> = {
+  off: "Off (default). Designs reach you directly after your agent's own screenshots.",
+  auto: "Auto. Checks substantial UI designs; skips wireframes and small tweaks.",
+  always: "Always. A fresh session checks every finished design before you see it.",
+}
+
+const SECOND_HINTS: Record<ReviewMode, string> = {
+  off: "Off (default). Use +second-opinion on a task when you want another agent's read.",
+  auto: "Auto. Another agent reads risky Plans and changes without editing files.",
+  always: "Always. Another agent reads every Plan and Verify change without editing files.",
+}
+
+const SCANS_HINTS: Record<ReviewMode, string> = {
+  off: "Off. Skips local security scans unless you pass --security.",
+  auto: "Auto (default). Runs diff-scoped secrets, lockfile, workflow, and code scans in Verify.",
+  always: "Always. Runs all deterministic Verify scans plus a turn-end secrets scan.",
+}
+
 /**
- * One compact review row: its step pills and one line, who runs it for each agent here (chips that
- * open Models), and its switch. A row switched off keeps its chips, quieter.
+ * One compact review row: its step pills and dynamic 1-line hint, who runs it for each agent here
+ * (chips that open Models), and its unified 3-way `Off | Auto | Always` control.
  */
 function ReviewRow({
   testId,
   icon,
   label,
-  on,
+  mode,
   where,
   says,
   below,
-  disabled,
-  title,
-  onToggle,
+  disabledWhy,
+  onSelect,
 }: {
   testId: string
   icon: ReactNode
   label: ModelsRow
-  on: boolean
+  mode: ReviewMode
   where: [ReactNode, string][]
   says: string
   below: ReactNode
-  disabled?: boolean
-  title?: string | undefined
-  onToggle: (on: boolean) => void
+  disabledWhy?: string | undefined
+  onSelect: (mode: ReviewMode) => void
 }) {
+  const on = mode !== "off"
   return (
-    <div data-testid={testId} data-off={!on} className={on ? "q-rv-row" : "q-rv-row off"}>
+    <div
+      data-testid={testId}
+      data-off={!on}
+      data-mode={mode}
+      className={on ? "q-rv-row" : "q-rv-row off"}
+    >
       <SettingRow
         icon={icon}
         label={label}
@@ -202,15 +263,13 @@ function ReviewRow({
           </>
         }
         below={below}
-        stay
       >
-        <Switch
-          checked={on}
-          disabled={disabled}
-          data-testid={`${testId}-choice`}
-          aria-label={label}
-          title={title}
-          onCheckedChange={onToggle}
+        <Choice
+          label={label}
+          testId={`${testId}-choice`}
+          value={mode}
+          options={modeOptions(disabledWhy ? { why: disabledWhy } : undefined)}
+          onChange={onSelect}
         />
       </SettingRow>
     </div>
@@ -224,12 +283,13 @@ const ADVISORIES_SAY = {
 }
 
 /**
- * Settings › Workflow › Security scans: QualityLayer's own scans of what a task changed, run on this
- * computer beside the project checks. Dependency advisories is the one choice about what leaves it,
- * and only matters while scanning is on.
+ * Settings › Workflow › Security scans: QualityLayer's own deterministic scans of what a task
+ * changed, run locally with 0 LLM tokens. Dependency advisories only matters while scanning is on.
  */
 function SecurityScansGroup({ config, onChange }: { config: Config; onChange: Change }) {
   const scans = config.securityScans
+  const mode = securityScansModeOf(config)
+  const on = mode !== "off"
   return (
     <SettingsGroup
       title="Security scans"
@@ -237,31 +297,29 @@ function SecurityScansGroup({ config, onChange }: { config: Config; onChange: Ch
       data-reviews=""
       end={
         <span className="q-rv-cost" data-testid="scans-tradeoff">
-          <ClockIcon className="size-3.5" aria-hidden="true" />
-          <span>Local scans · adds verify time</span>
+          <ZapIcon className="size-3.5" aria-hidden="true" />
+          <span>0 LLM tokens · &lt;1s diff-scoped in Auto</span>
         </span>
       }
     >
-      <div data-testid="scan-each-change" data-off={!scans.enabled}>
+      <div data-testid="scan-each-change" data-off={!on} data-mode={mode}>
         <SettingRow
           icon={<ShieldCheckIcon className={ICON} />}
           label="Scan each change"
-          hint={
-            scans.enabled
-              ? "Each task's changes are scanned on this computer. Findings go to Verify and active reviews."
-              : "Off by default. Turn on to scan each change locally for secrets, advisories and risky code."
-          }
-          stay
+          hint={SCANS_HINTS[mode]}
         >
-          <Switch
-            checked={scans.enabled}
-            data-testid="scan-each-change-choice"
-            aria-label="Scan each change"
-            onCheckedChange={(enabled) => onChange({ securityScans: { enabled } })}
+          <Choice
+            label="Scan each change"
+            testId="scan-each-change-choice"
+            value={mode}
+            options={modeOptions()}
+            onChange={(next) =>
+              onChange({ securityScans: { enabled: next !== "off", mode: next } })
+            }
           />
         </SettingRow>
       </div>
-      {scans.enabled ? (
+      {on ? (
         <div data-testid="dependency-advisories">
           <SettingRow
             icon={<DatabaseIcon className={ICON} />}
@@ -283,10 +341,11 @@ function SecurityScansGroup({ config, onChange }: { config: Config; onChange: Ch
       ) : null}
       <SettingsMore summary="What each scan covers">
         <p className="q-sg-foot">
-          Secrets, vulnerable or malicious packages, unsafe GitHub workflows and risky code. osv.dev
-          is Google's open vulnerability database; only package names and versions go to it, and
-          your code stays on this computer. The local copy is about 250 MB for npm and PyPI,
-          downloaded the first time a project needs it and refreshed daily.
+          Secrets (Betterleaks), vulnerable or malicious packages (OSV-Scanner on lockfiles), unsafe
+          GitHub workflows (zizmor), and risky code (OpenGrep on JS/TS/Python diffs). osv.dev is
+          Google's open vulnerability database; only package names and versions go to it, and your
+          code stays on this computer. The local copy is about 250 MB for npm and PyPI, downloaded
+          the first time a project needs it and refreshed daily.
         </p>
       </SettingsMore>
     </SettingsGroup>
@@ -306,8 +365,10 @@ export function ReviewsGroups({
   // Until the agents are read the row is not judged and lists nobody.
   const enough = available === undefined || available.length >= 2
   const here = available ?? []
-  const second = config.secondOpinion.enabled && enough
-  const design = config.designReview === "designs"
+  const independentMode = independentReviewModeOf(config)
+  const designMode = designReviewOf(config.designReview)
+  const secondMode: ReviewMode = enough ? secondOpinionModeOf(config) : "off"
+  const needSecond = "Needs a second coding agent on this computer."
   return (
     <>
       <SettingsGroup
@@ -317,7 +378,7 @@ export function ReviewsGroups({
         end={
           <span className="q-rv-cost" data-testid="reviews-tradeoff">
             <CoinsIcon className="size-3.5" aria-hidden="true" />
-            <span>Extra agent runs · more tokens &amp; time</span>
+            <span>Auto / Always run extra agents · more tokens &amp; time</span>
           </span>
         }
       >
@@ -325,9 +386,9 @@ export function ReviewsGroups({
           testId="independent-review"
           icon={<ScaleIcon className={ICON} />}
           label="Independent review"
-          on={config.independentReview.enabled}
+          mode={independentMode}
           where={[AT_VERIFY, [<RotateCwIcon key="r" className={PILL} />, "Each recheck"]]}
-          says="A fresh session checks the change and adds missing tests."
+          says={INDEPENDENT_HINTS[independentMode]}
           below={
             <ModelChips
               here={here}
@@ -335,15 +396,15 @@ export function ReviewsGroups({
               row="Independent review"
             />
           }
-          onToggle={(enabled) => onChange({ independentReview: { enabled } })}
+          onSelect={(mode) => onChange({ independentReview: { enabled: mode !== "off", mode } })}
         />
         <ReviewRow
           testId="design-review"
           icon={<ScanEyeIcon className={ICON} />}
           label="Design review"
-          on={design}
+          mode={designMode}
           where={[AT_PLAN, [<PaletteIcon key="d" className={PILL} />, "Each design"]]}
-          says="A fresh session checks it before you see it."
+          says={DESIGN_HINTS[designMode]}
           below={
             <ModelChips
               here={here}
@@ -351,30 +412,34 @@ export function ReviewsGroups({
               row="Design review"
             />
           }
-          onToggle={(next) => onChange({ designReview: next ? "designs" : "off" })}
+          onSelect={(mode) => onChange({ designReview: mode })}
         />
         <ReviewRow
           testId="second-opinion"
           icon={<UserCheckIcon className={ICON} />}
           label="Second opinion"
-          on={second}
+          mode={secondMode}
           where={[AT_PLAN, AT_VERIFY]}
-          says={
-            enough
-              ? "Another agent reads risky work and changes nothing."
-              : "Needs a second coding agent on this computer."
-          }
+          says={enough ? SECOND_HINTS[secondMode] : needSecond}
           below={enough ? <SecondOpinionPairs config={config} here={here} /> : null}
-          disabled={!enough}
-          title={enough ? undefined : "Needs a second coding agent on this computer"}
-          onToggle={(enabled) => onChange({ secondOpinion: { enabled } })}
+          disabledWhy={enough ? undefined : needSecond}
+          onSelect={(mode) =>
+            onChange({
+              secondOpinion:
+                mode === "off"
+                  ? { enabled: false }
+                  : mode === "always"
+                    ? { enabled: true, plan: "always", change: "always" }
+                    : { enabled: true, plan: "risky", change: "risky" },
+            })
+          }
         />
         <SettingsMore summary="How the reviews work">
           <p className="q-sg-foot">
-            All reviews start off for faster runs and lower token use. Turning a review on spawns
-            extra agent sessions. Each agent's review models are set in Models; click a model to
-            open that agent. A second opinion is read-only. A design review takes about a minute per
-            design.
+            Independent review starts on Auto so small tasks stay fast while large or
+            security-sensitive changes get a fresh reviewer. Design review and Second opinion start
+            Off. Turning a review to Auto or Always spawns extra agent sessions. Each agent's review
+            models are set in Models; click a model to open that agent.
           </p>
         </SettingsMore>
       </SettingsGroup>

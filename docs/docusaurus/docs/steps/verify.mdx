@@ -18,7 +18,7 @@ Deterministic 0-token `ql verify` runs your project checks and scans across `git
 <CardGroup cols={2}>
   <Card title="Project checks" icon="square-terminal">Open **Check results and checkout** to see each command’s outcome across committed, working-tree and untracked changes.</Card>
   <Card title="Code health" icon="badge-check" href="/docs/reference/code-health">Qlty complexity and duplication checks, plus optional Sonar or formal `tla-ts` verification.</Card>
-  <Card title="Security scans" icon="shield-check" href="/docs/reference/code-health#security-scans">Optional diff-scoped Betterleaks, OSV-Scanner, zizmor and OpenGrep (turn on in Settings or pass `--security`). An unavailable scan stays **not checked**.</Card>
+  <Card title="Security scans" icon="shield-check" href="/docs/reference/code-health#security-scans">Diff-scoped Betterleaks, OSV-Scanner, zizmor and OpenGrep (Auto by default: 0 LLM tokens, `<1s`; or Off / Always in Settings). An unavailable scan stays **not checked**.</Card>
   <Card title="Recorded proof" icon="file-text">A point passes only with evidence: a check's output, a captured response, a screenshot or a file.</Card>
 </CardGroup>
 
@@ -31,7 +31,7 @@ Separate agents review the code and its behavior:
   <Card title="Second opinion" icon="network">A reviewer from another agent family checks risky changes [when enabled](../reference/settings.mdx#second-opinion), or on request. Findings are **Taken** or **Kept**.</Card>
 </CardGroup>
 
-<Note>All reviews and security scans start **off** by default in [Settings](../reference/settings.mdx#workflow) for faster runs and lower token use. With **Independent review** off, no fresh agent checks the change and Verify shows it as **skipped**.</Note>
+<Note>In [Settings](../reference/settings.mdx#workflow), **Independent review** and **Security scans** default to **Auto** (deterministic 0-token triggers), while **Design review** and **Second opinion** default to **Off**. With **Independent review** off or skipped in Auto on a small routine task, Verify shows it as **skipped**.</Note>
 
 ## Fix and recheck {#rounds}
 

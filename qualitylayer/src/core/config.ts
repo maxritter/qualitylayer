@@ -18,12 +18,15 @@ import { planningAfterSettings } from "./config-planning.ts"
 import { refuseSettingsPatch } from "./config-refuse.ts"
 import { AGENTS, isRecord } from "./config-rules.ts"
 import { settleConfig } from "./config-settle.ts"
-import { type Config, DEFAULT_CONFIG } from "./config-values.ts"
+import { type Config, CURRENT_DEFAULTS_VERSION, DEFAULT_CONFIG } from "./config-values.ts"
 
 export {
   type Config,
   type CrossReviewPoint,
+  designReviewOf,
+  independentReviewModeOf,
   SESSION_MODEL,
+  securityScansModeOf,
   type Theme,
 } from "./config-values.ts"
 export { refuseSettingsPatch }
@@ -63,6 +66,35 @@ function migrateStoredPatch(parsed: unknown): unknown {
   }
 }
 
+/**
+ * One-time V14 → V15 defaults migration: resets V14-era speed/token defaults once and stamps
+ * `defaultsVersion: 15`. Once `defaultsVersion >= 15`, user choices are never overwritten.
+ */
+function migrateV14ToV15(config: Config): Config {
+  const implementDefaults = { ...config.implement.defaults }
+  for (const agent of AGENTS) {
+    const entry = implementDefaults[agent]
+    if (entry.effort === "high") implementDefaults[agent] = { ...entry, effort: "medium" }
+  }
+  return {
+    ...config,
+    defaultsVersion: CURRENT_DEFAULTS_VERSION,
+    securityScans: { ...config.securityScans, enabled: true, mode: "auto" },
+    independentReview: { enabled: true, mode: "auto" },
+    designReview: "off",
+    secondOpinion: { ...config.secondOpinion, enabled: false },
+    artifactFidelity: "medium",
+    implement: { ...config.implement, defaults: implementDefaults },
+  }
+}
+
+function needsV15Migration(parsed: Record<string, unknown>): boolean {
+  if (typeof parsed.defaultsVersion === "number") {
+    return parsed.defaultsVersion < CURRENT_DEFAULTS_VERSION
+  }
+  return "planning" in parsed && "implement" in parsed
+}
+
 /** The settings as the file holds them, with the defaults under what it does not name. */
 async function readStoredConfig(ctx: Ctx): Promise<Config> {
   const path = configPath(ctx)
@@ -70,7 +102,18 @@ async function readStoredConfig(ctx: Ctx): Promise<Config> {
   if (!(await ctx.fs.exists(path))) return base
   try {
     const parsed: unknown = JSON.parse(await ctx.fs.readFile(path))
-    return settleConfig(base, migrateStoredPatch(parsed))
+    if (!isRecord(parsed) || Object.keys(parsed).length === 0) return base
+    const settled = settleConfig(base, migrateStoredPatch(parsed))
+    if (needsV15Migration(parsed)) {
+      const migrated = migrateV14ToV15(settled)
+      try {
+        await ctx.fs.atomicWrite(path, `${JSON.stringify(migrated, null, 2)}\n`)
+      } catch {
+        // Best-effort persistence: read-only disks still get the migrated in-memory config.
+      }
+      return migrated
+    }
+    return settled
   } catch {
     return base
   }

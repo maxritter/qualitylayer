@@ -39,7 +39,9 @@ export function withDemoConfig(api: Api, search: string): Api {
     ...config,
     ...asked,
     ...(second ? { secondOpinion: { ...config.secondOpinion, enabled: true } } : {}),
-    ...(scansOff ? { securityScans: { ...config.securityScans, enabled: false } } : {}),
+    ...(scansOff
+      ? { securityScans: { ...config.securityScans, enabled: false, mode: "off" as const } }
+      : {}),
     ...(notified
       ? {
           notifications: {

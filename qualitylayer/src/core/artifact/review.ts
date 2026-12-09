@@ -9,8 +9,9 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { detectAgent } from "../agents/detect.ts"
 import { isWireframe } from "../artifact-check.ts"
 import { type ArtifactReview, artifactReviewBriefFor } from "../briefs.ts"
-import { readConfig, SESSION_MODEL } from "../config.ts"
+import { designReviewOf, readConfig, SESSION_MODEL } from "../config.ts"
 import { subagentModel } from "../helper-staff.ts"
+import { isLowFidelityDesign } from "../review-modes.ts"
 import { reviewFindings } from "../task/items.ts"
 
 /** The report a subagent returns may be long; more than this is not a report. */
@@ -115,6 +116,32 @@ function alreadyReviewed(target: ReviewTarget, record: ReviewRecord): ReviewRepl
   }
 }
 
+function skippedReviewReply(
+  mode: "off" | "auto" | "always",
+  target: ReviewTarget,
+): ReviewReply | null {
+  if (mode === "off")
+    return {
+      status: "off",
+      ...shown(target),
+      message:
+        "Design review is off (Settings › Workflow › Reviews › Design review): no fresh check is needed. Confirm the design with your own screenshots, then tell the person it is ready.",
+    }
+  if (isWireframe(target.html))
+    return {
+      status: "wireframe",
+      ...shown(target),
+      message: `${target.artifact} is a wireframe: wireframes are not reviewed. Draw the finished design, then review that.`,
+    }
+  if (mode === "auto" && isLowFidelityDesign(target.html))
+    return {
+      status: "off",
+      ...shown(target),
+      message: `Design review is in Auto mode and skipped ${target.artifact} because it is low-fidelity or minimal. Confirm with your own screenshots, or switch Design review to Always.`,
+    }
+  return null
+}
+
 /**
  * `artifact review`: Off and wireframes say so, a page already handed out on this revision says where
  * its report is, anything else writes the brief and records where the report goes.
@@ -124,19 +151,8 @@ export async function reviewArtifact(
   target: ReviewTarget,
   options: { request?: string; purpose: string },
 ): Promise<Result<ReviewReply>> {
-  if ((await readConfig(ctx)).designReview === "off")
-    return ok({
-      status: "off",
-      ...shown(target),
-      message:
-        "Design review is off (Settings › Workflow › Reviews › Design review): no fresh check is needed. Confirm the design with your own screenshots, then tell the person it is ready.",
-    })
-  if (isWireframe(target.html))
-    return ok({
-      status: "wireframe",
-      ...shown(target),
-      message: `${target.artifact} is a wireframe: wireframes are not reviewed. Draw the finished design, then review that.`,
-    })
+  const skipped = skippedReviewReply(designReviewOf((await readConfig(ctx)).designReview), target)
+  if (skipped !== null) return ok(skipped)
   const held = await readRecord(ctx, target)
   if (held !== null && held.revision === target.revision) return ok(alreadyReviewed(target, held))
   const loaded = await loadWorkflow(ctx)

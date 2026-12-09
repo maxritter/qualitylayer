@@ -11,7 +11,7 @@ import { readCheckProgress } from "../check-progress.ts"
 import { latestRuns, readCheckRecords } from "../checks.ts"
 import { readTaskScans } from "../code-quality/scanners/task-scans.ts"
 import { reusedReceiptCount } from "../combined-review.ts"
-import { readConfig } from "../config.ts"
+import { readConfig, securityScansModeOf } from "../config.ts"
 import { SESSION_MODEL } from "../config-values.ts"
 import { type BuildLog, lastIteration } from "../docs/build-log.ts"
 import { projectChecks as plannedProjectChecks } from "../docs/commands.ts"
@@ -142,7 +142,11 @@ export async function stepRecords(ctx: Ctx, task: Task, input: Inputs): Promise<
   const laneRows: LaneRow[] = [
     securityLane({ security, flowed, boundaryReason, solo, live }),
     await checksLane(ctx, task, recorded, activeCheck, queuedCheck),
-    scansLane(config.securityScans.enabled, await readTaskScans(ctx, task), Boolean(activeCheck)),
+    scansLane(
+      securityScansModeOf(config) !== "off",
+      await readTaskScans(ctx, task),
+      Boolean(activeCheck),
+    ),
     judgeLane({
       withoutJudge,
       solo,

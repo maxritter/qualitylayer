@@ -11,10 +11,11 @@ import { artifactsInPlan } from "./artifact/store.ts"
 import { takeStoredName } from "./artifact/stored-state.ts"
 import { adoptCompletedReviews } from "./artifact-check-reuse.ts"
 import { artifactCheckHelper, type Helper, salt } from "./briefs.ts"
-import { readConfig } from "./config.ts"
+import { designReviewOf, readConfig } from "./config.ts"
 import { sectionText } from "./docs/build-log.ts"
 import { folderDoc, REVIEWS_DIR } from "./docs/names.ts"
 import { doneMeansPath } from "./done-means.ts"
+import { isLowFidelityDesign } from "./review-modes.ts"
 import { reviewFindings } from "./task/items.ts"
 import type { Task } from "./task/store.ts"
 
@@ -83,12 +84,13 @@ export type DueChecks = {
   /** Design review is off and the Plan shows a finished design that would have been checked. */
   off?: true
 }
-const designReviewOff = async (ctx: Ctx): Promise<boolean> =>
-  (await readConfig(ctx)).designReview === "off"
+const designReviewMode = async (ctx: Ctx) => designReviewOf((await readConfig(ctx)).designReview)
 
-/** Whether the Plan's designs get a fresh check: a task with a user interface while design review is on. */
-const reviewsDesigns = async (ctx: Ctx, task: Task): Promise<boolean> =>
-  task.ui && !(await designReviewOff(ctx))
+/** Whether the Plan's designs get a fresh check: UI task with design review on (and substantial in `auto`). */
+const reviewsDesigns = async (ctx: Ctx, task: Task): Promise<boolean> => {
+  const mode = task.ui ? await designReviewMode(ctx) : "off"
+  return mode === "always" || (mode === "auto" && task.profile !== "small")
+}
 
 /** A wireframe (`artifact new --wire`): grey boxes for a bounded change to a screen that exists. */
 export const isWireframe = (html: string): boolean => html.includes("A QualityLayer wireframe:")
@@ -150,8 +152,20 @@ const pictureName = (draft: Draft, page: DraftPage, shot: (typeof SHOTS)[number]
 export async function dueArtifactChecks(ctx: Ctx, task: Task, plan: string): Promise<DueChecks> {
   const due: DueChecks = { helpers: [], handles: [], seen: {}, ids: {} }
   if (!task.ui) return due
-  const unchecked = await uncheckedArtifacts(ctx, task, plan)
-  if (await designReviewOff(ctx)) return unchecked.length > 0 ? { ...due, off: true } : due
+  const mode = await designReviewMode(ctx)
+  const rawUnchecked = await uncheckedArtifacts(ctx, task, plan)
+  if (mode === "off") return rawUnchecked.length > 0 ? { ...due, off: true } : due
+  if (mode === "auto" && task.profile === "small") return due
+  const unchecked =
+    mode === "auto"
+      ? rawUnchecked
+          .map((draft) => ({
+            ...draft,
+            pages: draft.pages.filter((p) => !isLowFidelityDesign(p.html)),
+          }))
+          .filter((draft) => draft.pages.length > 0)
+      : rawUnchecked
+  if (unchecked.length === 0) return due
   // The approved Done means: Discuss's, or an adopted task's Plan (doneMeansPath).
   const discussPath = doneMeansPath(task)
   const doneMeans = (await ctx.fs.exists(discussPath))

@@ -4,8 +4,16 @@
 
 import { join } from "node:path"
 import type { Ctx } from "../ctx.ts"
-import { agentControlChanges, keptAgentControls } from "./code-quality/scanners/task-scans.ts"
-import { readConfig } from "./config.ts"
+import {
+  agentControlChanges,
+  changedByBuild,
+  keptAgentControls,
+} from "./code-quality/scanners/task-scans.ts"
+import { independentReviewModeOf, readConfig } from "./config.ts"
+import { independentReviewDue } from "./review-modes.ts"
+
+export { independentReviewDue }
+
 import { sectionText } from "./docs/build-log.ts"
 import { agentFileOf, folderDoc, RESEARCH_QUESTIONS } from "./docs/names.ts"
 import { codeSlices, type Outline } from "./docs/outline.ts"
@@ -145,17 +153,32 @@ async function oneTaskApproved(ctx: Ctx, task: Task, plan: Outline | null): Prom
   return approvalCurrent(ctx, task, folderDoc("plan"))
 }
 
+/** Async wrapper for Verify: evaluates `independentReviewDue` with the task's flow and diff when in `auto` mode. */
+export async function independentReviewActive(ctx: Ctx, task: Task): Promise<boolean> {
+  const config = await readConfig(ctx)
+  const mode = independentReviewModeOf(config)
+  if (mode !== "auto" || task.profile !== "small") return mode !== "off"
+  const { flow } = await taskFlow(ctx, task)
+  const changed = flow.security
+    ? { paths: [] as string[] }
+    : await changedByBuild(ctx, task).catch(() => ({ paths: [] as string[] }))
+  return independentReviewDue(config, task, {
+    security: flow.security,
+    changedFiles: changed.paths,
+  })
+}
+
 export async function taskFlow(ctx: Ctx, task: Task): Promise<TaskFlow> {
   const plan = await readWrittenCards(ctx, task.dir)
   const signals = await flowSignals(ctx, task)
   signals.oneTaskApproved = await oneTaskApproved(ctx, task, plan)
   const config = await readConfig(ctx)
-  // Settings › Second opinion is Off or Automatic: on, it reads a risky Plan and a risky built change.
-  const secondWhen = config.secondOpinion.enabled ? ("risky" as const) : ("off" as const)
+  // Settings › Second opinion: Off, Auto (risky Plans & changes), or Always.
+  const secondChange = config.secondOpinion.enabled ? config.secondOpinion.change : ("off" as const)
   const scaled = flowFor(task, plan, signals, {
     secondOpinion: config.secondOpinion.enabled,
     plan: planReviewWhen(config.secondOpinion),
-    change: secondWhen,
+    change: secondChange,
   })
   // Extra planners the person chose for this task (`task start --planners`) always read its Plan,
   // whatever Settings say; the task's own `-second-opinion` still switches them off.
@@ -179,8 +202,10 @@ export async function taskFlow(ctx: Ctx, task: Task): Promise<TaskFlow> {
   }
   // Once the Plan is approved the build is under way and nobody can act on a split.
   const approved = STAGE_ORDER.indexOf(task.stage) >= STAGE_ORDER.indexOf("implement")
-  // With Independent review off in Settings no fresh agent reviews the change, so none adds the tests.
-  const combinedReview = scaled.combinedReview === true && config.independentReview.enabled
+  // With Independent review off or skipped in Auto for a small routine task, no fresh agent adds missing tests.
+  const combinedReview =
+    scaled.combinedReview === true &&
+    independentReviewDue(config, task, { security: scaled.security })
   const flow = {
     ...scaled,
     combinedReview,

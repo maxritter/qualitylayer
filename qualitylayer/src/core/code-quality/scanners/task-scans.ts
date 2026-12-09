@@ -4,6 +4,7 @@
 
 import { join, relative } from "node:path"
 import type { Ctx } from "../../../ctx.ts"
+import { securityScansModeOf } from "../../config.ts"
 import { taskCommitDiff } from "../../git/task-diff.ts"
 import { type WorkflowProjection, workflowChanges } from "../../git/workflow-changes.ts"
 import type { Task } from "../../task/store.ts"
@@ -42,7 +43,7 @@ export async function runTaskScans(ctx: Ctx, task: Task): Promise<TaskScans | nu
     const changed = await changedByBuild(ctx, task)
     const results = await scanChanges(ctx, task.repoRoot, changed.paths, {
       advisories: settings.advisories,
-      off: !settings.enabled,
+      off: securityScansModeOf({ securityScans: settings }) === "off",
     })
     const record: TaskScans = { at: ctx.clock.now(), head, results }
     await ctx.fs.mkdir(task.runtimeDir)

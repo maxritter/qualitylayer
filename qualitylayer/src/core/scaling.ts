@@ -160,9 +160,13 @@ export type FlowSettings = {
   otherVendor?: boolean
 }
 
-/** When Settings sends a Plan to review: a risky Plan with the second opinion on, else never. */
-export function planReviewWhen(second: { enabled: boolean }): "off" | "risky" {
-  return second.enabled ? "risky" : "off"
+/** When Settings sends a Plan to review: off when disabled, else its configured cadence (`risky` or `always`). */
+export function planReviewWhen(second: {
+  enabled: boolean
+  plan?: "off" | "risky" | "always"
+}): "off" | "risky" | "always" {
+  if (!second.enabled) return "off"
+  return second.plan ?? "risky"
 }
 
 /** Whether the task's words switch the second opinion on or off for one point, or for both. */

@@ -22,10 +22,10 @@ Open **Settings** with the gear at the bottom of the sidebar; its search finds a
 | **Offer QualityLayer** | A switch: on (default), your agent asks once when you ask it to plan without naming QualityLayer |
 | [Your instructions](#instructions) | Standing instructions for every task |
 | **Answer questions in** · **Approve in** | Preferred surface (**In the App** or **In my own agent**). Both surfaces always stay live and the first recorded decision wins ([guide](../work-in-your-agent.mdx#where)) |
-| [Independent review](#independent-review) | A switch: off (default) or on. Runs in Verify and each recheck; spawns extra agent runs (more tokens and time) |
-| **Design review** | A switch: off (default) or on. When on, a separate agent checks each finished design in Plan before you see it. Wireframes are never reviewed |
-| [Second opinion](#second-opinion) | A switch: off (default); available once a second coding agent is installed. Runs in Plan and Verify |
-| [Scan each change](#security-scans) | A switch: off (default) or on. Runs local security scans in Verify and after each turn; adds verify time |
+| [Independent review](#independent-review) | **Off**, **Auto** (default: skips small tasks; runs a fresh judge on full or security-sensitive changes), or **Always** (every Verify round). Auto / Always spawn extra agent runs |
+| **Design review** | **Off** (default), **Auto** (substantial UI designs; skips wireframes and small tweaks), or **Always** (every finished design in Plan). Wireframes are never reviewed |
+| [Second opinion](#second-opinion) | **Off** (default), **Auto** (risky Plans and changes), or **Always**; available once a second coding agent is installed |
+| [Scan each change](#security-scans) | **Off**, **Auto** (default: 0 LLM tokens, `<1s` diff-scoped scans in Verify), or **Always** (Verify scans plus turn-end secrets scan) |
 | [Dependency advisories](#security-scans) | **osv.dev** (default) or **Local copy** |
 
 Each review row lists the model every installed agent uses for it; click a model to change it in [Models](#models).
@@ -55,11 +55,11 @@ Add one in **Your instructions** › **Steps**, ask your agent (“Add a Wiz sca
 
 ### Independent review {#independent-review}
 
-**On**: a separate agent checks each **Done means** point in [Verify](../steps/verify.mdx). **Helpers: This session** in [Models](#models) keeps review in the lead session, marked as not independent. **Off**: Verify shows **Independent review** as **skipped**. [Models](#models) sets the model each agent reviews on.
+**Auto** (default): deterministic 0-token trigger — skips small routine tasks and automatically runs a fresh independent judge on full/multi-subsystem tasks or security/auth/billing/trust-boundary changes. **Always**: a separate agent checks each **Done means** point on every [Verify](../steps/verify.mdx) round. **Helpers: This session** in [Models](#models) keeps review in the lead session, marked as not independent. **Off**: Verify shows **Independent review** as **skipped**. [Models](#models) sets the model each agent reviews on.
 
 ### Second opinion {#second-opinion}
 
-**On** adds a read-only review by another agent for risky Plans and changes. Risk includes sign-in, secrets, outside input, or a Plan or slice marked risky. The Workflow row shows which agent reviews which. In [Models](#models) you pick, for each agent, the other installed agent that reviews its work and the model it uses. The default is the first agent here from another model family, so GPT reviews Claude and Claude reviews GPT. If the chosen agent is not installed or not signed in, the default reviews instead. Your agent can set it too: `qualitylayer settings set secondOpinion.reviewers.claude-code '{"agent":"codex","model":"gpt-6.1-sol"}'`.
+**Off** (default): only runs when a task opts in with `+second-opinion`. **Auto** adds a read-only review by another agent for risky Plans and changes (sign-in, secrets, outside input, or a Plan or slice marked risky). **Always** reads every Plan and Verify change. The Workflow row shows which agent reviews which. In [Models](#models) you pick, for each agent, the other installed agent that reviews its work and the model it uses. The default is the first agent here from another model family, so GPT reviews Claude and Claude reviews GPT. If the chosen agent is not installed or not signed in, the default reviews instead. Your agent can set it too: `qualitylayer settings set secondOpinion.reviewers.claude-code '{"agent":"codex","model":"gpt-6.1-sol"}'`.
 
 <Note>A feature can also take up to two extra planners, each an agent, model and effort, chosen in **New task** or with `qualitylayer task start "<request>" --planners agent:model[:effort],…`. They review its Plan instead of the second opinion, and each is an extra paid planning run.</Note>
 
@@ -74,7 +74,7 @@ Add one in **Your instructions** › **Steps**, ask your agent (“Add a Wiz sca
 
 ### Security scans {#security-scans}
 
-**Scan each change** (off by default) runs the [security scans](code-health.mdx#security-scans) in Verify and the secrets scan after each agent turn. Turn it on here or pass `--security` to `qualitylayer verify`. **Off**: Verify's Security scans lane says Off.
+**Scan each change** uses a 3-way **Off | Auto | Always** control: **Auto** (default, 0 LLM tokens, `<1s` diff-scoped) runs Betterleaks on touched files, OSV-Scanner when lockfiles change, zizmor when `.github/workflows/` changes, and OpenGrep on code diffs in Verify. **Always** runs all deterministic Verify scans plus a turn-end secrets scan. **Off** skips local security scans unless you pass `--security` to `qualitylayer verify`.
 
 **Dependency advisories**: **osv.dev** sends the package names and versions of a changed lockfile to Google's open vulnerability database; your code stays here. **Local copy** downloads that database (about 250 MB for npm and PyPI) the first time a project needs it, and nothing leaves this computer.
 

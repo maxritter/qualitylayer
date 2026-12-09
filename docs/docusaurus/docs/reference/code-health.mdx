@@ -26,7 +26,7 @@ Checks never start another agent turn; findings reach your agent when the conver
 
 ## Security scans {#security-scans}
 
-In [Verify](../steps/verify.mdx#lanes), deterministic 0-token `ql verify` runs your project checks, Qlty code health, optional Sonar or formal `tla-ts` checks, and — when **Scan each change** is on in [Settings](settings.mdx#security-scans) or `--security` is passed — diff-scoped security scans across `git diff <base>...HEAD`, your working tree, and untracked files:
+In [Verify](../steps/verify.mdx#lanes), deterministic 0-token `ql verify` runs your project checks, Qlty code health, optional Sonar or formal `tla-ts` checks, and — in **Auto** (default) or **Always** in [Settings](settings.mdx#security-scans), or when `--security` is passed — diff-scoped security scans across `git diff <base>...HEAD`, your working tree, and untracked files:
 
 | Scan | Reads | Tool |
 | --- | --- | --- |

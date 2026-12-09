@@ -146,27 +146,27 @@
           {tab === "workflow" ? (() => {
             // One column of rows: a label and what the current choice does on the left, the control on the right.
             const modelsFor = (agent) => QL.AgentFacts.modelsOf(agent);
-            const INDIE = [{ value: "off", label: "Off", icon: QL.ICON["choice.off"] }, { value: "on", label: "On", icon: QL.ICON["choice.on"] }];
             const insQuery = new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("ins");
             const insOpen = c.insOpen ?? ["open","conflict","failed"].includes(insQuery);
             const instructionText=c.instructionsText ?? (insQuery === "none" ? "" : INS_TEXT);
             const instructionRequired=instructionLines(instructionText);
-            const indie = c.review ? "on" : "off";
             // The coding agents on this computer (?agents=claude,pi previews another set; Claude Code and Codex by default).
             const present = QL.ReviewSetup.presentAgents(c);
             const enough = present.length >= 2;
+            const indie = c.review === "off" || c.review === false ? "off" : c.review === "always" || c.review === true ? "always" : "auto";
             // ?second=on previews the setting on before anyone has clicked it.
-            const second = c.second || secondPreset ? "on" : "off";
+            const second = c.second === "always" ? "always" : c.second === "auto" || c.second === true || secondPreset ? "auto" : "off";
             // Who reviews whom is set per agent in Models (QL.ReviewSetup in settings.jsx); this page only shows it.
-            const design = c.designReview || "off";
+            const design = c.designReview === "always" || c.designReview === "designs" ? "always" : c.designReview === "auto" ? "auto" : "off";
             // Effective App defaults stay selected; ?state=mixed shows a saved split preference. Nothing is saved.
             const mixed = new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("state") === "mixed";
             // In my own agent (Max, 11 November 2026): the wire value stays terminal; the hint names every place it can be.
             const PLACES = [{ value: "app", label: "In the App", icon: QL.ICON["run.app"] }, { value: "agent", label: "In my own agent", icon: QL.ICON["run.terminal"], hint: "Your terminal, IDE or agent app: Claude Code, Codex, T3 Code, Orca…" }];
+            const MODES = [{ value: "off", label: "Off", icon: "circle-off" }, { value: "auto", label: "Auto", icon: "sparkles" }, { value: "always", label: "Always", icon: "check" }];
             const answerIn = c.answerIn !== undefined ? c.answerIn : mixed ? "agent" : "app";
             const approveIn = c.approveIn !== undefined ? c.approveIn : "app";
             const offer = c.offerPlan !== undefined ? c.offerPlan : true;
-            const scans = c.scans || "off";
+            const scans = c.scans === "off" ? "off" : c.scans === "always" ? "always" : "auto";
             const advisories = c.advisories || "online";
             // Reviews (approved by Max, 11 November 2026): no Plan reviewers row. Each review row says where it runs, who runs it for
             // each agent here, and links to Models, where it is changed.
@@ -209,46 +209,46 @@
                 </section>
                 {insOpen ? <InstructionsSheet title="Your instructions" intro="The agent follows these in every task, like an AGENTS.md. They never appear in your documents." text={instructionText} onClose={() => set({ insOpen: false })} onSave={text => set({ instructionsText:text,insOpen:true })} /> : null}
 
-                {/* Reviews: three compact rows. Each: where it runs (step pills), one line on what it does, who runs it per agent, the switch. */}
+                {/* Reviews: three compact rows with unified Off | Auto | Always segmented controls. */}
                 <section className="st-g st-reviews" id="settings-reviews" data-screen-label="Reviews">
-                  <h2>Reviews<span className="st-rec"><Icon name="coins" size={14} />Extra agent runs · more tokens &amp; time</span></h2>
-                  <div className={"st-r rv-row" + (indie === "on" ? "" : " off")} id="review-independent" data-screen-label="Independent review">
+                  <h2>Reviews<span className="st-rec"><Icon name="coins" size={14} />Auto / Always run extra agents · more tokens &amp; time</span></h2>
+                  <div className={"st-r rv-row" + (indie !== "off" ? "" : " off")} id="review-independent" data-screen-label="Independent review">
                     <div className="st-l"><b><RowIcon m="review.independent" />Independent review</b>
-                      <span>{where([[QL.ICON["step.verify"], "Verify"], ["rotate-cw", "Each recheck"]])}A fresh session checks the change and adds missing tests.</span>
+                      <span>{where([[QL.ICON["step.verify"], "Verify"], ["rotate-cw", "Each recheck"]])}{indie === "off" ? "Off. Checks run, and you do the final review yourself." : indie === "auto" ? "Auto (default). Skips small tasks; runs a fresh reviewer on full or security-sensitive changes." : "Always. A fresh session checks every Verify round and adds missing tests."}</span>
                       {chips((a) => RS.reviewOf(c, a), "models-review", "Independent review model per agent")}
                     </div>
-                    <Switch on={indie === "on"} onChange={(v) => set({ review: v })} label="Independent review" />
+                    <Seg label="Independent review" value={indie} options={MODES} onChange={(v) => set({ review: v })} />
                   </div>
-                  <div className={"st-r rv-row" + (design === "designs" ? "" : " off")} id="review-design" data-screen-label="Design review">
+                  <div className={"st-r rv-row" + (design !== "off" ? "" : " off")} id="review-design" data-screen-label="Design review">
                     <div className="st-l"><b><RowIcon m="review.design" />Design review</b>
-                      <span>{where([[QL.ICON["step.plan"], "Plan"], ["palette", "Each design"]])}A fresh session checks it before you see it.</span>
+                      <span>{where([[QL.ICON["step.plan"], "Plan"], ["palette", "Each design"]])}{design === "off" ? "Off (default). Designs reach you directly after your agent's own screenshots." : design === "auto" ? "Auto. Checks substantial UI designs; skips wireframes and small tweaks." : "Always. A fresh session checks every finished design before you see it."}</span>
                       {chips((a) => RS.designOf(c, a), "models-design", "Design review model per agent")}
                     </div>
-                    <Switch on={design === "designs"} onChange={(v) => set({ designReview: v ? "designs" : "off" })} label="Design review" />
+                    <Seg label="Design review" value={design} options={MODES} onChange={(v) => set({ designReview: v })} />
                   </div>
-                  <div className={"st-r rv-row" + (second === "on" && enough ? "" : " off")} id="review-second" data-screen-label="Second opinion">
+                  <div className={"st-r rv-row" + (second !== "off" && enough ? "" : " off")} id="review-second" data-screen-label="Second opinion">
                     <div className="st-l"><b><RowIcon m="review.second" />Second opinion</b>
-                      <span>{where([[QL.ICON["step.plan"], "Plan"], [QL.ICON["step.verify"], "Verify"]])}{enough ? "Another agent reads risky work and changes nothing." : "Needs a second coding agent on this computer."}</span>
+                      <span>{where([[QL.ICON["step.plan"], "Plan"], [QL.ICON["step.verify"], "Verify"]])}{!enough ? "Needs a second coding agent on this computer." : second === "off" ? "Off (default). Use +second-opinion on a task when you want another agent's read." : second === "auto" ? "Auto. Another agent reads risky Plans and changes without editing files." : "Always. Another agent reads every Plan and Verify change without editing files."}</span>
                       {/* Who reads whose work, grouped by reader: the marks it checks, an arrow, the reader and its model. */}
                       {enough ? <ul className="rv-pairs" aria-label="Who gives each agent's second opinion">{pairs2.map(({ r, of }) => <li key={r.agent + r.model}><button type="button" className="rv-pair" title={"Change in Models"} onClick={() => toModels(of[0], "models-second")}><span className="rv-of">{of.map((a) => <QL.AgentMark key={a} agent={a} size={13} />)}</span><Icon name="arrow-right" size={12} className="dim" /><QL.AgentMark agent={r.agent} size={13} /><b>{QL.AgentFacts.agentName(r.agent)}</b><span className="dim">{r.label}</span></button></li>)}<li>{change("models-second")}</li></ul> : null}
                     </div>
-                    <Switch on={second === "on" && enough} disabled={!enough} onChange={(v) => { setSecondPreset(false); set({ second: v }); }} label="Second opinion" />
+                    <Seg label="Second opinion" value={enough ? second : "off"} options={MODES} onChange={(v) => { if (!enough) return; setSecondPreset(false); set({ second: v }); }} />
                   </div>
-                  <details className="st-more"><summary><Icon name="chevron-right" size={14} />How the reviews work</summary><p className="st-foot">All reviews start off for faster runs and lower token use. Turning a review on spawns extra agent sessions. Each agent's review models are set in Models; click a model to open that agent. A second opinion is read-only. A design review takes about a minute per design.</p></details>
+                  <details className="st-more"><summary><Icon name="chevron-right" size={14} />How the reviews work</summary><p className="st-foot">Independent review starts on Auto so small tasks stay fast while large or security-sensitive changes get a fresh reviewer. Design review and Second opinion start Off. Turning a review to Auto or Always spawns extra agent sessions. Each agent's review models are set in Models; click a model to open that agent.</p></details>
                 </section>
 
                 {/* QualityLayer's own scans of what a task changed, run on this computer beside the project checks. Advisories are the one choice about what leaves it. */}
                 <section className="st-g st-reviews" id="security-scans" data-screen-label="Security scans">
-                  <h2>Security scans<span className="st-rec"><Icon name="clock" size={14} />Local scans · adds verify time</span></h2>
+                  <h2>Security scans<span className="st-rec"><Icon name="zap" size={14} />0 LLM tokens · &lt;1s diff-scoped in Auto</span></h2>
                   <div className="st-r">
-                    <div className="st-l"><b><RowIcon m="scan.security" />Scan each change</b><span>{scans === "on" ? "Each task's changes are scanned on this computer. Findings go to Verify and active reviews." : "Off by default. Turn on to scan each change locally for secrets, advisories and risky code."}</span></div>
-                    <Switch on={scans === "on"} onChange={(v) => set({ scans: v ? "on" : "off" })} label="Scan each change" />
+                    <div className="st-l"><b><RowIcon m="scan.security" />Scan each change</b><span>{scans === "off" ? "Off. Skips local security scans unless you pass --security." : scans === "auto" ? "Auto (default). Runs diff-scoped secrets, lockfile, workflow, and code scans in Verify." : "Always. Runs all deterministic Verify scans plus a turn-end secrets scan."}</span></div>
+                    <Seg label="Scan each change" value={scans} options={MODES} onChange={(v) => set({ scans: v })} />
                   </div>
-                  {scans === "on" ? <div className="st-r">
+                  {scans !== "off" ? <div className="st-r">
                     <div className="st-l"><b><RowIcon m="scan.advisories" />Dependency advisories</b><span>{advisories === "online" ? "A changed lockfile's package names and versions are checked against osv.dev." : "A local copy of the advisory database. Nothing leaves this computer."}</span></div>
                     <Seg label="Dependency advisories" value={advisories} options={[{ value: "online", label: "osv.dev", icon: QL.ICON["advisories.online"] }, { value: "local", label: "Local copy", icon: QL.ICON["advisories.local"] }]} onChange={(v) => set({ advisories: v })} />
                   </div> : null}
-                  <details className="st-more"><summary><Icon name="chevron-right" size={14} />What each scan covers</summary><p className="st-foot">Secrets, vulnerable or malicious packages, unsafe GitHub workflows and risky code. osv.dev is Google's open vulnerability database; only package names and versions go to it, and your code stays on this computer. The local copy is about 250 MB for npm and PyPI, downloaded the first time a project needs it and refreshed daily.</p></details>
+                  <details className="st-more"><summary><Icon name="chevron-right" size={14} />What each scan covers</summary><p className="st-foot">Secrets (Betterleaks), vulnerable or malicious packages (OSV-Scanner on lockfiles), unsafe GitHub workflows (zizmor), and risky code (OpenGrep on JS/TS/Python diffs). osv.dev is Google's open vulnerability database; only package names and versions go to it, and your code stays on this computer. The local copy is about 250 MB for npm and PyPI, downloaded the first time a project needs it and refreshed daily.</p></details>
                 </section>
 
                 {/* Reviewer models live in Settings › Models › Reviews, beside every other model choice (Max, 5 November 2026). */}

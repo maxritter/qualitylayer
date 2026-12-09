@@ -14,9 +14,30 @@ import {
   startsOnOwnModel,
 } from "./agents/model-values.ts"
 import { type GateMode, gateModeOf } from "./flow.ts"
+import {
+  DESIGN_REVIEW_INPUTS,
+  type DesignReview,
+  designReviewOf,
+  independentReviewModeOf,
+  REVIEW_MODES,
+  type ReviewMode,
+  secondOpinionModeOf,
+  securityScansModeOf,
+} from "./review-modes.ts"
 import { DEFAULT_USAGE_DISPLAY, type UsageDisplay } from "./usage-display.ts"
 
-export { type GateMode, gateModeOf }
+export {
+  DESIGN_REVIEW_INPUTS,
+  type DesignReview,
+  designReviewOf,
+  type GateMode,
+  gateModeOf,
+  independentReviewModeOf,
+  REVIEW_MODES,
+  type ReviewMode,
+  secondOpinionModeOf,
+  securityScansModeOf,
+}
 
 /** `system` follows the operating system; light and dark are an explicit choice. */
 export type Theme = "system" | "light" | "dark"
@@ -141,9 +162,8 @@ export type RunPermission = "own" | "fewer" | "bypass"
 /** Where dependency advisories come from: osv.dev (package names and versions leave the computer), or a local copy. */
 export type Advisories = "online" | "local"
 export const ADVISORIES: Advisories[] = ["online", "local"]
-/** Settings › Workflow › Reviews › Design review: Off, or each finished design. */
-export type DesignReview = "off" | "designs"
-export const DESIGN_REVIEWS: DesignReview[] = ["off", "designs"]
+/** Current config defaults schema version; configs below this migrate V14-era defaults once. */
+export const CURRENT_DEFAULTS_VERSION = 15
 export type OnQuit = "keep" | "stop"
 export type TypeFrom = "keyPaired" | "anyPaired"
 export type WindowMode = "fold" | "open"
@@ -294,6 +314,8 @@ export type BuildDefaults = {
 }
 
 export type Config = {
+  /** Schema version for one-time default resets (V14 → V15). Once >= 15, user choices are never overwritten. */
+  defaultsVersion: number
   /** Where a task started in an agent asks its questions. */
   answers: Answers
   /** Where such a task asks for its approvals; left unset it follows `answers`. */
@@ -362,17 +384,21 @@ export type Config = {
    */
   addedModels: Record<ReviewerAgent, string[]>
   /**
-   * On: one fresh agent that never wrote the code reviews every round and adds the missing tests.
-   * Off: checks and the security review still run, Verify records the change as checked without an
-   * independent review, and the final review always needs the person.
+   * `auto` (default): deterministic 0-token trigger — skips small/routine tasks, automatically runs a
+   * fresh independent judge on full/multi-subsystem tasks or security/auth/billing/trust-boundary diffs.
+   * `always`: runs a fresh judge on every Verify round.
+   * `off`: never runs an independent judge. `enabled` stays synced (`mode !== "off"`).
    */
-  independentReview: { enabled: boolean }
+  independentReview: { enabled: boolean; mode: ReviewMode }
   /**
-   * Settings › Workflow › Security scans: whether each change is scanned (Verify's scans lane and the
-   * turn-end secrets scan), and where dependency advisories come from: osv.dev, or a local copy.
+   * Settings › Workflow › Security scans:
+   * `auto` (default): 0 LLM tokens · <1s diff-scoped deterministic scans (Betterleaks, OSV on lockfiles,
+   * zizmor on workflows, OpenGrep on code diffs).
+   * `always`: all deterministic scans + turn-end secrets scan.
+   * `off`: skips security scans unless `--security` is explicitly passed. `enabled` stays synced (`mode !== "off"`).
    */
-  securityScans: { enabled: boolean; advisories: Advisories }
-  /** Whether a fresh agent looks at each finished design once before the person sees it; wireframes are never looked at. */
+  securityScans: { enabled: boolean; mode: ReviewMode; advisories: Advisories }
+  /** Whether a fresh agent looks at finished designs before you see them: off, auto (substantial UI), or always. */
   designReview: DesignReview
   /**
    * The other agent reviews the Plan and the built change (Claude Code reviews Codex's work and
@@ -474,6 +500,7 @@ const unsetAgent = (): AgentSettings => ({
 })
 
 export const DEFAULT_CONFIG: Config = {
+  defaultsVersion: CURRENT_DEFAULTS_VERSION,
   answers: "app",
   approvals: undefined,
   answerPlaceChosen: false,
@@ -583,8 +610,8 @@ export const DEFAULT_CONFIG: Config = {
       copilot: AUTO_REVIEWER(),
     },
   },
-  independentReview: { enabled: false },
-  securityScans: { enabled: false, advisories: "online" },
+  independentReview: { enabled: true, mode: "auto" },
+  securityScans: { enabled: true, mode: "auto", advisories: "online" },
   designReview: "off",
   profile: { name: "" },
   planning: {

@@ -14,7 +14,8 @@ import {
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 
 /** Held for the life of the server, so a second request reads only what changed since the first. */
-const index = new UsageIndex()
+let index: UsageIndex | null = null
+const getIndex = () => (index ??= new UsageIndex())
 let generation = 0
 let latest: { home: string; data: Usage; generation: number } | null = null
 export const usageGeneration = (): number => generation
@@ -29,7 +30,7 @@ export function cachedUsage(ctx: Ctx): { data: Usage; dirty: boolean } | null {
 
 /** The resource guard's drop: the next request reads the transcripts again. */
 export function dropUsageIndex(): void {
-  index.drop()
+  getIndex().drop()
   latest = null
 }
 
@@ -50,7 +51,7 @@ export async function readUsage(
   if (range === null)
     return err({ code: "bad_args", message: `period must be one of ${USAGE_PERIODS.join(", ")}` })
   const started = generation
-  const data = await index.read(ctx, range, hints)
+  const data = await getIndex().read(ctx, range, hints)
   latest = { home: ctx.home, data, generation: started }
   return ok(data)
 }

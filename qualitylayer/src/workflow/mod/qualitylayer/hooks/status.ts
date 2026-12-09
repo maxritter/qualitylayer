@@ -27,7 +27,7 @@ const validReportOptionals = (report: any): boolean =>
 /** Reject a payload its band or pane cannot read. */
 const validReport = (report: any): boolean => {
   if (!isObj(report) || Array.isArray(report) || report.ok === false) return false
-  if (report.task == null) return true
+  if (report.task === null || (report.ok === true && report.task === undefined)) return true
   return [validTaskShape(report.task), validReportCollections(report), validReportOptionals(report)].every(Boolean)
 }
 

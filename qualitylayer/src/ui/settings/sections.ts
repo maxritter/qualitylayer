@@ -43,8 +43,10 @@ const ENTRIES: readonly SettingsSection[] = [
     icon: ListChecksIcon,
     lead: "How new tasks are planned, reviewed and scanned.",
     words:
-      "instructions answer questions approve approval where terminal ide own agent app claude code codex t3 code orca chat offer independent review design review second opinion plan security scans secrets osv advisories vulnerable packages",
+      "instructions answer questions approve approval handover after plan continue session fresh build cadence where terminal ide own agent app claude code codex t3 code orca chat offer independent review design review second opinion plan security scans secrets osv advisories vulnerable packages",
     rows: [
+      "Approval cadence",
+      "After Plan approval",
       "Offer QualityLayer",
       "Your instructions",
       "Answer questions in",

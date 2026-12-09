@@ -94,9 +94,13 @@ function configuredModels(
     ? config.implement.defaults[agent][small ? "builder" : "orchestrator"]
     : config.planning.defaults[agent].model
   const subagentModel = request.workers ?? config.implement.defaults[agent].subagents
+  // Pass worker model on planning/new-task launches too so in-place Plan → Implement continuation
+  // delegates vertical slices to the lighter configured worker tier without restarting the lead.
+  const taskWorkflow =
+    !plain && (request.purpose.kind === "new-task" || request.purpose.kind === "task")
   return {
     ...(request.agent === "other" || plain ? {} : { model, effort: defaults.effort }),
-    ...(building && canSetBuildWorkers(request.agent)
+    ...(taskWorkflow && canSetBuildWorkers(request.agent)
       ? { subagentModel: subagentModel === SESSION_MODEL ? AGENT_OWN : subagentModel }
       : {}),
   }

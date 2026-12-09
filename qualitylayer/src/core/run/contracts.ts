@@ -217,7 +217,17 @@ export const intentReasonText = (intent: RunIntent | undefined): string | undefi
  * restart would end them) and for the session's record to be read to its end (`record`).
  */
 export type SettingsWait = "turn" | "subagents" | "record"
+export type PlanHandoverPending = {
+  mode: "continue" | "fresh"
+  task: string
+  gateId?: string
+  requestedAt: string
+  error?: string
+}
 export type RunRecord = {
+  pendingHandover?: PlanHandoverPending
+  /** Set when a planning run promoted in-place to build so plannedPlace retains its App provenance. */
+  plannedInApp?: true
   pendingSettings?: {
     id: string
     generation: number

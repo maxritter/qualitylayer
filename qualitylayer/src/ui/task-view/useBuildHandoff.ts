@@ -1,29 +1,22 @@
-import { useEffect, useRef, useSyncExternalStore } from "react"
 import type { ItemAnswer } from "../../core/items.ts"
-import { agentName } from "../../core/live/liveness.ts"
 import type { TaskAgentControls } from "../agent-window/task-controls.ts"
 import type { Api, TaskDetail } from "../api.ts"
-import {
-  clearIntent,
-  continuation,
-  intentPlanner,
-  readIntent,
-  subscribeIntents,
-} from "../build-here-intent.ts"
 import type { RunWindow, useOptionalRuns } from "../run-context.tsx"
 import { buildRunForTask } from "../runs-api.ts"
 import {
   findTaskPlanner,
   isOutlineHereReady,
+  pendingHandoverNotice,
   resolveBuildHereReason,
   resolvePlannerReason,
+  resumeApprovedPlanner,
   runBuildInTerminal,
-  runStartHere,
+  runInAppHandover,
 } from "./build-handoff-helpers.ts"
 import type { useTaskApproval } from "./useTaskApproval.ts"
 
 type BuildHandoff = {
-  api: Pick<Api, "config" | "buildHere">
+  api: Pick<Api, "config" | "buildHere" | "gate">
   task: TaskDetail
   view: string
   windows: ReturnType<typeof useOptionalRuns>
@@ -37,7 +30,7 @@ type BuildHandoff = {
   >
 }
 
-/** Continues the approved Plan in its existing native session or waiting terminal. */
+/** Continues the approved Plan via server-owned in-place promotion, fresh build, or waiting terminal. */
 export function useBuildHandoff({
   api,
   task,
@@ -50,22 +43,34 @@ export function useBuildHandoff({
   approval,
 }: BuildHandoff) {
   const planner = findTaskPlanner(windows?.runs, task.id, planControls)
-  const plannerReason = resolvePlannerReason(planner, windows?.adapter.conversation !== undefined)
+  const plannerReason = resolvePlannerReason(planner)
   const buildHereReason = resolveBuildHereReason(task, plannerReason)
-  // The person's one click, kept while the planner finishes its turn (in this App's memory only);
-  // the App-wide BuildHereContinuation continues it at the planner's next turn end on any page.
-  const intent = useSyncExternalStore(subscribeIntents, () => readIntent(task.id))
-  const buildRunning = windows?.runs.some((run) => buildRunForTask(run, task.id)) ?? false
-  const liveRuns = useRef<readonly RunWindow[]>([])
-  liveRuns.current = windows?.runs ?? []
+  const buildRunning =
+    windows?.runs.some((run) => buildRunForTask(run, task.id) && !run.pendingHandover) ?? false
 
-  const startHere = (run: RunWindow, remark?: string) =>
-    runStartHere({ api, task, run, remark, windows, liveRuns, reload, approval })
+  const startHere = (run: RunWindow) =>
+    resumeApprovedPlanner({ planner: run, windows, reload, approval })
 
-  const buildHere = async (remark?: string) => {
-    if (buildHereReason !== null || planner === null)
+  const buildHere = async (
+    remark?: string,
+    options?: { compact?: boolean; handover?: "continue" | "fresh" },
+  ) => {
+    const handover = options?.handover ?? task.planHandover ?? "continue"
+    if (handover === "continue" && (buildHereReason !== null || planner === null)) {
       throw new Error(buildHereReason ?? "No planning session of this task in the App")
-    return startHere(planner, remark)
+    }
+    return runInAppHandover({
+      api,
+      task,
+      view,
+      answers,
+      flush,
+      windows,
+      reload,
+      approval,
+      remark,
+      handover,
+    })
   }
 
   // A planner in the person's terminal that waits on this approval: the App records the route
@@ -85,21 +90,8 @@ export function useBuildHandoff({
       options,
     })
 
-  const next = continuation(intent, {
-    task: task.id,
-    stage: task.stage,
-    decision: task.gate?.decision,
-    buildRunning,
-    runsLoaded: windows !== null,
-    planner: intent === null || windows === null ? null : intentPlanner(intent, windows.runs),
-  })
-  useEffect(() => {
-    if (intent !== null && next === "disarm" && windows !== null) clearIntent(task.id)
-  }, [intent, next, windows, task.id])
-  const waitingHere =
-    intent !== null && next !== "disarm" && next !== "stopped"
-      ? `Approved · ${agentName(intent.agent)} builds here when its turn ends`
-      : null
+  // Durable server-side waiting notice (persists across reloads until the planner finishes its turn).
+  const waitingHere = buildRunning ? null : pendingHandoverNotice(planner, task.id)
   /** Approved and not started: the planning session can still take the build (also after a reload). */
   const approvedUnstarted =
     (task.action === "implement" ||

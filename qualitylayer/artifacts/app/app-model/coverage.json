@@ -660,11 +660,12 @@
       "gap": "Local-first shared shell and native contextual drafts are proposed; current production parity and full-view comparisons remain required. 7 December 2026: dual-surface live Plan approvals (no OutsideBar read-only lock) and immediate build start without manual /compact stop."
     },
     "plan-build-here.html": {
-      "status": "planned",
+      "status": "built",
       "files": [
         "qualitylayer/src/ui/turn/ApproveCard.tsx",
         "qualitylayer/src/ui/agent-window/plan-feedback.ts",
-        "qualitylayer/src/ui/BuildHereContinuation.tsx"
+        "qualitylayer/src/ui/task-view/useBuildHandoff.ts",
+        "qualitylayer/src/ui/task-view/build-handoff-helpers.ts"
       ],
       "demo": null,
       "verification": "2026-11-04: independent Astra reviewed all26 production/model captures (final-parity-prepared-r2/visual-review.json) and10 bounded Chat/Home delta captures (final-parity-delta-r3/visual-review.json). Root inspected actual native Plan1360light, production Files and Chat1024dark, Usage and website build-card states; existing actual six Copy captures and narrow Workspace browser proof retained. Source/model shell defaults, changed open menus, context/legacy rows, responsive views and current controls agree. In-memory source fixtures are visual proof, not native agent qualification. Actual Claude same-session and Codex fresh-session workflows are separately qualified by their R10 reports. Physical final signed-App checks remain release-owned. 18 November 2026: A compiled App managed Plan resumed the same native Codex fixture through Approve and build here. The resulting run and actual launch arguments both kept the observed model and Extra High effort.",
@@ -2626,7 +2627,7 @@
         "qualitylayer/src/ui/turn/ApproveCardMenus.tsx"
       ],
       "demo": null,
-      "note": "Approved 26 November 2026 (#267): Schedule build… in Plan approval split menu, When (Now/Later) with live quota-window presets, cascade view, checkout conflict notice, waiting Implement state, quiet sidebar badge, and missed-sleep recovery."
+      "note": "Approved 26 November 2026 (#267): Schedule build… in Plan approval split menu, When (Now/Later) with live quota-window presets, cascade view, checkout conflict notice, waiting Implement state, quiet sidebar badge, and missed-sleep recovery. Updated 9 December 2026 (v15.0.1): split menu includes one-off Start a fresh build session / Continue in this session override matching Settings › Workflow › After Plan approval."
     },
     "artifact-design-annotations.html": {
       "status": "built",

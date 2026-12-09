@@ -49,11 +49,16 @@ export type TaskSurfaceProps = {
     available: boolean
     reason?: string
     lead?: string
-    /** The approval is kept and the planning session builds when its turn ends: what to show. */
+    /** Effective Workflow default for Plan → Implement handover (`continue` | `fresh`). */
+    defaultMode?: "continue" | "fresh"
+    /** The approval is kept and the session transitions when its turn ends: what to show. */
     waiting?: string
     /** The planner waits in the person's terminal: the menu offers its session: the clean start (compact first) leads, keeping the conversation follows. */
     route?: "terminal"
-    start: (remark?: string, options?: { compact?: boolean }) => Promise<boolean | undefined>
+    start: (
+      remark?: string,
+      options?: { compact?: boolean; handover?: "continue" | "fresh" },
+    ) => Promise<boolean | undefined>
   }
   /** Request changes through TaskView's existing flush/current-gate/error boundary. */
   onReviewDecision?: (

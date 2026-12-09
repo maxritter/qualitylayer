@@ -16,7 +16,7 @@ Your agent builds the approved Plan test first on a clean icon-first **Checklist
 <Tabs groupId="where">
   <Tab value="app" label="In the App">
 
-**Approve and build here** continues the planning session after its turn, keeping its model and effort. **Start the build** on Plan opens the build card for a new session:
+**Approve and build here** promotes the live planning session in-place without restarting it (waiting cleanly for any active turn to finish), keeping its warm context and lead effort while delegating slices to your configured subagent model. Choose **Start a fresh build session** in [Settings › Workflow](../reference/settings.mdx#workflow) for a clean session with Build defaults, or pick **Choose where to build** under the arrow:
 
 <CardGroup cols={2}>
   <Card title="Agent" icon="square-terminal">The coding agent for this build, with **What's different** for that agent.</Card>

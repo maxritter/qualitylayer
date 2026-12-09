@@ -1,5 +1,13 @@
 # Plan gate handoff matches the current move
 
+## In-place Plan → Implement handover & turn-end safety · approved 9 December 2026 (v15.0.1)
+
+Plan approval never kills or interrupts a live planning turn. Inside and outside the App, approving a Plan records the gate decision durably (`gate.json`) and honors the Workflow setting `planHandover` (`"continue"` default, or `"fresh"`), with one-off overrides in the Approve split menu (`Start a fresh build session` / `Continue in this session`, `Choose where to build`, `Schedule build`):
+
+- **`planHandover: "continue"` (default):** promotes the live App planning run in-place (`purpose: { kind: "task", task }`, preserving `plannedInApp: true`) without tearing down its PTY or restarting via `--resume`. If the planner is idle, the server injects the wake prompt immediately; if it is mid-turn, the server records durable `pendingHandover` + `pending-wake.json` so the planner finishes its turn cleanly and picks up `qualitylayer build start` via its Stop hook (or server turn-end wake fallback). Task launches pass the configured `subagentModel` from the start so vertical-slice subagents automatically run on the lighter worker tier without restarting the lead.
+- **`planHandover: "fresh"`:** waits for any active planner turn to finish cleanly (persisted server-side via `pendingHandover`, surviving reloads), retires the planner gracefully at its turn boundary, and launches a fresh build session with the configured Build defaults (build model, effort, worker model, workspace).
+- **`bind-next.ts`:** allows a planning run whose Plan is approved (and not handed off to a fresh/outside build) to promote in-place when running `qualitylayer build start`, eliminating the `"This run is for planning"` refusal inside the App and under `verify-only`/`autonomous` cadences.
+
 ## Dual-surface Plan handoff & zero-wait turn end · approved 7 December 2026
 
 Plan approval stays live in both the App header and the agent's chat without blocking on `qualitylayer wait --for approval`. When `gateMode` is `verify-only` or `autonomous` and `plan draft` passes with zero open human questions, `next` records an explicit `gate_approved` transition (`by: "auto-mode"`) and advances straight into Implement.

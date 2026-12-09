@@ -1,6 +1,7 @@
 import { join } from "node:path"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { detectAgent } from "../agents/detect.ts"
+import { readConfig } from "../config.ts"
 import { implementLogPath, readBuildRecord } from "../docs/build-log.ts"
 import { agentFileOf } from "../docs/names.ts"
 import { allTasks, type Outline, progress } from "../docs/outline.ts"
@@ -144,8 +145,7 @@ export async function implementStop(
   )
   const build = `qualitylayer build start --task ${task.slug}`
   const headline = stop.message.split("\n")[0] ?? `Plan approved · ${task.slug}.`
-  // Start implementation immediately upon Plan approval (both inside and outside the App):
-  // modern agents auto-compact, so never pause to ask for `/compact` + "build here".
+  const handover = (await readConfig(ctx)).planHandover
   if (chosen !== undefined) {
     return base(task, {
       next: build,
@@ -157,6 +157,10 @@ export async function implementStop(
   }
   await touchSession(ctx, task, agent, "waiting")
   await appendEvent(ctx, task, { event: "implement_stop_shown" })
+  const instructions =
+    handover === "fresh"
+      ? `Plan is approved. Workflow settings prefer a fresh build session: share the build prompt for a fresh session, or run \`${build}\` to continue here.`
+      : `Plan is approved. Start implementation immediately by running \`${build}\` (no manual compact step needed).`
   return base(task, {
     stop: "implement",
     next: build,
@@ -164,7 +168,7 @@ export async function implementStop(
     advice: stop.advice,
     ...flowFields(flow),
     message: stop.message,
-    instructions: `Plan is approved. Start implementation immediately by running \`${build}\` (no manual compact step needed).`,
+    instructions,
   })
 }
 

@@ -1,7 +1,6 @@
 import { type RefObject, useRef, useState } from "react"
 import type { ItemAnswer } from "../../core/items.ts"
 import type { Api, TaskDetail } from "../api.ts"
-import { clearIntent } from "../build-here-intent.ts"
 import type { BuildLaunchSelection } from "../ImplementStart.tsx"
 import {
   type BuildApprovalRecord,
@@ -103,7 +102,6 @@ export function useTaskApproval(context: ApprovalContext) {
     if (implementationChoice !== task.id) {
       buildOpener.current = { task: task.id, element: captureActiveElement() }
     }
-    clearIntent(task.id)
     prepareBuild(remark)
     setBuildLaunchFailed(false)
     setBuildScheduleDefault(options?.schedule === true)

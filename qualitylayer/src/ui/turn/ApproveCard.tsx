@@ -24,6 +24,7 @@ import {
   humanQuestions,
   isFinalApprovalQuestion,
   isPlanApprovalQuestion,
+  resolveBuildHereOptions,
 } from "./approve-card-state.ts"
 import { OutsideBar } from "./OutsideBar.tsx"
 import { useTurnSnapshot } from "./projection.ts"
@@ -61,40 +62,49 @@ type PlanDecisionInput = {
   force?: boolean
 }
 
+async function dispatchPlanDecision(
+  surface: TaskSurfaceProps,
+  input: PlanDecisionInput,
+): Promise<boolean | undefined> {
+  const { decision, remark, route, here, force = false } = input
+  if (force && decision === "approved") {
+    await surface.api.gate(surface.task.id, decision, remark, surface.task.gate?.id, undefined, {
+      force: true,
+    })
+    surface.reload()
+    return true
+  }
+  if (
+    decision === "approved" &&
+    route !== "choose" &&
+    (route === "fresh" || here) &&
+    surface.buildHere
+  ) {
+    const opts = resolveBuildHereOptions(surface.buildHere.route === "terminal", route)
+    return surface.buildHere.start(remark, opts)
+  }
+  if (surface.onPlanDecision) return surface.onPlanDecision(decision, remark)
+  if (remark === undefined) {
+    await surface.live.decide(decision)
+    return true
+  }
+  await surface.api.gate(surface.task.id, decision, remark, surface.task.gate?.id)
+  surface.reload()
+  return true
+}
+
 async function submitPlanDecision(
   surface: TaskSurfaceProps,
   input: PlanDecisionInput,
 ): Promise<string | null> {
-  const { decision, remark, route, here, force = false } = input
   try {
-    if (decision === "approved" && route === "schedule") {
+    if (input.decision === "approved" && input.route === "schedule") {
       window.dispatchEvent(
         new CustomEvent("qualitylayer:build-schedule", { detail: surface.task.id }),
       )
       return null
     }
-    let saved: boolean | undefined
-    if (force && decision === "approved") {
-      await surface.api.gate(surface.task.id, decision, remark, surface.task.gate?.id, undefined, {
-        force: true,
-      })
-      surface.reload()
-      saved = true
-    } else if (decision === "approved" && route !== "choose" && here && surface.buildHere) {
-      saved = await surface.buildHere.start(
-        remark,
-        route === "compact" ? { compact: true } : undefined,
-      )
-    } else if (surface.onPlanDecision) {
-      saved = await surface.onPlanDecision(decision, remark)
-    } else if (remark === undefined) {
-      await surface.live.decide(decision)
-      saved = true
-    } else {
-      await surface.api.gate(surface.task.id, decision, remark, surface.task.gate?.id)
-      surface.reload()
-      saved = true
-    }
+    const saved = await dispatchPlanDecision(surface, input)
     return saved === false ? "Could not send your decision. Your draft is kept; try again." : null
   } catch (cause) {
     return cause instanceof Error ? cause.message : "Could not send your decision. Try again."
@@ -138,7 +148,12 @@ function usePlanDecider(surface: TaskSurfaceProps, here: boolean, _terminal: boo
   useEffect(() => {
     setError(null)
   }, [surface.task.id])
-  const defaultRoute: DecisionRoute = here ? "here" : "choose"
+  const defaultRoute: DecisionRoute =
+    surface.buildHere?.route !== "terminal" && surface.buildHere?.defaultMode === "fresh"
+      ? "fresh"
+      : here
+        ? "here"
+        : "choose"
   const decide = async (
     decision: "approved" | "changes",
     remark?: string,

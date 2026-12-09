@@ -6,12 +6,14 @@ import {
   CheckCircle2Icon,
   MessageCircleQuestionMarkIcon,
   MessageSquarePlusIcon,
+  PlayIcon,
   ScrollTextIcon,
   ShapesIcon,
   ShieldCheckIcon,
   SignalHighIcon,
   SignalLowIcon,
   SignalMediumIcon,
+  SparklesIcon,
   SquareTerminalIcon,
   ZapIcon,
 } from "lucide-react"
@@ -23,6 +25,8 @@ import {
   artifactFidelityOf,
   type GateMode,
   gateModeOf,
+  type PlanHandover,
+  planHandoverOf,
 } from "../../core/config-values.ts"
 import { requiredLines } from "../../core/required-parse.ts"
 import type { Api, Config, InstructionsText, SubagentModels } from "../api.ts"
@@ -174,6 +178,21 @@ const GATE_MODE_CHOICES = [
   ),
 ]
 
+const PLAN_HANDOVER_CHOICES = [
+  choiceOption(
+    "continue" as PlanHandover,
+    "Continue in this session",
+    <PlayIcon className="size-[13px]" />,
+    "Keep the live planning session and warm context; slice subagents use your Build worker model.",
+  ),
+  choiceOption(
+    "fresh" as PlanHandover,
+    "Start a fresh build session",
+    <SparklesIcon className="size-[13px]" />,
+    "Wait for the planner's turn to end, then start a clean session with your Build defaults.",
+  ),
+]
+
 function YourAgentGroup({
   config,
   onChange,
@@ -185,6 +204,7 @@ function YourAgentGroup({
 }) {
   const { answers, approvals } = placeOf(config)
   const gateMode = gateModeOf(config.gateMode)
+  const planHandover = planHandoverOf(config.planHandover)
   return (
     <SettingsGroup title="Your agent" testId="in-your-agent">
       <SettingRow
@@ -198,6 +218,19 @@ function YourAgentGroup({
           value={gateMode}
           options={GATE_MODE_CHOICES}
           onChange={(next) => onChange({ gateMode: next })}
+        />
+      </SettingRow>
+      <SettingRow
+        icon={<PlayIcon className="size-[15px]" />}
+        label="After Plan approval"
+        hint="How your agent moves from an approved Plan to implementation. Override per task from Approve ▾."
+        testId="plan-handover-row"
+      >
+        <Choice
+          label="After Plan approval"
+          value={planHandover}
+          options={PLAN_HANDOVER_CHOICES}
+          onChange={(next) => onChange({ planHandover: next })}
         />
       </SettingRow>
       <SettingRow

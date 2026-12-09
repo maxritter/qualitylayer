@@ -22,7 +22,6 @@ import { runStatusText } from "./runs-api.ts"
 import "./implement-start.css"
 import "./start-model.css"
 
-export type { StartAgent } from "../core/handoff/start-values.ts"
 export type { BuildArtifacts, BuildLaunchSelection }
 
 function ImplementStartAppPanel({ m }: { m: ReturnType<typeof useImplementStartModel> }) {

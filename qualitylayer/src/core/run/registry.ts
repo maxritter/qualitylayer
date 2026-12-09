@@ -167,6 +167,32 @@ export function updateRun(
   })
 }
 
+/** Atomically promote a planning run's purpose to its task build run under the record lock. */
+export function promoteRunPurpose(
+  home: string,
+  id: string,
+  generation: number,
+  taskKey: string,
+): RunRecord {
+  return recordLock(join(runDir(home, id), ".record.lock"), () => {
+    const run = readRun(home, id)
+    if (!run || run.generation !== generation) throw new Error("stale or missing run generation")
+    const isPlanning =
+      run.purpose.kind === "new-task" ||
+      (run.purpose.kind === "task" && run.purpose.phase === "planning")
+    const next: RunRecord = {
+      ...run,
+      ...(isPlanning
+        ? { purpose: { kind: "task", task: taskKey }, task: taskKey, plannedInApp: true as const }
+        : {}),
+      pendingHandover: undefined,
+      updatedAt: new Date().toISOString(),
+    }
+    writePrivate(join(runDir(home, id), "run.json"), next)
+    return next
+  })
+}
+
 export function nextGeneration(
   home: string,
   id: string,

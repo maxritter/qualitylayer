@@ -206,7 +206,7 @@ export async function plannedPlace(
   runs?: RunRecord[],
 ): Promise<StepPlace | null> {
   const app = taskRuns(task, runs ?? listRuns(ctx.home))
-    .filter(planningRun)
+    .filter((run) => planningRun(run) || run.plannedInApp === true)
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0]
   if (app !== undefined)
     return {

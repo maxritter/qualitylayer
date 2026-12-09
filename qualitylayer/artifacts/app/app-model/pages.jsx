@@ -162,7 +162,9 @@
             const mixed = new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("state") === "mixed";
             // In my own agent (Max, 11 November 2026): the wire value stays terminal; the hint names every place it can be.
             const PLACES = [{ value: "app", label: "In the App", icon: QL.ICON["run.app"] }, { value: "agent", label: "In my own agent", icon: QL.ICON["run.terminal"], hint: "Your terminal, IDE or agent app: Claude Code, Codex, T3 Code, Orca…" }];
+            const HANDOVERS = [{ value: "continue", label: "Continue in this session", icon: "play", hint: "Keep the live planning session and warm context; slice subagents use your Build worker model." }, { value: "fresh", label: "Start a fresh build session", icon: "sparkles", hint: "Wait for the planner's turn to end, then start a clean session with your Build defaults." }];
             const MODES = [{ value: "off", label: "Off", icon: "circle-off" }, { value: "auto", label: "Auto", icon: "sparkles" }, { value: "always", label: "Always", icon: "check" }];
+            const planHandover = c.planHandover === "fresh" ? "fresh" : "continue";
             const answerIn = c.answerIn !== undefined ? c.answerIn : mixed ? "agent" : "app";
             const approveIn = c.approveIn !== undefined ? c.approveIn : "app";
             const offer = c.offerPlan !== undefined ? c.offerPlan : true;
@@ -190,6 +192,10 @@
                     answered and approved. Both effective defaults are selected. No Level row: every task reads the one way. */}
                 <section className="st-g" id="in-your-agent" data-testid="in-your-agent" data-screen-label="Your agent">
                   <h2>Your agent</h2>
+                  <div className="st-r" data-testid="plan-handover-row">
+                    <div className="st-l"><b><RowIcon m="approve.where" />After Plan approval</b><span>How your agent moves from an approved Plan to implementation. Override per task from Approve ▾.</span></div>
+                    <Seg label="After Plan approval" value={planHandover} options={HANDOVERS} onChange={(v) => set({ planHandover: v })} />
+                  </div>
                   <div className="st-r">
                     <div className="st-l"><b><RowIcon m="offer.plan" />Offer QualityLayer</b><span>Your agent asks once when you ask it to plan without naming QualityLayer.</span></div>
                     <Switch on={offer} onChange={(v) => set({ offerPlan: v })} label="Offer QualityLayer" />

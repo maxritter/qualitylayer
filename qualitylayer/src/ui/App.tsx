@@ -27,7 +27,6 @@ import {
   type ArtifactFeedbackApi,
   artifactFeedbackApi as realArtifactFeedbackApi,
 } from "./artifact/feedback-api.ts"
-import { BuildHereContinuation } from "./BuildHereContinuation.tsx"
 import { useNativeDownloads } from "./export/useNativeDownloads.ts"
 import { type OutsideConversationInterest, OutsideConversationInterestContext } from "./hooks.ts"
 import { taskFileEntries } from "./kit/command-files.ts"
@@ -123,7 +122,6 @@ export function App({
   const scope = taskDispositionScope(sourceApi, originalTaskApi(sourceApi) === defaultApi)
   const content = adapter ? (
     <RunProvider adapter={adapter} taskDispositions={scope.store}>
-      <BuildHereContinuation />
       <TerminalLayoutProvider>
         <AppPage {...props} api={scope.api} />
       </TerminalLayoutProvider>

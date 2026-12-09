@@ -85,6 +85,17 @@ export type GateResult = {
   prError?: string
   /** The comments on lines left open at the approval, posted to the pull request as notes. */
   prNotes?: { posted: number; error?: string }
+  /** Delivery status of the Plan/Verify wake or handover coordinator. */
+  wake?: {
+    status: string
+    runId?: string
+    mode?: string
+    wakeId?: string
+    handover?: "continue" | "fresh" | "manual"
+    sessionId?: string
+    canTakeOverInApp?: boolean
+    copyCommand?: string
+  }
 }
 
 /** The licence as the CLI reports it, with the running version. */
@@ -426,7 +437,7 @@ export const api = {
       gateId?: string,
       /** The final approval's choice: open the pull request, approve only, or the git commands to run yourself. Never a merge. */
       ship?: "pull-request" | "only" | "commands",
-      options?: { revision?: string; force?: boolean },
+      options?: { revision?: string; force?: boolean; handover?: "continue" | "fresh" | "manual" },
     ]
   ) => {
     const [id, decision, remark, gateId, ship, options] = args
@@ -438,6 +449,7 @@ export const api = {
         gateId,
         ...(options?.revision !== undefined ? { revision: options.revision } : {}),
         ...(options?.force === true ? { force: true } : {}),
+        ...(options?.handover !== undefined ? { handover: options.handover } : {}),
         ...(ship !== undefined ? { ship } : {}),
       }),
     })

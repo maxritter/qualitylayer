@@ -13,6 +13,7 @@ import { readHost, readRun } from "../core/run/registry.ts"
 import { applyQueuedSettings } from "../core/run/settings-intent.ts"
 import type { Ctx } from "../ctx.ts"
 import type { GuardConfig } from "./guard.ts"
+import { processRunTurnBoundary } from "./plan-handover-drain.ts"
 import { settingsOf } from "./run-launch-settings.ts"
 import { parseRunStart } from "./run-start-request.ts"
 import { runFreshConversation } from "./runs-fresh.ts"
@@ -42,6 +43,7 @@ export { parseRunStart, settingsOf }
 
 export class RunAttachments {
   private settingsApplying = new Map<string, Promise<RunRecord>>()
+  private turnBoundaryHandling = new Map<string, Promise<void>>()
   private pickerAdapter = new CodexPickerAdapter()
   private claudePickers = new Map<string, ClaudePickerEntry>()
   private attachments = new Map<ServerWebSocket<AgentSocketData>, Attachment>()
@@ -81,6 +83,20 @@ export class RunAttachments {
     if (!id || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) return
     const run = readRun(this.ctx.home, id)
     if (run?.pendingSettings) await this.applySettings(run)
+  }
+
+  /** Deliver deferred Plan → Implement handovers and pending wakes at verified idle turn boundaries. */
+  async processTurnBoundary(path: string): Promise<void> {
+    const id = relative(join(this.ctx.home, "runs"), path).split(/[\\/]/)[0]
+    if (!id || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) return
+    if (this.turnBoundaryHandling.has(id)) return
+    const task = processRunTurnBoundary(this.ctx, id, (req) => this.startScheduled(req)).finally(
+      () => {
+        this.turnBoundaryHandling.delete(id)
+      },
+    )
+    this.turnBoundaryHandling.set(id, task)
+    await task
   }
 
   prepare(request: Request): AgentSocketData | Response {

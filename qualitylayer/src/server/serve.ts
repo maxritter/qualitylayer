@@ -264,6 +264,9 @@ export function createHandler(
           "A queued session-settings change could not be processed; it remains on its run.",
         )
       })
+      void runs.processTurnBoundary(event.path).catch(() => {
+        // Pending wakes and handover markers remain durable on disk for the next boundary.
+      })
     }
   })
   const thumbs = options.thumbs ?? new Thumbs(ctx, () => findChrome((name) => ctx.env.get(name)))

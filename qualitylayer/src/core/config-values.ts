@@ -115,6 +115,14 @@ export function artifactFidelityOf(value: unknown): ArtifactFidelity {
     : "medium"
 }
 
+/** Settings › Workflow › After Plan approval: continue in the live planning session or start fresh. */
+export type PlanHandover = "continue" | "fresh"
+
+/** A value that is not a handover mode defaults to continuing in the same session. */
+export function planHandoverOf(value: unknown): PlanHandover {
+  return value === "fresh" ? "fresh" : "continue"
+}
+
 export type ReviewerAgent = NativeAgent
 
 /** When an enabled second opinion reads the Plan; Off leaves the change's choice alone. */
@@ -370,6 +378,8 @@ export type Config = {
   artifactFidelity: ArtifactFidelity
   /** Settings › Workflow › Approval cadence: two-gates (default), verify-only, or autonomous. */
   gateMode: GateMode
+  /** Settings › Workflow › After Plan approval: continue in the live planning session or start fresh. */
+  planHandover: PlanHandover
   /**
    * The models an agent's helpers run on: `helpers` for research, Chat slices, fixes and
    * security, `judge` for the fresh judge (Settings › Models › Independent review), `design` for
@@ -539,6 +549,7 @@ export const DEFAULT_CONFIG: Config = {
   uiFont: "geist",
   artifactFidelity: "medium",
   gateMode: "two-gates",
+  planHandover: "continue",
   addedModels: {
     "claude-code": [],
     antigravity: [],

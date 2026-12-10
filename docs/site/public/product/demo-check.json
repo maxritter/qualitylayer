@@ -1,6 +1,6 @@
 {
-  "sourceCommit": "1dc789cfdd69ee62f7e89ec961c10e273525a186",
-  "sourceTree": "4470fdd44882a5fee7b77bd60832a08b803e6b20",
+  "sourceCommit": "d9433aa299ae37e0adf8355964d974e3f1b80adf",
+  "sourceTree": "801305035ffa295d9f7cd3c3d8e2f849e4e738ae",
   "sourceInputs": {
     "docs/site/app-demo/index.html": "2ba81256d7cdf9b9e8aa7320433bd17ecaa007b78ca6706d9f8846b7f8967ead",
     "docs/site/package-lock.json": "9b53243f526ab182a32f3ad07dcb500816374153ad3869f78a3fc1388170d66a",
@@ -1391,7 +1391,7 @@
     "qualitylayer/src/workflow/phases/ship.md": "d43d7b77b5054b4f116bcba0bbee8468c9c08335a21860c285999dfd7b94db75",
     "qualitylayer/src/workflow/phases/show-me.md": "96e9dbfbe55a2fa42276c546809e0e057c8edc40f08b216dd28e464df423a372",
     "qualitylayer/src/workflow/phases/verify-bugfix.md": "75d97da1538cf60c6a58ac7ede43e6c5f7b7f4f5b30ce1fea7407ff180a4a052",
-    "qualitylayer/src/workflow/phases/verify-judge.md": "533a95548ca9ec893a0f70965e25dac1a221c0a984a7df5511f7f2f884f3cccd",
+    "qualitylayer/src/workflow/phases/verify-judge.md": "9c91ff1015456cc543b36d902f1eb5fb2d6017b979616707e89f3d5bd9e00c78",
     "qualitylayer/src/workflow/phases/verify.md": "586c1728dcf28ba7cc2a63f53d44456361e53a60f7d342a7976894f3b1350c19",
     "qualitylayer/src/workflow/schemas/implement.json": "1064f170fc1af9820f1b611f881edf2844dce6078777c7f81223bf0f0e4ecfd5",
     "qualitylayer/src/workflow/schemas/plan-adopted.json": "84971f6cc64e8ef82b7e9fafaf1ebb8b9f57498e8c28bc2efc3631d7898a4566",
@@ -2790,7 +2790,7 @@
     "qualitylayer/src/workflow/phases/ship.md": "d43d7b77b5054b4f116bcba0bbee8468c9c08335a21860c285999dfd7b94db75",
     "qualitylayer/src/workflow/phases/show-me.md": "96e9dbfbe55a2fa42276c546809e0e057c8edc40f08b216dd28e464df423a372",
     "qualitylayer/src/workflow/phases/verify-bugfix.md": "75d97da1538cf60c6a58ac7ede43e6c5f7b7f4f5b30ce1fea7407ff180a4a052",
-    "qualitylayer/src/workflow/phases/verify-judge.md": "533a95548ca9ec893a0f70965e25dac1a221c0a984a7df5511f7f2f884f3cccd",
+    "qualitylayer/src/workflow/phases/verify-judge.md": "9c91ff1015456cc543b36d902f1eb5fb2d6017b979616707e89f3d5bd9e00c78",
     "qualitylayer/src/workflow/phases/verify.md": "586c1728dcf28ba7cc2a63f53d44456361e53a60f7d342a7976894f3b1350c19",
     "qualitylayer/src/workflow/schemas/implement.json": "1064f170fc1af9820f1b611f881edf2844dce6078777c7f81223bf0f0e4ecfd5",
     "qualitylayer/src/workflow/schemas/plan-adopted.json": "84971f6cc64e8ef82b7e9fafaf1ebb8b9f57498e8c28bc2efc3631d7898a4566",
@@ -2802,7 +2802,7 @@
   "sourceDirtyFiles": [],
   "status": "passed",
   "mode": "private-source-build",
-  "checkedAt": "2026-12-10T10:43:32.326Z",
+  "checkedAt": "2026-12-10T11:36:13.541Z",
   "chapters": [
     "setup",
     "welcome",

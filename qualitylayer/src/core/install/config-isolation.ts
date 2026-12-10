@@ -13,6 +13,7 @@ const OVERRIDES = [
   "GROK_HOME",
   "COPILOT_HOME",
   "XDG_CONFIG_HOME",
+  "HERDR_APP_HOME",
 ] as const
 
 /** Query the current OS account, independent of HOME/USERPROFILE (including Bun's userInfo). */

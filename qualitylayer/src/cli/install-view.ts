@@ -146,6 +146,7 @@ export function summaryLines(report: InstallReport, home: string, style: ViewSty
     )
   }
   addSkillItems(item, report, home, style)
+  if (report.herdr !== null) item("Herdr", [`panel in ${tilde(report.herdr, home)}`])
   addSettingsItem(item, report, room, style)
   addTailItems(item, report, home, style)
   return lines

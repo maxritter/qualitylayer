@@ -123,6 +123,15 @@ export function planHandoverOf(value: unknown): PlanHandover {
   return value === "fresh" ? "fresh" : "continue"
 }
 
+/** Whether install and update place QualityLayer's panel in Herdr Desktop, where Herdr is installed. */
+export type HerdrPanel = "on" | "off"
+export const HERDR_PANEL: HerdrPanel[] = ["on", "off"]
+
+/** A value that is not `off` places the panel. */
+export function herdrPanelOf(value: unknown): HerdrPanel {
+  return value === "off" ? "off" : "on"
+}
+
 export type ReviewerAgent = NativeAgent
 
 /** When an enabled second opinion reads the Plan; Off leaves the change's choice alone. */
@@ -380,6 +389,8 @@ export type Config = {
   gateMode: GateMode
   /** Settings › Workflow › After Plan approval: continue in the live planning session or start fresh. */
   planHandover: PlanHandover
+  /** QualityLayer's panel in Herdr Desktop: placed by install and update where Herdr is installed. */
+  herdr: HerdrPanel
   /**
    * The models an agent's helpers run on: `helpers` for research, Chat slices, fixes and
    * security, `judge` for the fresh judge (Settings › Models › Independent review), `design` for
@@ -550,6 +561,7 @@ export const DEFAULT_CONFIG: Config = {
   artifactFidelity: "medium",
   gateMode: "two-gates",
   planHandover: "continue",
+  herdr: "on",
   addedModels: {
     "claude-code": [],
     antigravity: [],

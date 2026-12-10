@@ -6,6 +6,7 @@ import {
   CheckCircle2Icon,
   MessageCircleQuestionMarkIcon,
   MessageSquarePlusIcon,
+  PanelRightIcon,
   PlayIcon,
   ScrollTextIcon,
   ShapesIcon,
@@ -268,6 +269,19 @@ function YourAgentGroup({
           value={approvals}
           options={PLACES}
           onChange={(next) => onChange(placePatch(config, "approvals", next))}
+        />
+      </SettingRow>
+      <SettingRow
+        icon={<PanelRightIcon className="size-[15px]" />}
+        label="Panel in Herdr"
+        hint="Where Herdr is installed: answer, approve and comment beside your agent's terminal."
+        testId="herdr-panel"
+        stay
+      >
+        <Switch
+          checked={config.herdr !== "off"}
+          aria-label="Panel in Herdr"
+          onCheckedChange={(on) => onChange({ herdr: on ? "on" : "off" })}
         />
       </SettingRow>
     </SettingsGroup>

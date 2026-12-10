@@ -168,6 +168,7 @@
             const answerIn = c.answerIn !== undefined ? c.answerIn : mixed ? "agent" : "app";
             const approveIn = c.approveIn !== undefined ? c.approveIn : "app";
             const offer = c.offerPlan !== undefined ? c.offerPlan : true;
+            const herdr = c.herdrPanel !== undefined ? c.herdrPanel : true;
             const scans = c.scans === "off" ? "off" : c.scans === "always" ? "always" : "auto";
             const advisories = c.advisories || "online";
             // Reviews (approved by Max, 11 November 2026): no Plan reviewers row. Each review row says where it runs, who runs it for
@@ -211,6 +212,10 @@
                   <div className="st-r">
                     <div className="st-l"><b><RowIcon m="approve.where" />Approve in</b><span>Where you approve the Plan and the change.</span></div>
                     <Seg label="Approve in" value={approveIn} options={PLACES} onChange={(v) => set({ approveIn: v })} />
+                  </div>
+                  <div className="st-r" data-testid="herdr-panel-row">
+                    <div className="st-l"><b><RowIcon m="herdr.panel" />Panel in Herdr</b><span>Where Herdr is installed: answer, approve and comment beside your agent's terminal.</span></div>
+                    <Switch on={herdr} onChange={(v) => set({ herdrPanel: v })} label="Panel in Herdr" />
                   </div>
                 </section>
                 {insOpen ? <InstructionsSheet title="Your instructions" intro="The agent follows these in every task, like an AGENTS.md. They never appear in your documents." text={instructionText} onClose={() => set({ insOpen: false })} onSave={text => set({ instructionsText:text,insOpen:true })} /> : null}

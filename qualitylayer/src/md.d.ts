@@ -37,3 +37,8 @@ declare module "*.css?inline" {
   const text: string
   export default text
 }
+// The Herdr panel's icons are imported with `with { type: "text" }` for the installer.
+declare module "*.svg" {
+  const text: string
+  export default text
+}

@@ -83,6 +83,12 @@ Full text: docs/plans/csv-export/01-plan.md
 
 Setup turns on Codex's question picker and lets Grok's questions wait for you instead of expiring. If you turned the picker off in Codex, it uses numbered choices. `qualitylayer doctor` shows whether each installed agent's picker is ready.
 
+## The panel in Herdr {#herdr}
+
+When Herdr Desktop is installed, setup adds a QualityLayer panel to it (`~/.config/herdr-app/mods/qualitylayer`). Open it from the palette with **QualityLayer: Open panel**. It sits beside your agent's terminal and shows the task of that terminal's folder: answer its questions, approve or comment on the Plan with its diagram and pictures, and approve the finished change. With no task there, it lists Home's **Needs you** and **Running**.
+
+The panel uses the App's server, so the App, the panel and your agent's chat stay in step and the first answer counts. Turn it off with **Panel in Herdr** in Settings › Workflow, or `qualitylayer settings set herdr off`.
+
 ## Use the App anyway {#app}
 
 You can answer the same open question directly in the App. The agent stays your preferred place for the next question. The App names the native picker when it has seen the question there.

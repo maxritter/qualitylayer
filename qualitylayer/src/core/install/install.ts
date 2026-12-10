@@ -39,6 +39,7 @@ import { configureAgents, modFolder, roots } from "./agent-settings.ts"
 import { findAgentBinary } from "./agents-found.ts"
 import { configIsolationProblem } from "./config-isolation.ts"
 import { compareVersions } from "./download.ts"
+import { syncHerdrPanel } from "./herdr-panel.ts"
 import { placeShortcuts, pruneRetiredEntries } from "./install-cleanup.ts"
 import {
   canonical,
@@ -75,6 +76,8 @@ export type InstallReport = {
   version: string
   binary: string
   skills: { label: string; path: string }[]
+  /** The Herdr Desktop panel's folder, when install placed it. */
+  herdr: string | null
   kept: string[]
   linked: string | null
   pathLine: string | null
@@ -287,6 +290,7 @@ async function installLocked(
   await configurePiSkillDiscovery(ctx, home.data)
   const modPlaced = await placeModIfSupported(ctx, plan, binary, options.app !== undefined)
   const shortcuts = await placeShortcuts(ctx, plan, binary, home.data)
+  const herdr = await syncHerdrPanel(ctx, plan)
   await pruneRetiredEntries(ctx, plan, binary, home.data)
   options.progress?.("Registering the memory tools")
   const tools = await registerMemoryMcp(ctx, binary, previous?.mcp)
@@ -320,6 +324,7 @@ async function installLocked(
       qualityTool,
       scanners,
       licence,
+      herdr,
     }),
   )
 }

@@ -1,4 +1,5 @@
 import { readConfig, refuseSettingsPatch, writeConfig } from "../../core/config.ts"
+import { applyHerdrSetting } from "../../core/install/herdr-panel.ts"
 import { onlyInApp } from "../../core/run/contracts.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { recheckAfterChannelChange } from "../../server/update.ts"
@@ -55,12 +56,21 @@ async function applySetting(
   if (refused !== null) return bad(refused)
   // A new update channel is checked at once, as when it is chosen in Settings › About.
   await recheckAfterChannelChange(ctx, before, await writeConfig(ctx, patch))
+  // The Herdr Desktop panel is placed or removed at once, as the next update would.
+  const herdr = key === "herdr" ? await applyHerdrSetting(ctx) : null
   return ok({
     key,
     value,
     ...(key === "cockpit.port"
       ? { note: "The server uses it when it starts again: run qualitylayer app restart." }
       : {}),
+    ...(herdr === null
+      ? {}
+      : {
+          note: herdr.ok
+            ? herdr.data
+            : `Saved; the next qualitylayer update applies it (${herdr.error.message}).`,
+        }),
   })
 }
 

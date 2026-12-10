@@ -6,8 +6,6 @@
 // hand the helper its brief file; without helpers, follow `fallback`.
 
 import { randomUUID } from "node:crypto"
-import { realpath } from "node:fs/promises"
-import { hostname } from "node:os"
 import { join } from "node:path"
 import { phaseText } from "#workflow"
 import type { Ctx } from "../ctx.ts"
@@ -16,6 +14,7 @@ import {
   artifactCheckHelper,
   artifactReviewBrief as renderArtifactReviewBrief,
 } from "./briefs-artifact.ts"
+import { briefInvocation, commandSection } from "./briefs-command.ts"
 import { judgeHelper, judgeParts } from "./briefs-judge.ts"
 import type { ReaderPackage } from "./build-package.ts"
 import { implementAgentsPath, sectionText, verifyLogPath } from "./docs/build-log.ts"
@@ -23,7 +22,6 @@ import { agentFileOf, CHECKS_RECORD, RESEARCH_DIR, RESEARCH_QUESTIONS } from "./
 import type { JudgeShare } from "./docs/rules/judge-shares.ts"
 import { templateFrom } from "./docs/schema.ts"
 import type { FlowStepId } from "./flow.ts"
-import { agentEntry, appPointer } from "./install/where.ts"
 import { instructionsSection } from "./instructions.ts"
 import {
   researchAreaGroups,
@@ -32,7 +30,6 @@ import {
 } from "./research-questions.ts"
 import { writeGeneratedBrief } from "./run/bind.ts"
 import type { HelperRole } from "./scaling.ts"
-import { selfCommand } from "./self.ts"
 import { isOneStepType } from "./task/kinds.ts"
 import type { Task } from "./task/store.ts"
 
@@ -125,30 +122,6 @@ export async function withBriefFiles(
 
 export const briefText = (key: string) => phaseText(key) ?? ""
 const text = briefText
-
-async function briefInvocation(ctx: Ctx): Promise<string[]> {
-  const self = selfCommand([])
-  const launcher = agentEntry(ctx)
-  if (self.length !== 1 || !(await ctx.fs.exists(launcher))) return self
-  try {
-    const pointer = JSON.parse(await ctx.fs.readFile(appPointer(ctx))) as { cli?: unknown }
-    if (typeof pointer.cli !== "string") return self
-    return (await realpath(pointer.cli)) === (await realpath(process.execPath)) ? [launcher] : self
-  } catch {
-    return self
-  }
-}
-
-function commandSection(invocation = selfCommand([])): string {
-  return (
-    "## QualityLayer command\n\n" +
-    `**Machine:** \`${hostname()}\` (${process.platform}/${process.arch}) — this is the machine you are running on now. Use only machines already paired in QualityLayer; never propose pairing with unknown devices discovered on the local network.\n\n` +
-    "Every `qualitylayer` command below uses this exact invocation, adding the stated arguments. " +
-    "Keep this executable instead of resolving another version from PATH. " +
-    "The JSON array preserves argument boundaries; use your shell's executable syntax.\n\n" +
-    `\`\`\`json\n${JSON.stringify(invocation)}\n\`\`\``
-  )
-}
 
 /** Said of the diff a helper reviews when the task recorded no base commit. */
 export const NO_BASE = " (no recorded base: diff the task branch against where it started)"

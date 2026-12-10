@@ -1,9 +1,7 @@
-import { resolve } from "node:path"
 import {
   acknowledgeQuality,
-  checkProjectQuality,
+  type checkProjectQuality,
   pruneQualityProjects,
-  type QualityMode,
   QualityStoreFullError,
   qualityProject,
   qualityStatus,
@@ -16,10 +14,10 @@ import { ensureQualityTool } from "../../core/code-quality/setup.ts"
 import { lastSetup, logSetup, setupToolLine } from "../../core/code-quality/setup-log.ts"
 import { recordQualityToolSetup, recordScannerSetups } from "../../core/install/install.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { changedFiles, changedSince, scanCommand } from "./quality-scan.ts"
+import { checkModeCommand, qualityCheckUsage } from "./quality-check.ts"
+import { changedFiles, scanCommand } from "./quality-scan.ts"
 
-export const qualityCheckUsage =
-  "qualitylayer quality check [paths... | --since <rev>] [--all] [--duplication] [--fail-on-new] [--json]"
+export { qualityCheckUsage }
 
 export const qualityScanUsage =
   "qualitylayer quality scan [paths... | --since <rev>] [--secrets] [--dependencies] [--workflows] [--code] [--local]"
@@ -100,144 +98,6 @@ async function acknowledgeCommand(ctx: Ctx, rest: string[]): Promise<Result<unkn
   return ok({ id, acknowledged: true, reason })
 }
 
-function qualityModeOf(verb: string, duplication: boolean): QualityMode {
-  if (verb === "metrics") return "metrics"
-  if (verb === "lint") return "lint"
-  return duplication ? "duplication" : "structure"
-}
-
-function findingCounts(findings: Awaited<ReturnType<typeof checkProjectQuality>>["findings"]): {
-  total: number
-  new: number
-  worsened: number
-  known: number
-  acknowledged: number
-} {
-  const counts = { total: findings.length, new: 0, worsened: 0, known: 0, acknowledged: 0 }
-  for (const finding of findings) counts[finding.state]++
-  return counts
-}
-
-function formatQualityReport(
-  report: Awaited<ReturnType<typeof checkProjectQuality>>,
-  failOnNew: boolean,
-  noFilesReason?: string,
-): Result<unknown> {
-  if (failOnNew && report.status === "disabled")
-    return err({
-      code: "open_failed",
-      message:
-        "Code-health checks are disabled for this project; run qualitylayer quality on before using --fail-on-new",
-    })
-  if (!["complete", "disabled", "no_files"].includes(report.status))
-    return err({
-      code: "open_failed",
-      message: `Code health was not checked: ${report.reason ?? report.status}`,
-    })
-  const unreviewed = report.findings.filter((finding) => finding.state !== "acknowledged")
-  if (failOnNew && unreviewed.length)
-    return err({
-      code: "validation_failed",
-      message: `${unreviewed.length} code-health findings require review`,
-      errors: unreviewed.map((finding) => ({
-        line: finding.line,
-        rule: finding.rule,
-        message: `${finding.path}: ${finding.message} (${finding.id})`,
-        fix_hint:
-          "Inspect the source, fix relevant findings or acknowledge a specific reviewed reason",
-        severity: "error" as const,
-      })),
-    })
-  const enriched =
-    report.status === "no_files" && report.reason === undefined && noFilesReason !== undefined
-      ? { ...report, reason: noFilesReason }
-      : report
-  return ok({ ...enriched, needsReview: unreviewed.length, counts: findingCounts(report.findings) })
-}
-
-type ParsedCheckArgs = {
-  all: boolean
-  duplication: boolean
-  failOnNew: boolean
-  since?: string
-  paths: string[]
-}
-
-function parseCheckArgs(verb: string, rest: string[]): ParsedCheckArgs | null {
-  let all = false
-  let duplication = false
-  let failOnNew = false
-  let since: string | undefined
-  const paths: string[] = []
-  for (let i = 0; i < rest.length; i++) {
-    const arg = rest[i] as string
-    if (arg === "--all") all = true
-    else if (arg === "--duplication") duplication = true
-    else if (arg === "--fail-on-new") failOnNew = true
-    else if (arg === "--since") {
-      const value = rest[++i]
-      if (value === undefined) return null
-      since = value
-    } else if (arg.startsWith("-")) return null
-    else paths.push(arg)
-  }
-  if (verb !== "check" && (duplication || failOnNew)) return null
-  if (all && (paths.length > 0 || since !== undefined)) return null
-  if (since !== undefined && paths.length > 0) return null
-  return { all, duplication, failOnNew, since, paths }
-}
-
-async function findMissingPaths(ctx: Ctx, paths: string[]): Promise<string[]> {
-  const cwd = ctx.env.cwd()
-  const missing: string[] = []
-  for (const path of paths) {
-    const full = resolve(cwd, path)
-    const exists = ctx.fs.lstat ? (await ctx.fs.lstat(full)) !== null : await ctx.fs.exists(full)
-    if (!exists) missing.push(path)
-  }
-  return missing
-}
-
-function noFilesHint(parsed: ParsedCheckArgs): string {
-  if (parsed.all) return "No supported source files found in this repository."
-  if (parsed.since !== undefined)
-    return `No supported source files changed since ${parsed.since}; pass explicit paths or --all.`
-  if (parsed.paths.length > 0)
-    return "No supported source files found in the given paths; pass source files, --since <rev>, or --all."
-  return "No uncommitted changes found; pass paths, --since <rev>, or --all."
-}
-
-async function checkModeCommand(
-  ctx: Ctx,
-  verb: string,
-  rest: string[],
-  dependencies: QualityCommandDependencies,
-): Promise<Result<unknown>> {
-  const parsed = parseCheckArgs(verb, rest)
-  if (parsed === null) return err({ code: "bad_args", message: USAGE })
-  if (parsed.paths.length > 0) {
-    const missing = await findMissingPaths(ctx, parsed.paths)
-    if (missing.length > 0)
-      return err({
-        code: "bad_args",
-        message:
-          missing.length === 1
-            ? `Path does not exist: ${missing[0]}`
-            : `Paths do not exist: ${missing.join(", ")}`,
-      })
-  }
-  const scope = parsed.all
-    ? { all: true, paths: ["."], timeoutMs: 120_000 }
-    : parsed.since !== undefined
-      ? { paths: await changedSince(ctx, parsed.since), timeoutMs: 15_000 }
-      : { paths: parsed.paths.length ? parsed.paths : await changedFiles(ctx), timeoutMs: 15_000 }
-  const report = await (dependencies.scan ?? checkProjectQuality)(ctx, {
-    ...scope,
-    mode: qualityModeOf(verb, parsed.duplication),
-  })
-  return formatQualityReport(report, parsed.failOnNew, noFilesHint(parsed))
-}
-
 async function dispatchSimpleVerb(
   ctx: Ctx,
   verb: string,
@@ -278,9 +138,9 @@ async function dispatchQuality(
     prune: () => pruneCommand(ctx, rest),
     acknowledge: () => acknowledgeCommand(ctx, rest),
     scan: () => scanCommand(ctx, rest, USAGE, dependencies.scanChanges),
-    check: () => checkModeCommand(ctx, verb, rest, dependencies),
-    metrics: () => checkModeCommand(ctx, verb, rest, dependencies),
-    lint: () => checkModeCommand(ctx, verb, rest, dependencies),
+    check: () => checkModeCommand(ctx, verb, rest, { usage: USAGE, scan: dependencies.scan }),
+    metrics: () => checkModeCommand(ctx, verb, rest, { usage: USAGE, scan: dependencies.scan }),
+    lint: () => checkModeCommand(ctx, verb, rest, { usage: USAGE, scan: dependencies.scan }),
   }
   const handler = handlers[verb]
   return handler ? handler() : err({ code: "bad_args", message: USAGE })

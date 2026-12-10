@@ -166,14 +166,15 @@ function validateRunRequest(
   return ok({ check, name, seconds })
 }
 
-function notStartedMessage(
-  command: string,
-  cwd: string,
-  notStarted: string,
-  checks: readonly string[],
-  assignment: string,
-  taskSlug: string,
-): string {
+function notStartedMessage(info: {
+  command: string
+  cwd: string
+  notStarted: string
+  checks: readonly string[]
+  assignment: string
+  taskSlug: string
+}): string {
+  const { command, cwd, notStarted, checks, assignment, taskSlug } = info
   const listed = checks.map((entry) => `\`${entry}\``).join(", ")
   const asRun = checks
     .map(
@@ -262,14 +263,14 @@ export async function judgeRun(ctx: Ctx, task: Task, input: RunInput): Promise<R
   if (notStarted !== null) {
     return err({
       code: "bad_args",
-      message: notStartedMessage(
+      message: notStartedMessage({
         command,
-        scoped.repoRoot,
+        cwd: scoped.repoRoot,
         notStarted,
         checks,
-        input.assignment,
-        task.slug,
-      ),
+        assignment: input.assignment,
+        taskSlug: task.slug,
+      }),
     })
   }
   return ok(

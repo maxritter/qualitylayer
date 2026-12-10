@@ -138,19 +138,43 @@ export function nativeCommand(
   )
 }
 
+function waitSync(ms: number): void {
+  if (ms <= 0) return
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+}
+
 /** NTFS access rules, rather than POSIX mode bits, protect a Windows access token. */
-export function ownerOnlyFile(file: string): void {
-  if (!windows) return
-  const sid = windowsUserSid()
+export function ownerOnlyFile(
+  file: string,
+  options?: {
+    force?: boolean
+    sid?: string
+    delayMs?: number
+    exists?: (path: string) => boolean
+    run?: (args: string[]) => { status: number | null; error?: Error; stderr?: string }
+  },
+): void {
+  if (!windows && options?.force !== true) return
+  const sid = options?.sid ?? windowsUserSid()
+  const exists = options?.exists ?? existsSync
+  const delayMs = options?.delayMs ?? 50
+  const run =
+    options?.run ??
+    ((args: string[]) =>
+      spawnSync(windowsSystemCommand("icacls.exe"), args, {
+        encoding: "utf8",
+        windowsHide: true,
+        timeout: 5000,
+      }))
   for (const args of [
     [file, "/reset", "/q"],
     [file, "/inheritance:r", "/grant:r", `*${sid}:F`, "*S-1-5-18:F", "*S-1-5-32-544:F", "/q"],
   ]) {
-    const result = spawnSync(windowsSystemCommand("icacls.exe"), args, {
-      encoding: "utf8",
-      windowsHide: true,
-      timeout: 5000,
-    })
+    let result = run(args)
+    if (result.status !== 0) {
+      waitSync(delayMs)
+      if (exists(file)) result = run(args)
+    }
     if (result.status !== 0)
       throw new Error(
         `could not protect Windows token file: ${result.error?.message ?? result.stderr}`,

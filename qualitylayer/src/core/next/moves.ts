@@ -36,7 +36,7 @@ export type MoveState =
       unproven: number
     }
   | { stage: "verify"; mode: VerifyMode }
-  | { stage: "shipped" }
+  | { stage: "shipped"; done?: boolean }
   | { stage: "abandoned" }
 
 const START: Move = {
@@ -74,6 +74,7 @@ export function movesOf(state: MoveState): Move[] {
   if (state.stage === "plan") return planMoves(state.gate)
   if (state.stage === "implement") return implementMoves(state)
   if (state.stage === "verify") return verifyMoves(state.mode)
+  if (state.stage === "shipped" && state.done === true) return []
   return STATIC_STAGE_MOVES[state.stage]
 }
 
@@ -204,7 +205,11 @@ function verifyMoves(mode: VerifyMode): Move[] {
           by: "agent",
         },
         { command: "qualitylayer check all", does: "the project checks and scans", by: "agent" },
-        { command: "qualitylayer verify judge", does: "hand out the fresh reviewer", by: "agent" },
+        {
+          command: "qualitylayer verify judge",
+          does: "hand out the fresh reviewer, or read its verdict once it has finished",
+          by: "agent",
+        },
       ]
     case "fixing":
       return [

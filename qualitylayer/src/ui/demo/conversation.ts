@@ -315,7 +315,7 @@ const SESSIONS = {
   opencode: { model: "openai/gpt-6.1-sol", used: 94_000 },
   cursor: { model: "auto", used: 64_000 },
   grok: { model: "grok-4.7", used: 90_000 },
-  antigravity: { model: "gemini-3.8-flash-high", used: 120_000 },
+  antigravity: { model: "gemini-4-neon-high", used: 120_000 },
   copilot: { model: "claude-sonnet-5.5", used: 76_000 },
 } as const
 

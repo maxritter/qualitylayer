@@ -41,9 +41,21 @@ const checkoutsIn = (task: Pick<Task, "runtimeDir">) => join(task.runtimeDir, "b
 /** The null device, so the checkout runs no hook of the repository. */
 const NO_HOOKS = `core.hooksPath=${process.platform === "win32" ? "NUL" : "/dev/null"}`
 
+/** The tail of git stderr (real error lines rather than leading progress noise). */
+function stderrTail(stderr: string, maxChars = 400): string {
+  const lines = stderr
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line !== "")
+  const joined = lines.join("\n")
+  return joined.length > maxChars ? joined.slice(-maxChars) : joined
+}
+
 /** Take down one checkout of ours: git forgets it, then its folder goes. Nothing else is touched. */
 async function takeDown(ctx: Ctx, task: Task, dir: string): Promise<void> {
-  await ctx.git.run(task.repoRoot, ["worktree", "remove", "--force", dir]).catch(() => {})
+  await ctx.git
+    .run(task.repoRoot, ["-c", "core.longpaths=true", "worktree", "remove", "--force", dir])
+    .catch(() => {})
   await ctx.fs.remove(dir)
 }
 
@@ -71,8 +83,11 @@ async function worktreeOf(
   const added = await ctx.git.run(task.repoRoot, [
     "-c",
     NO_HOOKS,
+    "-c",
+    "core.longpaths=true",
     "worktree",
     "add",
+    "--quiet",
     "--detach",
     dir,
     commit,
@@ -80,8 +95,8 @@ async function worktreeOf(
   if (added.code !== 0) {
     await takeDown(ctx, task, dir)
     return err({
-      code: "bad_args",
-      message: `the base commit ${commit.slice(0, 7)} could not be checked out: ${added.stderr.trim().slice(0, 300)}`,
+      code: "open_failed",
+      message: `the base commit ${commit.slice(0, 7)} could not be checked out: ${stderrTail(added.stderr)}`,
     })
   }
   try {
@@ -111,7 +126,7 @@ async function worktreeOf(
   } catch (cause) {
     await takeDown(ctx, task, dir)
     return err({
-      code: "bad_args",
+      code: "open_failed",
       message: `the base checkout could not be prepared: ${cause instanceof Error ? cause.message : String(cause)}`,
     })
   }

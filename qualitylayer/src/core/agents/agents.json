@@ -117,7 +117,7 @@
       "orchestrator": {
         "id": "opus",
         "name": "Opus 5.5",
-        "why": "It cuts the Plan into cards and builds them itself, test first, fixes what fails and commits. It may delegate independent slices to its own subagents."
+        "why": "It cuts the Plan into cards, builds them test first, and fixes what fails. It may delegate independent slices to its own subagents."
       },
       "small": "sonnet",
       "subagentModel": true,
@@ -879,7 +879,7 @@
       "orchestrator": {
         "id": "claude-opus-5-5-high",
         "name": "Opus 5.5 (High)",
-        "why": "It cuts the Plan into cards and builds them itself, test first, fixes what fails and commits."
+        "why": "It cuts the Plan into cards, builds them test first, and fixes what fails."
       },
       "orchestrators": [
         { "id": "claude-opus-5-5-high", "name": "Opus 5.5 (High)" },
@@ -1006,7 +1006,7 @@
       "orchestrator": {
         "id": "grok-4.7",
         "name": "Grok 4.7",
-        "why": "It cuts the Plan into cards and builds them itself, test first, fixes what fails and commits."
+        "why": "It cuts the Plan into cards, builds them test first, and fixes what fails."
       },
       "orchestrators": [{ "id": "grok-4.7", "name": "Grok 4.7" }]
     }
@@ -1106,51 +1106,76 @@
     "goal": null,
     "invoke": "/ql-workflow",
     "helperModels": {
-      "gemini-3.8-flash-high": "Gemini 3.8 Flash (High)",
-      "claude-sonnet-4-6": "Claude Sonnet 4.6",
-      "claude-opus-4-6-thinking": "Claude Opus 4.6"
+      "gemini-4-neon-medium": "Gemini 4 Neon (Medium)",
+      "gemini-4-neon-high": "Gemini 4 Neon (High)",
+      "gemini-4-hydrogen-medium": "Gemini 4 Hydrogen (Medium)",
+      "claude-sonnet-5-5-medium": "Claude Sonnet 5.5 (Medium)",
+      "claude-opus-5-5-high": "Claude Opus 5.5 (High)"
     },
-    "modelOrder": ["claude-opus-4-6-thinking", "claude-sonnet-4-6", "gemini-3.8-flash-high"],
+    "modelOrder": [
+      "gemini-4-neon-high",
+      "gemini-4-neon-medium",
+      "claude-opus-5-5-high",
+      "claude-sonnet-5-5-medium",
+      "gemini-4-hydrogen-medium"
+    ],
     "modelCost": {
-      "gemini-3.8-flash-high": 1,
-      "claude-sonnet-4-6": 2,
-      "claude-opus-4-6-thinking": 3
+      "gemini-4-hydrogen-medium": 1,
+      "gemini-4-neon-medium": 2,
+      "claude-sonnet-5-5-medium": 2,
+      "gemini-4-neon-high": 3,
+      "claude-opus-5-5-high": 4
     },
     "plan": {
-      "model": "claude-opus-4-6-thinking",
+      "model": "gemini-4-neon-high",
       "models": [
-        { "id": "claude-opus-4-6-thinking", "name": "Claude Opus 4.6" },
-        { "id": "claude-sonnet-4-6", "name": "Claude Sonnet 4.6" },
-        { "id": "gemini-3.8-flash-high", "name": "Gemini 3.8 Flash (High)" }
+        { "id": "gemini-4-neon-high", "name": "Gemini 4 Neon (High)" },
+        { "id": "gemini-4-neon-medium", "name": "Gemini 4 Neon (Medium)" },
+        { "id": "claude-opus-5-5-high", "name": "Claude Opus 5.5 (High)" },
+        { "id": "claude-sonnet-5-5-medium", "name": "Claude Sonnet 5.5 (Medium)" },
+        { "id": "gemini-4-hydrogen-medium", "name": "Gemini 4 Hydrogen (Medium)" }
       ]
     },
     "build": {
       "models": [
         {
-          "id": "claude-sonnet-4-6",
-          "name": "Claude Sonnet 4.6",
+          "id": "gemini-4-neon-medium",
+          "name": "Gemini 4 Neon (Medium)",
           "why": "Builds slices from the approved Plan in a fresh Antigravity session."
         },
         {
-          "id": "gemini-3.8-flash-high",
-          "name": "Gemini 3.8 Flash (High)",
+          "id": "gemini-4-neon-high",
+          "name": "Gemini 4 Neon (High)",
+          "why": "For a full build or implementation that needs deeper reasoning."
+        },
+        {
+          "id": "gemini-4-hydrogen-medium",
+          "name": "Gemini 4 Hydrogen (Medium)",
           "why": "Faster and cheaper, for a Plan that leaves little to work out."
         },
         {
-          "id": "claude-opus-4-6-thinking",
-          "name": "Claude Opus 4.6",
+          "id": "claude-sonnet-5-5-medium",
+          "name": "Claude Sonnet 5.5 (Medium)",
+          "why": "An alternative mid-tier model for everyday implementation."
+        },
+        {
+          "id": "claude-opus-5-5-high",
+          "name": "Claude Opus 5.5 (High)",
           "why": "An option for a build that needs more reasoning."
         }
       ],
+      "small": "gemini-4-neon-medium",
       "orchestrator": {
-        "id": "claude-opus-4-6-thinking",
-        "name": "Claude Opus 4.6",
-        "why": "It cuts the Plan into cards and builds them itself, test first, fixes what fails and commits."
+        "id": "gemini-4-neon-high",
+        "name": "Gemini 4 Neon (High)",
+        "why": "It cuts the Plan into cards, builds them test first, and fixes what fails."
       },
       "orchestrators": [
-        { "id": "claude-opus-4-6-thinking", "name": "Claude Opus 4.6" },
-        { "id": "claude-sonnet-4-6", "name": "Claude Sonnet 4.6" },
-        { "id": "gemini-3.8-flash-high", "name": "Gemini 3.8 Flash (High)" }
+        { "id": "gemini-4-neon-high", "name": "Gemini 4 Neon (High)" },
+        { "id": "gemini-4-neon-medium", "name": "Gemini 4 Neon (Medium)" },
+        { "id": "claude-opus-5-5-high", "name": "Claude Opus 5.5 (High)" },
+        { "id": "claude-sonnet-5-5-medium", "name": "Claude Sonnet 5.5 (Medium)" },
+        { "id": "gemini-4-hydrogen-medium", "name": "Gemini 4 Hydrogen (Medium)" }
       ]
     }
   },

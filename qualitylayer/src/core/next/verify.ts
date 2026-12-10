@@ -88,12 +88,17 @@ async function verifyRecheckVerb(ctx: Ctx, task: Task, mode: string): Promise<Re
 async function verifyFixVerb(ctx: Ctx, task: Task, mode: string): Promise<Result<NextPayload>> {
   if (mode === "asked") return runVerify(ctx, task, "round")
   if (mode !== "fixing")
-    return refused("Nothing failed to fix: the last judgement did not fail.", [
-      {
-        what: "a failed judgement",
-        move: mode === "checking" ? "qualitylayer verify judge" : "qualitylayer verify recheck",
-      },
-    ])
+    return refused(
+      mode === "checking"
+        ? "Nothing failed to fix yet: no failed judgement is recorded. If a reviewer has finished, run `qualitylayer verify judge` first to read its verdict."
+        : "Nothing failed to fix: the last judgement did not fail.",
+      [
+        {
+          what: "a failed judgement",
+          move: mode === "checking" ? "qualitylayer verify judge" : "qualitylayer verify recheck",
+        },
+      ],
+    )
   await pendingExit(ctx, task)
   const started = (await readEvents(ctx, task)).some(
     (e) => e.event === "round_started" && e.n === task.iterations,

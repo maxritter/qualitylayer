@@ -170,8 +170,8 @@ export type RunPermission = "own" | "fewer" | "bypass"
 /** Where dependency advisories come from: osv.dev (package names and versions leave the computer), or a local copy. */
 export type Advisories = "online" | "local"
 export const ADVISORIES: Advisories[] = ["online", "local"]
-/** Current config defaults schema version; configs below this migrate V14-era defaults once. */
-export const CURRENT_DEFAULTS_VERSION = 15
+/** Current config defaults schema version; configs below this migrate prior defaults once. */
+export const CURRENT_DEFAULTS_VERSION = 16
 export type OnQuit = "keep" | "stop"
 export type TypeFrom = "keyPaired" | "anyPaired"
 export type WindowMode = "fold" | "open"
@@ -322,7 +322,7 @@ export type BuildDefaults = {
 }
 
 export type Config = {
-  /** Schema version for one-time default resets (V14 → V15). Once >= 15, user choices are never overwritten. */
+  /** Schema version for one-time default migrations (V14 → V15, V15 → V16). Once >= 16, user choices are never overwritten. */
   defaultsVersion: number
   /** Where a task started in an agent asks its questions. */
   answers: Answers
@@ -565,9 +565,9 @@ export const DEFAULT_CONFIG: Config = {
   models: {
     "claude-code": { helpers: "sonnet", judge: "opus", design: "opus" },
     antigravity: {
-      helpers: "gemini-3.8-flash-high",
-      judge: "claude-opus-4-6-thinking",
-      design: "claude-opus-4-6-thinking",
+      helpers: "gemini-4-neon-medium",
+      judge: "claude-opus-5-5-high",
+      design: "claude-opus-5-5-high",
     },
     codex: { helpers: "gpt-6.2-sol", judge: "gpt-6.2-astra", design: "gpt-6.2-astra" },
     pi: {
@@ -598,7 +598,7 @@ export const DEFAULT_CONFIG: Config = {
     change: "risky",
     models: {
       "claude-code": "opus",
-      antigravity: "gemini-3.8-flash-high",
+      antigravity: "gemini-4-neon-high",
       codex: "gpt-6.2-astra",
       pi: PI_ASTRA_MODEL,
       "oh-my-pi": PI_ASTRA_MODEL,

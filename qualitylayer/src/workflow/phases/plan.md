@@ -21,7 +21,7 @@ Write plain, scannable Markdown in `{plan_doc}` (and keep any raw `.html` mockup
 - **Visuals first:** put changed UI mockups (`<!-- ql:artifact <name> -->` or `.html` files in the folder) and Mermaid diagrams (`.mmd` or fenced `mermaid`) right up front before prose. For `ui: true`, update the lasting model first and show Before vs. After screens. Never repeat in prose what a diagram or mockup already shows.
 - **Terse, jargon-free writing:** lead with what the user gets, use concrete names, paths, numbers, and observable outcomes, and explain terms as if the reader is new here. Use short bullets or compact tables; cut filler, slogans, and repeated restatements while keeping every real constraint, edge case, and commitment.
 - **Summary:** one plain sentence on what changes + 2–4 concise bullets + `**Size:**` and `**Trust boundary:**`.
-- **Done means:** 3–6 concrete, observable verification steps (`A1`, `A2`, …) with explicit pass criteria and project check commands. Mark person-only steps clearly.
+- **Done means:** 3–6 concrete, observable verification steps (`A1`, `A2`, …) with explicit pass criteria, plus a `**Project checks:** \`<cmd>\`` line naming the repo's runnable test/lint/type commands (so `check all` and `verify` can run them). Mark person-only steps clearly.
 - **Approach:** chosen design, key trade-offs, and affected areas.
 
 ## 4. Draft, gate, and hand off (no polling)

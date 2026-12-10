@@ -20,7 +20,21 @@ const VERBS: readonly VerifyVerb[] = ["judge", "recheck", "fix", "keep-red"]
 
 type VerifyCommandReply =
   | NextPayload
-  | (DeterministicVerifyReport & { fast_path?: "small"; next?: string })
+  | (DeterministicVerifyReport & {
+      fast_path?: "small"
+      fast_path_skipped?: string
+      next?: string
+    })
+
+function smallFastPassSkipReason(fullPass: boolean, needsReview: number): string | null {
+  if (!fullPass) {
+    return "Run without --no-checks, --no-security, or --no-qlty to unlock qualitylayer gate open final directly."
+  }
+  if (needsReview > 0) {
+    return `${needsReview} unreviewed Qlty finding(s) remain; fix or acknowledge them to unlock qualitylayer gate open final directly.`
+  }
+  return null
+}
 
 /**
  * On `profile=small` tasks in Verify, a full green deterministic pass (checks + security + Qlty)
@@ -31,12 +45,14 @@ async function maybeFastPassSmallTask(
   ctx: Ctx,
   report: DeterministicVerifyReport,
   fullPass: boolean,
-): Promise<DeterministicVerifyReport & { fast_path?: "small"; next?: string }> {
-  if (!fullPass || !report.ok || report.qlty.needsReview > 0) return report
-  const repo = await resolveRepo(ctx)
-  if (!repo.ok) return report
-  const task = await resolveTask(ctx, repo.data)
+): Promise<
+  DeterministicVerifyReport & { fast_path?: "small"; fast_path_skipped?: string; next?: string }
+> {
+  const repo = report.ok ? await resolveRepo(ctx) : null
+  const task = repo?.ok ? await resolveTask(ctx, repo.data) : null
   if (task === null || task.stage !== "verify" || task.profile !== "small") return report
+  const skipReason = smallFastPassSkipReason(fullPass, report.qlty.needsReview)
+  if (skipReason !== null) return { ...report, fast_path_skipped: skipReason }
   const events = await readEvents(ctx, task)
   if (verifyModeOf(events, false) !== "yours") {
     await appendEvent(ctx, task, {

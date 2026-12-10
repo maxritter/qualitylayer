@@ -64,8 +64,8 @@ function dispatchQuestionSub(
     more: () => moreQuestionCmd(ctx, task, raw, flags.file),
     link: () => linkQuestionCmd(ctx, task, raw, flags.points),
     ask: () =>
-      flags.batch === true || flags["batch-file"] !== undefined
-        ? askBatchCmd(ctx, task, raw, flags)
+      flags.batch !== undefined || flags["batch-file"] !== undefined || flags.file !== undefined
+        ? askBatchCmd(ctx, task, typeof flags.batch === "string" ? flags.batch : raw, flags)
         : askSingleCmd(ctx, task, raw, flags),
     show: () => showQuestionCmd(ctx, task, raw),
     progress: () => progressQuestionCmd(ctx, task, raw),
@@ -97,10 +97,9 @@ export async function questionCmd(ctx: Ctx, args: string[]): Promise<Result<unkn
         "new intake questions belong to a task's Plan; start the task, then ask there. Legacy Home questions remain available through poll, answered and cancel.",
     })
   const raw = positional.join(" ").trim()
-  const single =
-    (sub === "ask" || sub === "show") &&
-    flags.batch === undefined &&
-    flags["batch-file"] === undefined
+  const isBatchFlag =
+    flags.batch !== undefined || flags["batch-file"] !== undefined || flags.file !== undefined
+  const single = (sub === "ask" || sub === "show") && !isBatchFlag
   const task = await hostOf(ctx, flags.home === true, single ? reviewOf(raw) : undefined)
   if (!task.ok) return task
   return dispatchQuestionSub(ctx, sub, task.data, raw, flags)

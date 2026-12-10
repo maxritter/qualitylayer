@@ -431,7 +431,8 @@ async function runRegisteredCommand(
 }
 
 export async function run(argv: string[], baseCtx: Ctx): Promise<number> {
-  const { json, ctx, command, rest } = parseInvocation(argv, baseCtx, VISITS)
+  const { json, ctx, command, rest, badTaskFlag } = parseInvocation(argv, baseCtx, VISITS)
+  if (badTaskFlag) return emit(err({ code: "bad_args", message: "--task needs a task slug" }), json)
   const specialCode = await runSpecialCommand(
     ctx,
     argv,

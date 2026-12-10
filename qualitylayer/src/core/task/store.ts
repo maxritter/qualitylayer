@@ -160,7 +160,7 @@ export async function registerProject(ctx: Ctx, repo: RepoRef): Promise<void> {
   if (!paths.includes(repo.root)) paths.push(repo.root)
   const name = repo.id.replace(/-[0-9a-f]{12}$/, "")
   const project = { id: repo.id, name, commonDir: repo.commonDir, paths, lastSeen: ctx.clock.now() }
-  await ctx.fs.writeFile(path, `${JSON.stringify(project, null, 2)}\n`)
+  await ctx.fs.atomicWrite(path, `${JSON.stringify(project, null, 2)}\n`)
 }
 
 export type CreateOptions = {
@@ -321,7 +321,7 @@ export async function patchReadme(
   const own = side(before?.approvals)
   const previousApprovals = own ?? previous
   const approvals = ("approvals" in patch ? side(patch.approvals) : own) ?? value ?? previous
-  await ctx.fs.writeFile(
+  await ctx.fs.atomicWrite(
     path,
     patchFrontmatter(markdown, {
       ...patch,
@@ -332,6 +332,7 @@ export async function patchReadme(
         ? approvalModeStamp(ctx, previousApprovals, approvals, source)
         : {}),
     }),
+    { followSymlink: true },
   )
 }
 

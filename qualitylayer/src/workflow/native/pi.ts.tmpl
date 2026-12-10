@@ -41,6 +41,8 @@ export default function qualitylayer(pi: any) {
   let interrupted = false
   let pendingContext = ""
   let compacted = false
+  let promptRecorded = false
+  let stopRecorded = false
   const toolInputs = new Map<string, unknown>()
   const pickerCompletions = new Set<Promise<void>>()
   let startedSession: { session_id: string; cwd: string; transcript_path: string } | null = null
@@ -236,6 +238,7 @@ export default function qualitylayer(pi: any) {
     }
   })
   pi.on("input", async (event: any, ctx: any) => {
+    promptRecorded = true
     const text = context(await hook(ctx, "prompt", "UserPromptSubmit", { prompt: event.text }))
     const explicit = /^\/skill:ql-workflow(?:\s|$)/.test(event.text)
       ? "The person explicitly invoked ql-workflow. The text after </skill> is the person's request; follow the skill's activation and execution instructions."
@@ -247,8 +250,14 @@ export default function qualitylayer(pi: any) {
     }
     return { action: "continue" }
   })
-  pi.on("before_agent_start", () => {
+  pi.on("before_agent_start", async (event: any, ctx: any) => {
     interrupted = false
+    stopRecorded = false
+    if (!promptRecorded && typeof event?.prompt === "string") {
+      const text = context(await hook(ctx, "prompt", "UserPromptSubmit", { prompt: event.prompt }))
+      if (text) pendingContext = [pendingContext, text].filter(Boolean).join("\n")
+    }
+    promptRecorded = false
     const text = pendingContext
     pendingContext = ""
     if (text) return { message: { customType: "qualitylayer", content: text, display: false } }
@@ -286,22 +295,38 @@ export default function qualitylayer(pi: any) {
       pickerCompletions.add(completion)
     }
   })
-  pi.on("agent_end", (event: any) => { interrupted = event.messages?.some((m: any) => m.role === "assistant" && m.stopReason === "aborted") === true })
-  pi.on("agent_before_settle", async (_: any, ctx: any) => {
-    const result = await hook(ctx, "stop", "Stop", interrupted ? { reason: "interrupted" } : {})
-    if (interrupted) return
-    const advisory = result.split("\n").flatMap((line) => {
-      try { const row = JSON.parse(line); return typeof row.hookSpecificOutput?.additionalContext === "string" ? [row.hookSpecificOutput.additionalContext] : [] }
-      catch { return [] }
-    }).join("\n")
-    if (advisory) pi.sendMessage({ customType: "qualitylayer", content: advisory, display: false }, { triggerTurn: false })
+  function parseStopResult(result: string): { advisory: string; blockReason: string | null } {
+    const advisories: string[] = []
+    let blockReason: string | null = null
     for (const line of result.split("\n")) {
       try {
         const row = JSON.parse(line)
-        if (row.decision === "block" && typeof row.reason === "string") {
-          return { continue: true, entries: [{ type: "custom_message", customType: "qualitylayer", content: row.reason, display: false }] }
-        }
+        if (typeof row.hookSpecificOutput?.additionalContext === "string") advisories.push(row.hookSpecificOutput.additionalContext)
+        if (blockReason === null && row.decision === "block" && typeof row.reason === "string") blockReason = row.reason
       } catch { /* Native diagnostics are not a stop decision. */ }
+    }
+    return { advisory: advisories.join("\n"), blockReason }
+  }
+  pi.on("agent_end", (event: any) => { interrupted = event.messages?.some((m: any) => m.role === "assistant" && m.stopReason === "aborted") === true })
+  pi.on("agent_before_settle", async (_: any, ctx: any) => {
+    stopRecorded = true
+    const result = await hook(ctx, "stop", "Stop", interrupted ? { reason: "interrupted" } : {})
+    if (interrupted) return
+    const { advisory, blockReason } = parseStopResult(result)
+    if (advisory) pi.sendMessage({ customType: "qualitylayer", content: advisory, display: false }, { triggerTurn: false })
+    if (blockReason !== null) {
+      return { continue: true, entries: [{ type: "custom_message", customType: "qualitylayer", content: blockReason, display: false }] }
+    }
+  })
+  pi.on("agent_settled", async (_: any, ctx: any) => {
+    if (stopRecorded) return
+    stopRecorded = true
+    const result = await hook(ctx, "stop", "Stop", interrupted ? { reason: "interrupted" } : {})
+    if (interrupted) return
+    const { advisory, blockReason } = parseStopResult(result)
+    if (advisory) pi.sendMessage({ customType: "qualitylayer", content: advisory, display: false }, { triggerTurn: false })
+    if (blockReason !== null) {
+      pi.sendMessage({ customType: "qualitylayer", content: blockReason, display: false }, { triggerTurn: true })
     }
   })
   pi.on("session_shutdown", async (_: any, ctx: any) => { await Promise.allSettled([...pickerCompletions]); await hook(ctx, "live", "SessionEnd"); startedSession = null })

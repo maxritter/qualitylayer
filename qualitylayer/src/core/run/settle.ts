@@ -55,6 +55,49 @@ export async function connectOrRevive(
  * as ended and can be resumed: no window, Stop or Resume is left facing a connection that can never
  * succeed. A live or unverified host, or a start whose starter still lives, is never touched.
  */
+async function signalAndWaitDead(
+  identity: ProcessIdentity,
+  signal: NodeJS.Signals,
+  waitMs: number,
+): Promise<boolean> {
+  try {
+    signalOwned(identity, signal)
+  } catch {
+    return identityState(identity) !== "live"
+  }
+  const deadline = Date.now() + waitMs
+  while (Date.now() < deadline && identityState(identity) === "live") await Bun.sleep(25)
+  return identityState(identity) !== "live"
+}
+
+/**
+ * Terminate a lingering `agent-host` whose child and descendants already exited cleanly
+ * (`host.json` reports `status: "stopped"` and `cleanup.complete: true`) so `task archive` or
+ * `stop` is never held hostage by a stuck shutdown socket.
+ */
+export async function reapFinishedLingeringHost(home: string, run: RunRecord): Promise<void> {
+  const host = readHost(home, run.id)
+  const finished =
+    host !== null &&
+    host.generation === run.generation &&
+    host.status === "stopped" &&
+    host.cleanup?.complete === true
+  if (!finished) return
+  const children = [
+    run.lead,
+    host.lead,
+    ...(host.descendants ?? []),
+    ...(host.cleanup?.remaining ?? []),
+    ...(host.cleanup?.unverified ?? []),
+  ]
+  const hostId = hostWitness(run, host)
+  if (!hostId || identityState(hostId) !== "live") return
+  if (children.some((id) => id && identityState(id) !== "dead")) return
+  if (!(await signalAndWaitDead(hostId, "SIGTERM", 1500))) {
+    await signalAndWaitDead(hostId, "SIGKILL", 500)
+  }
+}
+
 export async function settleDeadHost(
   home: string,
   id: string,

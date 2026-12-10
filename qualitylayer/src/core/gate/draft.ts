@@ -38,8 +38,6 @@ export type Drafted = {
   warnings: ValidationError[]
   message: string
   then: string
-  /** The same wait as the review's, for an agent that waits in the background. */
-  wait_background?: string
 }
 
 /** Written once the Plan was drafted: `next` then names the gate as the step after the Plan. */
@@ -174,6 +172,5 @@ async function draftUnlocked(ctx: Ctx, task: Task): Promise<Result<Drafted>> {
         : `${document} is drafted and valid.${aside} ${reading} ${coverage}Reread the Plan as the reviewer will and ${fold}. ` +
           `Then run \`${then}\`: the person is told once the gate is open and the findings are processed.`,
     then,
-    wait_background: handle.wait,
   })
 }

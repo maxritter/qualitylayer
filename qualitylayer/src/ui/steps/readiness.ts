@@ -7,13 +7,18 @@ import { stripHtmlComments } from "../step-page/strip-comments.ts"
 const QUIET_THINKING_MS = 15_000
 const GENERIC_HOOK_WORDS = new Set(["you wrote to it", "its turn ended", "the session ended"])
 
-/** A draft names work only while an attached agent is actually working. */
+/** A draft names work only while an attached agent is actually working or quietly thinking. */
 export function stepIsWorking(task: TaskDetail, now = Date.now()): boolean {
   const attached =
     task.session != null ||
     task.live?.signals != null ||
     task.helpers.some((helper) => helper.state === "running")
-  return attached && shellStatus(task, now).state === "working"
+  if (!attached) return false
+  const status = shellStatus(task, now)
+  if (status.state === "working") return true
+  return (
+    status.state === "quiet" && status.doing !== "No active turn" && status.signals?.limit == null
+  )
 }
 
 function quietThinkingText(task: TaskDetail, now: number): string | null {

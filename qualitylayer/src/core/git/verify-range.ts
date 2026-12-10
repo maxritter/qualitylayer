@@ -59,6 +59,7 @@ export async function verifyRange(
 
 export function verifyDiffArgs(range: Pick<VerifyRange, "base" | "head">, files?: string[]) {
   const paths = files?.map((file) => `:(literal)${file}`) ?? verifyPaths
+  const revSpec = range.base === range.head ? range.base : `${range.base}...${range.head}`
   return [
     "diff",
     "--no-color",
@@ -67,7 +68,7 @@ export function verifyDiffArgs(range: Pick<VerifyRange, "base" | "head">, files?
     "--no-renames",
     "--src-prefix=a/",
     "--dst-prefix=b/",
-    `${range.base}...${range.head}`,
+    revSpec,
     "--",
     ...paths,
   ]

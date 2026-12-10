@@ -14,13 +14,51 @@ export function belongsToTask(run: RunRecord, task: string): boolean {
   )
 }
 
-function stopped(ctx: Ctx, run: RunRecord): boolean {
-  if (run.status !== "stopped" && run.status !== "failed") return false
+function isPriorCleanHost(run: RunRecord, host: ReturnType<typeof readHost>): boolean {
+  if (!host || host.generation >= run.generation) return false
+  if (run.lead || host.cleanup?.complete !== true) return false
+  if (!run.host) return true
+  try {
+    return identityState(run.host) === "dead"
+  } catch {
+    return false
+  }
+}
+
+function stopBlocker(ctx: Ctx, run: RunRecord): string | null {
+  if (run.status !== "stopped" && run.status !== "failed") return `run status is ${run.status}`
   const host = readHost(ctx.home, run.id)
-  if (run.cleanup?.complete === false || host?.cleanup?.complete === false) return false
-  if (host && (!run.host || host.generation !== run.generation)) return false
-  const processes = [run.host, run.lead, host?.lead, ...(host?.descendants ?? [])]
-  return processes.every((identity) => !identity || identityState(identity) === "dead")
+  if (run.cleanup?.complete === false || host?.cleanup?.complete === false)
+    return "cleanup is incomplete"
+  if (host && !isPriorCleanHost(run, host) && host.generation !== run.generation) {
+    return `host generation ${host.generation} does not match run generation ${run.generation}`
+  }
+  const priorHostWitness =
+    host && (!run.host || host.pid !== run.host.pid)
+      ? {
+          pid: host.pid,
+          processStart: host.processStart,
+          pidDomain: host.pidDomain,
+          knownBy: "host" as const,
+        }
+      : undefined
+  const entries: readonly [string, RunRecord["host"]][] = [
+    ["host", run.host],
+    ["host", priorHostWitness],
+    ["lead", run.lead],
+    ["host lead", host?.lead],
+    ...(host?.descendants ?? []).map((p): [string, RunRecord["host"]] => ["descendant", p]),
+  ]
+  for (const [role, identity] of entries) {
+    if (!identity) continue
+    const state = identityState(identity)
+    if (state !== "dead") return `${role} pid ${identity.pid} is ${state}`
+  }
+  return null
+}
+
+function stopped(ctx: Ctx, run: RunRecord): boolean {
+  return stopBlocker(ctx, run) === null
 }
 
 async function stopOne(ctx: Ctx, task: string, saved: RunRecord): Promise<void> {
@@ -36,8 +74,9 @@ async function stopOne(ctx: Ctx, task: string, saved: RunRecord): Promise<void> 
   const latest = readRun(ctx.home, ended.id)
   if (latest && latest.generation !== ended.generation)
     throw new Error("The session generation changed")
-  if (!stopped(ctx, latest ?? ended))
-    throw new Error("Owned processes are still running or unverified")
+  const blocker = stopBlocker(ctx, latest ?? ended)
+  if (blocker !== null)
+    throw new Error(`Owned processes are still running or unverified (${blocker})`)
 }
 
 /** Stopping a task's managed sessions before archiving or deleting, using normal Stop. */

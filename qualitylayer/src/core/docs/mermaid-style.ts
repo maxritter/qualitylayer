@@ -88,6 +88,30 @@ export function withoutMarks(source: string): string {
   return source.replace(/:::[A-Za-z][\w-]*/g, "")
 }
 
+/**
+ * Repair common LLM spacing before Mermaid class shorthand (`] :::focal` -> `]:::focal`).
+ * Mermaid's lexer rejects whitespace before `:::` on node statements, while comments and quoted
+ * labels stay untouched.
+ */
+export function normalizeMermaidSyntax(source: string): string {
+  return source
+    .split("\n")
+    .map((line) =>
+      /^\s*%%/.test(line)
+        ? line
+        : line.replace(
+            /("(?:[^"\\]|\\.)*")|([\])}A-Za-z0-9_])[ \t]+(:::[A-Za-z][\w-]*)/g,
+            (
+              match,
+              quoted: string | undefined,
+              before: string | undefined,
+              mark: string | undefined,
+            ) => (quoted !== undefined ? match : `${before}${mark}`),
+          ),
+    )
+    .join("\n")
+}
+
 function themeCss(p: DiagramPalette): string {
   return [
     // No shadows; hairlines carry the shapes.

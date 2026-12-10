@@ -1,4 +1,3 @@
-import { join, relative } from "node:path"
 import type { ServerWebSocket } from "bun"
 import { readConfig } from "../core/config.ts"
 import { stopViewing, VIEW_LEASE_MS, VIEW_MAX_MS } from "../core/conversation/approvals.ts"
@@ -34,6 +33,7 @@ import {
   attachRunId,
   type ClaudePickerEntry,
   refusal,
+  runIdFromPath,
   validatePrepareHeaders,
 } from "./runs-types.ts"
 
@@ -44,6 +44,7 @@ export { parseRunStart, settingsOf }
 export class RunAttachments {
   private settingsApplying = new Map<string, Promise<RunRecord>>()
   private turnBoundaryHandling = new Map<string, Promise<void>>()
+  private turnBoundaryDirty = new Set<string>()
   private pickerAdapter = new CodexPickerAdapter()
   private claudePickers = new Map<string, ClaudePickerEntry>()
   private attachments = new Map<ServerWebSocket<AgentSocketData>, Attachment>()
@@ -67,7 +68,7 @@ export class RunAttachments {
     if (held) return held
     const result = applyQueuedSettings(this.ctx, run, {
       authorized: (proof) => this.guard.sessions?.proofAuthority(proof)?.keyPaired === true,
-      prepareResume: (current, input) => this.prepareResume(current, input),
+      prepareResume: (current, input) => this.prepareResume(current, input, false),
     }).finally(() => {
       this.settingsApplying.delete(run.id)
       const current = readRun(this.ctx.home, run.id)
@@ -79,22 +80,26 @@ export class RunAttachments {
   }
 
   async processSettingsChange(path: string): Promise<void> {
-    const id = relative(join(this.ctx.home, "runs"), path).split(/[\\/]/)[0]
-    if (!id || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) return
-    const run = readRun(this.ctx.home, id)
+    const id = runIdFromPath(this.ctx.home, path)
+    const run = id ? readRun(this.ctx.home, id) : null
     if (run?.pendingSettings) await this.applySettings(run)
   }
 
   /** Deliver deferred Plan → Implement handovers and pending wakes at verified idle turn boundaries. */
   async processTurnBoundary(path: string): Promise<void> {
-    const id = relative(join(this.ctx.home, "runs"), path).split(/[\\/]/)[0]
-    if (!id || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) return
-    if (this.turnBoundaryHandling.has(id)) return
-    const task = processRunTurnBoundary(this.ctx, id, (req) => this.startScheduled(req)).finally(
-      () => {
-        this.turnBoundaryHandling.delete(id)
-      },
-    )
+    const id = runIdFromPath(this.ctx.home, path)
+    if (!id) return
+    this.turnBoundaryDirty.add(id)
+    const active = this.turnBoundaryHandling.get(id)
+    if (active) return active
+    const task = (async () => {
+      while (this.turnBoundaryDirty.delete(id)) {
+        await processRunTurnBoundary(this.ctx, id, (req) => this.startScheduled(req))
+      }
+    })().finally(() => {
+      this.turnBoundaryHandling.delete(id)
+      this.turnBoundaryDirty.delete(id)
+    })
     this.turnBoundaryHandling.set(id, task)
     await task
   }
@@ -129,13 +134,13 @@ export class RunAttachments {
       prepare: (request) => this.prepare(request),
       ensureStartupRecovery: () => {
         this.startupRecovery ??= recoverInterruptedRuns(this.ctx, {
-          prepareResume: (run, input) => this.prepareResume(run, input),
+          prepareResume: (run, input) => this.prepareResume(run, input, false),
         }).catch(() => {
           // Per-run failures stay on their records; an unavailable startup lock is retried next startup.
         })
       },
       applySettings: (run) => this.applySettings(run),
-      prepareResume: (run, input) => this.prepareResume(run, input),
+      prepareResume: (run, input) => this.prepareResume(run, input, false),
       startRun: (input, session, recorded, files) => this.start(input, session, recorded, files),
       sendRequest: (run) => sendOtherAgentRequest(this.ctx, run),
       pickerResponse: (request, picker, authority, canStart) =>
@@ -178,7 +183,7 @@ export class RunAttachments {
             ctx: this.ctx,
             controllers: this.controllers,
             currentAuthority: (att) => this.current(att),
-            prepareResume: (run, input) => this.prepareResume(run, input),
+            prepareResume: (run, input) => this.prepareResume(run, input, false),
             startRun: (input, session, recorded, files) =>
               this.start(input, session, recorded, files),
             refreshCapabilities: () => this.refreshCapabilities(),
@@ -209,7 +214,7 @@ export class RunAttachments {
   private prepareResume(
     run: RunRecord,
     input: ControlRequest,
-    forWake = false,
+    forWake: boolean,
   ): Promise<ResumePreparation> {
     return prepareRunResume(this.ctx, run, input, forWake)
   }
@@ -220,14 +225,14 @@ export class RunAttachments {
 
   /** Start a build whose schedule fired (no browser socket attached yet). */
   startScheduled(input: StartRequest): Promise<RunRecord> {
-    return this.start(input, null)
+    return this.start(input, null, undefined, [])
   }
 
   private start(
     input: StartRequest,
     session: string | null,
-    recorded?: (run: RunRecord) => void,
-    files: Incoming[] = [],
+    recorded: ((run: RunRecord) => void) | undefined,
+    files: Incoming[] | undefined,
   ): Promise<RunRecord> {
     return startAgentRun(this.ctx, this.guard, input, { session, recorded, files })
   }
@@ -245,7 +250,7 @@ export class RunAttachments {
     const authority = this.current(attachment)
     if (!authority) return false
     const config = await readConfig(this.ctx)
-    return authority.keyPaired || config.typeFrom === "anyPaired"
+    return !attachment.closed && (authority.keyPaired || config.typeFrom === "anyPaired")
   }
 
   async open(ws: ServerWebSocket<AgentSocketData>) {
@@ -302,7 +307,7 @@ export class RunAttachments {
   message(ws: ServerWebSocket<AgentSocketData>, message: string | Buffer) {
     const attachment = this.attachments.get(ws)
     if (!attachment) return
-    const size = typeof message === "string" ? Buffer.byteLength(message) : message.length
+    const size = Buffer.byteLength(message)
     if (attachment.inboundBytes + size > LIMITS.inboundBytes) {
       this.end(attachment, 1009, "input backlog full")
       return
@@ -380,7 +385,7 @@ export class RunAttachments {
   private async endViewing(id: string) {
     try {
       const run = readRun(this.ctx.home, id)
-      if (run && nativeRun(run) && run.nativeSession)
+      if (run?.nativeSession && nativeRun(run))
         await stopViewing(this.ctx, run.agent, run.nativeSession)
     } catch {
       // The view is not seen as open once its marker is old anyway.

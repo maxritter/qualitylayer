@@ -8,7 +8,7 @@ import { AGENT_CAPABILITIES, withPermission } from "./launch-spec.ts"
 import { releaseRunLeases } from "./lease.ts"
 import { identityState, readHost, readRun, updateRun } from "./registry.ts"
 import { CONTROL_SETTINGS, validateRunSettings } from "./settings-check.ts"
-import { connectOrRevive, settleDeadHost } from "./settle.ts"
+import { connectOrRevive, reapFinishedLingeringHost, settleDeadHost } from "./settle.ts"
 
 export { assertNativeAvailable, nativeSessionFile, stopRunAtBoundary }
 
@@ -64,6 +64,7 @@ export function validateControl(input: unknown): ControlRequest {
 }
 
 async function trySettleDeadStop(ctx: Ctx, run: RunRecord): Promise<RunRecord | null> {
+  await reapFinishedLingeringHost(ctx.home, run)
   // A host that died with its machine has no socket to answer Stop; finishing its cleanup is the stop.
   const settled = await settleDeadHost(ctx.home, run.id, run.generation, true)
   if (!settled || (settled.status !== "stopped" && settled.status !== "failed")) return null

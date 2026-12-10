@@ -82,7 +82,7 @@ export function VerifyBoardPage(props: StepPageProps) {
         {candidate}
         <StepQuiet
           step="verify"
-          kind={stepIsWorking(task) ? "writing" : "draft"}
+          kind={stepIsWorking(task, state.at) ? "writing" : "draft"}
           activity={props.state.activity}
           back={null}
         />

@@ -31,29 +31,35 @@ export function withTask(ctx: Ctx, slug: string): Ctx {
   }
 }
 
-/** Extract `--task <slug>` or `--task=<slug>` from args; returns `bad: true` if `--task` has no value. */
+/** Extract `--task <slug>` or `--task=<slug>` before any `--` separator; returns `bad: true` if `--task` has no value. */
 export function extractTaskFlag(args: string[]): {
   args: string[]
   slug?: string
   bad?: boolean
 } {
-  const flagIndex = args.indexOf("--task")
+  const dash = args.indexOf("--")
+  const head = dash === -1 ? args : args.slice(0, dash)
+  const tail = dash === -1 ? [] : args.slice(dash)
+  const flagIndex = head.indexOf("--task")
   if (flagIndex !== -1) {
-    const slug = args[flagIndex + 1]?.trim()
-    const rest = args.filter((_, index) => index !== flagIndex && index !== flagIndex + 1)
+    const slug = head[flagIndex + 1]?.trim()
+    const rest = [
+      ...head.filter((_, index) => index !== flagIndex && index !== flagIndex + 1),
+      ...tail,
+    ]
     if (!slug || slug.startsWith("-")) return { args: rest, bad: true }
     return { args: rest, slug }
   }
-  const eqIndex = args.findIndex((arg) => arg.startsWith("--task="))
+  const eqIndex = head.findIndex((arg) => arg.startsWith("--task="))
   if (eqIndex !== -1) {
-    const slug = args[eqIndex]?.slice("--task=".length).trim()
-    const rest = args.filter((_, index) => index !== eqIndex)
+    const slug = head[eqIndex]?.slice("--task=".length).trim()
+    const rest = [...head.filter((_, index) => index !== eqIndex), ...tail]
     return slug ? { args: rest, slug } : { args: rest, bad: true }
   }
   return { args }
 }
 
-/** Split `--flag value` / `--flag` options from positional arguments. */
+/** Split `--flag value` / `--flag=value` / `--flag` options from positional arguments. */
 export function parseArgs(
   args: string[],
   valued: string[] = [],
@@ -62,7 +68,12 @@ export function parseArgs(
   const flags: Record<string, string | true> = {}
   for (let i = 0; i < args.length; i++) {
     const arg = args[i] ?? ""
-    if (arg.startsWith("--")) {
+    if (arg.startsWith("--") && arg.length > 2) {
+      const eq = arg.indexOf("=")
+      if (eq > 2) {
+        flags[arg.slice(2, eq)] = arg.slice(eq + 1)
+        continue
+      }
       const name = arg.slice(2)
       if (valued.includes(name) && args[i + 1] !== undefined) {
         flags[name] = args[i + 1] as string

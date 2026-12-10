@@ -92,7 +92,14 @@ const PLAN_NONE_MOVES: Move[] = [
 ]
 
 const PLAN_GATE_MOVES: Record<PlanGate, Move[]> = {
-  reviewing: [wait("review", "until the Plan's reviewers finish", "agent"), brief("plan")],
+  reviewing: [
+    wait(
+      "review",
+      "end your turn cleanly; QualityLayer wakes you when the Plan's reviewers finish",
+      "agent",
+    ),
+    brief("plan"),
+  ],
   reviewed: [
     {
       command: "qualitylayer gate open plan",
@@ -108,7 +115,7 @@ const PLAN_GATE_MOVES: Record<PlanGate, Move[]> = {
   open: [
     wait(
       "approval",
-      "your move while the person reads: returns when they approve or comment, in the App or here; again while it says pending",
+      "end your turn cleanly while the person reads; QualityLayer wakes you when they approve or comment",
     ),
     {
       command: "qualitylayer plan draft",
@@ -123,8 +130,8 @@ const PLAN_GATE_MOVES: Record<PlanGate, Move[]> = {
   ],
   changes: [
     {
-      command: "qualitylayer next",
-      does: "hear the person's comments, then apply them",
+      command: "qualitylayer comments take",
+      does: "read the person's comments, then apply and resolve them",
       by: "agent",
     },
     {
@@ -191,6 +198,11 @@ function verifyMoves(mode: VerifyMode): Move[] {
     case "checking":
       return [
         brief("verify"),
+        {
+          command: "qualitylayer verify --json",
+          does: "0-token deterministic checks, security scans, and Qlty",
+          by: "agent",
+        },
         { command: "qualitylayer check all", does: "the project checks and scans", by: "agent" },
         { command: "qualitylayer verify judge", does: "hand out the fresh reviewer", by: "agent" },
       ]
@@ -227,7 +239,10 @@ function verifyMoves(mode: VerifyMode): Move[] {
       ]
     case "yours":
       return [
-        wait("approval", "until the person approves the change"),
+        wait(
+          "approval",
+          "end your turn cleanly; QualityLayer wakes you when the person approves or comments",
+        ),
         { command: "qualitylayer verify recheck", does: "recheck after a fix", by: "agent" },
       ]
     case "rechecking":
@@ -237,7 +252,10 @@ function verifyMoves(mode: VerifyMode): Move[] {
           does: "recheck the fix for their comment",
           by: "agent",
         },
-        wait("approval", "their approval still saves while it rechecks"),
+        wait(
+          "approval",
+          "end your turn cleanly while waiting; their approval still saves during recheck",
+        ),
       ]
   }
 }

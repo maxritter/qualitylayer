@@ -235,7 +235,7 @@ async function scanOne({
   const rulesPath = kind === "code" ? await rulesFile(ctx) : ""
   const argv = (batch: string[]) => DRIVERS[kind].argv(binary, batch, { rulesPath, local })
   const read = await runBatches(kind, files, argv, {
-    root,
+    root: realpathSync(root),
     env,
     run: options.run ?? runQualityProcess,
   }).finally(() => rm(scratch, { recursive: true, force: true }))

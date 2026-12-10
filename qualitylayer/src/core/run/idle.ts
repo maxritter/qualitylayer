@@ -25,6 +25,19 @@ export function idleRunBoundary(run: RunRecord): number | undefined {
 }
 
 /**
+ * A completed turn boundary safe for delivering a queued wake or Plan handover.
+ * Unlike `idleRunBoundary` (which guards 15-minute idle shutdown), an armed intent in `waiting`
+ * or `active` state still wakes once an accepted lead Stop has landed.
+ */
+export function wakeableTurnBoundary(run: RunRecord): number | undefined {
+  if (run.agent === "other" || !run.nativeSession || run.waitSince || run.terminalPrompt)
+    return undefined
+  if (run.intent?.state === "paused") return undefined
+  const stop = run.status === "running" ? acceptedStopEvent(run) : undefined
+  return stop && Number.isFinite(Date.parse(stop.at)) ? stop.sequence : undefined
+}
+
+/**
  * The planner's build went outside the App (handoff/outside.ts) and a turn ended after it was told:
  * its host closes it at this boundary, without the idle wait and whoever watches it.
  */

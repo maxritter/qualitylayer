@@ -48,7 +48,7 @@ export async function setArchived(ctx: Ctx, task: Task, archived: boolean): Prom
   if (archived) {
     const already = await isArchived(ctx, task)
     await ctx.fs.mkdir(task.runtimeDir)
-    await ctx.fs.writeFile(
+    await ctx.fs.atomicWrite(
       marker(task),
       `${JSON.stringify({ archived: ctx.clock.now(), stage: task.stage }, null, 2)}\n`,
     )

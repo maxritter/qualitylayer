@@ -16,7 +16,7 @@ import {
   withLeaseLock,
   writeLeasesSync,
 } from "./lease-status.ts"
-import { readRun, removeCompletedRun, updateRun } from "./registry.ts"
+import { activeRun, readRun, removeCompletedRun, updateRun } from "./registry.ts"
 
 export { checkoutLeaseStatus, runTaskLeaseKey }
 
@@ -80,8 +80,9 @@ export async function releaseRunLeases(ctx: Ctx, run: string, generation: number
     if (!record || record.generation !== generation) throw new Error("stale run generation")
     const held = rows.find((row) => row.run === run)
     if (held && held.generation !== generation) throw new Error("stale lease generation")
-    if (held && stillHeld(ctx, held))
+    if ((held && stillHeld(ctx, held)) || activeRun(ctx.home, record))
       throw new Error("run still owns processes; lease remains held")
+    if (!held) return
     await ctx.fs.atomicWrite(leaseFile(ctx), JSON.stringify(rows.filter((row) => row.run !== run)))
   })
 }

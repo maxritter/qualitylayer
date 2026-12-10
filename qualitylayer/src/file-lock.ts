@@ -106,6 +106,8 @@ async function tryAcquireLock(candidate: string, path: string): Promise<boolean>
   }
 }
 
+const STALE_CORRUPT_OWNER_MS = 5_000
+
 async function inspectSingleOwner(
   path: string,
   ownerFile: string,
@@ -113,9 +115,21 @@ async function inspectSingleOwner(
   announced: boolean,
 ): Promise<{ retryNow: boolean; announced: boolean }> {
   const oldOwner = join(path, ownerFile)
-  const held = JSON.parse(await readFile(oldOwner, "utf8")) as {
-    pid?: unknown
-    label?: unknown
+  let held: { pid?: unknown; label?: unknown } | null = null
+  try {
+    const parsed = JSON.parse(await readFile(oldOwner, "utf8")) as unknown
+    if (parsed && typeof parsed === "object") held = parsed as { pid?: unknown; label?: unknown }
+  } catch {
+    held = null
+  }
+  if (held === null) {
+    const entry = await stat(oldOwner).catch(() => null)
+    if (entry && Date.now() - entry.mtimeMs >= STALE_CORRUPT_OWNER_MS) {
+      await rm(oldOwner, { force: true })
+      await rmdir(path)
+      return { retryNow: true, announced }
+    }
+    return { retryNow: false, announced }
   }
   if (isDeadOwnerPid(held.pid)) {
     await rm(oldOwner, { force: true })

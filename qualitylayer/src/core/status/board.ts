@@ -135,10 +135,16 @@ const BOARD_FILE = "board.json"
 
 type Shared = { at: number; board: FullBoard }
 
+function isBoardShape(board: unknown): board is FullBoard {
+  if (board === null || typeof board !== "object") return false
+  const record = board as Partial<FullBoard>
+  return Array.isArray(record.needs) && Array.isArray(record.running) && Array.isArray(record.prs)
+}
+
 async function readShared(ctx: Ctx): Promise<Shared | null> {
   try {
     const shared = JSON.parse(await ctx.fs.readFile(join(ctx.home, BOARD_FILE))) as Shared
-    return typeof shared?.at === "number" && typeof shared.board === "object" ? shared : null
+    return typeof shared?.at === "number" && isBoardShape(shared.board) ? shared : null
   } catch {
     return null
   }

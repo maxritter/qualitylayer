@@ -6,6 +6,7 @@ import {
   DIAGRAM_PALETTES,
   endLifelines,
   mermaidConfig,
+  normalizeMermaidSyntax,
   titleGroupsLeft,
 } from "./docs/mermaid-style.ts"
 
@@ -197,8 +198,9 @@ export const DIAGRAM_WIDTH = 1000
  */
 export function diagramPage(source: string, script: string, font: string | null = null): string {
   const json = (value: unknown) => JSON.stringify(value).replaceAll("<", "\\u003c")
+  const normalized = normalizeMermaidSyntax(source)
   const finish = `(svg)=>(${titleGroupsLeft.toString()})((${endLifelines.toString()})(svg))`
-  const draw = `(async()=>{await document.fonts.ready;const m=globalThis.__qlMermaid;m.initialize(${json(mermaidConfig("light"))});const r=await m.render("ql-diagram",${json(source)});document.getElementById("diagram").innerHTML=(${finish})(r.svg)})().catch(e=>console.error("Mermaid failed: "+(e&&e.message||e)))`
+  const draw = `(async()=>{await document.fonts.ready;const m=globalThis.__qlMermaid;m.initialize(${json(mermaidConfig("light"))});const r=await m.render("ql-diagram",${json(normalized)});document.getElementById("diagram").innerHTML=(${finish})(r.svg)})().catch(e=>console.error("Mermaid failed: "+(e&&e.message||e)))`
   const face =
     font === null
       ? ""

@@ -12,7 +12,7 @@ Plan is step 1 of 3. Understand the codebase, settle only what the person must d
 
 ## 2. Ask only what you cannot decide
 
-Ask early—right after reading the touched code—in order of impact: problem/goal, scope, observable behaviour, then user-visible trade-offs. Decide reversible implementation details yourself under **Decisions made for you** with brief reasons.
+Ask early—right after reading the touched code—in order of impact: problem/goal, scope, observable behaviour, then user-visible trade-offs. In `qualitylayer question ask --batch`, `"facts"`, `"diagram"`, and `"evidence"` belong **per choice** (on each choice object, never on the question object). Decide reversible implementation details yourself in an optional `## Decisions made for you` section of `{plan_doc}` with brief reasons, and list any "Not sure" or unconfirmed items in an optional `## Assumptions` section.
 
 ## 3. Write a concise, visual-first Plan
 
@@ -20,9 +20,9 @@ Write plain, scannable Markdown in `{plan_doc}` (and keep any raw `.html` mockup
 
 - **Visuals first:** put changed UI mockups (`<!-- ql:artifact <name> -->` or `.html` files in the folder) and Mermaid diagrams (`.mmd` or fenced `mermaid`) right up front before prose. For `ui: true`, update the lasting model first and show Before vs. After screens. Never repeat in prose what a diagram or mockup already shows.
 - **Terse, jargon-free writing:** lead with what the user gets, use concrete names, paths, numbers, and observable outcomes, and explain terms as if the reader is new here. Use short bullets or compact tables; cut filler, slogans, and repeated restatements while keeping every real constraint, edge case, and commitment.
-- **Summary:** one plain sentence on what changes + 2–4 concise bullets + `**Size:**` and `**Trust boundary:**`.
-- **Done means:** 3–6 concrete, observable verification steps (`A1`, `A2`, …) with explicit pass criteria, plus a `**Project checks:** \`<cmd>\`` line naming the repo's runnable test/lint/type commands (so `check all` and `verify` can run them). Mark person-only steps clearly.
-- **Approach:** chosen design, key trade-offs, and affected areas.
+- **Summary:** one or two plain lines on what the user gets, plus `**Size:**` and `**Trust boundary:**`.
+- **Done means:** 3–6 concrete, observable verification steps (`A1`, `A2`, …) with explicit pass criteria. Mark person-only steps clearly.
+- **Approach & checks:** chosen design, key trade-offs, and affected areas under `## Approach`. Name the repo's runnable test/lint/type/build commands on a `**Project checks:** \`<cmd>\`` line under `## Checks` in `agents/01-plan.md` (or under `## Approach`, never inside `## Done means`) so `check all` and `verify` can run them.
 
 ## 4. Draft, gate, and hand off (no polling)
 

@@ -5,7 +5,9 @@
 import { join, relative } from "node:path"
 import type { Ctx } from "../../../ctx.ts"
 import { securityScansModeOf } from "../../config.ts"
+import { buildBase } from "../../git/base.ts"
 import { taskCommitDiff } from "../../git/task-diff.ts"
+import { workingTreeDiffSummary } from "../../git/verify-range.ts"
 import { type WorkflowProjection, workflowChanges } from "../../git/workflow-changes.ts"
 import type { Task } from "../../task/store.ts"
 import { type ScanResult, scanChanges } from "./scan.ts"
@@ -35,13 +37,26 @@ export async function changedByBuild(ctx: Ctx, task: Task): Promise<BuildChanges
   }
 }
 
-/** Scans what the task changed and keeps the record; never throws, never fails the checks. */
+/** Committed, working-tree, and untracked paths for Verify's security scans (matching deterministic Verify). */
+export async function scanPathsForTask(ctx: Ctx, task: Task): Promise<string[]> {
+  const [changed, base] = await Promise.all([
+    changedByBuild(ctx, task).catch(() => ({ paths: [] as string[] })),
+    buildBase(ctx, task).catch(() => null),
+  ])
+  const diff = await workingTreeDiffSummary(ctx, task.repoRoot, base)
+  const own = relative(task.repoRoot, task.dir).replaceAll("\\", "/")
+  return [...new Set([...changed.paths, ...diff.allFiles])]
+    .filter((path) => path !== "" && (own === "" || !path.startsWith(`${own}/`)))
+    .sort((a, b) => a.localeCompare(b))
+}
+
+/** Scans what the task changed (committed, working-tree, and untracked files) and keeps the record; never throws, never fails the checks. */
 export async function runTaskScans(ctx: Ctx, task: Task): Promise<TaskScans | null> {
   try {
     const settings = await scanSettings(ctx)
     const head = (await ctx.git.run(task.repoRoot, ["rev-parse", "HEAD"])).stdout.trim()
-    const changed = await changedByBuild(ctx, task)
-    const results = await scanChanges(ctx, task.repoRoot, changed.paths, {
+    const paths = await scanPathsForTask(ctx, task)
+    const results = await scanChanges(ctx, task.repoRoot, paths, {
       advisories: settings.advisories,
       off: securityScansModeOf({ securityScans: settings }) === "off",
     })

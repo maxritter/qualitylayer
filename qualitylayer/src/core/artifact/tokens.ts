@@ -2,7 +2,7 @@
 // file, so a first draft already looks like the product instead of a generic sample. Without a design
 // file the page keeps scaffold tokens and its comment says so.
 
-import { join, relative, sep } from "node:path"
+import { basename, join, relative, sep } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { fontFaces } from "./tokens-fonts.ts"
 import { type Palette, parsePalette, withPalette } from "./tokens-palette.ts"
@@ -45,11 +45,21 @@ const topLevelFolders = async (ctx: Ctx, root: string): Promise<string[]> =>
     .map((e) => e.name)
     .sort()
 
-/** The design file: `DESIGN.md` at the repository root, else the first one under a top-level folder. */
+/** Conventional primary product folders that may hold a monorepo's design file. */
+const PRIMARY_PRODUCT_FOLDERS = new Set(["app", "web", "frontend", "client", "ui"])
+
+/**
+ * The design file: `DESIGN.md` at the repository root, else under the eponymous package folder
+ * (`<repo>/DESIGN.md`) or a conventional primary product folder (`app/`, `web/`, `frontend/`,
+ * `client/`, `ui/`). Unrelated subproject folders (e.g. `cv/DESIGN.md`) are not treated as the
+ * repository-wide design file.
+ */
 async function designFiles(ctx: Ctx, root: string): Promise<string[]> {
   const found: string[] = []
   if (await ctx.fs.exists(join(root, "DESIGN.md"))) found.push("DESIGN.md")
+  const repoName = basename(root)
   for (const folder of await topLevelFolders(ctx, root)) {
+    if (folder !== repoName && !PRIMARY_PRODUCT_FOLDERS.has(folder)) continue
     if (await ctx.fs.exists(join(root, folder, "DESIGN.md"))) found.push(`${folder}/DESIGN.md`)
   }
   return found
@@ -99,7 +109,7 @@ export async function productTokens(
   for (const source of await designFiles(ctx, root)) {
     const { tree, colours, others } = parseDesign(await ctx.fs.readFile(join(root, source)))
     if (colours.size === 0 && others.size === 0) {
-      tokenless ??= source
+      if (source === "DESIGN.md") tokenless ??= source
       continue
     }
     const families = extractTypographyFamilies(tree.typography)

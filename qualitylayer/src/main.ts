@@ -35,7 +35,7 @@ import { planCmd } from "./cli/commands/plan.ts"
 import { prCmd } from "./cli/commands/pr.ts"
 import { productCmd } from "./cli/commands/product.ts"
 import { progressCmd } from "./cli/commands/progress.ts"
-import { qualityCmd, qualityScanUsage } from "./cli/commands/quality.ts"
+import { qualityCheckUsage, qualityCmd, qualityScanUsage } from "./cli/commands/quality.ts"
 import { questionCmd } from "./cli/commands/question.ts"
 import { readCmd } from "./cli/commands/read.ts"
 import { resetCmd } from "./cli/commands/reset.ts"
@@ -117,9 +117,10 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer limit add [--for T<n>] "<the limit>" · limit list   (a limit the build or its reviews could not remove: Implement records it as a known limit and follow-up; nothing stops)
   qualitylayer instructions [list] · instructions add <step> "<line>" · instructions done|skip <step> <n> --note|--reason "<sentence>"   (step checks: a "- [ ]" line under a step heading of your instructions; the agent does it or skips it with a reason, and Verify shows which)
   qualitylayer heavy hold --reason "<why>" [--until <HH:MM>] [--holder <name>] [--lease <id>] · heavy release --lease <id> · heavy status [--json]   (optional: say that this session runs a long measurement, for people and other heavy holders; check all and next never wait on it)
-  qualitylayer task set answers=app|terminal approvals=app|terminal type=feature|bugfix ui=true|false profile=small|full title=<short name>
+  qualitylayer task set answers=app|terminal approvals=app|terminal type=feature|bug|bugfix ui=true|false profile=small|full title=<short name>
   qualitylayer task override +security|-security|+second-opinion|-second-opinion|+second-opinion:plan|-second-opinion:plan|+second-opinion:change|-second-opinion:change|+small|-small
   qualitylayer task archive <task> [--asked "<their exact words>"] · task restore <task>   (keep stage and evidence; archiving inside an agent requires the person's explicit words)
+  qualitylayer task takeover [<task>] [--force]   (transfer an open task's session ownership to this session; reaps dead hosts and refuses another live managed run unless --force)
   qualitylayer task friction "<what happened>" [--kind environment|harness]   (log a non-blocking environment or harness snag during unattended work without stopping the task)
   qualitylayer artifact guide [authoring|review]   (local artifact prompts; no task or repository needed)
   qualitylayer artifact adopt <draft> --into <lasting> --if-match <adoption_revision> --target-revision <library_revision> [--project]   (records the standalone draft revision implemented in the canonical artifact; preserves both sources)
@@ -148,7 +149,7 @@ app (the QualityLayer App, next to this command line):
 
 local code health:
   qualitylayer quality setup | status | on | off   (managed Qlty installation and this project's automatic checks)
-  qualitylayer quality check [paths...] [--all] [--duplication] [--fail-on-new]   (review structure findings from working source; advisory by default)
+  ${qualityCheckUsage}   (review structure findings from working source; advisory by default)
   ${qualityScanUsage}   (scan changed or named files for security findings)
   qualitylayer quality metrics | lint [paths...] [--all]   (function metrics or the project's enabled Qlty linters)
   qualitylayer quality acknowledge <finding-id> --reason "<specific review reason>"   (retain a source-bound reviewed disposition)

@@ -17,13 +17,11 @@ import { openCmd } from "./artifact-open.ts"
 import { adoptCmd, contextCmd, guideCmd, reviewCmd } from "./artifact-review.ts"
 import {
   ADOPTION_USAGE,
-  ARTIFACT_USAGE,
   type ArtifactFlags,
   badArgs,
   REVIEW_USAGE,
   TOKENS_USAGE,
   type Where,
-  WORKSPACE_USAGE,
   whereArtifact,
 } from "./artifact-shared.ts"
 import { readArtifactPage, shotCmd } from "./artifact-shot.ts"
@@ -55,32 +53,79 @@ const STRICT_FLAGS: Readonly<Record<string, readonly string[]>> = {
   show: ["project", "page", "changed", "open", "terminal"],
 }
 
+const NEW_USAGE_LINE =
+  'qualitylayer artifact new <name> [--purpose "<line>"] [--project] [--wire] [--folder] [--on <artifact>[/<page>[,<page>…]]]'
+
 const SUB_USAGE = {
-  check:
-    "qualitylayer artifact check <name> [--project] [--task <slug>] [--page <page>] [--render]",
-  open: "qualitylayer artifact open <name> [--project] [--task <slug>] [--page <page>] [--query <state-parameters>] [--section <id-or-label>] [--browser] [--no-open]",
-  show: "qualitylayer artifact show <name> [--project] [--task <slug>] [--page <page>] [--changed <line>] [--open] [--terminal]",
-  shot: "qualitylayer artifact shot <name> [--page <page>] [--query <state-parameters>] [--width <px>] [--theme light|dark] [--matrix] [--section <label>] [--out <file>] [--task <slug>]",
   guide: "qualitylayer artifact guide [authoring|review]",
-  review: `qualitylayer ${REVIEW_USAGE}`,
   new: [
-    'qualitylayer artifact new <name> [--purpose "<line>"] [--project] [--wire] [--folder] [--on <artifact>[/<page>[,<page>…]]]',
+    NEW_USAGE_LINE,
     '  --purpose "<line>"  One-line purpose written into the page metadata',
     "  --project           Save under docs/artifacts/ instead of the active task's artifacts/",
     "  --wire              Start a wireframe for an unresolved layout (two options when <name> ends in -options)",
     "  --folder            Create a multi-file folder artifact (index.html plus local styles, scripts and pages)",
     "  --on <artifact>     Draft on a lasting Library artifact (optionally /<page>[,<page>…])",
   ].join("\n"),
+  show: 'qualitylayer artifact show <name> [--project] [--task <slug>] [--page <page>] [--changed "<line>"] [--open] [--terminal]',
+  open: "qualitylayer artifact open <name> [--project] [--task <slug>] [--page <page>] [--query <state-parameters>] [--section <id-or-label>] [--browser] [--no-open]",
   keep: 'qualitylayer artifact keep <name> [--only-here] [--title "<title>"] [--purpose "<line>"]',
-  delete:
-    "qualitylayer artifact delete <name> [--project] [--task <slug>] [--page <page>] [--if-match <revision>]",
   list: "qualitylayer artifact list [--project] [--task <slug>] [--lasting] [--name <name or title>] [--compact]",
+  check:
+    "qualitylayer artifact check <name> [--project] [--task <slug>] [--page <page>] [--render]",
+  shot: "qualitylayer artifact shot <name> [--page <page>] [--query <state-parameters>] [--width <px>] [--theme light|dark] [--matrix] [--section <label>] [--out <file>] [--task <slug>]",
   comments:
     'qualitylayer artifact comments <name> [--project] [--page <page>] [resolve <id…|all> [--answer "<one line>"]] · artifact comments add <name> [--project] [--page <page>] [--section <id>] --asked "<the person\'s words>"',
+  review: `qualitylayer ${REVIEW_USAGE}`,
   tokens: `qualitylayer ${TOKENS_USAGE}`,
   adopt: `qualitylayer ${ADOPTION_USAGE}`,
+  inspect: "qualitylayer artifact inspect <name> [--project] [--page <page>]",
+  push: "qualitylayer artifact push <name> --from <html> --if-match <revision|0> [--project]",
+  pull: "qualitylayer artifact pull <name> --out <html> [--project] [--page <page>]",
+  import: "qualitylayer artifact import <name> --from <html> --if-match <revision|0> [--project]",
+  export: "qualitylayer artifact export <name> --out <html> [--project] [--page <page>]",
+  copy: "qualitylayer artifact copy <name> --to <name> --if-match <revision> [--project]",
+  rename: "qualitylayer artifact rename <name> --to <name> --if-match <revision> [--project]",
+  delete:
+    "qualitylayer artifact delete <name> [--project] [--task <slug>] [--page <page>] [--if-match <revision>]",
+  retire: "qualitylayer artifact retire <name> [--project] [--if-match <revision>]",
+  history: "qualitylayer artifact history <name> [--project]",
+  restore:
+    "qualitylayer artifact restore <name> --revision <id> --if-match <revision|0> [--project]",
+  metadata:
+    "qualitylayer artifact metadata <name> [--title <title>] [--purpose <purpose>] --if-match <revision> [--project]",
   library: ARTIFACT_LIBRARY_USAGE,
+  context: "qualitylayer artifact context [--project]",
 } as const
+
+/** Single source of truth for both `qualitylayer artifact --help` and `bad_args` usage output. */
+export const ARTIFACT_FULL_USAGE = [
+  SUB_USAGE.guide,
+  NEW_USAGE_LINE,
+  SUB_USAGE.show,
+  SUB_USAGE.open,
+  SUB_USAGE.keep,
+  SUB_USAGE.list,
+  SUB_USAGE.check,
+  SUB_USAGE.shot,
+  SUB_USAGE.comments,
+  SUB_USAGE.review,
+  SUB_USAGE.tokens,
+  SUB_USAGE.adopt,
+  SUB_USAGE.inspect,
+  SUB_USAGE.push,
+  SUB_USAGE.pull,
+  SUB_USAGE.import,
+  SUB_USAGE.export,
+  SUB_USAGE.copy,
+  SUB_USAGE.rename,
+  SUB_USAGE.delete,
+  SUB_USAGE.retire,
+  SUB_USAGE.history,
+  SUB_USAGE.restore,
+  SUB_USAGE.metadata,
+  SUB_USAGE.library,
+  SUB_USAGE.context,
+].join("\n  ")
 
 function artifactArgs(args: string[]) {
   return parseArgs(args, [
@@ -117,9 +162,10 @@ export async function artifactWorkflowTask(ctx: Ctx, args: string[]): Promise<Ta
   return at.ok ? at.data.task : null
 }
 
-/** What `qualitylayer artifact <sub> --help` prints: that subcommand's own usage, or null when it has none of its own. */
+/** What `qualitylayer artifact <sub> --help` prints: that subcommand's own usage, the full usage for `artifact --help`, or null for an unknown subcommand. */
 export function artifactSubUsage(sub: string | undefined): string | null {
-  if (sub === undefined || !Object.hasOwn(SUB_USAGE, sub)) return null
+  if (sub === undefined || sub === "--help" || sub === "-h") return ARTIFACT_FULL_USAGE
+  if (!Object.hasOwn(SUB_USAGE, sub)) return null
   return SUB_USAGE[sub as keyof typeof SUB_USAGE]
 }
 
@@ -157,9 +203,7 @@ function validatePreDispatch(
   if (strict && (rest.length > 0 || Object.keys(flags).some((key) => !strict.includes(key))))
     return badArgs(`usage: ${SUB_USAGE[sub as "check" | "open" | "show"]}`)
   if (sub === undefined || (!["list", "context"].includes(sub) && name === undefined))
-    return badArgs(
-      `${ARTIFACT_USAGE} · ${WORKSPACE_USAGE} · ${TOKENS_USAGE} · ${ARTIFACT_LIBRARY_USAGE} · artifact context · artifact check <name>`,
-    )
+    return badArgs(`usage:\n  ${ARTIFACT_FULL_USAGE}`)
   // `--task` (read by run() before this point) names the task's drafts; `--project` names the project's.
   if (
     ctx.invocationTask !== undefined &&
@@ -197,7 +241,9 @@ function dispatchArtifactSub(
         : tokensCmd(ctx, at, name, flags),
   }
   const handler = handlers[sub]
-  return handler ? handler() : err({ code: "bad_args", message: ARTIFACT_USAGE })
+  return handler
+    ? handler()
+    : err({ code: "bad_args", message: `usage:\n  ${ARTIFACT_FULL_USAGE}` })
 }
 
 function dispatchGuide(

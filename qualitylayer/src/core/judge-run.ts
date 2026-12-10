@@ -172,10 +172,14 @@ function notStartedMessage(
   notStarted: string,
   checks: readonly string[],
   assignment: string,
+  taskSlug: string,
 ): string {
   const listed = checks.map((entry) => `\`${entry}\``).join(", ")
   const asRun = checks
-    .map((entry) => `qualitylayer verdict run ${assignment} -- ${withoutFolder(entry)}`)
+    .map(
+      (entry) =>
+        `qualitylayer verdict run ${assignment} --task ${taskSlug} -- ${withoutFolder(entry)}`,
+    )
     .join("; ")
   const guidance =
     checks.length > 0
@@ -258,7 +262,14 @@ export async function judgeRun(ctx: Ctx, task: Task, input: RunInput): Promise<R
   if (notStarted !== null) {
     return err({
       code: "bad_args",
-      message: notStartedMessage(command, scoped.repoRoot, notStarted, checks, input.assignment),
+      message: notStartedMessage(
+        command,
+        scoped.repoRoot,
+        notStarted,
+        checks,
+        input.assignment,
+        task.slug,
+      ),
     })
   }
   return ok(

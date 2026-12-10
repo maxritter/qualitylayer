@@ -88,7 +88,7 @@ Plan retries for failed webhooks and stop after a few tries.
 2. Approve the Plan (or pick **Verify only** / **Autonomous** cadence in Settings › Workflow). Your agent builds and checks the change without wait loops or auto-commits.
 3. Review the diff and visual compare (**Before / Split / Side-by-Side / After**), pin annotations, and approve.
 
-Prefer your own terminal or IDE? Say: *“Using QualityLayer, plan retries for failed webhooks.”* QualityLayer runs only when you ask for it. In Herdr Desktop, a side panel answers and approves beside your agent. [First task](https://qualitylayer.dev/docs/first-task) · [Chat](https://qualitylayer.dev/docs/chat) · [Review](https://qualitylayer.dev/docs/steps/verify#review-only)
+Prefer your own terminal, IDE or agent workspace? Say: *“Using QualityLayer, plan retries for failed webhooks.”* QualityLayer runs only when you ask for it. **Herdr Desktop** is the recommended companion: its mod system runs QualityLayer's side panel beside your agent with active tasks, per-project artifacts, the tasks board and project memory. QualityLayer also works in Orca, T3 Code or any other terminal or IDE. [First task](https://qualitylayer.dev/docs/first-task) · [Chat](https://qualitylayer.dev/docs/chat) · [Review](https://qualitylayer.dev/docs/steps/verify#review-only)
 
 <details>
 <summary><b>Five agent skills</b></summary>

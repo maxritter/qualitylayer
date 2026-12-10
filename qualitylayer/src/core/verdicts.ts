@@ -6,7 +6,6 @@ import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { proofOf } from "./acceptance.ts"
 import { isProofPath } from "./docs/names.ts"
-import { evidenceIn } from "./docs/outline.ts"
 import { type EvidenceMode, isEvidenceMode, isRunId } from "./review/screen-evidence.ts"
 import type { Task } from "./task/store.ts"
 import { finishVerdicts } from "./verdicts-finish.ts"
@@ -157,7 +156,7 @@ async function validateVerdictTarget(
       )
     }
   }
-  const text = input.text.replace(/\s+/g, " ").trim()
+  const text = input.text.replace(/[\r\n\t]+/g, " ").trim()
   if (text === "") return badVerdict("a verdict needs the evidence behind it, in words")
   return ok({ item, verdict: verdict as VerdictWord, text })
 }
@@ -211,15 +210,5 @@ export async function recordVerdict(
   }
   await ctx.fs.mkdir(verdictsDir(task))
   await ctx.fs.append(verdictsPath(task, input.assignment), `${JSON.stringify(entry)}\n`)
-  // The build log's record is refused for a runtime pass whose own line names no proof file.
-  const unnamed =
-    verdict === "pass" && /^(?:scenario|acceptance):/.test(item) && evidenceIn(text).length === 0
-  return ok(
-    unnamed
-      ? {
-          ...entry,
-          warning: `\`verdict finish\` cites \`${evidence ?? "<returned file>"}\` automatically; cite it in backticks if writing ${item.replace(":", " ")} by hand.`,
-        }
-      : entry,
-  )
+  return ok(entry)
 }

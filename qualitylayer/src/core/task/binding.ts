@@ -113,8 +113,9 @@ export async function adoptPaneBinding(ctx: Ctx, repoId: string, sessionId: stri
 export async function clearTaskBindings(
   ctx: Ctx,
   task: { repoId: string; slug: string },
+  options: { closeWorking?: boolean } = {},
 ): Promise<void> {
-  await closeWorkingRecords(ctx, task).catch(() => {})
+  if (options.closeWorking !== false) await closeWorkingRecords(ctx, task).catch(() => {})
   const dir = sessionsDir(ctx, task.repoId)
   if (!(await ctx.fs.exists(dir))) return
   for (const name of await ctx.fs.readdir(dir)) {

@@ -69,7 +69,7 @@ async function applySetting(
       : {
           note: herdr.ok
             ? herdr.data
-            : `Saved; the next qualitylayer update applies it (${herdr.error.message}).`,
+            : `Saved; the next \`qualitylayer update\` applies it (${herdr.error.message}).`,
         }),
   })
 }

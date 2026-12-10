@@ -199,13 +199,13 @@ export const salt = (ctx: Ctx) =>
   `${ctx.clock.now().toString(36).slice(-5)}${randomUUID().slice(0, 8)}`
 
 /** The last line of a helper that reports progress, so the App stops showing it as running. */
-const FINISHED = (id: string) =>
-  `Your last command is \`qualitylayer progress done --agent ${id}\`.`
+const FINISHED = (id: string, taskSlug?: string) =>
+  `Your last command is \`qualitylayer progress done --agent ${id}${taskSlug ? ` --task ${taskSlug}` : ""}\`.`
 
 /** The progress section every helper with an id ends with. */
-export const briefProgressSection = (id: string, what: string) =>
+export const briefProgressSection = (id: string, what: string, taskSlug?: string) =>
   `## Progress\n\nAs you start ${what}, run ` +
-  `\`qualitylayer progress "<what you do now, under 60 characters>" --agent ${id}\`. ${FINISHED(id)}`
+  `\`qualitylayer progress "<what you do now, under 60 characters>" --agent ${id}${taskSlug ? ` --task ${taskSlug}` : ""}\`. ${FINISHED(id, taskSlug)}`
 const progressSection = briefProgressSection
 
 /** The one rule every helper carries about messages: the session reads only the final report. */
@@ -339,7 +339,11 @@ export async function researchHelpers(ctx: Ctx, task: Task): Promise<Helper[]> {
           "with their numbers. "
         : ""
     const numbers = group.map((item) => /^\d+/.exec(item)?.[0]).filter((n) => n !== undefined)
-    const progress = progressSection(id, "each question, and every few minutes on a long one")
+    const progress = progressSection(
+      id,
+      "each question, and every few minutes on a long one",
+      task.slug,
+    )
     return {
       role: "research" as const,
       id,
@@ -356,9 +360,9 @@ export async function researchHelpers(ctx: Ctx, task: Task): Promise<Helper[]> {
         `## Output\n\nThe repository is \`${task.repoRoot}\`. ` +
           `Your report is this template with every \`<!-- fill: ... -->\` comment replaced:\n\n\`\`\`\`markdown\n${template}\`\`\`\`\n\n` +
           "Save the finished document from the repository:\n\n" +
-          `1. Run \`qualitylayer helper result ${id} --file <report>\` ` +
+          `1. Run \`qualitylayer helper result ${id} --file <report> --task ${task.slug}\` ` +
           "with the report in a file in your scratch folder, or " +
-          `\`qualitylayer helper result ${id} <<'QL_REPORT'\` with the whole document on the lines after it and ` +
+          `\`qualitylayer helper result ${id} --task ${task.slug} <<'QL_REPORT'\` with the whole document on the lines after it and ` +
           "`QL_REPORT` alone on the last line. Your final message is then the single line " +
           `\`Saved ${RESEARCH_DIR}/${id}.md\`.`,
       ].join("\n\n"),
@@ -373,7 +377,7 @@ const CARD_BREAK = "\n\n---\n\n"
 
 /** Captured proof keeps the path chosen by the evidence command. */
 export function saveProof(task: Task): string {
-  return `capture proof for \`${task.slug}\` with \`qualitylayer evidence add\` or \`qualitylayer evidence shot\`, and use the exact returned \`file\` path unchanged (text under \`records/\`, pictures under \`evidence/\`)`
+  return `capture proof for \`${task.slug}\` with \`qualitylayer evidence add --task ${task.slug}\` or \`qualitylayer evidence shot --task ${task.slug}\`, and use the exact returned \`file\` path unchanged (text under \`records/\`, pictures under \`evidence/\`)`
 }
 
 /** What a Chat slice helper is given: its slice, the text of its cards and its validation. */
@@ -396,7 +400,7 @@ export function chatSliceHelper(
       "Read the repository rules before editing. Preserve other slices' files and the shared index. Use your file tools for edits. Do not commit or push. This Chat has no workflow approval gates.",
       `The plain plan is ${join(task.dir, "chat-plan.md")}; the slice list is ${join(task.dir, "chat-slices.md")}.`,
       slice.cards.join(CARD_BREAK),
-      `Validation: ${slice.validation}. Run these checks in your own session permissions. Tick only your completed cards in chat-slices.md after their checks pass, preserving every other slice's boxes. Then save your report with qualitylayer helper result ${id} --file <report> and finish with qualitylayer progress done --agent ${id}. Report failures and stopped or incomplete work explicitly.`,
+      `Validation: ${slice.validation}. Run these checks in your own session permissions. Tick only your completed cards in chat-slices.md after their checks pass, preserving every other slice's boxes. Then save your report with qualitylayer helper result ${id} --file <report> --task ${task.slug} and finish with qualitylayer progress done --agent ${id} --task ${task.slug}. Report failures and stopped or incomplete work explicitly.`,
       ...documents(pkg),
     ].join("\n\n"),
     fallback: `Build Chat slice ${slice.slice} yourself and retain its report.`,
@@ -426,16 +430,22 @@ export function qualityHelper(
     recheck = [],
     areas = [],
     recordSlot,
+    workingTree = false,
   }: {
     inline?: string
     recheck?: string[]
     /** The build's changed areas, from `changedAreas`: a first review covers each. */
     areas?: string[]
     recordSlot?: string
+    /** True when the change under review includes uncommitted working-tree or untracked files. */
+    workingTree?: boolean
   } = {},
 ): Helper {
   const rechecking = recheck.length > 0
   const record = verifyLogPath(task)
+  const workingTreeNote = workingTree
+    ? " The diff includes committed and tracked working-tree edits; also inspect untracked files (`git status --short`) directly."
+    : ""
   return {
     role: "security",
     id,
@@ -450,16 +460,16 @@ export function qualityHelper(
             `## Your record slot\n\nWrite your block only between \`<!-- quality-record:${recordSlot} -->\` and \`<!-- /quality-record:${recordSlot} -->\` in \`${record}\`. Preserve these markers. This is your placement instead of the generic end-of-section instruction. Read the current slot before an exact-text edit; a stale edit is retried from the current text, never with a whole-file replacement.`,
           ]
         : []),
-      `## Your change\n\nThe repository is \`${task.repoRoot}\`. The change under review is \`${diff}\`${base === null ? NO_BASE : ""}. The record you write in is \`${record}\`.${
+      `## Your change\n\nThe repository is \`${task.repoRoot}\`. The change under review is \`${diff}\`${base === null ? NO_BASE : ""}.${workingTreeNote} The record you write in is \`${record}\`.${
         implementAgentsPath(task) === record
           ? ""
           : ` The build's notes are in \`${implementAgentsPath(task)}\`. Check and scan results are in \`${CHECKS_RECORD}\` when present.`
       }${
         areas.length > 0 && !rechecking
-          ? `\n\nThe build's commits changed these areas. Cover each, the backend routes as much as the screens:\n\n${areas.join("\n")}`
+          ? `\n\nThe build changed these areas. Cover each, the backend routes as much as the screens:\n\n${areas.join("\n")}`
           : ""
       }`,
-      progressSection(id, "each part"),
+      progressSection(id, "each part", task.slug),
       rules({ edit: true, next: true, restart: true }),
     ].join("\n\n"),
     fallback: rechecking

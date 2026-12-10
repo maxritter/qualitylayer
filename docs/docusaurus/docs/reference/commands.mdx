@@ -79,7 +79,7 @@ Prefix each command with `qualitylayer`, for example `qualitylayer gate open pla
 | Core primitives | `plan` · `verify` · `review` · `inbox` · `artifact` · `status` · `usage` · `memory` |
 | [Step checks](settings.mdx#step-checks) | `instructions` · `instructions add <step> "<line>"` · `instructions done\|skip <step> <n>` |
 | [Automations](../automations.mdx) | `automations list` · `automations add --url <url> \| --command "<command>"` · `automations set\|remove\|test\|log\|secret <id>` · `automations events` |
-| Tasks | `find` · `tasks` · `status` · `task set` · `task start` · `task override` · `task archive\|restore` · `branch new` |
+| Tasks | `find` · `tasks` · `status` · `task set` · `task start` · `task override` · `task archive\|restore\|takeover` · `branch new` |
 | App | `app` · `app status` · `app restart` · `agents list\|check\|repair` |
 | Setup | `doctor [--repair]` · `settings get\|set` · `update` · `uninstall [--purge | --keep-data]` · `reset --first-start` · `licence status\|activate\|deactivate\|portal` · `feedback` |
 | Settings | `settings set <key> <value>` changes any setting except the permission mode, the program an agent or terminal starts and its arguments, and who may type; those stay in the App's Settings |
@@ -117,7 +117,7 @@ Advisory local checks ([Code health](code-health.mdx)).
 
 | Command | What it does |
 | --- | --- |
-| `quality check [paths...] [--all] [--duplication] [--fail-on-new]` | Check changed and untracked, or named, source |
+| `quality check [paths... \| --since <rev>] [--all] [--duplication] [--fail-on-new]` | Check changed and untracked, or named, source |
 | `quality scan [paths... \| --since <rev>] [--secrets\|--dependencies\|--workflows\|--code] [--local]` | Scan changed or named files for secrets, vulnerable packages, unsafe workflows and risky code |
 | `quality metrics\|lint [paths...]` | Function metrics, or the project's linters |
 | `quality acknowledge <id> --reason "<evidence>"` | Keep a reviewed finding with its reason |

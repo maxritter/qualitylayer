@@ -5,9 +5,34 @@
 
 import { recordAttestation } from "../../core/attestations.ts"
 import { judgeRun } from "../../core/judge-run.ts"
+import { resolveBoundRepo } from "../../core/paths.ts"
+import { isTerminal, listTasks, loadTask, type Task } from "../../core/task/store.ts"
 import { finishVerdicts, recordVerdict, VERDICT_WORDS } from "../../core/verdicts.ts"
+import { readAssignment } from "../../core/verification.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { parseArgs, requireTask } from "./shared.ts"
+
+/**
+ * Resolve the task for a verdict command that carries an assignment UUID.
+ * When `--task` / `QUALITYLAYER_TASK` is not explicitly set, scan open tasks in the repository to
+ * find the task owning that exact assignment UUID before falling back to `requireTask`, so
+ * subagents in shared checkouts never resolve a sibling task and hit a false "you were replaced".
+ */
+async function requireTaskForAssignment(ctx: Ctx, assignment: string): Promise<Result<Task>> {
+  if (!ctx.env.get("QUALITYLAYER_TASK")?.trim()) {
+    const repo = await resolveBoundRepo(ctx)
+    if (repo.ok) {
+      const open = (await listTasks(ctx, repo.data)).filter((row) => !isTerminal(row.stage))
+      for (const row of open) {
+        const candidate = await loadTask(ctx, repo.data, row.slug)
+        if (candidate === null) continue
+        const current = await readAssignment(ctx, candidate)
+        if (current?.id === assignment) return ok(candidate)
+      }
+    }
+  }
+  return requireTask(ctx)
+}
 
 const USAGE =
   'usage: qualitylayer verdict <assignment> <item> pass|fail|missing|user|note "<text>" [--evidence <file>] [--run <id> --mode scripted|real-session] [--share <n>] | qualitylayer verdict finish <assignment> [--judge "<label>"] [--share <n>]'
@@ -23,7 +48,7 @@ async function finishCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const [assignment] = positional
   if (assignment === undefined || positional.length > 1)
     return err({ code: "bad_args", message: FINISH_USAGE })
-  const task = await requireTask(ctx)
+  const task = await requireTaskForAssignment(ctx, assignment)
   if (!task.ok) return task
   return finishVerdicts(ctx, task.data, {
     assignment,
@@ -43,7 +68,7 @@ async function runCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const [assignment] = positional
   if (assignment === undefined || positional.length > 1)
     return err({ code: "bad_args", message: RUN_USAGE })
-  const task = await requireTask(ctx)
+  const task = await requireTaskForAssignment(ctx, assignment)
   if (!task.ok) return task
   return judgeRun(ctx, task.data, {
     assignment,
@@ -67,7 +92,7 @@ export async function verdictCmd(ctx: Ctx, args: string[]): Promise<Result<unkno
     .slice(at + 1)
     .join(" ")
     .trim()
-  const task = await requireTask(ctx)
+  const task = await requireTaskForAssignment(ctx, assignment)
   if (!task.ok) return task
   const recorded = await recordVerdict(ctx, task.data, {
     assignment,

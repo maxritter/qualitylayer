@@ -1,3 +1,4 @@
+import { resolve } from "node:path"
 import {
   acknowledgeQuality,
   checkProjectQuality,
@@ -15,18 +16,21 @@ import { ensureQualityTool } from "../../core/code-quality/setup.ts"
 import { lastSetup, logSetup, setupToolLine } from "../../core/code-quality/setup-log.ts"
 import { recordQualityToolSetup, recordScannerSetups } from "../../core/install/install.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { changedFiles, scanCommand } from "./quality-scan.ts"
+import { changedFiles, changedSince, scanCommand } from "./quality-scan.ts"
+
+export const qualityCheckUsage =
+  "qualitylayer quality check [paths... | --since <rev>] [--all] [--duplication] [--fail-on-new] [--json]"
 
 export const qualityScanUsage =
   "qualitylayer quality scan [paths... | --since <rev>] [--secrets] [--dependencies] [--workflows] [--code] [--local]"
 
-const USAGE = `usage: qualitylayer quality setup | status | on | off
-qualitylayer quality check [paths...] [--all] [--duplication] [--fail-on-new]
-${qualityScanUsage}
-qualitylayer quality metrics | lint [paths...] [--all]
-qualitylayer quality acknowledge <finding-id> --reason "<specific review reason>"
-qualitylayer quality prune [--keep <n>]
-Checks use the working files. Existing project lint/test commands remain required.`
+const USAGE = `usage: qualitylayer quality setup | status | on | off [--json]
+${qualityCheckUsage}
+${qualityScanUsage} [--json]
+qualitylayer quality metrics | lint [paths... | --since <rev>] [--all] [--json]
+qualitylayer quality acknowledge <finding-id> --reason "<specific review reason>" [--json]
+qualitylayer quality prune [--keep <n>] [--json]
+Checks use the working files unless paths, --since <rev>, or --all are given. Existing project lint/test commands remain required.`
 
 export type QualityCommandDependencies = {
   scanChanges?: typeof scanChanges
@@ -117,6 +121,7 @@ function findingCounts(findings: Awaited<ReturnType<typeof checkProjectQuality>>
 function formatQualityReport(
   report: Awaited<ReturnType<typeof checkProjectQuality>>,
   failOnNew: boolean,
+  noFilesReason?: string,
 ): Result<unknown> {
   if (failOnNew && report.status === "disabled")
     return err({
@@ -143,7 +148,63 @@ function formatQualityReport(
         severity: "error" as const,
       })),
     })
-  return ok({ ...report, needsReview: unreviewed.length, counts: findingCounts(report.findings) })
+  const enriched =
+    report.status === "no_files" && report.reason === undefined && noFilesReason !== undefined
+      ? { ...report, reason: noFilesReason }
+      : report
+  return ok({ ...enriched, needsReview: unreviewed.length, counts: findingCounts(report.findings) })
+}
+
+type ParsedCheckArgs = {
+  all: boolean
+  duplication: boolean
+  failOnNew: boolean
+  since?: string
+  paths: string[]
+}
+
+function parseCheckArgs(verb: string, rest: string[]): ParsedCheckArgs | null {
+  let all = false
+  let duplication = false
+  let failOnNew = false
+  let since: string | undefined
+  const paths: string[] = []
+  for (let i = 0; i < rest.length; i++) {
+    const arg = rest[i] as string
+    if (arg === "--all") all = true
+    else if (arg === "--duplication") duplication = true
+    else if (arg === "--fail-on-new") failOnNew = true
+    else if (arg === "--since") {
+      const value = rest[++i]
+      if (value === undefined) return null
+      since = value
+    } else if (arg.startsWith("-")) return null
+    else paths.push(arg)
+  }
+  if (verb !== "check" && (duplication || failOnNew)) return null
+  if (all && (paths.length > 0 || since !== undefined)) return null
+  if (since !== undefined && paths.length > 0) return null
+  return { all, duplication, failOnNew, since, paths }
+}
+
+async function findMissingPaths(ctx: Ctx, paths: string[]): Promise<string[]> {
+  const cwd = ctx.env.cwd()
+  const missing: string[] = []
+  for (const path of paths) {
+    const full = resolve(cwd, path)
+    const exists = ctx.fs.lstat ? (await ctx.fs.lstat(full)) !== null : await ctx.fs.exists(full)
+    if (!exists) missing.push(path)
+  }
+  return missing
+}
+
+function noFilesHint(parsed: ParsedCheckArgs): string {
+  if (parsed.all) return "No supported source files found in this repository."
+  if (parsed.since !== undefined)
+    return `No supported source files changed since ${parsed.since}; pass explicit paths or --all.`
+  if (parsed.paths.length > 0)
+    return "No supported source files found in the given paths; pass source files, --since <rev>, or --all."
+  return "No uncommitted changes found; pass paths, --since <rev>, or --all."
 }
 
 async function checkModeCommand(
@@ -152,22 +213,29 @@ async function checkModeCommand(
   rest: string[],
   dependencies: QualityCommandDependencies,
 ): Promise<Result<unknown>> {
-  const all = rest.includes("--all")
-  const duplication = rest.includes("--duplication")
-  const failOnNew = rest.includes("--fail-on-new")
-  if (verb !== "check" && (duplication || failOnNew))
-    return err({ code: "bad_args", message: USAGE })
-  const paths = rest.filter((arg) => !["--all", "--duplication", "--fail-on-new"].includes(arg))
-  if (paths.some((path) => path.startsWith("-")) || (all && paths.length > 0))
-    return err({ code: "bad_args", message: USAGE })
-  const scope = all
+  const parsed = parseCheckArgs(verb, rest)
+  if (parsed === null) return err({ code: "bad_args", message: USAGE })
+  if (parsed.paths.length > 0) {
+    const missing = await findMissingPaths(ctx, parsed.paths)
+    if (missing.length > 0)
+      return err({
+        code: "bad_args",
+        message:
+          missing.length === 1
+            ? `Path does not exist: ${missing[0]}`
+            : `Paths do not exist: ${missing.join(", ")}`,
+      })
+  }
+  const scope = parsed.all
     ? { all: true, paths: ["."], timeoutMs: 120_000 }
-    : { paths: paths.length ? paths : await changedFiles(ctx), timeoutMs: 15_000 }
+    : parsed.since !== undefined
+      ? { paths: await changedSince(ctx, parsed.since), timeoutMs: 15_000 }
+      : { paths: parsed.paths.length ? parsed.paths : await changedFiles(ctx), timeoutMs: 15_000 }
   const report = await (dependencies.scan ?? checkProjectQuality)(ctx, {
     ...scope,
-    mode: qualityModeOf(verb, duplication),
+    mode: qualityModeOf(verb, parsed.duplication),
   })
-  return formatQualityReport(report, failOnNew)
+  return formatQualityReport(report, parsed.failOnNew, noFilesHint(parsed))
 }
 
 async function dispatchSimpleVerb(

@@ -32,7 +32,7 @@ export const FAQS: Faq[] = [
   faq("How is this different from plan mode?", "QualityLayer adds visual planning, implementation checks and optional independent review. You approve the Plan before building and the finished change after checking."),
   LOCAL_WORK,
   faq("What about small changes and bugs?", "Use Chat for free-form work, and turn it into a task when it needs a plan. Feature and Bugfix tasks follow Plan, Implement and Verify, with your two approvals."),
-  faq("Can I work in the App or my own agent?", "Both. Run your agent beside your task in the App or browser, or use QualityLayer from your own terminal, IDE or agent app."),
+  faq("Can I work in the App or my own agent?", "Both. Run your agent beside your task in the App or browser, or work from your own terminal, IDE or agent workspace. Herdr Desktop is our recommended companion: its mod system runs QualityLayer's side panel beside your agent with tasks, per-project artifacts, board views and project memory. You can also use Orca, T3 Code or any other terminal or IDE."),
   faq("Can I use my own remote computer?", "Yes. Connect a computer you control through Settings › Machines, SSH or a paired browser. Your work stays on that machine."),
   SOURCE,
 ];

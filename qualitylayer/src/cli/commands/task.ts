@@ -17,11 +17,12 @@ import { extractTaskFlag, parseArgs, requireTask, withTask } from "./shared.ts"
 import { commentsCmd } from "./task-comments.ts"
 import { frictionCmd, lifecycleCmd } from "./task-lifecycle.ts"
 import { startTaskCmd } from "./task-start.ts"
+import { takeoverCmd } from "./task-takeover.ts"
 
 export { commentsCmd }
 
 const TASK_USAGE =
-  'usage: qualitylayer task start "<request>" [--type feature|bug|chat|review] [--title <words>] [--from <ticket link> | --from-plan <file|->] [--plan [--agent <id>]] · task handback "<reason>" --prompt "<prompt>" · task abandon · task set answers=app|terminal approvals=app|terminal type=feature|bugfix ui=true|false profile=small|full title=<short name> [--task <slug>] · task override <+name|-name>… · task archive <task> [--asked "<their words>"] · task restore <task> · task friction "<what happened>" [--kind environment|harness]'
+  'usage: qualitylayer task start "<request>" [--type feature|bug|chat|review] [--title <words>] [--from <ticket link> | --from-plan <file|->] [--plan [--agent <id>]] · task handback "<reason>" --prompt "<prompt>" · task abandon · task set answers=app|terminal approvals=app|terminal type=feature|bug|bugfix ui=true|false profile=small|full title=<short name> [--task <slug>] · task override <+name|-name>… · task archive <task> [--asked "<their words>"] · task restore <task> · task takeover [<task>] [--force] · task friction "<what happened>" [--kind environment|harness]'
 
 /** `task handback "<reason>" --prompt "<prompt>"`: close the Plan task and keep the plain prompt. */
 async function handbackCmd(ctx: Ctx, words: string[]): Promise<Result<unknown>> {
@@ -51,8 +52,13 @@ async function overrideCmd(ctx: Ctx, words: string[]): Promise<Result<unknown>> 
   return ok({ task: task.data.slug, overrides: applied.data })
 }
 
+const TYPE_ALIASES: Record<string, "feature" | "bugfix"> = {
+  feature: "feature",
+  bug: "bugfix",
+  bugfix: "bugfix",
+}
+
 const ENUM_SETTERS: Record<string, readonly string[]> = {
-  type: ["feature", "bugfix"],
   profile: ["small", "full"],
   answers: ["app", "terminal"],
   approvals: ["app", "terminal"],
@@ -64,13 +70,15 @@ function parseSetPairs(pairs: string[]): Result<Record<string, string | boolean>
     const split = pair.indexOf("=")
     const key = split === -1 ? pair : pair.slice(0, split)
     const value = split === -1 ? "" : pair.slice(split + 1)
-    if (ENUM_SETTERS[key]?.includes(value)) patch[key] = value
+    const normalizedType = key === "type" ? TYPE_ALIASES[value] : undefined
+    if (normalizedType !== undefined) patch.type = normalizedType
+    else if (ENUM_SETTERS[key]?.includes(value)) patch[key] = value
     else if (key === "ui" && (value === "true" || value === "false")) patch.ui = value === "true"
     else if (key === "title" && value.trim() !== "") patch.title = taskTitle("", value)
     else
       return err({
         code: "bad_args",
-        message: `cannot set "${pair}"; use answers=app|terminal, approvals=app|terminal, type=feature|bugfix, ui=true|false, profile=small|full or title=<short name>`,
+        message: `cannot set "${pair}"; use answers=app|terminal, approvals=app|terminal, type=feature|bug|bugfix, ui=true|false, profile=small|full or title=<short name>`,
       })
   }
   return ok(patch)
@@ -138,6 +146,7 @@ const TASK_SUBS: Record<string, (ctx: Ctx, pairs: string[]) => Promise<Result<un
       : taskAbandon(ctx),
   archive: (ctx, pairs) => lifecycleCmd(ctx, "archive", pairs),
   restore: (ctx, pairs) => lifecycleCmd(ctx, "restore", pairs),
+  takeover: takeoverCmd,
   friction: frictionCmd,
   override: overrideCmd,
 }

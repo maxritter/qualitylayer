@@ -312,11 +312,8 @@ export async function researchHelpers(ctx: Ctx, task: Task): Promise<Helper[]> {
           "with their numbers. "
         : ""
     const numbers = group.map((item) => /^\d+/.exec(item)?.[0]).filter((n) => n !== undefined)
-    const progress = progressSection(
-      id,
-      "each question, and every few minutes on a long one",
-      task.slug,
-    )
+    // Blind research helpers must never see the task slug (which carries the goal).
+    const progress = progressSection(id, "each question, and every few minutes on a long one")
     return {
       role: "research" as const,
       id,
@@ -333,9 +330,9 @@ export async function researchHelpers(ctx: Ctx, task: Task): Promise<Helper[]> {
         `## Output\n\nThe repository is \`${task.repoRoot}\`. ` +
           `Your report is this template with every \`<!-- fill: ... -->\` comment replaced:\n\n\`\`\`\`markdown\n${template}\`\`\`\`\n\n` +
           "Save the finished document from the repository:\n\n" +
-          `1. Run \`qualitylayer helper result ${id} --file <report> --task ${task.slug}\` ` +
+          `1. Run \`qualitylayer helper result ${id} --file <report>\` ` +
           "with the report in a file in your scratch folder, or " +
-          `\`qualitylayer helper result ${id} --task ${task.slug} <<'QL_REPORT'\` with the whole document on the lines after it and ` +
+          `\`qualitylayer helper result ${id} <<'QL_REPORT'\` with the whole document on the lines after it and ` +
           "`QL_REPORT` alone on the last line. Your final message is then the single line " +
           `\`Saved ${RESEARCH_DIR}/${id}.md\`.`,
       ].join("\n\n"),

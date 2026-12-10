@@ -218,7 +218,9 @@ export const TEMP_FILES = [
     'variable: `rm -rf "${dir:?}"`, never `rm -rf $DIR/x`.',
   "- Processes: note the id of every process you start and stop only those, by their literal ids; " +
     "other sessions run here, so never by name or pattern (`pkill`, `killall`, `pgrep`). " +
-    "No command may wait for input (`< /dev/null` or a non-interactive flag); give a long one a time limit.",
+    "No command may wait for input (`< /dev/null` or a non-interactive flag); bound every test or server command " +
+    "with a hard timeout, start a server with its stdio redirected (`< /dev/null >/tmp/<name>.log 2>&1`), and stop " +
+    "every server you started on exit or failure, so a leaked handle never hangs your turn.",
   MESSAGES,
 ].join("\n")
 

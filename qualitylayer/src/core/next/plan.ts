@@ -9,6 +9,7 @@ import { type FiledHelper, type Helper, researchHelpers, withBriefFiles } from "
 import { contextOf } from "../build-package.ts"
 import { ciWorkflows } from "../ci-parity.ts"
 import { sectionText } from "../docs/build-log.ts"
+import { parseDoc, withFrontmatter } from "../docs/frontmatter.ts"
 import { agentFileOf, folderDoc, RESEARCH_QUESTIONS } from "../docs/names.ts"
 import { GUIDANCE_PREFIX, schemaForDoc, templateFrom } from "../docs/schema.ts"
 import { wasDrafted } from "../gate/draft.ts"
@@ -90,6 +91,17 @@ export const planText = (task: Task): string =>
 const writtenPlan = (text: string): boolean =>
   !text.includes(GUIDANCE_PREFIX) && /^## Done means\s*$/m.test(text)
 
+/** Plan template preserving the existing YAML front matter from `01-plan.md` so writing it never drops task identity. */
+function planTemplate(
+  schema: ReturnType<typeof schemaForDoc>,
+  planContent: string,
+): string | undefined {
+  if (schema === undefined) return undefined
+  const body = withoutBareSlots(templateFrom(schema))
+  const { frontmatter } = parseDoc(planContent)
+  return frontmatter !== null ? withFrontmatter(frontmatter, body) : body
+}
+
 /**
  * `brief plan`: the Plan's text, its two files' templates while they are unwritten, the research
  * helpers once their questions are written, and the artifact checks that are due. Its move is
@@ -102,6 +114,7 @@ export async function planPayload(
 ): Promise<NextPayload> {
   const plan = at(task, "plan")
   const exists = await ctx.fs.exists(plan)
+  const planContent = exists ? await ctx.fs.readFile(plan) : ""
   const flow = await taskFlow(ctx, task)
   const adopted = isAdopted(task)
   const schema = schemaForDoc(folderDoc("plan"), task)
@@ -123,11 +136,11 @@ export async function planPayload(
     ...(reports.length > 0 ? { research_reports: reports } : {}),
     ...(staffed.handles.length > 0 ? { artifact_checks: staffed.handles } : {}),
     // The Plan file holds the task's identity from its start: until its guidance is written over,
-    // the template naming every section comes with the brief.
+    // the template naming every section comes with the brief, carrying its front matter intact.
     // (an adopted plan's file starts with the request alone, no section yet).
-    ...(exists && writtenPlan(await ctx.fs.readFile(plan))
+    ...(exists && writtenPlan(planContent)
       ? { existing: true }
-      : { template: schema !== undefined ? withoutBareSlots(templateFrom(schema)) : undefined }),
+      : { template: planTemplate(schema, planContent) }),
     ...(await agentsFields(ctx, task, "plan", `Plan: ${task.title}`)),
     ci_workflows: await ciWorkflows(ctx, task.repoRoot),
     context: await contextOf(ctx, "plan", task, adopted ? [originalPath(task)] : []),

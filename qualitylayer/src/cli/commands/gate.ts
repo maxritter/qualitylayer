@@ -9,6 +9,7 @@ import { isOneStepType } from "../../core/task/kinds.ts"
 import { type Ctx, err, type Result } from "../../ctx.ts"
 import { decideGateCmd } from "./gate-decide.ts"
 import { openGateCmd } from "./gate-open.ts"
+import { waitGateCmd } from "./gate-wait.ts"
 import { requireTask } from "./shared.ts"
 
 export async function gateCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
@@ -17,9 +18,10 @@ export async function gateCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>
   if (task.ok && isOneStepType(task.data.type)) return chatWorkflowRefusal(task.data.type)
   if (sub === "open") return openGateCmd(ctx, task, rest)
   if (sub === "decide") return task.ok ? decideGateCmd(ctx, task.data, rest) : task
+  if (sub === "wait") return task.ok ? waitGateCmd(ctx, task.data, rest) : task
   return err({
     code: "bad_args",
     message:
-      'usage: qualitylayer gate open plan | final · gate decide changes "<remark>" (check status with qualitylayer next)',
+      'usage: qualitylayer gate open plan | final · gate wait [--wait-seconds <n>] · gate decide changes "<remark>" (check status with qualitylayer next)',
   })
 }

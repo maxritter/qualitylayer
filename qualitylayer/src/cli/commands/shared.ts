@@ -70,7 +70,7 @@ export function parseArgs(
     const arg = args[i] ?? ""
     if (arg.startsWith("--") && arg.length > 2) {
       const eq = arg.indexOf("=")
-      if (eq > 2) {
+      if (eq > 2 && valued.includes(arg.slice(2, eq))) {
         flags[arg.slice(2, eq)] = arg.slice(eq + 1)
         continue
       }

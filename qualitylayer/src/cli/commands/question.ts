@@ -78,7 +78,11 @@ function dispatchQuestionSub(
 export async function questionCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const [sub, ...rest] = args
   if (!sub || !QUESTION_SUBS.has(sub)) return err({ code: "bad_args", message: questionUsage() })
-  const { positional, flags } = parseArgs(rest, [
+  const normalized =
+    sub === "ask"
+      ? rest.flatMap((arg) => (arg.startsWith("--batch=") ? ["--batch", arg.slice(8)] : [arg]))
+      : rest
+  const { positional, flags } = parseArgs(normalized, [
     "wait-seconds",
     "batch-file",
     "text",

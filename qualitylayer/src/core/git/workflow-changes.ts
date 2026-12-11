@@ -3,7 +3,7 @@ import type { ChangeHistory, WalkFile } from "../review/walkthrough.ts"
 import type { Task } from "../task/store.ts"
 import type { VerifyRange } from "./verify-range.ts"
 import { nativeCoverage, type SourceReads } from "./workflow-coverage.ts"
-import { liveParts, readLivePart } from "./workflow-live.ts"
+import { liveBeside, readLivePart } from "./workflow-live.ts"
 import { type PageRequest, type WorkflowPage, workflowPage } from "./workflow-pages.ts"
 import {
   candidateParts,
@@ -94,15 +94,9 @@ async function collectWorkingParts(
     task,
     new Set(working.filter((part) => !part.unavailable).map((part) => part.view.stamp)),
   )
-  const exact = new Set(
-    working
-      .filter((part) => !part.unavailable)
-      .flatMap((part) => (part.view.from ? [part.view.path, part.view.from] : [part.view.path])),
-  )
-  const live = await liveParts(ctx, task, exact, state.pending, {
+  const live = await liveBeside(ctx, task, working, state, {
     patches: !options.metadata && !options.page,
   })
-  for (const part of live) state.parts.set(part.view.stamp, part)
   await addUnattributed(ctx, task, state.parts, state.pending)
   return { working, live, recordCount: records.length }
 }

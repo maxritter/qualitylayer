@@ -578,7 +578,7 @@
     "qualitylayer/src/core/git/source-witness.ts": "a63575cfba3354168ecfa386cc1dad765d85564e7dc9ae02c3417038749d3b6c",
     "qualitylayer/src/core/git/task-diff.ts": "6b11ae553c82c848f68671b5db21181aecabc6a117650d65feac1aeff56b4100",
     "qualitylayer/src/core/git/verify-range.ts": "556f228915bb9429f410cfdf7607c09d3e14a507523f108fb7577a62d2487048",
-    "qualitylayer/src/core/git/workflow-changes.ts": "f220fa46e1ae15d12500304e70154902a6b63066a723b6b48f8cb6832b5bcd6c",
+    "qualitylayer/src/core/git/workflow-changes.ts": "89617eef51214405d5b05e05b17f610b333bf4fbe3c8db8782d85154a7b12584",
     "qualitylayer/src/core/git/workflow-coverage.ts": "c67a37234c421aa2e47784ad3ee1a4c93cc9b05046aa8a50e11a75a067d47d97",
     "qualitylayer/src/core/git/workflow-pages.ts": "77e3086380fcc828a9d688b72784fd4cdce6c37bc82e2994422481f0fc362ea4",
     "qualitylayer/src/core/git/workflow-parts.ts": "66d3987ee869bef654617bd4b3800d16ab11a0be3a7047e80f56c8ffc808935a",

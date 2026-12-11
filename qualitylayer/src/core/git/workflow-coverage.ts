@@ -20,7 +20,7 @@ const ancestries = new Map<string, boolean>()
 
 async function sourceHash(ctx: Ctx, task: Task, source: PartSource | null, budget: Budget) {
   if (source === null) return null
-  if (source.kind === "working") return source.hash
+  if (source.kind !== "git") return source.hash
   if (budget.left <= 0) return undefined
   const key = `${source.mode}\0${source.hash}\0${source.path}\0${budget.left}`
   // A committed blob never changes: what it reads as is kept for the process, so a page that is
@@ -28,7 +28,7 @@ async function sourceHash(ctx: Ctx, task: Task, source: PartSource | null, budge
   // budget left; `fits` is the smallest budget it was read under, so a kept read is used only
   // where git is known to have let it through, and a smaller budget asks git again as before.
   // (Kept for the process: a filter taken away meanwhile, as `git-crypt lock` does, is not seen.)
-  const blob = `${task.repoRoot}\0${source.mode}\0${source.hash}\0${source.path}`
+  const blob = `${source.root ?? task.repoRoot}\0${source.mode}\0${source.hash}\0${source.path}`
   const known = committedReads.get(blob)
   let read: { bytes: number; hash: string } | undefined =
     budget.reads?.get(key) ?? (known && known.fits <= budget.left ? known : undefined)

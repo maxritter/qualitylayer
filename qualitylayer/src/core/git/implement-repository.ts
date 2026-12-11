@@ -64,6 +64,31 @@ async function resolveExtraCheckout(ctx: Ctx, task: Task, root: string): Promise
   return ok({ root, commonDir, id })
 }
 
+const APPROVED_KEEP_MS = 30_000
+const approvedKnown = new Map<string, { at: number; checkouts: RepoRef[] }>()
+
+/**
+ * Every additional checkout the Plan's Scope names that resolves to an exact Git working tree root,
+ * in any stage: what the hooks record edits in and what Files and Review read. Resolution is kept
+ * briefly so a polling page starts no Git process for it on every read.
+ */
+export async function approvedCheckouts(ctx: Ctx, task: Task): Promise<RepoRef[]> {
+  const plan = await ctx.fs.readFile(join(task.dir, folderDoc("plan"))).catch(() => "")
+  const roots = [...new Set(approvedRepositoriesFromPlan(plan))].slice(0, 8)
+  if (roots.length === 0) return []
+  const key = JSON.stringify([task.repoRoot, roots])
+  const known = approvedKnown.get(key)
+  if (known && ctx.clock.now() - known.at < APPROVED_KEEP_MS) return known.checkouts
+  const checkouts: RepoRef[] = []
+  for (const root of roots) {
+    const resolved = await resolveExtraCheckout(ctx, task, root)
+    if (resolved.ok) checkouts.push(resolved.data)
+  }
+  if (approvedKnown.size >= 64) approvedKnown.clear()
+  approvedKnown.set(key, { at: ctx.clock.now(), checkouts })
+  return checkouts
+}
+
 /** The exact additional local checkout the person's approved Scope authorizes. */
 export async function implementRepository(
   ctx: Ctx,

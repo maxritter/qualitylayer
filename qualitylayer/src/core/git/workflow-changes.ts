@@ -3,6 +3,7 @@ import type { ChangeHistory, WalkFile } from "../review/walkthrough.ts"
 import type { Task } from "../task/store.ts"
 import type { VerifyRange } from "./verify-range.ts"
 import { nativeCoverage, type SourceReads } from "./workflow-coverage.ts"
+import { liveParts, readLivePart } from "./workflow-live.ts"
 import { type PageRequest, type WorkflowPage, workflowPage } from "./workflow-pages.ts"
 import {
   candidateParts,
@@ -25,6 +26,7 @@ import { expireWorkingRecords, readWorkingLedger, workingTaskKey } from "./worki
 export {
   ownedPartOf,
   scopeWalkthrough,
+  sliceFilesOf,
   workflowChangesView,
   workflowPatch,
 } from "./workflow-view.ts"
@@ -71,7 +73,7 @@ async function collectWorkingParts(
   options: WorkflowOptions,
   state: { history?: ChangeHistory; parts: Map<string, OwnedPart>; pending: Map<string, string> },
 ) {
-  if (state.history) return { working: [] as OwnedPart[], recordCount: 0 }
+  if (state.history) return { working: [] as OwnedPart[], live: [] as OwnedPart[], recordCount: 0 }
   if (!options.metadata && !options.page) await expireWorkingRecords(ctx)
   const records = (await readWorkingLedger(ctx)).records
     .filter((row) => row.task === workingTaskKey(task))
@@ -92,8 +94,17 @@ async function collectWorkingParts(
     task,
     new Set(working.filter((part) => !part.unavailable).map((part) => part.view.stamp)),
   )
-  await addUnattributed(ctx, task, working, state.parts, state.pending)
-  return { working, recordCount: records.length }
+  const exact = new Set(
+    working
+      .filter((part) => !part.unavailable)
+      .flatMap((part) => (part.view.from ? [part.view.path, part.view.from] : [part.view.path])),
+  )
+  const live = await liveParts(ctx, task, exact, state.pending, {
+    patches: !options.metadata && !options.page,
+  })
+  for (const part of live) state.parts.set(part.view.stamp, part)
+  await addUnattributed(ctx, task, state.parts, state.pending)
+  return { working, live, recordCount: records.length }
 }
 
 function applyCoverageRelation(
@@ -135,6 +146,7 @@ async function readRequestedPage(
   const requested = files.find((file) => file.path === options.page?.path)
   if (!requested) throw new Error("This path is not part of this workflow’s change.")
   const page = await workflowPage(ctx, requested, parts, options.page, async (part, budget) => {
+    if (part.live) return readLivePart(ctx, task, part, budget)
     if (!part.native) return readCommittedPart(ctx, task, part)
     const read = await savedPart(ctx, task, part.native.id, part.native.operation, budget)
     read.view.kind = part.view.kind
@@ -172,7 +184,7 @@ export async function workflowChanges(
   const parts = new Map(committed.parts.map((part) => [part.view.stamp, part]))
   const pending = new Map<string, string>()
   recordCommitWarnings(committed, pending)
-  const { working, recordCount } = await collectWorkingParts(ctx, task, options, {
+  const { working, live, recordCount } = await collectWorkingParts(ctx, task, options, {
     history,
     parts,
     pending,
@@ -190,7 +202,11 @@ export async function workflowChanges(
       ? remaining
       : await materializeWorkingParts(ctx, task, remaining, parts, pending)
   const files = groupFiles(
-    [...committed.parts.filter((part) => !relation.withheld.has(part.view.stamp)), ...native],
+    [
+      ...committed.parts.filter((part) => !relation.withheld.has(part.view.stamp)),
+      ...native,
+      ...live,
+    ],
     history,
   )
   if (options.current !== false) await markCurrent(ctx, task, files, parts)
@@ -198,7 +214,7 @@ export async function workflowChanges(
   return {
     ...(history ? { history } : {}),
     files,
-    tracked: committed.recorded || recordCount > 0,
+    tracked: committed.recorded || recordCount > 0 || live.length > 0,
     parts,
     commits: committed.commits,
     ...(page ? { page } : {}),

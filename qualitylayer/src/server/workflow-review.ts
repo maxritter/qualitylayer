@@ -6,8 +6,7 @@ import {
   type WorkflowProjection,
   workflowChanges,
 } from "../core/git/workflow-changes.ts"
-import { committedSource } from "../core/git/workflow-parts.ts"
-import { workingSource } from "../core/git/working-records.ts"
+import { partSourceText } from "../core/git/workflow-live.ts"
 import type { ReviewFileSource, SourceRequest } from "../core/review/file-source.ts"
 import { selectedReviewCandidate } from "../core/review-candidate.ts"
 import type { Task } from "../core/task/store.ts"
@@ -66,10 +65,7 @@ async function readVerifiedSource(
     })
   }
   try {
-    const content =
-      source.kind === "git"
-        ? await committedSource(ctx, task, source)
-        : await workingSource(ctx, source.hash)
+    const content = await partSourceText(ctx, task, source)
     const current = await workflowProjection(ctx, task, options)
     if (!current.ok) return current
     if (!ownedPartOf(current.data, request.path, request.stamp)) {

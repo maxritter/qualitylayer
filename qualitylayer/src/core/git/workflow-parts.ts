@@ -7,9 +7,14 @@ import { commitParts, type RawFile, resolveBranchRange } from "./workflow-parts-
 import type { WorkingOperation } from "./working-records.ts"
 import { digest, workingTaskKey } from "./working-records.ts"
 
+/**
+ * `root` names the checkout a Git blob is read from when it is not the task's own (an approved
+ * second checkout). `checkout` is a file as the working tree held it, re-read and re-hashed on use.
+ */
 export type PartSource =
-  | { kind: "git"; hash: string; path: string; mode: string }
+  | { kind: "git"; hash: string; path: string; mode: string; root?: string }
   | { kind: "working"; hash: string }
+  | { kind: "checkout"; hash: string; root: string; path: string }
 
 export type OwnedPart = {
   commit?: string
@@ -17,6 +22,8 @@ export type OwnedPart = {
   head?: string
   unavailable?: true
   native?: { id: string; operation: WorkingOperation }
+  /** A file this task's sessions edited, read from its checkout because no exact edit was saved. */
+  live?: { root: string; path: string }
   view: ChangePart
   patch: string
   before: PartSource | null
@@ -216,13 +223,14 @@ export async function committedSource(
 ): Promise<string> {
   if (!/^100[0-7]{3}$/.test(source.mode) || !/^[a-f0-9]{40,64}$/.test(source.hash))
     throw new Error("This source is not a regular file")
-  const size = await ctx.git.run(task.repoRoot, ["cat-file", "-s", source.hash], {
+  const root = source.root ?? task.repoRoot
+  const size = await ctx.git.run(root, ["cat-file", "-s", source.hash], {
     maxOutputBytes: 128,
   })
   if (size.code !== 0 || !/^\d+\s*$/.test(size.stdout) || Number(size.stdout) > maxBytes)
     throw new Error("This source exceeds the reading limit")
   const result = await ctx.git.run(
-    task.repoRoot,
+    root,
     ["cat-file", "--filters", `--path=${source.path}`, source.hash],
     { maxOutputBytes: maxBytes },
   )

@@ -23,6 +23,7 @@ Write plain, scannable Markdown in `{plan_doc}` (and keep any raw `.html` mockup
 - **Summary:** one or two plain lines on what the user gets, plus `**Size:**` and `**Trust boundary:**`.
 - **Done means:** 3–6 concrete, observable verification steps (`A1`, `A2`, …) with explicit pass criteria. Mark person-only steps clearly.
 - **Approach & checks:** chosen design, key trade-offs, and affected areas under `## Approach`. Name the repo's runnable test/lint/type/build commands on a `**Project checks:** \`<cmd>\`` line under `## Checks` in `agents/01-plan.md` (or under `## Approach`, never inside `## Done means`) so `check all` and `verify` can run them.
+- **Another checkout:** when the change edits a second repository, add `` - **Repository:** `/absolute/path` `` under `### In scope`; only a named checkout's checks and changes count for the task.
 
 ## 4. Draft, gate, and hand off (no polling)
 

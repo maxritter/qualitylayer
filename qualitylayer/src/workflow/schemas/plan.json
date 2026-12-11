@@ -46,7 +46,7 @@
       "required": false,
       "show": "lead",
       "writer": "agent",
-      "hint": "two bullet lists under `### In scope` and `### Out of scope`, at most 6 words an item; Out of scope holds only real boundaries a builder would plausibly cross"
+      "hint": "two bullet lists under `### In scope` and `### Out of scope`, at most 6 words an item; Out of scope holds only real boundaries a builder would plausibly cross; a second repository the change edits is named under In scope as `` - **Repository:** `/absolute/path` ``"
     },
     {
       "heading": "First release",

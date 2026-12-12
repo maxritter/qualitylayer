@@ -1,6 +1,6 @@
 {
-  "sourceCommit": "6500297e7a41a2fff231044f84d15f4570d6e758",
-  "sourceTree": "c46c0a7e9bd34f28a2573118f79cbc06a94bc10f",
+  "sourceCommit": "f749133a7a56a1761a1be0ffca36ff6a809b95b3",
+  "sourceTree": "2d6838d2eb64187a11990e1968f900d114a93cad",
   "sourceInputs": {
     "docs/site/app-demo/index.html": "2ba81256d7cdf9b9e8aa7320433bd17ecaa007b78ca6706d9f8846b7f8967ead",
     "docs/site/package-lock.json": "9b53243f526ab182a32f3ad07dcb500816374153ad3869f78a3fc1388170d66a",
@@ -1438,7 +1438,7 @@
     "qualitylayer/src/workflow/phases/show-me.md": "96e9dbfbe55a2fa42276c546809e0e057c8edc40f08b216dd28e464df423a372",
     "qualitylayer/src/workflow/phases/verify-bugfix.md": "75d97da1538cf60c6a58ac7ede43e6c5f7b7f4f5b30ce1fea7407ff180a4a052",
     "qualitylayer/src/workflow/phases/verify-judge.md": "7497eedfcf8fd9e6063cacc8a9ba5313fbabe5bdb2228564649554f4fff86153",
-    "qualitylayer/src/workflow/phases/verify.md": "61e2d54351556f6b18855842922166a0f314ad726dfd92892029de7708533071",
+    "qualitylayer/src/workflow/phases/verify.md": "282c1ec79c21b1ffc8f6b2f4b1f51762eb0427a743ec9201ef5d412f8a14aeef",
     "qualitylayer/src/workflow/schemas/implement.json": "1064f170fc1af9820f1b611f881edf2844dce6078777c7f81223bf0f0e4ecfd5",
     "qualitylayer/src/workflow/schemas/plan-adopted.json": "84971f6cc64e8ef82b7e9fafaf1ebb8b9f57498e8c28bc2efc3631d7898a4566",
     "qualitylayer/src/workflow/schemas/plan-bugfix.json": "39918b2791ddd6248958175a32b7ef9ae7703dde42c4af8bfd9276a67ab670c5",
@@ -2883,7 +2883,7 @@
     "qualitylayer/src/workflow/phases/show-me.md": "96e9dbfbe55a2fa42276c546809e0e057c8edc40f08b216dd28e464df423a372",
     "qualitylayer/src/workflow/phases/verify-bugfix.md": "75d97da1538cf60c6a58ac7ede43e6c5f7b7f4f5b30ce1fea7407ff180a4a052",
     "qualitylayer/src/workflow/phases/verify-judge.md": "7497eedfcf8fd9e6063cacc8a9ba5313fbabe5bdb2228564649554f4fff86153",
-    "qualitylayer/src/workflow/phases/verify.md": "61e2d54351556f6b18855842922166a0f314ad726dfd92892029de7708533071",
+    "qualitylayer/src/workflow/phases/verify.md": "282c1ec79c21b1ffc8f6b2f4b1f51762eb0427a743ec9201ef5d412f8a14aeef",
     "qualitylayer/src/workflow/schemas/implement.json": "1064f170fc1af9820f1b611f881edf2844dce6078777c7f81223bf0f0e4ecfd5",
     "qualitylayer/src/workflow/schemas/plan-adopted.json": "84971f6cc64e8ef82b7e9fafaf1ebb8b9f57498e8c28bc2efc3631d7898a4566",
     "qualitylayer/src/workflow/schemas/plan-bugfix.json": "39918b2791ddd6248958175a32b7ef9ae7703dde42c4af8bfd9276a67ab670c5",
@@ -2894,7 +2894,7 @@
   "sourceDirtyFiles": [],
   "status": "passed",
   "mode": "private-source-build",
-  "checkedAt": "2026-12-12T10:59:37.666Z",
+  "checkedAt": "2026-12-12T13:33:29.075Z",
   "chapters": [
     "setup",
     "welcome",

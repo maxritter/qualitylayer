@@ -1,10 +1,10 @@
 {
-  "public/product/plan-light.webp": "9b03776be2443046d2685d724c3a54d2293260a44844c5d17a67167f63e17b11",
-  "public/product/plan-dark.webp": "567ac158e34ba340a964186a1819980b59f2a68ba09e181cfb87ee7c60b015c0",
+  "public/product/plan-light.webp": "5333c36bc7131ca31dad2ddba7fe2c4f784a330b8c884562475c4ebc8c774055",
+  "public/product/plan-dark.webp": "923dac979423119a6fb819507b5ff42a3b15ef178fdbf88c6bb0de17b5fa5f2b",
   "public/product/implement-light.webp": "5693bb60dbb33260566e8742e5231801a362ff8bc2707731bf2ea8f159e76fb3",
   "public/product/implement-dark.webp": "606264fef28df83133f3f772661ca247f9f721c50c5e751b1703b8cf8637a44a",
-  "public/product/verify-light.webp": "018fdd7cd3acb72e1369d5b1e61f26fb808f65f8dc098d74e6152d57c943f068",
-  "public/product/verify-dark.webp": "d859f7f77789db4d0e56629a262ee2d6b860d26bf9d50e0bc126fc46643f4d75",
-  "public/product/pull-request-light.webp": "4cf38c24b857d9e7d8235d7fa440e10c6c570b238655902f164dc7cb1add871a",
-  "public/product/pull-request-dark.webp": "0f206fd4f0374292577e49b75c311ebb18b8ced541104c197402e17c804bc306"
+  "public/product/verify-light.webp": "8bacb7e1411d23f168983492071020264af9ac70f94d7e25a26b893ef61d8f2e",
+  "public/product/verify-dark.webp": "bfe9177c06c93fdb426a3aab73da63208c94c2988ca4c415ac59cdc29877a49e",
+  "public/product/pull-request-light.webp": "ed1ceb6822512cb4e86a66c51a38c51a4c93ad70509993baf3001bc43d9e7a3d",
+  "public/product/pull-request-dark.webp": "42e57c70f568d904c6944662f21ab729d1ef5163cbda3e5d196e097339b5490d"
 }

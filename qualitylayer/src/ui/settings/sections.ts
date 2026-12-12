@@ -148,7 +148,7 @@ const ENTRIES: readonly SettingsSection[] = [
     icon: PaletteIcon,
     lead: "How the App and the agent terminal look.",
     words:
-      "default view conversation terminal agent sessions theme mode dark mode light mode appearance system text size zoom bigger larger smaller readable scale font typeface geist atkinson hyperlegible animations motion reduce motion full reduced sidebar task rows detailed two lines one line font size weight spacing terminal colours cursor webgl scrollback",
+      "default view conversation terminal agent sessions theme themes palette gallery import export contrast colours colors mode dark mode light mode appearance system text size zoom bigger larger smaller readable scale font typeface geist atkinson hyperlegible animations motion reduce motion full reduced sidebar task rows detailed two lines one line font size weight spacing terminal colours cursor webgl scrollback",
     rows: [
       "Show agent sessions as",
       "Text size",

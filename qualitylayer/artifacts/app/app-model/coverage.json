@@ -1280,16 +1280,22 @@
       "gap": "Local-first shared shell and native contextual drafts are proposed; current production parity and full-view comparisons remain required."
     },
     "settings-appearance.html": {
-      "status": "planned",
+      "status": "built",
       "files": [
         "qualitylayer/src/ui/settings/Appearance.tsx",
         "qualitylayer/src/ui/settings/appearance.css",
         "qualitylayer/src/ui/settings/Rows.tsx",
-        "qualitylayer/src/ui/globals.css"
+        "qualitylayer/src/ui/globals.css",
+        "qualitylayer/src/ui/settings/sections.ts",
+        "qualitylayer/src/ui/themes/Gallery.tsx",
+        "qualitylayer/src/ui/themes/Editor.tsx",
+        "qualitylayer/src/ui/themes/gallery.css",
+        "qualitylayer/src/ui/themes/presets.ts",
+        "qualitylayer/src/ui/themes/colours.ts"
       ],
       "demo": "/app-demo/#/settings/appearance",
-      "note": "Text group (12.7): Text size 90-130 % (150 % dropped: the 1280 px window would lose its sidebar) is the installed App window's zoom (app/src-tauri/src/zoom.rs reads config.json; ⌘ + ⌘ − ⌘ 0 in kit/command-keys.ts); a browser tab says it uses its own zoom (?in=browser). Font Geist/System/Atkinson Hyperlegible sets data-font on the root (text-look.ts, globals.css --ql-font-text). ?font=atkinson shows that state. 12.10 compiled-font repair: preserve the existing default Geist family with no data-font attribute through Tailwind+Bun bundling; System and Atkinson choices and the shared font alias remain. Actual compiled regression and both-theme Map/Reader renders verify compact sizes and weights.",
-      "gap": "Local-first shared shell and native contextual drafts are proposed; current production parity and full-view comparisons remain required."
+      "note": "Appearance uses the current demo App, with 35 dark and 21 light themes, local palette files, a live editor and independent mode choices. The terminal, fonts, zoom and sidebar retain their controls. See appearance-font-contract.md.",
+      "verification": "12 December 2026. Compared full Settings navigation, gallery, expanded themes and editor in the current App Model with source browser checks at 1440 and 1024, light and dark. Compiled App verified theme persistence, reset and terminal launch colours."
     },
     "settings-automations.html": {
       "status": "planned",

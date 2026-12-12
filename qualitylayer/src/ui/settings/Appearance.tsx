@@ -1,4 +1,4 @@
-// Settings › Appearance: the theme as three pictures, Text (the installed App's zoom and its font),
+// Settings › Appearance: the theme gallery, Text (the installed App's zoom and its font),
 // how tall the sidebar's task rows are, and the agent's terminal with a live sample (App Model:
 // settings-appearance). The terminal's controls are the dock's own (agent-window/Appearance.tsx),
 // laid out in this page's rows.
@@ -37,9 +37,9 @@ import {
   defaultAgentView,
   TEXT_SIZES,
   type TextSize,
-  THEMES,
   type Theme,
   textSizeOf,
+  themeOf,
   type UiFont,
   uiFontOf,
 } from "../../core/config-values.ts"
@@ -60,6 +60,7 @@ import type { Config } from "../api.ts"
 import { onMac } from "../kit/command-keys.ts"
 import { PREF, usePref } from "../prefs.ts"
 import { ROW_HEIGHTS, type RowsHeight } from "../sidebar/ViewMenu.tsx"
+import { ThemeGallery } from "../themes/Gallery.tsx"
 import { Choice, Recommended, SettingRow, SettingsGroup, SettingsMore } from "./Rows.tsx"
 import "./appearance.css"
 
@@ -72,39 +73,6 @@ const THEME_CARDS: { id: Theme; name: string; icon: ReactNode }[] = [
   { id: "light", name: "Light", icon: <SunIcon className={ICON} /> },
   { id: "dark", name: "Dark", icon: <MoonIcon className={ICON} /> },
 ]
-
-/** The theme as pictures; native radios, so the arrow keys move and choose, and a choice is saved at once. */
-function ThemeCards({ value, onPick }: { value: Theme; onPick: (theme: Theme) => void }) {
-  return (
-    <div className="q-th-row" role="radiogroup" aria-label="Theme" data-testid="theme-cards">
-      {THEME_CARDS.map((card) => (
-        <label key={card.id} className="q-th-card">
-          <input
-            type="radio"
-            className="sr-only"
-            name="theme"
-            value={card.id}
-            checked={value === card.id}
-            onChange={() => onPick(card.id)}
-          />
-          <span className={`q-th-pic ${card.id}`} aria-hidden="true">
-            <i className="q-th-nav" />
-            <i className="q-th-main">
-              <i />
-              <i />
-              <i />
-            </i>
-            {card.id === "system" ? <i className="q-th-half" /> : null}
-          </span>
-          <span className="q-th-label">
-            {card.icon}
-            {card.name}
-          </span>
-        </label>
-      ))}
-    </div>
-  )
-}
 
 /** Text size as five steps, each led by an A that grows with it. */
 const SIZE_OPTIONS = TEXT_SIZES.map((size, at) => ({
@@ -292,10 +260,19 @@ export function AppearanceTab({
   return (
     <div className="q-sgs">
       <SettingsGroup title="Theme" testId="theme">
-        <ThemeCards
-          value={THEMES.includes(config.theme) ? config.theme : "system"}
-          onPick={(theme) => onChange({ theme })}
-        />
+        <SettingRow
+          label="Mode"
+          icon={<SunMoonIcon className={ROW} />}
+          hint="Light and dark each remember your theme."
+        >
+          <Choice
+            label="Mode"
+            options={THEME_CARDS}
+            value={themeOf(config.theme)}
+            onChange={(theme) => onChange({ theme })}
+          />
+        </SettingRow>
+        <ThemeGallery choice={themeOf(config.theme)} onMode={(theme) => onChange({ theme })} />
       </SettingsGroup>
       <TextGroup config={config} inApp={inApp} onChange={onChange} />
       <SettingsGroup title="Motion" testId="motion">

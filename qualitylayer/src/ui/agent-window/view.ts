@@ -49,12 +49,25 @@ export interface TerminalView {
   retryRenderer?(): void
 }
 
-export function terminalTheme(root: HTMLElement): TerminalTheme {
-  const style = getComputedStyle(root)
+/** Shared by the terminal renderer, the dock and the palette sent to the agent host. */
+export function terminalColours(style: CSSStyleDeclaration) {
   return {
-    foreground: style.getPropertyValue("--ql-text").trim() || "#171717",
-    background: style.getPropertyValue("--ql-bg-sunken").trim() || "#fafafa",
-    cursor: style.getPropertyValue("--ql-text").trim() || "#171717",
+    foreground:
+      style.getPropertyValue("--ql-terminal-foreground").trim() ||
+      style.getPropertyValue("--ql-text").trim(),
+    background:
+      style.getPropertyValue("--ql-terminal-background").trim() ||
+      style.getPropertyValue("--ql-bg-sunken").trim(),
+    cursor: style.getPropertyValue("--ql-accent").trim(),
+  }
+}
+export function terminalTheme(root: HTMLElement, dock = false): TerminalTheme {
+  const colours = terminalColours(getComputedStyle(root))
+  const foreground = colours.foreground || "#171717"
+  return {
+    foreground,
+    background: colours.background || "#fafafa",
+    cursor: dock ? colours.cursor || "#2076c5" : foreground,
   }
 }
 

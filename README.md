@@ -34,8 +34,8 @@ Use the App, browser, terminal, IDE or agent app.
 <a href="https://qualitylayer-media.max-ritter.workers.dev/overview.mp4"><img src="docs/img/watch-the-film.svg" alt="Watch the film, 4:47" width="208" height="44"></a>&nbsp;<a href="https://qualitylayer.dev/inside"><img src="docs/img/inside-qualitylayer-deep-dive.svg" alt="Inside QualityLayer, a 26-minute deep dive" width="258" height="44"></a>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-dark-v2026112301.webp">
-  <img src="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-light-v2026112301.webp" alt="The QualityLayer App walking through a fictional usage-based billing change: you answer questions, approve the Plan, and review the built change." width="804">
+  <source media="(prefers-color-scheme: dark)" srcset="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-dark-v2026121201.webp">
+  <img src="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-light-v2026121201.webp" alt="The QualityLayer App walking through a fictional usage-based billing change: you answer questions, approve the Plan, and review the built change." width="804">
 </picture>
 
 <sub>Watch the [full-resolution video](https://qualitylayer-media.max-ritter.workers.dev/hero-walkthrough-v2026111301.mp4) or [try the demo](https://qualitylayer.dev/app-demo/?story&guide) in your browser. Fictional project.</sub>
@@ -152,7 +152,7 @@ Zero-token `ql verify` runs repo checks, [code health](https://qualitylayer.dev/
 | In the App | |
 | --- | --- |
 | **Inbox &amp; beacon** | Top-bar amber beacon, inline **Needs you** banner and confirmed-only OS notifications. |
-| **Uncapped terminal** | Conversation and embedded terminal with one-click **Expand / Restore**. |
+| **Uncapped terminal** | Conversation and embedded terminal with **Expand / Restore**. Choose from 56 themes or import your own. |
 | **Visual artifacts** | Clickable mockups, Mermaid diagrams, 4-mode compare and click-to-pin annotations. [Artifacts](https://qualitylayer.dev/docs/artifacts) |
 | **Usage &amp; Jira** | Plan limits (Claude Code, Antigravity, Codex, Copilot), daily cost and one-click Jira sync. [Settings](https://qualitylayer.dev/docs/reference/settings) |
 | **Memory &amp; sharing** | Local [project lessons](https://qualitylayer.dev/docs/memory) and encrypted team sharing. [Automations](https://qualitylayer.dev/docs/automations) |

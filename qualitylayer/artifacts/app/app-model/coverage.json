@@ -2005,7 +2005,7 @@
       "files": [
         "qualitylayer/src/ui/NewTask.tsx"
       ],
-      "demo": "/app-demo/?open=new-task-button,text*:Feature or bug fix,text:Existing%20plan,fill:@new-task-field=%23%20Plan%3A%20Per-key%20rate%20limits%20for%20the%20public%20billing%20API,attach:Attach%20files=finance-review-notes.txt,text:In%20my%20terminal,wait:500#/home",
+      "demo": "/app-demo/?open=new-task-button,text*:Feature or bug fix,text:Existing%20plan,fill:@new-task-field=%23%20Plan%3A%20Per-key%20rate%20limits%20for%20the%20public%20billing%20API,attach:Attach%20files=finance-review-notes.txt,text:In%20my%20own%20agent,wait:500#/home",
       "note": "In my own agent: the copied prompt names the saved plan and qualitylayer next --from-plan <path> [--type bugfix]. Sync 2, 31 October 2026: the copied prompt reads implement my existing plan in \"<path>\" and names qualitylayer next --from-plan.",
       "gap": "Local-first shared shell and native contextual drafts are proposed; current production parity and full-view comparisons remain required."
     },

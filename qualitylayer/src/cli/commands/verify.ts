@@ -8,6 +8,7 @@ import { resolveRepo } from "../../core/paths.ts"
 import { withManagedRunNext } from "../../core/run/bind.ts"
 import { verifyModeOf } from "../../core/task/stages.ts"
 import { appendEvent, readEvents, resolveTask } from "../../core/task/store.ts"
+import { independentReviewActive } from "../../core/task-flow.ts"
 import {
   type DeterministicVerifyReport,
   runDeterministicVerify,
@@ -28,18 +29,17 @@ type VerifyCommandReply =
 
 function smallFastPassSkipReason(fullPass: boolean, needsReview: number): string | null {
   if (!fullPass) {
-    return "Run without --no-checks, --no-security, or --no-qlty to unlock qualitylayer gate open final directly."
+    return "Run without --no-checks, --no-security, or --no-qlty before final review."
   }
   if (needsReview > 0) {
-    return `${needsReview} unreviewed Qlty finding(s) remain; fix or acknowledge them to unlock qualitylayer gate open final directly.`
+    return `${needsReview} unreviewed Qlty finding(s) remain. Fix or acknowledge them before final review.`
   }
   return null
 }
 
 /**
- * On `profile=small` tasks in Verify, a full green deterministic pass (checks + security + Qlty)
- * records a standing `verify_result` pass so the agent can open the final gate directly without
- * multi-turn judge choreography.
+ * Only a small task with no independent review due may use the deterministic result
+ * as its standing pass. The profile alone does not determine the review policy.
  */
 async function maybeFastPassSmallTask(
   ctx: Ctx,
@@ -53,6 +53,12 @@ async function maybeFastPassSmallTask(
   if (task === null || task.stage !== "verify" || task.profile !== "small") return report
   const skipReason = smallFastPassSkipReason(fullPass, report.qlty.needsReview)
   if (skipReason !== null) return { ...report, fast_path_skipped: skipReason }
+  if (await independentReviewActive(ctx, task))
+    return {
+      ...report,
+      fast_path_skipped: "The deterministic checks passed. Independent review is required.",
+      next: "qualitylayer verify judge --json",
+    }
   const events = await readEvents(ctx, task)
   if (verifyModeOf(events, false) !== "yours") {
     await appendEvent(ctx, task, {

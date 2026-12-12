@@ -10,6 +10,8 @@ Verify's generated stages and acceptance description read the existing recorded 
 
 A scoped recheck may carry an earlier acceptance pass only through the existing authorized carried set: unchanged step text, a standing verdict and retained evidence. The final acceptance rows keep those original evidence links and their recorded run and mode. A carried pass is not a new execution in the latest run. Missing provenance stays unknown; a missing file or invalidated carry is not replaced by an arbitrary older pass. The generated acceptance description and its evidence viewer read the same standing proof, while the original verdicts and failed histories remain unchanged.
 
+A small task can go from a green deterministic check to final review only when Independent review is off or Auto skips it. When review is due, the check leaves the verdict to the reviewer. In either case the author fills Why before handing the result to the person.
+
 The existing Verify lanes, sections and layout stay. No acknowledgment, new lookup command, extra review round or duplicate execution is required to make the projection complete.
 
 ## Section navigation

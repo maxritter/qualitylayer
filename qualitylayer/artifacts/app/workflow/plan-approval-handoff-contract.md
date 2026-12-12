@@ -37,3 +37,5 @@ The native picker hook points the planner to `qualitylayer question poll` when i
 The native approval picker identifies its tab as **Plan** and asks **Approve the Plan?**. Approve Plan says “Clears this revision for building.” Give feedback says “Say what should change first.” Show the Plan says “Print the Plan’s opening here.” The last two choices keep the gate open. The agent asks for changes or reads the Plan lead in chat, respectively. The host retains the native picker controls and its own escape choices. The gate ID still binds the saved choice.
 
 The question’s wording travels in full to the App, native picker and numbered fallback. A saved answer retains that same wording, including costs or timing at the end. A payload refused for a size limit leaves no partial question.
+
+When a fresh native session takes the approved build, its recorded lead owns the activity shown through Verify, even if the CLI cannot identify a parent process. A task visitor or a terminal with no matching lead does not take ownership.

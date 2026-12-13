@@ -1,5 +1,7 @@
 # Retained answer authority
 
+During Implement and Verify, the agent handles in-scope review findings and leaves commits to an explicit request. Decisions only the person can make go through `qualitylayer question ask` so their answer setting applies even in Terminal view. Native permissions stay with the agent.
+
 ## Picking up a standalone Implement answer
 
 When an Implement question is asked in the terminal, the person can answer in the agent's chat or choose **Answer here instead** in the App. For an App answer, use `qualitylayer question poll --task <task> --json` and match the question ID in `answered_meanwhile`. Poll picks up all unread answers for that task once. Use the saved answer without asking for it again.
@@ -53,6 +55,8 @@ Current-format App mutations carry one stable action identity per person's actio
 ## Dual-surface decisions & event-driven wake · approved 7 December 2026
 
 Questions, Plan approval, Verify approval, and Verify feedback are always actionable in both the App UI and the agent's own chat/CLI. The mutually exclusive `answers` / `approvals` surface lock (`OutsideBar` read-only walls and `approvalFloor = Infinity`) is retired: whichever surface records a valid decision first wins atomically under the task lock and updates the other immediately.
+
+After writing the review summary, when the gate directs the person to the App, the agent announces the review and ends its turn without opening a second blocking picker. The same decision remains available in chat.
 
 Opening a gate or asking questions ends the agent's turn cleanly without requiring a blocking `qualitylayer wait` loop. App mutations (`POST /gate`, `POST /turn/answer`, `POST /verify-feedback`, `POST /needs`) invoke the server wake coordinator (`task-wake.ts`): live idle managed runs receive the structured update directly, stopped/idle-exited managed runs auto-resume on their recorded `nativeSession`, and external IDE/terminal sessions receive durable hook pickup (`pending-wake.json` on the next `UserPromptSubmit` / `PreToolUse` / `Stop` hook) alongside one-click **Continue in QualityLayer** session takeover.
 

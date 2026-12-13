@@ -1,5 +1,7 @@
 # Verify proof projection
 
+After a fix, recheck failed and affected steps. Keep earlier passes when their evidence still applies. Recheck uncertain cases and any step the current verification requires.
+
 The lead Verify brief points agents to the existing evidence command while checks run. Redacted local output belongs to the checked candidate, its run and the Done means step. The reviewer records the verdict separately.
 
 Each evidence run has one mode. The judge can link several steps from the same run and uses a different run ID for scripted checks and real sessions. The capture command returns the path to cite. Text added with `evidence add` goes under `records/`; `verdict run` captures one project program's output under `evidence/` using the invoking process environment.

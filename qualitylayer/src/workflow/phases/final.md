@@ -13,7 +13,7 @@ Every check passed, so Verify turns to the person to review and ship. The final 
 
 ## Hand over (no polling)
 
-Present any `chat_review` picker or announce concisely what is ready to review in the App/Inbox, then **end your turn cleanly** — QualityLayer wakes this session automatically when the person approves or pins comments. Never block in a `wait` loop.
+When the gate directs the person to the App, announce what is ready there and **end your turn**. Leave the terminal free for feedback. For approvals in the agent, present the `chat_review` picker. A decision on either surface settles the same review.
 
 ## While they review
 

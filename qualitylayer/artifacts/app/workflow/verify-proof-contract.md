@@ -1,6 +1,6 @@
 # Verify proof projection
 
-After a fix, recheck failed and affected steps. Keep earlier passes when their evidence still applies. Recheck uncertain cases and any step the current verification requires.
+The agent resolves check commands and gate mechanics independently. Only the person’s decisions go through the question channel. After a fix, recheck failed and affected steps. Keep earlier passes when their evidence still applies. Recheck uncertain cases and any step the current verification requires.
 
 The lead Verify brief points agents to the existing evidence command while checks run. Redacted local output belongs to the checked candidate, its run and the Done means step. The reviewer records the verdict separately.
 

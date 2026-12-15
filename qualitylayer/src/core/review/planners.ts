@@ -25,7 +25,7 @@ export type ExtraPlanner = { agent: NativeAgent; model: string; effort?: string 
 /** The most extra planners a task carries. */
 export const EXTRA_PLANNERS = 2
 
-export const PLANNERS_USAGE = `--planners takes up to ${EXTRA_PLANNERS} agent:model[:effort] entries separated by commas, each agent once (agents: ${NATIVE_AGENTS.join(", ")}; efforts: ${DEFAULTS_EFFORTS.join(", ")}), e.g. --planners codex:gpt-6.2-astra:high,claude-code:opus:high`
+export const PLANNERS_USAGE = `--planners takes up to ${EXTRA_PLANNERS} agent:model[:effort] entries separated by commas, each agent once (agents: ${NATIVE_AGENTS.join(", ")}; efforts: ${DEFAULTS_EFFORTS.join(", ")}), e.g. --planners codex:gpt-6.3-astra:high,claude-code:opus:high`
 
 /** The efforts an extra planner on this agent may name; none when it sets its effort in the model. */
 export const plannerEfforts = (agent: NativeAgent): readonly string[] =>

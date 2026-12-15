@@ -216,7 +216,7 @@
     "invoke": "$ql",
     "helperModels": {
       "gpt-6.2-sol": "GPT-6.2 Sol",
-      "gpt-6.2-astra": "GPT-6.2 Astra",
+      "gpt-6.3-astra": "GPT-6.3 Astra",
       "gpt-6.1-sol": "GPT-6.1 Sol",
       "gpt-6-astra": "GPT-6 Astra",
       "gpt-6.1-terra": "GPT-6.1 Terra",
@@ -224,7 +224,7 @@
     },
     "modelOrder": [
       "gpt-6.2-sol",
-      "gpt-6.2-astra",
+      "gpt-6.3-astra",
       "gpt-6.1-sol",
       "gpt-6-astra",
       "gpt-6.1-terra",
@@ -235,13 +235,13 @@
       "gpt-6.1-terra": 2,
       "gpt-6.1-sol": 3,
       "gpt-6.2-sol": 3,
-      "gpt-6.2-astra": 4,
+      "gpt-6.3-astra": 4,
       "gpt-6-astra": 5
     },
     "plan": {
-      "model": "gpt-6.2-astra",
+      "model": "gpt-6.3-astra",
       "models": [
-        { "id": "gpt-6.2-astra", "name": "GPT-6.2 Astra" },
+        { "id": "gpt-6.3-astra", "name": "GPT-6.3 Astra" },
         { "id": "gpt-6.2-sol", "name": "GPT-6.2 Sol" },
         { "id": "gpt-6.1-sol", "name": "GPT-6.1 Sol" },
         { "id": "gpt-6-astra", "name": "GPT-6 Astra" },
@@ -257,8 +257,8 @@
           "why": "For everyday implementation from a finished Plan."
         },
         {
-          "id": "gpt-6.2-astra",
-          "name": "GPT-6.2 Astra",
+          "id": "gpt-6.3-astra",
+          "name": "GPT-6.3 Astra",
           "why": "For implementation that needs deeper reasoning."
         },
         {
@@ -283,14 +283,14 @@
         }
       ],
       "orchestrator": {
-        "id": "gpt-6.2-astra",
-        "name": "GPT-6.2 Astra",
+        "id": "gpt-6.3-astra",
+        "name": "GPT-6.3 Astra",
         "why": "Coordinates a full build and checks that the slices work together."
       },
       "small": "gpt-6.2-sol",
       "subagentModel": true,
       "orchestrators": [
-        { "id": "gpt-6.2-astra", "name": "GPT-6.2 Astra" },
+        { "id": "gpt-6.3-astra", "name": "GPT-6.3 Astra" },
         { "id": "gpt-6.2-sol", "name": "GPT-6.2 Sol" },
         { "id": "gpt-6.1-sol", "name": "GPT-6.1 Sol" },
         { "id": "gpt-6-astra", "name": "GPT-6 Astra" },
@@ -354,7 +354,7 @@
     "invoke": "/skill:ql",
     "helperModels": {
       "openai/gpt-6.2-sol": "GPT-6.2 Sol",
-      "openai/gpt-6.2-astra": "GPT-6.2 Astra",
+      "openai/gpt-6.3-astra": "GPT-6.3 Astra",
       "openai-codex/gpt-6.1-sol": "GPT-6.1 Sol",
       "openai-codex/gpt-6-astra": "GPT-6 Astra",
       "openai-codex/gpt-6.1-terra": "GPT-6.1 Terra",
@@ -362,7 +362,7 @@
     },
     "modelOrder": [
       "gpt-6.2-sol",
-      "gpt-6.2-astra",
+      "gpt-6.3-astra",
       "gpt-6.1-sol",
       "gpt-6-astra",
       "gpt-6.1-terra",
@@ -374,12 +374,12 @@
       "gpt-6.1-sol": 3,
       "gpt-6-astra": 4,
       "gpt-6.2-sol": 3,
-      "gpt-6.2-astra": 5
+      "gpt-6.3-astra": 5
     },
     "plan": {
-      "model": "openai/gpt-6.2-astra",
+      "model": "openai/gpt-6.3-astra",
       "models": [
-        { "id": "openai/gpt-6.2-astra", "name": "GPT-6.2 Astra" },
+        { "id": "openai/gpt-6.3-astra", "name": "GPT-6.3 Astra" },
         { "id": "openai/gpt-6.2-sol", "name": "GPT-6.2 Sol" },
         { "id": "openai-codex/gpt-6.1-sol", "name": "GPT-6.1 Sol" },
         { "id": "openai-codex/gpt-6-astra", "name": "GPT-6 Astra" },
@@ -395,8 +395,8 @@
           "why": "Builds slices from the approved Plan in a fresh Pi session."
         },
         {
-          "id": "openai/gpt-6.2-astra",
-          "name": "GPT-6.2 Astra",
+          "id": "openai/gpt-6.3-astra",
+          "name": "GPT-6.3 Astra",
           "why": "An option for a build that needs more reasoning."
         },
         {
@@ -422,12 +422,12 @@
       ],
       "small": "openai/gpt-6.2-sol",
       "orchestrator": {
-        "id": "openai/gpt-6.2-astra",
-        "name": "GPT-6.2 Astra",
+        "id": "openai/gpt-6.3-astra",
+        "name": "GPT-6.3 Astra",
         "why": "Cuts the Plan into cards and builds them itself, test first, and may start Pi helpers for independent slices."
       },
       "orchestrators": [
-        { "id": "openai/gpt-6.2-astra", "name": "GPT-6.2 Astra" },
+        { "id": "openai/gpt-6.3-astra", "name": "GPT-6.3 Astra" },
         { "id": "openai/gpt-6.2-sol", "name": "GPT-6.2 Sol" },
         { "id": "openai-codex/gpt-6.1-sol", "name": "GPT-6.1 Sol" },
         { "id": "openai-codex/gpt-6-astra", "name": "GPT-6 Astra" },
@@ -514,7 +514,7 @@
     "invoke": "/skill:ql",
     "helperModels": {
       "openai/gpt-6.2-sol": "GPT-6.2 Sol",
-      "openai/gpt-6.2-astra": "GPT-6.2 Astra",
+      "openai/gpt-6.3-astra": "GPT-6.3 Astra",
       "openai-codex/gpt-6.1-sol": "GPT-6.1 Sol",
       "openai-codex/gpt-6-astra": "GPT-6 Astra",
       "openai-codex/gpt-6.1-terra": "GPT-6.1 Terra",
@@ -522,7 +522,7 @@
     },
     "modelOrder": [
       "gpt-6.2-sol",
-      "gpt-6.2-astra",
+      "gpt-6.3-astra",
       "gpt-6.1-sol",
       "gpt-6-astra",
       "gpt-6.1-terra",
@@ -534,12 +534,12 @@
       "gpt-6.1-sol": 3,
       "gpt-6-astra": 4,
       "gpt-6.2-sol": 3,
-      "gpt-6.2-astra": 5
+      "gpt-6.3-astra": 5
     },
     "plan": {
-      "model": "openai/gpt-6.2-astra",
+      "model": "openai/gpt-6.3-astra",
       "models": [
-        { "id": "openai/gpt-6.2-astra", "name": "GPT-6.2 Astra" },
+        { "id": "openai/gpt-6.3-astra", "name": "GPT-6.3 Astra" },
         { "id": "openai/gpt-6.2-sol", "name": "GPT-6.2 Sol" },
         { "id": "openai-codex/gpt-6.1-sol", "name": "GPT-6.1 Sol" },
         { "id": "openai-codex/gpt-6-astra", "name": "GPT-6 Astra" },
@@ -555,8 +555,8 @@
           "why": "Builds from the approved Plan in a fresh Oh My Pi session."
         },
         {
-          "id": "openai/gpt-6.2-astra",
-          "name": "GPT-6.2 Astra",
+          "id": "openai/gpt-6.3-astra",
+          "name": "GPT-6.3 Astra",
           "why": "An option for a build that needs more reasoning."
         },
         {
@@ -582,12 +582,12 @@
       ],
       "small": "openai/gpt-6.2-sol",
       "orchestrator": {
-        "id": "openai/gpt-6.2-astra",
-        "name": "GPT-6.2 Astra",
+        "id": "openai/gpt-6.3-astra",
+        "name": "GPT-6.3 Astra",
         "why": "Leads the build from the approved Plan and delegates independent parts."
       },
       "orchestrators": [
-        { "id": "openai/gpt-6.2-astra", "name": "GPT-6.2 Astra" },
+        { "id": "openai/gpt-6.3-astra", "name": "GPT-6.3 Astra" },
         { "id": "openai/gpt-6.2-sol", "name": "GPT-6.2 Sol" },
         { "id": "openai-codex/gpt-6.1-sol", "name": "GPT-6.1 Sol" },
         { "id": "openai-codex/gpt-6-astra", "name": "GPT-6 Astra" },
@@ -673,7 +673,7 @@
     "invoke": "/ql",
     "helperModels": {
       "openai/gpt-6.2-sol": "GPT-6.2 Sol",
-      "openai/gpt-6.2-astra": "GPT-6.2 Astra",
+      "openai/gpt-6.3-astra": "GPT-6.3 Astra",
       "openai/gpt-6.1-sol": "GPT-6.1 Sol",
       "openai/gpt-6-astra": "GPT-6 Astra",
       "openai/gpt-6.1-terra": "GPT-6.1 Terra",
@@ -681,7 +681,7 @@
     },
     "modelOrder": [
       "gpt-6.2-sol",
-      "gpt-6.2-astra",
+      "gpt-6.3-astra",
       "gpt-6.1-sol",
       "gpt-6-astra",
       "gpt-6.1-terra",
@@ -692,13 +692,13 @@
       "gpt-6.1-terra": 2,
       "gpt-6.1-sol": 3,
       "gpt-6.2-sol": 3,
-      "gpt-6.2-astra": 4,
+      "gpt-6.3-astra": 4,
       "gpt-6-astra": 5
     },
     "plan": {
-      "model": "openai/gpt-6.2-astra",
+      "model": "openai/gpt-6.3-astra",
       "models": [
-        { "id": "openai/gpt-6.2-astra", "name": "GPT-6.2 Astra" },
+        { "id": "openai/gpt-6.3-astra", "name": "GPT-6.3 Astra" },
         { "id": "openai/gpt-6.2-sol", "name": "GPT-6.2 Sol" },
         { "id": "openai/gpt-6.1-sol", "name": "GPT-6.1 Sol" },
         { "id": "openai/gpt-6-astra", "name": "GPT-6 Astra" },
@@ -714,8 +714,8 @@
           "why": "For everyday implementation from a finished Plan."
         },
         {
-          "id": "openai/gpt-6.2-astra",
-          "name": "GPT-6.2 Astra",
+          "id": "openai/gpt-6.3-astra",
+          "name": "GPT-6.3 Astra",
           "why": "For implementation that needs deeper reasoning."
         },
         {
@@ -741,12 +741,12 @@
       ],
       "small": "openai/gpt-6.2-sol",
       "orchestrator": {
-        "id": "openai/gpt-6.2-astra",
-        "name": "GPT-6.2 Astra",
+        "id": "openai/gpt-6.3-astra",
+        "name": "GPT-6.3 Astra",
         "why": "Leads a full build from a finished Plan."
       },
       "orchestrators": [
-        { "id": "openai/gpt-6.2-astra", "name": "GPT-6.2 Astra" },
+        { "id": "openai/gpt-6.3-astra", "name": "GPT-6.3 Astra" },
         { "id": "openai/gpt-6.2-sol", "name": "GPT-6.2 Sol" },
         { "id": "openai/gpt-6.1-sol", "name": "GPT-6.1 Sol" },
         { "id": "openai/gpt-6-astra", "name": "GPT-6 Astra" },

@@ -143,3 +143,19 @@
   gap: 8px;
   min-width: 0;
 }
+
+.q-sr-c > .q-variant-pick,
+.q-sr-c > .q-mdl-so:has(.q-variant-pick) {
+  width: 360px;
+  max-width: 100%;
+}
+.q-variant-pick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 128px;
+  gap: 6px;
+  min-width: 0;
+}
+.q-variant-pick > .q-dpick {
+  width: 100%;
+  min-width: 0;
+}

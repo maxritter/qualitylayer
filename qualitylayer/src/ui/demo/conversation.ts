@@ -336,9 +336,9 @@ function usageOf(run: RunWindow): ConversationUsage | undefined {
   const claude = run.agent === "claude-code"
   const session = SESSIONS[run.agent]
   return {
-    model: session.model,
-    // Cursor takes its effort through the model name.
-    ...(run.agent === "cursor" ? {} : { effort: "high" }),
+    model: run.agent === "antigravity" ? (run.settings?.model ?? session.model) : session.model,
+    // Cursor and Antigravity take their effort through the model ID.
+    ...(run.agent === "cursor" || run.agent === "antigravity" ? {} : { effort: "high" }),
     contextWindow: WINDOWS[run.agent],
     contextUsed: session.used,
     input: claude ? 1_240_000 : 2_080_000,

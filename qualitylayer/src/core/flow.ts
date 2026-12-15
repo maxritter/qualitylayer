@@ -88,7 +88,7 @@ export const VERIFY_LANES: readonly VerifyLane[] = [
     name: "Project checks",
     short: "Tests, lint, types and build, once · a red check never holds the review back",
     description:
-      "Tests, lint, types and build, once, on the committed build. A result stays current until this task's own commits change what it covers. A red check is evidence the Independent review rules on.",
+      "Tests, lint, types and build, on the working tree. A result stays current until the code it covers changes. A red check is evidence the Independent review rules on.",
   },
   {
     id: "scans",
@@ -123,6 +123,6 @@ export const VERIFY_LANES: readonly VerifyLane[] = [
     name: "Fix rounds",
     short: "The build session fixes the gaps · one more fresh reviewer rechecks",
     description:
-      "The build session fixes the gaps and commits. One more fresh reviewer rechecks what failed and the lines the fix changed. Keep fixing while evidence supports progress; a real blocker that only you can settle comes to you as one question.",
+      "The build session fixes the gaps in the working tree. One more fresh reviewer rechecks what failed and the lines the fix changed. Keep fixing while evidence supports progress; a real blocker that only you can settle comes to you as one question.",
   },
 ]

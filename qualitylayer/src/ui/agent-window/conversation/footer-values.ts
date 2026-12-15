@@ -2,8 +2,9 @@
 // modes (agents.json), whether it has an effort of its own, and the plan window to warn about.
 
 import { modelName } from "../../../core/agents/model-values.ts"
-import type { RunSettings, SettingsWait } from "../../../core/run/contracts.ts"
+import type { SettingsWait } from "../../../core/run/contracts.ts"
 import { AGENT_CAPABILITIES } from "../../../core/run/launch-spec.ts"
+import { antigravityModel } from "../../antigravity-variants.ts"
 import type { NativeSettingField } from "../../native-settings-error.ts"
 import type { RunWindow } from "../../run-context.tsx"
 import {
@@ -14,7 +15,7 @@ import {
   permissionLabel,
   sessionPermissionLabel,
 } from "./permission-values.ts"
-import { sessionEffort, sessionModelId } from "./session-values.ts"
+import { type DraftField, sessionEffort, sessionModelId } from "./session-values.ts"
 
 export { type PermissionChoice, permissionChoices, permissionLabel, sessionPermissionLabel }
 
@@ -48,6 +49,11 @@ export function sessionSource(
 ): SessionSource {
   const agent = run.agent === "other" ? undefined : run.agent
   const model = unknown.includes("model") ? undefined : (observed.model ?? run.settings?.model)
+  const perm = currentPermission(run.agent, run.settings, run.permissionMode)
+  if (agent === "antigravity")
+    return model
+      ? { ...antigravityModel(model), perm }
+      : { model, name: undefined, effort: undefined, perm }
   const effort = sessionEffort({
     agent,
     observedModel: observed.model,
@@ -61,7 +67,7 @@ export function sessionSource(
     model,
     name: model && agent ? modelName(agent, id ?? model) : model,
     effort,
-    perm: currentPermission(run.agent, run.settings, run.permissionMode),
+    perm,
   }
 }
 
@@ -83,6 +89,18 @@ export type PendingChange = {
   failed: boolean
 }
 
+function markVariantEffort(
+  fields: Set<DraftField>,
+  source: SessionSource,
+  variant: ReturnType<typeof antigravityModel>,
+  failed: boolean,
+) {
+  const effortShown = failed ? source.effort : variant.effort
+  if (!fields.has("model") || !effortShown || variant.effort === source.effort) return
+  if (variant.name === source.name) fields.delete("model")
+  fields.add("effort")
+}
+
 /**
  * The change the person asked for that the session has not taken yet, or undefined when none waits. A
  * waiting change shows its requested values (the fields that differ from the running ones); a failed one
@@ -96,7 +114,7 @@ export function pendingChange(run: RunWindow, source: SessionSource): PendingCha
   const perm = asked.permMode ?? (asked.perm === "own" ? OWN_MODE : undefined)
   const wanted = {
     model: asked.model,
-    effort: asked.effort,
+    effort: agent === "antigravity" ? undefined : asked.effort,
     perm,
   } satisfies Record<DraftField, string | undefined>
   const same = {
@@ -107,51 +125,28 @@ export function pendingChange(run: RunWindow, source: SessionSource): PendingCha
   const touched = (["model", "effort", "perm"] as const).filter(
     (field) => wanted[field] !== undefined,
   )
+  const variant = agent === "antigravity" && asked.model ? antigravityModel(asked.model) : undefined
+  const fields = new Set(pending.error ? touched : touched.filter((field) => !same[field]))
+  if (variant) markVariantEffort(fields, source, variant, Boolean(pending.error))
   if (pending.error)
     return {
       source,
-      fields: new Set(touched),
+      fields,
       note: pending.error,
       failed: true,
     }
-  const fields = new Set(touched.filter((field) => !same[field]))
   if (fields.size === 0) return undefined
   const shown = { ...source }
-  if (fields.has("model") && asked.model !== undefined) {
+  if (variant) Object.assign(shown, variant)
+  else if (fields.has("model") && asked.model !== undefined) {
     shown.model = asked.model
     shown.name = agent
       ? modelName(agent, sessionModelId(agent, asked.model) ?? asked.model)
       : asked.model
   }
-  if (fields.has("effort")) shown.effort = asked.effort
+  if (!variant && fields.has("effort")) shown.effort = asked.effort
   if (fields.has("perm") && perm !== undefined) shown.perm = perm
   return { source: shown, fields, note: `Applies ${waitPhrase(pending.waiting)}`, failed: false }
-}
-
-export type Draft = { model?: string | undefined; effort?: string | undefined; perm: string }
-export type DraftField = keyof Draft
-
-/** The settings a restart is asked for: only the fields the person changed, each only if it differs. */
-export function settingsToApply(
-  agent: Agent,
-  draft: Draft,
-  source: SessionSource,
-  edited: ReadonlySet<DraftField>,
-  confirmed: Partial<Record<NativeSettingField, string>> = {},
-): Partial<RunSettings> {
-  const alias = (value: string | undefined) =>
-    sessionModelId(agent === "other" ? undefined : agent, value)
-  const settings: Partial<RunSettings> = {}
-  if (edited.has("model") && alias(draft.model) !== alias(source.model))
-    settings.model = draft.model
-  if (edited.has("effort") && draft.effort !== source.effort) settings.effort = draft.effort
-  if (edited.has("perm") && draft.perm !== source.perm)
-    Object.assign(settings, draft.perm === OWN_MODE ? { perm: "own" } : { permMode: draft.perm })
-  for (const field of ["model", "effort"] as const) {
-    const value = confirmed[field]
-    if (value !== undefined && draft[field] === value) settings[field] = value
-  }
-  return settings
 }
 
 export type FooterStatus = { who: "todo" | "agent"; text: string }

@@ -40,6 +40,7 @@ const scenes: Record<string, Scene> = {
       "---",
       "The `timeoutMs` limit was added in `9ece81d`.",
       '<button onclick="run()">Run</button>',
+      "I saved the screenshot at `/private/tmp/agent/session/scratchpad/screenshots/status-dark.png`.",
       "## Wide comparison",
       "| Service | Current | Proposed | Owner | Verification |\n| --- | --- | --- | --- | --- |\n| Gateway | 5 s | 5 s | Platform | `services/gateway/src/provider-client-with-a-long-name.ts` |\n| Worker | 30 s | 20 s | Operations | very-long-unbroken-reference-abcdefghijklmnopqrstuvwxyz-abcdefghijklmnopqrstuvwxyz |",
     ].join("\n\n"),

@@ -56,12 +56,14 @@ export function EffortGlyph({ effort, size }: { effort: string | undefined; size
 }
 
 function ModelRows({
+  agent,
   options,
   value,
   onChange,
   disabled,
   custom,
 }: {
+  agent: RunWindow["agent"]
   options: { id: string; name: string }[]
   value: string
   onChange(id: string): void
@@ -80,7 +82,12 @@ function ModelRows({
       >
         {options.map((option) => (
           <RadioGroupItem key={option.id} value={option.id} className="cv-row">
-            <span>{option.name}</span>
+            <span className="cv-model-name">
+              {agent === "antigravity" && /(?:^|[/-])gemini(?:-|$)/i.test(option.id) ? (
+                <SparklesIcon className="shrink-0" size={13} aria-hidden="true" />
+              ) : null}
+              {option.name}
+            </span>
             <CheckIcon size={14} aria-hidden="true" data-on={value === option.id} />
           </RadioGroupItem>
         ))}
@@ -184,31 +191,35 @@ function EffortSection({
   agent,
   agentName,
   value,
+  level,
+  options,
   disabled,
   onChange,
 }: {
   agent: RunWindow["agent"]
   agentName: string
   value: string | undefined
+  level: string | undefined
+  options: { id: string; name: string; level: string }[]
   disabled: boolean
   onChange(id: string): void
 }) {
   const kind = effortKind(agent)
-  if (kind === "in-model")
+  if (agent !== "antigravity" && kind === "in-model")
     return <p className="cv-set-note">{agentName} sets the effort through the model you choose.</p>
-  if (kind !== "separate") return null
+  if (options.length === 0) return null
   return (
     <>
-      <div className="cv-set-h">{value ? `Effort · ${effortLabel(value)}` : "Effort"}</div>
+      <div className="cv-set-h">{level ? `Effort · ${effortLabel(level)}` : "Effort"}</div>
       <Segmented
         label="Session effort"
         size="md"
         iconOnly
-        value={value?.toLowerCase() ?? ""}
-        options={effortChoices(agent).map((id) => ({
+        value={value ?? ""}
+        options={options.map(({ id, name, level }) => ({
           id,
-          label: effortLabel(id),
-          icon: <EffortGlyph effort={id} size={13} />,
+          label: name,
+          icon: <EffortGlyph effort={level} size={13} />,
           disabled,
         }))}
         onChange={onChange}
@@ -233,6 +244,9 @@ export function SheetBody(props: SheetProps) {
   const { run, agentName, busy } = props
   useKnownModels()
   const sheet = useSessionSheet(props)
+  const efforts =
+    sheet.variants?.efforts ??
+    effortChoices(run.agent).map((id) => ({ id, name: effortLabel(id), level: id }))
   const confirming = sheet.missing.length > 0
   const body = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -259,6 +273,7 @@ export function SheetBody(props: SheetProps) {
           Model
         </div>
         <ModelRows
+          agent={run.agent}
           options={sheet.models}
           custom={customModelAgent(run.agent)}
           value={sheet.selected}
@@ -269,9 +284,11 @@ export function SheetBody(props: SheetProps) {
           <EffortSection
             agent={run.agent}
             agentName={agentName}
-            value={sheet.draft.effort}
+            value={sheet.variants ? sheet.selected : sheet.draft.effort?.toLowerCase()}
+            level={sheet.variants?.effort ?? sheet.draft.effort}
+            options={efforts}
             disabled={busy}
-            onChange={(id) => sheet.edit("effort", id)}
+            onChange={(id) => sheet.edit(sheet.variants ? "model" : "effort", id)}
           />
         </div>
         <div className="cv-set-h" data-settings-section="perm" tabIndex={-1}>

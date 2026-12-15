@@ -4,7 +4,9 @@
 import { parseArtifactReference } from "../../../core/artifact/reference.ts"
 import { fileKind } from "../../kit/marks/index.ts"
 
-export type Chip = { kind: "file"; path: string; line?: number } | { kind: "commit"; sha: string }
+export type Chip =
+  | { kind: "file"; path: string; line?: number; temporaryImage?: true }
+  | { kind: "commit"; sha: string }
 
 /** A short or whole commit id: hex of 7 to 12 characters holding a digit and a letter, or all 40. */
 const COMMIT = /^(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,12}$|^[0-9a-f]{40}$/
@@ -52,7 +54,18 @@ function isFile(path: string): boolean {
   return fileKind(name) !== "generic" || EXTENSIONS.has(name.slice(dot + 1).toLowerCase())
 }
 
+// Images in system scratch folders are plain references, not Review targets or attachments.
+function temporaryImage(text: string): boolean {
+  if (fileKind(text) !== "image" || !/^[\w@.+~/: ()[\]\\-]+$/.test(text)) return false
+  const path = text.replaceAll("\\", "/")
+  return (
+    /^\/(?:private\/)?(?:tmp|var\/tmp|var\/folders\/[^/]+\/[^/]+\/T)\//.test(path) ||
+    /^[a-z]:\/(?:Windows\/Temp|Users\/[^/]+\/AppData\/Local\/Temp)\//i.test(path)
+  )
+}
+
 export function chipOf(text: string): Chip | undefined {
+  if (temporaryImage(text)) return { kind: "file", path: text, temporaryImage: true }
   if (COMMIT.test(text)) return { kind: "commit", sha: text }
   if (text.includes("/") && parseArtifactReference(text)) return { kind: "file", path: text }
   const lined = LINE.exec(text)

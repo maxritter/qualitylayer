@@ -1,5 +1,7 @@
+import { CheckIcon, CopyIcon } from "lucide-react"
 import type { Token } from "marked"
-import type { ReactNode } from "react"
+import { type ReactNode, useEffect, useState } from "react"
+import { writeClipboardText } from "../../clipboard.ts"
 import { CommitChip, FileChip } from "../../kit/marks/index.ts"
 import { type Chip, chipOf } from "./chips.ts"
 
@@ -10,6 +12,47 @@ export type Opens = {
 }
 
 export const bareLineBreak = (raw: string): boolean => /^<br[ \t]*\/?>[ \t\r\n]*$/i.test(raw)
+
+/** A temporary screenshot in agent text is a path, not permission to load the image. */
+function TemporaryImagePath({ path, children }: { path: string; children?: ReactNode }) {
+  const [state, setState] = useState<"ready" | "copied" | "select">("ready")
+  const name = path.split(/[\\/]/).at(-1)
+  useEffect(() => {
+    if (state !== "copied") return
+    const reset = setTimeout(() => setState("ready"), 1800)
+    return () => clearTimeout(reset)
+  }, [state])
+  async function copy() {
+    setState((await writeClipboardText(path)) ? "copied" : "select")
+  }
+  return (
+    <>
+      <button
+        type="button"
+        className="q-fchip"
+        title={path}
+        aria-label={`Copy path to ${name}`}
+        onClick={() => void copy()}
+      >
+        <span>{children ?? name}</span>
+        {state === "copied" ? <CheckIcon size={13} /> : <CopyIcon size={13} />}
+        <span aria-live="polite" style={{ flex: "none" }}>
+          {state === "copied" ? "Copied" : "Copy path"}
+        </span>
+      </button>
+      {state === "select" && (
+        <input
+          readOnly
+          aria-label="Select and copy the path"
+          value={path}
+          style={{ display: "block", width: "100%" }}
+          ref={(field) => field?.select()}
+          onFocus={(event) => event.currentTarget.select()}
+        />
+      )}
+    </>
+  )
+}
 
 function chipFor(chip: Chip, opens: Opens, key: number, label?: ReactNode): ReactNode {
   if (chip.kind === "commit") {
@@ -23,6 +66,13 @@ function chipFor(chip: Chip, opens: Opens, key: number, label?: ReactNode): Reac
     )
   }
   if (!opens.file) return undefined
+  if (chip.temporaryImage) {
+    return (
+      <TemporaryImagePath key={`${key}:${chip.path}`} path={chip.path}>
+        {label}
+      </TemporaryImagePath>
+    )
+  }
   const name = chip.path.split("/").pop() ?? chip.path
   return (
     <FileChip key={key} path={chip.path} onOpen={opens.file}>
@@ -55,7 +105,7 @@ function linkOf(token: Token, opens: Opens, key: number): ReactNode {
   const image = token.type === "image"
   const children = image
     ? `Image: ${textOf(token.text || "Image")}`
-    : inlineTokens("tokens" in token ? (token.tokens ?? []) : [], opens)
+    : inlineTokens("tokens" in token ? (token.tokens ?? []) : [], {})
   const target = webTarget(href)
   if (target)
     return (

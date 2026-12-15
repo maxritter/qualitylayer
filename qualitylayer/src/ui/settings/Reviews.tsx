@@ -23,7 +23,6 @@ import {
 } from "lucide-react"
 import type { ReactNode } from "react"
 import { AGENT_NAMES, type NativeAgent } from "../../core/agents/ids.ts"
-import { modelName } from "../../core/agents/model-values.ts"
 import {
   designReviewOf,
   independentReviewModeOf,
@@ -31,6 +30,7 @@ import {
   secondOpinionModeOf,
   securityScansModeOf,
 } from "../../core/config-values.ts"
+import { modelSummary } from "../antigravity-variants.ts"
 import type { Config } from "../api.ts"
 import { routeHash } from "../hooks.ts"
 import { AgentMark } from "../kit/marks/index.ts"
@@ -105,7 +105,7 @@ function ModelChips({
 }) {
   const chips = groupBy(
     here,
-    (agent) => modelName(agent, modelOf(agent)),
+    (agent) => modelSummary(agent, modelOf(agent)),
     (label) => label,
   )
   const first = here[0]

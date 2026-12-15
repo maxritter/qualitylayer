@@ -31,7 +31,7 @@ export async function requireCleanReviewWorktree(ctx: Ctx, root: string) {
   // An explicit commit selection may never silently include an unfinished or untracked code edit.
   // Task records are local evidence and live beside the work; they do not change the chosen commit.
   if (status.length > 0)
-    throw new Error("Commit or put aside uncommitted changes in this worktree before choosing it.")
+    throw new Error("This worktree has uncommitted changes. Choose a clean worktree.")
 }
 export async function staleCount(
   ctx: Ctx,

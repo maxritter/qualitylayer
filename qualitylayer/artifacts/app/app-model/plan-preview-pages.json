@@ -3,13 +3,13 @@
   "pages": [
     {
       "file": "artifacts/chat-mode/new-task-chat.html",
-      "gzipBytes": 1423571,
-      "sha256": "6f50516961f6b26e370e47ccd324d8dba2ea37e29ba33e3c65f501519c6404fb"
+      "gzipBytes": 1437746,
+      "sha256": "c21c8d7032153a7d7ab23caa91164e390234f1c22db58b5e98984487910a0c90"
     },
     {
       "file": "artifacts/chat-mode/chat-task.html",
-      "gzipBytes": 1423596,
-      "sha256": "4775a2a05180a9fd739e4b9c41897d0c06811d5e0327576db690076f9f63b7d1"
+      "gzipBytes": 1437777,
+      "sha256": "7fda5700ba8b633f74ff1b98e014c28807ddc52b8a2ba0dedbdf762ad7561784"
     }
   ]
 }

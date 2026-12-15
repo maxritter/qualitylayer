@@ -9,8 +9,8 @@ code and the approved Plan yourself.
 `qualitylayer review threads --task <task> --json` lists the open threads. For each one with
 `needs_triage: true`:
 
-- **A bug or an in-scope request you confirmed**: fix it test first with the smallest change, commit the
-  named files, and record it with `qualitylayer review decide <thread> --as fix --note "<what you
+- **A bug or an in-scope request you confirmed**: make the smallest test-first fix in the working tree.
+  Record it with `qualitylayer review decide <thread> --as fix --note "<what you
   changed>"`. When the fix corrects a rule of this codebase a later task could break again, save it with
   `memory_save` (or `qualitylayer memory store`) on the files the fix touched (search first, `replaces` when a lesson says otherwise).
 - **A change of scope or design** (bigger than a fix, or against what the person approved): ask the author
@@ -21,6 +21,6 @@ code and the approved Plan yourself.
   pull-request thread is posted to GitHub, so it never goes without their yes.
 
 A failing check of the pull request is no thread: read its log with `log_command`, reproduce it, fix it
-test first and commit. Then run `qualitylayer verify recheck --task <task>`: a changed build is rechecked
-before shipping, and on a shipped task the reply ends with `stop: "push the fix in the App"`. Pushing, replying to reviewers, approving and merging are always the
-author's: tell them in one line that the fix is ready, and end your turn.
+test first in the working tree. Then run `qualitylayer verify recheck --task <task>`: a changed build is rechecked
+before shipping. Leave fixes uncommitted. Tell the author what passed and end your turn.
+The author decides when to commit, push, reply to reviewers, approve or merge.

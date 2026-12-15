@@ -152,5 +152,5 @@ export async function migrateLegacyMemories(
   for (const origin of (await io.entries(LEGACY_MEMORY_DIRECTORY, MEMORY_EXCHANGE_FILES_MAX)) ?? [])
     await io.removeEmptyDirectory(`${LEGACY_MEMORY_DIRECTORY}/${origin.name}`)
   await io.removeEmptyDirectory(LEGACY_MEMORY_DIRECTORY)
-  return `Lessons now live in ${MEMORY_DIRECTORY}/ (merged by lesson id, newest revision wins; ${entries.length} original files preserved, ${replaced} canonical files replaced). Nothing is staged; commit the move.`
+  return `Lessons now live in ${MEMORY_DIRECTORY}/ (merged by lesson id, newest revision wins; ${entries.length} original files preserved, ${replaced} canonical files replaced). The move is unstaged.`
 }

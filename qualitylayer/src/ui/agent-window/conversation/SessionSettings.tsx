@@ -8,7 +8,6 @@ import { type ReactNode, useEffect, useRef, useState } from "react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { AgentMark } from "../../kit/marks/index.ts"
 import {
-  type DraftField,
   effortKind,
   effortLabel,
   type PendingChange,
@@ -24,6 +23,7 @@ import {
   type SessionSettingsProps,
   SheetBody,
 } from "./SessionSheet.tsx"
+import type { DraftField } from "./session-values.ts"
 
 export type { SessionSettingsProps } from "./SessionSheet.tsx"
 
@@ -222,11 +222,11 @@ export function SessionSettings(props: SessionSettingsProps) {
         <ModelChip
           run={run}
           name={source.name ?? "Default model"}
-          unavailable={unknown.includes("model")}
+          unavailable={unknown.includes("model") && (run.agent !== "antigravity" || !source.model)}
           state={state}
           onChoose={() => setSection("model")}
         />
-        {effortKind(run.agent) === "separate" ? (
+        {effortKind(run.agent) === "separate" || (run.agent === "antigravity" && source.effort) ? (
           <span className="cv-pick-group">
             <Separator />
             <EffortChip

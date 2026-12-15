@@ -24,6 +24,7 @@ import {
   recommendedModel,
   toPick,
 } from "../settings/Defaults.tsx"
+import { VariantPick } from "../VariantPick.tsx"
 import {
   AgentLaunchWorkspace,
   invalidBranchName,
@@ -95,7 +96,7 @@ export type AgentLaunchFieldsProps = {
 
 /**
  * The model and effort picks of one agent, label-free: each pick's name is its tooltip and accessible
- * name. An agent whose effort is part of the model id (Cursor, Antigravity) has no effort pick at all.
+ * name. Antigravity changes effort by selecting another listed model ID.
  */
 export function ModelEffortPicks({
   agent,
@@ -123,17 +124,18 @@ export function ModelEffortPicks({
 }) {
   return (
     <>
-      <div className="q-model-field q-pick-model" title={modelRole ?? "Model"}>
-        <ModelPick
-          label={`${scope}: ${modelRole?.toLowerCase() ?? "model"}`}
-          look="row"
-          value={toPick(model)}
-          options={groupedByFamily(choices, AGENT_NAMES[agent])}
-          custom={custom}
-          disabled={disabled}
-          onChange={(next) => onChange({ model: fromPick(next) })}
-        />
-      </div>
+      <VariantPick
+        agent={agent}
+        launchScope={scope}
+        modelRole={modelRole}
+        label={`${scope}: ${modelRole?.toLowerCase() ?? "model"}`}
+        look="row"
+        value={toPick(model)}
+        options={groupedByFamily(choices, AGENT_NAMES[agent])}
+        custom={custom}
+        disabled={disabled}
+        onChange={(next) => onChange({ model: fromPick(next) })}
+      />
       {efforts.length > 0 ? (
         <div className="q-model-field q-pick-effort" title="Effort">
           <ModelPick

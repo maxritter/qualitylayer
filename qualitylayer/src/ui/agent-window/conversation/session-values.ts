@@ -1,5 +1,8 @@
 import type { NativeAgent } from "../../../core/agents/ids.ts"
 import { modelName } from "../../../core/agents/model-values.ts"
+import type { RunSettings } from "../../../core/run/contracts.ts"
+import type { NativeSettingField } from "../../native-settings-error.ts"
+import { OWN_MODE } from "./permission-values.ts"
 
 /** Match only aliases whose currently catalogued version is the observed native version. */
 export function sessionModelId(agent: NativeAgent | undefined, value: string | undefined) {
@@ -29,4 +32,31 @@ export function sessionEffort(input: SessionEffortInput) {
       sessionModelId(input.agent, input.observedModel) ===
         sessionModelId(input.agent, input.launchModel))
   return (input.observedEffort ?? (same ? input.launchEffort : undefined))?.toLowerCase()
+}
+
+export type Draft = { model?: string | undefined; effort?: string | undefined; perm: string }
+export type DraftField = keyof Draft
+
+/** The settings a restart is asked for: only the fields the person changed, each only if it differs. */
+export function settingsToApply(
+  agent: NativeAgent | "other",
+  draft: Draft,
+  source: Draft,
+  edited: ReadonlySet<DraftField>,
+  confirmed: Partial<Record<NativeSettingField, string>> = {},
+): Partial<RunSettings> {
+  const alias = (value: string | undefined) =>
+    sessionModelId(agent === "other" ? undefined : agent, value)
+  const settings: Partial<RunSettings> = {}
+  if (edited.has("model") && alias(draft.model) !== alias(source.model))
+    settings.model = draft.model
+  if (edited.has("effort") && draft.effort !== source.effort) settings.effort = draft.effort
+  if (edited.has("perm") && draft.perm !== source.perm)
+    Object.assign(settings, draft.perm === OWN_MODE ? { perm: "own" } : { permMode: draft.perm })
+  for (const field of ["model", "effort"] as const) {
+    const value = confirmed[field]
+    if (value !== undefined && draft[field] === value) settings[field] = value
+  }
+  if (agent === "antigravity") delete settings.effort
+  return settings
 }

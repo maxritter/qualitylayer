@@ -131,7 +131,8 @@
     grid-column: 2 / -1;
     grid-row: 2;
   }
-  .q-agent-launch-fields.q-xp-row[data-effort="in-model"] > .q-pick-model {
+  .q-agent-launch-fields.q-xp-row[data-effort="in-model"]:not(:has(> .q-pick-effort))
+    > .q-pick-model {
     grid-column: 1 / -1;
   }
   .q-agent-launch-fields.q-xp-row > .q-xp-remove {

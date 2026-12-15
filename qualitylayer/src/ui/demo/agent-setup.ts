@@ -82,3 +82,41 @@ export function createDemoIntegration(
     },
   }
 }
+
+// Native variants returned by agy models, including a model without effort.
+const antigravityLabels = Object.fromEntries([
+  ...["Neon", "Hydrogen", "Carbon"].flatMap((model) =>
+    ["Low", "Medium", "High", ...(model === "Carbon" ? [] : ["XHigh"])].map((level) => [
+      `gemini-4-${model}-${level}`.toLowerCase(),
+      `Gemini 4 ${model} (${level})`,
+    ]),
+  ),
+  ["gemini-pro-orchestrator-neon", "Orchestrator (Neon)"],
+  ...["Opus", "Sonnet"].flatMap((model) =>
+    ["Low", "Medium", "High"].map((level) => [
+      `claude-${model}-5-5-${level}`.toLowerCase(),
+      `Claude ${model} 5.5 (${level})`,
+    ]),
+  ),
+])
+
+const antigravityList = {
+  models: Object.keys(antigravityLabels),
+  labels: antigravityLabels,
+  own: null,
+}
+
+const OPENCODE_LISTED = [
+  "openrouter/anthropic/claude-sonnet-5-5",
+  "openrouter/deepseek/deepseek-v4.1",
+]
+
+export function demoModelList(agent: NativeAgent, catalog: { id: string; name: string }[]) {
+  if (agent === "antigravity") return { models: catalog, listed: antigravityList }
+  if (agent !== "opencode") return { models: catalog }
+  const models = [...catalog, ...OPENCODE_LISTED.map((id) => ({ id, name: id }))]
+  return {
+    models,
+    listed: { models: models.map((model) => model.id), own: catalog[0]?.id ?? null },
+  }
+}

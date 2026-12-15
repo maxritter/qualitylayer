@@ -4,8 +4,9 @@
 // own second-opinion model. The review (`selectedReviewer`) reads the same setting the same way.
 
 import type { NativeAgent } from "../../core/agents/ids.ts"
-import { buildingOn, modelName } from "../../core/agents/model-values.ts"
+import { buildingOn } from "../../core/agents/model-values.ts"
 import { pickReviewer } from "../../core/agents/reviewer-pick.ts"
+import { modelSummary } from "../antigravity-variants.ts"
 import type { Config } from "../api.ts"
 
 type Held = Pick<Config, "implement" | "secondOpinion">
@@ -62,7 +63,7 @@ export function secondOpinionOf(
   return {
     agent,
     model,
-    label: modelName(agent, model),
+    label: modelSummary(agent, model),
     auto,
     changed: named !== null && (named !== auto || model !== own),
   }

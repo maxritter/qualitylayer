@@ -23,4 +23,4 @@ Someone else's change is only reported: post the comment with `qualitylayer revi
 
 ## The person's own change
 
-Their branch, or their own pull request (`mine: true`). Fix nothing before the person asks. When they ask to fix what fails: test first, as commits on the change's branch (a pull request's in its worktree), pushing nothing; then run the checks and the fresh reviewer again and save the review once more.
+Their branch, or their own pull request (`mine: true`). Fix nothing before the person asks. When they ask for a fix, write the test first and fix it in the change's working tree. Leave the changes uncommitted and push nothing. Rerun the checks and the fresh review, then save the review again.

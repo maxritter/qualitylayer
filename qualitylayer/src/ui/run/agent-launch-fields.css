@@ -139,7 +139,7 @@
   min-height: 34px;
 }
 /* One agent row wherever an agent starts (Max, 11 November 2026): agent · model · effort as label-free
-   picks, each name its tooltip. An agent whose effort is part of the model id has no effort pick and its
+   picks, each name its tooltip. When no effort is available the
    model takes that room. Narrower than the row needs, the agent takes the first line and the model and
    effort share the second. A quiet heading above names the role. */
 .q-agent-pick-head {
@@ -160,7 +160,7 @@
   gap: 6px;
   align-items: center;
 }
-.q-agent-launch-fields[data-effort="in-model"] > .q-pick-model {
+.q-agent-launch-fields[data-effort="in-model"]:not(:has(> .q-pick-effort)) > .q-pick-model {
   grid-column: span 2;
 }
 .q-agent-launch-fields[data-inline] .q-dpick {
@@ -173,7 +173,7 @@
   .q-agent-launch-fields[data-inline] > .q-pick-agent {
     grid-column: 1 / -1;
   }
-  .q-agent-launch-fields[data-effort="in-model"] > .q-pick-model {
+  .q-agent-launch-fields[data-effort="in-model"]:not(:has(> .q-pick-effort)) > .q-pick-model {
     grid-column: 1 / -1;
   }
 }

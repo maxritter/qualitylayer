@@ -1,7 +1,7 @@
 // A small change's one independent review: every finding it made, in any round, is answered before
 // Review opens. A finding is a FAIL, MISSING or NOTE line of the judge's record. QualityLayer lists
 // them in `records/independent-review.md`; the build session writes under each `Answer: Taken ·
-// <what changed, the commit>` or `Answer: Kept · <why the code stays>`. The answers it wrote stay
+// <what changed and where>` or `Answer: Kept · <why the code stays>`. The answers it wrote stay
 // when the list is written again with a later round's findings.
 
 import { createHash } from "node:crypto"
@@ -97,7 +97,7 @@ export function findingsText(
       "",
     ]
   })
-  return `# Independent review: findings and their answers\n\nEach finding gets \`Answer: Taken · <what changed, the commit>\` or \`Answer: Kept · <why the code stays>\`. Review opens when every finding has one.\n\n${body.join("\n")}`
+  return `# Independent review: findings and their answers\n\nEach finding gets \`Answer: Taken · <what changed and where>\` or \`Answer: Kept · <why the code stays>\`. Review opens when every finding has one.\n\n${body.join("\n")}`
 }
 
 /**

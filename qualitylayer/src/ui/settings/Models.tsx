@@ -11,9 +11,9 @@ import { type Config, SESSION_MODEL } from "../../core/config-values.ts"
 import type { Api } from "../api.ts"
 import { AgentMark } from "../kit/marks/index.ts"
 import { useKnownModels } from "../known-models.ts"
-import { ModelPick } from "../ModelPick.tsx"
 import { useOptionalRuns } from "../run-context.tsx"
 import { Segmented } from "../Segmented.tsx"
+import { VariantPick } from "../VariantPick.tsx"
 import { useAgentHealth } from "./AgentHealth.tsx"
 import type { SaveResult } from "./CommitField.tsx"
 import { fromPick, toPick } from "./Defaults.tsx"
@@ -63,7 +63,8 @@ function BuildRow({
       {own ? (
         <span className="q-model-role-own">Agent decides</span>
       ) : (
-        <ModelPick
+        <VariantPick
+          agent={agent}
           label={row.label}
           look="row"
           value={helpers ? value : toPick(value)}

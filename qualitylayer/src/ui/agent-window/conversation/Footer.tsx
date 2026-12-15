@@ -12,6 +12,7 @@ import type { ConversationUsage } from "../../../core/conversation/types.ts"
 import type { Usage as UsageAnswer, UsagePeriod } from "../../../core/cost/usage.ts"
 import type { AgentLimits } from "../../../core/limits/index.ts"
 import { WhoMark } from "../../kit/WhoMark.tsx"
+import { useKnownModels } from "../../known-models.ts"
 import { useUsageDisplay } from "../../usage/display-context.tsx"
 import { type SessionChanges, type SessionUse, sessionUse } from "./footer-usage.ts"
 import { effortLabel, type FooterStatus, sessionSource } from "./footer-values.ts"
@@ -173,6 +174,7 @@ function ChipMeasure({
 }
 
 export function SessionFooter(props: SessionFooterProps) {
+  useKnownModels()
   const { percent } = useUsageDisplay()
   const { run, agentName, status, usage, usageOpen, onUsageOpen, changes } = props
   const { limits, reload } = useAgentLimits(props.loadLimits, run.agent, props.on, props.turn)

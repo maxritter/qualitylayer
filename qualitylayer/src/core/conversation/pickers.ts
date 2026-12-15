@@ -155,10 +155,9 @@ async function pollPickerStep(
   const decisionPath = pickerFile(ctx, session, pending.callId, "decisions")
   const decision = await readPickerJson(ctx, decisionPath)
   if (decision !== null || (await ctx.fs.exists(decisionPath))) {
-    return {
-      status: "done",
-      output: decision !== null ? formatPickerOutput(pending, toolInput, decision) : null,
-    }
+    // The App can publish the answer after the first read missed it.
+    const answer = decision ?? (await readPickerJson(ctx, decisionPath))
+    return { status: "done", output: formatPickerOutput(pending, toolInput, answer) }
   }
   let beat = loop.beat
   if (now - beat >= HOOK_BEAT_MS) {

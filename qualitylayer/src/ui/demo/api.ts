@@ -156,6 +156,17 @@ export function createDemoApi(...args: DemoApiArgs) {
 
   const board = createDemoBoard({
     projects: () => folderProjects,
+    changeTask(id, op) {
+      if (op === "delete-task") tasks = tasks.filter((t) => t.id !== id)
+      else {
+        const task = tasks.find((t) => t.id === id)
+        if (task) {
+          task.archived = op === "archive-task"
+          task.archivedAt = task.archived ? Date.now() : undefined
+        }
+      }
+      onChange()
+    },
     tasks: () => tasks,
     location: (project) => folderProjects.find((item) => item.id === project)?.paths[0],
     start(project, card) {

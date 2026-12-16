@@ -72,9 +72,9 @@ it("opens Also in the App on Board, with a crop of the capture that Enlarge stil
   expect(screen.getByRole("link", { name: "Try Board in the demo" }).getAttribute("href")).toBe("/app-demo/#/board/pay");
   expect(screen.getByText("Prioritize ideas, review work and try designs.")).toBeTruthy();
   const frame = screen.getByRole("button", { name: "Enlarge Board" });
-  expect(frame.style.getPropertyValue("--crop-w")).toBe("127.95%");
-  expect(frame.style.getPropertyValue("--crop-x")).toBe("-19.63%");
-  expect(frame.style.getPropertyValue("--crop-y")).toBe("-21.65%");
+  expect(frame.style.getPropertyValue("--crop-w")).toBe("130.95%");
+  expect(frame.style.getPropertyValue("--crop-x")).toBe("-20.53%");
+  expect(frame.style.getPropertyValue("--crop-y")).toBe("-24.32%");
   expect(frame.querySelector("img")?.getAttribute("src")).toMatch(/board-(light|dark)\.webp$/);
 });
 

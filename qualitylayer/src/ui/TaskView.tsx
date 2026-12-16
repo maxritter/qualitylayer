@@ -457,7 +457,6 @@ function TaskViewContent(props: TaskViewProps) {
         data-rail={railOpen ? "open" : "closed"}
       >
         <TaskHeaderSection
-          go={props.go}
           surfaceProps={surfaceProps}
           costData={c.cost.data}
           task={c.task}

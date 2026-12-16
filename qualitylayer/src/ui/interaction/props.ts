@@ -17,6 +17,7 @@ export type TurnFocusRequest = {
   focusAtRequest: Element | null
 }
 export type TaskSurfaceProps = {
+  boardLinks?: ReactNode
   task: TaskDetail
   api: Api
   view: string

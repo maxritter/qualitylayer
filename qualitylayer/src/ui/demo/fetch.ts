@@ -69,6 +69,35 @@ export function demoAnswers(
       if (workspace?.[1])
         return json({ ok: true, ...demoBoardProduct(decodeURIComponent(workspace[1])) })
     }
+    const visibleCards = (value: ReturnType<NonNullable<typeof board>["read"]>) =>
+      options.product
+        ? value.cards
+        : value.cards.map((card) => ({
+            ...card,
+            context: card.context.filter(
+              (item) => item.kind !== "story" && item.kind !== "research",
+            ),
+          }))
+    if (method === "GET" && url.pathname === "/api/boards") {
+      // The first-run tour has no board adapter. Keep its example isolated too.
+      if (!board) return json({ ok: true, boards: [], unavailable: [], agents: [] })
+      const boards =
+        board.projects?.().map(({ id, name }) => {
+          const state = board.read(id)
+          return {
+            project: id,
+            name,
+            board: {
+              revision: state.revision,
+              paused: state.paused,
+              activity: state.activity,
+              inbox: state.inbox,
+              cards: visibleCards(state),
+            },
+          }
+        }) ?? []
+      return json({ ok: true, boards, unavailable: [], agents: board.read("pay").agents })
+    }
     const boardEndpoint = /^\/api\/projects\/([^/]+)\/board$/.exec(url.pathname)
     if (boardEndpoint?.[1]) {
       if (!board) return json({ ok: false, error: { message: "Board is unavailable." } }, 404)
@@ -77,14 +106,7 @@ export function demoAnswers(
         json({
           ok: true,
           ...value,
-          cards: options.product
-            ? value.cards
-            : value.cards.map((card) => ({
-                ...card,
-                context: card.context.filter(
-                  (item) => item.kind !== "story" && item.kind !== "research",
-                ),
-              })),
+          cards: visibleCards(value),
           sources: [
             ...(value.sources ?? []),
             ...(options.product && project === "pay" ? DEMO_BOARD_PRODUCT_SOURCES : []),

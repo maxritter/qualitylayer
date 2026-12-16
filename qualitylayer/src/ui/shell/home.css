@@ -553,3 +553,19 @@
     margin-left: 0;
   }
 }
+.hf-guide {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  flex-basis: 100%;
+  color: var(--ql-text-muted);
+  font-size: 13px;
+}
+.hf-guide button {
+  color: var(--ql-accent);
+  font-weight: 500;
+}
+.hf-guide button:hover {
+  text-decoration: underline;
+}

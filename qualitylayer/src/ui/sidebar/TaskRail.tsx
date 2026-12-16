@@ -330,7 +330,7 @@ export function TaskRail({
             chord={CHORD.home}
           />
           {onBoard ? (
-            <Tip label="Board">
+            <Tip label="Board · Prioritize ideas and track delivery">
               <button
                 type="button"
                 className="q-rail-ib"

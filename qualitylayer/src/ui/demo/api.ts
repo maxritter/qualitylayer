@@ -155,6 +155,7 @@ export function createDemoApi(...args: DemoApiArgs) {
   setBranchApi(branch.api)
 
   const board = createDemoBoard({
+    projects: () => folderProjects,
     tasks: () => tasks,
     location: (project) => folderProjects.find((item) => item.id === project)?.paths[0],
     start(project, card) {
@@ -164,7 +165,7 @@ export function createDemoApi(...args: DemoApiArgs) {
         purpose: { kind: "new-task", type: "feature", request: card.title, title: card.title },
         agent: isNativeAgent(card.agent) ? card.agent : "codex",
         cwd: location,
-        idempotencyKey: `board-${card.id}`,
+        idempotencyKey: `board-${project}-${card.id}`,
       })
       onChange()
       return id

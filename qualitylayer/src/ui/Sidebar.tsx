@@ -225,7 +225,7 @@ export function Sidebar(props: Props) {
         : filter.project || undefined
   const openBoard = () => {
     closeFind()
-    go({ view: "board", project: placeProject })
+    go({ view: "board" })
   }
   const openProduct = makekitInstalled
     ? () => {

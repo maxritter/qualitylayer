@@ -224,8 +224,8 @@ export class RunAttachments {
   }
 
   /** Start a build whose schedule fired (no browser socket attached yet). */
-  startScheduled(input: StartRequest): Promise<RunRecord> {
-    return this.start(input, null, undefined, [])
+  startScheduled(input: StartRequest, files: Incoming[] = []): Promise<RunRecord> {
+    return this.start(input, null, undefined, files)
   }
 
   private start(

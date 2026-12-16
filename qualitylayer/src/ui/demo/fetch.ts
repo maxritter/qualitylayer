@@ -3,6 +3,9 @@
 // The demo has no server, so they are answered here, in the page; every other request goes on as it
 // would. Nothing leaves the browser.
 
+import type { BoardAction } from "../../core/board/types.ts"
+import type { createDemoBoard } from "./board.ts"
+import { DEMO_BOARD_PRODUCT_SOURCES, demoBoardProduct } from "./board-product.ts"
 import { createDemoOutsideApproval } from "./outside-approval.ts"
 
 const json = (body: unknown, status = 200) =>
@@ -48,11 +51,67 @@ function matchDemoEndpoint(
 }
 
 /** The demo's answer to a request, or null for one it leaves alone. */
-export function demoAnswers(search: string) {
+export function demoAnswers(
+  search: string,
+  board?: ReturnType<typeof createDemoBoard>,
+  options: { product?: boolean; base?: string } = {},
+) {
   const approval = createDemoOutsideApproval(search)
   return async (input: RequestInfo | URL, init?: RequestInit): Promise<Response | null> => {
-    const url = new URL(requestHref(input), window.location.href)
-    if (url.origin !== window.location.origin) return null
+    const local = new URL(options.base ?? window.location.href)
+    const url = new URL(requestHref(input), local)
+    if (url.protocol !== local.protocol || url.origin !== local.origin) return null
+    const method = requestMethod(input, init)
+    if (url.pathname === "/api/makekit-availability" && method === "GET")
+      return json({ ok: true, installed: options.product === true })
+    if (options.product && method === "GET") {
+      const workspace = /^\/api\/projects\/([^/]+)\/product$/.exec(url.pathname)
+      if (workspace?.[1])
+        return json({ ok: true, ...demoBoardProduct(decodeURIComponent(workspace[1])) })
+    }
+    const boardEndpoint = /^\/api\/projects\/([^/]+)\/board$/.exec(url.pathname)
+    if (boardEndpoint?.[1]) {
+      if (!board) return json({ ok: false, error: { message: "Board is unavailable." } }, 404)
+      const project = decodeURIComponent(boardEndpoint[1])
+      const response = (value: ReturnType<typeof board.read>) =>
+        json({
+          ok: true,
+          ...value,
+          cards: options.product
+            ? value.cards
+            : value.cards.map((card) => ({
+                ...card,
+                context: card.context.filter(
+                  (item) => item.kind !== "story" && item.kind !== "research",
+                ),
+              })),
+          sources: [
+            ...(value.sources ?? []),
+            ...(options.product && project === "pay" ? DEMO_BOARD_PRODUCT_SOURCES : []),
+          ],
+        })
+      if (method === "GET") return response(board.read(project))
+      if (method !== "POST")
+        return json({ ok: false, error: { message: "Unknown Board action." } }, 405)
+      try {
+        const body =
+          typeof init?.body === "string"
+            ? JSON.parse(init.body)
+            : input instanceof Request
+              ? await input.clone().json()
+              : null
+        if (!body || typeof body.op !== "string") throw new Error("Choose a Board action.")
+        return response(board.write(project, body as BoardAction))
+      } catch (reason) {
+        return json(
+          {
+            ok: false,
+            error: { message: reason instanceof Error ? reason.message : String(reason) },
+          },
+          400,
+        )
+      }
+    }
     // The example pull request a New review card reads; any other link stays unread, as without gh.
     if (
       url.pathname === "/api/integrations/ticket" &&
@@ -64,11 +123,11 @@ export function demoAnswers(search: string) {
 }
 
 /** Answer the demo's requests before the network sees them; installed once per window. */
-export function installDemoFetch(search: string): void {
+export function installDemoFetch(search: string, board?: ReturnType<typeof createDemoBoard>): void {
   const marked = window as { __qualitylayerDemoFetch?: true }
   if (marked.__qualitylayerDemoFetch === true) return
   marked.__qualitylayerDemoFetch = true
-  const answer = demoAnswers(search)
+  const answer = demoAnswers(search, board)
   const network = window.fetch.bind(window)
   const answered = async (input: RequestInfo | URL, init?: RequestInit) =>
     (await answer(input, init)) ?? network(input, init)

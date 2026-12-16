@@ -12,7 +12,9 @@ import { useTerminalLayout } from "../agent-window/layout.tsx"
 import { ArtifactAgentChip } from "../artifact/ArtifactAgentChip.tsx"
 import type { ArtifactManager } from "../artifact/ArtifactManage.tsx"
 import { ArtifactPage } from "../artifact/ArtifactPage.tsx"
+import { BoardLinks } from "../board/BoardLinks.tsx"
 import { useMissingRestoredFallback } from "../hooks.ts"
+import { forgetProductDesignOrigin, productDesignOrigin } from "../product/design-origin.ts"
 import type { ProjectFacts } from "../sidebar/project-model.ts"
 import { ArtifactFiles } from "./ArtifactFiles.tsx"
 import {
@@ -106,6 +108,7 @@ function LastingSidebar({
 
 export function LastingArtifactView(props: LastingViewerProps) {
   const { api, route, name, overview, go } = props
+  const productOrigin = productDesignOrigin(route.project, name, route.at)
   const layout = useTerminalLayout()
   const data = useLastingArtifact(props)
   const { entry, artifact, where, facts, page, history } = data
@@ -198,7 +201,26 @@ export function LastingArtifactView(props: LastingViewerProps) {
             artifactName={entry.name}
             title={entry.title}
             defaultFidelity={props.defaultFidelity}
-            onBack={from ? backToTask : back}
+            section={route.at}
+            relation={(section) => (
+              <BoardLinks
+                project={route.project}
+                title={entry.title}
+                go={go}
+                target={{ file: shownFile, section }}
+              />
+            )}
+            backLabel={productOrigin ? "Back to Product" : undefined}
+            onBack={
+              productOrigin
+                ? () => {
+                    forgetProductDesignOrigin()
+                    go(productOrigin)
+                  }
+                : from
+                  ? backToTask
+                  : back
+            }
             rail={{ open: side.open, onToggle: () => side.show(!side.open) }}
             onAskAgent={(prompt) =>
               askArtifactAgentAt({
@@ -215,6 +237,14 @@ export function LastingArtifactView(props: LastingViewerProps) {
         <ArtifactPage
           title={entry.title}
           artifact={artifact}
+          relation={
+            <BoardLinks
+              project={route.project}
+              title={entry.title}
+              go={go}
+              target={{ file: shownFile, section: route.at }}
+            />
+          }
           toolbarHost={toolbar}
           html={page.data}
           error={page.data === null ? (page.error?.message ?? null) : null}

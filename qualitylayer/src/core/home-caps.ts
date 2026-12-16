@@ -15,6 +15,9 @@ type FolderContext = {
 }
 
 /** A bridge log (`peers/<thread>.log`, `session-hook.log`) is cut back to half of this when it passes it. */
+export const BOARD_BYTES_MAX = 16 * 1024 * 1024
+export const BOARD_ACTIVITY_MAX = 500
+export const BOARD_RECEIPTS_MAX = 512
 export const LOG_CAP_BYTES = 256 * 1024
 export const CHECK_LOG_MAX_BYTES = 1024 * 1024
 /** Files kept in the folders of small records: cost timelines, bridge messages and requests. */

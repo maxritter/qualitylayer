@@ -3,6 +3,8 @@ import { Button } from "@/components/ui/button"
 import type { TaskAgentControls } from "../agent-window/Dock.tsx"
 import { useTerminalLayout } from "../agent-window/layout.tsx"
 import type { Api, TaskDetail } from "../api.ts"
+import { BoardLinks } from "../board/BoardLinks.tsx"
+import type { Route } from "../hooks-route.ts"
 import { openReviewWorkspace, useCodeSummary } from "../review-workspace/open.ts"
 import type { AgentTabTerminal } from "../run/AgentTab.tsx"
 import { TaskListToggle } from "../shell/TaskListToggle.tsx"
@@ -18,6 +20,7 @@ import { ChatAgentChip } from "./ChatAgentChip.tsx"
  */
 export function ChatHeader({
   task,
+  go,
   api,
   reload,
   version,
@@ -31,6 +34,7 @@ export function ChatHeader({
   plainTerminalShown,
 }: {
   task: TaskDetail
+  go?: (route: Route) => void
   api: Api
   reload(): void
   version: number
@@ -64,6 +68,14 @@ export function ChatHeader({
         </span>
         <h1 title={task.title}>{task.title}</h1>
       </div>
+      {go && task.docs.some(({ name, exists }) => name === "chat-plan.md" && exists) && (
+        <BoardLinks
+          project={task.project}
+          title={task.title}
+          target={{ task: task.id, source: "plan" }}
+          go={go}
+        />
+      )}
       {/* The Dock draws the Conversation and Terminal switch here. */}
       <span ref={layout?.controls} className="q-chat-controls" />
       <ChatAgentChip

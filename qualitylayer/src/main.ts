@@ -9,6 +9,7 @@ import { agentsCmd } from "./cli/commands/agents.ts"
 import { appCmd } from "./cli/commands/app.ts"
 import { artifactCmd } from "./cli/commands/artifact.ts"
 import { automationsCmd } from "./cli/commands/automations.ts"
+import { boardCmd } from "./cli/commands/board.ts"
 import { branchCmd } from "./cli/commands/branch.ts"
 import { briefCmd } from "./cli/commands/brief.ts"
 import { buildCmd } from "./cli/commands/build.ts"
@@ -183,6 +184,7 @@ installation:
 licence and privacy:
   qualitylayer licence status | activate <key> | deactivate | portal
   qualitylayer machines list | add <user@host> [--password-stdin] | add --container <name> | containers | snippet | nearby | status | pair | retry | trust | rename | remove <name> [--release] [--keep-key]   (other computers and dev containers, paired over ssh as the App's Add machine does)
+  qualitylayer board list | show <id> | capture --text <feedback> | create --title <idea> | start <id> | help  (project ideas, evidence and agent planning)
   qualitylayer feedback preview "<description>" --title "<title>" [--idea]   (public text-only preview; screenshot reports use the App)
   qualitylayer feedback submit <id> --confirm <preview-digest>   (publish the exact public issue reviewed)
   qualitylayer feedback "<text>" --private [--idea] [--image <file>]…   (contact private support)
@@ -219,6 +221,7 @@ export const commands: Record<string, Handler> = {
   comments: commentsCmd,
   task: taskCmd,
   artifact: artifactCmd,
+  board: boardCmd,
   product: productCmd,
   design: designCmd,
   evidence: evidenceCmd,

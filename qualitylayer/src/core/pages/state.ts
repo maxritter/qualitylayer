@@ -46,7 +46,7 @@ import { yourCallsOf } from "./your-calls.ts"
 export async function pageState(
   ctx: Ctx,
   task: Task,
-  options: { review?: true } = {},
+  options: { review?: true; includeWalkthrough?: false } = {},
 ): Promise<PageState> {
   const [comments, decided, answered, flowed, record, attestations, fm, verifyMode] =
     await Promise.all([
@@ -99,12 +99,15 @@ export async function pageState(
     pr: pr !== undefined ? Number(pr) : null,
     ...(finalDecision?.decision === "approved" ? { approvedAt: finalDecision.at } : {}),
   }
-  const walkthrough = await readScopedWalkthrough(ctx, task, reviewing, {
-    done,
-    proof,
-    records,
-    ship,
-  })
+  const walkthrough =
+    options.includeWalkthrough === false
+      ? undefined
+      : await readScopedWalkthrough(ctx, task, reviewing, {
+          done,
+          proof,
+          records,
+          ship,
+        })
   const doneAnswer = answerTo(comments, ["plan:done:1"])
 
   return {

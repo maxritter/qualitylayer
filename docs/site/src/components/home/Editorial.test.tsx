@@ -54,7 +54,7 @@ const feature = (tabs: HTMLElement, name: string) => within(tabs).getByRole("tab
 it("lists the local App features and keeps keyboard navigation after Team removal", () => {
   render(<MemoryRouter><Editorial /></MemoryRouter>);
   const tabs = screen.getByRole("tablist", { name: "Also in the App" });
-  expect(within(tabs).getAllByRole("tab").map((tab) => tab.querySelector("b")?.textContent)).toEqual(["Home", "Artifacts", "Memory", "Settings"]);
+  expect(within(tabs).getAllByRole("tab").map((tab) => tab.querySelector("b")?.textContent)).toEqual(["Board", "Home", "Artifacts", "Memory", "Settings"]);
   const home = feature(tabs, "Home");
   fireEvent.keyDown(home, { key: "ArrowDown" });
   expect(feature(tabs, "Artifacts").getAttribute("aria-selected")).toBe("true");
@@ -62,19 +62,20 @@ it("lists the local App features and keeps keyboard navigation after Team remova
   fireEvent.keyDown(feature(tabs, "Artifacts"), { key: "End" });
   expect(feature(tabs, "Settings").getAttribute("aria-selected")).toBe("true");
   fireEvent.keyDown(feature(tabs, "Settings"), { key: "Home" });
-  expect(home.getAttribute("aria-selected")).toBe("true");
+  expect(feature(tabs, "Board").getAttribute("aria-selected")).toBe("true");
 });
 
-it("opens Also in the App on Home, with a crop of the capture that Enlarge still opens whole", () => {
+it("opens Also in the App on Board, with a crop of the capture that Enlarge still opens whole", () => {
   render(<MemoryRouter><Editorial /></MemoryRouter>);
   const tabs = screen.getByRole("tablist", { name: "Also in the App" });
-  expect(feature(tabs, "Home").getAttribute("aria-selected")).toBe("true");
-  expect(screen.getByText("See what needs you, try designs and keep project lessons.")).toBeTruthy();
-  const frame = screen.getByRole("button", { name: "Enlarge Home" });
-  expect(frame.style.getPropertyValue("--crop-w")).toBe("130.95%");
-  expect(frame.style.getPropertyValue("--crop-x")).toBe("-20%");
-  expect(frame.style.getPropertyValue("--crop-y")).toBe("-5.18%");
-  expect(frame.querySelector("img")?.getAttribute("src")).toMatch(/home-(light|dark)\.webp$/);
+  expect(feature(tabs, "Board").getAttribute("aria-selected")).toBe("true");
+  expect(screen.getByRole("link", { name: "Try Board in the demo" }).getAttribute("href")).toBe("/app-demo/#/board/pay");
+  expect(screen.getByText("Prioritize ideas, review work and try designs.")).toBeTruthy();
+  const frame = screen.getByRole("button", { name: "Enlarge Board" });
+  expect(frame.style.getPropertyValue("--crop-w")).toBe("127.95%");
+  expect(frame.style.getPropertyValue("--crop-x")).toBe("-19.63%");
+  expect(frame.style.getPropertyValue("--crop-y")).toBe("-21.65%");
+  expect(frame.querySelector("img")?.getAttribute("src")).toMatch(/board-(light|dark)\.webp$/);
 });
 
 it("draws what the page puts between the tour and Also in the App in that place", () => {

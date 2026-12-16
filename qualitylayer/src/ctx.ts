@@ -9,6 +9,7 @@ import { homeVariable } from "./core/platform.ts"
 import type { RecordOwner } from "./core/records/contract.ts"
 import { createRealFs } from "./ctx-real-fs.ts"
 import { createRealGit, createRealRuntime } from "./ctx-real-git.ts"
+import { createMakekitFinder } from "./ctx-real-makekit.ts"
 import type { LockOptions } from "./file-lock.ts"
 import type { FileIdentity } from "./regular-file.ts"
 
@@ -109,6 +110,8 @@ export type Ctx = {
   git: Git
   clock: Clock
   http: Http
+  /** Find the installed MakeKit app without opening it or reading project data. */
+  makekitApp?: () => Promise<string | null>
   env: Env
   /** Current executable runtime, resolved in the same checkout and environment as checks. */
   runtime?: {
@@ -228,12 +231,12 @@ export function realCtx(options: RealCtxOptions = {}): Ctx {
   // QUALITYLAYER_HOME moves all runtime state (tasks, licence, config, the
   // Cockpit lock) elsewhere, e.g. for a release-gate run next to a real agent.
   const override = env.get("QUALITYLAYER_HOME")
+  const userHome = homeVariable(env) ?? homedir()
   const home =
-    override !== undefined && isAbsolute(override)
-      ? override
-      : join(homeVariable(env) ?? homedir(), ".qualitylayer")
+    override !== undefined && isAbsolute(override) ? override : join(userHome, ".qualitylayer")
   const ctx: Ctx = {
     fs: createRealFs(home),
+    makekitApp: createMakekitFinder(userHome),
     runtime: createRealRuntime(vars, () => ctx),
     git: createRealGit(vars, options.env !== undefined),
     clock: {

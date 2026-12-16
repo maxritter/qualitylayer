@@ -31,7 +31,7 @@ import {
 } from "../../core/config-values.ts"
 import { requiredLines } from "../../core/required-parse.ts"
 import type { Api, Config, InstructionsText, SubagentModels } from "../api.ts"
-import { useLabs } from "../labs.ts"
+import { useMakekitAvailability } from "../makekit-availability.ts"
 import { whenWords } from "./About.tsx"
 import { InstructionsSheet, requiredSummary } from "./Instructions.tsx"
 import { ReviewsGroups } from "./Reviews.tsx"
@@ -351,11 +351,11 @@ export function WorkflowTab({
 }) {
   // The coding agents that can run on this computer; undefined while they are being read.
   const available = subagents?.filter((entry) => entry.runnable).map((entry) => entry.agent)
-  const labs = useLabs()
+  const makekitInstalled = useMakekitAvailability()
   return (
     <div className="q-sgs">
       <YourAgentGroup config={config} onChange={onChange} api={api} />
-      {labs.product ? <ArtifactsGroup config={config} onChange={onChange} /> : null}
+      {makekitInstalled ? <ArtifactsGroup config={config} onChange={onChange} /> : null}
       <ReviewsGroups config={config} available={available} onChange={onChange} />
     </div>
   )

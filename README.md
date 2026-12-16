@@ -145,12 +145,15 @@ Zero-token `ql verify` runs repo checks, [code health](https://qualitylayer.dev/
 ## QualityLayer App
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/home-dark.webp">
-  <img src="docs/site/public/product/home-light.webp" alt="Home in the App: the tasks that need you and the ones running, with their steps. Fictional project." width="1000">
+  <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="docs/site/public/product/board-phone-dark.webp">
+  <source media="(max-width: 640px)" srcset="docs/site/public/product/board-phone-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/board-dark.webp">
+  <img src="docs/site/public/product/board-light.webp" alt="Board for a sample payments project with ideas, work assigned to agents, decisions waiting for you and shipped tasks. On phones, the invoice idea with feedback and its planning agent." width="1000">
 </picture>
 
 | In the App | |
 | --- | --- |
+| **[Board](https://qualitylayer.dev/docs/app#board)** | Group feedback into ideas, rank them and drag a card to **With agents** to start planning. [Try Board](https://qualitylayer.dev/app-demo/#/board/pay) |
 | **Inbox &amp; beacon** | Top-bar amber beacon, inline **Needs you** banner and confirmed-only OS notifications. |
 | **Uncapped terminal** | Conversation and embedded terminal with **Expand / Restore**. Choose from 56 themes or import your own. |
 | **Visual artifacts** | Clickable mockups, Mermaid diagrams, 4-mode compare and click-to-pin annotations. [Artifacts](https://qualitylayer.dev/docs/artifacts) |

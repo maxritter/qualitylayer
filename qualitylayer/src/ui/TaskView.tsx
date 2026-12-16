@@ -110,6 +110,8 @@ export function TaskView(props: TaskViewProps) {
         onDeleted={() => props.go({ view: "home" })}
         key={props.task.id}
         task={chatTask}
+        doc={props.doc}
+        go={props.go}
         onHandoffFlight={handoffFlight}
         api={props.api}
         reload={props.reload}
@@ -346,6 +348,7 @@ function TaskViewContent(props: TaskViewProps) {
   )
   const reviewWorkspace = (
     <ReviewWorkspaceHost
+      key={c.task.id}
       task={c.task}
       api={api}
       live={stepLive}
@@ -454,6 +457,7 @@ function TaskViewContent(props: TaskViewProps) {
         data-rail={railOpen ? "open" : "closed"}
       >
         <TaskHeaderSection
+          go={props.go}
           surfaceProps={surfaceProps}
           costData={c.cost.data}
           task={c.task}

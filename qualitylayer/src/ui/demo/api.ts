@@ -1,6 +1,7 @@
 // The website demonstration uses the real UI and this in-memory API.
 // It never fetches a local Cockpit or starts an agent. Demo settings stay in this browser.
 
+import { isNativeAgent } from "../../core/agents/ids.ts"
 import type { Comment, interactionApi, TaskDetail } from "../api.ts"
 import { createMemoryLookApi } from "../sidebar/look-api.ts"
 import { setBranchApi } from "../start-branch.ts"
@@ -26,9 +27,11 @@ import {
 } from "./api-tasks-init.ts"
 import { createDemoArtifacts, type DemoArtifacts } from "./artifacts.ts"
 import { createDemoAutomations } from "./automations.ts"
+import { createDemoBoard } from "./board.ts"
+import { addDemoBoardPlans, boardPlan } from "./board-plans.ts"
 import { PROJECTS, QUIET_TASKS } from "./fixtures.ts"
 import { FLAGSHIP_MOMENT, type FlagshipStage } from "./flagship.ts"
-import type { DemoVariant } from "./items.ts"
+import { CROWD_TASKS, type DemoVariant } from "./items.ts"
 import { createDemoMemory } from "./memory.ts"
 import { demoReviewCandidate } from "./review-candidate.ts"
 import { createDemoSessions } from "./sessions.ts"
@@ -130,11 +133,14 @@ export function createDemoApi(...args: DemoApiArgs) {
   const limitsMode = params.get("review-limits")
   const storyDemo = params.has("story")
 
-  let tasks = initDemoTasks(moment, askedMoment, variant, params, chatFixture)
+  // Board cards and direct links can open tasks that the calm Home leaves out.
+  const taskVariant = { ...variant, home: undefined }
+  let tasks = initDemoTasks(moment, askedMoment, taskVariant, params, chatFixture)
   const folderFixture = new URLSearchParams(
     typeof window === "undefined" ? "" : window.location.search,
   ).get("project-folders")
   const folderProjects = initFolderProjects(folderFixture, variant)
+  addDemoBoardPlans(tasks, folderProjects)
 
   const demoSessions = createDemoSessions()
   const branch = demoBranch(moment, DEMO_TASK_ID, storyDemo)
@@ -147,6 +153,23 @@ export function createDemoApi(...args: DemoApiArgs) {
       (request) => allocateDemoTask(tasks, folderProjects, request),
     )
   setBranchApi(branch.api)
+
+  const board = createDemoBoard({
+    tasks: () => tasks,
+    location: (project) => folderProjects.find((item) => item.id === project)?.paths[0],
+    start(project, card) {
+      const location = folderProjects.find((item) => item.id === project)?.paths[0]
+      if (!location) throw new Error("Choose a registered project.")
+      const id = allocateDemoTask(tasks, folderProjects, {
+        purpose: { kind: "new-task", type: "feature", request: card.title, title: card.title },
+        agent: isNativeAgent(card.agent) ? card.agent : "codex",
+        cwd: location,
+        idempotencyKey: `board-${card.id}`,
+      })
+      onChange()
+      return id
+    },
+  })
 
   let nextId = 1
   const get = (id: string): TaskDetail => findDemoTask(tasks, id, chatRunning)
@@ -173,7 +196,10 @@ export function createDemoApi(...args: DemoApiArgs) {
   }
 
   const taskReadRoutes = buildTaskReadRoutes({
-    tasks: () => tasks,
+    tasks: () =>
+      tasks.filter(
+        (task) => !boardPlan(task.id) && (variant.home !== "calm" || !CROWD_TASKS.has(task.id)),
+      ),
     get,
     moment,
     chatFixture,
@@ -238,6 +264,7 @@ export function createDemoApi(...args: DemoApiArgs) {
 
   return {
     api,
+    board,
     look,
     runs: wrapDemoRuns(runs, {
       chatFixture,
@@ -248,6 +275,7 @@ export function createDemoApi(...args: DemoApiArgs) {
     artifactAgentChange: (file: string) =>
       storyAgentChange(storyDemo, artifactsDemo, onChange, file),
     reset: () => {
+      board.reset()
       look.reset()
       const added = folderProjects.findIndex((item) => item.id === "empty-demo")
       if (added !== -1) folderProjects.splice(added, 1)
@@ -255,7 +283,8 @@ export function createDemoApi(...args: DemoApiArgs) {
       runs.reset()
       demoSessions.reset()
       branch.reset()
-      tasks = buildDemoTasks(moment, askedMoment, variant)
+      tasks = buildDemoTasks(moment, askedMoment, taskVariant)
+      addDemoBoardPlans(tasks, folderProjects)
       applyReviewLimits(tasks, limitsMode)
       onChange()
     },

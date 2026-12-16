@@ -4,7 +4,6 @@
 
 import {
   BookOpenIcon,
-  CompassIcon,
   FlaskConicalIcon,
   HardDriveIcon,
   LifeBuoyIcon,
@@ -13,15 +12,13 @@ import {
   RefreshCwIcon,
   RouteIcon,
 } from "lucide-react"
-import { type ComponentProps, type ReactNode, useRef, useState } from "react"
-import { Switch } from "@/components/ui/switch"
+import { type ComponentProps, type ReactNode, useState } from "react"
 import type { UpdateChannel } from "../../core/config-values.ts"
 import { sizeWords } from "../../core/size-words.ts"
 import { compareVersions } from "../../core/update/versions.ts"
 import type { Api, Release } from "../api.ts"
 import { showFileInFolderLabel } from "../file-action-labels.ts"
 import { useQuery } from "../hooks.ts"
-import { setLabs, useLabs } from "../labs.ts"
 import { offersHostActions } from "../machines/framed.ts"
 import { requestFeedback } from "../report.ts"
 import { tourLocation } from "../tour/location.ts"
@@ -137,55 +134,6 @@ function HelpGroup() {
   )
 }
 
-function useFiveTapUnlock() {
-  const [unlocked, setUnlocked] = useState(false)
-  const tapCount = useRef(0)
-  const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const onTap = () => {
-    if (tapTimer.current !== null) clearTimeout(tapTimer.current)
-    tapCount.current += 1
-    if (tapCount.current >= 5) {
-      tapCount.current = 0
-      setUnlocked(true)
-      return
-    }
-    tapTimer.current = setTimeout(() => {
-      tapCount.current = 0
-    }, 2000)
-  }
-  return { unlocked, onTap }
-}
-
-function LabsProductRow({ checked }: { checked: boolean }) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const onToggle = (next: boolean) => {
-    setBusy(true)
-    setError(null)
-    void setLabs({ product: next })
-      .catch((cause: unknown) => {
-        setError(cause instanceof Error ? cause.message : "Could not save setting.")
-      })
-      .finally(() => setBusy(false))
-  }
-  return (
-    <SettingRow
-      label="Product integration (MakeKit)"
-      testId="about-labs-product"
-      stay
-      hint={error ?? "Show the Product workspace in the sidebar for local MakeKit projects."}
-      icon={<CompassIcon className={ICON} />}
-    >
-      <Switch
-        aria-label="Product integration (MakeKit)"
-        checked={checked}
-        disabled={busy}
-        onCheckedChange={onToggle}
-      />
-    </SettingRow>
-  )
-}
-
 export function About({
   api,
   updates,
@@ -215,23 +163,12 @@ export function About({
   const earlier = all.filter((release) => compareVersions(release.version, shown) < 0)
   const { line, button } = describeUpdateStatus(updates, localRelease)
   const primaryUpdate = ready && info?.managed && info.state === "ready"
-  const labs = useLabs()
-  const { unlocked: labsUnlocked, onTap: handleVersionTap } = useFiveTapUnlock()
 
   return (
     <div className="q-sgs">
       <SettingsGroup
         testId="about-version"
-        title={
-          <button
-            type="button"
-            data-testid="about-version-label"
-            onClick={handleVersionTap}
-            className="bg-transparent border-0 p-0 font-inherit text-inherit cursor-default select-none text-left"
-          >
-            QualityLayer {running}
-          </button>
-        }
+        title={`QualityLayer ${running}`}
         end={<span data-testid="about-line">{line}</span>}
       >
         <SettingRow
@@ -267,7 +204,6 @@ export function About({
           />
         </SettingRow>
         {api?.diskUse !== undefined ? <DiskUseRow api={api} /> : null}
-        {labsUnlocked ? <LabsProductRow checked={labs.product} /> : null}
       </SettingsGroup>
 
       <AboutReleaseNotes

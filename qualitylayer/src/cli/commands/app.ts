@@ -132,7 +132,7 @@ async function openAppRoute(ctx: Ctx, args: string[], browser: boolean): Promise
   if (route !== undefined && checked === null) {
     return err({
       code: "bad_args",
-      message: `"${route}" is not a place in the App: use task/<id>[/<doc>[/<heading>]], artifacts/<project>/<file>, team/<task>[/<doc>], ask/<task>/<ask> or step/<task>/<step>`,
+      message: `"${route}" is not a place in the App: use task/<id>[/<doc>[/<heading>]], artifact/<project>/<file>, board/<project>[/<card>], product/<project>[/<section>], team/<task>[/<doc>], ask/<task>/<ask> or step/<task>/<step>`,
     })
   }
   const place = checked === null ? null : await withTaskId(ctx, checked)

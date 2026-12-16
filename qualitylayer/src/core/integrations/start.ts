@@ -3,11 +3,16 @@
 // request, and the task keeps the link in its frontmatter (`from:`).
 
 import { type Ctx, ok, type Result } from "../../ctx.ts"
-import { readLabs } from "../labs.ts"
+import { withStoryStart } from "../board/story.ts"
 import { missingOf, refused } from "../next/refusal.ts"
 import { taskStart } from "../next.ts"
 import { type RepoRef, resolveRepo } from "../paths.ts"
-import { isProductStoryScheme, resolveProductStoryRequest } from "../product/story-link.ts"
+import { isMakekitInstalled } from "../product/makekit-availability.ts"
+import {
+  isProductStoryScheme,
+  parseProductStoryLink,
+  resolveProductStoryRequest,
+} from "../product/story-link.ts"
 import {
   isTerminal,
   listTasks,
@@ -43,7 +48,7 @@ export async function linkedRequest(
   words: string,
   options: { type?: TaskType; title?: string } = {},
 ): Promise<Result<LinkedRequest>> {
-  if (isProductStoryScheme(from) && (await readLabs(ctx)).product) {
+  if (isProductStoryScheme(from) && (await isMakekitInstalled(ctx))) {
     const resolved = await resolveProductStoryRequest(ctx, from, words)
     if (!resolved.ok) return resolved
     return ok({
@@ -164,7 +169,17 @@ export async function startScriptTask(
 ): Promise<Result<Record<string, unknown>>> {
   const repo = await resolveRepo(ctx)
   if (!repo.ok) return repo
-  const resolved = await resolveScriptInput(ctx, repo.data, input)
+  const story = input.from && parseProductStoryLink(input.from)
+  const start = () => createFromInput(ctx, repo.data, input)
+  return story ? withStoryStart(ctx, repo.data, story.canonical, start) : start()
+}
+
+async function createFromInput(
+  ctx: Ctx,
+  repo: RepoRef,
+  input: ScriptTaskInput,
+): Promise<Result<Record<string, unknown>>> {
+  const resolved = await resolveScriptInput(ctx, repo, input)
   if (!resolved.ok) return resolved
   if (resolved.data.existing !== undefined) return ok(resolved.data.existing)
   const { linked, words } = resolved.data
@@ -176,7 +191,7 @@ export async function startScriptTask(
   })
   if (!started.ok) return started
   const slug = String(started.data.task ?? "")
-  const task = (await listTasks(ctx, repo.data)).find((t) => t.slug === slug)
+  const task = (await listTasks(ctx, repo)).find((t) => t.slug === slug)
   if (task !== undefined && linked !== undefined) await keepLink(ctx, task, linked.from)
   return ok(scriptTaskReply(started.data, linked))
 }

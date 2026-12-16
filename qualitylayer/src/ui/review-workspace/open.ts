@@ -5,6 +5,7 @@
 // this person has read.
 
 import { useEffect, useSyncExternalStore } from "react"
+import type { Walkthrough } from "../../core/review/walkthrough.ts"
 
 export type CodeSummary = { taskId: string; files: number; read: number; comments: number }
 
@@ -12,6 +13,7 @@ export type WorkspaceTarget = {
   file?: string | null
   slice?: number | null
   checked?: string
+  walkthrough?: Walkthrough | null
 }
 
 const OPEN = "ql:review-workspace-open"
@@ -68,21 +70,34 @@ export function openReviewWorkspace(
   const scope =
     checked ?? (typeof target === "object" && target !== null ? target.checked : undefined)
   asked = { taskId, file, slice, at: Date.now(), ...(scope ? { checked: scope } : {}) }
-  window.dispatchEvent(new CustomEvent(OPEN, { detail: { taskId } }))
+  // Only a mounted host can take the live page's snapshot. Never retain it
+  // in the pending deep link or reuse it for a separately checked revision.
+  const walkthrough = !scope && typeof target === "object" ? target?.walkthrough : null
+  window.dispatchEvent(new CustomEvent(OPEN, { detail: { taskId, walkthrough } }))
 }
 
 /** The task page's side: `open` runs for every ask for this task, and for one made just before it mounted. */
 export function useReviewWorkspaceOpener(
   taskId: string,
-  open: (file: string | null, checked?: string, slice?: number | null) => void,
+  open: (
+    file: string | null,
+    checked?: string,
+    slice?: number | null,
+    walkthrough?: Walkthrough,
+  ) => void,
 ): void {
   useEffect(() => {
-    const take = () => {
+    const take = (event?: Event) => {
       const ask = asked
       if (ask === null || ask.taskId !== taskId) return
       asked = null
       if (Date.now() - ask.at <= ASK_FRESH_MS) {
-        if (ask.slice !== null) open(ask.file, ask.checked, ask.slice)
+        const current = (
+          event as CustomEvent<{ taskId: string; walkthrough?: Walkthrough }> | undefined
+        )?.detail
+        if (current?.taskId === taskId && current.walkthrough && !ask.checked)
+          open(ask.file, undefined, ask.slice, current.walkthrough)
+        else if (ask.slice !== null) open(ask.file, ask.checked, ask.slice)
         else open(ask.file, ask.checked)
       }
     }

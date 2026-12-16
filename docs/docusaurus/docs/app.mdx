@@ -12,7 +12,7 @@ Read the task on the left and work with your agent on the right. Use the desktop
 <Screenshot name="home" alt="Home: the sidebar with projects, tasks and plan limits, beside a Needs you section for your questions and approvals and a separate Running section for your agents' work" caption="Example projects and people are fictional." />
 
 <CardGroup cols={3}>
-  <Card title="Sidebar" icon="list-todo" href="#sidebar">Search, Home, Artifacts and your tasks and Chats by project. **+** starts a **Task**, a [Chat](chat.mdx) or a [Review](steps/verify.mdx#review-only).</Card>
+  <Card title="Sidebar" icon="list-todo" href="#sidebar">Home, Board, Artifacts and your tasks by project. **+** starts a **Task**, a [Chat](chat.mdx) or a [Review](steps/verify.mdx#review-only).</Card>
   <Card title="Step page" icon="network" href="/docs/steps/plan">Icon-forward visual Plan or Review surface with an inline **Needs you** banner whenever you have a decision to make.</Card>
   <Card title="Right dock" icon="message-square" href="#agent-runs">**Conversation**, uncapped **Terminal** with **Expand / Restore**, and **Files**, beside the page.</Card>
 </CardGroup>
@@ -21,12 +21,28 @@ The **Agent status** chip and top-bar amber **Needs you** beacon list every wait
 
 ## The sidebar {#sidebar}
 
+### Board {#board}
+
+Each project has its own **Board**. Ideas and feedback stay on this computer, outside Git. [Try the invoice example in the demo](https://qualitylayer.dev/app-demo/#/board/pay).
+
+<Screenshot name="board" alt="Board for a sample payments project with ideas, work assigned to agents, decisions waiting for you and shipped tasks." />
+
+1. In **Inbox**, select related reports and group them into one idea. Add a note, a saved Chat plan or an artifact. Reorder **Ideas** as often as you like. Nothing starts until you send a card to an agent.
+2. Open the card, choose an installed agent and select **Start planning**, or drag the card to **With agents**. The agent receives the selected context and may send it to its provider. While one agent plans, **Up next** shows what will start next. You can reorder those cards, return them to Ideas or **Pause new starts**.
+3. Open **Needs you** to answer questions and review work. Tasks started from Board always wait for your approval before coding and again in Verify. **Shipped** shows the last five deliveries. Find older ones in **History**.
+
+**Ask agent** opens a Chat about the board or a single card. Try “Group the invoice reports into one idea and assign it to Codex.” Check **Activity** to see what changed. The agent you ask can be different from the one that plans the task.
+
+Board works without MakeKit. On a Mac with MakeKit installed, **Product** appears automatically. Choose a project folder to compare or import, then add a story to Board or start planning it directly.
+
+### Project tasks {#project-tasks}
+
 Projects group tasks by repository, with tasks waiting on you first. A row shows the step strip, coloured by stage, and live agent activity; amber means it needs you. Its toggle opens the task lists Claude Code, Codex and OpenCode report, and their helpers.
 
 - Right-click a project to rename, recolor or hide it; right-click a task to rename, archive or delete it.
 - The foot shows [plan limits](agents/native.mdx#plan-limits) or today's cost. With [machines](machines.mdx), the head switches computers.
 - **View options** filters names, groups and row sizes. **Last activity** keeps tasks changed in the last 24 h, 3 d or 7 d; working and open tasks stay visible.
-- Drag past the narrowest width to collapse the sidebar into a rail of Home, Artifacts, waiting and running tasks, plan limits and Settings. Pull the rail outward to reopen it.
+- Drag past the narrowest width to collapse the sidebar into a rail of Home, Board, Artifacts, waiting and running tasks, plan limits and Settings. Pull the rail outward to reopen it.
 
 **⌘K** searches actions, projects, tasks and files; **⌘P** opens a file in the current task. Use Ctrl instead of ⌘ on Windows and Linux.
 

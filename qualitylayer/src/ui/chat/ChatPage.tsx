@@ -6,6 +6,7 @@ import { taskDocumentOf } from "../agent-window/conversation/model.ts"
 import { RunDock, type TaskAgentControls } from "../agent-window/Dock.tsx"
 import { useTerminalLayout } from "../agent-window/layout.tsx"
 import type { Api, TaskDetail } from "../api.ts"
+import type { Route } from "../hooks-route.ts"
 import { ReviewWorkspaceHost } from "../review-workspace/Host.tsx"
 import type { AgentLaunchValue } from "../run/AgentLaunchFields.tsx"
 import type { AgentTabTerminal } from "../run/AgentTab.tsx"
@@ -58,6 +59,8 @@ function openConversationFile({
 
 export function ChatPage({
   task,
+  doc,
+  go,
   api,
   reload,
   theme = "light",
@@ -72,6 +75,8 @@ export function ChatPage({
   plainTerminalShown = false,
 }: {
   task: TaskDetail
+  doc?: string | null
+  go?: (route: Route) => void
   api: Api
   reload(): void
   theme?: string
@@ -96,6 +101,16 @@ export function ChatPage({
   const [outside, setOutside] = useState(false)
   const { config, installed } = useChatLaunchConfig(api, runs !== null, setProblem)
   const { document, openDocument, closeDocument } = useChatDocument(api, task.id)
+  const routedDocument =
+    doc && task.docs.some(({ name, exists }) => name === doc && exists) ? doc : undefined
+  useEffect(() => {
+    if (routedDocument) void openDocument(task.id, routedDocument)
+    else closeDocument()
+  }, [closeDocument, openDocument, routedDocument, task.id])
+  function dismissDocument() {
+    closeDocument()
+    if (routedDocument) go?.({ view: "task", id: task.id, doc: null })
+  }
   useEffect(() => {
     layout?.setPanel("terminal")
   }, [layout?.setPanel])
@@ -124,6 +139,7 @@ export function ChatPage({
     >
       <ChatHeader
         task={task}
+        go={go}
         api={api}
         reload={reload}
         onCopy={onCopy}
@@ -238,7 +254,7 @@ export function ChatPage({
         task={task}
         api={api}
         theme={theme}
-        onClose={closeDocument}
+        onClose={dismissDocument}
       />
     </section>
   )

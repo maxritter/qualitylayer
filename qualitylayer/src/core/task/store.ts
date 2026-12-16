@@ -164,6 +164,7 @@ export async function registerProject(ctx: Ctx, repo: RepoRef): Promise<void> {
 }
 
 export type CreateOptions = {
+  board?: { id: string; from?: string }
   /** Both sides from a flag or an App start; unset, the chosen rows, CI or the agent decide. */
   answers?: Answers
   /** Approvals on their own side, as the place question's pick may set them. */
@@ -262,6 +263,7 @@ export async function createTask(
     stage: oneStep ? "chat" : "plan",
     iterations: 0,
     ...(options.origin ? { origin: options.origin } : {}),
+    ...(options.board ? { gateMode: "two-gates" as const } : {}),
     created,
     repoRoot: repo.root,
     repoId: repo.id,
@@ -286,6 +288,13 @@ export async function createTask(
     ...(options.origin ? { origin: options.origin } : {}),
     created,
     ...(reserved ? { startup_owner: reserved.owner } : {}),
+    ...(options.board
+      ? {
+          board_card: options.board.id,
+          gate_mode: "two-gates",
+          ...(options.board.from ? { from: options.board.from } : {}),
+        }
+      : {}),
     layout: LAYOUT,
   }
   const plain = oneStep || options.origin === "existing-plan"

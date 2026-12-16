@@ -222,17 +222,24 @@ export function ReviewWorkspaceHost(props: Props) {
     file: string | null
     slice: number | null
     n: number
+    walkthrough?: WalkthroughView
     checked?: string
   } | null>(null)
   useReviewWorkspaceOpener(
     props.task.id,
     useCallback(
-      (file: string | null, checked?: string, slice?: number | null) =>
+      (
+        file: string | null,
+        checked?: string,
+        slice?: number | null,
+        walkthrough?: WalkthroughView,
+      ) =>
         setAsked((was) => ({
           file,
           slice: slice ?? null,
           n: (was?.n ?? 0) + 1,
           ...(checked ? { checked } : {}),
+          ...(walkthrough ? { walkthrough } : {}),
         })),
       [],
     ),
@@ -242,7 +249,19 @@ export function ReviewWorkspaceHost(props: Props) {
     publishWorkspaceShown(asked === null ? null : props.task.id)
     return () => publishWorkspaceShown(null)
   }, [asked, props.task.id])
-  return asked === null ? null : (
+  if (!asked) return null
+  if (asked.walkthrough)
+    return (
+      <Workspace
+        key={asked.n}
+        {...props}
+        view={asked.walkthrough}
+        file={asked.file}
+        slice={asked.slice}
+        onClose={onClose}
+      />
+    )
+  return (
     <Opened
       key={asked.n}
       {...props}

@@ -19,6 +19,7 @@ import { VERSION } from "../core/version.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { idleDeadline } from "./agent-sessions.ts"
 import * as api from "./api.ts"
+import { watchBoards } from "./board.ts"
 import { buildScheduler } from "./build-schedule.ts"
 import { coalescing } from "./coalesce.ts"
 import { crashLine, testFault } from "./crash.ts"
@@ -253,6 +254,11 @@ export function createHandler(
   })
   const idleStop = idleDeadline(ctx, () => hub.publish({ type: "run-changed" }))
   const runs = new RunAttachments(ctx, checked)
+  const stopBoards = watchBoards(ctx, hub, (request, context) =>
+    runs.startScheduled(request, [
+      { name: "board-context.md", bytes: new TextEncoder().encode(context) },
+    ]),
+  )
   const schedules = buildScheduler(ctx, runs, () => {
     hub.publish({ type: "task-changed" })
     hub.publish({ type: "live-changed" })
@@ -329,6 +335,7 @@ export function createHandler(
     schedules,
     idleStop,
     close: async () => {
+      stopBoards()
       stopSettingsChanges()
       setupEvents.close()
       schedules.dispose()

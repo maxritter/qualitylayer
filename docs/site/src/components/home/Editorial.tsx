@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
-import { ArrowRight, Brain, Expand, ExternalLink, GitPullRequest, House, Settings, Shapes, X, type LucideIcon } from "lucide-react";
+import { ArrowRight, Brain, Expand, ExternalLink, GitPullRequest, House, Columns3, Settings, Shapes, X, type LucideIcon } from "lucide-react";
 import { STEP_ICONS } from "@/lib/step-icons";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -15,9 +15,10 @@ type Shot = { id: string; title: string; alt: string };
 type Crop = { w: string; x: string; y: string };
 type Extra = { id: string; name: string; icon: LucideIcon; who: Who; line: string; text: string; shot: Shot; crop: Crop; link: { to: string; label: string } };
 
-/** Home and Artifacts lead: they carry the product. Each desktop picture is a crop of its capture, so the interface text stays readable; Enlarge opens the whole capture. */
+/** Board leads with all four columns. Other desktop pictures use a crop, so the interface text stays readable; Enlarge opens the whole capture. */
 const EXTRAS: Extra[] = [
-  { id: "cost", who: "you", name: "Home", icon: House, line: "See what needs you", text: "See waiting and running tasks, their steps and next actions.", shot: { id: "home", title: "Home", alt: "Home with two tasks that need you and two running tasks. Illustrative project data." }, crop: { w: "130.95%", x: "-20%", y: "-5.18%" }, link: { to: "/docs/app#home", label: "Read about Home" } },
+  { id: "board", who: "you", name: "Board", icon: Columns3, line: "Choose what agents plan next", text: "Group feedback into ideas and put them in order. Drag an idea to With agents to start planning with its notes and feedback.", shot: { id: "board", title: "Board", alt: "Board for a sample payments project with ideas, work assigned to agents, decisions waiting for you and shipped tasks. On phones, the invoice idea with feedback and its planning agent." }, crop: { w: "127.95%", x: "-19.63%", y: "-21.65%" }, link: { to: "/app-demo/#/board/pay", label: "Try Board in the demo" } },
+  { id: "cost", who: "you", name: "Home", icon: House, line: "See what needs your review", text: "Answer questions and review plans across projects. See which tasks your agents are working on.", shot: { id: "home", title: "Home", alt: "Home with two tasks that need you and two running tasks. Illustrative project data." }, crop: { w: "130.95%", x: "-20%", y: "-5.18%" }, link: { to: "/docs/app", label: "Explore the App" } },
   { id: "artifacts", who: "agent", name: "Artifacts", icon: Shapes, line: "Try the screen before it is built", text: "Try diagrams and clickable mockups before building. Mark a spot and send quick feedback to your agent.", shot: { id: "artifact", title: "Artifact", alt: "QualityLayer artifact viewer: a backend request diagram on desktop. On phones, the artifact's Conversation with a change request for the billing page. Illustrative data." }, crop: { w: "130.95%", x: "-20.18%", y: "-8.72%" }, link: { to: "/docs/artifacts", label: "Read about artifacts" } },
   { id: "memory", who: "agent", name: "Memory", icon: Brain, line: "Keep useful project lessons", text: "Reuse lessons about each project and how you work. Export project lessons to Git and restore them explicitly.", shot: { id: "memory", title: "Project memory", alt: "The Memory settings with local lessons, per-project sharing and saved lessons, the newest from the billing task: key each meter event by its request id; illustrative project data" }, crop: { w: "171.88%", x: "-21.09%", y: "-28.46%" }, link: { to: "/docs/memory", label: "Read about project memory" } },
   { id: "setup", who: "you", name: "Settings", icon: Settings, line: "Agents, plan limits and reviewers", text: "Set permissions and instructions. Choose from 56 themes or import your own.", shot: { id: "setup", title: "Settings", alt: "Settings with its sections in the sidebar's place, showing Workflow: the task level, your instructions, the reviews and the reviewer models" }, crop: { w: "160.58%", x: "-19.64%", y: "-16.19%" }, link: { to: "/docs/reference/settings", label: "Read about settings" } },
@@ -31,7 +32,7 @@ const src = (shot: Shot, theme: "light" | "dark") => `/product/${shot.id}-${them
 /** The App's own phone layout, captured at 390 px, so phones get a picture they can read. */
 const phoneSrc = (shot: Shot, theme: "light" | "dark") => `/product/${shot.id}-phone-${theme}.webp`;
 const PHONE = "(max-width: 640px)";
-const DESKTOP_HEIGHTS: Record<string, number> = { artifact: 1944, "artifacts-open": 1944, memory: 2264, "implement-start": 1664, ...Object.fromEntries(STEPS.map(({ id }) => [id, 1664])), plan: 2024 };
+const DESKTOP_HEIGHTS: Record<string, number> = { board: 1752, artifact: 1944, "artifacts-open": 1944, memory: 2264, "implement-start": 1664, ...Object.fromEntries(STEPS.map(({ id }) => [id, 1664])), plan: 2024 };
 
 /** The desktop capture, or on a phone the phone capture. In the preview dialog a failure points at its full-size link. */
 function Picture({ shot, theme, eager, inDialog }: { shot: Shot; theme: "light" | "dark"; eager?: boolean; inDialog?: boolean }) {
@@ -190,7 +191,7 @@ export default function Editorial({ between }: { between?: ReactNode } = {}) {
       </section>
       {between}
       <section id="extras" className="ed-section mx-wrap" aria-labelledby="ed-context-h" data-screen-label="Also in the App">
-        <div className="ed-head"><h2 id="ed-context-h">Also in the App</h2><p>See what needs you, try designs and keep project lessons.</p></div>
+        <div className="ed-head"><h2 id="ed-context-h">Also in the App</h2><p>Prioritize ideas, review work and try designs.</p></div>
         <Extras active={extra} onPick={setExtra} theme={theme} onOpen={open} />
       </section>
       {shown ? <ImageDialog shot={shown.shot} theme={theme} opener={shown.opener} onClose={() => setShown(null)} /> : null}

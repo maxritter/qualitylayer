@@ -56,7 +56,6 @@ loadDiffsFrom(() => import("../review-workspace/diffs-entry.ts"), null)
 
 const Events = installDemoEvents()
 // Get approval and the machine dialogs ask the server directly: the demo answers them in the page.
-installDemoFetch(window.location.search)
 const canonicalHash = demoTaskHash(window.location.hash)
 if (canonicalHash !== window.location.hash)
   window.history.replaceState(
@@ -82,6 +81,7 @@ const demo = createDemoApi(
   websiteMoment(gallery) ?? momentFrom(window.location.search),
   resolveGalleryRun(gallery),
 )
+installDemoFetch(window.location.search, demo.board)
 const runDemo = demo.runs
 const runAdapter = createDemoRunAdapter(runDemo)
 

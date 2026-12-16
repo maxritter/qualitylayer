@@ -73,7 +73,7 @@ async function filesSince(
 export async function changesByTask(
   ctx: Ctx,
   task: Task,
-  diff: Changes,
+  diff: Pick<Changes, "base" | "changeScope" | "files">,
   outline: Outline | null,
   buildLog: string,
 ): Promise<ChangesByTask | null> {

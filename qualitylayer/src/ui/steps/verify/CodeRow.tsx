@@ -58,10 +58,12 @@ function SliceMeta({ slice, readable }: { slice: WalkSlice; readable: readonly W
 function ChangeStackRow({
   taskId,
   slice,
+  walkthrough,
   isFileViewed,
 }: {
   taskId: string
   slice: WalkSlice
+  walkthrough: Walkthrough | null
   isFileViewed: (file: WalkFile) => boolean
 }) {
   const readable = slice.files.filter((f) => !isGeneratedPath(f.path))
@@ -74,6 +76,7 @@ function ChangeStackRow({
         data-testid={`review-stack-slice-${slice.n}`}
         onClick={() =>
           openReviewWorkspace(taskId, {
+            walkthrough,
             slice: slice.n,
             file: readable[0]?.path ?? null,
           })
@@ -121,7 +124,11 @@ function CodeNotice({ taskId, view }: { taskId: string; view: Query<Walkthrough 
     return (
       <p>
         File count is not available.{" "}
-        <button type="button" className="q-link" onClick={() => openReviewWorkspace(taskId)}>
+        <button
+          type="button"
+          className="q-link"
+          onClick={() => openReviewWorkspace(taskId, { walkthrough: view.data })}
+        >
           Review the code
         </button>
       </p>
@@ -133,10 +140,12 @@ function CodeNotice({ taskId, view }: { taskId: string; view: Query<Walkthrough 
 function CodeSummaryBar({
   taskId,
   summary,
+  walkthrough,
   generated,
 }: {
   taskId: string
   summary: NonNullable<ReturnType<typeof useCodeSummary>>
+  walkthrough: Walkthrough | null
   generated: number
 }) {
   const commentLabel =
@@ -162,7 +171,11 @@ function CodeSummaryBar({
         <span style={{ width: progressPct }} />
       </div>
       {generated > 0 ? <span className="review-code-generated">+{generated} generated</span> : null}
-      <button type="button" className="q-btn" onClick={() => openReviewWorkspace(taskId)}>
+      <button
+        type="button"
+        className="q-btn"
+        onClick={() => openReviewWorkspace(taskId, { walkthrough })}
+      >
         Review the code
       </button>
     </div>
@@ -184,7 +197,12 @@ export function CodeRow({ taskId, view }: { taskId: string; view: Query<Walkthro
   return (
     <section className="review-final-code" aria-label="Code review">
       {summary !== null ? (
-        <CodeSummaryBar taskId={taskId} summary={summary} generated={generated} />
+        <CodeSummaryBar
+          walkthrough={walk}
+          taskId={taskId}
+          summary={summary}
+          generated={generated}
+        />
       ) : null}
       {shownSlices.length > 0 ? (
         <ol className="rvw-stack" aria-label="Changed files" data-testid="review-change-stack">
@@ -192,6 +210,7 @@ export function CodeRow({ taskId, view }: { taskId: string; view: Query<Walkthro
             <ChangeStackRow
               key={slice.n}
               taskId={taskId}
+              walkthrough={walk}
               slice={slice}
               isFileViewed={isFileViewed}
             />

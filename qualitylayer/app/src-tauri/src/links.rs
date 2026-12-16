@@ -43,6 +43,8 @@ fn arity(area: &str) -> Option<(usize, usize)> {
         "team" => Some((1, 2)),
         "step" => Some((2, 2)),
         "artifact" => Some((2, 3)),
+        "board" => Some((0, 2)),
+        "product" => Some((0, 3)),
         _ => None,
     }
 }
@@ -100,7 +102,14 @@ fn parse_area(path: &str, area: &str, rest: &[&str], parts: &[&str]) -> Link {
         || rest
             .get(1)
             .is_some_and(|step| matches!(*step, "plan" | "implement" | "verify"));
-    if fits && valid && !literal_artifact_folder && known_step {
+    let known_product_section = area != "product"
+        || rest.get(1).is_none_or(|section| {
+            matches!(
+                *section,
+                "prd" | "brief" | "personas" | "research" | "design" | "makekit"
+            )
+        });
+    if fits && valid && !literal_artifact_folder && known_step && known_product_section {
         Link::Route(format!("#/{path}"))
     } else {
         Link::Home
@@ -141,6 +150,9 @@ mod tests {
             "qualitylayer://team/t_9c2",
             "qualitylayer://team/t_9c2/02-design.md",
             "qualitylayer://step/t_9c2/verify",
+            "qualitylayer://board",
+            "qualitylayer://board/repo/B-1",
+            "qualitylayer://product/repo/research/ins_01",
         ] {
             assert_eq!(parse(link), route(link), "{link}");
         }
@@ -151,6 +163,8 @@ mod tests {
         for (link, hash) in [
             ("qualitylayer://machine/gpu-box", "#/machine/gpu-box/"),
             ("qualitylayer://machine/gpu-box/", "#/machine/gpu-box/"),
+            ("qualitylayer://machine/gpu-box/board", "#/machine/gpu-box/board"),
+            ("qualitylayer://machine/gpu-box/product", "#/machine/gpu-box/product"),
             (
                 "qualitylayer://machine/gpu-box/task/p~billing",
                 "#/machine/gpu-box/task/p~billing",

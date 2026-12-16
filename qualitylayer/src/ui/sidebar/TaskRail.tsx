@@ -5,6 +5,7 @@
 
 import { cn } from "cn"
 import {
+  Columns3Icon,
   CompassIcon,
   HouseIcon,
   LaptopIcon,
@@ -262,6 +263,7 @@ export function TaskRail({
   projectOf,
   homeWaiting,
   onHome,
+  onBoard,
   onProduct,
   onArtifacts,
   onExpand,
@@ -279,6 +281,7 @@ export function TaskRail({
   projectOf: (task: TaskSummary) => Pick<ProjectFacts, "letters" | "color" | "label">
   homeWaiting: number
   onHome: () => void
+  onBoard?: () => void
   onProduct?: () => void
   onArtifacts: () => void
   onExpand: () => void
@@ -326,6 +329,20 @@ export function TaskRail({
             testId="rail-home"
             chord={CHORD.home}
           />
+          {onBoard ? (
+            <Tip label="Board">
+              <button
+                type="button"
+                className="q-rail-ib"
+                aria-label="Board"
+                aria-current={route.view === "board" ? "page" : undefined}
+                onClick={onBoard}
+                data-testid="rail-board"
+              >
+                <Columns3Icon className="size-4" aria-hidden="true" />
+              </button>
+            </Tip>
+          ) : null}
           {onProduct ? (
             <Tip label="Product">
               <button

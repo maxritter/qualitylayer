@@ -11,8 +11,8 @@ import { type LookPatch, NO_LOOKS, type ProjectLooks } from "../core/project-loo
 import type { HomeQuestion, Licence, Project, TaskSummary } from "./api.ts"
 import { type Route, useNow } from "./hooks.ts"
 import { NavLoading } from "./kit/LoadingState.tsx"
-import { labsAction, useLabs } from "./labs.ts"
 import { useSwitchView } from "./machines/MachineSwitch.tsx"
+import { useMakekitAvailability } from "./makekit-availability.ts"
 import type { TaskFilter } from "./model.ts"
 import { PREF, useIdSet, usePref } from "./prefs.ts"
 import { runAttention } from "./run-attention.ts"
@@ -210,18 +210,29 @@ export function Sidebar(props: Props) {
   const looks = props.looks ?? NO_LOOKS
   const windows = useOptionalRuns()
   const prefs = useSidebarPrefs()
-  const labs = useLabs()
+  const makekitInstalled = useMakekitAvailability()
   const byProject = prefs.groupBy === "project"
   const oneLine = prefs.rows === "one"
   const detailed = prefs.rows === "detailed"
   const query = prefs.typed.trim()
   const searching = query !== ""
   const closeFind = () => prefs.setTyped("")
-  // Product is unreleased: it shows only with the local labs switch on.
-  const openProduct = labsAction(labs.product, () => {
+  const placeProject =
+    route.view === "board" || route.view === "product" || route.view === "artifact"
+      ? route.project
+      : route.view === "task"
+        ? tasks.find((t) => t.id === route.id)?.project
+        : filter.project || undefined
+  const openBoard = () => {
     closeFind()
-    go({ view: "product" })
-  })
+    go({ view: "board", project: placeProject })
+  }
+  const openProduct = makekitInstalled
+    ? () => {
+        closeFind()
+        go({ view: "product", project: placeProject })
+      }
+    : undefined
   const { managedRuns, unboundRuns } = sidebarManagedRuns(windows?.runs, filter, tasks, searching)
   const openRun = (run: RunWindow) => {
     windows?.select(run.id)
@@ -343,6 +354,7 @@ export function Sidebar(props: Props) {
         homeWaiting={homeWaiting}
         onHome={home}
         onProduct={openProduct}
+        onBoard={openBoard}
         onArtifacts={() => go({ view: "artifacts" })}
         onExpand={props.rail.onExpand}
         machines={machines}
@@ -388,6 +400,7 @@ export function Sidebar(props: Props) {
         interaction={props.interaction}
         homeWaiting={homeWaiting}
         onProduct={openProduct}
+        onBoard={openBoard}
         onArtifacts={() => {
           closeFind()
           go({ view: "artifacts" })

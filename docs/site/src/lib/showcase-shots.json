@@ -1,10 +1,10 @@
 {
-  "public/product/plan-light.webp": "b5b9beda5fdbebeaf67a3e51aadc6f9469b3867fbf971b0a3c0c572186702aa5",
-  "public/product/plan-dark.webp": "bd322fff4b9d85e78c3ca3f39c54ba21a608cac9ba9bfaf2f0539eead12d1176",
-  "public/product/implement-light.webp": "39b95e187c29b2d44a8d4d0dbffaa4a191e3f078588c52368f1a02aeaaf1ce65",
   "public/product/implement-dark.webp": "2cae34ba484d139c3d5fa96a0a3b390a81d0009e07cefb2cbfc2a64b9e5ab3e2",
-  "public/product/verify-light.webp": "abc4364010de9ac26d808a9160164a6da1be31dce643408f19aaa5d8426ddc2c",
-  "public/product/verify-dark.webp": "1c75f0a3f30b0fb079a9f6cf5a56b2f989aa71a466de5e41bd03083b3e71e9fb",
-  "public/product/pull-request-light.webp": "303496c63337576c91fcc9296157d9eef89d2f9454e8342f18abc53ff3c13222",
-  "public/product/pull-request-dark.webp": "7c7a3c3a40ab121c9524899d18605e7ef8121c375f6e2f4825014dc13cabec47"
+  "public/product/implement-light.webp": "39b95e187c29b2d44a8d4d0dbffaa4a191e3f078588c52368f1a02aeaaf1ce65",
+  "public/product/plan-dark.webp": "6131831b3e762288c5c78d7f3503418a8aa70ca8665fbef81feed7e27142ed85",
+  "public/product/plan-light.webp": "2c3c43b7fc81709c523ee80e0b50355d24c9ac66ed0586c092620ac8d0914b96",
+  "public/product/pull-request-dark.webp": "39c0c0d6036956b3c7621280b0973ccc2c54044cdf575a2ed52c2a6727451f28",
+  "public/product/pull-request-light.webp": "ba618396155160c433f74c1b7b534fb90eb7872c08cacc39c9f9974516a3493e",
+  "public/product/verify-dark.webp": "d02b12c74c68a6ccaf0848617a44500c25dd4950b4bfb654ed35e677bd5a44ce",
+  "public/product/verify-light.webp": "0db1a87be432bd07064de2eca981bc7814fcafa9c1ff85dbe08b55fdfd1bdc36"
 }

@@ -10,7 +10,7 @@ export type Tick = { time: number; still: number | null };
  */
 export class ShowcasePlayer {
   readonly duration = DURATION;
-  time = 1250;
+  time = 0;
   playing = true;
   reduced = false;
   /** Who can see a stage right now (the hero on screen, the card open). */

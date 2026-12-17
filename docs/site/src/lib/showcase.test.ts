@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import RECORDED from "./showcase-shots.json";
 import { CHAPTERS, DURATION, SHOTS, STARTS, frameAt, seekTime, shotSrc } from "./showcase";
+import { ShowcasePlayer } from "./showcase-player";
 import { WORKFLOW_STEPS } from "./steps";
 
 it("plays one chapter per workflow step, in order, back to back", () => {
@@ -22,7 +23,7 @@ it("zooms only as far as the work area beside the App's sidebar, and ends on the
   expect(frameAt(DURATION - 1).view).toEqual({ s: 1, tx: 0, ty: 0 });
 });
 
-it("shows the step rail whenever it clicks a step", () => {
+it("keeps the card or step in view at the first click", () => {
   for (const start of STARTS) {
     const f = frameAt(start + 700);
     expect(f.press).toBe(true);
@@ -83,7 +84,7 @@ it("keeps every highlight and click inside the part of the window the camera sho
 it("captions each step and, after Approve, the pull request", () => {
   const said = new Set<string>();
   for (let t = 0; t < DURATION; t += 100) said.add(frameAt(t).caption);
-  expect([...said].sort()).toEqual([...WORKFLOW_STEPS.map((s) => s.id), "pull-request"].sort());
+  expect([...said].sort()).toEqual([...WORKFLOW_STEPS.map((s) => s.id), "board", "pull-request"].sort());
 });
 
 it("loops: the time wraps around the whole walkthrough", () => {
@@ -101,4 +102,35 @@ it("plays on the captures its positions were set against", () => {
     return [file, createHash("sha256").update(readFileSync(join(site, file))).digest("hex")];
   })));
   expect(now, "A walkthrough capture changed: check src/lib/showcase.ts against it and run scripts/record-showcase.mjs").toEqual(RECORDED);
+});
+
+it("takes the billing idea from Board into Plan without changing step navigation", () => {
+  expect(frameAt(0).to).toBe("board-idea");
+  expect(frameAt(700).caption).toBe("board");
+  const moving = frameAt(1950);
+  expect(moving.drag?.dx).toBeGreaterThan(0);
+  expect(moving.press).toBe(true);
+  expect(frameAt(3000).to).toBe("board-planning");
+  expect(frameAt(3000).drag).toBeUndefined();
+  expect(frameAt(seekTime(0)).to).toBe("plan");
+  expect(frameAt(seekTime(0)).caption).toBe("plan");
+});
+
+it("shares the Board handoff between players and respects reduced motion on direct step selection", () => {
+  const player = new ShowcasePlayer();
+  const shown: string[] = [];
+  const detach = player.attach(({ time, still }) => {
+    shown.push(still === null ? frameAt(time).to : CHAPTERS[still].id);
+  });
+  player.render(2950);
+  expect(player.isPlaying()).toBe(false);
+  player.seek(0);
+  expect(player.isPlaying()).toBe(true);
+  player.reduced = true;
+  player.setPlaying(false);
+  player.seek(1);
+  expect(player.isPlaying()).toBe(false);
+  detach();
+  player.seek(2);
+  expect(shown).toEqual(["board-idea", "board-planning", "plan", "implement"]);
 });

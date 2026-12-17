@@ -15,7 +15,7 @@ const stepOfChapter = (chapter: number) => {
 };
 
 /** What the hero picture shows, for screen readers; the phone picture is its question card alone. */
-const SHOT_ALT = "QualityLayer’s App walking through Plan, Implement and Verify for the usage-based billing example, from the first question to the pull request.";
+const SHOT_ALT = "QualityLayer’s App walking through Plan, Implement and Verify for the usage-based billing example, from Board to the pull request.";
 
 /** Above this width the showcase plays; a phone keeps the still question card. */
 const WIDE = "(min-width: 641px)";

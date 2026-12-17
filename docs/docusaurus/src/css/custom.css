@@ -118,7 +118,7 @@ article.margin-bottom--xl header h2 a:hover { color: var(--ql-accent); }
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; }
 }
 
-/* The film at the top of the docs start page (docs/intro.md) */
+/* Board-to-pull-request walkthrough on the docs overview. */
 .ql-film {
   margin: 0 0 2rem;
 }
@@ -126,7 +126,7 @@ article.margin-bottom--xl header h2 a:hover { color: var(--ql-accent); }
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 1206 / 750;
   border: 1px solid var(--ql-border);
   border-radius: 12px;
   background: #000;

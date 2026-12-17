@@ -69,7 +69,6 @@ export function Tree({
   const matches = (path: string) => words === "" || path.toLowerCase().includes(words)
   const look = lookFirst.filter(([path]) => matches(path))
   const scoped = [...files.values()].filter((file) => matches(file.path))
-  const scopeLabel = words ? "filtered" : "all"
 
   return (
     <nav className="rw-tree" aria-label="Changed files" onKeyDown={handleTreeKeyDown}>
@@ -92,24 +91,20 @@ export function Tree({
         <button
           type="button"
           className="rw-lnk"
-          aria-label={`Mark ${scopeLabel} files viewed`}
-          title={`Mark ${scopeLabel} files viewed`}
           disabled={scoped.length === 0 || scoped.every(row.isViewed)}
           onClick={() => row.onViewed?.(scoped, true)}
         >
           <CheckCheckIcon size={13} aria-hidden="true" />
-          All viewed
+          {words ? "Mark filtered files viewed" : "Mark all viewed"}
         </button>
         <button
           type="button"
           className="rw-lnk"
-          aria-label={`Mark ${scopeLabel} files unviewed`}
-          title={`Mark ${scopeLabel} files unviewed`}
           disabled={!scoped.some(row.isViewed)}
           onClick={() => row.onViewed?.(scoped, false)}
         >
           <RotateCcwIcon size={13} aria-hidden="true" />
-          Clear
+          {words ? "Reset filtered files" : "Reset viewed"}
         </button>
       </fieldset>
       {activeSlice !== null && activeSlice !== undefined && onSelectSlice ? (

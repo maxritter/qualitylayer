@@ -149,6 +149,7 @@ export function Home({
     >
       <HomeHeader
         need={need}
+        onNeed={onNeed}
         memories={memories}
         project={project}
         tasks={tasks}

@@ -1,6 +1,6 @@
 /* The + menu: Task or Chat, each named with an icon tile and a one-line subtitle, as the App Model draws it. */
 @layer components {
-  /* The + is its icon alone; the label is its name and tooltip. */
+  /* The compact top bar keeps the icon alone. */
   .q-btn.sm.q-newbtn.q-newmenu {
     gap: 0;
     width: var(--ql-control-h);
@@ -53,4 +53,19 @@
 }
 .ses-new-mi[data-kind="task"] .ses-new-tile svg {
   color: var(--ql-accent);
+}
+
+.q-newmenu span {
+  display: none;
+}
+@container side (min-width: 205px) {
+  .q-side .q-btn.sm.q-newbtn.q-newmenu {
+    width: auto;
+    gap: 3px;
+    padding: 0 6px;
+    font-size: 13px;
+  }
+  .q-side .q-newmenu span {
+    display: inline;
+  }
 }

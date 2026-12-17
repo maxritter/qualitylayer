@@ -1,7 +1,16 @@
 // The parts of New task that stand on their own: the request field, which grows with what is typed,
 // and the App's choices in the order of the card: the project with its branch, then the agent.
 
-import { BotIcon, HistoryIcon, NetworkIcon, ScanEyeIcon, WalletIcon } from "lucide-react"
+import {
+  BotIcon,
+  CopyIcon,
+  HistoryIcon,
+  ListChecksIcon,
+  MessageSquareIcon,
+  NetworkIcon,
+  ScanEyeIcon,
+  WalletIcon,
+} from "lucide-react"
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react"
 import { DialogTitle } from "@/components/ui/dialog"
 import type { HistorySession } from "../core/agents/history-sessions.ts"
@@ -254,10 +263,20 @@ export function StartFields({
 }
 
 /** The dialog's title; its close button is the dialog's own, in the corner. */
-export function NewTaskHeader({ title = "New task" }: { title?: string }) {
+export function NewTaskHeader({
+  title,
+  kind,
+}: {
+  title: string
+  kind: "review" | "chat" | "task"
+}) {
+  const Icon = { task: ListChecksIcon, chat: MessageSquareIcon, review: ScanEyeIcon }[kind]
   return (
     <div className="q-nt-h">
-      <DialogTitle className="m-0 text-[18px] leading-tight font-semibold">{title}</DialogTitle>
+      <DialogTitle className="m-0 flex items-center gap-2 text-[18px] leading-tight font-semibold">
+        <Icon size={16} aria-hidden="true" />
+        {title}
+      </DialogTitle>
     </div>
   )
 }
@@ -341,12 +360,14 @@ type Action = { blocked: boolean; busy: boolean; run: () => void }
 
 /** The one reason something is stopped, and Start planning in the App (outside it, the prompt box copies). */
 export function NewTaskFooter({
+  emptyPrompt,
   reason,
   inApp,
   start,
   credits = null,
   startLabel = "Start planning",
 }: {
+  emptyPrompt: boolean
   reason: string | null
   inApp: boolean
   start: Action
@@ -367,7 +388,11 @@ export function NewTaskFooter({
           {credits}
         </p>
       ) : null}
-      {/* Outside the App the prompt box's own Copy is the one button. */}
+      {emptyPrompt ? (
+        <button type="button" className="q-btn primary" data-testid="new-task-copy" disabled>
+          <CopyIcon size={14} aria-hidden="true" /> Copy prompt
+        </button>
+      ) : null}
       {inApp ? (
         <button
           type="button"

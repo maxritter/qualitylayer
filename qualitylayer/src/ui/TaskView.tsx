@@ -15,7 +15,7 @@ import { useDocumentRecord } from "./docs/mode.ts"
 import { ItemMedia } from "./ItemMedia.tsx"
 import { StepWork } from "./interaction/StepWork.tsx"
 import { TaskWorkspace } from "./interaction/TaskWorkspace.tsx"
-import { defaultDoc, fileOf } from "./model.ts"
+import { defaultDoc, fileOf, viewedStep } from "./model.ts"
 import { QuickAskHost } from "./quick-ask/QuickAsk.tsx"
 import { openQuickAsk } from "./quick-ask/store.ts"
 import { codeMark } from "./quick-ask/task-marks.ts"
@@ -482,7 +482,10 @@ function TaskViewContent(props: TaskViewProps) {
           sidebarToggle={<SidebarButton shown={railOpen} onOpen={toggleSidebar} />}
           onOpen={c.open}
         />
-        <main className="@container flex min-h-0 min-w-0 flex-col">
+        <main
+          className="@container flex min-h-0 min-w-0 flex-col"
+          data-viewed-step={viewedStep(c.view)}
+        >
           <AttentionBanner attention={taskAttention} onAction={handleAttentionAction} />
           <TaskBanners
             task={c.task}

@@ -45,7 +45,7 @@ type SessionFooterProps = SessionSettingsProps & {
 }
 
 /** The files chip: an icon, the count and the lines, from the whole row down to an icon and a number. */
-function FilesChip({
+export function FilesChip({
   changes,
   fold,
   onView,

@@ -11,9 +11,22 @@
   gap: 12px;
   padding: 10px 16px;
 }
-.q-model-agent-pick > b {
-  font-size: 14px;
-  font-weight: 500;
+.q-model-agent-pick [role="radiogroup"] {
+  background: none;
+  border: 0;
+  padding: 0;
+  gap: 6px;
+}
+.q-model-agent-pick [role="radio"] {
+  border: 1px solid var(--ql-border);
+  border-radius: 8px;
+  padding: 4px 9px;
+  height: 30px;
+}
+.q-model-agent-pick [role="radio"][aria-checked="true"] {
+  background: var(--ql-accent-soft);
+  border-color: var(--ql-accent-line);
+  box-shadow: none;
 }
 .q-mdl-problem {
   display: flex;

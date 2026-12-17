@@ -48,6 +48,7 @@ export function BatchStrip({
   title,
   members,
   currentId,
+  showPosition = false,
   onFocus,
   onChange,
 }: {
@@ -55,6 +56,7 @@ export function BatchStrip({
   members: BatchMember[]
   /** The member in focus; absent when every question is answered. */
   currentId?: string | undefined
+  showPosition?: boolean
   /** An open member was picked: bring it into focus. Absent: only the first open member can be answered, so the others are marks. */
   onFocus?: ((id: string) => void) | undefined
   /** An answered member was picked: change its answer. Absent: the tick is a plain mark. */
@@ -65,9 +67,21 @@ export function BatchStrip({
     members.findIndex((m) => m.id === currentId),
   )
   const singleOpen = members.length === 1 && members[0]?.answer === undefined
+  const position = currentId === undefined ? "" : `${place + 1} of ${members.length}`
+  const visiblePosition = showPosition && position !== ""
   return (
     <div className="bq" data-testid="batch-strip">
-      {title ? <span className="bq-t">{title}</span> : null}
+      {title || visiblePosition ? (
+        <span className="bq-t">
+          {title}
+          {visiblePosition ? (
+            <span aria-hidden="true">
+              {title ? " · " : ""}
+              {position}
+            </span>
+          ) : null}
+        </span>
+      ) : null}
       {singleOpen ? null : (
         <fieldset className="bq-strip" aria-label="Questions in this batch">
           {members.map((member) => (
@@ -83,7 +97,7 @@ export function BatchStrip({
       )}
       {currentId !== undefined ? (
         <span className="sr-only" data-testid="batch-strip-place">
-          question {place + 1} of {members.length}
+          question {position}
         </span>
       ) : null}
     </div>

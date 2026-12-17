@@ -12,12 +12,12 @@ Read the task on the left and work with your agent on the right. Use the desktop
 <Screenshot name="home" alt="Home: the sidebar with projects, tasks and plan limits, beside a Needs you section for your questions and approvals and a separate Running section for your agents' work" caption="Example projects and people are fictional." />
 
 <CardGroup cols={3}>
-  <Card title="Sidebar" icon="list-todo" href="#sidebar">Home, Board, Artifacts and your tasks by project. **+** starts a **Task**, a [Chat](chat.mdx) or a [Review](steps/verify.mdx#review-only).</Card>
-  <Card title="Step page" icon="network" href="/docs/steps/plan">Icon-forward visual Plan or Review surface with an inline **Needs you** banner whenever you have a decision to make.</Card>
+  <Card title="Sidebar" icon="list-todo" href="#sidebar">Home, Board, Artifacts and your tasks by project. **+ New** starts a **Task**, a [Chat](chat.mdx) or a [Review](steps/verify.mdx#review-only).</Card>
+  <Card title="Step page" icon="network" href="/docs/steps/plan">Answer questions and review plans, changes and evidence.</Card>
   <Card title="Right dock" icon="message-square" href="#agent-runs">**Conversation**, uncapped **Terminal** with **Expand / Restore**, and **Files**, beside the page.</Card>
 </CardGroup>
 
-The **Agent status** chip and top-bar amber **Needs you** beacon list every waiting task or question in a click-to-jump popover. An inline Action Banner highlights the active task when it waits on you.
+The **Agent status** chip and top-bar amber **Needs you** beacon list every waiting task or question in a click-to-jump popover. If you leave a question open, select **Answer** to return to it.
 
 ## The sidebar {#sidebar}
 
@@ -31,7 +31,7 @@ Open **Board** to decide what to build next. **All projects** shows ideas and wo
 2. Open the card, choose an installed agent and select **Start planning**, or drag the card to **With agents**. The agent receives the selected context and may send it to its provider. While one agent plans, **Up next** shows what will start next. You can reorder those cards, return them to Ideas or **Pause new starts**.
 3. When an agent asks a question or needs approval, the card moves from **With agents** to **Needs you**. Open it there or answer from [Home](#home). Tasks started from Board always wait for your approval before coding and again in Verify. **Shipped** shows the last five deliveries. Find older ones in **History**.
 
-From **All projects**, choose a project when you select **New idea** or **Ask agent**. Asking from a card opens a Chat in that card’s project. Try “Group the invoice reports into one idea and assign it to Codex.” Check **Activity** to see what changed. The agent you ask can be different from the one that plans the task.
+From **All projects**, select **New idea**, **Ask agent** or **Add feedback**. Choose a recent project or search by name or path. Use the arrow keys and Enter to select it. Asking from a card opens a Chat in that card’s project. Try “Group the invoice reports into one idea and assign it to Codex.” Check **Activity** to see what changed. The agent you ask can be different from the one that plans the task.
 
 Open a card and choose **Archive task** to stop its agent and move it to **History**. Choose **Restore task** there to bring it back. **Delete task** permanently removes the task documents and local records after you confirm. The code and branch stay. In **History**, you can restore the idea with its feedback or confirm **Delete idea** separately.
 
@@ -110,7 +110,7 @@ Compare visual revisions with **Before / Split / Side-by-Side / After** and drop
 
 <Screenshot name="verify-review" alt="The code review: the changed files grouped beside the diff, with why each file changed" />
 
-Open **Changes** in the header or **Review the code** in Verify or Files. Choose one file or all files, **Unified / Split** diffs, or **Full file › Version** for an exact revision. **Viewed** records your reading progress; **All viewed** and **Clear** apply to every file. **Exit** returns to where you came from; while your approval waits it reads **Finish code review**.
+Open **Changes** in the header or **Review the code** in Verify or Files. Choose one file or all files, **Unified / Split** diffs, or **Full file › Version** for an exact revision. **Mark all viewed** and **Reset viewed** update your reading progress. Filter the list to apply either action only to matching files. **Exit** returns to where you came from; while your approval waits it reads **Finish code review**.
 
 ## What it costs {#cost}
 
@@ -137,7 +137,7 @@ Closing the sidebar keeps the run. The agent’s menu has **Interrupt** (**Esc**
 | --- | --- | --- |
 | **Stop** | Tell your agent | The documents |
 | **Archive** | The task header (**More** on compact screens); **Restore** undoes it | Everything |
-| **Delete** | Confirm **Delete** in the task header | Task documents and local records are removed; the code and branch stay |
+| **Delete** | Check the title and project, then confirm **Delete task** | Task documents and local records are removed; the code and branch stay |
 
 A task from the earlier seven-step workflow cannot be continued or approved. It stays in the task list marked **earlier workflow**, and **Files** opens its documents.
 

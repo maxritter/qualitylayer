@@ -147,6 +147,7 @@ function BatchCardHeader({
           title={batch.title}
           members={members}
           currentId={question.id}
+          showPosition
           onFocus={onFocusQuestion}
           onChange={onChangeAnswer ? onChangeMember : undefined}
         />

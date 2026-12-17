@@ -467,3 +467,16 @@ svg.cv-mark-failed {
   font-size: 11.5px;
   white-space: nowrap;
 }
+
+.cv-input-actions:has(.cv-files) {
+  flex-wrap: wrap;
+  .cv-activity,
+  .cv-activity-gap {
+    flex: 0 1 auto;
+  }
+  .cv-files {
+    margin-right: auto;
+    max-width: 100%;
+    overflow: hidden;
+  }
+}

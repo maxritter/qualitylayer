@@ -93,7 +93,6 @@ function LibraryMenuItems({
   archived,
   stale,
   busy,
-  directTools,
   directLifecycle,
   onOpen,
   onFlip,
@@ -102,7 +101,6 @@ function LibraryMenuItems({
   archived: boolean
   stale: boolean
   busy: boolean
-  directTools: boolean
   directLifecycle: boolean
   onOpen: (next: Open) => void
   onFlip: (action: "archive" | "restore") => void
@@ -117,22 +115,18 @@ function LibraryMenuItems({
   }
   return (
     <>
-      {!directTools ? (
-        <>
-          <DropdownMenuItem disabled={stale} onClick={() => onOpen("rename")}>
-            <PencilIcon aria-hidden="true" />
-            Rename…
-          </DropdownMenuItem>
-          <DropdownMenuItem disabled={stale} onClick={() => onOpen("duplicate")}>
-            <CopyIcon aria-hidden="true" />
-            Duplicate…
-          </DropdownMenuItem>
-          <DropdownMenuItem disabled={stale} onClick={() => onOpen("copy")}>
-            <FolderInputIcon aria-hidden="true" />
-            Copy or show in another project…
-          </DropdownMenuItem>
-        </>
-      ) : null}
+      <DropdownMenuItem disabled={stale} onClick={() => onOpen("rename")}>
+        <PencilIcon aria-hidden="true" />
+        Rename…
+      </DropdownMenuItem>
+      <DropdownMenuItem disabled={stale} onClick={() => onOpen("duplicate")}>
+        <CopyIcon aria-hidden="true" />
+        Duplicate…
+      </DropdownMenuItem>
+      <DropdownMenuItem disabled={stale} onClick={() => onOpen("copy")}>
+        <FolderInputIcon aria-hidden="true" />
+        Copy or show in another project…
+      </DropdownMenuItem>
       {!directLifecycle ? (
         <>
           <DropdownMenuSeparator />
@@ -326,31 +320,6 @@ function useLibraryMutations(props: {
   return { busy, flip, stopShowing }
 }
 
-function DirectToolbarTools({ stale, onOpen }: { stale: boolean; onOpen: (next: Open) => void }) {
-  return (
-    <span className="lib-toolbar-tools">
-      <ToolbarAction
-        label="Rename"
-        Icon={PencilIcon}
-        disabled={stale}
-        onClick={() => onOpen("rename")}
-      />
-      <ToolbarAction
-        label="Duplicate"
-        Icon={CopyIcon}
-        disabled={stale}
-        onClick={() => onOpen("duplicate")}
-      />
-      <ToolbarAction
-        label="Copy or show in another project"
-        Icon={FolderInputIcon}
-        disabled={stale}
-        onClick={() => onOpen("copy")}
-      />
-    </span>
-  )
-}
-
 function DirectToolbarLifecycle({
   archived,
   stale,
@@ -416,7 +385,6 @@ export function LibraryActions({
 
   const stale = artifact.managerRevision === undefined
   const direct = inViewer === true && !deleted && !phone
-  const directTools = direct && fold < FOLD.utilities
   const directLifecycle = direct && fold < FOLD.lifecycle
   const triggerLabel = inViewer ? "Artifact actions" : `Actions for ${artifact.title}`
   return (
@@ -425,7 +393,6 @@ export function LibraryActions({
         ref={inViewer ? setViewerHost : undefined}
         className={inViewer ? "lib-toolbar-actions" : undefined}
       >
-        {directTools ? <DirectToolbarTools stale={stale} onOpen={setOpen} /> : null}
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
@@ -456,7 +423,6 @@ export function LibraryActions({
               archived={archived}
               stale={stale}
               busy={busy}
-              directTools={directTools}
               directLifecycle={directLifecycle}
               onOpen={setOpen}
               onFlip={(action) => void flip(action)}

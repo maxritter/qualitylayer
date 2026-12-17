@@ -88,6 +88,10 @@ function withListed(agent: StepAgent, catalog: Model[]): Model[] {
   ]
 }
 
+function needsPiListing(agent: StepAgent, id: string): boolean {
+  return (agent === "pi" || agent === "oh-my-pi") && (id === PI_SOL_MODEL || id === PI_ASTRA_MODEL)
+}
+
 /**
  * Whether the person's plan does not offer this catalog model: the agent's own list holds every model
  * the account can run (`complete`), is known, and lacks it. Without such a list every model is offered.
@@ -95,9 +99,8 @@ function withListed(agent: StepAgent, catalog: Model[]): Model[] {
 export function notOffered(agent: StepAgent, id: string): boolean {
   const from = knownModels(agent)
   if (from === null || from.listed.length === 0) return false
-  const requiresListing =
-    (agent === "pi" || agent === "oh-my-pi") && /^openai\/gpt-6\.2-(sol|astra)$/.test(id)
-  if (!requiresListing && agentCapabilities(agent)?.modelList?.complete !== true) return false
+  if (!needsPiListing(agent, id) && agentCapabilities(agent)?.modelList?.complete !== true)
+    return false
   return catalogIds(agent).includes(id) && !from.listed.includes(id)
 }
 
@@ -163,12 +166,7 @@ export function usableDefault(
 ): string {
   const moved = renamedProvider(agent, value, from)
   if (moved !== null) return moved
-  if (
-    (agent === "pi" || agent === "oh-my-pi") &&
-    (value === PI_ASTRA_MODEL || value === PI_SOL_MODEL) &&
-    !from?.listed.includes(value)
-  )
-    return piFallback
+  if (needsPiListing(agent, value) && !from?.listed.includes(value)) return piFallback
   if (agentCapabilities(agent)?.modelList?.complete !== true || from === null || from.own === null)
     return value
   if (from.listed.includes(value)) return value

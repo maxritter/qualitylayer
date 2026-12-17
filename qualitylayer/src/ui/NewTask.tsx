@@ -130,7 +130,10 @@ export function NewTask(props: NewTaskProps) {
         data-agent={m.agent}
         finalFocus={() => !m.startedChat.current}
       >
-        <NewTaskHeader title={dialog.title} />
+        <NewTaskHeader
+          kind={m.kind === "review" ? "review" : m.chatCard ? "chat" : "task"}
+          title={dialog.title}
+        />
         <DialogDescription className="sr-only">{dialog.description}</DialogDescription>
         <div className="q-nt-body">
           {m.chatCard ? null : <NewTaskKindControls m={m} />}
@@ -165,6 +168,7 @@ export function NewTask(props: NewTaskProps) {
           ) : null}
         </div>
         <NewTaskFooter
+          emptyPrompt={!m.inApp && m.empty && m.kind !== "review"}
           startLabel={dialog.start}
           credits={m.credits}
           reason={m.reason}

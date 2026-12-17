@@ -84,6 +84,9 @@
     white-space: nowrap;
   }
   .review-final-code .review-code-entry > button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     flex: none;
     white-space: nowrap;
   }
@@ -230,7 +233,7 @@
     display: grid;
     grid-template-columns: 22px minmax(0, 1fr) auto;
     gap: 4px 10px;
-    align-items: center;
+    align-items: start;
     width: 100%;
     padding: 9px 4px;
     border: 0;
@@ -283,10 +286,13 @@
     font-size: 12.5px;
     color: var(--ql-text-muted);
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
   }
   .rvw-stack-meta {
+    margin-top: 3px;
     display: inline-flex;
     align-items: center;
     gap: 8px;

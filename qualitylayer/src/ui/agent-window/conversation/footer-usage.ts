@@ -61,7 +61,7 @@ export function sessionUse(input: {
   const reset = resetIn(window.resetsAt, now)
   return {
     kind: "plan",
-    word: `${SHORT_WINDOW[window.label] ?? window.label} · ${amount} % ${mode}`,
+    word: `${SHORT_WINDOW[window.label] ?? window.label} ${amount}%${mode === "remaining" ? " left" : ""}`,
     ahead,
     title: `Plan pacing: ${window.label.toLowerCase()} · ${amount} % ${mode}${reset ? ` · resets in ${reset}` : ""}${ahead ? " · ahead of pace" : ""}`,
     label: `Plan pacing: ${window.label}, ${amount} percent ${mode}${ahead ? ", ahead of pace" : ""} · open pacing details`,

@@ -55,6 +55,13 @@ function SliceMeta({ slice, readable }: { slice: WalkSlice; readable: readonly W
   )
 }
 
+function comparisonText(text: string) {
+  const value = stripInlineCode(text).trim().replace(/\s+/g, " ").toLowerCase()
+  let end = value.length
+  while (end > 0 && ".!?".includes(value.charAt(end - 1))) end--
+  return value.slice(0, end)
+}
+
 function ChangeStackRow({
   taskId,
   slice,
@@ -68,6 +75,8 @@ function ChangeStackRow({
 }) {
   const readable = slice.files.filter((f) => !isGeneratedPath(f.path))
   const done = readable.length > 0 && readable.every(isFileViewed)
+  const summary = stripInlineCode(slice.summary).trim()
+  const showSummary = summary !== "" && comparisonText(summary) !== comparisonText(slice.title)
   return (
     <li>
       <button
@@ -93,9 +102,7 @@ function ChangeStackRow({
           <span className="rvw-stack-title">
             <b>{slice.title}</b>
           </span>
-          {slice.summary !== "" ? (
-            <span className="rvw-stack-sum">{stripInlineCode(slice.summary)}</span>
-          ) : null}
+          {showSummary ? <span className="rvw-stack-sum">{summary}</span> : null}
         </span>
         <SliceMeta slice={slice} readable={readable} />
       </button>
@@ -176,6 +183,7 @@ function CodeSummaryBar({
         className="q-btn"
         onClick={() => openReviewWorkspace(taskId, { walkthrough })}
       >
+        <FileDiffIcon className="size-3.5" aria-hidden="true" />
         Review the code
       </button>
     </div>

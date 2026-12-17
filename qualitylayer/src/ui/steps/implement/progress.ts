@@ -2,9 +2,6 @@ import { underWayWords } from "../../../core/live/liveness.ts"
 import type { Fact, NowChip } from "../../step-page/bands/FactRow.tsx"
 import type { ImplementView } from "../../step-page/state.ts"
 
-const clip = (text: string, max: number): string =>
-  text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text
-
 /**
  * The header's one count and its one chip, from the same ticks the board draws: tasks done with a
  * bar and the slices done after it, and the task in work. A check that fails is the agents' to fix:
@@ -34,6 +31,6 @@ export function headerOf(
         ...(under !== null ? { sub: under } : {}),
       },
     ],
-    now: view.now === undefined ? undefined : { id: view.now.id, label: clip(view.now.title, 32) },
+    now: view.now === undefined ? undefined : { id: view.now.id, label: view.now.title },
   }
 }

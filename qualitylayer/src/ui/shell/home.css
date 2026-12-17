@@ -257,7 +257,24 @@
 }
 .hf-home .q-ship {
   min-width: 0;
-  grid-template-columns: 12px minmax(0, 1fr) auto;
+  grid-template-columns: 12px minmax(0, 1fr) fit-content(40%) auto;
+}
+.hf-home .q-ship .q-btn {
+  justify-self: end;
+}
+@container focused-home (max-width: 620px) {
+  .hf-home .q-ship {
+    grid-template-columns: 12px minmax(0, 1fr) auto;
+    gap: 4px 10px;
+  }
+  .hf-home .q-ship .how {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .hf-home .q-ship .q-btn {
+    grid-column: 3;
+    grid-row: 1 / 3;
+  }
 }
 .hf-home .q-ship .t {
   white-space: normal;

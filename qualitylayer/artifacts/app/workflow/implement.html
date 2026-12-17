@@ -352,11 +352,12 @@ details.tfold[open] > summary .chev { transform: rotate(90deg); }
           <div class="sp-meta">started 6 Nov, 11:18 · 2 h 3 min so far</div>
           <div class="facts2">
             <span class="prog-f"><b>17 of 21</b> done<span class="pbar" role="img" aria-label="17 of 21 items done"><i style="width:81%"></i></span><span class="dim">3 in progress</span></span>
+            <div style="flex-basis:100%"><span><span class="mark work" aria-hidden="true"></span><b>T18</b> The first start offers staying in your agent</span></div>
           </div>
         </header>
 
         <section class="sp-part" aria-label="Checklist" id="slices">
-          <h2><svg class="ic s14"><use href="#i-list"/></svg>Checklist</h2>
+          <div style="display:flex;align-items:center;justify-content:space-between"><h2><svg class="ic s14"><use href="#i-list"/></svg>Checklist</h2><button type="button" class="q-btn sm" id="impl-show-active">Show active <svg class="ic s14" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-7-7 7 7-7 7"/></svg></button></div>
           <div class="sg-wrap" id="impl-stack-graph" hidden>
             <div class="sg-bar">
               <svg class="ic s13"><use href="#i-flow"/></svg>
@@ -801,6 +802,11 @@ What to open, and in which state.
 
     return div
   }
+  document.getElementById("impl-show-active")?.addEventListener("click", () => {
+    const row = document.querySelector("#t18 .trow")
+    row.scrollIntoView({ block: "center" })
+    row.focus({ preventScroll: true })
+  })
   document.querySelectorAll(".btasks .trow").forEach((row) => row.addEventListener("click", () => {
     const li = row.closest("li")
     if (!li.querySelector(".tdet")) {

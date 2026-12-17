@@ -5,8 +5,16 @@
 // search field and from ⌘K or Ctrl+K anywhere (command-keys.ts).
 
 import { cn } from "cn"
-import { SearchIcon } from "lucide-react"
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useState } from "react"
+import { SearchIcon, XIcon } from "lucide-react"
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import type { FindResult, Project, TaskSummary } from "../api.ts"
 import type { Route } from "../hooks.ts"
@@ -112,13 +120,29 @@ function Hint({ children, keys }: { children: string; keys: string[] }) {
   )
 }
 
-function Footer({ taskOpen }: { taskOpen: boolean }) {
+function Footer({
+  taskOpen,
+  reset,
+  showReset,
+}: {
+  taskOpen: boolean
+  reset: () => void
+  showReset: boolean
+}) {
   return (
     <div className="q-cmd-foot" data-testid="command-foot">
-      <Hint keys={["↑", "↓"]}>Move</Hint>
-      <Hint keys={["↵"]}>Open</Hint>
-      <Hint keys={["›"]}>Actions only</Hint>
-      {taskOpen ? <Hint keys={["/"]}>Files</Hint> : null}
+      {showReset ? (
+        <button type="button" className="q-link inline-flex items-center gap-1" onClick={reset}>
+          <XIcon size={14} aria-hidden="true" /> Clear search
+        </button>
+      ) : (
+        <>
+          <Hint keys={["↑", "↓"]}>Move</Hint>
+          <Hint keys={["↵"]}>Open</Hint>
+          <Hint keys={["›"]}>Actions only</Hint>
+          {taskOpen ? <Hint keys={["/"]}>Files</Hint> : null}
+        </>
+      )}
       <span className="q-cmd-spacer" />
       <Hint keys={["esc"]}>Close</Hint>
     </div>
@@ -209,6 +233,7 @@ export function CommandBox({
   /** The open task's files, read when the box is asked for them. */
   loadFiles?: (taskId: string) => Promise<FileEntry[]>
 }) {
+  const input = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState("")
   const [active, setActive] = useState(0)
   const list = useId()
@@ -306,6 +331,7 @@ export function CommandBox({
               aria-expanded="true"
               aria-controls={list}
               aria-activedescendant={rows[clamped] !== undefined ? `${list}-${clamped}` : undefined}
+              ref={input}
               aria-label="Search or jump"
               placeholder={placeholderOf(mode, openId !== null)}
               value={query}
@@ -322,7 +348,14 @@ export function CommandBox({
             onHover={setActive}
             onChoose={(row) => choose(row.act)}
           />
-          <Footer taskOpen={openId !== null} />
+          <Footer
+            taskOpen={openId !== null}
+            showReset={rows.length === 0 && Boolean(query)}
+            reset={() => {
+              type("")
+              input.current?.focus()
+            }}
+          />
         </div>
       </DialogContent>
     </Dialog>

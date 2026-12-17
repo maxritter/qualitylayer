@@ -164,7 +164,7 @@
   /* ── Shipped and archived ─────────────────────────────── */
   .q-ship {
     display: grid;
-    grid-template-columns: 14px minmax(0, 1fr) minmax(0, 220px) 70px auto;
+    grid-template-columns: 14px minmax(0, 1fr) auto auto;
     gap: 12px;
     align-items: center;
     padding: 11px 16px;
@@ -201,12 +201,6 @@
     color: var(--ql-text-dim);
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .q-ship .cost {
-    font-family: var(--font-mono);
-    font-size: 12px;
-    color: var(--ql-text-dim);
-    text-align: right;
   }
 
   /* ── Team: a question for you, with the passage or diagram in view ─── */
@@ -581,8 +575,7 @@
     .q-ship {
       grid-template-columns: 14px minmax(0, 1fr) auto;
     }
-    .q-ship .how,
-    .q-ship .cost {
+    .q-ship .how {
       grid-column: 2;
       text-align: left;
     }

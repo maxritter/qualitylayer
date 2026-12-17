@@ -62,6 +62,7 @@ export function NewMenu({
         data-testid="new-task-button"
       >
         <PlusIcon className="size-[13px]" aria-hidden="true" />
+        <span>New</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"

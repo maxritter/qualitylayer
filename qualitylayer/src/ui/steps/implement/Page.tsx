@@ -5,8 +5,8 @@
 // the agents' file, which the Reader lists. The person's move is never here except the agent's own
 // card (the build to start, or a stopped session).
 
-import { BanIcon, ListChecksIcon, SplitIcon } from "lucide-react"
-import { useMemo } from "react"
+import { ArrowRightIcon, BanIcon, ListChecksIcon, SplitIcon } from "lucide-react"
+import { useMemo, useState } from "react"
 import { shellStatus } from "../../../core/interaction-shell/status.ts"
 import { agentName } from "../../../core/live/liveness.ts"
 import { buildsNextLine } from "../../outside.ts"
@@ -42,13 +42,33 @@ const PROGRAM_DESIGN = [{ title: "Program design", icon: SplitIcon }] as const
 function ChecklistSection({
   slices,
   taskId,
+  activeId,
 }: {
   slices: NonNullable<ReturnType<typeof readableBuild>["view"]>["slices"]
   taskId?: string
+  activeId?: string
 }) {
+  const [focusSlice, setFocusSlice] = useState<{ n: number; card: string } | null>(null)
+  const active = slices.find((slice) => slice.cards?.some((card) => card.id === activeId))
   return (
-    <IconPart id={`${sectionId("Checklist")}-h`} title="Checklist" icon={ListChecksIcon}>
-      <Board key={taskId ?? "static"} slices={slices} taskId={taskId} />
+    <IconPart
+      id={`${sectionId("Checklist")}-h`}
+      title="Checklist"
+      icon={ListChecksIcon}
+      action={
+        active !== undefined && activeId !== undefined ? (
+          <button
+            type="button"
+            className="q-btn sm"
+            onClick={() => setFocusSlice({ n: active.n, card: activeId })}
+          >
+            Show active
+            <ArrowRightIcon className="size-3.5" aria-hidden="true" />
+          </button>
+        ) : undefined
+      }
+    >
+      <Board key={taskId ?? "static"} slices={slices} taskId={taskId} focusSlice={focusSlice} />
     </IconPart>
   )
 }
@@ -185,7 +205,9 @@ export function ImplementStepPage(props: StepPageProps) {
           <>
             {view !== undefined && view.slices.length > 0 ? (
               <ChecklistSection
+                key={task.id}
                 slices={view.slices}
+                activeId={view.now?.id}
                 taskId={mode === "live" ? task.id : undefined}
               />
             ) : null}

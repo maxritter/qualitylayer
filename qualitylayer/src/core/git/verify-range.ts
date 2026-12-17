@@ -1,8 +1,7 @@
 import type { Ctx } from "../../ctx.ts"
 import { shellQuote } from "../shell.ts"
 import { readmeFrontmatter, type Task } from "../task/store.ts"
-import { effectiveBase } from "./base.ts"
-import { untrackedFiles } from "./repo.ts"
+import { buildBase, effectiveBase } from "./base.ts"
 import { commitId } from "./review-worktrees.ts"
 
 export type VerifyRange = { base: string; head: string; commits: string[] }
@@ -15,6 +14,22 @@ export type WorkingTreeDiffSummary = {
   allFiles: string[]
 }
 export const verifyPaths = [".", ":(exclude)docs/plans/**"]
+
+export async function defaultVerifyBase(
+  ctx: Ctx,
+  repoRoot: string,
+  task: Task | null,
+): Promise<string | null> {
+  if (task !== null) {
+    const taskBase = await buildBase(ctx, task).catch(() => null)
+    if (taskBase) return taskBase
+  }
+  for (const ref of ["origin/main", "main", "origin/master", "master"]) {
+    const merged = await ctx.git.run(repoRoot, ["merge-base", "HEAD", ref], { fresh: true })
+    if (merged.code === 0 && merged.stdout.trim() !== "") return merged.stdout.trim()
+  }
+  return null
+}
 
 async function resolveVerifyBase(ctx: Ctx, task: Task, head: string): Promise<string | null> {
   const fm = await readmeFrontmatter(ctx, task)
@@ -58,8 +73,12 @@ export async function verifyRange(
 }
 
 export function verifyDiffArgs(range: Pick<VerifyRange, "base" | "head">, files?: string[]) {
-  const paths = files?.map((file) => `:(literal)${file}`) ?? verifyPaths
   const revSpec = range.base === range.head ? range.base : `${range.base}...${range.head}`
+  return verifyPatchArgs(revSpec, files)
+}
+
+export function verifyPatchArgs(revSpec: string, files?: string[]) {
+  const paths = files?.map((file) => `:(literal)${file}`) ?? verifyPaths
   return [
     "diff",
     "--no-color",
@@ -77,6 +96,35 @@ export function verifyDiffArgs(range: Pick<VerifyRange, "base" | "head">, files?
 export const verifyDiffCommand = (range: VerifyRange) =>
   `git ${verifyDiffArgs(range).map(shellQuote).join(" ")}`
 
+/** Keep a failed inventory distinct from an empty one when writing the review patch. */
+export async function verifyTrackedPaths(
+  ctx: Ctx,
+  repo: string,
+  revision: string,
+  paths = verifyPaths,
+) {
+  const result = await ctx.git.run(
+    repo,
+    ["diff", "--no-renames", "--name-only", "-z", revision, "--", ...paths],
+    { maxOutputBytes: 1024 * 1024, fresh: true },
+  )
+  return result.code === 0 ? result.stdout.split("\0").filter(Boolean) : null
+}
+
+export async function verifyUntrackedPaths(ctx: Ctx, repo: string, paths = verifyPaths) {
+  const result = await ctx.git.run(
+    repo,
+    ["ls-files", "--others", "--exclude-standard", "-z", "--", ...paths],
+    { fresh: true },
+  )
+  return result.code === 0
+    ? result.stdout
+        .split("\0")
+        .filter(Boolean)
+        .sort((a, b) => a.localeCompare(b))
+    : null
+}
+
 /** Complete changed file inventory across git diff <base>...HEAD, staged/unstaged working tree, and untracked files. */
 export async function workingTreeDiffSummary(
   ctx: Ctx,
@@ -85,25 +133,10 @@ export async function workingTreeDiffSummary(
 ): Promise<WorkingTreeDiffSummary> {
   const headRun = await ctx.git.run(repoRoot, ["rev-parse", "HEAD"], { fresh: true })
   const head = headRun.code === 0 ? headRun.stdout.trim() || null : null
-  const committedRun =
-    base && head
-      ? await ctx.git.run(
-          repoRoot,
-          ["diff", "--no-renames", "--name-only", "-z", `${base}...${head}`, "--", ...verifyPaths],
-          { maxOutputBytes: 1024 * 1024, fresh: true },
-        )
-      : { code: 0, stdout: "" }
-  const workingRun = head
-    ? await ctx.git.run(
-        repoRoot,
-        ["diff", "--no-renames", "--name-only", "-z", "HEAD", "--", ...verifyPaths],
-        { maxOutputBytes: 1024 * 1024, fresh: true },
-      )
-    : { code: 0, stdout: "" }
-  const rawUntracked = (await untrackedFiles(ctx, repoRoot)) ?? []
-  const committed = committedRun.code === 0 ? committedRun.stdout.split("\0").filter(Boolean) : []
-  const working = workingRun.code === 0 ? workingRun.stdout.split("\0").filter(Boolean) : []
-  const untracked = rawUntracked.filter((path) => !path.startsWith("docs/plans/"))
+  const committed =
+    base && head ? ((await verifyTrackedPaths(ctx, repoRoot, `${base}...${head}`)) ?? []) : []
+  const working = head ? ((await verifyTrackedPaths(ctx, repoRoot, "HEAD")) ?? []) : []
+  const untracked = (await verifyUntrackedPaths(ctx, repoRoot)) ?? []
   const allFiles = [...new Set([...committed, ...working, ...untracked])].sort((a, b) =>
     a.localeCompare(b),
   )

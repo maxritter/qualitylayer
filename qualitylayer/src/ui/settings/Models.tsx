@@ -1,5 +1,5 @@
 // Settings › Models: every model choice in one section (Max, 5 November 2026). One agent at a time,
-// picked by its mark; then what it plans and builds on, what it reviews on, and the list of its models
+// picked by name and mark; then what it plans and builds on, what it reviews on, and the list of its models
 // with where each is used. Each pick saves at once, like every Settings row; a failed save keeps the
 // model in use and says so under the row. A launch can still choose another model.
 
@@ -104,7 +104,7 @@ export function ModelsTab({
   }, [initialAgent])
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<Problem | null>(null)
-  const name = AGENT_NAMES[agent]
+
   const account = accountOf(agents.find((row) => row.agent === agent))
   const here = available ?? []
   const models = agentModels(config, agent, here)
@@ -167,7 +167,6 @@ export function ModelsTab({
         <div className="q-model-agent-pick">
           <Segmented
             size="md"
-            iconOnly
             label="Agent whose models you set"
             value={agent}
             options={AGENT_DISPLAY_ORDER.map((id) => ({
@@ -181,7 +180,6 @@ export function ModelsTab({
               onAgent?.(next)
             }}
           />
-          <b>{name}</b>
         </div>
       </SettingsGroup>
 

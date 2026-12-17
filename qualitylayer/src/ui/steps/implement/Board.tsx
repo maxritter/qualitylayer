@@ -7,11 +7,12 @@ import {
   CircleIcon,
   FileDiffIcon,
 } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 import { Disclosure } from "../../kit/Fold.tsx"
 import { WhoMark } from "../../kit/WhoMark.tsx"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
 import { openReviewWorkspace } from "../../review-workspace/open.ts"
+import { jumpTo } from "../../step-page/jump.ts"
 import { TitleWithState } from "../../step-page/kit/StateMark.tsx"
 import { TaskCards } from "../../step-page/RecordDrawer.tsx"
 import type { BoardSlice } from "../../step-page/state.ts"
@@ -139,16 +140,23 @@ export function Board({
 }: {
   slices: readonly BoardSlice[]
   taskId?: string
-  focusSlice?: { n: number; seq: number } | null
+  focusSlice?: { n: number; card: string } | null
 }) {
   const [collapsed, setCollapsed] = useState<Record<number, boolean>>({})
-  useEffect(() => {
-    if (!focusSlice) return
-    setCollapsed((old) => ({ ...old, [focusSlice.n]: false }))
-    document
-      .getElementById(`ib-slice-${focusSlice.n}`)
-      ?.scrollIntoView?.({ behavior: "smooth", block: "nearest" })
-  }, [focusSlice])
+  const board = useRef<HTMLDivElement>(null)
+  const landed = useRef<typeof focusSlice>(null)
+  useLayoutEffect(() => {
+    if (!focusSlice || landed.current === focusSlice) return
+    if (collapsed[focusSlice.n]) {
+      setCollapsed((old) => ({ ...old, [focusSlice.n]: false }))
+      return
+    }
+    const card = board.current?.querySelector<HTMLElement>(
+      `[id="ib-slice-${focusSlice.n}"] [data-task-id="${CSS.escape(focusSlice.card)}"] .sp-task-row`,
+    )
+    landed.current = focusSlice
+    if (card) jumpTo(card)
+  }, [focusSlice, collapsed])
   const done = slices.filter((s) => s.status === "done")
   const folded = done.length > FOLD_DONE_PAST ? done : []
   const shown = slices.filter((s) => !folded.includes(s))
@@ -162,7 +170,7 @@ export function Board({
     />
   )
   return (
-    <div className="ib-board" data-testid="board">
+    <div ref={board} className="ib-board" data-testid="board">
       {folded.length > 0 ? (
         <Disclosure
           className="sp-done-fold ib-slice"

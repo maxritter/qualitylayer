@@ -273,6 +273,17 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  [data-step="implement"] .bd-facts {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  [data-step="implement"] .bd-facts li.now {
+    width: fit-content;
+  }
+  [data-step="implement"] .bd-facts li.now > span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   /* A count's small bar: tasks done, slices done. */
   .bd-fbar {
     flex: none;

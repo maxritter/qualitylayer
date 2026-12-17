@@ -9,7 +9,7 @@ import { Composer } from "./Composer.tsx"
 import { ConversationLogBody, DeliveryNotice } from "./ConversationBody.tsx"
 import { ConversationTurnObserver } from "./conversation-state.ts"
 import type { ConversationProps } from "./conversation-types.ts"
-import { SessionFooter } from "./Footer.tsx"
+import { FilesChip, SessionFooter } from "./Footer.tsx"
 import { footerStatus } from "./footer-values.ts"
 import { TaskList } from "./TaskList.tsx"
 import { useConversationView, wrapAnswerQuestion } from "./use-conversation-view.ts"
@@ -61,6 +61,11 @@ function SelectedWorkerOverlay({
   )
 }
 
+function sessionChanges(view: ReturnType<typeof useConversationView>, task?: string) {
+  const open = view.actions.viewChanges
+  return task && open ? () => open(task) : undefined
+}
+
 function ConversationFooter({
   props,
   view,
@@ -73,8 +78,7 @@ function ConversationFooter({
   onUsageOpen(open: boolean): void
 }) {
   const { run, agentName, on, active, readOnly, task } = props
-  const onViewChanges =
-    task && view.actions.viewChanges ? () => view.actions.viewChanges?.(task) : undefined
+  const onViewChanges = sessionChanges(view, task)
   const editable =
     props.canConfigure === true && !readOnly && (!active || props.viewer?.canType === true)
   return (
@@ -91,7 +95,7 @@ function ConversationFooter({
       turn={view.ended}
       loadLimits={props.loadLimits}
       loadUsage={props.loadUsage}
-      changes={view.sessionTotal}
+      changes={active && !readOnly ? null : view.sessionTotal}
       onViewChanges={onViewChanges}
       openRequest={props.openSettings}
       onOpenHandled={props.onSettingsOpened}
@@ -203,6 +207,11 @@ export function Conversation(props: ConversationProps) {
           working={view.working}
           recordLoaded={view.loaded !== undefined}
           activity={view.activity}
+          fileStatus={
+            view.sessionTotal ? (
+              <FilesChip changes={view.sessionTotal} fold={0} onView={sessionChanges(view, task)} />
+            ) : null
+          }
           pending={view.waits.filter((item) => !item.unconfirmed)}
           onSent={(text, transmitted) => {
             // The agent saves the message in its record: read it as soon as it can be there.

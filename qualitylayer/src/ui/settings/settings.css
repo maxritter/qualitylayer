@@ -828,10 +828,10 @@
     width: 21%;
   }
   .q-ag-c-use {
-    width: 78px;
+    width: 63px;
   }
   .q-ag-c-more {
-    width: 78px;
+    width: 127px;
   }
   .q-ag-who,
   .q-rv-who {
@@ -856,11 +856,10 @@
     white-space: nowrap;
   }
   .q-ag-acc {
-    overflow: hidden;
+    overflow-wrap: anywhere;
     font-size: 12.5px;
     color: var(--ql-text-dim);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.35;
   }
   .q-ag-acc[data-known] {
     color: var(--ql-text-muted);
@@ -887,6 +886,14 @@
     text-align: right;
   }
   /* The Models button and the ⋯ menu side by side. */
+  .q-ag-more-set .q-ag-models {
+    display: inline-flex;
+    width: auto;
+    padding: 0 6px;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+  }
   .q-ag-more-set {
     display: inline-flex;
     align-items: center;

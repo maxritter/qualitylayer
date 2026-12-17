@@ -92,7 +92,8 @@ function RingWords({ share, used }: { share: number | undefined; used: number | 
   if (share !== undefined)
     return (
       <>
-        {share} %<span className="cv-wide"> context</span>
+        <span className="cv-wide">Context </span>
+        {share}%
       </>
     )
   return used !== undefined ? `${tokens(used)} tokens` : "Usage"

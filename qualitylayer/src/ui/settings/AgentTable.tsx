@@ -14,7 +14,7 @@ import { AGENT_NAMES, type NativeAgent } from "../../core/agents/ids.ts"
 import type { IntegrationHealth } from "../../core/install/integration.ts"
 import { InstallAction } from "../kit/InstallAction.tsx"
 import { AgentMark } from "../kit/marks/index.ts"
-import { Hint } from "../sidebar/Hint.tsx"
+
 import { integrationState, versionOf } from "./agent-facts.tsx"
 import type { Reading } from "./useIntegration.ts"
 import "./agent-table.css"
@@ -99,39 +99,21 @@ function UseCell({ row, onUse, onCopy }: RowProps) {
   )
 }
 
-/** Models: opens Settings › Models on this agent. */
-function ModelsItem({
-  row,
-  onModels,
-}: {
-  row: AgentRowData
-  onModels: (agent: NativeAgent) => void
-}) {
-  return (
-    <DropdownMenuItem onClick={() => onModels(row.agent)}>
-      <BoxIcon aria-hidden="true" />
-      Models
-    </DropdownMenuItem>
-  )
-}
-
+/** Keep model selection visible alongside launch and repair settings. */
 function MoreMenu({ row, onEdit, onModels, onRepair, permitted, repairing }: RowProps) {
   const name = AGENT_NAMES[row.agent]
   return (
     <td className="q-ag-more">
       <span className="q-ag-more-set">
-        {/* Settings › Models on this agent: one click from the row, not only the menu. */}
-        <Hint label="Models" side="top">
-          <button
-            type="button"
-            className="q-ag-more-btn"
-            aria-label={`Models for ${name}`}
-            data-testid={`agent-models-${row.agent}`}
-            onClick={() => onModels(row.agent)}
-          >
-            <BoxIcon aria-hidden="true" className="size-[14px]" />
-          </button>
-        </Hint>
+        <button
+          type="button"
+          className="q-ag-more-btn q-ag-models"
+          aria-label={`Models for ${name}`}
+          data-testid={`agent-models-${row.agent}`}
+          onClick={() => onModels(row.agent)}
+        >
+          <BoxIcon aria-hidden="true" className="size-[14px]" /> Models
+        </button>
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
@@ -150,7 +132,7 @@ function MoreMenu({ row, onEdit, onModels, onRepair, permitted, repairing }: Row
               <SquarePenIcon aria-hidden="true" />
               Edit launch…
             </DropdownMenuItem>
-            <ModelsItem row={row} onModels={onModels} />
+
             {row.health?.status === "not-found" ? null : (
               <DropdownMenuItem
                 disabled={!permitted || repairing}

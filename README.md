@@ -7,8 +7,8 @@
 
 <h1>QualityLayer<br><sub>The software factory with you in the loop</sub></h1>
 
-**Plan, implement and verify software with your favorite coding agents.**<br>
-Use the App, browser, terminal, IDE or agent app.
+**Turn an idea into a reviewed change with your coding agent.**<br>
+Approve the plan, let your agent build it, then review the result.
 
 <a href="https://github.com/maxritter/qualitylayer/releases"><img src="https://img.shields.io/github/v/release/maxritter/qualitylayer?sort=semver&amp;style=for-the-badge&amp;label=latest&amp;color=2076c5&amp;labelColor=30363d" alt="Latest release"></a>
 <a href="https://github.com/maxritter/qualitylayer/releases"><img src="https://img.shields.io/github/downloads/maxritter/qualitylayer/total?style=for-the-badge&amp;color=2076c5&amp;labelColor=30363d" alt="Downloads"></a>
@@ -35,7 +35,7 @@ Use the App, browser, terminal, IDE or agent app.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-dark-v2026121701.webp">
-  <img src="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-light-v2026121701.webp" alt="The QualityLayer App walking through a fictional usage-based billing change: you answer questions, approve the Plan, and review the built change." width="804">
+  <img src="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-light-v2026121701.webp" alt="A sample billing change from the first planning question to final review." width="804">
 </picture>
 
 <sub>Watch the [full-resolution video](https://qualitylayer-media.max-ritter.workers.dev/hero-walkthrough-v2026111301.mp4) or [try the demo](https://qualitylayer.dev/app-demo/?story&guide) in your browser. Fictional project.</sub>
@@ -50,45 +50,47 @@ Use the App, browser, terminal, IDE or agent app.
 
 | | |
 | --- | --- |
-| **Your own agents** | Claude Code, Antigravity, Codex, Cursor, Grok, Pi, Oh My Pi, OpenCode, Copilot — using your existing login or API key. |
-| **Visual planning** | Review `plan.md`, HTML mockups and Mermaid diagrams before any code changes. |
-| **Deterministic checks** | Zero-token `ql verify` runs tests, lint, security scans and code health across your live diff — no auto-commits. |
-| **Inbox-first App** | Uncapped terminal dock, **Needs you** beacon, visual Before/After compare, usage tracking and Jira sync. |
+| **Your agents** | Use Claude Code, Antigravity, Codex, Cursor, Grok, Pi, Oh My Pi, OpenCode or Copilot with your existing login or API key. |
+| **Visual planning** | Review the plan, mockups and diagrams before your agent writes code. |
+| **Checks** | `ql verify` runs tests, lint and optional security scans without using model tokens. |
+| **Project overview** | Prioritize ideas on **Board**. Open **Home** to see which tasks need your answer or approval. |
 
 ---
 
 <h2 id="install">Install</h2>
 
-**[Download the App](https://qualitylayer.dev/download)** (macOS, Windows, Linux) — Setup installs the `qualitylayer` CLI and connects your agents. For servers, WSL or containers:
+**[Download the App](https://qualitylayer.dev/download)** for macOS, Windows or Linux. Setup installs the CLI and connects your agents. To install from a terminal, run the command for your system.
 
 ```bash
 curl -fsSL https://qualitylayer.dev/install.sh | bash      # macOS, Linux, WSL
 irm https://qualitylayer.dev/install.ps1 | iex             # Windows PowerShell
 ```
 
-Requires Git and a signed-in coding agent ([other agents](https://qualitylayer.dev/docs/agents/other) use the CLI). Add SSH machines in **Settings › Machines**. [Install guide](https://qualitylayer.dev/docs/install)
+You’ll need Git and a signed-in coding agent. [Other agents](https://qualitylayer.dev/docs/agents/other) can use the CLI. To work over SSH, open **Settings › Machines**. [Install guide](https://qualitylayer.dev/docs/install)
 
 <details>
 <summary><b>Uninstall &amp; Pilot Shell 11</b></summary>
 
-- **Uninstall:** `qualitylayer uninstall` (plans stay). Windows fallback: `& ([scriptblock]::Create((irm https://qualitylayer.dev/install.ps1))) -Uninstall`
-- **Pilot Shell 11:** Run `pilot update` or download the App. Existing licences work with both. [Migration guide](https://qualitylayer.dev/docs/moving-from-pilot-shell)
+- **Uninstall** with `qualitylayer uninstall`. Your plans stay on disk. If the command is unavailable on Windows, run `& ([scriptblock]::Create((irm https://qualitylayer.dev/install.ps1))) -Uninstall`.
+- **Pilot Shell 11** users can run `pilot update` or download the App. Your licence works with both. [Migration guide](https://qualitylayer.dev/docs/moving-from-pilot-shell)
 
 </details>
 
 ### Quick start
 
-In the App or browser, choose **+ New**, then **Task** (Feature or Bugfix), **Chat** or **Review**. Pick your repository and agent, and describe what you need:
+In the App or browser, choose **+ New → Task**. Pick your repository and agent, then try this request.
 
 ```text
-Plan retries for failed webhooks and stop after a few tries.
+Retry failed webhooks up to three times.
 ```
 
-1. Answer questions in the App or your agent's chat (first answer wins).
-2. Approve the Plan (or pick **Verify only** / **Autonomous** cadence in Settings › Workflow). Your agent builds and checks the change without wait loops or auto-commits.
-3. Review the diff and visual compare (**Before / Split / Side-by-Side / After**), pin annotations, and approve.
+1. Answer questions in the App or chat.
+2. Approve the plan. Your agent builds and tests the change.
+3. Review the diff and screenshots. Ask for changes or approve.
 
-Prefer your own terminal, IDE or agent workspace? Say: *“Using QualityLayer, plan retries for failed webhooks.”* QualityLayer runs only when you ask for it. **Herdr Desktop** is the recommended companion: its mod system runs QualityLayer's side panel beside your agent with active tasks, per-project artifacts, the tasks board and project memory. QualityLayer also works in Orca, T3 Code or any other terminal or IDE. [First task](https://qualitylayer.dev/docs/first-task) · [Chat](https://qualitylayer.dev/docs/chat) · [Review](https://qualitylayer.dev/docs/steps/verify#review-only)
+In a terminal or IDE, ask your agent *“Using QualityLayer, retry failed webhooks up to three times.”* QualityLayer runs only when you ask for it.
+
+[First task](https://qualitylayer.dev/docs/first-task) · [Chat](https://qualitylayer.dev/docs/chat) · [Review](https://qualitylayer.dev/docs/steps/verify#review-only)
 
 <details>
 <summary><b>Five agent skills</b></summary>
@@ -109,36 +111,36 @@ Prefer your own terminal, IDE or agent workspace? Say: *“Using QualityLayer, p
 
 <h2 id="features">The workflow</h2>
 
-**Plan** *(you approve)* → **Implement** *(test first)* → **Verify** *(checks + review, you approve)* → **Pull request** *(you merge)*
+**Plan** → **Implement** → **Verify** → **Pull request**
 
 ### 1 · Plan
 
-Your agent reads the code, asks only what you must decide, and writes a visual folder (`plan.md`, `.html` mockups, `.mmd` diagrams). [Plan guide](https://qualitylayer.dev/docs/steps/plan)
+Your agent reads the code and asks about decisions that need your input. Review `plan.md`, diagrams and mockups before you approve. [Plan guide](https://qualitylayer.dev/docs/steps/plan)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/plan-dark.webp">
-  <img src="docs/site/public/product/plan-light.webp" alt="The Plan in the App: a billing decision with its diagram and a recommended choice, beside Claude Code. Fictional project." width="1000">
+  <img src="docs/site/public/product/plan-light.webp" alt="Claude Code presents a billing decision, a diagram and a recommendation." width="1000">
 </picture>
 
 ### 2 · Implement
 
-Your agent works through an icon-first checklist test first. QualityLayer never auto-commits — you keep full control of Git. [Implement guide](https://qualitylayer.dev/docs/steps/implement)
+Your agent writes tests first and works through the checklist. QualityLayer never commits automatically. [Implement guide](https://qualitylayer.dev/docs/steps/implement)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/implement-dark.webp">
-  <img src="docs/site/public/product/implement-light.webp" alt="Implement in the App: an icon-first build checklist with finished items done, beside the session writing the next failing test. Fictional project." width="1000">
+  <img src="docs/site/public/product/implement-light.webp" alt="The implementation checklist beside the agent writing the next test." width="1000">
 </picture>
 
 ### 3 · Verify
 
-Zero-token `ql verify` runs repo checks, [code health](https://qualitylayer.dev/docs/reference/code-health), and optional diff-scoped security scans (Betterleaks, OSV, zizmor, OpenGrep) across committed, working-tree and untracked changes, with optional independent review. Compare screens (**Before / Split / Side-by-Side / After**), pin annotations, and approve. [Verify guide](https://qualitylayer.dev/docs/steps/verify)
+`ql verify` runs your project’s checks, [code health checks](https://qualitylayer.dev/docs/reference/code-health) and optional security scans. It covers commits, local edits and new files. You can request an independent review, compare screens side by side and pin comments. [Verify guide](https://qualitylayer.dev/docs/steps/verify)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/verify-dark.webp">
-  <img src="docs/site/public/product/verify-light.webp" alt="Verify in the App: the summary, change groups with viewed progress, visual Before/After compare, and final approval for the billing change. Fictional project." width="1000">
+  <img src="docs/site/public/product/verify-light.webp" alt="Verify shows the changed files, review progress and approval controls." width="1000">
 </picture>
 
-**Pull request:** Your agent handles failing checks and routine review threads; you merge. [Pull request guide](https://qualitylayer.dev/docs/steps/pull-request)
+**Pull request** · Your agent fixes failing checks and responds to routine review comments. You merge. [Pull request guide](https://qualitylayer.dev/docs/steps/pull-request)
 
 ---
 
@@ -154,13 +156,15 @@ Zero-token `ql verify` runs repo checks, [code health](https://qualitylayer.dev/
 | In the App | |
 | --- | --- |
 | **[Board](https://qualitylayer.dev/docs/app#board)** | Group feedback into ideas, rank them and drag a card to **With agents** to start planning. [Try Board](https://qualitylayer.dev/app-demo/#/board/pay) |
-| **Inbox &amp; beacon** | Top-bar amber beacon, inline **Needs you** banner and confirmed-only OS notifications. |
-| **Uncapped terminal** | Conversation and embedded terminal with **Expand / Restore**. Choose from 56 themes or import your own. |
-| **Visual artifacts** | Clickable mockups, Mermaid diagrams, 4-mode compare and click-to-pin annotations. [Artifacts](https://qualitylayer.dev/docs/artifacts) |
-| **Usage &amp; Jira** | Plan limits (Claude Code, Antigravity, Codex, Copilot), daily cost and one-click Jira sync. [Settings](https://qualitylayer.dev/docs/reference/settings) |
-| **Memory &amp; sharing** | Local [project lessons](https://qualitylayer.dev/docs/memory) and encrypted team sharing. [Automations](https://qualitylayer.dev/docs/automations) |
+| **Needs you** | Find questions and approvals on Home or get desktop notifications. |
+| **Terminal** | Follow your agent’s conversation and expand the terminal when you need it. Choose from 56 themes or import your own. |
+| **[Artifacts](https://qualitylayer.dev/docs/artifacts)** | Try clickable mockups, inspect diagrams and pin feedback where it belongs. |
+| **Usage &amp; Jira** | Track daily costs and plan limits, or sync tasks with Jira. [Settings](https://qualitylayer.dev/docs/reference/settings) |
+| **Memory &amp; sharing** | Save [project lessons](https://qualitylayer.dev/docs/memory) locally and share work with your team using encryption. [Automations](https://qualitylayer.dev/docs/automations) |
 
-Everything stays on machines you control; your coding agent uses its own provider. [The App](https://qualitylayer.dev/docs/app) · [Files &amp; privacy](https://qualitylayer.dev/docs/reference/files#privacy)
+**Herdr Desktop** is our recommended companion. Its side panel puts Board, tasks, artifacts and project memory beside your agent. You can also use Orca, T3 Code or any terminal or IDE.
+
+Your code and task files stay on machines you control. Your agent may send context to its provider. [The App](https://qualitylayer.dev/docs/app) · [Files &amp; privacy](https://qualitylayer.dev/docs/reference/files#privacy)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/artifact-dark.webp">
@@ -170,8 +174,6 @@ Everything stays on machines you control; your coding agent uses its own provide
 ---
 
 <div align="center">
-
-**Quality by design.** The software factory with you in the loop.
 
 Made by [Max Ritter](https://maxritter.net) · [License](LICENSE)
 

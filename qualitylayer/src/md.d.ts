@@ -42,3 +42,7 @@ declare module "*.svg" {
   const text: string
   export default text
 }
+
+declare module "*route-chunks.generated.js" {
+  export const routeChunks: ReadonlyMap<string, string>
+}

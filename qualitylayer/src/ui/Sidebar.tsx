@@ -217,12 +217,6 @@ export function Sidebar(props: Props) {
   const query = prefs.typed.trim()
   const searching = query !== ""
   const closeFind = () => prefs.setTyped("")
-  const placeProject =
-    route.view === "board" || route.view === "product" || route.view === "artifact"
-      ? route.project
-      : route.view === "task"
-        ? tasks.find((t) => t.id === route.id)?.project
-        : filter.project || undefined
   const openBoard = () => {
     closeFind()
     go({ view: "board" })
@@ -230,7 +224,7 @@ export function Sidebar(props: Props) {
   const openProduct = makekitInstalled
     ? () => {
         closeFind()
-        go({ view: "product", project: placeProject })
+        go({ view: "product" })
       }
     : undefined
   const { managedRuns, unboundRuns } = sidebarManagedRuns(windows?.runs, filter, tasks, searching)

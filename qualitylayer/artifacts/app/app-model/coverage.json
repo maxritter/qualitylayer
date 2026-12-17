@@ -2770,10 +2770,25 @@
         "qualitylayer/src/ui/product/ProductPrdTab.tsx",
         "qualitylayer/src/ui/product/ProductBriefTab.tsx",
         "qualitylayer/src/ui/product/ProductPersonasTab.tsx",
-        "qualitylayer/src/ui/product/product.css"
+        "qualitylayer/src/ui/product/product.css",
+        "qualitylayer/src/ui/product/ProductDesignTab.tsx",
+        "qualitylayer/src/ui/product/ProductLibrary.tsx",
+        "qualitylayer/src/ui/product/ProductLibraryDialogs.tsx",
+        "qualitylayer/src/ui/product/ProductLibraryList.tsx",
+        "qualitylayer/src/ui/product/ProductLibraryParts.tsx",
+        "qualitylayer/src/ui/product/ProductMakekitTab.tsx",
+        "qualitylayer/src/ui/product/ProductPageParts.tsx",
+        "qualitylayer/src/ui/product/ProductPrdParts.tsx",
+        "qualitylayer/src/ui/product/ProductResearchTab.tsx",
+        "qualitylayer/src/ui/product/ProductSourcePreview.tsx",
+        "qualitylayer/src/ui/product/product-library.css",
+        "qualitylayer/src/ui/api-product.ts",
+        "qualitylayer/src/ui/demo/product-library.ts",
+        "qualitylayer/src/ui/board/ProjectPicker.tsx",
+        "qualitylayer/src/ui/board/bridge.tsx"
       ],
       "demo": null,
-      "note": "Product shows the outcome once, keeps Check principles reachable and links empty Personas and Design views to their next steps. See app-review-contract.md and the current App demo. Approved 27 November 2026 (2026-11-27-integrate-makekit-into-qualitylayer): Peer Product navigation item between Home and Artifacts with #/product/:projectId/:tab route, project selector, uninitialized empty state, Goal KPIs, Brief & Principles with Human/Agent dual docs, Personas, Initiatives & PRD with live task badges and idempotent Start task bridge. Imported goals, needs and pain points wrap inside each persona card at full or compact desktop widths. Product follows local MakeKit installation. No opt-in or setup command. 9 December 2026 (v15.0.0-beta.3): overhauled Product workspace (fixed scrolling, standard `<SidebarButton>`, collapsible Epics, human screen chips, calm secondary `Start` buttons, hidden `qualitylayer product enable|disable` + Settings → About 5-click toggle)."
+      "note": "Product opens the approved library in the live App shell. Preview a MakeKit folder, copy a story to Board or use it in one checkout. Manage saves a private copy before switching, removal and sync. See product-library-contract.md. Verified with the App fixture and local MakeKit examples."
     },
     "design-artifact.html": {
       "status": "built",

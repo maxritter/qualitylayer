@@ -1,3 +1,4 @@
+import { demoProductLibrary } from "./product-library.ts"
 // The few App requests that go to the server directly rather than through the `Api` the demo hands
 // in: the Pull request button's (`turn/GetApproval.tsx`) and the machine dialogs' (`machines/machines-api.ts`).
 // The demo has no server, so they are answered here, in the page; every other request goes on as it
@@ -5,7 +6,7 @@
 
 import type { BoardAction } from "../../core/board/types.ts"
 import type { createDemoBoard } from "./board.ts"
-import { DEMO_BOARD_PRODUCT_SOURCES, demoBoardProduct } from "./board-product.ts"
+import { DEMO_BOARD_PRODUCT_SOURCES } from "./board-product.ts"
 import { createDemoOutsideApproval } from "./outside-approval.ts"
 
 const json = (body: unknown, status = 200) =>
@@ -57,6 +58,7 @@ export function demoAnswers(
   options: { product?: boolean; base?: string } = {},
 ) {
   const approval = createDemoOutsideApproval(search)
+  const product = options.product ? demoProductLibrary(board) : null
   return async (input: RequestInfo | URL, init?: RequestInit): Promise<Response | null> => {
     const local = new URL(options.base ?? window.location.href)
     const url = new URL(requestHref(input), local)
@@ -64,10 +66,18 @@ export function demoAnswers(
     const method = requestMethod(input, init)
     if (url.pathname === "/api/makekit-availability" && method === "GET")
       return json({ ok: true, installed: options.product === true })
-    if (options.product && method === "GET") {
-      const workspace = /^\/api\/projects\/([^/]+)\/product$/.exec(url.pathname)
-      if (workspace?.[1])
-        return json({ ok: true, ...demoBoardProduct(decodeURIComponent(workspace[1])) })
+    if (
+      product &&
+      (url.pathname.startsWith("/api/makekit/") ||
+        url.pathname.includes("/product") ||
+        url.pathname === "/api/projects/folders/pick")
+    ) {
+      const response = product(
+        url.pathname,
+        method,
+        typeof init?.body === "string" ? JSON.parse(init.body) : {},
+      )
+      if (response) return response
     }
     const visibleCards = (value: ReturnType<NonNullable<typeof board>["read"]>) =>
       options.product

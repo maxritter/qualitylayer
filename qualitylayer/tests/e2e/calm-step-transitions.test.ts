@@ -202,24 +202,28 @@ for (const theme of ["light", "dark"] as const)
           ).toHaveCount(0)
           expect(((await server.json(path)).task as TaskDetail).gate?.decision).toBe("approved")
           await capture("approved-unstarted")
-          const cta = quiet.getByRole("button", { name: "Start the build on the Plan" })
+          // Clicking "Start build" in the top attention banner opens the Start the build dialog (#293).
+          const bannerStart = page
+            .getByTestId("attention-banner")
+            .getByRole("button", { name: "Start build", exact: true })
+          await webExpect(bannerStart).toBeVisible()
+          await bannerStart.click()
+          const buildDialog = page.getByRole("dialog", { name: "Start the build" })
+          await webExpect(buildDialog).toBeVisible()
+          await webExpect(buildDialog.getByTestId("implement-start")).toBeVisible()
+          expect(starts).toBe(0)
+          await buildDialog.getByRole("button", { name: "Cancel", exact: true }).click()
+          await webExpect(buildDialog).toHaveCount(0)
+
+          // Focusing and pressing Enter on "Start the build" in the Implement quiet body also opens the dialog.
+          const cta = quiet.getByRole("button", { name: "Start the build", exact: true })
           await cta.focus()
           await page.keyboard.press("Enter")
-          await webExpect
-            .poll(() => new URL(page.url()).hash)
-            .toBe(`#/task/${encodeURIComponent(task.id)}/01-plan.md`)
-          await webExpect(
-            page
-              .getByTestId("doc-reader")
-              .getByRole("heading", { name: /^Plan: a root-level --version flag/ }),
-          ).toBeVisible()
-          await webExpect(
-            page.getByRole("button", { name: "Back to Plan", exact: true }),
-          ).toBeVisible()
+          await webExpect(buildDialog).toBeVisible()
+          await webExpect(buildDialog.getByTestId("implement-start")).toBeVisible()
           expect(starts).toBe(0)
-          await page
-            .locator('nav[aria-label="The task’s steps"] button[data-step="implement"]')
-            .click()
+          await buildDialog.getByRole("button", { name: "Cancel", exact: true }).click()
+          await webExpect(buildDialog).toHaveCount(0)
           active = true
           expect((await repo.run(["build", "start", "--task", trace.taskSlug])).json.ok).toBe(true)
           await update(() => Bun.write(cards, scaffold))

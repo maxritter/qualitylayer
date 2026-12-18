@@ -250,6 +250,7 @@ function TaskViewContent(props: TaskViewProps) {
     onRevealTurn: () => {
       c.turnFocusState.revealQuestion()
     },
+    onStartBuild: () => c.approval.openBuildChoice(),
     onWake: async () => {
       try {
         const res = await api.wakeTask(c.task.id)
@@ -334,6 +335,7 @@ function TaskViewContent(props: TaskViewProps) {
     windows: c.windows,
     go,
     onPlanDiff: () => c.setDiffOpen(true),
+    onStartBuild: () => c.approval.openBuildChoice(),
     decide: c.approval.decide,
     takeDecisionFailure: c.approval.takeDecisionFailure,
     handoff: c.handoff,

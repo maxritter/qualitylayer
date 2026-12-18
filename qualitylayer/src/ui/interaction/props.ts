@@ -61,6 +61,8 @@ export type TaskSurfaceProps = {
       options?: { compact?: boolean; handover?: "continue" | "fresh" },
     ) => Promise<boolean | undefined>
   }
+  /** Opens the Start the build dialog for an approved, unstarted task. */
+  onStartBuild?: () => void
   /** Request changes through TaskView's existing flush/current-gate/error boundary. */
   onReviewDecision?: (
     decision: "approved" | "changes",

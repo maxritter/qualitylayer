@@ -68,6 +68,21 @@ export function useArtifactTitle(file: string): string | undefined {
     ?.title
 }
 
+/** Lookup an artifact's `<title>` from the task's artifact list by file or key. */
+export function useArtifactTitleLookup(): (key: string) => string | undefined {
+  const host = useContext(ArtifactHost)
+  return (key: string) => {
+    const file = key.split("#")[0] ?? key
+    const base = file.split("/").pop() ?? file
+    return host?.artifacts.find(
+      (d) =>
+        d.file === file ||
+        d.file.endsWith(`/${base}`) ||
+        d.pages?.some((p) => p.file === file || p.file.endsWith(`/${base}`)),
+    )?.title
+  }
+}
+
 /** The fence's path as an artifact's file: `artifacts/x.html` as it is, a bare name under artifacts/. */
 export const artifactFileOf = (path: string): string =>
   parseArtifactReference(path)?.file ?? (path.startsWith("artifacts/") ? path : `artifacts/${path}`)

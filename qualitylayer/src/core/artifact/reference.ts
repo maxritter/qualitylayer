@@ -1,3 +1,5 @@
+import { titleOfName } from "./format-html.ts"
+
 /** A document can show a task artifact or a page registered in its own project's Library. */
 export type ArtifactReference = {
   file: string
@@ -34,11 +36,7 @@ export function parseArtifactReference(value: string): ArtifactReference | null 
  */
 export function referenceName(value: string): string {
   const [path = "", section] = value.split("#")
-  const page =
-    path
-      .split("/")
-      .pop()
-      ?.replace(/\.html$/, "") ?? ""
-  const words = (section || page || value).replace(/[-_]+/g, " ").trim()
-  return words === "" ? value : words.charAt(0).toUpperCase() + words.slice(1)
+  const page = path.split("/").pop() ?? ""
+  const target = section || page || value
+  return target.trim() === "" ? value : titleOfName(target)
 }

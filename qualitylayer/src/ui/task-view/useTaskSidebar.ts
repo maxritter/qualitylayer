@@ -87,21 +87,17 @@ function useSidebarKeyEffect({
 function useOutsideFilesDefault(opts: {
   taskId: string
   outsideTask: boolean
-  compact: boolean
-  railOpen: boolean
-  onRail: (open: boolean) => void
   setSideTab: (tab: SidebarTab) => void
   terminalLayout: ReturnType<typeof useTerminalLayout>
 }) {
-  const { taskId, outsideTask, compact, railOpen, onRail, setSideTab, terminalLayout } = opts
+  const { taskId, outsideTask, setSideTab, terminalLayout } = opts
   const defaultedFilesFor = useRef<string | null>(null)
   useEffect(() => {
     if (!outsideTask || defaultedFilesFor.current === taskId) return
     defaultedFilesFor.current = taskId
     setSideTab("files")
     if (terminalLayout?.rightActive) terminalLayout.setPanel("files")
-    if (!compact && !railOpen) onRail(true)
-  }, [outsideTask, taskId, compact, railOpen, onRail, setSideTab, terminalLayout])
+  }, [outsideTask, taskId, setSideTab, terminalLayout])
 }
 
 function useSidebarReturnFocus(railOpen: boolean, returnFocus: { current: boolean }) {
@@ -117,7 +113,7 @@ function useSidebarReturnFocus(railOpen: boolean, returnFocus: { current: boolea
 export function useTaskSidebar({
   task,
   outsideTask,
-  compact = false,
+  compact: _compact = false,
   railOpen,
   onRail,
   artifactFile,
@@ -133,9 +129,6 @@ export function useTaskSidebar({
   useOutsideFilesDefault({
     taskId: task.id,
     outsideTask,
-    compact,
-    railOpen,
-    onRail,
     setSideTab,
     terminalLayout,
   })

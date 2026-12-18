@@ -81,10 +81,20 @@ export function PlanStepPage({
   const [comparingRev, setComparingRev] = useState(false)
   const revisions = usePlanRevisions(api, task.id, document.markdown, mode === "live")
 
-  const interfaceItems = interfaceOf(
-    sectionOf("Interface")?.markdown ?? "",
-    (name) => state.plan?.artifacts[name]?.title,
-  )
+  const interfaceItems = interfaceOf(sectionOf("Interface")?.markdown ?? "", (name) => {
+    const map = state.plan?.artifacts
+    if (!map) return undefined
+    const file = name.split("#")[0] ?? name
+    const base = file.split("/").pop() ?? file
+    return (
+      map[name]?.title ??
+      map[file]?.title ??
+      map[`artifacts/${base}`]?.title ??
+      map[base]?.title ??
+      Object.values(map).find((entry) => entry.file === file || entry.file?.endsWith(`/${base}`))
+        ?.title
+    )
+  })
   const baseGist = planGist(
     planMetaLine(task, state, sectionOf("Reviews")?.markdown),
     sectionOf,

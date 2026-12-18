@@ -11,6 +11,7 @@ import { readConfig } from "../config.ts"
 import { folderDoc } from "../docs/names.ts"
 import { tidyLeftoverSlots } from "../docs/slots.ts"
 import { validateDoc } from "../docs/validate.ts"
+import { withFollowUpCommand } from "../follow-up.ts"
 import { missingCheckError, missingFromPlan } from "../required-lines.ts"
 import {
   couldNotRunLine,
@@ -171,7 +172,5 @@ async function draftUnlocked(ctx: Ctx, task: Task): Promise<Result<Drafted>> {
         : `${document} is drafted and valid.${aside} ${reading} ${coverage}Reread the Plan as the reviewer will and ${fold}. ` +
           `Then run \`${then}\`: the person is told once the gate is open and the findings are processed.`,
   }
-  return ok(
-    Object.assign(payload, Object.fromEntries([["then", nextCommand]])) as unknown as Drafted,
-  )
+  return ok(withFollowUpCommand(payload, nextCommand) as unknown as Drafted)
 }

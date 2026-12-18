@@ -53,11 +53,12 @@ type PlanDecisionInput = {
 
 function forcedHandoverOf(
   route: DecisionRoute,
-  terminalRoute: boolean,
+  buildHere: TaskSurfaceProps["buildHere"],
 ): "fresh" | "manual" | "continue" | undefined {
+  if (!buildHere) return undefined
   if (route === "fresh") return "fresh"
   if (route === "choose") return "manual"
-  if (route === "here" && !terminalRoute) return "continue"
+  if (route === "here" && buildHere.route !== "terminal") return "continue"
   return undefined
 }
 
@@ -67,13 +68,13 @@ async function dispatchPlanDecision(
 ): Promise<boolean | undefined> {
   const { decision, remark, route, here, force = false } = input
   if (force && decision === "approved") {
-    const handover = forcedHandoverOf(route, surface.buildHere?.route === "terminal")
+    const handover = forcedHandoverOf(route, surface.buildHere)
     await surface.api.gate(surface.task.id, decision, remark, surface.task.gate?.id, undefined, {
       force: true,
       ...(handover !== undefined ? { handover } : {}),
     })
     surface.reload()
-    if (route === "choose") {
+    if (route === "choose" && surface.buildHere) {
       window.dispatchEvent(
         new CustomEvent("qualitylayer:build-options", { detail: surface.task.id }),
       )

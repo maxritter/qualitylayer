@@ -2043,7 +2043,7 @@
     "qualitylayer/src/ui/tour/session.ts": "649568cb1c8cd854c35e254b2e0f4b3b4a78a260ebcded72a0227c24cf030f26",
     "qualitylayer/src/ui/tour/stops.ts": "3956834a5f9c6e41e4f2505ef42842126fba48c6d5e35afcacfe77b77fb38f29",
     "qualitylayer/src/ui/turn/AnswerFiles.tsx": "d2b3b30a4238ea5d2cebbc15364ea5009c87c2cba3009da6117282433f5dd9b3",
-    "qualitylayer/src/ui/turn/ApproveCard.tsx": "4add1de842cae5095afa0f501909405bfa7dde2a16d6ec9925a942d2449a6d1d",
+    "qualitylayer/src/ui/turn/ApproveCard.tsx": "4b3e8d5fbf615917240497f0b136dfb90fea0dc27f37a4b43ee3ef25b1595653",
     "qualitylayer/src/ui/turn/BatchReceipt.tsx": "d3170ff7d9b9c8369d7571e9e5b112672e3b1ae3d2a4be4a72d5d834ad8a0cf6",
     "qualitylayer/src/ui/turn/BatchStrip.tsx": "d71e2ffb759d42fda070cfb734e61e7bcd9a7650bcd2fb5ce152599b3161e4bc",
     "qualitylayer/src/ui/turn/ChoiceList.tsx": "ad24be8e247608d89b65caab05af43170caa957b085815cb8d8c272072c7883e",

@@ -13,14 +13,15 @@ export function recommendedLabel(question: Recommended & { choices: { label: str
     .join(" + ")
 }
 
-const RECOMMENDATION_SUFFIX = "(recommended)"
+const RECOMMENDATION_MARKER = "(recommended)"
 
 export function withoutRecommendationMarker(label: string): string {
-  let end = label.trimEnd().length
-  while (
-    end >= RECOMMENDATION_SUFFIX.length &&
-    label.slice(end - RECOMMENDATION_SUFFIX.length, end).toLowerCase() === RECOMMENDATION_SUFFIX
-  )
-    end = label.slice(0, end - RECOMMENDATION_SUFFIX.length).trimEnd().length
-  return label.slice(0, end)
+  let text = label.trim()
+  while (text.toLowerCase().startsWith(RECOMMENDATION_MARKER)) {
+    text = text.slice(RECOMMENDATION_MARKER.length).trimStart()
+  }
+  while (text.toLowerCase().endsWith(RECOMMENDATION_MARKER)) {
+    text = text.slice(0, text.length - RECOMMENDATION_MARKER.length).trimEnd()
+  }
+  return text
 }

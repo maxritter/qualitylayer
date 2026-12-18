@@ -230,7 +230,9 @@ for (const theme of ["light", "dark"] as const)
           const board = page.getByTestId("board")
           await webExpect(board).toContainText(namedTask)
           await capture("named-board")
-          await page.getByRole("tab", { name: "Files", exact: true }).click()
+          const filesTab = page.getByRole("tab", { name: "Files", exact: true })
+          if (!(await filesTab.isVisible())) await page.getByTestId("sidebar-button").click()
+          await filesTab.click()
           await page
             .getByTestId("files-tab")
             .getByRole("button", { name: "Implement 02-implement.md", exact: true })
@@ -241,6 +243,12 @@ for (const theme of ["light", "dark"] as const)
           )
           await webExpect(page.getByTestId("doc-reader")).toBeVisible()
           await capture("started-full-document")
+          if (
+            await page
+              .locator('[data-testid="sidebar-button"][aria-label="Hide the sidebar"]')
+              .isVisible()
+          )
+            await page.getByTestId("sidebar-button").click()
           await page
             .locator('nav[aria-label="The task’s steps"] button[data-step="implement"]')
             .click()

@@ -115,6 +115,10 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
             "1 of 1 project check failed",
           )
           if (width === 1440) {
+            if (!(await page.getByTestId("right-sidebar").isVisible())) {
+              await page.getByTestId("sidebar-button").click()
+              await webExpect(page.getByTestId("right-sidebar")).toBeVisible()
+            }
             const agentTab = page
               .getByTestId("right-sidebar")
               .getByRole("tab", { name: /^(Agent|Conversation)$/ })

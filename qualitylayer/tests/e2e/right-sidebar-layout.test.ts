@@ -144,6 +144,10 @@ describe("the right sidebar and the header in a real browser", () => {
           await page.click(
             '[aria-label^="Show the task list"], [aria-label="Expand the task list"]',
           )
+        if (
+          await page.evaluate(() => !document.querySelector('[aria-label="Resize sidebar width"]'))
+        )
+          await page.click('[data-testid="sidebar-button"]')
         await page.waitForFunction(
           () =>
             document.querySelector('[aria-label="Resize the task list"]') &&

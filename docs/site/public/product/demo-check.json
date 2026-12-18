@@ -1,6 +1,6 @@
 {
-  "sourceCommit": "0fce352e9d7be330990d49b7fffbc2670c24d401",
-  "sourceTree": "32b594583d3be7d572cece23fbd41c87239b5b74",
+  "sourceCommit": "f6c3ee1d5ca321958a08f522611af0885044f59d",
+  "sourceTree": "785cf14d0cb1e57cc5dd092a5d054dd006af7785",
   "sourceInputs": {
     "docs/site/app-demo/index.html": "2ba81256d7cdf9b9e8aa7320433bd17ecaa007b78ca6706d9f8846b7f8967ead",
     "docs/site/package-lock.json": "9b53243f526ab182a32f3ad07dcb500816374153ad3869f78a3fc1388170d66a",
@@ -1319,7 +1319,7 @@
     "qualitylayer/src/ui/tour/tour-navigation.tsx": "d16d377662b7a000a3cd053f64a2164e2aff94022f9bf19283ae6f5cec10be1e",
     "qualitylayer/src/ui/tour/tour-position.ts": "3f540146ca5083b7d0b0e75f8ee743926d39683de8377bc94af8040ed826f950",
     "qualitylayer/src/ui/turn/AnswerFiles.tsx": "d2b3b30a4238ea5d2cebbc15364ea5009c87c2cba3009da6117282433f5dd9b3",
-    "qualitylayer/src/ui/turn/ApproveCard.tsx": "4add1de842cae5095afa0f501909405bfa7dde2a16d6ec9925a942d2449a6d1d",
+    "qualitylayer/src/ui/turn/ApproveCard.tsx": "4b3e8d5fbf615917240497f0b136dfb90fea0dc27f37a4b43ee3ef25b1595653",
     "qualitylayer/src/ui/turn/ApproveCardMenus.tsx": "3ce3aeedbc9fd7ccc9ed80fda3e83e8e11d8991a7769c675b6b008d94d68a7a7",
     "qualitylayer/src/ui/turn/BatchReceipt.tsx": "d3170ff7d9b9c8369d7571e9e5b112672e3b1ae3d2a4be4a72d5d834ad8a0cf6",
     "qualitylayer/src/ui/turn/BatchStrip.tsx": "d71e2ffb759d42fda070cfb734e61e7bcd9a7650bcd2fb5ce152599b3161e4bc",
@@ -2806,7 +2806,7 @@
     "qualitylayer/src/ui/tour/tour-navigation.tsx": "d16d377662b7a000a3cd053f64a2164e2aff94022f9bf19283ae6f5cec10be1e",
     "qualitylayer/src/ui/tour/tour-position.ts": "3f540146ca5083b7d0b0e75f8ee743926d39683de8377bc94af8040ed826f950",
     "qualitylayer/src/ui/turn/AnswerFiles.tsx": "d2b3b30a4238ea5d2cebbc15364ea5009c87c2cba3009da6117282433f5dd9b3",
-    "qualitylayer/src/ui/turn/ApproveCard.tsx": "4add1de842cae5095afa0f501909405bfa7dde2a16d6ec9925a942d2449a6d1d",
+    "qualitylayer/src/ui/turn/ApproveCard.tsx": "4b3e8d5fbf615917240497f0b136dfb90fea0dc27f37a4b43ee3ef25b1595653",
     "qualitylayer/src/ui/turn/ApproveCardMenus.tsx": "3ce3aeedbc9fd7ccc9ed80fda3e83e8e11d8991a7769c675b6b008d94d68a7a7",
     "qualitylayer/src/ui/turn/BatchReceipt.tsx": "d3170ff7d9b9c8369d7571e9e5b112672e3b1ae3d2a4be4a72d5d834ad8a0cf6",
     "qualitylayer/src/ui/turn/BatchStrip.tsx": "d71e2ffb759d42fda070cfb734e61e7bcd9a7650bcd2fb5ce152599b3161e4bc",
@@ -2978,7 +2978,7 @@
   "sourceDirtyFiles": [],
   "status": "passed",
   "mode": "private-source-build",
-  "checkedAt": "2026-12-18T22:34:44.271Z",
+  "checkedAt": "2026-12-18T23:14:11.784Z",
   "chapters": [
     "setup",
     "welcome",

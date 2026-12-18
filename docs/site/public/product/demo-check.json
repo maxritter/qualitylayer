@@ -1,6 +1,6 @@
 {
-  "sourceCommit": "b8bf5931bbf75c38d7a52d10f80d3047567b4ed1",
-  "sourceTree": "a292c1fab9508079e9bf8e375f1f56ac8231e109",
+  "sourceCommit": "27ffe0b9bc6bd6c6c5f85845712cdb7352e2c669",
+  "sourceTree": "f30342259b5a3c58995544e59972c14b4e15c791",
   "sourceInputs": {
     "docs/site/app-demo/index.html": "2ba81256d7cdf9b9e8aa7320433bd17ecaa007b78ca6706d9f8846b7f8967ead",
     "docs/site/package-lock.json": "9b53243f526ab182a32f3ad07dcb500816374153ad3869f78a3fc1388170d66a",
@@ -200,7 +200,7 @@
     "qualitylayer/src/ui/api-endpoints.ts": "46028577942bcc9eed53c9bc4d71ab5bb6dfdb8d0156b0a1052e94bda99f24fd",
     "qualitylayer/src/ui/api-product.ts": "1258565b82ea64a614d40303651e5ca93ad6b11b314053a93e5a20c575bc41f7",
     "qualitylayer/src/ui/api.ts": "d08df80783782fdd4ce56c22757873892374d6097d13c959dd3c8d36bcb82d94",
-    "qualitylayer/src/ui/app-controller.ts": "be7f565febeadce4cbe23c9903c3435389fcca6fe4004bcbcb41366739d57c77",
+    "qualitylayer/src/ui/app-controller.ts": "ad735ddd24306feb86d291f59f7873e53ae481713f04cd5462734130fc0a5a15",
     "qualitylayer/src/ui/app-data.ts": "6945dcf8a68dbedcac8f9de8a9940daa51adf209202e040418034fd2f7bc4ec6",
     "qualitylayer/src/ui/app-dock-empty.tsx": "1e0be36fdaa7a64462b12392eb36e4e76319fe44223a5c0d47481e6438e0f8d2",
     "qualitylayer/src/ui/app-dock.tsx": "947d399d737aa40d0b914b2112a765dbcbb43cab7c23c5ed3d3c534c31eba6e9",
@@ -1687,7 +1687,7 @@
     "qualitylayer/src/ui/api-endpoints.ts": "46028577942bcc9eed53c9bc4d71ab5bb6dfdb8d0156b0a1052e94bda99f24fd",
     "qualitylayer/src/ui/api-product.ts": "1258565b82ea64a614d40303651e5ca93ad6b11b314053a93e5a20c575bc41f7",
     "qualitylayer/src/ui/api.ts": "d08df80783782fdd4ce56c22757873892374d6097d13c959dd3c8d36bcb82d94",
-    "qualitylayer/src/ui/app-controller.ts": "be7f565febeadce4cbe23c9903c3435389fcca6fe4004bcbcb41366739d57c77",
+    "qualitylayer/src/ui/app-controller.ts": "ad735ddd24306feb86d291f59f7873e53ae481713f04cd5462734130fc0a5a15",
     "qualitylayer/src/ui/app-data.ts": "6945dcf8a68dbedcac8f9de8a9940daa51adf209202e040418034fd2f7bc4ec6",
     "qualitylayer/src/ui/app-dock-empty.tsx": "1e0be36fdaa7a64462b12392eb36e4e76319fe44223a5c0d47481e6438e0f8d2",
     "qualitylayer/src/ui/app-dock.tsx": "947d399d737aa40d0b914b2112a765dbcbb43cab7c23c5ed3d3c534c31eba6e9",
@@ -2978,7 +2978,7 @@
   "sourceDirtyFiles": [],
   "status": "passed",
   "mode": "private-source-build",
-  "checkedAt": "2026-12-18T12:07:03.528Z",
+  "checkedAt": "2026-12-18T13:08:37.990Z",
   "chapters": [
     "setup",
     "welcome",

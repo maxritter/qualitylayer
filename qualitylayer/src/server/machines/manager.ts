@@ -36,8 +36,6 @@ export {
   type Connector,
   fixtureConnector,
   type Link,
-  type MachineRequestInit,
-  type MachineResponse,
   type MachineStreamEvent,
   type Machines,
   type MachineView,

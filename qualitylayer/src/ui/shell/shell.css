@@ -1407,14 +1407,14 @@
   min-height: 48px;
   gap: 8px;
   padding: 0 8px 0 12px;
-  overflow: hidden;
+  overflow-x: clip;
   background: var(--ql-bg);
   border-bottom: 1px solid var(--ql-line);
 }
 .ir-task-frame > .ir-topbar[data-unified="true"] > .q-head > :first-child {
   flex: 1 1 0;
   min-width: 0;
-  overflow: hidden;
+  overflow-x: clip;
   margin-left: 0;
 }
 .ir-task-frame > .ir-topbar[data-unified="true"] > .q-head > .q-tools {

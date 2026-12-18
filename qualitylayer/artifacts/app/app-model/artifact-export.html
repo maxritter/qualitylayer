@@ -569,14 +569,14 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const icon=(id,cls='')=>'<svg class="i '+cls+'" aria-hidden="true"><use href="#i-'+id+'"/></svg>';
 const SCENES={
   artifact:{name:'Checkout redesign',slug:'checkout-redesign',pages:true,
-    formats:[{id:'pdf',label:'PDF',hint:'Document',icon:'file',ext:'pdf'},{id:'png',label:'Images',hint:'PNG per page',icon:'image',ext:'png'},{id:'html',label:'Web page',hint:'Opens offline',icon:'globe',ext:'html'}]},
+    formats:[{id:'html',label:'HTML',hint:'Opens offline',icon:'globe',ext:'html'},{id:'pdf',label:'PDF',hint:'Document',icon:'file',ext:'pdf'},{id:'png',label:'Images',hint:'PNG per page',icon:'image',ext:'png'}]},
   plan:{name:'Simplify checkout · Plan',slug:'simplify-checkout-plan',pages:false,
-    formats:[{id:'pdf',label:'PDF',hint:'Document',icon:'file',ext:'pdf'},{id:'md',label:'Markdown',hint:'With pictures',icon:'hash',ext:'zip'},{id:'html',label:'Web page',hint:'Opens offline',icon:'globe',ext:'html'}]},
+    formats:[{id:'html',label:'HTML',hint:'Opens offline',icon:'globe',ext:'html'},{id:'pdf',label:'PDF',hint:'Document',icon:'file',ext:'pdf'},{id:'md',label:'Markdown',hint:'With pictures',icon:'hash',ext:'zip'}]},
   review:{name:'Simplify checkout · Review',slug:'simplify-checkout-review',pages:false,
-    formats:[{id:'pdf',label:'PDF',hint:'Document',icon:'file',ext:'pdf'},{id:'md',label:'Markdown',hint:'With pictures',icon:'hash',ext:'zip'},{id:'html',label:'Web page',hint:'Opens offline',icon:'globe',ext:'html'}]}
+    formats:[{id:'html',label:'HTML',hint:'Opens offline',icon:'globe',ext:'html'},{id:'pdf',label:'PDF',hint:'Document',icon:'file',ext:'pdf'},{id:'md',label:'Markdown',hint:'With pictures',icon:'hash',ext:'zip'}]}
 };
 // One export choice per surface; the viewer's theme never touches it.
-const choice={artifact:{format:'pdf',pages:'all'},plan:{format:'pdf'},review:{format:'pdf'}};
+const choice={artifact:{format:'html',pages:'all'},plan:{format:'html'},review:{format:'html'}};
 const COPY={plan:[['hash','Copy as Markdown','Jira, GitHub, Linear · names only; plan export writes picture files'],['file','Copy formatted','Confluence, Docs, Notion, Word · pictures included'],['bot','Copy for an agent',"The step file, then its agents' file"],['term','For another agent','A prompt that starts the build in any agent'],null,['folder','Copy path','plan.md',true],['branch','Copy branch name','ql/simplify-checkout',true]],
   review:[['hash','Copy as Markdown','Jira, GitHub, Linear'],['file','Copy formatted','Confluence, Docs, Notion, Word · pictures included'],['bot','Copy for an agent',"The step file, then its agents' file"],null,['folder','Copy path','verify.md',true],['branch','Copy branch name','ql/simplify-checkout',true]]};
 let scene='artifact',open=null,opener=null,busy=false,timer=0;

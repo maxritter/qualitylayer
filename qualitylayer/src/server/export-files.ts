@@ -4,7 +4,6 @@ import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import {
   documentBody,
   htmlDocument,
-  imagePagesDocument,
   renderHtmlToPdf,
   renderPagePictures,
 } from "./export-files-html.ts"
@@ -77,23 +76,20 @@ async function buildRenderedExport(
   input: ExportInput,
   assets: ReturnType<typeof suppliedAssets>,
 ): Promise<BuiltExport> {
-  const allDocuments = input.pages.every((page) => page.kind === "document")
-  let html: string
-  if (input.format === "html" || (allDocuments && input.format !== "png")) {
-    html = htmlDocument(
-      input.title,
-      input.pages.map((page, index) => documentBody(page, assets, index)).join(""),
-    )
-    if (input.format === "html") {
-      return { file: utf8Bytes(html), extension: "html", type: "text/html;charset=utf-8" }
-    }
-  } else {
+  if (input.format === "png") {
     const pictures = await renderPagePictures(ctx, input, assets)
-    if (input.format === "png") return packPngExport(pictures)
-    html = imagePagesDocument(input, pictures)
+    return packPngExport(pictures)
   }
+  const html = htmlDocument(
+    input.title,
+    input.pages.map((page, index) => documentBody(page, assets, index)).join(""),
+  )
+  if (input.format === "html") {
+    return { file: utf8Bytes(html), extension: "html", type: "text/html;charset=utf-8" }
+  }
+  const maxWidth = input.pages.reduce((w, page) => Math.max(w, page.width), 0)
   return {
-    file: await renderHtmlToPdf(ctx, html, !allDocuments),
+    file: await renderHtmlToPdf(ctx, html, maxWidth),
     extension: "pdf",
     type: "application/pdf",
   }

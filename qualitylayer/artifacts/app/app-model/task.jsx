@@ -1681,10 +1681,10 @@
 
   function ArtifactExportModel({ app, title, pages = 1 }) {
     const root = useRef(null), trigger = useRef(null), timer = useRef(null);
-    const [format, setFormat] = useState("pdf"), [scope, setScope] = useState("all"), [status, setStatus] = useState("");
+    const [format, setFormat] = useState("html"), [scope, setScope] = useState("all"), [status, setStatus] = useState("");
     const [failNext, setFailNext] = useState(new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("export") === "error");
     const open = app.s.pop === "artifact-export";
-    const choices = [["pdf", "file-text", "PDF", "Document"], ["png", "image", "Images", "PNG per page"], ["html", "globe", "Web page", "Opens offline"]];
+    const choices = [["html", "globe", "HTML", "Opens offline"], ["pdf", "file-text", "PDF", "Document"], ["png", "image", "Images", "PNG per page"]];
     const selected = choices.find(([id]) => id === format);
     const extension = format === "png" && scope === "all" && pages > 1 ? "zip" : format;
     const filename = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "." + extension;

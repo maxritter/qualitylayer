@@ -73,7 +73,7 @@ test("native cancellation leaves the card ready without a success result", async
     <ExportCard title="Plan" kind="plan" write={async () => file} prepare={prepare} />,
   )
   rtl.fireEvent.click(view.getByRole("button", { name: "Export" }))
-  rtl.fireEvent.click(await view.findByRole("button", { name: "Export PDF" }))
+  rtl.fireEvent.click(await view.findByRole("button", { name: "Export HTML" }))
   await rtl.waitFor(() => expect(click).toHaveBeenCalledTimes(1))
   window.dispatchEvent(
     new CustomEvent("qualitylayer-download-result", {
@@ -82,7 +82,7 @@ test("native cancellation leaves the card ready without a success result", async
   )
   expect(await view.findByText("Save cancelled")).toBeTruthy()
   expect(view.queryByText("Saved")).toBeNull()
-  expect(view.getByRole("button", { name: "Export PDF" }).getAttribute("aria-busy")).toBe("false")
+  expect(view.getByRole("button", { name: "Export HTML" }).getAttribute("aria-busy")).toBe("false")
   expect(click).toHaveBeenCalledTimes(1)
 })
 
@@ -93,6 +93,12 @@ test("artifact opens only three formats and retains the selected page scope", as
   )
   rtl.fireEvent.click(view.getByRole("button", { name: "Export" }))
   const images = await view.findByRole("radio", { name: "Images PNG per page" })
+  expect(
+    view
+      .getAllByRole("radio")
+      .slice(0, 3)
+      .map((r) => (r as HTMLInputElement).value),
+  ).toEqual(["html", "pdf", "png"])
   expect(view.getAllByRole("radio")).toHaveLength(5)
   rtl.fireEvent.click(images)
   rtl.fireEvent.click(view.getByRole("radio", { name: "This page" }))
@@ -113,10 +119,10 @@ test("a failed export preserves choices and can be retried", async () => {
     <ExportCard title="Checkout" kind="review" write={write} prepare={prepare} />,
   )
   rtl.fireEvent.click(view.getByRole("button", { name: "Export" }))
-  rtl.fireEvent.click(await view.findByRole("button", { name: "Export PDF" }))
+  rtl.fireEvent.click(await view.findByRole("button", { name: "Export HTML" }))
   expect((await view.findByRole("alert")).textContent).toContain("Try again")
   expect(click).not.toHaveBeenCalled()
-  rtl.fireEvent.click(view.getByRole("button", { name: "Export PDF" }))
+  rtl.fireEvent.click(view.getByRole("button", { name: "Export HTML" }))
   await view.findByText("Download started")
   expect(write).toHaveBeenCalledTimes(2)
 })
@@ -133,7 +139,7 @@ test("closing the card aborts a pending export and suppresses a late download", 
     <ExportCard title="Checkout" kind="plan" write={write} prepare={prepare} />,
   )
   rtl.fireEvent.click(view.getByRole("button", { name: "Export" }))
-  rtl.fireEvent.click(await view.findByRole("button", { name: "Export PDF" }))
+  rtl.fireEvent.click(await view.findByRole("button", { name: "Export HTML" }))
   await rtl.waitFor(() => expect(write).toHaveBeenCalledTimes(1))
   rtl.fireEvent.click(view.getByRole("button", { name: "Close export" }))
   await rtl.act(async () => {
@@ -149,6 +155,11 @@ test("Plan and Review keep Markdown distinct from artifact images", async () => 
   )
   rtl.fireEvent.click(view.getByRole("button", { name: "Export" }))
   expect(await view.findByRole("radio", { name: "Markdown With pictures" })).toBeTruthy()
+  expect(view.getAllByRole("radio").map((r) => (r as HTMLInputElement).value)).toEqual([
+    "html",
+    "pdf",
+    "markdown",
+  ])
   expect(view.queryByRole("radio", { name: /Images/ })).toBeNull()
   expect(view.queryByRole("group", { name: "Pages" })).toBeNull()
 })

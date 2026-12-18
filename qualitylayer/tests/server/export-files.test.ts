@@ -171,21 +171,28 @@ test("multi-page HTML export scopes per-page styles and preserves same-document 
   expect(html).toContain('<a href="#details">')
 })
 
-test("artifact PDF starts directly at the rendered page without a title or static-image subtitle", async () => {
+test("artifact PDF prints native inert HTML directly without rasterizing or adding a title banner", async () => {
   const result = await exportFile(ctx, {
     format: "pdf",
     title: "OMA AI Deepagents",
     name: "oma-ai-deepagents",
-    pages: [{ ...page, title: "OMA AI Deepagents" }],
+    pages: [
+      {
+        title: "OMA AI Deepagents",
+        html: "<section><h2>Architecture</h2><p>Vector text</p></section>",
+        width: 1000,
+      },
+    ],
   })
   expect(result.ok).toBe(true)
-  const pdfCall = calls.flat().find((call) => call.spec.format === "pdf")
-  expect(pdfCall).toBeDefined()
-  expect(pdfCall?.html).toContain(
-    'data-export-image-page><img alt="Static image of OMA AI Deepagents"',
-  )
-  expect(pdfCall?.html).not.toContain("<h2>")
-  expect(pdfCall?.html).not.toContain("Static page image. Interactive controls are not included.")
+  expect(calls).toHaveLength(1)
+  const pdfCall = calls[0]?.[0]
+  expect(pdfCall?.spec.format).toBe("pdf")
+  expect(pdfCall?.html).toContain("Architecture")
+  expect(pdfCall?.html).toContain("Vector text")
+  expect(pdfCall?.html).not.toContain("data-export-image-page")
+  expect(pdfCall?.html).not.toContain("<h1>OMA AI Deepagents</h1>")
+  expect(pdfCall?.html).not.toContain("Static page image")
 })
 
 test("document HTML keeps readable text and web links while scripts and external loading are removed", async () => {

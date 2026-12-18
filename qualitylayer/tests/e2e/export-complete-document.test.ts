@@ -173,9 +173,9 @@ test.skipIf(!chrome)(
         await entered(page)
         await page.screenshot({ path: join(proof, `${step}-source.png`) })
         for (const [choice, extension] of [
+          ["HTML Opens offline", "html"],
           ["PDF Document", "pdf"],
           ["Markdown With pictures", "zip"],
-          ["Web page Opens offline", "html"],
         ]) {
           await page.getByRole("button", { name: "Export", exact: true }).click()
           await page.getByRole("radio", { name: choice, exact: true }).check()

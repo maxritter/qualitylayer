@@ -198,7 +198,7 @@ test.skipIf(!chrome)(
       await webExpect(page.locator('[data-testid="artifact-feedback-chip"]')).toBeHidden()
       expect(await page.locator('[data-testid="quick-ask"]').count()).toBe(0)
 
-      for (const format of ["PDF Document", "Images PNG per page", "Web page Opens offline"]) {
+      for (const format of ["HTML Opens offline", "PDF Document", "Images PNG per page"]) {
         await page.getByRole("button", { name: "Export", exact: true }).click()
         await page.getByRole("radio", { name: format, exact: true }).check()
         if (await page.getByRole("radio", { name: "This page", exact: true }).count())
@@ -213,7 +213,7 @@ test.skipIf(!chrome)(
           expect(new TextDecoder().decode(data.slice(0, 5))).toBe("%PDF-")
         if (format.startsWith("Images"))
           expect(Buffer.from(data.slice(0, 8)).toString("hex")).toBe("89504e470d0a1a0a")
-        if (format.startsWith("Web")) {
+        if (format.startsWith("HTML")) {
           const html = new TextDecoder().decode(data)
           expect(html).toContain("Returning customers can edit their saved delivery address.")
           expect(html).not.toContain("data:image/png;base64,")
@@ -308,7 +308,7 @@ test.skipIf(!chrome)(
           ),
         )
         await entered(page, ".sp-page")
-        for (const format of ["PDF Document", "Markdown With pictures", "Web page Opens offline"]) {
+        for (const format of ["HTML Opens offline", "PDF Document", "Markdown With pictures"]) {
           await page.getByRole("button", { name: "Export", exact: true }).click()
           await page.getByRole("radio", { name: format, exact: true }).check()
           const waiting = exportDownload(page)
@@ -322,7 +322,7 @@ test.skipIf(!chrome)(
             expect(new TextDecoder().decode(data.slice(0, 5))).toBe("%PDF-")
           if (format.startsWith("Markdown"))
             expect(Buffer.from(data.slice(0, 4)).toString("hex")).toBe("504b0304")
-          if (format.startsWith("Web")) {
+          if (format.startsWith("HTML")) {
             const html = new TextDecoder().decode(data)
             expect(html).toContain("Snapshot ")
             expect(html).not.toMatch(/<script[\s>]/i)

@@ -29,9 +29,9 @@ type Props = {
 }
 
 const formats = {
+  html: { title: "HTML", hint: "Opens offline", Icon: GlobeIcon },
   pdf: { title: "PDF", hint: "Document", Icon: FileTextIcon },
   png: { title: "Images", hint: "PNG per page", Icon: ImageIcon },
-  html: { title: "Web page", hint: "Opens offline", Icon: GlobeIcon },
   markdown: { title: "Markdown", hint: "With pictures", Icon: HashIcon },
 }
 
@@ -260,7 +260,7 @@ function useExportRunner({
 export function ExportCard({ title, kind, pages = 1, disabled, write, prepare }: Props) {
   const id = useId()
   const [open, setOpen] = useState(false)
-  const [format, setFormat] = useState<ExportFormat>("pdf")
+  const [format, setFormat] = useState<ExportFormat>("html")
   const [scope, setScope] = useState<ExportScope>("all")
   const again = useRef<HTMLButtonElement | null>(null)
   const runner = useExportRunner({ write, prepare, format, scope })
@@ -268,7 +268,7 @@ export function ExportCard({ title, kind, pages = 1, disabled, write, prepare }:
     if (runner.done) again.current?.focus()
   }, [runner.done])
   const choices: ExportFormat[] =
-    kind === "artifact" ? ["pdf", "png", "html"] : ["pdf", "markdown", "html"]
+    kind === "artifact" ? ["html", "pdf", "png"] : ["html", "pdf", "markdown"]
   const selected = formats[format]
   const filename = exportFilename(title, format, scope, pages)
   const changeOpen = (next: boolean) => {

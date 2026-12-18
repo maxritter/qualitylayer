@@ -2,7 +2,7 @@
 
 The canonical artifact collaboration and loading pages retain their existing controls and layout. Their source consumer is `src/ui/artifact/ArtifactPage.tsx`, carried by `src/ui/artifacts/ArtifactRoute.tsx`.
 
-The approved compact Export and one-shot Feedback controls apply to task and Library viewers. Export opens the small three-format card (PDF, Images, Web page), defaults to PDF and All pages when several pages exist, and retains the filename and retry state. Model interactions are explicitly simulated and never claim to create a file. Existing Copy, navigation, view and agent controls remain in place.
+The approved compact Export and one-shot Feedback controls apply to task and Library viewers. Export opens the small three-format card (HTML, PDF, Images), defaults to HTML and All pages when several pages exist, and retains the filename and retry state. Model interactions are explicitly simulated and never claim to create a file. Existing Copy, navigation, view and agent controls remain in place.
 
 The artifact remains interactive until Feedback is explicitly armed. One spot or area opens the existing quick field and disarms marking; Cancel or Escape restores normal interaction and focus. Selecting words only offers a Feedback chip, and copying remains ordinary copying. The quick field opens only when that chip is chosen. Changing page or leaving the viewer clears an armed mark and stale selected-word context. These controls do not change message delivery, approval or source-revision authority.
 

@@ -4,7 +4,7 @@ Max approved the Opus 5.5 high-effort design on16November2026: “looks good, go
 
 Export opens a compact anchored card, about320px wide, with three icon-labelled format choices, filename, one export action, and a small result. No destination, appearance, include form or universal format grid. Preserve existing Copy controls.
 
-Artifacts: PDF / Images (PNG) / Web page (HTML). This page / All pages scope. Plan and Review: PDF / Markdown with pictures / Web page. Use light export appearance independently of viewer theme.
+Artifacts: HTML / PDF / Images (PNG). This page / All pages scope. Plan and Review: HTML / PDF / Markdown with pictures. Use light export appearance independently of viewer theme.
 
 Plan and Review export only the human-facing step document; preserve recorded revision/approval and evidence mode. Export never approves, changes workflow state or publishes externally. No authored active scripts in a readable exported HTML file. Interactive artifacts become stills, labelled by page.
 

@@ -7,7 +7,7 @@
     overflow: hidden;
     border: 1px solid var(--ql-border);
     border-radius: 10px;
-    background: #e8e7e3;
+    background: var(--ql-bg-sunken);
   }
   .dg-prv .shot {
     position: relative;
@@ -27,7 +27,6 @@
     position: relative;
     overflow-x: hidden;
     overflow-y: auto;
-    scrollbar-gutter: stable;
     scrollbar-width: thin;
   }
   .dg-prv .dg-prv-view:focus-visible {
@@ -59,7 +58,7 @@
     top: 0;
     left: 0;
     border: 0;
-    background: #ffffff;
+    background: var(--ql-bg);
     transform-origin: 0 0;
     pointer-events: none;
   }

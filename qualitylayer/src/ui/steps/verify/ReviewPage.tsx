@@ -155,7 +155,7 @@ function ReviewPage(props: StepPageProps & { afterHeader: ReactNode }) {
   const shown = {
     // Once merged the code stays in the pull request: no row to open it.
     code: mode === "live" && !header.merged && (walk !== null || view.error !== null),
-    changed: record.diagrams.length > 0 || (walk !== null && walk.slices.length >= 2),
+    changed: record.diagrams.length > 0,
     screens: screens.length > 0,
     acceptance: (acceptance?.steps.length ?? 0) > 0,
   }

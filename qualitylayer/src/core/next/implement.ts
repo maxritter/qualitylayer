@@ -16,6 +16,7 @@ import {
 import { finishPlannerForOutsideBuild } from "../handoff/outside.ts"
 import { implementPrompt } from "../handoff/prompt.ts"
 import { humanNeedBlockedTasks } from "../open-items.ts"
+import { consumePendingWakes, readPendingWakes } from "../run/pending-wake.ts"
 import { sessionKey } from "../task/binding.ts"
 import { advance } from "../task/machine.ts"
 import type { Question } from "../task/question.ts"
@@ -178,10 +179,24 @@ export async function implementStop(
  * Implement payload (its text, the cards' template or the next card). Repeated by the lead it is
  * the same payload, `already`.
  */
+async function clearPlanApprovalWakes(ctx: Ctx, task: Task): Promise<void> {
+  const wakes = (await readPendingWakes(ctx, task).catch(() => [])).filter(
+    (item) => item.trigger.kind === "gate-approved",
+  )
+  if (wakes.length === 0) return
+  await consumePendingWakes(
+    ctx,
+    task,
+    "build-start",
+    wakes.map((item) => item.id),
+  ).catch(() => {})
+}
+
 export async function buildStart(ctx: Ctx, task: Task): Promise<Result<NextPayload>> {
   const recorded = await recordApproval(ctx, task)
   if (!recorded.ok) return recorded
   await recordHandoff(ctx, task)
+  await clearPlanApprovalWakes(ctx, task)
   const before = await readBuildLead(ctx, task)
   const mine = before !== null && before.session === sessionKey(ctx.env)
   const started = await ctx.fs.exists(implementLogPath(task))

@@ -269,8 +269,8 @@
     z-index: 1;
     display: grid;
     gap: 8px;
-    width: 220px;
-    flex: 0 0 220px;
+    width: 268px;
+    flex: 0 0 268px;
   }
   .ib-gcol-h {
     font-size: 12px;

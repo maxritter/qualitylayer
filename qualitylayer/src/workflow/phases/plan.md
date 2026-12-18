@@ -18,7 +18,7 @@ Ask early—right after reading the touched code—in order of impact: problem/g
 
 Write plain, scannable Markdown in `{plan_doc}` (and keep any raw `.html` mockups or `.mmd` diagrams directly in the task folder). Follow **big pictures and little words without withholding key details** — zero boilerplate, zero duplicate mirror docs:
 
-- **Visuals first:** put changed UI mockups (`<!-- ql:artifact <name> -->` or `.html` files in the folder) and Mermaid diagrams (`.mmd` or fenced `mermaid`) right up front before prose. For `ui: true`, update the lasting model first and show Before vs. After screens. Never repeat in prose what a diagram or mockup already shows.
+- **Visuals first:** put changed UI mockups (`<!-- ql:artifact <name> -->` or `.html` files in the folder) and compact Mermaid diagrams (`.mmd` or fenced `mermaid`; prefer `flowchart TD` by default, `LR` only for 3–4 short nodes) right up front before prose. For `ui: true`, update the lasting model first and show Before vs. After screens. Never repeat in prose what a diagram or mockup already shows.
 - **Terse, jargon-free writing:** lead with what the user gets, use concrete names, paths, numbers, and observable outcomes, and explain terms as if the reader is new here. Use short bullets or compact tables; cut filler, slogans, and repeated restatements while keeping every real constraint, edge case, and commitment.
 - **Summary:** one or two plain lines on what the user gets, plus `**Size:**` and `**Trust boundary:**`.
 - **Done means:** 3–6 concrete, observable verification steps (`A1`, `A2`, …) with explicit pass criteria. Mark person-only steps clearly.

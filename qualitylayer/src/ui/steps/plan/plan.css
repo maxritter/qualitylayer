@@ -14,6 +14,11 @@
     padding: 3px 8px;
     font-size: 12px;
   }
+  @container bands (min-width: 820px) {
+    .pl-facts li {
+      max-width: min(100%, 360px);
+    }
+  }
   .pl-facts li > b {
     flex: none;
     white-space: nowrap;
@@ -1098,7 +1103,7 @@
 }
 
 .sp-page[data-step="plan"] .sp-html :is(p, ul, ol) {
-  max-inline-size: 68ch;
+  max-inline-size: 74ch;
   overflow-wrap: anywhere;
 }
 
@@ -1128,4 +1133,5 @@
 
 .sp-page[data-step="plan"] .sp-html th {
   background: var(--ql-bg-sunken);
+  white-space: nowrap;
 }

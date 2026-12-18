@@ -114,7 +114,7 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
     gap: 8px;
-    max-width: 660px;
+    max-width: 100%;
   }
   .pv-more {
     display: inline-grid;
@@ -278,7 +278,7 @@
     border: 0;
     border-radius: 6px;
   }
-  .gal-fig .preview-actions-row .q-btn,
+  .gal-fig .preview-actions-row .q-btn[data-preview-expand="true"],
   .gal .visual[data-enlarge="true"] .visual-enlarge button {
     display: inline-grid;
     place-items: center;
@@ -292,6 +292,26 @@
     border-radius: 6px;
     background: var(--ql-bg);
     color: var(--ql-text);
+  }
+  .gal-fig .preview-actions-row .q-btn:not([data-preview-expand="true"]) {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    width: auto;
+    min-width: max-content;
+    height: 28px;
+    min-height: 28px;
+    padding: 0 9px;
+    gap: 5px;
+    border: 1px solid var(--ql-border);
+    border-radius: 6px;
+    background: var(--ql-bg);
+    color: var(--ql-text);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .gal-fig .preview-actions-row .q-btn:not([data-preview-expand="true"]):hover:not(:disabled) {
+    background: var(--ql-surface-2);
   }
   .gal .visual[data-enlarge="true"] .visual-enlarge {
     top: 6px;

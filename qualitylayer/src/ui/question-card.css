@@ -3,7 +3,7 @@
    batch strip on one line; reading text stays comfortable because the document column is capped by
    the same width. */
 :root {
-  --sp-measure: 728px;
+  --sp-measure: 1100px;
   /* A card that asks takes the pane's width up to 1200 px, so its facts and diagram use the room between
      the sidebars; its title and reason keep a reading measure of about 70 characters. */
   --qx-measure: 1200px;

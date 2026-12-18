@@ -7,7 +7,7 @@ Every check passed, so Verify turns to the person to review and ship. The final 
 ## Closing checklist
 
 1. **Keep the working tree clean of unrelated noise:** leave changes in the working tree (commit with plain `git` only if the person asked). Never auto-commit or push unasked.
-2. **Fill `{verify_doc}` from the actual diff:** leave zero `<!-- fill: ... -->` placeholders. Write **Why** in one plain sentence, one concise line per visible change, and before/after visuals or diagrams where helpful.
+2. **Fill `{verify_doc}` from the actual diff:** leave zero `<!-- fill: ... -->` placeholders. Write **Why** in one plain sentence, one concise line per visible change, and before/after visuals or compact diagrams (`flowchart TD` by default; `LR` only for 3–4 short nodes) where helpful.
 3. **Answer every finding in `{reviews_dir}/verify.md`:** add `Answer: Taken · <change>` or `Answer: Kept · <why>` (ask genuine user choices via `question ask` with `Answer: Ask · <question>`).
 4. **Fold artifact drafts** into lasting artifacts when applicable, preserving newer work.
 

@@ -51,16 +51,33 @@ type PlanDecisionInput = {
   force?: boolean
 }
 
+function forcedHandoverOf(
+  route: DecisionRoute,
+  terminalRoute: boolean,
+): "fresh" | "manual" | "continue" | undefined {
+  if (route === "fresh") return "fresh"
+  if (route === "choose") return "manual"
+  if (route === "here" && !terminalRoute) return "continue"
+  return undefined
+}
+
 async function dispatchPlanDecision(
   surface: TaskSurfaceProps,
   input: PlanDecisionInput,
 ): Promise<boolean | undefined> {
   const { decision, remark, route, here, force = false } = input
   if (force && decision === "approved") {
+    const handover = forcedHandoverOf(route, surface.buildHere?.route === "terminal")
     await surface.api.gate(surface.task.id, decision, remark, surface.task.gate?.id, undefined, {
       force: true,
+      ...(handover !== undefined ? { handover } : {}),
     })
     surface.reload()
+    if (route === "choose") {
+      window.dispatchEvent(
+        new CustomEvent("qualitylayer:build-options", { detail: surface.task.id }),
+      )
+    }
     return true
   }
   if (
@@ -155,11 +172,12 @@ function usePlanDecider(surface: TaskSurfaceProps, here: boolean, _terminal: boo
     if (err !== null) setError(err)
     setSaving(false)
   }
-  return { saving, error, setError, decide }
+  return { saving, error, setError, decide, defaultRoute }
 }
 
 function useReviewConfirm(
   state: ReturnType<typeof computeApproveCardState>,
+  defaultRoute: DecisionRoute,
   decide: (
     decision: "approved" | "changes",
     remark?: string,
@@ -171,7 +189,7 @@ function useReviewConfirm(
 
   const handleDecision = (decision: "approved" | "changes", route?: DecisionRoute) => {
     if (decision === "approved" && state.reviewPending && state.changes === 0) {
-      setConfirmRoute(route ?? (state.here ? "here" : "choose"))
+      setConfirmRoute(route ?? defaultRoute)
       return
     }
     void decide(decision, undefined, route)
@@ -250,8 +268,12 @@ export function ApproveCard({
 }) {
   const turn = useTurnSnapshot(surface.task.id)
   const state = computeApproveCardState(items, turn, busy, surface)
-  const { saving, error, decide } = usePlanDecider(surface, state.here, state.terminal)
-  const confirm = useReviewConfirm(state, decide)
+  const { saving, error, decide, defaultRoute } = usePlanDecider(
+    surface,
+    state.here,
+    state.terminal,
+  )
+  const confirm = useReviewConfirm(state, defaultRoute, decide)
   const autonomousWaiting = state.skipsPlan && state.changes === 0 && !state.callsLeft
 
   useMainShortcut({

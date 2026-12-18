@@ -182,7 +182,14 @@ export function ImplementStart(props: ImplementStartProps) {
     return (
       <section className="q-start q-start-model" data-testid="implement-start">
         <p role="status">{runStatusText(activeRun)}</p>
-        <button type="button" className="q-btn" onClick={() => m.runs?.select(activeRun.id)}>
+        <button
+          type="button"
+          className="q-btn"
+          onClick={() => {
+            m.runs?.select(activeRun.id)
+            props.onOpened?.()
+          }}
+        >
           Open its window
         </button>
       </section>

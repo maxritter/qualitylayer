@@ -60,6 +60,7 @@ export function startupRunFor(runs: readonly RunWindow[], task: string): RunWind
 export function buildRunForTask(run: RunWindow, task: string): boolean {
   if (run.purpose.kind !== "task" || run.purpose.phase === "planning") return false
   if (runTaskId(run) !== task) return false
+  if (run.pendingHandover?.error) return false
   return run.status !== "failed" && run.status !== "stopped"
 }
 

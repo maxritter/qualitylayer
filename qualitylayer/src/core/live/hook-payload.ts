@@ -35,6 +35,32 @@ const EVENTS: Readonly<Record<string, string>> = Object.fromEntries(
 const INTERRUPTED_EVENT = /cancel/i
 const INTERRUPTED_STATUS = /^(?:aborted|cancel+ed)$/i
 const INTERRUPTED_TERMINATION = /cancel|interrupt/i
+const NON_CLEAN_STOP_REASON = /cancel|abort|interrupt|error|fail|limit|budget|shutdown/i
+
+/** Marker embedded in QualityLayer Stop-hook continuation prompts so prompt hooks never treat them as new human prompts. */
+export const CONTINUATION_MARKER = "[ql-continue]"
+
+/**
+ * Strict allowlist for Stop-hook continuation: returns true only for a normal, clean end-of-turn
+ * stop (never user cancellation, API/tool errors, quota/budget limits, helper stops, or shutdown).
+ */
+const isCleanReason = (value: string): boolean => value === "" || !NON_CLEAN_STOP_REASON.test(value)
+
+export function isCleanStopPayload(payload: Record<string, unknown>): boolean {
+  const rawEvent = asText(payload.raw_event).toLowerCase().replace(/[_-]/g, "")
+  const termination = asText(payload.termination_reason)
+  const status = asText(payload.status).toLowerCase()
+  const checks = [
+    payload.fully_idle !== false,
+    asText(payload.parent_agent_id) === "",
+    rawEvent === "" || rawEvent === "stop" || rawEvent === "agentstop",
+    isCleanReason(asText(payload.reason)),
+    isCleanReason(asText(payload.stop_reason)),
+    termination === "" || termination === "NO_TOOL_CALL",
+    status === "" || status === "completed",
+  ]
+  return checks.every(Boolean)
+}
 
 const snake = (key: string) => key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)
 const first = (value: unknown): unknown => (Array.isArray(value) ? value[0] : undefined)
@@ -78,6 +104,7 @@ export function normalizeHookPayload(raw: unknown, event?: string): Record<strin
   else if (named) out.hook_event_name = named
   normalizeHookTools(out)
   if (canonical !== "Stop") return out
+  if (named && named !== "Stop") out.raw_event = named
   // Copilot runs agentStop inside a helper too, naming the helper's parent: that is a helper that
   // finished (Claude Code's SubagentStop), and the lead's turn goes on.
   if (asText(out.parent_agent_id) !== "") {

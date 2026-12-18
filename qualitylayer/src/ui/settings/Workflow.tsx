@@ -274,7 +274,7 @@ function YourAgentGroup({
       <SettingRow
         icon={<PanelRightIcon className="size-[15px]" />}
         label="Panel in Herdr"
-        hint="Where Herdr is installed: open with Cmd+Shift+P → QualityLayer: Open panel (or Toggle overlay) beside your agent's terminal."
+        hint="Where Herdr is installed: adds the QualityLayer side panel and toggle button to Herdr Desktop."
         testId="herdr-panel"
         stay
       >

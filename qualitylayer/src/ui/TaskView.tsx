@@ -260,7 +260,7 @@ function TaskViewContent(props: TaskViewProps) {
               : "Wake-up delivered to the agent",
           )
         } else if (res.wake.status === "queued-for-external" && res.wake.copyCommand) {
-          onCopy(res.wake.copyCommand, "Wake command copied")
+          void onCopy(res.wake.copyCommand, "Wake command copied")
         } else {
           toast.message("No pending wake-up to deliver")
         }

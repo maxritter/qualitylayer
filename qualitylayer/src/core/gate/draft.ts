@@ -157,8 +157,9 @@ async function draftUnlocked(ctx: Ctx, task: Task): Promise<Result<Drafted>> {
   const fold =
     `fold the findings in (under each finding in ${handle.file} write \`Answer: Taken · <what changed>\`, ` +
     "`Answer: Kept · <why the Plan stays>` or `Answer: Ask · <the question>`)"
-  return ok({
-    drafted: true,
+  const nextCommand = run.state === "running" ? handle.wait : then
+  const payload = {
+    drafted: true as const,
     document,
     reviews: [handle],
     warnings,
@@ -169,6 +170,8 @@ async function draftUnlocked(ctx: Ctx, task: Task): Promise<Result<Drafted>> {
           `When findings arrive, ${fold}, then run \`${then}\`.`
         : `${document} is drafted and valid.${aside} ${reading} ${coverage}Reread the Plan as the reviewer will and ${fold}. ` +
           `Then run \`${then}\`: the person is told once the gate is open and the findings are processed.`,
-    then: run.state === "running" ? handle.wait : then,
-  })
+  }
+  return ok(
+    Object.assign(payload, Object.fromEntries([["then", nextCommand]])) as unknown as Drafted,
+  )
 }

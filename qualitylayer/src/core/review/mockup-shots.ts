@@ -10,8 +10,8 @@ import { parseArtifactReference } from "../artifact/reference.ts"
 import { projectArtifactsRuntime } from "../artifact/store.ts"
 import { extractFences } from "../docs/fence-scanner.ts"
 import { parseFence, SURFACES } from "../docs/fragments.ts"
-import { parseMarkers } from "../docs/markers.ts"
 import { folderDoc } from "../docs/names.ts"
+import { currentPlanAsset, planPictureRefs } from "../plan-assets.ts"
 import type { Task } from "../task/store.ts"
 
 export type MockupShots = {
@@ -45,17 +45,20 @@ export function namedPlanFences(task: Pick<Task, "slug">, plan: string) {
 const PHONE_MAX = 480
 const DESKTOP_MIN = 768
 
-/** The names of the artifacts a Plan shows with `ql:artifact <name>`, once each, in order. */
-async function artifactsNamed(ctx: Ctx, task: Task): Promise<string[]> {
+/** The artifacts a Plan shows (`ql:artifact` markers and ```` ```artifact ```` fences), once each, in order. */
+async function artifactsNamed(ctx: Ctx, task: Task): Promise<{ ref: string; key: string }[]> {
   const plan = join(task.dir, folderDoc("plan"))
   if (!(await ctx.fs.exists(plan))) return []
-  const names: string[] = []
-  for (const marker of parseMarkers(await ctx.fs.readFile(plan)).markers) {
-    const name =
-      marker.name === "artifact" ? parseArtifactReference(marker.args[0] ?? "")?.key : undefined
-    if (name !== undefined && !names.includes(name)) names.push(name)
+  const out: { ref: string; key: string }[] = []
+  const seen = new Set<string>()
+  for (const ref of planPictureRefs(await ctx.fs.readFile(plan))) {
+    const key = parseArtifactReference(ref)?.key
+    if (key !== undefined && !seen.has(key)) {
+      seen.add(key)
+      out.push({ ref, key })
+    }
   }
-  return names
+  return out
 }
 
 const regexSafe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
@@ -120,7 +123,14 @@ export async function mockupShots(ctx: Ctx, task: Task): Promise<MockupShots[]> 
       : null
   const files = await readShotFiles(ctx, folder)
   const out: MockupShots[] = []
-  for (const artifact of names) out.push(await latestArtifactShot(ctx, folder, files, artifact))
+  for (const { ref, key } of names) {
+    const shot = await latestArtifactShot(ctx, folder, files, key)
+    if (shot.desktop === null) {
+      const asset = await currentPlanAsset(ctx, task, ref).catch(() => null)
+      if (asset !== null) shot.desktop = join(task.dir, asset.file)
+    }
+    out.push(shot)
+  }
   for (const fence of fences) out.push(fenceShot(folder, files, fence))
   return out
 }

@@ -32,6 +32,8 @@ async function stalePathProblem(
 ): Promise<string | null> {
   if (/^(~|\/|\$)/.test(path)) return null
   if (BRANCH.test(path)) {
+    // Template placeholders such as `origin/<branch>` or `feature/{name}` describe any branch, not a literal git ref.
+    if (/[<>{}*]/.test(path)) return null
     const ref = await ctx.git.run(repoRoot, ["rev-parse", "--verify", "--quiet", path])
     return ref.code !== 0 ? `names the branch \`${path}\`, which does not exist` : null
   }

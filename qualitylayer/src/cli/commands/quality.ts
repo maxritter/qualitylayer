@@ -20,15 +20,38 @@ import { changedFiles, scanCommand } from "./quality-scan.ts"
 export { qualityCheckUsage }
 
 export const qualityScanUsage =
-  "qualitylayer quality scan [paths... | --since <rev>] [--secrets] [--dependencies] [--workflows] [--code] [--local]"
+  "qualitylayer quality scan [paths... | --since <rev>] [--secrets] [--dependencies] [--workflows] [--code] [--local] [--json]"
 
 const USAGE = `usage: qualitylayer quality setup | status | on | off [--json]
 ${qualityCheckUsage}
-${qualityScanUsage} [--json]
+${qualityScanUsage}
 qualitylayer quality metrics | lint [paths... | --since <rev>] [--all] [--json]
 qualitylayer quality acknowledge <finding-id> --reason "<specific review reason>" [--json]
 qualitylayer quality prune [--keep <n>] [--json]
 Checks use the working files unless paths, --since <rev>, or --all are given. Existing project lint/test commands remain required.`
+
+export function qualitySubUsage(sub: string | undefined): string | null {
+  if (!sub) return null
+  return SUBCOMMAND_HELP[sub]?.replace(/^usage:\s*/, "") ?? null
+}
+
+const SUBCOMMAND_HELP: Readonly<Record<string, string>> = {
+  check: `usage: ${qualityCheckUsage}\nRun built-in Qlty structure (or --duplication) checks on uncommitted files, explicit paths, --since <rev>, or --all.`,
+  scan: `usage: ${qualityScanUsage}\nRun local security scans (secrets, dependencies, workflows, code) on uncommitted files, explicit paths, or --since <rev>.`,
+  metrics:
+    "usage: qualitylayer quality metrics [paths... | --since <rev>] [--all] [--json]\nPrint Qlty code-health metrics for the selected files.",
+  lint: "usage: qualitylayer quality lint [paths... | --since <rev>] [--all] [--json]\nRun Qlty plugins enabled in .qlty/qlty.toml.",
+  acknowledge:
+    'usage: qualitylayer quality acknowledge <finding-id> --reason "<specific review reason>" [--json]\nRecord a reviewed reason for a built-in structure or duplication finding ID from `quality check --json`.',
+  prune:
+    "usage: qualitylayer quality prune [--keep <n>] [--json]\nPrune older cached project quality stores, keeping the most recent <n>.",
+  setup:
+    "usage: qualitylayer quality setup [--json]\nInstall or verify the managed Qlty and security scanner binaries.",
+  status:
+    "usage: qualitylayer quality status [--json]\nShow Qlty and security scanner installation and project status.",
+  on: "usage: qualitylayer quality on [--json]\nEnable automatic and manual code-health checks for this repository.",
+  off: "usage: qualitylayer quality off [--json]\nDisable automatic and manual code-health checks for this repository.",
+}
 
 export type QualityCommandDependencies = {
   scanChanges?: typeof scanChanges
@@ -152,6 +175,12 @@ export async function qualityCmd(
   dependencies: QualityCommandDependencies = {},
 ): Promise<Result<unknown>> {
   const [verb = "status", ...rest] = args
+  if (verb === "--help" || verb === "-h" || verb === "help")
+    return { ok: true, data: { usage: USAGE }, terminalText: USAGE }
+  if (rest.includes("--help") || rest.includes("-h")) {
+    const sub = SUBCOMMAND_HELP[verb]
+    if (sub) return { ok: true, data: { usage: sub }, terminalText: sub }
+  }
   try {
     return await dispatchQuality(ctx, verb, rest, dependencies)
   } catch (error) {

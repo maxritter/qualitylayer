@@ -5,28 +5,51 @@
   display: flex;
   flex: 1;
   min-width: 0;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
 }
 .sp-task-row-title {
   min-width: 0;
-  overflow-wrap: anywhere;
+  color: var(--ql-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sp-task-row-title code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  color: inherit;
+}
+.sp-task-id {
+  flex: none;
+  min-width: 24px;
+  font: 500 12px / 1.55 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ql-text-dim);
+}
+[data-task-id][data-state="building"] .sp-task-id {
+  color: var(--ql-accent);
+  font-weight: 600;
 }
 .sp-task-row {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  align-items: flex-start;
+  gap: 9px;
   width: 100%;
   min-width: 0;
-  min-height: 40px;
-  padding: 6px 0;
+  min-height: 36px;
+  padding: 8px 0;
   border: 0;
   border-top: 1px solid var(--ql-line);
   background: transparent;
   color: var(--ql-text);
   font: inherit;
   font-size: 13px;
+  line-height: 1.45;
   text-align: left;
   cursor: pointer;
 }
@@ -34,21 +57,23 @@
   outline: 2px solid var(--ql-accent);
   outline-offset: -2px;
 }
-.sp-task-row > code {
-  flex: none;
-  padding: 0 5px;
-  border-radius: 4px;
-  background: var(--ql-bg-sunken);
-  font-size: 12px;
-}
 .sp-task-row > .q-m,
 .sp-task-row > .sp-task-completed {
   flex: none;
-  width: 16px;
-  height: 16px;
+  width: 12px;
+  height: 12px;
+  margin-top: 4px;
 }
-.sp-task-row > svg:last-child {
+.sp-task-chev {
   color: var(--ql-text-dim);
+  margin-top: 3px;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.sp-task-row:hover .sp-task-chev,
+.sp-task-row:focus-visible .sp-task-chev,
+.sp-task-row[aria-expanded="true"] .sp-task-chev {
+  opacity: 1;
 }
 .sp-task-cards > :first-child > .sp-task-row {
   border-top: 0;
@@ -66,22 +91,26 @@
   border-radius: 999px;
 }
 [data-task-id][data-state="done"] .sp-task-row-title {
-  color: var(--ql-text-muted);
+  color: var(--ql-text-dim);
 }
 [data-task-id][data-state="building"] .sp-task-row-title,
 [data-task-id][data-state="stopped"] .sp-task-row-title {
   color: var(--ql-text);
   font-weight: 500;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
-/* The one count a slice in work carries beside its bar; marks and bars say the rest. */
+/* Subordinate 12 px completed check mark (half the 24 px slice badge). */
 .sp-task-completed {
   display: inline-grid;
   flex: none;
-  width: 16px;
-  height: 16px;
+  width: 12px;
+  height: 12px;
   place-items: center;
   border-radius: 50%;
-  background: var(--ql-text);
+  background: var(--ql-pass);
   color: var(--ql-bg);
 }
 /* The compact task detail: a sentence, the builder's line, three closed toggles. */

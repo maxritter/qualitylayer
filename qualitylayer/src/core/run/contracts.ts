@@ -1,5 +1,6 @@
 import { isNativeAgent, type NativeAgent } from "../agents/ids.ts"
 import type { ArtifactAgentBinding } from "../artifact/agent-context.ts"
+import type { PendingApproval } from "../conversation/types.ts"
 import type { Attachment } from "../interaction-docs/attachments.ts"
 import type { ExtraPlanner } from "../review/planners.ts"
 import type { FreshState } from "./fresh-state.ts"
@@ -399,6 +400,7 @@ export type RunSummary = RunRecord & {
   acceptedStopSequence?: number
   firstPromptAt?: string
   attention?: "waiting" | "attention" | "clear"
+  pendingApproval?: PendingApproval
   request?: string
   requestSent?: boolean
   facts: string

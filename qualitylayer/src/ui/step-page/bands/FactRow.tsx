@@ -7,6 +7,7 @@
 import { BotIcon, LayersIcon, ListTodoIcon, ScanSearchIcon } from "lucide-react"
 import type { ReactNode } from "react"
 import { WhoMark } from "../../kit/WhoMark.tsx"
+import { InlineMarkdown } from "../../reader/DocReader.tsx"
 import { jumpTo } from "../jump.ts"
 
 /** The meanings a fact's icon can carry: slices, tasks, a review's verdict, helpers. */
@@ -124,7 +125,9 @@ export function FactRow({
             label={
               <>
                 <b>{now.id}</b>
-                <span>{now.label}</span>
+                <span>
+                  <InlineMarkdown text={now.label} />
+                </span>
               </>
             }
           />

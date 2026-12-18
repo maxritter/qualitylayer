@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Implement</title>
-<meta name="ql:changed" content="24 Nov: Calm numbered pass badges on completed slice rows (eliminating stray wrapped check marks on multi-line titles), generous 36 px section rhythm, and lean single-owner Implement instructions">
+<meta name="ql:changed" content="18 Dec: Restored structured Slices view with 24 px numbered slice badges over 12 px task indicators, List | Graph StackGraph switcher, active-only default expansion, aligned trailing column, and inline-markdown active chip">
 <meta name="description" content="Step 2 of 3: the Implement page as the build board from the approved Plan to the last task, with today's Outline folded in.">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="review.css">
@@ -271,7 +271,7 @@ details.tfold[open] > summary .chev { transform: rotate(90deg); }
 <section class="part" id="what-this-shows" data-screen-label="What this shows">
   <h2>Implement <span class="tag">step 2 of 3</span></h2>
   <dl class="about">
-    <dt>Purpose</dt><dd>The build, from the approved Plan to Verify. The agent builds the approved Plan test first on a clean icon-first <b>Checklist</b> with no slices, no wait loops, and no auto-commits.</dd>
+    <dt>Purpose</dt><dd>The build, from the approved Plan to Verify. The agent builds the approved Plan test first in structured <b>Slices</b> (List and Stack graph) with active-only default expansion, no wait loops, and no auto-commits.</dd>
     <dt>Drawn from</dt><dd>The task <i>Use QualityLayer from your agent, without the App</i>, mid-build, with the App's board and its task cards.</dd>
     <dt>Assumed</dt><dd>The moment on the board is staged (T1 to T11, T13 and T14 done). The limit line's agent and times are made up. Nothing is sent or saved.</dd>
   </dl>
@@ -334,7 +334,7 @@ details.tfold[open] > summary .chev { transform: rotate(90deg); }
   </section>
 
   <h2>The Implement page</h2>
-  <p class="lead">Icon-first Checklist at the App's reading width — no slice counts, no Stack graph, no task IDs, and no auto-commit chrome.</p>
+  <p class="lead">Structured <b>Slices</b> at the App's reading width — 24 px numbered slice badges over 12 px task indicators, active-only default expansion, aligned trailing diff/progress column, and <b>List | Graph</b> wave switcher.</p>
   <div class="appf">
     <div class="task-h"><b>Use QualityLayer from your agent, without the App</b></div>
     <div class="appf-bar"><span class="steps"><span><svg class="ic"><use href="#s-plan"/></svg>Plan</span><span class="on"><svg class="ic"><use href="#s-implement"/></svg>Implement</span><span><svg class="ic"><use href="#s-verify"/></svg>Verify</span></span></div>
@@ -356,8 +356,8 @@ details.tfold[open] > summary .chev { transform: rotate(90deg); }
           </div>
         </header>
 
-        <section class="sp-part" aria-label="Checklist" id="slices">
-          <div style="display:flex;align-items:center;justify-content:space-between"><h2><svg class="ic s14"><use href="#i-list"/></svg>Checklist</h2><button type="button" class="q-btn sm" id="impl-show-active">Show active <svg class="ic s14" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-7-7 7 7-7 7"/></svg></button></div>
+        <section class="sp-part" aria-label="Slices" id="slices">
+          <div style="display:flex;align-items:center;justify-content:space-between"><h2><svg class="ic s14"><use href="#i-layers"/></svg>Slices <span class="dim" style="font-weight:400;margin-left:4px">4 of 7</span></h2><span class="seg" role="radiogroup" aria-label="Slices view"><button type="button" class="q-btn sm on" id="impl-view-list">List</button><button type="button" class="q-btn sm" id="impl-view-graph">Graph</button></span></div>
           <div class="sg-wrap" id="impl-stack-graph" hidden>
             <div class="sg-bar">
               <svg class="ic s13"><use href="#i-flow"/></svg>
@@ -678,7 +678,7 @@ What to open, and in which state.
     <div><b>Cutting the Plan</b><span class="now">The agent, first: slices and cards, then the build. A small task's single slice is written and built in one pass.</span></div>
     <div><b>Task cards</b><span class="now">The agent, in <code>agents/02-implement.md</code>: Objective, Files, Notes, Test first, Done when. Notes hold what this task needs from the reading, in one or two lines, with its link. Files list changed repository source (tests, fixtures, docs and lasting models), never task records, evidence or drafts. Use <code>none</code> for evidence-only qualification without source changes; put inspected paths in <b>Read only</b>. The Plan's Constraints apply to every card without being repeated on it. Parallel builders get separate Files. A deferred file belongs to the slice that will commit it. The repository’s rules govern whether task records are committed.</span></div>
     <div><b>Proof order</b><span class="now">The agent puts each step after the slice that makes it possible and records a command that proves the whole expectation. Focused checks show narrower results in <code>records/checks.md</code>, under Files › Records › Checks. If only you can do a step, the agent names it when handing the build to Verify and asks you there.</span></div>
-    <div><b>Checklist</b><span class="now">QualityLayer: one clean progress bar and an icon-first <b>Checklist</b> with no slice IDs, no <code>Depends on</code> chips, no Stack graph, and no auto-commit prompts.</span></div>
+    <div><b>Slices</b><span class="now">QualityLayer: a compact progress bar with an inline-markdown active task chip, <b>Slices</b> with 24 px numbered badges (check when done, blue when active) over 12 px task indicators, active-only default expansion, a <b>List | Graph</b> wave switcher, and no auto-commit prompts.</span></div>
     <div><b>Decided while building</b><span class="now">QualityLayer, from the record: one line per decision that touches what you approved or the order of the build, with its kind. A card that turns out to need another file is the agent's own change, written on the card; it is no amendment.</span></div>
     <div><b>Program design</b><span class="now">The agent: a headline per decision about how the code is shaped. Where each module lives stays in the agents' file.</span></div>
     <div><b>Status</b><span class="now">QualityLayer: a card ticks when its check passes, from the first slice, and "N under way" shows while helpers work. A commit never holds the status back.</span></div>

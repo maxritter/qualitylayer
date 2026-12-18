@@ -5,6 +5,7 @@
 
 import { cn } from "cn"
 import { useCallback, useEffect, useRef, useState } from "react"
+import { toast } from "sonner"
 import type { Item } from "../core/items.ts"
 import { artifactFileOfView, planningOver, TaskArtifactsTab } from "./artifact/TaskArtifact.tsx"
 import { ChatPage } from "./chat/ChatPage.tsx"
@@ -23,7 +24,11 @@ import { ReviewWorkspaceHost } from "./review-workspace/Host.tsx"
 import type { CodeMark } from "./review-workspace/ReviewWorkspace.tsx"
 import { useOptionalRuns } from "./run-context.tsx"
 import { buildRunForTask } from "./runs-api.ts"
-import { AttentionBanner, useTaskAttentionAction } from "./shell/AttentionBanner.tsx"
+import {
+  AttentionBanner,
+  type BannerPendingApproval,
+  useTaskAttentionAction,
+} from "./shell/AttentionBanner.tsx"
 import { SidebarButton } from "./sidebar/HeaderButtons.tsx"
 import { RightSidebar } from "./sidebar/RightSidebar.tsx"
 import { StatusPill } from "./status/StatusPill.tsx"
@@ -207,17 +212,63 @@ function TaskViewContent(props: TaskViewProps) {
     menu = null,
   } = props
   const c = useTaskViewController(props)
-  const { attention: taskAttention, onAction: handleAttentionAction } = useTaskAttentionAction({
+  const pendingApprovalRun = c.windows?.runs.find(
+    (run) =>
+      run.pendingApproval !== undefined &&
+      (run.task === c.task.id || (run.purpose.kind === "task" && run.purpose.task === c.task.id)),
+  )
+  const bannerApproval: BannerPendingApproval | null =
+    pendingApprovalRun?.pendingApproval && c.windows?.adapter.answerApproval
+      ? {
+          run: pendingApprovalRun,
+          approval: pendingApprovalRun.pendingApproval,
+          answer: async (approval, decision) => {
+            await c.windows?.adapter.answerApproval?.(pendingApprovalRun, approval.id, decision)
+            reload()
+            void c.windows?.refresh()
+          },
+          onFocusTerminal: () => {
+            c.terminalLayout?.setPanel("terminal")
+            onRail(true)
+          },
+        }
+      : null
+  const {
+    attention: taskAttention,
+    onAction: handleAttentionAction,
+    waking,
+  } = useTaskAttentionAction({
     taskId: c.task.id,
     visibleTask: c.visibleTask,
     compact: c.compact,
     outsideTask: c.outsideTask,
+    hasInlineApproval: bannerApproval !== null,
     setPanel: c.terminalLayout?.setPanel,
     onRail,
     showConversation: c.sidebarState.showConversation,
     openStep: c.open,
     onRevealTurn: () => {
       c.turnFocusState.revealQuestion()
+    },
+    onWake: async () => {
+      try {
+        const res = await api.wakeTask(c.task.id)
+        if (res.wake.status === "delivered") {
+          toast.success(
+            res.wake.mode === "resumed"
+              ? "Resuming agent session…"
+              : "Wake-up delivered to the agent",
+          )
+        } else if (res.wake.status === "queued-for-external" && res.wake.copyCommand) {
+          onCopy(res.wake.copyCommand, "Wake command copied")
+        } else {
+          toast.message("No pending wake-up to deliver")
+        }
+        reload()
+        void c.windows?.refresh()
+      } catch (cause) {
+        toast.error(cause instanceof Error ? cause.message : "Could not wake the agent")
+      }
     },
   })
   useTaskFocusSurface({
@@ -486,7 +537,12 @@ function TaskViewContent(props: TaskViewProps) {
           className="@container flex min-h-0 min-w-0 flex-col"
           data-viewed-step={viewedStep(c.view)}
         >
-          <AttentionBanner attention={taskAttention} onAction={handleAttentionAction} />
+          <AttentionBanner
+            attention={taskAttention}
+            onAction={handleAttentionAction}
+            waking={waking}
+            pendingApproval={bannerApproval}
+          />
           <TaskBanners
             task={c.task}
             decisionError={c.approval.decisionError}

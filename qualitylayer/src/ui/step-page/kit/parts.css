@@ -406,6 +406,13 @@
     padding: 8px 10px 8px 14px;
     border-bottom: 1px solid var(--ql-line);
   }
+  .gal-fig-head-actions-only {
+    justify-content: flex-end;
+    padding: 6px 10px;
+  }
+  .gal-fig-head-actions-only:has(> .gal-act:empty) {
+    display: none;
+  }
   .gal-figure-name {
     display: inline-flex;
     align-items: center;

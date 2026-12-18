@@ -5,11 +5,12 @@
 // the agents' file, which the Reader lists. The person's move is never here except the agent's own
 // card (the build to start, or a stopped session).
 
-import { ArrowRightIcon, BanIcon, ListChecksIcon, SplitIcon } from "lucide-react"
+import { BanIcon, ListIcon, ListTreeIcon, SplitIcon, WorkflowIcon } from "lucide-react"
 import { useMemo, useState } from "react"
 import { shellStatus } from "../../../core/interaction-shell/status.ts"
 import { agentName } from "../../../core/live/liveness.ts"
 import { buildsNextLine } from "../../outside.ts"
+import { Segmented } from "../../Segmented.tsx"
 import { AgentTurn } from "../../shell/AgentTurn.tsx"
 import { Bands } from "../../step-page/bands/Bands.tsx"
 import { FoldedGroup } from "../../step-page/bands/FoldedGroup.tsx"
@@ -31,6 +32,7 @@ import { Board } from "./Board.tsx"
 import { DecisionRows, decisionRowOf, LimitRows, limitsOf } from "./Changes.tsx"
 import { IconFold, IconPart, ReadRow } from "./heads.tsx"
 import { headerOf } from "./progress.ts"
+import { StackGraph } from "./StackGraph.tsx"
 
 /** An agent's name in the page's words; one the App does not know is the person's own agent. */
 const nameOf = (agent: string) =>
@@ -39,36 +41,63 @@ const nameOf = (agent: string) =>
 /** Implement's Technical part: how the build shaped the code, one closed fold (Workflow model: Implement). */
 const PROGRAM_DESIGN = [{ title: "Program design", icon: SplitIcon }] as const
 
-function ChecklistSection({
+function SlicesSection({
   slices,
+  columns,
   taskId,
-  activeId,
 }: {
   slices: NonNullable<ReturnType<typeof readableBuild>["view"]>["slices"]
+  columns?: NonNullable<ReturnType<typeof readableBuild>["view"]>["columns"]
   taskId?: string
-  activeId?: string
 }) {
-  const [focusSlice, setFocusSlice] = useState<{ n: number; card: string } | null>(null)
-  const active = slices.find((slice) => slice.cards?.some((card) => card.id === activeId))
+  const hasGraph = slices.length >= 2
+  const [sliceView, setSliceView] = useState<"list" | "graph">("list")
+  const [focusSlice, setFocusSlice] = useState<{ n: number; seq: number } | null>(null)
+  const showGraph = hasGraph && sliceView === "graph"
+  const doneSlices = slices.filter((slice) => slice.status === "done").length
   return (
     <IconPart
-      id={`${sectionId("Checklist")}-h`}
-      title="Checklist"
-      icon={ListChecksIcon}
+      id={`${sectionId("Slices")}-h`}
+      title="Slices"
+      icon={ListTreeIcon}
+      count={slices.length > 0 ? `${doneSlices} of ${slices.length}` : undefined}
       action={
-        active !== undefined && activeId !== undefined ? (
-          <button
-            type="button"
-            className="q-btn sm"
-            onClick={() => setFocusSlice({ n: active.n, card: activeId })}
-          >
-            Show active
-            <ArrowRightIcon className="size-3.5" aria-hidden="true" />
-          </button>
+        hasGraph ? (
+          <Segmented
+            value={showGraph ? "graph" : "list"}
+            options={[
+              {
+                id: "list" as const,
+                label: "List",
+                icon: <ListIcon className="size-3.5" aria-hidden="true" />,
+              },
+              {
+                id: "graph" as const,
+                label: "Graph",
+                icon: <WorkflowIcon className="size-3.5" aria-hidden="true" />,
+              },
+            ]}
+            onChange={setSliceView}
+            label="Slices view"
+            size="sm"
+          />
         ) : undefined
       }
     >
-      <Board key={taskId ?? "static"} slices={slices} taskId={taskId} focusSlice={focusSlice} />
+      {showGraph ? (
+        <StackGraph
+          slices={slices}
+          columns={columns}
+          taskId={taskId}
+          onSelect={(n) => setFocusSlice((old) => ({ n, seq: (old?.seq ?? 0) + 1 }))}
+          onOpenBoard={(n) => {
+            setFocusSlice((old) => ({ n, seq: (old?.seq ?? 0) + 1 }))
+            setSliceView("list")
+          }}
+        />
+      ) : (
+        <Board key={taskId ?? "static"} slices={slices} taskId={taskId} focusSlice={focusSlice} />
+      )}
     </IconPart>
   )
 }
@@ -77,14 +106,19 @@ function implementMetaText(
   timing: ReturnType<typeof buildTiming>,
   task: StepPageProps["task"],
   built: boolean,
+  activeBuild: boolean,
 ): string {
   const stageTitle = stepTitleOf(task.stage)
   const started =
     timing?.built !== undefined
       ? timing.built
       : timing !== null
-        ? `started ${timing.started}`
-        : (buildsNextLine(task.start, nameOf, task.gate?.decided) ?? "the build has not started")
+        ? activeBuild
+          ? `Building · started ${timing.started}`
+          : `started ${timing.started}`
+        : activeBuild
+          ? "Building"
+          : (buildsNextLine(task.start, nameOf, task.gate?.decided) ?? "the build has not started")
   const next =
     built && stageTitle !== null && task.stage !== "implement" ? `now in ${stageTitle}` : undefined
   return metaLine(started, timing?.elapsed, next)
@@ -158,7 +192,11 @@ export function ImplementStepPage(props: StepPageProps) {
   const summary = document.markers.find((m) => m.name === "summary")?.fallback ?? ""
   const timing = buildTiming(summary)
   // Beside the count, the cards the agents work on now: only a live page reads them, never a share.
-  const header = headerOf(view, mode === "live" ? task.live?.progress?.underWay : undefined)
+  const header = headerOf(
+    view,
+    mode === "live" ? task.live?.progress?.underWay : undefined,
+    mode === "live",
+  )
   const limitsText = document.markers.find((m) => m.name === "limits")?.fallback ?? ""
   const limits = useMemo(() => limitsOf(limitsText), [limitsText])
   const limitsRecorded = (whole || steady.held) && stripHtmlComments(limitsText).trim() !== ""
@@ -169,6 +207,11 @@ export function ImplementStepPage(props: StepPageProps) {
   // The agent's own card (stopped, or the build to start) where no Now column draws it.
   const card = implementYourMove(task, mode, inNow, live)
   const built = view?.slices.every((s) => s.status === "done") === true
+  const activeBuild =
+    !built &&
+    (view?.slices.some((s) => s.status === "run" || s.status === "done") === true ||
+      view?.now !== undefined ||
+      (mode === "live" && (task.live?.progress?.underWay ?? 0) > 0))
   const liveActs = mode === "live" ? live : undefined
 
   if ((view?.slices.length ?? 0) === 0 && decisions.length === 0 && mode !== "plain")
@@ -197,17 +240,17 @@ export function ImplementStepPage(props: StepPageProps) {
         gist={{
           actions: <StepTools doc={document} cut={sections} live={liveActs} />,
           title: STEP_TITLES.implement,
-          meta: implementMetaText(timing, task, built),
+          meta: implementMetaText(timing, task, built, activeBuild),
           facts: header.facts,
           now: header.now,
         }}
         core={
           <>
             {view !== undefined && view.slices.length > 0 ? (
-              <ChecklistSection
+              <SlicesSection
                 key={task.id}
                 slices={view.slices}
-                activeId={view.now?.id}
+                columns={view.columns}
                 taskId={mode === "live" ? task.id : undefined}
               />
             ) : null}

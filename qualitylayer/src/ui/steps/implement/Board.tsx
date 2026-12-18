@@ -1,19 +1,14 @@
-// Implement opens every populated slice, including the group of completed slices.
+// Glance-level Implement Slices list (challenged by Opus 5.5 & Astra 6.3):
+// authoritative 24 px numbered slice badges over 12 px task indicators, aligned single-slot
+// trailing column, active-only default expansion preserving manual toggles.
 
-import {
-  CheckCircle2Icon,
-  ChevronRightIcon,
-  CircleDotIcon,
-  CircleIcon,
-  FileDiffIcon,
-} from "lucide-react"
+import { CheckIcon, ChevronRightIcon, FileDiffIcon } from "lucide-react"
 import { useLayoutEffect, useRef, useState } from "react"
 import { Disclosure } from "../../kit/Fold.tsx"
 import { WhoMark } from "../../kit/WhoMark.tsx"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
 import { openReviewWorkspace } from "../../review-workspace/open.ts"
 import { jumpTo } from "../../step-page/jump.ts"
-import { TitleWithState } from "../../step-page/kit/StateMark.tsx"
 import { TaskCards } from "../../step-page/RecordDrawer.tsx"
 import type { BoardSlice } from "../../step-page/state.ts"
 
@@ -23,7 +18,7 @@ function Segments({ slice }: { slice: BoardSlice }) {
   const done = slice.segs.filter((g) => g === "d").length
   return (
     <span
-      className={`ib-segs${slice.status === "wait" ? " idle" : ""}`}
+      className="ib-segs"
       role="img"
       aria-label={`${done} of ${slice.tasks} tasks done${slice.status === "done" ? ", slice done" : ""}`}
     >
@@ -35,14 +30,11 @@ function Segments({ slice }: { slice: BoardSlice }) {
   )
 }
 
-function SliceStatusIcon({ status }: { status: BoardSlice["status"] }) {
-  if (status === "done") {
-    return <CheckCircle2Icon className="size-3.5 text-[var(--ql-green)]" aria-hidden="true" />
-  }
-  if (status === "run") {
-    return <CircleDotIcon className="size-3.5 text-[var(--ql-accent)]" aria-hidden="true" />
-  }
-  return <CircleIcon className="size-3.5 text-[var(--ql-text-dim)]" aria-hidden="true" />
+function defaultOpenSlices(slices: readonly BoardSlice[]): Set<number> {
+  const running = slices.filter((slice) => slice.status === "run")
+  if (running.length > 0) return new Set(running.map((slice) => slice.n))
+  const firstPending = slices.find((slice) => slice.status !== "done")
+  return firstPending ? new Set([firstPending.n]) : new Set()
 }
 
 function SliceRow({
@@ -57,36 +49,46 @@ function SliceRow({
   taskId?: string
 }) {
   const expandable = slice.cards !== undefined && slice.cards.length > 0
-  const state = slice.status === "done" ? "done" : slice.status === "run" ? "work" : "todo"
   const canDiff = taskId !== undefined && slice.status === "done"
   const done = slice.status === "done"
-  const head = (
+  const filesLabel = slice.filesChanged
+    ? slice.filesChanged === 1
+      ? "1 file"
+      : `${slice.filesChanged} files`
+    : "View diff"
+
+  const trailing = canDiff ? (
+    <button
+      type="button"
+      className="ib-diff-btn"
+      data-testid={`implement-view-diff-${slice.n}`}
+      onClick={(event) => {
+        event.stopPropagation()
+        openReviewWorkspace(taskId, { slice: slice.n })
+      }}
+    >
+      <FileDiffIcon className="size-3" aria-hidden="true" />
+      {filesLabel}
+    </button>
+  ) : (
+    <Segments slice={slice} />
+  )
+
+  const lead = (
     <>
-      <span className={done ? "sp-no ib-done-no" : "sp-no"} title={done ? "Completed" : undefined}>
-        <SliceStatusIcon status={slice.status} />
+      <span
+        className={`ib-no${done ? " done" : slice.status === "run" ? " run" : ""}`}
+        title={done ? `Slice ${slice.n} completed` : `Slice ${slice.n}`}
+      >
+        <span className="sr-only">Slice {slice.n}</span>
+        {done ? <CheckIcon className="size-3.5" strokeWidth={2.5} aria-hidden="true" /> : slice.n}
       </span>
       <span className="ib-title">
-        {done ? (
-          <InlineMarkdown text={slice.title} />
-        ) : (
-          <TitleWithState state={state}>
-            <InlineMarkdown text={slice.title} />
-          </TitleWithState>
-        )}
-        {slice.filesChanged ? (
-          <span className="ib-files-n">
-            {slice.filesChanged === 1 ? "1 file" : `${slice.filesChanged} files`}
-          </span>
-        ) : null}
+        <InlineMarkdown text={slice.title} />
       </span>
-      <Segments slice={slice} />
-      {expandable ? (
-        <ChevronRightIcon className={`ib-chev size-3.5${open ? " open" : ""}`} aria-hidden="true" />
-      ) : (
-        <span />
-      )}
     </>
   )
+
   return (
     <div
       id={`ib-slice-${slice.n}`}
@@ -101,25 +103,31 @@ function SliceRow({
             type="button"
             className="ib-head"
             aria-expanded={open}
-            aria-label={slice.title}
+            aria-label={`Slice ${slice.n}: ${slice.title}`}
             onClick={onToggle}
           >
-            {head}
+            {lead}
           </button>
         ) : (
-          <div className="ib-head plain">{head}</div>
+          <div className="ib-head plain">{lead}</div>
         )}
-        {canDiff ? (
+        <span className="ib-trail">{trailing}</span>
+        {expandable ? (
           <button
             type="button"
-            className="q-btn xs ib-diff-btn"
-            data-testid={`implement-view-diff-${slice.n}`}
-            onClick={() => openReviewWorkspace(taskId, { slice: slice.n })}
+            className="ib-chev-btn"
+            aria-expanded={open}
+            aria-label={open ? `Collapse slice ${slice.n}` : `Expand slice ${slice.n}`}
+            onClick={onToggle}
           >
-            <FileDiffIcon className="size-3" aria-hidden="true" />
-            View diff
+            <ChevronRightIcon
+              className={`ib-chev size-3.5${open ? " open" : ""}`}
+              aria-hidden="true"
+            />
           </button>
-        ) : null}
+        ) : (
+          <span className="ib-chev-spacer" aria-hidden="true" />
+        )}
       </div>
       {open && expandable ? (
         <div className="ib-tasks" data-testid="slice-open">
@@ -140,42 +148,59 @@ export function Board({
 }: {
   slices: readonly BoardSlice[]
   taskId?: string
-  focusSlice?: { n: number; card: string } | null
+  focusSlice?: { n: number; seq: number; card?: string } | null
 }) {
-  const [collapsed, setCollapsed] = useState<Record<number, boolean>>({})
+  // Explicit user toggles override default active-only expansion and persist across live updates.
+  const [manual, setManual] = useState<Record<number, boolean>>({})
   const board = useRef<HTMLDivElement>(null)
   const landed = useRef<typeof focusSlice>(null)
+  const defaults = defaultOpenSlices(slices)
+
   useLayoutEffect(() => {
     if (!focusSlice || landed.current === focusSlice) return
-    if (collapsed[focusSlice.n]) {
-      setCollapsed((old) => ({ ...old, [focusSlice.n]: false }))
+    const currentlyOpen = manual[focusSlice.n] ?? defaults.has(focusSlice.n)
+    if (!currentlyOpen) {
+      setManual((old) => ({ ...old, [focusSlice.n]: true }))
       return
     }
-    const card = board.current?.querySelector<HTMLElement>(
-      `[id="ib-slice-${focusSlice.n}"] [data-task-id="${CSS.escape(focusSlice.card)}"] .sp-task-row`,
-    )
+    const target = focusSlice.card
+      ? board.current?.querySelector<HTMLElement>(
+          `[id="ib-slice-${focusSlice.n}"] [data-task-id="${CSS.escape(focusSlice.card)}"] .sp-task-row`,
+        )
+      : document.getElementById(`ib-slice-${focusSlice.n}`)
     landed.current = focusSlice
-    if (card) jumpTo(card)
-  }, [focusSlice, collapsed])
+    if (target) jumpTo(target)
+  }, [focusSlice, manual, defaults])
+
   const done = slices.filter((s) => s.status === "done")
   const folded = done.length > FOLD_DONE_PAST ? done : []
   const shown = slices.filter((s) => !folded.includes(s))
-  const row = (slice: BoardSlice) => (
-    <SliceRow
-      key={slice.n}
-      slice={slice}
-      taskId={taskId}
-      open={Boolean(slice.cards?.length) && !collapsed[slice.n]}
-      onToggle={() => setCollapsed((old) => ({ ...old, [slice.n]: !old[slice.n] }))}
-    />
-  )
+
+  const isSliceOpen = (slice: BoardSlice) => {
+    if (!slice.cards?.length) return false
+    const override = manual[slice.n]
+    return override !== undefined ? override : defaults.has(slice.n)
+  }
+
+  const row = (slice: BoardSlice) => {
+    const open = isSliceOpen(slice)
+    return (
+      <SliceRow
+        key={slice.n}
+        slice={slice}
+        taskId={taskId}
+        open={open}
+        onToggle={() => setManual((old) => ({ ...old, [slice.n]: !open }))}
+      />
+    )
+  }
+
   return (
     <div ref={board} className="ib-board" data-testid="board">
       {folded.length > 0 ? (
         <Disclosure
           className="sp-done-fold ib-slice"
           data-testid="done-slices"
-          open
           chevronClassName="bd-chev size-3.5"
           head={
             <>

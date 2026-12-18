@@ -76,7 +76,7 @@ Prefix each command with `qualitylayer`, for example `qualitylayer gate open pla
 
 | Group | Commands |
 | --- | --- |
-| [Board](../app.mdx#board) | `board list --all` across projects · `board list` in this project · `board capture --text "Feedback"` · `board group --reports R-1,R-2 --title "Export invoices"` · `board assign B-1 --agent codex` · `board start B-1` · `board help` |
+| [Board](../app.mdx#board) | `board list --all` across projects · `board list [--machine <id\|this>]` in this project · `board capture --text "Feedback"` · `board dismiss R-1` · `board group --reports R-1,R-2 --title "Export invoices"` · `board assign B-1 --agent codex [--machine <id\|this>] [--branch <name>]` · `board start B-1` · `board help` |
 | [Board history](../app.mdx#board) | `board archive-task B-1` · `board restore-task B-1` · `board recover B-1` for a missing workflow · `board history`. Deleting a task and deleting its archived idea each require a separate confirmation. See `board help`. |
 | Core primitives | `plan` · `verify` · `review` · `inbox` · `artifact` · `status` · `usage` · `memory` |
 | [Step checks](settings.mdx#step-checks) | `instructions` · `instructions add <step> "<line>"` · `instructions done\|skip <step> <n>` |
@@ -119,10 +119,10 @@ Run [code health checks](code-health.mdx) from any folder in the repository. Rel
 
 | Command | What it does |
 | --- | --- |
-| `quality check [paths... \| --since <rev>] [--all] [--duplication] [--fail-on-new]` | Check changed and untracked, or named, source |
-| `quality scan [paths... \| --since <rev>] [--secrets\|--dependencies\|--workflows\|--code] [--local]` | Scan changed or named files for secrets, vulnerable packages, unsafe workflows and risky code |
+| `quality check [paths... \| --since <rev>] [--all] [--duplication] [--fail-on-new] [--json]` | Check changed and untracked, or named, source (`--since` compares against `<rev>` without untracked caches) |
+| `quality scan [paths... \| --since <rev>] [--secrets\|--dependencies\|--workflows\|--code] [--local] [--json]` | Scan changed or named files for secrets, vulnerable packages, unsafe workflows and risky code (`--since` skips untracked caches) |
 | `quality metrics\|lint [paths...]` | Function metrics, or the project's linters |
-| `quality acknowledge <id> --reason "<evidence>"` | Keep a reviewed finding with its reason |
+| `quality acknowledge <id> --reason "<evidence>"` | Keep a reviewed structure or duplication finding ID from `quality check --json` (not security scan findings) |
 | `quality prune [--keep <n>]` | Remove stored quality data for gone worktrees, or trim the oldest inactive checkouts to `n` |
 | `quality status\|setup\|on\|off` | Status reports the retained checkout folder in `reportDirectory` with `--json`. Setup reinstalls the quality tools. Use on and off to resume or pause automatic checks. On Windows, see [Setup under antivirus](antivirus.mdx). |
 

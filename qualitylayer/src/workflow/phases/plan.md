@@ -27,9 +27,9 @@ Write plain, scannable Markdown in `{plan_doc}` (and keep any raw `.html` mockup
 
 ## 4. Draft, gate, and hand off (no polling)
 
-1. Run `qualitylayer plan draft --json && qualitylayer gate open plan --json`.
-2. If an independent Plan review starts (`reviews`), read `{reviews_dir}/plan.md` once ready, fold in accepted edits, record concise `Answer: Taken · …` / `Answer: Kept · …` lines, and re-open with `qualitylayer gate open plan`.
-3. In `verify-only` or `autonomous` gate mode, `gate open plan` auto-approves into Implement (`qualitylayer next`).
+1. Run `qualitylayer plan draft --json`.
+2. If an independent Plan review (`reviews`) or `artifact-check` helper starts, wait for it to finish before asking the person to approve, read `{reviews_dir}/plan.md` (and any artifact-check report), fold in accepted edits, record concise `Answer: Taken · …` / `Answer: Kept · …` lines, and then run `qualitylayer gate open plan --json`.
+3. In `verify-only` or `autonomous` gate mode, once `gate open plan` returns `autoApproved: true`, do not wait for the person — run `qualitylayer build start` immediately to proceed into Implement.
 4. Otherwise, follow the gate’s approval setting. For App review, announce the Plan and leave the terminal free. For approval in the agent, present the `chat_review` picker. **End your turn cleanly** — QualityLayer wakes your session automatically when the person approves or sends comments. Never spin in a `wait` loop.
 5. Check the recorded decision with `qualitylayer next --json` when you receive a wake. If the task is ready for Implement, run `qualitylayer build start`. Respect native permission denials. Use `qualitylayer question ask` for any decision the person still needs to make. Later changes to approved scope go through `qualitylayer plan amend --by agent|user --note "<what changed, and why>"`.
 

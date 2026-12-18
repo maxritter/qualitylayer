@@ -14,6 +14,7 @@ import type {
   ConversationEvent,
   ConversationPage,
   ConversationSnapshot,
+  PendingApproval,
 } from "../core/conversation/types.ts"
 import type { Usage, UsagePeriod } from "../core/cost/usage.ts"
 import type { Attachment } from "../core/interaction-docs/attachments.ts"
@@ -55,6 +56,7 @@ export type RunWindow = RunRecord & {
   acceptedStopSequence?: number
   firstPromptAt?: string
   attention?: "waiting" | "attention" | "clear"
+  pendingApproval?: PendingApproval
   truncated?: boolean
   requestSent?: boolean
   request?: string

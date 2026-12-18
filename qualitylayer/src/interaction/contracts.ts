@@ -15,6 +15,7 @@ export type AgentState = "working" | "waits-for-you" | "quiet" | "stopped" | "st
 export type AttentionKind =
   | "startup-prompt"
   | "permission"
+  | "undelivered-wake"
   | "questions"
   | "plan-calls"
   | "plan-approval"
@@ -29,6 +30,7 @@ export type AttentionTarget =
   | { surface: "conversation" }
   | { surface: "step"; step: FlowStepId }
   | { surface: "verify-review" }
+  | { surface: "wake" }
 
 /** Single canonical Needs-you contract shared across Sidebar, Home, notifications, and TaskView. */
 export type TaskAttention = {

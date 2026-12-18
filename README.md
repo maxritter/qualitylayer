@@ -124,11 +124,11 @@ Your agent reads the code and asks about decisions that need your input. Review 
 
 ### 2 · Implement
 
-Your agent writes tests first and works through the checklist. QualityLayer never commits automatically. [Implement guide](https://qualitylayer.dev/docs/steps/implement)
+Your agent writes tests first and works through structured slices. QualityLayer never commits automatically. [Implement guide](https://qualitylayer.dev/docs/steps/implement)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/implement-dark.webp">
-  <img src="docs/site/public/product/implement-light.webp" alt="The implementation checklist beside the agent writing the next test." width="1000">
+  <img src="docs/site/public/product/implement-light.webp" alt="The implementation slices beside the agent writing the next test." width="1000">
 </picture>
 
 ### 3 · Verify
@@ -155,7 +155,7 @@ Your agent writes tests first and works through the checklist. QualityLayer neve
 
 | In the App | |
 | --- | --- |
-| **[Board](https://qualitylayer.dev/docs/app#board)** | Group feedback into ideas, rank them and drag a card to **With agents** to start planning. [Try Board](https://qualitylayer.dev/app-demo/#/board/pay) |
+| **[Board](https://qualitylayer.dev/docs/app#board)** | Group feedback into ideas, rank them, pick this computer or a paired machine, and drag a card to **With agents** to start planning. [Try Board](https://qualitylayer.dev/app-demo/#/board/pay) |
 | **Needs you** | Find questions and approvals on Home or get desktop notifications. |
 | **Terminal** | Follow your agent’s conversation and expand the terminal when you need it. Choose from 56 themes or import your own. |
 | **[Artifacts](https://qualitylayer.dev/docs/artifacts)** | Try clickable mockups, inspect diagrams and pin feedback where it belongs. |

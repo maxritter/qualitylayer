@@ -108,6 +108,23 @@ export function demoAnswers(
         }) ?? []
       return json({ ok: true, boards, unavailable: [], agents: board.read("pay").agents })
     }
+    const boardTargetsEndpoint = /^\/api\/projects\/([^/]+)\/board\/targets$/.exec(url.pathname)
+    if (boardTargetsEndpoint?.[1] && method === "GET") {
+      if (!board) return json({ ok: false, error: { message: "Board is unavailable." } }, 404)
+      const project = decodeURIComponent(boardTargetsEndpoint[1])
+      const state = board.read(project)
+      return json({
+        ok: true,
+        local: {
+          id: "local",
+          name: "This Mac",
+          agents: state.agents ?? [],
+          branches: ["main"],
+          defaultBranch: "main",
+        },
+        machines: [],
+      })
+    }
     const boardEndpoint = /^\/api\/projects\/([^/]+)\/board$/.exec(url.pathname)
     if (boardEndpoint?.[1]) {
       if (!board) return json({ ok: false, error: { message: "Board is unavailable." } }, 404)

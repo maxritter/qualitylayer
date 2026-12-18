@@ -283,11 +283,14 @@
     overflow: hidden;
   }
   .q-head.pinned {
+    flex-wrap: nowrap;
     align-items: center;
     height: 48px;
     box-sizing: border-box;
     padding-top: 0;
     padding-bottom: 0;
+    overflow: hidden;
+    background: var(--ql-bg);
     border-bottom: 1px solid var(--ql-border-strong);
   }
   .q-head.pinned .q-title {

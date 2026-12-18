@@ -6,16 +6,21 @@ import type { Ctx } from "../../ctx.ts"
 import type { GuardConfig } from "../guard.ts"
 import { type ConnectionEvent, FIRST, next, retryAfterSeconds } from "./connection.ts"
 import {
+  askMachine,
   ConnectFailure,
   type Connector,
   type Link,
   type LiveMachine,
+  type MachineRequestInit,
+  type MachineResponse,
+  type MachineStreamEvent,
   type Machines,
   type MachineView,
   machineViewOf,
   queryMachineSessions,
   signIn,
   stillSignedIn,
+  streamMachine,
   type Wait,
 } from "./manager-link.ts"
 import {
@@ -31,6 +36,9 @@ export {
   type Connector,
   fixtureConnector,
   type Link,
+  type MachineRequestInit,
+  type MachineResponse,
+  type MachineStreamEvent,
   type Machines,
   type MachineView,
   type Wait,
@@ -76,6 +84,42 @@ class MachineSet implements Machines {
   sessions = async (id: string): Promise<number | null> => {
     const machine = this.live.get(id)
     return queryMachineSessions(machine?.link, machine?.connection.state === "connected")
+  }
+
+  request = async (
+    id: string,
+    path: string,
+    init: MachineRequestInit = {},
+  ): Promise<MachineResponse | null> => {
+    const machine = this.live.get(id)
+    const link = machine?.link
+    if (link === undefined || machine?.connection.state !== "connected") return null
+    const answer = await askMachine(link, path, {
+      ...init,
+      headers: { ...init.headers, "x-qualitylayer-token": link.key },
+    })
+    return { status: answer.status, body: answer.body }
+  }
+
+  subscribeStream = (
+    id: string,
+    onEvent: (event: MachineStreamEvent) => void,
+    onEnd?: () => void,
+  ): (() => void) | null => {
+    const machine = this.live.get(id)
+    const link = machine?.link
+    if (link === undefined || machine?.connection.state !== "connected") return null
+    const streams = machine.streams ?? new Set()
+    machine.streams = streams
+    const handle = streamMachine(link, "/stream", onEvent, () => {
+      streams.delete(handle)
+      onEnd?.()
+    })
+    streams.add(handle)
+    return () => {
+      streams.delete(handle)
+      handle.close(false)
+    }
   }
 
   reload = async (): Promise<void> => {
@@ -207,6 +251,10 @@ class MachineSet implements Machines {
    */
   private lost(machine: LiveMachine, link: Link): void {
     if (this.gone(machine) || machine.link !== link) return
+    if (machine.streams !== undefined) {
+      for (const handle of [...machine.streams]) handle.close(true)
+      machine.streams.clear()
+    }
     machine.link = undefined
     link.close()
     this.step(machine, { type: "ended" })
@@ -214,6 +262,10 @@ class MachineSet implements Machines {
 
   /** Sign in on the machine (or keep the session of the last connection) and serve its page. */
   private async serve(machine: LiveMachine, link: Link): Promise<void> {
+    if (machine.streams !== undefined) {
+      for (const handle of [...machine.streams]) handle.close(true)
+      machine.streams.clear()
+    }
     machine.link?.close()
     machine.link = link
     machine.seen = { system: link.system, version: link.version }

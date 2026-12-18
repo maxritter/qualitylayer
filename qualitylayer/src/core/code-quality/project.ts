@@ -67,10 +67,12 @@ export type QualityProjectReport = {
   configurationHash?: string
   elapsedMs?: number
   version?: string
+  baseline?: string
 }
 export type QualityOptions = {
   paths: string[]
   all?: boolean
+  since?: string
   mode?: QualityMode
   timeoutMs?: number
   limitFiles?: number
@@ -175,7 +177,14 @@ async function runProjectCheckLocked(check: CheckContext): Promise<QualityProjec
   )
   const binaryState = await ctx.fs.stat?.(binary)
   const key = digest(
-    JSON.stringify({ binary, binaryState, mode, sourceHashes, config: configurationHash }),
+    JSON.stringify({
+      binary,
+      binaryState,
+      mode,
+      since: options.since ?? null,
+      sourceHashes,
+      config: configurationHash,
+    }),
   )
   const reportPath = join(project.folder, `${mode}.json`)
   const previous = await readJson<Stored>(ctx, reportPath)
@@ -209,16 +218,19 @@ async function runProjectCheckLocked(check: CheckContext): Promise<QualityProjec
         elapsedMs: result.elapsedMs,
       }
     if (mode === "lint") await verifyLintStability(ctx, project.root, sources, configurationHash)
-    const baseFindings = await baseFileComplexityFindings(
-      { ctx, project, mode, binary, timeoutMs: options.timeoutMs, run },
+    const analyzer = result.version ?? binary
+    const base = await baseFileComplexityFindings(
+      { ctx, project, mode, binary, timeoutMs: options.timeoutMs, since: options.since, run },
       config,
       result.findings,
       previous,
+      { configurationHash, analyzer },
     )
     const findings = buildReviewedFindings(result.findings, sources, previous, {
       configurationHash,
-      analyzer: result.version ?? binary,
-      baseFindings,
+      analyzer,
+      baseFindings: base.findings,
+      preferBase: options.since !== undefined,
     })
     const report: QualityProjectReport = {
       ...empty,
@@ -229,6 +241,7 @@ async function runProjectCheckLocked(check: CheckContext): Promise<QualityProjec
       capturedAt: ctx.clock.now(),
       elapsedMs: result.elapsedMs,
       version: result.version,
+      baseline: base.baseline,
       findings: applyReviews(findings, mode, savedControls),
       ...(result.metrics === undefined ? {} : { metrics: result.metrics }),
     }

@@ -25,6 +25,7 @@ type VerifyCommandReply =
       fast_path?: "small"
       fast_path_skipped?: string
       next?: string
+      note?: string
     })
 
 function smallFastPassSkipReason(fullPass: boolean, needsReview: number): string | null {
@@ -46,10 +47,28 @@ async function maybeFastPassSmallTask(
   report: DeterministicVerifyReport,
   fullPass: boolean,
 ): Promise<
-  DeterministicVerifyReport & { fast_path?: "small"; fast_path_skipped?: string; next?: string }
+  DeterministicVerifyReport & {
+    fast_path?: "small"
+    fast_path_skipped?: string
+    next?: string
+    note?: string
+  }
 > {
-  const repo = report.ok ? await resolveRepo(ctx) : null
-  const task = repo?.ok ? await resolveTask(ctx, repo.data) : null
+  const repo = await resolveRepo(ctx)
+  const task = repo.ok ? await resolveTask(ctx, repo.data).catch(() => null) : null
+  if (!report.ok) {
+    const checksOk = report.checks.every((item) => item.passed)
+    const formalOk = report.formal.status !== "failed"
+    const rawSecurityMatches = report.security.reduce((sum, scan) => sum + scan.findings.length, 0)
+    if (checksOk && formalOk && rawSecurityMatches > 0) {
+      return {
+        ...report,
+        ...(task?.stage === "verify" ? { next: "qualitylayer verify judge --json" } : {}),
+        note: "Project checks passed; raw scanner matches above are not automatically blockers. Inspect them, fix real issues, or proceed to independent security review to record dismissed false positives.",
+      }
+    }
+    return report
+  }
   if (task === null || task.stage !== "verify" || task.profile !== "small") return report
   const skipReason = smallFastPassSkipReason(fullPass, report.qlty.needsReview)
   if (skipReason !== null) return { ...report, fast_path_skipped: skipReason }
@@ -67,7 +86,12 @@ async function maybeFastPassSmallTask(
       fast_path: "small_deterministic",
     })
   }
-  return { ...report, fast_path: "small", next: "qualitylayer gate open final" }
+  return {
+    ...report,
+    fast_path: "small",
+    next: "qualitylayer gate open final",
+    note: "Before opening final review, write one sentence under Why in 03-verify.md explaining what the change solves (plus one line per user-visible change), then run qualitylayer gate open final.",
+  }
 }
 
 export async function verifyCmd(ctx: Ctx, args: string[]): Promise<Result<VerifyCommandReply>> {

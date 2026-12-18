@@ -109,6 +109,8 @@ export type HandlerOptions = {
   server?: ServerLifecycle
   machines?: Machines
   ssh?: Ssh
+  runs?: RunAttachments
+  boardRemoteTimeoutMs?: number
 }
 
 function decodePathParts(path: string): string[] | null {
@@ -253,11 +255,15 @@ export function createHandler(
     hub.publish({ type: "live-changed" })
   })
   const idleStop = idleDeadline(ctx, () => hub.publish({ type: "run-changed" }))
-  const runs = new RunAttachments(ctx, checked)
-  const stopBoards = watchBoards(ctx, hub, (request, context) =>
-    runs.startScheduled(request, [
-      { name: "board-context.md", bytes: new TextEncoder().encode(context) },
-    ]),
+  const runs = options.runs ?? new RunAttachments(ctx, checked)
+  const stopBoards = watchBoards(
+    ctx,
+    hub,
+    (request, context) =>
+      runs.startScheduled(request, [
+        { name: "board-context.md", bytes: new TextEncoder().encode(context) },
+      ]),
+    { machines: options.machines, remoteTimeoutMs: options.boardRemoteTimeoutMs },
   )
   const schedules = buildScheduler(ctx, runs, () => {
     hub.publish({ type: "task-changed" })

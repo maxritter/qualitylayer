@@ -7,6 +7,7 @@
 import { createHash } from "node:crypto"
 import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
+import { marked, type Tokens } from "marked"
 import type { Ctx } from "../ctx.ts"
 import { artifactMeta } from "./artifact/format.ts"
 import { type ArtifactReference, parseArtifactReference } from "./artifact/reference.ts"
@@ -139,12 +140,31 @@ export async function planPictureDigest(
   }
 }
 
-/** The artifact references a Plan pictures, once each, in order. */
+/** The artifact references a Plan pictures (`ql:artifact` markers and ```` ```artifact ```` fences), once each, in order. */
 export function planPictureRefs(plan: string): string[] {
-  const refs = parseMarkers(plan)
-    .markers.filter((marker) => marker.name === "artifact")
-    .map((marker) => marker.args[0] ?? "")
-  return [...new Set(refs)]
+  const refs: string[] = []
+  const add = (candidate: string) => {
+    const trimmed = candidate.trim()
+    if (trimmed !== "" && !refs.includes(trimmed)) refs.push(trimmed)
+  }
+  const tokens = marked.lexer(plan)
+  for (const token of tokens) {
+    if (token.type === "code") {
+      const code = token as Tokens.Code
+      const lang = code.lang?.trim().split(/\s+/)[0]?.toLowerCase()
+      if (lang === "artifact") {
+        const first = code.text.trim().split(/\r?\n/)[0]?.trim() ?? ""
+        if (parseArtifactReference(first) !== null) add(first)
+      }
+    } else if (token.type === "html") {
+      const marker = /<!--\s*ql:artifact\s+(\S+)\s*-->/.exec(token.raw.trim())
+      if (marker?.[1] !== undefined) add(marker[1])
+    }
+  }
+  for (const marker of parseMarkers(plan).markers) {
+    if (marker.name === "artifact" && marker.args[0] !== undefined) add(marker.args[0])
+  }
+  return refs
 }
 
 export type CapturedAsset = {

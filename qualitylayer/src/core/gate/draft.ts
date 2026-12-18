@@ -164,13 +164,11 @@ async function draftUnlocked(ctx: Ctx, task: Task): Promise<Result<Drafted>> {
     warnings,
     message:
       run.state === "running"
-        ? `${document} is drafted and valid.${aside} ${reading} Reread the Plan once as the reviewer will and fix ` +
-          `what you find, then run \`${then}\` without waiting for the review: the person can read and approve ` +
-          `while ${run.panel !== undefined ? "the panel" : run.name} reviews in the background. QualityLayer wakes ` +
-          `this session when the review finishes (or check \`${handle.wait}\` later, which returns immediately); ` +
-          `when findings arrive, ${fold}, and run \`${then}\` again.`
+        ? `${document} is drafted and valid.${aside} ${reading} Wait for ${run.panel !== undefined ? "the panel" : run.name} to finish before asking the person to approve ` +
+          `(QualityLayer wakes this session when the review finishes, or check \`${handle.wait}\`). ` +
+          `When findings arrive, ${fold}, then run \`${then}\`.`
         : `${document} is drafted and valid.${aside} ${reading} ${coverage}Reread the Plan as the reviewer will and ${fold}. ` +
           `Then run \`${then}\`: the person is told once the gate is open and the findings are processed.`,
-    then,
+    then: run.state === "running" ? handle.wait : then,
   })
 }

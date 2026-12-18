@@ -13,7 +13,7 @@ import {
 import { worktreeName, worktreePlan } from "./worktree-plan.ts"
 
 export { copyApprovedTaskToWorktree }
-export type WorktreeChoices = { branch?: string; worktreePath?: string }
+export type WorktreeChoices = { branch?: string; worktreePath?: string; baseRef?: string }
 const RECEIPT_BYTES = 4096
 
 async function canonicalMissing(path: string): Promise<string> {
@@ -53,15 +53,37 @@ type ResolvedWorktreeTarget = {
   source: Awaited<ReturnType<typeof gitIdentity>>
   branch: string
   cwd: string
+  baseCommit: string
   receiptPath: string
   wanted: { version: number; run: string; branch: string; commonDir: string; cwd: string }
   encoded: string
+}
+
+async function resolveBaseCommit(
+  ctx: Ctx,
+  checkout: string,
+  baseRef: string | undefined,
+): Promise<string> {
+  if (baseRef === undefined) return "HEAD"
+  if (!baseRef || baseRef.startsWith("-") || /[\0\s]/.test(baseRef) || baseRef.length > 256)
+    throw new Error("Choose a valid Git base reference")
+  const resolved = await ctx.git.run(checkout, [
+    "rev-parse",
+    "--verify",
+    "--quiet",
+    `${baseRef}^{commit}`,
+  ])
+  const sha = resolved.stdout.trim()
+  if (resolved.code !== 0 || !/^[0-9a-f]{40,64}$/i.test(sha))
+    throw new Error(`Could not resolve Git base reference: ${baseRef}`)
+  return sha
 }
 
 async function resolveWorktreeTarget(spec: WorktreeSpec): Promise<ResolvedWorktreeTarget> {
   const { ctx, checkout, run, request, choices } = spec
   const receiptPath = join(runDir(await canonicalMissing(ctx.home), run), "workspace.json")
   const source = await gitIdentity(ctx, checkout)
+  const baseCommit = await resolveBaseCommit(ctx, checkout, choices.baseRef)
   const name = `${worktreeName(request)}-${run.slice(0, 8)}`
   const branch = choices.branch ?? `ql/${name}`
   const checked = await ctx.git.run(checkout, ["check-ref-format", "--branch", branch])
@@ -85,7 +107,7 @@ async function resolveWorktreeTarget(spec: WorktreeSpec): Promise<ResolvedWorktr
   const encoded = JSON.stringify(wanted)
   if (Buffer.byteLength(encoded) > RECEIPT_BYTES)
     throw new Error("Workspace identity exceeds its metadata limit")
-  return { source, branch, cwd, receiptPath, wanted, encoded }
+  return { source, branch, cwd, baseCommit, receiptPath, wanted, encoded }
 }
 
 async function verifyExistingWorktree(
@@ -137,7 +159,7 @@ async function createWorktreeWithReceipt(
     branch,
     "--",
     cwd,
-    "HEAD",
+    target.baseCommit,
   ])
   if (made.code !== 0)
     throw new Error(`Could not create the requested worktree: ${made.stderr.trim()}`)

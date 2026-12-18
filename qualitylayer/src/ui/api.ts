@@ -454,6 +454,18 @@ export const api = {
       }),
     })
   },
+  wakeTask: (id: string) =>
+    call<{
+      wake: {
+        status: string
+        mode?: string
+        runId?: string
+        copyCommand?: string
+      }
+    }>(`/api/tasks/${enc(id)}/wake`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
   wakeReview: (id: string) =>
     call<{ wake: unknown }>(`/api/tasks/${enc(id)}/wake-review`, {
       method: "POST",

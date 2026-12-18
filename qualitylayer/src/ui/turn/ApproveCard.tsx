@@ -8,9 +8,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { agentIdOf } from "../../core/interaction-shell/status.ts"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import type { Item } from "../../core/items.ts"
-import { agentName } from "../../core/live/liveness.ts"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
 import { jumpToItem } from "../jump.ts"
 import { useMainShortcut } from "../kit/StepLine.tsx"
@@ -26,7 +25,6 @@ import {
   isPlanApprovalQuestion,
   resolveBuildHereOptions,
 } from "./approve-card-state.ts"
-import { OutsideBar } from "./OutsideBar.tsx"
 import { useTurnSnapshot } from "./projection.ts"
 
 export { humanPlanItems, humanQuestions, isFinalApprovalQuestion, isPlanApprovalQuestion }
@@ -43,15 +41,6 @@ function jumpToCall(id: string): void {
   }
   el?.scrollIntoView?.({ block: "center", behavior: "smooth" })
   el?.focus?.({ preventScroll: true })
-}
-
-function outsideContextWords(
-  surface: TaskSurfaceProps,
-  _terminal: boolean,
-  _here: boolean,
-): string {
-  const name = agentName(surface.task.outside?.agent ?? agentIdOf(surface.task))
-  return `${name} runs outside the App · approve here or in chat (first answer wins).`
 }
 
 type PlanDecisionInput = {
@@ -170,9 +159,7 @@ function usePlanDecider(surface: TaskSurfaceProps, here: boolean, _terminal: boo
 }
 
 function useReviewConfirm(
-  surface: TaskSurfaceProps,
   state: ReturnType<typeof computeApproveCardState>,
-  setError: (msg: string | null) => void,
   decide: (
     decision: "approved" | "changes",
     remark?: string,
@@ -181,7 +168,6 @@ function useReviewConfirm(
   ) => Promise<void>,
 ) {
   const [confirmRoute, setConfirmRoute] = useState<DecisionRoute | null>(null)
-  const [waking, setWaking] = useState(false)
 
   const handleDecision = (decision: "approved" | "changes", route?: DecisionRoute) => {
     if (decision === "approved" && state.reviewPending && state.changes === 0) {
@@ -189,20 +175,6 @@ function useReviewConfirm(
       return
     }
     void decide(decision, undefined, route)
-  }
-
-  const handleWake = async () => {
-    setWaking(true)
-    setError(null)
-    try {
-      await surface.api.wakeReview(surface.task.id)
-      surface.reload()
-      setConfirmRoute(null)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not wake the agent.")
-    } finally {
-      setWaking(false)
-    }
   }
 
   const handleApproveAnyway = () => {
@@ -213,10 +185,8 @@ function useReviewConfirm(
 
   return {
     open: confirmRoute !== null,
-    waking,
     close: () => setConfirmRoute(null),
     handleDecision,
-    handleWake,
     handleApproveAnyway,
   }
 }
@@ -225,17 +195,13 @@ function ApproveAnywayDialog({
   open,
   reviewState,
   saving,
-  waking,
   onClose,
-  onWake,
   onApproveAnyway,
 }: {
   open: boolean
   reviewState: string | undefined
   saving: boolean
-  waking: boolean
   onClose: () => void
-  onWake: () => void
   onApproveAnyway: () => void
 }) {
   const running = reviewState === "running"
@@ -244,31 +210,23 @@ function ApproveAnywayDialog({
       <DialogContent data-testid="approve-anyway-dialog">
         <DialogHeader>
           <DialogTitle>
-            {running ? "Review is still running" : "Review has unanswered findings"}
+            {running
+              ? "Second opinion is still running"
+              : "Review findings are still being incorporated"}
           </DialogTitle>
           <DialogDescription>
             {running
-              ? "Approve anyway and continue without waiting for the review?"
-              : "Approve anyway and continue, or send the findings to your agent to fold into the Plan?"}
+              ? "The second opinion is still running and its findings will be incorporated automatically. Wait for it to finish, or approve the Plan as it stands?"
+              : "Your agent is automatically incorporating the second opinion's findings into the Plan. Wait for the updated Plan, or approve as it stands?"}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="outline" disabled={saving || waking} onClick={onClose}>
-            Cancel
+          <Button variant="outline" disabled={saving} onClick={onClose}>
+            Wait for agent
           </Button>
-          {!running ? (
-            <Button
-              variant="outline"
-              disabled={saving || waking}
-              data-testid="send-findings-to-agent"
-              onClick={onWake}
-            >
-              {waking ? "Sending…" : "Send findings to agent"}
-            </Button>
-          ) : null}
           <Button
             variant="default"
-            disabled={saving || waking}
+            disabled={saving}
             data-testid="approve-anyway-confirm"
             onClick={onApproveAnyway}
           >
@@ -292,26 +250,44 @@ export function ApproveCard({
 }) {
   const turn = useTurnSnapshot(surface.task.id)
   const state = computeApproveCardState(items, turn, busy, surface)
-  const { saving, error, setError, decide } = usePlanDecider(surface, state.here, state.terminal)
-  const confirm = useReviewConfirm(surface, state, setError, decide)
+  const { saving, error, decide } = usePlanDecider(surface, state.here, state.terminal)
+  const confirm = useReviewConfirm(state, decide)
+  const autonomousWaiting = state.skipsPlan && state.changes === 0 && !state.callsLeft
 
   useMainShortcut({
     label: state.approveLabel,
-    disabled: state.disabled || saving,
+    disabled: autonomousWaiting || state.disabled || saving,
     onClick: () => confirm.handleDecision(state.changes ? "changes" : "approved"),
   })
 
+  if (autonomousWaiting) {
+    const label = state.review?.state === "running" ? "Reviewing Plan" : "Incorporating findings"
+    const tip = state.reviewPending
+      ? "Autonomous approval cadence is active — the Plan auto-approves into Implement once review findings are folded in."
+      : "Autonomous approval cadence is active — the Plan proceeds directly to Implement."
+    return (
+      <fieldset
+        className="ir-plan-approval"
+        data-testid="plan-autonomous-status"
+        aria-label="Autonomous plan status"
+      >
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger className="ir-plan-autonomous-status" type="button">
+              <WhoMark who="agent" running />
+              <span role="status">{state.reviewPending ? label : "Autonomous"}</span>
+            </TooltipTrigger>
+            <TooltipContent>{tip}</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      </fieldset>
+    )
+  }
+
   return (
     <>
-      {state.outside ? (
-        <OutsideBar
-          testId="plan-outside-context"
-          label="Agent location"
-          words={outsideContextWords(surface, state.terminal, state.here)}
-        />
-      ) : null}
       <fieldset
-        className={`ir-plan-approval${state.outside ? " ir-plan-approval-owner-outside" : ""}`}
+        className="ir-plan-approval"
         data-testid="plan-review-actions"
         aria-label="Plan review actions"
       >
@@ -322,14 +298,14 @@ export function ApproveCard({
         <span className="ir-plan-approve-group">
           <ApproveStatusNotice
             taskId={surface.task.id}
-            reviewPending={state.reviewPending}
+            reviewPending={false}
             reviewRunning={state.review?.state === "running"}
             reviewLabel={state.reviewLabel}
             explanation={state.explanation}
             waiting={state.waiting}
             callsLeft={state.callsLeft}
-            reason={state.reason}
-            locked={state.locked}
+            reason={state.reviewPending ? null : state.reason}
+            locked={state.reviewPending ? null : state.locked}
           />
           <ApprovePrimaryControl
             taskId={surface.task.id}
@@ -337,6 +313,9 @@ export function ApproveCard({
             saving={saving}
             notReady={state.notReady}
             changes={state.changes}
+            reviewPending={state.reviewPending}
+            reviewRunning={state.review?.state === "running"}
+            reviewLabel={state.reviewLabel}
             reason={state.reason}
             waiting={state.waiting}
             explanation={state.explanation}
@@ -352,9 +331,7 @@ export function ApproveCard({
         open={confirm.open}
         reviewState={state.review?.state}
         saving={saving}
-        waking={confirm.waking}
         onClose={confirm.close}
-        onWake={() => void confirm.handleWake()}
         onApproveAnyway={confirm.handleApproveAnyway}
       />
     </>

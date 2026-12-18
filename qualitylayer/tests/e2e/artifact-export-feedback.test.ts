@@ -215,7 +215,9 @@ test.skipIf(!chrome)(
           expect(Buffer.from(data.slice(0, 8)).toString("hex")).toBe("89504e470d0a1a0a")
         if (format.startsWith("Web")) {
           const html = new TextDecoder().decode(data)
-          expect(html).toContain("data:image/png;base64,")
+          expect(html).toContain("Returning customers can edit their saved delivery address.")
+          expect(html).not.toContain("data:image/png;base64,")
+          expect(html).not.toContain("Static page image")
           expect(html).not.toMatch(/<script[\s>]/i)
         }
         if (proof) await download.saveAs(join(proof, download.suggestedFilename()))

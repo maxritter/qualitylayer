@@ -13,6 +13,7 @@ import { diagramTheme } from "../reader/MermaidBlock.tsx"
 import { ChecksFold } from "./ChecksFold.tsx"
 import {
   CommentBlock,
+  DetailsFold,
   Heading,
   Html,
   LabelList,
@@ -25,6 +26,7 @@ import {
   collectScopeLists,
   diagramLensOf,
   extractChecksBlock,
+  extractDetailsBlock,
   hasWrittenMarkdown,
   isRepeatedSubheading,
   joinRawBlocks,
@@ -165,6 +167,25 @@ function renderParagraphToken(
   return null
 }
 
+function renderDetailsToken(index: number, key: string, ctx: WalkContext): StepResult | null {
+  const details = extractDetailsBlock(ctx.tokens, index)
+  if (details === null) return null
+  return {
+    nextIndex: details.end - 1,
+    node: (
+      <DetailsFold
+        key={key}
+        summary={details.summary}
+        open={details.open}
+        raw={details.raw}
+        live={ctx.quoteLive}
+      >
+        <DocMarkdown markdown={details.body} state={ctx.state} first={false} live={ctx.live} bare />
+      </DetailsFold>
+    ),
+  }
+}
+
 function renderBodyToken(token: Token, index: number, key: string, ctx: WalkContext): StepResult {
   if (token.type === "heading") {
     return renderHeadingToken(token as Tokens.Heading, index, key, ctx)
@@ -204,6 +225,19 @@ function renderBodyToken(token: Token, index: number, key: string, ctx: WalkCont
   }
 }
 
+function renderToken(token: Token, index: number, bare: boolean, ctx: WalkContext): StepResult {
+  const key = `${index}-${token.type}`
+  const details = token.type === "html" ? renderDetailsToken(index, key, ctx) : null
+  if (details !== null) return details
+  if (bare) {
+    return {
+      nextIndex: index,
+      node: <Html key={key} raw={token.raw} live={ctx.quoteLive} theme={ctx.theme} />,
+    }
+  }
+  return renderBodyToken(token, index, key, ctx)
+}
+
 export function DocMarkdown({ markdown, state, first, live, bare = false, hiddenHeadings }: Props) {
   const quoteLive = state.closed ? undefined : live
   const tokens = useMemo(
@@ -225,16 +259,8 @@ export function DocMarkdown({ markdown, state, first, live, bare = false, hidden
     lead: first,
     kind: undefined,
   }
-  let i = 0
-  while (i < tokens.length) {
-    const token = tokens[i] as Token
-    const key = `${i}-${token.type}`
-    if (bare) {
-      out.push(<Html key={key} raw={token.raw} live={quoteLive} theme={theme} />)
-      i += 1
-      continue
-    }
-    const step = renderBodyToken(token, i, key, ctx)
+  for (let i = 0; i < tokens.length; ) {
+    const step = renderToken(tokens[i] as Token, i, bare, ctx)
     if (step.node !== undefined) out.push(step.node)
     i = step.nextIndex + 1
   }

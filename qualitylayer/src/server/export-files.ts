@@ -79,15 +79,18 @@ async function buildRenderedExport(
 ): Promise<BuiltExport> {
   const allDocuments = input.pages.every((page) => page.kind === "document")
   let html: string
-  if (allDocuments && input.format !== "png") {
-    html = htmlDocument(input.title, input.pages.map((page) => documentBody(page, assets)).join(""))
+  if (input.format === "html" || (allDocuments && input.format !== "png")) {
+    html = htmlDocument(
+      input.title,
+      input.pages.map((page, index) => documentBody(page, assets, index)).join(""),
+    )
+    if (input.format === "html") {
+      return { file: utf8Bytes(html), extension: "html", type: "text/html;charset=utf-8" }
+    }
   } else {
     const pictures = await renderPagePictures(ctx, input, assets)
     if (input.format === "png") return packPngExport(pictures)
     html = imagePagesDocument(input, pictures)
-  }
-  if (input.format === "html") {
-    return { file: utf8Bytes(html), extension: "html", type: "text/html;charset=utf-8" }
   }
   return {
     file: await renderHtmlToPdf(ctx, html, !allDocuments),

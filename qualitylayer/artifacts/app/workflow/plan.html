@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plan</title>
-<meta name="ql:changed" content="24 Nov: Compact horizontal Mermaid diagram tabs with foreignObject-aware Fit/100%, 36 px section rhythm, smart bold leads, resilient Scope icon and two-column grid, unified quiet artifact preview cards with real title and bottom fade, and lean single-owner Plan instructions (validate locally before plan draft, split deterministic vs stochastic checks)">
+<meta name="ql:changed" content="18 Dec: Plan & Verify UI overwork — shared Slices 22 px badge grammar on numbered rows, compact header facts strip (Size, Done means, Trust boundary, Risk), stripped duplicate Mermaid front-matter titles under tabs, and active step label preserved at 1280 px">
 <meta name="description" content="Step 1 of 3: the Plan page, the one thing a person reads, answers and approves before the build.">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="review.css">
@@ -62,6 +62,8 @@ details[open] > summary > .pl-chev { transform: rotate(90deg); }
 .rp-words td:first-child { color: var(--ql-text-muted); white-space: nowrap; }
 @media (max-width: 640px) { .rp-words td:first-child { white-space: normal; } }
 .dm.at .how { padding-top: 2px; }
+/* 18 Dec: Slices grammar — 22 px numbered badge on every Done means row. */
+.dm .num { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 22px; height: 22px; padding: 0 4px; border: 1px solid var(--ql-border); border-radius: 6px; background: var(--ql-bg-sunken); color: var(--ql-text-muted); font: 600 11.5px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
 .dm.at .how .term { margin-bottom: 6px; }
 .dm.at .how .cap { margin: 0; }
 /* 10 Nov: a Done means point opens to its steps (action, then what passes). */

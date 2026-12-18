@@ -48,15 +48,42 @@ h2[data-iconed] > svg {
   background: var(--ql-bg-sunken);
 }
 .dsc-pt .bd-lead {
-  padding-top: 2px;
+  padding-top: 0;
 }
+/* The row's number is the Slices grammar's 22 px badge (steps/implement: `.ib-no`): every numbered
+   list of Plan, Implement and Verify reads the same. A row whose state is known wraps its number in
+   `<span data-state="done|run|fail">`, and the badge takes that tint. */
 .dsc-no {
-  color: var(--ql-text-dim);
-  font-family: var(--font-mono);
-  font-size: 12px;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
+  border: 1px solid var(--ql-border);
+  border-radius: 6px;
+  background: var(--ql-bg-sunken);
+  color: var(--ql-text-muted);
+  font: 600 11.5px / 1 var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
+.dsc-no:has(> [data-state="done"]) {
+  border-color: var(--ql-pass-line);
+  background: color-mix(in srgb, var(--ql-pass) 10%, transparent);
+  color: var(--ql-pass);
+}
+.dsc-no:has(> [data-state="run"]) {
+  border-color: var(--ql-accent-line);
+  background: var(--ql-accent-soft);
+  color: var(--ql-accent);
+}
+.dsc-no:has(> [data-state="fail"]) {
+  border-color: color-mix(in srgb, var(--ql-danger) 45%, transparent);
+  background: color-mix(in srgb, var(--ql-danger) 10%, transparent);
+  color: var(--ql-danger);
+}
 .dsc-pt .bd-title {
+  padding-top: 1px;
   font-weight: 400;
 }
 .dsc-head {
@@ -81,7 +108,7 @@ h2[data-iconed] > svg {
   font-weight: 400;
 }
 .dsc-pt .bd-right {
-  padding-top: 3px;
+  padding-top: 4px;
 }
 .dsc-chev {
   color: var(--ql-text-dim);

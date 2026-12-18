@@ -124,7 +124,7 @@
 /* Short of room in the title's column, the title keeps a readable start first: the other steps'
    names give way to their rings (their names stay their accessible names and tooltips), and in a
    column narrower still the step in view keeps only its ring too, on its quiet ground. */
-@container task-title (max-width: 600px) {
+@container task-title (max-width: 440px) {
   [data-steps-host] > .ir-inline-steps[data-look="header"] .q-tab:not([aria-current="step"]) {
     padding: 0 6px;
   }
@@ -154,7 +154,7 @@
     display: none;
   }
 }
-@container task-title (max-width: 340px) {
+@container task-title (max-width: 260px) {
   [data-steps-host] > .ir-inline-steps[data-look="header"] .q-tab[aria-current="step"] {
     padding: 0 6px;
   }

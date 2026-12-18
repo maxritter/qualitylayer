@@ -42,6 +42,7 @@ export function CodeAccess({
             className="q-btn"
             onClick={() => openReviewWorkspace(taskId, null, checked?.head)}
           >
+            <FileDiffIcon className="size-3.5" aria-hidden="true" />
             View changes
           </button>
         )}

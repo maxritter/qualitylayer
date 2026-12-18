@@ -1504,19 +1504,40 @@
   border-radius: 6px;
   font-size: 12px;
 }
-.ir-header-decisions :is(.ir-plan-approve-target, .review-approval-split) > button:not(:disabled) {
+.ir-header-decisions :is(.ir-plan-approve-target, .review-approval-split) {
+  border-radius: 6px;
+  gap: 0;
+}
+.ir-header-decisions
+  :is(.ir-plan-approve-target, .review-approval-split):has(> button:not(:disabled)) {
   box-shadow:
     0 0 0 2px var(--ql-bg),
     0 0 0 3px var(--ql-accent-line),
     0 2px 14px var(--ql-accent-line);
 }
+.ir-header-decisions
+  :is(.ir-plan-approve-target, .review-approval-split)
+  > button:first-child:not(:last-child) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.ir-header-decisions
+  :is(.ir-plan-approve-target, .review-approval-split)
+  > button:last-child:not(:first-child) {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+}
+.ir-header-decisions
+  .ir-plan-approve-target[data-review-pending="true"]:has(> button:not(:disabled)) {
+  box-shadow:
+    0 0 0 2px var(--ql-bg),
+    0 0 0 3px var(--ql-amber-line);
+}
 .ir-header-decisions .ir-plan-approve-target[data-review-pending="true"] > button:not(:disabled) {
   background: var(--ql-amber-soft);
   border-color: var(--ql-amber-line);
   color: var(--ql-amber-ink);
-  box-shadow:
-    0 0 0 2px var(--ql-bg),
-    0 0 0 3px var(--ql-amber-line);
 }
 .ir-header-decisions
   .ir-plan-approve-target[data-review-pending="true"]

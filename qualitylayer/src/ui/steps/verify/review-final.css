@@ -88,11 +88,16 @@
     align-items: center;
     gap: 6px;
     flex: none;
+    margin-left: auto;
     white-space: nowrap;
   }
   @container bands (max-width: 560px) {
     .review-final-code .review-code-entry {
       flex-wrap: wrap;
+      gap: 8px 10px;
+    }
+    .review-final-code .review-code-entry > b {
+      font-size: 13.5px;
     }
     .review-code-progress {
       order: 5;

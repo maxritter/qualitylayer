@@ -22,7 +22,7 @@ function Mark({ state }: { state: BoardCheck["state"] }) {
   if (state === "done")
     return (
       <span className="vb-tm done" role="img" aria-label="done">
-        <CheckIcon className="size-3" aria-hidden="true" />
+        <CheckIcon className="size-2" strokeWidth={3.5} aria-hidden="true" />
       </span>
     )
   if (state === "running")
@@ -34,7 +34,7 @@ function Mark({ state }: { state: BoardCheck["state"] }) {
   if (state === "fail")
     return (
       <span className="vb-tm fail" role="img" aria-label="failed">
-        <TriangleAlertIcon className="size-3" aria-hidden="true" />
+        <TriangleAlertIcon className="size-3" strokeWidth={2.25} aria-hidden="true" />
       </span>
     )
   return <span className="vb-tm" role="img" aria-label="waiting" />

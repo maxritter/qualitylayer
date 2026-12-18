@@ -4,6 +4,27 @@
    layers and flip their order. */
 
 @layer components {
+  /* The header's facts strip (Facts.tsx): the bands' chips, each value cut to one line. */
+  .pl-facts {
+    gap: 6px;
+  }
+  .pl-facts li {
+    align-items: center;
+    max-width: min(100%, 195px);
+    padding: 3px 8px;
+    font-size: 12px;
+  }
+  .pl-facts li > b {
+    flex: none;
+    white-space: nowrap;
+  }
+  .pl-facts .pl-fact-text {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--ql-text-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .pl-reference-title {
     color: var(--ql-text-muted);
     font-size: 14px;

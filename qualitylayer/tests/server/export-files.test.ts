@@ -106,19 +106,69 @@ test("one PNG is a real image response; multiple pages are an ordered ZIP", asyn
   expect([...entries(many.data.base64).keys()]).toEqual(["page-01.png", "page-02.png"])
 })
 
-test("artifact HTML contains labelled static pictures and no authored active HTML", async () => {
+test("artifact HTML exports native inert HTML with real text, tables and SVG, never page pictures", async () => {
   const result = await exportFile(ctx, {
     format: "html",
     title: "<script>title</script>",
     name: "example",
-    pages: [{ ...page, html: '<script>steal()</script><a href="https://example.com">Link</a>' }],
+    pages: [
+      {
+        ...page,
+        html: '<html><head><style>.k{color:red}</style></head><body><h1>Findings</h1><table><tr><th>Id</th></tr><tr><td>A12</td></tr></table><svg viewBox="0 0 10 10"><rect width="5" height="5"/><text>Chart label</text></svg><script>steal()</script><a href="https://example.com">Link</a></body></html>',
+      },
+      {
+        ...page,
+        kind: "document",
+        title: "Summary",
+        html: "<p>Mixed document section</p>",
+      },
+    ],
+  })
+  if (!result.ok) throw new Error(result.error.message)
+  expect(result.data.name).toBe("example.html")
+  expect(result.data.type).toBe("text/html;charset=utf-8")
+  const html = Buffer.from(result.data.base64, "base64").toString()
+  expect(html).toContain("Findings")
+  expect(html).toContain("<table>")
+  expect(html).toContain("Chart label")
+  expect(html).toContain(".export-page-0 .k{color:red}")
+  expect(html).toContain("Mixed document section")
+  expect(html).toContain('class="document artifact-page export-page-0"')
+  expect(html).toContain('class="document export-page-1"')
+  expect(html).not.toContain("Static page image")
+  expect(html).not.toContain("data:image/png")
+  expect(html).not.toMatch(/<script\b/i)
+  expect(html).not.toContain("steal()")
+  expect(calls.length).toBe(0)
+})
+
+test("multi-page HTML export scopes per-page styles and preserves same-document SVG <use href> only", async () => {
+  const result = await exportFile(ctx, {
+    format: "html",
+    title: "Multi-page",
+    name: "multi-page",
+    pages: [
+      {
+        ...page,
+        title: "First",
+        html: '<style>.card{color:blue}body{padding:8px}</style><div class="card">Page 1</div><svg><defs><symbol id="icon"><rect width="4" height="4"/></symbol></defs><use href="#icon"/><use href="https://evil.example/x.svg#i"/></svg>',
+      },
+      {
+        ...page,
+        title: "Second",
+        html: '<style>.card{display:none}</style><div class="card">Page 2</div><a href="#details">Jump</a>',
+      },
+    ],
   })
   if (!result.ok) throw new Error(result.error.message)
   const html = Buffer.from(result.data.base64, "base64").toString()
-  expect(html).toContain("Static page image")
-  expect(html).toContain("data:image/png;base64,")
-  expect(html).not.toMatch(/<script\b|href=/i)
-  expect(html).not.toContain("steal()")
+  expect(html).toContain(".export-page-0 .card{color:blue}")
+  expect(html).toContain(".export-page-0{padding:8px}")
+  expect(html).toContain(".export-page-1 .card{display:none}")
+  expect(html).not.toMatch(/<style>[^<]*(?<!\.export-page-1 )\.card\{display:none\}/)
+  expect(html).toContain('<use href="#icon">')
+  expect(html).not.toContain("https://evil.example/x.svg#i")
+  expect(html).toContain('<a href="#details">')
 })
 
 test("artifact PDF starts directly at the rendered page without a title or static-image subtitle", async () => {

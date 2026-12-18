@@ -5,6 +5,7 @@
 import { marked, type Token, type Tokens } from "marked"
 import type { DocSections } from "../../api.ts"
 import { bodyOf, sentencesOf } from "../../step-page/sections.ts"
+import { splitMermaidTitle } from "../plan/plan-diagrams.ts"
 
 const sectionOf = (sections: DocSections | null, title: string): string =>
   sections?.sections.find((section) => section.title === title)?.markdown ?? ""
@@ -39,11 +40,11 @@ export function diagramsOf(markdown: string): ChangedDiagram[] {
     if (token.type === "heading") title = plain((token as Tokens.Heading).text)
     else if (token.type === "paragraph") sentence = plain((token as Tokens.Paragraph).text)
     else if (token.type === "code" && (token as Tokens.Code).lang === "mermaid") {
-      const code = (token as Tokens.Code).text
+      const { title: drawnTitle, code } = splitMermaidTitle((token as Tokens.Code).text)
       const kind = kindOf(code)
       out.push({
         id: `d${out.length + 1}`,
-        title: title ?? KIND_WORDS[kind],
+        title: title ?? (drawnTitle || KIND_WORDS[kind]),
         kind,
         code,
         caption: sentence,

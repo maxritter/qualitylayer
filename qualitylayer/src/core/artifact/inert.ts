@@ -100,14 +100,21 @@ function portableWebLink(value: string): boolean {
   }
 }
 
+const FRAGMENT_REF = /^#[a-zA-Z_][\w.:-]*$/
+
 function keepSharedAttr(
   tagName: string,
   attr: { name: string; value: string },
   allowLinks: boolean,
 ): boolean {
-  if (allowLinks && tagName === "a" && attr.name === "href" && portableWebLink(attr.value))
-    return true
   const lower = attr.name.toLowerCase()
+  const tag = tagName.toLowerCase()
+  if (lower === "href") {
+    if (tag === "use" && FRAGMENT_REF.test(attr.value)) return true
+    if (allowLinks && tag === "a" && (FRAGMENT_REF.test(attr.value) || portableWebLink(attr.value)))
+      return true
+    return false
+  }
   if (lower.startsWith("on") || loadingAttributes.has(lower)) return false
   return lower !== "src" || /^data:image\//i.test(attr.value)
 }

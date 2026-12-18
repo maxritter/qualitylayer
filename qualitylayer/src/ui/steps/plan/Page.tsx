@@ -20,7 +20,7 @@ import type { StepPageProps } from "../page-props.ts"
 import { IntakeRow } from "../small-change-parts.tsx"
 import { PlainFolderVisuals } from "./PlainFolderVisuals.tsx"
 import { PlanRevisionPanel, PlanRevisionToggle, usePlanRevisions } from "./PlanRevisionDiff.tsx"
-import { interfaceOf, planMeta, reviewMeta, reviewOf } from "./plan-model.ts"
+import { acceptanceOf, interfaceOf, planMeta, reviewMeta, reviewOf } from "./plan-model.ts"
 import { PlanBelow, planGist, planViews, prioritizePlanSections } from "./views.tsx"
 
 /** The header's meta line: bug fix, where the Plan stands (or a handback), the review. */
@@ -81,10 +81,15 @@ export function PlanStepPage({
   const [comparingRev, setComparingRev] = useState(false)
   const revisions = usePlanRevisions(api, task.id, document.markdown, mode === "live")
 
+  const interfaceItems = interfaceOf(
+    sectionOf("Interface")?.markdown ?? "",
+    (name) => state.plan?.artifacts[name]?.title,
+  )
   const baseGist = planGist(
     planMetaLine(task, state, sectionOf("Reviews")?.markdown),
     sectionOf,
     task.required,
+    acceptanceOf(sectionOf("Done means")?.markdown ?? "", interfaceItems).points.length,
   )
   const revAction =
     revisions?.previous != null ? (
@@ -126,10 +131,7 @@ export function PlanStepPage({
     sectionOf,
     where,
     commenting: open ? live : undefined,
-    interfaceItems: interfaceOf(
-      sectionOf("Interface")?.markdown ?? "",
-      (name) => state.plan?.artifacts[name]?.title,
-    ),
+    interfaceItems,
     intakeRow,
   })
 

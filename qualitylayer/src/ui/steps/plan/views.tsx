@@ -27,6 +27,7 @@ import { bodyOf } from "../../step-page/sections.ts"
 import type { ItemCard, Mode, StepState } from "../../step-page/state.ts"
 import { PlanRequired } from "../required/parts.tsx"
 import { ApproachPart, approachOf, KeyRows, keyRowsOf } from "./Approach.tsx"
+import { PlanFacts, planFactsOf } from "./Facts.tsx"
 import { AcceptanceList, DiagramTabs, InterfaceTabs, PlanPart, RunMark } from "./Pictures.tsx"
 import {
   acceptanceOf,
@@ -64,20 +65,23 @@ function MeasureLine({ text }: { text: string }) {
   )
 }
 
-/** The header: the meta line, the Summary's bullets, Required and the Success measure. */
+/** The header: the meta line, the facts strip, the Summary's bullets, Required and the Success measure. */
 export function planGist(
   meta: string,
   sectionOf: (title: string) => DocSection | undefined,
   required: Required | undefined,
+  points = 0,
 ): GistProps {
   const summary = sectionOf("Summary")
   const measure = bodyOf(sectionOf("Success measure")?.markdown ?? "")
     .replace(/\s+/g, " ")
     .trim()
   const bullets = summary !== undefined ? summaryBullets(summary.markdown) : []
+  const facts = planFactsOf(summary?.markdown ?? "", points)
   return {
     meta,
     facts: [],
+    ...(facts.length > 0 ? { factsView: <PlanFacts facts={facts} /> } : {}),
     bullets: bullets.map((bullet) => <InlineMarkdown key={bullet} text={bullet} />),
     ...(required !== undefined && required.lines.length > 0
       ? { required: <PlanRequired view={required} /> }

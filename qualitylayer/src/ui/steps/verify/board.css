@@ -27,6 +27,35 @@
     align-items: center;
     padding: 10px 0 6px;
   }
+  /* The stage's number is the Slices grammar's 22 px badge (steps/implement `.ib-no`), tinted by state. */
+  .vb-head > .sp-no {
+    display: inline-grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 22px;
+    height: 22px;
+    border: 1px solid var(--ql-border);
+    border-radius: 6px;
+    background: var(--ql-bg-sunken);
+    color: var(--ql-text-muted);
+    font: 600 11.5px / 1 var(--font-mono);
+    text-align: center;
+  }
+  .vb-stage[data-state="done"] .vb-head > .sp-no {
+    border-color: var(--ql-pass-line);
+    background: color-mix(in srgb, var(--ql-pass) 10%, transparent);
+    color: var(--ql-pass);
+  }
+  .vb-stage[data-state="running"] .vb-head > .sp-no {
+    border-color: var(--ql-accent-line);
+    background: var(--ql-accent-soft);
+    color: var(--ql-accent);
+  }
+  .vb-stage[data-state="fail"] .vb-head > .sp-no {
+    border-color: color-mix(in srgb, var(--ql-danger) 45%, transparent);
+    background: color-mix(in srgb, var(--ql-danger) 10%, transparent);
+    color: var(--ql-danger);
+  }
   .vb-title {
     min-width: 0;
     font-size: 14px;
@@ -73,7 +102,7 @@
     border: 0;
   }
   .vb-evidence {
-    margin: 0 0 8px 26px;
+    margin: 0 0 8px 22px;
     color: var(--ql-text-muted);
     font-size: 12.5px;
     overflow-wrap: anywhere;
@@ -140,7 +169,7 @@
   }
   .vb-row {
     display: grid;
-    grid-template-columns: 16px minmax(0, 1fr) auto;
+    grid-template-columns: 12px minmax(0, 1fr) auto;
     gap: 2px 10px;
     align-items: center;
     min-height: 34px;
@@ -162,17 +191,18 @@
     color: var(--ql-text-dim);
     text-align: right;
   }
+  /* A check's mark is the Slices grammar's 12 px child indicator under its stage's badge. */
   .vb-tm {
     display: inline-grid;
     place-items: center;
-    width: 16px;
-    height: 16px;
+    width: 12px;
+    height: 12px;
     border-radius: 50%;
     border: 1.5px solid var(--ql-border-strong);
   }
   .vb-tm.done {
     border: 0;
-    background: var(--ql-text);
+    background: var(--ql-pass);
     color: var(--ql-bg);
   }
   .vb-tm:has(.who-mark, [data-who]) {
@@ -182,7 +212,7 @@
     display: flex;
     align-items: center;
     gap: 7px;
-    margin: -2px 0 8px 26px;
+    margin: -2px 0 8px 22px;
     font-size: 12.5px;
     color: var(--ql-text-muted);
   }
@@ -215,7 +245,7 @@
       white-space: normal;
     }
     .vb-row {
-      grid-template-columns: 16px minmax(0, 1fr);
+      grid-template-columns: 12px minmax(0, 1fr);
     }
     .vb-lr {
       grid-column: 2;

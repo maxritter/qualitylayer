@@ -1,3 +1,4 @@
+import { hasExistingThemeToggle } from "../core/export/theme-toggle.ts"
 import type { ExportFile, ExportInput } from "../core/export/types.ts"
 import { zip } from "../core/export/zip.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
@@ -80,9 +81,12 @@ async function buildRenderedExport(
     const pictures = await renderPagePictures(ctx, input, assets)
     return packPngExport(pictures)
   }
+  const hasOwnToggle = input.pages.some((page) => hasExistingThemeToggle(page.html))
   const html = htmlDocument(
     input.title,
     input.pages.map((page, index) => documentBody(page, assets, index)).join(""),
+    "",
+    { themeToggle: input.format === "html" && !hasOwnToggle },
   )
   if (input.format === "html") {
     return { file: utf8Bytes(html), extension: "html", type: "text/html;charset=utf-8" }

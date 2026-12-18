@@ -82,7 +82,8 @@ collapse cleanly without clipping; taller beats clipped.
 `document.documentElement.dataset.theme` for the initial theme, listen for `ql:artifact-mode` on `window`
 and apply `event.detail.theme`, then synchronize once more after mounting; keep scene, input and scroll
 when the theme changes. When `window.parent !== window`, a viewport-height tour uses a bounded inner scroll
-viewport, and fragment links are handled locally.
+viewport, and fragment links are handled locally. Standalone HTML exports automatically include a
+light/dark switch outside the App; add `data-ql-theme-toggle` on your own switch to keep it instead.
 
 Draw each state the flow reaches at a wide width and at 390, in each theme, and record any width, theme or
 path you did not check. Open every picture; fix concrete visual defects directly. Only when Design review is

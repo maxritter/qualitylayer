@@ -411,3 +411,56 @@ test("readable documents keep one title and portable web links without scripts o
   expect(html).not.toContain("/pair/private")
   expect(html).not.toMatch(/<script[\s>]/i)
 })
+
+test("App HTML export injects a zero-JS pure-CSS theme switch, maps dark/light CSS selectors, and omits it on PDF or custom toggle pages", async () => {
+  const artifactHtml = `<!doctype html><html><head><style>
+    :root { --bg: #ffffff; --ink: #111111; }
+    :root[data-theme="dark"] { --bg: #0f1117; --ink: #f1f5f9; }
+    [data-theme="dark"] .card { border-color: #334155; }
+    [data-theme="light"] .card { border-color: #cbd5e1; }
+    .card { background: var(--bg); color: var(--ink); }
+  </style></head><body><div class="card">Hello</div></body></html>`
+
+  const exported = await exportFile(ctx, {
+    format: "html",
+    title: "Monthly Review",
+    name: "monthly-review",
+    pages: [{ title: "Monthly Review", width: 1000, html: artifactHtml }],
+  })
+  expect(exported.ok).toBe(true)
+  if (!exported.ok) return
+  const html = Buffer.from(exported.data.base64, "base64").toString()
+  expect(html).toContain("script-src 'none'")
+  expect(html).not.toMatch(/<script[\s>]/i)
+  expect(html).toContain('id="ql-export-theme"')
+  expect(html).toContain("data-ql-theme-toggle")
+  expect(html).toContain("html:has(#ql-export-theme:checked) .export-page-0")
+  expect(html).toContain("html:not(:has(#ql-export-theme:checked)) .export-page-0 .card")
+
+  const pdf = await exportFile(ctx, {
+    format: "pdf",
+    title: "Monthly Review",
+    name: "monthly-review",
+    pages: [{ title: "Monthly Review", width: 1000, html: artifactHtml }],
+  })
+  expect(pdf.ok).toBe(true)
+  expect(calls[0]?.[0]?.html).not.toContain('id="ql-export-theme"')
+  expect(calls[0]?.[0]?.html).not.toContain("data-ql-theme-toggle")
+
+  const custom = await exportFile(ctx, {
+    format: "html",
+    title: "Custom",
+    name: "custom",
+    pages: [
+      {
+        title: "Custom",
+        width: 1000,
+        html: '<!doctype html><html><body><button data-ql-theme-toggle="custom">Own</button></body></html>',
+      },
+    ],
+  })
+  expect(custom.ok).toBe(true)
+  if (!custom.ok) return
+  const customHtml = Buffer.from(custom.data.base64, "base64").toString()
+  expect(customHtml).not.toContain('id="ql-export-theme"')
+})

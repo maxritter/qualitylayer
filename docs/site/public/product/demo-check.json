@@ -1,6 +1,6 @@
 {
-  "sourceCommit": "27ffe0b9bc6bd6c6c5f85845712cdb7352e2c669",
-  "sourceTree": "f30342259b5a3c58995544e59972c14b4e15c791",
+  "sourceCommit": "eb7ee1da1120084e3c068bc0344d3343ae91712a",
+  "sourceTree": "c444db984a4497d1ac766dc2699b295b6b43eff9",
   "sourceInputs": {
     "docs/site/app-demo/index.html": "2ba81256d7cdf9b9e8aa7320433bd17ecaa007b78ca6706d9f8846b7f8967ead",
     "docs/site/package-lock.json": "9b53243f526ab182a32f3ad07dcb500816374153ad3869f78a3fc1388170d66a",
@@ -1456,7 +1456,7 @@
     "qualitylayer/src/workflow/phases/_pictures.md": "c936701e51c67823e98c291c30df0c8ddeb1eb9f9ea98dc487fb11824801e956",
     "qualitylayer/src/workflow/phases/_style.md": "5069c5720670d3d27b65911a04e61cb6570bc4373c8f6ed9777e2711f488b417",
     "qualitylayer/src/workflow/phases/another-review.md": "c14c8e03fbde4b7e549349b8764d9545090495893529470d7bcd34eddbc110af",
-    "qualitylayer/src/workflow/phases/artifact-authoring.md": "7ee6cda9a3d11beb7f33a85bd6a1c94d86cb5d0caabbe13b1ade59b78b48b630",
+    "qualitylayer/src/workflow/phases/artifact-authoring.md": "75909cf8dd92e22fbcf0523d7da63d342c706a039f09f4727353e4add210d65c",
     "qualitylayer/src/workflow/phases/artifact-check.md": "822fc62c76bcdf7abf95bfbc5007e7519eb02b03a3cbfd9e8588e81d6101eb04",
     "qualitylayer/src/workflow/phases/cross-review-round.md": "9a4c41338d5adf1a7fc59f43990fb9ad23299a3b903b44ff1037ea8ea86dd88f",
     "qualitylayer/src/workflow/phases/cross-review.md": "038b42c9decf65267131f06d02a0dd31107406a39fd2fd0ae7ceb697b08bf836",
@@ -2943,7 +2943,7 @@
     "qualitylayer/src/workflow/phases/_pictures.md": "c936701e51c67823e98c291c30df0c8ddeb1eb9f9ea98dc487fb11824801e956",
     "qualitylayer/src/workflow/phases/_style.md": "5069c5720670d3d27b65911a04e61cb6570bc4373c8f6ed9777e2711f488b417",
     "qualitylayer/src/workflow/phases/another-review.md": "c14c8e03fbde4b7e549349b8764d9545090495893529470d7bcd34eddbc110af",
-    "qualitylayer/src/workflow/phases/artifact-authoring.md": "7ee6cda9a3d11beb7f33a85bd6a1c94d86cb5d0caabbe13b1ade59b78b48b630",
+    "qualitylayer/src/workflow/phases/artifact-authoring.md": "75909cf8dd92e22fbcf0523d7da63d342c706a039f09f4727353e4add210d65c",
     "qualitylayer/src/workflow/phases/artifact-check.md": "822fc62c76bcdf7abf95bfbc5007e7519eb02b03a3cbfd9e8588e81d6101eb04",
     "qualitylayer/src/workflow/phases/cross-review-round.md": "9a4c41338d5adf1a7fc59f43990fb9ad23299a3b903b44ff1037ea8ea86dd88f",
     "qualitylayer/src/workflow/phases/cross-review.md": "038b42c9decf65267131f06d02a0dd31107406a39fd2fd0ae7ceb697b08bf836",
@@ -2978,7 +2978,7 @@
   "sourceDirtyFiles": [],
   "status": "passed",
   "mode": "private-source-build",
-  "checkedAt": "2026-12-18T13:08:37.990Z",
+  "checkedAt": "2026-12-18T15:02:11.321Z",
   "chapters": [
     "setup",
     "welcome",

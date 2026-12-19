@@ -109,7 +109,7 @@ function PromotionNotice({
   return (
     <>
       {availability && !availability.allowed ? (
-        <p role="status">A slice is still building: let it finish or stop it first</p>
+        <p role="status">An agent is still working here: let it finish or stop it first</p>
       ) : null}
       {!availability && !problem ? <p role="status">Checking running slices…</p> : null}
       {problem ? <p role="alert">{problem}</p> : null}

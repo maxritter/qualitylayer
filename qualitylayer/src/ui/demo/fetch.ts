@@ -44,6 +44,8 @@ function matchDemoEndpoint(
   const simple: Record<string, unknown> = {
     "/api/machines/hosts": { ok: true, hosts: [] },
     ...(method === "GET" ? { "/api/machines/pairings": { ok: true, pairings: [] } } : {}),
+    // The Board on All projects lists paired machines for its Machine filter; the demo pairs none here.
+    ...(method === "GET" ? { "/api/machines": { ok: true, machines: [] } } : {}),
     ...(method === "GET" ? { "/api/schedules": { ok: true, schedules: [] } } : {}),
   }
   if (Object.hasOwn(simple, pathname)) return json(simple[pathname])
@@ -89,7 +91,7 @@ export function demoAnswers(
             ),
           }))
     if (method === "GET" && url.pathname === "/api/boards") {
-      // The first-run tour has no board adapter. Keep its example isolated too.
+      // Without a board adapter the Board stays empty and isolated.
       if (!board) return json({ ok: true, boards: [], unavailable: [], agents: [] })
       const boards =
         board.projects?.().map(({ id, name }) => {
@@ -171,12 +173,25 @@ export function demoAnswers(
   }
 }
 
-/** Answer the demo's requests before the network sees them; installed once per window. */
+/**
+ * Answer the demo's requests before the network sees them; installed once per window. A later call with
+ * a board (the tour, mounted on the demo page) answers the Board's requests from that board instead; the
+ * window keeps the switch, since the tour's script may hold its own copy of this module.
+ */
 export function installDemoFetch(search: string, board?: ReturnType<typeof createDemoBoard>): void {
-  const marked = window as { __qualitylayerDemoFetch?: true }
-  if (marked.__qualitylayerDemoFetch === true) return
+  const marked = window as {
+    __qualitylayerDemoFetch?: true
+    __qualitylayerDemoBoard?: (board: ReturnType<typeof createDemoBoard>) => void
+  }
+  if (marked.__qualitylayerDemoFetch === true) {
+    if (board) marked.__qualitylayerDemoBoard?.(board)
+    return
+  }
   marked.__qualitylayerDemoFetch = true
-  const answer = demoAnswers(search, board)
+  let answer = demoAnswers(search, board)
+  marked.__qualitylayerDemoBoard = (next) => {
+    answer = demoAnswers(search, next)
+  }
   const network = window.fetch.bind(window)
   const answered = async (input: RequestInfo | URL, init?: RequestInit) =>
     (await answer(input, init)) ?? network(input, init)

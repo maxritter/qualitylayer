@@ -1,6 +1,6 @@
 import type { MemoryPreview } from "../../../memory-contracts.ts"
 import { localFacts } from "../local-facts.ts"
-import { fuseRanks, MIN_COSINE, SPECIFIC_COSINE } from "../ranking.ts"
+import { cutChars, fuseRanks, MIN_COSINE, SPECIFIC_COSINE, strongPersonalHit } from "../ranking.ts"
 import { preview } from "../validation.ts"
 import type { SearchCandidates } from "./candidates.ts"
 import type { MemoryQuery } from "./query.ts"
@@ -61,9 +61,27 @@ function project(query: MemoryQuery, ranked: string[], pins: Set<string>, limit:
   return lessons
 }
 
+/** How much of a lesson's body counts for shared words; the rest counts only through meaning. */
+const GIST_CHARS = 160
+
+/**
+ * The ids whose lesson shows strong evidence for the query: a close meaning, or two words shared
+ * with its title and the start of its body. A long body shares two words with almost any query.
+ */
+function strongOnly(query: MemoryQuery, pool: SearchCandidates, ranked: string[]) {
+  const similarities = new Map(pool.near.map((row) => [row.id, row.cosine]))
+  return ranked.filter((id) => {
+    const record = query.db.read(id)
+    if (record === null) return false
+    const gist = `${record.title}\n${cutChars(record.content, GIST_CHARS)}`
+    return strongPersonalHit(query.input.text, gist, similarities.get(id) ?? 0)
+  })
+}
+
 export function searchResults(query: MemoryQuery, pool: SearchCandidates, limit: number) {
   const { wordHits, candidates } = narrow(query, pool)
-  const ranked = fuseRanks(wordHits, candidates, query.cap),
+  const fused = fuseRanks(wordHits, candidates, query.cap)
+  const ranked = query.input.options.strongOnly ? strongOnly(query, pool, fused) : fused,
     pins = new Set(query.db.pinnedIds(query.input.project))
   if (query.paths.length) ranked.sort((a, b) => Number(query.byPath(b)) - Number(query.byPath(a)))
   // Stable sorting keeps relevance within each pinned/unpinned group.

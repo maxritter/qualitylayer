@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto"
-import { chmod, lstat, mkdir, open, readFile, rename, rm } from "node:fs/promises"
+import { chmod, lstat, mkdir, open, readdir, readFile, rename, rm, utimes } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import type { MemoryEnginePayload } from "./payload.ts"
 
@@ -13,6 +13,36 @@ export async function privateDirectory(path: string): Promise<void> {
   if (!info.isDirectory() || info.isSymbolicLink())
     throw new Error("Linked memory directories are refused")
   await chmod(path, 0o700)
+}
+
+/** A version that no process materialized for this long is removed by the next one. */
+export const ENGINE_KEEP_MS = 24 * 60 * 60 * 1000
+
+/**
+ * Removes the other engine versions under `engines` that no process used for a day: an older App
+ * and a newer CLI running side by side during an upgrade each keep their own, and a version whose
+ * folder is gone extracts itself again. Only 64-hex real folders are touched; links are left alone.
+ */
+async function pruneOldEngines(engines: string, current: string): Promise<void> {
+  const cutoff = Date.now() - ENGINE_KEEP_MS
+  for (const name of await readdir(engines).catch(() => [] as string[])) {
+    if (name === current || !/^[a-f0-9]{64}$/.test(name)) continue
+    const path = join(engines, name)
+    try {
+      const info = await lstat(path)
+      if (info.isDirectory() && !info.isSymbolicLink() && info.mtimeMs < cutoff)
+        await rm(path, { recursive: true, force: true })
+    } catch {
+      // Another process removed or replaced it meanwhile; the next start tries again.
+    }
+  }
+}
+
+/** Marks the version as used now, then removes old ones; neither step can fail the start. */
+async function settle(engines: string, directory: string, current: string): Promise<void> {
+  const now = new Date()
+  await utimes(directory, now, now).catch(() => {})
+  await pruneOldEngines(engines, current)
 }
 
 export async function materializeMemoryEngine(
@@ -42,6 +72,7 @@ export async function materializeMemoryEngine(
   try {
     await verify(executable)
     await chmod(executable, 0o700)
+    await settle(engines, directory, payload.sha256)
     return executable
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
@@ -61,6 +92,7 @@ export async function materializeMemoryEngine(
     await verify(temporary)
     await rename(temporary, executable)
     await verify(executable)
+    await settle(engines, directory, payload.sha256)
     return executable
   } finally {
     await rm(temporary, { force: true })

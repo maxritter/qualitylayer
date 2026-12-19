@@ -6,17 +6,14 @@ import { agentsTemplateFor } from "../docs/schema.ts"
 import { adoptChatPlan } from "../task/adoption.ts"
 import { advance } from "../task/machine.ts"
 import type { Task } from "../task/store.ts"
-import { activeChatHelpers } from "./build.ts"
+import { activeChatHelpers, heldByChatHelpers } from "./build.ts"
 import { chatLock, currentChat } from "./documents.ts"
 import { promotionContext } from "./promote-context.ts"
 
 type PromotionResult = Result<{ task: Task; then: string }>
 
 function heldByActiveSlices(active: string[]): Result<never> {
-  return err({
-    code: "held",
-    message: `A slice is still building: ${active.join(", ")}; let it finish or stop it first`,
-  })
+  return err({ code: "held", message: heldByChatHelpers(active) })
 }
 
 async function writePromotedPlanContext(ctx: Ctx, updated: Task, context: string): Promise<void> {

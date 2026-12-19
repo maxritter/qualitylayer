@@ -1,39 +1,48 @@
 ---
 title: Chat
-description: Work directly with your supported coding agent, with plans and checks when you need them.
+description: Talk directly with your coding agent, and turn the conversation into a planned task when it grows.
 mdx:
   format: mdx
 ---
 
-import { Card, CardGroup, Steps, Step, Tip, Note, Screenshot, NextSteps } from "@site/src/components/kit";
+import { Card, CardGroup, Steps, Step, Tip, Note, Screenshot, Flow, NextSteps } from "@site/src/components/kit";
 
-A Chat is a direct conversation with any supported coding agent, without workflow steps or approvals. Move it into the workflow when it grows.
+A Chat is a direct conversation with any supported coding agent, with no workflow steps or approvals. When it grows, convert it to a task.
 
 <Screenshot name="chat" alt="Chat with its conversation, task controls and composer" caption="An example task in a fictional project." />
 
 ## Start a Chat {#start}
 
-Choose **+ New › Chat**, pick your project and describe what you need. **Conversation** and **Terminal** show the same session. Return to the task to keep its history. The agent's menu in the header has **Interrupt**, **Stop session** and **Resume session**.
+Choose **+ New › Chat**, pick your project and say what you need. **Conversation** and **Terminal** show the same session. Open the Chat again from the sidebar to pick up where you left off. The agent's menu in the header has **Interrupt**, **Stop session** and **Resume session**.
 
-<Tip>To continue a session you started outside QualityLayer, select **In the App** and the folder where you started it. Choose the conversation under **Or resume a session in** that project. It opens as a Chat.</Tip>
+<Tip>To continue a session you started outside QualityLayer, choose **In the App** and the folder you started it in, then pick the conversation under **Or resume a session in**. It opens as a Chat.</Tip>
 
 ## Questions and tasks {#questions}
 
-Your agent's questions appear above the composer: pick a numbered choice or type your answer. When the agent reports a task list, **Tasks** shows its progress. A Codex session started outside QualityLayer is read-only here; answer it in Codex.
+Your agent's questions appear above the message box: pick a numbered choice or type your answer. When the agent reports a task list, **Tasks** shows its progress. A Codex session started outside QualityLayer is read-only here; answer it in Codex.
 
 ## Add what you need {#tools}
 
-Ask your agent to save a plan, make [artifacts](artifacts.mdx), build step by step, run checks or ask for an independent review. Saved plans open in the Reader, artifacts in their viewer, check results in the conversation.
+Ask your agent to save a plan, draw [artifacts](artifacts.mdx), build step by step, run checks or get an independent review. Saved plans open in the Reader, artifacts in their viewer, and check results in the conversation.
 
 ## Convert to task {#convert-to-task}
 
+<Flow
+  label="A Chat becomes a task that starts at Plan"
+  nodes={[
+    { icon: "messages-square", label: "Chat", detail: "Talk and save a plan" },
+    { icon: "arrow-right", label: "Convert to task", detail: "Feature or Bugfix" },
+    { icon: "message-square", label: "Plan", detail: "You approve before the build", tone: "plan" },
+  ]}
+/>
+
 <Steps>
   <Step title="Convert">Choose **Convert to task** in the header, then **Feature** or **Bugfix**.</Step>
-  <Step title="Pick the start">**Plan with QualityLayer** continues in Plan with the conversation and saved work as context. **Saved plan**, then **Start at the Plan**, maps a plan this Chat saved into the Plan; the original stays unchanged.</Step>
-  <Step title="Approve the Plan">As for any task, before the build. Let any running helpers finish, or stop them, first.</Step>
+  <Step title="Pick the start">**Plan with QualityLayer** continues in Plan, with the conversation and saved work as context. **Saved plan**, then **Start at the Plan**, turns a plan this Chat saved into the Plan; the original stays unchanged.</Step>
+  <Step title="Approve the Plan">As for any task, before the build. Let running helpers finish, or stop them, first.</Step>
 </Steps>
 
-Both choices keep the same task and agent conversation.
+Both keep the same task and agent conversation.
 
 <Note>A Chat stays on your computer. Reach it from elsewhere through a [machine](machines.mdx) you added, or a browser paired with `qualitylayer app pair`.</Note>
 

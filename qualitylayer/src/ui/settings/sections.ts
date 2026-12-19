@@ -56,6 +56,7 @@ const ENTRIES: readonly SettingsSection[] = [
       "Design review",
       "Scan each change",
       "Dependency advisories",
+      "Panel in Herdr",
     ],
     groups: ["Your agent"],
   },
@@ -150,6 +151,8 @@ const ENTRIES: readonly SettingsSection[] = [
     words:
       "default view conversation terminal agent sessions theme themes palette gallery import export contrast colours colors mode dark mode light mode appearance system text size zoom bigger larger smaller readable scale font typeface geist atkinson hyperlegible animations motion reduce motion full reduced sidebar task rows detailed two lines one line font size weight spacing terminal colours cursor webgl scrollback",
     rows: [
+      "Mode",
+      "Animations",
       "Show agent sessions as",
       "Text size",
       "Task rows",

@@ -81,7 +81,9 @@ const demo = createDemoApi(
   websiteMoment(gallery) ?? momentFrom(window.location.search),
   resolveGalleryRun(gallery),
 )
-installDemoFetch(window.location.search, demo.board)
+// The tour brings its own example Board (tour/board.ts); the demo's would replace it.
+const touring = new URLSearchParams(window.location.search).has("tour")
+installDemoFetch(window.location.search, touring ? undefined : demo.board)
 const runDemo = demo.runs
 const runAdapter = createDemoRunAdapter(runDemo)
 
@@ -165,7 +167,7 @@ const root = document.getElementById("root")
 if (root === null) throw new Error("The App demo root is missing")
 if (mounted.__qualitylayerDemoMounted !== true) {
   mounted.__qualitylayerDemoMounted = true
-  if (new URLSearchParams(window.location.search).has("tour"))
+  if (touring)
     mountTour(root, { licence: tourLicence, returnTo: demoTourReturn(window.location.href) })
   else createRoot(root).render(<Demo />)
 }

@@ -16,6 +16,7 @@ import { sectionText } from "./docs/build-log.ts"
 import { folderDoc, REVIEWS_DIR } from "./docs/names.ts"
 import { doneMeansPath } from "./done-means.ts"
 import { isLowFidelityDesign } from "./review-modes.ts"
+import { smallRequested } from "./scaling.ts"
 import { reviewFindings } from "./task/items.ts"
 import type { Task } from "./task/store.ts"
 
@@ -89,7 +90,7 @@ const designReviewMode = async (ctx: Ctx) => designReviewOf((await readConfig(ct
 /** Whether the Plan's designs get a fresh check: UI task with design review on (and substantial in `auto`). */
 const reviewsDesigns = async (ctx: Ctx, task: Task): Promise<boolean> => {
   const mode = task.ui ? await designReviewMode(ctx) : "off"
-  return mode === "always" || (mode === "auto" && task.profile !== "small")
+  return mode === "always" || (mode === "auto" && !smallRequested(task))
 }
 
 /** A wireframe (`artifact new --wire`): grey boxes for a bounded change to a screen that exists. */
@@ -155,7 +156,7 @@ export async function dueArtifactChecks(ctx: Ctx, task: Task, plan: string): Pro
   const mode = await designReviewMode(ctx)
   const rawUnchecked = await uncheckedArtifacts(ctx, task, plan)
   if (mode === "off") return rawUnchecked.length > 0 ? { ...due, off: true } : due
-  if (mode === "auto" && task.profile === "small") return due
+  if (mode === "auto" && smallRequested(task)) return due
   const unchecked =
     mode === "auto"
       ? rawUnchecked

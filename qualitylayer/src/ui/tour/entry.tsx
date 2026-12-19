@@ -1,5 +1,5 @@
 // The tour's own script, /tour.js: fetched only when the person asks for the tour (`/?tour`). It shows
-// the real App on a connected in-memory example, starting on Home.
+// the real App on a connected in-memory example, starting on Home, with its own example Board.
 // Nothing reaches this machine's tasks: the App reads the demo's API. The viewer's own preferences
 // (the last page, the panels) are put back when the tour ends, so Home opens as it was left.
 
@@ -17,6 +17,7 @@ import { applyMotion } from "../motion.ts"
 import { asNativeShell } from "../native-shell.ts"
 import { PREF, stored } from "../prefs.ts"
 import { createMemoryLookApi } from "../sidebar/look-api.ts"
+import { createTourBoard } from "./board.ts"
 import { connectedTourCatalog, type TourTier, tourExampleApi, tourTier } from "./example.ts"
 import { tourLocation, tourStopAsked } from "./location.ts"
 import { beginTourPreferences, type TourPreferences } from "./preferences.ts"
@@ -115,11 +116,13 @@ function recordTourEnd(how: TourEnd, stops: ReturnType<typeof tourStops>) {
 function useTourDemoWorld(args: {
   moment: ReturnType<typeof momentForPlace>
   chatScene: boolean
+  /** Questions, Plan and Start the build: the example's build has not started yet. */
+  beforeBuild: boolean
   tier: TourTier
   readEntitlement: () => Promise<Licence | null>
   animations: Animations
 }) {
-  const { moment, chatScene, tier, readEntitlement, animations } = args
+  const { moment, chatScene, beforeBuild, tier, readEntitlement, animations } = args
   const keptRuns = useRef<ReturnType<typeof createDemoApi>["runs"] | undefined>(undefined)
   const demo = useMemo(() => {
     const world = createDemoApi(
@@ -134,6 +137,12 @@ function useTourDemoWorld(args: {
     if (!chatScene) keptRuns.current ??= world.runs
     return world
   }, [moment, chatScene])
+  // Back from Conversation to Start the build or earlier: the example's build has not started there,
+  // so the illustrative agent the later stops started is put away: else its window sends Back on to
+  // Conversation again, and the launch card says "Running in the App" instead of offering the choice.
+  useEffect(() => {
+    if (beforeBuild) keptRuns.current?.reset()
+  }, [beforeBuild])
   const source = useRef(demo.api)
   source.current = demo.api
   const artifactFeedback = useMemo(
@@ -206,6 +215,7 @@ function ConnectedTour({
   const { demo, api, look, runs, artifactFeedback } = useTourDemoWorld({
     moment,
     chatScene: place === "chat",
+    beforeBuild: place === "questions" || place === "plan" || place === "build",
     tier,
     readEntitlement,
     animations,
@@ -287,7 +297,7 @@ export function mount(
   const preferences = beginTourPreferences()
   window.EventSource = TourEvents as unknown as typeof EventSource
   window.WebSocket = TourEvents as unknown as typeof WebSocket
-  installDemoFetch(window.location.search)
+  installDemoFetch(window.location.search, createTourBoard())
   createRoot(root).render(
     <ConnectedTour
       preferences={preferences}

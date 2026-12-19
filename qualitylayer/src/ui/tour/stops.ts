@@ -1,15 +1,17 @@
-// The tour's stops (App Model: onboarding-tour-next): Home's Needs you first, then one task followed
-// from request to approval, one real control and one sentence per stop. Short plays the main moments
-// and is the default; Full plays every stop, and Team adds Share and the Team page.
-// Icons follow the model's meaning map: the header's three step marks (Plan, Implement, Verify), the
-// Conversation and Terminal views, Files, Feedback, Report, Team and Home.
+// The tour's stops (App Model: onboarding-tour-next): Home's Needs you first, the Board where ideas
+// wait, then one task followed from request to approval, Chat, Artifacts and Settings; one real control
+// and one sentence per stop. Short plays the main moments and is the default; Full plays every stop.
+// Icons follow the model's meaning map: the sidebar's places (Home, Board, Artifacts), the header's three
+// step marks (Plan, Implement, Verify), the Conversation and Terminal views, Files, Report and Settings.
 
 import {
   BadgeCheckIcon,
   BotMessageSquareIcon,
   CodeXmlIcon,
+  Columns3Icon,
   FlagIcon,
   FolderIcon,
+  GaugeIcon,
   HouseIcon,
   type LucideIcon,
   Maximize2Icon,
@@ -22,8 +24,9 @@ import {
   ShieldCheckIcon,
 } from "lucide-react"
 import { type TourHost, tourBuildChoiceOpen } from "./dom.ts"
+import type { CardSide } from "./geometry.ts"
 
-export { type Box, placeCard } from "./geometry.ts"
+export { type Box, type CardSide, placeCard } from "./geometry.ts"
 
 /** Under this window width the task list and the right sidebar take turns in one slot (App.tsx `SLOT_MIN`). */
 const SHARED_SLOT_BELOW = 1100
@@ -31,10 +34,12 @@ const SHARED_SLOT_BELOW = 1100
 /** Which part of the App the stop shows; the connected example opens it. */
 export type TourPlace =
   | "new-task"
+  | "board"
   | "chat"
   | "artifacts"
   | "artifact-viewer"
   | "settings"
+  | "usage"
   | "questions"
   | "plan"
   | "build"
@@ -62,9 +67,10 @@ export type TourStop = {
   text: string
   /**
    * The card tries this side of the ring first, where the page or a dialog makes room for it (the launch
-   * dialog moves right, Review's page keeps its right edge free); else below, above, right, left.
+   * dialog moves right, Review's and Settings' pages keep their right edge free, the Plan's summary starts
+   * at the left); else below, above, right, left.
    */
-  card?: "left" | "right"
+  card?: CardSide
   /**
    * The App's own state this stop shows in the background (the sidebars, a tab, the Conversation or
    * Terminal view). It is applied when the stop opens and again as the page changes for a moment, since
@@ -163,13 +169,25 @@ export const STOPS: TourStop[] = [
       })(host),
   },
   {
+    id: "board",
+    place: "board",
+    label: "Board",
+    icon: Columns3Icon,
+    // The four columns; their last ones leave the lower right corner empty for the card.
+    sel: ".bb-columns",
+    card: "inside",
+    text: "Rank ideas and feedback, start each as a task, and follow it until it ships.",
+    enter: hold({ nav: true, rail: false }),
+  },
+  {
     id: "questions",
     place: "questions",
     label: "Questions",
     icon: MessageCircleQuestionMarkIcon,
     sel: "[data-testid=focus-card]",
     text: "For a planned change, answer your agent's first few questions right here.",
-    enter: hold({ nav: false }),
+    // No agent runs in the example yet: the sidebar would stand empty beside the questions.
+    enter: hold({ nav: false, rail: false }),
   },
   {
     id: "plan",
@@ -179,6 +197,8 @@ export const STOPS: TourStop[] = [
     you: true,
     sel: "[data-testid=step-gist]",
     also: ".ir-header-decisions",
+    // Under Approve Plan, clear of the summary, which starts at the left.
+    card: "end",
     text: "Inspect the plan, diagrams and interactive mockups, pin feedback, then approve.",
     enter: hold({ nav: false, rail: false }),
   },
@@ -216,7 +236,9 @@ export const STOPS: TourStop[] = [
     place: "report",
     label: "Report",
     icon: FlagIcon,
-    sel: "[data-testid=feedback-sheet] .q-report-head",
+    // The whole sheet, with the card beside it rather than over its fields.
+    sel: "[data-testid=feedback-sheet]",
+    card: "right",
     text: "Preview your bug or idea as a public GitHub issue before you send it.",
     enter: (host) =>
       hold({
@@ -233,7 +255,13 @@ export const STOPS: TourStop[] = [
     icon: ShieldCheckIcon,
     sel: PROOF,
     text: "Deterministic checks, security scans and independent review verify your working tree; evidence stays here.",
-    enter: hold({ nav: false }),
+    // The agent's session in its Terminal stays beside the checks, the same on Next and on Back from
+    // Approve the change (its Conversation tab would offer to start a verification agent instead).
+    enter: (host) => {
+      hold({ nav: false, rail: true })(host)
+      if (host.has("[data-rail=open]") && !host.has("#rs-tab-terminal[aria-selected=true]"))
+        host.press("#rs-tab-terminal")
+    },
   },
   {
     id: "review",
@@ -251,7 +279,10 @@ export const STOPS: TourStop[] = [
     place: "chat",
     label: "Chat",
     icon: MessageSquareIcon,
-    sel: "[data-testid=chat-page] .q-chat-body",
+    // The Chat's bar: its Conversation and Terminal switch and Convert to task. The card sits under
+    // Convert to task, clear of the conversation, whose text starts at the left.
+    sel: "[data-testid=chat-header]",
+    card: "end",
     text: "Work in full-screen Chat, follow the agent's task list, or convert it to a task when you want a planned change.",
     enter: hold({ nav: false, rail: false }),
   },
@@ -260,7 +291,9 @@ export const STOPS: TourStop[] = [
     place: "artifacts",
     label: "Artifacts",
     icon: ShapesIcon,
-    sel: "[data-testid=artifacts-page]",
+    // The library's bar and its projects down to the last one; the card goes under them.
+    sel: "[data-testid=artifacts-page] .lib-head",
+    also: "[data-testid=artifacts-page] [data-testid=artifacts-group]:last-of-type",
     text: "Keep reusable designs and documents in the Artifacts library, grouped by project.",
     enter: hold({ nav: true, rail: false }),
   },
@@ -270,6 +303,8 @@ export const STOPS: TourStop[] = [
     label: "Open an artifact",
     icon: Maximize2Icon,
     sel: "[data-testid=artifact-header]",
+    // Under the bar's right end, clear of the page's heading at the left.
+    card: "end",
     text: "Open an artifact at full size, change its page, and click a spot to ask your agent about it.",
     enter: hold({ nav: false, rail: false }),
   },
@@ -278,9 +313,19 @@ export const STOPS: TourStop[] = [
     place: "settings",
     label: "Settings",
     icon: SettingsIcon,
-    sel: '[aria-label="Settings sections"] > button:last-of-type',
+    // The agents on this computer; Settings keeps the right of its page free for the card.
+    sel: "[data-testid=agent-health]",
     card: "right",
-    text: "Find agents, Usage, Memory and help in Settings.",
+    text: "Turn agents on, check their sign-in and pick models; Machines and Memory live here too.",
+  },
+  {
+    id: "usage",
+    place: "usage",
+    label: "Usage",
+    icon: GaugeIcon,
+    sel: "[data-testid=plan-limits]",
+    card: "right",
+    text: "See how much of each agent's plan is used and when its limits reset.",
   },
 ]
 
@@ -291,6 +336,7 @@ export type TourLength = "short" | "full"
 const SHORT_STOPS = new Set([
   "status",
   "new",
+  "board",
   "questions",
   "plan",
   "build",

@@ -17,6 +17,10 @@ import type { Task } from "../task/store.ts"
 import { chatDocuments, chatLock, currentChat } from "./documents.ts"
 import { parseChatSlices } from "./slices.ts"
 
+/** Names the move that ends each running helper: a slice's stop, or any other helper's done. */
+export const heldByChatHelpers = (active: string[]): string =>
+  `A Chat helper is still running: ${active.join(", ")}. Let it finish, or stop it in your agent and record it: qualitylayer chat build --stop <slice> for a slice, qualitylayer progress done --agent <id> for any other helper`
+
 /** No silence timeout: only a completion or explicit stop permits leaving Chat. */
 export async function activeChatHelpers(ctx: Ctx, task: Task): Promise<string[]> {
   const path = join(task.runtimeDir, "helpers.json")
@@ -69,7 +73,7 @@ export async function buildChat(ctx: Ctx, task: Task, markdown?: string): Promis
     if (active.length && markdown !== undefined)
       return err({
         code: "bad_args",
-        message: `A slice is still building: ${active.join(", ")}; let it finish or stop it first`,
+        message: heldByChatHelpers(active),
       })
     if (markdown === undefined && docs.slices.exists && active.length) {
       return ok({

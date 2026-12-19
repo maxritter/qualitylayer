@@ -103,7 +103,7 @@ function HelpGroup() {
       </SettingRow>
       <SettingRow
         label="App tour"
-        hint="Explore Chat, planned changes, artifacts and Settings."
+        hint="Explore the Board, planned changes, Chat, artifacts and Settings."
         icon={<RouteIcon className={ICON} />}
       >
         <button

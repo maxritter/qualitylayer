@@ -37,7 +37,8 @@ irm https://qualitylayer.dev/install.ps1 | iex
       </Tab>
     </Tabs>
   </Step>
-  <Step title="Run Setup">Setup activates your licence or 7-day trial, installs the `qualitylayer` command and connects your agents and recent repositories. An agent that isn't signed in yet shows **Sign in**; you can also open the App first and sign in later.</Step>
+  <Step title="Run Setup">Setup activates your licence or 7-day trial and lists the projects your agents worked in lately. While it installs, it shows three steps: **Security checks**, **Command line** and **Connecting agents**. If one fails, Setup names the cause and the fix, with **Try again**.</Step>
+  <Step title="Open QualityLayer">This works before any agent is signed in. Your first Home then offers **Sign in to** your agent, and **Start your first task** once it is ([First task](first-task.mdx)).</Step>
 </Steps>
 
 ## Agent setup {#agent-setup}
@@ -95,14 +96,14 @@ Then open `http://127.0.0.1:41901`. `QUALITYLAYER_PORT=41901 qualitylayer app re
 
 ## Updates {#updates}
 
-In the App, choose **Restart and update** from **Update ready** or the bar above the page. Without the App, run `qualitylayer update`; if a 12.x install finds no update, run the installation command again. Choose **Stable** or **Beta** in [Settings › About](reference/settings.mdx#about).
+The App checks every hour and downloads in the background. When **Update ready** appears in the sidebar, choose **Restart and update**. Without the App, run `qualitylayer update`; if a 12.x install finds no update, run the installation command again. Choose **Stable** or **Beta** in [Settings › About](reference/settings.mdx#about).
 
 ## Remove it {#uninstall}
 
 <Tabs groupId="os">
   <Tab value="mac" label="macOS and Linux">
 
-`qualitylayer uninstall` undoes what the installer changed; your plans stay. Add `--purge` to remove QualityLayer's settings, licence and tasks too.
+`qualitylayer uninstall` undoes what the installer changed, then asks whether to remove QualityLayer's settings, licence and tasks too (`--purge` says yes, `--keep-data` no). Plans in your repositories stay.
 
   </Tab>
   <Tab value="windows" label="Windows">

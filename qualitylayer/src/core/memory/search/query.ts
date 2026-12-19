@@ -14,7 +14,8 @@ import {
 export const MEMORY_SEARCH_MAX = 100
 export const MEMORY_QUERY_MAX = 2000
 export type EmbedQuery = () => Promise<Float32Array[] | null>
-export type SearchOptions = MemorySearchOptions & { embedQuery?: EmbedQuery }
+/** `strongOnly`: keep only hits with strong evidence (the person's lessons in a search of both scopes). */
+export type SearchOptions = MemorySearchOptions & { embedQuery?: EmbedQuery; strongOnly?: boolean }
 export type SimilarLesson = { id: string; cosine: number }
 type Input = { project: string; text: string; options: SearchOptions }
 const searchText = (record: MemoryRecord) =>

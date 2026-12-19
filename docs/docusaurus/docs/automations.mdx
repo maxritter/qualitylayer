@@ -5,9 +5,18 @@ mdx:
   format: mdx
 ---
 
-import { Card, CardGroup, Steps, Step, Note, Screenshot, NextSteps } from "@site/src/components/kit";
+import { Card, CardGroup, Steps, Step, Note, Screenshot, Flow, NextSteps } from "@site/src/components/kit";
 
-Send task events to your own tools as signed webhooks or commands, and read or start tasks from a script.
+When a task starts, asks, waits for approval or ships, QualityLayer tells your own tools: a URL gets a signed webhook, a command gets the event as JSON. Scripts can also read and start tasks.
+
+<Flow
+  label="A task event goes from your computer straight to your URL or command"
+  nodes={[
+    { icon: "list-todo", label: "Task event", detail: "Such as task.shipped" },
+    { icon: "laptop", label: "This computer", detail: "Sends it, and retries a URL" },
+    { icon: "square-terminal", label: "Your URL or command", detail: "Signed JSON or JSON on input" },
+  ]}
+/>
 
 ## Your first webhook in 2 minutes {#your-first-webhook-in-2-minutes}
 
@@ -136,7 +145,7 @@ A URL receives a `POST` with these headers:
   <Card title="Never in the way" icon="shield-check">A failing automation never holds a task. **Settings › Automations** and `automations log` show what failed.</Card>
 </CardGroup>
 
-QualityLayer keeps running in the background until a failed delivery's tries are done, and they go on after sleep or a restart.
+QualityLayer's local server sends every event; a command that queues one starts it when none runs. It keeps running in the background until a failed delivery's tries are done, and they go on after sleep or a restart.
 
 <Note>Events are sent from the computer that runs the task; nothing passes through qualitylayer.dev. An event carries the task's title and, for a question, its text, never your answer.</Note>
 
@@ -162,9 +171,9 @@ event=$(cat)
 | `task start "<request>" --json` | A new task that waits on Home, with its id |
 | `task start --from <link> --json` | The same, from a GitHub or GitLab issue or pull request, a Jira issue or a Confluence page |
 | `task start "<request>" --plan [--agent <id>]` | The same, and planning starts with your default agent, or the one `--agent` names |
-| `task start "<request>" --planners codex:gpt-6.3-astra:high` | The same for a feature, with up to two extra planners (`agent:model[:effort]`, comma-separated) that review its Plan instead of the second opinion. Each is an extra paid planning run |
+| `task start "<request>" --planners codex:gpt-6.3-astra:high` | The same for a feature, with up to two extra planners (`agent:model[:effort]`, comma-separated) that review its Plan instead of the second opinion, even with it Off; two answer each other in a second round. Each must be an installed agent other than the planner, and each review round is an extra paid planning run |
 
-Run them in the project's folder. `--plan` starts an agent on your plan with every call. `tasks --cost` answers within 20 seconds; when it says `"complete": false`, run it again for the rest.
+Run them in the project's folder. Every `--plan` call starts a planning agent on your own agent plan. `tasks --cost` answers within 20 seconds; when it says `"complete": false`, run it again for the rest.
 
 <span id="what-stays-with-you"></span>No event and none of these commands approves a Plan or a finished change, or answers a question.
 

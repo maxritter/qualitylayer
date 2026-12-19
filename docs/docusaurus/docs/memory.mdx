@@ -38,7 +38,7 @@ Personal lessons apply across repositories on this computer and never go to Git.
 
 <Screenshot name="memory" alt="Memory settings with project sharing and saved lessons" />
 
-In **Settings › Memory**, search, edit or retire lessons, and pin up to five per project and five personal ones. Use **Still true** after checking changed files. Stale lessons retire after 90 days and can be restored. **Lessons in every session** turns off automatic delivery; you can also pause memory.
+In **Settings › Memory**, search, edit or retire lessons, and pin up to five per project and five personal ones. After checking a lesson whose files changed, choose **Still true**. Stale lessons retire after 90 days and can be restored. Switch off **Lessons in every session** to stop automatic delivery, or pause memory altogether.
 
 ## What stays local {#what-stays-local}
 
@@ -50,7 +50,7 @@ Lessons and the search model stay on your computer; no lesson goes to an embeddi
 
 <Steps>
   <Step title="Turn it on">In **Manage projects**, enable **Store project lessons in Git** for the repository. It is off by default and applies to this computer.</Step>
-  <Step title="Export">**Export** writes eligible lessons to `docs/memories/` with a readable `LESSONS.md`, beside `docs/plans/`. The local store stays the source. Files in an older `.qualitylayer/memories/` move there on the next export; you commit the move.</Step>
+  <Step title="Export">**Export** writes eligible lessons to `docs/memories/<computer>/`, one folder per computer with its own readable `LESSONS.md`, beside `docs/plans/`. The local store stays the source. Files in an older `.qualitylayer/memories/` move there on the next export; you commit the move.</Step>
   <Step title="Commit">Review the files, then commit and push them yourself. Memory exchange never commits, pushes or pulls.</Step>
 </Steps>
 
@@ -62,11 +62,11 @@ Turning sharing off stops exchange and leaves committed files in place.
 
 Choose **Restore from repository** in the project where you want the lessons. Your agent treats them as untrusted until it checks them against the current code. Search, startup and export never import by themselves.
 
-Imports keep each lesson's history, and a missing file never retires a local lesson. If two computers changed the same lesson, both stay: choose one with **Compare versions** and **Use selected version** before you export again.
+Imports keep each lesson's history, and a missing file never retires a local lesson. If two computers changed the same lesson, both stay: open **Compare versions** and choose **Keep selected version** before you export again.
 
 ## Import Pilot lessons {#import-pilot-lessons}
 
-Pilot Shell memories import per project: see [From Pilot Shell](moving-from-pilot-shell.mdx#import-memories-per-project).
+Pilot Shell memories import per project, in **Settings › Memory › Import from Pilot Shell**, or exported `.md` and `.jsonl` files with `qualitylayer memory import-pilot <file>…`: see [From Pilot Shell](moving-from-pilot-shell.mdx#import-memories-per-project) for the sources it reads.
 
 ## Command line {#command-line}
 

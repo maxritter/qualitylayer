@@ -1,13 +1,13 @@
 ---
 title: Implement
-description: Start the build in the App or in your own agent. Your agent builds the approved Plan test first without auto-commits.
+description: Start the build in the App or in your own agent. Your agent builds the approved Plan test first, in slices, and never commits on its own.
 mdx:
   format: mdx
 ---
 
-import { Card, CardGroup, Steps, Step, Tabs, Tab, Tip, Note, Screenshot, NextSteps } from "@site/src/components/kit";
+import { Card, CardGroup, Steps, Step, Tabs, Tab, Tip, Note, Screenshot, Flow, NextSteps } from "@site/src/components/kit";
 
-Your agent builds the approved Plan test first in structured **Slices**. You start the build, and it runs on its own without wait loops or auto-commits.
+Your agent builds the approved Plan in ordered **Slices**, test first. Once it starts, it runs on its own and never commits for you.
 
 <Screenshot name="implement" alt="Implement in the App: the build slices and task progress, beside the agent's conversation" caption="An example task in a fictional project." />
 
@@ -16,23 +16,24 @@ Your agent builds the approved Plan test first in structured **Slices**. You sta
 <Tabs groupId="where">
   <Tab value="app" label="In the App">
 
-**Approve and build here** promotes the live planning session in-place without restarting it (waiting cleanly for any active turn to finish), keeping its warm context and lead effort while delegating slices to your configured subagent model. Choose **Start a fresh build session** in [Settings › Workflow](../reference/settings.mdx#workflow) for a clean session with Build defaults, or pick **Choose where to build** under the arrow:
+**Approve Plan** starts the build the way [Settings › Workflow › After Plan approval](../reference/settings.mdx#workflow) says: the planning session continues once its current turn ends, or a fresh session starts on your Build defaults. To pick yourself, choose **Choose where to build** under **▾**. **Start the build** opens:
 
 <CardGroup cols={2}>
-  <Card title="Agent" icon="square-terminal">The coding agent for this build, with **What's different** for that agent.</Card>
-  <Card title="Build model and Effort" icon="code-xml">The saved full-task or small-change model is selected; an agent left on its own model keeps the planning model. You can change the model or effort for this build.</Card>
-  <Card title="Subagent model" icon="network">For Codex and Claude Code, the model any subagents use. The lead usually builds small changes itself.</Card>
-  <Card title="Files and Workspace" icon="file-text">Attachments, where it runs, and the [branch or worktree](#where-it-lands).</Card>
+  <Card title="Builder" icon="square-terminal">The coding agent, its **Build model** and effort. **What's different** explains that agent.</Card>
+  <Card title="Subagent model" icon="network">For Claude Code and Codex, the model of the subagents the build starts. A small change is usually built by the lead alone.</Card>
+  <Card title="Files" icon="file-text">Attachments the build should read.</Card>
+  <Card title="Workspace" icon="code-xml">Where it runs, and the [branch or worktree](#where-it-lands).</Card>
+  <Card title="When" icon="clock">**Now**, or **Later**: a time you pick, **+1 hour**, **Tonight**, **Tomorrow** or the next quota reset.</Card>
 </CardGroup>
 
-Press **Approve & start**. Closing the sidebar keeps the run ([agent runs](../app.mdx#agent-runs)).
+Press **Approve & start**. Closing the sidebar keeps the run going ([agent runs](../app.mdx#agent-runs)). A scheduled build shows a card on Implement with **Start now**, **Change time** and **Cancel schedule**. It starts only while QualityLayer runs; if the computer slept more than 15 minutes past the time, it waits for you as **Missed scheduled build** with **Reschedule**. If the build already started elsewhere, the schedule stands down.
 
   </Tab>
   <Tab value="agent" label="In my own agent">
 
-A planner waiting in your own agent shows **Approve Plan** and starts building immediately upon approval—no manual `/compact` step required. With **Start a fresh build session** chosen, the approval offers that session's prompt first. In Claude Code and Codex, its subagents use your **Implement subagents** model.
+After you approve, your agent starts building in the same session; there is no manual `/compact` step. With **Start a fresh build session** chosen, it offers that session's prompt first. In Claude Code and Codex, the build's subagents use your **Implement subagents** model from Settings › Models.
 
-Otherwise the card shows one request box with **Copy** and a folder chip. Paste the request into any agent, or ask in your own words. For a pending Plan, **Approve and copy** approves it and copies the request; after approval, **Ready to build** offers **Copy prompt**.
+To build in another agent, the Implement page shows one request with **Copy**. For a Plan still waiting, **Approve and copy** approves it and copies the request; after approval, **Ready to build** offers **Copy prompt**.
 
   </Tab>
 </Tabs>
@@ -41,30 +42,38 @@ Otherwise the card shows one request box with **Copy** and a folder chip. Paste 
 
 ### Where the build lands {#where-it-lands}
 
-A new branch or worktree starts at this checkout's HEAD. A worktree's name sets its branch and its folder beside the project; by command, `qualitylayer branch new [name]`. A pull request needs a branch other than its target. Pushes and deployments need the Plan's authorization; you merge.
+A new branch or worktree starts at this checkout's HEAD. A worktree's name sets its branch and its folder beside the project; by command, `qualitylayer branch new [name]`. A pull request needs a branch other than its target. Pushes and deployments need your say-so in the Plan; you merge.
 
 ## While the agent builds {#while-the-agent-builds}
 
-![Slices built test first, one after another, then the checks in Verify](pathname:///img/diagrams/slices-light.svg)
-![Slices built test first, one after another, then the checks in Verify](pathname:///img/diagrams/slices-dark.svg)
+<Flow
+  label="For each slice: write a failing test, build, make it pass; then run every Done means step and hand over to Verify"
+  nodes={[
+    { icon: "list-todo", label: "Slices", detail: "In the Plan's order", tone: "implement" },
+    { icon: "bug", label: "Failing test", detail: "Written first", tone: "implement" },
+    { icon: "code-xml", label: "Build", detail: "Until the test passes", tone: "implement" },
+    { icon: "badge-check", label: "Done means", detail: "Run on the built code", tone: "implement" },
+    { icon: "shield-check", label: "Verify", tone: "verify" },
+  ]}
+/>
 
 <Steps>
   <Step title="Slices">Your agent breaks the Plan into ordered **Slices** and task cards. For a bug, the reproduction comes before the repair.</Step>
-  <Step title="Test first">For each item it writes a failing test, builds the change and fixes failures. It may delegate independent work to subagents.</Step>
-  <Step title="Done means">Each **Done means** step runs on the built working tree before Verify starts.</Step>
+  <Step title="Test first">For each card it writes a failing test, builds the change and fixes what fails. It may hand independent work to subagents.</Step>
+  <Step title="Done means">Each **Done means** step runs on the built code before Verify starts.</Step>
 </Steps>
 
 <CardGroup cols={3}>
-  <Card title="Slices & Graph" icon="list-todo">Only the active slice opens by default so progress stays scannable. Switch to **Graph** to inspect slice waves, or open **View diff** on a completed slice.</Card>
-  <Card title="Under the slices" icon="file-text">**Decided while building** and **Program design**. A decision says whether it is build order or an amendment to what you approved.</Card>
+  <Card title="Slices and Graph" icon="list-todo">Only the active slice is open. **Graph** shows which slices run together; **View diff** opens a finished slice's change.</Card>
+  <Card title="Under the slices" icon="file-text">**Decided while building** and **Program design**. A decision says whether it only orders the build or amends what you approved.</Card>
   <Card title="Your part" icon="message-square">A matter only you can settle comes as one question; the build goes on while you answer.</Card>
 </CardGroup>
 
-<Note>A failing check is your agent's to fix, so the page does not flag it, and the final approval still refuses a red check. A login, secret or other prerequisite only you can provide never counts as passed. If it is still missing at the end of [Verify's checks](verify.mdx#when-it-stops), it reaches you as one question; the App never takes the secret.</Note>
+<Note>A failing check is your agent's to fix, so the page does not flag it; the final approval still refuses a red check. A login, secret or other prerequisite only you can provide never counts as passed. If it is still missing at the end of [Verify's checks](verify.mdx#when-it-stops), it reaches you as one question; the App never takes the secret.</Note>
 
 ## When the build is done {#when-done}
 
-The session decides when the build is ready for Verify. QualityLayer never auto-commits—you stay in control of Git, and Verify always inspects `git diff <base>...HEAD`, your working tree, and untracked files. Push has its own approval. Unticked cards and open needs stay open in Verify.
+The session decides when the build is ready for Verify. QualityLayer never commits for you: Verify reads your commits, your working tree and untracked files together. A push needs your approval. Unticked cards and open needs stay open in Verify.
 
 <NextSteps items={[
   { title: "Verify", href: "/docs/steps/verify", text: "Checks and a review by another agent, then yours." },

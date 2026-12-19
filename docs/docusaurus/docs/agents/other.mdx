@@ -42,13 +42,13 @@ On **Start the build**, choose **In my own agent**, then ask your agent in the p
 <details>
 <summary>For the agent's author</summary>
 
-The prompt asks the agent to run `qualitylayer next --json` or `qualitylayer inbox --json`, follow the reply and read the files it names, until the reply says done or stop.
+The prompt has the agent run `qualitylayer next`, take the move it names and read the files it lists, until the task is done. At your Plan approval and final review it waits with `qualitylayer gate wait`; `--json` gives machine-readable replies.
 
-QualityLayer never auto-commits, and `qualitylayer verify` inspects `git diff <base>...HEAD`, your working tree, and untracked files directly in your checkout.
+Nothing is committed unless you ask. `qualitylayer verify` checks `git diff <base>...HEAD`, your working tree and untracked files in your checkout.
 
 </details>
 
 <NextSteps items={[
-  { title: "Supported agents", href: "/docs/agents/native", text: "The eight agents that run natively." },
+  { title: "Supported agents", href: "/docs/agents/native", text: "The agents that run natively in the App." },
   { title: "Commands", href: "/docs/reference/commands", text: "The CLI behind every step." },
 ]} />

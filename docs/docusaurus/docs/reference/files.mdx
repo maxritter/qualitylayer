@@ -14,65 +14,65 @@ What a task writes into your repository, what stays on your computer, and what l
 ![A task folder in docs/plans: three documents with their agents' files, local interactive artifacts, reviews, command output, and evidence pictures and recordings](pathname:///img/diagrams/files-light.svg)
 ![A task folder in docs/plans: three documents with their agents' files, local interactive artifacts, reviews, command output, and evidence pictures and recordings](pathname:///img/diagrams/files-dark.svg)
 
-Each task gets a folder in `docs/plans/`: plain Markdown, kept on disk and never touched by uninstalling.
+Each task gets a folder in `docs/plans/`, in plain Markdown. Uninstalling never touches it.
 
-<Note>You decide whether to commit these documents; QualityLayer never stages or commits them by itself.</Note>
+<Note>You decide whether to commit these files; QualityLayer never stages or commits them.</Note>
 
 | In the folder | What it holds |
 | --- | --- |
-| **Step documents** | `01-plan.md`, `02-implement.md`, `03-verify.md` and their agents' files in `agents/` ([below](#documents)) |
-| `research/` | Optional research notes |
-| `original-plan.md` | A plan supplied through Existing plan or saved in Chat, unchanged |
-| `artifacts/` | Local HTML mockups, Mermaid diagrams and revisions |
+| **Step documents** | `01-plan.md`, `02-implement.md`, `03-verify.md`, and their agents' files in `agents/` ([below](#documents)) |
+| `research/` | Research notes, when the Plan needed them |
+| `original-plan.md` | A plan you brought in, or saved in Chat, unchanged |
+| `artifacts/` | HTML mockups, Mermaid diagrams and their revisions |
 | `reviews/` | Independent review and second-opinion reports |
-| `records/` | Deterministic `ql verify` check results, command output, and `pull-request-body.md` |
+| `records/` | `qualitylayer verify` results, command output and `pull-request-body.md` |
 | `evidence/` | Pictures and recordings the checks made |
 | `chat-plan.md`, `chat-slices.md` | A [Chat](../chat.mdx)'s saved plan and its build outline |
 
 ## Task documents {#documents}
 
-Each step has one plain Markdown file for you and one in `agents/` for the agents. Mockups sit inline between `ql:artifact` markers and diagrams as Mermaid blocks. Edit any file freely—QualityLayer reads what is on disk.
+Each step has one Markdown file for you and one in `agents/` for the agents. Mockups sit inline between `ql:artifact` markers; diagrams are Mermaid blocks. Edit any file: QualityLayer reads what is on disk.
 
 | File | What it holds |
 | --- | --- |
-| `01-plan.md` | What you approve: goal, **Done means**, scope, decisions, mockups and diagrams |
+| `01-plan.md` | What you approve: the goal, **Done means**, scope, decisions, mockups and diagrams |
 | `02-implement.md` | The build's task cards and what was decided while building |
-| `03-verify.md` | Pull request description: why, deterministic check outcomes, visual Before/After screens and **Done means** as it ran |
+| `03-verify.md` | The pull request description: why, the check results, Before/After screens and **Done means** as it ran |
 
-Questions, answers and approvals settle in one `gate.json`, kept outside the folder under `~/.qualitylayer/projects/`.
+Questions, answers and approvals are kept in one `gate.json` under `~/.qualitylayer/projects/`, outside the repository.
 
 ## Lasting artifacts {#lasting}
 
 | Location | What it holds |
 | --- | --- |
-| `.qualitylayer/artifacts/<name>/` | A [lasting artifact](../artifacts.mdx#keep) and its `artifact.json`, committed with the change (older `.qualitylayer/designs/` still read) |
-| `docs/artifacts/` | Artifacts kept only on this computer, out of git |
+| `.qualitylayer/artifacts/<name>/` | A [lasting artifact](../artifacts.mdx#keep) and its `artifact.json`, committed with the change (the older `.qualitylayer/designs/` is still read) |
+| `docs/artifacts/` | Artifacts kept only on this computer, out of Git |
 | `docs/memories/` | Project lessons you [export](../memory.mdx) to Git, with a readable `LESSONS.md`; you commit them |
-| `~/.qualitylayer/project-look.json` | Sidebar order, colors, names and hidden projects. Delete it to reset |
+| `~/.qualitylayer/project-look.json` | Sidebar order, colours, names and hidden projects. Delete it to reset |
 
 ## What stays on your computer, and what leaves it {#privacy}
 
-Your code, diff, documents, evidence, memories and costs stay on machines you control. Your chosen agent may send its context to its provider under your account and settings.
+Your code, diff, documents, evidence, memories and costs stay on machines you control. Your coding agent sends its context to its own provider, under your account and settings, as it always does.
 
 | Destination | What is sent |
 | --- | --- |
-| **Licence and trial service** | A licence check, activation or trial request with the identifiers needed for entitlement. Existing trial dates and the offline allowance stay unchanged |
+| **Licence and trial service** | A licence check, activation or trial request, with the identifiers needed to confirm access. Existing trial dates and the offline allowance stay as they were |
 | **Downloads and updates** | Requests for the official App, CLI, update information and release notes |
-| **Your coding agent** | Your request, project instructions and relevant context, through the agent's native integration |
-| **Automations** | Task events, including titles and question text, to the URL or command you explicitly configure. Nothing passes through qualitylayer.dev |
-| **Your own Git remote** | Files you authorize committing and pushing, including optional project [memory exports](../memory.mdx). Repository readers can read them |
-| **Your own remote machine or paired browser** | Your local work over the authenticated connection you configure; no hosted collaboration workspace is created |
-| **Support** | The report, diagnostics and screenshots you review before sending, through the separate product-support service |
+| **Your coding agent** | Your request, project instructions and relevant context, through the agent's own integration |
+| **Automations** | Task events, including titles and question text, to the URL or command you set up. Nothing passes through qualitylayer.dev |
+| **Your own Git remote** | Files you commit and push, including [memory exports](../memory.mdx) if you turn them on. Anyone who can read the repository can read them |
+| **Your own machines and paired browsers** | Your local work, over the authenticated connection you set up. No hosted workspace is created |
+| **Bug reports and support** | Only what you send: the report, diagnostics and screenshots, which you preview first ([below](#feedback)) |
 
-Official releases contain their matching readable workflow instructions, templates, schemas and skills locally. Running a workflow does not download instructions from a hosted store. Licensing remains required; public instruction text is not a free product licence.
+Official releases carry their workflow instructions, templates, schemas and skills; running a workflow downloads none of them. A licence is still required, even though the instruction text is readable.
 
-Personal lessons, private session attribution, credentials, transcripts and terminal streams stay outside project memory exports. Existing tasks, question answers, approval records, artifacts and sessions remain local. Retired annotations and attachments are read-only private records; they never grant approval or create a new agent message.
+Personal lessons, private session attribution, credentials, transcripts and terminal streams never go into project memory exports. Tasks, answers, approval records, artifacts and sessions stay local. Retired annotations and attachments are read-only private records; they never approve anything or send a message to an agent.
 
-Older clients can continue to use retained services during migration. The [privacy policy](https://qualitylayer.dev/privacy) describes that transitional processing separately. An upgrade does not itself delete remote records or shorten existing retention obligations.
+Older clients can still use retained services during migration; the [privacy policy](https://qualitylayer.dev/privacy) describes that processing. An upgrade does not by itself delete remote records or shorten existing retention obligations.
 
 ## Report a problem {#feedback}
 
-**Report bug / idea** in the sidebar foot (**Bug / idea** in a narrower sidebar) files a public issue on `maxritter/qualitylayer`: add a title, description and screenshots, choose **Preview public issue**, then **Create public GitHub issue**. Use **Private support** for confidential details. The report adds QualityLayer, operating-system and architecture details and the agent version; it does not add your account name, email, repository paths or terminal logs.
+**Report bug / idea** in the sidebar foot (**Bug / idea** in a narrow sidebar) files a public issue on `maxritter/qualitylayer`. Add a title, description and screenshots, choose **Preview public issue**, then **Create public GitHub issue**. For confidential details, choose **Private support**. A report adds the QualityLayer version, operating system, architecture and agent version; never your account name, email, repository paths or terminal logs.
 
 <NextSteps items={[
   { title: "Settings", href: "/docs/reference/settings", text: "Where each of these is configured." },

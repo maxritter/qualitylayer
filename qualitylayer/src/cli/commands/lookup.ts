@@ -64,7 +64,7 @@ async function readEntryCost(
       active_ms: total.ms,
       tokens: total.all,
     }
-    // The App's one quiet warning, for a task still at work.
+    // The one quiet token warning (`limits.tokenWarning`), for a task still at work.
     const warning = await taskTokenWarning(ctx, task, { total }).catch(() => null)
     if (warning !== null) cost.token_warning = warning.text
     return cost

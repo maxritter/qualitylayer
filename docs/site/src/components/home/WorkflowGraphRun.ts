@@ -11,7 +11,7 @@ export const NODES: Record<NodeId, Node> = {
   ask: { id: "ask", name: "You ask", who: "you", icon: MessageSquare, about: "Describe the change in plain words, or start from an issue link." },
   plan: { id: "plan", name: "Plan", who: "agent", icon: Network, about: "Your agent reads the code, asks what only you can answer and writes one Plan with diagrams and clickable screens." },
   approve: { id: "approve", name: "You approve", who: "you", icon: Check, about: "The one approval before any code." },
-  implement: { id: "implement", name: "Implement", who: "agent", icon: CodeXml, about: "A clean build checklist, a failing test before each change, and zero auto-commits." },
+  implement: { id: "implement", name: "Implement", who: "agent", icon: CodeXml, about: "Slice by slice, a failing test before each change. Commits stay yours." },
   checks: { id: "checks", name: "Checks", who: "check", icon: FlaskConical, about: "Your project's tests, types and linters, with code health and security scans. Every result is recorded." },
   security: { id: "security", name: "Security review", who: "check", icon: ShieldCheck, about: "A separate agent checks inputs, access and secrets." },
   review: { id: "review", name: "Independent review", who: "check", icon: ScanEye, about: "An agent that did not write the code runs the change against every Done means point." },

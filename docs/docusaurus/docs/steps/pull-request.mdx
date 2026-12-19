@@ -7,22 +7,28 @@ mdx:
 
 import { Card, CardGroup, Steps, Step, Note, Screenshot, NextSteps } from "@site/src/components/kit";
 
-On [Verify](verify.mdx#approve), **Pull request** opens the prefilled pull request page after pushing the branch to GitHub.com. Create the request there, then your agent follows its checks and comments.
-
-For GitLab, Bitbucket, GitHub Enterprise and other hosts, the header opens an editable title and description. Push the branch you want reviewed, then copy and paste the draft on your host. **Open** opens the repository when it has a web address. A local repository offers **Copy draft**. These drafts leave approval in QualityLayer.
+On [Verify](verify.mdx#approve), **Pull request** pushes the task's branch to GitHub.com and opens the prefilled pull request page. You create the request there; your agent then follows its checks and comments.
 
 <Screenshot name="pull-request" alt="The merged pull request: its checks, its reviewers and the time from the first question to the approval" caption="An example task in a fictional project." />
 
+| Your repository | What **Pull request** does |
+| --- | --- |
+| GitHub.com | Pushes the branch with your `gh` and opens GitHub's prefilled page |
+| GitLab, Bitbucket, GitHub Enterprise or another host | Opens an editable title and description. Push the branch, then **Copy draft** and paste it on your host; **Open** goes to the repository |
+| A local repository | **Copy draft** only |
+
+A copied draft leaves the approval in QualityLayer.
+
 ## How Verify follows it {#following}
 
-On GitHub.com, QualityLayer finds the pull request by its branch, and the button then shows **#N · open**, or **#N · update** once the code moved. While the App is open, Verify reads checks and reviewers through `gh`. Without it, the task stays open until a pull or fetch brings the merge into local Git, or you mark it merged.
+On GitHub.com, QualityLayer finds the pull request by its branch; the button then reads **#N · open**, or **#N · update** once the code moved. While the App is open, Verify reads checks and reviewers through `gh` every two minutes. With the App closed, the task stays open until a pull or fetch brings the merge into local Git, or you mark it merged.
 
 ## Your agent watches the checks {#watch}
 
 Your agent runs `qualitylayer pr watch` until the checks pass:
 
 <CardGroup cols={2}>
-  <Card title="The checks pass" icon="badge-check">It checks open review threads and reads new comments, and asks you before changing anything they request.</Card>
+  <Card title="The checks pass" icon="badge-check">It reads open review threads and new comments, and asks you before changing anything they request.</Card>
   <Card title="A check fails" icon="triangle-alert">It reads the log, fixes the cause, pushes and watches again. It never weakens or skips a check.</Card>
   <Card title="The branch conflicts" icon="git-pull-request">It merges or rebases the way your repository does, checks that no commit was lost, then pushes.</Card>
   <Card title="Three attempts used" icon="info">It reports what still fails and stops.</Card>
@@ -35,17 +41,17 @@ Your agent runs `qualitylayer pr watch` until the checks pass:
 ![Review threads and failing checks come back to you; you push the fix for review threads; you merge](pathname:///img/diagrams/pull-request-light.svg)
 ![Review threads and failing checks come back to you; you push the fix for review threads; you merge](pathname:///img/diagrams/pull-request-dark.svg)
 
-Failing checks, review threads and conflicts appear in **Needs you** while the App is open. A thread by someone who cannot write to the repository stays under **Reviews** and never reaches your agent until you press **Hand to agent** (or run `qualitylayer pr hand <thread>`). [Watch pull requests](../reference/settings.mdx#git-and-editor) can wake or resume your agent, also for new comments.
+Failing checks, review threads and conflicts appear in **Needs you** while the App is open. A thread from someone who cannot write to the repository stays under **Reviews** until you press **Hand to agent** (or run `qualitylayer pr hand <thread>`). With [Watch pull requests](../reference/settings.mdx#git-and-editor) on, new comments can also wake your agent.
 
 <Steps>
-  <Step title="Ask your agent">"Using QL, review task retry-webhooks", with your task's name.</Step>
+  <Step title="Ask your agent">"Using QualityLayer, review task retry-webhooks", with your task's name.</Step>
   <Step title="It fixes the routine requests">Test first, against the code and the approved Plan. Scope or design changes, and replies ready to post, come to you.</Step>
   <Step title="Push the fix">For review threads, the push is yours: press **Push the fix**. Your replies post on GitHub in your name.</Step>
 </Steps>
 
 ## When you merge {#merged}
 
-When you merge, the task moves to **Shipped** with what it cost. A squash or rebase merge is recognized too; while no pull request is open, **Mark as merged** covers any other case. Its documents stay in `docs/plans/`. Further work starts with **Start a follow-up**.
+The task moves to **Shipped** with what it cost. Squash and rebase merges count too; while no pull request is open, **Mark as merged** covers any other case. Its documents stay in `docs/plans/`. Further work starts with **Start a follow-up**.
 
 <NextSteps items={[
   { title: "Verify", href: "/docs/steps/verify", text: "The checks and your review before the pull request." },

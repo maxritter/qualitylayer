@@ -144,6 +144,25 @@ export function fuseRanks(
 
 /** The slots a page keeps for the person's lessons, so a full page of the repository's cannot hide them. */
 export const PERSONAL_SLOTS = 2
+/** In a search of both scopes, a lesson about the person needs this cosine or two shared words. */
+export const PERSONAL_MIN_COSINE = 0.3
+
+/**
+ * Whether a lesson about the person has the evidence to take its reserved slots beside the
+ * repository's: a close meaning, or two of the query's content words in its gist, the title and the
+ * start of the body (by prefix, as the full-text search matches; a one-word query needs its word).
+ * One word shared with a longer query is not enough.
+ */
+export function strongPersonalHit(query: string, gist: string, similarity: number): boolean {
+  if (similarity >= PERSONAL_MIN_COSINE) return true
+  const words = gist.toLowerCase().match(/[\p{L}\p{N}_-]+/gu) ?? []
+  const terms = new Set(contentWords(query).map((word) => word.toLowerCase()))
+  const needed = Math.min(2, terms.size)
+  let shared = 0
+  for (const term of terms)
+    if (words.some((word) => word.startsWith(term)) && ++shared >= needed) return true
+  return false
+}
 
 /**
  * One page from two ranked lists: the repository's relevance order, then the person's. Source

@@ -90,18 +90,32 @@ export function bringIntoView(stop: TourStop): boolean {
   return true
 }
 
+/**
+ * The side of the ring the card tries first: `left` or `right` beside it, `end` under (else over) its
+ * right end, where a page keeps its main action, or `inside` its lower right corner, for a unit as wide as
+ * the window whose corner is empty (the Board's last columns).
+ */
+export type CardSide = "left" | "right" | "end" | "inside"
+
 function preferredPlacement(
   ring: Box,
   width: number,
   height: number,
   card: { w: number; h: number },
-  first?: "left" | "right",
+  first?: CardSide,
 ): { left: number; top: number } | null {
   const gap = 14
   const clampX = (x: number) => Math.max(12, Math.min(x, width - card.w - 12))
   const clampY = (y: number) => Math.max(12, Math.min(y, height - card.h - 12))
   const sideY = clampY(ring.y + 24)
+  const endX = clampX(ring.x + ring.w - card.w)
   const candidates: [boolean, { left: number; top: number }][] = [
+    [first === "inside", { left: clampX(endX - 12), top: clampY(ring.y + ring.h - card.h - 12) }],
+    [
+      first === "end" && ring.y + ring.h + gap + card.h < height,
+      { left: endX, top: ring.y + ring.h + gap },
+    ],
+    [first === "end" && ring.y - gap - card.h > 0, { left: endX, top: ring.y - gap - card.h }],
     [first === "left" && ring.x - gap - card.w >= 12, { left: ring.x - gap - card.w, top: sideY }],
     [
       first === "right" && ring.x + ring.w + gap + card.w <= width - 12,
@@ -117,8 +131,8 @@ function preferredPlacement(
 
 /**
  * Where the card goes beside the ring in a window of `width` × `height`: below it, else above it, else to
- * its right, else to its left (`first` tries the left or the right first, for a part that makes room
- * there), always inside the window. With no free side it takes the roomiest side and overlaps only the unit's edge
+ * its right, else to its left (`first` tries another side first, for a part that makes room there),
+ * always inside the window. With no free side it takes the roomiest side and overlaps only the unit's edge
  * there, never its top, where a unit keeps its heading and actions.
  */
 export function placeCard(
@@ -126,7 +140,7 @@ export function placeCard(
   width: number,
   height: number,
   card: { w: number; h: number },
-  first?: "left" | "right",
+  first?: CardSide,
 ): { left: number; top: number } {
   const free = preferredPlacement(ring, width, height, card, first)
   if (free !== null) return free

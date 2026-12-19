@@ -81,7 +81,7 @@ test("every guide renders its kit: no raw imports or tags, no placeholder, and a
 });
 
 test("diagrams open at full size from each guide, with an accessible name and the right theme", () => {
-  for (const route of ["", "install/", "first-task/", "steps/implement/", "steps/pull-request/", "agents/other/", "reference/code-health/", "reference/files/"]) {
+  for (const route of ["", "install/", "first-task/", "steps/pull-request/", "agents/other/", "reference/code-health/", "reference/files/"]) {
     const links = [...article(route).matchAll(/<a\b[^>]*class="ql-diagram"[^>]*>[\s\S]*?<\/a>/g)].map((m) => m[0]);
     assert.ok(links.length >= 2, `${route}: no full-size illustrations; run npm run build first`);
     for (const link of links) {
@@ -144,12 +144,12 @@ test("the workflow has three steps and the pull request, named as the App names 
 
 test("Plan, Implement and Verify explain the current questions, approvals and review", () => {
   const plan = text("steps/plan/");
-  for (const phrase of ["Your turn", "one question at a time", "Use all recommended", "your own answer", "Send", "Tell me more", "Your call", "Approve and build here", "Choose where to build", "Answering a question does not approve the Plan", "Done means"]) assert.ok(plan.includes(phrase), `Plan: ${phrase}`);
+  for (const phrase of ["Your turn", "one question at a time", "Use all recommended", "your own answer", "Send", "Tell me more", "Your call", "Approve Plan", "Choose where to build", "Answering a question does not approve the Plan", "Done means"]) assert.ok(plan.includes(phrase), `Plan: ${phrase}`);
   const implement = text("steps/implement/");
-  for (const phrase of ["Approve and build here", "Start the build", "Approve & start", "Approve and copy", "Copy prompt", "Build model", "Effort", "Subagent model", "Workspace", "In my own agent"]) assert.ok(implement.includes(phrase), `Implement: ${phrase}`);
+  for (const phrase of ["Approve Plan", "Start the build", "Approve & start", "Approve and copy", "Copy prompt", "Build model", "effort", "Subagent model", "Workspace", "In my own agent"]) assert.ok(implement.includes(phrase), `Implement: ${phrase}`);
   assert.doesNotMatch(implement, /Start with (?:Codex|Claude Code)|Hand over|hand it to a teammate/);
   const verify = text("steps/verify/");
-  for (const phrase of ["Done means", "point shows its evidence as it comes in", "Review the code", "Pull request", "Ask another reviewer", "rechecking"]) assert.ok(verify.includes(phrase), `Verify: ${phrase}`);
+  for (const phrase of ["Done means", "fills in with its evidence", "Review the code", "Pull request", "rechecking"]) assert.ok(verify.includes(phrase), `Verify: ${phrase}`);
 });
 
 test("the App guide names its parts and keeps amounts and reading boundaries", () => {

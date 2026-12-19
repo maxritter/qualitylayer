@@ -9,6 +9,8 @@ import { Steps, Step, Tabs, Tab, Tip, Note, Screenshot, NextSteps } from "@site/
 
 Pick a small change in a repository you know. You describe it, answer a few questions and approve twice; your agent does the rest.
 
+On your first Home, **Start your first task** opens New task. Until an agent is signed in, the same button reads **Sign in to** and your agent's name. **Show me around** tours the App first, from Home and Board to a task's three steps. The tour starts only when you ask.
+
 ![Your first task: describe the change, answer the questions, approve the Plan, agents build and check, you review and approve, then merge](pathname:///img/diagrams/firsttask-light.svg)
 ![Your first task: describe the change, answer the questions, approve the Plan, agents build and check, you review and approve, then merge](pathname:///img/diagrams/firsttask-dark.svg)
 
@@ -17,15 +19,17 @@ Pick a small change in a repository you know. You describe it, answer a few ques
 <Screenshot name="new-task" alt="New task in the App: Feature or Bugfix, the request, where the agent runs, and the planner as agent, model and effort" />
 
 <Steps>
-  <Step title="Describe the change">Choose **+ › Task**, then **Feature** or **Bugfix**. Describe the change, attach files if needed, then choose your agent and where it runs.</Step>
+  <Step title="Describe the change">Choose **+ New › Task**, then **Feature** or **Bugfix**. Describe the change, attach files if needed, then pick your agent and where it runs.</Step>
   <Step title="Answer the questions">They come one at a time in **Your turn**. Each answer reaches your agent at once.</Step>
-  <Step title="Approve the Plan">Read it, then choose **Approve and build here**. To ask for a change, mark the Plan and write quick feedback. **Choose where to build** picks another agent or workspace.</Step>
+  <Step title="Approve the Plan">Read it, then choose **Approve Plan**. To ask for a change, select a passage, write your feedback and press **Enter**; the button becomes **Send changes**. The arrow beside it picks the session that builds, schedules the build, or opens **Choose where to build** for another agent.</Step>
   <Step title="Let it build">Follow Implement and Verify, or do something else. Anything only you can do reaches you as one question.</Step>
   <Step title="Review and approve">On Verify, **Review the code**, see what changed and how **Done means** ran, then approve.</Step>
   <Step title="Merge">**Pull request** on Verify opens GitHub.com or gives you a draft to copy to your host. Create and merge the request there.</Step>
 </Steps>
 
-<Tip>To reuse a plan you already have, choose **Existing plan**, paste or attach it, then **Start from this plan** ([details](steps/plan.mdx#a-bug)). **+ › Chat** starts a conversation without steps ([Chat](chat.mdx)).</Tip>
+<Screenshot name="plan" alt="A Plan in the App: Your turn with the last question on top, the Plan below, and Approve Plan with its arrow at the top right" />
+
+<Tip>To reuse a plan you already have, choose **Existing plan**, paste or attach it, then **Start from this plan** ([details](steps/plan.mdx#a-bug)). **+ New › Chat** starts a conversation without steps ([Chat](chat.mdx)).</Tip>
 
 ## Where your agent runs
 
@@ -39,7 +43,6 @@ Pick a small change in a repository you know. You describe it, answer a few ques
 ## Good to know {#good-to-know}
 
 - Say QualityLayer or QL when you ask your agent to start work. Follow-up answers continue the task; no slash command is needed.
-- Select a passage, write in the quick feedback field and press **Enter** to send it. **Shift+Enter** starts a new line.
 - You can stop or pause the run. Your agent's own permission and sign-in prompts still need you.
 - To continue elsewhere, stop the run and ask: "Using QL, continue task retry-webhooks." The Plan and evidence stay with the task.
 - With several approved Plans waiting, "Implement this using QualityLayer" lists their commands.

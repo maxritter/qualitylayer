@@ -58,7 +58,11 @@ const wait = (_what: string, does: string, by: Move["by"] = "person"): Move => (
 const STATIC_STAGE_MOVES: Record<"none" | "chat" | "shipped" | "abandoned", Move[]> = {
   none: [START],
   chat: [
-    { ...START, does: "start a task at Plan from this Chat" },
+    {
+      command: "qualitylayer chat promote --type feature|bugfix",
+      does: "when the person asks, move this Chat to Plan; it keeps this task and conversation",
+      by: "agent",
+    },
     {
       command: "qualitylayer chat plan save --text <markdown>",
       does: "save the Chat's plan",

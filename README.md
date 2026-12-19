@@ -160,9 +160,9 @@ Your agent writes tests first and works through structured slices. QualityLayer 
 | **Terminal** | Follow your agent’s conversation and expand the terminal when you need it. Choose from 56 themes or import your own. |
 | **[Artifacts](https://qualitylayer.dev/docs/artifacts)** | Try clickable mockups, inspect diagrams and pin feedback where it belongs. |
 | **Usage &amp; Jira** | Track daily costs and plan limits, or sync tasks with Jira. [Settings](https://qualitylayer.dev/docs/reference/settings) |
-| **Memory &amp; sharing** | Save [project lessons](https://qualitylayer.dev/docs/memory) locally and share work with your team using encryption. [Automations](https://qualitylayer.dev/docs/automations) |
+| **Memory &amp; automations** | Keep [project lessons](https://qualitylayer.dev/docs/memory) on your computer or export them to Git. Send task events to your own tools with [Automations](https://qualitylayer.dev/docs/automations). |
 
-**Herdr Desktop** is our recommended companion. Its side panel puts Board, tasks, artifacts and project memory beside your agent. You can also use Orca, T3 Code or any terminal or IDE.
+**Herdr Desktop** is our recommended companion. Its side panel puts your tasks and artifacts beside your agent, so you answer and approve without leaving it. You can also use Orca, T3 Code or any terminal or IDE.
 
 Your code and task files stay on machines you control. Your agent may send context to its provider. [The App](https://qualitylayer.dev/docs/app) · [Files &amp; privacy](https://qualitylayer.dev/docs/reference/files#privacy)
 

@@ -13,6 +13,7 @@ import { designReviewOf, readConfig, SESSION_MODEL } from "../config.ts"
 import { subagentModel } from "../helper-staff.ts"
 import { resolveRepo } from "../paths.ts"
 import { isLowFidelityDesign } from "../review-modes.ts"
+import { smallRequested } from "../scaling.ts"
 import { reviewFindings } from "../task/items.ts"
 import { loadTask } from "../task/store.ts"
 
@@ -153,7 +154,7 @@ async function smallTask(ctx: Ctx, target: ReviewTarget): Promise<boolean> {
   const task = await loadTask(ctx, { root: target.repoRoot, id: repo.data.id }, target.task).catch(
     () => null,
   )
-  return task?.profile === "small"
+  return task != null && smallRequested(task)
 }
 
 /**

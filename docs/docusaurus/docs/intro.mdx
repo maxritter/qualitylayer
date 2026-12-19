@@ -8,7 +8,7 @@ mdx:
 
 import { Card, CardGroup, Note, Tip, Screenshot, NextSteps } from "@site/src/components/kit";
 
-Plan a change with your coding agent, let it build and check the work, then review the result. By default you approve twice—the Plan and the finished change—or pick **Verify only** or **Autonomous** cadence in Settings. Answers and approvals use a single atomic gate in both the App and your agent's chat; the first decision wins with no wait loops or auto-commits.
+Plan a change with your coding agent, let it build and check the work, then review the result. You approve twice: the Plan and the finished change. With **Verify only** or **Autonomous** in **Settings › Workflow**, you review once, in Verify. Answer and approve in the App or in your agent's chat; the first answer counts.
 
 <Screenshot name="home" alt="Home in the QualityLayer App: two tasks wait for you, one is building" />
 
@@ -27,7 +27,7 @@ Plan a change with your coding agent, let it build and check the work, then revi
 
 <CardGroup cols={3}>
   <Card title="Plan" icon="network" tone="plan" href="/docs/steps/plan">Your agent reads the code, asks what only you can answer and writes the Plan. **You approve it.**</Card>
-  <Card title="Implement" icon="code-xml" tone="implement" href="/docs/steps/implement">Your agent builds the approved Plan test first with no wait loops or auto-commits.</Card>
+  <Card title="Implement" icon="code-xml" tone="implement" href="/docs/steps/implement">Your agent builds the approved Plan, tests first. Nothing is committed unless you ask.</Card>
   <Card title="Verify" icon="shield-check" tone="verify" href="/docs/steps/verify">Your checks run, then an agent that did not write the code checks every point. **You review and approve.**</Card>
 </CardGroup>
 
@@ -49,9 +49,10 @@ Plan a change with your coding agent, let it build and check the work, then revi
 
 ## Kinds of task {#choose-how-to-work}
 
-<CardGroup cols={3}>
+<CardGroup cols={2}>
   <Card title="Feature" icon="lightbulb">Something new, through the three steps. Start fresh or from a plan you already have.</Card>
   <Card title="Bugfix" icon="bug">The three steps; the Plan names the cause and starts with a failing test.</Card>
+  <Card title="Review" icon="shield-check" href="/docs/steps/verify#review-only">Check a pull request or branch that already exists. No Plan, nothing to approve.</Card>
   <Card title="Chat" icon="message-square" href="/docs/chat">A conversation without steps. Move it into the workflow when it grows.</Card>
 </CardGroup>
 

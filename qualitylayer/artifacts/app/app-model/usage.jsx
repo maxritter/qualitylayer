@@ -467,7 +467,7 @@
     const saved = tot(ofKey, (x) => Object.entries(x.t.models).reduce((n, [id, mm]) => { const r = rateOf(id); return r ? n + (mm.tok / x.t.tokens) * x.t.tok.cr * ((r[0] - r[2]) / 1e6) * (1 + MIX[x.a.key].fast) : n; }, 0));
 
     const limitsCard = plan.length ? (
-      <section className="st-g"><h2>Plan limits<span className="st-rec">checked {QL.AgentFacts.LIMITS.checked}</span></h2>
+      <section className="st-g" data-testid="plan-limits"><h2>Plan limits<span className="st-rec">checked {QL.AgentFacts.LIMITS.checked}</span></h2>
         <p className="st-foot">Visible plan readings refresh every five minutes. Copilot depends on its latest local session snapshot.</p>
         <div className="us-limits"><QL.LimitsPanel claude={s.limitsState === "failed" ? "failed" : "ok"} credits={s.limitsState === "credits" ? "credits" : null} agents={plan.map((a) => a.key)} onRetry={() => app.set({ limitsState: null })} /><QL.QuietLimits /></div>
       </section>

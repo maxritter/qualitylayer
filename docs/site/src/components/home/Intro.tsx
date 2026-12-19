@@ -28,7 +28,7 @@ const MODELS: Chip[] = [
   ["Haiku 5.5", "cpu"],
   ["GPT-6.1 Sol", "cpu"],
   ["Grok 4.7", "cpu"],
-  ["Gemini 3.8 Flash", "cpu"],
+  ["Gemini 4 Neon", "cpu"],
 ];
 
 const SETUPS: Chip[] = [

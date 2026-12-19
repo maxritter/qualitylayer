@@ -165,7 +165,9 @@ async function find(
       .filter((row) => states?.get(row.id)?.state === "changed")
       .map((row) => row.id),
   )
-  return { block: fitSessionBlock(pinned, matched, changed), matched: ids }
+  const block = fitSessionBlock(pinned, matched, changed)
+  // Only what the 3 KiB block kept was sent; a compaction sends back exactly that.
+  return { block, matched: block.ids.filter((id) => !pins.has(id)) }
 }
 
 /** Fails when the work is still running after `ms`; the timer never keeps a hook process alive. */

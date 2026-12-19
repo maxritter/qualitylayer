@@ -5,9 +5,9 @@ mdx:
   format: mdx
 ---
 
-import { Card, CardGroup, Steps, Step, Tabs, Tab, Tip, Note, Flow, NextSteps } from "@site/src/components/kit";
+import { Card, CardGroup, Steps, Step, Tabs, Tab, Tip, Note, Flow, Screenshot, NextSteps } from "@site/src/components/kit";
 
-Plan, Implement and Verify run in your agent's chat. You answer the questions and approve the Plan and the finished change there. Open the App only to read the documents or review the code.
+Plan, Implement and Verify run in your agent's chat. You answer the questions and approve the Plan and the finished change there. Open the App only when you want to read the documents or review the code.
 
 <Flow
   label="You ask your agent in plain words; it plans, builds and verifies, and asks you in its own picker"
@@ -27,21 +27,25 @@ Ask in plain words:
 Using QualityLayer, plan a CSV export.
 ```
 
-If you ask your agent to plan without naming QualityLayer, it offers QualityLayer once and you pick **Yes** or **No**. An ordinary coding request never starts a workflow.
+If you ask your agent to plan without naming QualityLayer, it asks once: **Yes, plan it with QualityLayer** or **No, just answer**. An ordinary coding request never starts a workflow.
 
 <Tip>To turn the offer off, clear **Offer QualityLayer** in [Settings › Workflow](reference/settings.mdx#workflow), or run `qualitylayer settings set offerWorkflow false`.</Tip>
 
 ## Choose where you answer and approve {#where}
 
-Your first task started in your agent asks once, in the agent's own picker:
+The first task you start in your agent asks once, in the agent's own picker:
 
 <CardGroup cols={3}>
-  <Card title="Here in your agent" icon="square-terminal">Questions and approvals in its chat, such as **Here in Claude Code**.</Card>
+  <Card title="Here in your agent" icon="square-terminal">Questions and approvals in its chat. The choice names your agent, such as **Here in Claude Code**.</Card>
   <Card title="In the App" icon="app-window">Questions and approvals in the App.</Card>
-  <Card title="Questions here" icon="message-square">Questions in your agent, approvals in the App.</Card>
+  <Card title="Questions here, approvals in the App" icon="message-square">Answer in the chat; approve the Plan and the final review in the App.</Card>
 </CardGroup>
 
-Your pick is saved and not asked again. Change it in **Settings › Workflow** (**Answer questions in** and **Approve in**), or by command (`app` sends it to the App, `terminal` keeps it in your agent):
+Your pick is saved and not asked again. Change it in **Settings › Workflow**:
+
+<Screenshot name="settings" alt="Settings › Workflow: Approval cadence, After Plan approval, Offer QualityLayer, Answer questions in, Approve in and Panel in Herdr" />
+
+Or by command (`app` sends it to the App, `terminal` keeps it in your agent):
 
 ```sh
 qualitylayer settings set answers terminal
@@ -49,16 +53,14 @@ qualitylayer settings set approvals terminal
 qualitylayer task set answers=terminal approvals=app   # this task only
 ```
 
-The two rows also allow questions in the App with approvals in your agent.
-
-<Note>Tasks you start in the App always answer in the App.</Note>
+Approvals work in both places either way: the first answer counts. Tasks you start in the App always ask in the App.
 
 ## What you see in your agent {#what-you-see}
 
 <Steps>
   <Step title="Questions">In Plan, in the agent's own picker.</Step>
-  <Step title="The Plan">A short summary and the path of the full file, any **Your call** to settle, then **Approve Plan**, **Give feedback** or **Show the Plan**.</Step>
-  <Step title="Where to build">Your agent waits with `qualitylayer gate wait`. Implementation starts immediately in your session after Plan approval (modern agents compact automatically), or choose **Another session or agent**. With **Start a fresh build session** in [Settings](reference/settings.mdx#workflow) or **Approve ▾**, the approval offers that session's prompt first.</Step>
+  <Step title="The Plan">A short summary and the path of the full file, any **Your call** to settle, then **Approve Plan**, **Give feedback** or **Show the Plan**. Your agent waits with `qualitylayer gate wait`.</Step>
+  <Step title="The build">After approval your agent builds in the same session. With **Start a fresh build session** chosen in [Settings](reference/settings.mdx#workflow) or under **Approve ▾**, it first offers that session's prompt to paste into a new session or another agent.</Step>
   <Step title="Verify">The final approval, once every point is proven.</Step>
 </Steps>
 
@@ -78,27 +80,25 @@ Full text: docs/plans/csv-export/01-plan.md
 
 | Agent | How you answer |
 | --- | --- |
-| Claude Code, Codex, Pi, OpenCode, Grok, Antigravity, GitHub Copilot | The agent's own picker |
+| Claude Code, Codex, Pi, Oh My Pi, OpenCode, Grok, Antigravity, GitHub Copilot | The agent's own picker |
 | Cursor | Numbered choices in the chat. Type the number or your own words. |
 
 Setup turns on Codex's question picker and lets Grok's questions wait for you instead of expiring. If you turned the picker off in Codex, it uses numbered choices. `qualitylayer doctor` shows whether each installed agent's picker is ready.
 
 ## The panel in Herdr {#herdr}
 
-**Herdr Desktop** is our recommended companion for working outside the QualityLayer App because of its native mod system. When Herdr Desktop is installed, setup places QualityLayer's panel mod in it (`~/.config/herdr-app/mods/qualitylayer`). Open it from the palette with **QualityLayer: Open panel**, or jump straight to **QualityLayer: Project artifacts**, **QualityLayer: Tasks board** or **QualityLayer: Project memory**.
+When **Herdr Desktop** is installed, setup adds a QualityLayer panel beside your agent's terminal. Open it from Herdr's palette with **QualityLayer: Open panel**, or **QualityLayer: Project artifacts** to land on the artifacts.
 
-The panel sits beside your agent's terminal and follows that terminal's project across four tabs:
+<CardGroup cols={2}>
+  <Card title="Workflows" icon="list-todo">**Needs you** and **Running** for the project. Open one to answer its questions, read and approve the Plan, and approve Verify. It follows the focused terminal; **Pinned** keeps one workflow.</Card>
+  <Card title="Artifacts" icon="shapes">The project's drafts and lasting artifacts. Open a page in the App or your browser.</Card>
+</CardGroup>
 
-- **Task:** answer questions, approve or comment on the Plan with its diagram and pictures, and approve Verify.
-- **Artifacts:** browse active drafts and lasting project artifacts for the current project, pick pages and open them in the App or browser.
-- **Board:** see **Needs you**, **Running** and recently shipped tasks for this project or all projects.
-- **Memory:** read pinned and recent lessons saved for the current project.
-
-The panel uses the App's server, so the App, the panel and your agent's chat stay in step and the first answer counts. Turn it off with **Panel in Herdr** in Settings › Workflow, or `qualitylayer settings set herdr off`. QualityLayer works just as well in **Orca**, **T3 Code** or any other terminal or IDE.
+The panel talks to the App's server, so the App, the panel and your agent's chat stay in step and the first answer counts. Turn it off with **Panel in Herdr** in Settings › Workflow, or `qualitylayer settings set herdr off`. QualityLayer works the same in any other terminal or IDE.
 
 ## Use the App anyway {#app}
 
-You can answer the same open question directly in the App. The agent stays your preferred place for the next question. The App names the native picker when it has seen the question there.
+You can answer the same open question in the App. Your agent stays the place for the next question.
 
 <NextSteps items={[
   { title: "Plan", href: "/docs/steps/plan", text: "What your agent asks and what you approve." },

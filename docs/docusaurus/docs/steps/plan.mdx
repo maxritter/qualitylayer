@@ -5,17 +5,27 @@ mdx:
   format: mdx
 ---
 
-import { Card, CardGroup, Steps, Step, Tabs, Tab, Tip, Note, Screenshot, NextSteps } from "@site/src/components/kit";
+import { Card, CardGroup, Steps, Step, Tabs, Tab, Tip, Note, Screenshot, Flow, NextSteps } from "@site/src/components/kit";
 
-Your agent reads the code, asks what only you can answer and writes a visual Plan folder. By default you approve once before code changes, in the App or your agent's chat. Or pick **Verify only** / **Autonomous** in [Settings](../reference/settings.mdx#workflow) to build right away.
+Your agent reads the code, asks only what you must decide and writes one visual Plan. You approve it before any code changes, in the App or in your agent's chat.
 
-<Screenshot name="plan" alt="A Plan in the App: one open decision with both paths drawn, beside the agent's conversation" caption="An example task in a fictional project." />
+<Flow
+  label="Your agent reads the code, asks you the open choices, writes the Plan, and you approve it before the build"
+  nodes={[
+    { icon: "search", label: "Reads the code", detail: "And past lessons" },
+    { icon: "message-square", label: "Asks you", detail: "Open choices only", tone: "plan" },
+    { icon: "file-text", label: "Writes the Plan", detail: "Diagrams and screens", tone: "plan" },
+    { icon: "badge-check", label: "You approve", detail: "Then the build starts", tone: "implement" },
+  ]}
+/>
+
+<Screenshot name="plan" alt="A Plan in the App: one open decision with its diagram, the Plan below it, and the agent's conversation beside it" caption="An example task in a fictional project." />
 
 ## Start a Plan {#start}
 
 <Tabs groupId="where">
   <Tab value="app" label="In the App">
-    Choose **+ › Task**, describe the change and keep **Plan with QualityLayer**.
+    Choose **+ New › Task**, describe the change and keep **Plan with QualityLayer**.
   </Tab>
   <Tab value="agent" label="In my own agent">
 
@@ -33,42 +43,51 @@ Plan a CSV export with QualityLayer.
 Your agent asks only about choices the code leaves open, each with a recommendation. A small change may get none.
 
 <Steps>
-  <Step title="Pick a choice">**Your turn** shows one question at a time. Choose a row, or write your own answer and press **Send**.</Step>
-  <Step title="Go faster">Answer in any order from the numbered strip. **Use all recommended** takes every recommendation; **Tell me more** explains one.</Step>
-  <Step title="Change your mind">Each answer is saved immediately. **Change** reopens it. If you pause or stop the agent, it resumes only when you choose.</Step>
+  <Step title="Pick a choice">**Your turn** shows one question at a time. Press **Choose this**, or write your own answer and press **Send**.</Step>
+  <Step title="Go faster">**Use all recommended** takes every recommendation. **Tell me more** asks the agent to explain the choices.</Step>
+  <Step title="Change your mind">Each answer saves at once. **Change** reopens it.</Step>
 </Steps>
 
 <Screenshot name="question" alt="A Plan question in Your turn: the recommended choice open with its diagram, the other folded to one line, and your own answer below" />
 
-<Tip>Your agent keeps reading the code while you answer. A new question comes only when an answer raises a new decision.</Tip>
+<Tip>Your agent keeps reading the code while you answer. A new question comes only when an answer opens a new decision.</Tip>
 
 ## What the Plan shows {#items}
 
 <CardGroup cols={2}>
-  <Card title="Summary" icon="file-text">What users get and the estimated size. When the Plan identifies a specific risk or names the systems it connects, open the indicator to see the acceptance test or approach.</Card>
+  <Card title="Summary" icon="file-text">What users get, with its size and the systems it touches.</Card>
   <Card title="Done means" icon="badge-check">The numbered results you accept the change by. Verify shows each one as it ran.</Card>
-  <Card title="Diagrams" icon="spline">Switch diagrams from compact top tabs to follow a request, decision or tool sequence at full reading width. Open any diagram full size for a closer look.</Card>
-  <Card title="Interface" icon="shapes">Step through screens with `< k / N >`, click **Annotate** to pin spots or **Multi** to pick elements across screens, or open the [artifact](../artifacts.mdx).</Card>
+  <Card title="Diagrams" icon="spline">The request, decision or tool flow. Open any diagram full size.</Card>
+  <Card title="Interface" icon="shapes">The changed screens, Before and After. **Annotate** pins a comment to a spot; open the [artifact](../artifacts.mdx) for the full page.</Card>
 </CardGroup>
 
-<Note>The Plan is one file, `01-plan.md`, with its mockups and Mermaid diagrams inline. **Export** saves the Plan as PDF, Markdown with pictures or a web page; the CLI also supports `qualitylayer plan export --out <folder>`.</Note>
+<Note>The Plan is one file, `01-plan.md`, with its screens and diagrams inline. **Export** saves it as PDF, Markdown with pictures or a web page; by command, `qualitylayer plan export --out <folder>`.</Note>
 
 ## Approve {#answering}
 
 <span id="diagrams"></span><span id="before-it-reaches-you"></span>
 
 <Steps>
-  <Step title="Settle your calls">A choice only you can make shows as **Your call**. While a [second opinion](../reference/settings.mdx#second-opinion) reads, you can already read the Plan. Your agent folds its findings in; approving before then asks you to confirm.</Step>
-  <Step title="Ask for changes">Mark a passage, diagram or screen to open the quick feedback field. Write what should change and send it. Use **Compare rev** in the header to see what changed since the previous revision.</Step>
+  <Step title="Settle your calls">A choice only you can make shows as **Your call**. If a [second opinion](../reference/settings.mdx#second-opinion) is still reading, you can read the Plan already; your agent folds its findings in. Approving before then asks you to confirm.</Step>
+  <Step title="Ask for changes">Select a passage, diagram or screen, write what should change and send it. **Compare rev** shows what changed since the last revision.</Step>
   <Step title="Approve">
     <Tabs groupId="where">
-      <Tab value="app" label="In the App">**Approve and build here** continues your live planning session in-place as soon as its current turn finishes—never interrupting active work. Under the arrow, switch to **Start a fresh build session**, **Choose where to build** (another agent, model, or workspace), or **Schedule build…**. Set the default in [Settings › Workflow](../reference/settings.mdx#workflow).</Tab>
-      <Tab value="agent" label="In my own agent">Approve directly in the App or in your agent's chat—both surfaces stay live and the first decision wins. Your agent waits with `qualitylayer gate wait` and follows your **Approve ▾** pick: a fresh build session's prompt to paste, or **Choose where to build** leaves the build to you in the App. Or choose **Continue in QualityLayer** to resume the same native session in the App.</Tab>
+      <Tab value="app" label="In the App">**Approve Plan** in the header. The build starts the way [Settings › Workflow › After Plan approval](../reference/settings.mdx#workflow) says, or pick another way under **▾**.</Tab>
+      <Tab value="agent" label="In my own agent">Pick **Approve Plan** in your agent's chat, or approve in the App: both stay live and the first answer counts. Your agent waits with `qualitylayer gate wait`, then builds the way you chose.</Tab>
     </Tabs>
   </Step>
 </Steps>
 
-Answering a question does not approve the Plan. Changes after approval show on Verify as amendments. For a GitHub.com repository, **Pull request** in the header pushes the Plan on its own branch and opens GitHub. A review from someone with write access can approve the Plan there. On GitLab, Bitbucket, GitHub Enterprise or another host, copy an editable [review draft](pull-request.mdx) from the same control.
+| Under **▾** | What happens |
+| --- | --- |
+| **Continue in this session** | The planning session builds, keeping what it learned. It starts once its current turn ends. |
+| **Start a fresh build session** | A clean session starts on your Build defaults model and effort. |
+| **Choose where to build** | Pick the agent, model, effort and branch in [Start the build](implement.mdx#start-implement). |
+| **Schedule build…** | Approve now; the build starts at a time you pick or at the next quota reset. Shown for a planner in the App; for one in your own agent, pick **Later** in [Start the build](implement.mdx#start-implement). |
+
+The menu leaves out the way your setting already gives the button. With **Verify only** or **Autonomous** as your [Approval cadence](../reference/settings.mdx#workflow), the Plan is approved for you and the build starts the same way.
+
+Answering a question does not approve the Plan; changes after approval show on Verify as amendments. To let a teammate approve, **Pull request** in the header pushes the Plan to GitHub.com, where a review from someone with write access approves it. Other hosts get a [review draft](pull-request.mdx) to copy.
 
 ## Other kinds of Plan {#a-bug}
 
@@ -88,13 +107,13 @@ The Plan finds the cause in the code first, then states the bug in four parts. *
 
   </Tab>
   <Tab value="small" label="Small">
-    A concise Plan and a direct build. Ask for a plain prompt instead, and your agent hands one back and closes the task.
+    A short Plan and a direct build. Ask for a plain prompt instead, and your agent hands one back and closes the task.
   </Tab>
   <Tab value="prd" label="No ticket">
-    Ask for a PRD, or leave what to build open: the Plan adds a success measure and a first release. **Copy** exports it.
+    Ask for a PRD, or leave what to build open: the Plan adds a success measure and a first release.
   </Tab>
   <Tab value="existing" label="Your plan">
-    Start from **Existing plan**, or **Saved plan** in a Chat. The original stays as `original-plan.md`; your agent prepares `01-plan.md` from it, with any changed screens as mockups to annotate before approval.
+    Start from **Existing plan**, or **Saved plan** in a Chat. Your plan stays as given in `original-plan.md`; your agent writes `01-plan.md` from it and asks only what it leaves open.
   </Tab>
 </Tabs>
 

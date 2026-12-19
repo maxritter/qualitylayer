@@ -144,31 +144,48 @@ async function enrichActiveTaskReply(
     matched: looked,
     ids: looked ? (cached?.ids ?? []) : [],
   })
-  // A step's lessons are sent once: a later reply of the step carries only what it has not sent
-  // yet. A saved or rewritten lesson changes the version, and the step's lessons are sent again.
-  const step = `${task.stage}:${version}`
-  const sentBefore =
-    cached?.sent?.step === step && Array.isArray(cached.sent.ids)
-      ? cached.sent.ids.filter((id): id is string => typeof id === "string")
-      : []
-  const fresh = memories.filter((memory) => !sentBefore.includes(memory.id))
+  // A step's lessons are sent once: a later reply of the step carries only a lesson that is new or
+  // rewritten since (`id@revision`). A save elsewhere in the repository resends nothing it holds.
+  const sent = cached?.sent?.step === task.stage ? cached.sent : undefined
+  const sentBefore = Array.isArray(sent?.ids)
+    ? sent.ids.filter((id): id is string => typeof id === "string")
+    : []
+  const sentKey = (memory: MemoryPreview) => `${memory.id}@${memory.revision}`
+  const fresh = memories.filter((memory) => !sentBefore.includes(sentKey(memory)))
   const earlier = memories.length - fresh.length
-  if (!looked || fresh.length > 0)
-    await ctx.fs.atomicWrite(
-      cache,
-      JSON.stringify({
-        key,
-        ids: memories.map((memory) => memory.id),
-        nonce,
-        sent: { step, ids: [...sentBefore, ...fresh.map(({ id }) => id)].slice(-SENT_MAX) },
-      }),
-    )
-  return attachMemoryToReply(ctx, task, service, data, {
+  const reply = await attachMemoryToReply(ctx, task, service, data, {
     fresh,
     earlier,
     nonce,
     captureIssue,
+    notes: {
+      ...(sent?.hint === true ? { hint: true } : {}),
+      ...(sent?.earlier === true ? { earlier: true } : {}),
+      ...(typeof sent?.keep === "string" ? { keep: sent.keep } : {}),
+    },
   })
+  const next = JSON.stringify({
+    key,
+    ids: memories.map((memory) => memory.id),
+    nonce,
+    sent: {
+      step: task.stage,
+      ids: [...sentBefore, ...fresh.map(sentKey)].slice(-SENT_MAX),
+      hint: reply.notes.hint,
+      earlier: reply.notes.earlier,
+      keep: reply.notes.keep,
+    },
+  })
+  if (next !== JSON.stringify(cached)) await ctx.fs.atomicWrite(cache, next)
+  return reply.data
+}
+
+/** How many lessons this computer holds about the person; none when that scope does not exist yet. */
+async function personalLessons(service: Awaited<ReturnType<typeof projectMemory>>) {
+  return service.overview(PERSONAL_PROJECT).then(
+    ({ total }) => total,
+    () => 0,
+  )
 }
 
 async function tryEnrichReply(
@@ -182,9 +199,14 @@ async function tryEnrichReply(
     if (!repo.ok) return result
     const task = await resolveTask(ctx, repo.data)
     if (!task || task.slug !== data.task || isTerminal(task.stage)) return result
+    // Plan and Implement only read lessons: a computer that never saved one gets no memory text,
+    // and a reply does not create the catalog. Verify still captures and asks for lessons.
+    const reads = task.stage !== "verify"
+    if (reads && !(await ctx.fs.exists(join(ctx.home, "memory", "catalog.sqlite")))) return result
     service = await projectMemory(ctx, repo.data)
     const overview = await service.overview(repo.data.id)
     if (!overview.enabled) return result
+    if (reads && overview.total === 0 && (await personalLessons(service)) === 0) return result
     return ok(await enrichActiveTaskReply(ctx, task, service, data))
   } catch {
     return ok({

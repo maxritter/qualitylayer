@@ -90,14 +90,14 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer build done [--defer "<why>"]   (the build is ready: Verify starts; refused with each missing card or Done means step and its move; --defer takes what is open to Verify)
   qualitylayer verify [--base <rev>] [--security] [--no-security] [--no-qlty] [--no-formal] [--no-checks]   (deterministic 0-token verification over git diff <base>...HEAD + working tree + untracked files: checks, optional diff-scoped security, Qlty, optional tla-ts/Sonar)
   qualitylayer verify judge | recheck | fix | keep-red   (hand out the fresh reviewer and read its verdicts · a fresh reviewer rechecks what failed and the lines the fix changed · one more fix round on the person's answer · keep red checks red on the person's answer)
-  qualitylayer inbox [list | show [slug] | comment [slug] --text "<words>" | resolve [slug] <id…> --answer "<words>" | approve [slug] | changes [slug] --remark "<words>" | mcp]   (plain git-folder inbox for 01-plan.md, .html mockups, .mmd diagrams, inline threads, atomic gate decisions, and stdio MCP server)
+  qualitylayer inbox [list | show [slug] | comment [slug] --text "<words>" | resolve [slug] <id…> --answer "<words>" | approve [slug] [--asked "<the person's words>"] | changes [slug] --remark "<words>" | mcp]   (plain git-folder inbox for 01-plan.md, .html mockups, .mmd diagrams, inline threads and stdio MCP server; approve and changes are gate decide's, so only a person approves)
   qualitylayer ship   (after the final approval: the landing steps; asked again while the pull request is open, its triage)
   qualitylayer task handback "<reason>" --prompt "<prompt>"   (for an active task, available during Plan)
   qualitylayer task abandon
   qualitylayer show <topic>   (a page drawn for the person about a topic, at any stage)
   qualitylayer chat plan save --file <markdown> | --text <markdown>
   qualitylayer chat build [--file <outline-markdown> | --stop <slice>]
-  qualitylayer chat check [--slice <n>] | review | promote --type feature|bugfix
+  qualitylayer chat check [--slice <n>] | review [--done --id <id> --report <file>] | promote --type feature|bugfix [--from-saved-plan]
   qualitylayer chat rename "<title>"   (gives the Chat a short title after the first reply)
   qualitylayer branch new [name]   (start the build on a new branch: creates it and switches to it, ql/<the task's name> or the name you give; only when you run it)
   qualitylayer pr watch [--wait <seconds>] [--limit <seconds>] [--again]   (after the pull request is open: wait for its checks and answer green, failing with the failed logs, conflict, no-checks, pending or gave-up after three fix attempts)
@@ -135,7 +135,7 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer artifact check <name> [--task <slug>] [--page <page>]
   qualitylayer artifact tokens <name> [--project] [--page <page>] [--refresh --if-match <revision>]   (design tokens that differ from the design file; --refresh rewrites exactly those values in a task or project draft)
   qualitylayer artifact review <name> [--page <page>] [--request "<what was asked for>"] · artifact review <name> [--page <page>] --done --report <file>   (when Settings › Workflow › Reviews has Design review on: a fresh check of a finished design, for you to hand to a fresh subagent before you tell the person it is ready; --done records its report)
-  qualitylayer artifact shot <name> [--page <page>] [--query <parameters>] [--width <px>] [--theme light|dark] [--section <label>] [--out <file>]   (a picture of it, to look at your own work)
+  qualitylayer artifact shot <name> [--page <page>] [--query <parameters>] [--width <px>] [--theme light|dark] [--matrix] [--section <label>] [--out <file>]   (a picture of it, to look at your own work; --matrix draws its width and 390 px, light and dark)
   qualitylayer evidence add --run <id> --mode scripted|real-session [--step A<n>] <file>   (keep a picture or a terminal output as proof of one run of the Done means steps; the run, step and mode are recorded with it)
   qualitylayer evidence shot <key> --url <loopback-url> --run <id> --mode scripted|real-session [--step A<n>] [--width <px>] [--height <px>] [--theme light|dark] [--wait-for <selector>] [--click <selector>]... [--crop <selector>]   (record a built screen or why it could not be captured; --click opens a dialog or state first, in order; a single-file task artifact artifacts/page.html#section uses key page#section)
   qualitylayer validate <document>${isDevBuild ? "\n  qualitylayer show <phase>   (a development build prints a phase's text)" : ""}

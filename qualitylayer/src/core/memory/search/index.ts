@@ -1,7 +1,8 @@
-import type {
-  MemoryPreview,
-  MemorySearchResult,
-  MemorySemantic,
+import {
+  type MemoryPreview,
+  type MemorySearchResult,
+  type MemorySemantic,
+  PERSONAL_PROJECT,
 } from "../../../memory-contracts.ts"
 import type { MemoryCatalogAdapter } from "../index.ts"
 import type { MemoryRuntime } from "../runtime.ts"
@@ -60,9 +61,17 @@ export class MemorySearch {
       asked ??= this.runtime.embedTexts([text])
       return asked
     }
+    // Beside the repository's, a lesson about the person takes its reserved slots only on strong
+    // evidence; a search of the person's lessons alone keeps the ordinary bar.
+    const mixed = projects.length > 1
     const results: MemorySearchResult[] = []
     for (const project of projects)
-      results.push(await this.search(project, text, limit, { embedQuery }))
+      results.push(
+        await this.search(project, text, limit, {
+          embedQuery,
+          ...(mixed && project === PERSONAL_PROJECT ? { strongOnly: true } : {}),
+        }),
+      )
     const states = results.map((result) => result.semantic)
     return {
       lessons: results.map((result) => result.lessons),

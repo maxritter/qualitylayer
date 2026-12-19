@@ -1,11 +1,11 @@
 ---
 title: Artifacts
-description: Create and review mockups, diagrams and clickable pages with your agent, then keep local revisions.
+description: Create and review mockups, diagrams and clickable pages with your agent, and keep the ones that last.
 mdx:
   format: mdx
 ---
 
-import { Card, CardGroup, Steps, Step, Tip, Note, Screenshot, NextSteps } from "@site/src/components/kit";
+import { Card, CardGroup, Steps, Step, Tip, Note, Screenshot, Flow, NextSteps } from "@site/src/components/kit";
 
 An artifact is a mockup, a diagram or a clickable set of pages you work on with your agent. A **draft** belongs to one task; a **lasting artifact** is kept for the project.
 
@@ -13,39 +13,45 @@ An artifact is a mockup, a diagram or a clickable set of pages you work on with 
 
 ## Create and review {#create-and-review}
 
-Ask "Using QL, show two layouts for the settings page." No workflow starts. A task's draft appears as a compact entry in **Files**.
+Ask "Using QL, show two layouts for the settings page." No workflow starts. A task's draft appears as a compact entry in **Files**; a draft without a task goes to `docs/artifacts/`.
 
-<Tip>With **In my own agent**, **Create and copy** creates the artifact and copies its request; the folder chip copies its path. Paste it into any supported agent, or ask in your own words.</Tip>
+<Tip>With **In my own agent**, **Create and copy** creates the artifact and copies its request, and the folder chip copies its path. Paste it into any supported agent, or ask in your own words.</Tip>
 
 ### Ask about a spot {#full-size}
 
-On a Plan preview, step through screens with the `< k / N >` pager (or arrow keys), choose **Annotate** to pin elements or dragged areas—or switch to **Multi** to collect elements across screens for one shared instruction—edit any staged note inline, and send all notes to the planner in one batch. In the full-size viewer, **Feedback** marks a spot, area or selected words. Marking alone sends nothing.
+On a Plan preview, step through the screens with the pager or the arrow keys. Choose **Annotate** to pin a note on an element or a dragged area, or **Multi** to collect elements across screens for one instruction. Edit any note before you send them all to the planner at once. In the full-size viewer, **Feedback** marks a spot, an area or selected words. Marking alone sends nothing.
 
 ### Preview it {#preview}
 
-Switch **Light**, **Dark**, **Desktop** and **Phone**; **F** goes full screen. Buttons and links work, and pages may run their own scripts, but nothing loads from the network. **Export** saves this page or all pages as PDF, PNG images or a static web page. Your agent checks each page in both themes and widths before you see it.
+Switch between **Light** and **Dark**, **Desktop** and **Phone**; **F** goes full screen. Buttons and links work and pages may run their own scripts, but nothing loads from the network. **Export** saves this page or all pages as HTML, PDF or PNG images. Your agent checks each page in both themes and widths before you see it.
 
 ## The Library {#artifacts-place}
 
 <Screenshot name="artifacts" alt="The Artifacts Library: artifacts by project, with search, filters and favorites" />
 
-**Artifacts** in the sidebar holds the **Library**. Search by project, artifact or page, narrow with **Filters**, and switch between **List** and **Gallery**. Starred **Favorites** sit above the list. The row menu renames, copies, archives or deletes; **Archived › Recently deleted** restores.
+**Artifacts** in the sidebar opens the **Library**. Search by project, artifact or page, narrow with **Filters**, and switch between **List** and **Gallery**. Starred **Favorites** sit on top. A row's menu renames, copies, archives or deletes; **Archived › Recently deleted** restores.
 
-<Note>Artifacts and their source stay on machines you control. A copy is independent, and listing an artifact in another local project uploads nothing.</Note>
+<Note>Artifacts and their source stay on machines you control. A copy is independent, and showing an artifact in another local project uploads nothing.</Note>
 
 ## Lasting artifacts {#lasting}
 
+<Flow
+  label="A task's draft becomes a lasting artifact, and later tasks draft on it"
+  nodes={[
+    { icon: "shapes", label: "Draft", detail: "In one task" },
+    { icon: "download", label: "Save to library…", detail: "In Git or on this computer" },
+    { icon: "app-window", label: "Lasting artifact", detail: "Kept for the project" },
+    { icon: "shield-check", label: "Folded in at Verify", detail: "From a later task's draft", tone: "verify" },
+  ]}
+/>
+
 ### Keep a draft {#keep}
 
-**Save to library…** in a draft's menu stores it **In the repository**, where it travels with commits, or **Only on this computer**, out of Git. To change a lasting artifact, ask your agent to draft on it. **Files** keeps its source, metadata and revisions together. Restoring a revision keeps the artifact's identity; removing a registration never deletes the application source it points to.
+**Save to library…** in a draft's menu stores it **In the repository**, in `.qualitylayer/artifacts/<name>/`, where it travels with your commits, or **Only on this computer**, outside Git. **Files** keeps its source, metadata and revisions together. Restoring a revision keeps the artifact's identity, and removing an artifact that points to application source never deletes that source.
 
-### Fold in at Verify {#fold-in}
+### Change it in a task {#fold-in}
 
-<Steps>
-  <Step title="See what changed">Verify shows **This task changes …**; the original stays until then.</Step>
-  <Step title="Pick the pages">**Compare** shows both versions.</Step>
-  <Step title="Fold them in">**Fold N pages in**. They join the pull request only with a Git action you authorize.</Step>
-</Steps>
+Ask your agent to draft on the lasting artifact. **Compare with …** in the draft's menu shows the two versions side by side. In Verify, your agent folds the draft back into the lasting artifact and keeps any newer work. The change joins a pull request only through a Git action you authorize.
 
 ## Existing artifacts {#existing-artifacts}
 

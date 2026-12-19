@@ -1,7 +1,10 @@
-import { resolve } from "node:path"
+import { createHash } from "node:crypto"
+import { join, resolve } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { withFileLock } from "../../file-lock.ts"
 import type { ProjectRow } from "../../memory-store/catalog.ts"
 import { openRegisteredRoot } from "../filesystem/anchored-root.ts"
+import { WorkflowStateBusy } from "../lock-busy.ts"
 import { segment } from "./identity.ts"
 import { captureMemoryIndex, type MemoryIndexSnapshot } from "./repository-index.ts"
 import { MEMORY_EXCHANGE_FILES_MAX } from "./validation.ts"
@@ -77,16 +80,25 @@ export async function openMemoryRepository(
     },
     lock: async (name, action) => {
       if (!segment(name)) throw new Error("Invalid memory repository lock")
-      const deadline = Date.now() + 10_000
       root.assertCurrentRoot()
-      while (!root.tryLock(`.qualitylayer/${name}.lock`)) {
-        if (Date.now() >= deadline) throw new Error("Another process is exporting project memories")
-        await new Promise((done) => setTimeout(done, 5))
-        root.assertCurrentRoot()
+      // The lock lives in the QualityLayer home, keyed by this checkout, so the work tree keeps no stray file.
+      const key = createHash("sha256").update(project.root).digest("hex").slice(0, 32)
+      try {
+        return await withFileLock(
+          join(ctx.home, "memory", `${name}-${key}.lock`),
+          async () => {
+            root.assertCurrentRoot()
+            const result = await action()
+            root.assertCurrentRoot()
+            return result
+          },
+          { waitMs: 10_000, label: "a project memory export" },
+        )
+      } catch (cause) {
+        if (cause instanceof WorkflowStateBusy)
+          throw new Error("Another process is exporting project memories")
+        throw cause
       }
-      const result = await action()
-      root.assertCurrentRoot()
-      return result
     },
     close: () => root.close(),
   }

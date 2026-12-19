@@ -130,6 +130,10 @@ function fitsLightSize(plan: Outline | null, signals: FlowSignals): boolean {
   return !riskyPlan(plan, signals) && (plan === null || codeSlices(plan).length <= LIGHT_SLICES)
 }
 
+/** The task runs as a small change: its first look proposed it or the person asked (`+small`), and `-small` keeps it full. */
+export const smallRequested = (task: Pick<Task, "overrides" | "profile">): boolean =>
+  !has(task, "-small") && (task.profile === "small" || has(task, "+small"))
+
 /**
  * A small change: the task's first look proposed it (`profile: small`) or the person asked for it
  * (`+small`). Known risk and trust-boundary records keep their review behavior. The Plan and
@@ -141,8 +145,8 @@ export function lightPlan(
   plan: Outline | null,
   signals: FlowSignals,
 ): boolean {
-  const requested = !has(task, "-small") && (task.profile === "small" || has(task, "+small"))
-  if (!requested || signals.untraced || signals.firstLookFiles === undefined) return false
+  if (!smallRequested(task) || signals.untraced || signals.firstLookFiles === undefined)
+    return false
   if (!smallBounds({ files: signals.firstLookFiles, untraced: false }).ok) return false
   return fitsLightSize(plan, signals)
 }

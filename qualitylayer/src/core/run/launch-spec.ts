@@ -37,7 +37,6 @@ import {
   resumeLine,
   singleQuoted,
   stagePrompt,
-  startBranchLine,
   taskLaunchPrompt,
   worktreeArguments,
 } from "./launch-prompts.ts"
@@ -67,7 +66,6 @@ export {
   resumeLine,
   singleQuoted,
   stagePrompt,
-  startBranchLine,
   supportsPermission,
   type TurnRecordFormat,
   taskLaunchPrompt,

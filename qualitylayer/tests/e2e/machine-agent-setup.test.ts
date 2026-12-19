@@ -101,7 +101,43 @@ printf 'Fixture installer completed on %s\\n' "$HOME"
       await page.waitFor(
         `document.querySelector(${JSON.stringify(agent)})?.textContent.includes('Not installed')`,
       )
-      await page.type('[data-testid="machine-project"] input', repo.repo)
+      // This computer's page says Set up QualityLayer, never its host name.
+      expect(
+        await page.evaluate<string>("document.querySelector('h1')?.textContent ?? ''"),
+      ).toContain("Set up QualityLayer")
+      // Evidence of each state the person meets, light and dark, when a folder is given for it.
+      const shot = async (name: string) => {
+        if (!process.env.QUALITYLAYER_EVIDENCE_DIR) return
+        await page.viewport(1440, 900)
+        for (const theme of ["light", "dark"]) {
+          await page.evaluate(
+            `document.documentElement.dataset.theme='${theme}';document.documentElement.classList.toggle('dark', ${theme === "dark"})`,
+          )
+          await Bun.write(
+            join(process.env.QUALITYLAYER_EVIDENCE_DIR, `machine-${name}-${theme}.png`),
+            await page.screenshot(),
+          )
+        }
+        await page.viewport(1024, 900)
+      }
+      const field = '[data-testid="machine-project"] input'
+      const leavePath = (path: string) =>
+        page.evaluate(`(() => {
+          const input = document.querySelector(${JSON.stringify(field)})
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ${JSON.stringify(path)})
+          input.dispatchEvent(new Event("input", { bubbles: true }))
+          input.blur()
+        })()`)
+      // A path that is not there is said in plain words once the person leaves the field.
+      await page.type(field, "/no/such/folder")
+      await page.evaluate(`document.querySelector(${JSON.stringify(field)}).blur()`)
+      await page.waitFor(
+        "document.querySelector('[data-testid=\"machine-project\"] [role=alert]')?.textContent === 'No folder at this path.'",
+      )
+      await shot("not-installed-bad-path")
+      // The path is checked once the person leaves the field; a good one ticks the Project row.
+      await leavePath(repo.repo)
+      await page.waitFor("!!document.querySelector('[data-testid=\"machine-project\"] .n.ok')")
       const startDisabled = () =>
         page.evaluate<boolean>(
           "[...document.querySelectorAll('button')].find(button => button.textContent.trim()==='Start a task').disabled",
@@ -118,10 +154,16 @@ printf 'Fixture installer completed on %s\\n' "$HOME"
       await page.waitFor(
         `[...document.querySelectorAll(${JSON.stringify(`${agent} button`)})].some(button=>button.textContent.trim()==='Sign in')`,
       )
+      await shot("not-signed-in")
       await page.click(`${agent} .q-btn`)
       await page.waitFor(
         "document.querySelector('.q-machine-terminal-view .xterm-screen') && [...document.querySelectorAll('.q-machine-terminal button')].some(button => button.textContent.trim()==='Cancel sign-in'&&!button.disabled)",
       )
+      // While signing in, the terminal says what to do and the row says it waits.
+      await page.waitFor(
+        `document.querySelector('[data-testid="setup-terminal-hint"]')?.textContent.includes('sign in to Claude Code') && document.querySelector(${JSON.stringify(agent)})?.textContent.includes('Waiting for sign-in')`,
+      )
+      await shot("signing-in")
       await page.click('[aria-label="Close setup terminal"]')
       expect(
         ((await server.json("/api/agent-runs")).runs as { status: string }[]).some(
@@ -177,6 +219,10 @@ printf 'Fixture installer completed on %s\\n' "$HOME"
         `document.querySelector(${JSON.stringify(agent)})?.textContent.includes('Claude Max')`,
       )
       expect(await startDisabled()).toBe(false)
+      // The Agents step names the agent, and the terminal steps aside once it is ready.
+      await page.waitFor(
+        "document.querySelector('[data-testid=\"agents-ready\"]')?.textContent.includes('Claude Code ready') && !document.querySelector('.q-machine-terminal')",
+      )
       const observations = (await readFile(join(repo.home, "fixture-operations.jsonl"), "utf8"))
         .trim()
         .split("\n")
@@ -204,7 +250,6 @@ printf 'Fixture installer completed on %s\\n' "$HOME"
               await page.screenshot(),
             )
         }
-      await page.click('[aria-label="Close setup terminal"]')
       await page.evaluate(
         "[...document.querySelectorAll('button')].find(button=>button.textContent.trim()==='Start a task').setAttribute('data-start-first-task','true')",
       )

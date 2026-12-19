@@ -399,10 +399,12 @@
     const { s } = app;
     const m = (listOf(s).find((x) => x.id === s.machine) || PAIRED[1]);
     const state = (r) => s[r.key] || "ready";
-    // One ready agent is enough to start; the step shows its check once every listed agent is ready.
+    // One signed-in agent is enough: the step shows its check as soon as one is ready.
     const ready = AGENT_ROWS.some((r) => state(r) === "ready");
-    const agentsDone = AGENT_ROWS.every((r) => state(r) === "ready");
     const project = s.machineProject || "";
+    // Illustrative check: the repositories found on the machine exist; any other typed path does not.
+    const badPath = project.trim() !== "" && !REPOS.includes(project.trim().replace(/\/$/, ""));
+    const projectOk = project.trim() !== "" && !badPath;
     // Example controls advance the prototype; no timer invents an installed or signed-in state.
     const install = (r) => app.set({ [r.key]: "installing", machineTerm: r.id });
     const signIn = (r) => app.set({ [r.key]: "signing", machineTerm: r.id });
@@ -419,9 +421,10 @@
           <div className="onb-card msu-card">
             <h2 id="msu-h"><Icon name={kindIcon(m)} size={20} />{m.name}</h2>
             <div className="onb-steps">
-              <div className="onb-done"><span><Icon name="check" size={13} /><b>Licence</b> Solo · you@example.test</span><span><Icon name="check" size={13} /><b>Command line</b><span className="sr">Included</span></span></div>
+              <div className="onb-done"><span><Icon name="check" size={13} /><b>Licence</b> Solo · you@example.test</span></div>
+              {/* Each row leads with a mark, as on Setup: a check when done, an amber ring when it needs the person. */}
               <div className="onb-st">
-                <span className={"n " + (agentsDone ? "ok" : "you")}>{agentsDone ? <Icon name="check" size={13} /> : 1}</span>
+                <span className={"n " + (ready ? "ok" : "you")}>{ready ? <Icon name="check" size={13} /> : null}<span className="sr">{ready ? "Done" : "Needs you"}</span></span>
                 <span className="t">Agents</span><span className="r"><button type="button" className="lnk" onClick={() => app.toast("Agents checked")}>Check again</button></span>
                 <div className="d msu-agents">
                   {AGENT_ROWS.map((r) => {
@@ -440,15 +443,23 @@
                 </div>
               </div>
               <div className="onb-st">
-                <span className={"n " + (project ? "ok" : "you")}>{project ? <Icon name="check" size={13} /> : 2}</span>
+                <span className={"n " + (projectOk ? "ok" : "you")}>{projectOk ? <Icon name="check" size={13} /> : null}<span className="sr">{projectOk ? "Done" : "Needs you"}</span></span>
                 <span className="t">Project</span><span className="r" />
                 <div className="d">
-                  <input className="field mono msu-path" aria-label={"Project folder on " + m.name} placeholder={"Folder on " + m.name} value={project} spellCheck={false} onChange={(e) => app.set({ machineProject: e.target.value })} />
+                  {/* The path is checked on the machine as it is typed; found repositories sit under it. A framed remote page offers no host folder picker. */}
+                  <div className="onb-path"><Icon name="folder-git-2" size={14} /><input aria-label={"Project folder on " + m.name} aria-invalid={badPath || undefined} aria-describedby={badPath ? "msu-path-err" : undefined} placeholder="~/code/your-repository" value={project} spellCheck={false} onChange={(e) => app.set({ machineProject: e.target.value })} /></div>
+                  {badPath ? <p className="onb-err" id="msu-path-err" role="alert"><Icon name="circle-alert" size={13} />No folder at this path on {m.name}.</p> : null}
                   <div className="msu-repos">{REPOS.map((p) => <button type="button" key={p} className={"msu-repo" + (project === p ? " on" : "")} aria-pressed={project === p} onClick={() => app.set({ machineProject: p })}><Icon name="folder-git-2" size={12} /><span className="mono">{p}</span></button>)}</div>
                 </div>
               </div>
             </div>
-            <div className="onb-ft"><span className="sp" /><Btn pri disabled={!ready || !project} onClick={start}>Start a task</Btn></div>
+            {/* The footer always offers a move: Open the machine's App at once; Start a task once an agent is ready and a project chosen, with one line saying what it waits for. */}
+            <div className="onb-ft">
+              {!ready ? <span className="onb-ft-note">{AGENT_ROWS.every((r) => state(r) === "missing" || state(r) === "failed") ? "Install an agent to start a task." : "Sign in to an agent to start a task."}</span> : !projectOk ? <span className="onb-ft-note">Choose a project to start a task.</span> : null}
+              <span className="sp" />
+              <Btn onClick={() => app.set({ machineSetup: null, machineTerm: null })}>Open QualityLayer</Btn>
+              <Btn pri disabled={!ready || !projectOk} onClick={start}>Start a task</Btn>
+            </div>
           </div>
           {s.machineTerm ? <Terminal app={app} which={s.machineTerm} /> : null}
         </div>

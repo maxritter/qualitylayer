@@ -14,7 +14,7 @@ import {
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react"
 import { DialogTitle } from "@/components/ui/dialog"
 import type { HistorySession } from "../core/agents/history-sessions.ts"
-import { isNativeAgent } from "../core/agents/ids.ts"
+import { AGENT_NAMES, isNativeAgent } from "../core/agents/ids.ts"
 import type { DefaultsAgent } from "../core/config-values.ts"
 import type { Project, SubagentModels } from "./api.ts"
 import { routeHash } from "./hooks.ts"
@@ -133,6 +133,8 @@ type StartFieldsProps = {
     supported: boolean
     defaultModel: string | undefined
     onChange: (patch: Partial<AgentLaunchValue> & { agent?: DefaultsAgent }) => void
+    /** Installed agents whose sign-in command said they are signed out at the last check. */
+    signedOut?: readonly string[]
   }
   /** A feature planned with QualityLayer may add extra planners; none for a bug fix, an existing plan or a Chat. */
   planners?: { value: readonly PlannerPick[]; onChange: (next: PlannerPick[]) => void }
@@ -222,6 +224,7 @@ export function StartFields({
         }
         value={agent.value}
         onChange={agent.onChange}
+        signedOut={agent.signedOut}
         afterModels={
           planners && !chat ? (
             <ExtraPlanners
@@ -234,6 +237,15 @@ export function StartFields({
           ) : null
         }
       />
+      {isNativeAgent(modelAgent) && agent.signedOut?.includes(modelAgent) ? (
+        <p className="q-nt-hint" data-testid="new-task-signed-out">
+          {AGENT_NAMES[modelAgent]} isn’t signed in. Choose another agent, or{" "}
+          <a className="q-link" href={routeHash({ view: "setup" })} onClick={leave}>
+            sign in from Setup
+          </a>
+          .
+        </p>
+      ) : null}
       {permissions ? (
         <p className="q-nt-hint">
           Permissions · {permissions} ·{" "}

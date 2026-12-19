@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { NativeAgent } from "../../core/agents/ids.ts"
 import type { AgentSetupOperation } from "../../core/agents/setup.ts"
 import type { Api } from "../api.ts"
@@ -11,6 +11,12 @@ export const setupContextOf = (run: RunWindow) =>
     ? run.purpose.context
     : null
 export const setupRunning = (run: RunWindow): boolean => !["stopped", "failed"].includes(run.status)
+/** The person picked this agent: they signed in to it here and the sign-in ended without an error. */
+export const pickedHere = (run: RunWindow | undefined): boolean =>
+  run !== undefined &&
+  setupContextOf(run)?.operation === "sign-in" &&
+  run.status === "stopped" &&
+  !run.error
 
 /** Latest operation per agent; old terminal records never keep rechecking accounts on navigation. */
 export function latestSetupRuns(runs: readonly RunWindow[]): Map<NativeAgent, RunWindow> {
@@ -101,6 +107,7 @@ export function useMachineSetup(api: MachineHealthApi) {
   const observed = useRef(new Map<NativeAgent, string>())
   const selected = runs?.runs.find((run) => run.id === visible)
   const { check } = health
+  const hide = useCallback(() => setVisible(null), [])
   useEffect(() => {
     reconcileObservedSetups(latest, observed.current, check)
   }, [latest, check])
@@ -121,20 +128,32 @@ export function useMachineSetup(api: MachineHealthApi) {
         setVisible,
       })
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The setup terminal could not start.")
+      setError(cause instanceof Error ? cause.message : String(cause))
     } finally {
       setStarting(null)
     }
   }
+  // One plain sentence with the move; the raw text stays in its Details.
+  const problem =
+    error !== null
+      ? { title: "The setup terminal couldn’t start", move: "Try again.", detail: error }
+      : health.error
+        ? { title: "Your agents couldn’t be checked", move: "Check again.", detail: health.error }
+        : null
   return {
     ...health,
     runs,
     latest,
     selected,
     starting,
+    // The raw text for callers that say it their own way: the terminal that could not start, and
+    // the agents' check that could not finish, apart (First-run Home words each for what happened).
     error: error ?? health.error ?? null,
+    startError: error,
+    checkError: health.error ?? null,
+    problem,
     start,
     show: setVisible,
-    hide: () => setVisible(null),
+    hide,
   }
 }

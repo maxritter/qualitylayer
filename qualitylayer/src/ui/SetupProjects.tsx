@@ -2,13 +2,14 @@
 // their own history on this computer. The ones with a session in the last 14 days start checked;
 // "Open QualityLayer" adds the checked ones through the same add-project route as New task.
 
-import { CheckIcon } from "lucide-react"
+import { FolderPlusIcon } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import { Input } from "@/components/ui/input"
 import type { FoundProject } from "../core/agents/history.ts"
 import { AGENT_NAMES } from "../core/agents/ids.ts"
 import { offersHostActions } from "./machines/framed.ts"
+import { Mark } from "./setup-parts.tsx"
 import { ProjectTile } from "./sidebar/ProjectTile.tsx"
 import { projectLetters } from "./sidebar/project-model.ts"
 import type { FoundProjects } from "./use-found-projects.ts"
@@ -26,8 +27,9 @@ export function notAddedNote(failed: readonly string[]): string | null {
   return `Couldn’t add ${list}. Add ${failed.length === 1 ? "it" : "them"} from the sidebar.`
 }
 
-/** A path as the person knows it: the home folder is `~`. */
-const tilde = (path: string): string => path.replace(/^(\/Users|\/home)\/[^/]+(?=\/|$)/, "~")
+/** A path as the person knows it: the home folder is `~` (macOS's /Users/Shared is nobody's home). */
+const tilde = (path: string): string =>
+  path.replace(/^(\/Users|\/home)\/(?!Shared(?:\/|$))[^/]+(?=\/|$)/, "~")
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`
 
@@ -82,44 +84,74 @@ function ProjectRow({
   )
 }
 
-export function ProjectsStep({ found, number }: { found: FoundProjects; number: number }) {
+/** A folder of the person's own, when the history offered none: the step's one action. */
+function AddFirstFolder({ said, onAdd }: { said: string; onAdd: () => void }) {
+  return (
+    <div className="q-onb-empty">
+      <span>{said}</span>
+      <button type="button" className="q-btn sm q-onb-add" onClick={onAdd}>
+        <FolderPlusIcon className="size-3.5" aria-hidden="true" />
+        Add a folder…
+      </button>
+    </div>
+  )
+}
+
+export function ProjectsStep({
+  found,
+  waiting = false,
+}: {
+  found: FoundProjects
+  /** No active licence yet: the history is read only once there is one; a folder can still be added. */
+  waiting?: boolean
+}) {
   const [now] = useState(() => Date.now())
   // A machine's page has no folder dialog to show anyone: its folders are typed.
   const typed = !offersHostActions()
   const [typing, setTyping] = useState(false)
   const [path, setPath] = useState("")
   const total = found.projects.length
+  const offer = () => (typed ? setTyping(true) : void found.addFolder())
+  // Optional until a project is chosen: only then a check.
+  const chosen = found.chosen.size > 0
+  const none = found.loaded && (found.failed || total === 0)
+  // Before the history is read: the folders the person added themselves, if any.
+  const listed = total > 0 && (found.loaded || waiting)
   return (
-    <div className="q-onb-st" data-testid="projects-step" aria-busy={!found.loaded}>
-      {found.loaded ? (
-        <span className="n ok">
-          <CheckIcon className="size-3.5" aria-label="Done" />
-        </span>
-      ) : (
-        <span className="n you">{number}</span>
-      )}
+    <div className="q-onb-st" data-testid="projects-step" aria-busy={!found.loaded && !waiting}>
+      <Mark state={chosen ? "ok" : "opt"} />
       <span className="t">Your projects</span>
-      <span className="r">
-        {found.loaded && total > 0 ? `${found.chosen.size} of ${total} chosen` : ""}
-      </span>
+      <span className="r">{listed ? `${found.chosen.size} of ${total} chosen` : "Optional"}</span>
       <div className="d">
-        {!found.loaded ? (
+        {!found.loaded && waiting && !listed ? (
+          typing ? null : (
+            <AddFirstFolder
+              said="Projects from your agents’ history show once your licence is active."
+              onAdd={offer}
+            />
+          )
+        ) : !found.loaded && !listed ? (
           <p className="q-onb-small" role="status">
             Looking through your agents’ history…
           </p>
-        ) : found.failed ? (
-          <p className="q-onb-small">
-            Your agents’ history could not be read. Add projects from the sidebar later.
-          </p>
-        ) : total === 0 ? (
-          <p className="q-onb-small">
-            No projects found in your agents’ history yet. Add one from the sidebar later.
-          </p>
+        ) : none ? (
+          typing ? null : (
+            <AddFirstFolder
+              said={
+                found.failed
+                  ? "Your agents’ history couldn’t be read."
+                  : "None found in your agents’ history yet."
+              }
+              onAdd={offer}
+            />
+          )
         ) : (
           <>
-            <p className="q-onb-small">
-              From your agents’ history. Projects used in the last 14 days start checked.
-            </p>
+            {found.loaded ? (
+              <p className="q-onb-small">
+                From your agents’ history. Projects used in the last 14 days start checked.
+              </p>
+            ) : null}
             <ul className="q-onb-proj-list" aria-label="Projects found">
               {found.projects.map((project) => (
                 <li key={project.path}>
@@ -152,12 +184,8 @@ export function ProjectsStep({ found, number }: { found: FoundProjects; number: 
               Add folder
             </button>
           </form>
-        ) : (
-          <button
-            type="button"
-            className="q-link"
-            onClick={() => (typed ? setTyping(true) : void found.addFolder())}
-          >
+        ) : none || !listed ? null : (
+          <button type="button" className="q-link q-onb-add" onClick={offer}>
             Add another folder…
           </button>
         )}

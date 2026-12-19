@@ -1,4 +1,3 @@
-import { machineFrame } from "../machines/framed.ts"
 import { type TourLength, tourStops } from "./stops.ts"
 
 // What the first-run page and the tour hand to each other across the page load that ends the tour:
@@ -11,32 +10,12 @@ const PAUSED = "ql-tour-paused-v1"
 const ENDING = "ql-tour-ending-v1"
 const ENTERED = "ql-first-run-entered-v1"
 const REVISION_SEEN = "ql-tour-content-revision-v1"
-const AUTO_ATTEMPT = "ql-tour-auto-attempt-v1"
 export const TOUR_CONTENT_REVISION = "12.2-workflow-chat-artifacts-team-settings-1"
 
-/** Browser-local content acknowledgement; outside the preferences the example temporarily clears. */
-export function tourNeedsCurrentRevision(): boolean {
-  try {
-    return localStorage.getItem(REVISION_SEEN) !== TOUR_CONTENT_REVISION
-  } catch {
-    return false
-  }
-}
-
-/** One automatic attempt in this tab; failed examples remain available through manual replay. */
-export function beginAutomaticTour(): boolean {
-  // The tour is this computer's: a machine's page framed by another computer's App opens on its Home.
-  if (machineFrame() !== null) return false
-  if (!tourNeedsCurrentRevision()) return false
-  try {
-    if (sessionStorage.getItem(AUTO_ATTEMPT) === TOUR_CONTENT_REVISION) return false
-    sessionStorage.setItem(AUTO_ATTEMPT, TOUR_CONTENT_REVISION)
-    return true
-  } catch {
-    return false
-  }
-}
-
+/**
+ * Browser-local note that this tour content was seen (shown, finished or skipped); outside the
+ * preferences the example temporarily clears. The tour never starts by itself: Show me around starts it.
+ */
 export function acknowledgeTourRevision(): void {
   try {
     if (localStorage.getItem(REVISION_SEEN) !== TOUR_CONTENT_REVISION)
@@ -151,10 +130,3 @@ export function forgetEntered(): void {
   enteredHere = false
   write(ENTERED, null)
 }
-
-const HOOKS = "ql-codex-hooks-pending-v1"
-
-/** Setup was left with Codex's hooks still to review: Home says so once, in one quiet line. */
-export const markCodexHooksPending = (): void => write(HOOKS, "1")
-export const codexHooksPending = (): boolean => read(HOOKS) !== null
-export const clearCodexHooksPending = (): void => write(HOOKS, null)

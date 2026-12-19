@@ -145,11 +145,23 @@ test("install, native sign-in, cancellation and one-ready-agent continue through
       <Setup api={api} onStartTask={proceed} />
     </RunProvider>,
   )
-  const field = await view.findByLabelText("Project folder on target-server")
+  // On this computer the page says Set up QualityLayer; the host name heads only a paired computer.
+  expect(view.getByRole("heading").textContent).toContain("Set up QualityLayer")
+  expect(view.getByRole("heading").textContent).not.toContain("target-server")
+  const field = await view.findByLabelText("Project folder on this computer")
+  const startTask = () => view.queryByRole("button", { name: "Start a task" }) as HTMLButtonElement
   rtl.fireEvent.change(field, { target: { value: "/srv/billing" } })
-  const next = view.getByRole("button", { name: "Start a task" }) as HTMLButtonElement
-  expect(next.disabled).toBe(true)
-  rtl.fireEvent.click(await view.findByRole("button", { name: "Install" }))
+  rtl.fireEvent.blur(field)
+  await rtl.waitFor(() => expect(folder).toHaveBeenCalledWith("/srv/billing"))
+  // No ready agent yet: Open QualityLayer stays the way on, and Start a task cannot be taken.
+  expect(startTask()?.disabled ?? true).toBe(true)
+  expect(
+    (view.getByRole("button", { name: "Open QualityLayer" }) as HTMLButtonElement).disabled,
+  ).toBe(false)
+  // No agent installed at all: the foot names that move, not a sign-in.
+  await view.findByText("Install an agent to start a task.")
+  expect(view.queryByText("Sign in to an agent to start a task.")).toBeNull()
+  rtl.fireEvent.click(await view.findByRole("button", { name: "Install Claude Code" }))
   await view.findByText("Native setup output")
   expect(start.mock.calls[0]?.[0]).toMatchObject({
     agent: "other",
@@ -164,31 +176,41 @@ test("install, native sign-in, cancellation and one-ready-agent continue through
   available = true
   listed = listed.map((run) => ({ ...run, status: "stopped" }))
   rtl.act(notify)
-  rtl.fireEvent.click(await view.findByRole("button", { name: "Sign in" }))
+  rtl.fireEvent.click(await view.findByRole("button", { name: "Sign in to Claude Code" }))
+  // Installed now, still signed out: the foot asks for the sign-in instead.
+  await view.findByText("Sign in to an agent to start a task.")
   await view.findByRole("button", { name: "Cancel sign-in" })
   rtl.fireEvent.click(view.getByRole("button", { name: "Cancel sign-in" }))
   await rtl.waitFor(() =>
     expect(control).toHaveBeenCalledWith("setup-2", { action: "stop", generation: 1 }),
   )
-  expect(next.disabled).toBe(true)
+  // A cancelled sign-in leaves the agent signed out: still nothing to start a task with.
+  expect(startTask()?.disabled ?? true).toBe(true)
+  expect(view.getByTestId("agents-step").querySelector(".n.ok")).toBeNull()
   expect(proceed).not.toHaveBeenCalled()
-  rtl.fireEvent.click(await view.findByRole("button", { name: "Sign in" }))
+  rtl.fireEvent.click(await view.findByRole("button", { name: "Sign in to Claude Code" }))
   await rtl.waitFor(() => expect(start).toHaveBeenCalledTimes(3))
   signedIn = true
   listed = listed.map((run) => ({ ...run, status: "stopped" }))
   rtl.act(notify)
-  await rtl.waitFor(() => expect(next.disabled).toBe(false))
+  await rtl.waitFor(() =>
+    expect(view.getByTestId("agents-ready").textContent).toContain("Claude Code ready"),
+  )
+  await rtl.waitFor(() => expect(startTask()?.disabled).toBe(false))
+  // A path that is no repository is said in plain words, and Start a task waits for a good one.
   rtl.fireEvent.change(field, { target: { value: "/srv/missing" } })
-  rtl.fireEvent.click(next)
-  await view.findByRole("alert")
+  rtl.fireEvent.blur(field)
+  expect((await view.findByRole("alert")).textContent).toContain("isn’t a Git repository")
+  expect(startTask()?.disabled ?? true).toBe(true)
   expect(proceed).not.toHaveBeenCalled()
   expect(choose).not.toHaveBeenCalled()
   rtl.fireEvent.change(field, { target: { value: "/srv/billing" } })
-  rtl.fireEvent.click(next)
+  rtl.fireEvent.blur(field)
+  await rtl.waitFor(() => expect(startTask()?.disabled).toBe(false))
+  rtl.fireEvent.click(startTask())
   await rtl.waitFor(() =>
     expect(proceed).toHaveBeenCalledWith({ project, path: "/srv/billing" }, "claude-code"),
   )
-  expect(folder).toHaveBeenCalledWith("/srv/billing")
   expect(choose).toHaveBeenCalledWith("/srv/billing")
   expect(health.mock.calls.some(([agent]) => agent === "claude-code")).toBe(true)
   expect(view.container.querySelector(".msu-demo-controls")).toBeNull()

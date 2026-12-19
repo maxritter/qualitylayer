@@ -82,8 +82,12 @@ function useHistory(read: ProjectsApi["foundProjects"], ready: boolean) {
     read().then(
       (found) => {
         if (!current) return
-        setProjects(found)
-        setChosen(recentPaths(found))
+        // A folder the person added before the history was read (no licence yet) stays, and stays chosen.
+        setProjects((held) => [
+          ...(held ?? []).filter((own) => !found.some((one) => one.path === own.path)),
+          ...found,
+        ])
+        setChosen((held) => new Set([...held, ...recentPaths(found)]))
       },
       () => current && setFailed(true),
     )

@@ -81,9 +81,61 @@ export const agentSetupCapabilities = (
     guide: AGENT_SETUP[agent],
   }))
 
-/** Unknown authentication stays unknown; it does not remove an installed agent's launch capability. */
-export function usableSetupAgent(health: AgentHealth | undefined): boolean {
+/** The agents Setup lists first; the others fold under one line until one of them is ready. */
+export const SETUP_FIRST_AGENTS: readonly NativeAgent[] = ["claude-code", "codex"]
+
+/**
+ * The agents New task can start in the App: the ones `/api/subagents` lists (Claude Code, Codex and
+ * `CONFIG_AGENTS` in subagent-model-read.ts; a test keeps the two lists the same).
+ */
+export const NEW_TASK_AGENTS: readonly NativeAgent[] = [
+  "claude-code",
+  "codex",
+  "pi",
+  "opencode",
+  "cursor",
+  "grok",
+  "antigravity",
+  "copilot",
+]
+
+/**
+ * Whether Setup may hand this agent to New task: one New task can start, installed, and its sign-in
+ * known to be good. An agent whose sign-in can't be read counts only once the person picked it (signed
+ * in to it here); a signed-out agent, or one with no provider, never does.
+ */
+export function usableSetupAgent(health: AgentHealth | undefined, picked = false): boolean {
   if (health?.status !== "available" || health.path === null) return false
+  if (!NEW_TASK_AGENTS.includes(health.agent)) return false
   if (health.account === SIGNING_IN) return false
-  return health.accountCheck?.state !== "signed-out" && health.accountCheck?.providers !== 0
+  const check = health.accountCheck
+  if (check?.state === "signed-out" || check?.providers === 0) return false
+  return check?.state === "signed-in" || picked
+}
+
+/** The first agents in Setup's order, then the rest as given. */
+const setupOrder = (agents: readonly NativeAgent[]): NativeAgent[] => [
+  ...SETUP_FIRST_AGENTS.filter((agent) => agents.includes(agent)),
+  ...agents.filter((agent) => !SETUP_FIRST_AGENTS.includes(agent)),
+]
+
+/** The agent Setup hands to New task: the first usable one, Claude Code and Codex before the rest. */
+export function setupReadyAgent(
+  agents: readonly NativeAgent[],
+  usable: (agent: NativeAgent) => boolean,
+): NativeAgent | null {
+  return setupOrder(agents).find(usable) ?? null
+}
+
+/**
+ * Setup's agent rows: Claude Code and Codex, and any other agent that is ready or being set up, so a
+ * ready agent is never folded away; the others fold under one line.
+ */
+export function setupAgentRows(
+  agents: readonly NativeAgent[],
+  shown: (agent: NativeAgent) => boolean,
+): { visible: NativeAgent[]; folded: NativeAgent[] } {
+  const ordered = setupOrder(agents)
+  const visible = ordered.filter((agent) => SETUP_FIRST_AGENTS.includes(agent) || shown(agent))
+  return { visible, folded: ordered.filter((agent) => !visible.includes(agent)) }
 }

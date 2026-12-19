@@ -20,53 +20,137 @@
 .q-machine-terminal-slot:empty {
   display: none;
 }
+/* The project path: one framed field with its folder mark, a quiet Choose… inside, red when the path is
+   not a folder. Found repositories sit under it as small chips. */
+.q-machine-path {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  margin-top: 6px;
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--ql-border);
+  border-radius: 8px;
+  background: var(--ql-bg);
+  color: var(--ql-text-muted);
+}
+.q-machine-path:focus-within {
+  border-color: var(--ql-accent);
+  box-shadow: 0 0 0 1px var(--ql-accent);
+}
+.q-machine-path[data-invalid] {
+  border-color: var(--ql-danger);
+}
+.q-machine-path > input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--ql-text);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  outline: none;
+}
+.q-machine-path > svg {
+  flex: none;
+}
+.q-machine-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0;
+  color: var(--ql-danger);
+  font-size: 12.5px;
+}
+.q-machine-error > svg {
+  flex: none;
+}
 .q-machine-repositories {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  margin-top: 8px;
 }
-.q-machine-repositories .q-btn {
+.q-machine-chip {
+  display: inline-flex;
   max-width: 100%;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--ql-line);
+  border-radius: 7px;
+  background: none;
+  color: var(--ql-text-muted);
+  font: inherit;
   font-size: 12px;
+  cursor: pointer;
 }
+.q-machine-chip:hover {
+  border-color: var(--ql-border);
+  color: var(--ql-text);
+}
+.q-machine-chip[aria-pressed="true"] {
+  border-color: var(--ql-text);
+  color: var(--ql-text);
+}
+.q-machine-chip > span {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The agents: logo, name, where it stands (the plan once signed in), and the one move on the right. */
 .q-machine-agent-list {
   display: grid;
-  gap: 2px;
+  gap: 0;
+  margin-top: 4px;
 }
 .q-machine-agent {
   display: grid;
-  grid-template-columns: 18px auto minmax(0, 1fr) auto;
+  grid-template-columns: 16px auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   min-height: 38px;
   font-size: 13px;
 }
+.q-machine-agent:has(.q-machine-agent-actions:empty) {
+  grid-template-columns: 16px auto minmax(0, 1fr);
+}
 .q-machine-agent > b {
+  color: var(--ql-text);
   font-weight: 500;
 }
 .q-machine-agent-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   justify-self: end;
   color: var(--ql-text-muted);
-  font-size: 12px;
+  font-size: 12.5px;
+  white-space: nowrap;
 }
 .q-machine-agent-actions {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 5px;
+  min-width: 0;
 }
-.q-machine-agent-detail {
-  grid-column: 2 / -1;
-  font-size: 12px;
-  color: var(--ql-text-muted);
-}
-.q-machine-agent-detail p {
-  overflow-wrap: anywhere;
+.q-machine-agent-actions:empty {
+  display: none;
 }
 .q-machine-more > summary {
   cursor: pointer;
   padding: 7px 0;
-  color: var(--ql-text-muted);
-  font-size: 12px;
+  color: var(--ql-text-dim);
+  font-size: 12.5px;
+}
+:where(:root:not([data-motion="gentle"])) .q-machine-spin {
+  animation: q-machine-spin 1.1s steps(8, end) infinite;
+}
+@keyframes q-machine-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .q-machine-terminal {
   display: flex;
@@ -101,11 +185,6 @@
   white-space: nowrap;
   color: var(--ql-text-muted);
 }
-.q-machine-repositories .q-btn > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .q-machine-terminal > header > button {
   margin-left: auto;
   flex: none;
@@ -114,6 +193,8 @@
   flex: 1;
   min-height: 0;
   overflow: hidden;
+  /* The text keeps the panel's 12px inset; the fit counts only the space inside the padding. */
+  padding: 8px 8px 6px 12px;
 }
 .q-machine-terminal > p,
 .q-machine-terminal > footer {
@@ -124,6 +205,11 @@
 .q-machine-terminal > footer {
   border-top: 1px solid var(--ql-border);
 }
+.q-machine-terminal > .q-machine-terminal-hint {
+  border-bottom: 1px solid var(--ql-line);
+  color: var(--ql-text-muted);
+  font-size: 12.5px;
+}
 @media (max-width: 1100px) {
   .q-machine-layout:has(.q-machine-terminal) {
     grid-template-columns: minmax(0, 560px);
@@ -131,7 +217,7 @@
 }
 @media (max-width: 600px) {
   .q-machine-agent {
-    grid-template-columns: 18px minmax(0, 1fr) auto;
+    grid-template-columns: 16px minmax(0, 1fr) auto;
   }
   .q-machine-agent-state {
     grid-column: 2;

@@ -9,6 +9,7 @@ import { AGENT_DISPLAY_ORDER, AGENT_NAMES, type NativeAgent } from "../../core/a
 import type { IntegrationHealth } from "../../core/install/integration.ts"
 import { integrationState } from "../settings/agent-facts.tsx"
 import type { Reading } from "../settings/useIntegration.ts"
+import { Disclosure } from "./Fold.tsx"
 import { InstallAction } from "./InstallAction.tsx"
 import { AgentMark } from "./marks/index.ts"
 
@@ -96,7 +97,9 @@ function RowHelp({
   const found = health?.status === "available"
   const detail = found
     ? `${health.version}. ${accountDetail(health)}`
-    : health?.detail || "Check the executable and version. No model request is made."
+    : "Check the executable and version. No model request is made."
+  // What the check printed and where the agent lives stay folded until asked for.
+  const raw = [found ? null : health?.detail, health?.path].filter(Boolean) as string[]
   return (
     <PopoverContent
       align="end"
@@ -108,8 +111,14 @@ function RowHelp({
       </p>
       <p className="mt-2 break-words">{detail}</p>
       {note !== null ? <p className="mt-2 break-words">{note}</p> : null}
-      {health?.path ? (
-        <p className="mt-2 break-all font-mono text-muted-foreground">{health.path}</p>
+      {raw.length ? (
+        <Disclosure className="mt-2 text-muted-foreground" head="Details">
+          {raw.map((line) => (
+            <p key={line} className="mt-1 break-all font-mono">
+              {line}
+            </p>
+          ))}
+        </Disclosure>
       ) : null}
       {!found ? (
         <p className="mt-2">

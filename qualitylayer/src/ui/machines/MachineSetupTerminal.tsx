@@ -47,7 +47,7 @@ function SetupTerminalFooter({
   if (!running) {
     return (
       <footer>
-        <span>{error ?? "Operation ended"}</span>
+        <span>{error ?? "Ended"}</span>
       </footer>
     )
   }
@@ -134,6 +134,13 @@ export function MachineSetupTerminal({
           }
         }}
       />
+      {running ? (
+        <p className="q-machine-terminal-hint" data-testid="setup-terminal-hint">
+          {context.operation === "install"
+            ? `${AGENT_NAMES[context.agent]}’s installer runs here. Its row updates when it’s done.`
+            : `Follow the steps here to sign in to ${AGENT_NAMES[context.agent]}. Its row updates when you’re done.`}
+        </p>
+      ) : null}
       <div ref={root} className="q-machine-terminal-view" />
       {error ? <p role="alert">{error}</p> : null}
       <SetupTerminalFooter

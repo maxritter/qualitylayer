@@ -1,14 +1,16 @@
-// The first-run screens in the demonstration: `?screen=setup` (Codex has one step left),
-// `no-agent` (a new computer), `trial-ended`, `licence-unchecked`, `first-run`, `handover`
-// and `browser`.
+// The first-run screens in the demonstration: `?screen=setup` (agents signed in, projects found;
+// `&state=no-licence`, `signed-out` or `done`), `no-agent` (a new computer), `trial-ended`,
+// `licence-unchecked`, `first-run`, `handover` and `browser`.
 // Each one renders the real component on an in-memory API, so nothing leaves the page.
 
-import type { AgentHealth } from "../../core/agents/health-types.ts"
+import { type AgentHealth, accountShown } from "../../core/agents/health-types.ts"
 import type { FoundProject } from "../../core/agents/history.ts"
 import { AGENT_NAMES, BINARIES, NATIVE_AGENTS, type NativeAgent } from "../../core/agents/ids.ts"
+import type { SetupMilestone } from "../../server/setup.ts"
 import { type Api, ApiError, type SetupState } from "../api.ts"
 import type { Page } from "../Handover.tsx"
 import type { SetupPageApi } from "../Setup.tsx"
+import { demoAgentSetup } from "./agent-setup.ts"
 import { DEMO_VERSION } from "./version.ts"
 
 export const SCREENS = [
@@ -115,12 +117,52 @@ function demoFoundProjects(now = Date.now()): FoundProject[] {
   ]
 }
 
-/** The states of `?screen=setup` a new customer meets besides the default: no licence yet, and every step done. */
-export type SetupMoment = "no-licence" | "done" | "hooks-pending"
+/**
+ * The states of `?screen=setup` a new customer meets besides the default: no licence yet, agents
+ * installed but none signed in, and every step done.
+ */
+export type SetupMoment = "no-licence" | "signed-out" | "done"
+
+const SETUP_MOMENTS: readonly SetupMoment[] = ["no-licence", "signed-out", "done"]
 
 export function setupMomentFrom(search: string): SetupMoment | undefined {
   const asked = new URLSearchParams(search).get("state")
-  return asked === "no-licence" || asked === "done" || asked === "hooks-pending" ? asked : undefined
+  return SETUP_MOMENTS.find((moment) => moment === asked)
+}
+
+/**
+ * The installer's steps on a first start (core/install/install.ts), in the order it starts them, each
+ * with the milestone the server reports for it (server/setup.ts). The page shows only the milestones.
+ */
+const INSTALL_STEPS: readonly (readonly [string, SetupMilestone])[] = [
+  ["Preparing project memory", "checks"],
+  ["Preparing code-quality checks", "checks"],
+  ["Preparing Betterleaks 1.9.0 (secrets)", "checks"],
+  ["Preparing OSV-Scanner 2.7.0 (dependencies)", "checks"],
+  ["Preparing zizmor 1.31.1 (GitHub workflows)", "checks"],
+  ["Preparing OpenGrep 1.31.0 (code)", "checks"],
+  ["Placing the binary", "cli"],
+  ["Adding the skills", "cli"],
+  ["Registering the memory tools", "cli"],
+  ["Checking your licence", "cli"],
+  ["Fetching the workflow", "cli"],
+  ["Setting up your agents", "agents"],
+]
+
+const pause = (ms: number) =>
+  ms > 0 ? new Promise<void>((resolve) => setTimeout(resolve, ms)) : Promise.resolve()
+
+/** `?state=signed-out`: every installed agent reads as signed out, so none is ready yet. */
+function signedOut(row: AgentHealth): AgentHealth {
+  if (row.status !== "available") return row
+  return {
+    ...row,
+    ...accountShown({
+      state: "signed-out",
+      checkedAt: row.checkedAt ?? Date.now(),
+      source: "Illustrative sign-in",
+    }),
+  }
 }
 
 /** The agents Setup lists: each with the version a found install reports, none when nothing is found. */
@@ -141,9 +183,11 @@ function setupAgents(found: boolean, moment: SetupMoment | undefined): SetupStat
 }
 
 /**
- * Setup as the artifact draws it: the licence and command line done; Codex has one step left, or no
- * agent is found. `?state=no-licence` leaves the licence to start (Codex still waiting);
- * `?state=done` has a licence, Claude Code ready, and no Codex to allow.
+ * Setup as the App Model draws it: a Team licence, the agents signed in with their plans and the
+ * projects from their history; `no-agent` finds no agent at all. `?state=no-licence` leaves the
+ * licence to start, `?state=signed-out` has Claude Code and Codex installed but signed out, and
+ * `?state=done` has Claude Code ready and no Codex. Open runs the installer's real steps, paced
+ * `stepMs` apart, so the page shows its three milestones filling.
  */
 export function demoSetup(
   screen: Screen,
@@ -154,6 +198,7 @@ export function demoSetup(
     Api,
     "licence" | "config" | "agentHealth" | "checkAgents" | "agentIntegration" | "repairAgent"
   >,
+  { stepMs = 140 }: { stepMs?: number } = {},
 ): SetupPageApi {
   const found = screen !== "no-agent"
   const moment = screen === "setup" ? setupMomentFrom(search) : undefined
@@ -174,6 +219,7 @@ export function demoSetup(
     app: { folder: "/Applications/QualityLayer.app", installed: false },
     entry: "/Users/you/.qualitylayer/bin/qualitylayer",
   }
+  let pageTried = false
   const health = async (check: boolean): Promise<AgentHealth[]> => {
     const observed = check ? await source?.checkAgents?.() : await source?.agentHealth?.()
     return NATIVE_AGENTS.map((id) => {
@@ -186,16 +232,15 @@ export function demoSetup(
           version: null,
           detail: "Not installed in this illustrative setup.",
         }
-      return (
-        observed?.find((entry) => entry.agent === id) ?? {
-          agent: id,
-          status: "not-checked",
-          checkedAt: null,
-          path: null,
-          version: null,
-          detail: null,
-        }
-      )
+      const row: AgentHealth = observed?.find((entry) => entry.agent === id) ?? {
+        agent: id,
+        status: "not-checked",
+        checkedAt: null,
+        path: null,
+        version: null,
+        detail: null,
+      }
+      return moment === "signed-out" ? signedOut(row) : row
     })
   }
   return {
@@ -209,6 +254,9 @@ export function demoSetup(
     },
     agentHealth: () => health(false),
     checkAgents: () => health(true),
+    agentSignIns: () => health(false),
+    // The same agent rows as the App's own Setup: each agent's mark, plan and one action.
+    agentSetup: async () => demoAgentSetup(),
     agentIntegration: source?.agentIntegration,
     repairAgent: source?.repairAgent,
     foundProjects: async () => (found ? demoFoundProjects() : []),
@@ -222,13 +270,50 @@ export function demoSetup(
       path,
     }),
     putConfig: async (patch) => putConfig(patch),
-    licence: async () => undefined,
-    finish: async (onStep) => {
-      onStep("Placing the command line")
-      onStep("Adding the skills")
-      if (moment === "hooks-pending") return { codexHooks: "pending" as const }
-      return { codexHooks: "ready" as const }
+    licence: async (key) => {
+      // The page's own first try at a trial, made once as it opens, keeps `no-licence` on screen;
+      // Start a trial (or a key) after it moves the demo on, as the App's own licence step does.
+      if (moment === "no-licence" && key === "" && !pageTried) {
+        pageTried = true
+        return
+      }
+      if (state.licence.state !== "active") state.licence = licence(key === "")
     },
+    finish: async (onStep) => {
+      for (const [step, milestone] of INSTALL_STEPS) {
+        onStep(step, milestone)
+        await pause(stepMs)
+      }
+      return { codexHooks: "unchanged" as const }
+    },
+  }
+}
+
+/**
+ * The App behind Setup's Open in `?state=signed-out` and `no-agent`: no task yet, so Open lands on
+ * first-run Home, and the agents read as Setup left them (signed out, or none installed), so its main
+ * action is Sign in to Claude Code, or Set up an agent. Null for the other screens.
+ */
+export function afterSetup(api: Api, screen: Screen | undefined, search: string): Api | null {
+  const moment = screen === "setup" ? setupMomentFrom(search) : undefined
+  if (moment !== "signed-out" && screen !== "no-agent") return null
+  const shown = (rows: AgentHealth[]): AgentHealth[] =>
+    screen === "no-agent"
+      ? rows.map((row) => ({
+          agent: row.agent,
+          status: "not-found",
+          checkedAt: row.checkedAt ?? Date.now(),
+          path: null,
+          version: null,
+          detail: "Not installed in this illustrative setup.",
+        }))
+      : rows.map(signedOut)
+  const base = screen === "no-agent" ? firstRun(api) : { ...api, tasks: async () => [] }
+  return {
+    ...base,
+    agentHealth: async () => shown((await api.agentHealth?.()) ?? []),
+    checkAgents: async (agent?: NativeAgent) => shown((await api.checkAgents?.(agent)) ?? []),
+    agentSignIns: async () => shown((await (api.agentSignIns ?? api.agentHealth)?.call(api)) ?? []),
   }
 }
 

@@ -51,10 +51,13 @@ export function footOf(
   if (usage) usage = usageForMoney(usage, "spend")
   const keyed = usage === null ? [] : keyedAgents(usage)
   const billed = new Set(keyed.map((agent) => agent.agent))
+  // An agent never read yet has no meter here (the first run reads none): it shows once it has a value.
   const plan: FootCell[] = stripCells(
     limits.filter((agent) => !billed.has(agent.agent)),
     now,
-  ).map((cell) => ({ kind: "limit", cell }))
+  )
+    .filter((cell) => !("unknown" in cell && cell.unknown.cause === "not-read"))
+    .map((cell) => ({ kind: "limit", cell }))
   const todayOf = (agent: AgentUsage) => agent.daily.at(-1)?.costUsd ?? 0
   const cost: FootCell[] = [...keyed]
     .sort((a, b) => todayOf(b) - todayOf(a))

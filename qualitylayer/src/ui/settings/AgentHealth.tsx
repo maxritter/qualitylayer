@@ -34,8 +34,10 @@ async function runHealthProbe(params: {
   setAgents: (rows: AgentHealth[]) => void
   setChecking: (value: boolean) => void
   setError: (message: string | undefined) => void
+  /** The check ended, its sign-ins included (or it failed): what the rows say is now known. */
+  setSettled: (value: boolean) => void
 }): Promise<void> {
-  const { api, agent, scope, pending, setAgents, setChecking, setError } = params
+  const { api, agent, scope, pending, setAgents, setChecking, setError, setSettled } = params
   const owner = scope.current
   const checker = api.checkAgents
   if (!checker || !owner?.live || owner.api !== api) return
@@ -56,7 +58,10 @@ async function runHealthProbe(params: {
       setError(cause instanceof Error ? cause.message : "Could not check agents. Try again.")
   } finally {
     if (pending.current === probe) pending.current = null
-    if (isCurrent()) setChecking(false)
+    if (isCurrent()) {
+      setChecking(false)
+      setSettled(true)
+    }
   }
 }
 
@@ -64,13 +69,23 @@ export function useAgentHealth(api?: HealthApi, { checkOnMount = false } = {}) {
   const [agents, setAgents] = useState<AgentHealth[]>([])
   const [checking, setChecking] = useState(false)
   const [error, setError] = useState<string>()
+  const [settled, setSettled] = useState(false)
   const scope = useRef<HealthScope | null>(null)
   const pending = useRef<HealthProbe | null>(null)
 
   const check = useCallback(
     async (agent?: NativeAgent) => {
       if (!api) return
-      await runHealthProbe({ api, agent, scope, pending, setAgents, setChecking, setError })
+      await runHealthProbe({
+        api,
+        agent,
+        scope,
+        pending,
+        setAgents,
+        setChecking,
+        setError,
+        setSettled,
+      })
     },
     [api],
   )
@@ -81,6 +96,7 @@ export function useAgentHealth(api?: HealthApi, { checkOnMount = false } = {}) {
     setAgents([])
     setError(undefined)
     setChecking(false)
+    setSettled(false)
     void Promise.resolve()
       .then(() => api?.agentHealth?.())
       .then((rows) => {
@@ -94,5 +110,5 @@ export function useAgentHealth(api?: HealthApi, { checkOnMount = false } = {}) {
     }
   }, [api, checkOnMount, check])
 
-  return { agents, checking, error, check }
+  return { agents, checking, error, settled, check }
 }

@@ -6,7 +6,11 @@ import { writeConfig } from "../../src/core/config.ts"
 import type { StartRequest } from "../../src/core/run/contracts.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { agentSetupRoute } from "../../src/server/agent-setup.ts"
-import { agentSetupProgram, readAgentSetup } from "../../src/server/agent-setup-command.ts"
+import {
+  agentSetupProgram,
+  readAgentSetup,
+  shortHostName,
+} from "../../src/server/agent-setup-command.ts"
 import { purposeContext } from "../../src/server/run-purpose-context.ts"
 import { fakeExecutable } from "../helpers/fakeExecutable.ts"
 
@@ -22,6 +26,11 @@ test("setup metadata is read-only and the command runs in this server's native h
     const metadata = await readAgentSetup(ctx)
     expect(metadata.platform).toBe(process.platform)
     expect(metadata.machine.length).toBeGreaterThan(0)
+    expect(metadata.machine).not.toContain(".")
+    expect(shortHostName("MaxRittook86696.fritz.box")).toBe("MaxRittook86696")
+    expect(shortHostName("Maxs-MacBook-Pro.local")).toBe("Maxs-MacBook-Pro")
+    expect(shortHostName("mac-mini")).toBe("mac-mini")
+    expect(shortHostName("10.0.0.7")).toBe("10.0.0.7")
     const input: StartRequest = {
       agent: "other",
       purpose: {

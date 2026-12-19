@@ -92,6 +92,8 @@ export type AgentLaunchFieldsProps = {
   heading?: { label: string; icon: ReactNode }
   /** What follows the row inside the same block: the extra planners, the build's explanation. */
   afterModels?: ReactNode
+  /** Installed agents whose own sign-in command said they are signed out: marked in the list. */
+  signedOut?: readonly string[]
 }
 
 /**
@@ -170,11 +172,17 @@ function buildAgentOptions(
   current: DefaultsAgent,
   unavailable: boolean,
   nativeOnly: boolean,
+  signedOut: readonly string[] = [],
 ): PickOption[] {
   const mark = (agent: string) => <AgentMark agent={agent} size={14} />
   const options: PickOption[] = AGENT_DISPLAY_ORDER.filter((agent) =>
     available.includes(agent),
-  ).map((agent) => ({ id: agent, name: AGENT_NAMES[agent], icon: mark(agent) }))
+  ).map((agent) => ({
+    id: agent,
+    name: AGENT_NAMES[agent],
+    icon: mark(agent),
+    ...(signedOut.includes(agent) ? { note: "Not signed in" } : {}),
+  }))
   if (unavailable && current !== "other") {
     options.push({
       id: current,
@@ -315,12 +323,13 @@ export function AgentLaunchFields({
   defaultModel,
   heading,
   afterModels,
+  signedOut,
 }: AgentLaunchFieldsProps) {
   useKnownModels()
   const loading = installed == null
   const available = availableLaunchAgents(installed)
   const unavailable = !loading && !launchAgentAvailable(value.agent, installed)
-  const options = buildAgentOptions(available, value.agent, unavailable, nativeOnly)
+  const options = buildAgentOptions(available, value.agent, unavailable, nativeOnly, signedOut)
   const own = value.agent === "other" ? null : value.agent
   const modelChoices =
     own === null ? [] : (models ?? agentModelChoices(own, value.model, defaultModel))

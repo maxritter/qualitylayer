@@ -1,9 +1,21 @@
 // First start and the selected machine's setup. Native installers and sign-in use its managed
-// terminal; the command line, skills and hooks retain the existing first-start procedure.
+// terminal; Open puts the command line and skills in place, shown as three milestones in the foot.
 
-import { ServerIcon } from "lucide-react"
+import {
+  BotIcon,
+  CheckIcon,
+  CircleXIcon,
+  ExternalLinkIcon,
+  InfoIcon,
+  LoaderCircleIcon,
+  RotateCwIcon,
+  ServerIcon,
+  ShieldCheckIcon,
+  SquareTerminalIcon,
+} from "lucide-react"
 import { Input } from "@/components/ui/input"
 import type { NativeAgent } from "../core/agents/ids.ts"
+import { BUY_URL } from "../core/licensing-client/links.ts"
 import {
   api as appApi,
   type Licence as LicenceIdentity,
@@ -11,23 +23,22 @@ import {
   type SetupState,
   setupApi,
 } from "./api.ts"
-import { Disclosure } from "./kit/Fold.tsx"
 import { Logo } from "./Logo.tsx"
 import { machineFrame } from "./machines/framed.ts"
-import { MachineAgents } from "./machines/MachineAgents.tsx"
+import { type AgentsReadiness, MachineAgents } from "./machines/MachineAgents.tsx"
 import { MachineProject } from "./machines/MachineProject.tsx"
 import { CornerSwitch } from "./machines/MachineSwitch.tsx"
 import type { MachineHealthApi } from "./machines/useMachineSetup.ts"
 import type { ProjectTarget } from "./ProjectPicker.tsx"
 import { ProjectsStep } from "./SetupProjects.tsx"
-import { useSetupFlow } from "./setup-flow.ts"
+import { MILESTONES, progressShare, type SetupProgress, useSetupFlow } from "./setup-flow.ts"
 import {
   Agents,
-  CommandLineStep,
+  CopyButton,
   DoneStrip,
-  HooksCommand,
   Licence,
-  ownCommandLine,
+  Problem,
+  type ProblemView,
   UNREAD_LICENCE,
 } from "./setup-parts.tsx"
 import type { ProjectsApi, useFoundProjects } from "./use-found-projects.ts"
@@ -60,7 +71,10 @@ export const defaultSetupPageApi: SetupPageApi = {
   projectFolder: appApi.projectFolder,
 }
 
-function SetupNameFields({
+/** The command that opens QualityLayer with the App's full authority in a browser (`qualitylayer app`). */
+const OPEN_COMMAND = "qualitylayer app"
+
+function SetupNameField({
   name,
   disabled,
   onChange,
@@ -70,48 +84,67 @@ function SetupNameFields({
   onChange: (next: string) => void
 }) {
   return (
-    <>
-      <div className="grid gap-1.5">
-        <label htmlFor="setup-name" className="flex items-center gap-2 text-sm">
-          What should we call you?{" "}
-          <span id="setup-name-optional" className="text-muted-foreground">
-            Optional
-          </span>
-        </label>
-        <Input
-          id="setup-name"
-          aria-label="What should we call you?"
-          aria-describedby="setup-name-optional"
-          autoComplete="name"
-          maxLength={80}
-          value={name}
-          disabled={disabled}
-          onChange={(event) => onChange(event.target.value)}
-        />
-      </div>
-      <Disclosure className="text-[13.5px] text-muted-foreground" head="Coming from Pilot Shell?">
-        <p>
-          Keep using Pilot Shell 11 until you’re ready to switch. Your active licence works here.
-          Import project memory in Settings → Memory.
-        </p>
-      </Disclosure>
-    </>
+    <div className="q-onb-name">
+      <label htmlFor="setup-name">
+        What should we call you? <span id="setup-name-optional">Optional</span>
+      </label>
+      <Input
+        id="setup-name"
+        aria-label="What should we call you?"
+        aria-describedby="setup-name-optional"
+        autoComplete="name"
+        placeholder="Your name"
+        maxLength={80}
+        value={name}
+        disabled={disabled}
+        // Locked while Setup runs, it dims with the card instead of turning into a grey well.
+        className="disabled:bg-background disabled:opacity-100 dark:disabled:bg-background"
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </div>
+  )
+}
+
+/** Only someone with a Pilot Shell install sees this. */
+function PilotShellNote() {
+  return (
+    <p className="q-onb-pilot" data-testid="pilot-shell-note">
+      <InfoIcon className="size-3.5" aria-hidden="true" />
+      Your Pilot Shell licence works here. Keep using Pilot Shell 11 until you’re ready; import its
+      project memory in Settings › Memory.
+    </p>
+  )
+}
+
+/** A page opened from a link that may not check agents or read folders: the command that can. */
+function LimitedNote() {
+  return (
+    <div className="q-onb-limited" data-testid="setup-limited">
+      <InfoIcon className="size-3.5" aria-hidden="true" />
+      <span>To check agents and projects, run</span>
+      <span className="q-onb-cmd">
+        <code>{OPEN_COMMAND}</code>
+        <CopyButton text={OPEN_COMMAND} />
+      </span>
+    </div>
   )
 }
 
 function SetupStepsBody({
   state,
   working,
+  busy,
   licenceError,
   onActivate,
   licensed,
   machine,
   machineHealth,
   guided,
-  hooksPending,
+  limited,
   api,
   onChecked,
   onReady,
+  onReadiness,
   terminalRoot,
   found,
   projectPath,
@@ -119,103 +152,257 @@ function SetupStepsBody({
 }: {
   state: SetupState
   working: "licence" | "open" | null
+  busy: boolean
   licenceError: string | null
   onActivate: (key: string) => void
   licensed: boolean
   machine: Awaited<ReturnType<typeof appApi.agentSetup>> | null
   machineHealth: MachineHealthApi | null
   guided: boolean
-  hooksPending: boolean
+  limited: boolean
   api: SetupPageApi
   onChecked: () => void
   onReady: (agent: NativeAgent | null) => void
+  onReadiness: (readiness: AgentsReadiness) => void
   terminalRoot: HTMLDivElement | null
   found: ReturnType<typeof useFoundProjects>
   projectPath: string
   onProjectPath: (path: string) => void
 }) {
-  const showDoneStrip =
-    state.licence.state === "active" && state.licence.tier !== "trial" && ownCommandLine(state.app)
+  const paid = state.licence.state === "active" && state.licence.tier !== "trial"
   return (
-    <div className="q-steps">
-      {showDoneStrip ? (
+    <div className="q-steps" inert={busy || undefined}>
+      {paid ? (
         <DoneStrip licence={state.licence} />
       ) : (
-        <>
-          <Licence
-            state={state.licence}
-            disabled={working !== null}
-            error={licenceError}
-            onActivate={onActivate}
-          />
-          <CommandLineStep app={state.app} />
-        </>
+        <Licence
+          state={state.licence}
+          disabled={working !== null}
+          error={licenceError}
+          onActivate={onActivate}
+        />
       )}
-      {licensed && machine && machineHealth ? (
+      {machine && machineHealth ? (
         <MachineAgents
           state={machine}
           api={machineHealth}
-          number={guided ? 1 : 3}
+          locked={!licensed}
           onReady={onReady}
+          onReadiness={onReadiness}
           terminalRoot={terminalRoot}
         />
       ) : (
-        <Agents
-          agents={state.agents}
-          hooksPending={hooksPending}
-          healthApi={api}
-          onChecked={onChecked}
-        />
+        <Agents agents={state.agents} healthApi={api} onChecked={onChecked} />
       )}
       {guided && machine ? (
         <MachineProject
           found={found}
           value={projectPath}
           onChange={onProjectPath}
-          machine={machine.machine}
+          machine={machineFrame() === null ? null : machine.machine}
+          api={api}
         />
-      ) : found.available ? (
-        <ProjectsStep found={found} number={4} />
+      ) : found.available && !limited ? (
+        <ProjectsStep found={found} waiting={!licensed} />
       ) : null}
     </div>
   )
 }
 
-function SetupFooter({
-  guided,
-  hasStartTask,
-  guidedStartable,
-  working,
-  canOpen,
-  hooksPending,
-  onStartTask,
-  onOpen,
-}: {
-  guided: boolean
-  hasStartTask: boolean
-  guidedStartable: boolean
-  working: "licence" | "open" | null
-  canOpen: boolean
-  hooksPending: boolean
-  onStartTask: () => void
-  onOpen: () => void
-}) {
+const MILESTONE_ICONS = [ShieldCheckIcon, SquareTerminalIcon, BotIcon]
+
+/** The milestones where the reason line was: done, at work, stopped, or still to come. */
+function Milestones({ progress }: { progress: SetupProgress }) {
+  const failed = progress.phase === "failed"
+  const opening = progress.phase === "opening"
   return (
-    <div className="foot">
-      {guided && hasStartTask ? (
-        <button
-          type="button"
-          className="q-btn primary end"
-          disabled={!guidedStartable}
-          onClick={onStartTask}
-        >
-          {working === "open" ? "Opening…" : "Start a task"}
-        </button>
+    <>
+      <span className="q-onb-bar" aria-hidden="true">
+        <i style={{ transform: `scaleX(${progressShare(progress)})` }} />
+      </span>
+      <ol className="q-onb-ms" aria-label="Setting up QualityLayer">
+        {MILESTONES.map((milestone, at) => {
+          const now =
+            opening || at < progress.at
+              ? "done"
+              : at > progress.at
+                ? "next"
+                : failed
+                  ? "fail"
+                  : "work"
+          const Icon = MILESTONE_ICONS[at] ?? BotIcon
+          return (
+            <li key={milestone.id} className={now} data-milestone={milestone.id}>
+              {now === "done" ? (
+                <CheckIcon className="size-3.5" aria-hidden="true" />
+              ) : now === "work" ? (
+                <LoaderCircleIcon className="size-3.5 animate-spin" aria-hidden="true" />
+              ) : now === "fail" ? (
+                <CircleXIcon className="size-3.5" aria-hidden="true" />
+              ) : (
+                <Icon className="size-3.5" aria-hidden="true" />
+              )}
+              {milestone.label}
+              <span className="sr-only">
+                {now === "done"
+                  ? ", done"
+                  : now === "work"
+                    ? ", in progress"
+                    : now === "fail"
+                      ? ", could not finish"
+                      : ", next"}
+              </span>
+            </li>
+          )
+        })}
+      </ol>
+      <span className="sr-only" role="status">
+        {opening
+          ? "QualityLayer is ready"
+          : failed
+            ? "Setup could not finish"
+            : `${MILESTONES[progress.at]?.label ?? ""}, ${Math.round(progressShare(progress) * 100)} percent`}
+      </span>
+    </>
+  )
+}
+
+function BusyButton({ label }: { label: string }) {
+  return (
+    <button type="button" className="q-btn primary end" disabled aria-busy="true">
+      <LoaderCircleIcon className="size-3.5 animate-spin" aria-hidden="true" />
+      {label}
+    </button>
+  )
+}
+
+/** What the foot says beside Open when something waits: one quiet line, never a block. */
+function footNote(flow: ReturnType<typeof useSetupFlow>): string | null {
+  if (!flow.licensed) return "Open QualityLayer once your licence is active."
+  if (flow.guided && !flow.agentReady)
+    return flow.agentInstalled
+      ? "Sign in to an agent to start a task."
+      : "Install an agent to start a task."
+  if (flow.guided && !flow.projectPath.trim()) return "Choose a project to start a task."
+  if (flow.guided) return null
+  if (!flow.agentReady)
+    return flow.agentInstalled
+      ? "You can sign in to an agent later."
+      : "You can install an agent later."
+  return null
+}
+
+function SetupFooter({
+  flow,
+  canStartTask,
+}: {
+  flow: ReturnType<typeof useSetupFlow>
+  canStartTask: boolean
+}) {
+  const progress = flow.progress
+  const state = flow.state as SetupState
+  const failed = progress?.phase === "failed"
+  let lead: React.ReactNode = null
+  let action: React.ReactNode
+  if (progress !== null) {
+    lead = <Milestones progress={progress} />
+    action = failed ? (
+      <button type="button" className="q-btn primary end" onClick={() => void flow.open()}>
+        <RotateCwIcon className="size-3.5" aria-hidden="true" />
+        Try again
+      </button>
+    ) : (
+      <BusyButton label={progress.phase === "opening" ? "Opening…" : "Setting up…"} />
+    )
+  } else if (flow.working === "open") {
+    action = <BusyButton label="Opening…" />
+  } else if (flow.blocked !== null) {
+    action = (
+      <button type="button" className="q-btn primary end" onClick={flow.recheck}>
+        <RotateCwIcon className="size-3.5" aria-hidden="true" />
+        Check again
+      </button>
+    )
+  } else if (state.licence.state === "trial_expired") {
+    action = (
+      <a
+        className="q-btn primary end"
+        href={state.licence.buy || BUY_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Choose a plan
+        <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
+      </a>
+    )
+  } else {
+    const note = footNote(flow)
+    lead = note === null ? null : <span className="note">{note}</span>
+    const open = (
+      <button
+        type="button"
+        className={`q-btn ${flow.guided && canStartTask ? "" : "primary "}end`}
+        disabled={!flow.canOpen}
+        onClick={() => void flow.open()}
+      >
+        Open QualityLayer
+      </button>
+    )
+    // Side by side on a guided setup, so the main action never changes its words while typing.
+    action =
+      flow.guided && canStartTask ? (
+        <span className="q-onb-actions">
+          {open}
+          <button
+            type="button"
+            className="q-btn primary"
+            disabled={!flow.guidedStartable}
+            onClick={() => void flow.startTask()}
+          >
+            Start a task
+          </button>
+        </span>
       ) : (
-        <button type="button" className="q-btn primary end" disabled={!canOpen} onClick={onOpen}>
-          {hooksPending ? "Continue for now" : "Open QualityLayer"}
+        open
+      )
+  }
+  return (
+    <div className="q-onb-tail">
+      {flow.problem !== null ? <Problem problem={flow.problem} /> : null}
+      {flow.problem === null && flow.blocked !== null && progress === null ? (
+        <Problem problem={flow.blocked} />
+      ) : null}
+      <div className={`foot${progress === null ? "" : " q-onb-ft-prog"}${failed ? " failed" : ""}`}>
+        {lead}
+        {action}
+      </div>
+    </div>
+  )
+}
+
+/** Setup could not be read: a plain sentence, Try again, and the server's own words in Details. */
+function Unread({ flow }: { flow: ReturnType<typeof useSetupFlow> }) {
+  const problem: ProblemView = {
+    title: "QualityLayer couldn’t read its setup",
+    move: "Your licence key still works below.",
+    detail: flow.read.error?.message ?? null,
+  }
+  return (
+    <div className="grid gap-3.5" data-testid="setup-unread">
+      <Problem problem={problem}>
+        <button type="button" className="q-link" onClick={flow.recheck}>
+          Try again
         </button>
-      )}
+      </Problem>
+      <div className="q-steps">
+        <Licence
+          state={UNREAD_LICENCE}
+          disabled={flow.working !== null}
+          error={flow.licenceError}
+          onActivate={(key) => void flow.activate(key)}
+          retry={false}
+        />
+      </div>
     </div>
   )
 }
@@ -232,20 +419,23 @@ export function Setup({
   onStartTask?: (target: ProjectTarget, agent: NativeAgent) => void
 }) {
   const flow = useSetupFlow(api, onDone, onStartTask)
+  // The page is for another computer only inside that computer's frame; here it is always Setup.
+  const framed = machineFrame() !== null
+  const busy = flow.progress !== null && flow.progress.phase !== "failed"
   return (
     <div
       className="q-onb q-onb-setup"
       data-testid="setup"
       data-ready={flow.state !== null ? "true" : "false"}
     >
-      {machineFrame() === null ? null : <CornerSwitch />}
+      {framed ? <CornerSwitch /> : null}
       <div className="q-machine-layout">
-        <div className="q-onb-card">
+        <div className="q-onb-card" data-busy={busy || undefined}>
           <h1>
-            {flow.guided ? (
+            {framed && flow.machine.data ? (
               <>
                 <ServerIcon className="size-5" />
-                {flow.machine.data?.machine}
+                {flow.machine.data.machine}
               </>
             ) : (
               <>
@@ -254,84 +444,43 @@ export function Setup({
               </>
             )}
           </h1>
-          {flow.guided ? null : (
-            <SetupNameFields
+          {framed ? null : (
+            <SetupNameField
               name={flow.name}
-              disabled={flow.working !== null}
+              disabled={flow.working !== null || busy}
               onChange={(next) => {
                 flow.nameDirty.current = true
                 flow.setName(next)
               }}
             />
           )}
-          {flow.read.error !== null && flow.state === null ? (
-            <div className="q-steps" data-testid="setup-unread">
-              <p role="alert" className="alert">
-                {flow.read.error.message}{" "}
-                <button type="button" className="q-link" onClick={() => flow.read.reload()}>
-                  Try again
-                </button>
-              </p>
-              <Licence
-                state={UNREAD_LICENCE}
-                disabled={flow.working !== null}
-                error={flow.licenceError}
-                onActivate={(key) => void flow.activate(key)}
-              />
-            </div>
-          ) : null}
+          {flow.state?.pilotShell && !framed ? <PilotShellNote /> : null}
+          {flow.limited ? <LimitedNote /> : null}
+          {flow.read.error !== null && flow.state === null ? <Unread flow={flow} /> : null}
           {flow.state !== null ? (
             <SetupStepsBody
               state={flow.state}
               working={flow.working}
+              busy={busy}
               licenceError={flow.licenceError}
               onActivate={(key) => void flow.activate(key)}
               licensed={flow.licensed}
               machine={flow.machine.data}
               machineHealth={flow.machineHealth}
               guided={flow.guided}
-              hooksPending={flow.hooksPending}
-              api={api}
+              limited={flow.limited}
+              api={flow.pageApi}
               onChecked={flow.read.reload}
               onReady={flow.setReadyAgent}
+              onReadiness={flow.onReadiness}
               terminalRoot={flow.terminalRoot}
               found={flow.found}
               projectPath={flow.projectPath}
               onProjectPath={flow.setProjectPath}
             />
           ) : null}
-          {flow.steps.length > 0 ? (
-            <ol className="m-0 grid list-none gap-0.5 p-0 text-[13px] text-muted-foreground">
-              {flow.steps.map((step) => (
-                <li key={step}>{step}</li>
-              ))}
-            </ol>
-          ) : null}
-          {flow.failure !== null ? (
-            <p role="alert" className="alert">
-              {flow.failure}
-            </p>
-          ) : null}
-          {flow.hooksPending ? (
-            <div className="grid gap-2 text-[13px]" role="alert">
-              <p>QualityLayer hooks still need review in Codex.</p>
-              <p>
-                Open /hooks in Codex and review the QualityLayer entries. You can continue for now.
-              </p>
-              <HooksCommand />
-            </div>
-          ) : null}
           {flow.state !== null ? (
-            <SetupFooter
-              guided={flow.guided}
-              hasStartTask={onStartTask !== undefined}
-              guidedStartable={flow.guidedStartable}
-              working={flow.working}
-              canOpen={flow.canOpen}
-              hooksPending={flow.hooksPending}
-              onStartTask={() => void flow.startTask()}
-              onOpen={() => void flow.open()}
-            />
+            <SetupFooter flow={flow} canStartTask={onStartTask !== undefined} />
           ) : null}
         </div>
         <div className="q-machine-terminal-slot" ref={flow.setTerminalRoot} />

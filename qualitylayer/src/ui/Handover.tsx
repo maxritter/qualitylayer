@@ -5,8 +5,11 @@
 
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import { Switch } from "@/components/ui/switch"
-import { api } from "./api.ts"
+import { ApiError, api } from "./api.ts"
 import { Logo } from "./Logo.tsx"
+
+/** What opens QualityLayer in a browser with its key: the App when installed, else this browser. */
+const OPEN_COMMAND = "qualitylayer app"
 
 export type Page = {
   /** The server found an App on this machine (the shell carries `data-app`). */
@@ -82,30 +85,31 @@ const Card = ({
 function BrowserWelcome({
   remember,
   onOpen,
+  onNoKey,
 }: {
   remember: () => Promise<void>
   onOpen: () => void
+  /** The server does not know this browser: the page says how to get a key instead. */
+  onNoKey: () => void
 }) {
   const [keep, setKeep] = useState(true)
   const [working, setWorking] = useState(false)
-  const [failed, setFailed] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
   const go = async () => {
     setWorking(true)
-    setFailed(null)
+    setFailed(false)
     try {
       if (keep) await remember()
       onOpen()
     } catch (cause) {
-      setFailed(cause instanceof Error ? cause.message : String(cause))
+      if (cause instanceof ApiError && cause.status === 401) return onNoKey()
+      setFailed(true)
       setWorking(false)
     }
   }
   return (
     <Card title="QualityLayer in this browser">
-      <p>
-        Your agent's machine has no QualityLayer App, so you review in this browser. Keep the tab,
-        or remember this browser for 30 days.
-      </p>
+      <p>QualityLayer runs in this browser for this computer.</p>
       <label
         htmlFor="remember-browser"
         className="flex items-center justify-between gap-4 rounded-xl border border-border px-4 py-3.5"
@@ -113,14 +117,14 @@ function BrowserWelcome({
         <span className="grid gap-0.5">
           <span className="text-[13.5px] font-medium">Remember this browser</span>
           <span className="text-[12.5px] text-muted-foreground">
-            Links from your agent open here without a new sign-in.
+            Links open here for the next 30 days.
           </span>
         </span>
         <Switch id="remember-browser" checked={keep} onCheckedChange={setKeep} />
       </label>
-      {failed !== null ? (
+      {failed ? (
         <p role="alert" className="alert">
-          {failed}
+          Could not remember this browser. Try again, or turn Remember this browser off.
         </p>
       ) : null}
       <div className="foot">
@@ -166,11 +170,14 @@ export function Handover({
   const [welcomed, setWelcomed] = useState(
     page.app || page.inApp || !atHome || kept.get("local", WELCOMED),
   )
+  const [noKey, setNoKey] = useState(false)
 
+  if (noKey) return <NoKey />
   if (!welcomed)
     return (
       <BrowserWelcome
         remember={remember}
+        onNoKey={() => setNoKey(true)}
         onOpen={() => {
           kept.set("local", WELCOMED)
           setWelcomed(true)
@@ -199,12 +206,29 @@ export function Handover({
 
 /** The page of a browser the server does not know: the key is never in a link, so it has to be paired. */
 export function NoKey() {
+  const [copied, setCopied] = useState<"yes" | "failed" | null>(null)
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(OPEN_COMMAND)
+      setCopied("yes")
+    } catch {
+      setCopied("failed")
+    }
+  }
   return (
     <Card title="This browser has no key for QualityLayer yet">
       <p>
-        Open the QualityLayer App, or run <code>qualitylayer app</code> once on this computer; you
-        land on this page.
+        Run <code>{OPEN_COMMAND}</code> in a terminal where QualityLayer runs, or open the link it
+        printed. QualityLayer then opens here.{" "}
+        <button type="button" className="q-link" onClick={() => void copy()}>
+          {copied === "yes" ? "Copied" : "Copy"}
+        </button>
       </p>
+      {copied === "failed" ? (
+        <p role="alert" className="alert">
+          Could not copy. Select the command to copy it, or try again.
+        </p>
+      ) : null}
       <div className="foot">
         <button type="button" className="q-btn" onClick={() => window.location.reload()}>
           Try again

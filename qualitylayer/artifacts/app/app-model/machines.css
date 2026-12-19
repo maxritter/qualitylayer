@@ -181,7 +181,6 @@
 .ql .msu-more summary::-webkit-details-marker{display:none}
 .ql .msu-more[open] summary svg{transform:rotate(90deg)}
 .ql .msu-more p{margin:4px 0 0;font-size:12.5px;color:var(--muted)}
-.ql .msu-path{width:100%;margin-top:6px}
 .ql .msu-repos{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .ql .msu-repo{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;border:1px solid var(--line);border-radius:7px;background:none;color:var(--muted);font:inherit;font-size:12px;cursor:pointer}
 .ql .msu-repo:hover{color:var(--text);border-color:var(--border)}
@@ -222,7 +221,8 @@
 .ql .msu .onb-done>span{display:inline-flex;align-items:center;gap:6px}
 .ql .msu .onb-done b{color:var(--text);font-weight:500}
 .ql .msu .onb-ft{border:0;margin:0;padding:12px 0 0}
-.ql .msu .msu-path{margin:0;font-size:13px}
+.ql .msu .onb-path{margin:0}
+.ql .msu .onb-ft{align-items:center;gap:8px}
 .ql .launch-remote-folder{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:13px}
 .ql .launch-remote-folder input{flex:1;min-width:180px}
 .ql .launch-project.remote .launch-project-row{display:block}

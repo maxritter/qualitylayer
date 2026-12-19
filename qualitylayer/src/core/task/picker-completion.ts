@@ -80,7 +80,11 @@ async function settle(
     return { pending: 0, expired: 0, recorded: 0, unanswered: 1 }
   }
   const recorded = await applyPickerProof(ctx, task, proof)
-  if (!(await pickedCallComplete(ctx, task, proof)) && (await isProofApplicable(ctx, task, proof)))
+  if (
+    recorded > 0 &&
+    !(await pickedCallComplete(ctx, task, proof)) &&
+    (await isProofApplicable(ctx, task, proof))
+  )
     return { pending: 1, expired: 0, recorded }
   await updatePickerReferences(ctx, task, (refs) => refs.filter((k) => !samePickerRef(k, ref)))
   return { pending: 0, expired: 0, recorded }

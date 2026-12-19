@@ -6,7 +6,11 @@
 
 export { withFollowUpCommand } from "../follow-up.ts"
 export { applyGatePick } from "./gate-apply-pick.ts"
-export { finalChatReview } from "./gate-chat.ts"
+export {
+  chatReview,
+  chatReviewQuestions,
+  finalChatReview,
+} from "./gate-chat.ts"
 export { ensureFinalReview } from "./gate-final-review.ts"
 export {
   lateAnswerAt,

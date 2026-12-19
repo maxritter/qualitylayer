@@ -86,9 +86,9 @@ export default function qualitylayer(pi: any) {
   pi.registerTool({
     name: "ql_ask",
     label: "QualityLayer question",
-    description: "Ask the person's QualityLayer Terminal mode questions exactly as returned by chat_questions.",
+    description: "Ask the person's QualityLayer Terminal mode questions from chat_questions or chat_review.",
     parameters: Type.Object({ questions: Type.Array(Type.Object({
-      id: Type.String(), question: Type.String(), multi: Type.Optional(Type.Boolean()),
+      id: Type.String(), header: Type.Optional(Type.String()), question: Type.String(), multi: Type.Optional(Type.Boolean()),
       options: Type.Array(Type.Object({ label: Type.String(), description: Type.Optional(Type.String()) })),
     })) }),
     async execute(_id: string, args: any, _signal: AbortSignal | undefined, _onUpdate: any, ctx: any) {

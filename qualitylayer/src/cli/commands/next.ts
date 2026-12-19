@@ -6,6 +6,7 @@ import { readComments } from "../../core/gate/comments.ts"
 import { FINAL, readGate } from "../../core/gate/gate.ts"
 import { type Compass, compass, type NextPayload } from "../../core/next.ts"
 import { ORIGINAL_MAX_BYTES } from "../../core/task/adoption.ts"
+import { reconcilePickerCompletions } from "../../core/task/picker-completion.ts"
 import { agentActionable } from "../../core/team/comments.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { leadInstructions } from "../../workflow/notice.ts"
@@ -37,6 +38,8 @@ export async function nextCmd(ctx: Ctx, args: string[]): Promise<Result<Compass>
     }
     words.push(arg)
   }
+  const current = await requireTask(ctx)
+  if (current.ok) await reconcilePickerCompletions(ctx, current.data).catch(() => {})
   const read = await compass(ctx, words.join(" "))
   if (!read.ok) return read
   return ok(meant !== null ? { ...read.data, meant } : read.data)

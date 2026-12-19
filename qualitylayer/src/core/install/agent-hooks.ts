@@ -24,6 +24,7 @@ export type FileHook = {
     | "liveSessionStart"
     | "liveSessionEnd"
     | "prompt"
+    | "cursorPrompt"
     | "activity"
     | "livePre"
     | "liveSubagentStart"
@@ -73,6 +74,8 @@ const FILES: Record<HookFileAgent, HookFile> = {
     more: [
       { event: "sessionStart", kind: "liveSessionStart" },
       { event: "sessionEnd", kind: "liveSessionEnd" },
+      // A message the person sent starts a new turn for the stop guard; Cursor takes no context here.
+      { event: "beforeSubmitPrompt", kind: "cursorPrompt" },
       // Cursor's bundled event list (2026.11.05): every tool call before and after it runs, and one
       // that failed or was refused (no postToolUse follows it); a helper's start and stop.
       // afterFileEdit is left out: only its Write tool runs it, and postToolUse already names the file.

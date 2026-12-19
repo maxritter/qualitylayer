@@ -1,5 +1,5 @@
 // One sheet per agent: how QualityLayer starts it. The default permission mode, the program, extra
-// arguments for every start, and the folder the agent keeps its settings in (only for an agent whose
+// arguments for every session the App starts, and the folder the agent keeps its settings in (only for an agent whose
 // folder can be moved). Nothing is saved until Save; an empty program or folder means "use the one shown".
 
 import { useState } from "react"
@@ -94,7 +94,7 @@ function LaunchNotes({
       {permitted ? (
         <SettingsMore summary="How it starts">
           <p className="q-ag-note">
-            {`An empty command or folder uses the one shown; arguments are added to every start. Saved permission defaults apply to new sessions. Changing an existing session to ${bypassLabel} asks you to confirm.`}
+            {`An empty command or folder uses the one shown; arguments are added to every session the App starts. Saved permission defaults apply to new sessions. Changing an existing session to ${bypassLabel} asks you to confirm.`}
           </p>
         </SettingsMore>
       ) : (

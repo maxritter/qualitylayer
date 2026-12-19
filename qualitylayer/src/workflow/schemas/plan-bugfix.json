@@ -29,7 +29,7 @@
       "required": true,
       "show": "lead",
       "writer": "agent",
-      "hint": "the diagnosis in plain words: the command that reproduces it and the lines of its output that tell, why that code produces the symptom, and one diagram (```mermaid, left to right) of where the bad value goes"
+      "hint": "the diagnosis in plain words: the command that reproduces it and the lines of its output that tell, why that code produces the symptom, and one diagram (```mermaid) of where the bad value goes"
     },
     {
       "heading": "Done means",
@@ -136,7 +136,7 @@
       "required": false,
       "show": "lead-folded",
       "writer": "agent",
-      "hint": "one diagram of the code the request touches, today, each box naming its repository file (```mermaid, left to right, with the path on a second label line); then one caption line"
+      "hint": "one diagram of the code the request touches, today, each box naming its repository file (```mermaid, with the path on a second label line); then one caption line"
     },
     {
       "heading": "Data and interfaces",

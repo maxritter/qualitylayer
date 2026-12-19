@@ -9,7 +9,7 @@ For a bug, you diagnose directly in this checkout (no research helpers). Everyth
 `{plan_doc}` for a bug:
 - **Summary**: bug, cause and fix in 2 to 4 one-line bullets, plus `**Size:**` and `**Trust boundary:**`.
 - **What breaks**: `| | |` table with **When**, **Today**, **Expected**, and **Must keep working** (named tests/flows, never "existing tests").
-- **Why**: exact repro command + telling output lines, plain-word root cause, and one compact diagram (`flowchart TD` by default; `LR` only for 3–4 very short nodes) with a `### <Title>` showing where the bad value goes.
+- **Why**: exact repro command + telling output lines, plain-word root cause, and one compact diagram with a `### <Title>` showing where the bad value goes.
 - **Done means**: symptom gone + must-keep-working points, using `| Step | Action | Before the fix | After the fix |` (self-contained fixtures; every bug step fails before the fix).
 - **Scope** (`### In scope` / `### Out of scope`), **Approach** (minimal root-cause fix in 2 sentences + rejected option), then non-empty folds.
 

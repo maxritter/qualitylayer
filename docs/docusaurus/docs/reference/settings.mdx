@@ -11,15 +11,15 @@ Open **Settings** with the gear at the bottom of the sidebar; its search finds a
 
 <Screenshot name="settings" alt="Settings: its sections in the sidebar's place, with your instructions, where you answer and approve, and the reviews in Workflow" />
 
-<Tip>Every setting also works by command, `qualitylayer settings set <key> <value>`, or by asking your agent. The [command reference](commands.mdx#commands-by-group) lists the few that stay in the App.</Tip>
+<Tip>Every setting also works by command, `qualitylayer settings set <key> <value>`, or by asking your agent. The [command reference](commands.mdx#commands-by-group) lists the few that stay in the App; an unknown key or value is refused with the reason.</Tip>
 
 ## Workflow {#workflow}
 
 | Setting | Choices |
 | --- | --- |
-| **Approval cadence** | **Plan + Verify** (default: approve Plan and result), **Verify only** (auto-advance Plan into Implement; review once in Verify), or **Autonomous** (run end-to-end and land quietly on Verify) |
-| **After Plan approval** | **Continue in this session** (default: promote the live planning session in-place at turn end; slice subagents use your Build worker model) or **Start a fresh build session** (wait for the planner's turn to end, then launch a clean session with Build defaults). Override per task from **Approve ▾** |
-| **Default artifact fidelity** | **Low** (wireframe), **Medium** (default, structured), or **High** (product-fidelity) |
+| **Approval cadence** | **Plan + Verify** (default: approve Plan and result), **Verify only** (auto-advance Plan into Implement; review once in Verify), or **Autonomous** (plan, build and verify end-to-end; review the result in Verify). Applies to new tasks; `qualitylayer task start … --gates verify-only` picks one for a single task |
+| **After Plan approval** | **Continue in this session** (default: promote the live planning session in-place at turn end; slice subagents use your Build worker model) or **Start a fresh build session** (wait for the planner's turn to end, then launch a clean session with Build defaults in the planner's checkout; outside the App, the approval offers the fresh session's prompt). Applies inside and outside the App and when Verify only or Autonomous approves the Plan. Override per task from **Approve ▾** |
+| **Default artifact fidelity** | How designs first open in the viewer: **Low** (wireframe), **Medium** (default, structured), or **High** (product-fidelity). Agents always draw at product fidelity |
 | **Offer QualityLayer** | A switch: on (default), your agent asks once when you ask it to plan without naming QualityLayer |
 | [Your instructions](#instructions) | Standing instructions for every task |
 | **Answer questions in** · **Approve in** | Preferred surface (**In the App** or **In my own agent**). Both surfaces always stay live and the first recorded decision wins ([guide](../work-in-your-agent.mdx#where)) |
@@ -90,12 +90,12 @@ Add one in **Your instructions** › **Steps**, ask your agent (“Add a Wiz sca
 | **⋯ › Edit launch…** | What it changes |
 | --- | --- |
 | **Command** | The program's absolute path. `QUALITYLAYER_CODEX_BIN`-style variables win over it |
-| **Extra arguments** | Added to every start; ones that switch off permission checks are refused |
+| **Extra arguments** | Added to every session the App starts; ones that switch off permission checks are refused |
 | **Config folder** | Where the agent keeps its settings |
 | **Default effort** | High for Plan, Medium for Implement and Verify; a per-task choice wins |
 | **Default permission mode** | Bypass on first use; your saved mode or **Agent settings** wins ([modes](../agents/native.mdx#permission-modes)) |
 
-Only the App, or a browser paired with its key, can change these.
+Only the App, or a browser paired with its key, can change the command, arguments and permission mode.
 
 Under **Another agent**, enter a command name or path in **Program** and any optional flags in **Arguments**. **Save** keeps both settings together.
 
@@ -118,9 +118,9 @@ Select the agent by name. A fresh setup recommends Opus in Claude Code and GPT-6
 
 | Group | Rows |
 | --- | --- |
-| **Plan and Implement** | **Plan**, **Implement · full task**, **Implement · small change**, **Implement subagents** (Codex and Claude Code) and **Helpers** for research, fixes, security checks and Chat work. **This session** keeps helper work in the lead session |
+| **Plan and Implement** | **Plan**, **Implement · full task**, **Implement · small change**, **Implement subagents** (Codex and Claude Code, also for builds in your own agent) and **Helpers** for research, fixes, security checks and Chat work. **This session** keeps helper work in the lead session |
 | **Reviews** | **Independent review**: the model a fresh helper checks this agent's change on. **Design review**: the model a fresh helper checks this agent's designs on. **Second opinion**: the other installed agent that reads this agent's risky work, and its model. Each works by command too, such as `qualitylayer settings set models.codex.design gpt-6.1-sol` |
-| **Model list** | Open the selected agent’s catalog to see the models assigned to roles. Search by name or id, or choose **Show all** to browse. **Add a model…** takes an id the agent accepts. **Remove** puts its roles back on the recommended model |
+| **Model list** | Open the selected agent’s catalog to see the models assigned to roles. Search by name or id, or choose **Show all** to browse. **Add a model…** takes an id the agent accepts; in Claude Code, **Helpers**, **Independent review** and **Design review** list only its aliases, since its subagents take no other id. **Remove** puts its roles back on the recommended model |
 
 ## Usage {#usage}
 

@@ -18,7 +18,13 @@ import { briefInvocation, commandSection } from "./briefs-command.ts"
 import { judgeHelper, judgeParts } from "./briefs-judge.ts"
 import type { ReaderPackage } from "./build-package.ts"
 import { implementAgentsPath, sectionText, verifyLogPath } from "./docs/build-log.ts"
-import { agentFileOf, CHECKS_RECORD, RESEARCH_DIR, RESEARCH_QUESTIONS } from "./docs/names.ts"
+import {
+  agentFileOf,
+  CHECKS_RECORD,
+  fillNames,
+  RESEARCH_DIR,
+  RESEARCH_QUESTIONS,
+} from "./docs/names.ts"
 import type { JudgeShare } from "./docs/rules/judge-shares.ts"
 import { templateFrom } from "./docs/schema.ts"
 import type { FlowStepId } from "./flow.ts"
@@ -105,10 +111,13 @@ export async function withBriefFiles(
         helper.role === "judge" && !isOneStepType(task.type)
           ? await judgeParts(ctx, task, helper.rechecks)
           : []
+      // Every pre-filed brief (Security, research, artifact checks) gets the record names filled here.
       await writeGeneratedBrief(
         ctx,
         file,
-        `${command}\n\n${[helper.brief, ...parts, ...(instructions === null ? [] : [instructions])].join("\n\n")}`,
+        fillNames(
+          `${command}\n\n${[helper.brief, ...parts, ...(instructions === null ? [] : [instructions])].join("\n\n")}`,
+        ),
       )
       const { brief: _brief, gaps: _gaps, rechecks: _rechecks, ...reply } = helper
       return {

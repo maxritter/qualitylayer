@@ -68,7 +68,8 @@ mod system {
     use objc2_foundation::{NSError, NSString};
     use objc2_user_notifications::{
         UNAuthorizationOptions, UNAuthorizationStatus, UNMutableNotificationContent,
-        UNNotificationRequest, UNNotificationSettings, UNUserNotificationCenter,
+        UNNotificationRequest, UNNotificationSettings, UNNotificationSound,
+        UNUserNotificationCenter,
     };
     use std::ptr::NonNull;
     use std::sync::mpsc;
@@ -134,10 +135,13 @@ mod system {
         format!("ql-{hash:016x}")
     }
 
-    pub fn show(key: &str, title: &str, body: &str) -> Result<(), String> {
+    pub fn show(key: &str, title: &str, body: &str, sound: bool) -> Result<(), String> {
         let content = UNMutableNotificationContent::new();
         content.setTitle(&NSString::from_str(title));
         content.setBody(&NSString::from_str(body));
+        if sound {
+            content.setSound(Some(&UNNotificationSound::defaultSound()));
+        }
         let id = stable_request_id(key);
         let request = UNNotificationRequest::requestWithIdentifier_content_trigger(
             &NSString::from_str(&id),
@@ -213,6 +217,19 @@ fn app_user_model_id(app: &tauri::AppHandle) -> String {
         .unwrap_or_else(|| app.config().identifier.clone())
 }
 
+/// Settings › Notifications' sound switch, as the page or the poll last read it; on, as the config
+/// starts. It only decides whether a notification plays a sound, never whether it is shown.
+static SOUND: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// Take the person's sound switch.
+pub fn set_sound(on: bool) {
+    SOUND.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn sound() -> bool {
+    SOUND.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// Whether a response is a click on the notification itself, which is what takes the person to the
 /// place it names: not one of its buttons, and not its being closed.
 #[cfg(any(not(target_os = "macos"), test))]
@@ -229,7 +246,8 @@ fn is_click(response: &notify_rust::NotificationResponse) -> bool {
 /// Show one notification. On macOS through the same system that holds the permission, so a refusal
 /// is respected; there a click arrives as the App being opened again, and `main.rs` takes the person
 /// to the place the notification named. On Windows and Linux the notification is shown here and its
-/// click calls `on_click`; a build with no bundle on macOS shows it through the plugin.
+/// click calls `on_click`; a build with no bundle on macOS shows it through the plugin. It plays the
+/// system's sound when Settings › Notifications says so.
 #[cfg_attr(target_os = "macos", allow(unused_variables))]
 pub fn deliver(
     app: &tauri::AppHandle,
@@ -238,17 +256,22 @@ pub fn deliver(
     body: &str,
     on_click: impl FnOnce() + Send + 'static,
 ) {
+    let sound = sound();
     #[cfg(target_os = "macos")]
     {
         if system::usable() {
-            if let Err(reason) = system::show(key, title, body) {
+            if let Err(reason) = system::show(key, title, body, sound) {
                 qualitylayer_launcher::say_err!(
                     "QualityLayer: cannot show a notification: {reason}"
                 );
             }
         } else {
             use tauri_plugin_notification::NotificationExt;
-            if let Err(error) = app.notification().builder().title(title).body(body).show() {
+            let mut builder = app.notification().builder().title(title).body(body);
+            if sound {
+                builder = builder.sound("NSUserNotificationDefaultSoundName");
+            }
+            if let Err(error) = builder.show() {
                 qualitylayer_launcher::say_err!(
                     "QualityLayer: cannot show a notification: {error}"
                 );
@@ -270,6 +293,18 @@ pub fn deliver(
             // Freedesktop servers deliver a click on the body as this action.
             #[cfg(all(unix, not(target_os = "macos")))]
             notification.action("default", "Open");
+            // Windows plays a toast's sound only when it names one; a Freedesktop server may play
+            // its own unless told not to.
+            #[cfg(windows)]
+            if sound {
+                notification.sound_name("Default");
+            }
+            #[cfg(all(unix, not(target_os = "macos")))]
+            if sound {
+                notification.sound_name("message-new-instant");
+            } else {
+                notification.hint(notify_rust::Hint::SuppressSound(true));
+            }
             // An installed App is known to Windows by its identifier; a build run from its folder
             // is not, and a toast with a name Windows does not know is not shown.
             #[cfg(windows)]

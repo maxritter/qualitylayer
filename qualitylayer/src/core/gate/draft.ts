@@ -8,6 +8,7 @@ import { join } from "node:path"
 import { type Ctx, err, ok, type Result, type ValidationError } from "../../ctx.ts"
 import { pendingArtifactChecks, unansweredArtifactFindings } from "../artifact-check.ts"
 import { readConfig } from "../config.ts"
+import { parseMarkers } from "../docs/markers.ts"
 import { folderDoc } from "../docs/names.ts"
 import { tidyLeftoverSlots } from "../docs/slots.ts"
 import { validateDoc } from "../docs/validate.ts"
@@ -29,6 +30,7 @@ import {
 import { appendEvent, type Task } from "../task/store.ts"
 import { taskFlow } from "../task-flow.ts"
 import { lockPath } from "./lock.ts"
+import { outsideApp } from "./outside-wait.ts"
 
 export type Drafted = {
   drafted: true
@@ -101,9 +103,20 @@ async function validateDraftPlan(
       errors: missing.map(missingCheckError),
     })
   // The design check of each artifact runs beside the draft and never holds it back: what it has not
-  // reported, and each finding still without an answer, come back as warnings.
+  // reported, and each finding still without an answer, come back as warnings, as does a broken
+  // `ql:` marker the App could not show.
+  const markers = parseMarkers(await ctx.fs.readFile(join(task.dir, document))).problems
   return ok([
     ...report.data.errors.filter((e) => e.severity === "warning"),
+    ...markers.map(
+      (p): ValidationError => ({
+        line: p.line,
+        rule: "ql-marker",
+        message: p.message,
+        fix_hint: p.fix,
+        severity: "warning",
+      }),
+    ),
     ...[
       ...(await pendingArtifactChecks(ctx, task)),
       ...(await unansweredArtifactFindings(ctx, task)),
@@ -143,7 +156,7 @@ async function draftUnlocked(ctx: Ctx, task: Task): Promise<Result<Drafted>> {
         `Reread the Plan once as a reviewer would, then run \`${then}\`.`,
       then,
     })
-  const handle = handleOf(task, run)
+  const handle = handleOf(task, run, outsideApp(ctx, task))
   const coverage = draftReviewNote(await planReviewCoverage(ctx, task, run))
   const reading =
     run.state === "running"
@@ -158,7 +171,6 @@ async function draftUnlocked(ctx: Ctx, task: Task): Promise<Result<Drafted>> {
   const fold =
     `fold the findings in (under each finding in ${handle.file} write \`Answer: Taken · <what changed>\`, ` +
     "`Answer: Kept · <why the Plan stays>` or `Answer: Ask · <the question>`)"
-  const nextCommand = run.state === "running" ? handle.wait : then
   const payload = {
     drafted: true as const,
     document,
@@ -166,11 +178,10 @@ async function draftUnlocked(ctx: Ctx, task: Task): Promise<Result<Drafted>> {
     warnings,
     message:
       run.state === "running"
-        ? `${document} is drafted and valid.${aside} ${reading} Wait for ${run.panel !== undefined ? "the panel" : run.name} to finish before asking the person to approve ` +
-          `(QualityLayer wakes this session when the review finishes, or check \`${handle.wait}\`). ` +
-          `When findings arrive, ${fold}, then run \`${then}\`.`
+        ? `${document} is drafted and valid.${aside} ${reading} Run \`${then}\` now: the Plan can be read while the review runs, with Approve locked. ` +
+          `When the findings arrive, ${fold}, then run \`${then}\` again.`
         : `${document} is drafted and valid.${aside} ${reading} ${coverage}Reread the Plan as the reviewer will and ${fold}. ` +
           `Then run \`${then}\`: the person is told once the gate is open and the findings are processed.`,
   }
-  return ok(withFollowUpCommand(payload, nextCommand) as unknown as Drafted)
+  return ok(withFollowUpCommand(payload, then) as unknown as Drafted)
 }

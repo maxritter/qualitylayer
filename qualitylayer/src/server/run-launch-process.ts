@@ -190,7 +190,6 @@ export async function prepareStartProcess(
     effort: current.settings?.effort,
     subagentModel: current.settings?.subagentModel,
     works: context.works === "worktree" ? "checkout" : context.works,
-    mode: current.purpose.kind === "task" ? "plain" : (input.mode ?? "plain"),
     otherAgent: shellProgram ?? config.otherAgent,
     agentArgs: agentArgs(current.agent, config),
   }

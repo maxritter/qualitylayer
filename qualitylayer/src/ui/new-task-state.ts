@@ -118,9 +118,8 @@ export function launchValues(
   defaults: Record<NativeAgent, PlanningDefaults>,
   picks: Picks,
 ): PlanningDefaults {
-  const fixed = { terminalSession: "new", planningWorks: "checkout" } as const
-  if (agent === null) return { model: "", effort: "high", ...fixed }
-  return { ...defaults[agent], ...fixed, ...picks[agent] }
+  if (agent === null) return { model: "", effort: "high" }
+  return { ...defaults[agent], ...picks[agent] }
 }
 
 /** A pick in the agent line, kept per agent; a model only counts for the agent it was picked for. */

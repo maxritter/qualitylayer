@@ -65,7 +65,7 @@ export type Task = {
   type: TaskType
   /** The task changes a user interface; the Plan must then embed a mockup. */
   ui: boolean
-  /** Optional approval cadence override for this task (defaults to Settings › Workflow › gateMode). */
+  /** The task's approval cadence, Settings › Workflow › gateMode when it started; tasks older than that follow Settings. */
   gateMode?: GateMode
   /** The way the task runs, proposed from the Plan's first look; QualityLayer measures the bounds (`small-change.ts`). Absent means full. */
   profile?: Profile
@@ -263,6 +263,8 @@ export async function createTask(
   const answers = place.answers
   const approvals = options.approvals ?? place.approvals
   const split = approvals !== answers
+  // A task keeps the approval cadence it started with; a board card always takes both approvals.
+  const gateMode: GateMode = options.board ? "two-gates" : config.gateMode
   const type = options.type ?? "feature"
   const oneStep = isOneStepType(type)
   const task: Task = {
@@ -276,7 +278,7 @@ export async function createTask(
     stage: oneStep ? "chat" : "plan",
     iterations: 0,
     ...(options.origin ? { origin: options.origin } : {}),
-    ...(options.board ? { gateMode: "two-gates" as const } : {}),
+    gateMode,
     created,
     repoRoot: repo.root,
     repoId: repo.id,
@@ -301,10 +303,10 @@ export async function createTask(
     ...(options.origin ? { origin: options.origin } : {}),
     created,
     ...(reserved ? { startup_owner: reserved.owner } : {}),
+    gate_mode: gateMode,
     ...(options.board
       ? {
           board_card: options.board.id,
-          gate_mode: "two-gates",
           ...(options.board.from ? { from: options.board.from } : {}),
         }
       : {}),

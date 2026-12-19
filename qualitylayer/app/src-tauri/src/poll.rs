@@ -53,19 +53,22 @@ pub struct Notice {
     pub switch: Switch,
 }
 
-/// The notification switches of Settings, as the server's config holds them.
+/// The notification switches of Settings, as the server's config holds them. `sound` only decides
+/// whether a notice that is shown plays a sound.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Settings {
     pub needs_you: bool,
     pub finished: bool,
+    pub sound: bool,
 }
 
 impl Default for Settings {
-    /// What the server's config starts with: both on.
+    /// What the server's config starts with: all on.
     fn default() -> Self {
         Settings {
             needs_you: true,
             finished: true,
+            sound: true,
         }
     }
 }
@@ -81,6 +84,7 @@ impl Settings {
         Settings {
             needs_you: switch("gateOpened"),
             finished: switch("taskFinished"),
+            sound: switch("sound"),
         }
     }
 
@@ -351,6 +355,8 @@ pub fn round(
     let Some((mut news, mut summary)) = look(&current, seen, false) else {
         return (Some(current), Vec::new(), None);
     };
+    // This computer's sound switch holds for every notice it shows, a machine's ones too.
+    crate::notify::set_sound(seen.settings.sound);
     if let Ok(reply) = get(&current, "/api/machines") {
         let machines = machines_of(&reply);
         seen.machines
@@ -672,12 +678,20 @@ mod tests {
         let off = Settings {
             needs_you: false,
             finished: false,
+            sound: true,
         };
         assert!(off.filter(news.clone()).is_empty(), "off silences all");
         let finished_only = Settings {
             needs_you: false,
             finished: true,
+            sound: true,
         };
+        // The sound switch never holds a notice back.
+        let quiet = Settings {
+            sound: false,
+            ..Settings::default()
+        };
+        assert_eq!(quiet.filter(news.clone()).len(), 2);
         assert_eq!(
             titles(&finished_only.filter(news.clone())),
             vec!["Settings cleanup shipped"]
@@ -722,15 +736,17 @@ mod tests {
             Settings::from_config(&both),
             Settings {
                 needs_you: true,
-                finished: false
+                finished: false,
+                sound: true,
             }
         );
-        let off = json!({ "config": { "notifications": { "gateOpened": false, "taskFinished": false } } });
+        let off = json!({ "config": { "notifications": { "gateOpened": false, "taskFinished": false, "sound": false } } });
         assert_eq!(
             Settings::from_config(&off),
             Settings {
                 needs_you: false,
-                finished: false
+                finished: false,
+                sound: false,
             }
         );
         // A config that says nothing is the default: on.
@@ -742,7 +758,8 @@ mod tests {
             Settings::default(),
             Settings {
                 needs_you: true,
-                finished: true
+                finished: true,
+                sound: true,
             }
         );
     }

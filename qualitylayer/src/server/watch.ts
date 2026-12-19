@@ -92,7 +92,8 @@ export async function watchRuntime(
     approvals: join(ctx.home, "approvals"),
     pickers: join(ctx.home, "pickers"),
     automations: automationsDir(ctx),
-    automationFiles: new Set([automationsFile(ctx), logFile(ctx)]),
+    // Settings written outside the App's own save (`settings set`) are news to the server too.
+    homeFiles: new Set([automationsFile(ctx), logFile(ctx), join(ctx.home, "config.json")]),
     stopped: false,
     refreshing: undefined,
     recovery: undefined as unknown as PublicationRecovery,

@@ -65,12 +65,15 @@ export function settingsOf(
     perm: plain || request.agent === "other" ? "own" : defaultPermission(request.agent, config),
     typeFrom: config.typeFrom,
     onQuit: config.onQuit,
-    windowMode: plain ? "open" : config.windowMode,
     agentView: plain ? "terminal" : defaultAgentView(config),
     ...(["new-task", "task"].includes(request.purpose.kind) ? { answers: "app" as const } : {}),
     ...models,
     ...inheritedSettings(request.agent, inherited),
-    ...(building && !request.resumeNative && canSetBuildWorkers(request.agent)
+    // A new build starts on the Build default model; an agent's own default keeps the planning one.
+    ...(building &&
+    !request.resumeNative &&
+    (canSetBuildWorkers(request.agent) ||
+      (models.model !== undefined && models.model !== AGENT_OWN))
       ? { model: models.model }
       : {}),
     ...native,
@@ -140,7 +143,7 @@ function agentPermission(
 
 async function smallBuild(ctx: Ctx, task: Task | undefined, input: StartRequest): Promise<boolean> {
   if (!task || input.resumeNative || input.settings?.model !== undefined) return false
-  if (!canSetBuildWorkers(input.agent) || input.purpose.kind !== "task") return false
+  if (input.agent === "other" || input.purpose.kind !== "task") return false
   if (input.purpose.phase === "planning") return false
   return (await taskFlow(ctx, task)).flow.light === true
 }

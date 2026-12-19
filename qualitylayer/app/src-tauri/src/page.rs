@@ -11,7 +11,10 @@ use serde_json::Value;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Notice {
     pub key: String,
+    /// Record the moment and show nothing (the page showed it itself).
     pub silent: bool,
+    /// The person's sound setting as the page knows it; it never decides whether a notice shows.
+    pub sound: Option<bool>,
     pub title: String,
     pub body: String,
     pub route: String,
@@ -39,6 +42,7 @@ fn notice(value: &Value) -> Option<Notice> {
     Some(Notice {
         key: text("key").unwrap_or_default(),
         silent: value["silent"] == true,
+        sound: value["sound"].as_bool(),
         title: text("title")?,
         body: text("body").unwrap_or_default(),
         route,
@@ -86,6 +90,17 @@ mod tests {
     }
 
     #[test]
+    fn the_sound_setting_is_its_own_field_and_never_hides_the_notice() {
+        let Some(Said::Notify(notices)) = read(
+            r##"ql-notify:[{"key":"p~a|question|2","title":"Question 2 for you","route":"#/task/p~a","silent":false,"sound":false}]"##,
+        ) else {
+            panic!("the notice must reach the shell");
+        };
+        assert!(!notices[0].silent);
+        assert_eq!(notices[0].sound, Some(false));
+    }
+
+    #[test]
     fn the_plain_title_is_the_window_s_and_its_count_the_badge() {
         assert_eq!(
             read("(2) Question 7 · Builder converged"),
@@ -114,6 +129,7 @@ mod tests {
                 Notice {
                     key: String::new(),
                     silent: false,
+                    sound: None,
                     title: "Question 7 for you".into(),
                     body: "Keep sessions?\nBuilder".into(),
                     route: "#/task/a~b".into(),
@@ -121,6 +137,7 @@ mod tests {
                 Notice {
                     key: String::new(),
                     silent: false,
+                    sound: None,
                     title: "The build needs you".into(),
                     body: "A key".into(),
                     route: "#/task/c~d".into(),

@@ -20,7 +20,7 @@ Each task gets a folder in `docs/plans/`: plain Markdown, kept on disk and never
 
 | In the folder | What it holds |
 | --- | --- |
-| **Visual Plan folder** | Flexible `plan.md` (or step Markdown) alongside raw `.html` mockups and `.mmd` diagrams ([below](#documents)) |
+| **Step documents** | `01-plan.md`, `02-implement.md`, `03-verify.md` and their agents' files in `agents/` ([below](#documents)) |
 | `research/` | Optional research notes |
 | `original-plan.md` | A plan supplied through Existing plan or saved in Chat, unchanged |
 | `artifacts/` | Local HTML mockups, Mermaid diagrams and revisions |
@@ -31,13 +31,15 @@ Each task gets a folder in `docs/plans/`: plain Markdown, kept on disk and never
 
 ## Task documents {#documents}
 
-Task folders use plain Markdown, raw `.html` mockups and `.mmd` diagrams with zero schema refusals and no duplicate `agents/*` mirror files. Edit any file freely—QualityLayer reads what is on disk.
+Each step has one plain Markdown file for you and one in `agents/` for the agents. Mockups sit inline between `ql:artifact` markers and diagrams as Mermaid blocks. Edit any file freely—QualityLayer reads what is on disk.
 
 | File | What it holds |
 | --- | --- |
-| `plan.md` | What you approve: goal, **Done means**, scope, decisions, plus sibling `.html` mockups and `.mmd` diagrams |
-| `verify.md` | Pull request description: why, deterministic check outcomes, visual Before/After screens and **Done means** as it ran |
-| `gate.json` | Single-file atomic gate recording questions, answers and approvals |
+| `01-plan.md` | What you approve: goal, **Done means**, scope, decisions, mockups and diagrams |
+| `02-implement.md` | The build's task cards and what was decided while building |
+| `03-verify.md` | Pull request description: why, deterministic check outcomes, visual Before/After screens and **Done means** as it ran |
+
+Questions, answers and approvals settle in one `gate.json`, kept outside the folder under `~/.qualitylayer/projects/`.
 
 ## Lasting artifacts {#lasting}
 

@@ -13,6 +13,7 @@ import { parseDoc, withFrontmatter } from "../docs/frontmatter.ts"
 import { agentFileOf, folderDoc, RESEARCH_QUESTIONS } from "../docs/names.ts"
 import { GUIDANCE_PREFIX, schemaForDoc, templateFrom } from "../docs/schema.ts"
 import { wasDrafted } from "../gate/draft.ts"
+import { outsideApp } from "../gate/outside-wait.ts"
 import { staff } from "../helper-staff.ts"
 import { helperResults, startHelpers } from "../helpers.ts"
 import { handleOf, readRun } from "../review/cross.ts"
@@ -146,7 +147,7 @@ export async function planPayload(
     context: await contextOf(ctx, "plan", task, adopted ? [originalPath(task)] : []),
     ...(task.ui ? await artifactToolsField(ctx, task) : {}),
     ...flowFields(flow),
-    ...(review !== null ? { reviews: [handleOf(task, review)] } : {}),
+    ...(review !== null ? { reviews: [handleOf(task, review, outsideApp(ctx, task))] } : {}),
     then: drafted ? "qualitylayer gate open plan" : "qualitylayer plan draft",
     ...(errors !== undefined ? { errors } : {}),
   })

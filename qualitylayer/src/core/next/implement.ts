@@ -1,11 +1,12 @@
 import { join } from "node:path"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { detectAgent } from "../agents/detect.ts"
-import { readConfig } from "../config.ts"
+import { type Config, readConfig } from "../config.ts"
 import { implementLogPath, readBuildRecord } from "../docs/build-log.ts"
 import { agentFileOf } from "../docs/names.ts"
 import { allTasks, type Outline, progress } from "../docs/outline.ts"
 import { validateDoc } from "../docs/validate.ts"
+import { type GateFile, readGate } from "../gate/gate-types.ts"
 import { recordCheckout } from "../git/branch.ts"
 import {
   readBuildStart,
@@ -85,28 +86,31 @@ export async function recordApproval(ctx: Ctx, task: Task): Promise<Result<true>
 }
 
 /**
- * A terminal task's way to build, asked in the agent's own picker: the three choices of every
- * surface. The clean start is first and recommended; the Plan is written for a session with no memory
- * of the planning talk, so a compacted conversation loses nothing.
+ * A terminal task's way to build, asked in the agent's own picker: build here, or another session.
+ * The way Settings' handover prefers is recommended.
  */
-export const BUILD_ROUTE: Question = {
-  id: "build-route",
-  question: "How do you want to build?",
-  choices: [
-    {
-      label: "Build here now",
-      detail: "This session starts building immediately from the approved Plan.",
-    },
-    {
-      label: "Another session or agent",
-      detail: "Paste the prompt into a fresh session or another agent.",
-    },
-  ],
-  recommended: 0,
-  why: "Modern agents compact automatically, so building starts right away without a manual compact step.",
-  number: 1,
-  asked: 0,
+export function buildRoute(handover: "continue" | "fresh" = "continue"): Question {
+  return {
+    id: "build-route",
+    question: "How do you want to build?",
+    choices: [
+      {
+        label: "Build here now",
+        detail: "This session starts building immediately from the approved Plan.",
+      },
+      {
+        label: "Another session or agent",
+        detail: "Paste the prompt into a fresh session or another agent.",
+      },
+    ],
+    recommended: handover === "fresh" ? 1 : 0,
+    number: 1,
+    asked: 0,
+  }
 }
+
+/** The build question under the default handover. */
+export const BUILD_ROUTE: Question = buildRoute()
 
 /**
  * Whether the build-choice question QualityLayer handed out with the approval still stands: the
@@ -116,6 +120,24 @@ export async function buildRouteOpen(ctx: Ctx, task: Task): Promise<boolean> {
   if (task.stage !== "implement" || !approvesInAgent(task)) return false
   if ((await readBuildStart(ctx, task)) !== null) return false
   return (await readEvents(ctx, task)).some((e) => e.event === "implement_stop_shown")
+}
+
+/**
+ * Where the approved Plan's build goes: the person's pick with this approval in the App
+ * (Approve ▾, kept on the gate), else Settings' handover.
+ */
+export function approvedHandover(
+  gate: Pick<GateFile, "decision" | "handover"> | null,
+  config: Pick<Config, "planHandover">,
+): NonNullable<GateFile["handover"]> {
+  return (gate?.decision === "approved" ? gate.handover : undefined) ?? config.planHandover
+}
+
+/** Who asks for the fresh build session: the approval's own pick, else Workflow settings. */
+export function freshPreferred(gate: Pick<GateFile, "decision" | "handover"> | null): string {
+  return gate?.decision === "approved" && gate.handover === "fresh"
+    ? "This approval asks for"
+    : "Workflow settings prefer"
 }
 
 /**
@@ -136,6 +158,8 @@ export async function implementStop(
       ? await ctx.fs.readFile(at(task, "plan"))
       : ""
   const planned = outline === null ? plannedSizeOf(planText) : null
+  const gate = await readGate(ctx, task)
+  const handover = approvedHandover(gate, await readConfig(ctx))
   const stop = implementPrompt(
     task,
     agent,
@@ -143,10 +167,10 @@ export async function implementStop(
     outline !== null
       ? { slices: outline.slices.length, tasks: allTasks(outline).length }
       : { slices: planned?.slices ?? 0, tasks: planned?.tasks ?? 0, planned: true },
+    handover === "fresh" ? "fresh" : "continue",
   )
   const build = `qualitylayer build start --task ${task.slug}`
   const headline = stop.message.split("\n")[0] ?? `Plan approved · ${task.slug}.`
-  const handover = (await readConfig(ctx)).planHandover
   if (chosen !== undefined) {
     return base(task, {
       next: build,
@@ -157,10 +181,27 @@ export async function implementStop(
     })
   }
   await touchSession(ctx, task, agent, "waiting")
-  await appendEvent(ctx, task, { event: "implement_stop_shown" })
+  // Once per approved gate: a repeated `gate wait` or `gate decide` shows the same stop again.
+  const shown = (await readEvents(ctx, task)).some(
+    (e) => e.event === "implement_stop_shown" && e.gate === gate?.id,
+  )
+  if (!shown)
+    await appendEvent(ctx, task, {
+      event: "implement_stop_shown",
+      ...(gate?.id !== undefined ? { gate: gate.id } : {}),
+    })
+  // Approve ▾ › Choose where to build: the person starts the build from the App, so this reply
+  // names no build command and no way to build here.
+  if (handover === "manual")
+    return base(task, {
+      stop: "implement",
+      ...flowFields(flow),
+      message: `${headline} The person chooses where the build runs in the App.`,
+      instructions: `Plan is approved. The person chooses where the build runs in the App: end your turn without running \`${build}\`.`,
+    })
   const instructions =
     handover === "fresh"
-      ? `Plan is approved. Workflow settings prefer a fresh build session: share the build prompt for a fresh session, or run \`${build}\` to continue here.`
+      ? `Plan is approved. ${freshPreferred(gate)} a fresh build session: share the build prompt for a fresh session, or run \`${build}\` to continue here.`
       : `Plan is approved. Start implementation immediately by running \`${build}\` (no manual compact step needed).`
   return base(task, {
     stop: "implement",

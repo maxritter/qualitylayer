@@ -65,6 +65,24 @@ const SUBCOMMANDS = new Map<string, (ctx: Ctx, args: string[]) => Promise<number
   ],
 ])
 
+/**
+ * Cursor's `beforeSubmitPrompt` adds nothing to the model's context and reads only `continue`: the
+ * prompt hook runs as for any agent (the run's turn, the stop guard's new turn) and what it would
+ * print for the model is dropped. The person's message always goes through.
+ */
+async function cursorPromptHook(ctx: Ctx, args: string[]): Promise<void> {
+  const print = console.log
+  console.log = () => {}
+  try {
+    await promptHook(ctx, args)
+  } catch {
+    // The message still goes through.
+  } finally {
+    console.log = print
+  }
+  print(JSON.stringify({ continue: true }))
+}
+
 /** The agent a hook call comes from: the one `--agent` names, else the one the environment and parent processes show. */
 function invokingAgent(ctx: Ctx, args: string[]): string {
   const at = args.indexOf("--agent")
@@ -95,7 +113,8 @@ export async function hookCmd(given: Ctx, called: string[]): Promise<number> {
     return 1
   }
   const promptAgent = detectAgent(ctx.env)
-  if (promptAgent === "copilot") await asAdditionalContext(() => promptHook(ctx, args))
+  if (promptAgent === "cursor") await cursorPromptHook(ctx, args)
+  else if (promptAgent === "copilot") await asAdditionalContext(() => promptHook(ctx, args))
   else if (promptAgent === "antigravity")
     await asAntigravityInjectSteps(() => promptHook(ctx, args))
   else await promptHook(ctx, args)

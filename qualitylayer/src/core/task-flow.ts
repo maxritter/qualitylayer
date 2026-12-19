@@ -6,10 +6,11 @@ import { join } from "node:path"
 import type { Ctx } from "../ctx.ts"
 import {
   agentControlChanges,
-  changedByBuild,
   keptAgentControls,
+  scanPathsForTask,
 } from "./code-quality/scanners/task-scans.ts"
 import { independentReviewModeOf, readConfig } from "./config.ts"
+import type { Config } from "./config-values.ts"
 import { independentReviewDue } from "./review-modes.ts"
 
 export { independentReviewDue }
@@ -153,19 +154,24 @@ async function oneTaskApproved(ctx: Ctx, task: Task, plan: Outline | null): Prom
   return approvalCurrent(ctx, task, folderDoc("plan"))
 }
 
+/**
+ * Whether a fresh agent reviews the change. Auto weighs a small task's diff too: every file the build
+ * changed, new untracked files included, since Implement never commits them.
+ */
+async function reviewDue(ctx: Ctx, task: Task, config: Config, security: boolean) {
+  if (security || independentReviewModeOf(config) !== "auto" || task.profile !== "small")
+    return independentReviewDue(config, task, { security })
+  const changedFiles = await scanPathsForTask(ctx, task).catch(() => [] as string[])
+  return independentReviewDue(config, task, { security, changedFiles })
+}
+
 /** Async wrapper for Verify: evaluates `independentReviewDue` with the task's flow and diff when in `auto` mode. */
 export async function independentReviewActive(ctx: Ctx, task: Task): Promise<boolean> {
   const config = await readConfig(ctx)
   const mode = independentReviewModeOf(config)
   if (mode !== "auto" || task.profile !== "small") return mode !== "off"
   const { flow } = await taskFlow(ctx, task)
-  const changed = flow.security
-    ? { paths: [] as string[] }
-    : await changedByBuild(ctx, task).catch(() => ({ paths: [] as string[] }))
-  return independentReviewDue(config, task, {
-    security: flow.security,
-    changedFiles: changed.paths,
-  })
+  return reviewDue(ctx, task, config, flow.security)
 }
 
 export async function taskFlow(ctx: Ctx, task: Task): Promise<TaskFlow> {
@@ -203,9 +209,12 @@ export async function taskFlow(ctx: Ctx, task: Task): Promise<TaskFlow> {
   // Once the Plan is approved the build is under way and nobody can act on a split.
   const approved = STAGE_ORDER.indexOf(task.stage) >= STAGE_ORDER.indexOf("implement")
   // With Independent review off or skipped in Auto for a small routine task, no fresh agent adds missing tests.
+  // In Verify, Auto decides from the same diff as `independentReviewActive`.
   const combinedReview =
     scaled.combinedReview === true &&
-    independentReviewDue(config, task, { security: scaled.security })
+    (task.stage === "verify"
+      ? await reviewDue(ctx, task, config, scaled.security)
+      : independentReviewDue(config, task, { security: scaled.security }))
   const flow = {
     ...scaled,
     combinedReview,

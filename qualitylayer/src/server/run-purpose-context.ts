@@ -1,6 +1,5 @@
 import { realpathSync } from "node:fs"
 import { resolve } from "node:path"
-import type { Config } from "../core/config-values.ts"
 import { folderDoc } from "../core/docs/names.ts"
 import { readGate } from "../core/gate/gate.ts"
 import type { RunPurpose, RunRecord, StartRequest } from "../core/run/contracts.ts"
@@ -54,7 +53,6 @@ async function planningTaskContext(
 async function buildTaskContext(
   ctx: Ctx,
   request: TaskStart,
-  config: Config,
   task: Task,
   retry?: RunRecord,
 ): Promise<LaunchContext> {
@@ -68,11 +66,7 @@ async function buildTaskContext(
     !keptTaskWorktree(retry, request.cwd, cwd)
   )
     throw new Error("This task's build stays in its recorded checkout")
-  const works =
-    request.works ??
-    (request.agent === "other"
-      ? "checkout"
-      : config.implement.defaults[request.agent].buildingWorks)
+  const works = request.works ?? "checkout"
   if (!["checkout", "branch", "worktree"].includes(works))
     throw new Error("Choose this checkout, a new branch or a new worktree")
   return { cwd, task, planGate, works: works as "checkout" | "branch" | "worktree" }
@@ -98,7 +92,6 @@ function keptTaskWorktree(retry: RunRecord | undefined, source: string, cwd: str
 async function taskContext(
   ctx: Ctx,
   request: TaskStart,
-  config: Config,
   retry?: RunRecord,
 ): Promise<LaunchContext> {
   const found = await locate(ctx, request.purpose.task)
@@ -108,23 +101,22 @@ async function taskContext(
     throw new Error("Restore this archived task before starting its agent")
   return task.stage === "chat" || request.purpose.phase === "planning"
     ? planningTaskContext(ctx, request, task)
-    : buildTaskContext(ctx, request, config, task, retry)
+    : buildTaskContext(ctx, request, task, retry)
 }
 
 export function purposeContext(
   ctx: Ctx,
   request: StartRequest,
-  config: Config,
   retry?: RunRecord,
 ): Promise<LaunchContext> {
   switch (request.purpose.kind) {
     case "task":
-      return taskContext(ctx, request as TaskStart, config, retry)
+      return taskContext(ctx, request as TaskStart, retry)
     case "artifact":
       return artifactContext(ctx, request as ArtifactStart)
     case "terminal":
       return terminalContext(ctx, request as TerminalStart)
     case "new-task":
-      return newTaskContext(ctx, request as NewTaskStart, config)
+      return newTaskContext(ctx, request as NewTaskStart)
   }
 }

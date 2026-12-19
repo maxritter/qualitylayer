@@ -175,7 +175,7 @@ const GATE_MODE_CHOICES = [
     "autonomous" as GateMode,
     "Autonomous",
     <ZapIcon className="size-[13px]" />,
-    "Plan, build and verify end-to-end; inspect or ship when ready.",
+    "Plan, build and verify end-to-end; review the result in Verify.",
   ),
 ]
 
@@ -322,7 +322,7 @@ function ArtifactsGroup({
       <SettingRow
         icon={<ShapesIcon className="size-[15px]" />}
         label="Default artifact fidelity"
-        hint="How granular new Plan mockups and Design Artifacts render by default. You can still switch per screen in the viewer."
+        hint="How designs first open in the viewer. Agents always draw them at product fidelity; switch per screen in the viewer."
         testId="artifact-fidelity-row"
       >
         <Choice

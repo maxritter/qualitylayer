@@ -30,7 +30,7 @@ export type Wakes =
 export const AGENT_WAKES: Readonly<Record<NativeAgent, Wakes>> = {
   // Background shells (`backgroundTaskId`) end with a <task-notification> that starts a turn.
   "claude-code": { wakes: "record", record: "claude-transcript" },
-  // An active goal starts the next turn (`turn_trigger: "goal"`, QualityLayer launches with /goal);
+  // An active goal starts the next turn (`turn_trigger: "goal"`, when the person starts one with /goal);
   // its state is in goals_*.sqlite. 261 turn ends in 90 threads: no other turn started without the
   // person, background exec cells and subagents included.
   codex: { wakes: "record", record: "codex-goals" },

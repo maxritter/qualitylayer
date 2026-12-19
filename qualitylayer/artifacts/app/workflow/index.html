@@ -266,7 +266,7 @@ details.tfold[open] > summary .chev { transform: rotate(90deg); }
     <li>
       <span class="st"><svg class="ic s14"><use href="#s-plan"/></svg><a href="plan.html">Plan</a></span>
       <span class="who you"><svg class="ic s12"><use href="#i-user1"/></svg>The agent prepares it, you answer and approve</span>
-      <p>The agent reads the code, asks what only you can answer and writes a visual Plan folder (<code>plan.md</code>, raw <code>.html</code> mockups and <code>.mmd</code> diagrams). Single primary approval CTA before code changes.</p>
+      <p>The agent reads the code, asks what only you can answer and writes a visual Plan (<code>01-plan.md</code>, with <code>ql:artifact</code> mockups and Mermaid diagrams). Single primary approval CTA before code changes.</p>
     </li>
     <li>
       <span class="st"><svg class="ic s14"><use href="#s-implement"/></svg><a href="implement.html">Implement</a></span>
@@ -297,13 +297,12 @@ details.tfold[open] > summary .chev { transform: rotate(90deg); }
 
 <section class="part" id="files" data-screen-label="A task's files">
   <h2>A task's files</h2>
-  <p class="lead">Flexible visual folders with zero schema refusals and no duplicate <code>agents/*</code> mirror files. Edit any file directly; QualityLayer reads what is on disk.</p>
+  <p class="lead">One file per step for people, one in <code>agents/</code> for the agents; <code>gate.json</code> stays under <code>~/.qualitylayer/projects/</code>. Edit any file directly; QualityLayer reads what is on disk.</p>
   <pre class="tree code">docs/plans/&lt;date&gt;-&lt;slug&gt;/
-  plan.md                 <span class="dim">what you approve: goal, Done means, scope, decisions</span>
-  *.html                  <span class="dim">raw interactive mockups rendered inline in Plan &amp; Verify</span>
-  *.mmd                   <span class="dim">Mermaid diagrams rendered inline</span>
-  verify.md               <span class="dim">the review and pull request description</span>
-  gate.json               <span class="dim">single-file atomic idempotent gate (answers &amp; approvals)</span>
+  01-plan.md              <span class="dim">what you approve: goal, Done means, scope; mockups and diagrams inline</span>
+  02-implement.md         <span class="dim">the build's cards and their checks</span>
+  03-verify.md            <span class="dim">the review and pull request description</span>
+  agents/                 <span class="dim">each step's file for agents</span>
   artifacts/ evidence/ records/ reviews/</pre>
 </section>
 
@@ -339,7 +338,7 @@ details.tfold[open] > summary .chev { transform: rotate(90deg); }
   <h2>V15 workflow contract</h2>
   <p class="lead">Ultra-clean, icon-forward Plan, Implement and Verify. No slices, no Risk/Complexity pills, no auto-commits, no wait loops, and no <code>ql-peer</code>.</p>
   <ul class="princ">
-    <li><svg class="ic"><use href="#i-file"/></svg><span><b>Flexible visual Plans.</b> Plain <code>plan.md</code> folders with sibling <code>.html</code> mockups and <code>.mmd</code> diagrams render inline with zero schema refusals.</span></li>
+    <li><svg class="ic"><use href="#i-file"/></svg><span><b>Visual Plans.</b> Mockups (<code>ql:artifact</code> marker pairs) and fenced Mermaid diagrams render inline in <code>01-plan.md</code>; a plain <code>plan.md</code> folder still shows its sibling <code>.html</code> and <code>.mmd</code> files.</span></li>
     <li><svg class="ic"><use href="#i-file"/></svg><span><b>Zero auto-commits.</b> You control Git commits and merges; 0-token <code>ql verify</code> and Review always read <code>git diff &lt;base&gt;...HEAD</code>, working tree edits and untracked files.</span></li>
     <li><svg class="ic"><use href="#i-file"/></svg><span><b>Single-file atomic gate.</b> Approvals and answers settle once in <code>gate.json</code> from either the App or your agent's chat, with readable <b>Plan — Implement — Verify</b> labels and a single primary CTA.</span></li>
   </ul>

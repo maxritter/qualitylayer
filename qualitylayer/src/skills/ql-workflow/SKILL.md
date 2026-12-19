@@ -14,7 +14,7 @@ Three steps carry a task: **Plan** (read code, ask only what the person must dec
 ## Thin idempotent primitives
 
 - `qualitylayer next --json`: read-only state and open `moves`.
-- `qualitylayer inbox [list | show | comment | resolve | approve | changes | mcp]`: plain git task folder (`plan.md` / `01-plan.md`, `.html` mockups, `.mmd` diagrams), inline comment threads, atomic gate decisions, and stdio MCP server.
+- `qualitylayer inbox [list | show | comment | resolve | approve | changes | mcp]`: plain git task folder (`01-plan.md` and its artifacts), inline comment threads, atomic gate decisions, and stdio MCP server.
 - `qualitylayer plan [draft | amend | export]` · `qualitylayer gate open plan|final` · `qualitylayer gate decide approve|changes`.
 - `qualitylayer build start|done` · `qualitylayer progress "<line>"` · `qualitylayer task friction "<what happened>" [--kind environment|harness]`.
 - `qualitylayer verify` (deterministic 0-token checks + diff-scoped security + Qlty + optional `tla-ts`) · `qualitylayer verify judge|recheck|fix|keep-red`.
@@ -35,12 +35,12 @@ When asked to plan without naming QualityLayer and `qualitylayer settings get of
 ## The loop
 
 1. **Enter:**
-   - New task: `qualitylayer task start --json "<request>" --title "<short name>"` (`--type bug` for bugs, `--type review` for PR/branch review, `--from-plan <file>` for an existing plan, `--terminal` when headless).
+   - New task: `qualitylayer task start --json "<request>" --title "<short name>"` (`--type bug` for bugs, `--type review` for PR/branch review, `--from-plan <file>` for an existing plan, `--terminal` when headless, `--gates two-gates|verify-only|autonomous` to set this task's approvals instead of Settings).
    - Continue / handle feedback: `qualitylayer next --json --task <task>` or `qualitylayer inbox show <task>`.
    - Build an approved Plan: `qualitylayer build start --json --task <task>`.
-2. **Scale to size & write visual-first:** small single-module tasks stay ultra-lean (plain `plan.md` / `01-plan.md`); larger tasks add `.html` mockups, `.mmd` diagrams, and parallel helpers as needed. Use **big pictures and little words without withholding key details**: lead with mockups/diagrams and concrete outcomes, write terse jargon-free bullets, and never repeat in prose what visuals or diffs already show. No rigid schema ceremony.
+2. **Scale to size & write visual-first:** small single-module tasks keep `01-plan.md` ultra-lean; larger tasks embed mockups (between `<!-- ql:artifact <name> -->` and `<!-- /ql:artifact -->`), fenced `mermaid` diagrams, and parallel helpers as needed. Use **big pictures and little words without withholding key details**: lead with mockups/diagrams and concrete outcomes in terse jargon-free bullets that never repeat what visuals or diffs show.
 3. **Never auto-commit:** work in the selected checkout's working tree. Verify and Review always inspect `git diff <base>...HEAD` + staged/unstaged working tree + untracked files. Commit, push, rebase, or switch branches only when the person asks.
-4. **Event-driven waiting (no polling loops):** when waiting on the person for an approval or answer, announce what is ready in one crisp line. In a managed App session, **end your turn cleanly**: the App wakes your session when they decide or comment. Outside the App, run the returned `qualitylayer gate wait --json` or `qualitylayer question poll --batch <id> --wait --json` command (in the background if your harness wakes on task completion, otherwise in the foreground) so your session resumes automatically instead of stopping. Never write your own sleep or polling loop.
+4. **Event-driven waiting (no polling loops):** when waiting on the person for an approval or answer, announce what is ready in one crisp line. If the reply names a `wait` command (`gate wait`, `question poll --wait`), run it (in the background if your harness wakes on completion); otherwise end your turn and QualityLayer wakes you. Never write your own sleep or polling loop.
 5. **Asking and approving:** use native pickers for `chat_questions` / `chat_review` when present, or the App Inbox. Both App and chat accept decisions interchangeably (atomic single-file gate — first answer wins, replays are idempotent). Record typed chat approvals only from the person's explicit words (`qualitylayer gate decide approve --asked "<their words>"`).
 6. **Stop** on `done: true`, `stop`, or the person's request.
 

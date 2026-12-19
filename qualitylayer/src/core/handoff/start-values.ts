@@ -1,9 +1,8 @@
 // How a build starts, as plain values: the setup the Implement start opens with (your Build
-// defaults) and the one QualityLayer recommends, the lines it shows, and the model and effort the
-// build's subagents run at once the person copied a start. No file access, so the App page imports
-// it; start.ts records the choice on the task.
+// defaults) and the model and effort the build's helpers run at. No file access, so the App page
+// imports it; start.ts records the choice on the task.
 
-import type { NativeAgent } from "../agents/ids.ts"
+import { isNativeAgent, type NativeAgent } from "../agents/ids.ts"
 import {
   AGENT_OWN,
   canSetBuildWorkers,
@@ -13,14 +12,11 @@ import {
 } from "../agents/model-values.ts"
 import {
   type Config,
-  DEFAULT_CONFIG,
   DEFAULTS_EFFORTS,
   type DefaultsEffort,
-  type DefaultsWhere,
   type EffortChoice,
   SESSION_MODEL,
 } from "../config-values.ts"
-import { AGENT_CAPABILITIES, launchSpec, startBranchLine } from "../run/launch-spec.ts"
 import type { HelperRole } from "../scaling.ts"
 
 export type StartAgent = NativeAgent | "other"
@@ -30,9 +26,23 @@ export type StartWhere = "here" | "new" | "worktree"
 export const START_EFFORTS: DefaultsEffort[] = DEFAULTS_EFFORTS
 export const START_WHERE: StartWhere[] = ["here", "new"]
 
-/** Settings says `this` for the session that is open; the start's own id is `here`. The one place they meet. */
-export const startWhereOf = (where: DefaultsWhere): StartWhere =>
-  where === "this" ? "here" : "new"
+/**
+ * The agent a build starts on, for Start the build and the fresh handover alike: the planner's
+ * agent, then Build defaults' agent, then the agent the last build used; the first one `usable`
+ * accepts. Null when none is.
+ */
+export function buildAgentOf(
+  planner: string | undefined,
+  config: Pick<Config, "implement">,
+  usable: (agent: StartAgent) => boolean,
+): StartAgent | null {
+  const order = [planner, config.implement.defaults.agent, config.implement.lastAgent]
+  return (
+    order.find(
+      (agent): agent is StartAgent => (agent === "other" || isNativeAgent(agent)) && usable(agent),
+    ) ?? null
+  )
+}
 
 /** What the person chose: where the build runs and how. */
 export type StartChoice = {
@@ -45,8 +55,6 @@ export type StartChoice = {
   /** One effort for the session and its subagents; independent review keeps its own. */
   effort: StartEffort
   fastMode?: boolean
-  /** The agent's own keep-going mode (`/goal`), or one plain prompt. */
-  goal: boolean
   where: StartWhere
 }
 
@@ -60,7 +68,6 @@ export type StartRecord = {
   workers: string | null
   /** Null for another agent: its helpers keep the defaults. */
   effort: StartEffort | null
-  goal: boolean
   where: StartWhere
   /** The planner session the person chose in the App (`keyOf`), for a build here; with `gate`. */
   session?: string
@@ -70,9 +77,6 @@ export type StartRecord = {
   compact?: boolean
   at: number
 }
-
-/** Claude's /goal wrapper cannot invoke its user-only workflow skill. */
-export const supportsStartGoal = (agent: StartAgent): boolean => AGENT_CAPABILITIES[agent].goal
 
 /** The models offered for the build session, the most capable first. */
 export function sessionModels(agent: StartAgent): { id: string; name: string }[] {
@@ -90,78 +94,27 @@ export function acceptsModel(agent: StartAgent, offered: { id: string }[], model
 }
 
 /**
- * The start a config's Build defaults make for one agent and Plan: the build session's model (the
+ * The start a config's Build defaults make for one agent: the build session's model (the
  * small-change one for a small change); the native subagent default from Build defaults unless
- * `workers` names another. This session is the one that planned the task: for any other agent a new
- * session stands in for it.
+ * `workers` names another. A build the App starts always runs in a new session.
  */
 export function startDefaults(
   config: Pick<Config, "implement" | "models">,
   agent: StartAgent,
   small: boolean,
-  planned: string,
   workers?: string,
 ): StartChoice {
-  if (agent === "other")
-    return { agent, model: "", workers: "", effort: "high", goal: false, where: "new" }
+  if (agent === "other") return { agent, model: "", workers: "", effort: "high", where: "new" }
   const defaults = config.implement.defaults[agent]
   const picked = workers ?? defaults.subagents
   const crew = canSetBuildWorkers(agent) && picked !== SESSION_MODEL ? picked : AGENT_OWN
-  const where = startWhereOf(defaults.terminalSession)
   return {
     agent,
     model: small ? defaults.builder : defaults.orchestrator,
     workers: crew,
     effort: defaults.effort,
-    goal: defaults.goal && supportsStartGoal(agent),
-    where: where === "here" && agent !== planned ? "new" : where,
+    where: "new",
   }
-}
-
-/** The start QualityLayer recommends: the Build defaults of a config nobody changed. */
-export const recommendedStart = (agent: StartAgent, small: boolean, planned: string) =>
-  startDefaults(DEFAULT_CONFIG, agent, small, planned)
-
-/** The prompt the session starts with: the skill command, inside the agent's goal mode when chosen. */
-export function startPrompt(
-  choice: Pick<StartChoice, "agent" | "goal" | "answers">,
-  task: string,
-): string {
-  return launchSpec({
-    agent: choice.agent,
-    answers: choice.answers,
-    purpose: { kind: "task", task },
-    mode: choice.goal ? "goal" : "plain",
-  }).prompt
-}
-
-/**
- * What the person types: one command, or in this session the lines to type first and then the
- * prompt. Claude Code takes the model and the effort as commands; Codex's /model opens its menu,
- * where the person picks both. The prompt is always the last line. Every line is for the agent: a
- * git command that runs in a terminal is `startTerminalLine`, never one of these.
- */
-export function startLines(choice: StartChoice, task: string): string[] {
-  const spec = launchSpec({
-    agent: choice.agent,
-    answers: choice.answers,
-    purpose: { kind: "task", task },
-    model: choice.model,
-    effort: choice.effort,
-    fastMode: choice.fastMode,
-    mode: choice.goal ? "goal" : "plain",
-    works: choice.where === "worktree" ? "worktree" : "checkout",
-  })
-  return [spec.prompt]
-}
-
-/**
- * The one command that runs in a terminal before the agent starts: `git switch -c` for a branch the
- * person chose but the App could not create. A new worktree makes its own branch, so it has none.
- * Null when there is nothing to run by hand.
- */
-export function startTerminalLine(_choice: Pick<StartChoice, "where">, newBranch?: string) {
-  return startBranchLine("checkout", newBranch)
 }
 
 /** High for a review, Medium for bounded work including acceptance shares. */

@@ -37,6 +37,28 @@ function parseSettingValue(held: unknown, text: string | undefined): unknown {
   return value
 }
 
+/** Whether a refused `agents…` patch carries a default permission mode, at any depth it names. */
+const carriesPermMode = (value: unknown): boolean =>
+  isPlainObject(value) &&
+  (Object.hasOwn(value, "permMode") || Object.values(value).some(carriesPermMode))
+
+/** Where the person changes a setting the command line refuses. */
+function refusedPlace(key: string, patch: unknown): string {
+  const [top] = key.split(".")
+  if (top === "typeFrom") return "Settings › Sessions › Who can type in a session"
+  if (top === "perm" || top === "permMode" || (top === "agents" && carriesPermMode(patch)))
+    return "Settings › Agents, each agent's Default permission mode"
+  if (top === "otherAgent") return "Settings › Agents › Another agent"
+  if (top === "customEditor") return "Settings › Git and editor › Open files and folders in"
+  if (top === "terminal") return "Settings › Agents › Terminal › Shell"
+  if (top === "planning") return "New task: each planning start remembers its own setup"
+  return "Settings › Agents, the agent's launch"
+}
+
+function refusedMessage(key: string, patch: unknown): string {
+  return `${key} is not set by an agent or the command line; the person changes it in ${refusedPlace(key, patch)}`
+}
+
 async function applySetting(
   ctx: Ctx,
   key: string,
@@ -47,20 +69,19 @@ async function applySetting(
   const value = parseSettingValue(held, text)
   let patch: unknown = value
   for (const part of parts.toReversed()) patch = { [part]: patch }
-  if (onlyInApp(patch as Record<string, unknown>))
-    return bad(
-      `${key} can only be changed in the App's Settings, not by an agent or the command line`,
-    )
+  if (onlyInApp(patch as Record<string, unknown>)) return bad(refusedMessage(key, patch))
   const before = await readConfig(ctx)
   const refused = refuseSettingsPatch(patch, before.addedModels)
   if (refused !== null) return bad(refused)
+  const after = await writeConfig(ctx, patch)
   // A new update channel is checked at once, as when it is chosen in Settings › About.
-  await recheckAfterChannelChange(ctx, before, await writeConfig(ctx, patch))
+  await recheckAfterChannelChange(ctx, before, after)
   // The Herdr Desktop panel is placed or removed at once, as the next update would.
   const herdr = key === "herdr" ? await applyHerdrSetting(ctx) : null
+  const saved = settingAt(after, parts)
   return ok({
     key,
-    value,
+    value: saved === MISSING ? value : saved,
     ...(key === "cockpit.port"
       ? { note: "The server uses it when it starts again: run qualitylayer app restart." }
       : {}),

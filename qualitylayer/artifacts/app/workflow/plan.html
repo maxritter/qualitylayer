@@ -408,7 +408,7 @@ details.tfold[open] > summary .chev { transform: rotate(90deg); }
             <li class="add"><span class="sig">+</span><span>Each supported agent's picker works after setup, and doctor reports its state.</span></li>
           </ul>
         </section>
-        <p class="note2">V15 Plan header removes slice counts, Risk, Complexity, and Pull request chrome so one primary approval action stays clear. Plain <code>plan.md</code> folders also render sibling <code>.html</code> mockups and <code>.mmd</code> diagrams inline.</p>
+        <p class="note2">V15 Plan header removes slice counts, Risk, Complexity, and Pull request chrome so one primary approval action stays clear. The agent puts mockups in <code>01-plan.md</code> between paired <code>ql:artifact</code> markers and diagrams in fenced <code>mermaid</code> blocks; the page still renders <code>.html</code> and <code>.mmd</code> files a plain folder holds beside its <code>plan.md</code>.</p>
 
         <section class="sp-part" id="summary" aria-label="Summary" data-screen-label="Summary">
           <h2><svg class="ic s14"><use href="#x-list"/></svg>Summary</h2>
@@ -717,6 +717,7 @@ Plan this with QualityLayer?
 
   <h3 style="margin:24px 0 10px;font-size:14px;font-weight:600">Header states</h3>
   <p class="lead">One meta line from the first minute to the approval. The second opinion reads a fixed copy of the Plan and its agents’ file. The header uses the existing earlier-review line if their content has changed. When a completed review covers an earlier revision, the draft reply offers <code>qualitylayer review plan</code> to replace it with a review of the current Plan. A review saved without its input can still be read in the review section. The last four states come from the <a href="#get-approval">Pull request</a>: the chip links to the pull request, and an approval names who gave it, where, and for which revision.</p>
+  <p class="note2">The planner opens the gate right after <code>plan draft</code>, while the second opinion still reads: the Plan is readable with Approve locked. When the review is in, the planner folds in its findings and opens the gate again; the App then asks the person to approve.</p>
   <div class="appf"><div class="appf-body"><div class="sp hstates">
     <div class="hs"><span class="hs-l">Reading</span><div><div class="sp-meta">reading the code · 2 helpers that never saw your request · 1 of 2 back</div></div></div>
     <div class="hs"><span class="hs-l">Your turn</span><div><div class="sp-meta">waiting for your answer · question 2 of 3</div></div></div>
@@ -1173,7 +1174,9 @@ What the planner ran to be sure, with its output.</pre>
   <p class="lead">One phase text for the whole step. No rule in it tells the agent to carry a fact from one file into another.</p>
   <div class="rules">
     <div class="head"><span>Part</span><span>The rule</span></div>
-    <div><b>Order of work</b><span class="now">Understand the request, read the code, ask, write. <code>qualitylayer brief plan</code> prints the text once for the whole step.</span></div>
+    <div><b>Order of work</b><span class="now">Understand the request, read the code, ask, write, then <code>plan draft</code> and <code>gate open plan</code> at once. <code>qualitylayer brief plan</code> prints the text once for the whole step and starts research helpers when a feature's agents' file asks them questions.</span></div>
+    <div><b>Pictures</b><span class="now">Mockups sit in the Plan between <code>&lt;!-- ql:artifact &lt;name&gt; --&gt;</code> and <code>&lt;!-- /ql:artifact --&gt;</code>; diagrams are fenced <code>mermaid</code>, compact, <code>flowchart TD</code> by default.</span></div>
+    <div><b>Waiting</b><span class="now">When a reply names a <code>wait</code> command (outside the App, <code>qualitylayer gate wait</code>), the agent runs it; otherwise it ends its turn and QualityLayer wakes it. Under Verify only or Autonomous, <code>gate open plan</code> approves the Plan itself and the agent follows its reply: <code>build start</code>, or the fresh build session's handover.</span></div>
     <div><b>Required and optional</b><span class="now">Three are required: Summary, Done means, Approach. Every other section is written only when it has something to say; an empty heading is never written.</span></div>
     <div><b>Summary</b><span class="now">One or two lines on what the person gets. Outcomes are the Done means points. The <b>Size</b> and <b>Trust boundary</b> lines sit under it: QualityLayer reads them to pick helpers, reviewers and the security review.</span></div>
     <div><b>Problem</b><span class="now">Two to four one-line bullets, the Plan's second section.</span></div>

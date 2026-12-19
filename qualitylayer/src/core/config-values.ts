@@ -102,8 +102,8 @@ export function uiFontOf(value: unknown): UiFont {
 }
 
 /**
- * Settings › Workflow › Default artifact fidelity: how granular new Plan mockups and Design
- * Artifacts render by default. Agents read this via `artifact guide`; viewers still switch per screen.
+ * Settings › Workflow › Default artifact fidelity: how designs first open in the viewer, which
+ * still switches per screen. Agents always draw product fidelity; they never read this.
  */
 export type ArtifactFidelity = "low" | "medium" | "high"
 export const ARTIFACT_FIDELITIES: ArtifactFidelity[] = ["low", "medium", "high"]
@@ -117,6 +117,7 @@ export function artifactFidelityOf(value: unknown): ArtifactFidelity {
 
 /** Settings › Workflow › After Plan approval: continue in the live planning session or start fresh. */
 export type PlanHandover = "continue" | "fresh"
+export const PLAN_HANDOVERS: PlanHandover[] = ["continue", "fresh"]
 
 /** A value that is not a handover mode defaults to continuing in the same session. */
 export function planHandoverOf(value: unknown): PlanHandover {
@@ -140,9 +141,6 @@ export const SECOND_OPINION_PLAN: SecondOpinionPlan[] = ["off", "always", "risky
 /** When an enabled second opinion reads the built change; Off leaves the Plan's choice alone. */
 export type SecondOpinionChange = "off" | "risky" | "always"
 export const SECOND_OPINION_CHANGE: SecondOpinionChange[] = ["off", "risky", "always"]
-/** The "when" of a read that is on; Settings keeps it while the read is off, so turning it back on restores it. */
-export type SecondOpinionWhen = "risky" | "always"
-export const SECOND_OPINION_WHEN: SecondOpinionWhen[] = ["risky", "always"]
 
 /** The agent a defaults card opens on: one of the two, or another agent that picks its own models. */
 export type DefaultsAgent = NativeAgent | "other"
@@ -154,15 +152,9 @@ export const DEFAULTS_EFFORTS: DefaultsEffort[] = ["low", "medium", "high", "xhi
 export type EffortChoice = DefaultsEffort | typeof AGENT_OWN
 /**
  * Where a session starts: in the session that is open (`this`, after /clear), a new one, or a new
- * worktree. The Implement start's own ids say `here` for `this`; start-values.ts converts.
+ * worktree.
  */
 export type DefaultsWhere = "this" | "new" | "worktree"
-export type TerminalSession = "this" | "new"
-export type PlanningWorks = "checkout" | "worktree"
-export type BuildingWorks = "checkout" | "branch"
-export const TERMINAL_SESSIONS: TerminalSession[] = ["this", "new"]
-export const PLANNING_WORKS: PlanningWorks[] = ["checkout", "worktree"]
-export const BUILDING_WORKS: BuildingWorks[] = ["checkout", "branch"]
 
 /** The view a new session opens in: the setting, else the terminal. */
 export function defaultAgentView(config: Pick<Config, "agentView"> | undefined): AgentView {
@@ -183,13 +175,12 @@ export const ADVISORIES: Advisories[] = ["online", "local"]
 export const CURRENT_DEFAULTS_VERSION = 16
 export type OnQuit = "keep" | "stop"
 export type TypeFrom = "keyPaired" | "anyPaired"
-export type WindowMode = "fold" | "open"
 export type OtherAgent = { program: string; args: string[] }
 /**
  * Settings › Agents, per agent. `enabled: false` hides the agent from launch choices and health.
  * `command` is an absolute path that replaces the one found on PATH; `args` are added to every
- * start; `configDir` moves the agent's folder (only for an agent whose `agents.json` entry names a
- * `configDirEnv`); `permMode` is the id of one of the agent's permission modes that a new session
+ * session the App starts (headless reviews keep their own); `configDir` moves the agent's folder
+ * (only for an agent whose `agents.json` entry names a `configDirEnv`); `permMode` is the id of one of the agent's permission modes that a new session
  * starts in when its launch names none, including an explicitly saved Bypass choice.
  * An empty permission mode follows the global default; `own` explicitly uses the agent's settings.
  */
@@ -224,7 +215,6 @@ export const RUN_WHERE: RunWhere[] = ["app", "terminal"]
 export const RUN_PERMISSIONS: RunPermission[] = ["own", "fewer", "bypass"]
 export const ON_QUIT: OnQuit[] = ["keep", "stop"]
 export const TYPE_FROM: TypeFrom[] = ["keyPaired", "anyPaired"]
-export const WINDOW_MODES: WindowMode[] = ["fold", "open"]
 
 export function validOtherAgentProgram(value: unknown): value is string {
   return (
@@ -258,8 +248,6 @@ export type PlanningDefaults = {
   /** A model id, or "" for Agent’s settings (no model is passed, the agent's own decides). */
   model: string
   effort: EffortChoice
-  terminalSession: TerminalSession
-  planningWorks: PlanningWorks
 }
 /** The setup of a successfully submitted planning launch; branch names and files are never reused. */
 export type PlanningLaunch = {
@@ -325,9 +313,6 @@ export type BuildDefaults = {
   builder: string
   subagents: string
   effort: EffortChoice
-  goal: boolean
-  terminalSession: TerminalSession
-  buildingWorks: BuildingWorks
 }
 
 export type Config = {
@@ -341,13 +326,11 @@ export type Config = {
   answerPlaceChosen: boolean
   /** Whether the agent offers QualityLayer once when asked to plan without naming it. */
   offerWorkflow: boolean
-  runWhere: RunWhere
   /** How a new session is drawn; left unset it is the terminal. */
   agentView?: AgentView | undefined
   perm: RunPermission
   onQuit: OnQuit
   typeFrom: TypeFrom
-  windowMode: WindowMode
   otherAgent: OtherAgent
   /** What a plain Terminal opens in: its shell. */
   terminal: { shell: TerminalShell }
@@ -383,7 +366,7 @@ export type Config = {
   textSize: TextSize
   /** Settings › Appearance › Font. */
   uiFont: UiFont
-  /** Default granularity for new Plan mockups and Design Artifacts: low wireframe, medium structured, or high product-fidelity. */
+  /** How designs first open in the viewer: low wireframe, medium structured, or high product-fidelity. */
   artifactFidelity: ArtifactFidelity
   /** Settings › Workflow › Approval cadence: two-gates (default), verify-only, or autonomous. */
   gateMode: GateMode
@@ -392,8 +375,8 @@ export type Config = {
   /** QualityLayer's panel in Herdr Desktop: placed by install and update where Herdr is installed. */
   herdr: HerdrPanel
   /**
-   * The models an agent's helpers run on: `helpers` for research, Chat slices, fixes and
-   * security, `judge` for the fresh judge (Settings › Models › Independent review), `design` for
+   * The models an agent's helpers run on: `helpers` for research, Chat slices and fixes, `judge`
+   * for the fresh judge (Settings › Models › Independent review) and security reviews, `design` for
    * the fresh look at each finished design (Design review). `session` as the helpers' model: no
    * subagents, the session does every step itself.
    */
@@ -425,8 +408,8 @@ export type Config = {
    * The other agent reviews the Plan and the built change (Claude Code reviews Codex's work and
    * the other way round), on the model named for the reviewing agent. `plan` says when it reads
    * the Plan (Off, When risky, or Always), `change` when it reads the built change independently;
-   * `enabled: false` is the reviewer's None choice and turns both off. Only a task that asks for one
-   * (`+second-opinion`) gets it.
+   * `enabled: false` is the reviewer's None choice and turns both off. When on, these choices apply
+   * to every qualifying task; when off, a task that asks (`+second-opinion`) still gets one.
    */
   secondOpinion: {
     enabled: boolean
@@ -434,8 +417,6 @@ export type Config = {
     change: SecondOpinionChange
     /** The model each agent reviews on when it gives a second opinion and none is named for it below. */
     models: Record<ReviewerAgent, string>
-    /** The "when" each read had when it was last on (Off hides it, never forgets it). */
-    whenKept: { plan: SecondOpinionWhen; change: SecondOpinionWhen }
     /** Older setting: a single named reviewer for every agent's work. It is no longer followed. */
     agent: ReviewerAgent | "auto"
     /**
@@ -455,8 +436,9 @@ export type Config = {
   /** Settings › Workflow › Build defaults: what Implement Start opens with, per agent, and its default agent. */
   implement: {
     /**
-     * The agent the last build started in the App used: Start the build opens on it, apart from the
-     * agent planning remembers. Only the agent, never its model or effort; "" until a build started.
+     * The agent the last build started in the App used: a build starts on it only when neither the
+     * planner's agent nor Build defaults' agent can start (`buildAgentOf`). Only the agent, never
+     * its model or effort; "" until a build started.
      */
     lastAgent?: NativeAgent | ""
     defaults: { agent: DefaultsAgent } & Record<ReviewerAgent, BuildDefaults>
@@ -487,18 +469,13 @@ export const SESSION_MODEL = "session"
 
 /**
  * The planning setup QualityLayer recommends for one agent: the model agents.json names, or the
- * agent's own where it has no catalog recommendation, High, this session.
+ * agent's own where it has no catalog recommendation, and High.
  */
 export function recommendedPlanning(agent: ReviewerAgent): PlanningDefaults {
-  return {
-    model: startsOnOwnModel(agent) ? AGENT_OWN : planModel(agent),
-    effort: "high",
-    terminalSession: "this",
-    planningWorks: "checkout",
-  }
+  return { model: startsOnOwnModel(agent) ? AGENT_OWN : planModel(agent), effort: "high" }
 }
 
-/** The build setup QualityLayer recommends for one agent: Medium, goal mode, this session. */
+/** The build setup QualityLayer recommends for one agent: its catalog models and Medium. */
 export function recommendedBuild(agent: ReviewerAgent): BuildDefaults {
   const own = startsOnOwnModel(agent)
   return {
@@ -506,9 +483,6 @@ export function recommendedBuild(agent: ReviewerAgent): BuildDefaults {
     builder: own ? AGENT_OWN : smallChangeModel(agent),
     subagents: agent === "claude-code" ? "sonnet" : agent === "codex" ? "gpt-6.2-sol" : AGENT_OWN,
     effort: "medium",
-    goal: agents[agent].goal !== null,
-    terminalSession: "this",
-    buildingWorks: "checkout",
   }
 }
 
@@ -526,12 +500,10 @@ export const DEFAULT_CONFIG: Config = {
   approvals: undefined,
   answerPlaceChosen: false,
   offerWorkflow: true,
-  runWhere: "app",
   agentView: undefined,
   perm: "bypass",
   onQuit: "keep",
   typeFrom: "keyPaired",
-  windowMode: "fold",
   otherAgent: { program: "", args: [] },
   terminal: { shell: { program: "", args: [] } },
   agents: {
@@ -619,7 +591,6 @@ export const DEFAULT_CONFIG: Config = {
       grok: "grok-4.7",
       copilot: "auto",
     },
-    whenKept: { plan: "risky", change: "risky" },
     agent: "auto",
     reviewers: {
       "claude-code": AUTO_REVIEWER(),

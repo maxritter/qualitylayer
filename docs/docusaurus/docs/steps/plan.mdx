@@ -51,19 +51,19 @@ Your agent asks only about choices the code leaves open, each with a recommendat
   <Card title="Interface" icon="shapes">Step through screens with `< k / N >`, click **Annotate** to pin spots or **Multi** to pick elements across screens, or open the [artifact](../artifacts.mdx).</Card>
 </CardGroup>
 
-<Note>Plans live in flexible visual folders (`plan.md`, raw `.html` mockups and `.mmd` diagrams) with zero schema refusals and no duplicate `agents/*` files. **Export** saves the Plan as PDF, Markdown with pictures or a web page; the CLI also supports `qualitylayer plan export --out <folder>`.</Note>
+<Note>The Plan is one file, `01-plan.md`, with its mockups and Mermaid diagrams inline. **Export** saves the Plan as PDF, Markdown with pictures or a web page; the CLI also supports `qualitylayer plan export --out <folder>`.</Note>
 
 ## Approve {#answering}
 
 <span id="diagrams"></span><span id="before-it-reaches-you"></span>
 
 <Steps>
-  <Step title="Settle your calls">A choice only you can make shows as **Your call**. Any [second opinion](../reference/settings.mdx#second-opinion) is incorporated automatically; Approve shows an **Incorporating** indicator while findings are being addressed and asks for confirmation if you approve early.</Step>
+  <Step title="Settle your calls">A choice only you can make shows as **Your call**. While a [second opinion](../reference/settings.mdx#second-opinion) reads, you can already read the Plan. Your agent folds its findings in; approving before then asks you to confirm.</Step>
   <Step title="Ask for changes">Mark a passage, diagram or screen to open the quick feedback field. Write what should change and send it. Use **Compare rev** in the header to see what changed since the previous revision.</Step>
   <Step title="Approve">
     <Tabs groupId="where">
       <Tab value="app" label="In the App">**Approve and build here** continues your live planning session in-place as soon as its current turn finishes—never interrupting active work. Under the arrow, switch to **Start a fresh build session**, **Choose where to build** (another agent, model, or workspace), or **Schedule build…**. Set the default in [Settings › Workflow](../reference/settings.mdx#workflow).</Tab>
-      <Tab value="agent" label="In my own agent">Approve directly in the App or in your agent's chat—both surfaces stay live and the first decision wins. External IDE sessions pick up App decisions automatically on the next hook, or choose **Continue in QualityLayer** to resume the same native session in the App.</Tab>
+      <Tab value="agent" label="In my own agent">Approve directly in the App or in your agent's chat—both surfaces stay live and the first decision wins. Your agent waits with `qualitylayer gate wait` and follows your **Approve ▾** pick: a fresh build session's prompt to paste, or **Choose where to build** leaves the build to you in the App. Or choose **Continue in QualityLayer** to resume the same native session in the App.</Tab>
     </Tabs>
   </Step>
 </Steps>
@@ -94,7 +94,7 @@ The Plan finds the cause in the code first, then states the bug in four parts. *
     Ask for a PRD, or leave what to build open: the Plan adds a success measure and a first release. **Copy** exports it.
   </Tab>
   <Tab value="existing" label="Your plan">
-    Start from **Existing plan**, or **Saved plan** in a Chat. The original stays as `original-plan.md`; your agent prepares `plan.md` alongside any `.html` mockups or `.mmd` diagrams to annotate before approval.
+    Start from **Existing plan**, or **Saved plan** in a Chat. The original stays as `original-plan.md`; your agent prepares `01-plan.md` from it, with any changed screens as mockups to annotate before approval.
   </Tab>
 </Tabs>
 

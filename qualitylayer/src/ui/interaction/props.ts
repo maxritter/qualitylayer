@@ -49,6 +49,8 @@ export type TaskSurfaceProps = {
   buildHere?: {
     available: boolean
     reason?: string
+    /** A fresh build session can start: it needs only a Plan waiting for approval, no planner. */
+    freshAvailable?: boolean
     lead?: string
     /** Effective Workflow default for Plan → Implement handover (`continue` | `fresh`). */
     defaultMode?: "continue" | "fresh"

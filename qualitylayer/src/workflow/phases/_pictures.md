@@ -5,7 +5,7 @@ read in the code, never from names alone.
 
 - Give each diagram or artifact its own descriptive heading, such as `### When an order lookup is allowed`.
   A short caption can point out what matters in that view.
-- Prefer compact diagrams (`flowchart TD` by default for vertical reading; `flowchart LR` only for 3–4 very short nodes). Show decisions and label their outcomes.
+- Prefer compact diagrams (`flowchart TD` by default for vertical reading; `LR` only for 3–4 very short nodes). Show decisions and label their outcomes.
   Use an overview and a detail when they answer different questions.
 - Trace a single interaction with a sequence diagram, a lifecycle with `stateDiagram-v2`, and stored
   relationships with `erDiagram`. Use a table for comparisons and an artifact for a screen.

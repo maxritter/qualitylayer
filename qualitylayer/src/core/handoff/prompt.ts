@@ -54,6 +54,7 @@ export function implementPrompt(
   agent: AgentId | string,
   flowLine: string,
   size: { slices: number; tasks: number; planned?: boolean },
+  handover: "continue" | "fresh" = "continue",
 ): ImplementPrompt {
   const entry = agentEntry(agent)
   // An agent the table does not know has no skill command: it reaches the build through the CLI.
@@ -71,13 +72,15 @@ export function implementPrompt(
         : ""
       : ` · ${plural(size.slices, "slice")}, ${plural(size.tasks, "task")}`
   // The two ways to build: immediate start in the current session, or another session/agent.
+  // Settings' handover puts its own way first.
   const elsewhere = model !== undefined ? ` (${model} recommended)` : ""
   const goal = (AGENT_CAPABILITIES as Record<string, { goal: boolean } | undefined>)[agent]?.goal
+  const here =
+    "Build here now: this session starts implementing immediately from the approved Plan."
+  const another = [`Another session or agent${elsewhere}: paste`, prompt]
   const message = [
     `Plan approved · ${task.slug}${sized}.`,
-    "Build here now: this session starts implementing immediately from the approved Plan.",
-    `Another session or agent${elsewhere}: paste`,
-    prompt,
+    ...(handover === "fresh" ? [...another, here] : [here, ...another]),
     ...(goal === true ? ["Goal mode is an option in your agent; not needed."] : []),
   ].join("\n")
   return { prompt, advice, flowLine, message }

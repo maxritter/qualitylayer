@@ -35,24 +35,18 @@ const bad = (message: string) => err({ code: "bad_args", message })
 type StartBasics = {
   agent: StartAgent
   where: StartWhere
-  goal: boolean
   answers?: "app" | "terminal"
 }
 
+/** A retired `goal` field, still in records an earlier version wrote, is read and ignored. */
 function parseStartBasics(raw: Record<string, unknown>): Result<StartBasics> {
   const agent = raw.agent as StartAgent
   if (!AGENTS.includes(agent)) return bad(`unknown agent "${String(raw.agent)}"`)
   const where = raw.where as StartWhere
   if (!START_WHERE.includes(where)) return bad(`unknown place to start "${String(raw.where)}"`)
-  if (typeof raw.goal !== "boolean") return bad("goal is true or false")
   if (raw.answers !== undefined && raw.answers !== "app" && raw.answers !== "terminal")
     return bad("answers is app or terminal")
-  return ok({
-    agent,
-    where,
-    goal: raw.goal,
-    ...(raw.answers === undefined ? {} : { answers: raw.answers }),
-  })
+  return ok({ agent, where, ...(raw.answers === undefined ? {} : { answers: raw.answers }) })
 }
 
 function parseAgentModels(

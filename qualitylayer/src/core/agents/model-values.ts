@@ -191,6 +191,24 @@ export function stepModels(agent: StepAgent): Model[] {
   )
 }
 
+/**
+ * Whether the agent runs helpers and reviews as its own subagents, whose tool takes only the catalog's
+ * aliases: Claude Code's Agent tool takes opus, sonnet, fable or haiku and drops any other id.
+ */
+export const helpersTakeAliases = (agent: StepAgent): boolean => agent === "claude-code"
+
+/**
+ * The models the Helpers, Independent review and Design review settings may name: only the aliases
+ * for an agent whose subagents take nothing else, else `stepModels`.
+ */
+export function helperRoleModels(agent: StepAgent): Model[] {
+  if (!helpersTakeAliases(agent)) return stepModels(agent)
+  return Object.entries(agentCatalogTable[agent]?.helperModels ?? {}).map(([id, name]) => ({
+    id,
+    name,
+  }))
+}
+
 /** The models Discuss and Plan may run on, the recommended one first. */
 export function planModels(agent: StepAgent): Model[] {
   return withListed(agent, agentCatalogTable[agent]?.plan?.models ?? [])

@@ -20,7 +20,7 @@ Your agent builds the approved Plan test first in structured **Slices**. You sta
 
 <CardGroup cols={2}>
   <Card title="Agent" icon="square-terminal">The coding agent for this build, with **What's different** for that agent.</Card>
-  <Card title="Build model and Effort" icon="code-xml">For Codex and Claude Code, the saved full-task or small-change model is selected. You can change the model or effort for this build.</Card>
+  <Card title="Build model and Effort" icon="code-xml">The saved full-task or small-change model is selected; an agent left on its own model keeps the planning model. You can change the model or effort for this build.</Card>
   <Card title="Subagent model" icon="network">For Codex and Claude Code, the model any subagents use. The lead usually builds small changes itself.</Card>
   <Card title="Files and Workspace" icon="file-text">Attachments, where it runs, and the [branch or worktree](#where-it-lands).</Card>
 </CardGroup>
@@ -30,7 +30,7 @@ Press **Approve & start**. Closing the sidebar keeps the run ([agent runs](../ap
   </Tab>
   <Tab value="agent" label="In my own agent">
 
-A planner waiting in your own agent shows **Approve Plan** and starts building immediately upon approval—no manual `/compact` step required.
+A planner waiting in your own agent shows **Approve Plan** and starts building immediately upon approval—no manual `/compact` step required. With **Start a fresh build session** chosen, the approval offers that session's prompt first. In Claude Code and Codex, its subagents use your **Implement subagents** model.
 
 Otherwise the card shows one request box with **Copy** and a folder chip. Paste the request into any agent, or ask in your own words. For a pending Plan, **Approve and copy** approves it and copies the request; after approval, **Ready to build** offers **Copy prompt**.
 

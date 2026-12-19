@@ -1,8 +1,8 @@
-// The project checks on the final source. A fix round's re-judgement does not wait for
-// `qualitylayer check all`: the agent runs the focused checks it chooses for the code it changed,
-// and the reviewer rechecks only the points the fix touched. The person's review opens once the full project
-// checks have passed on the source that would ship. A red result withdraws the standing pass and
-// sends Verify back to the failing check.
+// The project checks on the final source. A fix round's re-judgement does not wait for them: the
+// agent runs the focused checks it chooses for the code it changed, and the reviewer rechecks only
+// the points the fix touched. The person's review opens once `qualitylayer verify --json`, Verify's
+// one deterministic entry, has passed the full project checks on the source that would ship. A red
+// result withdraws the standing pass and sends Verify back to the failing check.
 
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { failureWords } from "../check-failures.ts"
@@ -47,7 +47,7 @@ export async function finalCheckGate(
     return ok(
       base(task, {
         phase: "verify",
-        command: "qualitylayer check all",
+        command: "qualitylayer verify --json",
         message:
           "The pass stands. The page turns to the person once the project checks have passed on the final source.",
         ...flowFields(await taskFlow(ctx, task)),

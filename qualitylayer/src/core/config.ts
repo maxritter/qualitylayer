@@ -226,7 +226,9 @@ async function readStoredConfig(ctx: Ctx): Promise<Config> {
     if (runV16) settled = migrateAntigravityDefaults(settled)
     if (runV16) {
       try {
-        await ctx.fs.atomicWrite(path, `${JSON.stringify(settled, null, 2)}\n`)
+        await ctx.fs.atomicWrite(path, `${JSON.stringify(settled, null, 2)}\n`, {
+          followSymlink: true,
+        })
       } catch {
         // Best-effort persistence: read-only disks still get the migrated in-memory config.
       }
@@ -260,7 +262,7 @@ function usableModels(config: Config, agent: StepAgent, from: KnownModels | null
     },
     planning: {
       ...config.planning,
-      ...(agent === "pi" && lastStart?.agent === agent
+      ...(lastStart?.agent === agent
         ? { lastStart: { ...lastStart, model: launch(lastStart.model) } }
         : {}),
       defaults: {
@@ -324,9 +326,15 @@ export async function writeConfig(ctx: Ctx, patch: unknown): Promise<Config> {
     !("answerPlaceChosen" in patch)
       ? { ...patch, answerPlaceChosen: true }
       : patch
-  const next = settleConfig(await readStoredConfig(ctx), chosen)
-  next.planning.lastStart = planningAfterSettings(next, patch, ctx.clock.now())
   await ctx.fs.mkdir(ctx.home)
-  await ctx.fs.writeFile(configPath(ctx), `${JSON.stringify(next, null, 2)}\n`)
+  // One writer at a time, and a rename, so no reader or writer ever sees a half-written file
+  // and saves the defaults over the person's choices.
+  await ctx.fs.withLock(join(ctx.home, "config.lock"), async () => {
+    const next = settleConfig(await readStoredConfig(ctx), chosen)
+    next.planning.lastStart = planningAfterSettings(next, patch, ctx.clock.now())
+    await ctx.fs.atomicWrite(configPath(ctx), `${JSON.stringify(next, null, 2)}\n`, {
+      followSymlink: true,
+    })
+  })
   return readConfig(ctx)
 }

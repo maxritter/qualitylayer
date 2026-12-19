@@ -125,7 +125,7 @@ const PLAN_GATE_MOVES: Record<PlanGate, Move[]> = {
     },
     {
       command: "qualitylayer gate open plan",
-      does: "reopen the gate after folding a comment in",
+      does: "reopen the gate after folding a comment in; under Verify only or Autonomous, auto-approve once nothing blocks it",
       by: "agent",
     },
   ],
@@ -204,7 +204,6 @@ function verifyMoves(mode: VerifyMode): Move[] {
           does: "0-token deterministic checks, security scans, and Qlty",
           by: "agent",
         },
-        { command: "qualitylayer check all", does: "the project checks and scans", by: "agent" },
         {
           command: "qualitylayer verify judge",
           does: "hand out the fresh reviewer, or read its verdict once it has finished",

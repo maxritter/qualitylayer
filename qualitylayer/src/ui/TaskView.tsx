@@ -201,7 +201,6 @@ function TaskViewContent(props: TaskViewProps) {
     go,
     reload,
     onCopy,
-    onBuildWhere,
     railOpen,
     onRail,
     railSize = RAIL_FALLBACK,
@@ -426,7 +425,6 @@ function TaskViewContent(props: TaskViewProps) {
         foreground={c.foreground}
         artifacts={c.artifacts}
         onCopy={onCopy}
-        onBuildWhere={onBuildWhere}
       />
     </TaskDialogs>
   )

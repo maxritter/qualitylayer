@@ -37,13 +37,13 @@ export async function subagentModel(
 
 /** How this agent starts a helper from its brief file, with the model and effort the reply names. */
 function startLine(agent: string, hasModel: boolean): string {
-  if (agent === "pi" || agent === "opencode")
+  if (agent === "pi" || agent === "oh-my-pi" || agent === "opencode")
     return "Run each helper with ql_helper, passing only the path of its `brief_file` with its model, effort and minutes."
   if (agent === "copilot")
     return 'Start each helper in an independent subagent via your `task` tool (or a separate headless `copilot -p` process — never in this session), passing only the path of its `brief_file` (with its `model` when set) and the words "Read it in full and follow it".'
   if (agent === "unknown") return ""
   if (agent === "codex")
-    return 'Start each helper in a subagent with your `spawn_agent` tool (never in this session), giving it only the path of its `brief_file` and the words "Read it in full and follow it", and wait for its answer.'
+    return `Start each helper in a subagent with your \`spawn_agent\` tool (never in this session), giving it only the path of its \`brief_file\` and the words "Read it in full and follow it"${hasModel ? ", with its `model` and its `effort` as `reasoning_effort` when `spawn_agent` offers them" : ""}, and wait for its answer.`
   const claudeArgs =
     agent !== "claude-code"
       ? ""
@@ -82,9 +82,12 @@ export async function staff(
       : ""
   const asked = off.filter((h) => h.role !== "slice")
   if (asked.length === 0) return { on, off: start, start, own: "" }
+  // Each brief once, then each distinct fallback once: a judge split into shares shares one, and
+  // it says how the session labels work it did itself (`**Judge:** build session…`).
   const own = [
     `No ${helperRoleName(asked[0]?.role ?? "research")} subagent runs (helpers are set to This session): follow the brief yourself.`,
     ...asked.map((h) => h.brief.replace(/(?:^|\n)## Progress\n[\s\S]*?(?=\n## |$)/g, "")),
+    ...new Set(asked.map((h) => h.fallback).filter((fallback) => fallback !== "")),
   ]
   return {
     on,

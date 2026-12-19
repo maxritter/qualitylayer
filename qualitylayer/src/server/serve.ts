@@ -5,6 +5,7 @@
 
 import { existsSync } from "node:fs"
 import { release } from "node:os"
+import { join } from "node:path"
 import { artifactAppRoute } from "../core/app-routes.ts"
 import { buildId } from "../core/build-id.ts"
 import { readConfig } from "../core/config.ts"
@@ -35,6 +36,7 @@ import { createMachines, fixtureConnector, type Machines } from "./machines/mana
 import { type Ssh, systemSsh } from "./machines/ssh.ts"
 import { createMemoryHandler } from "./memory.ts"
 import { type Opener, openFile, systemOpener } from "./open-file.ts"
+import { queuedHandoverPaths } from "./plan-handover-drain.ts"
 import { waitForPort } from "./port-wait.ts"
 import { findChrome, stopRenderBrowsers } from "./render.ts"
 import { Pace } from "./resource-guard.ts"
@@ -64,6 +66,7 @@ import { type ServerLifecycle, wantedPort } from "./server-port.ts"
 import { loadSessions, Sessions } from "./sessions.ts"
 import type { SetupEvent } from "./setup.ts"
 import { Thumbs } from "./thumbs.ts"
+import { markUsageDirty } from "./usage.ts"
 import { Hub, watchRuntime } from "./watch.ts"
 
 export { SSE_BUFFER_BYTES } from "./serve-stream.ts"
@@ -142,6 +145,36 @@ async function openArtifactInBrowser(
     deps.opener.platform,
     deps.opener.run,
   )
+}
+
+/**
+ * Settings written outside the App's own save (`qualitylayer settings set`, an agent) take effect
+ * as a save does: sessions re-read their idle stop and capabilities, and usage re-reads changed
+ * agents. The runtime watcher hears config.json and tells open pages itself.
+ */
+function followConfigWrites(
+  ctx: Ctx,
+  hub: Hub,
+  runs: RunAttachments,
+  idleStop: ReturnType<typeof idleDeadline>,
+): () => void {
+  const path = join(ctx.home, "config.json")
+  let agents: string | undefined
+  void readConfig(ctx)
+    .then((config) => {
+      agents ??= JSON.stringify(config.agents)
+    })
+    .catch(() => {})
+  return hub.observe((event) => {
+    if (event.path !== path) return
+    void (async () => {
+      const current = JSON.stringify((await readConfig(ctx)).agents)
+      if (agents !== undefined && current !== agents) markUsageDirty()
+      agents = current
+      await runs.refreshCapabilities()
+      idleStop.start()
+    })().catch(() => {})
+  })
 }
 
 async function runPostRequestEffects(
@@ -269,6 +302,7 @@ export function createHandler(
     hub.publish({ type: "task-changed" })
     hub.publish({ type: "live-changed" })
   })
+  const stopConfigWrites = followConfigWrites(ctx, hub, runs, idleStop)
   const stopSettingsChanges = hub.observe((event) => {
     if (event.type === "run-changed" && event.path) {
       void runs.processSettingsChange(event.path).catch(() => {
@@ -343,6 +377,7 @@ export function createHandler(
     close: async () => {
       stopBoards()
       stopSettingsChanges()
+      stopConfigWrites()
       setupEvents.close()
       schedules.dispose()
       idleStop.dispose()
@@ -474,6 +509,9 @@ export async function serve(
     machines,
     dropOnMemoryPressure: tuning.dropOnMemoryPressure,
   })
+  // Plan handovers queued while the server was down run at the boundary they missed.
+  for (const path of queuedHandoverPaths(ctx.home))
+    void handler.runs.processTurnBoundary(path).catch(() => {})
   api.warmTasks(ctx).catch(() => {})
   warmDiagnostics(ctx).catch(() => {})
   const url = cockpitUrl({ port: guard.port })

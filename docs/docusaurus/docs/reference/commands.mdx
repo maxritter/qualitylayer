@@ -84,7 +84,7 @@ Prefix each command with `qualitylayer`, for example `qualitylayer gate open pla
 | Tasks | `find` · `tasks` · `status` · `task set` · `task start` · `task override` · `task archive\|restore\|takeover` · `branch new` |
 | App | `app` · `app status` · `app restart` · `agents list\|check\|repair` |
 | Setup | `doctor [--repair]` · `settings get\|set` · `update` · `uninstall [--purge | --keep-data]` · `reset --first-start` · `licence status\|activate\|deactivate\|portal` · `feedback` |
-| Settings | `settings set <key> <value>` changes any setting except the permission mode, the program an agent or terminal starts and its arguments, and who may type; those stay in the App's Settings |
+| Settings | `settings set <key> <value>` changes any setting except the permission mode, the program an agent or terminal starts, an agent's arguments, and who may type; those stay in the App's Settings, and the refusal names where |
 | Usage | `usage import cursor <file.csv> --from <ISO time> --to <ISO time> [--account <local label>]`: import a local CSV; import again to add later usage |
 
 <details>
@@ -158,7 +158,7 @@ Other computers and dev containers you reach over ssh ([Machines](../machines.md
 
 ## Inbox and task status {#session-messaging}
 
-<span id="inbox"></span>Use thin, idempotent CLI primitives or the event-driven MCP Inbox server (`qualitylayer inbox mcp`, exposing `inbox_list`, `inbox_show`, `inbox_comment`, `inbox_decide`, and `verify_run`) to inspect plain task folders (`plan.md`, `.html`, `.mmd`), open questions and pending approvals without polling loops:
+<span id="inbox"></span>Use thin, idempotent CLI primitives or the event-driven MCP Inbox server (`qualitylayer inbox mcp`, exposing `inbox_list`, `inbox_show`, `inbox_comment`, `inbox_decide`, and `verify_run`) to inspect task folders (`01-plan.md`, or a plain folder's `plan.md` with its `.html` and `.mmd` files), open questions and pending approvals without polling loops:
 
 ```bash
 qualitylayer status --json --task <task>

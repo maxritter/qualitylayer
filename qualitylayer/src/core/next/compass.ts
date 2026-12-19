@@ -4,7 +4,8 @@
 // were. Every change is a verb (plan §3.7).
 
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { flowStepOf } from "../flow.ts"
+import { readConfig } from "../config.ts"
+import { flowStepOf, type GateMode } from "../flow.ts"
 import { planReviewQuestionMove, readGate } from "../gate/gate.ts"
 import { type SharedCheckoutOverlap, sharedOverlapNotice } from "../git/session-edits.ts"
 import { matchingStartRoute, readStart } from "../handoff/start.ts"
@@ -21,6 +22,7 @@ import {
   resolveTask,
   type Task,
 } from "../task/store.ts"
+import { freshHandoverMessage, isWaitMove, outsideWaitOf } from "./compass-outside.ts"
 import { type CompassOpen, messageOf, moveStateOf } from "./compass-state.ts"
 import { briefStepOf, type Move, type MoveState, meantVerb, movesOf, waitingFor } from "./moves.ts"
 import { timeoutSignal } from "./shared.ts"
@@ -91,8 +93,9 @@ function compassMessage(
   state: MoveState,
   chosen: ReturnType<typeof matchingStartRoute>,
   findingMessage: string | undefined,
+  gateMode: GateMode | undefined,
 ): string {
-  if (chosen === null) return findingMessage ?? messageOf(task, state)
+  if (chosen === null) return findingMessage ?? messageOf(task, state, gateMode)
   return chosen.compact === true
     ? "Implement: Plan approved. Building directly from the Plan."
     : "Implement: Keep this conversation was chosen; this session builds it next."
@@ -131,7 +134,13 @@ async function taskCompass(ctx: Ctx, task: Task, words: string): Promise<Result<
           },
           ...baseMoves,
         ]
-  const message = compassMessage(task, state, chosen, findingQuestion?.message)
+  const gateMode =
+    state.stage === "plan" ? (task.gateMode ?? (await readConfig(ctx)).gateMode) : undefined
+  const outside = outsideWaitOf(ctx, task, state, gateMode)
+  const message =
+    outside?.message ??
+    (await freshHandoverMessage(ctx, task, state, chosen)) ??
+    compassMessage(task, state, chosen, findingQuestion?.message, gateMode)
   return ok({
     task: task.slug,
     title: task.title,
@@ -143,7 +152,7 @@ async function taskCompass(ctx: Ctx, task: Task, words: string): Promise<Result<
     ...(state.stage === "verify" ? { mode: state.mode } : {}),
     ...(Object.keys(open).length > 0 ? { open } : {}),
     ...(waiting !== null ? { waiting_for: waiting } : {}),
-    moves,
+    moves: outside === null ? moves : moves.map((move) => (isWaitMove(move) ? outside.move : move)),
     ...(briefed !== null ? { brief: `qualitylayer brief ${briefed}` } : {}),
     message,
     ...(meant !== null ? { meant } : {}),

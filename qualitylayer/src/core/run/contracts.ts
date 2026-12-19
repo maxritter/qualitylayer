@@ -49,20 +49,24 @@ export function touchesProtectedSettings(patch: Record<string, unknown>): boolea
  * What the command line still refuses (Max, 9 November 2026): the permission mode, the program a
  * session launches and its arguments, and who may type. The other protected settings (when you quit
  * the App, an agent's folder, the update channel, pull-request watching) the person may also set with
- * `qualitylayer settings set`; a browser that may only watch still cannot.
+ * `qualitylayer settings set`; a browser that may only watch still cannot. A plain shell's
+ * arguments start no agent and have no App control, so the command line sets them (Max, 19 December
+ * 2026).
  */
-const COMMAND_REFUSED = [
-  "typeFrom",
-  "perm",
-  "permMode",
-  "otherAgent",
-  "customEditor",
-  "terminal",
-] as const
+const COMMAND_REFUSED = ["typeFrom", "perm", "permMode", "otherAgent", "customEditor"] as const
 const COMMAND_REFUSED_AGENT = ["command", "args", "permMode"] as const
+
+/** Whether a `terminal` patch holds more than the shell's arguments. */
+function beyondShellArgs(terminal: unknown): boolean {
+  if (typeof terminal !== "object" || terminal === null) return true
+  const { shell, ...rest } = terminal as Record<string, unknown>
+  if (Object.keys(rest).length > 0 || typeof shell !== "object" || shell === null) return true
+  return Object.keys(shell).some((key) => key !== "args")
+}
 
 export function onlyInApp(patch: Record<string, unknown>): boolean {
   if (COMMAND_REFUSED.some((key) => Object.hasOwn(patch, key))) return true
+  if (Object.hasOwn(patch, "terminal") && beyondShellArgs(patch.terminal)) return true
   // The last planning start carries its permission level and mode.
   if (names(patch.planning, ["lastStart"])) return true
   const { agents } = patch
@@ -159,7 +163,8 @@ export type RunSettings = {
   permMode?: string
   typeFrom: "keyPaired" | "anyPaired"
   onQuit: "keep" | "stop"
-  windowMode: "fold" | "open"
+  /** Legacy records and clients may carry this field; nothing reads it. */
+  windowMode?: "fold" | "open"
   model?: string
   effort?: string
   /** Server-derived native subagent default, retained for this run's later generations. */
@@ -360,7 +365,8 @@ export type StartRequest = {
   planners?: ExtraPlanner[]
   settings?: Partial<RunSettings>
   works?: "checkout" | "branch" | "worktree"
-  mode?: "goal" | "plain"
+  /** Ignored: every session starts plain; an older App's `goal` is accepted and dropped. */
+  mode?: "plain"
   branch?: string
   worktreePath?: string
   cols?: number

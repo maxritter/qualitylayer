@@ -115,7 +115,7 @@ In a terminal or IDE, ask your agent *“Using QualityLayer, retry failed webhoo
 
 ### 1 · Plan
 
-Your agent reads the code and asks about decisions that need your input. Review `plan.md`, diagrams and mockups before you approve. [Plan guide](https://qualitylayer.dev/docs/steps/plan)
+Your agent reads the code and asks about decisions that need your input. Review the Plan, its diagrams and mockups before you approve. [Plan guide](https://qualitylayer.dev/docs/steps/plan)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/plan-dark.webp">

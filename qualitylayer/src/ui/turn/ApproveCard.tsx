@@ -275,7 +275,10 @@ export function ApproveCard({
     state.terminal,
   )
   const confirm = useReviewConfirm(state, defaultRoute, decide)
-  const autonomousWaiting = state.skipsPlan && state.changes === 0 && !state.callsLeft
+  // Only while the Plan's review runs does the Plan wait for its auto-approval; any other pending
+  // Plan gate keeps Approve, since approving is always the person's to do.
+  const autonomousWaiting =
+    state.skipsPlan && state.reviewPending && state.changes === 0 && !state.callsLeft
 
   useMainShortcut({
     label: state.approveLabel,
@@ -285,9 +288,8 @@ export function ApproveCard({
 
   if (autonomousWaiting) {
     const label = state.review?.state === "running" ? "Reviewing Plan" : "Incorporating findings"
-    const tip = state.reviewPending
-      ? "Autonomous approval cadence is active — the Plan auto-approves into Implement once review findings are folded in."
-      : "Autonomous approval cadence is active — the Plan proceeds directly to Implement."
+    const tip =
+      "Autonomous approval cadence is active — the Plan auto-approves into Implement once review findings are folded in."
     return (
       <fieldset
         className="ir-plan-approval"
@@ -298,7 +300,7 @@ export function ApproveCard({
           <Tooltip>
             <TooltipTrigger className="ir-plan-autonomous-status" type="button">
               <WhoMark who="agent" running />
-              <span role="status">{state.reviewPending ? label : "Autonomous"}</span>
+              <span role="status">{label}</span>
             </TooltipTrigger>
             <TooltipContent>{tip}</TooltipContent>
           </Tooltip>

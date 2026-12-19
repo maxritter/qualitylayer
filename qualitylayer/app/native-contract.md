@@ -127,7 +127,7 @@ has no dependencies.
 | `block2` | `0.6` | | App on macOS | Objective-C blocks for the notification center |
 | `objc2` | `0.6` | | App on macOS | Objective-C runtime calls |
 | `objc2-foundation` | `0.3` | no defaults; `NSString`, `NSError` | App on macOS | Foundation strings and errors |
-| `objc2-user-notifications` | `0.3` | no defaults; `block2`, `UNUserNotificationCenter`, `UNNotificationSettings`, `UNNotificationRequest`, `UNNotificationContent`, `UNNotificationTrigger` | App on macOS | Asks for notification permission and shows notifications |
+| `objc2-user-notifications` | `0.3` | no defaults; `block2`, `UNUserNotificationCenter`, `UNNotificationSettings`, `UNNotificationRequest`, `UNNotificationContent`, `UNNotificationSound`, `UNNotificationTrigger` | App on macOS | Asks for notification permission and shows notifications, with sound when Settings › Notifications plays one |
 | `tauri-build` | `2` | | App build | Generates the App context from its configuration |
 | `cc` | `1` | | App build | Compiles the macOS usage icon |
 | `semver` | `1` | | App tests | Orders versions in the no-downgrade update test |

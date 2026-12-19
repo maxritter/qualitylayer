@@ -107,7 +107,6 @@ export type LaunchSpecInput = {
   /** Accepted from legacy handoffs but never changes the agent's own speed preference. */
   fastMode?: boolean
   works?: "checkout" | "worktree" | "branch"
-  mode?: "goal" | "plain"
   /** Server-derived generated inputs for a validated, bound task. Never a request choice. */
   taskBriefsDir?: string
   /**
@@ -118,7 +117,7 @@ export type LaunchSpecInput = {
   /** Server-derived inputs belonging to one managed planning run, including after binding. */
   runBriefsDir?: string
   otherAgent?: { program: string; args: string[] }
-  /** `agents.<id>.args`: extra arguments added to every start, before QualityLayer's own flags. */
+  /** `agents.<id>.args`: extra arguments added to every session the App starts, before QualityLayer's own flags. */
   agentArgs?: string[]
   /** Exact context resolved from the registered artifact and its current source witness. */
   artifactPrompt?: string
@@ -258,7 +257,7 @@ export function launchSpec(input: LaunchSpecInput): LaunchSpec {
   resolvePermission(agent, input.perm, input.permMode)
   if (purpose.kind === "task" && input.works === "worktree")
     throw new Error("Create the approved task's worktree before launching its agent")
-  const prompt = launchPrompt(input, capabilities)
+  const prompt = launchPrompt(input)
   const program = agent === "other" ? (input.otherAgent?.program ?? "") : BINARIES[agent]
   const args = [...((agent === "other" ? input.otherAgent?.args : input.agentArgs) ?? [])]
   const env: Record<string, string> = {}

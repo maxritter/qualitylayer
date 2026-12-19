@@ -86,8 +86,7 @@ viewport, and fragment links are handled locally. Standalone HTML exports automa
 light/dark switch outside the App; add `data-ql-theme-toggle` on your own switch to keep it instead.
 
 Draw each state the flow reaches at a wide width and at 390, in each theme, and record any width, theme or
-path you did not check. Open every picture; fix concrete visual defects directly. Only when Design review is
-enabled in Settings › Workflow › Reviews (`auto` or `always`), run `qualitylayer artifact review <name>` and
-record its report with `--done --report <file>` (answering findings `Answer: Taken · <what changed>` or
-`Answer: Kept · <why>` before `plan draft`). When Design review is `off` (default), present the checked
-screenshots directly to the person.
+path you did not check. Open every picture; fix concrete visual defects directly. Inside a workflow task,
+`plan draft` hands out the design check when one is due. Outside one, run `qualitylayer artifact review <name>`:
+its reply says when no review is due, and `--done --report <file>` records one. Answer findings
+`Answer: Taken · <what changed>` or `Answer: Kept · <why>`, then present the checked screenshots to the person.

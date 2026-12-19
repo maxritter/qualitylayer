@@ -18,9 +18,10 @@ approval and configuration writes behind the CLI; preserve unrelated work.
 
 Read settings with `qualitylayer settings get [<key>]`; change the named
 setting with `qualitylayer settings set <key> <value>`. An agent's command and
-extra arguments, the terminal shell, the permission defaults and who may type
-can only be changed in the App's Settings: the command refuses them, so tell the
-person where to change them. Switch the selected
+extra arguments, the terminal's shell program, the permission defaults and who
+may type are the person's to change: the command refuses them and names where,
+so tell the person that place. The shell's arguments (`terminal.shell.args`) are
+settable. Switch the selected
 task's answer destination with `qualitylayer task set answers=terminal` or
 `qualitylayer task set answers=app`. Follow validation errors and the returned
 task identity. Choosing Terminal mode does not start a planning/build workflow.

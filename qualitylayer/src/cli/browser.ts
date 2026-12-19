@@ -7,6 +7,7 @@ import { release } from "node:os"
 import { join } from "node:path"
 import { resolveRepo } from "../core/paths.ts"
 import { editorBrowser, isSet, screenOf } from "../core/platform.ts"
+import { approvesInAgent, asksInAgent } from "../core/task/sides.ts"
 import { loadTask, type Task } from "../core/task/store.ts"
 import type { Ctx, Env } from "../ctx.ts"
 import { liveLock, pairingUrl } from "../server/lock.ts"
@@ -164,7 +165,9 @@ export async function needsYou(
 
 /** When the user is needed (a task starts, a gate opens): the Cockpit, unless it is open already. */
 export async function openCockpit(ctx: Ctx, url: string): Promise<OpenOutcome> {
-  if ((await taskAtUrl(ctx, url))?.answers === "terminal") return "no-browser"
+  // A task asked wholly in its agent opens nothing; a split one opens for its App side.
+  const task = await taskAtUrl(ctx, url)
+  if (task !== null && asksInAgent(task) && approvesInAgent(task)) return "no-browser"
   if (launcher(thisMachine(ctx.env)) === null) return "no-browser"
   const marker = join(ctx.home, "cockpit.opened")
   return openIfClosed(

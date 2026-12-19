@@ -11,8 +11,10 @@ import { isWireframe } from "../artifact-check.ts"
 import { type ArtifactReview, artifactReviewBriefFor } from "../briefs.ts"
 import { designReviewOf, readConfig, SESSION_MODEL } from "../config.ts"
 import { subagentModel } from "../helper-staff.ts"
+import { resolveRepo } from "../paths.ts"
 import { isLowFidelityDesign } from "../review-modes.ts"
 import { reviewFindings } from "../task/items.ts"
+import { loadTask } from "../task/store.ts"
 
 /** The report a subagent returns may be long; more than this is not a report. */
 const REPORT_MAX_BYTES = 256 * 1024
@@ -119,6 +121,7 @@ function alreadyReviewed(target: ReviewTarget, record: ReviewRecord): ReviewRepl
 function skippedReviewReply(
   mode: "off" | "auto" | "always",
   target: ReviewTarget,
+  small: boolean,
 ): ReviewReply | null {
   if (mode === "off")
     return {
@@ -133,13 +136,24 @@ function skippedReviewReply(
       ...shown(target),
       message: `${target.artifact} is a wireframe: wireframes are not reviewed. Draw the finished design, then review that.`,
     }
-  if (mode === "auto" && isLowFidelityDesign(target.html))
+  if (mode === "auto" && (small || isLowFidelityDesign(target.html)))
     return {
       status: "off",
       ...shown(target),
-      message: `Design review is in Auto mode and skipped ${target.artifact} because it is low-fidelity or minimal. Confirm with your own screenshots, or switch Design review to Always.`,
+      message: `Design review is in Auto mode and skipped ${target.artifact} because ${small ? "its task is a small change" : "it is low-fidelity or minimal"}. Confirm with your own screenshots, or switch Design review to Always.`,
     }
   return null
+}
+
+/** Whether the draft belongs to a small task, which Auto skips as the Plan's gate does. */
+async function smallTask(ctx: Ctx, target: ReviewTarget): Promise<boolean> {
+  if (target.task === undefined) return false
+  const repo = await resolveRepo(ctx)
+  if (!repo.ok) return false
+  const task = await loadTask(ctx, { root: target.repoRoot, id: repo.data.id }, target.task).catch(
+    () => null,
+  )
+  return task?.profile === "small"
 }
 
 /**
@@ -151,7 +165,12 @@ export async function reviewArtifact(
   target: ReviewTarget,
   options: { request?: string; purpose: string },
 ): Promise<Result<ReviewReply>> {
-  const skipped = skippedReviewReply(designReviewOf((await readConfig(ctx)).designReview), target)
+  const mode = designReviewOf((await readConfig(ctx)).designReview)
+  const skipped = skippedReviewReply(
+    mode,
+    target,
+    mode === "auto" && (await smallTask(ctx, target)),
+  )
   if (skipped !== null) return ok(skipped)
   const held = await readRecord(ctx, target)
   if (held !== null && held.revision === target.revision) return ok(alreadyReviewed(target, held))

@@ -1,4 +1,5 @@
-// gate open plan | final · gate decide changes "<remark>" (`wait --for approval` waits and applies)
+// gate open plan | final · gate decide changes "<remark>" · gate wait (outside the App: blocks until
+// the person decides, comments or the reviewers finish)
 // (a person's own terminal, outside any agent, also has gate decide approve; the agent has it with
 // --asked "<the person's words>" when a message of theirs since the gate opened holds them).
 // Thin parsing over core/gate; the chat's `decide` and the Cockpit's button

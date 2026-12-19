@@ -3,7 +3,6 @@ import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { writeConfig } from "../../src/core/config.ts"
-import { DEFAULT_CONFIG } from "../../src/core/config-values.ts"
 import type { StartRequest } from "../../src/core/run/contracts.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { agentSetupRoute } from "../../src/server/agent-setup.ts"
@@ -33,35 +32,25 @@ test("setup metadata is read-only and the command runs in this server's native h
       works: "checkout",
       idempotencyKey: "setup",
     }
-    expect(await purposeContext(ctx, input, DEFAULT_CONFIG)).toEqual({
+    expect(await purposeContext(ctx, input)).toEqual({
       cwd: home,
       works: "checkout",
     })
-    await expect(purposeContext(ctx, { ...input, cwd: root }, DEFAULT_CONFIG)).rejects.toThrow(
-      "native home",
-    )
-    await expect(purposeContext(ctx, { ...input, agent: "codex" }, DEFAULT_CONFIG)).rejects.toThrow(
+    await expect(purposeContext(ctx, { ...input, cwd: root })).rejects.toThrow("native home")
+    await expect(purposeContext(ctx, { ...input, agent: "codex" })).rejects.toThrow(
       "own native terminal",
     )
     await expect(
-      purposeContext(
-        ctx,
-        {
-          ...input,
-          purpose: {
-            kind: "terminal",
-            context: { kind: "agent-setup", agent: "codex", operation: "install" },
-          },
+      purposeContext(ctx, {
+        ...input,
+        purpose: {
+          kind: "terminal",
+          context: { kind: "agent-setup", agent: "codex", operation: "install" },
         },
-        DEFAULT_CONFIG,
-      ),
+      }),
     ).rejects.toThrow("own native terminal")
     await expect(
-      purposeContext(
-        ctx,
-        { ...input, purpose: { kind: "terminal", shell: true }, cwd: home },
-        DEFAULT_CONFIG,
-      ),
+      purposeContext(ctx, { ...input, purpose: { kind: "terminal", shell: true }, cwd: home }),
     ).rejects.toThrow("Choose a project")
   } finally {
     await rm(root, { recursive: true, force: true })

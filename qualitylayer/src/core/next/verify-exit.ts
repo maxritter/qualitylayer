@@ -184,7 +184,7 @@ export async function exitReply(
     return base(task, {
       ...shared,
       question: await exitQuestionNow(ctx, task, exit),
-      instructions: `${note}${SAYS[exit.reason]} Verify ends here: follow "When it does not pass" in the Verify text (follow-ups for what lies outside the task, the one \`question\` for what lies inside it).`,
+      instructions: `${note}${SAYS[exit.reason]} Verify ends here: record what lies outside the task as follow-ups in agents/03-verify.md, then ask this reply's \`question\` once, exactly as given.`,
       then: "qualitylayer question ask '<question as JSON>'",
     })
   }

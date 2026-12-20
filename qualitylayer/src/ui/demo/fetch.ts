@@ -111,7 +111,7 @@ export function demoAnswers(
         }) ?? []
       return json({ ok: true, boards, unavailable: [], agents: board.read("pay").agents })
     }
-    const machines = demoMachineAnswer(board, method, url.pathname)
+    const machines = demoMachineAnswer(board, method, url.pathname, search)
     if (machines) return machines
     const boardEndpoint = /^\/api\/projects\/([^/]+)\/board$/.exec(url.pathname)
     if (boardEndpoint?.[1]) {

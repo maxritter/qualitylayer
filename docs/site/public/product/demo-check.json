@@ -1,6 +1,6 @@
 {
-  "sourceCommit": "203e09b2d529f444327d5e033914367b5e44ea15",
-  "sourceTree": "e456c4bf965efbaa73e32ebfe2e7f9cbe477ab47",
+  "sourceCommit": "f2825deef47ad25f9621140cc9e3580839ec2730",
+  "sourceTree": "1f1b0952e3aa5a98779191dedf9849d73f0f5a4c",
   "sourceInputs": {
     "docs/site/app-demo/index.html": "2ba81256d7cdf9b9e8aa7320433bd17ecaa007b78ca6706d9f8846b7f8967ead",
     "docs/site/package-lock.json": "9b53243f526ab182a32f3ad07dcb500816374153ad3869f78a3fc1388170d66a",
@@ -331,7 +331,7 @@
     "qualitylayer/src/ui/board/api.ts": "5d310c7019491c9038dd927c31c76332863c02e67929163a9e63005eecbd1a36",
     "qualitylayer/src/ui/board/ask.css": "ff0aadda54335bb5840313fef4d520729ea1514688fbab5e1f5dca8eb9f6e97a",
     "qualitylayer/src/ui/board/ask.tsx": "4c67d02b60d2a579a62232a297f5b68a833ceae1433c3d74ee35213b434dd15c",
-    "qualitylayer/src/ui/board/board.css": "a1adfcdcec06b55eccaf4cf80168216f8438e7748715195390c7d942814d51ad",
+    "qualitylayer/src/ui/board/board.css": "14bb2c243a00a1ca8e5a952fe04662ec26a79284c6a44c8793e47fa7bd94b594",
     "qualitylayer/src/ui/board/bridge.tsx": "479836c8707c920c35e6cafb349f422ec632698180dc4937887940777574467a",
     "qualitylayer/src/ui/board/machine-reach.ts": "aabddbbc8036847db43f7d723ec44743270a8cbe55f92fc0c9569ff4399e3c5b",
     "qualitylayer/src/ui/board/paired-machines.ts": "49d2c3c40598c695deb728952f1441a9e7b547cb328dc581c18a5d90ce9ffd9c",
@@ -1844,7 +1844,7 @@
     "qualitylayer/src/ui/board/api.ts": "5d310c7019491c9038dd927c31c76332863c02e67929163a9e63005eecbd1a36",
     "qualitylayer/src/ui/board/ask.css": "ff0aadda54335bb5840313fef4d520729ea1514688fbab5e1f5dca8eb9f6e97a",
     "qualitylayer/src/ui/board/ask.tsx": "4c67d02b60d2a579a62232a297f5b68a833ceae1433c3d74ee35213b434dd15c",
-    "qualitylayer/src/ui/board/board.css": "a1adfcdcec06b55eccaf4cf80168216f8438e7748715195390c7d942814d51ad",
+    "qualitylayer/src/ui/board/board.css": "14bb2c243a00a1ca8e5a952fe04662ec26a79284c6a44c8793e47fa7bd94b594",
     "qualitylayer/src/ui/board/bridge.tsx": "479836c8707c920c35e6cafb349f422ec632698180dc4937887940777574467a",
     "qualitylayer/src/ui/board/machine-reach.ts": "aabddbbc8036847db43f7d723ec44743270a8cbe55f92fc0c9569ff4399e3c5b",
     "qualitylayer/src/ui/board/paired-machines.ts": "49d2c3c40598c695deb728952f1441a9e7b547cb328dc581c18a5d90ce9ffd9c",
@@ -3030,7 +3030,7 @@
   "sourceDirtyFiles": [],
   "status": "passed",
   "mode": "private-source-build",
-  "checkedAt": "2026-12-20T17:19:31.940Z",
+  "checkedAt": "2026-12-20T18:04:47.200Z",
   "chapters": [
     "setup",
     "welcome",

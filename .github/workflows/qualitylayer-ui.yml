@@ -12,6 +12,7 @@ on:
       - dev
       - main
     paths:
+      - factory-components/**
       - qualitylayer/src/**
       - qualitylayer/tests/frontend/**
       - qualitylayer/scripts/ui-dev.ts

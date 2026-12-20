@@ -41,6 +41,10 @@ jobs:
         with:
           bun-version: "1.4.5"
 
+      - name: Open component index is complete and unchanged
+        working-directory: qualitylayer
+        run: bun scripts/public/factory-components.ts --check
+
       # package.json and bun.lock are plaintext on purpose, so this runs on the locked tree.
       - name: Lockfile is complete and unchanged
         working-directory: qualitylayer

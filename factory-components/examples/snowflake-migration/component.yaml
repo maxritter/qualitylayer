@@ -1,0 +1,25 @@
+protocol: 1
+kind: check
+name: snowflake-migration
+version: 1.0.0
+title: Migration safety
+description: Checks that every changed SQL migration has a rollback script and flags table rewrites.
+icon: database-backup
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+params:
+  dialect:
+    type: enum
+    choices: [snowflake, postgres]
+    default: snowflake
+check:
+  run: python3 {component}/check.py --since {since} --dialect {param:dialect}
+  timeout: 90s
+  when:
+    changed: ["migrations/**/*.sql"]
+  since: base
+  onSlice: true
+  result:
+    format: ql-check-result/v1

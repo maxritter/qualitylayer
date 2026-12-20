@@ -1,0 +1,34 @@
+{
+  "format": "ql-check-result/v1",
+  "status": "failed",
+  "summary": "2 of 3 changed migrations have no rollback",
+  "durationMs": 412,
+  "tool": {
+    "name": "snowflake-migration",
+    "version": "1.0.0"
+  },
+  "checked": 3,
+  "findings": [
+    {
+      "id": "no-rollback:migrations/V042__orders_region.sql",
+      "file": "migrations/V042__orders_region.sql",
+      "startLine": 1,
+      "endLine": 9,
+      "severity": "high",
+      "classification": "unambiguous",
+      "message": "ALTER TABLE ORDERS ADD COLUMN REGION has no matching U042 rollback script.",
+      "suggestion": "Add migrations/U042__orders_region.sql with ALTER TABLE ORDERS DROP COLUMN REGION.",
+      "ruleId": "migration/no-rollback"
+    },
+    {
+      "id": "table-rewrite:migrations/V043__orders_cluster.sql:4",
+      "file": "migrations/V043__orders_cluster.sql",
+      "startLine": 4,
+      "endLine": 4,
+      "severity": "medium",
+      "classification": "ambiguous",
+      "message": "CLUSTER BY on ORDERS rewrites the table. Confirm whether a maintenance window is required.",
+      "ruleId": "migration/table-rewrite"
+    }
+  ]
+}

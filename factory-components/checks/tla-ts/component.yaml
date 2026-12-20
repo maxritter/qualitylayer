@@ -1,0 +1,12 @@
+protocol: 1
+kind: check
+name: tla-ts
+version: 1.0.0
+title: Formal model check
+description: Runs local .tla.ts formal state-machine models on touched concurrency specs.
+icon: cpu
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+engine: ql/check/tla-ts

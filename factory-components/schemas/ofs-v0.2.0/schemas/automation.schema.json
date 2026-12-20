@@ -1,0 +1,224 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "automations/<name>/automation.md frontmatter (0.2.0)",
+  "description": "YAML frontmatter of an automation file. The automation's identity comes from its directory name. The Markdown body after the closing frontmatter fence is the run prompt.",
+  "type": "object",
+  "additionalProperties": false,
+  "patternProperties": {
+    "^x-": {}
+  },
+  "properties": {
+    "extends": {
+      "$ref": "common.schema.json#/$defs/sharedComponentExtends",
+      "description": "Imported shared automation to inherit from (<alias>/<name> or cross-source { source, path?, name })."
+    },
+    "displayName": {
+      "$ref": "common.schema.json#/$defs/nullableNonEmptyString",
+      "description": "Optional display label. Canonical identity still comes from the directory name."
+    },
+    "enabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether this automation actively dispatches runs. Defaults to true."
+    },
+    "worker": {
+      "$ref": "common.schema.json#/$defs/nonEmptyString",
+      "description": "Directory name of the target local worker or shared worker reference (<alias>/<name>). Defaults to the foreman worker when omitted. Mutually exclusive with stage."
+    },
+    "stage": {
+      "$ref": "common.schema.json#/$defs/nonEmptyString",
+      "description": "Name of the blueprint stage that receives triggered events. Requires a blueprint and is mutually exclusive with worker and per-run overrides."
+    },
+    "model": {
+      "$ref": "common.schema.json#/$defs/modelOverride"
+    },
+    "harness": {
+      "$ref": "common.schema.json#/$defs/harnessOverride"
+    },
+    "runner": {
+      "$ref": "common.schema.json#/$defs/runnerRef"
+    },
+    "secrets": {
+      "$ref": "common.schema.json#/$defs/secrets"
+    },
+    "mcpServers": {
+      "$ref": "common.schema.json#/$defs/mcpServers"
+    },
+    "requiredRepos": {
+      "$ref": "common.schema.json#/$defs/requiredRepos",
+      "description": "Repositories eagerly prepared for runs triggered by this automation, in addition to the target worker's requiredRepos."
+    },
+    "triggers": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/trigger"
+      },
+      "description": "One or more event or schedule triggers that invoke this automation."
+    }
+  },
+  "allOf": [
+    {
+      "$ref": "common.schema.json#/$defs/modelXorHarnessOptional"
+    },
+    {
+      "if": {
+        "not": {
+          "required": [
+            "extends"
+          ]
+        }
+      },
+      "then": {
+        "required": [
+          "triggers"
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "stage"
+        ]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "worker"
+              ]
+            },
+            {
+              "required": [
+                "model"
+              ]
+            },
+            {
+              "required": [
+                "harness"
+              ]
+            },
+            {
+              "required": [
+                "runner"
+              ]
+            },
+            {
+              "required": [
+                "secrets"
+              ]
+            },
+            {
+              "required": [
+                "mcpServers"
+              ]
+            },
+            {
+              "required": [
+                "requiredRepos"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "inlineSchedule": {
+      "type": "object",
+      "required": [
+        "cron"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "description": "An inline cron schedule declaration on a scheduled trigger.",
+      "properties": {
+        "name": {
+          "$ref": "common.schema.json#/$defs/optionalText",
+          "description": "Stable identity for this schedule within the automation. At most one inline schedule may omit name."
+        },
+        "cron": {
+          "$ref": "common.schema.json#/$defs/nonEmptyString",
+          "pattern": "^\\s*(@(annually|yearly|monthly|weekly|daily|midnight|hourly)|@every\\s+\\S+|(\\S+\\s+){4}\\S+)\\s*$",
+          "description": "Five-field UTC cron expression or standard descriptor (@daily, @hourly, @every 1h)."
+        }
+      }
+    },
+    "trigger": {
+      "type": "object",
+      "required": [
+        "provider",
+        "event"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "provider": {
+          "$ref": "common.schema.json#/$defs/nonEmptyString",
+          "examples": [
+            "github",
+            "gitlab",
+            "linear",
+            "jira",
+            "slack",
+            "schedule",
+            "webhook"
+          ],
+          "description": "Event source provider identifier."
+        },
+        "event": {
+          "$ref": "common.schema.json#/$defs/nonEmptyString",
+          "examples": [
+            "pull_request_opened",
+            "issue_created",
+            "cron_fired",
+            "received"
+          ],
+          "description": "Event kind emitted by provider."
+        },
+        "filter": {
+          "type": "object",
+          "description": "Provider- and event-specific filter predicates combined with logical AND. Absent keys act as wildcards."
+        },
+        "schedule": {
+          "$ref": "#/$defs/inlineSchedule"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "provider",
+              "event"
+            ],
+            "properties": {
+              "provider": {
+                "const": "schedule"
+              },
+              "event": {
+                "const": "cron_fired"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "schedule"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "schedule"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

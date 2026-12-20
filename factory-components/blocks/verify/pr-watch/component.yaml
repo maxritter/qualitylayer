@@ -1,0 +1,12 @@
+protocol: 1
+kind: verify-block
+name: pr-watch
+version: 1.0.0
+title: Pull request watch
+description: Follows an open PR for failing checks, requested changes, and conflicts.
+icon: eye
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+engine: ql/verify/pr-watch

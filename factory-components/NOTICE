@@ -1,0 +1,13 @@
+QualityLayer Open Components
+Copyright 2026 Maximilian Ritter and QualityLayer contributors
+
+This directory (`factory-components/`) is licensed under the Apache License,
+Version 2.0 (`factory-components/LICENSE`). It is separate from the commercial
+source-available QualityLayer application and CLI under `qualitylayer/`.
+
+Third-party notices:
+
+Open Factory Spec v0.2.0 JSON Schemas (`schemas/ofs-v0.2.0/`)
+Copyright (c) 2026 Warp
+Licensed under the MIT License (`schemas/ofs-v0.2.0/LICENSE`).
+Pinned upstream commit: 131a6e04ef01c287967a0470a55a9cf48b05b907 (`schemas/ofs-v0.2.0/COMMIT`).

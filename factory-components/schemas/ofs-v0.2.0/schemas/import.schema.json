@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "imports/<alias>.yaml (0.2.0)",
+  "description": "Import file selecting shared Factory components from a shared-source repository without resolving them.",
+  "type": "object",
+  "required": [
+    "source"
+  ],
+  "additionalProperties": false,
+  "patternProperties": {
+    "^x-": {}
+  },
+  "properties": {
+    "source": {
+      "$ref": "#/$defs/source"
+    },
+    "path": {
+      "$ref": "#/$defs/sourcePath"
+    },
+    "bundles": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "common.schema.json#/$defs/sharedPlainName"
+      },
+      "description": "Named bundles from the export manifest (warp-factory-component-exports.yaml) to select."
+    },
+    "blueprints": {
+      "$ref": "#/$defs/componentSelector"
+    },
+    "workers": {
+      "$ref": "#/$defs/componentSelector"
+    },
+    "settings": {
+      "$ref": "#/$defs/componentSelector"
+    },
+    "runners": {
+      "$ref": "#/$defs/componentSelector"
+    },
+    "automations": {
+      "$ref": "#/$defs/componentSelector"
+    },
+    "scorers": {
+      "$ref": "#/$defs/componentSelector"
+    },
+    "routers": {
+      "$ref": "#/$defs/componentSelector"
+    },
+    "skills": {
+      "$ref": "#/$defs/skillSelector"
+    }
+  },
+  "$defs": {
+    "source": {
+      "description": "Shared-source repository hosting the components: shorthand [<host>:]<owner>/<repo>[@<ref>] or a mapping with owner, repo, and optional codeForge and ref. The ref follows the last @, and owner and repo split at the last /, so owner may contain / (for example GitLab subgroups or an Azure DevOps org/project).",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/sourceShorthand"
+        },
+        {
+          "type": "object",
+          "required": [
+            "owner",
+            "repo"
+          ],
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": {}
+          },
+          "properties": {
+            "owner": {
+              "$ref": "common.schema.json#/$defs/nonEmptyString",
+              "pattern": "^[^@:]+$",
+              "description": "Repository owner, organization, or namespace, without @ or :. May contain / for nested namespaces."
+            },
+            "repo": {
+              "$ref": "common.schema.json#/$defs/nonEmptyString",
+              "pattern": "^[^/@:]+$",
+              "description": "Repository name, without /, @, or :."
+            },
+            "codeForge": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "if": {
+                "type": "string"
+              },
+              "then": {
+                "$ref": "common.schema.json#/$defs/codeForge"
+              },
+              "description": "Code forge hosting the repository. Required when the Factory declares more than one code forge."
+            },
+            "ref": {
+              "$ref": "#/$defs/sourceRef"
+            }
+          }
+        }
+      ]
+    },
+    "sourceShorthand": {
+      "type": "string",
+      "pattern": "^\\s*([^\\s:@/]+\\s*:\\s*)?[^@/:\\s][^@:]*/[^@/:]+(@[^@]+)?$",
+      "not": {
+        "pattern": "@\\s*[0-9a-f]{64}\\s*$"
+      },
+      "description": "[<host>:]<owner>/<repo>[@<ref>], for example github.com:acme/shared-components@v1.4.0 or acme/shared-components."
+    },
+    "sourceRef": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^\\s*[^\\s:-][^\\s:]*\\s*$",
+      "not": {
+        "type": "string",
+        "pattern": "^\\s*[0-9a-f]{64}\\s*$"
+      },
+      "description": "40-character lowercase hexadecimal commit SHA, branch name, or tag name; a branch wins over a tag with the same name. 64-character SHAs are not supported. Omit or set null to track the default branch."
+    },
+    "sourcePath": {
+      "type": "string",
+      "minLength": 1,
+      "not": {
+        "pattern": "^/|\\\\|:|(^|/)\\.\\.(/|$)"
+      },
+      "description": "Optional shared-source directory path relative to the repository root, without leading /, \\, :, or .. segments."
+    },
+    "componentSelectorEntry": {
+      "type": "string",
+      "pattern": "\\S",
+      "not": {
+        "pattern": "[/\\\\:]|^\\.\\.?$"
+      }
+    },
+    "componentSelector": {
+      "type": "object",
+      "required": [
+        "include"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "include": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/componentSelectorEntry"
+          }
+        },
+        "exclude": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/componentSelectorEntry"
+          }
+        }
+      }
+    },
+    "skillSelectorEntry": {
+      "type": "string",
+      "pattern": "\\S",
+      "description": "A skill name from SKILL.md frontmatter, a relative path with / (without .. segments), or a glob (*, **, ?, [)."
+    },
+    "skillSelector": {
+      "type": "object",
+      "required": [
+        "include"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "include": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/skillSelectorEntry"
+          }
+        },
+        "exclude": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/skillSelectorEntry"
+          }
+        }
+      }
+    }
+  }
+}

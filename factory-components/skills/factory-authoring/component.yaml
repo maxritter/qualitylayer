@@ -1,0 +1,11 @@
+protocol: 1
+kind: skill
+name: factory-authoring
+version: 1.0.0
+title: Factory and component authoring
+description: Guides an agent to scaffold, validate, preview, and wire OFS v0.2.0 factories and QL v1.0.0 components.
+icon: blocks
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

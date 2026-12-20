@@ -1,0 +1,16 @@
+{
+  "headline": "Reusable open components for Factory plans and checks",
+  "body": "Teams can now share custom Plan sections, deterministic checks, and review briefs under `.qualitylayer/components/`.",
+  "audiences": [
+    {
+      "name": "CLI users",
+      "state": "done",
+      "note": "Adds qualitylayer component commands"
+    },
+    {
+      "name": "App users",
+      "state": "done",
+      "note": "Adds live preview and checkout-scoped consent"
+    }
+  ]
+}

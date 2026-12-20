@@ -1,0 +1,12 @@
+protocol: 1
+kind: build-block
+name: tdd
+version: 1.0.0
+title: TDD (RED to GREEN)
+description: Requires a failing reproducing test before implementing the fix.
+icon: flask-conical
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+engine: ql/build/tdd

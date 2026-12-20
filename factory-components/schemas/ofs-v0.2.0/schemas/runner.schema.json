@@ -1,0 +1,282 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "runners/<name>.yaml (0.2.0)",
+  "description": "Execution environment specification for runs. The runner's identity comes from its file name.",
+  "type": "object",
+  "additionalProperties": false,
+  "patternProperties": {
+    "^x-": {}
+  },
+  "properties": {
+    "extends": {
+      "$ref": "common.schema.json#/$defs/sharedComponentExtends",
+      "description": "Imported shared runner to inherit from (<alias>/<name> or cross-source { source, path?, name })."
+    },
+    "description": {
+      "$ref": "common.schema.json#/$defs/optionalText"
+    },
+    "setupCommands": {
+      "type": "array",
+      "items": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "description": "Shell commands run while preparing the execution sandbox."
+    },
+    "instanceShape": {
+      "type": "object",
+      "required": [
+        "vcpus",
+        "memoryGb"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "description": "Requested compute size for the sandbox. Omit to use the runtime default.",
+      "properties": {
+        "vcpus": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "memoryGb": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "description": "Optional sandbox capabilities requested for runs using this runner.",
+      "properties": {
+        "computerUse": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether GUI / computer-use tooling is enabled in the sandbox."
+        }
+      }
+    },
+    "platform": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "os": {
+          "type": "string",
+          "enum": [
+            "linux",
+            "macos",
+            "windows"
+          ],
+          "default": "linux",
+          "description": "Target operating system. Defaults to linux when omitted."
+        },
+        "arch": {
+          "type": "string",
+          "enum": [
+            "x86_64",
+            "aarch64"
+          ],
+          "description": "Target CPU architecture. Defaults to the runtime's default architecture for the chosen OS."
+        },
+        "linux": {
+          "type": "object",
+          "required": [
+            "dockerImage"
+          ],
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": {}
+          },
+          "properties": {
+            "dockerImage": {
+              "$ref": "common.schema.json#/$defs/nonEmptyString",
+              "description": "Container image used to boot the Linux sandbox."
+            },
+            "registryCredentialSecretName": {
+              "$ref": "common.schema.json#/$defs/secretName",
+              "description": "Optional secret name holding registry credentials for pulling dockerImage."
+            }
+          }
+        },
+        "mac": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": {}
+          },
+          "properties": {
+            "version": {
+              "$ref": "common.schema.json#/$defs/nonEmptyString",
+              "description": "Target macOS version string (quote in YAML to preserve as a string)."
+            }
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "not": {
+          "required": [
+            "extends"
+          ]
+        }
+      },
+      "then": {
+        "allOf": [
+          {
+            "if": {
+              "$ref": "#/$defs/declaresLinuxOrDefault"
+            },
+            "then": {
+              "required": [
+                "platform"
+              ],
+              "properties": {
+                "platform": {
+                  "required": [
+                    "linux"
+                  ],
+                  "not": {
+                    "required": [
+                      "mac"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "$ref": "#/$defs/declaresMacOS"
+            },
+            "then": {
+              "properties": {
+                "platform": {
+                  "not": {
+                    "required": [
+                      "linux"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "$ref": "#/$defs/declaresWindows"
+            },
+            "then": {
+              "properties": {
+                "platform": {
+                  "not": {
+                    "anyOf": [
+                      {
+                        "required": [
+                          "linux"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "mac"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "declaresLinuxOrDefault": {
+      "anyOf": [
+        {
+          "not": {
+            "required": [
+              "platform"
+            ]
+          }
+        },
+        {
+          "required": [
+            "platform"
+          ],
+          "properties": {
+            "platform": {
+              "not": {
+                "required": [
+                  "os"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "required": [
+            "platform"
+          ],
+          "properties": {
+            "platform": {
+              "required": [
+                "os"
+              ],
+              "properties": {
+                "os": {
+                  "const": "linux"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "declaresMacOS": {
+      "required": [
+        "platform"
+      ],
+      "properties": {
+        "platform": {
+          "required": [
+            "os"
+          ],
+          "properties": {
+            "os": {
+              "const": "macos"
+            }
+          }
+        }
+      }
+    },
+    "declaresWindows": {
+      "required": [
+        "platform"
+      ],
+      "properties": {
+        "platform": {
+          "required": [
+            "os"
+          ],
+          "properties": {
+            "os": {
+              "const": "windows"
+            }
+          }
+        }
+      }
+    }
+  }
+}

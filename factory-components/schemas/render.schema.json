@@ -1,0 +1,311 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "QL Component Protocol 1: Tier 1 render tree",
+  "description": "Maps one JSON data document onto QualityLayer's 14 native primitives. `from` and `when` are RFC 6901 JSON Pointers; `field` names a property on each item. No expressions, raw HTML, CSS, or arbitrary URLs.",
+  "type": "array",
+  "minItems": 1,
+  "maxItems": 12,
+  "items": {
+    "$ref": "#/$defs/node"
+  },
+  "$defs": {
+    "pointer": {
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^(/([^/~]|~[01])*)*$"
+    },
+    "field": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,39}$"
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "pattern": "\\S"
+    },
+    "icon": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,40}$"
+    },
+    "format": {
+      "type": "string",
+      "enum": [
+        "text",
+        "code",
+        "number",
+        "percent",
+        "duration-ms",
+        "bytes",
+        "date",
+        "file",
+        "state"
+      ]
+    },
+    "base": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "pattern": "\\S"
+        },
+        "when": {
+          "$ref": "#/$defs/pointer"
+        }
+      }
+    },
+    "column": {
+      "type": "object",
+      "required": ["label", "field"],
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/label"
+        },
+        "field": {
+          "$ref": "#/$defs/field"
+        },
+        "format": {
+          "$ref": "#/$defs/format"
+        },
+        "align": {
+          "type": "string",
+          "enum": ["start", "end"]
+        }
+      }
+    },
+    "children": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "$ref": "#/$defs/node"
+      }
+    },
+    "node": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["as", "from"],
+          "allOf": [{ "$ref": "#/$defs/base" }],
+          "unevaluatedProperties": false,
+          "properties": {
+            "as": { "const": "text" },
+            "from": { "$ref": "#/$defs/pointer" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["as", "from"],
+          "allOf": [{ "$ref": "#/$defs/base" }],
+          "unevaluatedProperties": false,
+          "properties": {
+            "as": { "const": "key-rows" },
+            "from": { "$ref": "#/$defs/pointer" },
+            "rows": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": { "$ref": "#/$defs/column" }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["as", "from"],
+          "allOf": [{ "$ref": "#/$defs/base" }],
+          "unevaluatedProperties": false,
+          "properties": {
+            "as": { "enum": ["bullets", "numbered"] },
+            "from": { "$ref": "#/$defs/pointer" },
+            "field": { "$ref": "#/$defs/field" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["as", "from", "columns"],
+          "allOf": [{ "$ref": "#/$defs/base" }],
+          "unevaluatedProperties": false,
+          "properties": {
+            "as": { "const": "table" },
+            "from": { "$ref": "#/$defs/pointer" },
+            "columns": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 8,
+              "items": { "$ref": "#/$defs/column" }
+            },
+            "rowId": { "$ref": "#/$defs/field" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["as", "from", "card"],
+          "allOf": [{ "$ref": "#/$defs/base" }],
+          "unevaluatedProperties": false,
+          "properties": {
+            "as": { "const": "cards" },
+            "from": { "$ref": "#/$defs/pointer" },
+            "card": {
+              "type": "object",
+              "required": ["title"],
+              "additionalProperties": false,
+              "properties": {
+                "title": { "$ref": "#/$defs/field" },
+                "body": { "$ref": "#/$defs/field" },
+                "icon": { "$ref": "#/$defs/field" },
+                "tone": { "$ref": "#/$defs/field" },
+                "meta": {
+                  "type": "array",
+                  "maxItems": 3,
+                  "items": { "$ref": "#/$defs/column" }
+                }
+              }
+            },
+            "rowId": { "$ref": "#/$defs/field" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["as", "from", "item"],
+          "allOf": [{ "$ref": "#/$defs/base" }],
+          "unevaluatedProperties": false,
+          "properties": {
+            "as": { "const": "checklist" },
+            "from": { "$ref": "#/$defs/pointer" },
+            "item": {
+              "type": "object",
+              "required": ["label", "state"],
+              "additionalProperties": false,
+              "properties": {
+                "label": { "$ref": "#/$defs/field" },
+                "state": { "$ref": "#/$defs/field" },
+                "note": { "$ref": "#/$defs/field" }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["as", "from"],
+          "allOf": [{ "$ref": "#/$defs/base" }],
+          "unevaluatedProperties": false,
+          "properties": {
+            "as": { "const": "diff" },
+            "from": { "$ref": "#/$defs/pointer" },
+            "mode": { "type": "string", "enum": ["unified", "split"] }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["as", "from", "metrics"],
+          "allOf": [{ "$ref": "#/$defs/base" }],
+          "unevaluatedProperties": false,
+          "properties": {
+            "as": { "const": "metrics-strip" },
+            "from": { "$ref": "#/$defs/pointer" },
+            "metrics": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 6,
+              "items": {
+                "type": "object",
+                "required": ["label", "field"],
+                "additionalProperties": false,
+                "properties": {
+                  "label": { "$ref": "#/$defs/label" },
+                  "field": { "$ref": "#/$defs/field" },
+                  "format": { "$ref": "#/$defs/format" },
+                  "icon": { "$ref": "#/$defs/icon" },
+                  "tone": { "$ref": "#/$defs/field" }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["as", "from"],
+          "allOf": [{ "$ref": "#/$defs/base" }],
+          "unevaluatedProperties": false,
+          "properties": {
+            "as": { "const": "diagram" },
+            "from": { "$ref": "#/$defs/pointer" },
+            "syntax": { "const": "mermaid" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["as", "from"],
+          "allOf": [{ "$ref": "#/$defs/base" }],
+          "unevaluatedProperties": false,
+          "properties": {
+            "as": { "const": "callout" },
+            "from": { "$ref": "#/$defs/pointer" },
+            "tone": { "type": "string", "enum": ["neutral", "info", "pass", "warn", "fail"] },
+            "icon": { "$ref": "#/$defs/icon" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["as", "label", "children"],
+          "allOf": [{ "$ref": "#/$defs/base" }],
+          "unevaluatedProperties": false,
+          "properties": {
+            "as": { "const": "fold" },
+            "label": { "$ref": "#/$defs/label" },
+            "icon": { "$ref": "#/$defs/icon" },
+            "open": { "type": "boolean" },
+            "children": { "$ref": "#/$defs/children" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["as", "tabs"],
+          "allOf": [{ "$ref": "#/$defs/base" }],
+          "unevaluatedProperties": false,
+          "properties": {
+            "as": { "const": "tabs" },
+            "tabs": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 6,
+              "items": {
+                "type": "object",
+                "required": ["label", "children"],
+                "additionalProperties": false,
+                "properties": {
+                  "label": { "$ref": "#/$defs/label" },
+                  "icon": { "$ref": "#/$defs/icon" },
+                  "children": { "$ref": "#/$defs/children" }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["as", "from", "item"],
+          "allOf": [{ "$ref": "#/$defs/base" }],
+          "unevaluatedProperties": false,
+          "properties": {
+            "as": { "const": "gallery" },
+            "from": { "$ref": "#/$defs/pointer" },
+            "item": {
+              "type": "object",
+              "required": ["src"],
+              "additionalProperties": false,
+              "properties": {
+                "src": { "$ref": "#/$defs/field" },
+                "caption": { "$ref": "#/$defs/field" },
+                "theme": { "$ref": "#/$defs/field" }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

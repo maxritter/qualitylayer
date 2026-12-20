@@ -5,14 +5,20 @@ on:
       - dev
       - main
     paths:
+      - factory-components/**
       - qualitylayer/**
       - docs/site/**
+      - LICENSE
+      - CONTRIBUTING.md
+      - .gitattributes
       - install.sh
       - install.ps1
       - .github/workflows/qualitylayer-ci.yml
       - .github/workflows/release.yml
       - .github/workflows/scripts/**
       - .github/scripts/check_qualitylayer_encrypted.sh
+      - .github/scripts/check_source_policy.py
+      - .github/scripts/public-source-policy.json
       - .github/private-workflows/ci-commands/**
       - .github/scripts/release-private-command.py
       - .github/scripts/canary-private-command.py
@@ -21,12 +27,18 @@ on:
       - dev
       - main
     paths:
+      - factory-components/**
       - qualitylayer/**
       - docs/site/**
+      - LICENSE
+      - CONTRIBUTING.md
+      - .gitattributes
       - install.sh
       - install.ps1
       - .github/workflows/qualitylayer-ci.yml
       - .github/scripts/check_qualitylayer_encrypted.sh
+      - .github/scripts/check_source_policy.py
+      - .github/scripts/public-source-policy.json
   workflow_dispatch:
     inputs:
       full_regression:
@@ -84,6 +96,15 @@ jobs:
             echo "Public licensing checks passed."
           else
             echo "Public licensing checks failed."
+            exit 1
+          fi
+      - name: Check the public factory components
+        working-directory: qualitylayer
+        run: |
+          if bun scripts/public/check-components.ts > /dev/null 2>&1; then
+            echo "Public factory component checks passed."
+          else
+            echo "Public factory component checks failed."
             exit 1
           fi
   reuse-check:

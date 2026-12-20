@@ -1,0 +1,12 @@
+protocol: 1
+kind: build-block
+name: slices
+version: 1.0.0
+title: Slices and stack graph
+description: Cuts the approved Plan into ordered slices and task cards.
+icon: layers
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+engine: ql/build/slices

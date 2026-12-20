@@ -1,0 +1,15 @@
+schemaVersion: "0.2.0"
+displayName: QualityLayer components
+bundles:
+  standard:
+    blueprints: [standard]
+    x-qualitylayer:
+      components:
+        - api-contract
+        - migration-rollback
+        - data-privacy
+        - qlty
+        - betterleaks
+        - osv-scanner
+        - zizmor
+        - opengrep

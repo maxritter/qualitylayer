@@ -1,0 +1,15 @@
+displayName: Simplify
+description: Trim dead code, debug logs, and accidental churn in the current diff without altering behavior.
+inputs: The built working tree and the approved Plan.
+outputs: A cleaner diff with all project checks still green.
+x-qualitylayer:
+  surface: stage
+  icon: sparkles
+  questions: "off"
+  session:
+    start: continue
+    writes: workspace
+  loop:
+    maxRounds: 1
+    onBlocked: handback
+  memory: read-only

@@ -1,0 +1,12 @@
+protocol: 1
+kind: check
+name: betterleaks
+version: 1.0.0
+title: Secret scan
+description: Diff-scoped credential and secret scanning via local betterleaks.
+icon: key-round
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+engine: ql/check/betterleaks

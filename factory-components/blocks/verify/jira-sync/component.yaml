@@ -1,0 +1,12 @@
+protocol: 1
+kind: verify-block
+name: jira-sync
+version: 1.0.0
+title: Jira write-back
+description: Prepares a manual Jira ticket update for explicit human confirmation.
+icon: ticket
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+engine: ql/verify/jira-sync

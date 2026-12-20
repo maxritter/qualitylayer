@@ -1,0 +1,12 @@
+protocol: 1
+kind: check
+name: opengrep
+version: 1.0.0
+title: Static security (SAST)
+description: Diff-scoped static security pattern analysis via local opengrep.
+icon: scan-search
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+engine: ql/check/opengrep

@@ -1,0 +1,17 @@
+protocol: 1
+kind: plan-block
+name: migration-rollback
+version: 1.0.0
+title: Migration and rollback
+description: Forward migration steps, backwards compatibility, and exact rollback path.
+icon: undo-2
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+engine: ql/plan/migration-rollback
+planBlock:
+  after: approach
+  hint: Document the forward migration, compatibility window, and concrete rollback step.
+data:
+  source: markdown

@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "warp-factory-component-exports.yaml (0.2.0)",
+  "description": "Export manifest for a shared-source directory declaring optional named bundles of shared Factory components.",
+  "type": "object",
+  "required": [
+    "schemaVersion"
+  ],
+  "additionalProperties": false,
+  "patternProperties": {
+    "^x-": {}
+  },
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "0.2.0",
+      "description": "Open Factory Spec version."
+    },
+    "displayName": {
+      "$ref": "common.schema.json#/$defs/optionalText",
+      "description": "Optional human-readable name for this shared-source directory."
+    },
+    "bundles": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "common.schema.json#/$defs/sharedPlainName"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/bundle"
+      },
+      "description": "Optional named bundles of shared Factory components exported by this source. Bundle names must not contain whitespace."
+    }
+  },
+  "$defs": {
+    "componentSelectorList": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S",
+        "not": {
+          "pattern": "[/\\\\:]|^\\.\\.?$"
+        }
+      }
+    },
+    "skillSelectorList": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "bundle": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "blueprints": {
+          "$ref": "#/$defs/componentSelectorList"
+        },
+        "workers": {
+          "$ref": "#/$defs/componentSelectorList"
+        },
+        "settings": {
+          "$ref": "#/$defs/componentSelectorList"
+        },
+        "runners": {
+          "$ref": "#/$defs/componentSelectorList"
+        },
+        "automations": {
+          "$ref": "#/$defs/componentSelectorList"
+        },
+        "scorers": {
+          "$ref": "#/$defs/componentSelectorList"
+        },
+        "routers": {
+          "$ref": "#/$defs/componentSelectorList"
+        },
+        "skills": {
+          "$ref": "#/$defs/skillSelectorList"
+        }
+      }
+    }
+  }
+}

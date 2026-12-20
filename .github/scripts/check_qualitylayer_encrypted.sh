@@ -113,6 +113,13 @@ if [ -f .gitattributes ]; then
   done <.gitattributes
 fi
 
+# The open components are the reverse case: Apache-2.0, never encrypted. A blob of this root that
+# carries git-crypt's header fails, in every mode. (The source policy checks its hashes and types.)
+is_open() {
+  case "$1" in factory-components/*) return 0 ;; esac
+  return 1
+}
+
 # Names the guarded paths that sit outside the two trees, so a run shows them.
 list_extra() {
   local path
@@ -145,14 +152,27 @@ scan_raw() {
   trap 'rm -f "${LISTING:?}"' EXIT
 
   # One "<blob> <path>" line per path, once each.
+  local open_listing
+  open_listing="$(mktemp)"
+  trap 'rm -f "${LISTING:?}" "${open_listing:?}"' EXIT
   while IFS=$'\t' read -r meta path; do
+    read -r _ _ _ blob _ <<<"$meta"
+    if is_open "$path"; then
+      printf '%s %s\n' "$blob" "$path" >>"$open_listing"
+      continue
+    fi
     is_guarded "$path" || continue
     if is_allowed "$path"; then
       continue
     fi
-    read -r _ _ _ blob _ <<<"$meta"
     printf '%s %s\n' "$blob" "$path"
   done | sort -u >"$LISTING"
+  while IFS=' ' read -r blob path; do
+    if [ "$(git cat-file blob "$blob" | head -c 9 | od -An -c | tr -d ' \n')" = '\0GITCRYPT' ]; then
+      echo "ENCRYPTED in $label: $path (blob ${blob:0:10}) belongs to the open components" >&2
+      failures=$((failures + 1))
+    fi
+  done <"$open_listing"
 
   # One `git cat-file --batch` reads every blob; perl names the ones without the header. Four
   # processes per blob took twenty seconds for a few hundred staged files.
@@ -210,6 +230,16 @@ while IFS= read -r line; do
   # Strip a trailing git-crypt warning from the path column.
   path="${rest%% \*\*\**}"
 
+  if is_open "$path"; then
+    case "$status" in
+    *"not encrypted"*) ;;
+    *)
+      echo "ENCRYPTED: $path belongs to the open components" >&2
+      failures=$((failures + 1))
+      ;;
+    esac
+    continue
+  fi
   is_guarded "$path" || continue
   if is_allowed "$path"; then
     continue

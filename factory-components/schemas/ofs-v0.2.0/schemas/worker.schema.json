@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "workers/<name>/worker.md frontmatter (0.2.0)",
+  "description": "YAML frontmatter of a worker file. The worker's identity comes from its directory name. The Markdown body after the closing frontmatter fence is the worker's prompt.",
+  "type": "object",
+  "additionalProperties": false,
+  "patternProperties": {
+    "^x-": {}
+  },
+  "properties": {
+    "extends": {
+      "$ref": "common.schema.json#/$defs/sharedWorkerRef",
+      "description": "Shared worker to use as the base of this local worker."
+    },
+    "params": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "common.schema.json#/$defs/nonEmptyString"
+      },
+      "additionalProperties": {
+        "$ref": "common.schema.json#/$defs/promptParam"
+      }
+    },
+    "description": {
+      "$ref": "common.schema.json#/$defs/optionalText"
+    },
+    "workerRole": {
+      "$ref": "common.schema.json#/$defs/workerRole"
+    },
+    "spawnableBy": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "common.schema.json#/$defs/nonEmptyString"
+      },
+      "description": "Directory names of workers allowed to spawn this worker. Omitted defaults to the foreman only; an empty list allows none; a non-empty list is the exact allowlist. Disallowed when factory.yaml declares a blueprint, which derives spawning permissions from the graph."
+    },
+    "model": {
+      "$ref": "common.schema.json#/$defs/modelOverride"
+    },
+    "harness": {
+      "$ref": "common.schema.json#/$defs/harnessOverride"
+    },
+    "runner": {
+      "$ref": "common.schema.json#/$defs/runnerRef"
+    },
+    "secrets": {
+      "$ref": "common.schema.json#/$defs/secrets"
+    },
+    "mcpServers": {
+      "$ref": "common.schema.json#/$defs/mcpServers"
+    },
+    "requiredRepos": {
+      "$ref": "common.schema.json#/$defs/requiredRepos"
+    },
+    "hooks": {
+      "$ref": "common.schema.json#/$defs/hooks",
+      "description": "Replaces workerDefaults.hooks, including with an empty list. Factory-level hooks are still appended."
+    },
+    "networkPolicy": {
+      "$ref": "common.schema.json#/$defs/networkPolicy"
+    }
+  },
+  "dependentRequired": {
+    "params": [
+      "extends"
+    ]
+  },
+  "allOf": [
+    {
+      "$ref": "common.schema.json#/$defs/modelXorHarnessOptional"
+    }
+  ]
+}

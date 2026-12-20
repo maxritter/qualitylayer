@@ -1,0 +1,530 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "QL Component Protocol 1 (label 1.0.0): component.yaml",
+  "description": "One reusable component. Identity is path-derived: ql/<family>/<name> built in, local/<name> in .qualitylayer/components/<name>/, <alias>/<name> vendored from an OFS import. Sidecar file names are fixed: stage.yaml, prompt.md, brief.md, SKILL.md, factory.yaml, view.html, data.schema.json, example.json, example-result.json.",
+  "type": "object",
+  "required": ["protocol", "kind", "name", "version", "license", "compat"],
+  "additionalProperties": false,
+  "patternProperties": {
+    "^x-": {}
+  },
+  "properties": {
+    "protocol": {
+      "const": 1,
+      "description": "Wire literal. Human label: QL Component Protocol v1.0.0."
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "plan-block",
+        "stage",
+        "check",
+        "review",
+        "skill",
+        "blueprint",
+        "build-block",
+        "verify-block"
+      ],
+      "description": "build-block and verify-block are native built-in capabilities under ql/build/* and ql/verify/*."
+    },
+    "name": {
+      "$ref": "#/$defs/name"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "pattern": "\\S"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "pattern": "\\S"
+    },
+    "icon": {
+      "$ref": "x-qualitylayer.schema.json#/$defs/icon"
+    },
+    "license": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9.+-]{0,63}$",
+      "description": "SPDX identifier, or LicenseRef-<name>."
+    },
+    "authors": {
+      "type": "array",
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80
+      }
+    },
+    "compat": {
+      "type": "object",
+      "required": ["ofs", "qlProfile"],
+      "additionalProperties": false,
+      "properties": {
+        "ofs": {
+          "const": "0.2.0"
+        },
+        "qlProfile": {
+          "const": 1
+        },
+        "qualitylayer": {
+          "type": "string",
+          "pattern": "^[\\^~]?(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)){0,2}$",
+          "description": "Lowest QualityLayer version selector."
+        }
+      }
+    },
+    "engine": {
+      "type": "string",
+      "pattern": "^ql/[a-z][a-z0-9-]*(/[a-z][a-z0-9-]*){0,2}$",
+      "description": "Built-in only: closed native engine binding id."
+    },
+    "params": {
+      "type": "object",
+      "maxProperties": 12,
+      "propertyNames": {
+        "$ref": "x-qualitylayer.schema.json#/$defs/paramId"
+      },
+      "additionalProperties": {
+        "$ref": "x-qualitylayer.schema.json#/$defs/parameter"
+      },
+      "description": "Values a factory passes via `with:`. Available in `run` as shell-quoted `{param:<id>}`."
+    },
+    "data": {
+      "type": "object",
+      "required": ["source"],
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string",
+          "enum": ["markdown", "fence", "file"],
+          "description": "markdown: section Markdown; fence: ql-data JSON fence; file: data/<stage>.json."
+        }
+      }
+    },
+    "render": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/tier1"
+        },
+        {
+          "$ref": "#/$defs/tier2"
+        }
+      ]
+    },
+    "planBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "$ref": "x-qualitylayer.schema.json#/$defs/sectionAnchor"
+        },
+        "before": {
+          "$ref": "x-qualitylayer.schema.json#/$defs/sectionAnchor"
+        },
+        "hint": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "taskTypes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": ["feature", "bugfix"]
+          }
+        }
+      },
+      "not": {
+        "required": ["after", "before"]
+      }
+    },
+    "check": {
+      "$ref": "#/$defs/commandBody"
+    },
+    "review": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["mode"],
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "const": "agent",
+              "description": "Reads brief.md in a read-only reviewer worker."
+            },
+            "point": {
+              "type": "string",
+              "enum": ["plan", "change"],
+              "default": "change"
+            },
+            "isolation": {
+              "type": "string",
+              "enum": ["auto", "read-only-worktree", "read-only-copy"],
+              "default": "auto"
+            },
+            "familyConstraint": {
+              "type": "string",
+              "enum": ["different-family", "any"],
+              "default": "any"
+            },
+            "blocking": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": ["critical", "high", "medium", "low"]
+              }
+            },
+            "timeout": {
+              "$ref": "x-qualitylayer.schema.json#/$defs/duration"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["mode", "command"],
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "const": "command",
+              "description": "Deterministic 0-token script emitting ql-check-result/v1 or SARIF 2.1.0."
+            },
+            "command": {
+              "$ref": "#/$defs/commandBody"
+            }
+          }
+        }
+      ]
+    },
+    "stage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "checks": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "$ref": "x-qualitylayer.schema.json#/$defs/checkStep"
+          },
+          "description": "Steps executed after stage work (expanded as suite <stage>-checks)."
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "plan-block"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "oneOf": [
+          {
+            "required": ["render"]
+          },
+          {
+            "required": ["engine"]
+          }
+        ],
+        "properties": {
+          "check": false,
+          "review": false,
+          "stage": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "stage"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "check": false,
+          "review": false,
+          "planBlock": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "check"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "oneOf": [
+          {
+            "required": ["check"]
+          },
+          {
+            "required": ["engine"]
+          }
+        ],
+        "properties": {
+          "render": false,
+          "data": false,
+          "planBlock": false,
+          "review": false,
+          "stage": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "review"
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "oneOf": [
+          {
+            "required": ["review"]
+          },
+          {
+            "required": ["engine"]
+          }
+        ],
+        "properties": {
+          "render": false,
+          "data": false,
+          "planBlock": false,
+          "check": false,
+          "stage": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "enum": ["skill", "blueprint"]
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "render": false,
+          "data": false,
+          "planBlock": false,
+          "check": false,
+          "review": false,
+          "stage": false,
+          "params": false,
+          "engine": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "enum": ["build-block", "verify-block"]
+          }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "required": ["engine"],
+        "properties": {
+          "render": false,
+          "data": false,
+          "planBlock": false,
+          "check": false,
+          "review": false,
+          "stage": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["render"]
+      },
+      "then": {
+        "required": ["data"]
+      }
+    }
+  ],
+  "$defs": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,31}$",
+      "not": {
+        "enum": ["ql", "local", "warp", "team", "imports"]
+      }
+    },
+    "severity": {
+      "type": "string",
+      "enum": ["critical", "high", "medium", "low", "info"]
+    },
+    "tier1": {
+      "type": "object",
+      "required": ["tier", "tree"],
+      "additionalProperties": false,
+      "properties": {
+        "tier": {
+          "const": 1
+        },
+        "tree": {
+          "$ref": "render.schema.json"
+        }
+      }
+    },
+    "tier2": {
+      "type": "object",
+      "required": ["tier", "fallback"],
+      "additionalProperties": false,
+      "properties": {
+        "tier": {
+          "const": 2,
+          "description": "view.html in a sandboxed iframe. fallback is mandatory for print, export, Share, CLI, PR body, approval lock and crash recovery."
+        },
+        "fallback": {
+          "$ref": "render.schema.json"
+        },
+        "height": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "initial": {
+              "type": "integer",
+              "minimum": 48,
+              "maximum": 4000,
+              "default": 280
+            },
+            "max": {
+              "type": "integer",
+              "minimum": 48,
+              "maximum": 4000,
+              "default": 2400
+            }
+          }
+        },
+        "intents": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": ["open-file", "open-anchor", "select-item", "stage-feedback-note"]
+          },
+          "description": "Allowlisted intents this view may send. Any unlisted intent is dropped."
+        }
+      }
+    },
+    "commandBody": {
+      "type": "object",
+      "required": ["run", "result"],
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "$ref": "x-qualitylayer.schema.json#/$defs/command",
+          "description": "Shell command using {component}, {out}, {since}, {base}, {worktree}, {tool:<name>}, {param:<id>}."
+        },
+        "cwd": {
+          "$ref": "x-qualitylayer.schema.json#/$defs/relPath",
+          "default": "."
+        },
+        "timeout": {
+          "$ref": "x-qualitylayer.schema.json#/$defs/duration"
+        },
+        "when": {
+          "type": "object",
+          "required": ["changed"],
+          "additionalProperties": false,
+          "properties": {
+            "changed": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "$ref": "x-qualitylayer.schema.json#/$defs/glob"
+              }
+            }
+          }
+        },
+        "since": {
+          "anyOf": [
+            {
+              "const": "base"
+            },
+            {
+              "$ref": "x-qualitylayer.schema.json#/$defs/branchName"
+            }
+          ],
+          "description": "What {since} expands to. base: the suite's base."
+        },
+        "localTools": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 8,
+          "items": {
+            "$ref": "x-qualitylayer.schema.json#/$defs/id"
+          }
+        },
+        "env": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 16,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+          },
+          "description": "Explicitly requested environment variable names."
+        },
+        "onSlice": {
+          "type": "boolean",
+          "default": false,
+          "description": "true: fast diff-scoped check eligible for whileBuilding.onSlice."
+        },
+        "result": {
+          "type": "object",
+          "required": ["format"],
+          "additionalProperties": false,
+          "properties": {
+            "format": {
+              "type": "string",
+              "enum": ["ql-check-result/v1", "sarif-2.1.0", "exit-code"]
+            },
+            "from": {
+              "type": "string",
+              "enum": ["stdout", "file"],
+              "default": "stdout",
+              "description": "file: command writes structured output to {out}."
+            },
+            "defaultClassification": {
+              "type": "string",
+              "enum": ["unambiguous", "ambiguous"],
+              "default": "ambiguous"
+            },
+            "failOn": {
+              "$ref": "#/$defs/severity",
+              "default": "high"
+            }
+          }
+        }
+      }
+    }
+  }
+}

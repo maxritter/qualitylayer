@@ -4,6 +4,7 @@
 
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import type { FactoryLaunchSelection } from "../../factory-contracts.ts"
 import { readConfig } from "../config.ts"
 import type { Answers, GateMode } from "../config-values.ts"
 import {
@@ -86,6 +87,10 @@ export type Task = {
    * Absent on every task made now; read it through `isCurrentLayout`.
    */
   earlier?: true
+  /** Task layout version (`three` for v15 tasks, `factory-v1` for pinned factory runs). */
+  layout?: "three" | "factory-v1"
+  /** Pinned factory metadata for `layout: "factory-v1"` tasks. */
+  factory?: { id: string; runId: string; definitionDigest?: string }
   created: number
   repoRoot: string
   repoId: string
@@ -178,6 +183,7 @@ export async function registerProject(ctx: Ctx, repo: RepoRef): Promise<void> {
 
 export type CreateOptions = {
   board?: { id: string; from?: string }
+  factory?: FactoryLaunchSelection
   /** Both sides from a flag or an App start; unset, the chosen rows, CI or the agent decide. */
   answers?: Answers
   /** Approvals on their own side, as the place question's pick may set them. */

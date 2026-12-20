@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "benchmarks/<suite-slug>/suite.yaml (0.2.0)",
+  "description": "A benchmark suite manifest. The directory segment is a stable filesystem slug; name is the suite's display identity. Each entry in tasks names a file at benchmarks/<suite-slug>/tasks/<task-slug>.yaml.",
+  "type": "object",
+  "required": [
+    "name"
+  ],
+  "additionalProperties": false,
+  "patternProperties": {
+    "^x-": {}
+  },
+  "properties": {
+    "name": {
+      "$ref": "common.schema.json#/$defs/nonEmptyString",
+      "description": "Suite display name (unique across the Factory)."
+    },
+    "description": {
+      "$ref": "common.schema.json#/$defs/optionalText"
+    },
+    "worker": {
+      "$ref": "common.schema.json#/$defs/nonEmptyString",
+      "description": "Directory name of the worker benchmarked by this suite. Mutually exclusive with stage and scopeMode."
+    },
+    "stage": {
+      "$ref": "common.schema.json#/$defs/nonEmptyString",
+      "description": "Blueprint stage benchmarked by this suite. Requires a blueprint. Mutually exclusive with worker and scopeMode."
+    },
+    "scopeMode": {
+      "$ref": "common.schema.json#/$defs/taskScopeMode"
+    },
+    "correctnessScorer": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "description": "Optional overrides for the built-in correctness scorer used during benchmark trials.",
+      "properties": {
+        "runner": {
+          "$ref": "common.schema.json#/$defs/nonEmptyString"
+        },
+        "model": {
+          "$ref": "common.schema.json#/$defs/nonEmptyString"
+        }
+      }
+    },
+    "configurations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/configuration"
+      },
+      "description": "Named worker/model/harness matrix variants to compare across the suite's tasks."
+    },
+    "tasks": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "common.schema.json#/$defs/nonEmptyString"
+      },
+      "description": "Ordered list of task slugs corresponding 1:1 with files under benchmarks/<suite-slug>/tasks/<task-slug>.yaml."
+    }
+  },
+  "oneOf": [
+    {
+      "required": [
+        "worker"
+      ],
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "stage"
+            ]
+          },
+          {
+            "required": [
+              "scopeMode"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "required": [
+        "stage"
+      ],
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "worker"
+            ]
+          },
+          {
+            "required": [
+              "scopeMode"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "required": [
+        "scopeMode"
+      ],
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "worker"
+            ]
+          },
+          {
+            "required": [
+              "stage"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "configuration": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "name": {
+          "$ref": "common.schema.json#/$defs/nonEmptyString",
+          "description": "Variant name (unique within the suite)."
+        },
+        "workers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/workerOverride"
+          },
+          "description": "Per-worker model or harness overrides applied in this configuration."
+        }
+      }
+    },
+    "workerOverride": {
+      "type": "object",
+      "required": [
+        "worker"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "worker": {
+          "$ref": "common.schema.json#/$defs/nonEmptyString",
+          "description": "Directory name of the worker to override."
+        },
+        "model": {
+          "$ref": "common.schema.json#/$defs/modelDefault"
+        },
+        "harness": {
+          "type": "object",
+          "required": [
+            "type",
+            "model"
+          ],
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": {}
+          },
+          "properties": {
+            "type": {
+              "$ref": "common.schema.json#/$defs/nonEmptyString"
+            },
+            "model": {
+              "$ref": "common.schema.json#/$defs/nonEmptyString"
+            },
+            "auth": {
+              "$ref": "common.schema.json#/$defs/harnessAuth"
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/modelXorHarnessRequired"
+        }
+      ]
+    }
+  }
+}

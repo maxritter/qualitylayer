@@ -24,6 +24,8 @@ build/
 !qualitylayer/scripts/build/*.ts
 # The docs' Build chapter, not a build output
 !docs/docusaurus/docs/workflow/build/
+# Open build-block components, not a build output
+!factory-components/blocks/build/
 develop-eggs/
 dist/
 downloads/

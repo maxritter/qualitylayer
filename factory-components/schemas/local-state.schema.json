@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "~/.qualitylayer/projects/<repoId>/factories.local.json",
+  "description": "Local machine authority for a repository's factories and components. Never tracked in Git. Supports schema v1 (legacy) and schema v2 (checkout-scoped grants with monotone epoch).",
+  "oneOf": [
+    {
+      "$ref": "x-qualitylayer.schema.json#/$defs/localState"
+    },
+    {
+      "$ref": "#/$defs/localStateV2"
+    }
+  ],
+  "$defs": {
+    "grant": {
+      "type": "object",
+      "required": ["kind", "id", "digest", "grantedAt", "summary"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["command-set", "automation", "tool-map", "component"]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "digest": {
+          "$ref": "x-qualitylayer.schema.json#/$defs/sha256"
+        },
+        "capabilities": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": ["commands", "view", "prompt"]
+          }
+        },
+        "grantedAt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        }
+      }
+    },
+    "checkoutEntry": {
+      "type": "object",
+      "required": ["checkoutId", "epoch", "grants"],
+      "additionalProperties": false,
+      "properties": {
+        "checkoutId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "factoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "epoch": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "grants": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/grant"
+          }
+        },
+        "activations": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,62}/[a-z0-9][a-z0-9-]{0,62}$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "required": ["enabled", "definition", "at"],
+            "additionalProperties": false,
+            "properties": {
+              "enabled": { "type": "boolean" },
+              "definition": { "$ref": "x-qualitylayer.schema.json#/$defs/sha256" },
+              "at": { "type": "integer", "minimum": 0 },
+              "grants": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": { "$ref": "x-qualitylayer.schema.json#/$defs/outwardAction" }
+              },
+              "cursor": { "type": "string", "maxLength": 400 }
+            }
+          }
+        },
+        "roleMaps": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,62}/[a-z0-9][a-z0-9-]{0,62}$"
+          },
+          "additionalProperties": {
+            "$ref": "x-qualitylayer.schema.json#/$defs/binding"
+          }
+        },
+        "tools": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "x-qualitylayer.schema.json#/$defs/id"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "pattern": "^(/|[A-Za-z]:[\\\\/])"
+          }
+        }
+      }
+    },
+    "localStateV2": {
+      "type": "object",
+      "required": ["schema", "checkouts"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": 2
+        },
+        "checkouts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/checkoutEntry"
+          }
+        }
+      }
+    }
+  }
+}

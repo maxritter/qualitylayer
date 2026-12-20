@@ -1,0 +1,12 @@
+protocol: 1
+kind: check
+name: project-checks
+version: 1.0.0
+title: Project checks
+description: Runs the Plan's approved repository test, lint, typecheck, and build commands.
+icon: terminal
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+engine: ql/check/project-checks

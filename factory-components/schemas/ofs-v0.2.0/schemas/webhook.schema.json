@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "webhooks/<name>.yaml (0.2.0)",
+  "description": "Custom webhook ingress source. The source's identity comes from its file name. Secret material is never embedded; secretName references a secret managed by the runtime.",
+  "type": "object",
+  "required": [
+    "secretName"
+  ],
+  "additionalProperties": false,
+  "patternProperties": {
+    "^x-": {}
+  },
+  "properties": {
+    "authMode": {
+      "type": "string",
+      "enum": [
+        "token",
+        "url-token",
+        "signature"
+      ],
+      "default": "token",
+      "description": "How inbound deliveries are authenticated: bearer header token, URL query/path token, or cryptographic request signature."
+    },
+    "signatureScheme": {
+      "$ref": "common.schema.json#/$defs/nonEmptyString",
+      "examples": [
+        "standard-webhooks",
+        "github",
+        "stripe",
+        "sentry",
+        "pagerduty",
+        "vercel"
+      ],
+      "description": "Signature verification scheme. Required when authMode is signature; disallowed otherwise."
+    },
+    "secretName": {
+      "$ref": "common.schema.json#/$defs/secretName",
+      "description": "Name of the managed secret holding the signing secret or bearer token."
+    },
+    "deliveryIdHeader": {
+      "$ref": "common.schema.json#/$defs/nonEmptyString",
+      "description": "Optional HTTP header name carrying the sender's idempotency / delivery identifier. Must not name a credential-bearing header (such as Authorization or Cookie)."
+    },
+    "enabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether inbound webhook deliveries are accepted. Defaults to true."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "authMode"
+        ],
+        "properties": {
+          "authMode": {
+            "const": "signature"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "signatureScheme"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "signatureScheme"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -8,6 +8,7 @@ import type { LiveSignals } from "../core/live/liveness.ts"
 import type { AnsweredQuestion, Question } from "../core/task/question.ts"
 import type { Person } from "../core/team/people.ts"
 import type { ThreadReply } from "../core/team/thread-publication.ts"
+import type { FactoryAttentionKind, FactoryAttentionTarget } from "../factory-contracts.ts"
 import type { DocEntry } from "../server/api.ts"
 
 export type AgentState = "working" | "waits-for-you" | "quiet" | "stopped" | "step-done"
@@ -24,6 +25,7 @@ export type AttentionKind =
   | "verify-approval"
   | "session-stalled"
   | "pr-attention"
+  | FactoryAttentionKind
 
 export type AttentionTarget =
   | { surface: "terminal" }
@@ -31,6 +33,7 @@ export type AttentionTarget =
   | { surface: "step"; step: FlowStepId }
   | { surface: "verify-review" }
   | { surface: "wake" }
+  | FactoryAttentionTarget
 
 /** Single canonical Needs-you contract shared across Sidebar, Home, notifications, and TaskView. */
 export type TaskAttention = {

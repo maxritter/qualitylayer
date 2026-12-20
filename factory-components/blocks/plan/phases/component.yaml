@@ -1,0 +1,17 @@
+protocol: 1
+kind: plan-block
+name: phases
+version: 1.0.0
+title: Phases
+description: Ordered milestone outline for multi-slice deliveries.
+icon: layers
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+engine: ql/plan/phases
+planBlock:
+  after: approach
+  hint: List ordered delivery phases before Implement cuts slices.
+data:
+  source: markdown

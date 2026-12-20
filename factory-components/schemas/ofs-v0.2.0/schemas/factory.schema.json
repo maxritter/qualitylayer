@@ -1,0 +1,668 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "factory.yaml (0.2.0)",
+  "description": "The Factory root document. Exactly one factory.yaml must exist at the Factory root.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "name",
+    "repositories"
+  ],
+  "anyOf": [
+    {
+      "required": [
+        "workerDefaults"
+      ]
+    },
+    {
+      "required": [
+        "agentDefaults"
+      ]
+    },
+    {
+      "required": [
+        "extends"
+      ]
+    }
+  ],
+  "not": {
+    "required": [
+      "workerDefaults",
+      "agentDefaults"
+    ]
+  },
+  "additionalProperties": false,
+  "patternProperties": {
+    "^x-": {}
+  },
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "0.2.0",
+      "description": "Open Factory Spec version."
+    },
+    "name": {
+      "$ref": "common.schema.json#/$defs/nonEmptyString",
+      "description": "Human-readable Factory name."
+    },
+    "description": {
+      "$ref": "common.schema.json#/$defs/optionalText",
+      "description": "Optional summary of the Factory's purpose."
+    },
+    "codeForges": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "common.schema.json#/$defs/codeForge"
+      },
+      "description": "Code hosting platforms enabled for this Factory. When more than one forge is listed, every repository entry must declare codeForge."
+    },
+    "repositories": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "required": [
+          "owner",
+          "name"
+        ],
+        "additionalProperties": false,
+        "patternProperties": {
+          "^x-": {}
+        },
+        "properties": {
+          "owner": {
+            "$ref": "common.schema.json#/$defs/nonEmptyString",
+            "description": "Repository owner, organization, or namespace (may contain '/' for nested namespaces)."
+          },
+          "name": {
+            "$ref": "common.schema.json#/$defs/nonEmptyString",
+            "description": "Repository name."
+          },
+          "codeForge": {
+            "$ref": "common.schema.json#/$defs/codeForge",
+            "description": "Code forge hosting this repository. Optional when codeForges contains a single entry."
+          },
+          "deferred": {
+            "type": "boolean",
+            "default": false,
+            "description": "When true, the repository is attached to the Factory without being eagerly checked out unless requested via requiredRepos or at task launch."
+          }
+        }
+      },
+      "description": "Repositories in the Factory's scope."
+    },
+    "secrets": {
+      "$ref": "common.schema.json#/$defs/uniqueSecrets"
+    },
+    "mcpServers": {
+      "$ref": "common.schema.json#/$defs/mcpServers"
+    },
+    "hooks": {
+      "$ref": "common.schema.json#/$defs/hooks",
+      "description": "Hook sources appended to every worker's effective hook list. Workers cannot remove these sources."
+    },
+    "networkPolicy": {
+      "$ref": "common.schema.json#/$defs/networkPolicy"
+    },
+    "cloudProviders": {
+      "$ref": "#/$defs/cloudProviders"
+    },
+    "integrations": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "additionalProperties": false,
+        "patternProperties": {
+          "^x-": {}
+        },
+        "properties": {
+          "type": {
+            "$ref": "common.schema.json#/$defs/nonEmptyString",
+            "examples": [
+              "slack",
+              "linear",
+              "jira",
+              "microsoft-teams"
+            ],
+            "description": "Integration provider identifier."
+          }
+        }
+      },
+      "description": "External integration providers attached to the Factory."
+    },
+    "extends": {
+      "oneOf": [
+        {
+          "$ref": "common.schema.json#/$defs/sharedSettingsImportRef"
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/sharedSettingsImportRef"
+          }
+        }
+      ],
+      "description": "Shared settings block(s) to inherit from (<alias>/<name>). A Factory may declare extends alongside workerDefaults or agentDefaults; workerDefaults and agentDefaults remain mutually exclusive."
+    },
+    "workerDefaults": {
+      "$ref": "#/$defs/workerDefaults",
+      "description": "Execution defaults inherited by every worker (and automation) unless overridden. Mutually exclusive with agentDefaults. May be declared alongside extends."
+    },
+    "agentDefaults": {
+      "$ref": "#/$defs/workerDefaults",
+      "deprecated": true,
+      "description": "Deprecated alias of workerDefaults. Set only one of the two. May be declared alongside extends."
+    },
+    "scorerDefaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "description": "Execution defaults inherited by scorers. Models inherit from scorerDefaults rather than workerDefaults.",
+      "properties": {
+        "model": {
+          "$ref": "common.schema.json#/$defs/nonEmptyString"
+        },
+        "runner": {
+          "$ref": "common.schema.json#/$defs/runnerRef"
+        },
+        "secrets": {
+          "$ref": "common.schema.json#/$defs/secrets"
+        },
+        "mcpServers": {
+          "$ref": "common.schema.json#/$defs/mcpServers"
+        }
+      }
+    },
+    "blueprint": {
+      "$ref": "#/$defs/blueprint"
+    }
+  },
+  "$defs": {
+    "workerDefaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "description": "Execution defaults inherited by every worker (and automation) unless overridden. model and harness are mutually exclusive; when omitted and not inherited via extends, each worker must supply its own.",
+      "properties": {
+        "model": {
+          "$ref": "common.schema.json#/$defs/modelDefault"
+        },
+        "harness": {
+          "$ref": "common.schema.json#/$defs/harnessDefault"
+        },
+        "runner": {
+          "$ref": "common.schema.json#/$defs/runnerRef"
+        },
+        "secrets": {
+          "$ref": "common.schema.json#/$defs/secrets"
+        },
+        "mcpServers": {
+          "$ref": "common.schema.json#/$defs/mcpServers"
+        },
+        "hooks": {
+          "$ref": "common.schema.json#/$defs/hooks",
+          "description": "Default hook sources inherited when a worker omits hooks."
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/modelXorHarnessOptional"
+        }
+      ]
+    },
+    "cloudProviders": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "description": "Cloud-provider identity federation used by worker runs.",
+      "properties": {
+        "gcp": {
+          "type": "object",
+          "required": [
+            "projectNumber",
+            "workloadIdentityFederationPoolId",
+            "workloadIdentityFederationProviderId"
+          ],
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": {}
+          },
+          "properties": {
+            "projectNumber": {
+              "$ref": "common.schema.json#/$defs/nonEmptyString",
+              "description": "GCP project number (quote in YAML to preserve as a string)."
+            },
+            "serviceAccountEmail": {
+              "$ref": "common.schema.json#/$defs/nonEmptyString"
+            },
+            "workloadIdentityFederationPoolId": {
+              "$ref": "common.schema.json#/$defs/nonEmptyString"
+            },
+            "workloadIdentityFederationProviderId": {
+              "$ref": "common.schema.json#/$defs/nonEmptyString"
+            }
+          }
+        },
+        "aws": {
+          "type": "object",
+          "required": [
+            "roleArn"
+          ],
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": {}
+          },
+          "properties": {
+            "roleArn": {
+              "$ref": "common.schema.json#/$defs/nonEmptyString"
+            }
+          }
+        }
+      }
+    },
+    "blueprintStageName": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^/]*[^\\s/][^/]*$",
+      "not": {
+        "enum": [
+          "start",
+          "end",
+          "foreman"
+        ]
+      },
+      "description": "Stage name unique across the entire blueprint. Must not contain '/' and must not be 'start', 'end', or 'foreman'."
+    },
+    "blueprint": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "description": "The Factory workflow, either an inline graph or an extension of a shared blueprint.",
+      "properties": {
+        "extends": {
+          "$ref": "common.schema.json#/$defs/sharedBlueprintRef"
+        },
+        "params": {
+          "$ref": "#/$defs/blueprintImportParams"
+        },
+        "staffing": {
+          "$ref": "#/$defs/blueprintImportStaffing"
+        },
+        "workers": {
+          "$ref": "#/$defs/blueprintImportWorkers"
+        },
+        "gateOverrides": {
+          "$ref": "#/$defs/blueprintImportGateOverrides"
+        },
+        "worker": {
+          "$ref": "common.schema.json#/$defs/nonEmptyString",
+          "description": "Local worker name or shared worker reference. Must resolve to the Factory's foreman."
+        },
+        "start": {
+          "$ref": "#/$defs/blueprintStart"
+        },
+        "stages": {
+          "$ref": "#/$defs/blueprintStages"
+        }
+      },
+      "if": {
+        "required": [
+          "extends"
+        ]
+      },
+      "then": {
+        "properties": {
+          "worker": false,
+          "start": false,
+          "stages": false
+        }
+      },
+      "else": {
+        "required": [
+          "worker",
+          "start",
+          "stages"
+        ],
+        "properties": {
+          "params": false,
+          "staffing": false,
+          "workers": false,
+          "gateOverrides": false
+        }
+      }
+    },
+    "blueprintImportParams": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/blueprintStageName"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "propertyNames": {
+          "$ref": "common.schema.json#/$defs/nonEmptyString"
+        },
+        "additionalProperties": {
+          "oneOf": [
+            {
+              "$ref": "common.schema.json#/$defs/promptParam"
+            },
+            {
+              "const": {
+                "text": ""
+              }
+            }
+          ]
+        }
+      },
+      "description": "Prompt parameter values keyed by imported leaf stage name, then by parameter name."
+    },
+    "blueprintImportStaffing": {
+      "type": "object",
+      "propertyNames": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/blueprintStageName"
+          },
+          {
+            "const": "foreman"
+          }
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "common.schema.json#/$defs/nonEmptyString"
+      },
+      "description": "Worker overrides keyed by imported stage name; foreman selects the imported scope's root worker."
+    },
+    "blueprintImportWorkers": {
+      "type": "object",
+      "propertyNames": {
+        "anyOf": [
+          {
+            "$ref": "common.schema.json#/$defs/sharedWorkerName"
+          },
+          {
+            "$ref": "common.schema.json#/$defs/sharedPlainName"
+          }
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "common.schema.json#/$defs/nonEmptyString",
+        "pattern": "^[^/@\\\\\\r\\n]+(/[^/@\\\\\\r\\n]+)?$"
+      },
+      "description": "Replacement worker names (local worker directory name or <alias>/<name> reference) keyed by unversioned shared worker name."
+    },
+    "blueprintImportGateOverrides": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/blueprintStageName"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "propertyNames": {
+          "pattern": "^\\S(?:[^/]*\\S)?$",
+          "not": {
+            "pattern": "/"
+          }
+        },
+        "additionalProperties": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "when": {
+              "type": "string"
+            },
+            "prompt": {
+              "$ref": "common.schema.json#/$defs/nonEmptyString"
+            },
+            "outputs": {
+              "$ref": "common.schema.json#/$defs/nonEmptyString"
+            }
+          }
+        }
+      },
+      "description": "Gate patches keyed by imported stage and gate. Null removes a gate."
+    },
+    "blueprintStages": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "$ref": "#/$defs/blueprintStageName"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/blueprintStage"
+      },
+      "description": "Stages of a scope keyed by name in workflow order. Names must be globally unique across the entire blueprint."
+    },
+    "blueprintStart": {
+      "type": "object",
+      "required": [
+        "to"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "description": "Entry transitions for a blueprint scope.",
+      "properties": {
+        "to": {
+          "$ref": "#/$defs/blueprintEdges",
+          "description": "Entry edges evaluated in order. Targets must be stages in this scope (not 'end')."
+        }
+      }
+    },
+    "blueprintEdges": {
+      "oneOf": [
+        {
+          "$ref": "common.schema.json#/$defs/nonEmptyString",
+          "description": "A single unconditional transition to the named sibling stage (or 'end')."
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "stage",
+              "when"
+            ],
+            "additionalProperties": false,
+            "patternProperties": {
+              "^x-": {}
+            },
+            "properties": {
+              "stage": {
+                "$ref": "common.schema.json#/$defs/nonEmptyString",
+                "description": "Target sibling stage name, or 'end' to finish the enclosing scope."
+              },
+              "when": {
+                "$ref": "common.schema.json#/$defs/nonEmptyString",
+                "description": "Natural-language condition evaluated by the scope's worker to decide whether to follow this edge."
+              }
+            }
+          },
+          "description": "Ordered conditional transitions evaluated after the stage finishes."
+        }
+      ]
+    },
+    "blueprintGate": {
+      "type": "object",
+      "required": [
+        "prompt",
+        "outputs"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "description": "A human-in-the-loop pause point. The stage does not advance until a person's response satisfies outputs.",
+      "properties": {
+        "when": {
+          "$ref": "common.schema.json#/$defs/nonEmptyString",
+          "description": "Optional natural-language condition describing when the gate opens. When omitted, the gate always opens once the stage's work completes."
+        },
+        "prompt": {
+          "$ref": "common.schema.json#/$defs/nonEmptyString",
+          "description": "Instructions for what to present to the human reviewer and what decision is needed."
+        },
+        "outputs": {
+          "$ref": "common.schema.json#/$defs/nonEmptyString",
+          "description": "Expected response vocabulary that the stage's outgoing edges can reference."
+        }
+      }
+    },
+    "blueprintStage": {
+      "type": "object",
+      "required": [
+        "to"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "description": "One stage in a blueprint scope: a leaf, an inline nested scope, or an imported scope.",
+      "properties": {
+        "displayName": {
+          "$ref": "common.schema.json#/$defs/nullableNonEmptyString",
+          "description": "Optional display label. Stage identity still comes from its mapping key."
+        },
+        "description": {
+          "$ref": "common.schema.json#/$defs/optionalText",
+          "description": "Optional human-readable summary of the stage."
+        },
+        "worker": {
+          "$ref": "common.schema.json#/$defs/nonEmptyString",
+          "description": "Local worker name or shared worker reference. Same-worker stages run inline; different-worker stages dispatch as child runs."
+        },
+        "extends": {
+          "$ref": "common.schema.json#/$defs/sharedBlueprintRef"
+        },
+        "params": {
+          "$ref": "#/$defs/blueprintImportParams"
+        },
+        "staffing": {
+          "$ref": "#/$defs/blueprintImportStaffing"
+        },
+        "workers": {
+          "$ref": "#/$defs/blueprintImportWorkers"
+        },
+        "gateOverrides": {
+          "$ref": "#/$defs/blueprintImportGateOverrides"
+        },
+        "inputs": {
+          "type": "string",
+          "description": "Prose description of context the stage expects from prior work."
+        },
+        "outputs": {
+          "type": "string",
+          "description": "Prose description of results the stage must return for downstream edges."
+        },
+        "prompt": {
+          "description": "Procedure for a leaf stage: inline text or a file path relative to the Factory root. Mutually exclusive with start/stages.",
+          "oneOf": [
+            {
+              "$ref": "common.schema.json#/$defs/nonEmptyString"
+            },
+            {
+              "type": "object",
+              "required": [
+                "file"
+              ],
+              "additionalProperties": false,
+              "patternProperties": {
+                "^x-": {}
+              },
+              "properties": {
+                "file": {
+                  "$ref": "common.schema.json#/$defs/nonEmptyString",
+                  "description": "Path to a prompt file relative to the Factory root."
+                }
+              }
+            }
+          ]
+        },
+        "gates": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "$ref": "common.schema.json#/$defs/nonEmptyString"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/blueprintGate"
+          },
+          "description": "Ordered human-approval gates evaluated for this stage."
+        },
+        "to": {
+          "$ref": "#/$defs/blueprintEdges"
+        },
+        "start": {
+          "$ref": "#/$defs/blueprintStart"
+        },
+        "stages": {
+          "$ref": "#/$defs/blueprintStages"
+        }
+      },
+      "if": {
+        "required": [
+          "extends"
+        ]
+      },
+      "then": {
+        "properties": {
+          "worker": false,
+          "prompt": false,
+          "start": false,
+          "stages": false
+        }
+      },
+      "else": {
+        "required": [
+          "worker"
+        ],
+        "properties": {
+          "params": false,
+          "staffing": false,
+          "workers": false,
+          "gateOverrides": false
+        },
+        "oneOf": [
+          {
+            "required": [
+              "prompt"
+            ],
+            "properties": {
+              "start": false,
+              "stages": false
+            }
+          },
+          {
+            "required": [
+              "start",
+              "stages"
+            ],
+            "properties": {
+              "prompt": false
+            }
+          }
+        ]
+      }
+    }
+  }
+}

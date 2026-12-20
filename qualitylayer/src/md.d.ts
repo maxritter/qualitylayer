@@ -15,6 +15,10 @@ declare module "*.workflow.json" {
   const text: string
   export default text
 }
+declare module "*.components.json" {
+  const text: string
+  export default text
+}
 declare module "*.bundle" {
   const text: string
   export default text

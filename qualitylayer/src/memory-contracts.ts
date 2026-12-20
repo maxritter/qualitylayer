@@ -1,3 +1,5 @@
+import type { FactoryMemoryAttemptRecord } from "./factory-contracts.ts"
+
 /**
  * The catalog project that holds the lessons about the person. It has no repository: its folder is
  * `<home>/memory/personal`, it is never a Git project, and nothing in it is published or exported.
@@ -26,6 +28,8 @@ export type MemoryEvidence = {
   commit: string | null
   checks: string[]
   recordedAt: number
+  stageId?: string
+  attemptId?: string
 }
 
 export type MemoryRecord = {
@@ -146,6 +150,8 @@ export type MemoryTaskActivity = {
   lastAt: number
   issue?: string
   steps?: Record<string, MemoryStepActivity>
+  /** Attempt-aware byte-bounded factory memory ledger (additive v16 hook). */
+  attempts?: FactoryMemoryAttemptRecord[]
 }
 /**
  * A lesson of a step's list with its title; `title` is null when the lesson is no longer saved. A

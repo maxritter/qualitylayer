@@ -1,0 +1,27 @@
+protocol: 1
+kind: stage
+name: release-notes
+version: 1.0.0
+title: Release notes
+description: Drafts the customer-facing release note and validates length and links.
+icon: megaphone
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+data:
+  source: file
+render:
+  tier: 1
+  tree:
+    - { as: callout, from: /headline, tone: info, icon: megaphone }
+    - { as: text, from: /body }
+    - as: checklist
+      from: /audiences
+      item: { label: name, state: state, note: note }
+stage:
+  checks:
+    - id: note-length
+      run: python3 {worktree}/scripts/check_note.py
+      required: true
+      onFail: loop-to-implement

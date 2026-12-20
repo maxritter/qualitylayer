@@ -1,0 +1,16 @@
+{
+  "totals": {
+    "objects": 3,
+    "downstream": 7,
+    "contractChanges": 1
+  },
+  "objects": [
+    {
+      "name": "ANALYTICS.ORDERS",
+      "access": "write",
+      "downstream": 5,
+      "file": "models/orders.sql:14"
+    }
+  ],
+  "graph": "flowchart TD\n  ORDERS --> ORDERS_DAILY"
+}

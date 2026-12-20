@@ -1,0 +1,11 @@
+protocol: 1
+kind: blueprint
+name: standard
+version: 1.0.0
+title: Standard
+description: Plan, Implement, Verify. The person approves the Plan before code and the change before it ships.
+icon: workflow
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

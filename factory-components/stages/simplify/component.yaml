@@ -1,0 +1,11 @@
+protocol: 1
+kind: stage
+name: simplify
+version: 1.0.0
+title: Simplify
+description: Diff-scoped refactor and dead-code cleanup pass between Implement and Checks.
+icon: sparkles
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

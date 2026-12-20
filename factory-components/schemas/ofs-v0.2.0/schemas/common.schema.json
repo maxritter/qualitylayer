@@ -1,0 +1,679 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Shared Open Factory Spec Definitions (0.2.0)",
+  "description": "Reusable definitions shared across Open Factory Spec 0.2.0 documents.",
+  "$defs": {
+    "sharedPlainName": {
+      "type": "string",
+      "pattern": "^[^/\\\\:*?\\[\\]\\s]+$",
+      "not": {
+        "enum": [
+          ".",
+          ".."
+        ]
+      },
+      "description": "Space-free shared component identifier used for import aliases, bundle names, and settings/<name>.yaml names."
+    },
+    "sharedComponentName": {
+      "type": "string",
+      "pattern": "^[^/\\\\:*?\\[\\]\\x00-\\x1f\\x7f-\\x9f@\\s](?:[^/\\\\:*?\\[\\]\\x00-\\x1f\\x7f-\\x9f@]*[^/\\\\:*?\\[\\]\\x00-\\x1f\\x7f-\\x9f@\\s])?$",
+      "not": {
+        "enum": [
+          ".",
+          ".."
+        ]
+      },
+      "description": "Shared component name. Interior spaces are allowed; leading/trailing whitespace, control characters, @, and path/glob delimiters are rejected."
+    },
+    "sharedImportRef": {
+      "type": "string",
+      "pattern": "^[^/\\\\:*?\\[\\]\\s@]+/[^/\\\\:*?\\[\\]\\x00-\\x1f\\x7f-\\x9f@\\s](?:[^/\\\\:*?\\[\\]\\x00-\\x1f\\x7f-\\x9f@]*[^/\\\\:*?\\[\\]\\x00-\\x1f\\x7f-\\x9f@\\s])?$",
+      "not": {
+        "pattern": "^(warp|team)/|(^|/)\\.\\.?(/|$)"
+      },
+      "description": "Imported shared component reference: <alias>/<name> without a leading @. Interior spaces are allowed in <name>; <alias> must be space-free and cannot be warp or team."
+    },
+    "sharedSettingsImportRef": {
+      "type": "string",
+      "pattern": "^[^/\\\\:*?\\[\\]\\s@]+/[^/\\\\:*?\\[\\]\\s@]+$",
+      "not": {
+        "pattern": "^(warp|team)/|(^|/)\\.\\.?(/|$)"
+      },
+      "description": "Imported shared settings reference: <alias>/<name> without a leading @. Both <alias> and <name> must be space-free; <alias> cannot be warp or team."
+    },
+    "sharedSourceRef": {
+      "type": "object",
+      "required": [
+        "source",
+        "name"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "source": {
+          "$ref": "import.schema.json#/$defs/source"
+        },
+        "path": {
+          "$ref": "import.schema.json#/$defs/sourcePath"
+        },
+        "name": {
+          "$ref": "#/$defs/sharedComponentName"
+        }
+      },
+      "description": "Cross-source reference to a shared component in another shared-source repository: { source, path?, name }."
+    },
+    "sharedSettingsSourceRef": {
+      "type": "object",
+      "required": [
+        "source",
+        "name"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "source": {
+          "$ref": "import.schema.json#/$defs/source"
+        },
+        "path": {
+          "$ref": "import.schema.json#/$defs/sourcePath"
+        },
+        "name": {
+          "$ref": "#/$defs/sharedPlainName"
+        }
+      },
+      "description": "Cross-source reference to a shared settings block in another shared-source repository: { source, path?, name }."
+    },
+    "sharedComponentExtends": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/sharedImportRef"
+        },
+        {
+          "$ref": "#/$defs/sharedSourceRef"
+        }
+      ],
+      "description": "Imported shared component reference (<alias>/<name>) or cross-source reference ({ source, path?, name })."
+    },
+    "sharedBlueprintRef": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^warp/[a-z0-9][a-z0-9_-]*@[^@\\s][^@\\r\\n]*$",
+          "description": "Versioned Warp-hosted shared blueprint reference: warp/<name>@<selector>. The runtime validates the version selector."
+        },
+        {
+          "$ref": "#/$defs/sharedImportRef"
+        },
+        {
+          "$ref": "#/$defs/sharedSourceRef"
+        }
+      ],
+      "description": "Shared blueprint reference: warp/<name>@<selector>, <alias>/<name>, or { source, path?, name }."
+    },
+    "sharedWorkerRef": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^warp/[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9_-]*@[^@\\s][^@\\r\\n]*$",
+          "description": "Versioned Warp-hosted shared worker reference: warp/<roster>/<name>@<selector>. The runtime validates the version selector."
+        },
+        {
+          "$ref": "#/$defs/sharedImportRef"
+        },
+        {
+          "$ref": "#/$defs/sharedSourceRef"
+        }
+      ],
+      "description": "Shared worker reference: warp/<roster>/<name>@<selector>, <alias>/<name>, or { source, path?, name }."
+    },
+    "sharedWorkerName": {
+      "type": "string",
+      "pattern": "^warp/[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9_-]*$",
+      "description": "Unversioned Warp-hosted shared worker name, for worker replacements."
+    },
+    "promptParam": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        {
+          "type": "object",
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          }
+        }
+      ],
+      "description": "A string to select a choice or supply text, or an explicit text object for a text slot."
+    },
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S",
+      "description": "A string containing at least one non-whitespace character."
+    },
+    "nullableNonEmptyString": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "if": {
+        "type": "string"
+      },
+      "then": {
+        "minLength": 1,
+        "pattern": "\\S"
+      },
+      "description": "A non-empty string override, or null to inherit."
+    },
+    "clearableString": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "A string override. Null or an empty string explicitly clears an inherited value; omitting the field inherits it."
+    },
+    "optionalText": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Optional free-form text. Null is equivalent to omitting the field."
+    },
+    "codeForge": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S",
+      "examples": [
+        "github",
+        "gitlab",
+        "azure-devops",
+        "bitbucket"
+      ],
+      "description": "Identifier for the code hosting platform (for example github, gitlab, or azure-devops)."
+    },
+    "workerRole": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "foreman",
+        "triage",
+        "spec",
+        "implement",
+        "review",
+        "verify",
+        "custom",
+        null
+      ],
+      "description": "Role of a worker in the Factory. Exactly one effective worker must be the foreman after resolving shared components. Omission inherits from a shared worker when present, otherwise defaults to custom; null defaults to custom."
+    },
+    "secretName": {
+      "$ref": "#/$defs/nonEmptyString",
+      "description": "Logical name of a secret provided by the runtime environment. Secret values are never embedded in Factory files."
+    },
+    "secrets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/secretName"
+      },
+      "description": "Secret names exposed to a run. Declaring this field on a worker, automation, or scorer replaces the inherited list rather than merging."
+    },
+    "uniqueSecrets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/secretName"
+      },
+      "uniqueItems": true,
+      "description": "Unique secret names available at the Factory level."
+    },
+    "mcpServers": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/nonEmptyString"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/mcpServerEntry"
+      },
+      "description": "MCP servers keyed by the name exposed to the agent. Declaring this field on a worker, automation, or scorer replaces the inherited map rather than merging."
+    },
+    "mcpServerEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "command": {
+          "$ref": "#/$defs/nonEmptyString",
+          "description": "Executable command for stdio transport."
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Command-line arguments for stdio transport. Valid only alongside command."
+        },
+        "env": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Environment variables for stdio transport. Valid only alongside command."
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^\\s*[hH][tT][tT][pP][sS]?://[^/\\s]+",
+          "description": "Absolute HTTP or HTTPS URL for remote MCP transport."
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "HTTP headers for remote transport. Valid only alongside url."
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "command"
+          ]
+        },
+        {
+          "required": [
+            "url"
+          ]
+        }
+      ],
+      "allOf": [
+        {
+          "if": {
+            "not": {
+              "required": [
+                "command"
+              ]
+            }
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "args"
+                  ]
+                },
+                {
+                  "required": [
+                    "env"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "not": {
+              "required": [
+                "url"
+              ]
+            }
+          },
+          "then": {
+            "not": {
+              "required": [
+                "headers"
+              ]
+            }
+          }
+        }
+      ],
+      "description": "One MCP server definition. Selects either command (stdio) or url (HTTP/SSE) transport."
+    },
+    "networkPolicy": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "allowedHosts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "description": "Literal hostnames or IP addresses permitted for outbound network egress."
+        },
+        "deniedHosts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "description": "Literal hostnames or IP addresses denied for outbound network egress."
+        }
+      },
+      "description": "Optional outbound network egress policy. An empty object denies all non-platform egress. Omitting or setting null inherits (or allows egress when no policy applies)."
+    },
+    "harnessAuth": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "source": {
+          "type": "string",
+          "enum": [
+            "secret",
+            "environment"
+          ],
+          "description": "Where harness credentials are sourced from: secret (a named managed secret) or environment (ambient runtime environment variables)."
+        },
+        "secretName": {
+          "$ref": "#/$defs/secretName",
+          "description": "Required when source is secret; disallowed when source is environment."
+        }
+      },
+      "if": {
+        "type": "object"
+      },
+      "then": {
+        "required": [
+          "source"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "source"
+              ],
+              "properties": {
+                "source": {
+                  "const": "secret"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "secretName"
+              ]
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "source"
+              ],
+              "properties": {
+                "source": {
+                  "const": "environment"
+                }
+              }
+            },
+            "then": {
+              "not": {
+                "required": [
+                  "secretName"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "description": "Credentials configuration for an explicit harness. Null explicitly clears inherited auth."
+    },
+    "harnessCommon": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/nullableNonEmptyString",
+          "examples": [
+            "oz",
+            "claude-code",
+            "codex",
+            "gemini",
+            "pi"
+          ],
+          "description": "Harness identifier, or null to inherit."
+        },
+        "model": {
+          "$ref": "#/$defs/clearableString",
+          "description": "Model identifier for the harness. Null or omission inherits; an empty string defers to the harness environment default where supported."
+        },
+        "reasoningLevel": {
+          "$ref": "#/$defs/clearableString",
+          "description": "Optional reasoning effort level supported by the harness/model. Null or empty clears an inherited value."
+        },
+        "auth": {
+          "$ref": "#/$defs/harnessAuth"
+        }
+      }
+    },
+    "harnessDefault": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/harnessCommon"
+        },
+        {
+          "required": [
+            "type",
+            "model"
+          ],
+          "properties": {
+            "type": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "model": {
+              "type": "string"
+            },
+            "reasoningLevel": {
+              "$ref": "#/$defs/nullableNonEmptyString"
+            }
+          }
+        }
+      ],
+      "description": "Factory-level harness default. Both type and model are required."
+    },
+    "harnessOverride": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/harnessCommon"
+        },
+        {
+          "anyOf": [
+            {
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string"
+                }
+              }
+            },
+            {
+              "required": [
+                "model"
+              ],
+              "properties": {
+                "model": {
+                  "type": "string"
+                }
+              }
+            },
+            {
+              "required": [
+                "reasoningLevel"
+              ]
+            },
+            {
+              "required": [
+                "auth"
+              ]
+            }
+          ]
+        }
+      ],
+      "description": "Sparse harness override. Must declare at least one of type, model, reasoningLevel, or auth."
+    },
+    "modelDefault": {
+      "$ref": "#/$defs/nonEmptyString",
+      "description": "Model identifier (or router:<alias>/<name> for a shared model router where supported) shorthand for the runtime's default harness. Mutually exclusive with harness."
+    },
+    "modelOverride": {
+      "$ref": "#/$defs/nullableNonEmptyString",
+      "description": "Model identifier (or router:<alias>/<name> for a shared model router where supported) shorthand for the runtime's default harness, or null to inherit. Mutually exclusive with harness."
+    },
+    "modelXorHarnessRequired": {
+      "oneOf": [
+        {
+          "required": [
+            "model"
+          ]
+        },
+        {
+          "required": [
+            "harness"
+          ]
+        }
+      ],
+      "description": "Declare exactly one of model or harness."
+    },
+    "modelXorHarnessOptional": {
+      "not": {
+        "required": [
+          "model",
+          "harness"
+        ]
+      },
+      "description": "model and harness are mutually exclusive."
+    },
+    "runnerRef": {
+      "$ref": "#/$defs/nullableNonEmptyString",
+      "description": "Name of a local runner declared under runners/<name>.yaml, a shared runner reference (<alias>/<name>), or null to inherit."
+    },
+    "requiredRepos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "owner",
+          "name"
+        ],
+        "additionalProperties": false,
+        "patternProperties": {
+          "^x-": {}
+        },
+        "properties": {
+          "owner": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "name": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "codeForge": {
+            "$ref": "#/$defs/codeForge",
+            "description": "Disambiguates a repository whose owner and name appear on multiple code forges in factory.yaml."
+          }
+        }
+      },
+      "description": "Repositories attached to the Factory that must be eagerly prepared for every run."
+    },
+    "hooks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/hookSource"
+      },
+      "description": "Ordered hook sources."
+    },
+    "hookSource": {
+      "type": "object",
+      "required": [
+        "format",
+        "path"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "format": {
+          "$ref": "#/$defs/nonEmptyString",
+          "examples": [
+            "cursor"
+          ],
+          "description": "Named hook file format supported by the runtime."
+        },
+        "path": {
+          "$ref": "#/$defs/nonEmptyString",
+          "description": "Directory relative to the repository root if repository is set, or an absolute path for the runner OS otherwise."
+        },
+        "repository": {
+          "$ref": "#/$defs/requiredRepos/items",
+          "description": "Attached Factory repository containing the hook directory."
+        },
+        "strict": {
+          "type": "boolean",
+          "default": false,
+          "description": "Fail the run if the source cannot load, and deny the action if a loaded hook fails."
+        },
+        "onAsk": {
+          "type": "string",
+          "enum": [
+            "deny",
+            "fail_run"
+          ],
+          "default": "deny",
+          "description": "When no person can answer a request for approval, deny the action and either continue or fail the run."
+        },
+        "allowDeferred": {
+          "type": "boolean",
+          "default": false,
+          "description": "Allow hooks to load when the attached repository is first prepared."
+        }
+      },
+      "if": {
+        "required": [
+          "allowDeferred"
+        ],
+        "properties": {
+          "allowDeferred": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "repository"
+        ]
+      }
+    },
+    "taskScopeMode": {
+      "type": "string",
+      "const": "task",
+      "description": "Evaluate the complete logical task tree rather than individual workers or stages."
+    }
+  }
+}

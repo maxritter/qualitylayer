@@ -1,0 +1,17 @@
+protocol: 1
+kind: plan-block
+name: references
+version: 1.0.0
+title: Code references
+description: Existing file:line pointers, tests, and patterns to follow during Implement.
+icon: book-open
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+engine: ql/plan/references
+planBlock:
+  after: approach
+  hint: List key file:line references and existing tests or patterns to match.
+data:
+  source: markdown

@@ -23,11 +23,17 @@
     "#workflow": {
       "official": "./src/workflow/local.ts",
       "default": "./src/workflow/development.ts"
+    },
+    "#factory-components": {
+      "official": "./src/core/factory/catalog-embedded.ts",
+      "default": "./src/core/factory/catalog-source.ts"
     }
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "check:workflow-assets": "bun scripts/public/check-workflow.ts",
+    "check:components": "bun scripts/public/check-components.ts",
+    "sync:components": "bun scripts/public/factory-components.ts --write-index",
     "agent:check": "bun scripts/agent-checks.ts",
     "lint": "biome check . && bun scripts/check-css.ts",
     "check:css": "bun scripts/check-css.ts",
@@ -123,6 +129,7 @@
     "@xterm/addon-unicode11": "0.9.0",
     "@xterm/addon-webgl": "0.19.0",
     "@xterm/xterm": "6.0.0",
+    "ajv": "8.20.0",
     "class-variance-authority": "0.7.1",
     "cn": "0.4.0",
     "css-tree": "3.2.1",
@@ -137,7 +144,8 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "restty": "0.3.0",
-    "sonner": "2.0.8"
+    "sonner": "2.0.8",
+    "yaml": "2.9.1"
   },
   "patchedDependencies": {
     "@xterm/addon-webgl@0.19.0": "patches/@xterm%2Faddon-webgl@0.19.0.patch",

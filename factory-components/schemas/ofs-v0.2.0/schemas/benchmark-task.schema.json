@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "benchmarks/<suite-slug>/tasks/<task-slug>.yaml (0.2.0)",
+  "description": "One benchmark task referenced by its parent suite manifest's tasks list. The file name without extension is the task's stable slug, distinct from its title.",
+  "type": "object",
+  "required": [
+    "title",
+    "prompt",
+    "successCriteria"
+  ],
+  "additionalProperties": false,
+  "patternProperties": {
+    "^x-": {}
+  },
+  "properties": {
+    "title": {
+      "$ref": "common.schema.json#/$defs/nonEmptyString",
+      "description": "Human-readable task display title."
+    },
+    "prompt": {
+      "$ref": "common.schema.json#/$defs/nonEmptyString",
+      "description": "Input prompt dispatched to start the benchmark trial."
+    },
+    "successCriteria": {
+      "$ref": "common.schema.json#/$defs/nonEmptyString",
+      "description": "Rubric or expected outcome used to judge whether a trial succeeded."
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Optional labels for grouping and filtering benchmark tasks."
+    },
+    "startingRepoRefs": {
+      "type": "array",
+      "description": "Repositories pinned to exact 40-character commit SHAs that the trial starts from. Each entry is either shorthand \"<host>:<owner>/<repo>@<commit-sha>\" or the structured object form.",
+      "items": {
+        "oneOf": [
+          {
+            "type": "string",
+            "pattern": "^[^\\s/:@]+:[^\\s/:@]+(/[^\\s/:@]+)+@[0-9a-fA-F]{40}$",
+            "description": "Shorthand form: \"<host>:<owner>/<repo>@<commit-sha>\" with a full 40-character hex commit SHA."
+          },
+          {
+            "type": "object",
+            "required": [
+              "codeForge",
+              "owner",
+              "repo",
+              "ref"
+            ],
+            "additionalProperties": false,
+            "patternProperties": {
+              "^x-": {}
+            },
+            "properties": {
+              "codeForge": {
+                "$ref": "common.schema.json#/$defs/codeForge"
+              },
+              "owner": {
+                "type": "string",
+                "pattern": "^[^\\s/:@]+(/[^\\s/:@]+)*$",
+                "description": "Repository owner or nested namespace (one or more '/'-joined segments)."
+              },
+              "repo": {
+                "type": "string",
+                "pattern": "^[^\\s/:@]+$",
+                "description": "Repository name (single segment)."
+              },
+              "ref": {
+                "type": "string",
+                "pattern": "^[0-9a-fA-F]{40}$",
+                "description": "Full 40-character hexadecimal commit SHA."
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

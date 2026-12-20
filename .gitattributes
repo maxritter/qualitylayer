@@ -2354,3 +2354,14 @@ qualitylayer/src/server/http-result.ts !filter !diff
 qualitylayer/src/server/task-decision-route.ts !filter !diff
 qualitylayer/src/ui/demo/review-candidate.ts !filter !diff
 qualitylayer/src/ui/http.ts !filter !diff
+
+# Approved readable Wave 2A factory-component contracts and keyless checks.
+qualitylayer/scripts/public/factory-components.ts !filter !diff
+qualitylayer/scripts/public/check-components.ts !filter !diff
+qualitylayer/src/factory-contracts.ts !filter !diff
+qualitylayer/src/core/factory/ports.ts !filter !diff
+qualitylayer/tests/components/catalog.test.ts !filter !diff
+
+# Open components: Apache-2.0, never encrypted. check_source_policy.py fails any git-crypt pattern that reaches this root.
+factory-components/** !filter !diff
+factory-components/** text eol=lf

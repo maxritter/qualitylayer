@@ -1,0 +1,17 @@
+protocol: 1
+kind: plan-block
+name: desired-end-state
+version: 1.0.0
+title: Desired end state
+description: Observable end state after the change lands.
+icon: sparkles
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+engine: ql/plan/desired-end-state
+planBlock:
+  after: summary
+  hint: Describe the observable end state in concise bullets.
+data:
+  source: markdown

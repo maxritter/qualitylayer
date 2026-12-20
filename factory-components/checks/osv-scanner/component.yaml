@@ -1,0 +1,12 @@
+protocol: 1
+kind: check
+name: osv-scanner
+version: 1.0.0
+title: Dependency CVEs
+description: Audits lockfile changes for known vulnerabilities via local osv-scanner.
+icon: package-search
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+engine: ql/check/osv-scanner

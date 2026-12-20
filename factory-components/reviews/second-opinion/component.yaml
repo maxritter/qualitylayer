@@ -1,0 +1,12 @@
+protocol: 1
+kind: review
+name: second-opinion
+version: 1.0.0
+title: Second opinion
+description: Different model family reviewing the Plan or built change for breakages.
+icon: users
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+engine: ql/review/second-opinion

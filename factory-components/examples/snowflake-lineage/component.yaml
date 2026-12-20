@@ -1,0 +1,38 @@
+protocol: 1
+kind: plan-block
+name: snowflake-lineage
+version: 1.0.0
+title: Snowflake lineage
+description: Lists Snowflake objects read or written by the change and downstream dbt models.
+icon: database-zap
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+planBlock:
+  after: approach
+  hint: List every Snowflake object read or written, downstream dbt models, and contract changes.
+data:
+  source: fence
+render:
+  tier: 1
+  tree:
+    - as: metrics-strip
+      from: /totals
+      metrics:
+        - { label: Objects, field: objects, format: number, icon: table-2 }
+        - { label: Downstream, field: downstream, format: number, icon: git-fork }
+        - { label: Contract changes, field: contractChanges, format: number, icon: file-diff }
+    - as: table
+      from: /objects
+      rowId: name
+      columns:
+        - { label: Object, field: name, format: code }
+        - { label: Access, field: access }
+        - { label: Downstream, field: downstream, format: number, align: end }
+        - { label: Defined in, field: file, format: file }
+    - as: fold
+      label: Lineage graph
+      icon: workflow
+      children:
+        - { as: diagram, from: /graph, syntax: mermaid }

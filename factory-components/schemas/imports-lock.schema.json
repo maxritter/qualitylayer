@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": ".qualitylayer/components/imports.lock.json",
+  "description": "Tracked provenance and content digests for vendored external component imports (frozen for future external import support).",
+  "type": "object",
+  "required": ["schema", "imports"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "imports": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z0-9][a-z0-9-]{0,31}$",
+        "not": {
+          "enum": ["ql", "local", "warp", "team"]
+        }
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["source", "commit", "components"],
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 300,
+            "description": "[<host>:]<owner>/<repo>, without the ref."
+          },
+          "commit": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "components": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "pattern": "^[a-z][a-z0-9-]{0,31}$"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "required": ["kind", "version", "digest"],
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "enum": ["plan-block", "stage", "check", "review", "skill", "blueprint"]
+                },
+                "version": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "license": {
+                  "type": "string",
+                  "maxLength": 64
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

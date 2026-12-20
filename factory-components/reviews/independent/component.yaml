@@ -1,0 +1,12 @@
+protocol: 1
+kind: review
+name: independent
+version: 1.0.0
+title: Independent review
+description: Fresh agent proving each Done means point and adding missing tests.
+icon: badge-check
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+engine: ql/review/independent

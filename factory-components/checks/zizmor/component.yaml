@@ -1,0 +1,12 @@
+protocol: 1
+kind: check
+name: zizmor
+version: 1.0.0
+title: Workflow security
+description: Static security audit of GitHub Actions workflows via local zizmor.
+icon: shield-alert
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+engine: ql/check/zizmor

@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ql:component-v1 postMessage bridge",
+  "description": "Structured-clone message contract for Tier 2 sandboxed component views. Frozen under type \"ql:component-v1\".",
+  "$defs": {
+    "mount": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "description": "Per-mount correlation token bound to one iframe instance. Never a gate or auth token."
+    },
+    "tokens": {
+      "type": "object",
+      "maxProperties": 64,
+      "propertyNames": {
+        "pattern": "^--ql-[a-z0-9-]{1,40}$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "maxLength": 200
+      }
+    },
+    "state": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "description": "Component's own projected data document (<= 192 KiB)."
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark"]
+        },
+        "reducedMotion": {
+          "type": "boolean"
+        },
+        "readOnly": {
+          "type": "boolean"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 240,
+          "maximum": 4096
+        },
+        "tokens": {
+          "$ref": "#/$defs/tokens"
+        }
+      }
+    },
+    "fromHost": {
+      "oneOf": [
+        {
+          "type": "object",
+          "allOf": [{ "$ref": "#/$defs/state" }],
+          "unevaluatedProperties": false,
+          "required": [
+            "type",
+            "mount",
+            "kind",
+            "seq",
+            "component",
+            "data",
+            "theme",
+            "reducedMotion",
+            "readOnly",
+            "width",
+            "tokens"
+          ],
+          "properties": {
+            "type": { "const": "ql:component-v1" },
+            "mount": { "$ref": "#/$defs/mount" },
+            "kind": { "const": "init" },
+            "seq": { "type": "integer", "minimum": 0 },
+            "component": {
+              "type": "object",
+              "required": ["id", "version", "kind"],
+              "additionalProperties": false,
+              "properties": {
+                "id": { "type": "string", "maxLength": 80 },
+                "version": { "type": "string", "maxLength": 40 },
+                "kind": { "enum": ["plan-block", "stage"] }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "allOf": [{ "$ref": "#/$defs/state" }],
+          "unevaluatedProperties": false,
+          "required": ["type", "mount", "kind", "seq"],
+          "minProperties": 5,
+          "properties": {
+            "type": { "const": "ql:component-v1" },
+            "mount": { "$ref": "#/$defs/mount" },
+            "kind": { "const": "update" },
+            "seq": { "type": "integer", "minimum": 1 }
+          }
+        }
+      ]
+    },
+    "fromFrame": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["type", "mount", "kind", "protocol"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "const": "ql:component-v1" },
+            "mount": { "$ref": "#/$defs/mount" },
+            "kind": { "const": "ready" },
+            "protocol": { "const": 1 }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "mount", "kind", "height"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "const": "ql:component-v1" },
+            "mount": { "$ref": "#/$defs/mount" },
+            "kind": { "const": "resize" },
+            "height": { "type": "number", "minimum": 0, "maximum": 100000 }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "mount", "kind", "message"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "const": "ql:component-v1" },
+            "mount": { "$ref": "#/$defs/mount" },
+            "kind": { "const": "runtime-error" },
+            "message": { "type": "string", "minLength": 1, "maxLength": 600 }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "mount", "kind", "intent", "path"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "const": "ql:component-v1" },
+            "mount": { "$ref": "#/$defs/mount" },
+            "kind": { "const": "intent" },
+            "intent": { "const": "open-file" },
+            "path": {
+              "type": "string",
+              "maxLength": 400,
+              "pattern": "^(?!/)(?!~)(?![A-Za-z][A-Za-z0-9+.-]*:)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$"
+            },
+            "line": { "type": "integer", "minimum": 1, "maximum": 10000000 }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "mount", "kind", "intent", "anchor"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "const": "ql:component-v1" },
+            "mount": { "$ref": "#/$defs/mount" },
+            "kind": { "const": "intent" },
+            "intent": { "const": "open-anchor" },
+            "anchor": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "mount", "kind", "intent", "itemId"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "const": "ql:component-v1" },
+            "mount": { "$ref": "#/$defs/mount" },
+            "kind": { "const": "intent" },
+            "intent": { "const": "select-item" },
+            "itemId": { "type": "string", "minLength": 1, "maxLength": 200 }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "mount", "kind", "intent", "text"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "const": "ql:component-v1" },
+            "mount": { "$ref": "#/$defs/mount" },
+            "kind": { "const": "intent" },
+            "intent": { "const": "stage-feedback-note" },
+            "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+            "itemId": { "type": "string", "minLength": 1, "maxLength": 200 }
+          }
+        }
+      ]
+    }
+  }
+}

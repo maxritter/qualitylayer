@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "settings/<name>.yaml (0.2.0)",
+  "description": "Sparse shared Factory settings block. Each authored top-level key replaces the entire inherited value.",
+  "type": "object",
+  "additionalProperties": false,
+  "patternProperties": {
+    "^x-": {}
+  },
+  "not": {
+    "required": [
+      "workerDefaults",
+      "agentDefaults"
+    ]
+  },
+  "properties": {
+    "extends": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/settingsParentRef"
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/settingsParentRef"
+          }
+        }
+      ],
+      "description": "Shared settings block(s) to inherit from: a space-free name in the same source or a { source, path?, name } mapping for another source."
+    },
+    "description": {
+      "$ref": "factory.schema.json#/properties/description"
+    },
+    "secrets": {
+      "$ref": "factory.schema.json#/properties/secrets"
+    },
+    "mcpServers": {
+      "$ref": "factory.schema.json#/properties/mcpServers"
+    },
+    "hooks": {
+      "$ref": "factory.schema.json#/properties/hooks"
+    },
+    "networkPolicy": {
+      "$ref": "factory.schema.json#/properties/networkPolicy"
+    },
+    "cloudProviders": {
+      "$ref": "factory.schema.json#/properties/cloudProviders"
+    },
+    "integrations": {
+      "$ref": "factory.schema.json#/properties/integrations"
+    },
+    "workerDefaults": {
+      "$ref": "factory.schema.json#/properties/workerDefaults"
+    },
+    "agentDefaults": {
+      "$ref": "factory.schema.json#/properties/agentDefaults"
+    },
+    "scorerDefaults": {
+      "$ref": "factory.schema.json#/properties/scorerDefaults"
+    }
+  },
+  "$defs": {
+    "settingsParentRef": {
+      "anyOf": [
+        {
+          "$ref": "common.schema.json#/$defs/sharedPlainName"
+        },
+        {
+          "$ref": "common.schema.json#/$defs/sharedSettingsSourceRef"
+        }
+      ]
+    }
+  }
+}

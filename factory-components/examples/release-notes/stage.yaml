@@ -1,0 +1,21 @@
+displayName: Release notes
+description: The customer-facing note for this change.
+inputs: The approved Plan and the final diff.
+outputs: data/release-notes.json with headline, body, and audiences.
+gates:
+  notes_ok:
+    prompt: Read the release note. Approve it, or say what to change.
+    outputs: "'approved', or feedback to revise."
+    x-qualitylayer:
+      kind: approve
+x-qualitylayer:
+  surface: stage
+  icon: megaphone
+  questions: "off"
+  session:
+    start: fresh
+    writes: none
+  loop:
+    maxRounds: 2
+    onBlocked: handback
+  memory: read-only

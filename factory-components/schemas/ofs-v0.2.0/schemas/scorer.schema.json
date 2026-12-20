@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "scorers/<slug>/scorer.md frontmatter (0.2.0)",
+  "description": "YAML frontmatter of a scorer file. The directory segment is a stable filesystem slug; the scorer's identity is the name field. The Markdown body after the closing frontmatter fence is the required evaluation rubric.",
+  "type": "object",
+  "required": [
+    "name"
+  ],
+  "additionalProperties": false,
+  "patternProperties": {
+    "^x-": {}
+  },
+  "properties": {
+    "extends": {
+      "$ref": "common.schema.json#/$defs/sharedComponentExtends",
+      "description": "Imported shared scorer to inherit from (<alias>/<name> or cross-source { source, path?, name })."
+    },
+    "name": {
+      "$ref": "common.schema.json#/$defs/nonEmptyString",
+      "description": "Scorer identity and display name (unique across the Factory)."
+    },
+    "description": {
+      "$ref": "common.schema.json#/$defs/optionalText"
+    },
+    "workers": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "common.schema.json#/$defs/nonEmptyString"
+      },
+      "description": "Directory names of local workers or shared worker references (<alias>/<name>) scored by this definition. Mutually exclusive with stages and scopeMode."
+    },
+    "stages": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "common.schema.json#/$defs/nonEmptyString"
+      },
+      "description": "Blueprint stage names scored by this definition. Requires a blueprint. Mutually exclusive with workers and scopeMode."
+    },
+    "scopeMode": {
+      "$ref": "common.schema.json#/$defs/taskScopeMode"
+    },
+    "output": {
+      "type": "string",
+      "enum": [
+        "classification"
+      ],
+      "default": "classification",
+      "description": "Scorer output form."
+    },
+    "labels": {
+      "type": "array",
+      "minItems": 2,
+      "description": "Classifications this scorer may return. Values must be unique, with at least one label scoring at or above passingScore and at least one scoring below it.",
+      "items": {
+        "type": "object",
+        "required": [
+          "value",
+          "score"
+        ],
+        "additionalProperties": false,
+        "patternProperties": {
+          "^x-": {}
+        },
+        "properties": {
+          "value": {
+            "$ref": "common.schema.json#/$defs/nonEmptyString",
+            "description": "Classification label returned by the scorer."
+          },
+          "score": {
+            "$ref": "#/$defs/unitInterval",
+            "description": "Numeric score in [0, 1] assigned when this label is selected."
+          },
+          "description": {
+            "$ref": "common.schema.json#/$defs/optionalText"
+          }
+        }
+      }
+    },
+    "passingScore": {
+      "$ref": "#/$defs/unitInterval",
+      "description": "Minimum score in [0, 1] considered passing."
+    },
+    "samplingRate": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "default": 100,
+      "description": "Percentage of eligible runs to score (0 disables automatic scoring; defaults to 100)."
+    },
+    "model": {
+      "$ref": "common.schema.json#/$defs/nonEmptyString",
+      "description": "Model override for this scorer. Inherits from factory.yaml scorerDefaults.model when omitted."
+    },
+    "runner": {
+      "$ref": "common.schema.json#/$defs/runnerRef"
+    },
+    "secrets": {
+      "$ref": "common.schema.json#/$defs/secrets"
+    },
+    "mcpServers": {
+      "$ref": "common.schema.json#/$defs/mcpServers"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "not": {
+          "required": [
+            "extends"
+          ]
+        }
+      },
+      "then": {
+        "required": [
+          "labels",
+          "passingScore"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "workers"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "stages"
+                  ]
+                },
+                {
+                  "required": [
+                    "scopeMode"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "required": [
+              "stages"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "workers"
+                  ]
+                },
+                {
+                  "required": [
+                    "scopeMode"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "required": [
+              "scopeMode"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "workers"
+                  ]
+                },
+                {
+                  "required": [
+                    "stages"
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "not": {
+        "required": [
+          "workers",
+          "stages"
+        ]
+      }
+    },
+    {
+      "not": {
+        "required": [
+          "workers",
+          "scopeMode"
+        ]
+      }
+    },
+    {
+      "not": {
+        "required": [
+          "stages",
+          "scopeMode"
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "unitInterval": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    }
+  }
+}

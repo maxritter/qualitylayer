@@ -1,0 +1,12 @@
+protocol: 1
+kind: build-block
+name: simplify
+version: 1.0.0
+title: Pre-verify cleanup
+description: Diff-scoped cleanup pass removing dead code and debug noise before checks.
+icon: sparkles
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+engine: ql/build/simplify

@@ -2,6 +2,7 @@
 // (and the website's in-memory demo) can import them without pulling in
 // server modules. config.ts re-exports everything here.
 
+import type { FactoryRoleId, WorkerBindingSpec } from "../factory-contracts.ts"
 import agents from "./agents/agents.json" with { type: "json" }
 import { isNativeAgent, NATIVE_AGENTS, type NativeAgent, validModelId } from "./agents/ids.ts"
 import {
@@ -442,6 +443,14 @@ export type Config = {
      */
     lastAgent?: NativeAgent | ""
     defaults: { agent: DefaultsAgent } & Record<ReviewerAgent, BuildDefaults>
+  }
+  /** Optional v16 machine-level role bindings (`ql/planner`, `ql/builder`, `ql/reviewer`, `ql/fast`). */
+  factoryRoles?: Partial<Record<FactoryRoleId, WorkerBindingSpec>>
+  /** Optional v16 migration receipt keeping raw backup provenance without mutating v15 keys. */
+  factoryMigration?: {
+    generation: 17
+    migratedAt: number
+    backupFile: "config.pre-factories.json"
   }
 }
 

@@ -1,0 +1,221 @@
+# ql/standard: built into QualityLayer, read-only, runnable in every project with no file in the repo.
+# Open Factory Spec 0.2.0. Everything QualityLayer-specific sits under x-qualitylayer (profile 1).
+schemaVersion: "0.2.0"
+name: Standard
+description: Plan, Implement, Verify. The person approves the Plan before code and the change before it ships.
+repositories: []            # bound to the selected checkout at launch
+workerDefaults:
+  model: ql/role            # a local alias: each worker's x-qualitylayer.uses names the role this machine binds
+
+x-qualitylayer:
+  profile: 1
+  kind: task
+  taskTypes: [feature, bugfix]
+  workspace:
+    mode: launch-choice     # checkout, branch or worktree, picked on the start card
+  parameters:
+    approvalCadence:
+      type: enum
+      label: Approval cadence
+      description: How many approval stops a task takes. The final review always asks.
+      choices:
+        - { value: two-gates, label: Plan + Verify, icon: list-checks }
+        - { value: verify-only, label: Verify only, icon: shield-check }
+        - { value: autonomous, label: Autonomous, icon: bot }
+      default: two-gates
+      scope: task
+    independentReview:
+      type: enum
+      label: Independent review
+      description: A fresh agent that never wrote the code proves each Done means point.
+      choices:
+        - { value: "off", label: "Off", icon: circle-off }
+        - { value: auto, label: Auto, icon: sparkles }
+        - { value: always, label: Always, icon: check-check }
+      default: auto
+      scope: task
+    secondOpinion:
+      type: enum
+      label: Second opinion
+      description: Another model family looks for what would break.
+      choices:
+        - { value: "off", label: "Off", icon: circle-off }
+        - { value: auto, label: Auto, icon: sparkles }
+        - { value: always, label: Always, icon: check-check }
+      default: "off"
+      scope: task
+    securityScans:
+      type: enum
+      label: Security scans
+      description: Secrets, dependencies, GitHub workflows and code, on what the task changed.
+      choices:
+        - { value: "off", label: "Off", icon: circle-off }
+        - { value: auto, label: Auto, icon: sparkles }
+        - { value: always, label: Always, icon: check-check }
+      default: auto
+      scope: task
+    planHandover:
+      type: enum
+      label: After Plan approval
+      description: Continue in the planning session, or start a fresh build session.
+      choices:
+        - { value: continue, label: Continue in this session, icon: arrow-right }
+        - { value: fresh, label: Start a fresh build session, icon: refresh-cw }
+      default: continue
+      scope: task
+      advanced: true
+    designReview:
+      type: enum
+      label: Design review
+      description: A fresh agent looks at finished designs before you see them.
+      choices:
+        - { value: "off", label: "Off", icon: circle-off }
+        - { value: auto, label: Auto, icon: sparkles }
+        - { value: always, label: Always, icon: check-check }
+      default: "off"
+      scope: preset
+      advanced: true
+    pullRequestWatch:
+      type: boolean
+      label: Watch pull requests
+      description: Follow a task's open pull request and wake its build session for failing checks, requested changes and conflicts.
+      default: true
+      scope: preset
+      advanced: true
+
+  checks:
+    suites:
+      verify:
+        label: Checks and security
+        steps:
+          - { use: project-checks, required: true, onFail: evidence-only, onUnavailable: warn }
+          - { use: betterleaks, mode: { param: securityScans }, required: true, onFail: evidence-only, onUnavailable: warn }
+          - { use: osv-scanner, mode: { param: securityScans }, required: true, onFail: evidence-only, onUnavailable: warn }
+          - { use: zizmor, mode: { param: securityScans }, required: true, onFail: evidence-only, onUnavailable: warn }
+          - { use: opengrep, mode: { param: securityScans }, required: true, onFail: evidence-only, onUnavailable: warn }
+          - { use: qlty, required: false, onFail: evidence-only, onUnavailable: warn, with: { mode: structure } }
+          - { use: tla-ts, required: true, onFail: evidence-only, onUnavailable: warn, timeout: 60s }
+          - { use: sonar, required: false, onFail: evidence-only, onUnavailable: warn }
+
+  reviews:
+    design:
+      kind: design
+      label: Design review
+      mode: { param: designReview }
+      worker: design-reviewer
+    security:
+      kind: security
+      label: Security review
+      mode: auto              # a trust boundary in the Plan, or a change to agent instructions, hooks, package scripts or CI
+      worker: reviewer
+      required: true
+      blocking: { severities: [critical, high] }
+    independent:
+      kind: independent
+      label: Independent review
+      mode: { param: independentReview }
+      worker: reviewer
+      writes: tests-and-docs
+      required: true
+    second-opinion:
+      kind: second-opinion
+      label: Second opinion
+      mode: { param: secondOpinion }
+      worker: second-opinion
+      familyConstraint: different-family
+      fallback: { otherwise: fresh-session }
+      required: false
+
+  pr:
+    forge: github
+    create: { gate: publish, confirm: per-run }
+    merge: never
+    watch: { mode: { param: pullRequestWatch }, wake: true }
+  jira:
+    read: on-link
+    writeBack:
+      mode: manual
+      include: [summary, decisions, acceptance, release-note, pr-link]
+  triggers:
+    from: [new-task, board, issue-link]
+    localActivation: required
+
+blueprint:
+  worker: lead
+  start:
+    to: plan
+  stages:
+    plan:
+      displayName: Plan
+      worker: lead
+      prompt: { file: stages/plan.md }
+      outputs: The Plan with its visuals and Done means, and the agents' file with the project checks.
+      gates:
+        plan:
+          prompt: Read the Plan, what will be built, its screens and diagrams and what Done means.
+          outputs: Approve, or request changes.
+          x-qualitylayer:
+            kind: approve
+            skipWhen: { param: approvalCadence, in: [verify-only, autonomous] }
+      to:
+        - stage: plan
+          when: The person requested changes to the Plan.
+          x-qualitylayer: { fact: gate.changes-requested, gate: plan }
+        - stage: implement
+          when: The person approved the Plan.
+          x-qualitylayer: { fact: gate.approved, gate: plan }
+        - stage: implement
+          when: The approval cadence takes no Plan stop.
+          x-qualitylayer: { fact: gate.skipped, gate: plan }
+      x-qualitylayer:
+        surface: plan
+        uses: ql/planner
+        questions: ask
+        memory: auto
+        parallel: [design, second-opinion]
+        artifacts:
+          expect: { interface: when-ui, diagrams: when-cross-part }
+    implement:
+      displayName: Implement
+      worker: lead
+      prompt: { file: stages/implement.md }
+      inputs: The approved Plan and its agents' file.
+      outputs: The built change in the working tree, with its slices and what was decided while building.
+      to: verify
+      x-qualitylayer:
+        surface: build
+        session:
+          start: { param: planHandover }
+          writes: workspace
+        memory: auto
+    verify:
+      displayName: Verify
+      worker: lead
+      prompt: { file: stages/verify.md }
+      inputs: The built change and the approved Done means.
+      outputs: Every Done means point proven or stated as unverified, with the record of what ran.
+      gates:
+        final:
+          prompt: Review the code, the screens and the proof of each Done means point.
+          outputs: Approve, or give feedback for a fix.
+          x-qualitylayer: { kind: approve, final: true }
+        publish:
+          when: The person chose to open a pull request.
+          prompt: Show the repository, source and target branch, commits, reviewers and the exact title and body.
+          outputs: Push and create the pull request, or leave it.
+          x-qualitylayer: { kind: publish, action: pr.create }
+      to:
+        - stage: verify
+          when: The person gave feedback for a fix.
+          x-qualitylayer: { fact: gate.changes-requested, gate: final }
+        - stage: end
+          when: The person approved the change.
+          x-qualitylayer: { fact: gate.approved, gate: final }
+      x-qualitylayer:
+        surface: verify
+        suite: verify
+        parallel: [security, independent, second-opinion]
+        loop: { maxRounds: null, onBlocked: handback }
+        memory: auto
+        artifacts:
+          compare: { baseline: approved-design, modes: [before, split, side-by-side, after] }

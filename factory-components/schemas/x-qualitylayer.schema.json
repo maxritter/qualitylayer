@@ -1,0 +1,2963 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "x-qualitylayer (profile 1) for Open Factory Spec 0.2.0",
+  "description": "Every QualityLayer extension block. Each $defs entry named in `x-ql-locations` validates the VALUE of an `x-qualitylayer` key at one Open Factory Spec location, or one whole local document. No tracked block can express Bypass permissions, an automatic commit, push or merge, or local activation of a trigger.",
+  "x-ql-locations": {
+    "factory.yaml#/x-qualitylayer": "#/$defs/factoryRoot",
+    "factory.yaml#/blueprint/**/stages/*/x-qualitylayer": "#/$defs/stage",
+    "factory.yaml#/blueprint/**/stages/*/gates/*/x-qualitylayer": "#/$defs/gate",
+    "factory.yaml#/blueprint/**/to[]/x-qualitylayer": "#/$defs/edge",
+    "stages/*.md frontmatter (whole mapping)": "#/$defs/stagePromptFrontmatter",
+    "workers/*/worker.md#/x-qualitylayer": "#/$defs/worker",
+    "automations/*/automation.md#/x-qualitylayer": "#/$defs/automation",
+    "runners/*.yaml#/x-qualitylayer": "#/$defs/runner",
+    "webhooks/*.yaml#/x-qualitylayer": "#/$defs/webhook",
+    "~/.qualitylayer/factories/standard.override.yaml (whole document)": "#/$defs/standardOverlay",
+    "~/.qualitylayer/projects/<repoId>/factories.local.json (whole document)": "#/$defs/localState",
+    "factory.yaml#/blueprint/x-qualitylayer": "#/$defs/blueprintExt",
+    "imports/*.yaml#/x-qualitylayer": "#/$defs/importExt",
+    "warp-factory-component-exports.yaml#/bundles/*/x-qualitylayer": "#/$defs/exportBundleExt",
+    ".qualitylayer/components/*/stage.yaml#/x-qualitylayer": "#/$defs/stage"
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,31}$",
+      "description": "Kebab-case identifier of a suite, a review, a check step or an added Plan section."
+    },
+    "paramId": {
+      "type": "string",
+      "pattern": "^[a-z][A-Za-z0-9]{0,39}$",
+      "description": "camelCase parameter identifier."
+    },
+    "stageKey": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,31}$",
+      "not": {
+        "enum": [
+          "start",
+          "end",
+          "foreman"
+        ]
+      },
+      "description": "Stage key as QualityLayer stores it (records, memory activity, links). Stricter than OFS, which allows any string without '/'."
+    },
+    "workerName": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+      "description": "Directory name under workers/."
+    },
+    "scalar": {
+      "type": [
+        "string",
+        "boolean",
+        "number"
+      ]
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "\\S"
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "pattern": "\\S"
+    },
+    "icon": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,40}$",
+      "description": "Lucide icon name in kebab-case. Unknown names fall back to the surface's own glyph."
+    },
+    "duration": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,3}(s|m|h)$",
+      "description": "A whole number of seconds, minutes or hours: 90s, 20m, 2h."
+    },
+    "relPath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400,
+      "pattern": "^(?!/)(?!~)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$",
+      "description": "Path relative to the repository root (or to the factory root where the field says so). No leading '/', no '~', no '..' segment, no backslash."
+    },
+    "branchName": {
+      "type": "string",
+      "pattern": "^(?!-)(?!.*\\.\\.)[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$"
+    },
+    "template": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._/{}-]{1,120}$",
+      "description": "Name template. Tokens: {type} (feat | fix), {slug}, {ticket}, {date}."
+    },
+    "glob": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "nativeAgent": {
+      "type": "string",
+      "enum": [
+        "claude-code",
+        "antigravity",
+        "codex",
+        "pi",
+        "oh-my-pi",
+        "opencode",
+        "cursor",
+        "grok",
+        "copilot"
+      ],
+      "description": "The nine installed CLIs QualityLayer starts: `NATIVE_AGENTS` in core/agents/ids.ts."
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "ql/planner",
+        "ql/builder",
+        "ql/reviewer",
+        "ql/fast"
+      ],
+      "description": "Abstract role. Each machine binds it to a CLI, model and effort in Settings › Models."
+    },
+    "effort": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ]
+    },
+    "modelId": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^$|^[A-Za-z0-9][A-Za-z0-9._:/@#\\[\\]=,-]*$",
+      "description": "A model id of the pinned CLI, or \"\" for the CLI's own setting. The per-CLI id grammar (core/agents/ids.ts) is checked at readiness, not here."
+    },
+    "permissionLevel": {
+      "type": "string",
+      "enum": [
+        "own",
+        "fewer"
+      ],
+      "description": "A permission CEILING. `own`: the CLI asks as its own settings say. `fewer`: fewer prompts (Auto, Accept edits). `bypass` is deliberately not a value: no tracked file can ask for it."
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "off",
+        "auto",
+        "always"
+      ]
+    },
+    "paramRef": {
+      "type": "object",
+      "required": [
+        "param"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "param": {
+          "$ref": "#/$defs/paramId"
+        }
+      },
+      "description": "Take the value from a declared parameter."
+    },
+    "modeInput": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/mode"
+        },
+        {
+          "const": false
+        },
+        {
+          "$ref": "#/$defs/paramRef"
+        }
+      ],
+      "description": "off | auto | always, a parameter that yields one of them, or boolean false (what a YAML 1.1 parser makes of a bare `off`; read as \"off\")."
+    },
+    "condition": {
+      "type": "object",
+      "required": [
+        "param"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "param": {
+          "$ref": "#/$defs/paramId"
+        },
+        "is": {
+          "$ref": "#/$defs/scalar"
+        },
+        "in": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/scalar"
+          }
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "is"
+          ]
+        },
+        {
+          "required": [
+            "in"
+          ]
+        }
+      ],
+      "description": "A deterministic test of one parameter, evaluated by the CLI with no model call."
+    },
+    "command": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "pattern": "\\S",
+      "not": {
+        "pattern": "--dangerously-skip-permissions|--dangerously-bypass-approvals-and-sandbox|danger-full-access|bypassPermissions|--yolo\\b|--always-approve|--allow-all\\b|--auto-approve|--approval-mode[= ]yolo|git\\s+push|git\\s+commit|git\\s+merge"
+      },
+      "description": "One shell line. Tokens: {base}, {since}, {worktree}, {tool:<name>}. A line that names an agent's Bypass flag, or commits, pushes or merges, is refused. This is a guard against accidents, not a sandbox: the boundary is the local trust of the command set and the runner's permission ceiling."
+    },
+    "outwardAction": {
+      "type": "string",
+      "enum": [
+        "pr.create",
+        "pr.update",
+        "pr.reply",
+        "pr.review",
+        "pr.merge-own",
+        "jira.write-back",
+        "worktree.cleanup",
+        "task.wake"
+      ],
+      "description": "An action that leaves this computer or removes work. Each needs the person's confirmation for that run, or a standing grant recorded on that computer. `pr.merge-own` only ever merges the person's own pull request."
+    },
+    "factoryRoot": {
+      "type": "object",
+      "required": [
+        "profile"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "profile": {
+          "const": 1,
+          "description": "x-qualitylayer profile version. Independent of the OFS schemaVersion."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "task",
+            "review",
+            "automation"
+          ],
+          "default": "task",
+          "description": "task: started from New task, a Board card or an issue. review: reads an existing branch or pull request, no Plan. automation: started only by its triggers; listed under Automations."
+        },
+        "category": {
+          "$ref": "#/$defs/label",
+          "description": "Group name in the factory selector."
+        },
+        "icon": {
+          "$ref": "#/$defs/icon"
+        },
+        "taskTypes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "feature",
+              "bugfix"
+            ]
+          },
+          "default": [
+            "feature",
+            "bugfix"
+          ],
+          "description": "Task types this factory accepts. The plan surface takes the feature or the bugfix section set by the task's type."
+        },
+        "baseBranch": {
+          "$ref": "#/$defs/branchName",
+          "description": "Base of `git diff <base>...HEAD`, of `--since`, of new branches and the pull request's default target. Omitted: the base the checkout resolves today."
+        },
+        "workspace": {
+          "$ref": "#/$defs/workspace"
+        },
+        "permissions": {
+          "$ref": "#/$defs/permissions"
+        },
+        "parameters": {
+          "type": "object",
+          "maxProperties": 24,
+          "propertyNames": {
+            "$ref": "#/$defs/paramId"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/parameter"
+          }
+        },
+        "checks": {
+          "type": "object",
+          "required": [
+            "suites"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "suites": {
+              "type": "object",
+              "minProperties": 1,
+              "propertyNames": {
+                "$ref": "#/$defs/id"
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/suite"
+              }
+            }
+          }
+        },
+        "reviews": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "$ref": "#/$defs/id"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/review"
+          }
+        },
+        "pr": {
+          "$ref": "#/$defs/pr"
+        },
+        "jira": {
+          "$ref": "#/$defs/jira"
+        },
+        "artifacts": {
+          "$ref": "#/$defs/artifactsRoot"
+        },
+        "triggers": {
+          "$ref": "#/$defs/triggersPolicy"
+        },
+        "imports": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,31}$",
+            "not": {
+              "enum": [
+                "ql",
+                "local",
+                "warp",
+                "team"
+              ]
+            }
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/importExt"
+          },
+          "description": "Optional per-alias component selection metadata mirrored from imports/*.yaml."
+        }
+      }
+    },
+    "workspace": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "launch-choice",
+            "checkout",
+            "branch",
+            "worktree"
+          ],
+          "default": "launch-choice",
+          "description": "Where the work happens. launch-choice: the person picks on the start card, as today. A branch or worktree is only ever created by a launch, never by an approval."
+        },
+        "locked": {
+          "type": "boolean",
+          "default": false,
+          "description": "true: the start card shows the mode and cannot change it."
+        },
+        "branch": {
+          "$ref": "#/$defs/template",
+          "default": "{type}/{slug}"
+        },
+        "worktree": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "root": {
+              "$ref": "#/$defs/relPath",
+              "description": "Folder for new worktrees, relative to the repository root. Omitted: the CLI's own place."
+            },
+            "cleanup": {
+              "$ref": "#/$defs/worktreeCleanup"
+            }
+          }
+        }
+      }
+    },
+    "worktreeCleanup": {
+      "type": "object",
+      "required": [
+        "when"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "when": {
+          "type": "string",
+          "enum": [
+            "never",
+            "merged"
+          ],
+          "default": "never"
+        },
+        "requireClean": {
+          "const": true
+        },
+        "requireOwned": {
+          "const": true
+        },
+        "requireInactive": {
+          "const": true
+        }
+      },
+      "description": "A worktree is removed only after a confirmed merge, when it is clean, was created by this run and no process works in it. The three require* keys can only be true: they are written to make the rule visible."
+    },
+    "permissions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max": {
+          "$ref": "#/$defs/permissionLevel",
+          "description": "Ceiling for every session of this factory. It can only lower what the machine and the launch chose."
+        },
+        "unattendedMax": {
+          "$ref": "#/$defs/permissionLevel",
+          "default": "fewer",
+          "description": "Ceiling for sessions a trigger starts with nobody at the keyboard."
+        }
+      }
+    },
+    "parameter": {
+      "type": "object",
+      "required": [
+        "type",
+        "default"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "enum",
+            "boolean",
+            "number",
+            "string"
+          ]
+        },
+        "choices": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              {
+                "type": "object",
+                "required": [
+                  "value"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "label": {
+                    "$ref": "#/$defs/label"
+                  },
+                  "icon": {
+                    "$ref": "#/$defs/icon"
+                  },
+                  "description": {
+                    "$ref": "#/$defs/text"
+                  }
+                }
+              }
+            ]
+          },
+          "description": "The values of an enum, in the order the control shows them. One choice is a fixed value."
+        },
+        "default": {
+          "$ref": "#/$defs/scalar"
+        },
+        "label": {
+          "$ref": "#/$defs/label"
+        },
+        "description": {
+          "$ref": "#/$defs/text"
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "task",
+            "preset"
+          ],
+          "default": "task",
+          "description": "task: New task (and a card) may set it for one task; the task keeps the value it started with. preset: set only as a standing default (Blueprint › parameters; for ql/standard the personal overlay)."
+        },
+        "locked": {
+          "type": "boolean",
+          "default": false,
+          "description": "true: nobody overrides the default; the control shows the value and where it comes from."
+        },
+        "advanced": {
+          "type": "boolean",
+          "default": false,
+          "description": "true: shown under Advanced, not among the quick controls."
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "step": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "maxLength": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2000
+        },
+        "pattern": {
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "enum"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "choices"
+            ],
+            "properties": {
+              "default": {
+                "type": "string"
+              },
+              "min": false,
+              "max": false,
+              "step": false,
+              "maxLength": false,
+              "pattern": false
+            }
+          },
+          "else": {
+            "properties": {
+              "choices": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "boolean"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "boolean"
+              },
+              "min": false,
+              "max": false,
+              "step": false,
+              "maxLength": false,
+              "pattern": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "number"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "number"
+              },
+              "maxLength": false,
+              "pattern": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "string"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "string"
+              },
+              "min": false,
+              "max": false,
+              "step": false
+            }
+          }
+        }
+      ]
+    },
+    "suite": {
+      "type": "object",
+      "required": [
+        "steps"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/label"
+        },
+        "description": {
+          "$ref": "#/$defs/text"
+        },
+        "base": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/branchName"
+            },
+            {
+              "$ref": "#/$defs/paramRef"
+            }
+          ],
+          "description": "Revision the diff scope starts from. Omitted: baseBranch."
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 40,
+          "items": {
+            "$ref": "#/$defs/checkStep"
+          }
+        }
+      }
+    },
+    "checkStep": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/builtinCheck"
+        },
+        {
+          "$ref": "#/$defs/customCheck"
+        },
+        {
+          "$ref": "#/$defs/componentCheck"
+        }
+      ]
+    },
+    "checkCommon": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "label": {
+          "$ref": "#/$defs/label"
+        },
+        "required": {
+          "type": "boolean",
+          "default": true,
+          "description": "true: a red result is a failure of the suite. false: advisory, recorded and shown, never a failure."
+        },
+        "timeout": {
+          "$ref": "#/$defs/duration",
+          "description": "Default 120s (the CLI's check timeout); 60s per model for tla-ts."
+        },
+        "onUnavailable": {
+          "type": "string",
+          "enum": [
+            "recover",
+            "warn",
+            "fail"
+          ],
+          "default": "warn",
+          "description": "The tool is missing, its service is down or it could not read a file. recover: the stage stays, with a named move (Retry, Reconnect). warn: recorded as not checked, the suite goes on. fail: counted as a failure. Never recorded as clean."
+        },
+        "onFail": {
+          "type": "string",
+          "enum": [
+            "loop-to-implement",
+            "evidence-only"
+          ],
+          "default": "evidence-only",
+          "description": "loop-to-implement: the writer session fixes it and the suite reruns. evidence-only: the red result is evidence for the reviews and the person, never a stop."
+        },
+        "when": {
+          "type": "object",
+          "required": [
+            "changed"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "changed": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/glob"
+              }
+            }
+          },
+          "description": "Run only when the diff touches one of these globs; otherwise the result is `not needed`, which is neither passed nor failed."
+        },
+        "cleanup": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/relPath"
+          },
+          "description": "Untracked paths inside the workspace to remove after the step, whatever its result. A tracked file is never removed."
+        }
+      }
+    },
+    "builtinCheck": {
+      "type": "object",
+      "required": [
+        "use"
+      ],
+      "unevaluatedProperties": false,
+      "allOf": [
+        {
+          "$ref": "#/$defs/checkCommon"
+        }
+      ],
+      "properties": {
+        "use": {
+          "type": "string",
+          "enum": [
+            "project-checks",
+            "qlty",
+            "betterleaks",
+            "osv-scanner",
+            "zizmor",
+            "opengrep",
+            "sonar",
+            "tla-ts"
+          ],
+          "description": "A check QualityLayer runs itself, with no model call. project-checks: the Plan's approved tests, lint, types and build commands."
+        },
+        "mode": {
+          "$ref": "#/$defs/modeInput",
+          "description": "off: skipped. auto: on what this task changed, when a file of its kind changed. always: on every round (betterleaks also at each turn end)."
+        },
+        "with": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "structure",
+                "duplication"
+              ],
+              "description": "qlty only."
+            },
+            "failOnNew": {
+              "type": "boolean",
+              "description": "qlty only: an unreviewed finding is a failure (`quality check --fail-on-new`)."
+            },
+            "command": {
+              "$ref": "#/$defs/command",
+              "description": "sonar only: the command that runs the analysis and waits for its gate. Without it QualityLayer only reports whether sonar-project.properties exists."
+            },
+            "projectFile": {
+              "$ref": "#/$defs/relPath",
+              "description": "sonar only. Default sonar-project.properties."
+            }
+          }
+        }
+      }
+    },
+    "customCheck": {
+      "type": "object",
+      "required": [
+        "id",
+        "run"
+      ],
+      "unevaluatedProperties": false,
+      "allOf": [
+        {
+          "$ref": "#/$defs/checkCommon"
+        }
+      ],
+      "properties": {
+        "run": {
+          "$ref": "#/$defs/command"
+        },
+        "cwd": {
+          "$ref": "#/$defs/relPath",
+          "default": "."
+        },
+        "since": {
+          "description": "What {since} expands to. base: the suite's base.",
+          "anyOf": [
+            {
+              "const": "base"
+            },
+            {
+              "$ref": "#/$defs/branchName"
+            }
+          ]
+        },
+        "localTools": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "description": "Names the command uses as {tool:<name>}. Each machine maps a name to a path of its own; an unmapped name is `unavailable`."
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "independent",
+            "security",
+            "design",
+            "second-opinion",
+            "code",
+            "command"
+          ],
+          "description": "independent: one fresh agent proves each Done means point and adds missing tests. security: trust-boundary review that starts from the scan findings. design: a fresh look at finished designs. second-opinion: another model family looks for what would break. code: a named reviewer's code review."
+        },
+        "label": {
+          "$ref": "#/$defs/label"
+        },
+        "mode": {
+          "$ref": "#/$defs/modeInput"
+        },
+        "when": {
+          "$ref": "#/$defs/condition",
+          "description": "The review exists only while this holds."
+        },
+        "point": {
+          "type": "string",
+          "enum": [
+            "plan",
+            "change"
+          ],
+          "description": "What it reads. Default: design reads the Plan's designs, every other kind the built change. second-opinion uses `points`."
+        },
+        "points": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "plan": {
+              "type": "string",
+              "enum": [
+                "off",
+                "risky",
+                "always"
+              ]
+            },
+            "change": {
+              "type": "string",
+              "enum": [
+                "off",
+                "risky",
+                "always"
+              ]
+            }
+          },
+          "description": "second-opinion only: an explicit choice per point. An omitted point follows `mode` (auto: risky, always: always)."
+        },
+        "worker": {
+          "$ref": "#/$defs/workerName",
+          "description": "The worker that runs it, as a child run. Omitted: an unnamed ql/reviewer worker."
+        },
+        "brief": {
+          "type": "object",
+          "required": [
+            "file"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "file": {
+              "$ref": "#/$defs/relPath"
+            }
+          },
+          "description": "A prompt file inside the factory root that replaces the built-in brief of this kind."
+        },
+        "isolation": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "read-only-worktree",
+            "read-only-copy"
+          ],
+          "default": "auto",
+          "description": "auto: a CLI whose review mode refuses edits reads the working tree in place; any other CLI gets a disposable copy. read-only-worktree: a detached worktree at the candidate commit. read-only-copy: a disposable copy of exactly what is reviewed, uncommitted and untracked files included."
+        },
+        "familyConstraint": {
+          "type": "string",
+          "enum": [
+            "different-family",
+            "any"
+          ],
+          "description": "different-family: the reviewer's model must come from another maker than the model that built the change (core/agents/model-maker.ts). Default: different-family for second-opinion, any otherwise."
+        },
+        "fallback": {
+          "type": "object",
+          "required": [
+            "otherwise"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "otherwise": {
+              "type": "string",
+              "enum": [
+                "fresh-session",
+                "not-run",
+                "block"
+              ],
+              "description": "When neither the worker's binding nor any of its own fallbacks can run. fresh-session: a fresh session of an installed CLI runs this review and the record says the family is the same. not-run: recorded as not run, never as clean. block: the stage waits with a setup move."
+            }
+          },
+          "description": "A substitute always runs THIS review, with this review's brief, as a run of its own. It never takes another review's verdict."
+        },
+        "required": {
+          "type": "boolean",
+          "description": "true: the reviews are clear only once this one ran and its blocking findings are settled."
+        },
+        "writes": {
+          "type": "string",
+          "enum": [
+            "none",
+            "tests-and-docs"
+          ],
+          "description": "tests-and-docs is the independent review's own right, and only its: it runs alone in the working tree, after the read-only reviews."
+        },
+        "blocking": {
+          "type": "object",
+          "required": [
+            "severities"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "severities": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "critical",
+                  "high",
+                  "medium",
+                  "low"
+                ]
+              }
+            }
+          },
+          "description": "Findings the writer session fixes before the stage clears. The rest go into the pull request text."
+        },
+        "recheck": {
+          "type": "string",
+          "enum": [
+            "failed-only",
+            "full"
+          ],
+          "default": "failed-only"
+        },
+        "timeout": {
+          "$ref": "#/$defs/duration"
+        },
+        "component": {
+          "$ref": "#/$defs/componentRef"
+        },
+        "with": {
+          "$ref": "#/$defs/componentWith"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "second-opinion"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "point": false,
+              "writes": {
+                "const": "none"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "points": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "security",
+                  "design",
+                  "second-opinion",
+                  "code"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "writes": {
+                "const": "none"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "command"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "component"
+            ],
+            "properties": {
+              "brief": false,
+              "point": false,
+              "points": false,
+              "writes": false,
+              "familyConstraint": false,
+              "isolation": false
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "component"
+            ]
+          },
+          "then": {
+            "properties": {
+              "brief": false,
+              "point": false,
+              "points": false,
+              "writes": false,
+              "familyConstraint": false,
+              "isolation": false
+            }
+          },
+          "else": {
+            "properties": {
+              "with": false
+            }
+          }
+        }
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "required": [
+            "component"
+          ]
+        }
+      ]
+    },
+    "pr": {
+      "type": "object",
+      "required": [
+        "forge"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "forge": {
+          "type": "string",
+          "enum": [
+            "github",
+            "bitbucket"
+          ],
+          "description": "The person's own CLI talks to it (`gh`, `bkt`). QualityLayer holds no forge token."
+        },
+        "target": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/branchName"
+            },
+            {
+              "$ref": "#/$defs/paramRef"
+            }
+          ],
+          "description": "Omitted: baseBranch."
+        },
+        "draft": {
+          "type": "boolean",
+          "default": false
+        },
+        "text": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "skill": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+              "description": "The skill that writes title and body."
+            },
+            "voice": {
+              "type": "string",
+              "enum": [
+                "first-person-singular",
+                "neutral"
+              ],
+              "default": "neutral"
+            },
+            "titleMaxLength": {
+              "type": "integer",
+              "minimum": 20,
+              "maximum": 120,
+              "default": 70
+            },
+            "bodyMaxWords": {
+              "type": "integer",
+              "minimum": 30,
+              "maximum": 2000
+            },
+            "checksSummary": {
+              "type": "string",
+              "enum": [
+                "one-line-per-check",
+                "table",
+                "none"
+              ],
+              "default": "one-line-per-check"
+            },
+            "visuals": {
+              "type": "string",
+              "enum": [
+                "required-when-visible",
+                "optional",
+                "none"
+              ],
+              "default": "optional"
+            }
+          }
+        },
+        "media": {
+          "type": "object",
+          "required": [
+            "mode"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "none",
+                "forge-upload",
+                "asset-branch"
+              ]
+            },
+            "branch": {
+              "$ref": "#/$defs/template",
+              "default": "pr-assets/{slug}"
+            },
+            "scale": {
+              "enum": [
+                1,
+                2
+              ],
+              "default": 2
+            },
+            "cleanupLocal": {
+              "const": true,
+              "description": "The temporary worktree and the local branch are removed after the push."
+            }
+          },
+          "description": "asset-branch: the pictures go from a temporary worktree to an orphan branch and the body links their raw URLs. The branch push is part of the same confirmed `pr.create`."
+        },
+        "reviewers": {
+          "type": "object",
+          "required": [
+            "assign"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "assign": {
+              "type": "array",
+              "uniqueItems": true,
+              "maxItems": 20,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9._@-]+$"
+              },
+              "description": "Forge user names. Checked against the forge when the sheet opens; an unknown name is shown, never dropped silently."
+            },
+            "excludeAuthor": {
+              "const": true
+            },
+            "min": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20,
+              "default": 0
+            }
+          }
+        },
+        "requires": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "suites": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/id"
+              }
+            },
+            "reviews": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/id"
+              }
+            },
+            "finalTree": {
+              "const": true
+            }
+          },
+          "description": "`Push and create PR` stays unavailable until these passed on the exact tree that would be pushed, or an authorised person records an exception for that run."
+        },
+        "create": {
+          "type": "object",
+          "required": [
+            "gate"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "gate": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60,
+              "description": "Name of the gate of kind `publish` and action `pr.create`."
+            },
+            "confirm": {
+              "const": "per-run"
+            }
+          },
+          "description": "Creating a pull request is its own confirmed action. Approving the change never pushes."
+        },
+        "merge": {
+          "type": "string",
+          "enum": [
+            "never",
+            "own-on-request"
+          ],
+          "default": "never",
+          "description": "never: QualityLayer does not merge. own-on-request: it merges the person's own pull request when they ask for that merge. Nobody else's, ever."
+        },
+        "watch": {
+          "type": "object",
+          "required": [
+            "mode"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "oneOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "$ref": "#/$defs/paramRef"
+                }
+              ]
+            },
+            "wake": {
+              "type": "boolean",
+              "default": true,
+              "description": "true: something new may wake the task's build session, within the fixed limits of core/ship/pr-wake.ts. false: it only shows in Needs you."
+            }
+          },
+          "description": "Follow the task's own pull request while it is open. In a tracked factory this is a definition: each machine switches it on for itself."
+        }
+      }
+    },
+    "jira": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "projects": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+          }
+        },
+        "read": {
+          "enum": [
+            "off",
+            "on-link",
+            false
+          ],
+          "default": "on-link",
+          "description": "on-link: read the ticket a task starts from, through the person's local Jira credential or CLI when one is set, else by the agent's own tools."
+        },
+        "writeBack": {
+          "type": "object",
+          "required": [
+            "mode"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "enum": [
+                "off",
+                "manual",
+                false
+              ],
+              "description": "manual: the person sends the prepared update with one click (action `jira.write-back`). There is no automatic mode."
+            },
+            "include": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "summary",
+                  "decisions",
+                  "acceptance",
+                  "release-note",
+                  "pr-link"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "description": "No credential, URL token or account lives here: those stay in the machine's own jira.local.json."
+    },
+    "artifactsRoot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lasting": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "path"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "path": {
+                "$ref": "#/$defs/relPath"
+              },
+              "covers": {
+                "$ref": "#/$defs/text"
+              }
+            }
+          },
+          "description": "Lasting models a change must keep in step with the code."
+        },
+        "captures": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scale": {
+              "enum": [
+                1,
+                2
+              ],
+              "default": 2
+            },
+            "skill": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+              "description": "The skill that captures built screens."
+            }
+          }
+        }
+      }
+    },
+    "triggersPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "new-task",
+              "board",
+              "issue-link"
+            ]
+          },
+          "description": "Manual ways to start it. An automation factory lists none."
+        },
+        "localActivation": {
+          "const": "required",
+          "description": "A schedule or event source runs on a machine only after that machine switched it on."
+        },
+        "missed": {
+          "type": "string",
+          "enum": [
+            "coalesce",
+            "skip"
+          ],
+          "default": "coalesce",
+          "description": "After sleep or a closed host: coalesce runs once from the last good cursor; skip waits for the next tick."
+        },
+        "overlap": {
+          "type": "string",
+          "enum": [
+            "skip",
+            "queue-one"
+          ],
+          "default": "skip"
+        },
+        "minPlanLeftPercent": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 10,
+          "description": "No unattended start while the CLI's tightest plan window has less than this left."
+        }
+      }
+    },
+    "memoryPolicy": {
+      "oneOf": [
+        {
+          "enum": [
+            "auto",
+            "read-only",
+            "off"
+          ]
+        },
+        {
+          "const": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "read",
+            "capture",
+            "maintain"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "read": {
+              "oneOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "enum": [
+                      "project",
+                      "personal"
+                    ]
+                  }
+                }
+              ]
+            },
+            "capture": {
+              "type": "boolean"
+            },
+            "maintain": {
+              "type": "boolean"
+            },
+            "tags": {
+              "type": "array",
+              "uniqueItems": true,
+              "maxItems": 8,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "sectionAnchor": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+    },
+    "sectionEdits": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "add",
+              "title",
+              "as"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "add": {
+                "$ref": "#/$defs/id",
+                "not": {
+                  "enum": [
+                    "your-turn",
+                    "approve",
+                    "summary",
+                    "success-measure",
+                    "problem",
+                    "what-breaks",
+                    "why",
+                    "done-means",
+                    "scope",
+                    "first-release",
+                    "diagrams",
+                    "interface",
+                    "approach",
+                    "rollout-and-operations",
+                    "must-keep-working",
+                    "decided-with-you",
+                    "decisions-made-for-you",
+                    "prerequisites",
+                    "later",
+                    "launch",
+                    "worth-it-when",
+                    "reference",
+                    "reviews",
+                    "added-while-building",
+                    "current-system",
+                    "data-and-interfaces",
+                    "engineering-decisions",
+                    "assumptions",
+                    "technical",
+                    "left-to-you",
+                    "your-request",
+                    "read-the-plan"
+                  ]
+                }
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60,
+                "pattern": "\\S"
+              },
+              "as": {
+                "type": "string",
+                "enum": [
+                  "text",
+                  "key-rows",
+                  "bullets",
+                  "numbered",
+                  "table",
+                  "gallery",
+                  "fold"
+                ]
+              },
+              "after": {
+                "$ref": "#/$defs/sectionAnchor"
+              },
+              "before": {
+                "$ref": "#/$defs/sectionAnchor"
+              },
+              "hint": {
+                "type": "string",
+                "maxLength": 400
+              }
+            },
+            "oneOf": [
+              {
+                "required": [
+                  "after"
+                ]
+              },
+              {
+                "required": [
+                  "before"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "required": [
+              "move"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "move": {
+                "$ref": "#/$defs/sectionAnchor",
+                "not": {
+                  "enum": [
+                    "your-turn",
+                    "approve",
+                    "summary",
+                    "success-measure",
+                    "your-request",
+                    "decided-with-you",
+                    "decisions-made-for-you",
+                    "prerequisites",
+                    "reviews",
+                    "added-while-building",
+                    "technical",
+                    "current-system",
+                    "data-and-interfaces",
+                    "engineering-decisions",
+                    "assumptions",
+                    "read-the-plan"
+                  ]
+                }
+              },
+              "after": {
+                "$ref": "#/$defs/sectionAnchor"
+              },
+              "before": {
+                "$ref": "#/$defs/sectionAnchor"
+              }
+            },
+            "oneOf": [
+              {
+                "required": [
+                  "after"
+                ]
+              },
+              {
+                "required": [
+                  "before"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "required": [
+              "omit"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "omit": {
+                "$ref": "#/$defs/sectionAnchor",
+                "not": {
+                  "enum": [
+                    "your-turn",
+                    "approve",
+                    "summary",
+                    "your-request",
+                    "decided-with-you",
+                    "reviews",
+                    "added-while-building",
+                    "read-the-plan"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "component"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "component": {
+                "$ref": "#/$defs/componentRef"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60,
+                "pattern": "\\S"
+              },
+              "after": {
+                "$ref": "#/$defs/sectionAnchor"
+              },
+              "before": {
+                "$ref": "#/$defs/sectionAnchor"
+              }
+            },
+            "not": {
+              "required": [
+                "after",
+                "before"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "stagePromptFrontmatter": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x-qualitylayer": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sections": {
+              "$ref": "#/$defs/sectionEdits"
+            },
+            "component": {
+              "type": "object",
+              "required": [
+                "ref",
+                "digest"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "ref": {
+                  "$ref": "#/$defs/componentRef"
+                },
+                "digest": {
+                  "$ref": "#/$defs/sha256"
+                }
+              },
+              "description": "ref: the component. digest: sha256 of its prompt.md when copied."
+            }
+          }
+        }
+      },
+      "description": "Optional frontmatter of a stage prompt file. QualityLayer strips it before the prompt reaches the agent. OFS defines no frontmatter for stage prompts, so another runtime passes the block on as prompt text."
+    },
+    "stage": {
+      "type": "object",
+      "required": [
+        "surface"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "surface": {
+          "type": "string",
+          "enum": [
+            "plan",
+            "build",
+            "checks",
+            "reviews",
+            "verify",
+            "stage"
+          ],
+          "description": "The native page the stage mounts."
+        },
+        "step": {
+          "type": "string",
+          "enum": [
+            "plan",
+            "implement",
+            "verify"
+          ],
+          "description": "The three-step name older consumers still read (outbound `task.step_changed`, earlier links). Default by surface: plan → plan, build → implement, checks | reviews | verify → verify, stage → the step of the stage before it."
+        },
+        "icon": {
+          "$ref": "#/$defs/icon"
+        },
+        "uses": {
+          "$ref": "#/$defs/role",
+          "description": "The role a session started AT this stage binds, in place of the worker's own. A session that continues keeps its model."
+        },
+        "runner": {
+          "oneOf": [
+            {
+              "enum": [
+                "ql/local-cli",
+                "ql/local-shell"
+              ]
+            },
+            {
+              "$ref": "#/$defs/workerName"
+            }
+          ],
+          "description": "A built-in local runner, or the name of a runners/<name>.yaml file. Default: ql/local-shell for checks, ql/local-cli otherwise."
+        },
+        "questions": {
+          "enum": [
+            "off",
+            "ask",
+            "non-blocking",
+            false
+          ],
+          "description": "ask: Your turn may open and holds the stage's gate until answered. non-blocking: one question may be asked, the work goes on. off: the stage asks nothing; what only the person can settle stays unverified for their final review. Default: ask on the plan surface, off elsewhere."
+        },
+        "session": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "start": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "inherit",
+                    "continue",
+                    "fresh"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/paramRef"
+                }
+              ],
+              "default": "inherit",
+              "description": "inherit: OFS: the same worker as the scope runs inline, another worker is a child run. continue: stay in this worker's live session. fresh: a new native session of the same worker, given the stage's inputs."
+            },
+            "writes": {
+              "type": "string",
+              "enum": [
+                "none",
+                "workspace"
+              ],
+              "description": "workspace: the stage may change the candidate. Only one worker of a factory may; the build stage's does. Default: workspace on build, none elsewhere."
+            }
+          }
+        },
+        "loop": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "maxRounds": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 20,
+              "default": null,
+              "description": "Fix rounds this stage may send back. null: no fixed count; rounds go on while evidence shows progress (today's Verify). The person can always add one."
+            },
+            "onBlocked": {
+              "type": "string",
+              "enum": [
+                "handback",
+                "ask",
+                "stop"
+              ],
+              "default": "handback",
+              "description": "No progress, or the count is used up. handback: the gap goes to the person's final review as unverified. ask: one question to the person. stop: the run ends as failed (automations)."
+            }
+          }
+        },
+        "memory": {
+          "$ref": "#/$defs/memoryPolicy"
+        },
+        "artifacts": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "expect": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "interface": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "when-ui",
+                    "required"
+                  ]
+                },
+                "diagrams": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "when-cross-part",
+                    "required"
+                  ]
+                }
+              }
+            },
+            "compare": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "baseline": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "approved-design",
+                    "previous-round",
+                    "base-branch"
+                  ]
+                },
+                "modes": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "enum": [
+                      "before",
+                      "split",
+                      "side-by-side",
+                      "after"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "suite": {
+          "$ref": "#/$defs/id"
+        },
+        "parallel": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "concurrency": {
+          "type": "object",
+          "required": [
+            "max"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "max": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 6,
+              "default": 3
+            }
+          }
+        },
+        "sections": {
+          "$ref": "#/$defs/sectionEdits",
+          "description": "Plan section edits, for a plan stage whose prompt is inline. A prompt file carries them in its frontmatter instead; both at once is an error."
+        },
+        "component": {
+          "$ref": "#/$defs/componentRef",
+          "description": "The stage component this stage instantiates (supplies data schema and renderer)."
+        },
+        "blocks": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/componentRef"
+          },
+          "description": "Built-in or local building blocks enabled on this stage."
+        },
+        "whileBuilding": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "onSlice": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 4,
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/componentRef"
+              },
+              "description": "Fast checks run after each slice (only checks declaring onSlice: true)."
+            },
+            "onTurnEnd": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 4,
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/componentRef"
+              }
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "surface": {
+                "const": "checks"
+              }
+            },
+            "required": [
+              "surface"
+            ]
+          },
+          "then": {
+            "required": [
+              "suite"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "surface": {
+                "const": "reviews"
+              }
+            },
+            "required": [
+              "surface"
+            ]
+          },
+          "then": {
+            "required": [
+              "parallel"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "suite"
+            ]
+          },
+          "then": {
+            "properties": {
+              "surface": {
+                "enum": [
+                  "checks",
+                  "verify",
+                  "reviews",
+                  "stage"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "parallel"
+            ]
+          },
+          "then": {
+            "properties": {
+              "surface": {
+                "enum": [
+                  "plan",
+                  "reviews",
+                  "verify"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "sections"
+            ]
+          },
+          "then": {
+            "properties": {
+              "surface": {
+                "const": "plan"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "concurrency"
+            ]
+          },
+          "then": {
+            "required": [
+              "parallel"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "whileBuilding"
+            ]
+          },
+          "then": {
+            "properties": {
+              "surface": {
+                "const": "build"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "component"
+            ]
+          },
+          "then": {
+            "properties": {
+              "surface": {
+                "const": "stage"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "gate": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "approve",
+            "publish",
+            "choice"
+          ],
+          "description": "approve: approve or request changes on the shown revision; never pushes. publish: authorises one outward action for this run. choice: a decision between named options."
+        },
+        "final": {
+          "type": "boolean",
+          "description": "true: the last approval of the run. It always opens; nothing can skip it."
+        },
+        "skipWhen": {
+          "$ref": "#/$defs/condition",
+          "description": "The gate records `skipped by <parameter>` and the stage goes on. Not allowed on a final or a publish gate."
+        },
+        "action": {
+          "$ref": "#/$defs/outwardAction"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "final": {
+                "const": true
+              }
+            },
+            "required": [
+              "final"
+            ]
+          },
+          "then": {
+            "properties": {
+              "kind": {
+                "const": "approve"
+              },
+              "skipWhen": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "publish"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "skipWhen": false,
+              "final": {
+                "const": false
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "action": false
+            }
+          }
+        }
+      ]
+    },
+    "edge": {
+      "type": "object",
+      "required": [
+        "fact"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "fact": {
+          "type": "string",
+          "enum": [
+            "gate.approved",
+            "gate.changes-requested",
+            "gate.skipped",
+            "suite.passed",
+            "suite.failed",
+            "suite.incomplete",
+            "reviews.clear",
+            "reviews.blocking",
+            "publish.done",
+            "publish.declined",
+            "always"
+          ],
+          "description": "A recorded fact the CLI reads to take this edge, with no model call. An edge without it is decided by the scope's worker from the OFS `when` sentence. (The key is `fact`, not `on`: YAML 1.1 reads a bare `on` key as the boolean true.)"
+        },
+        "gate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "The gate a gate.* or publish.* fact is about."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "fact": {
+                "pattern": "^(gate|publish)\\."
+              }
+            },
+            "required": [
+              "fact"
+            ]
+          },
+          "then": {
+            "required": [
+              "gate"
+            ]
+          },
+          "else": {
+            "properties": {
+              "gate": false
+            }
+          }
+        }
+      ]
+    },
+    "binding": {
+      "type": "object",
+      "required": [
+        "agent"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "$ref": "#/$defs/nativeAgent"
+        },
+        "model": {
+          "$ref": "#/$defs/modelId"
+        },
+        "effort": {
+          "$ref": "#/$defs/effort"
+        }
+      },
+      "description": "An explicit CLI, model and effort. No launch arguments and no permission mode can be given."
+    },
+    "worker": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "uses": {
+          "$ref": "#/$defs/role"
+        },
+        "pin": {
+          "$ref": "#/$defs/binding"
+        },
+        "allowOverride": {
+          "type": "boolean",
+          "description": "Whether a person may pick another CLI, model or effort for this worker for one run. Default: true with `uses` alone, false with `pin`."
+        },
+        "fallback": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "uses"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "uses": {
+                    "$ref": "#/$defs/role"
+                  }
+                }
+              },
+              {
+                "$ref": "#/$defs/binding"
+              }
+            ]
+          },
+          "description": "Tried in order when the pin cannot run on this machine (CLI missing, signed out, out of quota). The record names the substitution."
+        },
+        "smallChangeRole": {
+          "$ref": "#/$defs/role",
+          "description": "The role whose MODEL a small change builds on. Omitted: the CLI's recommended small-change model."
+        },
+        "subagentRole": {
+          "$ref": "#/$defs/role",
+          "description": "The role whose MODEL the session's subagents run on. Omitted: the CLI's recommended subagent model."
+        },
+        "readOnly": {
+          "type": "boolean",
+          "description": "true: the worker only ever runs headless and read-only, as a review does."
+        },
+        "permission": {
+          "type": "object",
+          "required": [
+            "max"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "max": {
+              "$ref": "#/$defs/permissionLevel"
+            }
+          }
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "uses"
+          ]
+        },
+        {
+          "required": [
+            "pin"
+          ]
+        }
+      ]
+    },
+    "automation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabledLocally": {
+          "const": false,
+          "description": "Always false in a tracked file. Each machine keeps its own switch in factories.local.json; a pull never turns it on."
+        },
+        "events": {
+          "type": "object",
+          "required": [
+            "via"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "via": {
+              "type": "string",
+              "enum": [
+                "polling",
+                "local-listener"
+              ]
+            },
+            "interval": {
+              "$ref": "#/$defs/duration",
+              "default": "2m"
+            }
+          },
+          "description": "How forge events arrive. polling: the person's forge CLI is asked on an interval. local-listener: an authenticated receiver the person made reachable. There is no relay."
+        },
+        "missed": {
+          "type": "string",
+          "enum": [
+            "coalesce",
+            "skip"
+          ]
+        },
+        "maxLateness": {
+          "$ref": "#/$defs/duration"
+        },
+        "overlap": {
+          "type": "string",
+          "enum": [
+            "skip",
+            "queue-one"
+          ]
+        },
+        "pullRequests": {
+          "type": "string",
+          "enum": [
+            "authored-by-me",
+            "all-open"
+          ],
+          "default": "authored-by-me",
+          "description": "Which pull requests a forge trigger is about on this machine."
+        },
+        "dedupe": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "key": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "forge",
+                  "repository",
+                  "pull-request",
+                  "event",
+                  "head",
+                  "delivery-id"
+                ]
+              }
+            },
+            "against": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "standard-pr-watch",
+                  "claude-scheduled-tasks",
+                  "forge-webhook"
+                ]
+              }
+            }
+          }
+        },
+        "task": {
+          "type": "string",
+          "enum": [
+            "none",
+            "link-existing",
+            "create"
+          ],
+          "default": "link-existing",
+          "description": "none: a tick leaves only a run record. link-existing: work on a pull request joins the task that opened it. create: real work without a task gets one."
+        },
+        "grants": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/outwardAction"
+          },
+          "description": "The outward actions this automation may ASK for. Listing one grants nothing: each waits for the person, or for a standing grant that machine recorded."
+        },
+        "cleanup": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "worktrees": {
+              "$ref": "#/$defs/worktreeCleanup"
+            }
+          }
+        }
+      }
+    },
+    "runner": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "local-cli",
+            "local-shell"
+          ],
+          "description": "local-cli: an installed CLI's session in the task's workspace. local-shell: commands only, no agent and no model call."
+        },
+        "permission": {
+          "type": "object",
+          "required": [
+            "max"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "max": {
+              "$ref": "#/$defs/permissionLevel"
+            }
+          }
+        },
+        "timeout": {
+          "$ref": "#/$defs/duration"
+        }
+      }
+    },
+    "webhook": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabledLocally": {
+          "const": false
+        },
+        "receive": {
+          "type": "string",
+          "enum": [
+            "local-listener"
+          ],
+          "description": "A custom source is received only by a listener the person made reachable."
+        }
+      }
+    },
+    "standardOverlay": {
+      "type": "object",
+      "required": [
+        "overlay",
+        "factory"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "overlay": {
+          "const": 1
+        },
+        "factory": {
+          "const": "ql/standard"
+        },
+        "migrated": {
+          "type": "object",
+          "required": [
+            "from",
+            "defaultsVersion",
+            "sha256",
+            "at"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "from": {
+              "const": "config.json"
+            },
+            "defaultsVersion": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256",
+              "description": "Digest of the untouched original, kept as config.pre-factories.json."
+            },
+            "at": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$"
+            }
+          }
+        },
+        "parameters": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/paramId"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/scalar"
+          }
+        },
+        "reviews": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "second-opinion": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "points": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "plan": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "risky",
+                        "always"
+                      ]
+                    },
+                    "change": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "risky",
+                        "always"
+                      ]
+                    }
+                  }
+                },
+                "pairing": {
+                  "type": "object",
+                  "propertyNames": {
+                    "$ref": "#/$defs/nativeAgent"
+                  },
+                  "additionalProperties": {
+                    "type": "object",
+                    "required": [
+                      "agent"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "agent": {
+                        "$ref": "#/$defs/nativeAgent"
+                      },
+                      "model": {
+                        "$ref": "#/$defs/modelId"
+                      }
+                    }
+                  },
+                  "description": "Per CLI whose work is read: who reads it, and on which model (\"\" is that CLI's second-opinion model). An absent CLI is `auto`."
+                }
+              }
+            }
+          }
+        },
+        "bindings": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/nativeAgent"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": false,
+            "properties": {
+              "smallChange": {
+                "$ref": "#/$defs/modelOnly"
+              },
+              "subagents": {
+                "$ref": "#/$defs/modelOnly"
+              },
+              "designReview": {
+                "$ref": "#/$defs/modelOnly"
+              },
+              "secondOpinion": {
+                "$ref": "#/$defs/modelOnly"
+              }
+            }
+          },
+          "description": "Per CLI, the model choices the four roles cannot hold."
+        }
+      },
+      "description": "The person's own values for ql/standard. Never tracked, never shared."
+    },
+    "modelOnly": {
+      "type": "object",
+      "required": [
+        "model"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "$ref": "#/$defs/modelId"
+        }
+      }
+    },
+    "localState": {
+      "type": "object",
+      "required": [
+        "schema"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": 1
+        },
+        "activations": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,62}/[a-z0-9][a-z0-9-]{0,62}$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "enabled",
+              "definition",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "definition": {
+                "$ref": "#/$defs/sha256",
+                "description": "Digest of the automation, its stage prompts, its triggers and its grants when the person switched it on. Another digest means: ask again."
+              },
+              "at": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "grants": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "#/$defs/outwardAction"
+                }
+              },
+              "cursor": {
+                "type": "string",
+                "maxLength": 400
+              }
+            }
+          },
+          "description": "Keyed <factory>/<automation>. Absent means off."
+        },
+        "trust": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "commands",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "commands": {
+                "$ref": "#/$defs/sha256"
+              },
+              "at": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "description": "Per factory: the digest of its command set (check commands, setup commands, hooks) this person allowed to run."
+        },
+        "roleMaps": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,62}/[a-z0-9][a-z0-9-]{0,62}$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/binding"
+          },
+          "description": "Keyed <factory>/<worker>: this machine's standing choice for a worker that allows an override."
+        },
+        "tools": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/id"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "pattern": "^(/|[A-Za-z]:[\\\\/])"
+          },
+          "description": "Absolute path of each {tool:<name>} a check names."
+        },
+        "components": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,31}/[a-z][a-z0-9-]{0,31}$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "digest",
+              "allow",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "digest": {
+                "$ref": "#/$defs/sha256",
+                "description": "Tree digest of the component when allowed."
+              },
+              "allow": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "enum": [
+                    "view",
+                    "prompt"
+                  ]
+                }
+              },
+              "at": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "description": "Keyed <alias>/<name>. Commands are allowed in a factory's command-set trust."
+        }
+      },
+      "description": "What one machine decided about a repository's factories. Never tracked."
+    },
+    "componentRef": {
+      "type": "string",
+      "maxLength": 80,
+      "pattern": "^(ql/(plan|build|check|review|verify|stage|skill|blueprint)/[a-z][a-z0-9-]{0,31}|local/[a-z][a-z0-9-]{0,31}|(?!ql/|local/|warp/|team/)[a-z0-9][a-z0-9-]{0,31}/[a-z][a-z0-9-]{0,31})$",
+      "description": "A component reference: ql/<family>/<name> built in, local/<name> in .qualitylayer/components/<name>/, or <alias>/<name> vendored from an OFS import."
+    },
+    "componentWith": {
+      "type": "object",
+      "maxProperties": 12,
+      "propertyNames": {
+        "$ref": "#/$defs/paramId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/scalar"
+      },
+      "description": "Values for the component's declared params."
+    },
+    "componentCheck": {
+      "type": "object",
+      "required": [
+        "component"
+      ],
+      "unevaluatedProperties": false,
+      "allOf": [
+        {
+          "$ref": "#/$defs/checkCommon"
+        }
+      ],
+      "properties": {
+        "component": {
+          "$ref": "#/$defs/componentRef"
+        },
+        "with": {
+          "$ref": "#/$defs/componentWith"
+        },
+        "onSlice": {
+          "type": "boolean",
+          "description": "Optional opt-in when the referenced check component declares onSlice: true."
+        }
+      }
+    },
+    "importExt": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "components": {
+          "type": "object",
+          "required": [
+            "include"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "include": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/id"
+              }
+            },
+            "exclude": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/id"
+              }
+            }
+          }
+        }
+      },
+      "description": "Plan blocks, stages, checks and reviews selected from an OFS import."
+    },
+    "exportBundleExt": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "components": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        }
+      }
+    },
+    "blueprintExt": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requires": {
+          "type": "string",
+          "pattern": "^[\\^~]?(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)){0,2}$"
+        }
+      },
+      "description": "With blueprint.extends: version selector for the shared blueprint (OFS forbids @ on non-warp aliases)."
+    }
+  }
+}

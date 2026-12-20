@@ -10,6 +10,13 @@ LEGACY_METADATA = {'qualitylayer/package.json', 'qualitylayer/bun.lock', 'qualit
 PRIVATE_EXACT = {'.github/hooks/commit-msg', '.github/hooks/pre-commit', '.github/hooks/pre-push', '.github/scripts/verify-promotion-source.sh', '.github/workflows/scripts/verify-authenticode.ps1', '.github/workflows/scripts/windows-sign.ps1', 'docs/agents/models.md', 'docs/agents/operations.md', 'docs/agents/release.md', 'docs/agents/reviews/12.2-public-feedback.json', 'docs/agents/verification.md', 'docs/plans/2026-11-10-local-first-qualitylayer/r2-resource-manifest.md', 'docs/plans/2026-11-10-machines-in-the-app/agents/06-verify.md', 'docs/site/scripts/build-deploy.sh', 'docs/site/scripts/capture-evidence.mjs', 'docs/site/scripts/capture-publish.mjs', 'docs/site/scripts/capture-scenes.mjs', 'docs/site/scripts/capture-source.mjs', 'docs/site/scripts/capture-source.test.mjs', 'docs/site/scripts/check-billing.mjs', 'docs/site/scripts/check-captures.mjs', 'docs/site/scripts/check-captures.test.mjs', 'docs/site/scripts/compile-shared-api.mjs', 'docs/site/scripts/indexnow-submit.mjs', 'docs/site/scripts/record-showcase.mjs', 'docs/site/scripts/test-billing.mjs', 'docs/site/vercel-build-check.sh', 'docs/site/vercel-config.test.ts'}
 PRIVATE_PREFIXES = ('qualitylayer/src/core/licence/', 'qualitylayer/src/commercial/licensing/', 'docs/site/api/', 'docs/site/workers/', 'docs/video/', '.github/private-workflows/', 'qualitylayer/artifacts/collaboration-data-model/', 'qualitylayer/scripts/backend-preparation/', 'qualitylayer/tests/backend-preparation/')
 GUARDED_PREFIXES = ('qualitylayer/', 'docs/site/api/', 'docs/site/scripts/', 'docs/site/workers/', 'docs/video/')
+# Open components: every blob is plaintext, a regular file of a listed type, and named with its hash in the index.
+# The index is the one path of this root in publicFiles, so the reviewed policy pins the whole tree through it.
+OPEN_ROOT = 'factory-components/'
+OPEN_INDEX = OPEN_ROOT + 'index.json'
+OPEN_SUFFIXES = ('.yaml', '.yml', '.md', '.json', '.html', '.css', '.js', '.mjs', '.py', '.sh', '.sql', '.txt')
+OPEN_NAMES = {'LICENSE', 'NOTICE', 'COMMIT'}
+OPEN_MAX_BYTES = 1024 * 1024
 
 def require(ok, message):
     if not ok: raise ValueError(message)
@@ -48,7 +55,18 @@ def read_policy(spec):
     for path, sha in public_files.items():
         valid = safe(path) and path != POLICY and not private(path) and digest(sha)
         require(valid, 'Public policy names an invalid/private input: ' + str(path))
+        require(not path.startswith(OPEN_ROOT) or path == OPEN_INDEX, 'Open components are pinned through their index: ' + path)
     return public_files
+
+def read_open_index(spec):
+    p = git('cat-file', 'blob', spec, allow=True)
+    if p.returncode: return None
+    require(len(p.stdout) <= OPEN_MAX_BYTES, 'Open index byte limit')
+    data = json.loads(p.stdout, object_pairs_hook=no_duplicates)
+    listed = data.get('files') if isinstance(data, dict) else None
+    require(isinstance(listed, dict) and len(listed) <= 5000, 'Invalid open index')
+    for path, sha in listed.items(): require(safe(path) and digest(sha), 'Invalid open index entry: ' + str(path))
+    return listed
 
 def tree_files(ref):
     out = {}
@@ -87,14 +105,14 @@ class Blobs:
             prefix += part[:max(0, 10 - len(prefix))]
             h.update(part); remaining -= len(part)
         require(self.process.stdout.read(1) == b'\n', 'Invalid raw blob framing')
-        return prefix == HEADER, h.hexdigest()
+        return prefix == HEADER, h.hexdigest(), int(row[2])
     def close(self): self.process.stdin.close(); self.process.wait(timeout=10)
 
 def check_entry(reader, path, entry, public):
     mode, kind, oid = entry
     if kind != 'blob' or mode not in ('100644', '100755'):
         return None, {'path': path, 'reason': 'nonregular-guarded-input'}
-    encrypted, raw_sha = reader.facts(oid)
+    encrypted, raw_sha, _ = reader.facts(oid)
     if public is not None and path in public:
         ok = not private(path) and not encrypted and raw_sha == public[path]
         return 'public', None if ok else {'path': path, 'reason': 'public-bytes-not-reviewed-policy'}
@@ -102,11 +120,34 @@ def check_entry(reader, path, entry, public):
         return None, None
     return 'private', None if encrypted else {'path': path, 'reason': 'private-or-unclassified-plaintext'}
 
+def check_open(reader, path, entry, index, globs):
+    mode, kind, oid = entry
+    name = path.rsplit('/', 1)[-1]
+    if kind != 'blob' or mode not in ('100644', '100755'): return 'open-nonregular-file'
+    if any(fnmatch.fnmatchcase(path, p) for p in globs): return 'open-path-has-git-crypt-attribute'
+    if name not in OPEN_NAMES and not name.endswith(OPEN_SUFFIXES): return 'open-file-type-not-listed'
+    encrypted, raw_sha, size = reader.facts(oid)
+    if encrypted: return 'open-blob-is-encrypted'
+    if size > OPEN_MAX_BYTES: return 'open-blob-too-large'
+    if path != OPEN_INDEX and (index is None or index.get(path[len(OPEN_ROOT):]) != raw_sha): return 'open-bytes-not-in-index'
+    return None
+
+def scan_open(reader, files, changed, public, globs, index):
+    present = sorted(p for p in files if p.startswith(OPEN_ROOT))
+    if not present: return 0, []
+    # A changed index is checked against every file it names; otherwise only what the commit changed.
+    targets = present if OPEN_INDEX in changed else [p for p in present if p in changed]
+    failures = [{'path': p, 'reason': r} for p in targets for r in [check_open(reader, p, files[p], index, globs)] if r]
+    listed = {OPEN_ROOT + p for p in (index or {})}
+    for path in sorted(listed ^ (set(present) - {OPEN_INDEX})): failures.append({'path': path, 'reason': 'open-index-drift'})
+    if public is None or OPEN_INDEX not in public: failures.append({'path': OPEN_INDEX, 'reason': 'open-index-not-in-policy'})
+    return len(targets), failures
+
 def is_scannable(path, files, public, globs):
     if path not in files or path == POLICY: return False
     return guarded(path, globs) or bool(public and path in public)
 
-def scan(label, files, changed, public, globs):
+def scan(label, files, changed, public, globs, index):
     failures = []; counts = {'private': 0, 'public': 0}; reader = Blobs()
     try:
         targets = (p for p in sorted(changed) if is_scannable(p, files, public, globs))
@@ -114,8 +155,10 @@ def scan(label, files, changed, public, globs):
             bucket, failure = check_entry(reader, path, files[path], public)
             if bucket: counts[bucket] += 1
             if failure: failures.append(failure)
+        open_checked, open_failures = scan_open(reader, files, changed, public, globs, index)
+        failures.extend(open_failures)
     finally: reader.close()
-    return {'scope': label, 'privateChecked': counts['private'], 'publicChecked': counts['public'], 'failures': failures}
+    return {'scope': label, 'privateChecked': counts['private'], 'publicChecked': counts['public'], 'openChecked': open_checked, 'failures': failures}
 
 def nul_paths(*args):
     return {os.fsdecode(p) for p in git(*args).stdout.split(b'\0') if p}
@@ -123,13 +166,13 @@ def nul_paths(*args):
 def scan_ref(ref, whole_tree):
     public = read_policy(ref + ':' + POLICY); files = tree_files(ref)
     changed = set(files) if whole_tree else nul_paths('diff-tree', '--root', '-m', '-r', '--no-commit-id', '--no-renames', '--name-only', '--diff-filter=AM', '-z', ref)
-    return scan(ref, files, changed, public, patterns(ref + ':.gitattributes'))
+    return scan(ref, files, changed, public, patterns(ref + ':.gitattributes'), read_open_index(ref + ':' + OPEN_INDEX))
 
 def main():
     ap = argparse.ArgumentParser(); group = ap.add_mutually_exclusive_group(required=True); group.add_argument('--staged', action='store_true'); group.add_argument('--range'); group.add_argument('--tree'); args = ap.parse_args()
     if args.staged:
         changed = nul_paths('diff', '--cached', '--name-only', '--no-renames', '--diff-filter=AM', '-z', 'HEAD')
-        reports = [scan('staged', index_files(), changed, read_policy(':' + POLICY), patterns(':.gitattributes'))]
+        reports = [scan('staged', index_files(), changed, read_policy(':' + POLICY), patterns(':.gitattributes'), read_open_index(':' + OPEN_INDEX))]
     else:
         refs = [args.tree] if args.tree else git('rev-list', '--reverse', args.range).stdout.decode().splitlines()
         reports = [scan_ref(ref, bool(args.tree)) for ref in refs]

@@ -1,3 +1,4 @@
+import type { FactoryLaunchSelection } from "../../factory-contracts.ts"
 import { isNativeAgent, type NativeAgent } from "../agents/ids.ts"
 import type { ArtifactAgentBinding } from "../artifact/agent-context.ts"
 import type { PendingApproval } from "../conversation/types.ts"
@@ -282,6 +283,9 @@ export type RunRecord = {
   startPhase: StartPhase
   task?: string
   taskRuntimeDir?: string
+  /** Optional v16 factory run/stage bindings (absent for v15 runs). */
+  factoryRunId?: string
+  factoryStageId?: string
   /** The App allocated this planning task before native launch. */
   allocatedTask?: true
   artifactBinding?: ArtifactAgentBinding
@@ -380,6 +384,8 @@ export type StartRequest = {
    * native session id the outside session ran. The start resumes it once nothing else holds it.
    */
   resumeNative?: string
+  /** Optional v16 factory launch selection (absent defaults to ql/standard or v15 flow). */
+  factory?: FactoryLaunchSelection
 }
 export type ControlRequest = {
   action: RunControl | "restart" | "resume" | "send-request" | "configure"

@@ -3,12 +3,12 @@
   "public/product/board-idea-light.webp": "62eb6cd328107295a223c81daa528b3408704a4d9a2ec2e57adf7a0d5dff7910",
   "public/product/board-planning-dark.webp": "57a93c8b278e6a548eed838aad443dc37e4c3dc7891dc7a7cfb05b918e0cc412",
   "public/product/board-planning-light.webp": "06ad6714114cb44adbcd2902ee901a03359db1d650fd307413156066f7ecfbf6",
-  "public/product/implement-dark.webp": "e5851113117cafe88d15ea92ef37cf94b3dee6e1f81513bae7abc4a6577e1e6d",
-  "public/product/implement-light.webp": "a2be915c5c2ec010a66236db5e50f1bd53220ec27d7a5ff1e5f3cbdcaf0007c8",
-  "public/product/plan-dark.webp": "8bf2fc955a77ebf9c1f1f07f4c1a0d46ba79b431c76a5134f204304afae79cff",
-  "public/product/plan-light.webp": "24a291dc86498dd5412dcd99ebcb97e508f9f5076cca70f2d9af0e41c6cf1fb0",
-  "public/product/pull-request-dark.webp": "4e5f333a0d4d8bcff14c9ef44c470bb87b8c53b7b0e783df4965b16e19e774ae",
-  "public/product/pull-request-light.webp": "e2f8075cabd951d998284f6cc43b37f8ede6df776aa49658932fb50514ba4655",
-  "public/product/verify-dark.webp": "4e3ff9fb72bf7701984a1efdf40c2f349b5bd53aad899209713fc9692f2445f9",
-  "public/product/verify-light.webp": "f9707323aee856816813d61bbb6c3f36ee1f1b02b9bb5d4a6acf96ae87a58b91"
+  "public/product/implement-dark.webp": "616fc77136c60099d3488e17ba7da655c2588136b64656fa021151f8b242dbda",
+  "public/product/implement-light.webp": "27d89918ff4cac476c09affa9936d8b01867e5c81dfd0405e8b62a42ee999a8c",
+  "public/product/plan-dark.webp": "5a62bebd8ce39c1b33a3cc36179d225e080faf0ea56cef00d92457b500c93f1c",
+  "public/product/plan-light.webp": "a2db466180d1abf939f6db8493ae30090b46914b4c89993398a48adfc3ea4997",
+  "public/product/pull-request-dark.webp": "f63c07e16f97dd803e7181ed14e01f7532aa204eaa3a6031ab010470f8843a64",
+  "public/product/pull-request-light.webp": "10e1d2e9d40ed542e47e3b39c4a3350c17462ee2a55cf1e37a4538de94da5f1a",
+  "public/product/verify-dark.webp": "b67c63e501593a3f351582650469ddca01bcf4432d0265bf8724578d85c914de",
+  "public/product/verify-light.webp": "f25f37388e810dc8d7fca4d21a699fb305e760536df9c769e724f03578b7dc83"
 }

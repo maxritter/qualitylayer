@@ -12,6 +12,7 @@ const REVIEWER_ORDER: readonly NativeAgent[] = [
   "codex",
   "grok",
   "pi",
+  "oh-my-pi",
   "opencode",
   "copilot",
   "cursor",
@@ -53,8 +54,11 @@ function ranked(
       const maker = modelMaker(context.models?.[agent])
       return { agent, maker, differs: builder !== null && maker !== null && maker !== builder }
     })
-  const rank = (c: Candidate) =>
-    (c.differs ? 0 : 4) + (readOnlyEnforced(c.agent) ? 0 : 2) + REVIEWER_ORDER.indexOf(c.agent) / 10
+  const rank = (c: Candidate) => {
+    const orderIdx = REVIEWER_ORDER.indexOf(c.agent)
+    const orderRank = orderIdx === -1 ? REVIEWER_ORDER.length : orderIdx
+    return (c.differs ? 0 : 4) + (readOnlyEnforced(c.agent) ? 0 : 2) + orderRank / 100
+  }
   return { builder, candidates: candidates.sort((a, b) => rank(a) - rank(b)) }
 }
 

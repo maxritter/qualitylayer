@@ -1,8 +1,19 @@
+import { STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
 import type { TaskSummary } from "../api.ts"
-import { rowEnd as rowStage } from "./project-model.ts"
+import { rowEnd } from "./project-model.ts"
 import type { RowLook } from "./row-look.ts"
 
-export { rowStage }
+export function rowStage(task: TaskSummary): string {
+  if (
+    !task.archived &&
+    task.stage !== "shipped" &&
+    task.stage !== "abandoned" &&
+    task.factory?.stageLabel
+  ) {
+    return task.factory.stageLabel
+  }
+  return rowEnd(task)
+}
 
 /** Only presentation shortens; the row's full state stays in its accessible name and tooltip. */
 export function compactStatus(look: RowLook): string {
@@ -31,6 +42,8 @@ export function rowDescription(
 ): string {
   const stage = rowStage(task)
   const status = stage.toLowerCase() === look.sub.toLowerCase() ? stage : `${stage} · ${look.sub}`
+  const factoryNote =
+    task.factory && task.factory.id !== STANDARD_FACTORY_ID ? ` Factory: ${task.factory.name}.` : ""
   const when = age === "" ? "" : age === "now" ? " Last changed now." : ` Last changed ${age} ago.`
-  return `${task.title}. ${status}.${when}${unread ? " Changed since you looked." : ""}`
+  return `${task.title}. ${status}.${factoryNote}${when}${unread ? " Changed since you looked." : ""}`
 }

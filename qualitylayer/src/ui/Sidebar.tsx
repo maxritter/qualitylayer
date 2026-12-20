@@ -8,6 +8,7 @@
 import { FolderPlusIcon } from "lucide-react"
 import { type ReactNode, useMemo, useState } from "react"
 import { type LookPatch, NO_LOOKS, type ProjectLooks } from "../core/project-look.ts"
+import { STANDARD_FACTORY_ID } from "../factory-contracts.ts"
 import type { HomeQuestion, Licence, Project, TaskSummary } from "./api.ts"
 import { type Route, useNow } from "./hooks.ts"
 import { NavLoading } from "./kit/LoadingState.tsx"
@@ -227,6 +228,27 @@ export function Sidebar(props: Props) {
         go({ view: "product" })
       }
     : undefined
+  const openFactories = () => {
+    closeFind()
+    go({
+      view: "factories",
+      ...(filter.project !== "" ? { project: filter.project } : {}),
+    })
+  }
+  const factoryOptions = useMemo(() => {
+    const map = new Map<string, string>()
+    let hasNonDefault = false
+    for (const task of tasks) {
+      if (task.factory) {
+        map.set(task.factory.id, task.factory.name)
+        if (task.factory.id !== STANDARD_FACTORY_ID) hasNonDefault = true
+      }
+    }
+    if (!hasNonDefault && !filter.factory) return []
+    if (!map.has(STANDARD_FACTORY_ID)) map.set(STANDARD_FACTORY_ID, "Standard")
+    if (filter.factory && !map.has(filter.factory)) map.set(filter.factory, filter.factory)
+    return Array.from(map.entries()).map(([id, name]) => ({ id, name }))
+  }, [tasks, filter.factory])
   const { managedRuns, unboundRuns } = sidebarManagedRuns(windows?.runs, filter, tasks, searching)
   const openRun = (run: RunWindow) => {
     windows?.select(run.id)
@@ -277,7 +299,12 @@ export function Sidebar(props: Props) {
             tasks,
             projects,
             looks,
-            filter: { need: filter.need, agent: filter.agent, project: filter.project },
+            filter: {
+              need: filter.need,
+              agent: filter.agent,
+              project: filter.project,
+              factory: filter.factory,
+            },
             folded: prefs.folded,
             doneOpen: prefs.doneOpen,
             openId,
@@ -295,6 +322,7 @@ export function Sidebar(props: Props) {
       filter.need,
       filter.agent,
       filter.project,
+      filter.factory,
       prefs.folded,
       prefs.doneOpen,
       openId,
@@ -316,7 +344,7 @@ export function Sidebar(props: Props) {
     archivedOpen,
   })
   const showAll = () => {
-    props.onFilter({ project: "", need: "", agent: "" })
+    props.onFilter({ project: "", need: "", agent: "", factory: "" })
     prefs.setActivity("any")
     closeFind()
   }
@@ -350,19 +378,25 @@ export function Sidebar(props: Props) {
         onProduct={openProduct}
         onBoard={openBoard}
         onArtifacts={() => go({ view: "artifacts" })}
+        onFactories={openFactories}
         onExpand={props.rail.onExpand}
         machines={machines}
         updateReady={props.update !== undefined && props.update !== null}
       />
     )
   }
-  const chip = chipWords({
+  const baseChip = chipWords({
     query,
     need: filter.need,
     agent: filter.agent,
     project: filter.project === "" ? "" : (factsById.get(filter.project)?.label ?? filter.project),
     activity: prefs.activity,
   })
+  const factoryChipLabel =
+    filter.factory && filter.factory !== ""
+      ? (factoryOptions.find((entry) => entry.id === filter.factory)?.name ?? filter.factory)
+      : ""
+  const chip = factoryChipLabel ? [...baseChip, `Factory: ${factoryChipLabel}`] : baseChip
   const filtered = chip.length > 0
   const matching = matchingTasks(groups, listShell.open, filter.need, searching)
   const matched = new Set(matching.map((task) => task.id))
@@ -399,6 +433,7 @@ export function Sidebar(props: Props) {
           closeFind()
           go({ view: "artifacts" })
         }}
+        onFactories={openFactories}
       />
 
       <div className="q-list-header" data-testid="task-list-header">
@@ -413,6 +448,9 @@ export function Sidebar(props: Props) {
           onNeed={(need) => props.onFilter({ need })}
           agent={filter.agent}
           onAgent={(agent) => props.onFilter({ agent })}
+          factory={filter.factory ?? ""}
+          onFactory={(factory) => props.onFilter({ factory })}
+          factories={factoryOptions}
           activity={prefs.activity}
           onActivity={prefs.setActivity}
           rows={prefs.rows}

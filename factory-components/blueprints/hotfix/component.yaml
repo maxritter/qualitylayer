@@ -1,0 +1,11 @@
+protocol: 1
+kind: blueprint
+name: hotfix
+version: 1.0.0
+title: Hotfix
+description: "Fast 4-stage bugfix path: triage and plan, reproduce and fix, deterministic checks, then Verify and explicit PR."
+icon: flame
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

@@ -2,8 +2,15 @@
 // whose move it is. App Model: Home (attention.jsx, Queue / Row / StepStrip). The title is the row's
 // button and its hit area covers the row; a control inside a row (Remind) stays reachable above it.
 
-import { ChevronRightIcon, MessageSquareIcon, ScanEyeIcon, UserRoundIcon } from "lucide-react"
+import {
+  ChevronRightIcon,
+  FactoryIcon,
+  MessageSquareIcon,
+  ScanEyeIcon,
+  UserRoundIcon,
+} from "lucide-react"
 import { Fragment, type ReactNode, useId } from "react"
+import { STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
 import type { HomeRow, RowStep, RowTone } from "../home-rows.ts"
 import { Avatar } from "../kit/Avatar.tsx"
 import { AgentMark } from "../kit/marks/AgentMark.tsx"
@@ -34,7 +41,15 @@ const MARK: Record<RowTone, Who> = {
 }
 
 /** Where the task is: one ring that fills a quarter per step, in its step's colour, and the step's name. */
-export function StepStrip({ step, tone }: { step: RowStep; tone: RowTone }) {
+export function StepStrip({
+  step,
+  tone,
+  stageLabel,
+}: {
+  step: RowStep
+  tone: RowTone
+  stageLabel?: string
+}) {
   if (step === "artifact" || step === "chat" || step === "review")
     return (
       <span className="hf-step">
@@ -44,7 +59,7 @@ export function StepStrip({ step, tone }: { step: RowStep; tone: RowTone }) {
         </span>
       </span>
     )
-  const label = stepLabel(step)
+  const label = stageLabel || stepLabel(step)
   return (
     <span className="hf-step">
       <span className="hf-step-h" role="img" aria-label={`${label}, ${TONE_WORD[tone]}`}>
@@ -115,11 +130,21 @@ export function QueueRow({
                 {row.agent.name}
               </span>
             ) : null}
+            {row.factory !== undefined && row.factory.id !== STANDARD_FACTORY_ID ? (
+              <span
+                className="inline-flex items-center gap-1 rounded-full border border-line bg-sunken px-1.5 text-[11px] text-muted-foreground"
+                title={`Factory: ${row.factory.name}`}
+                data-testid="home-row-factory"
+              >
+                <FactoryIcon className="size-2.5 shrink-0" aria-hidden="true" />
+                {row.factory.name}
+              </span>
+            ) : null}
           </span>
           {row.quote ? <q className="hf-quote">{row.quote}</q> : null}
         </div>
         <div className="hf-where" id={`${id}-w`}>
-          <StepStrip step={row.step} tone={row.tone} />
+          <StepStrip step={row.step} tone={row.tone} stageLabel={row.stageLabel} />
           <span className="hf-work">
             <Facts text={row.work} />
           </span>

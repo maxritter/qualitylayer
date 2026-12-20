@@ -5,11 +5,17 @@
 
 import { realpathSync } from "node:fs"
 import { basename, join } from "node:path"
+import {
+  readTaskMemoryPolicy,
+  recordSessionReadScope,
+} from "./core/factory-runtime/memory-policy.ts"
 import type { MemoryService } from "./core/memory/index.ts"
 import { composeHits } from "./core/memory/ranking.ts"
 import { noteUse } from "./core/memory/usage.ts"
 import { resolveRepo } from "./core/paths.ts"
+import { resolveBoundTask } from "./core/task/store.ts"
 import type { Ctx } from "./ctx.ts"
+import type { EffectiveMemoryPolicy } from "./factory-contracts.ts"
 import { ANSWER_TAG, type MemoryPreview, PERSONAL_PROJECT } from "./memory-contracts.ts"
 import { memoryService } from "./memory-runtime.ts"
 import {
@@ -55,9 +61,28 @@ async function openReadyService(
   ctx: Ctx,
   make: () => MemoryService,
   opened: { service?: MemoryService; abandoned?: boolean },
-): Promise<{ service: MemoryService; project: string } | null> {
+  taskCtx?: Ctx,
+): Promise<{
+  service: MemoryService
+  project: string
+  boundRuntimeDir: string | null
+  policy: EffectiveMemoryPolicy | null
+} | null> {
   const repo = await resolveRepo(ctx)
   if (!repo.ok || opened.abandoned) return null
+  // Resolve bound task's pre-spawn EffectiveMemoryPolicy (if any) inside the timeout budget.
+  let boundRuntimeDir: string | null = null
+  let policy: EffectiveMemoryPolicy | null = null
+  if (taskCtx) {
+    const boundTask = await resolveBoundTask(taskCtx, repo.data).catch(() => null)
+    if (opened.abandoned) return null
+    if (boundTask) {
+      boundRuntimeDir = boundTask.runtimeDir
+      policy = (await readTaskMemoryPolicy(taskCtx, boundTask.runtimeDir))?.policy ?? null
+      if (opened.abandoned) return null
+      if (policy && !policy.canInjectSessionPrompt) return null
+    }
+  }
   // A machine that never saved a lesson has no catalog, and a message does not create one.
   if (!(await ctx.fs.exists(join(ctx.home, "memory", "catalog.sqlite"))) || opened.abandoned)
     return null
@@ -79,23 +104,27 @@ async function openReadyService(
   await service.registerPersonal()
   const settings = await service.settings({})
   if (!settings.enabled || settings.sessions === false) return null
-  return { service, project }
+  return { service, project, boundRuntimeDir, policy }
 }
 
 async function loadPinnedLessons(
   service: MemoryService,
   project: string,
+  policy: EffectiveMemoryPolicy | null = null,
 ): Promise<MemoryPreview[]> {
+  const canProject = policy ? policy.canReadProject : true
+  const canPersonal = policy ? policy.canReadPersonal : true
+  if (!canProject && !canPersonal) return []
   // This repository's pinned lessons, then the person's, five in all.
   const pinnedOf = async () =>
-    [...(await service.pinned(project)), ...(await service.pinned(PERSONAL_PROJECT))].slice(
-      0,
-      PINNED_MAX,
-    )
+    [
+      ...(canProject ? await service.pinned(project) : []),
+      ...(canPersonal ? await service.pinned(PERSONAL_PROJECT) : []),
+    ].slice(0, PINNED_MAX)
   const pinned = await pinnedOf()
   // A pinned lesson whose files changed long ago retires when its states are read: read them first.
   if (pinned.length === 0) return pinned
-  await service.sources(project).catch(() => null)
+  if (canProject) await service.sources(project).catch(() => null)
   return pinnedOf()
 }
 
@@ -105,7 +134,11 @@ async function loadMatchedLessons(
   input: { message?: string; reason: BlockReason },
   known: SessionEntry | undefined,
   pins: ReadonlySet<string>,
+  policy: EffectiveMemoryPolicy | null = null,
 ): Promise<MemoryPreview[]> {
+  const canProject = policy ? policy.canReadProject : true
+  const canPersonal = policy ? policy.canReadPersonal : true
+  if (!canProject && !canPersonal) return []
   // Task answers stay out of automatic matches. Changed files do not invalidate a lesson: include
   // it with its sources-changed mark so the agent can check whether the reason still holds.
   const eligible = (lesson: Pick<MemoryPreview, "id" | "sources" | "tags">) =>
@@ -115,7 +148,9 @@ async function loadMatchedLessons(
     for (const id of known?.matched ?? []) {
       try {
         const { content, ...rest } = await service.read(id)
-        const inScope = rest.project === project || rest.project === PERSONAL_PROJECT
+        const inScope =
+          (canProject && rest.project === project) ||
+          (canPersonal && rest.project === PERSONAL_PROJECT)
         if (inScope && rest.state === "active" && eligible(rest))
           matched.push({ ...rest, preview: content.slice(0, 240) })
       } catch {
@@ -126,38 +161,49 @@ async function loadMatchedLessons(
   }
   const trimmed = (input.message ?? "").trim()
   if (!trimmed) return []
-  // One search over both, the message embedded once.
+  const projects = [...(canProject ? [project] : []), ...(canPersonal ? [PERSONAL_PROJECT] : [])]
   const found = await service.searchProjects(
-    [project, PERSONAL_PROJECT],
+    projects,
     (input.message as string).slice(0, MESSAGE_MAX_CHARS),
     PINNED_MAX + MATCHED_MAX,
   )
-  return composeHits(
-    (found.lessons[0] ?? []).filter(eligible),
-    (found.lessons[1] ?? []).filter(eligible),
-    MATCHED_MAX,
-  )
+  const projectHits = canProject ? (found.lessons[0] ?? []).filter(eligible) : []
+  const personalHits = canPersonal ? (found.lessons[canProject ? 1 : 0] ?? []).filter(eligible) : []
+  return composeHits(projectHits, personalHits, MATCHED_MAX)
 }
 
 async function find(
   ctx: Ctx,
-  input: { message?: string; reason: BlockReason },
+  input: { message?: string; reason: BlockReason; session?: string },
   known: SessionEntry | undefined,
   make: () => MemoryService,
   opened: { service?: MemoryService; abandoned?: boolean },
+  taskCtx?: Ctx,
 ): Promise<Found> {
-  const ready = await openReadyService(ctx, make, opened)
+  const ready = await openReadyService(ctx, make, opened, taskCtx)
   if (!ready) return NOTHING
-  const { service, project } = ready
-  const pinned = await loadPinnedLessons(service, project)
+  const { service, project, boundRuntimeDir, policy } = ready
+  const pinned = await loadPinnedLessons(service, project, policy)
   const pins = new Set(pinned.map((lesson) => lesson.id))
-  const matched = await loadMatchedLessons(service, project, input, known, pins)
+  const matched = await loadMatchedLessons(service, project, input, known, pins, policy)
   const ids = matched.map((lesson) => lesson.id)
   if (pinned.length + matched.length === 0) {
     // Nothing to show, but the agent still learns that lessons exist and how to search them.
-    const total =
-      (await service.overview(project)).total + (await service.overview(PERSONAL_PROJECT)).total
+    const projectTotal =
+      policy && !policy.canReadProject ? 0 : (await service.overview(project)).total
+    const personalTotal =
+      policy && !policy.canReadPersonal ? 0 : (await service.overview(PERSONAL_PROJECT)).total
+    const total = projectTotal + personalTotal
     return { block: total > 0 ? { text: HINT, ids: [] } : null, matched: ids }
+  }
+  // Record scopes seen by this session so factory privacy isolation prevents personal leakage.
+  if (boundRuntimeDir && input.session) {
+    const all = [...pinned, ...matched]
+    const seen = [
+      ...(all.some((l) => l.project !== PERSONAL_PROJECT) ? (["project"] as const) : []),
+      ...(all.some((l) => l.project === PERSONAL_PROJECT) ? (["personal"] as const) : []),
+    ]
+    if (seen.length > 0) await recordSessionReadScope(ctx, boundRuntimeDir, input.session, seen)
   }
   // A lesson whose files changed since it was checked says so on its line; Git is read once per HEAD.
   const states = await service.sources(project).catch(() => null)
@@ -217,8 +263,9 @@ export async function sessionBlock(
         cwd: () => where,
       },
     }
+    const taskCtx: Ctx = { ...ctx, env: { ...ctx.env, cwd: () => where } }
     found = await within(
-      find(scoped, input, known, options.make ?? (() => memoryService(scoped)), opened),
+      find(scoped, input, known, options.make ?? (() => memoryService(scoped)), opened, taskCtx),
       options.timeoutMs ?? LOOKUP_TIMEOUT_MS,
     )
   } catch {

@@ -1,6 +1,7 @@
 // What every step page receives, the same for each step, so a slice that owns one step's
 // folder (`steps/<step>/Page.tsx`) changes that folder and nothing else.
 
+import type { StageAttemptRecord } from "../../factory-contracts.ts"
 import type { Api, DocSections, TaskDetail } from "../api.ts"
 import type { StepDocument } from "../step-page/document.ts"
 import type { StepLive } from "../step-page/live.ts"
@@ -21,4 +22,17 @@ export type StepPageProps = {
   api?: Api
   /** Read the task again after the page changed something it holds (a line comment). */
   reload?: () => void
+  /** Viewed factory stage id (strictly separate from executing stage). */
+  viewedStageId?: string
+  /** Viewed factory attempt id (strictly separate from executing attempt). */
+  viewedAttemptId?: string
+  /** True while a human gate approval dialog/confirmation is active: unmounts Tier 2 frames to Tier 1 fallback. */
+  approvalActive?: boolean
+  onSelectAttempt?: (attemptId: string) => void
+  onOpenMemory?: () => void
+  onInspectSession?: (sessionId: string) => void
+  onRecoverCheck?: (
+    action: NonNullable<StageAttemptRecord["recoveryAction"]>["action"],
+    stepId?: string,
+  ) => void
 }

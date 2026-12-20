@@ -1,0 +1,11 @@
+protocol: 1
+kind: skill
+name: component-authoring
+version: 1.0.0
+title: Component authoring
+description: Guides coding agents through scaffolding, validating, previewing, and wiring QL Component Protocol v1.0.0 components.
+icon: puzzle
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

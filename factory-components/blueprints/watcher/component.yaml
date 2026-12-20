@@ -1,0 +1,11 @@
+protocol: 1
+kind: blueprint
+name: watcher
+version: 1.0.0
+title: PR watcher
+description: Automation factory that triages open pull requests, prepares fixes or replies for confirmation, and cleans up merged worktrees.
+icon: eye
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

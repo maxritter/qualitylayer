@@ -9,8 +9,8 @@ import { clearTaskBindings } from "./binding.ts"
 import { nextStage, type Stage, type TaskEvent } from "./stages.ts"
 import {
   appendEvent,
+  classifyTaskLayout,
   EARLIER_LAYOUT_REASON,
-  isCurrentLayout,
   isTerminal,
   saveStage,
   type Task,
@@ -29,7 +29,17 @@ async function validateAdvance(
   event: TaskEvent,
   type: Exclude<TaskType, "chat"> | undefined,
 ): Promise<Result<Stage>> {
-  if (!isCurrentLayout(task)) return err({ code: "earlier_layout", message: EARLIER_LAYOUT_REASON })
+  const layoutKind = classifyTaskLayout(task)
+  if (layoutKind === "earlier")
+    return err({ code: "earlier_layout", message: EARLIER_LAYOUT_REASON })
+  if (layoutKind === "factory-v1" && event !== "user_abandoned") {
+    return err({
+      code: "illegal_transition",
+      message: `Factory task "${task.slug}" advances through the locked factory reducer, not v15 stage event "${event}".`,
+      from: task.stage,
+      event,
+    })
+  }
   // A Chat changes kind when it starts the workflow at the Plan, from the talk or its saved plan.
   const choosesType =
     event === "workflow_started" || (event === "plan_adopted" && task.stage === "chat")

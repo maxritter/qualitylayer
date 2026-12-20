@@ -11,6 +11,8 @@ export type DocRole = Step
  * opened as plain files, never continued.
  */
 export const LAYOUT = "three"
+/** Frontmatter layout value for pinned v16 factory runs (`factory.lock.json` + execution journal). */
+export const FACTORY_LAYOUT = "factory-v1"
 
 /** Pictures and recordings. */
 export const EVIDENCE_DIR = "evidence"
@@ -80,9 +82,13 @@ export function isProofPath(path: string): boolean {
 /** The heading the Plan's questions for research helpers are written under, in `agents/01-plan.md`. */
 export const RESEARCH_QUESTIONS = "Questions for helpers"
 
-/** Whether a Plan file's frontmatter marks its folder as a task of this workflow. */
+/** Whether a Plan file's frontmatter marks a pinned v16 factory run. */
+export const isFactoryFrontmatter = (frontmatter?: { layout?: unknown } | null): boolean =>
+  frontmatter?.layout === FACTORY_LAYOUT
+
+/** Whether a Plan file's frontmatter marks its folder as a task of a current workflow layout. */
 export const isTaskFrontmatter = (frontmatter?: { layout?: unknown } | null): boolean =>
-  frontmatter?.layout === LAYOUT
+  frontmatter?.layout === LAYOUT || frontmatter?.layout === FACTORY_LAYOUT
 
 /** The step a file belongs to, or null. */
 export function roleOf(file: string): DocRole | null {

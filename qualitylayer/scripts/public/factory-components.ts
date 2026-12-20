@@ -3,7 +3,16 @@
 // refuses an encrypted or binary file, so no private source can reach what the binary later ejects
 // as plain text.
 import { createHash } from "node:crypto"
-import { constants } from "node:fs"
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+} from "node:fs"
 import { lstat, open, readdir, readFile, realpath, writeFile } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -200,7 +209,73 @@ export function readComponentCatalog(
   return value
 }
 
-if (import.meta.main) {
+function walkSync(root: string, dir = ""): string[] {
+  const found: string[] = []
+  for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
+    const path = dir === "" ? entry.name : `${dir}/${entry.name}`
+    if (entry.name === ".DS_Store") continue
+    if (entry.isSymbolicLink()) throw new Error(`Open component link refused: ${path}`)
+    if (entry.isDirectory()) found.push(...walkSync(root, path))
+    else if (entry.isFile()) found.push(path)
+    else throw new Error(`Open component entry is not a file: ${path}`)
+  }
+  return found
+}
+
+function openTextSync(root: string, path: string): string {
+  const name = path.split("/").at(-1) as string
+  if (!NAMES.has(name) && !SUFFIXES.some((suffix) => name.endsWith(suffix)))
+    throw new Error(`Open component file type is not listed: ${path}`)
+  const fd = openSync(join(root, path), constants.O_RDONLY | constants.O_NOFOLLOW)
+  try {
+    const info = fstatSync(fd)
+    if (!info.isFile() || info.size > MAX_FILE_BYTES)
+      throw new Error(`Open component file is not a bounded regular file: ${path}`)
+    const bytes = readFileSync(fd)
+    if (bytes.subarray(0, 10).equals(ENCRYPTED))
+      throw new Error(`Open component file is encrypted: ${path}`)
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes)
+    if (text.includes("\0") || text.includes("\r"))
+      throw new Error(`Open component file is not LF text: ${path}`)
+    return text
+  } finally {
+    closeSync(fd)
+  }
+}
+
+/** Synchronous catalog loader for source-mode imports (avoids top-level await in bytecode builds). */
+export function generateComponentCatalogSync(
+  version: string,
+  root = COMPONENTS_ROOT,
+): ComponentCatalog {
+  if (version.trim() === "" || version !== version.trim())
+    throw new Error("An exact version is required")
+  const real = realpathSync(root)
+  if (lstatSync(root).isSymbolicLink()) throw new Error("The open components root is a link")
+  const paths = walkSync(real)
+    .filter((path) => path !== INDEX_FILE)
+    .sort(compare)
+  if (paths.length === 0 || paths.length > MAX_FILES)
+    throw new Error("Open component file count is out of bounds")
+  const files: CatalogFile[] = []
+  let total = 0
+  for (const path of paths) {
+    const text = openTextSync(real, path)
+    total += Buffer.byteLength(text)
+    if (total > MAX_TOTAL_BYTES) throw new Error("Open component byte budget exceeded")
+    files.push({ path, sha256: sha(text), text })
+  }
+  const body = {
+    format: 1 as const,
+    protocol: 1 as const,
+    version,
+    files,
+    components: builtins(files),
+  }
+  return { ...body, digest: sha(JSON.stringify(body)) }
+}
+
+async function runCliMain(): Promise<void> {
   const args = process.argv.slice(2)
   const value = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
   const root = value("--root") ?? COMPONENTS_ROOT
@@ -222,4 +297,12 @@ if (import.meta.main) {
   console.log(
     `${catalog.digest}  ${catalog.files.length} files  ${catalog.components.length} components`,
   )
+}
+
+// No top-level await: imported by `src/core/factory/catalog-embedded.ts` in bytecode builds.
+if (import.meta.main) {
+  runCliMain().catch((cause: unknown) => {
+    console.error(cause instanceof Error ? cause.message : String(cause))
+    process.exit(1)
+  })
 }

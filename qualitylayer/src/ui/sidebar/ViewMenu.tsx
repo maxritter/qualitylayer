@@ -41,6 +41,8 @@ export const SHOW_CHOICES: { need: Need; label: string; mark: string | null }[] 
   { need: "shipped", label: "Shipped", mark: "q-m-done" },
 ]
 
+export type FactoryFilterOption = { id: string; name: string }
+
 export type ViewMenuProps = {
   /** What the name filter holds: the list shows the tasks and projects whose name has these words. */
   query: string
@@ -53,6 +55,9 @@ export type ViewMenuProps = {
   onNeed: (need: Need) => void
   agent: string
   onAgent: (agent: string) => void
+  factory?: string
+  onFactory?: (factory: string) => void
+  factories?: readonly FactoryFilterOption[]
   activity: ActivityWindow
   onActivity: (activity: ActivityWindow) => void
   rows: RowsHeight
@@ -81,8 +86,13 @@ export function ViewMenu(props: ViewMenuProps) {
       )
     },
   })
+  const factory = props.factory ?? ""
   const filtered =
-    props.query.trim() !== "" || props.need !== "" || props.agent !== "" || props.activity !== "any"
+    props.query.trim() !== "" ||
+    props.need !== "" ||
+    props.agent !== "" ||
+    factory !== "" ||
+    props.activity !== "any"
   const byStatus = props.groupBy === "status"
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -140,6 +150,7 @@ export function ViewMenu(props: ViewMenuProps) {
               props.onQuery("")
               props.onNeed("")
               props.onAgent("")
+              if (factory) props.onFactory?.("")
               props.onActivity("any")
             }}
           >
@@ -181,6 +192,18 @@ export function ViewMenu(props: ViewMenuProps) {
             ...AGENT_DISPLAY_ORDER.map((agent) => ({ id: agent, name: AGENT_NAMES[agent] })),
           ]}
         />
+        {props.onFactory && (props.factories?.length ?? 0) > 0 ? (
+          <>
+            <p className="vm-sh">Factory</p>
+            <ModelPick
+              look="row"
+              label="Factory"
+              value={factory || "any"}
+              onChange={(next) => props.onFactory?.(next === "any" ? "" : next)}
+              options={[{ id: "any", name: "Any" }, ...(props.factories ?? [])]}
+            />
+          </>
+        ) : null}
         <p className="vm-sh vm-sh-info">
           Last activity
           <InfoHint text="Task changes, plus tasks working now" />

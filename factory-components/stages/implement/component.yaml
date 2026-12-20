@@ -1,0 +1,11 @@
+protocol: 1
+kind: stage
+name: implement
+version: 1.0.0
+title: Implement
+description: Builds the approved Plan slice by slice in the task workspace using a single writer session.
+icon: hammer
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

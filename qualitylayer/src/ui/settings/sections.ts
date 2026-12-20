@@ -1,6 +1,6 @@
 // The sections of Settings, in the order the sidebar lists them: each with its icon, its one lead
 // line, the words a search for it answers to, and the rows it holds (what a search for a single
-// setting finds). Opening a section is `#/settings/<id>`; an unknown id is Workflow.
+// setting finds). Opening a section is `#/settings/<id>`; legacy aliases keep old links working.
 
 import {
   BellIcon,
@@ -12,10 +12,11 @@ import {
   GitBranchIcon,
   InfoIcon,
   KeyRoundIcon,
-  ListChecksIcon,
   type LucideIcon,
+  MousePointerClickIcon,
   PaletteIcon,
   ServerIcon,
+  ShieldCheckIcon,
   WebhookIcon,
 } from "lucide-react"
 import { AGENT_NAMES, NATIVE_AGENTS } from "../../core/agents/ids.ts"
@@ -38,27 +39,22 @@ export type SettingsSection = {
 
 const ENTRIES: readonly SettingsSection[] = [
   {
-    id: "workflow",
-    label: "Workflow",
-    icon: ListChecksIcon,
-    lead: "How new tasks are planned, reviewed and scanned.",
+    id: "interaction",
+    label: "Interaction",
+    icon: MousePointerClickIcon,
+    lead: "How QualityLayer and your agent reach you on this computer.",
     words:
-      "instructions answer questions approve approval handover after plan continue session fresh build cadence where terminal ide own agent app claude code codex t3 code orca chat offer independent review design review second opinion plan security scans secrets osv advisories vulnerable packages",
+      "workflow default factory standard instructions answer questions approve approval handover after plan continue session fresh build cadence where terminal ide own agent app claude code codex t3 code orca chat offer independent review design review security scans secrets osv advisories vulnerable packages local copy herdr default artifact fidelity",
     rows: [
-      "Approval cadence",
-      "After Plan approval",
+      "Default factory",
       "Offer QualityLayer",
       "Your instructions",
       "Answer questions in",
       "Approve in",
-      "Independent review",
-      "Second opinion",
-      "Design review",
-      "Scan each change",
-      "Dependency advisories",
       "Panel in Herdr",
+      "Dependency advisories",
     ],
-    groups: ["Your agent"],
+    groups: ["New tasks", "Your agent", "Security data"],
   },
   {
     id: "agents",
@@ -73,29 +69,11 @@ const ENTRIES: readonly SettingsSection[] = [
     id: "models",
     label: "Models",
     icon: BoxIcon,
-    lead: "The model each agent uses for each job. A launch can still pick another.",
+    lead: "Machine role defaults. Factories name roles, never your key.",
     words:
-      "model models roles reviewer reviewer models judge opus sonnet fable haiku gpt grok gemini auto composer planning plan implement build lead full task small change subagents helpers chat review verify second opinion add a model catalog reported default recommended claude code codex pi opencode cursor antigravity github copilot",
-    rows: [
-      "Plan",
-      "Implement · full task",
-      "Implement · small change",
-      "Implement subagents",
-      "Helpers",
-      "Independent review",
-      "Design review",
-      "Second opinion",
-    ],
-    groups: ["Plan and Implement", "Reviews", "Model list"],
-  },
-  {
-    id: "usage",
-    label: "Usage",
-    icon: GaugeIcon,
-    lead: "Plan limits now, and what your agents used.",
-    words:
-      "plan limits left resets tokens cost estimated week hours days month model agent price sessions cache fast speed billed api key gateway breakdown chart",
-    rows: ["Resume when a limit resets"],
+      "model models roles role ql/planner ql/builder ql/reviewer ql/fast planner builder reviewer fast opus sonnet fable haiku gpt grok gemini auto composer planning plan implement build lead full task small change subagents helpers chat review verify second opinion pairing custom migrated add a model catalog reported default recommended claude code codex pi opencode cursor antigravity github copilot",
+    rows: ["ql/planner", "ql/builder", "ql/reviewer", "ql/fast"],
+    groups: ["Agent", "Machine role defaults", "Model list"],
   },
   {
     id: "sessions",
@@ -116,12 +94,14 @@ const ENTRIES: readonly SettingsSection[] = [
     groups: ["Machines"],
   },
   {
-    id: "notifications",
-    label: "Notifications",
-    icon: BellIcon,
-    lead: "How QualityLayer tells you a task needs you.",
-    words: "notify sound system alert browser",
-    rows: ["Tell me when a task needs me", "Play a sound with it"],
+    id: "memory",
+    label: "Memory",
+    icon: BrainIcon,
+    lead: "Project lessons shared on your terms, and personal lessons that stay on this computer.",
+    words:
+      "lessons pin share import pilot shell factories .qualitylayer/factories docs/memories yours local only git sharing",
+    rows: ["Remember useful lessons", "Lessons in every session"],
+    groups: ["Local memory", "What travels in Git"],
   },
   {
     id: "source",
@@ -134,14 +114,32 @@ const ENTRIES: readonly SettingsSection[] = [
     groups: ["Tools"],
   },
   {
-    id: "automations",
-    label: "Automations",
-    icon: WebhookIcon,
-    lead: "Send task events to your own tools.",
+    id: "trust",
+    label: "Component trust",
+    icon: ShieldCheckIcon,
+    lead: "Checkout-scoped trust grants for custom commands, views and automations.",
     words:
-      "webhook webhooks api event events url command script hook integration zapier n8n jira linear ticket deliver delivery recent deliveries new automation signing secret test add",
+      "trust grant grants consent component components factories.local.json sha digest revoke tier 2 sandbox view command review automation inbound checkout epoch",
+    rows: [],
+    groups: ["Machine trust grants"],
+  },
+  {
+    id: "webhooks",
+    label: "Webhooks",
+    icon: WebhookIcon,
+    lead: "Send outbound task events to your own tools.",
+    words:
+      "automation automations webhook webhooks outbound inbound schedule schedules trigger triggers cron api event events url command script hook integration zapier n8n jira linear ticket deliver delivery recent deliveries signing secret test add",
     rows: ["Set up by command", "Events and payload"],
-    groups: ["Your automations", "From your agent or a script"],
+    groups: ["Outbound webhooks", "From your agent or a script"],
+  },
+  {
+    id: "notifications",
+    label: "Notifications",
+    icon: BellIcon,
+    lead: "How QualityLayer tells you a task needs you.",
+    words: "notify sound system alert browser",
+    rows: ["Tell me when a task needs me", "Play a sound with it"],
   },
   {
     id: "appearance",
@@ -169,14 +167,6 @@ const ENTRIES: readonly SettingsSection[] = [
     groups: ["Theme", "Text", "Agent sessions", "Agent terminal"],
   },
   {
-    id: "memory",
-    label: "Memory",
-    icon: BrainIcon,
-    lead: "Lessons agents keep between tasks.",
-    words: "lessons pin share import pilot shell",
-    rows: ["Remember useful lessons", "Lessons in every session"],
-  },
-  {
     id: "licence",
     label: "Licence",
     icon: KeyRoundIcon,
@@ -184,6 +174,15 @@ const ENTRIES: readonly SettingsSection[] = [
     words:
       "key billing plan subscription invoice payment activate activation command seats privacy",
     rows: ["Your licence", "On another computer", ...LEAVES_LABELS],
+  },
+  {
+    id: "usage",
+    label: "Usage",
+    icon: GaugeIcon,
+    lead: "Plan limits now, and what your agents used. No hosted runner fee.",
+    words:
+      "plan limits left resets tokens cost estimated week hours days month model agent price sessions cache fast speed billed api key gateway breakdown chart",
+    rows: ["Resume when a limit resets"],
   },
   {
     id: "about",
@@ -205,31 +204,48 @@ const ENTRIES: readonly SettingsSection[] = [
 ]
 
 /**
- * The sidebar's order in three runs (Max, 5 November 2026): how the work runs, how the App behaves for
- * you, then your account. A thin rule follows the last section of a run while the search is empty.
+ * The sidebar's order in three runs (Max, 5 November 2026): how the work runs (plus machine trust),
+ * how the App behaves for you, then your account. A thin rule follows the last section of a run
+ * while the search is empty.
  */
 const ORDER = [
-  "workflow",
+  "interaction",
   "agents",
   "models",
   "sessions",
   "machines",
   "memory",
   "source",
-  "automations",
+  "trust",
+  "webhooks",
   "notifications",
   "appearance",
   "usage",
   "licence",
   "about",
 ] as const
-export const RUN_ENDS: readonly string[] = ["automations", "appearance"]
+export const RUN_ENDS: readonly string[] = ["trust", "appearance"]
 
 export const SECTIONS: readonly SettingsSection[] = ORDER.map(
   (id) => ENTRIES.find((entry) => entry.id === id) as SettingsSection,
 )
 
-const DEFAULT_SECTION = "workflow"
+const DEFAULT_SECTION = "interaction"
+
+/** Legacy route aliases kept so bookmarks and older links land cleanly on their v16 destination. */
+export const SECTION_ALIASES: Readonly<Record<string, string>> = Object.freeze({
+  workflow: "interaction",
+  automations: "webhooks",
+  "component-trust": "trust",
+  "second-opinion": "models",
+  reviews: "interaction",
+})
+
+export const SECTION_LEGACY_LABELS: Readonly<Record<string, string>> = Object.freeze({
+  workflow: "interaction",
+  automations: "webhooks",
+  "second opinion": "models",
+})
 
 /**
  * The sections this page offers. Machines are added on the computer the person sits at, so a
@@ -240,17 +256,23 @@ const offered = (): readonly SettingsSection[] =>
     ? SECTIONS
     : SECTIONS.filter((section) => section.id !== "machines")
 
-/** What a row is also called: a browser's notifications, a licence by its tier, updates. */
+/** What a row is also called: legacy names, browser notifications, licence tiers, updates. */
 export const ROW_ALIASES: Record<string, readonly string[]> = {
+  "Default factory": ["Workflow", "Approval cadence", "After Plan approval"],
   "Model list": NATIVE_AGENTS.map((agent) => `${AGENT_NAMES[agent]} models`),
+  "ql/planner": ["Plan"],
+  "ql/builder": ["Implement", "Build lead"],
+  "ql/reviewer": ["Independent review", "Second opinion"],
+  "ql/fast": ["Small change", "Helpers"],
   "Tell me when a task needs me": ["Browser notifications"],
   "Check for updates": ["Updates"],
   "Your licence": PLAN_LABELS,
 }
 
-/** The section a route names; Workflow when it names none the page has. */
+/** The section a route names (resolving legacy aliases); Interaction when unknown. */
 export function sectionOf(tab: string | undefined): SettingsSection {
-  const found = offered().find((section) => section.id === tab)
+  const normalized = tab !== undefined ? (SECTION_ALIASES[tab] ?? tab) : undefined
+  const found = offered().find((section) => section.id === normalized)
   return found ?? (SECTIONS.find((section) => section.id === DEFAULT_SECTION) as SettingsSection)
 }
 
@@ -289,15 +311,16 @@ const best = (scores: (number | null)[]): number | null => {
 }
 
 /**
- * The sections a search finds, best first: a section named by the words, then a group, then a row
- * named by them, then a partial match, then a match in what the section holds, each in the sidebar's
- * order; with the rows and groups that matched by their own name, best first. Every word typed has to
- * be in the text, in any order.
+ * The sections a search finds, best first: a section named by the words (or a legacy alias), then
+ * a group, then a row named by them, then a partial match, then a match in what the section holds,
+ * each in the sidebar's order; with the rows and groups that matched by their own name, best first.
  */
 export function findSettings(query: string): SettingsHit[] {
   const typed = wordsOf(query)
   const sections = offered()
   if (typed.length === 0) return sections.map((section) => ({ section, rows: [] }))
+  const trimmed = query.trim().toLowerCase()
+  const legacyTarget = SECTION_LEGACY_LABELS[trimmed]
   const hits = sections.flatMap((section, order) => {
     const entries = [
       ...(section.groups ?? []).map((name) => ({ name, group: true })),
@@ -311,7 +334,7 @@ export function findSettings(query: string): SettingsHit[] {
       }))
       .filter((entry): entry is typeof entry & { score: number } => entry.score !== null)
       .sort((x, y) => x.score - y.score)
-    const own = nameScore(typed, section.label)
+    const own = legacyTarget === section.id ? 0 : nameScore(typed, section.label)
     const text = [section.label, section.words, ...section.rows, ...(section.groups ?? [])]
       .join(" ")
       .toLowerCase()

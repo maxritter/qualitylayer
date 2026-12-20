@@ -1,0 +1,177 @@
+# ql/blueprint/hotfix: urgent bugfix path preserving full deterministic checks and independent review.
+schemaVersion: "0.2.0"
+name: Hotfix
+description: Reproduce, fix, run deterministic checks and required reviews, then Verify and explicit pull request creation.
+repositories: []
+workerDefaults:
+  model: ql/role
+
+x-qualitylayer:
+  profile: 1
+  kind: task
+  category: Delivery
+  icon: flame
+  taskTypes: [bugfix]
+  workspace:
+    mode: worktree
+    locked: false
+    branch: "fix/{slug}"
+    worktree:
+      cleanup: { when: merged, requireClean: true, requireOwned: true, requireInactive: true }
+  parameters:
+    approvalCadence:
+      type: enum
+      label: Approval cadence
+      choices:
+        - { value: two-gates, label: Plan + Verify, icon: list-checks }
+        - { value: verify-only, label: Verify only, icon: shield-check }
+      default: two-gates
+      scope: task
+    securityScans:
+      type: enum
+      label: Security scans
+      choices:
+        - { value: "off", label: "Off", icon: circle-off }
+        - { value: auto, label: Auto, icon: sparkles }
+        - { value: always, label: Always, icon: check-check }
+      default: auto
+      scope: task
+
+  checks:
+    suites:
+      pre-pr:
+        label: Pre-PR checks
+        steps:
+          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }
+          - { use: betterleaks, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }
+          - { use: osv-scanner, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }
+          - { use: opengrep, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }
+          - { use: qlty, required: false, onFail: evidence-only, onUnavailable: warn, with: { mode: structure } }
+
+  reviews:
+    code:
+      kind: code
+      label: Code review
+      mode: always
+      worker: reviewer
+      isolation: auto
+      required: true
+      blocking: { severities: [critical, high] }
+    security:
+      kind: security
+      label: Security review
+      mode: auto
+      worker: security-reviewer
+      isolation: auto
+      required: true
+      fallback: { otherwise: fresh-session }
+      blocking: { severities: [critical, high] }
+
+  pr:
+    forge: github
+    requires:
+      suites: [pre-pr]
+      reviews: [code]
+      finalTree: true
+    create: { gate: publish, confirm: per-run }
+    merge: never
+    watch: { mode: true, wake: true }
+  triggers:
+    from: [new-task, board, issue-link]
+    localActivation: required
+
+blueprint:
+  worker: lead
+  start:
+    to: plan
+  stages:
+    plan:
+      displayName: Triage & Plan
+      worker: lead
+      prompt: { file: stages/triage-plan.md }
+      outputs: What breaks, root cause, reproduction, and Done means before and after the fix.
+      gates:
+        plan:
+          prompt: Review what breaks, root cause, and Done means.
+          outputs: Approve, or request changes.
+          x-qualitylayer:
+            kind: approve
+            skipWhen: { param: approvalCadence, in: [verify-only] }
+      to:
+        - stage: plan
+          when: The person requested changes to the Plan.
+          x-qualitylayer: { fact: gate.changes-requested, gate: plan }
+        - stage: implement
+          when: The person approved the Plan.
+          x-qualitylayer: { fact: gate.approved, gate: plan }
+        - stage: implement
+          when: The approval cadence skips the Plan stop.
+          x-qualitylayer: { fact: gate.skipped, gate: plan }
+      x-qualitylayer:
+        surface: plan
+        uses: ql/planner
+        questions: ask
+        memory: auto
+    implement:
+      displayName: Implement
+      worker: lead
+      prompt: { file: stages/implement.md }
+      inputs: The approved Plan and reproduction.
+      outputs: Minimal targeted fix plus a regression test that fails without the fix.
+      to: checks
+      x-qualitylayer:
+        surface: build
+        session: { start: continue, writes: workspace }
+        memory: auto
+    checks:
+      displayName: Pre-PR Checks
+      worker: lead
+      prompt: { file: stages/checks.md }
+      outputs: Recorded deterministic check results for the candidate tree.
+      to:
+        - stage: implement
+          when: A required check failed.
+          x-qualitylayer: { fact: suite.failed }
+        - stage: verify
+          when: Every required check passed on this tree.
+          x-qualitylayer: { fact: suite.passed }
+      x-qualitylayer:
+        surface: checks
+        runner: ql/local-shell
+        suite: pre-pr
+        loop: { maxRounds: 5, onBlocked: ask }
+        memory: "off"
+    verify:
+      displayName: Verify & PR
+      worker: lead
+      prompt: { file: stages/verify.md }
+      outputs: Proof before and after the fix, review findings, and drafted pull request.
+      gates:
+        final:
+          prompt: Review the fix, reproduction before and after, and review verdicts.
+          outputs: Approve, or give feedback for a fix.
+          x-qualitylayer: { kind: approve, final: true }
+        publish:
+          when: The person chose to open a pull request.
+          prompt: Show repository, target branch, commits, reviewers, and exact PR title and body.
+          outputs: Push and create the pull request, or leave it.
+          x-qualitylayer: { kind: publish, action: pr.create }
+      to:
+        - stage: implement
+          when: A blocking review finding needs a fix.
+          x-qualitylayer: { fact: reviews.blocking }
+        - stage: implement
+          when: The person requested a fix.
+          x-qualitylayer: { fact: gate.changes-requested, gate: final }
+        - stage: end
+          when: The person approved the change.
+          x-qualitylayer: { fact: gate.approved, gate: final }
+      x-qualitylayer:
+        surface: verify
+        suite: pre-pr
+        parallel: [code, security]
+        concurrency: { max: 2 }
+        loop: { maxRounds: 3, onBlocked: ask }
+        memory: { read: true, capture: true, maintain: true }
+        artifacts:
+          compare: { baseline: previous-round, modes: [before, after] }

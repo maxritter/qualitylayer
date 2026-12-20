@@ -174,6 +174,8 @@ export type Advisories = "online" | "local"
 export const ADVISORIES: Advisories[] = ["online", "local"]
 /** Current config defaults schema version; configs below this migrate prior defaults once. */
 export const CURRENT_DEFAULTS_VERSION = 16
+/** v16 Factories generation version written by lossless config migration alongside the v15 shadow. */
+export const FACTORY_SETTINGS_VERSION = 17
 export type OnQuit = "keep" | "stop"
 export type TypeFrom = "keyPaired" | "anyPaired"
 export type OtherAgent = { program: string; args: string[] }
@@ -446,6 +448,8 @@ export type Config = {
   }
   /** Optional v16 machine-level role bindings (`ql/planner`, `ql/builder`, `ql/reviewer`, `ql/fast`). */
   factoryRoles?: Partial<Record<FactoryRoleId, WorkerBindingSpec>>
+  /** Optional v16 default factory choice (global default + per-project overrides). */
+  defaultFactory?: { default: string; projects: Record<string, string> }
   /** Optional v16 migration receipt keeping raw backup provenance without mutating v15 keys. */
   factoryMigration?: {
     generation: 17

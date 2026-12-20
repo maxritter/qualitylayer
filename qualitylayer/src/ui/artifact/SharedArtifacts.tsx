@@ -1,5 +1,7 @@
 import { FrameIcon, MonitorIcon, MoveVerticalIcon, SmartphoneIcon, ZoomInIcon } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
+import type { ComponentSectionView } from "../../factory-contracts.ts"
+import { renderStaticComponentFallback } from "../components-protocol/index.ts"
 import { FieldSelect } from "../kit/FieldSelect.tsx"
 import { useFragments } from "../reader/fragments.ts"
 import {
@@ -252,6 +254,7 @@ export function SharedArtifacts({
   stills = EMPTY_STILLS,
   owner = "the owner",
   artboards,
+  componentSections,
 }: {
   docs: Record<string, string>
   theme: string
@@ -262,6 +265,8 @@ export function SharedArtifacts({
   owner?: string
   /** Already validated standalone pages; workflow publications keep the existing source filter. */
   artboards?: SharedArtboard[]
+  /** Optional custom component sections rendered strictly as static Tier 1 fallbacks (zero scripts/iframes). */
+  componentSections?: readonly ComponentSectionView[]
 }) {
   const artifacts = useMemo(
     () => artboards ?? sharedArtboards(docs, stills, fit),
@@ -277,7 +282,38 @@ export function SharedArtifacts({
     () => (html && fragments !== null ? fragments.sharedArtifactHtml(html, theme) : ""),
     [html, theme, fragments],
   )
-  if (!current) return null
+  const staticTheme: "light" | "dark" = theme === "dark" ? "dark" : "light"
+  const staticComponents =
+    componentSections && componentSections.length > 0 ? (
+      <div className="shared-component-sections" data-testid="shared-component-sections">
+        {componentSections.map((section) => (
+          <section
+            key={`${section.component}:${section.componentDigest}`}
+            className="shared-component-section"
+            aria-label={section.title}
+          >
+            <h3>{section.title}</h3>
+            {renderStaticComponentFallback(section, staticTheme)}
+          </section>
+        ))}
+      </div>
+    ) : null
+  if (!current && !staticComponents) return null
+  if (!current) {
+    return (
+      <section
+        className={`shared-artifacts${fit ? " shared-artifacts-fit" : ""}`}
+        aria-label="Shared components"
+        data-testid="shared-artifacts"
+      >
+        <header>
+          <h2>Components</h2>
+          <span>Static preview · scripts stay disabled</span>
+        </header>
+        {staticComponents}
+      </section>
+    )
+  }
   const gallery = { artifacts, current, fit }
   const said = comments.filter((comment) => comment.doc === current.file)
   const label = !fit
@@ -303,6 +339,7 @@ export function SharedArtifacts({
       />
       {current.purpose ? <p>{current.purpose}</p> : null}
       <ArtifactPreview gallery={gallery} viewport={viewport} source={source} owner={owner} />
+      {staticComponents}
       {said.length ? (
         <ul aria-label={`Feedback on ${current.title}`}>
           {said.map((comment) => (

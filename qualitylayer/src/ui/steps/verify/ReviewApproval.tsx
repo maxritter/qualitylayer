@@ -72,14 +72,23 @@ function ApprovalStatus({
 }
 
 /** The final decision uses the same header slot as Plan, without turning evidence into questions. */
-export function ReviewApproval({ surface }: { surface: TaskSurfaceProps }) {
+export function ReviewApproval({
+  surface,
+  onApprovalActiveChange,
+}: {
+  surface: TaskSurfaceProps
+  /** Notifies parent so Tier 2 sandboxed frames unmount to Tier 1 fallback during confirmation. */
+  onApprovalActiveChange?: (active: boolean) => void
+}) {
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Approve works even if the agent is stopped and NEVER pushes or opens a pull request.
   const disabled = saving || surface.live.busy || saved
   const approve = async () => {
     if (disabled) return
     setSaving(true)
+    onApprovalActiveChange?.(true)
     setError(null)
     try {
       const result = await saveDecision(surface)
@@ -93,6 +102,7 @@ export function ReviewApproval({ surface }: { surface: TaskSurfaceProps }) {
       setError(`${withoutClosingPunctuation(reason)}. Your review is kept. Try again.`)
     } finally {
       setSaving(false)
+      onApprovalActiveChange?.(false)
     }
   }
   useMainShortcut({ label: "Approve", disabled, onClick: () => void approve() })

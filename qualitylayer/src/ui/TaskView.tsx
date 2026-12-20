@@ -252,6 +252,18 @@ function TaskViewContent(props: TaskViewProps) {
     onRail,
     showConversation: c.sidebarState.showConversation,
     openStep: c.open,
+    onOpenFactoryStage: (stageId, attemptId) => {
+      go({
+        view: "task",
+        id: c.task.id,
+        doc: c.view,
+        stageId,
+        ...(attemptId ? { attemptId } : {}),
+      })
+    },
+    onOpenFactoryReadiness: (projectId, factoryId) => {
+      go({ view: "factories", project: projectId, factoryId })
+    },
     onRevealTurn: () => {
       c.turnFocusState.revealQuestion()
     },
@@ -639,6 +651,24 @@ function TaskViewContent(props: TaskViewProps) {
                         activeSection={c.docState.activeSection}
                         jumpTo={c.docState.jumpTo}
                         reader={reader}
+                        viewedStageId={props.viewedStageId}
+                        viewedAttemptId={props.viewedAttemptId}
+                        approvalActive={
+                          c.approval.implementationChoice === c.task.id || c.approval.busy
+                        }
+                        onSelectAttempt={(attemptId) =>
+                          go({
+                            view: "task",
+                            id: c.task.id,
+                            doc: c.view,
+                            ...(props.viewedStageId ? { stageId: props.viewedStageId } : {}),
+                            attemptId,
+                          })
+                        }
+                        onInspectSession={(sessionId) => {
+                          c.windows?.select(sessionId)
+                          c.sidebarState.showConversation()
+                        }}
                       />
                     </StepWork>
                   </div>

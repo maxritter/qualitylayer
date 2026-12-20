@@ -2,38 +2,80 @@
 // commits were made after the approval (it approves that head and nothing else, and never reopens the
 // workflow), and Start a follow-up once the change has landed.
 
-import { CheckIcon, PlusIcon } from "lucide-react"
+import { CheckIcon, GitPullRequestIcon, PlusIcon } from "lucide-react"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import type { TaskDetail } from "../../api.ts"
 import { startFollowUp } from "../../follow-up.ts"
 import type { TaskSurfaceProps } from "../../interaction/props.ts"
-import { landingOf, landingWaits, pendingHead } from "../../shell/lines.ts"
+import { finalApproved, landingOf, landingWaits, pendingHead, prOpen } from "../../shell/lines.ts"
+import { CreatePrSheet, type CreatePrSubmission } from "./CreatePrSheet.tsx"
 
 /** Whether the header has something to offer for this task after its approval. */
 export const landingActionsShow = (task: TaskDetail): boolean =>
   task.stage === "shipped" &&
   !task.archived &&
-  (landingWaits(task) || (task.landing?.state === "landed" && task.landing.how !== "legacy"))
+  (landingWaits(task) ||
+    !prOpen(task) ||
+    (task.landing?.state === "landed" && task.landing.how !== "legacy"))
 
 export function LandingActions({ surface }: { surface: TaskSurfaceProps }) {
   const { task } = surface
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [prSheetOpen, setPrSheetOpen] = useState(false)
   if (!landingActionsShow(task)) return null
+  const canCreatePr = finalApproved(task) && !prOpen(task) && task.landing?.state !== "landed"
+  const submitCreatePr = async (submission: CreatePrSubmission) => {
+    await surface.api.gate(
+      task.id,
+      "approved",
+      `${submission.title}\n\n${submission.body}`,
+      task.gate?.id,
+      "pull-request",
+      { revision: task.gate?.revision },
+    )
+    surface.reload()
+  }
   const head = pendingHead(landingOf(task))
   if (!landingWaits(task) || head === null)
     return (
-      <fieldset
-        className="ir-plan-approval review-header-actions"
-        aria-label="Task actions"
-        data-testid="landing-actions"
-      >
-        <Button variant="outline" data-testid="start-follow-up" onClick={() => startFollowUp(task)}>
-          <PlusIcon size={14} aria-hidden="true" />
-          Start a follow-up
-        </Button>
-      </fieldset>
+      <>
+        <fieldset
+          className="ir-plan-approval review-header-actions"
+          aria-label="Task actions"
+          data-testid="landing-actions"
+        >
+          {canCreatePr ? (
+            <Button
+              variant="default"
+              data-testid="open-create-pr-sheet"
+              onClick={() => setPrSheetOpen(true)}
+            >
+              <GitPullRequestIcon size={14} aria-hidden="true" />
+              Create pull request…
+            </Button>
+          ) : null}
+          {task.landing?.state === "landed" && task.landing.how !== "legacy" ? (
+            <Button
+              variant="outline"
+              data-testid="start-follow-up"
+              onClick={() => startFollowUp(task)}
+            >
+              <PlusIcon size={14} aria-hidden="true" />
+              Start a follow-up
+            </Button>
+          ) : null}
+        </fieldset>
+        {canCreatePr ? (
+          <CreatePrSheet
+            open={prSheetOpen}
+            onOpenChange={setPrSheetOpen}
+            task={task}
+            onSubmit={submitCreatePr}
+          />
+        ) : null}
+      </>
     )
   const approve = async () => {
     if (saving) return

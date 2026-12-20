@@ -324,13 +324,17 @@ export function PullRequestCard({
   taskId,
   api,
   reload,
+  forge,
 }: {
   life: PullRequestLife
   /** With the task and the App's api, a held thread offers Hand to agent. */
   taskId?: string
   api?: Pick<Api, "handPullRequestThread">
   reload?: () => void
+  forge?: "github" | "bitbucket"
 }) {
+  const inferredForge = forge ?? (/bitbucket/i.test(life.url) ? "bitbucket" : "github")
+  const forgeName = inferredForge === "bitbucket" ? "Bitbucket" : "GitHub"
   const hand: HandThread | undefined =
     taskId !== undefined && api !== undefined
       ? async (thread) => {
@@ -359,9 +363,11 @@ export function PullRequestCard({
           {branchText}
           {stats !== null ? ` · ${stats}` : ""}
         </span>
-        <a className="pr-link" href={life.url} target="_blank" rel="noreferrer">
-          Open on GitHub
-        </a>
+        {life.url !== "" ? (
+          <a className="pr-link" href={life.url} target="_blank" rel="noreferrer">
+            Open on {forgeName}
+          </a>
+        ) : null}
       </header>
       <div className="pr-b">
         {open ? <AgentBlock life={life} /> : null}

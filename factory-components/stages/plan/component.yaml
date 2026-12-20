@@ -1,0 +1,11 @@
+protocol: 1
+kind: stage
+name: plan
+version: 1.0.0
+title: Plan
+description: Investigates the codebase, resolves forks with the person, and produces an approved Plan with visuals and Done means.
+icon: clipboard-list
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

@@ -1,0 +1,11 @@
+protocol: 1
+kind: stage
+name: reviews
+version: 1.0.0
+title: Parallel reviews
+description: Fans out independent read-only agent and command reviews over the immutable candidate tree.
+icon: users
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

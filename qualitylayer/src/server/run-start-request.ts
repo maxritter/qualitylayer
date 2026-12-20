@@ -77,6 +77,7 @@ const ALLOWED_START_KEYS = new Set([
   "startAnyway",
   "workers",
   "resumeNative",
+  "factory",
 ])
 
 function startEnvelope(input: unknown): StartRequest {

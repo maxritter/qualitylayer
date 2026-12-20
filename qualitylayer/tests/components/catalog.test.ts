@@ -2,6 +2,7 @@
 import { describe, expect, test } from "bun:test"
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
+import { lintCatalogSemantics } from "../../scripts/public/check-components.ts"
 import {
   COMPONENTS_ROOT,
   componentIndex,
@@ -129,5 +130,25 @@ describe("open factory-components catalog", () => {
     expect(exampleResult).toBeDefined()
     const parsedResult = JSON.parse(exampleResult?.text ?? "{}") as { format?: string }
     expect(parsedResult.format).toBe(QL_CHECK_RESULT_FORMAT)
+
+    // Verify all 4 built-in blueprints, all 6 stages, skills, and semantic lint pass with 0 errors
+    const refs = new Set(catalog.components.map((c) => c.ref))
+    for (const expectedRef of [
+      "ql/blueprint/standard",
+      "ql/blueprint/delivery",
+      "ql/blueprint/hotfix",
+      "ql/blueprint/watcher",
+      "ql/stage/plan",
+      "ql/stage/implement",
+      "ql/stage/simplify",
+      "ql/stage/checks",
+      "ql/stage/reviews",
+      "ql/stage/verify",
+      "ql/skill/factory-authoring",
+      "ql/skill/component-authoring",
+    ]) {
+      expect(refs.has(expectedRef), `missing built-in catalog ref ${expectedRef}`).toBe(true)
+    }
+    expect(lintCatalogSemantics(catalog)).toEqual([])
   })
 })

@@ -1,0 +1,14 @@
+displayName: Parallel Reviews
+description: Run independent read-only reviews in parallel and collect dispositions for blocking findings.
+outputs: Verified review findings with file, line, severity, and disposition.
+x-qualitylayer:
+  surface: reviews
+  icon: users
+  parallel: [independent]
+  concurrency:
+    max: 3
+  questions: "off"
+  loop:
+    maxRounds: 3
+    onBlocked: handback
+  memory: read-only

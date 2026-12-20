@@ -27,9 +27,13 @@ export function shellGroups(
   project: string,
   agent: string,
   now = Date.now(),
+  factory = "",
 ) {
   const all = tasks.filter(
-    (t) => (project === "" || t.project === project) && (agent === "" || agentIdOf(t) === agent),
+    (t) =>
+      (project === "" || t.project === project) &&
+      (agent === "" || agentIdOf(t) === agent) &&
+      (factory === "" || (t.factory?.id ?? "ql/standard") === factory),
   )
   /** The work is over: approved (applied or not yet), abandoned, handed back or of an earlier workflow. */
   const finished = (t: TaskSummary) =>

@@ -1,0 +1,22 @@
+{
+  "summary": {
+    "total": 2,
+    "breaking": 0
+  },
+  "endpoints": [
+    {
+      "id": "ep-list",
+      "method": "GET",
+      "path": "/api/factories",
+      "change": "added",
+      "file": "src/server/factory-routes.ts"
+    },
+    {
+      "id": "ep-preview",
+      "method": "POST",
+      "path": "/api/components/preview",
+      "change": "added",
+      "file": "src/server/component-routes.ts"
+    }
+  ]
+}

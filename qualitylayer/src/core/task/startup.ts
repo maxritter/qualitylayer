@@ -2,6 +2,7 @@
 // exact retry of the same request continues that task instead of starting a second one.
 import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import type { FactoryLaunchSelection, ResolvedFactoryRun } from "../../factory-contracts.ts"
 import { detectAgent } from "../agents/detect.ts"
 import { readConfig } from "../config.ts"
 import type { Answers } from "../config-values.ts"
@@ -30,6 +31,7 @@ type Startup = {
   title: string
   type: TaskType
   answers?: Answers
+  factory?: FactoryLaunchSelection
   complete: boolean
 }
 const validSlug = (slug: unknown): slug is string =>
@@ -51,7 +53,14 @@ function validRecord(value: Startup, key: string, repo: RepoRef): boolean {
 async function startScriptTask(
   ctx: Ctx,
   repo: RepoRef,
-  params: { request: string; title: string; type: TaskType; answers?: Answers },
+  params: {
+    request: string
+    title: string
+    type: TaskType
+    answers?: Answers
+    factory?: FactoryLaunchSelection
+    factoryRun?: ResolvedFactoryRun
+  },
 ): Promise<Result<{ task: Task; created: boolean }>> {
   // Whatever session the script runs in neither owns the task nor is asked about it, and an
   // identical call is a second task. No session is attached to answer in a terminal, so the task
@@ -66,6 +75,8 @@ async function startScriptTask(
     type: params.type,
     answers: place.answers,
     approvals: place.approvals,
+    ...(params.factory ? { factory: params.factory } : {}),
+    ...(params.factoryRun ? { factoryRun: params.factoryRun } : {}),
   })
   return ok({ task, created: true })
 }
@@ -88,6 +99,15 @@ async function readStartupJournal(
     : bad("startup journal has an invalid task or owner; no task was overwritten")
 }
 
+function sameFactorySelection(
+  a: FactoryLaunchSelection | undefined,
+  b: FactoryLaunchSelection | undefined,
+): boolean {
+  if (a === undefined && b === undefined) return true
+  if (a === undefined || b === undefined) return false
+  return JSON.stringify(a) === JSON.stringify(b)
+}
+
 async function shouldRetryStartup(
   ctx: Ctx,
   repo: RepoRef,
@@ -97,10 +117,12 @@ async function shouldRetryStartup(
     previous: Startup | null
     request: string
     type: TaskType
+    factory?: FactoryLaunchSelection
   },
 ): Promise<boolean> {
-  const { previous, request, type, project, key } = params
+  const { previous, request, type, project, key, factory } = params
   if (!previous || previous.words !== request || previous.type !== type) return false
+  if (!sameFactorySelection(previous.factory, factory)) return false
   if (!previous.complete) return true
   const candidate = await loadTask(ctx, repo, previous.slug)
   if (candidate?.type !== type) return false
@@ -123,6 +145,8 @@ async function startLockedSessionTask(
     title: string
     type: TaskType
     answers?: Answers
+    factory?: FactoryLaunchSelection
+    factoryRun?: ResolvedFactoryRun
     origin: { origin?: "existing-plan" }
     finish: (task: Task, created: boolean) => Promise<Result<{ task: Task; created: boolean }>>
   },
@@ -136,6 +160,7 @@ async function startLockedSessionTask(
     previous,
     request: params.request,
     type: params.type,
+    factory: params.factory,
   })
   const record: Startup =
     retry && previous
@@ -149,6 +174,7 @@ async function startLockedSessionTask(
           title: params.title,
           type: params.type,
           answers: params.answers,
+          ...(params.factory ? { factory: params.factory } : {}),
           complete: false,
         }
   await ctx.fs.mkdir(join(params.project, "sessions"))
@@ -158,6 +184,8 @@ async function startLockedSessionTask(
     title: record.title,
     type: record.type,
     answers: record.answers,
+    ...(params.factory ? { factory: params.factory } : {}),
+    ...(params.factoryRun ? { factoryRun: params.factoryRun } : {}),
     reservation: { slug: record.slug, owner: params.key },
     ...params.origin,
   })
@@ -179,6 +207,8 @@ export async function startTask(
     title?: string
     type?: TaskType
     answers?: Answers
+    factory?: FactoryLaunchSelection
+    factoryRun?: ResolvedFactoryRun
     origin?: "existing-plan"
     /** A start by script (`task start`): no agent session takes the task, so it waits on Home. */
     script?: true
@@ -190,7 +220,14 @@ export async function startTask(
   const title = taskTitle(request, options.title)
   const origin = options.origin ? { origin: options.origin } : {}
   if (options.script)
-    return startScriptTask(ctx, repo, { request, title, type, answers: options.answers })
+    return startScriptTask(ctx, repo, {
+      request,
+      title,
+      type,
+      answers: options.answers,
+      factory: options.factory,
+      factoryRun: options.factoryRun,
+    })
   // With nothing chosen, a workflow task started in an agent first asks where to answer from now on.
   const ask = !isOneStepType(type) && placeFor(await readConfig(ctx), ctx.env, options.answers).ask
   const finish = async (task: Task, created: boolean) => {
@@ -202,6 +239,8 @@ export async function startTask(
       title,
       type,
       answers: options.answers,
+      ...(options.factory ? { factory: options.factory } : {}),
+      ...(options.factoryRun ? { factoryRun: options.factoryRun } : {}),
       ...origin,
     })
     await touchSession(ctx, task, detectAgent(ctx.env))
@@ -219,6 +258,8 @@ export async function startTask(
         title,
         type,
         answers: options.answers,
+        factory: options.factory,
+        factoryRun: options.factoryRun,
         origin,
         finish,
       }),

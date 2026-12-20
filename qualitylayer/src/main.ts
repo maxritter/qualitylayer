@@ -16,8 +16,10 @@ import { buildCmd } from "./cli/commands/build.ts"
 import { chatCmd } from "./cli/commands/chat.ts"
 import { checkCmd } from "./cli/commands/check.ts"
 import { serveCmd } from "./cli/commands/cockpit.ts"
+import { componentCmd } from "./cli/commands/component.ts"
 import { designCmd } from "./cli/commands/design.ts"
 import { evidenceCmd } from "./cli/commands/evidence.ts"
+import { factoryCmd } from "./cli/commands/factory.ts"
 import { feedbackCmd } from "./cli/commands/feedback.ts"
 import { gateCmd } from "./cli/commands/gate.ts"
 import { heavyCmd } from "./cli/commands/heavy.ts"
@@ -90,6 +92,8 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer build done [--defer "<why>"]   (the build is ready: Verify starts; refused with each missing card or Done means step and its move; --defer takes what is open to Verify)
   qualitylayer verify [--base <rev>] [--security] [--no-security] [--no-qlty] [--no-formal] [--no-checks]   (deterministic 0-token verification over git diff <base>...HEAD + working tree + untracked files: checks, optional diff-scoped security, Qlty, optional tla-ts/Sonar)
   qualitylayer verify judge | recheck | fix | keep-red   (hand out the fresh reviewer and read its verdicts · a fresh reviewer rechecks what failed and the lines the fix changed · one more fix round on the person's answer · keep red checks red on the person's answer)
+  qualitylayer factory list | validate [id|path] | schema [name] | init <name> [--mode overlay|custom|eject] | inspect <id> | eject <id> | bench [id] | check-ignore [id] [--apply] | migrate [--status|--rollback|--dry-run] | mcp   (Open Factory Spec v0.2.0 + x-qualitylayer profile 1 discovery, validation, scaffolding, migration and MCP tools)
+  qualitylayer component list [--kind <kind>] | schema [name] | init <name> --kind <kind> [--tier 1|2] | validate [path|ref] | preview <path|ref> | use <ref> --factory <id> | eject <ql-ref> | sync [--apply] | mcp   (QL Component Protocol v1.0.0 open components catalog, preview, CST wiring and MCP tools)
   qualitylayer inbox [list | show [slug] | comment [slug] --text "<words>" | resolve [slug] <id…> --answer "<words>" | approve [slug] [--asked "<the person's words>"] | changes [slug] --remark "<words>" | mcp]   (plain git-folder inbox for 01-plan.md, .html mockups, .mmd diagrams, inline threads and stdio MCP server; approve and changes are gate decide's, so only a person approves)
   qualitylayer ship   (after the final approval: the landing steps; asked again while the pull request is open, its triage)
   qualitylayer task handback "<reason>" --prompt "<prompt>"   (for an active task, available during Plan)
@@ -214,6 +218,8 @@ export const commands: Record<string, Handler> = {
   brief: briefCmd,
   build: buildCmd,
   verify: verifyCmd,
+  factory: factoryCmd,
+  component: componentCmd,
   inbox: inboxCmd,
   ship: shipCmd,
   memory: memoryCmd,

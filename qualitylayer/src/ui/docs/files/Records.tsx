@@ -12,7 +12,8 @@ import type { Api, TaskDetail } from "../../api.ts"
 import { offersHostActions } from "../../machines/framed.ts"
 
 /** Whether the task has reached the step that starts writing records. */
-function started(task: Pick<TaskDetail, "stage">): boolean {
+function started(task: Pick<TaskDetail, "stage" | "factoryRun">): boolean {
+  if (task.factoryRun?.attempts.some((a) => a.surface !== "plan")) return true
   const steps = FLOW_STEPS.map((step) => step.id)
   const at = steps.indexOf(flowStepOf(task.stage) ?? "plan")
   return at >= steps.indexOf("implement")
@@ -23,7 +24,7 @@ export function FilesRecords({
   api,
   checks,
 }: {
-  task: Pick<TaskDetail, "id" | "stage" | "evidence" | "records" | "agents">
+  task: Pick<TaskDetail, "id" | "stage" | "evidence" | "records" | "agents" | "factoryRun">
   api?: Pick<Api, "openFile">
   checks?: { selected: boolean; open: () => void }
 }) {

@@ -8,6 +8,7 @@ const usage = "usage: qualitylayer settings get [<key>] | settings set <key> <va
 const bad = (message: string) => err({ code: "bad_args", message })
 
 const MISSING = Symbol("no such setting")
+const OPTIONAL_TOP_ROOTS = new Set(["factoryRoles", "defaultFactory"])
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -103,7 +104,12 @@ export async function settingsCmd(ctx: Ctx, args: string[]): Promise<Result<unkn
   if (sub === "get" && key === undefined) return ok(config)
   const parts = (key ?? "").split(".")
   const held = settingAt(config, parts)
-  if (held === MISSING) return bad(`${key} is not a setting`)
+  const optionalRoot =
+    sub === "set" &&
+    parts.length > 0 &&
+    parts.every((p) => p !== "" && p !== "__proto__" && p !== "constructor" && p !== "prototype") &&
+    OPTIONAL_TOP_ROOTS.has(parts[0] ?? "")
+  if (held === MISSING && !optionalRoot) return bad(`${key} is not a setting`)
   if (sub === "get") return ok({ key, value: held })
-  return applySetting(ctx, key ?? "", parts, held, text)
+  return applySetting(ctx, key ?? "", parts, held === MISSING ? undefined : held, text)
 }

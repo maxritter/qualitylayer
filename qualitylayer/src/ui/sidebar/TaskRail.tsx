@@ -7,6 +7,7 @@ import { cn } from "cn"
 import {
   Columns3Icon,
   CompassIcon,
+  FactoryIcon,
   HouseIcon,
   LaptopIcon,
   PanelLeftIcon,
@@ -266,6 +267,7 @@ export function TaskRail({
   onBoard,
   onProduct,
   onArtifacts,
+  onFactories,
   onExpand,
   machines = null,
   updateReady,
@@ -284,6 +286,7 @@ export function TaskRail({
   onBoard?: () => void
   onProduct?: () => void
   onArtifacts: () => void
+  onFactories?: () => void
   onExpand: () => void
   /** The switcher's list; null while no machine is added, and then the rail has no tile for it. */
   machines?: SwitchView | null
@@ -366,6 +369,20 @@ export function TaskRail({
             testId="rail-artifacts"
             chord={CHORD.artifacts}
           />
+          {onFactories ? (
+            <Tip label="Factories">
+              <button
+                type="button"
+                className="q-rail-ib"
+                aria-label="Factories"
+                aria-current={route.view === "factories" ? "page" : undefined}
+                onClick={onFactories}
+                data-testid="rail-factories"
+              >
+                <FactoryIcon className="size-4" aria-hidden="true" />
+              </button>
+            </Tip>
+          ) : null}
         </nav>
         <div className="q-rail-sep" />
         <div className="q-rail-tiles">

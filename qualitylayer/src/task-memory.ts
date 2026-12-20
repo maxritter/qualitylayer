@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { join } from "node:path"
 import { sectionText } from "./core/docs/build-log.ts"
+import { readTaskMemoryPolicy } from "./core/factory-runtime/memory-policy.ts"
 import { cutChars } from "./core/memory/ranking.ts"
 import { hash } from "./core/memory/validation.ts"
 import { projectRuntimeDir, resolveRepo } from "./core/paths.ts"
@@ -199,9 +200,17 @@ async function tryEnrichReply(
     if (!repo.ok) return result
     const task = await resolveTask(ctx, repo.data)
     if (!task || task.slug !== data.task || isTerminal(task.stage)) return result
+    const activePolicy = (await readTaskMemoryPolicy(ctx, task.runtimeDir))?.policy ?? null
+    if (
+      activePolicy &&
+      !activePolicy.canReadProject &&
+      !activePolicy.canReadPersonal &&
+      !activePolicy.canCapture
+    )
+      return result
     // Plan and Implement only read lessons: a computer that never saved one gets no memory text,
     // and a reply does not create the catalog. Verify still captures and asks for lessons.
-    const reads = task.stage !== "verify"
+    const reads = activePolicy ? !activePolicy.canCapture : task.stage !== "verify"
     if (reads && !(await ctx.fs.exists(join(ctx.home, "memory", "catalog.sqlite")))) return result
     service = await projectMemory(ctx, repo.data)
     const overview = await service.overview(repo.data.id)

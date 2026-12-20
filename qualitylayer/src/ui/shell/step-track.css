@@ -5,6 +5,79 @@
    runs out (useActionFold), and the other steps' names give way to their rings. */
 /* The title's column measures its own room (the tools beside it never shrink), and what does not fit
    in it is clipped there instead of drawn over the agent and the approval. */
+/* Full-width second-row strip for 4+ custom factory stages so the header decision CTA never crowds. */
+.ir-factory-strip-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 14px;
+  border-top: 1px solid var(--ql-line);
+  background: var(--ql-bg-sunken);
+}
+
+.ir-factory-strip-bar > .ir-inline-steps[data-factory-strip="true"] {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.ir-inline-steps[data-factory-strip="true"] .q-tab {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ql-text-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ir-inline-steps[data-factory-strip="true"] .q-tab + .q-tab {
+  margin-left: 16px;
+}
+
+.ir-inline-steps[data-factory-strip="true"] .q-tab + .q-tab::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -14px;
+  width: 12px;
+  border-top: 1px solid var(--ql-border);
+}
+
+.ir-inline-steps[data-factory-strip="true"] .q-tab:hover {
+  background: var(--ql-surface-2);
+  color: var(--ql-text);
+}
+
+.ir-inline-steps[data-factory-strip="true"] .q-tab[aria-current="step"] {
+  border-color: var(--ql-border);
+  background: var(--ql-surface);
+  color: var(--ql-text);
+}
+
+.ir-inline-steps[data-factory-strip="true"] .q-tab[data-skipped="true"] {
+  opacity: 0.65;
+  text-decoration: line-through;
+}
+
+.ir-inline-steps[data-factory-strip="true"] .q-tab[data-gate="true"] + .q-tab::before {
+  border-top-style: dashed;
+}
+
 [data-origin="true"]:has(> [data-steps-host]) {
   flex-wrap: nowrap;
   min-width: 0;
@@ -179,4 +252,135 @@
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+}
+
+/* Factory strip metadata, Live jump pill, and All stages popover. */
+.ir-stage-round {
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--ql-surface-2);
+  color: var(--ql-text-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ir-stage-gate-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ql-amber-ink);
+}
+
+.ir-factory-strip-meta {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.ir-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--ql-accent-line);
+  border-radius: 999px;
+  background: var(--ql-accent-soft);
+  color: var(--ql-accent);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ir-live-pill:hover {
+  border-color: var(--ql-accent);
+}
+
+.ir-factory-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--ql-border);
+  border-radius: 999px;
+  background: var(--ql-surface);
+  color: var(--ql-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ir-factory-chip:hover {
+  border-color: var(--ql-border-strong);
+  color: var(--ql-text);
+}
+
+.ir-all-stages-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--ql-border);
+  border-radius: 8px;
+  background: var(--ql-surface);
+  color: var(--ql-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ir-all-stages-btn:hover {
+  background: var(--ql-surface-2);
+  color: var(--ql-text);
+}
+
+.ir-all-stages-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ir-all-stages-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ql-text);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ir-all-stages-row:hover,
+.ir-all-stages-row[aria-current="step"] {
+  background: var(--ql-surface-2);
+}
+
+.ir-all-stages-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ir-all-stages-state {
+  color: var(--ql-text-dim);
+  font-size: 11.5px;
+  white-space: nowrap;
 }

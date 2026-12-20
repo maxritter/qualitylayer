@@ -19,6 +19,8 @@ export interface IdleReads {
   idleMs: number
   openGate: Read<boolean>
   automationWaiting: Read<boolean>
+  /** Whether a locally enabled inbound factory automation is scheduled on this computer. */
+  inboundAutomationActive?: Read<boolean>
   /** Whether another computer added this one as a machine. */
   served: Read<boolean>
   sessionRunning: Read<boolean>
@@ -52,6 +54,7 @@ export async function mayStop(reads: IdleReads): Promise<boolean> {
   if (await inUse(reads)) return false
   if (await holds(reads.openGate)) return false
   if (await holds(reads.automationWaiting)) return false
+  if (reads.inboundAutomationActive && (await holds(reads.inboundAutomationActive))) return false
   return !(await servedWork(reads))
 }
 

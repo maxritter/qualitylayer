@@ -4,7 +4,7 @@
 
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import type { FactoryLaunchSelection } from "../../factory-contracts.ts"
+import type { FactoryLaunchSelection, ResolvedFactoryRun } from "../../factory-contracts.ts"
 import { readConfig } from "../config.ts"
 import type { Answers, GateMode } from "../config-values.ts"
 import {
@@ -18,11 +18,13 @@ import {
   agentFileOf,
   type DocRole,
   EARLIER_IDENTITY_FILE,
+  FACTORY_LAYOUT,
   folderDoc,
   IDENTITY_FILE,
   LAYOUT,
 } from "../docs/names.ts"
 import { agentsTemplateFor, docTypeOf, schemaForDoc, templateFrom } from "../docs/schema.ts"
+import { bindStagedFactoryPin, stageFactoryPin } from "../factory-runtime/pin-store.ts"
 import { projectRuntimeDir, type RepoRef, taskDir, taskRuntimeDir } from "../paths.ts"
 import { answerModeStamp, approvalModeStamp } from "./answer-mode.ts"
 import { placeFor } from "./answers.ts"
@@ -99,6 +101,23 @@ export type Task = {
   /** Absolute path of the CLI-owned runtime folder for this task. */
   runtimeDir: string
 }
+
+/** Four-way task layout classification evaluated before v15 workflow logic. */
+export type TaskLayoutKind = "earlier" | "one-step" | "three" | "factory-v1"
+
+/** Classify a task into earlier 7-step, v15 one-step (Chat/Review), v15 3-step, or factory-v1. */
+export function classifyTaskLayout(
+  task: Pick<Task, "earlier" | "type" | "layout">,
+): TaskLayoutKind {
+  if (task.earlier === true) return "earlier"
+  if (task.layout === FACTORY_LAYOUT) return "factory-v1"
+  if (task.type === "chat" || task.type === "review") return "one-step"
+  return "three"
+}
+
+/** Whether the task uses the pinned v16 factory runtime layout. */
+export const isFactoryTask = (task: Pick<Task, "earlier" | "layout">): boolean =>
+  task.earlier !== true && task.layout === FACTORY_LAYOUT
 
 /** Whether the task is of this workflow; an earlier task is read, never written. */
 export const isCurrentLayout = (task: Pick<Task, "earlier">): boolean => task.earlier !== true
@@ -184,6 +203,8 @@ export async function registerProject(ctx: Ctx, repo: RepoRef): Promise<void> {
 export type CreateOptions = {
   board?: { id: string; from?: string }
   factory?: FactoryLaunchSelection
+  /** Pre-pinned immutable factory run to bind atomically into `factory.lock.json` after reservation. */
+  factoryRun?: ResolvedFactoryRun
   /** Both sides from a flag or an App start; unset, the chosen rows, CI or the agent decide. */
   answers?: Answers
   /** Approvals on their own side, as the place question's pick may set them. */
@@ -273,6 +294,20 @@ export async function createTask(
   const gateMode: GateMode = options.board ? "two-gates" : config.gateMode
   const type = options.type ?? "feature"
   const oneStep = isOneStepType(type)
+  const isFactory = options.factoryRun !== undefined || options.factory !== undefined
+  const factoryMeta = options.factoryRun
+    ? {
+        id: options.factoryRun.factoryId,
+        runId: options.factoryRun.runId,
+        definitionDigest: options.factoryRun.definitionDigest,
+      }
+    : options.factory
+      ? {
+          id: options.factory.ref.factoryId,
+          runId: `run-${created.toString(36)}`,
+          definitionDigest: options.factory.definitionDigest,
+        }
+      : undefined
   const task: Task = {
     answers,
     ...(split ? { approvals } : {}),
@@ -284,6 +319,9 @@ export async function createTask(
     stage: oneStep ? "chat" : "plan",
     iterations: 0,
     ...(options.origin ? { origin: options.origin } : {}),
+    ...(isFactory && factoryMeta
+      ? { layout: FACTORY_LAYOUT, factory: factoryMeta }
+      : { layout: LAYOUT }),
     gateMode,
     created,
     repoRoot: repo.root,
@@ -291,6 +329,8 @@ export async function createTask(
     dir,
     runtimeDir,
   }
+  // Stage immutable `factory.lock.json` BEFORE task folder creation so crashes leave no half-bound pin.
+  const staged = options.factoryRun ? await stageFactoryPin(ctx, options.factoryRun) : null
   await ctx.fs.mkdir(dir)
   await ctx.fs.mkdir(runtimeDir)
   await registerProject(ctx, repo)
@@ -316,11 +356,27 @@ export async function createTask(
           ...(options.board.from ? { from: options.board.from } : {}),
         }
       : {}),
-    layout: LAYOUT,
+    layout: isFactory ? FACTORY_LAYOUT : LAYOUT,
+    ...(factoryMeta
+      ? {
+          factory_id: factoryMeta.id,
+          factory_run_id: factoryMeta.runId,
+          ...(factoryMeta.definitionDigest ? { factory_digest: factoryMeta.definitionDigest } : {}),
+        }
+      : {}),
   }
   const plain = oneStep || options.origin === "existing-plan"
   await writeNewTaskFiles(ctx, task, frontmatter, request, plain)
-  await appendEvent(ctx, task, { event: "task_created", type: task.type })
+  if (staged !== null) {
+    await bindStagedFactoryPin(ctx, repo.id, staged.launchId, { taskSlug: slug })
+  }
+  await appendEvent(ctx, task, {
+    event: "task_created",
+    type: task.type,
+    ...(factoryMeta
+      ? { layout: FACTORY_LAYOUT, factoryId: factoryMeta.id, factoryRunId: factoryMeta.runId }
+      : {}),
+  })
   return task
 }
 

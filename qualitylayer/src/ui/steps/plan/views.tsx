@@ -5,15 +5,27 @@
 import {
   BadgeCheckIcon,
   BugIcon,
+  FactoryIcon,
   FlagIcon,
   ImageIcon,
+  LayersIcon,
   type LucideIcon,
   TargetIcon,
   TerminalIcon,
   WorkflowIcon,
 } from "lucide-react"
 import type { ReactNode } from "react"
+import { headingSlug } from "../../../core/docs/anchor.ts"
+import {
+  type ComponentIntent,
+  type ComponentSectionView,
+  type PlanCustomSectionFormat,
+  type PlanSectionEdit,
+  type ResolvedPlanLayout,
+  UNOMITTABLE_PLAN_SLOTS,
+} from "../../../factory-contracts.ts"
 import type { DocSection } from "../../api.ts"
+import { renderComponent } from "../../components-protocol/index.ts"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
 import { Fold } from "../../step-page/bands/Fold.tsx"
 import { FoldedGroup } from "../../step-page/bands/FoldedGroup.tsx"
@@ -111,6 +123,12 @@ export type ViewsInput = {
   interfaceItems: ReturnType<typeof interfaceOf>
   /** The quiet row that says how the task runs, before Done means while the choice is real. */
   intakeRow: ReactNode
+  /** Optional custom plan section edits & component sections from v16 factories. */
+  planEdits?: readonly PlanSectionEdit[]
+  componentSections?: readonly ComponentSectionView[]
+  theme?: "light" | "dark"
+  approvalActive?: boolean
+  onComponentIntent?: (intent: ComponentIntent) => void
 }
 
 /** A known part whose text has another shape still stands as that part, with its icon: never as bare text. */
@@ -267,6 +285,110 @@ function approachView(ctx: SectionCtx, input: ViewsInput): ReactNode {
 }
 
 const VISUAL_FIRST_TITLES = ["Interface", "Diagrams"] as const
+const PROTECTED_SLOT_SET = new Set<string>(UNOMITTABLE_PLAN_SLOTS)
+
+/**
+ * Apply browser-safe `resolvePlanLayout` BEFORE `prioritizePlanSections`:
+ * - Untouched `ql/standard` (no edits) preserves 100% identical v15 ordering.
+ * - Custom `x-qualitylayer.sections` (`add` / `component` / `move` / `omit`) are honored cleanly,
+ *   never omitting protected slots (`UNOMITTABLE_PLAN_SLOTS`).
+ */
+export function applyFactoryPlanOrder<T extends { title: string }>(
+  sections: readonly T[],
+  layout: ResolvedPlanLayout | null,
+  edits: readonly PlanSectionEdit[] | undefined,
+): T[] {
+  if (!edits || edits.length === 0) return prioritizePlanSections(sections)
+
+  const omitted = new Set<string>()
+  for (const edit of edits) {
+    if (edit.op === "omit" && !PROTECTED_SLOT_SET.has(edit.target)) {
+      omitted.add(edit.target)
+    }
+  }
+  const filtered = sections.filter((section) => !omitted.has(headingSlug(section.title)))
+
+  if (layout && layout.orderedSlots.length > 0) {
+    const bySlug = new Map<string, T>()
+    for (const section of filtered) bySlug.set(headingSlug(section.title), section)
+    const ordered: T[] = []
+    const used = new Set<string>()
+    for (const slot of layout.orderedSlots) {
+      if (slot.omittedFromPrompt && !PROTECTED_SLOT_SET.has(slot.id)) continue
+      const match = bySlug.get(slot.id)
+      if (match && !used.has(slot.id)) {
+        ordered.push(match)
+        used.add(slot.id)
+      }
+    }
+    for (const section of filtered) {
+      const slug = headingSlug(section.title)
+      if (!used.has(slug)) ordered.push(section)
+    }
+    return ordered
+  }
+
+  // Fallback local ordering when core stub returned empty slots: start from prioritized order, then apply explicit move/add anchors.
+  const out = prioritizePlanSections(filtered)
+  for (const edit of edits) {
+    if (edit.op !== "move") continue
+    const fromIdx = out.findIndex((s) => headingSlug(s.title) === edit.target)
+    if (fromIdx < 0) continue
+    const [moved] = out.splice(fromIdx, 1)
+    if (!moved) continue
+    const anchorIdx = out.findIndex((s) => headingSlug(s.title) === edit.anchor.target)
+    if (anchorIdx < 0) out.push(moved)
+    else out.splice(edit.anchor.side === "before" ? anchorIdx : anchorIdx + 1, 0, moved)
+  }
+  return out
+}
+
+function CustomPlanSectionBody({
+  format,
+  section,
+  ctx,
+  commenting,
+}: {
+  format: PlanCustomSectionFormat
+  section: DocSection
+  ctx: SectionCtx
+  commenting: StepLive | undefined
+}) {
+  if (format === "key-rows") {
+    const rows = keyRowsOf(section.markdown)
+    if (rows !== null) return <KeyRows rows={rows} />
+  }
+  if (format === "fold") {
+    return (
+      <FoldedGroup>
+        <Fold
+          id={`bd-sec-${headingSlug(section.title)}`}
+          title={section.title}
+          sectionTitle={section.title}
+        >
+          <DocMarkdown
+            markdown={bodyOf(section.markdown)}
+            state={ctx.state}
+            first={false}
+            live={commenting}
+            bare
+          />
+        </Fold>
+      </FoldedGroup>
+    )
+  }
+  return (
+    <div className="pl-plain" data-custom-format={format}>
+      <DocMarkdown
+        markdown={bodyOf(section.markdown)}
+        state={ctx.state}
+        first={false}
+        live={commenting}
+        bare
+      />
+    </div>
+  )
+}
 
 /** Keep Summary (and optional Success measure) at the top, then surface Interface and Diagrams first. */
 export function prioritizePlanSections<T extends { title: string }>(sections: readonly T[]): T[] {
@@ -293,7 +415,71 @@ export function prioritizePlanSections<T extends { title: string }>(sections: re
 
 /** The view of each section the Plan page draws itself; the others are the document's own drawing. */
 export function planViews(input: ViewsInput): Record<string, SectionRenderer> {
+  const customViews: Record<string, SectionRenderer> = {}
+  const componentByTitle = new Map<string, ComponentSectionView>()
+  for (const comp of input.componentSections ?? []) {
+    componentByTitle.set(comp.title, comp)
+    componentByTitle.set(headingSlug(comp.title), comp)
+  }
+  for (const edit of input.planEdits ?? []) {
+    if (edit.op === "add") {
+      customViews[edit.title] = (ctx) => (
+        <PlanPart
+          title={edit.title}
+          icon={LayersIcon}
+          action={
+            edit.originFile ? (
+              <span className="inline-flex items-center gap-1 text-[11.5px] text-muted-foreground">
+                <FactoryIcon size={12} aria-hidden="true" />
+                <code>{edit.originFile}</code>
+              </span>
+            ) : undefined
+          }
+        >
+          <CustomPlanSectionBody
+            format={edit.as}
+            section={ctx.section}
+            ctx={ctx}
+            commenting={input.commenting}
+          />
+        </PlanPart>
+      )
+    } else if (edit.op === "component") {
+      const title = edit.title ?? edit.component.split("/").pop() ?? edit.component
+      const sectionView =
+        componentByTitle.get(title) ??
+        componentByTitle.get(headingSlug(title)) ??
+        (input.componentSections ?? []).find((c) => c.component === edit.component)
+      if (sectionView) {
+        customViews[sectionView.title] = () => (
+          <PlanPart title={sectionView.title} icon={LayersIcon}>
+            {renderComponent(sectionView, {
+              theme: input.theme ?? "light",
+              approvalActive: input.approvalActive,
+              onIntent: input.onComponentIntent,
+              componentKind: "plan-block",
+            })}
+          </PlanPart>
+        )
+      }
+    }
+  }
+  for (const comp of input.componentSections ?? []) {
+    if (!(comp.title in customViews)) {
+      customViews[comp.title] = () => (
+        <PlanPart title={comp.title} icon={LayersIcon}>
+          {renderComponent(comp, {
+            theme: input.theme ?? "light",
+            approvalActive: input.approvalActive,
+            onIntent: input.onComponentIntent,
+            componentKind: "plan-block",
+          })}
+        </PlanPart>
+      )
+    }
+  }
   return {
+    ...customViews,
     // The Summary stands in the header.
     Summary: () => null,
     Diagrams: (ctx) => diagramsView(ctx, input),

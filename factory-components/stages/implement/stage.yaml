@@ -1,0 +1,12 @@
+displayName: Implement
+description: Build the approved Plan slice by slice with local proof and visible amendments.
+inputs: The approved Plan and project checks.
+outputs: Built working tree with passing checks and recorded decisions.
+x-qualitylayer:
+  surface: build
+  icon: hammer
+  questions: "off"
+  session:
+    start: continue
+    writes: workspace
+  memory: auto

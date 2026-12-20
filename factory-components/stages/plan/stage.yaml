@@ -1,0 +1,13 @@
+displayName: Plan
+description: Clarify requirements, draft visuals, and define Done means before writing production code.
+outputs: The Plan document, visuals, Done means, and project check commands.
+x-qualitylayer:
+  surface: plan
+  icon: clipboard-list
+  uses: ql/planner
+  questions: ask
+  memory: auto
+  artifacts:
+    expect:
+      interface: when-ui
+      diagrams: when-cross-part

@@ -8,20 +8,26 @@
 // After the fix. While a Your call is open the question layout takes the page; the approval stays in
 // the shared header. The parts themselves are in views.tsx.
 
-import { ListIcon } from "lucide-react"
-import { useState } from "react"
+import { LayersIcon, ListIcon } from "lucide-react"
+import { useMemo, useState } from "react"
+import { headingSlug } from "../../../core/docs/anchor.ts"
+import { resolvePlanLayout } from "../../../core/factory/plan-sections.ts"
+import type { ComponentIntent } from "../../../factory-contracts.ts"
 import type { TaskDetail } from "../../api.ts"
+import { renderComponent } from "../../components-protocol/index.ts"
 import { approvesOutside } from "../../outside.ts"
 import { metaLine } from "../../step-page/bands/Gist.tsx"
-import { StepPage } from "../../step-page/StepPage.tsx"
+import { jumpTo, StepPage } from "../../step-page/StepPage.tsx"
 import { bodyOf } from "../../step-page/sections.ts"
 import type { ItemCard } from "../../step-page/state.ts"
+import { StageMemoryPill } from "../factory/StageMemoryPill.tsx"
 import type { StepPageProps } from "../page-props.ts"
 import { IntakeRow } from "../small-change-parts.tsx"
+import { PlanPart } from "./Pictures.tsx"
 import { PlainFolderVisuals } from "./PlainFolderVisuals.tsx"
 import { PlanRevisionPanel, PlanRevisionToggle, usePlanRevisions } from "./PlanRevisionDiff.tsx"
 import { acceptanceOf, interfaceOf, planMeta, reviewMeta, reviewOf } from "./plan-model.ts"
-import { PlanBelow, planGist, planViews, prioritizePlanSections } from "./views.tsx"
+import { applyFactoryPlanOrder, PlanBelow, planGist, planViews } from "./views.tsx"
 
 /** The header's meta line: bug fix, where the Plan stands (or a handback), the review. */
 function planMetaLine(
@@ -67,16 +73,53 @@ export function PlanStepPage({
   live,
   api,
   reload,
+  viewedStageId,
+  approvalActive,
+  onOpenMemory,
 }: StepPageProps) {
-  // The page's order is the file's: the schema writes the sections in the order the page draws them.
+  const planStage = useMemo(() => {
+    const run = task.factoryRun
+    if (!run) return undefined
+    const stages = run.pinnedSpec.blueprint.stages
+    if (viewedStageId && stages[viewedStageId]?.surface === "plan") return stages[viewedStageId]
+    return Object.values(stages).find((s) => s.surface === "plan")
+  }, [task.factoryRun, viewedStageId])
+
+  const planEdits = planStage?.planSections
+  const resolvedLayout = useMemo(() => {
+    if (!planEdits || planEdits.length === 0) return null
+    return resolvePlanLayout({
+      taskType: task.type === "bugfix" ? "bugfix" : "feature",
+      edits: planEdits,
+      verifyProvesAcceptance: true,
+    })
+  }, [planEdits, task.type])
+
+  // Run browser-safe resolvePlanLayout BEFORE prioritizePlanSections so ql/standard stays 100% unchanged
+  // while x-qualitylayer.sections (add / component / move / omit) apply cleanly.
   const orderedSections =
-    sections === null ? null : { ...sections, sections: prioritizePlanSections(sections.sections) }
+    sections === null
+      ? null
+      : {
+          ...sections,
+          sections: applyFactoryPlanOrder(sections.sections, resolvedLayout, planEdits),
+        }
   const all = orderedSections?.sections ?? []
   const sectionOf = (title: string) => all.find((s) => s.title === title)
   const acts = mode === "live" ? live : undefined
   const approve = state.plan?.approve
   const where = { state, mode, live: acts }
   const open = mode === "live" && !state.closed
+  const componentTheme: "light" | "dark" = live?.theme === "dark" ? "dark" : "light"
+  const handleComponentIntent = (intent: ComponentIntent) => {
+    if (intent.intent === "open-file") {
+      acts?.open(intent.path)
+    } else if (intent.intent === "open-anchor") {
+      jumpTo(`bd-sec-${intent.anchor}`)
+    } else if (intent.intent === "stage-feedback-note") {
+      acts?.askAbout?.(intent.text, globalThis.document?.body)
+    }
+  }
 
   const [comparingRev, setComparingRev] = useState(false)
   const revisions = usePlanRevisions(api, task.id, document.markdown, mode === "live")
@@ -101,6 +144,15 @@ export function PlanStepPage({
     task.required,
     acceptanceOf(sectionOf("Done means")?.markdown ?? "", interfaceItems).points.length,
   )
+  const memoryPill =
+    mode === "live" ? (
+      <StageMemoryPill
+        task={task}
+        stageId={planStage?.id ?? "plan"}
+        api={api}
+        onOpenMemory={onOpenMemory}
+      />
+    ) : null
   const revAction =
     revisions?.previous != null ? (
       <PlanRevisionToggle
@@ -109,9 +161,16 @@ export function PlanStepPage({
         onToggle={() => setComparingRev((on) => !on)}
       />
     ) : undefined
+  const gistActions =
+    memoryPill !== null || revAction !== undefined ? (
+      <>
+        {memoryPill}
+        {revAction}
+      </>
+    ) : undefined
   const gist = {
     ...baseGist,
-    ...(revAction !== undefined ? { actions: revAction } : {}),
+    ...(gistActions !== undefined ? { actions: gistActions } : {}),
   }
   const revPanel =
     comparingRev && revisions?.previous != null ? (
@@ -143,7 +202,19 @@ export function PlanStepPage({
     commenting: open ? live : undefined,
     interfaceItems,
     intakeRow,
+    planEdits,
+    componentSections: task.componentSections,
+    theme: componentTheme,
+    approvalActive,
+    onComponentIntent: handleComponentIntent,
   })
+
+  // Render any attached component sections whose title didn't appear as a Markdown heading directly
+  // so no component output is ever dropped.
+  const renderedSlugs = new Set(all.map((s) => headingSlug(s.title)))
+  const standaloneComponents = (task.componentSections ?? []).filter(
+    (comp) => !renderedSlugs.has(headingSlug(comp.title)),
+  )
 
   // An answered Plan call reopens as the question layout asks it again (Undo), while the Plan is open.
   const reopen =
@@ -185,15 +256,33 @@ export function PlanStepPage({
       sections={sections === null ? undefined : views}
       more={
         sections === null ? null : (
-          <PlanBelow
-            sections={all}
-            sectionOf={sectionOf}
-            taskId={task.id}
-            file={document.file}
-            reopen={reopen}
-            reviewsOpen={reviewsOpen}
-            where={where}
-          />
+          <>
+            {standaloneComponents.map((comp) => (
+              <div
+                key={`${comp.component}:${comp.componentDigest}`}
+                className="bd-sec"
+                data-testid="plan-component-section"
+              >
+                <PlanPart title={comp.title} icon={LayersIcon}>
+                  {renderComponent(comp, {
+                    theme: componentTheme,
+                    approvalActive,
+                    onIntent: handleComponentIntent,
+                    componentKind: "plan-block",
+                  })}
+                </PlanPart>
+              </div>
+            ))}
+            <PlanBelow
+              sections={all}
+              sectionOf={sectionOf}
+              taskId={task.id}
+              file={document.file}
+              reopen={reopen}
+              reviewsOpen={reviewsOpen}
+              where={where}
+            />
+          </>
         )
       }
     />

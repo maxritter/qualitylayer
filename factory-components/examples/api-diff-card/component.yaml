@@ -1,0 +1,38 @@
+protocol: 1
+kind: plan-block
+name: api-diff-card
+version: 1.0.0
+title: API diff card
+description: Tier 2 interactive endpoint diff explorer with a complete Tier 1 static fallback table.
+icon: git-compare
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+planBlock:
+  after: approach
+  hint: Summarize added, modified, and breaking API endpoints with file paths and compatibility status.
+data:
+  source: fence
+render:
+  tier: 2
+  height:
+    initial: 260
+    max: 1200
+  intents:
+    - open-file
+    - select-item
+  fallback:
+    - as: metrics-strip
+      from: /summary
+      metrics:
+        - { label: Endpoints, field: total, format: number, icon: globe }
+        - { label: Breaking, field: breaking, format: number, icon: alert-triangle }
+    - as: table
+      from: /endpoints
+      rowId: id
+      columns:
+        - { label: Method, field: method, format: code }
+        - { label: Path, field: path, format: code }
+        - { label: Change, field: change, format: state }
+        - { label: Defined in, field: file, format: file }

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <style>
+    body {
+      margin: 0;
+      padding: 12px;
+      font-family: var(--ql-font-sans, system-ui, sans-serif);
+      color: var(--ql-fg, #111827);
+      background: var(--ql-bg, #ffffff);
+    }
+    .grid { display: grid; gap: 8px; }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border: 1px solid var(--ql-border, #e5e7eb);
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .method { font-family: var(--ql-font-mono, monospace); font-weight: 600; margin-right: 8px; }
+    .badge { font-size: 12px; padding: 2px 6px; border-radius: 999px; background: var(--ql-surface, #f3f4f6); }
+  </style>
+</head>
+<body>
+  <div id="root" class="grid"></div>
+  <script>
+    const root = document.getElementById("root")
+    window.ql.onState((state) => {
+      const data = state && state.data ? state.data : { endpoints: [] }
+      root.textContent = ""
+      for (const ep of data.endpoints || []) {
+        const btn = document.createElement("button")
+        btn.type = "button"
+        btn.className = "row"
+        const left = document.createElement("span")
+        const method = document.createElement("span")
+        method.className = "method"
+        method.textContent = ep.method
+        const path = document.createElement("span")
+        path.textContent = ep.path
+        left.append(method, path)
+        const badge = document.createElement("span")
+        badge.className = "badge"
+        badge.textContent = ep.change
+        btn.append(left, badge)
+        btn.addEventListener("click", () => {
+          window.ql.selectItem(ep.id)
+          window.ql.openFile(ep.file)
+        })
+        root.appendChild(btn)
+      }
+    })
+  </script>
+</body>
+</html>

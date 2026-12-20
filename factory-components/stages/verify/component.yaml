@@ -1,0 +1,11 @@
+protocol: 1
+kind: stage
+name: verify
+version: 1.0.0
+title: Verify
+description: Presents the finished diff, visual comparisons, check outcomes, and acceptance proof for the person's final approval.
+icon: check-circle-2
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

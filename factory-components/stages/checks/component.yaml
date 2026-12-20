@@ -1,0 +1,11 @@
+protocol: 1
+kind: stage
+name: checks
+version: 1.0.0
+title: Deterministic checks
+description: Runs a 0-token suite of tests, linters, typechecks, and security scanners against the candidate tree.
+icon: shield-check
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

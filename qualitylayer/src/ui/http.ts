@@ -31,12 +31,14 @@ export async function call<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (!response.ok || payload.ok !== true) {
     const error = (payload.error ?? {}) as { code?: string; message?: string; url?: string }
+    const preserveError = path.includes("/interaction/docs/") || path.endsWith("/public-link")
+    const detail = response.status === 409 ? payload : preserveError ? error : undefined
     throw new ApiError(
       error.message ?? "The App did not accept that. Try again.",
       response.status,
       error.code ?? "http",
       error.url,
-      path.includes("/interaction/docs/") || path.endsWith("/public-link") ? error : undefined,
+      detail,
     )
   }
   return payload as T

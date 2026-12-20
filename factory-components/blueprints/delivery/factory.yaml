@@ -1,0 +1,246 @@
+# ql/blueprint/delivery: structured team delivery pipeline built into QualityLayer.
+schemaVersion: "0.2.0"
+name: Feature delivery
+description: Plan, build, simplify, run deterministic pre-PR checks, parallel read-only reviews, then Verify and explicit pull request creation.
+repositories: []
+workerDefaults:
+  model: ql/role
+
+x-qualitylayer:
+  profile: 1
+  kind: task
+  category: Delivery
+  icon: rocket
+  taskTypes: [feature, bugfix]
+  workspace:
+    mode: worktree
+    locked: false
+    branch: "{type}/{slug}"
+    worktree:
+      cleanup: { when: merged, requireClean: true, requireOwned: true, requireInactive: true }
+  permissions:
+    unattendedMax: fewer
+  parameters:
+    approvalCadence:
+      type: enum
+      label: Approval cadence
+      choices:
+        - { value: two-gates, label: Plan + Verify, icon: list-checks }
+        - { value: verify-only, label: Verify only, icon: shield-check }
+      default: two-gates
+      scope: task
+    secondOpinion:
+      type: enum
+      label: Extra second opinion
+      description: One more reviewer from another model family.
+      choices:
+        - { value: "off", label: "Off", icon: circle-off }
+        - { value: auto, label: Auto, icon: sparkles }
+        - { value: always, label: Always, icon: check-check }
+      default: auto
+      scope: task
+    securityScans:
+      type: enum
+      label: Security scans
+      choices:
+        - { value: "off", label: "Off", icon: circle-off }
+        - { value: auto, label: Auto, icon: sparkles }
+        - { value: always, label: Always, icon: check-check }
+      default: always
+      scope: task
+    riskyChange:
+      type: boolean
+      label: Risky change
+      description: Adds an extra adversarial review for auth, permissions, data writes, or large diffs.
+      default: false
+      scope: task
+
+  checks:
+    suites:
+      pre-pr:
+        label: Pre-PR checks
+        steps:
+          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }
+          - { use: qlty, required: true, onFail: loop-to-implement, onUnavailable: warn, with: { mode: structure, failOnNew: true } }
+          - { use: betterleaks, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }
+          - { use: osv-scanner, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }
+          - { use: zizmor, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }
+          - { use: opengrep, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }
+          - { use: sonar, required: false, onFail: evidence-only, onUnavailable: warn }
+
+  reviews:
+    code:
+      kind: code
+      label: Code review
+      mode: always
+      worker: reviewer
+      isolation: auto
+      required: true
+      blocking: { severities: [critical, high] }
+    security:
+      kind: security
+      label: Security review
+      mode: always
+      worker: security-reviewer
+      brief: { file: prompts/security-review.md }
+      isolation: auto
+      required: true
+      fallback: { otherwise: fresh-session }
+      blocking: { severities: [critical, high] }
+    adversarial:
+      kind: code
+      label: Adversarial review
+      mode: always
+      when: { param: riskyChange, is: true }
+      worker: reviewer
+      brief: { file: prompts/adversarial-review.md }
+      isolation: auto
+      required: true
+      fallback: { otherwise: fresh-session }
+    second-opinion:
+      kind: second-opinion
+      label: Second opinion
+      mode: { param: secondOpinion }
+      worker: second-opinion
+      familyConstraint: different-family
+      fallback: { otherwise: fresh-session }
+      required: false
+
+  pr:
+    forge: github
+    text:
+      voice: first-person-singular
+      titleMaxLength: 70
+      checksSummary: one-line-per-check
+      visuals: required-when-visible
+    requires:
+      suites: [pre-pr]
+      reviews: [code, security]
+      finalTree: true
+    create: { gate: publish, confirm: per-run }
+    merge: never
+    watch: { mode: true, wake: true }
+  triggers:
+    from: [new-task, board, issue-link]
+    localActivation: required
+
+blueprint:
+  worker: lead
+  start:
+    to: plan
+  stages:
+    plan:
+      displayName: Plan
+      worker: planner
+      prompt: { file: stages/plan.md }
+      outputs: The Plan with visuals, Done means, and project verification commands.
+      gates:
+        plan:
+          prompt: Review the Plan, visual previews, and Done means before code starts.
+          outputs: Approve, or request changes.
+          x-qualitylayer:
+            kind: approve
+            skipWhen: { param: approvalCadence, in: [verify-only] }
+      to:
+        - stage: plan
+          when: The person requested changes to the Plan.
+          x-qualitylayer: { fact: gate.changes-requested, gate: plan }
+        - stage: implement
+          when: The person approved the Plan.
+          x-qualitylayer: { fact: gate.approved, gate: plan }
+        - stage: implement
+          when: The approval cadence skips the Plan stop.
+          x-qualitylayer: { fact: gate.skipped, gate: plan }
+      x-qualitylayer:
+        surface: plan
+        questions: ask
+        memory: auto
+        parallel: [second-opinion]
+        artifacts:
+          expect: { interface: when-ui, diagrams: when-cross-part }
+    implement:
+      displayName: Implement
+      worker: lead
+      prompt: { file: stages/implement.md }
+      inputs: The approved Plan.
+      outputs: Built change in the task workspace with passing local checks.
+      to: simplify
+      x-qualitylayer:
+        surface: build
+        session: { start: fresh, writes: workspace }
+        memory: auto
+    simplify:
+      displayName: Simplify
+      worker: lead
+      prompt: { file: stages/simplify.md }
+      outputs: Diff-scoped cleanup without changing behavior.
+      to: checks
+      x-qualitylayer:
+        surface: stage
+        icon: sparkles
+        session: { start: continue, writes: workspace }
+        memory: read-only
+    checks:
+      displayName: Pre-PR Checks
+      worker: lead
+      prompt: { file: stages/checks.md }
+      outputs: Recorded deterministic check results on this exact tree.
+      to:
+        - stage: implement
+          when: A required check failed.
+          x-qualitylayer: { fact: suite.failed }
+        - stage: reviews
+          when: Every required check passed on this tree.
+          x-qualitylayer: { fact: suite.passed }
+      x-qualitylayer:
+        surface: checks
+        runner: ql/local-shell
+        suite: pre-pr
+        loop: { maxRounds: 5, onBlocked: ask }
+        memory: "off"
+    reviews:
+      displayName: Parallel Reviews
+      worker: lead
+      prompt: { file: stages/reviews.md }
+      outputs: Verified findings with file, line, and disposition.
+      to:
+        - stage: implement
+          when: A blocking finding needs a fix.
+          x-qualitylayer: { fact: reviews.blocking }
+        - stage: verify
+          when: Every required review ran and all blocking findings are settled.
+          x-qualitylayer: { fact: reviews.clear }
+      x-qualitylayer:
+        surface: reviews
+        parallel: [code, security, adversarial, second-opinion]
+        concurrency: { max: 3 }
+        loop: { maxRounds: 3, onBlocked: ask }
+        memory: read-only
+    verify:
+      displayName: Verify & PR
+      worker: lead
+      prompt: { file: stages/verify.md }
+      outputs: Proof of each Done means point on the final tree and the drafted pull request.
+      gates:
+        final:
+          prompt: Review the code, visuals, checks, and proof of each Done means point.
+          outputs: Approve, or give feedback for a fix.
+          x-qualitylayer: { kind: approve, final: true }
+        publish:
+          when: The person chose to open a pull request.
+          prompt: Show repository, branch, commits, reviewers, and the exact title and body.
+          outputs: Push and create the pull request, or leave it.
+          x-qualitylayer: { kind: publish, action: pr.create }
+      to:
+        - stage: implement
+          when: The person requested a fix.
+          x-qualitylayer: { fact: gate.changes-requested, gate: final }
+        - stage: end
+          when: The person approved the change.
+          x-qualitylayer: { fact: gate.approved, gate: final }
+      x-qualitylayer:
+        surface: verify
+        suite: pre-pr
+        memory: { read: true, capture: true, maintain: true }
+        artifacts:
+          compare: { baseline: approved-design, modes: [before, split, side-by-side, after] }

@@ -100,6 +100,9 @@ export type NewTaskDraft = {
   agent: DefaultsAgent | null
   picks: Picks
   branch: LaunchBranchState
+  /** Non-default factory selection & task-scoped parameters preserved with unfinished work. */
+  factoryId?: string
+  factoryParams?: Record<string, string | boolean | number>
 }
 
 /** Only authored work retains a launch choice; an empty previous chooser is a fresh launch. */

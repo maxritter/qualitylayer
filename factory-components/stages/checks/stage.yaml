@@ -1,0 +1,13 @@
+displayName: Checks
+description: Run deterministic 0-token verification checks against the candidate tree.
+outputs: Structured pass, fail, or unverified check records for every step.
+x-qualitylayer:
+  surface: checks
+  icon: shield-check
+  runner: ql/local-shell
+  suite: verify
+  questions: "off"
+  loop:
+    maxRounds: 5
+    onBlocked: handback
+  memory: "off"

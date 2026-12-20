@@ -1,0 +1,16 @@
+displayName: Verify
+description: Prove every Done means criterion and open the final human approval gate.
+inputs: Built candidate tree and approved Done means.
+outputs: Verified evidence bundle and final approval record.
+x-qualitylayer:
+  surface: verify
+  icon: check-circle-2
+  questions: "off"
+  loop:
+    maxRounds: null
+    onBlocked: handback
+  memory: auto
+  artifacts:
+    compare:
+      baseline: approved-design
+      modes: [before, split, side-by-side, after]

@@ -6,6 +6,11 @@ import type { NativeAgent } from "../core/agents/ids.ts"
 import type { SessionRow } from "../core/run/sessions-view.ts"
 import { effectiveChannel } from "../core/update/channel.ts"
 import { releaseOf } from "../core/update/versions.ts"
+import type {
+  ComponentBrowserApi,
+  FactoryBrowserApi,
+  MigrationStatusView,
+} from "../factory-contracts.ts"
 import type { Api, Config, Licence, SubagentModels } from "./api.ts"
 import { pageOf } from "./Handover.tsx"
 import { routeHash } from "./hooks.ts"
@@ -14,32 +19,42 @@ import { type RunAdapter, useOptionalRuns } from "./run-context.tsx"
 import { About } from "./settings/About.tsx"
 import { AgentsTab } from "./settings/Agents.tsx"
 import { AppearanceTab } from "./settings/Appearance.tsx"
-import { AutomationsTab } from "./settings/Automations.tsx"
+import { ComponentTrustTab, type TrustScopeOption } from "./settings/ComponentTrust.tsx"
 import { GitTab } from "./settings/Git.tsx"
+import { InteractionTab, type LocalAdvisoryStatus } from "./settings/Interaction.tsx"
 import { LicenceTab } from "./settings/Licence.tsx"
 import { MemoryTab } from "./settings/Memory.tsx"
+import { MigrationBanner } from "./settings/MigrationBanner.tsx"
 import { ModelsTab } from "./settings/Models.tsx"
 import { NotificationsTab } from "./settings/Notifications.tsx"
 import { onReveal, settleReveal, showRow, takeReveal } from "./settings/reveal.ts"
 import { SessionsTab } from "./settings/Sessions.tsx"
 import { sectionOf } from "./settings/sections.ts"
 import { UsageTab } from "./settings/Usage.tsx"
-import { WorkflowTab } from "./settings/Workflow.tsx"
+import { WebhooksTab } from "./settings/Webhooks.tsx"
 import type { Updates } from "./Updates.tsx"
 
 type Props = {
   config: Config
   licence: Licence | null
-  /** The section on show; one the page does not have is Workflow. */
+  /** The section on show; legacy aliases resolve cleanly, unknown names open Interaction. */
   tab?: string
   initialModelsAgent?: NativeAgent
   /** Saves a patch. A save that can be refused answers with why (null when kept), so a page can say it in place. */
   onChange: (patch: unknown) => unknown
-  /** The installed agents, to say which one cannot start a second opinion; null while loading. */
+  /** The installed agents, for Models availability; null while loading. */
   subagents?: SubagentModels[] | null
   /** Takes a new licence key the way setup does; rejects with the refusal's own words. */
   onLicenceKey?: (key: string) => Promise<void>
   api?: Api
+  factoryApi?: FactoryBrowserApi
+  componentApi?: ComponentBrowserApi
+  trustScopes?: readonly TrustScopeOption[]
+  migrationStatus?: MigrationStatusView | null
+  localAdvisoryStatus?: LocalAdvisoryStatus
+  onRetryLocalAdvisories?: () => Promise<void>
+  defaultFactory?: string
+  onDefaultFactory?: (factoryId: string) => void
   initialMemoryProject?: { id: string; name: string }
   /** A lesson of that project, opened in Memory as a dialog. */
   initialMemoryLesson?: string
@@ -74,12 +89,16 @@ type Body = Required<Pick<Props, "inApp" | "updates" | "onCopy">> &
 
 /** What each section shows: the groups of its page, from what the page was given. */
 const BODIES: Record<string, (body: Body) => ReactNode> = {
-  workflow: (body) => (
-    <WorkflowTab
+  interaction: (body) => (
+    <InteractionTab
       config={body.config}
-      subagents={body.subagents}
       onChange={body.onChange}
       api={body.api}
+      factoryApi={body.factoryApi}
+      defaultFactory={body.defaultFactory}
+      onDefaultFactory={body.onDefaultFactory}
+      localAdvisoryStatus={body.localAdvisoryStatus}
+      onRetryLocalAdvisories={body.onRetryLocalAdvisories}
     />
   ),
   agents: (body) => (
@@ -124,7 +143,14 @@ const BODIES: Record<string, (body: Body) => ReactNode> = {
     <NotificationsTab config={body.config} inApp={body.inApp} onChange={body.onChange} />
   ),
   source: (body) => <GitTab config={body.config} api={body.api} onChange={body.onChange} />,
-  automations: (body) => <AutomationsTab api={body.api} onCopy={body.onCopy} />,
+  trust: (body) => (
+    <ComponentTrustTab
+      componentApi={body.componentApi ?? body.factoryApi?.components}
+      scopes={body.trustScopes}
+      onCopy={body.onCopy}
+    />
+  ),
+  webhooks: (body) => <WebhooksTab api={body.api} onCopy={body.onCopy} />,
   appearance: (body) => (
     <AppearanceTab config={body.config} inApp={body.inApp} onChange={body.onChange} />
   ),
@@ -205,6 +231,7 @@ export function Settings({
         <p data-testid="settings-lead">{(section.id === "usage" ? lead : null) ?? section.lead}</p>
       </div>
       <div className="q-sbody" ref={body} data-tab={section.id}>
+        <MigrationBanner factoryApi={props.factoryApi} initialStatus={props.migrationStatus} />
         {BODIES[section.id]?.({
           ...props,
           inApp,

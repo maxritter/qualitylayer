@@ -5,9 +5,11 @@
 // a project it is indented to the project's tile; under status grouping it ends with the project's tile.
 
 import { cn } from "cn"
+import { FactoryIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { flowStepOf } from "../../core/flow.ts"
+import { STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
 import type { TaskSummary } from "../api.ts"
 import type { RowTone } from "../home-rows.ts"
 import type { Route } from "../hooks.ts"
@@ -199,8 +201,16 @@ export function TaskRow({
   // Without a strip the step is a word, kept unless the status line already says it.
   const bare = strip === undefined && stage.toLowerCase() !== look.sub.toLowerCase()
   const session = look.session
+  const customFactory =
+    task.factory && task.factory.id !== STANDARD_FACTORY_ID ? task.factory : null
   const card = detailed && !oneLine && session !== null && hasLiveCard(session)
-  const hasLineContent = [card, strip !== undefined, hasMeta(facts), bare].some(Boolean)
+  const hasLineContent = [
+    card,
+    strip !== undefined,
+    hasMeta(facts),
+    bare,
+    customFactory !== null,
+  ].some(Boolean)
   const showRowMeta = detailed && !oneLine && hasLineContent
   const rowButton = (
     <Tooltip>
@@ -253,6 +263,16 @@ export function TaskRow({
                 stage={strip === undefined && bare ? stage : undefined}
                 strip={strip}
               />
+            ) : null}
+            {detailed && !oneLine && customFactory !== null ? (
+              <span
+                className="tm-fac-chip inline-flex max-w-full items-center gap-1 truncate rounded-full border border-line bg-sunken px-1.5 py-0 text-[11px] text-muted-foreground"
+                title={`Factory: ${customFactory.name}`}
+                data-testid="task-item-factory"
+              >
+                <FactoryIcon className="size-2.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{customFactory.name}</span>
+              </span>
             ) : null}
           </button>
         }

@@ -6,6 +6,7 @@
 import { type FlowStepId, flowStepOf } from "../core/flow.ts"
 import { doingWords, liveRow, shellStatus } from "../core/interaction-shell/status.ts"
 import type { Person } from "../core/team/people.ts"
+import { STANDARD_FACTORY_ID } from "../factory-contracts.ts"
 import type { TaskSummary } from "./api.ts"
 import { agentOf, elapsedWords, ownWords } from "./home-rows-helpers.ts"
 import { ago } from "./hooks.ts"
@@ -54,6 +55,10 @@ export type HomeRow = {
   late?: boolean
   /** An agent's ring turns, but only while it runs. */
   running?: boolean
+  /** Non-default custom factory badge (absent for ql/standard). */
+  factory?: { id: string; name: string }
+  /** Active custom factory stage label when distinct from the 3-step name. */
+  stageLabel?: string
 }
 
 /** A status line begins like a sentence, whatever case the status words came in. */
@@ -84,6 +89,16 @@ export function doneWords(task: TaskSummary, how: string): { chip: string | null
   return { chip: null, state: landingOf(task) !== null ? "Approved · not merged yet" : how }
 }
 
+function customFactoryMeta(task: TaskSummary): Pick<HomeRow, "factory" | "stageLabel"> {
+  if (!task.factory) return {}
+  return {
+    ...(task.factory.id !== STANDARD_FACTORY_ID
+      ? { factory: { id: task.factory.id, name: task.factory.name } }
+      : {}),
+    ...(task.factory.stageLabel ? { stageLabel: task.factory.stageLabel } : {}),
+  }
+}
+
 /** A local task waiting for the person's next move. */
 export function needsRow(item: ForYouItem, ctx: { now: number; building: boolean }): HomeRow {
   const { task, group } = item.own
@@ -97,6 +112,7 @@ export function needsRow(item: ForYouItem, ctx: { now: number; building: boolean
     agent: agentOf(task),
     step: stepOf(task),
     tone: stopped ? "stop" : "you",
+    ...customFactoryMeta(task),
     ...words,
     work: sentence(words.work),
   }
@@ -128,6 +144,7 @@ export function runningRow(
     title: task.title,
     origin: task,
     ...(agent ? { agent } : {}),
+    ...customFactoryMeta(task),
     step: stepOf(task),
   }
   const since = session?.since ?? task.session?.since ?? null

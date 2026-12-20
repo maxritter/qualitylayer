@@ -358,6 +358,7 @@ function AppPage({
               <AppMainRoutes
                 p={{
                   api,
+                  productionApi: q.productionApi,
                   setup,
                   route,
                   go,

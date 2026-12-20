@@ -1,11 +1,21 @@
 import { FLOW_STEPS } from "../../core/flow.ts"
-import type { MemoryApi, MemoryStepLesson } from "../../memory-contracts.ts"
+import type { MemoryApi, MemoryStepLesson, MemoryTaskActivityView } from "../../memory-contracts.ts"
 import { useQuery } from "../hooks.ts"
 
 const plural = (count: number, noun: string) =>
   `${count.toLocaleString()} ${noun}${count === 1 ? "" : "s"}`
 const distinct = (lists: MemoryStepLesson[][]) =>
   new Set(lists.flatMap((list) => list.map((lesson) => lesson.id))).size
+
+function humanizeStageKey(stageId: string): string {
+  const known = FLOW_STEPS.find((step) => step.id === stageId)
+  if (known) return known.label
+  return stageId
+    .split(/[-_]+/)
+    .filter(Boolean)
+    .map((part, idx) => (idx === 0 ? part.charAt(0).toUpperCase() + part.slice(1) : part))
+    .join(" ")
+}
 
 type StepLists = {
   used: MemoryStepLesson[]
@@ -15,8 +25,97 @@ type StepLists = {
   confirmed?: MemoryStepLesson[]
 }
 
+type MemoryStageBucket = StepLists & {
+  key: string
+  id: string
+  label: string
+  round?: number
+  canMaintain?: boolean
+}
+
 const keptCountOf = (lists: StepLists) =>
   [lists.revised, lists.retired, lists.confirmed].reduce((n, list) => n + (list?.length ?? 0), 0)
+
+function buildLessonLookup(data: MemoryTaskActivityView): Map<string, MemoryStepLesson> {
+  const byId = new Map<string, MemoryStepLesson>()
+  for (const bucket of Object.values(data.steps)) {
+    for (const list of [
+      bucket.used,
+      bucket.saved,
+      bucket.revised ?? [],
+      bucket.retired ?? [],
+      bucket.confirmed ?? [],
+    ]) {
+      for (const lesson of list) {
+        if (!byId.has(lesson.id) || lesson.title !== null) byId.set(lesson.id, lesson)
+      }
+    }
+  }
+  return byId
+}
+
+function collectMemoryBuckets(data: MemoryTaskActivityView): MemoryStageBucket[] {
+  const lookup = buildLessonLookup(data)
+  const resolveLesson = (id: string, reason?: string): MemoryStepLesson => {
+    const found = lookup.get(id)
+    if (found) return reason && !found.reason ? { ...found, reason } : found
+    return { id, title: id, ...(reason ? { reason } : {}) }
+  }
+
+  // Prefer attempt-aware factory records when present (handles hyphenated stages and repeated attempts).
+  if (data.attempts && data.attempts.length > 0) {
+    const buckets: MemoryStageBucket[] = []
+    for (const attempt of data.attempts) {
+      const used = attempt.used.map((id) => resolveLesson(id))
+      const saved = attempt.saved.map((id) => resolveLesson(id))
+      const revised = (attempt.kept?.revised ?? []).map((item) =>
+        resolveLesson(item.id, item.reason),
+      )
+      const retired = (attempt.kept?.retired ?? []).map((item) => ({
+        ...resolveLesson(item.id, item.reason),
+        retired: true as const,
+      }))
+      const confirmed = (attempt.kept?.confirmed ?? []).map((item) =>
+        resolveLesson(item.id, item.reason),
+      )
+      if (used.length + saved.length + revised.length + retired.length + confirmed.length === 0) {
+        continue
+      }
+      buckets.push({
+        key: attempt.attemptId,
+        id: attempt.stageId,
+        label: attempt.stageLabel || humanizeStageKey(attempt.stageId),
+        round: attempt.round,
+        canMaintain: attempt.canMaintain,
+        used,
+        saved,
+        ...(revised.length > 0 ? { revised } : {}),
+        ...(retired.length > 0 ? { retired } : {}),
+        ...(confirmed.length > 0 ? { confirmed } : {}),
+      })
+    }
+    if (buckets.length > 0) return buckets
+  }
+
+  // Fall back to all keys in `data.steps`: known FLOW_STEPS first, then any custom hyphenated stage keys.
+  const orderedKeys = [
+    ...FLOW_STEPS.map((s) => s.id).filter((id) => id in data.steps),
+    ...Object.keys(data.steps).filter((id) => !FLOW_STEPS.some((s) => s.id === id)),
+  ]
+  const out: MemoryStageBucket[] = []
+  for (const id of orderedKeys) {
+    const lists = data.steps[id]
+    if (!lists || lists.used.length + lists.saved.length + keptCountOf(lists) === 0) continue
+    out.push({
+      key: id,
+      id,
+      label: humanizeStageKey(id),
+      canMaintain: id === "verify" || keptCountOf(lists) > 0,
+      ...lists,
+    })
+  }
+  return out
+}
 
 function LessonTitle({
   lesson,
@@ -104,15 +203,22 @@ function StepMemorySection({
   project,
   onOpenLesson,
 }: {
-  step: StepLists & { id: string; label: string }
+  step: MemoryStageBucket
   project: string
   onOpenLesson: (project: string, lesson: string) => void
 }) {
-  // Verify's saves join what it kept of the project's lessons (App Model: task-memory-record).
-  const keeps = step.id === "verify" && keptCountOf(step) > 0
+  // Any stage with maintenance activity shows its kept lessons (Verify and custom maintaining stages).
+  const keeps = (step.canMaintain || step.id === "verify") && keptCountOf(step) > 0
   return (
-    <section className="mt-5">
-      <h3 className="text-[14px] font-semibold">{step.label}</h3>
+    <section className="mt-5" data-stage-memory={step.id}>
+      <h3 className="text-[14px] font-semibold">
+        {step.label}
+        {step.round !== undefined && step.round > 1 ? (
+          <span className="ml-2 text-[12px] font-normal text-[color:var(--ql-text-dim)]">
+            Round {step.round}
+          </span>
+        ) : null}
+      </h3>
       <ul className="mt-1 list-none p-0">
         {step.used.map((lesson) => (
           <LessonRow
@@ -137,10 +243,10 @@ function StepMemorySection({
       </ul>
       {keeps ? (
         <div className="mt-3.5" data-testid="kept-at-review">
-          <h4 className="text-[14px] font-semibold">Kept at Verify</h4>
+          <h4 className="text-[14px] font-semibold">Kept at {step.label}</h4>
           <p className="mt-1 mb-1.5 text-[13px] text-[color:var(--ql-text-dim)]">
-            At Verify the agent checked this task's decisions against the lessons they touch, so the
-            project's memory matches what was built.
+            At {step.label} the agent checked this task's decisions against the lessons they touch,
+            so the project's memory matches what was built.
           </p>
           <ul className="list-none p-0">
             {step.saved.map((lesson) => (
@@ -221,12 +327,7 @@ export function MemoryRecord({
     )
   if (activity.data === null) return <p className="m-5">Reading the record…</p>
   const { data } = activity
-  const steps = FLOW_STEPS.flatMap((step) => {
-    const lists = data.steps[step.id]
-    return lists && lists.used.length + lists.saved.length + keptCountOf(lists) > 0
-      ? [{ id: step.id, label: step.label, ...lists }]
-      : []
-  })
+  const steps = collectMemoryBuckets(data)
   const kept = (list: "revised" | "retired" | "confirmed") =>
     steps.reduce((n, step) => n + (step[list]?.length ?? 0), 0)
   const keptCounts = (
@@ -257,7 +358,7 @@ export function MemoryRecord({
       )}
       {steps.map((step) => (
         <StepMemorySection
-          key={step.id}
+          key={step.key}
           step={step}
           project={project}
           onOpenLesson={onOpenLesson}

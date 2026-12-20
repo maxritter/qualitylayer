@@ -1,0 +1,11 @@
+protocol: 1
+kind: blueprint
+name: delivery
+version: 1.0.0
+title: Feature delivery
+description: Plan, build, simplify, deterministic pre-PR checks, parallel independent reviews, then Verify and explicit PR creation.
+icon: rocket
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

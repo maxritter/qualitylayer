@@ -5,6 +5,7 @@
 // folder maps each key to the hash of the text it was saved from.
 
 import { basename, join } from "node:path"
+import { readTaskMemoryPolicy } from "./core/factory-runtime/memory-policy.ts"
 import { MEMORY_CAPTURED_MAX_BYTES } from "./core/home-caps.ts"
 import { MEMORY_RETIRED, type MemoryService } from "./core/memory/index.ts"
 import { hash, relativeFile } from "./core/memory/validation.ts"
@@ -160,6 +161,8 @@ export async function captureTaskLessons(
   open?: MemoryService,
 ): Promise<CaptureCounts> {
   const empty = { saved: 0, unchanged: 0, failed: 0 }
+  const activePolicy = (await readTaskMemoryPolicy(ctx, task.runtimeDir))?.policy ?? null
+  if (activePolicy && !activePolicy.canCapture) return empty
   if (task.stage !== "shipped" && !(await inPersonReview(ctx, task))) return empty
   const service = open ?? memoryService(ctx)
   try {

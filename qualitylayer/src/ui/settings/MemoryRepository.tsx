@@ -1,5 +1,5 @@
 import { DownloadIcon, GitBranchIcon } from "lucide-react"
-import { useRef, useState } from "react"
+import { type ReactNode, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent } from "@/components/ui/dialog"
 import type {
@@ -24,11 +24,14 @@ export function MemoryRepository({
   repository,
   overview,
   changed,
+  removed,
 }: {
   api: MemoryApi
   repository: MemoryRepositoryApi
   overview: MemoryOverview | null
   changed: () => void
+  /** Lessons from removed projects sit between Git storage and restore. */
+  removed?: ReactNode
 }) {
   const revision = useEventCount("memory")
   const conflicts = useQuery(() => repository.conflicts(), [repository, revision])
@@ -75,6 +78,7 @@ export function MemoryRepository({
           answers, native session details and Pilot imports stay on this computer.
         </p>
       </SettingsGroup>
+      {removed}
       <SettingsGroup title="Restore project lessons">
         <SettingRow
           icon={<DownloadIcon size={15} />}

@@ -5,6 +5,7 @@ import { localFacts } from "./local-facts.ts"
 import type { MemoryMutations } from "./mutations.ts"
 import type { MemoryRuntime } from "./runtime.ts"
 import { checkPoint, type GitReader, projectSources, type SourcesLesson } from "./sources.ts"
+import { lastUsed } from "./usage.ts"
 import { hash } from "./validation.ts"
 
 const STALE_MS = 90 * 24 * 60 * 60 * 1000
@@ -105,11 +106,13 @@ export class MemorySourceObservation {
     if (db.meta(`auto-retired:${id}`)) return
     const old = db.read(id)
     if (old?.state !== "active") return
-    if (
-      state.state !== "gone" &&
-      !(state.state === "changed" && state.first && now - state.first.at > STALE_MS)
-    )
-      return
+    // Files gone retire a lesson; changed files do only once no agent has used it for 90 days.
+    const stale =
+      state.state === "changed" &&
+      state.first !== undefined &&
+      now - state.first.at > STALE_MS &&
+      now - lastUsed(db, old) > STALE_MS
+    if (state.state !== "gone" && !stale) return
     const commits = state.state === "gone" ? undefined : (state.commits ?? 1)
     db.setMeta(`auto-retired:${id}`, "1")
     const checked = new Date(checkPoint(old, localFacts(db, id).checked).at)
@@ -117,7 +120,7 @@ export class MemorySourceObservation {
       reason:
         commits === undefined
           ? "its files are gone"
-          : `Its files changed in ${commits} ${commits === 1 ? "commit" : "commits"} since it was last checked on ${checked.toISOString().slice(0, 10)}, and no task checked it again within 90 days.`,
+          : `Its files changed in ${commits} ${commits === 1 ? "commit" : "commits"} since it was last checked on ${checked.toISOString().slice(0, 10)}, and no agent has used it for 90 days.`,
       by: "qualitylayer",
     })
   }

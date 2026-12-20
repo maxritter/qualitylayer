@@ -158,8 +158,28 @@ export const BRIDGE = `(() => {
   };
   if (document.body) watch(); else addEventListener("DOMContentLoaded", watch);
   setTimeout(report, 400);
+  // Parts inside an open shadow root are pointed at too: a walk up leaves a shadow root by its host.
+  const upOf = (el) => el.parentElement || (el.parentNode && el.parentNode.host) || null;
+  const closestDeep = (el, selector) => {
+    for (let at = el, depth = 0; at && at.matches && depth < 80; at = upOf(at), depth++) if (at.matches(selector)) return at;
+    return null;
+  };
+  const deepAt = (x, y) => {
+    let el = document.elementFromPoint(x, y);
+    for (let depth = 0; el && el.shadowRoot && depth < 16; depth++) {
+      const inner = el.shadowRoot.elementFromPoint(x, y);
+      if (!inner || inner === el) break;
+      el = inner;
+    }
+    return el;
+  };
+  const deepActive = () => {
+    let el = document.activeElement;
+    for (let depth = 0; el && el.shadowRoot && el.shadowRoot.activeElement && depth < 16; depth++) el = el.shadowRoot.activeElement;
+    return el;
+  };
   const sectionAt = (target, y) => {
-    const el = target && target.closest ? target.closest("[data-screen-label]") : null;
+    const el = target && target.matches ? closestDeep(target, "[data-screen-label]") : null;
     if (el) return el.getAttribute("data-screen-label") || undefined;
     let found;
     for (const p of parts()) if (p.top <= y) found = p.label;
@@ -169,23 +189,23 @@ export const BRIDGE = `(() => {
   // Feedback button arms one mark: while armed the page hears nothing, a click marks a spot, a drag an
   // area, Enter or Space the focused element, and Escape leaves. Selected words are only reported, so
   // the App can offer its Feedback chip beside them.
-  let marking = false, armed = false, multi = false;
+  let marking = false, armed = false;
   const owned = (el) => {
     if (!el) return "";
     const label = el.id ? document.querySelector("label[for='" + CSS.escape(el.id) + "']") : null;
     return flat(label ? [label.textContent, el.value].filter(Boolean).join(" · ") : (el.value || el.textContent || el.getAttribute && (el.getAttribute("alt") || el.getAttribute("aria-label")) || ""), 300);
   };
   const pickTarget = (el) => {
-    if (!el || !el.closest) return el;
-    const found = el.closest("[id],[data-testid],button,a,input,select,textarea,[role],section,article,header,nav,form,table");
+    if (!el || !el.matches) return el;
+    const found = closestDeep(el, "[id],[data-testid],button,a,input,select,textarea,[role],section,article,header,nav,form,table");
     return found && found !== document.documentElement && found !== document.body ? found : el;
   };
   // In select mode a click points at the element itself when it shows something (a heading, a line of
   // text, a picture, a control), else at the nearest part around it; the path then widens it.
   const PLACE = "[data-ql-name],[data-screen-label],[id],[data-testid],[aria-label],button,a,input,select,textarea,[role],label,h1,h2,h3,h4,h5,h6,p,li,td,th,img,svg,section,article,header,nav,footer,main,aside,form,fieldset,table,ul,ol,dialog,figure";
   const placeOf = (el) => {
-    if (!el || !el.closest) return el;
-    const found = el.closest(PLACE);
+    if (!el || !el.matches) return el;
+    const found = closestDeep(el, PLACE);
     return found && found !== document.documentElement && found !== document.body ? found : pickTarget(el);
   };
   const KIND = { button: "Button", a: "Link", input: "Field", select: "Field", textarea: "Field", label: "Label", form: "Form", fieldset: "Group", section: "Section", article: "Card", nav: "Navigation", header: "Header", footer: "Footer", main: "Main", aside: "Aside", table: "Table", tr: "Row", td: "Cell", th: "Cell", li: "Item", ul: "List", ol: "List", img: "Image", svg: "Image", figure: "Figure", dialog: "Dialog", h1: "Heading", h2: "Heading", h3: "Heading", h4: "Heading", h5: "Heading", h6: "Heading", p: "Text" };
@@ -208,7 +228,7 @@ export const BRIDGE = `(() => {
   // The place and the named parts around it, outermost first, at most six.
   const pathOf = (el) => {
     const out = [];
-    for (let at = el, depth = 0; at && at !== document.body && at !== document.documentElement && depth < 40 && out.length < 6; at = at.parentElement, depth++) {
+    for (let at = el, depth = 0; at && at !== document.body && at !== document.documentElement && depth < 40 && out.length < 6; at = upOf(at), depth++) {
       if (at !== el && !(at.matches && at.matches(PLACE))) continue;
       if (at === el || nameOf(at)) out.unshift(at);
     }
@@ -264,9 +284,66 @@ export const BRIDGE = `(() => {
   const pinStyle = document.createElement("style");
   pinStyle.textContent = "[data-ql-wash]{animation:ql-wash 6s ease forwards}@keyframes ql-wash{0%{opacity:0}8%{opacity:1}80%{opacity:1}100%{opacity:0}}@media (prefers-reduced-motion:reduce){[data-ql-wash]{animation:none}}";
   let press = null, drawn = null, hovered = null, hoverTag = null, pinLayer = null, trailingPointer = false;
+  // The page's own styles stop at a shadow root: the armed look goes into each one pointed into.
+  const shadowLooks = new Map();
+  const lookInto = (el) => {
+    const root = el && el.getRootNode ? el.getRootNode() : null;
+    if (!armed || !root || root === document || !root.host || shadowLooks.has(root)) return;
+    const look = armedStyle.cloneNode(true);
+    look.setAttribute("data-ql-bridge-ui", "1");
+    root.appendChild(look);
+    shadowLooks.set(root, look);
+  };
   // Select mode: Feedback stays on while the person points; each place they chose is remembered here,
   // by number, so the App can widen one to a part around it or drop it.
   let selecting = false, chosen = [], placeSeq = 0, addNext = false;
+  // A chosen place follows its element: when the page reflows, its box is measured again and the App
+  // hears the place anew in its slot, so the outline and the pins move with it.
+  const boxKey = (r) => [Math.round(r.left + scrollX), Math.round(r.top + scrollY), Math.round(r.width), Math.round(r.height)].join(",");
+  let following = null, followTimer = 0;
+  const remeasure = () => {
+    followTimer = 0;
+    if (!selecting) return;
+    for (const c of chosen) {
+      if (!c.el || !c.el.isConnected || !c.el.getBoundingClientRect) continue;
+      const r = c.el.getBoundingClientRect();
+      if (!r.width && !r.height) continue;
+      const key = boxKey(r);
+      if (key === c.box) continue;
+      c.box = key;
+      post(Object.assign({ kind: "mark" }, elementMark(c.el, r.top + scrollY, { place: c.place, replace: c.place })));
+    }
+  };
+  const followSoon = () => { if (!followTimer && chosen.length) followTimer = setTimeout(remeasure, 80); };
+  const follow = () => {
+    if (!following) {
+      if (typeof ResizeObserver !== "function" || typeof MutationObserver !== "function") return;
+      const sizes = new ResizeObserver(followSoon);
+      // The bridge's own outlines, tags and pins are no reflow of the page.
+      const own = (node) => node.nodeType === 1 && node.hasAttribute("data-ql-bridge-ui");
+      const pageEdit = (change) => {
+        if (change.target.closest && change.target.closest("[data-ql-bridge-ui]")) return false;
+        if (change.type === "attributes") return !/^data-ql-/.test(change.attributeName || "");
+        if (change.type === "childList") return ![...change.addedNodes, ...change.removedNodes].every(own);
+        return true;
+      };
+      const edits = new MutationObserver((changes) => { if (changes.some(pageEdit)) followSoon(); });
+      following = { sizes, edits };
+      edits.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+      addEventListener("resize", followSoon);
+    }
+    following.sizes.disconnect();
+    for (const c of chosen) if (c.el) following.sizes.observe(c.el);
+    if (!chosen.length) unfollow();
+  };
+  const unfollow = () => {
+    if (!following) return;
+    following.sizes.disconnect();
+    following.edits.disconnect();
+    removeEventListener("resize", followSoon);
+    following = null;
+    if (followTimer) { clearTimeout(followTimer); followTimer = 0; }
+  };
   const heldKeys = new Set();
   const holding = () => armed || trailingPointer;
   const dropHoverTag = () => { if (hoverTag) { hoverTag.remove(); hoverTag = null; } };
@@ -310,7 +387,7 @@ export const BRIDGE = `(() => {
           tick.style.cssText = "position:absolute;width:8px;height:8px;" + h + ":-4px;" + v + ":-4px;border-" + h + ":2.5px solid #2076c5;border-" + v + ":2.5px solid #2076c5";
           sel.appendChild(tick);
         }
-        if (many) { const num = document.createElement("span"); num.textContent = String(p.num); num.style.cssText = "position:absolute;top:-11px;left:-11px;width:18px;height:18px;border-radius:999px;border:2px solid #fff;background:#2076c5;color:#fff;font:600 10px/14px system-ui,sans-serif;text-align:center"; sel.appendChild(num); }
+        if (many) { const num = document.createElement("span"); num.textContent = String(p.num); num.style.cssText = "position:absolute;top:-22px;left:-6px;width:18px;height:18px;border-radius:999px;border:2px solid #fff;background:#2076c5;color:#fff;font:600 10px/14px system-ui,sans-serif;text-align:center"; sel.appendChild(num); }
         pinLayer.appendChild(sel);
         continue;
       }
@@ -326,17 +403,7 @@ export const BRIDGE = `(() => {
         wash.setAttribute("data-ql-wash", "");
         wash.style.cssText = "position:absolute;left:" + Math.round(p.x - 4) + "px;top:" + Math.round(p.y - 4) + "px;width:" + Math.round(p.width + 8) + "px;height:" + Math.round(p.height + 8) + "px;border-radius:6px;background:rgb(32 118 197 / 16%);box-shadow:0 0 0 1px rgb(32 118 197 / 28%)";
         pinLayer.appendChild(wash);
-        continue;
       }
-      const boxEl = document.createElement("div");
-      const dashed = p.kind === "element" ? "dashed" : "solid";
-      const glow = p.active ? "box-shadow:0 0 0 3px rgb(32 118 197 / 24%);" : "";
-      boxEl.style.cssText = "position:absolute;border:1.5px " + dashed + " #2076c5;background:rgb(32 118 197 / 10%);border-radius:6px;left:" + Math.round(p.x) + "px;top:" + Math.round(p.y) + "px;width:" + Math.max(20, Math.round(p.width || 24)) + "px;height:" + Math.max(20, Math.round(p.height || 24)) + "px;" + glow;
-      const num = document.createElement("span");
-      num.textContent = String(p.num);
-      num.style.cssText = "position:absolute;top:-10px;left:-10px;width:20px;height:20px;border-radius:999px;border:2px solid #fff;background:#2076c5;color:#fff;font:600 11px/16px system-ui,sans-serif;text-align:center";
-      boxEl.appendChild(num);
-      pinLayer.appendChild(boxEl);
     }
     // On the root, not the body: a positioned or centred body would shift every page-pixel box.
     document.documentElement.appendChild(pinLayer);
@@ -351,7 +418,7 @@ export const BRIDGE = `(() => {
     if (armed === on) return;
     press = null; dropBox(); unhover();
     armed = on;
-    if (!on) { armedStyle.remove(); return; }
+    if (!on) { armedStyle.remove(); for (const look of shadowLooks.values()) look.remove(); shadowLooks.clear(); return; }
     (document.head || document.documentElement).appendChild(armedStyle);
     const selection = getSelection();
     if (selection) selection.removeAllRanges();
@@ -361,21 +428,23 @@ export const BRIDGE = `(() => {
       if (first && first.focus) first.focus({ preventScroll: true });
     }
   };
-  // One mark ends single-shot mode; multi mode stays armed for pinning several elements/areas.
-  const marked = (data) => { if (!multi && !selecting) arm(false); post(Object.assign({ kind: "mark" }, data)); };
+  // One mark ends single-shot mode; select mode stays armed while the person points.
+  const marked = (data) => { if (!selecting) arm(false); post(Object.assign({ kind: "mark" }, data)); };
   const elementMark = (el, py, extra) => {
     const r = el.getBoundingClientRect();
     return Object.assign({ mark: "element", x: Math.round(r.left + scrollX), y: Math.round(r.top + scrollY), width: Math.round(r.width), height: Math.round(r.height), section: sectionAt(el, py), quote: owned(el), target: describe(el), path: pathOf(el).map(labelOf), boxes: [box(r)] }, extra);
   };
   const choose = (el, py, shift) => {
     unhover();
-    // After + in the App, the next plain click adds a place the way Shift-click does.
+    // After + in the App, the next plain click adds a place the way Shift-click does; a click on a
+    // place already chosen adds nothing and leaves + on until a new place is added.
     const add = shift || addNext;
-    addNext = false;
-    // A place already chosen is not added twice.
     if (add && chosen.some((c) => c.el === el)) return;
+    addNext = false;
     const place = ++placeSeq;
-    if (add) { if (chosen.length >= 12) return; chosen.push({ place, el }); } else chosen = [{ place, el }];
+    const entry = { place, el, box: boxKey(el.getBoundingClientRect()) };
+    if (add) { if (chosen.length >= 12) return; chosen.push(entry); } else chosen = [entry];
+    follow();
     marked(elementMark(el, py, { place, add: Boolean(add) }));
   };
   const spot = (rawEl, px, py, add) => {
@@ -386,11 +455,6 @@ export const BRIDGE = `(() => {
     }
     const el = pickTarget(rawEl);
     const info = describe(el);
-    const r = el && el.getBoundingClientRect ? el.getBoundingClientRect() : null;
-    if (multi && r && r.width > 0 && r.height > 0 && info) {
-      marked({ mark: "element", x: Math.round(r.left + scrollX), y: Math.round(r.top + scrollY), width: Math.round(r.width), height: Math.round(r.height), section: sectionAt(el, py), quote: owned(el), target: info, boxes: [box(r)] });
-      return;
-    }
     marked(Object.assign({ mark: "spot", x: Math.round(px), y: Math.round(py), section: sectionAt(el, py), quote: owned(el), boxes: [] }, info ? { target: info } : {}));
   };
   const stop = (event) => {
@@ -412,10 +476,11 @@ export const BRIDGE = `(() => {
     if (!stop(event) || !armed) return;
     if (!press) {
       keysShown(false);
-      const raw = event.target instanceof Element ? event.target : null;
+      const first = event.composedPath ? event.composedPath()[0] : event.target;
+      const raw = first instanceof Element ? first : event.target instanceof Element ? event.target : null;
       // The hover outlines what a click would choose.
       const t = raw && !raw.closest("[data-ql-bridge-ui]") ? (selecting ? placeOf(raw) : pickTarget(raw)) : null;
-      if (t !== hovered) { unhover(); if (t && t !== document.documentElement && t !== document.body) { hovered = t; t.setAttribute("data-ql-hover", ""); showHoverTag(t); } }
+      if (t !== hovered) { unhover(); if (t && t !== document.documentElement && t !== document.body) { lookInto(t); hovered = t; t.setAttribute("data-ql-hover", ""); showHoverTag(t); } }
       return;
     }
     if (Math.abs(event.clientX - press.x) + Math.abs(event.clientY - press.y) < 8) return;
@@ -427,7 +492,7 @@ export const BRIDGE = `(() => {
     const at = press; press = null;
     if (!at) return;
     trailingPointer = true;
-    if (!drawn) { spot(document.elementFromPoint(at.x, at.y) || at.target, at.px, at.py, event.shiftKey); return; }
+    if (!drawn) { spot(deepAt(at.x, at.y) || at.target, at.px, at.py, event.shiftKey); return; }
     const r = drawn.getBoundingClientRect();
     dropBox();
     const inside = Array.from(document.querySelectorAll("h1,h2,h3,h4,label,p,span,button,input,small,li,td,th,a")).filter((el) => {
@@ -451,7 +516,7 @@ export const BRIDGE = `(() => {
     const regionPlace = selecting ? ++placeSeq : 0;
     const adds = event.shiftKey || addNext;
     addNext = false;
-    if (selecting) { if (adds) { if (chosen.length < 12) chosen.push({ place: regionPlace, el: null }); } else chosen = [{ place: regionPlace, el: null }]; }
+    if (selecting) { if (adds) { if (chosen.length < 12) chosen.push({ place: regionPlace, el: null }); } else chosen = [{ place: regionPlace, el: null }]; follow(); }
     marked(Object.assign(selecting ? { place: regionPlace, add: adds } : {}, { mark: "region", x: Math.round(r.left + scrollX), y: Math.round(r.top + scrollY), width: Math.round(r.width), height: Math.round(r.height), section: sectionAt(centre, r.top + scrollY), quote: flat(inside.join(" · "), 300) || owned(centre), boxes: [box(r)] }, targets.length ? { targets } : {}));
   }, true);
   addEventListener("pointercancel", () => { press = null; trailingPointer = false; dropBox(); }, true);
@@ -470,7 +535,8 @@ export const BRIDGE = `(() => {
     if (event.key === "Escape") { if (!selecting) arm(false); post({ kind: "key", key: "Escape" }); return; }
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") { post({ kind: "key", key: event.key }); return; }
     if (event.key !== "Enter" && event.key !== " ") return;
-    const el = document.activeElement && document.activeElement !== document.body ? document.activeElement : document.documentElement;
+    const active = deepActive();
+    const el = active && active !== document.body ? active : document.documentElement;
     const r = el.getBoundingClientRect();
     spot(el, r.left + Math.min(r.width, 24) / 2 + scrollX, r.top + Math.min(r.height, 24) / 2 + scrollY, event.shiftKey);
   };
@@ -502,17 +568,18 @@ export const BRIDGE = `(() => {
       unhover();
       at.el = to;
       const r = to.getBoundingClientRect();
+      at.box = boxKey(r);
+      follow();
       post(Object.assign({ kind: "mark" }, elementMark(to, r.top + scrollY, { place: at.place, replace: at.place })));
       return;
     }
-    if (data.kind === "drop") { chosen = chosen.filter((c) => c.place !== data.place); return; }
-    if (data.kind === "clear") { chosen = []; addNext = false; return; }
+    if (data.kind === "drop") { chosen = chosen.filter((c) => c.place !== data.place); follow(); return; }
+    if (data.kind === "clear") { chosen = []; addNext = false; unfollow(); return; }
     if (data.kind === "add") { addNext = true; return; }
     if (data.kind !== "mode") return;
     marking = data.mark === true;
-    multi = data.multi === true;
     selecting = data.select === true;
-    if (!selecting) { chosen = []; addNext = false; }
+    if (!selecting) { chosen = []; addNext = false; unfollow(); }
     if (typeof data.state === "string" && data.state !== shownState) { wantedState = data.state; if (stateParts().some((el) => flat(el.getAttribute("data-ql-state"), 40) === data.state)) { showState(data.state); snapSoon(); } }
     if (data.pins !== undefined) renderPins(data.pins);
     arm(marking && data.armed === true);

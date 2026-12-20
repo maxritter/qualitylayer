@@ -1,7 +1,7 @@
 // artifact guide [authoring|review] · artifact new <name> [--purpose "<line>"] [--project] [--wire] [--folder] [--on <artifact>[/<page>[,<page>…]]] ·
 // artifact show <name> [--page <page>] [--changed "<line>"] [--open] [--terminal] · artifact keep <name> [--only-here] [--title "<title>"]
 // [--purpose "<line>"] · artifact list · artifact check <name> [--page <page>] [--render] · artifact shot <name> [--page <page>] [--query <state-parameters>] [--width <px>] [--theme light|dark]
-// [--matrix] [--section <label>] [--out <file>] · artifact comments <name> [resolve <id…|all> [--answer "<line>"]] ·
+// [--matrix] [--section <label>] [--clean] [--out <file>] · artifact comments <name> [resolve <id…|all> [--answer "<line>"]] ·
 // artifact tokens <name> [--project] [--page <page>] [--refresh --if-match <revision>] ·
 // artifact review <name> [--project] [--page <page>] [--request "<words>"] [--done --report <file>]
 
@@ -72,7 +72,7 @@ const SUB_USAGE = {
   list: "qualitylayer artifact list [--project] [--task <slug>] [--lasting] [--name <name or title>] [--compact]",
   check:
     "qualitylayer artifact check <name> [--project] [--task <slug>] [--page <page>] [--render]",
-  shot: "qualitylayer artifact shot <name> [--page <page>] [--query <state-parameters>] [--width <px>] [--theme light|dark] [--matrix] [--section <label>] [--out <file>] [--task <slug>]",
+  shot: "qualitylayer artifact shot <name> [--page <page>] [--query <state-parameters>] [--width <px>] [--theme light|dark] [--matrix] [--section <label>] [--clean] [--out <file>] [--task <slug>]",
   comments:
     'qualitylayer artifact comments <name> [--project] [--page <page>] [resolve <id…|all> [--answer "<one line>"]] · artifact comments add <name> [--project] [--page <page>] [--section <id>] --asked "<the person\'s words>"',
   review: `qualitylayer ${REVIEW_USAGE}`,

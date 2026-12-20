@@ -10,6 +10,7 @@ import type {
 import { useEventCount } from "../hooks.ts"
 import { MemoryBrowser } from "./MemoryBrowser.tsx"
 import { type MemoryDialogKind, MemoryDialogs } from "./MemoryDialogs.tsx"
+import { MemoryRemovedProjects } from "./MemoryRemovedProjects.tsx"
 import {
   MemoryImportSection,
   MemorySettingsSection,
@@ -157,6 +158,7 @@ export function MemoryTab({
         overview={overview}
         refresh={refresh}
         onManageProjects={(el) => open("projects", el)}
+        removed={<MemoryRemovedProjects api={api} overview={overview} changed={refresh} />}
       />
       <MemoryBrowser
         overview={overview}

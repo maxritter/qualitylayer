@@ -7,6 +7,7 @@ import {
   type MemoryHandlerService,
   MemoryRequestError,
   memoryReply,
+  moveProjectReply,
   parseMemoryQuery,
   readMemoryBody,
   requireFlag,
@@ -150,6 +151,8 @@ async function dispatchMemoryRoute(
   }
   if (method === "POST" && path.join("/") === "import/pilot")
     return handlePilotImport(service, request)
+  if (method === "POST" && path[0] === "projects" && path[2] === "move" && path.length === 3)
+    return moveProjectReply(service, request, path[1])
   const answer =
     method === "GET"
       ? await handleGetRoute(route)

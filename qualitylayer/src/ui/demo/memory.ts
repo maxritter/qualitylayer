@@ -5,7 +5,13 @@ import {
   importPilotFiles,
   matchesMemoryQuery,
 } from "./memory-ops.ts"
-import { pageOf, previewOf, seedDemoProjects, seedDemoRecords } from "./memory-seed.ts"
+import {
+  pageOf,
+  previewOf,
+  seedDemoProjects,
+  seedDemoRecords,
+  seedRemovedProjects,
+} from "./memory-seed.ts"
 
 const PARTIAL_PROJECT_ISSUES = [
   { id: "pay", name: "acme/payments", reason: "root-unavailable" as const },
@@ -64,6 +70,7 @@ export function createDemoMemory(onChange: () => void = () => {}): MemoryApi {
   let unavailable = mode === "unavailable"
   const projects = seedDemoProjects(story)
   const records = seedDemoRecords(mode, story)
+  let removed = seedRemovedProjects(mode)
 
   const projectById = (id: string) => findInList(projects, id, "project")
   const recordById = (id: string) => findInList(records, id, "memory")
@@ -93,6 +100,27 @@ export function createDemoMemory(onChange: () => void = () => {}): MemoryApi {
         available: !issue,
         issue,
         ...(mode === "partial" ? { projectIssues: PARTIAL_PROJECT_ISSUES } : {}),
+        ...(!project && removed.length
+          ? {
+              removedProjects: removed.map((item) => ({
+                id: item.id,
+                name: item.name,
+                count: item.records.length,
+              })),
+            }
+          : {}),
+      }
+    },
+    move: async (from, to) => {
+      const source = findInList(removed, from, "project")
+      const target = projectById(to)
+      records.push(...source.records.map((record) => ({ ...record, project: target.id })))
+      removed = removed.filter((item) => item !== source)
+      onChange()
+      return {
+        moved: source.records.length,
+        from: { id: source.id, name: source.name },
+        to: { id: target.id, name: target.name },
       }
     },
     settings: async (patch) => {

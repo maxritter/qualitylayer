@@ -704,10 +704,10 @@
         <button type="button" onClick={() => app.set({ theme: s.theme === "dark" ? "light" : "dark" })}>{s.theme === "dark" ? "Light" : "Dark"}</button>
       </div>
     );
-    if (!open) return <div className="pstrip" role="region" aria-label="Prototype controls, not part of the App" ref={strip}>{bar}</div>;
+    if (!open) return <div className="pstrip" data-ql-controls role="region" aria-label="Prototype controls, not part of the App" ref={strip}>{bar}</div>;
     const pick = (id) => { app.setMoment(id, true); setPop(null); };
     return (
-      <div className="pstrip" role="region" aria-label="Prototype controls, not part of the App" ref={strip}>
+      <div className="pstrip" data-ql-controls role="region" aria-label="Prototype controls, not part of the App" ref={strip}>
         {bar}
         {pop === "state" ? (
           <div className="pm-pop" role="dialog" aria-label="State of the prototype">

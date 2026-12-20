@@ -35,8 +35,12 @@ export type QuickAskMark = {
   others?: readonly { key: string; name: string; onRemove(): void }[]
   /** Adds a place: the next click on the artifact adds instead of replacing. */
   onAddPlace?(): void
+  /** + was pressed and no new place came yet. */
+  adding?: boolean
   /** Words the field starts with ("Add a state: "). */
   prefill?: string
+  /** A field drawn in its own layer (the Plan's artifact preview dialog), not over the page. */
+  surface?: string
   /** The words leave for the agent; then where they went: to the agent, into its panel, or nowhere. */
   onSending?(): void
   onSettled?(outcome: SendOutcome): void
@@ -65,6 +69,11 @@ export function closeQuickAsk(mark?: QuickAskMark): void {
   current = null
   before?.onClose?.()
   notify()
+}
+
+/** Closes the open field when it belongs to this layer (`undefined`: the page's own). */
+export function closeQuickAskOn(surface: string | undefined): void {
+  if (current && current.surface === surface) closeQuickAsk(current)
 }
 
 /** Words written and not sent: closing the field keeps them for the next mark, until they are sent. */

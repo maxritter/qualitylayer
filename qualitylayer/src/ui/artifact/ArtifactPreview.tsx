@@ -21,7 +21,6 @@ import { parseArtifactReference } from "../../core/artifact/reference.ts"
 import type { Api } from "../api.ts"
 import { agoPhrase, useQuery } from "../hooks.ts"
 import { useActionSlot } from "../kit/action-slot.ts"
-import type { StagedAnnotation } from "./ArtifactAnnotateTray.tsx"
 import type { ArtifactLayout } from "./ArtifactPageFrame.tsx"
 import { ArtifactPreviewBody } from "./ArtifactPreviewBody.tsx"
 import { ArtifactPreviewDialog, type PreviewScreenEntry } from "./ArtifactPreviewDialog.tsx"
@@ -29,6 +28,7 @@ import { useNearViewport, usePreviewPageLoad, useViewportRoom } from "./artifact
 import { fitToInk, resolvePreviewMetrics } from "./artifact-preview-metrics.ts"
 import { PreviewActions, PreviewHeader, UpdatedAgo } from "./PreviewControls.tsx"
 import type { PreviewCache } from "./preview-cache.ts"
+import type { PreviewAsk } from "./use-preview-ask.ts"
 
 export { fitToInk }
 
@@ -45,8 +45,8 @@ export type ArtifactHostValue = {
   theme?: "light" | "dark"
   /** The visible Plan gallery can ask for its choice images through the existing thumbnail reader. */
   galleryThumbnails?: () => Promise<ReadonlyMap<string, string>>
-  /** Submit batched multi-place element/area annotations directly to the planner (#268). */
-  annotate?: (file: string, batchMarkdown: string, pins: StagedAnnotation[]) => Promise<void>
+  /** Annotate in the preview: point at places and ask the task's planner at them. */
+  ask?: PreviewAsk
 }
 
 const ArtifactHost = createContext<ArtifactHostValue | null>(null)
@@ -237,10 +237,7 @@ function previewCardAction(
   return open === null ? null : () => open()
 }
 
-function usePreviewDialogControls(
-  error: string | null,
-  hostAnnotate: ArtifactHostValue["annotate"],
-) {
+function usePreviewDialogControls(error: string | null, canAsk: boolean) {
   const returnFocus = useRef<HTMLElement | null>(null)
   const [expanded, setExpanded] = useState(false)
   const [openAnnotating, setOpenAnnotating] = useState(false)
@@ -250,7 +247,7 @@ function usePreviewDialogControls(
     setExpanded(true)
   }
   const startAnnotate =
-    hostAnnotate && error === null
+    canAsk && error === null
       ? (event: MouseEvent<HTMLButtonElement>) => {
           returnFocus.current = event.currentTarget
           setOpenAnnotating(true)
@@ -291,8 +288,7 @@ export function ArtifactPreview(props: ArtifactPreviewProps) {
     loader: previewLoaderOf(host, task, load),
     onLeaveViewport: () => setReportedFor(null),
   })
-  const hostAnnotate = host?.annotate
-  const dialog = usePreviewDialogControls(error, hostAnnotate)
+  const dialog = usePreviewDialogControls(error, Boolean(host?.ask))
   const { returnFocus, expanded, openAnnotating, enlarge, startAnnotate } = dialog
   const [layout, setLayout] = useState<ArtifactLayout | null>(
     () => warmLayout ?? host?.cache?.shape(file) ?? null,
@@ -390,11 +386,7 @@ export function ArtifactPreview(props: ArtifactPreviewProps) {
           loadScreenHtml={previewLoaderOf(host, task, load)}
           theme={host?.theme}
           onOpen={open}
-          onAnnotate={
-            hostAnnotate
-              ? (markdown, pins, targetFile) => hostAnnotate(targetFile ?? file, markdown, pins)
-              : null
-          }
+          ask={host?.ask ?? null}
           initialAnnotate={openAnnotating}
           returnFocus={returnFocus}
         />

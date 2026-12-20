@@ -794,6 +794,12 @@ button.cv-tool:focus-visible,
 .cv-error span {
   color: var(--ql-text-muted);
 }
+.cv-error-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
 .cv-unknown {
   grid-template-columns: 16px minmax(0, 1fr) auto 13px;
 }

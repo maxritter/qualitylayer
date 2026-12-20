@@ -7,6 +7,7 @@ import { realpathSync } from "node:fs"
 import { basename, join } from "node:path"
 import type { MemoryService } from "./core/memory/index.ts"
 import { composeHits } from "./core/memory/ranking.ts"
+import { noteUse } from "./core/memory/usage.ts"
 import { resolveRepo } from "./core/paths.ts"
 import type { Ctx } from "./ctx.ts"
 import { ANSWER_TAG, type MemoryPreview, PERSONAL_PROJECT } from "./memory-contracts.ts"
@@ -166,6 +167,7 @@ async function find(
       .map((row) => row.id),
   )
   const block = fitSessionBlock(pinned, matched, changed)
+  await noteUse(service, block.ids)
   // Only what the 3 KiB block kept was sent; a compaction sends back exactly that.
   return { block, matched: block.ids.filter((id) => !pins.has(id)) }
 }

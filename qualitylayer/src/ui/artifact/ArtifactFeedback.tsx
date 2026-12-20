@@ -36,13 +36,24 @@ export function FeedbackButton({
 }
 
 /** Shown over the canvas while Feedback is armed; once a place is chosen it says how to add one. */
-export function FeedbackHint({ places = 0, onCancel }: { places?: number; onCancel: () => void }) {
+export function FeedbackHint({
+  places = 0,
+  adding = false,
+  onCancel,
+}: {
+  places?: number
+  /** + was pressed: the next click adds a place. */
+  adding?: boolean
+  onCancel: () => void
+}) {
   const text =
     places === 0
       ? "Click an element or drag an area"
-      : places === 1
-        ? "Shift-click adds a place"
-        : `${places} places · Shift-click adds another`
+      : adding
+        ? "Click another place to add it"
+        : places === 1
+          ? "Shift-click adds a place"
+          : `${places} places · Shift-click adds another`
   return (
     <div className="dg-mark-hint" role="status" data-testid="artifact-feedback-hint">
       <MousePointer2Icon aria-hidden="true" />

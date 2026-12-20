@@ -43,6 +43,8 @@ after a batch of changes, loads every page the draft changed (`--page <page>` fo
 `blocked-request`, `render-failed` and `unresponsive-page` are defects. `artifact shot <name> --matrix`
 takes the four pictures (`--page`, `--width`, `--theme`, `--section`); open them and reject a blank, stale
 or clipped render. If a picture reaches the 16,000 px height limit, capture the remaining sections with `--section`.
+Mark prototype-only controls (state switches that are not part of the design) `data-ql-controls`;
+`artifact shot --clean` leaves them out of the picture.
 
 ## Format and embedding
 

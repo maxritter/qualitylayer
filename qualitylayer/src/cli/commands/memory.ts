@@ -46,14 +46,16 @@ async function runGlobalAction(
   }
   // Every project's lessons, so it needs no repository: install runs it from anywhere.
   if (action === "reindex") return ok(await service.reindex())
-  if (action === "projects")
-    return ok(
-      await service.projects({
-        query: flags.query,
-        cursor: flags.cursor,
-        limit: buildMemoryQuery(flags, "").limit,
-      }),
-    )
+  if (action === "projects") {
+    const page = await service.projects({
+      query: flags.query,
+      cursor: flags.cursor,
+      limit: buildMemoryQuery(flags, "").limit,
+    })
+    // Projects whose folder is gone: `memory move` brings their lessons to a current project.
+    const removed = await service.removedProjects()
+    return ok(removed.length ? { ...page, removed } : page)
+  }
   return null
 }
 
@@ -102,6 +104,11 @@ async function runProjectAction(
     reconcile: () => reconcileAction(service, project, rest, flags),
     store: () => runStoreAction(ctx, service, project, parsed),
     "import-pilot": () => runImportPilotAction(ctx, service, project, rest),
+    // Runs in a repository so that, as a target, it is registered like every other project.
+    move: () => {
+      if (!flags.from || !flags.to) throw new Error(MEMORY_USAGE)
+      return service.move(flags.from, flags.to).then(ok)
+    },
   }
   const handler = handlers[action]
   if (handler) return handler()
@@ -120,7 +127,7 @@ export async function memoryCmd(
     const parsed = parseMemoryArgs(args)
     // The agents' tools: the plugins send the arguments as JSON on standard input.
     if (
-      ["import", "reconcile"].includes(parsed.action) &&
+      ["import", "reconcile", "move"].includes(parsed.action) &&
       ctx.env.get("QUALITYLAYER_REVIEW_READ_ONLY") === "1"
     )
       throw new Error(REVIEWERS_READ_ONLY)

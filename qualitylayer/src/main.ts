@@ -167,6 +167,7 @@ lookup and repair:
   qualitylayer memory store --title <text> --content <text> [--file <path>]… [--rests-on <task, decision n>] [--replaces <id>]
   qualitylayer memory confirm|retire|restore <id> [--reason <text>] | pin|unpin <id> | pause|resume | import-pilot <file>…
   qualitylayer memory share on|off | export | import | conflicts
+  qualitylayer memory move --from <project> --to <project>   (moves every lesson of a project whose folder is gone, listed under removed by memory projects, to a current project; ids and history stay)
   qualitylayer memory reconcile <id> --revision <n> --candidate local|<fingerprint>
   qualitylayer memory mcp   (the lesson tools memory_search, memory_read, memory_save and memory_keep as an MCP server on stdin and stdout)
   qualitylayer find "<text>" · tasks [--status <s>] [--since 30d] · doctor [--repair]

@@ -360,7 +360,7 @@
                     {l.checked ? (/^saved /.test(l.checked) ? <><dt className="dim">Saved</dt><dd>{l.checked.replace("saved ", "")}</dd></> : <><dt className="dim">Checked at</dt><dd>{(c.memoryStillTrue || []).includes(l.id) ? "HEAD · just now, by you" : l.checked}</dd></>) : null}</dl>}
                   {stale(l) ? (
                     <section className="st-g ml-since" data-testid="since-checked"><h2>Since it was checked</h2>
-                      <div className="st-r"><div className="st-l"><b>{fmt.plural(l.since.commits, "commit")} changed its files</b><span>Latest: {l.since.last}. The next task that changes these files rewrites, retires or confirms it at Verify. If no task checks it within 90 days, it retires itself. Nothing for you to do; Still true is there if you already know.</span></div><Btn onClick={() => set({ memoryStillTrue: (c.memoryStillTrue || []).concat(l.id) })}>Still true</Btn></div>
+                      <div className="st-r"><div className="st-l"><b>{fmt.plural(l.since.commits, "commit")} changed its files</b><span>Latest: {l.since.last}. The next task that changes these files rewrites, retires or confirms it at Verify. If no agent uses it for 90 days, it retires itself. Nothing for you to do; Still true is there if you already know.</span></div><Btn onClick={() => set({ memoryStillTrue: (c.memoryStillTrue || []).concat(l.id) })}>Still true</Btn></div>
                     </section>
                   ) : null}
                   <section className="st-g"><h2>In your sessions</h2>

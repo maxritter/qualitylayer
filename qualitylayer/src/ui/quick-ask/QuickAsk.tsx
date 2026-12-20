@@ -3,15 +3,24 @@
 // paste or a drop, where it goes, and Send. Enter sends, Shift+Enter starts a new line. The message
 // goes straight into the task's session; the field turns into a status at the same spot: Sending…,
 // then in the conversation, typed into the terminal, or queued after the agent's step. When it does
-// not arrive, the field comes back with the words and files kept and Try again.
+// not arrive, the field comes back with the words and files kept and Try again. On an artifact no
+// agent works on yet, the field picks the agent and Send starts it with the words.
 
-import { useEffect, useState } from "react"
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
+import { AGENT_NAMES } from "../../core/agents/ids.ts"
 import type { MessageDraft } from "../agent-window/conversation/context-draft.ts"
+import { useArtifactStart } from "./agent-start.ts"
 import { type QuickAskResult, sendQuickAsk, useQuickAskWhere } from "./deliver.ts"
 import { QuickAskField } from "./QuickAskField.tsx"
 import { type Failed, type Landed, type Status, StatusLine } from "./QuickAskParts.tsx"
-import { closeQuickAsk, dropDraft, type QuickAskMark, useQuickAskMark } from "./store.ts"
+import {
+  closeQuickAsk,
+  closeQuickAskOn,
+  dropDraft,
+  type QuickAskMark,
+  useQuickAskMark,
+} from "./store.ts"
 import "./quick-ask.css"
 
 function deliveredAnnouncement(result: Landed, agentName: string): string {
@@ -22,11 +31,71 @@ function deliveredAnnouncement(result: Landed, agentName: string): string {
     : `In ${agentName}’s conversation`
 }
 
+/**
+ * Inside a dialog the field is drawn in the dialog (its focus stays there), whose own transform would
+ * move every fixed box: this layer puts the viewport's corner back at its own, so the field's viewport
+ * positions hold.
+ */
+function ViewportLayer({ children }: { children: ReactNode }) {
+  const layer = useRef<HTMLDivElement>(null)
+  const [shift, setShift] = useState({ x: 0, y: 0 })
+  useLayoutEffect(() => {
+    const el = layer.current
+    if (!el) return
+    const measure = () => {
+      const at = el.getBoundingClientRect()
+      if (Math.abs(at.left) > 0.5 || Math.abs(at.top) > 0.5)
+        setShift((was) => ({ x: was.x - at.left, y: was.y - at.top }))
+    }
+    measure()
+    window.addEventListener("resize", measure)
+    return () => window.removeEventListener("resize", measure)
+  })
+  return (
+    <div
+      ref={layer}
+      className="qa-layer"
+      style={{ transform: `translate(${shift.x}px, ${shift.y}px)` }}
+    >
+      {children}
+    </div>
+  )
+}
+
+type ArtifactStart = ReturnType<typeof useArtifactStart>
+
+/** The agent Send names: the one the field starts, or the session's. */
+function startedAgentName(start: ArtifactStart, sessionAgent: string) {
+  return start ? AGENT_NAMES[start.choice.agent as keyof typeof AGENT_NAMES] : sessionAgent
+}
+
+/** Starts the chosen agent with the words, or sends them another way, or into the task's session. */
+function deliverDraft(
+  draft: MessageDraft,
+  via: {
+    task: string
+    show?: () => void
+    deliver?: (draft: MessageDraft) => Promise<QuickAskResult>
+    start: ArtifactStart
+  },
+): Promise<QuickAskResult> {
+  if (via.start) return via.start.send(draft)
+  if (via.deliver) return via.deliver(draft)
+  return sendQuickAsk(via.task, draft, { show: via.show })
+}
+
+/** One field per selection; a failed send opens it afresh with the words kept. */
+function fieldKey(open: QuickAskMark, failed: boolean) {
+  return `${open.id ?? `${open.place}:${open.at.x}:${open.at.y}`}:${failed ? "again" : ""}`
+}
+
 export function QuickAskHost({
   task,
-  agentName = "the agent",
+  agentName: sessionAgent = "the agent",
   show,
   deliver,
+  surface,
+  container,
 }: {
   task: string
   /** The session's agent, for "Send to Claude Code". */
@@ -35,9 +104,17 @@ export function QuickAskHost({
   show?: () => void
   /** Sends another way than into the task's session (an artifact's own agent). */
   deliver?: (draft: MessageDraft) => Promise<QuickAskResult>
+  /** Draws only the fields opened for this layer; the page's host draws those without one. */
+  surface?: string
+  /** Where the layer's fields are drawn (inside its dialog); the document's body otherwise. */
+  container?: HTMLElement | null
 }) {
-  const mark = useQuickAskMark()
+  const current = useQuickAskMark()
+  const mark = current && current.surface === surface ? current : null
   const where = useQuickAskWhere(task)
+  // No agent works on this artifact yet: the field picks one and Send starts it.
+  const start = useArtifactStart(task, deliver, sessionAgent)
+  const agentName = startedAgentName(start, sessionAgent)
   const [status, setStatus] = useState<Status | null>(null)
   const [failed, setFailed] = useState<Failed | null>(null)
   const [sending, setSending] = useState<QuickAskMark | null>(null)
@@ -47,7 +124,7 @@ export function QuickAskHost({
   useEffect(
     () => () => {
       dropDraft()
-      closeQuickAsk()
+      closeQuickAskOn(surface)
     },
     [task],
   )
@@ -67,7 +144,7 @@ export function QuickAskHost({
     // failed send comes back with every place, crumb and + still working.
     setSending(from)
     from.onSending?.()
-    const result = await (deliver ? deliver(draft) : sendQuickAsk(task, draft, { show }))
+    const result = await deliverDraft(draft, { task, show, deliver, start })
     setSending(null)
     if (result.status === "failed") {
       from.onSettled?.("failed")
@@ -85,16 +162,16 @@ export function QuickAskHost({
   }
   const shown = failed?.mark ?? mark
   const open = shown && shown !== sending ? shown : null
-  // Drawn on the document's body, so it sits over the Review workspace and any page's stacking.
-  return createPortal(
+  const drawn = (
     <>
       {open ? (
         <QuickAskField
-          key={`${open.id ?? `${open.place}:${open.at.x}:${open.at.y}`}:${failed ? "again" : ""}`}
+          key={fieldKey(open, failed !== null)}
           mark={open}
           agentName={agentName}
           where={where}
           failed={failed}
+          start={start}
           onClose={() => {
             setFailed(null)
             closeQuickAsk(open)
@@ -113,7 +190,10 @@ export function QuickAskHost({
       <span className="qa-sr" role="status" aria-live="polite">
         {announce}
       </span>
-    </>,
-    document.body,
+    </>
   )
+  // Drawn on the document's body, so it sits over the Review workspace and any page's stacking; a
+  // layer's fields are drawn in its own container.
+  if (container) return createPortal(<ViewportLayer>{drawn}</ViewportLayer>, container)
+  return createPortal(drawn, document.body)
 }

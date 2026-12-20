@@ -1,6 +1,7 @@
 // The card an embed opens in: the whole artifact page in a body that scrolls, opened at the
-// referenced section. Supports multi-place element/area annotations with DOM ID context (#268)
-// alongside Open full size.
+// referenced section, with Open full size. Annotate points and asks the way Feedback does on an
+// artifact page: click a part (Shift or + adds one), say the change in the quick field at the place,
+// and the words go to the task's planner.
 
 import {
   ChevronLeftIcon,
@@ -8,16 +9,22 @@ import {
   Maximize2Icon,
   MessageSquarePlusIcon,
 } from "lucide-react"
-import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { QuickAskHost } from "../quick-ask/QuickAsk.tsx"
 import { FullscreenDialog } from "../reader/VisualParts.tsx"
-import { ArtifactAnnotateTray, type StagedAnnotation } from "./ArtifactAnnotateTray.tsx"
 import {
   type ArtifactLayout,
   ArtifactPageFrame,
   type ArtifactScroll,
 } from "./ArtifactPageFrame.tsx"
 import { scrollUnitMultiplier } from "./artifact-page-keys.ts"
-import { usePreviewAnnotations } from "./use-preview-annotations.ts"
+import {
+  PREVIEW_SURFACE,
+  type PreviewAsk,
+  previewDelivery,
+  usePreviewAsk,
+} from "./use-preview-ask.ts"
+import "./annotate.css"
 import {
   type PreviewScreenEntry,
   resolvePagerScreens,
@@ -29,6 +36,8 @@ export { type PreviewScreenEntry, resolvePagerScreens }
 const PAD = 16
 const LEAD = 12
 const MAX_WIDTH = 1100
+/** Wide enough for the bar on one row: name, pager, Use screen · Annotate and its hint. */
+const MIN_WIDTH = 980
 
 export function DialogPager({
   index,
@@ -71,11 +80,19 @@ export function DialogPager({
   )
 }
 
+/** While Annotate points: what a click does now, as the Feedback hint says it on an artifact page. */
+export function annotateHint(places: number, adding: boolean): string {
+  if (places === 0) return "Click an element or drag an area · Esc exits"
+  if (adding) return "Click another place to add it"
+  return "Shift-click adds a place · Esc clears"
+}
+
 function DialogModeBar({
   name,
   pager,
   canAnnotate,
   armed,
+  hint,
   onArmed,
 }: {
   name: string
@@ -88,6 +105,7 @@ function DialogModeBar({
   } | null
   canAnnotate: boolean
   armed: boolean
+  hint: string
   onArmed: (next: boolean) => void
 }) {
   return (
@@ -116,7 +134,9 @@ function DialogModeBar({
             </button>
           </fieldset>
           {armed ? (
-            <span className="dg-ann-hint">Click an element or drag an area · Esc exits</span>
+            <span className="dg-ann-hint" role="status">
+              {hint}
+            </span>
           ) : null}
         </>
       ) : null}
@@ -158,22 +178,6 @@ function useDialogViewportMetrics(
     onScroll: (scrollTop: number) => {
       if (Math.abs(scrollTop - placed.current) > 2) taken.current = true
     },
-  }
-}
-
-function scrollViewportToPin(
-  viewport: HTMLDivElement | null,
-  items: readonly StagedAnnotation[],
-  num: number,
-  scale: number,
-) {
-  const pin = items.find((item) => item.num === num)
-  if (!pin || !viewport) return
-  const targetTop = Math.max(0, PAD + pin.y * scale - 60)
-  if (typeof viewport.scrollTo === "function") {
-    viewport.scrollTo({ top: targetTop, behavior: "smooth" })
-  } else {
-    viewport.scrollTop = targetTop
   }
 }
 
@@ -257,7 +261,7 @@ export function ArtifactPreviewDialog({
   loadScreenHtml,
   theme,
   onOpen,
-  onAnnotate,
+  ask,
   initialAnnotate = false,
   returnFocus,
 }: {
@@ -273,13 +277,13 @@ export function ArtifactPreviewDialog({
   loadScreenHtml?: ((file: string) => Promise<string>) | null
   theme?: "light" | "dark"
   onOpen: (() => void) | null
-  onAnnotate?:
-    | ((batchMarkdown: string, pins: StagedAnnotation[], activeFile?: string) => Promise<void>)
-    | null
+  /** Annotate points and asks; the words go to this task's planner. Absent: no Annotate. */
+  ask?: PreviewAsk | null
   initialAnnotate?: boolean
   returnFocus: RefObject<HTMLElement | null>
 }) {
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null)
+  const [layer, setLayer] = useState<HTMLDivElement | null>(null)
   const [current, setCurrent] = useState<ArtifactLayout | null>(null)
   const measured = current ?? layout
   const paging = usePreviewPager({
@@ -293,25 +297,16 @@ export function ArtifactPreviewDialog({
     loadScreenHtml,
   })
   const focused = focusedPartOf(measured, paging.activeSection)
-  const activeFileRef = useRef(paging.activeFile)
-  activeFileRef.current = paging.activeFile
-  const stableAnnotate = useMemo(
-    () =>
-      onAnnotate
-        ? (batchMarkdown: string, pins: StagedAnnotation[]) =>
-            onAnnotate(batchMarkdown, pins, activeFileRef.current)
-        : null,
-    [onAnnotate],
-  )
-  const ann = usePreviewAnnotations({
+  const shownFile = paging.activeFile ?? file
+  const fileNow = useRef(shownFile)
+  fileNow.current = shownFile
+  const point = usePreviewAsk({
     open,
-    name: paging.activeTitle,
-    section: paging.activeSection,
-    screenKey: paging.activeScreenKey,
-    screenTitle: paging.activeTitle,
-    screenFile: paging.activeFile,
+    ask,
+    file: shownFile,
+    title: paging.activeTitle,
+    html: paging.shownHtml,
     initialAnnotate,
-    onAnnotate: stableAnnotate,
     close,
   })
   const [roomHint, setRoomHint] = useState(0)
@@ -321,17 +316,8 @@ export function ArtifactPreviewDialog({
   useScrollOnPageChange(paging.safeIndex, viewport, focused?.top, scale)
 
   const height = measured?.contentHeight || measured?.height || 900
-  const trayExtra = ann.showTray ? 320 : 0
-  const selectPin = (num: number) => {
-    ann.setActiveNum(num)
-    const target = ann.items.find((item) => item.num === num)
-    const onActiveScreen = !target?.screenKey || target.screenKey === paging.activeScreenKey
-    if (target && target.kind !== "group" && onActiveScreen) {
-      scrollViewportToPin(viewport, ann.items, num, scale)
-    }
-  }
   const onFrameKey = (key: string) =>
-    handlePreviewFrameKey(key, paging.totalScreens, ann.handleEscape, paging.pageBy)
+    handlePreviewFrameKey(key, paging.totalScreens, point.handleEscape, paging.pageBy)
   const handleFrameScroll = (scroll: ArtifactScroll) =>
     scrollPreviewViewport(viewport, scroll, scale, metrics.onScroll)
 
@@ -344,24 +330,26 @@ export function ArtifactPreviewDialog({
       returnFocus={returnFocus}
       overflowHidden
       style={{
-        width: `min(${Math.min(width + 2 * PAD + 16 + trayExtra, MAX_WIDTH + trayExtra)}px, 95vw)`,
+        width: `min(${Math.max(MIN_WIDTH, Math.min(width + 2 * PAD + 16, MAX_WIDTH))}px, 95vw)`,
         height: "min(88vh, 920px)",
       }}
       bar={
         <DialogModeBar
           name={name}
           pager={paging.pager}
-          canAnnotate={ann.canAnnotate}
-          armed={ann.armed}
-          onArmed={ann.toggleArmed}
+          canAnnotate={point.canAsk}
+          armed={point.armed}
+          hint={annotateHint(point.places, point.adding)}
+          onArmed={point.setArmed}
         />
       }
       actions={OpenFullSizeButton({ onOpen, close })}
     >
-      <div className={ann.showTray ? "dg-ann-split" : "flex h-full min-h-0 flex-1 flex-col"}>
+      <div className="flex h-full min-h-0 flex-1 flex-col">
         <div
           className="dg-preview-dialog-viewport"
           data-testid="artifact-preview-body"
+          data-quick-ask-bounds={PREVIEW_SURFACE}
           ref={setViewport}
           style={{ overflowY: "auto" }}
           onScroll={(event) => metrics.onScroll(event.currentTarget.scrollTop)}
@@ -378,10 +366,11 @@ export function ArtifactPreviewDialog({
               height={Math.max(900, height)}
               scale={scale}
               theme={theme}
-              armed={ann.armed}
-              multi={ann.canAnnotate}
-              pins={ann.canAnnotate ? ann.pins : undefined}
-              onMark={ann.canAnnotate ? ann.handleMark : undefined}
+              armed={point.armed}
+              select={point.canAsk}
+              tellRef={point.tellRef}
+              pins={point.canAsk ? point.pins : undefined}
+              onMark={point.onMark}
               onLayout={setCurrent}
               onKey={onFrameKey}
               onScroll={handleFrameScroll}
@@ -389,29 +378,14 @@ export function ArtifactPreviewDialog({
             />
           </div>
         </div>
-        {ann.showTray ? (
-          <ArtifactAnnotateTray
-            name={paging.activeTitle}
-            section={paging.activeSection}
-            items={ann.items}
-            pending={ann.pending}
-            subMode={ann.subMode}
-            selectedRefs={ann.selectedRefs}
-            activeNum={ann.activeNum}
-            editingNum={ann.editingNum}
-            sending={ann.sending}
-            error={ann.sendError}
-            onSelect={selectPin}
-            onSubMode={ann.setSubMode}
-            onRemoveRef={ann.removeSelectedRef}
-            onSaveGroup={ann.saveGroup}
-            onStartEdit={ann.startEdit}
-            onSaveEdit={ann.saveEdit}
-            onCancelEdit={ann.cancelEdit}
-            onRemove={ann.remove}
-            onSavePending={ann.savePending}
-            onCancelPending={() => ann.setPending(null)}
-            onSend={() => void ann.sendBatch()}
+        <div ref={setLayer} />
+        {ask && open && layer ? (
+          <QuickAskHost
+            task={ask.task}
+            agentName={ask.agentName}
+            surface={PREVIEW_SURFACE}
+            container={layer}
+            deliver={previewDelivery(ask, () => fileNow.current)}
           />
         ) : null}
       </div>

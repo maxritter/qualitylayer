@@ -192,6 +192,15 @@ export type MemoryOverview = {
     name: string
     reason: "root-unavailable" | "registration-failed"
   }[]
+  /** Projects whose folder is gone, with their active lessons; only the all-projects overview has it. */
+  removedProjects?: MemoryRemovedProject[]
+}
+/** A project whose folder no longer exists, so no task finds its lessons until they move. */
+export type MemoryRemovedProject = { id: string; name: string; count: number }
+export type MemoryMoveResult = {
+  moved: number
+  from: { id: string; name: string }
+  to: { id: string; name: string }
 }
 export type MemoryImportResult = {
   imported: number
@@ -315,6 +324,8 @@ export interface MemoryApi {
   pin(id: string, pinned: boolean): Promise<MemoryRecordView>
   /** The project's pinned active lessons, newest first. */
   pinned(project: string): Promise<MemoryPreview[]>
+  /** Moves every lesson of a project whose folder is gone to a current project. */
+  move?(from: string, to: string): Promise<MemoryMoveResult>
   importPilot(input: {
     project: string
     files: { name: string; content: string }[]

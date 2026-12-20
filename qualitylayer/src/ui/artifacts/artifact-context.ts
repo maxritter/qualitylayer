@@ -51,6 +51,20 @@ export function artifactContextTarget(
   }
 }
 
+const SPOT_KEPT = "The artifact is still opening. Your selected spot is kept; try again."
+const WORDS_KEPT = "The artifact is still opening. Your words are kept; try again."
+
+/** A project's artifact and the reader of its context; without either it is still opening. */
+function projectArtifact(
+  target: ContextDraftTarget | undefined,
+  api: Pick<Api, "artifactContext">,
+  opening: string,
+) {
+  const read = api.artifactContext
+  if (target?.kind !== "artifact" || target.scope !== "project" || !read) throw new Error(opening)
+  return { artifact: target, read: read.bind(api) }
+}
+
 /**
  * A mark on a standalone artifact (a spot, an area, words): its Conversation opens with the place as
  * context, ready for the person's words. A problem is said, never thrown into the viewer.
@@ -99,16 +113,14 @@ export async function askArtifactAgent({
   source?: ArtifactShownSource
   open(): void
 }) {
-  if (target?.kind !== "artifact" || target.scope !== "project" || !api.artifactContext)
-    throw new Error("The artifact is still opening. Your selected spot is kept; try again.")
-  if (!source || source.file !== target.file || !source.current())
-    throw new Error("The artifact is still opening. Your selected spot is kept; try again.")
-  const context = await api.artifactContext({ scope: target.scope, id: target.id }, target.file)
+  const { artifact, read } = projectArtifact(target, api, SPOT_KEPT)
+  if (!source || source.file !== artifact.file || !source.current()) throw new Error(SPOT_KEPT)
+  const context = await read({ scope: artifact.scope, id: artifact.id }, artifact.file)
   const currentHtml = await source.load()
   if (!source.current() || currentHtml !== source.html)
     throw new Error("The artifact changed. Select the spot again; your request is kept.")
   const request: ContextualRequest = {
-    target: { ...target },
+    target: { ...artifact },
     title,
     page: source.file,
     revision: context.revision,
@@ -154,14 +166,13 @@ export function libraryArtifactMark({
     ...(mark.mark === "region" ? { region: true } : {}),
     ...selectionFields(mark),
     context: async (): Promise<ContextualRequest> => {
-      if (target?.kind !== "artifact" || target.scope !== "project" || !api.artifactContext)
-        throw new Error("The artifact is still opening. Your words are kept; try again.")
+      const { artifact, read } = projectArtifact(target, api, WORDS_KEPT)
       // A revision landed under the open field: its places point at the page that was.
       if (mark.current && !mark.current()) throw new Error("The page changed · Select again")
-      const file = mark.file ?? target.file
-      const context = await api.artifactContext({ scope: target.scope, id: target.id }, file)
+      const file = mark.file ?? artifact.file
+      const context = await read({ scope: artifact.scope, id: artifact.id }, file)
       return {
-        target: { ...target },
+        target: { ...artifact },
         title,
         page: file,
         revision: context.revision,
@@ -221,6 +232,9 @@ export function designArtifactMark({
     avoid: selection.places.map((entry) => entry.rect),
     path: last.path,
     ...(selection.widen ? { onWiden: selection.widen } : {}),
+    // Sent places become numbered pins on the screen; a failed or staged send leaves none.
+    ...(selection.sending ? { onSending: selection.sending } : {}),
+    ...(selection.settled ? { onSettled: selection.settled } : {}),
     others: selection.places.slice(0, -1).map((other, index) => ({
       key: other.nodeId || other.name,
       name: other.name,
@@ -230,11 +244,10 @@ export function designArtifactMark({
     ...(selection.prefill ? { prefill: selection.prefill } : {}),
     onClose: selection.clear,
     context: async (): Promise<ContextualRequest> => {
-      if (target?.kind !== "artifact" || target.scope !== "project" || !api.artifactContext)
-        throw new Error("The artifact is still opening. Your words are kept; try again.")
-      const context = await api.artifactContext({ scope: target.scope, id: target.id }, file)
+      const { artifact, read } = projectArtifact(target, api, WORDS_KEPT)
+      const context = await read({ scope: artifact.scope, id: artifact.id }, file)
       return {
-        target: { ...target },
+        target: { ...artifact },
         title,
         page: file,
         revision: context.revision,

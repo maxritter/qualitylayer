@@ -6,6 +6,7 @@ import { MemoryCatalog } from "../../memory-store/catalog.ts"
 import type { MemoryCatalogAdapter, MemoryServiceOptions } from "./index.ts"
 import { pinRetry } from "./local-facts.ts"
 import { VECTOR_DIMENSIONS, VECTOR_MODEL } from "./ranking.ts"
+import { USAGE_SINCE } from "./usage.ts"
 
 export type VectorRow = { id: string; revision: number; title: string; content: string }
 export const VECTORS_PER_SEARCH = 64
@@ -50,6 +51,8 @@ export class MemoryRuntime {
     const file = join(directory, "catalog.sqlite")
     const db = this.options.openCatalog ? this.options.openCatalog(file) : new MemoryCatalog(file)
     const origin = db.ensureMeta("origin", randomUUID())
+    // Lessons used before use was recorded count as used now.
+    if (!db.meta(USAGE_SINCE)) db.setMeta(USAGE_SINCE, String(this.ctx.clock.now()))
     db.migrateRepositorySources(origin)
     // Tag private answers before migrating older publications.
     db.tagAnswers()

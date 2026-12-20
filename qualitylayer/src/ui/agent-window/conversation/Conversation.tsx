@@ -13,6 +13,7 @@ import { FilesChip, SessionFooter } from "./Footer.tsx"
 import { footerStatus } from "./footer-values.ts"
 import { TaskList } from "./TaskList.tsx"
 import { useConversationView, wrapAnswerQuestion } from "./use-conversation-view.ts"
+import { useErrorActions } from "./use-error-actions.ts"
 import "./conversation.css"
 
 export { emptyMessageDraft, type MessageDraft } from "./context-draft.ts"
@@ -117,6 +118,7 @@ function ConversationFooter({
 export function Conversation(props: ConversationProps) {
   const { run, agentName, on, active, onShowTerminal, task } = props
   const view = useConversationView(props)
+  const errors = useErrorActions(props, view)
   const [usageOpen, setUsageOpen] = useState(false)
   const mainScroll = useRef(0)
   const container = useRef<HTMLDivElement>(null)
@@ -159,6 +161,7 @@ export function Conversation(props: ConversationProps) {
             onOpenTaskFile: props.onOpenTaskFile,
             showMore: view.showMore,
             hidden: view.hidden,
+            errorActions: errors.actions,
           }}
           live={view.live}
           asking={view.asking}
@@ -182,7 +185,7 @@ export function Conversation(props: ConversationProps) {
           onSelect={openWorker}
           onShowTerminal={onShowTerminal}
         />
-        {view.showQuestion ? null : <TaskList checklist={view.loaded?.checklist} />}
+        <TaskList checklist={view.loaded?.checklist} />
         {view.waits
           .filter((item) => item.unconfirmed)
           .map((item) => (
@@ -195,6 +198,7 @@ export function Conversation(props: ConversationProps) {
           ))}
         <Composer
           {...props}
+          commandRunner={errors.runner}
           waiting={view.waiting}
           answerQuestion={wrapAnswerQuestion(props.answerQuestion, view.refresh)}
           nativeQuestion={view.showQuestion ? (view.nativeQuestion ?? undefined) : undefined}

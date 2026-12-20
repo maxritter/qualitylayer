@@ -111,7 +111,7 @@ Outside the App, `gate wait` holds your agent at the Plan approval, a running re
 | `artifact show\|open <name> [--page <page>] [--section <id>] [--browser]` | Show the latest version, or open an exact page |
 | `artifact keep <name> [--only-here]` | Make a draft a lasting artifact |
 | `artifact list` | List local artifacts |
-| `artifact check\|shot <name> [--page <page>]` · `artifact shot <name> --matrix` · `artifact review <name>` | Check the HTML, take pictures (`--matrix`: its width and 390 px, light and dark), or brief a design review |
+| `artifact check\|shot <name> [--page <page>]` · `artifact shot <name> --matrix` · `artifact review <name>` | Check the HTML, take pictures (`--matrix`: its width and 390 px, light and dark; `--clean`: without `data-ql-controls` prototype controls), or brief a design review |
 | `artifact tokens <name> [--refresh]` | Fix values that differ from the project's design file |
 | `artifact library inspect\|rename\|copy\|archive\|restore\|delete <name>` | Manage lasting artifacts. `artifact delete <name> --project` removes a draft |
 
@@ -140,6 +140,7 @@ One local lesson store for the App and your agents ([Project memory](../memory.m
 | `memory store --title <text> --content <text>` | Save a lesson; `--file`, `--rests-on` and `--replaces <id>` add context, `--about you` saves a personal lesson for every repository |
 | `memory confirm\|retire <id> [--reason <text>]` | Confirm a lesson at the current commit, or retire it |
 | `memory pin\|unpin\|restore <id>` | Keep a lesson in every session, or restore a retired one |
+| `memory move --from <project> --to <project>` | Move the lessons of a project whose folder is gone to a current project |
 | `memory pause\|resume` · `memory sessions on\|off` | Pause capture, or lessons in sessions |
 | `memory share on\|off` · `memory export` · `memory import` | Opt into Git export, write the records, or read them back. Never commits, pushes or pulls |
 | `memory conflicts` · `memory reconcile <id> --revision <n> --candidate local\|<fingerprint>` | Inspect conflicting versions and pick one |

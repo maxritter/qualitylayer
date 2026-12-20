@@ -1,6 +1,19 @@
 import type { NativeAgent } from "../../../core/agents/ids.ts"
 import type { CommandCatalog } from "../../../core/conversation/commands/types.ts"
 export type ConversationCommand = "compact" | "fresh" | "usage" | "terminal"
+/**
+ * The agents whose own TUI runs `/compact` (their docs and command lists, December 2026). Cursor's
+ * CLI names it `/compress` and oh-my-pi is unverified: both keep it to the terminal.
+ */
+export const NATIVE_COMPACT: readonly NativeAgent[] = [
+  "claude-code",
+  "codex",
+  "pi",
+  "opencode",
+  "copilot",
+  "grok",
+  "antigravity",
+]
 export type CommandOption = {
   id: string
   token: string
@@ -21,11 +34,13 @@ export function commandOptions(
     .replace(/^skill:/, "")
     .toLowerCase()
   const blocked = !idle ? "Available after the active turn and subagents finish" : undefined
-  const compact = catalog?.skills.some((skill) => skill.invocation === "/compact")
-    ? "An installed skill owns this name. Use Terminal for the native command."
-    : !catalog || catalog.issues.some((issue) => ["configuration", "limit"].includes(issue))
-      ? "The native command is not verified. Open Terminal instead."
-      : blocked
+  const compact = !NATIVE_COMPACT.includes(agent)
+    ? "This agent has no native /compact. Use Terminal for its own command."
+    : catalog?.skills.some((skill) => skill.invocation === "/compact")
+      ? "An installed skill owns this name. Use Terminal for the native command."
+      : !catalog || catalog.issues.some((issue) => ["configuration", "limit"].includes(issue))
+        ? "The native command is not verified. Open Terminal instead."
+        : blocked
   const builtins: CommandOption[] = [
     {
       id: "compact",

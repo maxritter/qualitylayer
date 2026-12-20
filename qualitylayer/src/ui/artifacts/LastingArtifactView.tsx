@@ -15,6 +15,7 @@ import { ArtifactPage } from "../artifact/ArtifactPage.tsx"
 import { BoardLinks } from "../board/BoardLinks.tsx"
 import { useMissingRestoredFallback } from "../hooks.ts"
 import { forgetProductDesignOrigin, productDesignOrigin } from "../product/design-origin.ts"
+import { readInstalledAgentsWith } from "../quick-ask/agent-start.ts"
 import { QuickAskHost } from "../quick-ask/QuickAsk.tsx"
 import { closeQuickAsk, openQuickAsk, type QuickAskMark } from "../quick-ask/store.ts"
 import type { ProjectFacts } from "../sidebar/project-model.ts"
@@ -117,6 +118,8 @@ function LastingSidebar({
 
 export function LastingArtifactView(props: LastingViewerProps) {
   const { api, route, name, overview, go } = props
+  // The quick field's agent picker reads the installed agents through this page's API (App or demo).
+  readInstalledAgentsWith(api.subagents)
   const productOrigin = productDesignOrigin(route.project, name, route.at)
   const layout = useTerminalLayout()
   const data = useLastingArtifact(props)

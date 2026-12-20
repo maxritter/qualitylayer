@@ -7,6 +7,7 @@ import { demoProductLibrary } from "./product-library.ts"
 import type { BoardAction } from "../../core/board/types.ts"
 import type { createDemoBoard } from "./board.ts"
 import { DEMO_BOARD_PRODUCT_SOURCES } from "./board-product.ts"
+import { demoMachineAnswer } from "./fetch-machines.ts"
 import { createDemoOutsideApproval } from "./outside-approval.ts"
 
 const json = (body: unknown, status = 200) =>
@@ -44,7 +45,7 @@ function matchDemoEndpoint(
   const simple: Record<string, unknown> = {
     "/api/machines/hosts": { ok: true, hosts: [] },
     ...(method === "GET" ? { "/api/machines/pairings": { ok: true, pairings: [] } } : {}),
-    // The Board on All projects lists paired machines for its Machine filter; the demo pairs none here.
+    // Without a board adapter the Board pairs no machines; with one, `demoAnswers` names Studio Mac.
     ...(method === "GET" ? { "/api/machines": { ok: true, machines: [] } } : {}),
     ...(method === "GET" ? { "/api/schedules": { ok: true, schedules: [] } } : {}),
   }
@@ -110,23 +111,8 @@ export function demoAnswers(
         }) ?? []
       return json({ ok: true, boards, unavailable: [], agents: board.read("pay").agents })
     }
-    const boardTargetsEndpoint = /^\/api\/projects\/([^/]+)\/board\/targets$/.exec(url.pathname)
-    if (boardTargetsEndpoint?.[1] && method === "GET") {
-      if (!board) return json({ ok: false, error: { message: "Board is unavailable." } }, 404)
-      const project = decodeURIComponent(boardTargetsEndpoint[1])
-      const state = board.read(project)
-      return json({
-        ok: true,
-        local: {
-          id: "local",
-          name: "This Mac",
-          agents: state.agents ?? [],
-          branches: ["main"],
-          defaultBranch: "main",
-        },
-        machines: [],
-      })
-    }
+    const machines = demoMachineAnswer(board, method, url.pathname)
+    if (machines) return machines
     const boardEndpoint = /^\/api\/projects\/([^/]+)\/board$/.exec(url.pathname)
     if (boardEndpoint?.[1]) {
       if (!board) return json({ ok: false, error: { message: "Board is unavailable." } }, 404)

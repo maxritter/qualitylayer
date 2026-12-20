@@ -7,6 +7,7 @@ import { ArtifactAgentChip } from "../artifact/ArtifactAgentChip.tsx"
 import { ArtifactPage } from "../artifact/ArtifactPage.tsx"
 import { markSeen } from "../artifact/seen.ts"
 import { useMissingRestoredFallback, useQuery } from "../hooks.ts"
+import { readInstalledAgentsWith } from "../quick-ask/agent-start.ts"
 import { QuickAskHost } from "../quick-ask/QuickAsk.tsx"
 import { closeQuickAsk, openQuickAsk } from "../quick-ask/store.ts"
 import { ArtifactFiles } from "./ArtifactFiles.tsx"
@@ -48,6 +49,7 @@ function personalManagerApi(api: Api, project: string, selectedFile: string, tit
 
 export function PersonalArtifactView(props: ArtifactRouteProps) {
   const { api, route, go } = props
+  readInstalledAgentsWith(api.subagents)
   const goHome = useCallback(() => go({ view: "home" }), [go])
   const layout = useTerminalLayout()
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null)

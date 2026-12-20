@@ -16,14 +16,16 @@ import { type Artifact, isArtifactDoc } from "../../core/artifact/format.ts"
 import { parseArtifactReference } from "../../core/artifact/reference.ts"
 import type { TaskCost } from "../../core/cost/labels.ts"
 import { flowStepOf } from "../../core/flow.ts"
+import { taskContextTarget } from "../agent-window/conversation/context-draft.ts"
 import type { Api, ArtifactWhere, TaskArtifacts, TaskDetail } from "../api.ts"
 import { PLAN_TURN_READY } from "../docs/PlanTurn.tsx"
 import { type Query, useQuery } from "../hooks.ts"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
+import { agentInfo } from "../model-core.ts"
 import { closeQuickAsk } from "../quick-ask/store.ts"
+import { artifactMark } from "../quick-ask/task-marks.ts"
 import { AgentChip } from "../shell/AgentChip.tsx"
 import { useTurnData } from "../turn/actions.ts"
-import { createTaskAnnotateHandler } from "./ArtifactAnnotateTray.tsx"
 import { useArtifactMenus } from "./ArtifactMenus.tsx"
 import { ArtifactPage, type ArtifactPageMark } from "./ArtifactPage.tsx"
 import type { ArtifactHostValue } from "./ArtifactPreview.tsx"
@@ -42,6 +44,7 @@ import {
 } from "./TaskArtifactHeader.tsx"
 import { TaskFilesArtifacts } from "./TaskFilesArtifacts.tsx"
 import { useTaskLasting } from "./task-lasting.ts"
+import type { PreviewAsk } from "./use-preview-ask.ts"
 
 /** The artifact a view shows: `artifacts/<name>.html`, or a show-me page by its file name. */
 export function artifactFileOfView(view: string): string | null {
@@ -68,6 +71,30 @@ export type TaskArtifactState = {
   open?: (where: ArtifactWhere, artifact: Artifact) => void
 }
 
+/**
+ * Annotate in a Plan preview: the places' quick field, as on the task's artifact page; the words go
+ * to the task's session, else stay as the artifact's feedback. None for a closed task.
+ */
+function previewAsk(
+  api: Pick<Api, "artifactComment">,
+  task: TaskDetail,
+  where: ArtifactWhere,
+  readOnly: boolean,
+): PreviewAsk | undefined {
+  const target = readOnly ? undefined : taskContextTarget(window.location.href, task)
+  if (!target) return undefined
+  const whereOf = (file: string): ArtifactWhere =>
+    parseArtifactReference(file)?.scope === "project"
+      ? { scope: "project", id: task.project }
+      : where
+  return {
+    task: task.id,
+    agentName: agentInfo(task.session?.agent).name,
+    mark: (file, title, mark) => artifactMark(task, target, title, file, mark),
+    comment: (file, text, spot) => api.artifactComment(whereOf(file), file, text, spot),
+  }
+}
+
 export function useTaskArtifacts(
   api: Api,
   task: TaskDetail,
@@ -88,7 +115,7 @@ export function useTaskArtifacts(
   const identity = `${task.id}:${task.me.email}:${task.me.name}`
   const cache = useMemo(() => previewCache(api, identity), [api, identity])
   const readOnly = task.archived || task.stage === "shipped" || task.stage === "abandoned"
-  const annotate = createTaskAnnotateHandler({ api, where, project: task.project, readOnly })
+  const ask = previewAsk(api, task, where, readOnly)
   const host: ArtifactHostValue = {
     artifacts: own,
     identity,
@@ -119,7 +146,7 @@ export function useTaskArtifacts(
         else open(where, artifact)
       }
     },
-    ...(annotate ? { annotate } : {}),
+    ...(ask ? { ask } : {}),
   }
   return {
     readOnly,

@@ -136,6 +136,45 @@ function UnknownEntry({ labels, onShowTerminal }: { labels: string[]; onShowTerm
   )
 }
 
+function ErrorEntry({ id, text, ctx }: { id: string; text: string; ctx: LogContext }) {
+  const actions = ctx.errorActions?.id === id ? ctx.errorActions : undefined
+  const offered = actions?.offered ?? []
+  const next = errorNext(text, ctx.agent, offered)
+  return (
+    <div className="cv-error" role="status">
+      <WhoMark who="stop" />
+      <div>
+        <b>{text}</b>
+        {next ? <span>{next}</span> : null}
+        {next && actions && offered.length > 0 ? (
+          <div className="cv-error-acts">
+            {offered.includes("compact") ? (
+              <button
+                type="button"
+                className="q-btn sm"
+                disabled={actions.disabled}
+                onClick={() => actions.run("compact")}
+              >
+                {actions.running === "compact" ? "Compacting…" : "Compact"}
+              </button>
+            ) : null}
+            {offered.includes("fresh") ? (
+              <button
+                type="button"
+                className="q-btn primary sm"
+                disabled={actions.disabled}
+                onClick={() => actions.run("fresh")}
+              >
+                {actions.running === "fresh" ? "Starting fresh…" : "Start fresh"}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
 export function Entry({ item, ctx }: { item: Item; ctx: LogContext }): ReactNode {
   let view: ReactNode = null
   switch (item.kind) {
@@ -159,19 +198,9 @@ export function Entry({ item, ctx }: { item: Item; ctx: LogContext }): ReactNode
     case "group":
       view = <Group tool={item.tool} rows={item.rows} ctx={ctx} />
       break
-    case "error": {
-      const next = errorNext(item.text, ctx.agent)
-      view = (
-        <div className="cv-error" role="status">
-          <WhoMark who="stop" />
-          <div>
-            <b>{item.text}</b>
-            {next ? <span>{next}</span> : null}
-          </div>
-        </div>
-      )
+    case "error":
+      view = <ErrorEntry id={item.id} text={item.text} ctx={ctx} />
       break
-    }
     case "unknown":
       view = <UnknownEntry labels={item.labels} onShowTerminal={ctx.onShowTerminal} />
       break

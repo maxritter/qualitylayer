@@ -11,6 +11,13 @@ import {
   type ArtifactContextReader,
   artifactSourceContext,
 } from "../artifacts/artifact-context.ts"
+import {
+  rememberArtifactChoice,
+  shareInstalledAgents,
+  takeAskedStart,
+  useArtifactChoice,
+  useAskedStart,
+} from "../quick-ask/agent-start.ts"
 import { useOptionalRuns } from "../run-context.tsx"
 import { recommendedModel } from "../settings/Defaults.tsx"
 import {
@@ -23,7 +30,7 @@ import { AgentTabLinks, type AgentTabTerminal, OutsideDialog } from "./AgentTab.
 import { useArtifactNativeLaunch, useArtifactOutsideCopy } from "./useArtifactAgentLaunch.ts"
 import "./task-agent-launch.css"
 
-const drafts = new Map<string, { request: string; choice: AgentLaunchValue | null }>()
+const drafts = new Map<string, string>()
 
 type ArtifactAgentLaunchProps = {
   contextTarget?: ContextDraftTarget
@@ -108,6 +115,79 @@ function StartAction({
   )
 }
 
+/** The agent chosen for this artifact, or the preferred installed one at its plan model. */
+function launchChoice(
+  selected: AgentLaunchValue | null | undefined,
+  installed: readonly SubagentModels[] | null | undefined,
+  config: Config | null | undefined,
+): AgentLaunchValue {
+  const agent = preferredLaunchAgent(installed)
+  const model =
+    agent === "pi" ? (config?.planning.defaults.pi.model ?? recommendedModel(agent)) : null
+  return {
+    ...(selected ?? {
+      agent,
+      model: model ?? (agent === "other" ? "session" : planModel(agent)),
+      effort: "high",
+      runWhere: "app",
+    }),
+  }
+}
+
+/** The request typed for one artifact, kept for the last 32 while the card remounts. */
+function useRequestDraft(scope: string) {
+  const [request, setRequest] = useState(() => drafts.get(scope) ?? "")
+  useEffect(() => {
+    drafts.delete(scope)
+    drafts.set(scope, request)
+    while (drafts.size > 32) drafts.delete(drafts.keys().next().value as string)
+  }, [scope, request])
+  return [request, setRequest] as const
+}
+
+type NativeLaunch = ReturnType<typeof useArtifactNativeLaunch>
+type PendingDraft = ReturnType<typeof usePendingContextDraft>
+
+// Send in the point-and-ask bar: its words arrive here and the chosen agent starts with them at
+// once, as Start and send request does. Not started, they stay here with the reason.
+function useAskedStartRun({
+  address,
+  native,
+  target,
+  pending,
+  unavailable,
+  request,
+  started,
+  following,
+}: {
+  address: ArtifactContextAddress
+  native: NativeLaunch
+  target: ContextDraftTarget | undefined
+  pending: PendingDraft
+  unavailable: boolean
+  request: string
+  started: { current: boolean }
+  following: { current: boolean }
+}) {
+  const asked = useAskedStart(address)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the words arriving is what starts it
+  useEffect(() => {
+    if (!asked || native.busy || !target || !pending) return
+    const ask = takeAskedStart(address)
+    if (!ask) return
+    if (unavailable) {
+      ask.done(false)
+      return
+    }
+    started.current = false
+    following.current = true
+    void native.start(request, pending, target).then(() => {
+      following.current = false
+      ask.done(started.current)
+    })
+  }, [asked, pending, target, native.busy, unavailable])
+}
+
 export function ArtifactAgentLaunch(props: ArtifactAgentLaunchProps) {
   const { scope, id, file } = props.address
   return <ArtifactAgentLaunchForm key={JSON.stringify([scope, id, file])} {...props} />
@@ -129,26 +209,11 @@ function ArtifactAgentLaunchForm({
   const target = exactTarget(contextTarget, address)
   const pending = usePendingContextDraft(target)
   const scope = JSON.stringify([address.scope, address.id, address.file])
-  const [selected, setChoice] = useState<AgentLaunchValue | null>(
-    () => drafts.get(scope)?.choice ?? null,
-  )
-  const agent = preferredLaunchAgent(installed)
-  const model =
-    agent === "pi" ? (config?.planning.defaults.pi.model ?? recommendedModel(agent)) : null
-  const choice: AgentLaunchValue = {
-    ...(selected ?? {
-      agent,
-      model: model ?? (agent === "other" ? "session" : planModel(agent)),
-      effort: "high",
-      runWhere: "app",
-    }),
-  }
-  const [request, setRequest] = useState(() => drafts.get(scope)?.request ?? "")
-  useEffect(() => {
-    drafts.delete(scope)
-    drafts.set(scope, { request, choice: selected })
-    while (drafts.size > 32) drafts.delete(drafts.keys().next().value as string)
-  }, [scope, request, selected])
+  // The agent chosen here or in the point-and-ask bar: one choice per artifact.
+  const selected = useArtifactChoice(address)
+  const setChoice = (next: AgentLaunchValue) => rememberArtifactChoice(address, next)
+  const choice = launchChoice(selected, installed, config)
+  const [request, setRequest] = useRequestDraft(scope)
   const mutex = useRef(false)
   const mounted = useRef(true)
   useEffect(() => {
@@ -157,13 +222,32 @@ function ArtifactAgentLaunchForm({
       mounted.current = false
     }
   }, [])
-  const source = { address, contextApi, mutex, mounted }
-  const native = useArtifactNativeLaunch(source, choice, onStarted, target)
+  // A start the point-and-ask bar asked for goes through even when the agent's window replaces this
+  // card while it starts: the person already sent the words.
+  const following = useRef(false)
+  const live = useRef({
+    get current() {
+      return mounted.current || following.current
+    },
+  })
+  const source = { address, contextApi, mutex, mounted: live.current }
+  const started = useRef(false)
+  const native = useArtifactNativeLaunch(
+    source,
+    choice,
+    () => {
+      started.current = true
+      onStarted?.()
+    },
+    target,
+  )
   const copy = useArtifactOutsideCopy(source)
   const busy = native.busy || copy.busy
   const inApp = choice.agent !== "other" && runs?.support?.supported === true
   const unavailable =
     !inApp || !launchAgentAvailable(choice.agent, installed) || runs?.support?.canStart === false
+  useEffect(() => shareInstalledAgents(installed), [installed])
+  useAskedStartRun({ address, native, target, pending, unavailable, request, started, following })
   const changeRequest = (value: string) => {
     setRequest(value)
     copy.clear()

@@ -38,6 +38,7 @@ import {
 } from "./artifact-page-hooks.ts"
 import { nextZoomStep, useArtifactPageKeys } from "./artifact-page-keys.ts"
 import { type ArtifactMarkControls, useArtifactSelection } from "./use-artifact-selection.ts"
+import { useShowAdding } from "./use-show-adding.ts"
 
 export { artifactSectionTargets }
 
@@ -429,6 +430,7 @@ export function ArtifactPage({
       else unmark.current?.()
     },
     add: selection.add,
+    adding: selection.adding,
     sending: selection.sending,
     settled: selection.settled,
     closed: selection.clear,
@@ -442,6 +444,7 @@ export function ArtifactPage({
         if (last) mark(last, withControls(places, id))
       }
     : undefined
+  useShowAdding(selection, mark, withControls)
   /** + on the States strip: the field opens on the page, ready to ask for another state. */
   const askForState = (anchor: DOMRect) => {
     if (!mark) return
@@ -564,6 +567,7 @@ export function ArtifactPage({
         onSelection={setSelection}
         disarm={disarm}
         places={selection.places.length}
+        adding={selection.adding}
         pins={pins}
         tellRef={tellRef}
         onSnapshot={changes.onSnapshot}

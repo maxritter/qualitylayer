@@ -5,10 +5,12 @@ import type {
   MemoryEmbedder,
   MemoryEngine,
   MemoryExchangeResult,
+  MemoryMoveResult,
   MemoryPreview,
   MemoryRecord,
   MemoryRecordView,
   MemoryReindexResult,
+  MemoryRemovedProject,
   MemorySearchOptions,
   MemorySearchResult,
   MemorySemantic,
@@ -18,6 +20,7 @@ import type {
 import type { MemoryCatalog } from "../../memory-store/catalog.ts"
 import type { PilotReceipt, PilotReview } from "../../pilot-memory-contracts.ts"
 import type { GitObjectReader } from "./git-object.ts"
+import { MemoryMove } from "./move.ts"
 import { MemoryMutations } from "./mutations.ts"
 import { MemoryNavigation } from "./navigation.ts"
 import { PilotImporter } from "./pilot-import.ts"
@@ -30,6 +33,7 @@ import { MemorySettings } from "./settings.ts"
 import { MemorySourceCatalog } from "./source-catalog.ts"
 import type { GitReader } from "./sources.ts"
 import { MemoryWriter } from "./store.ts"
+import { recordUse } from "./usage.ts"
 /** What `store` says about a retired lesson: only a restore brings it back. */
 export const MEMORY_RETIRED = "This lesson is retired; restore it explicitly before updating"
 
@@ -95,6 +99,12 @@ export type MemoryService = MemoryApi & {
   lessonsOn(project: string, paths: string[]): Promise<MemoryPreview[]>
   /** Embeds every active lesson, in every project, that has no current vector. */
   reindex(): Promise<MemoryReindexResult>
+  /** Records that these lessons reached an agent; see `usage.ts` for what counts. */
+  markUsed(ids: string[]): Promise<void>
+  /** Projects whose folder is gone and that still hold active lessons. */
+  removedProjects(): Promise<MemoryRemovedProject[]>
+  /** Moves every lesson of a project whose folder is gone to a current project, by id or name. */
+  move(from: string, to: string): Promise<MemoryMoveResult>
   close(): Promise<void>
 }
 
@@ -124,6 +134,7 @@ export function createMemoryService(
   const pilotMigration = new PilotMigrationWriter(ctx, runtime, projects)
   const portability = new MemoryPortability(ctx, runtime, projects, options)
   const sources = new MemorySourceCatalog(ctx, runtime, projects, mutations, options)
+  const moves = new MemoryMove(ctx, runtime)
   const retrieval = new MemorySearch(runtime, {
     getProject: projects.get.bind(projects),
     enabled: projects.enabled.bind(projects),
@@ -144,7 +155,12 @@ export function createMemoryService(
     sharing: settings.sharing.bind(settings),
     settings: settings.settings.bind(settings),
     projects: settings.projects.bind(settings),
-    overview: settings.overview.bind(settings),
+    async overview(project) {
+      const overview = await settings.overview(project)
+      if (project) return overview
+      const removedProjects = await moves.removed()
+      return removedProjects.length ? { ...overview, removedProjects } : overview
+    },
     contextVersion: settings.contextVersion.bind(settings),
     pin: navigation.pin.bind(navigation),
     pinned: navigation.pinned.bind(navigation),
@@ -166,6 +182,11 @@ export function createMemoryService(
     search: retrieval.search.bind(retrieval),
     searchProjects: retrieval.searchProjects.bind(retrieval),
     reindex: runtime.reindex.bind(runtime),
+    async markUsed(ids) {
+      recordUse(await runtime.catalog(), ids, ctx.clock.now())
+    },
+    removedProjects: moves.removed.bind(moves),
+    move: moves.move.bind(moves),
     close: runtime.close.bind(runtime),
     async context(project, query) {
       return (await retrieval.search(project, query)).lessons

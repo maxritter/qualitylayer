@@ -13,11 +13,10 @@ import { CreatePrSheet, type CreatePrSubmission } from "./CreatePrSheet.tsx"
 
 /** Whether the header has something to offer for this task after its approval. */
 export const landingActionsShow = (task: TaskDetail): boolean =>
-  task.stage === "shipped" &&
   !task.archived &&
-  (landingWaits(task) ||
-    !prOpen(task) ||
-    (task.landing?.state === "landed" && task.landing.how !== "legacy"))
+  ((finalApproved(task) && !prOpen(task) && task.landing?.state !== "landed") ||
+    (task.stage === "shipped" &&
+      (landingWaits(task) || (task.landing?.state === "landed" && task.landing.how !== "legacy"))))
 
 export function LandingActions({ surface }: { surface: TaskSurfaceProps }) {
   const { task } = surface
@@ -27,6 +26,35 @@ export function LandingActions({ surface }: { surface: TaskSurfaceProps }) {
   if (!landingActionsShow(task)) return null
   const canCreatePr = finalApproved(task) && !prOpen(task) && task.landing?.state !== "landed"
   const submitCreatePr = async (submission: CreatePrSubmission) => {
+    const run = task.factoryRun
+    const publishAttempt = run
+      ? [...run.attempts].reverse().find((a) => a.gates.some((g) => g.kind === "publish"))
+      : undefined
+    const publishGate = publishAttempt?.gates.find((g) => g.kind === "publish")
+    if (run && publishAttempt && publishGate && surface.api.factoryPublish) {
+      const headDigest =
+        publishAttempt.candidate?.combinedDigest ??
+        run.attempts.at(-1)?.candidate?.combinedDigest ??
+        task.checkedChange?.head ??
+        ""
+      await surface.api.factoryPublish(task.id, {
+        expectedRevision: run.revision,
+        inputId: crypto.randomUUID(),
+        attemptId: publishAttempt.attemptId,
+        gateId: publishGate.gateId,
+        approvedHeadDigest: headDigest,
+        outcome: "done",
+        title: submission.title,
+        body: submission.body,
+        forge: submission.forge,
+        sourceBranch: submission.sourceBranch,
+        targetBranch: submission.targetBranch,
+        reviewers: submission.reviewers,
+        assetBranch: submission.assetBranch,
+      })
+      surface.reload()
+      return
+    }
     await surface.api.gate(
       task.id,
       "approved",

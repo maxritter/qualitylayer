@@ -95,6 +95,7 @@ const BODIES: Record<string, (body: Body) => ReactNode> = {
       onChange={body.onChange}
       api={body.api}
       factoryApi={body.factoryApi}
+      projectId={body.trustScopes?.[0]?.projectId}
       defaultFactory={body.defaultFactory}
       onDefaultFactory={body.onDefaultFactory}
       localAdvisoryStatus={body.localAdvisoryStatus}
@@ -220,7 +221,7 @@ export function Settings({
   }, [section.id])
 
   return (
-    <section
+    <main
       className="min-h-0 flex-1 overflow-auto"
       aria-labelledby="settings-title"
       data-testid="settings"
@@ -242,6 +243,6 @@ export function Settings({
           onLead,
         })}
       </div>
-    </section>
+    </main>
   )
 }

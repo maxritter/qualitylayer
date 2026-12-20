@@ -142,7 +142,7 @@ export function Home({
     .slice(0, 3)
 
   return (
-    <div
+    <main
       className="@container hf-home min-h-0 flex-1 overflow-auto"
       data-testid="home"
       data-scroll-root
@@ -209,6 +209,6 @@ export function Home({
           ) : null}
         </div>
       </div>
-    </div>
+    </main>
   )
 }

@@ -1,4 +1,5 @@
 import type { Ctx } from "../../ctx.ts"
+import { factoryEngine } from "../factory/index.ts"
 import { type RepoRef, resolveRepo } from "../paths.ts"
 import { startReviewTask } from "../review/review-only-start.ts"
 import { adoptExistingPlan, PASTED_PLAN_FILE } from "../task/adoption.ts"
@@ -79,17 +80,25 @@ async function planSource(startup: Ctx, original: { name: string; path: string }
 }
 
 /** A new task; a review reads what it reviews and records it before its agent starts, as the CLI's start. */
-function startNewTask(startup: Ctx, repo: RepoRef, run: NewTaskRun) {
+async function startNewTask(startup: Ctx, repo: RepoRef, run: NewTaskRun) {
   const { purpose, settings } = run
   if (purpose.type === "review")
     return startReviewTask(startup, repo, purpose.request, {
       ...(purpose.title !== undefined ? { title: purpose.title } : {}),
       ...(settings?.answers !== undefined ? { answers: settings.answers } : {}),
     })
+  const factorySelection = run.factory
+  const factoryRun = factorySelection
+    ? await factoryEngine
+        .pinFactoryClosure(startup, factorySelection, { kind: "manual", by: "app" })
+        .catch(() => undefined)
+    : undefined
   return startTask(startup, repo, purpose.request, {
     title: purpose.title,
     type: purpose.type,
     answers: settings?.answers,
+    ...(factorySelection ? { factory: factorySelection } : {}),
+    ...(factoryRun ? { factoryRun } : {}),
   })
 }
 

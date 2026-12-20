@@ -69,7 +69,7 @@ const ENTRIES: readonly SettingsSection[] = [
     id: "models",
     label: "Models",
     icon: BoxIcon,
-    lead: "Machine role defaults. Factories name roles, never your key.",
+    lead: "Choose which models plan, build and review changes.",
     words:
       "model models roles role ql/planner ql/builder ql/reviewer ql/fast planner builder reviewer fast opus sonnet fable haiku gpt grok gemini auto composer planning plan implement build lead full task small change subagents helpers chat review verify second opinion pairing custom migrated add a model catalog reported default recommended claude code codex pi opencode cursor antigravity github copilot",
     rows: ["ql/planner", "ql/builder", "ql/reviewer", "ql/fast"],
@@ -117,11 +117,11 @@ const ENTRIES: readonly SettingsSection[] = [
     id: "trust",
     label: "Component trust",
     icon: ShieldCheckIcon,
-    lead: "Checkout-scoped trust grants for custom commands, views and automations.",
+    lead: "Manage what can run in each checkout.",
     words:
       "trust grant grants consent component components factories.local.json sha digest revoke tier 2 sandbox view command review automation inbound checkout epoch",
     rows: [],
-    groups: ["Machine trust grants"],
+    groups: ["Granted permissions"],
   },
   {
     id: "webhooks",

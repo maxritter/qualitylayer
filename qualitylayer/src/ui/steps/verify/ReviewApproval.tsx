@@ -8,8 +8,32 @@ import { GetApproval } from "../../turn/GetApproval.tsx"
 
 /** The person's approval of the change: it ships as it stands, never pushed by this click. */
 async function saveDecision(surface: TaskSurfaceProps) {
-  if (surface.onReviewDecision) return surface.onReviewDecision("approved", undefined, "only")
   const { task } = surface
+  if (task.factoryRun && surface.api.factoryGate) {
+    const pendingAttempt = [...task.factoryRun.attempts]
+      .reverse()
+      .find((attempt) =>
+        attempt.gates.some((gate) => gate.kind === "approve" && gate.state === "pending"),
+      )
+    const pendingGate = pendingAttempt?.gates.find(
+      (gate) => gate.kind === "approve" && gate.state === "pending",
+    )
+    if (pendingAttempt && pendingGate) {
+      await surface.api.factoryGate(task.id, {
+        expectedRevision: task.factoryRun.revision,
+        inputId: crypto.randomUUID(),
+        gateKey: {
+          stageId: pendingAttempt.stageId,
+          attemptId: pendingAttempt.attemptId,
+          gateId: pendingGate.gateId,
+        },
+        decision: "approved",
+      })
+      surface.reload()
+      return true
+    }
+  }
+  if (surface.onReviewDecision) return surface.onReviewDecision("approved", undefined, "only")
   await surface.api.gate(task.id, "approved", undefined, task.gate?.id, "only", {
     revision: task.gate?.revision,
   })

@@ -1527,27 +1527,23 @@
     font: 500 12px / 1.35 var(--font-mono);
   }
   .q-role-picks {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
+    display: grid;
+    grid-template-columns: 240px 132px;
+    align-items: center;
     gap: 6px;
     min-width: 0;
   }
   .q-role-picks > .q-variant-pick {
-    width: 240px;
+    width: 100%;
     max-width: 100%;
   }
   .q-role-picks > .q-dpick {
-    width: 132px;
+    width: 100%;
     max-width: 100%;
   }
-  @container sbody (max-width: 620px) {
+  @container sbody (max-width: 680px) {
     .q-role-picks {
-      justify-content: flex-start;
-      width: 100%;
-    }
-    .q-role-picks > .q-variant-pick,
-    .q-role-picks > .q-dpick {
+      grid-template-columns: minmax(0, 1fr);
       width: 100%;
     }
   }
@@ -1590,7 +1586,9 @@
     color: var(--ql-text-dim);
   }
   .q-trust-path {
-    max-width: 34ch;
+    display: block;
+    max-width: 100%;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

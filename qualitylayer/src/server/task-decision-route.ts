@@ -1,3 +1,5 @@
+import { createForgePullRequest } from "../core/factory-runtime/forge-adapter.ts"
+import { readTaskFactoryRun } from "../core/factory-runtime/pin-store.ts"
 import { advanceFactoryRun } from "../core/factory-runtime/reducer.ts"
 import { outsideState, sendFromApp, targetOf } from "../core/integrations/approval-app.ts"
 import { readReviewCandidates, selectReviewCandidate } from "../core/review-candidate.ts"
@@ -85,6 +87,65 @@ async function factoryPublishConfirm(ctx: Ctx, task: Task, request: Request): Pr
       "expectedRevision, inputId, attemptId, gateId, approvedHeadDigest, and outcome are required.",
     )
   }
+
+  let createdPrUrl = typeof raw.prUrl === "string" ? raw.prUrl : undefined
+  const wantsPrCreate =
+    raw.createPr === true ||
+    typeof raw.sourceBranch === "string" ||
+    typeof raw.targetBranch === "string" ||
+    typeof raw.headBranch === "string" ||
+    typeof raw.baseBranch === "string" ||
+    typeof raw.title === "string" ||
+    typeof raw.body === "string"
+  if (outcome === "done" && wantsPrCreate && !createdPrUrl) {
+    const run = await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null)
+    const prPolicy = run?.pinnedSpec.pr
+    const forge = raw.forge === "bitbucket" ? "bitbucket" : (prPolicy?.forge ?? "github")
+    const baseBranch =
+      typeof raw.targetBranch === "string" && raw.targetBranch.trim()
+        ? raw.targetBranch.trim()
+        : typeof raw.baseBranch === "string" && raw.baseBranch.trim()
+          ? raw.baseBranch.trim()
+          : (run?.pinnedSpec.baseBranch ?? "main")
+    const headBranch =
+      typeof raw.sourceBranch === "string" && raw.sourceBranch.trim()
+        ? raw.sourceBranch.trim()
+        : typeof raw.headBranch === "string" && raw.headBranch.trim()
+          ? raw.headBranch.trim()
+          : (task.branch ?? "")
+    const title = typeof raw.title === "string" ? raw.title.trim() : task.title
+    const prBody = typeof raw.body === "string" ? raw.body : ""
+    const reviewers = Array.isArray(raw.reviewers)
+      ? raw.reviewers.filter((r): r is string => typeof r === "string" && r.trim().length > 0)
+      : (prPolicy?.reviewers?.assign ?? [])
+    const targetAttempt = run?.attempts.find((a) => a.attemptId === attemptId)
+    const approvedHeadSha =
+      targetAttempt?.candidate &&
+      approvedHeadDigest === targetAttempt.candidate.combinedDigest &&
+      targetAttempt.candidate.headSha
+        ? targetAttempt.candidate.headSha
+        : approvedHeadDigest
+    const prRes = await createForgePullRequest(ctx, {
+      repoRoot: task.repoRoot,
+      forge,
+      baseBranch,
+      headBranch,
+      approvedHeadSha,
+      title,
+      body: prBody,
+      draft: raw.draft !== undefined ? raw.draft === true : (prPolicy?.draft ?? true),
+      reviewers,
+      ...(typeof raw.assetBranch === "string" && raw.assetBranch.trim()
+        ? { assetBranch: raw.assetBranch.trim() }
+        : {}),
+    })
+    if (!prRes.ok) {
+      const status = prRes.code === "head-mismatch" ? 409 : 400
+      return errJson(status, prRes.code, prRes.message)
+    }
+    createdPrUrl = prRes.url
+  }
+
   const res = await advanceFactoryRun(ctx, task.runtimeDir, {
     expectedRevision,
     inputId,
@@ -95,7 +156,7 @@ async function factoryPublishConfirm(ctx: Ctx, task: Task, request: Request): Pr
       approvedHeadDigest,
       outcome,
       decidedBy: "app",
-      ...(typeof raw.prUrl === "string" ? { prUrl: raw.prUrl } : {}),
+      ...(createdPrUrl ? { prUrl: createdPrUrl } : {}),
     },
   })
   if (!res.ok) {
@@ -104,7 +165,12 @@ async function factoryPublishConfirm(ctx: Ctx, task: Task, request: Request): Pr
       ...(res.currentRevision !== undefined ? { currentRevision: res.currentRevision } : {}),
     })
   }
-  return okJson({ applied: res.applied, duplicate: res.duplicate, run: res.run })
+  return okJson({
+    applied: res.applied,
+    duplicate: res.duplicate,
+    run: res.run,
+    ...(createdPrUrl ? { prUrl: createdPrUrl } : {}),
+  })
 }
 
 export async function taskDecisionRoute(

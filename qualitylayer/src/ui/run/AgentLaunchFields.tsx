@@ -226,11 +226,6 @@ function LaunchStatusNotes({
       {own && retainSettings ? (
         <p className="q-lands-note">Keeps the current session’s model and effort.</p>
       ) : null}
-      {loading ? (
-        <p className="q-lands-note" role="status">
-          Checking installed agents…
-        </p>
-      ) : null}
       {!loading && availableCount === 0 ? (
         <p className="q-lands-note" role="status">
           No supported agent is installed. Run it in your own agent instead.

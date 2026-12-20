@@ -17,7 +17,9 @@ import {
 } from "../../core/agents/model-values.ts"
 import type { Config, EffortChoice } from "../../core/config-values.ts"
 import { AGENT_CAPABILITIES } from "../../core/run/launch-spec.ts"
+import { STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
 import type { Api } from "../api.ts"
+import { routeHash } from "../hooks.ts"
 import { AgentMark } from "../kit/marks/index.ts"
 import { customModelAgent, useKnownModels } from "../known-models.ts"
 import { ModelPick } from "../ModelPick.tsx"
@@ -98,7 +100,6 @@ function MachineRoleRow({
       icon={<RoleIcon className="size-[15px]" />}
       label={
         <span className="q-role-label">
-          <AgentMark agent={agent} size={14} />
           <code className="q-role-id">{role.id}</code>
           <span>{role.label}</span>
         </span>
@@ -184,7 +185,7 @@ export function ModelsTab({
     setBusy(false)
   }
 
-  const resetRoles = () => void save("reset", resetMachineRolesPatch(agent))
+  const resetRoles = () => void save("reset", resetMachineRolesPatch(config, agent))
   const uses = (id: string) => usesOf(models, agent, id)
   const removed = (id: string) => {
     removeAddedModel(agent, id)
@@ -240,7 +241,7 @@ export function ModelsTab({
             config={config}
             disabled={disabled}
             error={problem?.role === role.id ? problem.why : undefined}
-            onSave={(patch) => void save(role.id, machineRolePatch(agent, role.id, patch))}
+            onSave={(patch) => void save(role.id, machineRolePatch(config, agent, role.id, patch))}
           />
         ))}
         <SettingsMore summary="How factories use roles">
@@ -278,7 +279,10 @@ export function ModelsTab({
           intact in <code>standard.override.yaml</code>.
         </span>
         <span className="q-moved-actions">
-          <a className="q-btn" href="#/factories/ql/standard">
+          <a
+            className="q-btn"
+            href={routeHash({ view: "factories", factoryId: STANDARD_FACTORY_ID })}
+          >
             Open ql/standard
           </a>
         </span>

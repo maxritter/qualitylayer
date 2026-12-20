@@ -286,6 +286,8 @@ export type RunRecord = {
   /** Optional v16 factory run/stage bindings (absent for v15 runs). */
   factoryRunId?: string
   factoryStageId?: string
+  /** Optional v16 factory launch selection persisted onto the run for task allocation & retry idempotency. */
+  factory?: FactoryLaunchSelection
   /** The App allocated this planning task before native launch. */
   allocatedTask?: true
   artifactBinding?: ArtifactAgentBinding

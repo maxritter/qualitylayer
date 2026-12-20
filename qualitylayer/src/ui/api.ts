@@ -285,6 +285,54 @@ export const api = {
       method: "POST",
       body: JSON.stringify(input),
     }),
+  factoryGate: (
+    id: string,
+    input: {
+      expectedRevision: number
+      inputId: string
+      gateKey: { stageId: string; attemptId: string; gateId: string }
+      decision: "approved" | "changes-requested"
+      remark?: string
+    },
+  ) =>
+    call<{
+      ok: true
+      applied: boolean
+      duplicate: boolean
+      run: import("../factory-contracts.ts").ResolvedFactoryRun
+    }>(`/api/tasks/${enc(id)}/factory-gate`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  factoryPublish: (
+    id: string,
+    input: {
+      expectedRevision: number
+      inputId: string
+      attemptId: string
+      gateId: string
+      approvedHeadDigest: string
+      outcome: "done" | "declined"
+      prUrl?: string
+      title?: string
+      body?: string
+      forge?: "github" | "bitbucket"
+      sourceBranch?: string
+      targetBranch?: string
+      reviewers?: readonly string[]
+      assetBranch?: string | null
+    },
+  ) =>
+    call<{
+      ok: true
+      applied: boolean
+      duplicate: boolean
+      run: import("../factory-contracts.ts").ResolvedFactoryRun
+      prUrl?: string
+    }>(`/api/tasks/${enc(id)}/factory-publish`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
   exportFile: (input: ExportInput, signal?: AbortSignal) =>
     call<ExportFile>("/api/export", { method: "POST", body: JSON.stringify(input), signal }),
   get memory(): MemoryApi {
@@ -733,7 +781,10 @@ export type InstructionsText = { text: string; updated: number }
 /** What a save answers: it went through, or the text changed elsewhere meanwhile and this is the current one. */
 export type InstructionsOutcome = { saved: InstructionsText } | { conflict: InstructionsText }
 
-type CandidateMethods = Pick<typeof api, "reviewCandidates" | "selectReviewCandidate">
+type CandidateMethods = Pick<
+  typeof api,
+  "reviewCandidates" | "selectReviewCandidate" | "factoryGate" | "factoryPublish"
+>
 
 type OptionalProjectMethods = Pick<
   typeof api,

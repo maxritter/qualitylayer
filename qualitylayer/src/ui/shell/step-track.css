@@ -6,12 +6,22 @@
 /* The title's column measures its own room (the tools beside it never shrink), and what does not fit
    in it is clipped there instead of drawn over the agent and the approval. */
 /* Full-width second-row strip for 4+ custom factory stages so the header decision CTA never crowds. */
+.ir-task-frame .ir-workflow-row:has([data-factory-strip="true"]) {
+  height: auto;
+  min-height: 44px;
+  padding: 0;
+  gap: 0;
+  flex-wrap: nowrap;
+}
+
 .ir-factory-strip-bar {
+  container: factory-strip / inline-size;
   display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
   min-width: 0;
+  min-height: 44px;
   padding: 6px 14px;
   border-top: 1px solid var(--ql-line);
   background: var(--ql-bg-sunken);
@@ -21,7 +31,9 @@
   display: flex;
   flex: 1 1 auto;
   align-items: center;
-  gap: 2px;
+  gap: 0;
+  height: auto;
+  min-height: 32px;
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: thin;
@@ -31,9 +43,13 @@
   position: relative;
   display: inline-flex;
   flex: none;
+  flex-direction: row;
   align-items: center;
+  justify-content: flex-start;
   gap: 6px;
-  height: 30px;
+  min-width: 0;
+  height: 32px;
+  min-height: 32px;
   padding: 0 9px;
   border: 1px solid transparent;
   border-radius: 8px;
@@ -41,8 +57,15 @@
   color: var(--ql-text-muted);
   font-size: 12.5px;
   font-weight: 500;
+  line-height: 1.2;
   white-space: nowrap;
   cursor: pointer;
+}
+
+/* Disable legacy 3-step ::after rail from shell.css so only one crisp connector renders. */
+.ir-inline-steps[data-factory-strip="true"] .q-tab::after {
+  content: none;
+  display: none;
 }
 
 .ir-inline-steps[data-factory-strip="true"] .q-tab + .q-tab {
@@ -76,6 +99,51 @@
 
 .ir-inline-steps[data-factory-strip="true"] .q-tab[data-gate="true"] + .q-tab::before {
   border-top-style: dashed;
+}
+
+.ir-workflow-row .ir-factory-strip-bar > .ir-inline-steps[data-factory-strip="true"] {
+  height: auto;
+  min-height: 32px;
+}
+
+.ir-workflow-row .ir-inline-steps[data-factory-strip="true"] .q-tab {
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 9px;
+}
+
+.ir-workflow-row .ir-inline-steps[data-factory-strip="true"] .q-tab:not(:last-child)::after {
+  content: none;
+  display: none;
+}
+
+@container factory-strip (max-width: 780px) {
+  .ir-inline-steps[data-factory-strip="true"]
+    .q-tab:not([aria-current="step"]):not([data-executing="true"]) {
+    padding: 0 6px;
+  }
+  .ir-inline-steps[data-factory-strip="true"] .q-tab + .q-tab {
+    margin-left: 10px;
+  }
+  .ir-inline-steps[data-factory-strip="true"] .q-tab + .q-tab::before {
+    left: -9px;
+    width: 8px;
+  }
+  .ir-inline-steps[data-factory-strip="true"]
+    .q-tab:not([aria-current="step"]):not([data-executing="true"])
+    .ir-track-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 [data-origin="true"]:has(> [data-steps-host]) {
@@ -289,7 +357,7 @@
   border: 1px solid var(--ql-accent-line);
   border-radius: 999px;
   background: var(--ql-accent-soft);
-  color: var(--ql-accent);
+  color: light-dark(var(--ql-accent-hover), var(--ql-accent));
   font-size: 12px;
   font-weight: 500;
   white-space: nowrap;

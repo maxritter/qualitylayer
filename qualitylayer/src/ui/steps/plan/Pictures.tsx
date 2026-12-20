@@ -19,10 +19,12 @@ import {
 import { type ReactNode, useRef, useState } from "react"
 import { parseArtifactReference } from "../../../core/artifact/reference.ts"
 import { headingSlug } from "../../../core/docs/anchor.ts"
+import { fenceHeaderName } from "../../../core/docs/fence-header.ts"
 import { useGalleryThumbnails } from "../../artifact/ArtifactPreview.tsx"
 import type { PreviewScreenEntry } from "../../artifact/ArtifactPreviewDialog.tsx"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
 import { MermaidBlock, usePageTheme } from "../../reader/MermaidBlock.tsx"
+import { WireframeBlock } from "../../reader/WireframeBlock.tsx"
 import { ArtifactSlot } from "../../step-page/ArtifactSlot.tsx"
 import { CommentBlock } from "../../step-page/DocMarkdown.tsx"
 import { GalleryTabs } from "../../step-page/kit/GalleryTabs.tsx"
@@ -118,7 +120,12 @@ export function DiagramTabs({ items, live }: { items: readonly DiagramItem[] } &
   )
 }
 
+/** A named `wireframe` or `panel` fence: a drawn change to a screen, not output text. */
+const isFragment = (item: InterfaceItem): item is InterfaceItem & { lang: "wireframe" | "panel" } =>
+  item.artifact === null && (item.lang === "wireframe" || item.lang === "panel")
+
 const screenIcon = (item: InterfaceItem): LucideIcon => {
+  if (isFragment(item)) return MonitorIcon
   if (item.artifact === null) return item.lang === "diff" ? FileDiffIcon : TerminalIcon
   if (/setting/i.test(item.title)) return SettingsIcon
   if (/first|start|home/i.test(item.title)) return HomeIcon
@@ -158,6 +165,18 @@ function Screen({
   mode,
   live,
 }: { item: InterfaceItem; screens?: readonly PreviewScreenEntry[] } & Where) {
+  const theme = usePageTheme()
+  if (isFragment(item)) {
+    const source = item.code ?? ""
+    return (
+      <WireframeBlock
+        kind={item.lang}
+        identity={fenceHeaderName(source)}
+        source={source}
+        theme={live?.theme ?? theme}
+      />
+    )
+  }
   if (item.artifact === null) return <CodeScreen item={item} />
   const artifact = state.plan?.artifacts[item.artifact]
   return artifact === undefined ? (

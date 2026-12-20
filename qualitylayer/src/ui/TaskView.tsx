@@ -24,7 +24,6 @@ import { ReviewWorkspaceHost } from "./review-workspace/Host.tsx"
 import type { CodeMark } from "./review-workspace/ReviewWorkspace.tsx"
 import { useOptionalRuns } from "./run-context.tsx"
 import { buildRunForTask } from "./runs-api.ts"
-import { startScheduledBuildNow, useBuildSchedules } from "./schedules-api.ts"
 import {
   AttentionBanner,
   type BannerPendingApproval,
@@ -45,6 +44,7 @@ import { buildTaskDocReaders } from "./task-view-reader.tsx"
 import { buildStepLive, buildSurfaceProps } from "./task-view-surface.tsx"
 import { RAIL_FALLBACK, type TaskViewProps, TOP_BAR_TOOLS, viewOf } from "./task-view-types.ts"
 import { YourTurn } from "./turn/YourTurn.tsx"
+import { useHeaderStartBuild } from "./use-header-start-build.ts"
 import { artifactViewing, ViewingProvider } from "./viewing.tsx"
 
 export { defaultDoc, TOP_BAR_TOOLS }
@@ -213,23 +213,10 @@ function TaskViewContent(props: TaskViewProps) {
     menu = null,
   } = props
   const c = useTaskViewController(props)
-  // A scheduled build keeps its own controls: starting it from the header is the schedule's Start
-  // now, never a second start beside it.
-  const schedule = useBuildSchedules().find((entry) => entry.taskId === c.task.id)
-  const startBuild = () => {
-    if (schedule === undefined) {
-      c.approval.openBuildChoice()
-      return
-    }
-    void startScheduledBuildNow(schedule.taskId)
-      .then(() => {
-        reload()
-        void c.windows?.refresh()
-      })
-      .catch((cause: unknown) => {
-        toast.error(cause instanceof Error ? cause.message : "Could not start the scheduled build.")
-      })
-  }
+  const startBuild = useHeaderStartBuild(c.task.id, c.approval.openBuildChoice, () => {
+    reload()
+    void c.windows?.refresh()
+  })
   const pendingApprovalRun = c.windows?.runs.find(
     (run) =>
       run.pendingApproval !== undefined &&

@@ -5,10 +5,25 @@
 
 import { useEffect, useRef, useSyncExternalStore } from "react"
 import type { MessageDraft } from "../agent-window/conversation/context-draft.ts"
+import type { RunWindow } from "../run-context.tsx"
+import { runTaskId } from "../runs-api.ts"
+
+/** Where quick messages to an artifact's own agent go: its scope, owner and file. */
+export const artifactAskKey = (artifact: { scope: string; id: string; file: string }): string =>
+  `artifact:${JSON.stringify([artifact.scope, artifact.id, artifact.file])}`
+
+/** The key a session takes quick messages under: its task's, or the artifact it works on. */
+export function runAskKey(run: RunWindow): string | undefined {
+  const task = runTaskId(run)
+  if (task !== undefined) return task
+  return run.purpose.kind === "artifact" ? artifactAskKey(run.purpose) : undefined
+}
 
 export type QuickAskResult =
   | { status: "delivered"; where: "conversation" | "terminal" }
   | { status: "queued"; where: "conversation" | "terminal" }
+  /** No agent runs yet: the words wait in its panel, where starting it sends them. */
+  | { status: "staged"; where: "panel" }
   | { status: "failed"; reason: string }
 
 type Receive = (draft: MessageDraft) => Promise<QuickAskResult>

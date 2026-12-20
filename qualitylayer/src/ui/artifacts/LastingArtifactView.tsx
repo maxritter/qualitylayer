@@ -1,5 +1,5 @@
 import { InfoIcon } from "lucide-react"
-import { lazy, Suspense, useCallback, useState } from "react"
+import { lazy, Suspense, useCallback, useRef, useState } from "react"
 import { toast } from "sonner"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { type LastingArtifact, lastingDoc, lastingDocOf } from "../../core/artifact/format.ts"
@@ -15,6 +15,8 @@ import { ArtifactPage } from "../artifact/ArtifactPage.tsx"
 import { BoardLinks } from "../board/BoardLinks.tsx"
 import { useMissingRestoredFallback } from "../hooks.ts"
 import { forgetProductDesignOrigin, productDesignOrigin } from "../product/design-origin.ts"
+import { QuickAskHost } from "../quick-ask/QuickAsk.tsx"
+import { closeQuickAsk, openQuickAsk, type QuickAskMark } from "../quick-ask/store.ts"
 import type { ProjectFacts } from "../sidebar/project-model.ts"
 import { ArtifactFiles } from "./ArtifactFiles.tsx"
 import {
@@ -24,7 +26,14 @@ import {
   useLibraryRestore,
 } from "./ArtifactLibraryStatus.tsx"
 import { ArtifactViewerShell, useArtifactSide } from "./ArtifactViewerShell.tsx"
-import { artifactContextTarget, askArtifactAgentAt } from "./artifact-context.ts"
+import {
+  artifactContextTarget,
+  askArtifactAgentAt,
+  designArtifactMark,
+  libraryArtifactDelivery,
+  libraryArtifactMark,
+  libraryAskKey,
+} from "./artifact-context.ts"
 import { FavoriteFeedback, FavoriteMenuItem } from "./FavoriteButton.tsx"
 import { favoriteKey } from "./favorites.ts"
 import { LibraryActions } from "./LibraryActions.tsx"
@@ -116,6 +125,7 @@ export function LastingArtifactView(props: LastingViewerProps) {
   useMissingRestoredFallback(page.data === null ? page.error : null, goHome)
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null)
   const [selectedPage, setSelectedPage] = useState<string | null>(null)
+  const designMark = useRef<QuickAskMark | null>(null)
   const side = useArtifactSide(`${route.project}:${name}`, props.fullScreen)
   const restore = useLibraryRestore(props, entry, facts)
   const from = originOf(route.project, route.file)
@@ -172,6 +182,7 @@ export function LastingArtifactView(props: LastingViewerProps) {
       history.reload()
     },
   }
+  const askTarget = artifactContextTarget(window.location.href, route.project, shownFile)
   const sidebar = (
     <LastingSidebar
       props={props}
@@ -231,6 +242,25 @@ export function LastingArtifactView(props: LastingViewerProps) {
                 open: openAgent,
               })
             }
+            onPlaces={(selection) => {
+              const mark = selection
+                ? designArtifactMark({
+                    api,
+                    target: askTarget,
+                    title: entry.title,
+                    file: shownFile,
+                    selection,
+                  })
+                : null
+              if (mark) {
+                designMark.current = mark
+                openQuickAsk(mark)
+              } else if (designMark.current) {
+                const shown = designMark.current
+                designMark.current = null
+                closeQuickAsk(shown)
+              }
+            }}
           />
         </Suspense>
       ) : (
@@ -249,14 +279,9 @@ export function LastingArtifactView(props: LastingViewerProps) {
           html={page.data}
           error={page.data === null ? (page.error?.message ?? null) : null}
           onMark={(mark) =>
-            askArtifactAgentAt({
-              api,
-              target: artifactContextTarget(window.location.href, route.project, shownFile),
-              title: entry.title,
-              mark,
-              open: openAgent,
-            })
+            openQuickAsk(libraryArtifactMark({ api, target: askTarget, title: entry.title, mark }))
           }
+          onUnmark={() => closeQuickAsk()}
           agent={
             props.artifactAgent ? (
               <ArtifactAgentChip
@@ -325,6 +350,16 @@ export function LastingArtifactView(props: LastingViewerProps) {
           header={<ArtifactLibraryIdentity title={entry.title} facts={facts} back={back} />}
         />
       )}
+      <QuickAskHost
+        task={libraryAskKey(askTarget, shownFile)}
+        agentName={props.artifactAgentName ?? "the agent"}
+        show={openAgent}
+        deliver={libraryArtifactDelivery({
+          target: askTarget,
+          running: props.artifactAgentRunning === true,
+          open: openAgent,
+        })}
+      />
     </ArtifactViewerShell>
   )
 }

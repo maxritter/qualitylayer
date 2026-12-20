@@ -51,7 +51,8 @@ navigable part carries a stable `id` and `data-screen-label` on the same element
 statically referenced local scripts, styles, fonts and images into each page; scripts that build markup
 dynamically should read `.src` from a hidden static `<img>` or inline `data:` URLs instead of relative paths.
 Draw the initial screen
-in literal HTML and say what is simulated. A website draft (`--on website[/<page>]`) leaves generated
+in literal HTML and say what is simulated. States of one screen (Default, Empty, Error) go on sibling
+parts with `data-ql-state="<name>"`: the viewer shows one at a time on a States strip, the first by default. A website draft (`--on website[/<page>]`) leaves generated
 JavaScript alone: copy goes in `window.QL_DRAFT_CHANGES.text`, styles in `ql-draft.css`.
 Source-preview pages that ship a local offline fixture adapter must carry
 `<meta name="ql:source-digest" content="<64-hex>">`, a `class="source-preview"` element, and a

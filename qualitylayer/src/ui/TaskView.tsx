@@ -165,8 +165,8 @@ function useTaskFocusSurface(opts: {
   setPanel?: (panel: "terminal") => void
   onRail: (open: boolean) => void
   showConversation: () => void
-  open: (step: string) => void
-  revealQuestion: () => void
+  open: (step: string, replace?: boolean) => void
+  revealQuestion: (origin?: HTMLElement, replace?: boolean) => void
 }) {
   const { taskId, focusSurface, setPanel, onRail, showConversation, open, revealQuestion } = opts
   const focused = useRef<string | null>(null)
@@ -184,9 +184,10 @@ function useTaskFocusSurface(opts: {
     } else if (focusSurface === "conversation") {
       showConversation()
     } else if (focusSurface === "verify") {
-      open("verify")
+      // A focus link only redirects: replacing it keeps Back on the page that linked here.
+      open("verify", true)
     } else if (focusSurface === "plan") {
-      revealQuestion()
+      revealQuestion(undefined, true)
     }
   }, [focusSurface, onRail, open, revealQuestion, setPanel, showConversation, taskId])
 }

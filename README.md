@@ -158,7 +158,7 @@ Your agent writes tests first and works through structured slices. QualityLayer 
 | **[Board](https://qualitylayer.dev/docs/app#board)** | Group feedback into ideas, rank them, pick this computer or a paired machine, and drag a card to **With agents** to start planning. [Try Board](https://qualitylayer.dev/app-demo/#/board/pay) |
 | **Needs you** | Find questions and approvals on Home or get desktop notifications. |
 | **Terminal** | Follow your agent’s conversation and expand the terminal when you need it. Choose from 56 themes or import your own. |
-| **[Artifacts](https://qualitylayer.dev/docs/artifacts)** | Try clickable mockups, inspect diagrams and pin feedback where it belongs. |
+| **[Artifacts](https://qualitylayer.dev/docs/artifacts)** | Try clickable mockups, inspect diagrams, point at any part to ask for a change, and undo an edit you don't want. |
 | **Usage &amp; Jira** | Track daily costs and plan limits, or sync tasks with Jira. [Settings](https://qualitylayer.dev/docs/reference/settings) |
 | **Memory &amp; automations** | Keep [project lessons](https://qualitylayer.dev/docs/memory) on your computer or export them to Git. Send task events to your own tools with [Automations](https://qualitylayer.dev/docs/automations). |
 

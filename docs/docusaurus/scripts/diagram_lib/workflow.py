@@ -190,10 +190,10 @@ def comments_ill(c: Theme) -> str:
 
 
 def pull_request_ill(c: Theme) -> str:
-    """After Verify: QualityLayer opens the pull request, follows it, and brings back what waits; you merge."""
+    """After Verify: you press Pull request and create it on GitHub; QualityLayer follows it and brings back what waits; you merge."""
     W, H = 1000, 316
     b = []
-    top = [(0, 'You approve', ['Approve and open', 'a pull request'], 'amber', 'amberf'),
+    top = [(0, 'You approve', ['Approve, then press', 'Pull request'], 'amber', 'amberf'),
            (207, 'It opens on GitHub', ['From your branch, with', 'the change as its text'], 'blue', 'bluef'),
            (414, 'QualityLayer follows it', ['Checks and reviewers,', 'every two minutes'], 'cardline', 'card'),
            (621, 'You merge it', ['On GitHub, your own way.', 'QualityLayer never merges'], 'amber', 'amberf'),
@@ -224,4 +224,4 @@ def pull_request_ill(c: Theme) -> str:
         T(c, (207, 282), 'This loop runs each time a thread, a request for changes or a failing check arrives.', size=12, fill='dim'),
         T(c, (207, 300), 'GitHub then runs the checks again, and QualityLayer keeps following.', size=12, fill='dim'),
     ])
-    return svg((W, H), ''.join(b), 'The pull request step: you approve and QualityLayer opens the pull request on GitHub and follows its checks and reviewers. When a thread, a request for changes or a failing check arrives, it waits in Your turn; your agent goes through it with you and you push the fix. You merge the pull request yourself, and the task closes')
+    return svg((W, H), ''.join(b), 'The pull request step: you approve, press Pull request and create it on GitHub; QualityLayer follows its checks and reviewers. When a thread, a request for changes or a failing check arrives, it waits in Your turn; your agent goes through it with you and you push the fix. You merge the pull request yourself, and the task closes')

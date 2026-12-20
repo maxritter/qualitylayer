@@ -43,7 +43,7 @@ test("the initial turn snapshot keeps an artifact's quick field and its words", 
       }),
     ),
   )
-  const editor = (await view.findByLabelText(/^Your remark for /)) as HTMLTextAreaElement
+  const editor = (await view.findByLabelText(/^Message for /)) as HTMLTextAreaElement
   const popover = view.getByTestId("quick-ask")
   rtl.fireEvent.change(editor, { target: { value: "Keep the task name here" } })
   rtl.act(() =>
@@ -58,7 +58,7 @@ test("the initial turn snapshot keeps an artifact's quick field and its words", 
     }),
   )
   expect(view.getByTestId("quick-ask")).toBe(popover)
-  expect(view.getByLabelText(/^Your remark for /)).toBe(editor)
+  expect(view.getByLabelText(/^Message for /)).toBe(editor)
   expect(editor.value).toBe("Keep the task name here")
 })
 afterAll(() => unmountDom(rtl))

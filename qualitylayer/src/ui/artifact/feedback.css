@@ -65,6 +65,15 @@
   .dg-mark-esc:hover {
     color: var(--ql-text);
   }
+  /* A page with a States strip: the strip holds the top, so the hint sits at the bottom instead of on
+     the artboard's edge; the What-changed chip, when it shows, takes that place. */
+  .dg-workspace-armed:has(.dg-states) .dg-mark-hint {
+    top: auto;
+    bottom: 16px;
+  }
+  .dg-workspace-armed:has(.ac-chip) .dg-mark-hint {
+    display: none;
+  }
   .dg-mark-chip {
     position: fixed;
     z-index: var(--ql-z-overlay, 50);

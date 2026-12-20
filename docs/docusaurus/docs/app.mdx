@@ -67,10 +67,12 @@ Use **Board** to decide what to build next and hand it to an agent. Ideas and fe
 <Steps>
   <Step title="Collect">In **Inbox**, dismiss noise or group related reports into one idea. Add a note, a saved Chat plan or an artifact. Sort **Ideas** into **High**, **Normal** and **Low**, and drag cards to reorder them. Saving a card never starts an agent.</Step>
   <Step title="Hand over">Open a card, choose an agent (and a [machine](machines.mdx), if you have one), then **Start planning**, or drag the card to **With agents**. One idea plans at a time on each computer; **Up next** shows what starts next. Reorder it, send cards back to Ideas, or **Pause new starts**. The agent receives the card's context and may send it to its provider. Another machine starts from `origin/<branch>`: with unpushed commits here, push first or choose **Start from origin/&lt;branch&gt; anyway** (`--allow-origin-behind`). A start that fails shows **Could not start** with **Retry start**.</Step>
-  <Step title="Decide">When the agent asks or needs approval, the card moves to **Needs you**. Answer there or on [Home](#home). Board tasks always wait for your Plan approval and again in Verify. **Shipped** shows the latest five; **History** keeps the rest.</Step>
+  <Step title="Decide">When the agent asks or needs approval, the card moves to **Needs you**. Click it to open the task, or answer on [Home](#home). Board tasks always wait for your Plan approval and again in Verify. **Shipped** shows the latest five; **History** keeps the rest.</Step>
 </Steps>
 
 Choose a project beside the Board title, or stay on **All projects** to see every project's cards. There, **New idea**, **Ask agent** and **Add feedback** ask which project first. **Ask agent** opens a Chat, for example "Group the invoice reports into one idea and assign it to Codex." **Activity** shows what changed.
+
+A card that needs you or runs with agents opens its task; archive or delete it there. Other cards open a dialog. For a shipped card, or one whose workflow is missing:
 
 | In an open card | What happens |
 | --- | --- |

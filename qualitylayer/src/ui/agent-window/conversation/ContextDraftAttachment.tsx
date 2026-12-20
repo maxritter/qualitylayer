@@ -9,6 +9,10 @@ import "./context-draft.css"
 
 export function contextPlace(request: ContextualRequest): string {
   const file = request.page.split(/[\\/]/).pop() ?? request.page
+  // A place chosen with Feedback names itself ("Checkout › Button · Pay €29", "2 places").
+  if (request.places && request.places.length > 1)
+    return `${request.title} · ${request.places.length} places`
+  if (request.mark === "artifact" && request.place) return request.place
   if (request.spot)
     return `${request.artifact?.title ?? file.replace(/\.html$/, "")} · the spot you picked`
   if (request.section?.startsWith("line-"))

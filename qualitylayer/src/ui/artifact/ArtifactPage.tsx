@@ -16,7 +16,9 @@ import {
 import { type Artifact, artifactMeta } from "../../core/artifact/format.ts"
 import { agoPhrase, useRoute } from "../hooks.ts"
 import { useCommandKeys } from "../kit/command-keys.ts"
+import { dropDraft } from "../quick-ask/store.ts"
 import { ArtifactCanvas } from "./ArtifactCanvas.tsx"
+import { useArtifactChanges } from "./ArtifactChanges.tsx"
 import type { ArtifactManager } from "./ArtifactManage.tsx"
 import { ArtifactPageCanvas } from "./ArtifactPageCanvas.tsx"
 import {
@@ -35,6 +37,7 @@ import {
   useToolbarFold,
 } from "./artifact-page-hooks.ts"
 import { nextZoomStep, useArtifactPageKeys } from "./artifact-page-keys.ts"
+import { type ArtifactMarkControls, useArtifactSelection } from "./use-artifact-selection.ts"
 
 export { artifactSectionTargets }
 
@@ -47,6 +50,10 @@ export type ArtifactPageMark = ArtifactMark & {
   page?: string
   /** The page as it was drawn when marked; its hash is the revision the agent is told. */
   html: string
+  /** Feedback's selection this mark ends: every place, the path to widen, Send's pins. */
+  controls?: ArtifactMarkControls
+  /** Whether the page still shows what was marked: a revision landing under it moves every place. */
+  current?: () => boolean
 }
 
 type Props = {
@@ -57,6 +64,8 @@ type Props = {
   error?: string | null
   /** A spot or area marked with Feedback, or words marked from their chip; absent when read-only. */
   onMark?: (mark: ArtifactPageMark) => void
+  /** Feedback's places were cleared (Escape, Feedback off): the field that asks about them closes. */
+  onUnmark?: () => void
   /** `labelled`: a task's artifact leads its bar with the words "Back to the Plan", not only the arrow. */
   back: { label: string; onClick: () => void; labelled?: boolean }
   /** After the title: what a task's draft builds on (its Draft mark and the Library artifact), once. */
@@ -172,15 +181,18 @@ function makeMarkHandler(args: {
   paged: boolean
   onEntry: boolean
   currentPage: string | undefined
-}): ((said: ArtifactMark) => void) | undefined {
-  const { onMark, readOnly, pageHtml, shownFile, paged, onEntry, currentPage } = args
+  shown: { current: string | null }
+}): ((said: ArtifactMark, controls?: ArtifactMarkControls) => void) | undefined {
+  const { onMark, readOnly, pageHtml, shownFile, paged, onEntry, currentPage, shown } = args
   if (onMark === undefined || readOnly || pageHtml === null) return undefined
-  return (said) =>
+  return (said, controls) =>
     onMark({
       ...said,
       file: shownFile,
       html: pageHtml,
+      current: () => shown.current === pageHtml,
       ...(paged && !onEntry && currentPage !== undefined ? { page: currentPage } : {}),
+      ...(controls ? { controls } : {}),
     })
 }
 
@@ -190,6 +202,7 @@ export function ArtifactPage({
   html,
   error = null,
   onMark,
+  onUnmark,
   back,
   relation,
   status,
@@ -233,12 +246,11 @@ export function ArtifactPage({
   const [runtimeError, setRuntimeError] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
   const [armed, setArmed] = useState(false)
-  const [selection, setSelection] = useState<ArtifactMark | null>(null)
+  const [selectedWords, setSelection] = useState<ArtifactMark | null>(null)
   const feedbackButton = useRef<HTMLButtonElement | null>(null)
-  const disarm = useCallback((returnFocus: boolean) => {
-    setArmed(false)
-    if (returnFocus) feedbackButton.current?.focus({ preventScroll: true })
-  }, [])
+  const tellRef = useRef<((data: Record<string, unknown>) => void) | null>(null)
+  const tell = useCallback((data: Record<string, unknown>) => tellRef.current?.(data), [])
+  const [shownState, setShownState] = useState<string | undefined>(undefined)
   const resetLayout = useCallback(() => setLayout(null), [])
 
   const folder = useFolderPageState({
@@ -261,6 +273,58 @@ export function ArtifactPage({
   useEffect(() => {
     setRuntimeError(null)
   }, [folder.pageHtml])
+  const selection = useArtifactSelection({
+    tell,
+    revision: folder.pageHtml,
+    page: folder.shownFile,
+    onArmed: setArmed,
+  })
+  const changes = useArtifactChanges({
+    file: folder.shownFile,
+    html: folder.pageHtml,
+    manager: folder.pageManager,
+  })
+  const unmark = useRef(onUnmark)
+  unmark.current = onUnmark
+  // Leaving the page (another view of the task, another artifact) closes its field and drops the
+  // words kept for it: they were about places on this page.
+  const chosen = useRef(0)
+  chosen.current = selection.places.length
+  useEffect(
+    () => () => {
+      if (chosen.current === 0) return
+      unmark.current?.()
+      dropDraft()
+    },
+    [],
+  )
+  // Feedback off (Escape twice, the button, a send) leaves no place behind.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: leaving Feedback is what clears them
+  useEffect(() => {
+    if (armed) return
+    if (selection.places.length > 0) {
+      selection.clear()
+      unmark.current?.()
+    }
+  }, [armed])
+  /** Escape: the first clears the places, the second leaves Feedback. */
+  const disarm = useCallback(
+    (returnFocus: boolean) => {
+      if (selection.places.length > 0) {
+        selection.clear()
+        unmark.current?.()
+        return
+      }
+      setArmed(false)
+      if (returnFocus) feedbackButton.current?.focus({ preventScroll: true })
+    },
+    [selection],
+  )
+  // Another page shows its own states; the chosen one survives a revision of the same page.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another page resets the state
+  useEffect(() => {
+    setShownState(undefined)
+  }, [folder.shownFile])
 
   const { room, toolbarRoom } = useCanvasMeasurements({
     canvas,
@@ -322,7 +386,10 @@ export function ArtifactPage({
   })
   useCommandKeys({ sidebar: fullScreen ? undefined : rail?.onToggle })
 
+  const shownPage = useRef(folder.pageHtml)
+  shownPage.current = folder.pageHtml
   const mark = makeMarkHandler({
+    shown: shownPage,
     onMark,
     readOnly,
     pageHtml: folder.pageHtml,
@@ -337,6 +404,65 @@ export function ArtifactPage({
     setArmed(false)
     setSelection(null)
   }, [folder.shownFile, reload, marks])
+  // Another page, state or device size draws other parts: the field about this one closes, even one
+  // with no place (+ on the States strip), and no outline stays on a part that moved.
+  const drawn = `${folder.shownFile ?? ""}\n${shownState ?? ""}\n${viewport}`
+  const lastDrawn = useRef(drawn)
+  useEffect(() => {
+    if (lastDrawn.current === drawn) return
+    lastDrawn.current = drawn
+    selection.clear()
+    unmark.current?.()
+  }, [drawn, selection])
+  const withControls = (
+    places: ArtifactMark[],
+    id: string,
+    prefill?: string,
+  ): ArtifactMarkControls => ({
+    id,
+    places,
+    widen: selection.widen,
+    remove: (index) => {
+      const rest = selection.remove(index)
+      const last = rest.at(-1)
+      if (last) mark?.(last, withControls(rest, id))
+      else unmark.current?.()
+    },
+    add: selection.add,
+    sending: selection.sending,
+    settled: selection.settled,
+    closed: selection.clear,
+    ...(prefill ? { prefill } : {}),
+  })
+  const choose = mark
+    ? (said: ArtifactMark) => {
+        changes.dismiss()
+        const { places, id } = selection.receive(said)
+        const last = places.at(-1)
+        if (last) mark(last, withControls(places, id))
+      }
+    : undefined
+  /** + on the States strip: the field opens on the page, ready to ask for another state. */
+  const askForState = (anchor: DOMRect) => {
+    if (!mark) return
+    const said: ArtifactMark = {
+      mark: "spot",
+      x: 0,
+      y: 0,
+      quote: shownState ?? layout?.states?.[0] ?? title,
+      path: [title, `States · ${(layout?.states ?? []).join(", ")}`],
+      boxes: [{ x: anchor.left, y: anchor.top, width: anchor.width, height: anchor.height }],
+    }
+    selection.clear()
+    // Not a place on the page: no part to widen to and no place to add.
+    const {
+      widen: _widen,
+      add: _add,
+      ...controls
+    } = withControls([said], `state-${Date.now()}`, "Add a state: ")
+    mark(said, controls)
+  }
+  const pins = useMemo(() => [...selection.pins, ...changes.pins], [selection.pins, changes.pins])
 
   const updated =
     artifact !== null && artifact.updated > 0 ? `Updated ${agoPhrase(artifact.updated)}` : ""
@@ -405,6 +531,7 @@ export function ArtifactPage({
         armed={armed}
         onToggleFeedback={() => {
           setSelection(null)
+          changes.dismiss()
           setArmed((was) => !was)
         }}
         manager={manager}
@@ -432,10 +559,19 @@ export function ArtifactPage({
         canvas={canvas}
         fragment={fragment}
         armed={armed}
-        mark={mark}
-        selection={selection}
+        mark={choose}
+        selection={selectedWords}
         onSelection={setSelection}
         disarm={disarm}
+        places={selection.places.length}
+        pins={pins}
+        tellRef={tellRef}
+        onSnapshot={changes.onSnapshot}
+        changes={changes}
+        states={layout?.states}
+        shownState={shownState ?? layout?.state}
+        onState={setShownState}
+        onAddState={mark ? askForState : undefined}
         title={title}
         current={folder.current}
         scale={scale}

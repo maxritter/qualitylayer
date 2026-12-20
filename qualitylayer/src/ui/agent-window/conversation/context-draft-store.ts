@@ -41,10 +41,13 @@ export function pendingContextDraft(target: ContextDraftTarget) {
   return token ? retainedDrafts(token) : undefined
 }
 
-export function stageContextDraft(request: ContextualRequest): boolean {
+export function stageContextDraft(
+  request: ContextualRequest,
+  words?: { text: string; files: readonly File[] },
+): boolean {
   const key = contextTargetKey(request.target)
   const old = slots.get(key)
-  const incoming = { current: contextualDraft(request), previous: [] }
+  const incoming = { current: { ...contextualDraft(request), ...words }, previous: [] }
   const before = old ? retainedDrafts(old.token) : undefined
   if (old && before) {
     if (!retainDrafts(old.token, prependDrafts(before, incoming))) return false
@@ -60,8 +63,12 @@ export function stageContextDraft(request: ContextualRequest): boolean {
 }
 
 /** Opening stages editable input only. The caller reveals its existing Conversation surface. */
-export function openContextualDraft(request: ContextualRequest, open: () => void): boolean {
-  if (!stageContextDraft(request)) return false
+export function openContextualDraft(
+  request: ContextualRequest,
+  open: () => void,
+  words?: { text: string; files: readonly File[] },
+): boolean {
+  if (!stageContextDraft(request, words)) return false
   open()
   return true
 }

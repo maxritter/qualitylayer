@@ -29,11 +29,10 @@ describe("FAQ", () => {
     const docs = readFileSync(new URL("../../../docusaurus/docs/reference/files.mdx", import.meta.url), "utf8");
     expect(docs).toMatch(/feedback/i);
     expect(docs).toMatch(/screenshots/i);
-    expect(docs).toMatch(/operating-system and architecture details/i);
-    expect(docs).toMatch(/agent version/i);
+    expect(docs).toMatch(/QualityLayer version, operating system, architecture and agent version/i);
     expect(docs).toContain("Preview public issue");
     expect(docs).toContain("Private support");
-    expect(docs).toContain("does not add your account name, email, repository paths or terminal logs");
+    expect(docs).toContain("never your account name, email, repository paths or terminal logs");
   });
 
   it("explains local plans without hiding the coding agent's provider", () => {

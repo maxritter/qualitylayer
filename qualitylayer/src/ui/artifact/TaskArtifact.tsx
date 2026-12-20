@@ -20,6 +20,7 @@ import type { Api, ArtifactWhere, TaskArtifacts, TaskDetail } from "../api.ts"
 import { PLAN_TURN_READY } from "../docs/PlanTurn.tsx"
 import { type Query, useQuery } from "../hooks.ts"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
+import { closeQuickAsk } from "../quick-ask/store.ts"
 import { AgentChip } from "../shell/AgentChip.tsx"
 import { useTurnData } from "../turn/actions.ts"
 import { createTaskAnnotateHandler } from "./ArtifactAnnotateTray.tsx"
@@ -336,7 +337,9 @@ export function TaskArtifactView({
           <DraftRelationBadge line={line} title={title} base={base} onOpenBase={openBase} />
         }
         status={surface ? undefined : status}
-        {...(onMark && !state.readOnly ? { onMark: (mark) => onMark(mark, title) } : {})}
+        {...(onMark && !state.readOnly
+          ? { onMark: (mark) => onMark(mark, title), onUnmark: () => closeQuickAsk() }
+          : {})}
         onOpenBrowser={(location) =>
           openArtifactInBrowser(api, state.where, selectedFile, location, (msg) => toast.error(msg))
         }

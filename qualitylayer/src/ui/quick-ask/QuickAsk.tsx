@@ -8,14 +8,15 @@
 import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
 import type { MessageDraft } from "../agent-window/conversation/context-draft.ts"
-import { sendQuickAsk, useQuickAskWhere } from "./deliver.ts"
+import { type QuickAskResult, sendQuickAsk, useQuickAskWhere } from "./deliver.ts"
 import { QuickAskField } from "./QuickAskField.tsx"
 import { type Failed, type Landed, type Status, StatusLine } from "./QuickAskParts.tsx"
-import { closeQuickAsk, type QuickAskMark, useQuickAskMark } from "./store.ts"
+import { closeQuickAsk, dropDraft, type QuickAskMark, useQuickAskMark } from "./store.ts"
 import "./quick-ask.css"
 
 function deliveredAnnouncement(result: Landed, agentName: string): string {
   if (result.status === "queued") return `Queued for ${agentName}`
+  if (result.status === "staged") return "Ready in the agent panel"
   return result.where === "terminal"
     ? `Typed into ${agentName}’s terminal`
     : `In ${agentName}’s conversation`
@@ -25,18 +26,31 @@ export function QuickAskHost({
   task,
   agentName = "the agent",
   show,
+  deliver,
 }: {
   task: string
   /** The session's agent, for "Send to Claude Code". */
   agentName?: string
   /** Reveals the task's session panel so its window can take the message. */
   show?: () => void
+  /** Sends another way than into the task's session (an artifact's own agent). */
+  deliver?: (draft: MessageDraft) => Promise<QuickAskResult>
 }) {
   const mark = useQuickAskMark()
   const where = useQuickAskWhere(task)
   const [status, setStatus] = useState<Status | null>(null)
   const [failed, setFailed] = useState<Failed | null>(null)
+  const [sending, setSending] = useState<QuickAskMark | null>(null)
   const [announce, setAnnounce] = useState("")
+  // Another page or task: its field, its kept words and its places do not follow.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another task is what closes them
+  useEffect(
+    () => () => {
+      dropDraft()
+      closeQuickAsk()
+    },
+    [task],
+  )
   useEffect(() => {
     if (status?.kind !== "done") return
     const timer = setTimeout(() => setStatus(null), 6000)
@@ -49,24 +63,34 @@ export function QuickAskHost({
     setFailed(null)
     setStatus({ kind: "sending", at: from.at })
     setAnnounce(`Sending to ${agentName}`)
-    closeQuickAsk(from)
-    const result = await sendQuickAsk(task, draft, { show })
+    // The field steps aside while the words travel; its places stay chosen until they arrive, so a
+    // failed send comes back with every place, crumb and + still working.
+    setSending(from)
+    from.onSending?.()
+    const result = await (deliver ? deliver(draft) : sendQuickAsk(task, draft, { show }))
+    setSending(null)
     if (result.status === "failed") {
+      from.onSettled?.("failed")
       setStatus(null)
       setAnnounce(`${agentName} did not get it. Your words and files are kept.`)
       setFailed({ mark: from, text: draft.text, files: draft.files, reason: result.reason })
       return
     }
-    setStatus({ kind: "done", at: from.at, result })
+    from.onSettled?.(result.status === "staged" ? "staged" : "sent")
+    dropDraft()
+    closeQuickAsk(from)
+    // Staged words show in the agent panel that just opened: no second note over the page.
+    setStatus(result.status === "staged" ? null : { kind: "done", at: from.at, result })
     setAnnounce(deliveredAnnouncement(result, agentName))
   }
-  const open = failed?.mark ?? mark
+  const shown = failed?.mark ?? mark
+  const open = shown && shown !== sending ? shown : null
   // Drawn on the document's body, so it sits over the Review workspace and any page's stacking.
   return createPortal(
     <>
       {open ? (
         <QuickAskField
-          key={`${open.place}:${open.at.x}:${open.at.y}:${failed ? "again" : ""}`}
+          key={`${open.id ?? `${open.place}:${open.at.x}:${open.at.y}`}:${failed ? "again" : ""}`}
           mark={open}
           agentName={agentName}
           where={where}

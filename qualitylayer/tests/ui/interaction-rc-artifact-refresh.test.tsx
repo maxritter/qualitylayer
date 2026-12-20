@@ -67,7 +67,7 @@ for (const transition of ["arrival", "refresh"] as const)
         }),
       )
     })
-    const field = await view.findByLabelText(/^Your remark for /)
+    const field = await view.findByLabelText(/^Message for /)
     const popover = view.getByTestId("quick-ask")
     rtl.fireEvent.change(field, { target: { value: "Name the task on the button" } })
     if (transition === "refresh") {

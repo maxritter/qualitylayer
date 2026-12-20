@@ -27,6 +27,20 @@ export type ArtifactLayout = {
   height: number
   contentHeight?: number
   parts: ArtifactPart[]
+  /** The states the page declares with `data-ql-state`, in page order, and the one it shows. */
+  states?: string[]
+  state?: string
+}
+/** One part the page shows, for telling what a revision changed (`artifact-change-marks.ts`). */
+export type ArtifactSnapshotItem = {
+  key: string
+  text: string
+  x: number
+  y: number
+  width: number
+  height: number
+  /** A control, heading or line: its size changing is a change too. */
+  leaf?: boolean
 }
 /** What the person marked on the page: a spot, an element, a dragged region or selected words. */
 export type ArtifactMark = {
@@ -43,6 +57,12 @@ export type ArtifactMark = {
   /** Identified DOM elements inside a dragged rectangle (#268). */
   targets?: ArtifactElementRef[]
   quote: string
+  /** The place and the named parts around it, outermost first ("Card form", "Button · Pay €29"). */
+  path?: string[]
+  /** Select mode: the place's number in the frame, a Shift-click that adds it, or the place it widens. */
+  place?: number
+  add?: boolean
+  replace?: number
   /** The passage's lines or the region, in the App's viewport pixels once `onMark` hears them. */
   boxes: { x: number; y: number; width: number; height: number }[]
   /** The spot on screen, for the pin. */
@@ -52,7 +72,10 @@ export type ArtifactMark = {
 /** Persistent overlay drawn inside the artifact frame for multi-place annotations (#268). */
 export type ArtifactPinOverlay = {
   num: number
-  kind: "element" | "region" | "spot"
+  /** `select`: a chosen place (outline, corner brackets); `pending`: sent, waiting for the agent's
+   *  revision (a numbered dot, a check once `done`); `changed`: what a revision changed (a wash). */
+  kind: "element" | "region" | "spot" | "select" | "pending" | "changed"
+  done?: boolean
   x: number
   y: number
   width: number
@@ -62,6 +85,7 @@ export type ArtifactPinOverlay = {
 export type ArtifactScroll = { x: number; y: number; unit: 0 | 1 | 2 | 3 }
 
 type FrameHandlers = {
+  onSnapshot?: (items: ArtifactSnapshotItem[]) => void
   onMark?: (mark: ArtifactMark) => void
   onSelection?: (selection: ArtifactMark | null) => void
   onLayout?: (layout: ArtifactLayout) => void
@@ -88,6 +112,15 @@ type Props = FrameHandlers & {
   armed?: boolean
   /** Stay armed across multiple element/region marks for batch screen feedback (#268). */
   multi?: boolean
+  /**
+   * Select mode: Feedback stays on while the person points, a click chooses the element it lands on,
+   * Shift adds another place, and Escape is only told (the App clears the places, then leaves).
+   */
+  select?: boolean
+  /** The state to show of a page that declares `data-ql-state`; kept across reloads. */
+  state?: string
+  /** Receives a function that tells the page something (widen, drop, clear a place). */
+  tellRef?: { current: ((data: Record<string, unknown>) => void) | null }
   /** Numbered pin/region overlays rendered inside the frame (#268). */
   pins?: readonly ArtifactPinOverlay[]
   className?: string
@@ -164,6 +197,9 @@ function dispatchBridgeMessage(
     case "key":
       handlers.onKey?.(said.key)
       break
+    case "snapshot":
+      handlers.onSnapshot?.(said.items)
+      break
   }
 }
 
@@ -176,7 +212,11 @@ export function ArtifactPageFrame({
   scale,
   armed = false,
   multi = false,
+  select = false,
+  state,
+  tellRef,
   pins,
+  onSnapshot,
   onMark,
   onSelection,
   onLayout,
@@ -197,6 +237,7 @@ export function ArtifactPageFrame({
     [html, query, still],
   )
   const handlers = useRef<FrameHandlers>({
+    onSnapshot,
     onLayout,
     onKey,
     onScroll,
@@ -207,6 +248,7 @@ export function ArtifactPageFrame({
     onSelection,
   })
   handlers.current = {
+    onSnapshot,
     onLayout,
     onKey,
     onScroll,
@@ -240,6 +282,8 @@ export function ArtifactPageFrame({
         mark: marking,
         armed: marking && armed,
         multi: marking && multi,
+        select: marking && select,
+        ...(state !== undefined ? { state } : {}),
         theme,
         pan: onScroll !== undefined,
         ...(pins !== undefined ? { pins } : {}),
@@ -249,7 +293,15 @@ export function ArtifactPageFrame({
   // biome-ignore lint/correctness/useExhaustiveDependencies: the mode and pins are what is said
   useLayoutEffect(() => {
     tell()
-  }, [armed, marking, multi, theme, pins])
+  }, [armed, marking, multi, select, state, theme, pins])
+  useLayoutEffect(() => {
+    if (!tellRef) return
+    tellRef.current = (data) =>
+      frame.current?.contentWindow?.postMessage({ type: "ql:artifact", ...data }, "*")
+    return () => {
+      tellRef.current = null
+    }
+  }, [tellRef])
   // Armed, the page takes the keyboard: Tab walks its controls, Enter marks, Escape leaves.
   useEffect(() => {
     if (armed && marking) frame.current?.focus({ preventScroll: true })

@@ -25,7 +25,7 @@ export function FeedbackButton({
       className="dg-t dg-fb"
       aria-pressed={armed}
       aria-label="Feedback"
-      title="Mark a spot or area for feedback"
+      title="Select an element or drag an area"
       data-testid="artifact-feedback"
       onClick={onToggle}
     >
@@ -35,13 +35,24 @@ export function FeedbackButton({
   )
 }
 
-/** Shown over the canvas while Feedback is armed. */
-export function FeedbackHint({ onCancel }: { onCancel: () => void }) {
+/** Shown over the canvas while Feedback is armed; once a place is chosen it says how to add one. */
+export function FeedbackHint({ places = 0, onCancel }: { places?: number; onCancel: () => void }) {
+  const text =
+    places === 0
+      ? "Click an element or drag an area"
+      : places === 1
+        ? "Shift-click adds a place"
+        : `${places} places · Shift-click adds another`
   return (
     <div className="dg-mark-hint" role="status" data-testid="artifact-feedback-hint">
       <MousePointer2Icon aria-hidden="true" />
-      <span>Click a spot or drag an area</span>
-      <button type="button" className="dg-mark-esc" aria-label="Cancel feedback" onClick={onCancel}>
+      <span>{text}</span>
+      <button
+        type="button"
+        className="dg-mark-esc"
+        aria-label={places > 0 ? "Clear the selection" : "Cancel feedback"}
+        onClick={onCancel}
+      >
         Esc
       </button>
     </div>

@@ -344,3 +344,106 @@
     display: none;
   }
 }
+
+/* An artifact place: the other places, the path (each part widens to it), + and ×. */
+.qa-pop.wide {
+  width: min(520px, calc(100vw - 24px));
+}
+/* The other places on their own line; below them this place's path, + and ×, which never wrap: a
+   long path shortens its parts instead. */
+.qa-head.qa-places {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+.qa-others {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+.qa-here {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.qa-path {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+}
+.qa-path b {
+  min-width: 0;
+  overflow: hidden;
+  /* The same room after › as the crumbs' own padding gives them. */
+  padding-left: 4px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Ancestors keep their few words; the place's own name (b) shortens first. */
+.qa-crumb {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  color: var(--ql-text-muted);
+}
+.qa-crumb-text {
+  max-width: 96px;
+  overflow: hidden;
+  padding: 1px 4px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.qa-crumb button {
+  max-width: 96px;
+  overflow: hidden;
+  padding: 1px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.qa-crumb button:hover {
+  background: var(--ql-surface-2);
+  color: var(--ql-text);
+}
+.qa-num {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-right: 2px;
+  border-radius: 999px;
+  background: var(--ql-accent);
+  color: var(--ql-text-on-accent);
+  font: 600 10px / 1 var(--font-sans);
+}
+.qa-place-other {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 150px;
+  padding: 1px 2px 1px 3px;
+  border: 1px solid var(--ql-border);
+  border-radius: 6px;
+}
+.qa-other-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.qa-add {
+  border: 1px dashed var(--ql-border-strong);
+}

@@ -3,9 +3,15 @@ import type { ArtifactAnchor } from "../../core/artifact/format.ts"
 import type {
   ContextDraftTarget,
   ContextualRequest,
+  MessageDraft,
 } from "../agent-window/conversation/context-draft.ts"
 import { openContextualDraft } from "../agent-window/conversation/context-draft-store.ts"
 import { type Api, api as sourceApi } from "../api.ts"
+import type { ArtifactPageMark } from "../artifact/ArtifactPage.tsx"
+import type { DesignPlaces } from "../design/use-design-selection.ts"
+import { placeName, placesContext, selectionFields } from "../quick-ask/artifact-selection.ts"
+import { artifactAskKey, type QuickAskResult, sendQuickAsk } from "../quick-ask/deliver.ts"
+import { clip, type QuickAskMark } from "../quick-ask/store.ts"
 
 export type ArtifactContextAddress = { scope: "project" | "task"; id: string; file: string }
 export type ArtifactContextReader = {
@@ -115,3 +121,173 @@ export async function askArtifactAgent({
       "The draft limit is full. Your selected spot is kept; send or remove a draft and try again.",
     )
 }
+
+/**
+ * A place chosen with Feedback on a Library artifact (App Model artifact-feedback, "Ask at the
+ * place"): the quick field opens under it, the same as on a task's artifact. Its context names the
+ * artifact, the page's current revision and every place; the words go to the artifact's own agent.
+ */
+export function libraryArtifactMark({
+  api,
+  target,
+  title,
+  mark,
+}: {
+  api: Pick<Api, "artifactContext">
+  target: ContextDraftTarget | undefined
+  title: string
+  mark: ArtifactPageMark
+}): QuickAskMark {
+  const last = mark.boxes.at(-1)
+  const at =
+    mark.mark === "spot" && mark.point
+      ? { x: mark.point.x - 20, y: mark.point.y + 18 }
+      : { x: mark.boxes[0]?.x ?? 24, y: (last?.y ?? 24) + (last?.height ?? 0) + 6 }
+  const place = `${title} › ${placeName(mark)}`
+  const sized = mark.width !== undefined && mark.height !== undefined
+  return {
+    kind: "artifact",
+    place,
+    quote: mark.quote || title,
+    at,
+    boxes: mark.mark === "spot" ? [] : mark.boxes,
+    ...(mark.mark === "region" ? { region: true } : {}),
+    ...selectionFields(mark),
+    context: async (): Promise<ContextualRequest> => {
+      if (target?.kind !== "artifact" || target.scope !== "project" || !api.artifactContext)
+        throw new Error("The artifact is still opening. Your words are kept; try again.")
+      // A revision landed under the open field: its places point at the page that was.
+      if (mark.current && !mark.current()) throw new Error("The page changed · Select again")
+      const file = mark.file ?? target.file
+      const context = await api.artifactContext({ scope: target.scope, id: target.id }, file)
+      return {
+        target: { ...target },
+        title,
+        page: file,
+        revision: context.revision,
+        ...(mark.section ? { section: mark.section } : {}),
+        spot: { x: mark.x, y: mark.y },
+        ...(sized && mark.mark !== "spot"
+          ? {
+              region: {
+                x: mark.x,
+                y: mark.y,
+                width: mark.width as number,
+                height: mark.height as number,
+              },
+            }
+          : {}),
+        quote: clip(mark.quote || title, 600),
+        place,
+        mark: "artifact",
+        ...placesContext(mark),
+      }
+    },
+  }
+}
+
+/**
+ * Parts chosen on a design artifact's screen (App Model artifact-feedback, "Select precisely"): the
+ * same quick field as on a page. The agent gets the screen's address as the section and each part's
+ * path and id in the design's JSON, so it edits exactly that part.
+ */
+export function designArtifactMark({
+  api,
+  target,
+  title,
+  file,
+  selection,
+}: {
+  api: Pick<Api, "artifactContext">
+  target: ContextDraftTarget | undefined
+  title: string
+  file: string
+  selection: DesignPlaces
+}): QuickAskMark | null {
+  const last = selection.places.at(-1)
+  if (!last) return null
+  const parts = selection.places.filter((entry) => entry.nodeId)
+  return {
+    kind: "artifact",
+    id: selection.id,
+    place: `${title} › ${last.name}`,
+    quote: last.quote || last.name,
+    // Under the lowest place, so the field covers none of them.
+    at: {
+      x: last.rect.x,
+      y: Math.max(...selection.places.map((entry) => entry.rect.y + entry.rect.height)) + 6,
+    },
+    boxes: [],
+    avoid: selection.places.map((entry) => entry.rect),
+    path: last.path,
+    ...(selection.widen ? { onWiden: selection.widen } : {}),
+    others: selection.places.slice(0, -1).map((other, index) => ({
+      key: other.nodeId || other.name,
+      name: other.name,
+      onRemove: () => selection.remove?.(index),
+    })),
+    ...(selection.add ? { onAddPlace: selection.add } : {}),
+    ...(selection.prefill ? { prefill: selection.prefill } : {}),
+    onClose: selection.clear,
+    context: async (): Promise<ContextualRequest> => {
+      if (target?.kind !== "artifact" || target.scope !== "project" || !api.artifactContext)
+        throw new Error("The artifact is still opening. Your words are kept; try again.")
+      const context = await api.artifactContext({ scope: target.scope, id: target.id }, file)
+      return {
+        target: { ...target },
+        title,
+        page: file,
+        revision: context.revision,
+        section: selection.section,
+        place: `${title} › ${last.name}`,
+        mark: "artifact",
+        quote: clip(last.quote || last.name, 600),
+        ...(parts.length
+          ? {
+              places: parts.map((entry) => ({
+                place: entry.path.join(" › "),
+                ...entry.box,
+                selector: entry.nodeId,
+                quote: clip(entry.quote || entry.name, 300),
+              })),
+            }
+          : {}),
+      }
+    },
+  }
+}
+
+/**
+ * Where a Library artifact's quick message goes: into its running agent's conversation or terminal;
+ * with no agent running, into the agent panel with the words kept, where starting it sends them.
+ */
+export function libraryArtifactDelivery({
+  target,
+  running,
+  open,
+}: {
+  target: ContextDraftTarget | undefined
+  running: boolean
+  open(): void
+}) {
+  return async (draft: MessageDraft): Promise<QuickAskResult> => {
+    if (target?.kind !== "artifact")
+      return { status: "failed", reason: "The artifact is still opening. Try again." }
+    if (running) {
+      const sent = await sendQuickAsk(artifactAskKey(target), draft, { show: open, wait: 4000 })
+      if (sent.status !== "failed") return sent
+    }
+    if (!draft.context)
+      return { status: "failed", reason: "The marked place could not be read. Mark it again." }
+    if (!openContextualDraft(draft.context, open, { text: draft.text, files: draft.files }))
+      return {
+        status: "failed",
+        reason: "The draft limit is full. Send or remove a draft and try again.",
+      }
+    return { status: "staged", where: "panel" }
+  }
+}
+
+/** The quick field's receiver key for a Library artifact's agent. */
+export const libraryAskKey = (target: ContextDraftTarget | undefined, file: string): string =>
+  target?.kind === "artifact" ? artifactAskKey(target) : `artifact:${file}`

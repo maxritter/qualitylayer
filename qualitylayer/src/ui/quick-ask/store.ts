@@ -16,6 +16,8 @@ export type QuickAskMark = {
   at: { x: number; y: number }
   /** What stays highlighted while the field is open, in viewport pixels. */
   boxes?: readonly ScreenBox[]
+  /** Every chosen place, in viewport pixels: the field opens below them all, or above, never on one. */
+  avoid?: readonly ScreenBox[]
   /** A spot clicked on an artifact: the pin's point. */
   pin?: { x: number; y: number }
   /** An area dragged on an artifact: its one box is drawn as a region. */
@@ -24,7 +26,23 @@ export type QuickAskMark = {
   context(): Promise<ContextualRequest>
   /** Called when the field closes, sent or not (code lines drop their highlight). */
   onClose?(): void
+  /** One selection on an artifact: the field keeps its words while the places change under it. */
+  id?: string
+  /** The place and the named parts around it, outermost first; a part widens the place to it. */
+  path?: readonly string[]
+  onWiden?(depth: number): void
+  /** The other places chosen with Shift-click, numbered 1, 2, … before this one. */
+  others?: readonly { key: string; name: string; onRemove(): void }[]
+  /** Adds a place: the next click on the artifact adds instead of replacing. */
+  onAddPlace?(): void
+  /** Words the field starts with ("Add a state: "). */
+  prefill?: string
+  /** The words leave for the agent; then where they went: to the agent, into its panel, or nowhere. */
+  onSending?(): void
+  onSettled?(outcome: SendOutcome): void
 }
+
+export type SendOutcome = "sent" | "staged" | "failed"
 
 let current: QuickAskMark | null = null
 const listeners = new Set<() => void>()
@@ -47,6 +65,18 @@ export function closeQuickAsk(mark?: QuickAskMark): void {
   current = null
   before?.onClose?.()
   notify()
+}
+
+/** Words written and not sent: closing the field keeps them for the next mark, until they are sent. */
+let kept: { text: string; files: readonly File[] } | null = null
+export function keepDraft(text: string, files: readonly File[]): void {
+  kept = text.trim() || files.length ? { text, files } : null
+}
+export function takeDraft(): { text: string; files: readonly File[] } | null {
+  return kept
+}
+export function dropDraft(): void {
+  kept = null
 }
 
 export function useQuickAskMark(): QuickAskMark | null {

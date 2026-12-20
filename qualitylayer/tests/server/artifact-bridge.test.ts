@@ -281,7 +281,8 @@ describe("a link to another page of the artifact", () => {
     expect(
       f.messages.filter((message) => {
         const said = message as { type?: string; kind?: string }
-        return said.type === "ql:artifact" && said.kind !== "layout"
+        // The page's layout and the picture of its parts it reports once are not marks.
+        return said.type === "ql:artifact" && said.kind !== "layout" && said.kind !== "snapshot"
       }),
     ).toEqual([])
     f.messages.length = 0
@@ -342,4 +343,15 @@ describe("a link to another page of the artifact", () => {
     f.fire("keydown", { key: "Enter" })
     expect(f.fire("keydown", { key: "Enter", repeat: false }).stopped).toBe(false)
   })
+})
+
+test("withoutBridge undoes withBridge exactly, so Undo writes back only the author's page", async () => {
+  const { withBridge, withoutBridge } = await import("../../src/server/artifact-bridge.ts")
+  for (const page of [
+    "<!doctype html><html><head><title>A</title></head><body><p>A</p></body></html>",
+    "<html><body>no head</body></html>",
+    "<p>a fragment</p>",
+    "<!DOCTYPE html>\n<html lang='en'><HEAD data-x='1'><meta charset='utf-8'></HEAD><body></body></html>",
+  ])
+    expect(withoutBridge(withBridge(page))).toBe(page)
 })

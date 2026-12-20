@@ -63,7 +63,7 @@ describe("the site's copy", () => {
     expect(intro).toContain('href="/docs/chat"');
     const guide = readFileSync(new URL("../../../docusaurus/docs/chat.mdx", import.meta.url), "utf8");
     expect(guide).toContain("direct conversation with any supported coding agent");
-    expect(guide).toContain("questions appear above the composer");
+    expect(guide).toContain("questions appear above the message box");
     expect(guide).toContain("A Codex session started outside QualityLayer is read-only here; answer it in Codex");
     expect(guide).toContain("A Chat stays on your computer");
     expect(guide).toContain("before the build");
@@ -79,8 +79,8 @@ describe("the site's copy", () => {
     expect(licence).toContain("does not revoke, narrow or replace rights already granted");
     expect(licence).toContain("Existing contractual prices, currencies, seats, benefits, grants, licence keys, activations and access continue under their agreed terms");
     const guide = readFileSync(new URL("../../../docusaurus/docs/moving-from-pilot-shell.mdx", import.meta.url), "utf8");
-    expect(guide).toContain("existing JSONL/Markdown exports");
-    expect(guide).toContain("Choose your Pilot memory folder, `pilot-memory.db`");
+    expect(guide).toContain("| **Pilot memory folder** | The database and private knowledge together |");
+    expect(guide).toContain("| **Exported memory files** | Markdown or JSONL exports you already have |");
     expect(pilot).not.toMatch(/updater moves you over|replaces Pilot Shell/i);
   });
 

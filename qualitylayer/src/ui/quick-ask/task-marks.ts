@@ -10,6 +10,7 @@ import { taskPassageContext } from "../agent-window/conversation/context-draft.t
 import type { ArtifactPageMark } from "../artifact/ArtifactPage.tsx"
 import type { ReaderMark } from "../reader/DocReader.tsx"
 import type { CodeMark } from "../review-workspace/ReviewWorkspace.tsx"
+import { placeName, placesContext, selectionFields } from "./artifact-selection.ts"
 import { clip, type QuickAskMark, sourceRevision } from "./store.ts"
 
 type Task = { id: string; title: string }
@@ -116,7 +117,9 @@ export function artifactMark(
   mark: ArtifactPageMark,
 ): QuickAskMark {
   const part = mark.section ? ` › ${mark.section}` : ""
-  const place = `${title}${part}${artifactTargetHint(mark)}`
+  const place = mark.controls
+    ? `${title} › ${placeName(mark)}`
+    : `${title}${part}${artifactTargetHint(mark)}`
   const quote = mark.quote || mark.target?.selector || title
   const page = mark.file ?? file
   const isBox = mark.mark === "region" || mark.mark === "element"
@@ -132,6 +135,7 @@ export function artifactMark(
     boxes: mark.mark === "spot" ? [] : mark.boxes,
     ...(mark.mark === "spot" && mark.point ? { pin: mark.point } : {}),
     ...(isBox ? { region: true } : {}),
+    ...selectionFields(mark),
     context: async (): Promise<ContextualRequest> => ({
       target,
       title: task.title,
@@ -153,6 +157,7 @@ export function artifactMark(
       quote: clip(quote, 600),
       place,
       mark: "artifact",
+      ...placesContext(mark),
     }),
   }
 }

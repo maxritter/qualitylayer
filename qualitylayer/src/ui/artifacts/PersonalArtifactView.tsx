@@ -7,10 +7,17 @@ import { ArtifactAgentChip } from "../artifact/ArtifactAgentChip.tsx"
 import { ArtifactPage } from "../artifact/ArtifactPage.tsx"
 import { markSeen } from "../artifact/seen.ts"
 import { useMissingRestoredFallback, useQuery } from "../hooks.ts"
+import { QuickAskHost } from "../quick-ask/QuickAsk.tsx"
+import { closeQuickAsk, openQuickAsk } from "../quick-ask/store.ts"
 import { ArtifactFiles } from "./ArtifactFiles.tsx"
 import type { ArtifactRouteProps } from "./ArtifactRoute.tsx"
 import { ArtifactViewerShell, useArtifactSide } from "./ArtifactViewerShell.tsx"
-import { artifactContextTarget, askArtifactAgentAt } from "./artifact-context.ts"
+import {
+  artifactContextTarget,
+  libraryArtifactDelivery,
+  libraryArtifactMark,
+  libraryAskKey,
+} from "./artifact-context.ts"
 import { FavoriteFeedback, FavoriteMenuItem } from "./FavoriteButton.tsx"
 import {
   deleteFavorite,
@@ -88,6 +95,7 @@ export function PersonalArtifactView(props: ArtifactRouteProps) {
     layout?.setPanel("terminal")
     side.show(true)
   }
+  const askTarget = artifactContextTarget(window.location.href, route.project, shownFile)
   const manager = {
     api: managerApi,
     where,
@@ -168,14 +176,9 @@ export function PersonalArtifactView(props: ArtifactRouteProps) {
         }
         notice={<FavoriteFeedback />}
         onMark={(mark) =>
-          askArtifactAgentAt({
-            api,
-            target: artifactContextTarget(window.location.href, route.project, shownFile),
-            title,
-            mark,
-            open: openAgent,
-          })
+          openQuickAsk(libraryArtifactMark({ api, target: askTarget, title, mark }))
         }
+        onUnmark={() => closeQuickAsk()}
         back={{ label: "Artifacts", onClick: back }}
         onRetry={html.reload}
         onOpenBrowser={(location) =>
@@ -195,6 +198,16 @@ export function PersonalArtifactView(props: ArtifactRouteProps) {
         onFullScreen={props.onFullScreen}
         menu={props.menu}
         compact={props.compact}
+      />
+      <QuickAskHost
+        task={libraryAskKey(askTarget, shownFile)}
+        agentName={props.artifactAgentName ?? "the agent"}
+        show={openAgent}
+        deliver={libraryArtifactDelivery({
+          target: askTarget,
+          running: props.artifactAgentRunning === true,
+          open: openAgent,
+        })}
       />
     </ArtifactViewerShell>
   )

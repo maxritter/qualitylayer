@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Feedback on an artifact</title>
-<meta name="ql:changed" content="Approved component: clicking the artifact always uses it; a Feedback button marks a spot or area, and a chip on selected words."><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Approved marking component study on an artifact without mixing it with using the artifact."><meta name="ql:width" content="1280"><link rel="icon" href="data:,"><style>/* QualityLayer: neutral surfaces, Pilot blue for actions, amber for human review.
+<meta name="ql:changed" content="Feedback selects elements with a path and several places, the quick field opens at the place, what changed shows with Undo, one States strip"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Feedback on an artifact: select elements precisely, ask at the place, see what the agent changed with Undo, and flip a page’s states on one strip"><meta name="ql:width" content="1440"><link rel="icon" href="data:,"><style>/* QualityLayer: neutral surfaces, Pilot blue for actions, amber for human review.
    The system preference is the default; an explicit theme takes precedence. */
 :root,
 :root[data-theme="light"] {
@@ -260,21 +260,33 @@ h1,h2,h3,p,ul,ol{margin:0}
 svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 :focus-visible{outline:2px solid var(--ql-accent);outline-offset:2px}
 [hidden]{display:none!important}
-.wrap{max-width:1040px;margin:0 auto;padding:28px 24px 40px}
+.wrap{max-width:1360px;margin:0 auto;padding:28px 24px 48px}
 .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .top h1{font-size:19px;font-weight:600;letter-spacing:-.015em}
 .proto{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border:1px solid var(--ql-border);border-radius:999px;font-size:12px;font-weight:500;color:var(--ql-text-muted);background:var(--ql-surface)}
 .proto svg.i{width:12px;height:12px}
-.lede{margin:4px 0 16px;color:var(--ql-text-muted);font-size:13.5px;max-width:70ch}
-.ways{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px;padding:0;list-style:none}
-.ways li{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 10px;border:1px solid var(--ql-border);border-radius:8px;background:var(--ql-surface);font-size:12.5px;color:var(--ql-text-muted)}
-.ways li b{color:var(--ql-text);font-weight:500}
-.ways svg.i{width:14px;height:14px;color:var(--ql-accent)}
+.lede{margin:4px 0 18px;color:var(--ql-text-muted);font-size:13.5px;max-width:78ch}
+.ways{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 22px;padding:0;list-style:none}
+.ways a{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 10px;border:1px solid var(--ql-border);border-radius:8px;background:var(--ql-surface);font-size:12.5px;color:var(--ql-text-muted);text-decoration:none}
+.ways a:hover{border-color:var(--ql-border-strong);color:var(--ql-text)}
+.ways a b{color:var(--ql-text);font-weight:500}
+.ways .n{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:9px;background:var(--ql-accent-soft);color:var(--ql-accent);font-size:11px;font-weight:600}
 
-/* Product frame */
-.frame{position:relative;container-type:inline-size;border:1px solid var(--ql-border);border-radius:12px;background:var(--ql-surface);box-shadow:var(--ql-shadow-sm)}
-.bar{display:flex;align-items:center;gap:8px;min-height:48px;padding:9px 12px;border-bottom:1px solid var(--ql-line)}
-.t{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:28px;height:28px;padding:0 6px;border:0;border-radius:6px;background:transparent;color:var(--ql-text-muted)}
+section.st{margin:0 0 34px}
+.sh{margin:0 0 10px}
+.sh .tag{margin-right:8px;vertical-align:1px}
+.sh h2{display:inline;font-size:15px;font-weight:600;letter-spacing:-.01em}
+.tag{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:5px;font-size:11.5px;font-weight:600;letter-spacing:.02em}
+.tag.after{background:var(--ql-accent-soft);color:color-mix(in srgb,var(--ql-accent) 78%,var(--ql-text))}
+.sh p{margin-top:4px;max-width:92ch;font-size:13px;color:var(--ql-text-muted)}
+
+/* The viewer: the App's artifact page (header bar, canvas, optional right rail) */
+.app{position:relative;display:grid;grid-template-columns:minmax(0,1fr);border:1px solid var(--ql-border);border-radius:12px;background:var(--ql-surface);box-shadow:var(--ql-shadow-sm);overflow:hidden;container-type:inline-size}
+.app.rail-on{grid-template-columns:minmax(0,1fr) 400px}
+.app.rail-on>.bar{grid-column:1/-1}
+.main{display:flex;flex-direction:column;min-width:0}
+.bar{display:flex;align-items:center;gap:8px;min-height:48px;padding:9px 12px;border-bottom:1px solid var(--ql-line);background:var(--ql-surface)}
+.t{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:28px;height:28px;padding:0 6px;border:0;border-radius:6px;background:transparent;color:var(--ql-text-muted);font-size:12.5px}
 .t svg.i{width:15px;height:15px}
 button.t{cursor:pointer}
 button.t:hover{background:var(--ql-surface-2);color:var(--ql-text)}
@@ -282,10 +294,13 @@ button.t:hover{background:var(--ql-surface-2);color:var(--ql-text)}
 .grp{display:inline-flex;align-items:center;flex:none;border:1px solid var(--ql-border);border-radius:8px;padding:1px}
 .grp .pct{font-size:12px;min-width:38px}
 .vs{flex:none;width:1px;height:20px;background:var(--ql-line)}
-.heading{display:flex;align-items:center;gap:8px;flex:1;min-width:48px;overflow:hidden}
-.nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:600}
-.picker{display:inline-flex;align-items:center;gap:4px;flex:none;height:26px;padding:0 8px;border:1px solid var(--ql-border);border-radius:6px;font-size:12.5px;color:var(--ql-text-muted)}
-.picker svg.i{width:13px;height:13px}
+.crumb{display:flex;align-items:center;gap:7px;flex:1;min-width:0;overflow:hidden;font-size:13.5px;color:var(--ql-text-muted);white-space:nowrap}
+.crumb .sep{color:var(--ql-text-dim)}
+.crumb .proj{display:inline-flex;align-items:center;gap:6px;font-family:"Geist Mono",ui-monospace,monospace;font-size:12.5px;color:var(--ql-text)}
+.crumb .tile{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:4px;background:var(--ql-proj-teal-bg);color:var(--ql-proj-teal-ink);font:600 9px/1 Geist,system-ui,sans-serif}
+.crumb .nm{font-weight:600;color:var(--ql-text)}
+.crumb .pg{display:inline-flex;align-items:center;gap:5px;color:var(--ql-text)}
+.crumb .pg small{color:var(--ql-text-dim);font-size:12px}
 .q-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--ql-border);border-radius:8px;background:var(--ql-bg);color:var(--ql-text);font:500 13px/1 Geist,system-ui,sans-serif;white-space:nowrap;cursor:pointer;transition:border-color 120ms var(--ql-ease),background-color 120ms var(--ql-ease),color 120ms var(--ql-ease)}
 .q-btn:hover:not(:disabled){border-color:var(--ql-border-strong)}
 .q-btn.sm{height:28px;padding:0 10px;font-size:12.5px;border-radius:6px}
@@ -295,86 +310,162 @@ button.t:hover{background:var(--ql-surface-2);color:var(--ql-text)}
 .q-btn.primary:hover:not(:disabled){background:var(--ql-accent-hover);border-color:var(--ql-accent-hover)}
 .q-btn.ghost{border-color:transparent;background:transparent;color:var(--ql-text-muted)}
 .q-btn.ghost:hover{background:var(--ql-surface-2);color:var(--ql-text)}
-.q-btn:disabled{opacity:.5;cursor:not-allowed}
-#fb-btn[aria-pressed="true"]{border-color:var(--ql-accent);background:var(--ql-accent-soft);color:var(--ql-accent)}
+.fbb[aria-pressed="true"]{border-color:var(--ql-accent);background:var(--ql-accent-soft);color:var(--ql-accent)}
 
-/* Canvas and the sample artifact page */
-.canvas{position:relative;display:grid;place-items:start center;padding:52px 20px 44px;background:var(--ql-bg-sunken);border-radius:0 0 12px 12px;min-height:480px}
+.canvas{position:relative;flex:1;display:grid;place-items:start center;padding:56px 24px 72px;min-height:520px;background-color:var(--ql-bg-sunken);background-image:radial-gradient(color-mix(in srgb,var(--ql-text) 14%,transparent) 1px,transparent 1px);background-size:16px 16px}
 .hint{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:inline-flex;align-items:center;gap:8px;max-width:calc(100% - 24px);height:30px;padding:0 6px 0 12px;border:1px solid var(--ql-accent-line);border-radius:999px;background:var(--ql-surface);color:var(--ql-text);font-size:12.5px;box-shadow:var(--ql-shadow-sm);white-space:nowrap;z-index:5}
 .hint svg.i{width:14px;height:14px;color:var(--ql-accent)}
 .hint .txt{overflow:hidden;text-overflow:ellipsis}
 .kbd{display:inline-grid;place-items:center;min-width:28px;height:20px;padding:0 6px;border:1px solid var(--ql-border);border-radius:5px;background:var(--ql-surface-2);font-size:11.5px;font-weight:500;color:var(--ql-text-muted);cursor:pointer}
-.artboard{position:relative;width:min(560px,100%);border:1px solid var(--ql-border);border-radius:10px;background:var(--ql-surface);padding:24px;transition:box-shadow 120ms var(--ql-ease)}
-.marking .artboard{box-shadow:0 0 0 2px var(--ql-accent);cursor:crosshair;user-select:none;-webkit-user-select:none;touch-action:none}
-.marking .artboard *{cursor:crosshair!important}
-.marking .artboard .hover{outline:1.5px dashed var(--ql-accent);outline-offset:3px;border-radius:6px}
-.marking .artboard :focus-visible{outline:2px dashed var(--ql-accent);outline-offset:3px}
-.artboard h2{font-size:17px;font-weight:600}
-.artboard .sub{margin-top:4px;font-size:13px;color:var(--ql-text-muted)}
-.period{display:inline-flex;margin:16px 0;padding:2px;border:1px solid var(--ql-border);border-radius:8px}
-.period button{height:28px;padding:0 12px;border:0;border-radius:6px;background:transparent;color:var(--ql-text-muted);font-size:12.5px;font-weight:500;cursor:pointer}
-.period button[aria-pressed="true"]{background:var(--ql-surface-3);color:var(--ql-text)}
-.plans{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.plan{display:grid;gap:4px;padding:14px;border:1px solid var(--ql-border);border-radius:9px;cursor:pointer}
-.plan[aria-checked="true"]{border-color:var(--ql-text);box-shadow:inset 0 0 0 1px var(--ql-text)}
-.plan b{font-size:13.5px}
-.plan .price{font-size:20px;font-weight:600;letter-spacing:-.01em}
-.plan small{font-size:12px;color:var(--ql-text-dim)}
-.note{margin:14px 0 16px;font-size:13px;color:var(--ql-text-muted)}
-.cta{width:100%;height:38px;border:0;border-radius:8px;background:var(--ql-text);color:var(--ql-bg);font-size:13.5px;font-weight:500;cursor:pointer}
-.result{margin-top:10px;min-height:20px;font-size:12.5px;color:var(--ql-pass)}
 
-/* Marks: pin, area, passage */
-.pin{position:absolute;z-index:6;display:grid;place-items:center;width:22px;height:22px;margin:-22px 0 0 -2px;border-radius:11px 11px 11px 2px;background:var(--ql-accent);color:var(--ql-text-on-accent);font-size:11.5px;font-weight:600;box-shadow:var(--ql-shadow-sm);pointer-events:none}
-.area{position:absolute;z-index:6;border:1.5px solid var(--ql-accent);background:var(--ql-accent-soft);border-radius:4px;pointer-events:none}
-.chip{position:absolute;z-index:8;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--ql-border);border-radius:7px;background:var(--ql-surface);box-shadow:0 6px 18px rgb(0 0 0 / 12%);font-size:12.5px;font-weight:500;cursor:pointer}
-.chip svg.i{width:14px;height:14px;color:var(--ql-accent)}
+/* The sample artifact page (simulated): a checkout payment step */
+.board{position:relative;width:min(560px,100%);border:1px solid var(--ql-border);border-radius:10px;background:var(--ql-surface);box-shadow:0 10px 30px rgb(0 0 0 / 6%)}
+.board .pt{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid var(--ql-line);font-size:12.5px;font-weight:600}
+.board .pt a{font-weight:400;font-size:11.5px;color:var(--ql-accent)}
+.board .bd{padding:20px}
+.board h3{font-size:18px;font-weight:600;letter-spacing:-.01em}
+.board .sub{margin-top:2px;font-size:12.5px;color:var(--ql-text-dim)}
+.form{display:grid;gap:12px;margin-top:16px;padding:16px;border:1px solid var(--ql-border);border-radius:9px}
+.fld{display:grid;gap:5px;font-size:12px;color:var(--ql-text-muted)}
+.fld .in{display:flex;align-items:center;height:34px;padding:0 10px;border:1px solid var(--ql-border);border-radius:7px;background:var(--ql-bg);font-size:13px;color:var(--ql-text);font-family:"Geist Mono",ui-monospace,monospace}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tog{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px}
+.sw{position:relative;width:30px;height:18px;border-radius:9px;background:var(--ql-surface-3);border:1px solid var(--ql-border)}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:6px;background:var(--ql-text-dim)}
+.sw.on{background:var(--ql-text)}.sw.on::after{left:14px;background:var(--ql-bg)}
+.pay{width:100%;height:38px;margin-top:4px;border:0;border-radius:8px;background:var(--ql-text);color:var(--ql-bg);font-size:13.5px;font-weight:500;cursor:pointer}
+.msg{display:flex;gap:8px;align-items:flex-start;margin-top:14px;padding:10px 12px;border-radius:8px;font-size:12.5px}
+.msg.err{background:var(--ql-danger-soft);color:var(--ql-danger);border:1px solid var(--ql-danger-line)}
+.msg.ok{background:color-mix(in srgb,var(--ql-pass) 9%,transparent);color:var(--ql-pass);border:1px solid var(--ql-pass-line)}
+.msg svg.i{width:14px;height:14px;margin-top:2px}
+.selecting .board,.selecting .board *{cursor:crosshair!important;user-select:none}
+.selecting:not(.has-sel) .board{box-shadow:0 0 0 2px var(--ql-accent),0 10px 30px rgb(0 0 0 / 6%)}
+#cv{padding-bottom:200px}
+.hov{outline:1.5px dashed var(--ql-accent);outline-offset:3px;border-radius:6px}
 
-/* Quick field: the existing quick-ask card */
-.qf{position:absolute;z-index:9;width:300px;padding:12px;border-radius:10px;background:var(--ql-surface);box-shadow:0 12px 32px rgb(0 0 0 / 14%),0 2px 6px rgb(0 0 0 / 6%);outline:1px solid color-mix(in srgb,var(--ql-text) 10%,transparent)}
-:root[data-theme="dark"] .qf,:root[data-theme="dark"] .chip,:root[data-theme="dark"] .hint{background:var(--ql-surface-2)}
-.qf-on{display:flex;align-items:center;gap:6px;min-width:0;margin-bottom:8px;font-size:12px;color:var(--ql-text-dim)}
-.qf-on svg.i{width:13px;height:13px;color:var(--ql-accent)}
-.qf-on span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.qf textarea{width:100%;min-height:64px;resize:vertical;padding:8px 10px;border:1px solid var(--ql-border);border-radius:7px;background:var(--ql-bg);font-size:13px}
-.qf textarea:focus{outline:2px solid var(--ql-accent);outline-offset:0;border-color:transparent}
-.qf-foot{display:flex;justify-content:flex-end;gap:6px;margin-top:8px}
-.toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;max-width:calc(100% - 24px);padding:8px 12px;border-radius:8px;background:var(--ql-text);color:var(--ql-bg);font-size:12.5px;z-index:20}
-.toast svg.i{width:14px;height:14px}
+/* Feature 1: the selection (outline, corner ticks, number) */
+.layer{position:absolute;inset:0;pointer-events:none;z-index:6}
+.sel{position:absolute;border:1px solid var(--ql-accent);border-radius:5px;background:color-mix(in srgb,var(--ql-accent) 5%,transparent)}
+/* Corner brackets, not resize handles: nothing here resizes */
+.sel .tk{position:absolute;width:10px;height:10px;border:0 solid var(--ql-accent)}
+.sel .tk.a{left:-4px;top:-4px;border-width:2.5px 0 0 2.5px;border-top-left-radius:5px}.sel .tk.b{right:-4px;top:-4px;border-width:2.5px 2.5px 0 0;border-top-right-radius:5px}.sel .tk.c{left:-4px;bottom:-4px;border-width:0 0 2.5px 2.5px;border-bottom-left-radius:5px}.sel .tk.d{right:-4px;bottom:-4px;border-width:0 2.5px 2.5px 0;border-bottom-right-radius:5px}
+.num{position:absolute;display:grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--ql-accent);color:var(--ql-text-on-accent);font-size:11px;font-weight:600;box-shadow:var(--ql-shadow-sm)}
+.sel .num{left:-10px;top:-24px}
+.pend{position:absolute;display:grid;place-items:center;width:20px;height:20px;margin:-14px 0 0 -14px;border-radius:10px;background:var(--ql-surface);border:1.5px solid var(--ql-accent);color:var(--ql-accent);font-size:11px;font-weight:600;box-shadow:var(--ql-shadow-sm)}
+.pend::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:1.5px solid var(--ql-accent-line);border-top-color:var(--ql-accent);animation:spin 1.1s linear infinite}
+.pend.done{background:var(--ql-accent);color:var(--ql-text-on-accent)}.pend.done::after{display:none}
+@keyframes spin{to{transform:rotate(360deg)}}
 
-/* Alternatives */
-details.fold{margin-top:14px;border:1px solid var(--ql-border);border-radius:10px;background:var(--ql-surface)}
+/* Feature 3: what changed */
+.chg{position:absolute;border-radius:6px;background:color-mix(in srgb,var(--ql-accent) 12%,transparent);box-shadow:0 0 0 1.5px var(--ql-accent-line);transition:opacity 600ms var(--ql-ease)}
+.chg.fade{opacity:0}
+.cchip{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:9;display:flex;align-items:center;gap:4px;max-width:calc(100% - 24px);height:36px;padding:0 4px 0 12px;border-radius:9px;background:var(--ql-surface);box-shadow:0 12px 32px rgb(0 0 0 / 14%),0 2px 6px rgb(0 0 0 / 6%);outline:1px solid color-mix(in srgb,var(--ql-text) 10%,transparent);font-size:12.5px;white-space:nowrap}
+.cchip>svg.i{width:14px;height:14px;color:var(--ql-accent)}
+.cchip b{font-weight:600;margin-left:4px}
+.cchip .why{min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--ql-text-muted);margin:0 6px 0 2px}
+.cchip .q-btn{height:28px}
+
+/* Feature 2: the quick field at the place */
+.ab{position:absolute;z-index:10;width:min(440px,calc(100% - 16px));padding:10px;border-radius:12px;background:var(--ql-surface);box-shadow:0 14px 36px rgb(0 0 0 / 16%),0 2px 6px rgb(0 0 0 / 6%);outline:1px solid color-mix(in srgb,var(--ql-text) 10%,transparent);pointer-events:auto}
+.ab-places{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 8px}
+.place{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;height:26px;padding:0 2px 0 4px;border:1px solid var(--ql-border);border-radius:7px;background:var(--ql-bg);font-size:12px}
+.place .num{position:static;box-shadow:none;min-width:16px;height:16px;font-size:10.5px}
+.place nav{display:flex;align-items:center;gap:2px;min-width:0;overflow:hidden}
+.place nav button{height:22px;padding:0 4px;border:0;border-radius:4px;background:transparent;color:var(--ql-text-dim);cursor:pointer;white-space:nowrap}
+.place nav button:hover{background:var(--ql-surface-2);color:var(--ql-text)}
+.place nav .sep{color:var(--ql-text-dim);font-size:11px}
+.place nav .cur{padding:0 4px;color:var(--ql-text);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.place .x{display:inline-grid;place-items:center;width:20px;height:20px;border:0;border-radius:4px;background:transparent;color:var(--ql-text-dim);cursor:pointer}
+.place .x:hover{background:var(--ql-surface-2);color:var(--ql-text)}
+.place .x svg.i{width:12px;height:12px}
+.add{width:26px;height:26px;min-width:26px;border:1px dashed var(--ql-border-strong)!important;border-radius:7px!important}
+.ab textarea{display:block;width:100%;min-height:44px;max-height:132px;resize:none;padding:9px 10px;border:1px solid var(--ql-border);border-radius:8px;background:var(--ql-bg);font-size:13.5px;line-height:1.45}
+.ab textarea::placeholder{color:var(--ql-text-dim)}
+.ab textarea:focus{outline:2px solid var(--ql-accent);outline-offset:0;border-color:transparent}
+.ab-foot{display:flex;align-items:center;gap:6px;margin-top:8px}
+.agent{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--ql-text-muted);font-size:12px;cursor:pointer;min-width:0;white-space:nowrap;overflow:hidden}
+.agent:hover{background:var(--ql-surface-2);color:var(--ql-text)}
+.agent .cc{width:14px;height:14px;flex:none;color:var(--ql-agent-claude-code)}
+.agent svg.i.ch{width:13px;height:13px}
+.ab-foot .sp{flex:1}
+.ab-foot .k{font-size:11.5px;color:var(--ql-text-dim);white-space:nowrap}
+.ab-status{display:flex;align-items:center;gap:8px;height:28px;font-size:12.5px;color:var(--ql-text-muted)}
+.ab-status svg.i{width:14px;height:14px;color:var(--ql-accent)}
+:root[data-theme="dark"] .ab,:root[data-theme="dark"] .cchip,:root[data-theme="dark"] .hint{background:var(--ql-surface-2)}
+:root[data-theme="dark"] .ab textarea,:root[data-theme="dark"] .place{background:var(--ql-surface)}
+
+/* Feature 4: the States strip on the artboard's top edge */
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.cmp.one{grid-template-columns:minmax(0,1fr)}
+.cmp>.pane{display:flex;flex-direction:column;border:1px solid var(--ql-border);border-radius:12px;background:var(--ql-surface);overflow:hidden;min-width:0}
+.cmp>.pane>.sbody{flex:1}
+.pane .cap{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--ql-line);font-size:12.5px;color:var(--ql-text-muted)}
+.dhead{display:grid;gap:10px;padding:14px;border-bottom:1px solid var(--ql-line)}
+.dhead .r{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dhead .ttl{font-size:14px;font-weight:600}
+.seg{display:inline-flex;padding:2px;border:1px solid var(--ql-border);border-radius:8px;background:var(--ql-surface)}
+.seg span{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 8px;border-radius:6px;font-size:12px;color:var(--ql-text-muted);white-space:nowrap}
+.seg span.on{background:var(--ql-surface-3);color:var(--ql-text);font-weight:500}
+.seg svg.i{width:12px;height:12px}
+.pillx{display:inline-flex;align-items:center;gap:5px;min-height:24px;padding:2px 9px;border:1px solid var(--ql-border);border-radius:999px;font-size:11.5px;color:var(--ql-text-muted)}
+.sbody{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:start;padding:34px 16px 22px;background-color:var(--ql-bg-sunken);background-image:radial-gradient(color-mix(in srgb,var(--ql-text) 14%,transparent) 1px,transparent 1px);background-size:16px 16px;min-height:300px}
+.stack{position:relative;width:min(440px,100%)}
+.strip{display:flex;flex-wrap:wrap;align-items:flex-end;gap:2px;min-width:0;margin:0 0 -1px 10px;position:relative;z-index:1}
+.strip [role="tab"]{height:28px;padding:0 11px;border:1px solid transparent;border-bottom:0;border-radius:7px 7px 0 0;background:transparent;color:var(--ql-text-muted);font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap}
+.strip [role="tab"]:hover{color:var(--ql-text)}
+.strip [role="tab"][aria-selected="true"]{background:var(--ql-surface);border-color:var(--ql-border);color:var(--ql-text)}
+.strip .plus{width:26px;height:24px;margin:0 0 2px 4px;border:0;border-radius:6px;background:transparent;color:var(--ql-text-dim);cursor:pointer;display:inline-grid;place-items:center}
+.strip .plus:hover{background:var(--ql-surface-2);color:var(--ql-text)}
+.strip .plus svg.i{width:14px;height:14px}
+.strip .sp{flex:1}
+.dl{margin:0 6px 7px 0;font-size:11.5px;color:var(--ql-text-dim)}
+.detail{display:inline-flex;align-items:center;gap:2px;margin:0 6px 3px 0;padding:2px;border:1px solid var(--ql-border);border-radius:7px;background:var(--ql-surface)}
+.detail button{display:inline-grid;place-items:center;width:28px;height:22px;border:0;border-radius:5px;background:transparent;color:var(--ql-text-muted);cursor:pointer}
+.detail button:hover{color:var(--ql-text)}
+.detail button[aria-pressed="true"]{background:var(--ql-surface-3);color:var(--ql-text)}
+.detail svg.i{width:16px;height:16px;fill:currentColor;stroke:none}
+.detail .off{opacity:.3}
+/* The small design screen both States panes show */
+.mini{padding:14px}
+.mini .srch{display:flex;align-items:center;gap:8px;height:32px;padding:0 4px 0 12px;border:1px solid var(--ql-border);border-radius:999px;font-size:12px}
+.mini .srch span{flex:1}
+.mini .srch b{height:24px;padding:0 10px;display:inline-flex;align-items:center;border-radius:999px;background:var(--ql-accent);color:var(--ql-text-on-accent);font-weight:500;font-size:11.5px}
+.mini .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.mini .card{border:1px solid var(--ql-border);border-radius:8px;overflow:hidden;font-size:11.5px}
+.mini .card i{display:block;height:42px;background:var(--ql-proj-teal-bg)}
+.mini .card:nth-child(2) i{background:var(--ql-proj-brown-bg)}.mini .card:nth-child(3) i{background:var(--ql-proj-green-bg)}
+.mini .card div{padding:6px 8px}
+.mini .card b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini .card span{color:var(--ql-text-muted)}
+.mini[data-detail="medium"] .card i,.mini[data-detail="low"] .card i{background:var(--ql-surface-3)}
+.mini[data-detail="low"] .srch b{background:var(--ql-text-dim)}
+.mini[data-detail="low"] .card b,.mini[data-detail="low"] .card span,.mini[data-detail="low"] .srch span{color:transparent;background:var(--ql-surface-3);border-radius:3px;width:70%}
+.vbar{display:flex;align-items:center;gap:8px;height:44px;padding:0 10px;border-bottom:1px solid var(--ql-line);background:var(--ql-surface)}
+.sub-h{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:12px;font-weight:600;color:var(--ql-text-muted)}
+.stack .board{width:100%}
+.note2{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--ql-text-dim)}
+.note2 svg.i{width:13px;height:13px}
+
+details.fold{margin-top:8px;border:1px solid var(--ql-border);border-radius:10px;background:var(--ql-surface)}
 details.fold summary{display:flex;align-items:center;gap:8px;padding:11px 14px;font-size:13px;font-weight:500;cursor:pointer;list-style:none}
 details.fold summary::-webkit-details-marker{display:none}
 details.fold summary svg.i{width:14px;height:14px;color:var(--ql-text-dim);transition:transform 120ms var(--ql-ease)}
 details.fold[open] summary svg.i{transform:rotate(90deg)}
-.alts{display:grid;gap:0;border-top:1px solid var(--ql-line)}
-.alt{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;padding:12px 14px;border-bottom:1px solid var(--ql-line)}
-.alt:last-child{border-bottom:0}
-.alt>svg.i{width:18px;height:18px;margin-top:2px;color:var(--ql-text-muted)}
-.alt b{font-size:13px}
-.alt p{font-size:12.5px;color:var(--ql-text-muted)}
-.alt .tag{display:inline-block;margin-left:6px;padding:0 6px;border-radius:4px;background:var(--ql-surface-2);font-size:12px;font-weight:500;color:var(--ql-text-muted)}
+.fold .in2{display:grid;gap:8px;padding:12px 14px 14px;border-top:1px solid var(--ql-line);font-size:12.5px;color:var(--ql-text-muted)}
+.fold .in2 b{color:var(--ql-text);font-weight:500}
 
-@container (max-width:640px){
-  .grp.zoom,.grp.device,.picker{display:none}
-  .lbl{display:none}
-  .canvas{padding:52px 10px 32px}
-  .artboard{padding:16px}
-  .plans{grid-template-columns:1fr}
-  .hint .long{display:none}
-}
-@media (max-width:560px){.wrap{padding:18px 12px 28px}}
+@container (max-width:900px){.grp.zoom,.grp.device,.crumb .hide-n{display:none}}
+@container (max-width:640px){.lbl,.crumb .proj,.crumb .sep.p,.ab-foot .k{display:none}.canvas{padding:52px 10px 72px}}
+@media (max-width:1100px){.app.rail-on{grid-template-columns:minmax(0,1fr)}.app.rail-on .rail{border-left:0;border-top:1px solid var(--ql-line)}.cmp{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:560px){.wrap{padding:18px 12px 28px}.row2{grid-template-columns:1fr}.cchip .why{display:none}}
+@media (prefers-reduced-motion:reduce){.pend::after{animation:none}.chg{transition:none}}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-fb" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v6"/><path d="M9 10h6"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 2v13"/><path d="m16 6-4-4-4 4"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></symbol>
-  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
-  <symbol id="i-area" viewBox="0 0 24 24"><path d="M5 3a2 2 0 0 0-2 2"/><path d="M19 3a2 2 0 0 1 2 2"/><path d="M21 19a2 2 0 0 1-2 2"/><path d="M5 21a2 2 0 0 1-2-2"/><path d="M9 3h1"/><path d="M9 21h1"/><path d="M14 3h1"/><path d="M14 21h1"/><path d="M3 9v1"/><path d="M21 9v1"/><path d="M3 14v1"/><path d="M21 14v1"/></symbol>
-  <symbol id="i-text" viewBox="0 0 24 24"><path d="M17 22h-1a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4h1"/><path d="M7 22h1a4 4 0 0 0 4-4v-1"/><path d="M7 2h1a4 4 0 0 1 4 4v1"/></symbol>
   <symbol id="i-pointer" viewBox="0 0 24 24"><path d="M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z"/></symbol>
-  <symbol id="i-menu" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 8h10"/><path d="M7 12h10"/><path d="M7 16h6"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-updown" viewBox="0 0 24 24"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></symbol>
   <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
   <symbol id="i-zin" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6"/><path d="M8 11h6"/></symbol>
@@ -386,141 +477,301 @@ details.fold[open] summary svg.i{transform:rotate(90deg)}
   <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
   <symbol id="i-flask" viewBox="0 0 24 24"><path d="M10 2v7.31"/><path d="M14 9.3V1.99"/><path d="M8.5 2h7"/><path d="M14 9.3a6.5 6.5 0 1 1-4 0"/><path d="M5.52 16h12.96"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></symbol>
+  <symbol id="i-cols" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="M15 3v18"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></symbol>
+  <symbol id="i-bot" viewBox="0 0 24 24"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24"><path d="m4 17 6-6-6-6"/><path d="M12 19h8"/></symbol>
+  <symbol id="i-files" viewBox="0 0 24 24"><path d="M20 7h-3a2 2 0 0 1-2-2V2"/><path d="M9 18a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7l4 4v10a2 2 0 0 1-2 2Z"/><path d="M3 7.6v12.8A1.6 1.6 0 0 0 4.6 22h9.8"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></symbol>
+  <symbol id="i-bars1" viewBox="0 0 24 24"><rect x="3" y="14" width="4.5" height="7" rx="1"/><rect x="9.75" y="9" width="4.5" height="12" rx="1" opacity=".28"/><rect x="16.5" y="4" width="4.5" height="17" rx="1" opacity=".28"/></symbol>
+  <symbol id="i-bars2" viewBox="0 0 24 24"><rect x="3" y="14" width="4.5" height="7" rx="1"/><rect x="9.75" y="9" width="4.5" height="12" rx="1"/><rect x="16.5" y="4" width="4.5" height="17" rx="1" opacity=".28"/></symbol>
+  <symbol id="i-bars3" viewBox="0 0 24 24"><rect x="3" y="14" width="4.5" height="7" rx="1"/><rect x="9.75" y="9" width="4.5" height="12" rx="1"/><rect x="16.5" y="4" width="4.5" height="17" rx="1"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3l14 9-14 9V3z"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 9h16"/><path d="M4 15h16"/><path d="M10 3 8 21"/><path d="M16 3l-2 18"/></symbol>
+  <symbol id="i-flow" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M6 9v3a3 3 0 0 0 3 3h6"/></symbol>
+  <symbol id="i-cube" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/></symbol>
+  <symbol id="i-tri" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></symbol>
+  <symbol id="i-cc" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19" stroke-width="2.4"/></symbol>
 </svg>
-<main class="wrap">
-<section id="interaction-feedback" data-screen-label="Artifact feedback">
-  <div class="top">
-    <h1>Feedback on an artifact</h1>
-    <span class="proto"><svg class="i"><use href="#i-flask"/></svg>Prototype · nothing is sent</span>
-  </div>
-  <p class="lede">Clicking the artifact always uses it. To leave feedback, press <b>Feedback</b>, then click a spot or drag an area. To comment on words, select them and use the small Feedback chip.</p>
-  <ul class="ways" aria-label="Ways to mark">
-    <li><svg class="i"><use href="#i-pin"/></svg><b>Spot</b> click while Feedback is on</li>
-    <li><svg class="i"><use href="#i-area"/></svg><b>Area</b> drag while Feedback is on</li>
-    <li><svg class="i"><use href="#i-text"/></svg><b>Words</b> select text, then the chip</li>
-  </ul>
 
-  <div class="frame" id="frame">
-    <div class="bar" role="toolbar" aria-label="Artifact">
-      <span class="t" aria-hidden="true"><svg class="i"><use href="#i-back"/></svg></span>
-      <div class="heading"><span class="nm">Pricing page</span><span class="picker" aria-hidden="true">Plans<svg class="i"><use href="#i-chev"/></svg></span></div>
-      <span class="grp zoom" aria-hidden="true"><span class="t"><svg class="i"><use href="#i-zout"/></svg></span><span class="t pct">Fit</span><span class="t"><svg class="i"><use href="#i-zin"/></svg></span></span>
-      <span class="grp" role="group" aria-label="Theme"><button type="button" class="t" data-theme-set="light" aria-label="Light" aria-pressed="true"><svg class="i"><use href="#i-sun"/></svg></button><button type="button" class="t" data-theme-set="dark" aria-label="Dark" aria-pressed="false"><svg class="i"><use href="#i-moon"/></svg></button></span>
-      <span class="grp device" aria-hidden="true"><span class="t" aria-pressed="true"><svg class="i"><use href="#i-monitor"/></svg></span><span class="t"><svg class="i"><use href="#i-phone"/></svg></span></span>
-      <span class="vs" aria-hidden="true"></span>
-      <button type="button" class="q-btn sm muted" id="fb-btn" aria-pressed="false" aria-label="Feedback" title="Mark a spot or area for feedback"><svg class="i"><use href="#i-fb"/></svg><span class="lbl">Feedback</span></button>
-      <span class="q-btn sm muted" aria-hidden="true"><svg class="i"><use href="#i-share"/></svg><span class="lbl">Export</span></span>
-      <span class="t" aria-hidden="true"><svg class="i"><use href="#i-more"/></svg></span>
-    </div>
-    <div class="canvas" id="canvas">
-      <div class="hint" id="hint" role="status" hidden><svg class="i"><use href="#i-pointer"/></svg><span class="txt">Click a spot or drag an area<span class="long"> · the page stays still</span></span><button type="button" class="kbd" id="hint-esc" aria-label="Cancel feedback">Esc</button></div>
-      <div class="artboard" id="artboard" aria-label="Sample artifact page (simulated)">
-        <h2>Choose a plan</h2>
-        <p class="sub" id="sub">Prices include VAT. Cancel any time from your account settings.</p>
-        <div class="period" role="group" aria-label="Billing period"><button type="button" data-period="month" aria-pressed="true">Monthly</button><button type="button" data-period="year" aria-pressed="false">Yearly</button></div>
-        <div class="plans" role="radiogroup" aria-label="Plan">
-          <div class="plan" role="radio" tabindex="0" aria-checked="true" data-plan="Starter"><b>Starter</b><span class="price" data-price="9">€9</span><small>1 project</small></div>
-          <div class="plan" role="radio" tabindex="-1" aria-checked="false" data-plan="Team"><b>Team</b><span class="price" data-price="29">€29</span><small>Unlimited projects</small></div>
+<main class="wrap">
+<header class="top">
+  <h1>Feedback on an artifact</h1>
+  <span class="proto"><svg class="i" aria-hidden="true"><use href="#i-flask"/></svg>Prototype · nothing is sent</span>
+</header>
+<p class="lede">The person points at exactly the right thing, says what to change in one place, and sees at once what the agent changed. The agent still makes every edit. Normal clicks still use the artifact; Feedback, Export, the page picker and the rail stay.</p>
+<nav class="ways" aria-label="Sections">
+  <a href="#select-ask"><span class="n">1</span><b>Select precisely</b> and <span class="n">2</span><b>ask at the place</b></a>
+  <a href="#what-changed"><span class="n">3</span><b>What changed</b> with Undo</a>
+  <a href="#states"><span class="n">4</span><b>States</b> on the artboard</a>
+</nav>
+
+<!-- 1 + 2: select precisely, ask at the place -->
+<section class="st" id="select-ask" data-screen-label="Select and ask">
+  <div class="sh"><h2>Select an element, widen it from the path, say the change at the place</h2>
+    <p>Try it: Feedback is on. Click any part of the page, use the path to widen to the card, Shift-click to add a second place, type and press Enter. The pins stay while the agent works, then turn into the change marks below. Simulated; nothing is sent.</p></div>
+  <div class="app" id="app-after">
+    <div class="main">
+      <div class="bar" role="toolbar" aria-label="Artifact">
+        <span class="t" aria-hidden="true"><svg class="i"><use href="#i-back"/></svg></span>
+        <div class="crumb"><span class="hide-n">Artifacts</span><span class="sep hide-n">/</span><span class="proj"><span class="tile">PA</span>acme/payments</span><span class="sep p">/</span><span class="nm">Checkout</span><span class="sep">/</span><span class="pg"><svg class="i" aria-hidden="true" style="width:14px;height:14px"><use href="#i-file"/></svg>Payment <small>1/2</small></span></div>
+        <span class="grp zoom" aria-hidden="true"><span class="t"><svg class="i"><use href="#i-zout"/></svg></span><span class="t pct">Fit</span><span class="t"><svg class="i"><use href="#i-zin"/></svg></span></span>
+        <span class="grp" role="group" aria-label="Theme"><button type="button" class="t" data-theme-set="light" aria-label="Light" aria-pressed="true"><svg class="i"><use href="#i-sun"/></svg></button><button type="button" class="t" data-theme-set="dark" aria-label="Dark" aria-pressed="false"><svg class="i"><use href="#i-moon"/></svg></button></span>
+        <span class="grp device" aria-hidden="true"><span class="t" aria-pressed="true"><svg class="i"><use href="#i-monitor"/></svg></span><span class="t"><svg class="i"><use href="#i-phone"/></svg></span></span>
+        <span class="vs" aria-hidden="true"></span>
+        <button type="button" class="q-btn sm muted fbb" id="fb" aria-pressed="true" aria-label="Feedback" title="Select an element or drag an area"><svg class="i" aria-hidden="true"><use href="#i-fb"/></svg><span class="lbl">Feedback</span></button>
+        <span class="q-btn sm muted" aria-hidden="true"><svg class="i"><use href="#i-share"/></svg><span class="lbl">Export</span></span>
+        <span class="t" aria-hidden="true"><svg class="i"><use href="#i-more"/></svg></span>
+        <span class="t" aria-hidden="true" title="Rail"><svg class="i"><use href="#i-panel"/></svg></span>
+      </div>
+      <div class="canvas selecting" id="cv">
+        <div class="hint" id="hint" role="status"><svg class="i" aria-hidden="true"><use href="#i-pointer"/></svg><span class="txt" id="hint-txt">Shift-click adds a place</span><button type="button" class="kbd" id="hint-esc" aria-label="Clear the selection">Esc</button></div>
+        <div class="board" id="board" data-ql-name="Payment" aria-label="Sample artifact page (simulated)">
+          <div class="pt" data-ql-name="Header · Checkout">Checkout <a href="#select-ask">Receipt</a></div>
+          <div class="bd">
+            <h3 data-ql-name="Heading · Payment">Payment</h3><p class="sub" data-ql-name="Text · Step 2 of 3">Step 2 of 3</p>
+            <div class="form" data-ql-name="Card form">
+              <div class="fld" data-ql-name="Field · Card number">Card number<span class="in">4242 4242 4242 4242</span></div>
+              <div class="row2" data-ql-name="Row · Expiry, CVC"><div class="fld" data-ql-name="Field · Expiry">Expiry<span class="in">08 / 28</span></div><div class="fld" data-ql-name="Field · CVC">CVC<span class="in">•••</span></div></div>
+              <button type="button" class="pay" id="pay" data-ql-name="Button · Pay €29"><span>Pay €29</span></button>
+            </div>
+          </div>
         </div>
-        <p class="note">Yearly billing saves two months. Your card is charged on the first of each period.</p>
-        <button type="button" class="cta" id="cta">Continue with Starter</button>
-        <p class="result" id="result" aria-live="polite"></p>
+        <div class="layer" id="layer" aria-hidden="true"></div>
+        <div class="ab" id="ab" role="dialog" aria-label="About this">
+          <div class="ab-places" id="places"></div>
+          <div id="ab-edit">
+            <textarea id="ab-text" rows="1" aria-label="Describe a change or ask" placeholder="Describe a change or ask…"></textarea>
+            <div class="ab-foot">
+              <button type="button" class="t" aria-label="Attach files · or paste an image, or drop files here" title="Attach · paste or drop"><svg class="i" aria-hidden="true"><use href="#i-clip"/></svg></button>
+              <span class="sp"></span>
+              <span class="agent" title="Goes to the conversation"><svg class="i cc" aria-hidden="true"><use href="#i-cc"/></svg>Claude Code</span>
+              <button type="button" class="q-btn sm primary" id="ab-send" aria-label="Send to Claude Code" title="Send · Enter"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg></button>
+            </div>
+          </div>
+          <div class="ab-status" id="ab-status" role="status" hidden></div>
+        </div>
+        <div class="cchip" id="cchip" role="status" hidden><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><b id="cchip-n">2 changes</b><span class="why" id="cchip-why"></span><button type="button" class="q-btn sm ghost" id="cchip-show"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg>Show</button><button type="button" class="q-btn sm" id="cchip-undo"><svg class="i" aria-hidden="true"><use href="#i-undo"/></svg>Undo</button></div>
       </div>
     </div>
-    <div class="qf" id="qf" role="dialog" aria-label="Feedback" hidden>
-      <div class="qf-on" id="qf-on"><svg class="i"><use href="#i-pin"/></svg><span></span></div>
-      <textarea id="qf-text" aria-label="What should change?" placeholder="What should change?"></textarea>
-      <div class="qf-foot"><button type="button" class="q-btn sm ghost" id="qf-cancel">Cancel</button><button type="button" class="q-btn sm primary" id="qf-send">Send</button></div>
-    </div>
-    <button type="button" class="chip" id="chip" hidden><svg class="i"><use href="#i-fb"/></svg>Feedback</button>
-    <div class="toast" id="toast" role="status" hidden><svg class="i"><use href="#i-check"/></svg><span id="toast-text"></span></div>
   </div>
-
-  <details class="fold">
-    <summary><svg class="i"><use href="#i-right"/></svg>Other ways considered</summary>
-    <div class="alts">
-      <div class="alt"><svg class="i"><use href="#i-menu"/></svg><div><b>Modifier or right-click menu</b><span class="tag">keep Option-click as a shortcut</span><p>Option-click or right-click → "Add feedback here". Adds nothing to the screen, but nobody finds it, touch screens have neither, and right-click takes the artifact's own menus. Fine as a shortcut for people who know it; it cannot be the only way.</p></div></div>
-      <div class="alt"><svg class="i"><use href="#i-area"/></svg><div><b>Drag an area, always on</b><span class="tag">not recommended</span><p>A plain click uses the page and a drag marks an area. Closest to today, so the mix stays: sliders, drag lists, maps and text selection all start with a drag, and on a phone a drag scrolls.</p></div></div>
-      <div class="alt"><svg class="i"><use href="#i-pointer"/></svg><div><b>Today</b><p>A click on empty space, a drag or any selected text opens the feedback field. Buttons and links work, Option-click marks them. Clickable cards built without a button do both: the card reacts and the field opens. Copying text opens the field too.</p></div></div>
-    </div>
-  </details>
 </section>
+
+<!-- 3: what changed -->
+<section class="st" id="what-changed" data-screen-label="What changed">
+  <div class="sh"><h2>The agent's revision lands: the changed parts glow for six seconds, one chip offers Undo</h2>
+    <p>The chip carries the revision's own line (today hidden in ⋯ › Source and history). Show replays the marks; Undo restores the previous revision and turns into Redo. Older revisions stay in history; there is no accept step.</p></div>
+  <div class="app">
+    <div class="main">
+      <div class="bar" role="toolbar" aria-label="Artifact">
+        <span class="t" aria-hidden="true"><svg class="i"><use href="#i-back"/></svg></span>
+        <div class="crumb"><span class="hide-n">Artifacts</span><span class="sep hide-n">/</span><span class="proj"><span class="tile">PA</span>acme/payments</span><span class="sep p">/</span><span class="nm">Checkout</span><span class="sep">/</span><span class="pg"><svg class="i" aria-hidden="true" style="width:14px;height:14px"><use href="#i-file"/></svg>Payment <small>1/2</small></span></div>
+        <span class="grp zoom" aria-hidden="true"><span class="t"><svg class="i"><use href="#i-zout"/></svg></span><span class="t pct">Fit</span><span class="t"><svg class="i"><use href="#i-zin"/></svg></span></span>
+        <span class="grp" role="group" aria-label="Theme"><button type="button" class="t" data-theme-set="light" aria-label="Light" aria-pressed="true"><svg class="i"><use href="#i-sun"/></svg></button><button type="button" class="t" data-theme-set="dark" aria-label="Dark" aria-pressed="false"><svg class="i"><use href="#i-moon"/></svg></button></span>
+        <span class="grp device" aria-hidden="true"><span class="t" aria-pressed="true"><svg class="i"><use href="#i-monitor"/></svg></span><span class="t"><svg class="i"><use href="#i-phone"/></svg></span></span>
+        <span class="vs" aria-hidden="true"></span>
+        <span class="q-btn sm muted fbb" aria-hidden="true"><svg class="i"><use href="#i-fb"/></svg><span class="lbl">Feedback</span></span>
+        <span class="q-btn sm muted" aria-hidden="true"><svg class="i"><use href="#i-share"/></svg><span class="lbl">Export</span></span>
+        <span class="t" aria-hidden="true"><svg class="i"><use href="#i-more"/></svg></span>
+        <span class="t" aria-hidden="true"><svg class="i"><use href="#i-panel"/></svg></span>
+      </div>
+      <div class="canvas" id="cv2">
+        <div class="board" aria-label="Sample artifact page after the agent's revision (simulated)">
+          <div class="pt">Checkout <a href="#what-changed">Receipt</a></div>
+          <div class="bd">
+            <h3>Payment</h3><p class="sub">Step 2 of 3</p>
+            <div class="form">
+              <div class="fld">Card number<span class="in">4242 4242 4242 4242</span></div>
+              <div class="row2"><div class="fld">Expiry<span class="in">08 / 28</span></div><div class="fld">CVC<span class="in">•••</span></div></div>
+              <div class="tog" data-changed>Email me the receipt<span class="sw on" aria-hidden="true"></span></div>
+              <button type="button" class="pay" tabindex="-1" data-changed>Pay €29 and get the receipt</button>
+            </div>
+          </div>
+        </div>
+        <div class="layer" id="layer2" aria-hidden="true"></div>
+        <div class="cchip" role="status"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><b>2 changes</b><span class="why">Added a receipt e-mail switch above Pay</span><button type="button" class="q-btn sm ghost"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg>Show</button><button type="button" class="q-btn sm"><svg class="i" aria-hidden="true"><use href="#i-undo"/></svg>Undo</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4: states -->
+<section class="st" id="states" data-screen-label="States">
+  <div class="sh"><h2>States and detail sit on the artboard's edge</h2>
+    <p>The strip appears only when a page declares states (<code>data-ql-state</code> on its sections, a design artifact's variants, or imported screens that are states of another). Design artifacts add their Detail level on the right; their header and view tabs stay, and a click on their screen chooses a part (Shift adds one) with the same quick field under it. The chosen state survives the agent's next revision. <b>+</b> opens the quick field prefilled "Add a state: ".</p></div>
+  <div class="cmp" id="states-panes">
+    <div class="pane">
+      <div class="cap">Design artifact: variants and Detail on the strip</div>
+      <div class="vbar" aria-hidden="true">
+        <div class="crumb"><span class="nm">stays-app · 1.1 Search results</span></div>
+        <span class="q-btn sm muted"><svg class="i"><use href="#i-dl"/></svg>Export HTML</span>
+        <span class="q-btn sm muted"><svg class="i"><use href="#i-play"/></svg>Play hotspots</span>
+        <span class="t"><svg class="i"><use href="#i-grid"/></svg></span>
+      </div>
+      <div class="sbody" style="padding-top:22px">
+        <div class="stack">
+          <div class="strip" role="tablist" aria-label="Variants of 1.1 Search results" id="strip-d">
+            <button type="button" role="tab" aria-selected="true" tabindex="0">Default</button>
+            <button type="button" role="tab" aria-selected="false" tabindex="-1">Breakdown sheet</button>
+            <button type="button" class="plus" aria-label="Add a state" title="Add a state"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
+            <span class="sp"></span>
+            <span class="dl" id="dl">Detail</span>
+            <span class="detail" role="group" aria-labelledby="dl"><button type="button" aria-label="Low" aria-pressed="false" title="Low"><svg class="i" aria-hidden="true"><use href="#i-bars1"/></svg></button><button type="button" aria-label="Medium" aria-pressed="false" title="Medium"><svg class="i" aria-hidden="true"><use href="#i-bars2"/></svg></button><button type="button" aria-label="High" aria-pressed="true" title="High"><svg class="i" aria-hidden="true"><use href="#i-bars3"/></svg></button></span>
+          </div>
+          <div class="board"><div class="mini" id="mini-d" aria-label="Search results screen (simulated)">
+            <div class="srch"><span>Portugal · 14–18 May · 2 guests</span><b>Search</b></div>
+            <div class="cards"><div class="card"><i></i><div><b>Lisbon · Alfama loft</b><span>€620 total</span></div></div><div class="card"><i></i><div><b>Porto · Ribeira flat</b><span>€540 total</span></div></div><div class="card"><i></i><div><b>Sintra · Garden villa</b><span>€710 total</span></div></div></div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+    <div class="pane">
+      <div class="cap">HTML artifact: the same strip · try the tabs</div>
+      <div class="sbody" style="padding-top:22px">
+        <div class="stack">
+          <div class="strip" role="tablist" aria-label="States of Payment" id="strip">
+            <button type="button" role="tab" aria-selected="true" tabindex="0" data-state="default">Default</button>
+            <button type="button" role="tab" aria-selected="false" tabindex="-1" data-state="declined">Declined</button>
+            <button type="button" role="tab" aria-selected="false" tabindex="-1" data-state="paid">Paid</button>
+            <button type="button" class="plus" aria-label="Add a state" title="Add a state"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
+            <span class="sp"></span>
+          </div>
+          <div class="board" aria-label="Sample artifact page with states (simulated)">
+            <div class="pt">Checkout <a href="#states">Receipt</a></div>
+            <div class="bd" role="tabpanel" aria-label="State">
+              <h3>Payment</h3><p class="sub">Step 2 of 3</p>
+              <div class="form" style="gap:10px">
+                <div class="fld">Card number<span class="in">4242 4242 4242 4242</span></div>
+                <button type="button" class="pay" tabindex="-1">Pay €29</button>
+              </div>
+              <div class="msg err" id="st-declined" hidden><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>Card declined. Try another card or contact your bank.</div>
+              <div class="msg ok" id="st-paid" hidden><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Paid €29 · the receipt is on its way.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<details class="fold">
+  <summary><svg class="i" aria-hidden="true"><use href="#i-right"/></svg>What this shows</summary>
+  <div class="in2">
+    <p><b>Purpose.</b> How a person points at an artifact and says what to change: Feedback selects elements (Shift-click adds a place, the path widens one), the App's quick field opens at the place, the agent's revision shows what changed with Undo, and a page's states sit on one strip. The agent makes every edit; the viewer never edits.</p>
+    <p><b>In the App.</b> <code>ArtifactPage</code> and its bridge (<code>artifact-bridge.ts</code>) choose and outline the places; the quick field is QuickAsk (<code>ask-artifact</code>) on task and Library artifacts alike. With no agent running, a Library artifact's words wait in the agent panel, where Start sends them. Undo restores the page's previous saved revision through its history; older revisions stay in ⋯ › Source and history. Pages declare states with <code>data-ql-state</code>.</p>
+    <p><b>Left out on purpose.</b> A direct-editing toolbar (align, spacing, Row/Stack, duplicate, component), proposal accept gates, voice and a ⌘K chord, a PRD generator in the viewer, a history scrubber, lock badges and a thumbnail filmstrip: each adds weight or puts the person in the editor's seat.</p>
+    <p><b>Assumptions.</b> The App sidebar is left out to give the viewer its width. The checkout page, the agent's revision and its line are simulated. The App is used on desktop.</p>
+  </div>
+</details>
 </main>
+
 <script>
 (()=>{
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const frame=$('#frame'),board=$('#artboard'),btn=$('#fb-btn'),hint=$('#hint'),qf=$('#qf'),chip=$('#chip');
-let marking=false,press=null,box=null,count=0,current=null,lastFocus=null;
-
-// The sample artifact's own behaviour (normal clicks)
-let period='month',plan='Starter';
-function renderSample(){$$('[data-period]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.period===period)));
-  $$('.plan').forEach(p=>{const on=p.dataset.plan===plan;p.setAttribute('aria-checked',String(on));p.tabIndex=on?0:-1;const pr=p.querySelector('.price');pr.textContent='€'+(period==='year'?pr.dataset.price*10:pr.dataset.price)+(period==='year'?'/yr':'');});
-  $('#cta').textContent='Continue with '+plan;}
-$$('[data-period]').forEach(b=>b.addEventListener('click',()=>{period=b.dataset.period;renderSample();}));
-// A card made clickable by script, not a button: the case today's surface click gets wrong.
-$$('.plan').forEach(p=>{p.addEventListener('click',()=>{plan=p.dataset.plan;renderSample();});p.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();plan=p.dataset.plan;renderSample();}if(e.key==='ArrowRight'||e.key==='ArrowLeft'||e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();plan=plan==='Starter'?'Team':'Starter';renderSample();$('.plan[aria-checked="true"]').focus();}});});
-$('#cta').addEventListener('click',()=>{$('#result').textContent=plan+' chosen · '+(period==='year'?'yearly':'monthly')+' (sample page)';});
-
-// Feedback mode: one shot. On: the page is held, a click is a spot, a drag an area. Esc cancels.
-function setMode(on,focusBack){marking=on;btn.setAttribute('aria-pressed',String(on));frame.classList.toggle('marking',on);hint.hidden=!on;
-  if(on){hideChip();lastFocus=btn;board.setAttribute('aria-describedby','hint');const first=board.querySelector('button,[tabindex="0"]');first&&first.focus({preventScroll:true});}
-  else{board.removeAttribute('aria-describedby');$$('.hover').forEach(e=>e.classList.remove('hover'));dropBox();if(focusBack)btn.focus();}}
-btn.addEventListener('click',()=>{if(!qf.hidden)closeField(false);setMode(!marking,true);});
-$('#hint-esc').addEventListener('click',()=>setMode(false,true));
-
-const rel=(x,y)=>{const f=frame.getBoundingClientRect();return{x:x-f.left,y:y-f.top};};
-const nameOf=el=>{const t=el.closest('button,.plan,h2,p,.period')||el;return (t.getAttribute('aria-label')||t.textContent||'').replace(/\s+/g,' ').trim().slice(0,60);};
-function dropBox(){if(box){box.remove();box=null;}}
-board.addEventListener('pointerover',e=>{if(!marking)return;$$('.hover').forEach(x=>x.classList.remove('hover'));const t=e.target.closest('button,.plan,h2,p,.period');if(t&&board.contains(t))t.classList.add('hover');});
-board.addEventListener('pointerdown',e=>{if(!marking||e.button!==0)return;e.preventDefault();e.stopPropagation();press={x:e.clientX,y:e.clientY,target:e.target};board.setPointerCapture?.(e.pointerId);},true);
-board.addEventListener('pointermove',e=>{if(!marking||!press)return;if(Math.abs(e.clientX-press.x)+Math.abs(e.clientY-press.y)<8)return;
-  if(!box){box=document.createElement('div');box.className='area';frame.appendChild(box);}
-  const a=rel(press.x,press.y),b=rel(e.clientX,e.clientY);Object.assign(box.style,{left:Math.min(a.x,b.x)+'px',top:Math.min(a.y,b.y)+'px',width:Math.abs(b.x-a.x)+'px',height:Math.abs(b.y-a.y)+'px'});},true);
-board.addEventListener('pointerup',e=>{if(!marking||!press)return;e.preventDefault();e.stopPropagation();const p=press;press=null;
-  if(box){const r=box.getBoundingClientRect();const keep=box;box=null;openField({kind:'area',el:keep,x:r.right,y:r.bottom,label:'Area · '+Math.round(r.width)+' × '+Math.round(r.height)});}
-  else{const at=rel(p.x,p.y);openField({kind:'spot',x:p.x,y:p.y,pinAt:at,label:'Spot · '+nameOf(p.target)});}},true);
-// While marking, the page's own clicks and keys never fire.
-['click','dblclick','contextmenu','mousedown','mouseup'].forEach(n=>board.addEventListener(n,e=>{if(marking){e.preventDefault();e.stopImmediatePropagation();}},true));
-board.addEventListener('keydown',e=>{if(!marking)return;if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopImmediatePropagation();const t=document.activeElement;const r=t.getBoundingClientRect();openField({kind:'spot',x:r.left+12,y:r.top+8,pinAt:rel(r.left+12,r.top+8),label:'Spot · '+nameOf(t)});}
-  else if(e.key.startsWith('Arrow')){e.preventDefault();e.stopImmediatePropagation();}},true);
-
-function openField(m){setMode(false,false);count++;
-  if(m.kind==='spot'){const pin=document.createElement('div');pin.className='pin';pin.textContent=count;pin.style.left=m.pinAt.x+'px';pin.style.top=m.pinAt.y+'px';frame.appendChild(pin);m.el=pin;}
-  if(m.kind==='text'){m.el=null;}
-  current=m;const ic={spot:'pin',area:'area',text:'text'}[m.kind];
-  $('#qf-on').innerHTML='<svg class="i"><use href="#i-'+ic+'"/></svg><span></span>';$('#qf-on span').textContent=m.label;
-  qf.hidden=false;const f=frame.getBoundingClientRect(),w=Math.min(300,f.width-16);qf.style.width=w+'px';
-  const a=rel(m.x,m.y);qf.style.left=Math.max(8,Math.min(a.x-w/2,f.width-w-8))+'px';qf.style.top=(a.y+10)+'px';
-  $('#qf-text').value='';$('#qf-text').focus({preventScroll:true});}
-function closeField(sent){if(!current)return;qf.hidden=true;if(!sent&&current.el){current.el.remove();count--;}
-  if(sent&&current.kind==='area'&&current.el){const n=document.createElement('div');n.className='pin';n.textContent=count;n.style.left=current.el.style.left;n.style.top=current.el.style.top;frame.appendChild(n);}
-  current=null;btn.focus();}
-$('#qf-cancel').addEventListener('click',()=>closeField(false));
-$('#qf-send').addEventListener('click',()=>{closeField(true);toast('Feedback saved for the agent (simulated)');});
-
-// Words: select text as usual; a small chip offers feedback. Copying still works.
-function hideChip(){chip.hidden=true;}
-document.addEventListener('selectionchange',()=>{if(marking||current)return;const s=getSelection();const t=s&&s.rangeCount?s.toString().trim():'';
-  if(t.length<3||!board.contains(s.anchorNode)){hideChip();return;}
-  const r=s.getRangeAt(0).getBoundingClientRect(),a=rel(r.right,r.top);chip.hidden=false;const f=frame.getBoundingClientRect();
-  chip.style.left=Math.min(a.x+6,f.width-110)+'px';chip.style.top=Math.max(4,a.y-34)+'px';});
-chip.addEventListener('pointerdown',e=>e.preventDefault());
-chip.addEventListener('click',()=>{const s=getSelection();const words=s.toString().trim().replace(/\s+/g,' ');const r=s.getRangeAt(0).getBoundingClientRect();hideChip();
-  const hl=document.createElement('div');hl.className='area';const a=rel(r.left,r.top);Object.assign(hl.style,{left:a.x+'px',top:a.y+'px',width:r.width+'px',height:r.height+'px'});frame.appendChild(hl);
-  openField({kind:'text',x:r.left+r.width/2,y:r.bottom,label:'“'+words.slice(0,50)+(words.length>50?'…':'')+'”'});current.el=hl;s.removeAllRanges();});
-
-document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(current){e.preventDefault();closeField(false);}else if(marking){e.preventDefault();setMode(false,true);}else if(!chip.hidden){hideChip();}});
-document.addEventListener('pointerdown',e=>{if(current&&!qf.contains(e.target)&&e.target!==btn)closeField(false);},true);
-
-function toast(text){$('#toast-text').textContent=text;$('#toast').hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>{$('#toast').hidden=true},2400);}
 function theme(t){document.documentElement.dataset.theme=t;$$('[data-theme-set]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.themeSet===t)));}
 $$('[data-theme-set]').forEach(b=>b.addEventListener('click',()=>theme(b.dataset.themeSet)));
-window.addEventListener('ql:artifact-mode',e=>{if(e.detail?.theme)theme(e.detail.theme)});
+window.addEventListener('ql:artifact-mode',e=>{if(e.detail&&e.detail.theme)theme(e.detail.theme)});
 theme(document.documentElement.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
-renderSample();
-// ?state=marking shows Feedback on for a still capture
-if(new URLSearchParams(location.search).get('state')==='marking'){marking=true;btn.setAttribute('aria-pressed','true');frame.classList.add('marking');hint.hidden=false;}
+
+// ---- 1+2: selection and the quick field (simulated) ----
+const cv=$('#cv'),board=$('#board'),layer=$('#layer'),ab=$('#ab'),fb=$('#fb'),hint=$('#hint'),text=$('#ab-text'),placesEl=$('#places'),status=$('#ab-status'),edit=$('#ab-edit'),chip=$('#cchip');
+let selecting=true,places=[],pending=[],washes=[],undone=false,lastText='';
+const rel=el=>{const c=cv.getBoundingClientRect(),r=el.getBoundingClientRect();return{x:r.left-c.left,y:r.top-c.top,w:r.width,h:r.height};};
+const named=el=>el&&el.closest?el.closest('[data-ql-name]'):null;
+function pathOf(el){const out=[];let n=el;while(n&&n!==cv){if(n.dataset&&n.dataset.qlName)out.unshift(n);n=n.parentElement;}return out;}
+const short=el=>el.dataset.qlName.replace(/^[A-Z][a-z]+ · /,'');
+function icon(id,cls){return '<svg class="i'+(cls?' '+cls:'')+'" aria-hidden="true"><use href="#'+id+'"/></svg>';}
+function draw(){
+  layer.innerHTML='';
+  places.forEach((el,i)=>{const r=rel(el);const d=document.createElement('div');d.className='sel';Object.assign(d.style,{left:(r.x-3)+'px',top:(r.y-3)+'px',width:(r.w+6)+'px',height:(r.h+6)+'px'});
+    d.innerHTML='<span class="tk a"></span><span class="tk b"></span><span class="tk c"></span><span class="tk d"></span>'+(places.length>1?'<span class="num">'+(i+1)+'</span>':'');layer.appendChild(d);});
+  pending.forEach((p,i)=>{const r=rel(p.el);const d=document.createElement('div');d.className='pend'+(p.done?' done':'');d.style.left=r.x+'px';d.style.top=r.y+'px';d.textContent=p.done?'✓':String(i+1);layer.appendChild(d);});
+  washes.forEach(w=>{const r=rel(w.el);const d=document.createElement('div');d.className='chg'+(w.fade?' fade':'');Object.assign(d.style,{left:(r.x-4)+'px',top:(r.y-4)+'px',width:(r.w+8)+'px',height:(r.h+8)+'px'});layer.appendChild(d);});
+  placeBar();
+}
+function renderPlaces(){
+  placesEl.innerHTML='';
+  places.forEach((el,i)=>{const last=i===places.length-1;const s=document.createElement('span');s.className='place';
+    let h=places.length>1?'<span class="num">'+(i+1)+'</span>':'';
+    if(last){const p=pathOf(el);h+='<nav aria-label="Path of place '+(i+1)+'">'+p.slice(0,-1).slice(-3).map(a=>'<button type="button" data-widen="'+p.indexOf(a)+'" title="Select '+a.dataset.qlName+'">'+short(a)+'</button><span class="sep" aria-hidden="true">›</span>').join('')+'<span class="cur" aria-current="true">'+el.dataset.qlName+'</span></nav>';}
+    else h+='<span class="cur" style="padding:0 2px">'+short(el)+'</span>';
+    h+='<button type="button" class="x" data-rm="'+i+'" aria-label="Remove '+el.dataset.qlName+'">'+icon('i-x')+'</button>';s.innerHTML=h;placesEl.appendChild(s);});
+  const add=document.createElement('button');add.type='button';add.className='t add';add.setAttribute('aria-label','Add a place');add.title='Add a place (or Shift-click)';add.innerHTML=icon('i-plus');add.id='add';placesEl.appendChild(add);
+  placesEl.querySelectorAll('[data-widen]').forEach(b=>b.addEventListener('click',()=>{const p=pathOf(places[places.length-1]);places[places.length-1]=p[+b.dataset.widen];update();}));
+  placesEl.querySelectorAll('[data-rm]').forEach(b=>b.addEventListener('click',()=>{places.splice(+b.dataset.rm,1);update();}));
+  add.addEventListener('click',()=>{$('#hint-txt').textContent='Click another place to add it';adding=true;});
+}
+let adding=false;
+function placeBar(){
+  if(!places.length){ab.hidden=true;return;}ab.hidden=false;
+  const c=cv.getBoundingClientRect(),r=rel(places[places.length-1]);const w=ab.offsetWidth,h=ab.offsetHeight;
+  let top=r.y+r.h+14;if(top+h>c.height-8)top=Math.max(8,r.y-h-30);
+  ab.style.top=top+'px';ab.style.left=Math.max(8,Math.min(r.x+r.w/2-w/2,c.width-w-8))+'px';
+}
+function update(){cv.classList.toggle('has-sel',places.length>0);renderPlaces();draw();$('#hint-txt').textContent=places.length>1?places.length+' places · Shift-click adds another':'Shift-click adds a place';}
+function setSelecting(on){selecting=on;cv.classList.toggle('selecting',on);fb.setAttribute('aria-pressed',String(on));hint.hidden=!on;
+  if(on&&!places.length)$('#hint-txt').textContent='Click an element or drag an area';
+  if(!on){places=[];$$('.hov').forEach(e=>e.classList.remove('hov'));ab.hidden=true;draw();}}
+fb.addEventListener('click',()=>setSelecting(!selecting));
+$('#hint-esc').addEventListener('click',()=>{if(places.length){places=[];update();ab.hidden=true;$('#hint-txt').textContent='Click an element or drag an area';}else setSelecting(false);});
+board.addEventListener('pointerover',e=>{if(!selecting)return;$$('.hov').forEach(x=>x.classList.remove('hov'));const t=named(e.target);if(t&&t!==board&&!places.includes(t))t.classList.add('hov');});
+board.addEventListener('pointerleave',()=>$$('.hov').forEach(x=>x.classList.remove('hov')));
+board.addEventListener('click',e=>{if(!selecting)return;e.preventDefault();e.stopPropagation();const t=named(e.target);if(!t)return;
+  if(e.shiftKey||adding){if(!places.includes(t)&&places.length<12)places.push(t);}else places=[t];adding=false;
+  t.classList.remove('hov');update();text.focus({preventScroll:true});},true);
+text.addEventListener('input',()=>{text.style.height='auto';text.style.height=Math.min(132,text.scrollHeight)+'px';placeBar();});
+text.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}});
+$('#ab-send').addEventListener('click',send);
+// Esc: the first clears the selection (words in the field stay), the second turns Feedback off.
+document.addEventListener('keydown',e=>{if(e.key!=='Escape'||!selecting)return;e.preventDefault();if(places.length){places=[];update();$('#hint-txt').textContent='Click an element or drag an area';fb.focus();}else setSelecting(false);});
+function send(){
+  if(!places.length)return;lastText=text.value.trim()||'Add a receipt e-mail switch above Pay';
+  edit.hidden=true;status.hidden=false;status.innerHTML=icon('i-send')+'Sending to Claude Code…';
+  setTimeout(()=>{status.innerHTML=icon('i-check')+'In Claude Code\u2019s conversation';},700);
+  setTimeout(()=>{pending=places.map(el=>({el,done:false}));const keep=places.slice();places=[];edit.hidden=false;status.hidden=true;text.value='';text.style.height='';setSelecting(false);draw();
+    setTimeout(()=>land(keep),2200);},1500);
+}
+// The simulated revision: the Pay label changes when it was a place; every place is marked changed.
+const payLabel=$('#pay span'),payBefore=payLabel.textContent;
+function apply(on){payLabel.textContent=on&&washes.some(w=>w.el.contains($('#pay')))?'Pay €29 and get the receipt':payBefore;}
+function land(keep){
+  pending.forEach(p=>p.done=true);draw();
+  washes=keep.map(el=>({el,fade:false}));undone=false;apply(true);
+  $('#cchip-n').textContent=keep.length===1?'1 change':keep.length+' changes';$('#cchip-why').textContent=lastText;$('#cchip-undo').innerHTML=icon('i-undo')+'Undo';chip.hidden=false;draw();
+  setTimeout(()=>{pending=[];washes.forEach(w=>w.fade=true);draw();},6000);
+}
+$('#cchip-show').addEventListener('click',()=>{washes.forEach(w=>w.fade=false);draw();setTimeout(()=>{washes.forEach(w=>w.fade=true);draw();},2500);});
+$('#cchip-undo').addEventListener('click',()=>{undone=!undone;apply(!undone);washes.forEach(w=>w.fade=undone);draw();$('#cchip-n').textContent=undone?'Undone':(washes.length===1?'1 change':washes.length+' changes');$('#cchip-undo').innerHTML=icon(undone?'i-right':'i-undo')+(undone?'Redo':'Undo');});
+window.addEventListener('resize',draw);
+// Initial still: Feedback on, the Pay button selected, the bar open.
+places=[$('#pay')];update();
+
+// ---- 3: static change marks ----
+const cv2=$('#cv2'),layer2=$('#layer2');
+function draw2(){layer2.innerHTML='';const c=cv2.getBoundingClientRect();$$('#cv2 [data-changed]').forEach(el=>{const r=el.getBoundingClientRect();const d=document.createElement('div');d.className='chg';Object.assign(d.style,{left:(r.left-c.left-4)+'px',top:(r.top-c.top-4)+'px',width:(r.width+8)+'px',height:(r.height+8)+'px'});layer2.appendChild(d);});}
+window.addEventListener('resize',draw2);
+
+// ---- 4: the States strip (tablist) ----
+function tablist(root,onPick){const tabs=[...root.querySelectorAll('[role="tab"]')];
+  const pick=t=>{tabs.forEach(x=>{const on=x===t;x.setAttribute('aria-selected',String(on));x.tabIndex=on?0:-1;});onPick&&onPick(t);};
+  tabs.forEach((t,i)=>{t.addEventListener('click',()=>pick(t));t.addEventListener('keydown',e=>{let j=null;if(e.key==='ArrowRight')j=(i+1)%tabs.length;if(e.key==='ArrowLeft')j=(i-1+tabs.length)%tabs.length;if(e.key==='Home')j=0;if(e.key==='End')j=tabs.length-1;if(j!==null){e.preventDefault();pick(tabs[j]);tabs[j].focus();}});});
+  return pick;}
+const pickState=tablist($('#strip'),t=>{$('#st-declined').hidden=t.dataset.state!=='declined';$('#st-paid').hidden=t.dataset.state!=='paid';});
+tablist($('#strip-d'));
+const lv=['low','medium','high'];
+$$('.detail button').forEach((b,i)=>b.addEventListener('click',()=>{$$('.detail button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));$('#mini-d').dataset.detail=lv[i];}));
+const q=new URLSearchParams(location.search).get('state');if(q==='declined'||q==='paid')pickState($('#strip [data-state="'+q+'"]'));
+requestAnimationFrame(()=>{draw();draw2();});
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{draw();draw2();});
 })();
 </script>
 </body></html>

@@ -604,7 +604,7 @@
     visibility: hidden;
   }
   @media (prefers-reduced-motion: reduce) {
-    .q-onb-bar i {
+    :where(:root:not([data-motion])) .q-onb-bar i {
       transition: none;
     }
   }

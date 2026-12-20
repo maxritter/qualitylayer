@@ -18,10 +18,17 @@ type Check =
 const PAUSE_MS = 600
 const shortPath = (path: string) => path.replace(/^(\/Users|\/home)\/[^/]+(?=\/|$)/, "~")
 
+/** The path without trailing separators, in one pass (no backtracking regex). */
+function withoutTrailingSlashes(path: string): string {
+  let end = path.length
+  while (end > 0 && (path[end - 1] === "/" || path[end - 1] === "\\")) end--
+  return path.slice(0, end)
+}
+
 /** `~/code/api` as the absolute path the server takes, once the home folder is known. */
 const expandHome = (typed: string, home: string | null): string =>
   home !== null && (typed === "~" || typed.startsWith("~/"))
-    ? `${home.replace(/[\\/]+$/, "")}${typed.slice(1)}`
+    ? `${withoutTrailingSlashes(home)}${typed.slice(1)}`
     : typed
 
 function useFolderCheck(

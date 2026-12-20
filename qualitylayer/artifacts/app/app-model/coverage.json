@@ -1685,7 +1685,7 @@
         "qualitylayer/src/ui/machines/machine-setup.css"
       ],
       "demo": null,
-      "note": "Approved paired-machine setup. Current actual App/SSH frame and local controls qualify install/sign-in lifecycle, current shared layout, project selection and first-task handoff. Canonical model compared at desktop/phone widths in both themes; examples are illustrative. No public demo machine exists. Onboarding redesign, 19 December 2026: rows lead with marks, the typed path is checked on the machine, and Open QualityLayer sits beside Start a task with one line saying what Start a task waits for (machine-setup-contract.md).",
+      "note": "Approved paired-machine setup. Current actual App/SSH frame and local controls qualify install/sign-in lifecycle, current shared layout, project selection and first-task handoff. Canonical model compared at desktop/phone widths in both themes; examples are illustrative. No public demo machine exists. Onboarding redesign, 19 December 2026: rows lead with marks, the typed path is checked on the machine, and Open QualityLayer sits beside Start a task with one line saying what Start a task waits for (machine-setup-contract.md). 20 December 2026: the typed ~/ path joins the machine's home without a backtracking regex; nothing visible changes.",
       "gap": "The 19 December onboarding redesign (marks, path check as typed, Open QualityLayer beside Start a task) lands with the Setup build; flip back to built after the production comparison."
     },
     "machine-setup-done.html": {

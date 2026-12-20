@@ -37,7 +37,6 @@ const checks = (plan: string[]): StepChecks => ({ plan })
 /** The open tasks the calm Home leaves out; every one is listed with `?tasks=all`. */
 export const CROWD_TASKS: ReadonlySet<string> = new Set([
   "queue",
-  "invoice",
   "sso",
   "tokens",
   "reindex",

@@ -178,7 +178,7 @@ async function draftUnlocked(ctx: Ctx, task: Task): Promise<Result<Drafted>> {
     warnings,
     message:
       run.state === "running"
-        ? `${document} is drafted and valid.${aside} ${reading} Run \`${then}\` now: the Plan can be read while the review runs, with Approve locked. ` +
+        ? `${document} is drafted and valid.${aside} ${reading} Run \`${then}\` now: the Plan can be read while the review runs; Approve asks whether to wait for it. ` +
           `When the findings arrive, ${fold}, then run \`${then}\` again.`
         : `${document} is drafted and valid.${aside} ${reading} ${coverage}Reread the Plan as the reviewer will and ${fold}. ` +
           `Then run \`${then}\`: the person is told once the gate is open and the findings are processed.`,

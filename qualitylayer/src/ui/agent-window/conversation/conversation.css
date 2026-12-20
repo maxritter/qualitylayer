@@ -791,6 +791,9 @@ button.cv-tool:focus-visible,
   display: block;
   font-weight: 500;
 }
+.cv-error span {
+  color: var(--ql-text-muted);
+}
 .cv-unknown {
   grid-template-columns: 16px minmax(0, 1fr) auto 13px;
 }

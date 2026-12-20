@@ -79,39 +79,6 @@ def flow(c: Theme, pr: bool = False) -> str:
     return svg((W, H), ''.join(b), 'The three steps of a QualityLayer task: Plan, Implement and Verify. You approve the Plan before any code and the finished change in Verify; your agent does the rest')
 
 
-def _slice_card(c: Theme, rect: tuple[float, float, float], title: str, line2: tuple[str, str], check: str) -> str:
-    x, y, w = rect
-    text2, col2 = line2
-    return ''.join([
-        card(c, (x, y, w, 80), stroke='blue', sw=1.6),
-        T(c, (x + 14, y + 24), title, size=13.5, fill='text', weight=650),
-        T(c, (x + 14, y + 44), text2, size=12, fill=col2, weight=600 if col2 == 'amber' else 400),
-        vmark(c, (x + 20, y + 61)),
-        T(c, (x + 32, y + 66), check, size=11, fill='blue', weight=500, mono=True),
-    ])
-
-
-def slices(c: Theme) -> str:
-    W, H = 1000, 292
-    b = []
-    for name, xa, xz, col in [('Implement', 0, 570, 'blue'), ('Verify', 600, 1000, 'violet')]:
-        b.append(f'<rect x="{xa}" y="0" width="{xz - xa}" height="4" rx="2" fill="{c[col]}"/>')
-        b.append(T(c, (xa, 26), name, size=15, fill=col, weight=650))
-    b.append(_slice_card(c, (0, 74, 170), 'Slice 1 · Export', ('T1, T2, test first', 'muted'), 'tests · exit 0'))
-    b.append(arrow(c, (172, 114), (198, 114)))
-    b.append(_slice_card(c, (200, 74, 170), 'Slice 2 · Filter', ('T3, T4, test first', 'muted'), 'tests · exit 0'))
-    b.append(arrow(c, (372, 114), (398, 114)))
-    b.append(_slice_card(c, (400, 74, 170), 'Slice 3 · Reports', ('Risky: new mail service', 'amber'), 'tests · exit 0'))
-    b.append(T(c, (0, 188), 'One session builds the slices in the Plan’s order and fixes what fails.', size=12.5, fill='muted'))
-    b.append(node(c, (606, 44, 186, 80), 'Security review', ['Only when it crosses', 'a trust boundary'], col='cardline', dash=True))
-    b.append(node(c, (606, 144, 186, 80), 'Project checks', ['Run once on the', 'committed build'], col='cardline'))
-    b.append(curve(c, (792, 84), (812, 134), col='muted'))
-    b.append(curve(c, (792, 184), (812, 134), col='muted'))
-    b.append(node(c, (814, 94, 186, 80), 'Independent review', ['Adds missing tests,', 'checks every point'], col='violet', fill='violetf'))
-    b.append(T(c, (W / 2, 258), 'An agent that did not write the code checks every point on the running program.', size=13, fill='muted', weight=400, anchor='middle'))
-    b.append(T(c, (W / 2, 278), 'Fixes and focused rechecks run automatically; then the page is your review, and you approve the change.', size=13, fill='muted', weight=400, anchor='middle'))
-    return svg((W, H), ''.join(b), 'Implement and Verify: one session builds the slices in order, test first, and fixes what fails; then a security review when the change crosses a trust boundary, the project checks, and an agent that did not write the code adds missing tests and checks every point on the running program; after fixes and focused rechecks the Verify page is your review')
-
 
 def plan_ill(c: Theme) -> str:
     return task_example(c, 0, [

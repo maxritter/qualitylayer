@@ -58,6 +58,8 @@ Source-preview pages that ship a local offline fixture adapter must carry
 `<meta name="ql:source-digest" content="<64-hex>">`, a `class="source-preview"` element, and a
 `window.fetch` override so `artifact check` allows their offline fixture calls.
 
+A page cannot embed another page of the same artifact in an iframe (the render check blocks the request): link to it, or embed its picture.
+
 A focused preview shows the changed control or section, not the application. Reference one exact page and
 a visible, unique section id on the same element as its `data-screen-label`, present in the initial state
 (a dialog gets its own state page). `artifacts/<name>/<page>.html#<id>` names a task draft, a project path

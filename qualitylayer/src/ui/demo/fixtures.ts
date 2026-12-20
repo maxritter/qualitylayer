@@ -395,7 +395,7 @@ export function makeTasks(variant: DemoVariant = {}): TaskDetail[] {
       stage: "implement",
       type: "bugfix",
       action: "implement",
-      session: null,
+      session: waitingSession("codex", "implement", "/demo/acme/payments"),
     }),
     task("export", "Rate-limit the export API", {
       branch: "rate-limit-exports",
@@ -843,18 +843,18 @@ export function productSections(name: string): DocSections | undefined {
 export const productDocument = (name: string): string | undefined =>
   name === PRODUCT_PLAN_FILE ? PRODUCT_PLAN : undefined
 
-/** The wireframe's item, as the Plan makes one for each `ql:artifact` marker. */
-const wireframeItem = (): Item => ({
-  id: `plan:artifact:${WIREFRAME}`,
+/** An orders page's item, as the Plan makes one for each `ql:artifact` marker. */
+const orderPageItem = (name: string, what: string): Item => ({
+  id: `plan:artifact:${name}`,
   step: "plan",
   family: "look",
   kind: "mockup",
   kindLabel: "Mockup",
-  what: "Orders options",
+  what,
   answers: { options: ["agree", "change"] },
   blocking: false,
   state: "settled",
-  media: { kind: "artifact", name: `artifacts/${WIREFRAME}.html` },
+  media: { kind: "artifact", name: `artifacts/${name}.html` },
 })
 
 function productTask(now: number): TaskDetail {
@@ -872,7 +872,7 @@ function productTask(now: number): TaskDetail {
     files,
     docs: base.docs.map((doc) => ({ ...doc, exists: doc.name === PRODUCT_PLAN_FILE })),
     pages: STEPS.map((step) => stepPage(step, step === "plan" ? PRODUCT_PLAN : null)),
-    items: [wireframeItem()],
+    items: [orderPageItem(WIREFRAME, "Orders options"), orderPageItem(TALL_PAGE, "Orders page")],
     openItems: 0,
     helpers: [],
     flow: null,

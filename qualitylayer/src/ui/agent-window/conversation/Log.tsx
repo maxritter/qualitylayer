@@ -4,6 +4,7 @@ import { BracesIcon, BrainIcon } from "lucide-react"
 import { type ReactNode, useId, useState } from "react"
 import type { ToolKind } from "../../../core/conversation/types.ts"
 import { WhoMark } from "../../kit/WhoMark.tsx"
+import { errorNext } from "./error-next.ts"
 import { EditRow } from "./LogEditRow.tsx"
 import { Disclosure, ICONS, Lead, type LogContext, ShowMore, ToolRow } from "./LogToolRow.tsx"
 import { groupWhat, type Item, type Row, resultOf, verbOf } from "./model.ts"
@@ -158,16 +159,19 @@ export function Entry({ item, ctx }: { item: Item; ctx: LogContext }): ReactNode
     case "group":
       view = <Group tool={item.tool} rows={item.rows} ctx={ctx} />
       break
-    case "error":
+    case "error": {
+      const next = errorNext(item.text, ctx.agent)
       view = (
         <div className="cv-error" role="status">
           <WhoMark who="stop" />
           <div>
             <b>{item.text}</b>
+            {next ? <span>{next}</span> : null}
           </div>
         </div>
       )
       break
+    }
     case "unknown":
       view = <UnknownEntry labels={item.labels} onShowTerminal={ctx.onShowTerminal} />
       break

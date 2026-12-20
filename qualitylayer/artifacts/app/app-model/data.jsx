@@ -378,7 +378,7 @@
     steps: [
       { id: "discuss", step: "Plan · questions", ms: 520000, all: 8920000, usd: 2.9, unpriced: 0, rows: [["Your session · Opus 5.5", 520000, 8920000, 2.9]] },
       { id: "research", step: "Plan · reading", ms: 709819, all: 15815883, usd: 5.52, unpriced: 0, rows: [["Your session · Opus 5.5", 709819, 10085984, 3.14], ["Helper · the gateway and the event stream · Sonnet 5.5", 360000, 1879899, 0.81], ["Research · invoices and proration · Sonnet 5.5", 420000, 2210000, 0.88], ["Helper · accounts and the access logs · Sonnet 5.5", 300000, 1640000, 0.69]] },
-      { id: "plan", step: "Plan", ms: 2550000, all: 116284787, usd: 29.45, unpriced: 5284787, rows: [["Your session · Opus 5.5", 2550000, 107100000, 27.35], ["Artifact · 6 mockups · Opus 5.5", 540000, 3900000, 2.1], ["Second opinion · Codex reviews the Plan · GPT-6.1 Sol", 1560000, 5284787, null]] },
+      { id: "plan", step: "Plan", ms: 2550000, all: 116284787, usd: 29.45, unpriced: 5284787, rows: [["Your session · Opus 5.5", 2550000, 107100000, 27.35], ["Artifact · 6 mockups · Opus 5.5", 540000, 3900000, 2.1], ["Second opinion · Codex · GPT-6.1 Sol", 1560000, 5284787, null]] },
       { id: "outline", step: "Implement · cards", ms: 824661, all: 34466528, usd: 8.2, unpriced: 0, rows: [["Your session · Opus 5.5", 824661, 34466528, 8.2]] },
       { id: "implement", step: "Implement", ms: 11392798, all: 93897785 + implementHelpers, usd: null, unpriced: 93897785 + implementHelpers, rows: [["Your session · GPT-6.1 Sol", 11392798, 93897785, null]].concat(helperRows), shown: 6, checks: ["Project checks · 9 runs, 3 reused", 1860000] },
     ],

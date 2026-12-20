@@ -28,7 +28,7 @@ Write plain, scannable Markdown in `{plan_doc}`. Follow **big pictures and littl
 ## 4. Draft, gate, and hand off
 
 1. Run `qualitylayer plan draft --json`.
-2. Run `qualitylayer gate open plan --json` at once; while a Plan review (`reviews`) runs, the person reads with Approve locked. When it or an `artifact-check` helper reports, read its report in `{reviews_dir}/`, fold in accepted edits with `Answer: Taken · …` / `Answer: Kept · …` lines, and open the gate again.
+2. Run `qualitylayer gate open plan --json` at once; while a Plan review (`reviews`) runs, the person can read it, and Approve asks whether to wait for the review or approve anyway. When it or an `artifact-check` helper reports, read its report in `{reviews_dir}/`, fold in accepted edits with `Answer: Taken · …` / `Answer: Kept · …` lines, and open the gate again.
 3. In `verify-only` or `autonomous` gate mode, once `gate open plan` returns `autoApproved: true`, do not wait for the person: follow its reply (`build start`, or the fresh build session's handover).
 4. Otherwise announce the Plan; for approval in the agent, present the `chat_review` picker. If the reply names a `wait` command, run it (in the background if your harness wakes on completion); otherwise end your turn and QualityLayer wakes you.
 5. On a wake, run `qualitylayer next --json` and follow its reply. Respect native permission denials. Use `qualitylayer question ask` for any decision the person still needs to make. Later changes to approved scope go through `qualitylayer plan amend --by agent|user --note "<what changed, and why>"`.

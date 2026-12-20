@@ -143,52 +143,6 @@ def firsttask_ill(c: Theme) -> str:
     return svg((W, H), ''.join(b), 'Your first task: in Plan you describe the change, answer the questions and approve the Plan; agents implement it test first; in Verify agents check it, then you review and approve; you merge the pull request')
 
 
-def update_ill(c: Theme) -> str:
-    W, H = 1000, 190
-    b = []
-    cards = [('Checks daily', ['Once a day, in', 'the background'], 'cardline', None),
-             ('Downloads quietly', ['Checked against the', 'release signature'], 'cardline', None),
-             ('A line in the sidebar', ['Update ready, with the', 'release notes one click away'], 'amber', 'amberf'),
-             ('Restart and update', ['The App reopens on', 'the page you were on'], 'blue', 'bluef')]
-    for i, (t, s, col, fill) in enumerate(cards):
-        x = i * 256
-        b.append(node(c, (x, 0, 230, 96), t, s, col=col, fill=fill))
-        if i < 3:
-            b.append(arrow(c, (x + 232, 48), (x + 254, 48)))
-    b.extend([
-        T(c, (0, 134), 'Agents keep working and keep calling the same command. On Windows the update waits', size=13, fill='muted'),
-        T(c, (0, 154), 'for running commands. With the command line only, run', size=13, fill='muted'),
-        T(c, (390, 154), 'qualitylayer update', size=13, fill='blue', weight=500, mono=True),
-    ])
-    return svg((W, H), ''.join(b), 'Updating the App: it checks daily and downloads in the background, a line in the sidebar says an update is ready, and Restart and update reopens the App on the same page')
-
-
-def privacy_ill(c: Theme) -> str:
-    W, H = 1000, 300
-    b = [card(c, (0, 0, 420, 296)), T(c, (18, 30), 'Stays on your computer', size=14, fill='text', weight=650)]
-    for i, t in enumerate(['Your code and the diff', 'Every plan document', 'Build evidence and logs', 'The App and its cost view']):
-        y = 52 + i * 32
-        b.append(f'<path d="M{24} {y + 8} l4 4 l8 -9" fill="none" stroke="{c["muted"]}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>')
-        b.append(T(c, (46, y + 13), t, size=13, fill='text', weight=500))
-    b.extend([
-        T(c, (18, 200), 'Your agent sends your code to its own provider,', size=12, fill='muted'),
-        T(c, (18, 218), 'as it always does. QualityLayer does not change that.', size=12, fill='muted'),
-        card(c, (440, 0, 560, 100)),
-        T(c, (458, 28), 'Daily licence check · qualitylayer.dev', size=14, fill='text', weight=650),
-        T(c, (458, 50), 'The licence and this machine\'s identity confirm access.', size=12.5, fill='muted'),
-        T(c, (458, 68), 'App updates contact QualityLayer; workflow texts are local.', size=12.5, fill='muted'),
-        T(c, (458, 89), 'No usage events are queued or sent.', size=12, fill='text', weight=500),
-        card(c, (440, 108, 560, 84)),
-        T(c, (458, 134), 'Your own remote connection', size=14, fill='text', weight=650),
-        T(c, (458, 156), 'Own machines and paired browsers use local authentication.', size=12.5, fill='muted'),
-        T(c, (458, 176), 'No hosted task, artifact or memory workspace.', size=12.5, fill='text', weight=600),
-        card(c, (440, 200, 560, 96)),
-        T(c, (458, 228), 'Feedback · only when you send it', size=14, fill='text', weight=650),
-        T(c, (458, 249), 'Your text, the screenshots you add and diagnostics you can read first,', size=12.5, fill='muted'),
-        T(c, (458, 267), 'in a private issue. Never code, plan or document text, task titles,', size=12.5, fill='text', weight=600),
-        T(c, (458, 285), 'repository or branch names, or file paths.', size=12.5, fill='text', weight=600),
-    ])
-    return svg((W, H), ''.join(b), 'What stays on your computer, what the licence check sends, your personal remote access, and what a feedback report sends to a private issue')
 
 
 def architecture(c: Theme) -> str:

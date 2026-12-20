@@ -16,12 +16,10 @@ from diagram_lib.around import (
     band_ill,
     feedback_ill,
     firsttask_ill,
-    privacy_ill,
-    update_ill,
 )
 from diagram_lib.guides import decision_ill, diagnose_ill, files_ill, home_ill, install_ill, items_ill, remote_ill
 from diagram_lib.primitives import STEPS_PR, Theme
-from diagram_lib.workflow import comments_ill, flow, implement_ill, plan_ill, pull_request_ill, review_ill, slices, track, verify_ill
+from diagram_lib.workflow import comments_ill, flow, implement_ill, plan_ill, pull_request_ill, review_ill, track, verify_ill
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else 'static/img/diagrams'
 
@@ -39,7 +37,6 @@ THEMES: dict[str, Theme] = {
 DRAWINGS = [
     ('architecture', architecture),
     ('flow-pr', lambda c: flow(c, pr=True)),
-    ('slices', slices),
     ('home', home_ill),
     ('items', items_ill),
     ('decision', decision_ill),
@@ -58,9 +55,7 @@ DRAWINGS = [
     ('install', install_ill),
     ('remote', remote_ill),
     ('firsttask', firsttask_ill),
-    ('update', update_ill),
     ('files', files_ill),
-    ('privacy', privacy_ill),
     ('artifacts', artifacts_flow),
 ]
 DRAWINGS += [(f'track-{n.lower().replace(" ", "-")}', track(n)) for n, _ in STEPS_PR]

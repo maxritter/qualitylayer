@@ -24,6 +24,7 @@ import { ReviewWorkspaceHost } from "./review-workspace/Host.tsx"
 import type { CodeMark } from "./review-workspace/ReviewWorkspace.tsx"
 import { useOptionalRuns } from "./run-context.tsx"
 import { buildRunForTask } from "./runs-api.ts"
+import { startScheduledBuildNow, useBuildSchedules } from "./schedules-api.ts"
 import {
   AttentionBanner,
   type BannerPendingApproval,
@@ -212,6 +213,23 @@ function TaskViewContent(props: TaskViewProps) {
     menu = null,
   } = props
   const c = useTaskViewController(props)
+  // A scheduled build keeps its own controls: starting it from the header is the schedule's Start
+  // now, never a second start beside it.
+  const schedule = useBuildSchedules().find((entry) => entry.taskId === c.task.id)
+  const startBuild = () => {
+    if (schedule === undefined) {
+      c.approval.openBuildChoice()
+      return
+    }
+    void startScheduledBuildNow(schedule.taskId)
+      .then(() => {
+        reload()
+        void c.windows?.refresh()
+      })
+      .catch((cause: unknown) => {
+        toast.error(cause instanceof Error ? cause.message : "Could not start the scheduled build.")
+      })
+  }
   const pendingApprovalRun = c.windows?.runs.find(
     (run) =>
       run.pendingApproval !== undefined &&
@@ -250,7 +268,7 @@ function TaskViewContent(props: TaskViewProps) {
     onRevealTurn: () => {
       c.turnFocusState.revealQuestion()
     },
-    onStartBuild: () => c.approval.openBuildChoice(),
+    onStartBuild: startBuild,
     onWake: async () => {
       try {
         const res = await api.wakeTask(c.task.id)
@@ -335,7 +353,7 @@ function TaskViewContent(props: TaskViewProps) {
     windows: c.windows,
     go,
     onPlanDiff: () => c.setDiffOpen(true),
-    onStartBuild: () => c.approval.openBuildChoice(),
+    onStartBuild: startBuild,
     decide: c.approval.decide,
     takeDecisionFailure: c.approval.takeDecisionFailure,
     handoff: c.handoff,

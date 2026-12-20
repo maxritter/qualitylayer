@@ -1070,6 +1070,25 @@
   a[href] {
   pointer-events: auto;
 }
+/* An open dialog keeps its actions along its foot, where toasts sit: while one is open, toasts
+   move to the top and stack downward, as Sonner's top position does. */
+body:has([data-slot="dialog-content"][data-open]) [data-sonner-toaster][data-y-position="bottom"] {
+  top: var(--offset-top, 24px);
+  bottom: auto;
+}
+body:has([data-slot="dialog-content"][data-open])
+  [data-sonner-toaster][data-y-position="bottom"]
+  [data-sonner-toast] {
+  top: 0;
+  bottom: auto;
+  --lift: 1;
+  --lift-amount: calc(1 * var(--gap));
+}
+body:has([data-slot="dialog-content"][data-open])
+  [data-sonner-toaster][data-y-position="bottom"]
+  [data-sonner-toast][data-mounted="false"] {
+  --y: translateY(-100%);
+}
 @media (max-width: 820px) {
   body:has(.ir-phone-tabs, .ir-stage-tools) [data-sonner-toaster][data-y-position="bottom"] {
     bottom: calc(68px + env(safe-area-inset-bottom));

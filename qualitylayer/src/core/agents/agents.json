@@ -129,7 +129,7 @@
     }
   },
   "codex": {
-    "qualifiedVersion": "0.163.0",
+    "qualifiedVersion": "0.167.1",
     "capabilities": {
       "interruptKey": "\u001b",
       "resume": "subcommand",

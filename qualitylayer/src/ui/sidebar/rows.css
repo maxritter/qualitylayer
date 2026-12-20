@@ -37,7 +37,7 @@
   line-height: 1.3;
 }
 .q-model-side .q-sitem.past > .tmeta {
-  opacity: 0.8;
+  opacity: 0.9;
 }
 /* The branch is its mark with the name as the tooltip; a wide sidebar shows the name beside it. */
 .tmeta > .tm-br {

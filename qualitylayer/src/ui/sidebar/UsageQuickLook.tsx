@@ -45,7 +45,11 @@ export function UsageQuickLook({
           </b>
         </div>
       ))}
-      {faces.length > 3 ? <p>{faces.length - 3} more quotas in Usage</p> : null}
+      {faces.length > 3 ? (
+        <p>
+          {faces.length - 3} more {faces.length === 4 ? "quota" : "quotas"} in Usage
+        </p>
+      ) : null}
       {unread.length > 0 ? (
         <p title={unread.map((agent) => `${agent.name}: ${agent.reason}`).join("; ")}>
           {unread.length} {unread.length === 1 ? "quota unavailable" : "quotas unavailable"}

@@ -2172,7 +2172,7 @@
     "qualitylayer/tests/core/verify-progress.test.ts": "ea283d961c2bfe92516f8ffa42cd5e3860d672d55b24734c2d70e4d98e6b0d24",
     "qualitylayer/tests/core/workflow-changes.test.ts": "a04ced0b872c7b160275047aabd83f93c13f4ce2f5f915900192bc9634272d8b",
     "qualitylayer/tests/e2e/artifact-export-feedback.test.ts": "d8d176446094eaef604bc11c4ccac4b5a52bd469bc1db4c20200000971935d58",
-    "qualitylayer/tests/e2e/calm-step-transitions.test.ts": "de2b57db234ed388bc643d3e2272f1c9f32738c2d80e9cd50d75db8d3b404a51",
+    "qualitylayer/tests/e2e/calm-step-transitions.test.ts": "4f7a4566314e63576263b8a483239b46774bf0ba72bc3a65a7dc656b678ef56c",
     "qualitylayer/tests/e2e/export-complete-document.test.ts": "b472b1b39c57d50cda19d247f0ed14805bc9d2d2cfb48548580aa30ced7a5c4b",
     "qualitylayer/tests/e2e/large-cost-popover.test.ts": "e4877e952dd8678003d77f8e1476df8530a68f7794f9dcd0b5705099ba003c4f",
     "qualitylayer/tests/e2e/machine-agent-setup.test.ts": "5235fbbc874d3426ca2bcf395ccaead4a8dd22fd323a3492d452b1eef35638fe",

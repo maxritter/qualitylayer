@@ -76,6 +76,9 @@ for (const theme of ["light", "dark"] as const)
         let active = false
         let stopped = false
         let verification: LaneRow[] | undefined
+        // Lanes an agent reports while the Verify file is half written: served only together with the
+        // server's own problem marker for that file, as a real partial write arrives.
+        let partialVerification: LaneRow[] | undefined
         let screen: { file: string; label: string } | undefined
         let screenReads = 0
         let responseCount = 0
@@ -140,8 +143,12 @@ for (const theme of ["light", "dark"] as const)
                 },
               }
             }
-            if (verification !== undefined) {
-              current.verifyLanes = verification
+            const verifyBroken =
+              (current.pages?.find((entry) => entry.step === "verify")?.problems.length ?? 0) > 0
+            const lanes =
+              partialVerification !== undefined && verifyBroken ? partialVerification : verification
+            if (lanes !== undefined) {
+              current.verifyLanes = lanes
               current.checkProgress = []
               current.helpers = []
             }
@@ -331,7 +338,7 @@ for (const theme of ["light", "dark"] as const)
           await update(() => Bun.write(verifyFile, "# Verify\n\n## Checks\n\nRecorded checks.\n"))
           await webExpect(page.getByTestId("verify-board")).toContainText("Fixture checks pass")
           await capture("verify-board")
-          verification = [
+          partialVerification = [
             {
               id: "checks",
               who: "Partial replacement runner",
@@ -347,6 +354,7 @@ for (const theme of ["light", "dark"] as const)
             "Partial replacement runner",
           )
           await capture("verify-retained")
+          partialVerification = undefined
           const picture = Buffer.from(
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jL1sAAAAASUVORK5CYII=",
             "base64",

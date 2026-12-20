@@ -1,6 +1,6 @@
 {
-  "sourceCommit": "072333de46edaac04da4b6627f64394ee0ed3c99",
-  "sourceTree": "2b07c0561337a40a3dc08954ffac2aaa5d5f75e9",
+  "sourceCommit": "fb398158436af61ab8aeb3ee943b6cf80d1e67f6",
+  "sourceTree": "1329e67c6ab89fcb3744fe903d6c0eb917e87eb4",
   "sourceInputs": {
     "docs/site/app-demo/index.html": "2ba81256d7cdf9b9e8aa7320433bd17ecaa007b78ca6706d9f8846b7f8967ead",
     "docs/site/package-lock.json": "9b53243f526ab182a32f3ad07dcb500816374153ad3869f78a3fc1388170d66a",
@@ -326,7 +326,7 @@
     "qualitylayer/src/ui/board/BoardPage.tsx": "d1ffee1d1e8218e08152f631f79fbde5a240cf1f34b2b75cb3153a0c9e8f16df",
     "qualitylayer/src/ui/board/BoardParts.tsx": "840e2e9c1ae5e7afe15517840b4cd9effa1d7e1593c89817fd84ce5dd7ab6123",
     "qualitylayer/src/ui/board/CardActions.tsx": "c3b7458b041a210d859a19b354b3c150ae623b842e535244fca5209bcd68f247",
-    "qualitylayer/src/ui/board/CardDialog.tsx": "5651b17df201ef5acadb37785d2ee6bc547c96baa7d0ce7528f3aee7600994ec",
+    "qualitylayer/src/ui/board/CardDialog.tsx": "02929ed48e5be1091c89014eb6a085eb03d9cd47f7a8a2fb4177ab68e1f7f99c",
     "qualitylayer/src/ui/board/Overview.tsx": "9042c0dc1db132e0d5f928287a4e0bc21b3d25398320d89ede944cc0b993c00f",
     "qualitylayer/src/ui/board/ProjectPicker.tsx": "78a9e1d4c7a58cc30f775a5749759d7610b2a77376db504aa57184a0b5e572b0",
     "qualitylayer/src/ui/board/RemoteTargetPreflight.tsx": "4960fd58bf54ad3bb315b3bef53c2f52440d81027b169fbc58ba855963c0f7b5",
@@ -1826,7 +1826,7 @@
     "qualitylayer/src/ui/board/BoardPage.tsx": "d1ffee1d1e8218e08152f631f79fbde5a240cf1f34b2b75cb3153a0c9e8f16df",
     "qualitylayer/src/ui/board/BoardParts.tsx": "840e2e9c1ae5e7afe15517840b4cd9effa1d7e1593c89817fd84ce5dd7ab6123",
     "qualitylayer/src/ui/board/CardActions.tsx": "c3b7458b041a210d859a19b354b3c150ae623b842e535244fca5209bcd68f247",
-    "qualitylayer/src/ui/board/CardDialog.tsx": "5651b17df201ef5acadb37785d2ee6bc547c96baa7d0ce7528f3aee7600994ec",
+    "qualitylayer/src/ui/board/CardDialog.tsx": "02929ed48e5be1091c89014eb6a085eb03d9cd47f7a8a2fb4177ab68e1f7f99c",
     "qualitylayer/src/ui/board/Overview.tsx": "9042c0dc1db132e0d5f928287a4e0bc21b3d25398320d89ede944cc0b993c00f",
     "qualitylayer/src/ui/board/ProjectPicker.tsx": "78a9e1d4c7a58cc30f775a5749759d7610b2a77376db504aa57184a0b5e572b0",
     "qualitylayer/src/ui/board/RemoteTargetPreflight.tsx": "4960fd58bf54ad3bb315b3bef53c2f52440d81027b169fbc58ba855963c0f7b5",
@@ -3004,7 +3004,7 @@
   "sourceDirtyFiles": [],
   "status": "passed",
   "mode": "private-source-build",
-  "checkedAt": "2026-12-20T08:00:20.098Z",
+  "checkedAt": "2026-12-20T08:15:40.803Z",
   "chapters": [
     "setup",
     "welcome",

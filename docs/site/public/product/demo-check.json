@@ -1,6 +1,6 @@
 {
-  "sourceCommit": "3ed6a7351f7fac18893f68ed946a6b5902602851",
-  "sourceTree": "465fc871f9fb471052b4530e55feffca85c6a24b",
+  "sourceCommit": "203e09b2d529f444327d5e033914367b5e44ea15",
+  "sourceTree": "e456c4bf965efbaa73e32ebfe2e7f9cbe477ab47",
   "sourceInputs": {
     "docs/site/app-demo/index.html": "2ba81256d7cdf9b9e8aa7320433bd17ecaa007b78ca6706d9f8846b7f8967ead",
     "docs/site/package-lock.json": "9b53243f526ab182a32f3ad07dcb500816374153ad3869f78a3fc1388170d66a",
@@ -521,7 +521,7 @@
     "qualitylayer/src/ui/design/design-pins.ts": "7173f9594505ea3c83dc5e9f6eecd3f94994c469ac62086c79ed920ca71b4ad2",
     "qualitylayer/src/ui/design/design.css": "d85821ad0374d1bac2aa80e80d4e139c166f75c3b3bda760d79b7aebaa73abb1",
     "qualitylayer/src/ui/design/elk-entry.ts": "98526dfcabe379b030b8167a9b5303f6da6dad1a1699d4e94dcbbbd6f8109eba",
-    "qualitylayer/src/ui/design/use-design-selection.ts": "8d8fa91d7cea5097db31c57bce28928bcbe66c10164a8d3170a5a99220012eb5",
+    "qualitylayer/src/ui/design/use-design-selection.ts": "27f31d7cfd6d98588e32ad78ad73a2502662b01258c60a4592010a59724f0473",
     "qualitylayer/src/ui/docs/AttachmentPreview.tsx": "0818d0d11c4c831bb6e3b2d194903ddfd685ac5def8f4669c85b141310f86800",
     "qualitylayer/src/ui/docs/Attachments.tsx": "c2ffd8dcd489905e49a5b2bd94259af81412d8bb12335fc3e642d10130c5b350",
     "qualitylayer/src/ui/docs/DocumentWorkspace.tsx": "25471c7cdf283477f1a47cb274ac1f04f5d9d229a072a4d8931501b6f91b60fc",
@@ -2034,7 +2034,7 @@
     "qualitylayer/src/ui/design/design-pins.ts": "7173f9594505ea3c83dc5e9f6eecd3f94994c469ac62086c79ed920ca71b4ad2",
     "qualitylayer/src/ui/design/design.css": "d85821ad0374d1bac2aa80e80d4e139c166f75c3b3bda760d79b7aebaa73abb1",
     "qualitylayer/src/ui/design/elk-entry.ts": "98526dfcabe379b030b8167a9b5303f6da6dad1a1699d4e94dcbbbd6f8109eba",
-    "qualitylayer/src/ui/design/use-design-selection.ts": "8d8fa91d7cea5097db31c57bce28928bcbe66c10164a8d3170a5a99220012eb5",
+    "qualitylayer/src/ui/design/use-design-selection.ts": "27f31d7cfd6d98588e32ad78ad73a2502662b01258c60a4592010a59724f0473",
     "qualitylayer/src/ui/docs/AttachmentPreview.tsx": "0818d0d11c4c831bb6e3b2d194903ddfd685ac5def8f4669c85b141310f86800",
     "qualitylayer/src/ui/docs/Attachments.tsx": "c2ffd8dcd489905e49a5b2bd94259af81412d8bb12335fc3e642d10130c5b350",
     "qualitylayer/src/ui/docs/DocumentWorkspace.tsx": "25471c7cdf283477f1a47cb274ac1f04f5d9d229a072a4d8931501b6f91b60fc",
@@ -3030,7 +3030,7 @@
   "sourceDirtyFiles": [],
   "status": "passed",
   "mode": "private-source-build",
-  "checkedAt": "2026-12-20T17:14:19.264Z",
+  "checkedAt": "2026-12-20T17:19:31.940Z",
   "chapters": [
     "setup",
     "welcome",

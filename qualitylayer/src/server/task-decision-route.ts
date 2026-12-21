@@ -1,6 +1,9 @@
 import { createForgePullRequest } from "../core/factory-runtime/forge-adapter.ts"
 import { readTaskFactoryRun } from "../core/factory-runtime/pin-store.ts"
-import { advanceFactoryRun } from "../core/factory-runtime/reducer.ts"
+import {
+  advanceFactoryRun,
+  validateFactoryPublishPreflight,
+} from "../core/factory-runtime/reducer.ts"
 import { outsideState, sendFromApp, targetOf } from "../core/integrations/approval-app.ts"
 import { readReviewCandidates, selectReviewCandidate } from "../core/review-candidate.ts"
 import type { Task } from "../core/task/store.ts"
@@ -89,6 +92,35 @@ async function factoryPublishConfirm(ctx: Ctx, task: Task, request: Request): Pr
   }
 
   let createdPrUrl = typeof raw.prUrl === "string" ? raw.prUrl : undefined
+  const publishEvent = {
+    type: "publish.confirm" as const,
+    attemptId,
+    gateId,
+    approvedHeadDigest,
+    outcome: outcome as "done" | "declined",
+    decidedBy: "app" as const,
+    ...(createdPrUrl ? { prUrl: createdPrUrl } : {}),
+  }
+
+  // Validate revision, duplicate inputId, active attempt, final local approval, and candidate
+  // digest BEFORE any external forge call so rejected or duplicate requests never create orphan PRs.
+  const preflight = await validateFactoryPublishPreflight(ctx, task.runtimeDir, {
+    expectedRevision,
+    inputId,
+    event: publishEvent,
+  })
+  if (!preflight.ok) {
+    const status = preflight.code === "conflict" ? 409 : preflight.code === "not_found" ? 404 : 400
+    return errJson(status, preflight.code, preflight.message, {
+      ...(preflight.currentRevision !== undefined
+        ? { currentRevision: preflight.currentRevision }
+        : {}),
+    })
+  }
+  if (preflight.duplicate) {
+    return okJson({ applied: false, duplicate: true, run: preflight.run })
+  }
+
   const wantsPrCreate =
     raw.createPr === true ||
     typeof raw.sourceBranch === "string" ||
@@ -150,12 +182,7 @@ async function factoryPublishConfirm(ctx: Ctx, task: Task, request: Request): Pr
     expectedRevision,
     inputId,
     event: {
-      type: "publish.confirm",
-      attemptId,
-      gateId,
-      approvedHeadDigest,
-      outcome,
-      decidedBy: "app",
+      ...publishEvent,
       ...(createdPrUrl ? { prUrl: createdPrUrl } : {}),
     },
   })

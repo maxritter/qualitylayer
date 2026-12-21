@@ -290,7 +290,7 @@ export const api = {
     input: {
       expectedRevision: number
       inputId: string
-      gateKey: { stageId: string; attemptId: string; gateId: string }
+      gateKey: import("../factory-contracts.ts").GateKey
       decision: "approved" | "changes-requested"
       remark?: string
     },

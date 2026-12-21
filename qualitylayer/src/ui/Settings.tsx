@@ -111,6 +111,7 @@ const BODIES: Record<string, (body: Body) => ReactNode> = {
       api={body.api}
       onChange={body.onChange}
       initialAgent={body.initialModelsAgent}
+      projectId={body.trustScopes?.[0]?.projectId}
       available={body.subagents?.filter((entry) => entry.runnable).map((entry) => entry.agent)}
       onAgent={(agent) => {
         window.location.hash = routeHash({ view: "settings", tab: "models", modelAgent: agent })
@@ -232,7 +233,11 @@ export function Settings({
         <p data-testid="settings-lead">{(section.id === "usage" ? lead : null) ?? section.lead}</p>
       </div>
       <div className="q-sbody" ref={body} data-tab={section.id}>
-        <MigrationBanner factoryApi={props.factoryApi} initialStatus={props.migrationStatus} />
+        <MigrationBanner
+          factoryApi={props.factoryApi}
+          initialStatus={props.migrationStatus}
+          projectId={props.trustScopes?.[0]?.projectId}
+        />
         {BODIES[section.id]?.({
           ...props,
           inApp,

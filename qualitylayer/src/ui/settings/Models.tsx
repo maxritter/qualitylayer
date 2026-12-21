@@ -98,13 +98,12 @@ function MachineRoleRow({
     <SettingRow
       testId={`model-role-${role.id.replace("/", "-")}`}
       icon={<RoleIcon className="size-[15px]" />}
-      label={
-        <span className="q-role-label">
-          <code className="q-role-id">{role.id}</code>
-          <span>{role.label}</span>
-        </span>
+      label={role.label}
+      hint={
+        <>
+          {role.hint} <code className="q-role-id">{role.id}</code>
+        </>
       }
-      hint={role.hint}
       below={
         error ? (
           <p className="q-mdl-problem" role="alert">
@@ -147,6 +146,7 @@ export function ModelsTab({
   initialAgent,
   onAgent,
   available,
+  projectId,
   permitted: allowed,
 }: {
   config: Config
@@ -156,6 +156,7 @@ export function ModelsTab({
   initialAgent?: NativeAgent
   onAgent?: (agent: NativeAgent) => void
   available?: readonly NativeAgent[] | undefined
+  projectId?: string
 }) {
   useKnownModels()
   const support = useOptionalRuns()?.support?.canConfigure === true
@@ -281,7 +282,11 @@ export function ModelsTab({
         <span className="q-moved-actions">
           <a
             className="q-btn"
-            href={routeHash({ view: "factories", factoryId: STANDARD_FACTORY_ID })}
+            href={routeHash({
+              view: "factories",
+              factoryId: STANDARD_FACTORY_ID,
+              ...(projectId ? { project: projectId } : {}),
+            })}
           >
             Open ql/standard
           </a>

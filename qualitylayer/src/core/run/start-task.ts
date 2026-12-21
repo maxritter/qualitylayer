@@ -1,4 +1,4 @@
-import type { Ctx } from "../../ctx.ts"
+import { type Ctx, err } from "../../ctx.ts"
 import { factoryEngine } from "../factory/index.ts"
 import { type RepoRef, resolveRepo } from "../paths.ts"
 import { startReviewTask } from "../review/review-only-start.ts"
@@ -88,11 +88,22 @@ async function startNewTask(startup: Ctx, repo: RepoRef, run: NewTaskRun) {
       ...(settings?.answers !== undefined ? { answers: settings.answers } : {}),
     })
   const factorySelection = run.factory
-  const factoryRun = factorySelection
-    ? await factoryEngine
-        .pinFactoryClosure(startup, factorySelection, { kind: "manual", by: "app" })
-        .catch(() => undefined)
-    : undefined
+  let factoryRun: Awaited<ReturnType<typeof factoryEngine.pinFactoryClosure>> | undefined
+  if (factorySelection) {
+    try {
+      factoryRun = await factoryEngine.pinFactoryClosure(startup, factorySelection, {
+        kind: "manual",
+        by: "app",
+      })
+    } catch (error) {
+      return err({
+        code: "bad_args",
+        message: `Could not pin factory "${factorySelection.ref.factoryId}": ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      })
+    }
+  }
   return startTask(startup, repo, purpose.request, {
     title: purpose.title,
     type: purpose.type,

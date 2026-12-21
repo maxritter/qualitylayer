@@ -23,9 +23,11 @@ async function saveDecision(surface: TaskSurfaceProps) {
         expectedRevision: task.factoryRun.revision,
         inputId: crypto.randomUUID(),
         gateKey: {
-          stageId: pendingAttempt.stageId,
+          runId: task.factoryRun.runId,
           attemptId: pendingAttempt.attemptId,
           gateId: pendingGate.gateId,
+          revisionDigest: pendingGate.revisionDigest,
+          candidateDigest: pendingAttempt.candidate?.combinedDigest ?? null,
         },
         decision: "approved",
       })

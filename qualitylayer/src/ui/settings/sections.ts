@@ -72,7 +72,7 @@ const ENTRIES: readonly SettingsSection[] = [
     lead: "Choose which models plan, build and review changes.",
     words:
       "model models roles role ql/planner ql/builder ql/reviewer ql/fast planner builder reviewer fast opus sonnet fable haiku gpt grok gemini auto composer planning plan implement build lead full task small change subagents helpers chat review verify second opinion pairing custom migrated add a model catalog reported default recommended claude code codex pi opencode cursor antigravity github copilot",
-    rows: ["ql/planner", "ql/builder", "ql/reviewer", "ql/fast"],
+    rows: ["Planner", "Builder", "Reviewer", "Fast"],
     groups: ["Agent", "Machine role defaults", "Model list"],
   },
   {

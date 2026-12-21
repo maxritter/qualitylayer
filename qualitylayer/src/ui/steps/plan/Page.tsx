@@ -14,7 +14,7 @@ import { headingSlug } from "../../../core/docs/anchor.ts"
 import { resolvePlanLayout } from "../../../core/factory/plan-sections.ts"
 import type { ComponentIntent } from "../../../factory-contracts.ts"
 import type { TaskDetail } from "../../api.ts"
-import { renderComponent } from "../../components-protocol/index.ts"
+import { LiveComponent } from "../../components-protocol/index.ts"
 import { approvesOutside } from "../../outside.ts"
 import { metaLine } from "../../step-page/bands/Gist.tsx"
 import { jumpTo, StepPage } from "../../step-page/StepPage.tsx"
@@ -194,6 +194,11 @@ export function PlanStepPage({
       />
     ) : null
 
+  const componentScope = task.factoryRun
+    ? { projectId: task.factoryRun.projectId, checkoutId: task.factoryRun.checkoutId }
+    : undefined
+  const factoryRunId = task.factoryRun?.runId
+
   const views = planViews({
     taskId: task.id,
     bug: task.type === "bugfix",
@@ -204,6 +209,8 @@ export function PlanStepPage({
     intakeRow,
     planEdits,
     componentSections: task.componentSections,
+    componentScope,
+    factoryRunId,
     theme: componentTheme,
     approvalActive,
     onComponentIntent: handleComponentIntent,
@@ -264,12 +271,15 @@ export function PlanStepPage({
                 data-testid="plan-component-section"
               >
                 <PlanPart title={comp.title} icon={LayersIcon}>
-                  {renderComponent(comp, {
-                    theme: componentTheme,
-                    approvalActive,
-                    onIntent: handleComponentIntent,
-                    componentKind: "plan-block",
-                  })}
+                  <LiveComponent
+                    section={comp}
+                    theme={componentTheme}
+                    approvalActive={approvalActive}
+                    onIntent={handleComponentIntent}
+                    componentKind="plan-block"
+                    scope={componentScope}
+                    runId={factoryRunId}
+                  />
                 </PlanPart>
               </div>
             ))}

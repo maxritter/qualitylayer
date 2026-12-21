@@ -18,6 +18,7 @@ import type { ReactNode } from "react"
 import { headingSlug } from "../../../core/docs/anchor.ts"
 import {
   type ComponentIntent,
+  type ComponentScope,
   type ComponentSectionView,
   type PlanCustomSectionFormat,
   type PlanSectionEdit,
@@ -25,7 +26,7 @@ import {
   UNOMITTABLE_PLAN_SLOTS,
 } from "../../../factory-contracts.ts"
 import type { DocSection } from "../../api.ts"
-import { renderComponent } from "../../components-protocol/index.ts"
+import { LiveComponent } from "../../components-protocol/index.ts"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
 import { Fold } from "../../step-page/bands/Fold.tsx"
 import { FoldedGroup } from "../../step-page/bands/FoldedGroup.tsx"
@@ -126,6 +127,8 @@ export type ViewsInput = {
   /** Optional custom plan section edits & component sections from v16 factories. */
   planEdits?: readonly PlanSectionEdit[]
   componentSections?: readonly ComponentSectionView[]
+  componentScope?: ComponentScope
+  factoryRunId?: string
   theme?: "light" | "dark"
   approvalActive?: boolean
   onComponentIntent?: (intent: ComponentIntent) => void
@@ -453,12 +456,15 @@ export function planViews(input: ViewsInput): Record<string, SectionRenderer> {
       if (sectionView) {
         customViews[sectionView.title] = () => (
           <PlanPart title={sectionView.title} icon={LayersIcon}>
-            {renderComponent(sectionView, {
-              theme: input.theme ?? "light",
-              approvalActive: input.approvalActive,
-              onIntent: input.onComponentIntent,
-              componentKind: "plan-block",
-            })}
+            <LiveComponent
+              section={sectionView}
+              theme={input.theme ?? "light"}
+              approvalActive={input.approvalActive}
+              onIntent={input.onComponentIntent}
+              componentKind="plan-block"
+              scope={input.componentScope}
+              runId={input.factoryRunId}
+            />
           </PlanPart>
         )
       }
@@ -468,12 +474,15 @@ export function planViews(input: ViewsInput): Record<string, SectionRenderer> {
     if (!(comp.title in customViews)) {
       customViews[comp.title] = () => (
         <PlanPart title={comp.title} icon={LayersIcon}>
-          {renderComponent(comp, {
-            theme: input.theme ?? "light",
-            approvalActive: input.approvalActive,
-            onIntent: input.onComponentIntent,
-            componentKind: "plan-block",
-          })}
+          <LiveComponent
+            section={comp}
+            theme={input.theme ?? "light"}
+            approvalActive={input.approvalActive}
+            onIntent={input.onComponentIntent}
+            componentKind="plan-block"
+            scope={input.componentScope}
+            runId={input.factoryRunId}
+          />
         </PlanPart>
       )
     }

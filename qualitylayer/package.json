@@ -93,7 +93,7 @@
   },
   "overrides": {
     "@hono/node-server": "2.1.11",
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "cross-spawn@^7.0.0": "7.1.2",
     "fast-uri": "3.1.9",
     "hono": "4.13.16",

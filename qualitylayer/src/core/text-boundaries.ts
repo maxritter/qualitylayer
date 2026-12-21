@@ -55,6 +55,29 @@ export function trimmedLineTail(text: string, at: number, minimumSpace: number):
   return null
 }
 
+/** The group of `\s{minimumSpace,}(.+)$` at `at`, found without backtracking: greedy separator, then the rest of the line. */
+export function separatedLineTail(text: string, at: number, minimumSpace: number): string | null {
+  const start = skipWhitespace(text, at)
+  if (start - at < minimumSpace) return null
+  if (start < text.length) {
+    const tail = text.slice(start)
+    return isLineText(tail) ? tail : null
+  }
+  // An all-whitespace rest gives its last character back to `.+`.
+  if (text.length - at <= minimumSpace) return null
+  const last = text.charAt(text.length - 1)
+  return isLineText(last) ? last : null
+}
+
+/** A fence's `\s*\n` at `at`: the index after the whitespace run's last newline before `limit`, or -1. */
+export function fenceBodyStart(text: string, at: number, limit = text.length): number {
+  let body = -1
+  for (let i = at; i < text.length && /\s/.test(text.charAt(i)); i++) {
+    if (text.charAt(i) === "\n" && i < limit) body = i + 1
+  }
+  return body
+}
+
 /** Exact backtick runs close one another; unmatched runs stay prose. */
 export function codeEnds(text: string): Map<number, number> {
   const runs: { start: number; end: number }[] = []

@@ -1,0 +1,66 @@
+---
+title: Custom factories
+description: Run the Standard factory out of the box, or customize your workflow in YAML with open-source building blocks.
+mdx:
+  format: mdx
+---
+
+import { Card, CardGroup, Steps, Step, NextSteps } from "@site/src/components/kit";
+
+QualityLayer ships with the **Standard factory** (`Plan → Implement → Verify`). It needs no setup file in your repository.
+
+When a team needs extra stages, stricter checks, or parallel reviews, commit a **Custom factory** file in Git.
+
+![Six-layer local-first factory stack from open-source files up to triggers](pathname:///img/diagrams/factory-stack-light.svg)
+![Six-layer local-first factory stack from open-source files up to triggers](pathname:///img/diagrams/factory-stack-dark.svg)
+
+## Standard vs custom factories {#standard-vs-custom}
+
+| Feature | Standard factory (`ql/standard`) | Custom factory (`.qualitylayer/factories/*.yaml`) |
+| --- | --- | --- |
+| Setup | Works out of the box | YAML file committed in Git |
+| Stages | Plan, Implement, Verify | Any ordered or branching graph |
+| Checks & reviews | Project checks, security scans, auto reviews | Custom suites, `whileBuilding` checks, parallel reviews |
+| Sharing | Local defaults per computer | Shared automatically on `git pull` |
+| Agent roles | Defaults from **Settings › Models** | Teammates bind their own CLIs locally |
+
+## Blueprint flow {#blueprint}
+
+Every factory compiles into a visual Blueprint. Stages run with your local coding agents, and amber gates pause for your approval.
+
+![Editorial Blueprint flow showing triggers, stage cards, checks, and amber human gates](pathname:///img/diagrams/factory-blueprint-light.svg)
+![Editorial Blueprint flow showing triggers, stage cards, checks, and amber human gates](pathname:///img/diagrams/factory-blueprint-dark.svg)
+
+## Composable building blocks {#building-blocks}
+
+Shipped factories are built from unencrypted, open-source components in `factory-components/`. Snap them into your own YAML without rewriting prompts.
+
+| Family | Built-in IDs | Where they run |
+| --- | --- | --- |
+| Checks (0 tokens) | `ql/check/qlty`, `betterleaks`, `osv-scanner`, `zizmor`, `opengrep`, `sonar`, `tla-ts`, `shell`, `project-checks` | While building (`onSlice`) and at Verify |
+| Reviews | `ql/review/plan`, `security`, `independent`, `design`, `second-opinion` | Parallel read-only review lanes |
+| Plan blocks | `ql/plan/current-state`, `desired-end-state`, `phases`, `api-contract`, `data-privacy`, `migration-rollback`, `references` | Plan sections rendered in Markdown |
+| Build & Verify blocks | `ql/build/slices`, `tdd`, `simplify`, `local-proof`, `visual-capture` · `ql/verify/code-diff`, `acceptance-proof`, `visual-compare`, `memory-maintain`, `pr-draft`, `pr-watch`, `jira-sync` | Native engine bindings |
+| Blueprints | `ql/blueprint/standard`, `delivery`, `hotfix`, `watcher` | Starting templates you can extend |
+
+## Quick start in 3 steps {#quick-start}
+
+<Steps>
+  <Step title="Ask your agent to scaffold one">Run `qualitylayer factory init delivery --mode overlay` or ask your agent to generate a factory from your repo.</Step>
+  <Step title="Validate and inspect visually">Run `qualitylayer factory validate delivery` and open **Factories** in the App to inspect the Blueprint and split YAML.</Step>
+  <Step title="Commit and share">Commit `.qualitylayer/factories/delivery/` to Git. Run `qualitylayer factory check-ignore` if `.gitignore` hides it.</Step>
+</Steps>
+
+## How factories run locally {#how-it-runs}
+
+Your coding agents execute on your machine with your own CLI subscriptions. There is no hosted runner fee.
+
+![System overview showing work sources, zero-token engine, local agents, human handoff, and memory feedback](pathname:///img/diagrams/factory-system-light.svg)
+![System overview showing work sources, zero-token engine, local agents, human handoff, and memory feedback](pathname:///img/diagrams/factory-system-dark.svg)
+
+<NextSteps items={[
+  { title: "Open-source components", href: "/docs/factories/components", text: "Create and share Lego-block Plan views, checks, and reviews." },
+  { title: "Authoring & Git sharing", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind teammate agent roles." },
+  { title: "Scheduled & event triggers", href: "/docs/factories/triggers", text: "Run PR watchers and sleep-safe local schedules." },
+  { title: "Factory schema reference", href: "/docs/reference/factory-schema", text: "OFS v0.2.0 and QualityLayer Profile v1 keys." },
+]} />

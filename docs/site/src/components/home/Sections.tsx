@@ -6,6 +6,8 @@ import { FAQS } from "@/lib/content";
 import { BRAND_LINE } from "@/lib/product";
 import Intro, { Principles } from "./Intro";
 import Editorial from "./Editorial";
+import FactoryCodeExplorer from "./FactoryCodeExplorer";
+import { FactoryArchitecture, FactoryCycle } from "./FactoryDiagrams";
 import WorkflowGraph from "./WorkflowGraph";
 
 function Install() {
@@ -32,8 +34,11 @@ function Install() {
 export default function Sections() {
   return (
     <>
-      {/* One change from request to pull request first: the tour, the plan cards, the workflow graph, then Also in the App. Compatibility and setup follow. */}
+      <FactoryCycle />
+      <FactoryCodeExplorer />
+      {/* One change from request to pull request: the tour, the plan cards, the workflow graph, then Also in the App. */}
       <Editorial between={<><Principles /><WorkflowGraph /></>} />
+      <FactoryArchitecture />
       <Intro />
       <Questions faqs={FAQS} />
       <Install />

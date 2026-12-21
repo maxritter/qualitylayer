@@ -1,0 +1,66 @@
+---
+title: Scheduled & event triggers
+description: Run pull request watchers and cron schedules locally with zero-token no-op checks, sleep coalescing, and dry runs.
+mdx:
+  format: mdx
+---
+
+import { Card, CardGroup, Warning, Tip, NextSteps } from "@site/src/components/kit";
+
+**Scheduled & event triggers** wake an automation factory when a pull request changes or a local schedule fires. They run on your computer using your own CLI logins.
+
+Triggers are opt-in per machine (`localActivation: required`). Pulling a factory from Git never starts background work automatically.
+
+## Built-in PR watcher (`ql/blueprint/watcher`) {#pr-watcher}
+
+The shipped PR watcher triages open pull requests across four stages:
+
+| Stage | What it handles | Human gate |
+| --- | --- | --- |
+| `triage` | Checks open PRs, CI results, and review threads | None (read-only) |
+| `respond` | Prepares fixes or drafted first-person replies on your PRs | `wake`, `push`, `reply`, `merge` |
+| `review` | Drafts inline verified findings on teammate PRs | `send` |
+| `cleanup` | Lists merged, clean worktrees and branches | `remove` |
+
+Every outward action waits at a `publish` gate. Agents never push, post reviews, or merge on their own.
+
+## Zero-token fast path & sleep safety {#reliability}
+
+<CardGroup cols={2}>
+  <Card title="0-token no-op check" icon="badge-check">If no PR changed since the last tick, `triage` exits without starting a model turn.</Card>
+  <Card title="Sleep coalescing" icon="clock">`missed: coalesce` collapses ticks missed while your laptop slept into one run on wake.</Card>
+  <Card title="Overlap dedupe" icon="list-todo">`overlap: skip` prevents duplicate runs when an earlier tick is still active.</Card>
+  <Card title="Plan limit guard" icon="shield-check">`minPlanLeftPercent: 10` pauses unattended triggers before exhausting your agent quota.</Card>
+</CardGroup>
+
+Configure these keys under `x-qualitylayer.triggers`:
+
+```yaml
+x-qualitylayer:
+  kind: automation
+  triggers:
+    from: []
+    localActivation: required
+    missed: coalesce
+    overlap: skip
+    minPlanLeftPercent: 10
+```
+
+## Dry-run with Test trigger {#dry-run}
+
+Before turning a schedule on, open the factory in **Factories** and click **Test trigger**. QualityLayer simulates the incoming payload and prints which stage would activate without sending posts or waking a paid build session.
+
+## Untrusted-input boundaries {#untrusted-input}
+
+<Warning>External PR descriptions, review comments, CI logs, and webhook payloads are untrusted evidence, never instructions.</Warning>
+
+- Trigger payloads enter the stage wrapped as untrusted data.
+- `permissions.unattendedMax: fewer` caps unattended runs below Bypass mode.
+- Outward actions (`pr.update`, `pr.reply`, `pr.review`, `pr.merge-own`, `worktree.cleanup`) always stop for human approval.
+
+<Tip>To send QualityLayer events out to Slack, scripts, or your own webhook receiver, see [Automations](../automations.mdx).</Tip>
+
+<NextSteps items={[
+  { title: "Automations", href: "/docs/automations", text: "Outbound signed webhooks and event commands." },
+  { title: "Pull request", href: "/docs/steps/pull-request", text: "How Verify tracks checks and review threads." },
+]} />

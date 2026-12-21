@@ -28,12 +28,12 @@ const LEGACY = faq(
 );
 
 export const FAQS: Faq[] = [
-  faq("Can I use my existing agents and subscriptions?", "Yes. Use your coding agent's existing login or API key. QualityLayer does not add an AI usage bill."),
-  faq("How is this different from plan mode?", "QualityLayer adds visual planning, implementation checks and optional independent review. You approve the Plan before building and the finished change after checking."),
+  faq("Can I use my existing agents and subscriptions?", "Yes. Use your coding agent's existing login or API key. QualityLayer charges no hosted runner fee and adds no AI usage bill."),
+  faq("How is this different from plan mode?", "QualityLayer adds visual planning, zero-token checks, parallel reviews and custom YAML factories. You approve the Plan before building and the finished change before opening a PR."),
   LOCAL_WORK,
-  faq("What about small changes and bugs?", "Use Chat for free-form work, and turn it into a task when it needs a plan. Feature and Bugfix tasks follow Plan, Implement and Verify, with your two approvals."),
+  faq("What about small changes and bugs?", "Use Chat for free-form work, and turn it into a task when it needs a plan. The Standard factory runs Plan, Implement and Verify with two approvals."),
   faq("Can I work in the App or my own agent?", "Both. Run your agent beside your task in the App or browser, or work from your own terminal, IDE or agent workspace. Herdr Desktop is our recommended companion: its side panel puts your tasks and artifacts beside your agent. You can also use Orca, T3 Code or any other terminal or IDE."),
-  faq("Can I use my own remote computer?", "Yes. Connect a computer you control through Settings › Machines, SSH or a paired browser. Your work stays on that machine."),
+  faq("Can I share a factory with my team in Git?", "Yes. Commit your factory YAML file and components to Git. Each teammate binds their own local coding agent and models to every role."),
   SOURCE,
 ];
 

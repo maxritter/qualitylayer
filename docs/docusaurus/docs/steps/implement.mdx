@@ -69,7 +69,7 @@ A new branch or worktree starts at this checkout's HEAD. A worktree's name sets 
   <Card title="Your part" icon="message-square">A matter only you can settle comes as one question; the build goes on while you answer.</Card>
 </CardGroup>
 
-<Note>A failing check is your agent's to fix, so the page does not flag it; the final approval still refuses a red check. A login, secret or other prerequisite only you can provide never counts as passed. If it is still missing at the end of [Verify's checks](verify.mdx#when-it-stops), it reaches you as one question; the App never takes the secret.</Note>
+<Note>A failing check is your agent's to fix, so the page does not flag it; the final approval still refuses a red check. Custom factories can insert extra build stages, reuse the planning session, run `whileBuilding` checks per slice, and cap fix loops with `loop.maxRounds` ([schema](../reference/factory-schema.mdx)). A login, secret or other prerequisite only you can provide never counts as passed. If it is still missing at the end of [Verify's checks](verify.mdx#when-it-stops), it reaches you as one question; the App never takes the secret.</Note>
 
 ## When the build is done {#when-done}
 

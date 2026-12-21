@@ -7,7 +7,9 @@ mdx:
 
 import { Card, CardGroup, Steps, Step, Note, Screenshot, NextSteps } from "@site/src/components/kit";
 
-On [Verify](verify.mdx#approve), **Pull request** pushes the task's branch to GitHub.com and opens the prefilled pull request page. You create the request there; your agent then follows its checks and comments.
+On [Verify](verify.mdx#approve), **Create pull request** is a separate action from approving the change. It opens a **Push and create PR** sheet showing the branch, commits, title, and body before pushing. You create and merge the pull request.
+
+To triage open pull requests, failing checks, and review threads on a schedule, enable the built-in [`pr-watcher` trigger](../factories/triggers.mdx).
 
 <Screenshot name="pull-request" alt="The merged pull request: its checks, its reviewers and the time from the first question to the approval" caption="An example task in a fictional project." />
 

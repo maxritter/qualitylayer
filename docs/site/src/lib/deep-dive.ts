@@ -18,7 +18,7 @@ export const DEEP_DIVE_VIDEO_URL: string | null = FILMS.inside.src;
 export const DEEP_DIVE_OUTLINE = [
   { title: "Better models, same problems", line: "Why stronger models still break working code." },
   { title: "From plan mode to the factory", line: "Where people still decide what ships." },
-  { title: "The three-step workflow", line: "You plan and verify; agents do everything between." },
+  { title: "The customizable software factory", line: "Standard factory out of the box, or YAML building blocks in Git." },
   { title: "Demo in the App", line: "One task, from the request to the pull request." },
   { title: "Chat, artifacts and memory", line: "What the App keeps beside every task." },
 ];

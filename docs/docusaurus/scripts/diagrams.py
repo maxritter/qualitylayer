@@ -17,6 +17,7 @@ from diagram_lib.around import (
     feedback_ill,
     firsttask_ill,
 )
+from diagram_lib.factory_v16 import FACTORY_DIAGRAMS
 from diagram_lib.guides import decision_ill, diagnose_ill, files_ill, home_ill, install_ill, items_ill, remote_ill
 from diagram_lib.primitives import STEPS_PR, Theme
 from diagram_lib.workflow import comments_ill, flow, implement_ill, plan_ill, pull_request_ill, review_ill, track, verify_ill
@@ -66,4 +67,8 @@ for name, fn in DRAWINGS:
         with open(os.path.join(OUT, f'{name}-{theme}.svg'), 'w') as f:
             # Full-size links open the SVG alone, without the article's themed background.
             f.write(fn(c).replace('<svg ', f'<svg style="background:{c["bg"]}" ', 1))
+for name, fn in FACTORY_DIAGRAMS:
+    for theme in THEMES:
+        with open(os.path.join(OUT, f'{name}-{theme}.svg'), 'w') as f:
+            f.write(fn(theme))
 print('ok')

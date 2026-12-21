@@ -39,13 +39,17 @@ import { websiteLooks, websiteMoment, websiteScene } from "./website-gallery.ts"
 // would mount a second App on the same container, and every shortcut would fire twice.
 ;(import.meta as { hot?: { decline(): void } }).hot?.decline()
 
-// On the website a plain /app-demo/ opens the story's ordinary day (story-world.ts), the same Home the
-// guided demo shows; the source server keeps the full demo, whose checks need every task's states.
+// On the website a plain /app-demo/ opens the Factory Blueprint view directly with zero network calls.
 if (
   (import.meta as { env?: { PROD?: boolean } }).env?.PROD === true &&
   window.location.search === ""
-)
-  window.history.replaceState(null, "", `?story${window.location.hash}`)
+) {
+  const defaultHash =
+    window.location.hash === "" || window.location.hash === "#/"
+      ? "#/factories/omaai-delivery"
+      : window.location.hash
+  window.history.replaceState(null, "", `?story${defaultHash}`)
+}
 
 // The website serves no /mermaid.js: the demonstration bundles Mermaid, loaded when a diagram is drawn.
 loadMermaidFrom(() => import("mermaid"))

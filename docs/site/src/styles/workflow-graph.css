@@ -5,7 +5,11 @@
 #checks .wg[data-run]{--wg-line:var(--wg-off)}
 #checks .wg-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;margin-bottom:22px}
 #checks .wg-tag{margin:0;font-size:13.5px;line-height:1.4;font-weight:600;color:var(--mx-ink3)}
-#checks .wg-ctl{display:flex;flex-wrap:wrap;gap:8px}
+#checks .wg-ctl{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#checks .wg-modes{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--mx-line2);border-radius:999px;background:var(--mx-sunk)}
+#checks .wg-mode{min-height:28px;padding:0 12px;border:0;border-radius:999px;background:transparent;color:var(--mx-ink2);font:600 13px/1 Geist,system-ui,sans-serif;cursor:pointer;transition:background-color .15s var(--ql-ease),color .15s var(--ql-ease)}
+#checks .wg-mode[aria-pressed="true"]{background:var(--mx-panel);color:var(--mx-ink);box-shadow:0 1px 2px rgb(0 0 0 / 6%)}
+#checks .wg-mode:focus-visible{outline:2px solid var(--ql-accent);outline-offset:2px}
 #checks .wg-btn{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 14px;border:1px solid var(--mx-line2);border-radius:999px;background:var(--mx-panel);color:var(--mx-ink);font:600 14px/1 Geist,system-ui,sans-serif;cursor:pointer;transition:background-color .16s var(--ql-ease)}
 @media(hover:hover){#checks .wg-btn:hover{background:var(--mx-sunk)}}
 #checks .wg-btn:focus-visible{outline:2px solid var(--ql-accent);outline-offset:2px}

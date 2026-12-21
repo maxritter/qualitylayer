@@ -1,14 +1,14 @@
 /** One change from request to merge as a graph: who acts at each node, the way back for a fix, and the two approvals. */
 import { useRef, type CSSProperties } from "react";
 import { Pause, Play, RotateCcw } from "lucide-react";
-import { COLUMNS, NODES, useWorkflowRun, type Line, type NodeId, type State } from "./WorkflowGraphRun";
+import { COLUMNS, nodeForMode, useWorkflowRun, type FactoryMode, type Line, type NodeId, type State } from "./WorkflowGraphRun";
 import "@/styles/editorial.css";
 import "@/styles/workflow-graph.css";
 
-type NodeProps = { id: NodeId; row?: boolean; state: State; picked: boolean; onPick: (id: NodeId) => void };
+type NodeProps = { id: NodeId; mode: FactoryMode; row?: boolean; state: State; picked: boolean; onPick: (id: NodeId) => void };
 
-function GraphNode({ id, row = false, state, picked, onPick }: NodeProps) {
-  const { name, who, icon: Glyph } = NODES[id];
+function GraphNode({ id, mode, row = false, state, picked, onPick }: NodeProps) {
+  const { name, who, icon: Glyph } = nodeForMode(id, mode);
   return (
     <button type="button" className={row ? "wg-node wg-row" : "wg-node"} data-who={who} data-state={state} aria-pressed={picked} onClick={() => onPick(id)}>
       <span className="wg-tile" aria-hidden="true"><Glyph size={row ? 16 : 22} strokeWidth={1.75} /></span>
@@ -20,9 +20,13 @@ function GraphNode({ id, row = false, state, picked, onPick }: NodeProps) {
 type Run = ReturnType<typeof useWorkflowRun>;
 
 function RunControls({ run }: { run: Run }) {
-  const { beat, playing } = run;
+  const { beat, playing, mode, setMode } = run;
   return (
     <div className="wg-ctl">
+      <div className="wg-modes" role="group" aria-label="Factory mode">
+        <button type="button" className="wg-mode" aria-pressed={mode === "standard"} onClick={() => setMode("standard")}>Standard</button>
+        <button type="button" className="wg-mode" aria-pressed={mode === "custom"} onClick={() => setMode("custom")}>Custom YAML</button>
+      </div>
       {beat !== null ? (
         <button type="button" className="wg-btn" onClick={run.toggle}>
           {playing ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}{playing ? "Pause" : "Continue"}
@@ -40,7 +44,7 @@ function FlowColumn({ ids, at, run }: { ids: NodeId[]; at: number; run: Run }) {
   // A connector is lit once the run has reached the column it leads to.
   const lit = next !== undefined && next.some((id) => run.states[id] !== "todo");
   const group = ids.length > 1;
-  const nodeFor = (id: NodeId) => <GraphNode key={id} id={id} row={group} state={run.states[id]} picked={run.picked === id} onPick={run.pick} />;
+  const nodeFor = (id: NodeId) => <GraphNode key={id} id={id} mode={run.mode} row={group} state={run.states[id]} picked={run.picked === id} onPick={run.pick} />;
   return (
     <li className={group ? "wg-col wg-group" : "wg-col"} style={{ "--wg-at": at + 1 } as CSSProperties} data-lit={lit ? "" : undefined} data-next={next?.length > 1 ? "group" : undefined}>
       {group ? <div className="wg-box">{ids.map(nodeFor)}</div> : nodeFor(ids[0])}

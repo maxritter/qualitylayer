@@ -117,6 +117,25 @@ Outside the App, `gate wait` holds your agent at the Plan approval, a running re
 
 Edits take `--if-match <revision>` from `artifact inspect` or `artifact library inspect`. `artifact shot` and `artifact check --render` need Chrome.
 
+## Factories and components {#factories}
+
+Manage [custom factories](../factories/index.mdx) and [open-source components](../factories/components.mdx).
+
+| Command | What it does |
+| --- | --- |
+| `factory list [--json]` | List built-in and local factories, stage counts, and Git status |
+| `factory validate [id\|path] [--json]` | Validate OFS v0.2.0 and Profile v1 rules with line-level hints |
+| `factory schema [name \| --list]` | Print a pinned JSON Schema bundled with the binary |
+| `factory init <name> [--mode overlay\|custom\|eject]` | Scaffold a thin overlay, custom factory, or ejected copy |
+| `factory inspect <id>` · `factory eject <id> [--as <name>]` | Inspect a blueprint or copy it into `.qualitylayer/factories/` |
+| `factory check-ignore [id] [--apply]` | Verify `.gitignore` allows committing factories and components |
+| `factory bench [id] [--suite <slug>] [--dry-run]` | Validate and replay local OFS benchmark suites |
+| `factory migrate [--status \| --rollback \| --dry-run]` | Inspect or run lossless `config.json` migration |
+| `component list` · `component schema [name]` | Browse built-in and local Lego-block components and schemas |
+| `component init <name> --kind <kind> [--tier 1\|2]` | Scaffold a `plan-block`, `check`, `review`, or `stage` |
+| `component validate\|preview <ref>` | Validate a component or render `example.json` locally |
+| `component use <ref> --factory <id>` · `eject <ql-ref>` | Wire a component into a factory, or fork a built-in one |
+
 ## Code health and security scans {#code-health}
 
 Run [code health checks](code-health.mdx) from any folder in the repository; relative paths start in the current folder.

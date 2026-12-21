@@ -1,0 +1,106 @@
+---
+title: Open-source components
+description: Author, validate, preview, and share unencrypted Lego-block components under factory-components/ and .qualitylayer/components/.
+mdx:
+  format: mdx
+---
+
+import { Card, CardGroup, Steps, Step, Tip, NextSteps } from "@site/src/components/kit";
+
+Every blueprint, Plan block, check, review, stage, and skill shipped with QualityLayer lives in plaintext under `factory-components/`. Nothing there is encrypted.
+
+You or your agent can create custom blocks under `.qualitylayer/components/<name>/` and share them through Git.
+
+## Component families {#families}
+
+| Kind | Purpose | Key sidecar files |
+| --- | --- | --- |
+| `plan-block` | Structured Plan section rendered natively (Tier 1) or sandboxed (Tier 2) | `data.schema.json`, `example.json`, optional `view.html` |
+| `check` | Deterministic 0-token command check returning JSON or SARIF | `example-result.json` |
+| `review` | Read-only review rubric or command reviewer | `brief.md` |
+| `stage` | Reusable workflow stage inserted into a factory | `stage.yaml`, `prompt.md` |
+| `skill` | Agent skill body following the skill contract | `SKILL.md` |
+| `blueprint` | Complete factory preset (`factory.yaml`) | `factory.yaml`, `stages/`, `workers/` |
+
+## Create a component {#create}
+
+<Steps>
+  <Step title="Scaffold">
+
+```sh
+qualitylayer component init snowflake-lineage --kind plan-block --tier 1
+```
+
+For a sandboxed interactive HTML view with a static fallback, pass `--tier 2`.
+
+  </Step>
+  <Step title="Validate and preview">
+
+```sh
+qualitylayer component validate local/snowflake-lineage
+qualitylayer component preview local/snowflake-lineage
+```
+
+`preview` renders `example.json` in light or dark mode without starting an agent.
+
+  </Step>
+  <Step title="Wire into a factory">
+
+```sh
+qualitylayer component use local/snowflake-lineage --factory delivery --after approach
+```
+
+This adds the block reference to `.qualitylayer/factories/delivery/factory.yaml`.
+
+  </Step>
+</Steps>
+
+## Example: Tier 1 Plan block {#example-plan-block}
+
+Tier 1 blocks use native primitives (`metrics-strip`, `table`, `fold`, `diagram`) with zero HTML or JavaScript.
+
+```yaml
+protocol: 1
+kind: plan-block
+name: snowflake-lineage
+version: 1.0.0
+title: Snowflake lineage
+description: Lists Snowflake objects read or written by the change and downstream dbt models.
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+planBlock:
+  after: approach
+  hint: List every Snowflake object read or written, downstream dbt models, and contract changes.
+data:
+  source: fence
+render:
+  tier: 1
+  tree:
+    - as: metrics-strip
+      from: /totals
+      metrics:
+        - { label: Objects, field: objects, format: number }
+        - { label: Downstream, field: downstream, format: number }
+    - as: table
+      from: /objects
+      rowId: name
+      columns:
+        - { label: Object, field: name, format: code }
+        - { label: Access, field: access }
+        - { label: Defined in, field: file, format: file }
+```
+
+## Trust and local consent {#trust}
+
+<CardGroup cols={2}>
+  <Card title="Tier 1 declarative blocks" icon="shapes">Render immediately using native App components. No prompt required.</Card>
+  <Card title="Local commands & Tier 2 views" icon="shield-check">Require one checkout-scoped human confirmation stored outside Git.</Card>
+</CardGroup>
+
+<Tip>Run `qualitylayer component eject ql/check/qlty --as team-qlty` to fork any built-in component into `.qualitylayer/components/team-qlty/`.</Tip>
+
+<NextSteps items={[
+  { title: "Component Protocol v1", href: "/docs/reference/component-protocol", text: "Tier 1 primitives, Tier 2 sandbox bridge, and check JSON/SARIF." },
+  { title: "Custom factories", href: "/docs/factories", text: "Snap components into your team's YAML workflow." },
+]} />

@@ -25,7 +25,7 @@ Agents that did not write the code check every **Done means** point and fix what
 
 ## The checks {#lanes}
 
-`qualitylayer verify` runs your project checks and scans on everything the task changed: commits, working tree and untracked files. It uses no model tokens.
+`qualitylayer verify` runs the factory's check `suite:` (project checks, code health, and security scans) on everything the task changed: commits, working tree and untracked files. It uses no model tokens.
 
 <CardGroup cols={2}>
   <Card title="Project checks" icon="square-terminal">The test, lint, type and build commands the Plan named. **Check results and checkout** shows each outcome.</Card>
@@ -73,7 +73,7 @@ If a check needs access or a decision only you can give, your agent asks. In the
   <Card title="Done means" icon="badge-check">Each point as it ran, with its picture or output, and whether it ran as a script or in a real agent session.</Card>
 </CardGroup>
 
-Anything only you can check, such as your account or a device the agents cannot run, comes to you as a question. What you find while reviewing, your agent fixes at once; **rechecking** shows over the part that changed.
+Anything only you can check, such as your account or a device the agents cannot run, comes to you as a question. What you find while reviewing, your agent fixes at once; **rechecking** shows over the part that changed. **Memory lessons revised** folds any [project memory](../memory.mdx) updates recorded on passing checks.
 
 <Note>**Export** saves your review as PDF, Markdown with pictures or a web page. `03-verify.md` is the pull request description; pictures stay local unless you share them. Your agent [folds drafts back](../artifacts.mdx#fold-in) into the [lasting artifacts](../artifacts.mdx#lasting) they changed.</Note>
 
@@ -97,7 +97,7 @@ Approve in the header or in your agent's chat; both stay live even when the agen
 
 <CardGroup cols={2}>
   <Card title="Approve" icon="badge-check" tone="verify">Approves the change and never pushes. The conversation stays open for merge, deploy and tweaks.</Card>
-  <Card title="Pull request" icon="git-pull-request" href="/docs/steps/pull-request">On GitHub.com, pushes the task's branch with your `gh` and opens the prefilled pull request page. On other hosts, gives you a draft to copy.</Card>
+  <Card title="Create pull request" icon="git-pull-request" href="/docs/steps/pull-request">Separate from approval. Opens a **Push and create PR** sheet on GitHub.com, or gives you a draft to copy on other hosts.</Card>
 </CardGroup>
 
 ### After you approve {#after-approve}

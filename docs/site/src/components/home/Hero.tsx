@@ -44,7 +44,7 @@ function Stations({ active, onPick, line }: { active: number | null; onPick: (st
         })}
       </ol>
       <div className="mx-line-cap">
-        <p>You approve the Plan and the finished change. Agents build and check everything between, then the pull request waits for your merge.</p>
+        <p>Start with the Standard factory, or customize any stage in YAML. You approve the Plan and the finished change; creating a PR is a separate step.</p>
         <Link className="mx-line-link" to={`#${FIRST_STEP}`}>See each step in the App<ArrowRight size={16} aria-hidden="true" /></Link>
       </div>
     </nav>

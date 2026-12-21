@@ -1,0 +1,83 @@
+---
+title: Component Protocol v1
+description: "Normative reference for QL Component Protocol v1.0.0: Tier 1 blocks, Tier 2 sandboxed views, check JSON/SARIF, and trust boundaries."
+mdx:
+  format: mdx
+---
+
+import { NextSteps } from "@site/src/components/kit";
+
+**QL Component Protocol v1.0.0** (`protocol: 1`) defines how reusable components plug into QualityLayer factories. Full schemas and normative text live unencrypted in `factory-components/protocol/PROTOCOL.md`.
+
+## Repository layout & identity {#layout}
+
+Component identity is derived from its directory path. `name` in `component.yaml` must match its containing folder.
+
+| Reference | Location | Origin |
+| --- | --- | --- |
+| `ql/<family>/<name>` | `factory-components/<dir>/<name>/` | `builtin` (verified inside the binary) |
+| `local/<name>` | `.qualitylayer/components/<name>/` | `local` (shared via Git) |
+| `<alias>/<name>` | `.qualitylayer/components/@<alias>/<name>/` | `import` (pinned by `imports.lock.json`) |
+
+Reserved namespaces: `ql`, `local`, `warp`, `team`.
+
+## Fixed sidecar filenames {#sidecars}
+
+Manifests never declare arbitrary file paths. Sidecars use fixed names:
+
+| Sidecar | Purpose |
+| --- | --- |
+| `data.schema.json` | JSON Schema Draft 2020-12 (`<= 64 KiB`, no remote `$ref`) |
+| `example.json` | Sample data validated against `data.schema.json` (used by `preview`) |
+| `example-result.json` | Sample check output validated against `check-result.schema.json` |
+| `prompt.md` / `stage.yaml` | Agent prompt and leaf stage YAML for `stage` components |
+| `brief.md` | Review rubric for `review` components |
+| `SKILL.md` | Agent skill instructions for `skill` components |
+| `factory.yaml` | OFS factory definition for `blueprint` components |
+| `view.html` | Self-contained HTML view (`<= 512 KiB`) for Tier 2 renderers |
+
+## Tier 1: declarative native blocks {#tier-1}
+
+Tier 1 components render with zero HTML, zero JavaScript, and zero network calls using 14 native primitives addressed by RFC 6901 JSON Pointers (`from`, `when`):
+
+`text` · `key-rows` · `bullets` · `numbered` · `table` · `gallery` · `fold` · `cards` · `checklist` · `diff` · `metrics-strip` · `diagram` · `callout` · `tabs`.
+
+Data arrives via `data.source`: `"markdown"`, `"fence"` (a `ql-data` JSON block `<= 24 KiB`), or `"file"` (`data/<stage>.json` `<= 256 KiB`). Missing or invalid data falls back to readable Markdown.
+
+## Tier 2: sandboxed `view.html` & `ql:component-v1` bridge {#tier-2}
+
+Every Tier 2 component must declare a complete Tier 1 `fallback` tree. The App uses the fallback for PDF export, print, static Share, CLI, PR bodies, and crash recovery.
+
+| Sandbox control | Contract |
+| --- | --- |
+| Iframe attribute | `<iframe sandbox="allow-scripts" referrerPolicy="no-referrer" />` (never `allow-same-origin`) |
+| Content Security Policy | `default-src 'none'; connect-src 'none'; img-src data: blob:; font-src data:; frame-src 'none'` |
+| Styling | Host injects validated `--ql-*` tokens from `protocol/tokens.json` |
+| Bridge message type | `ql:component-v1` (`schemas/bridge.schema.json`) |
+| Rate & size limits | `<= 8 KiB` per message, `20 msg/s` (burst `40`), `2 intents/s`, `<= 5` errors per mount |
+| Allowlisted intents | `open-file`, `open-anchor`, `select-item`, `stage-feedback-note` |
+
+No bridge message can approve a gate, grant trust consent, mutate task state, or read outside its projected `data`.
+
+## Check stdout contract (`ql-check-result/v1` & SARIF) {#check-contract}
+
+Check commands run with a scrubbed minimal environment (`PATH`, `HOME`, `LANG`, `TMPDIR`, non-secret `QL_*`, and declared `env` names). Supported output formats:
+
+1. **`ql-check-result/v1`** (`schemas/check-result.schema.json`) on `stdout` or `{out}`.
+2. **`sarif-2.1.0`** validated offline with checkout-relative path confinement and secret redaction.
+3. **`exit-code`** (`0` passed, non-zero failed).
+
+Contradictory exit codes, non-empty `notChecked`, timeouts, oversized output (`> 4 MiB`), or unconsented commands are recorded as `unverified`, never `passed`.
+
+## Trust & consent {#trust}
+
+- Built-in `ql/*` components ship verified against `factory-components/index.json`.
+- Local Tier 1 blocks render without prompts.
+- Local commands and Tier 2 views require digest-bound human consent in `~/.qualitylayer/projects/<repoId>/factories.local.json`.
+- No CLI flag or MCP tool can write consent.
+- Personal (`Yours`) memory never enters component previews, Tier 2 messages, or check environments.
+
+<NextSteps items={[
+  { title: "Open-source components", href: "/docs/factories/components", text: "Step-by-step guide to creating your first block." },
+  { title: "Factory schema reference", href: "/docs/reference/factory-schema", text: "OFS v0.2.0 and Profile v1 keys." },
+]} />

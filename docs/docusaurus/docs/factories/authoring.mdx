@@ -1,0 +1,80 @@
+---
+title: Authoring & Git sharing
+description: Create factory files with your agent, validate YAML locally, avoid the .gitignore trap, and bind teammate agent roles.
+mdx:
+  format: mdx
+---
+
+import { Steps, Step, Warning, Tip, NextSteps } from "@site/src/components/kit";
+
+A **factory file** lives at `.qualitylayer/factories/<name>/factory.yaml` inside your repository. Commit it once, and every teammate gets the same workflow on `git pull`.
+
+## Agent-first authoring {#authoring}
+
+Ask your agent to inspect the repository and draft a factory, or scaffold one with the CLI:
+
+```sh
+# Thin overlay extending ql/standard
+qualitylayer factory init delivery --mode overlay
+
+# Full standalone copy of a built-in blueprint
+qualitylayer factory init delivery --mode custom --template delivery
+
+# Inspect a built-in blueprint before extending it
+qualitylayer factory inspect ql/blueprint/delivery
+```
+
+The built-in `factory-authoring` skill teaches your agent to read the pinned schemas first via `qualitylayer factory schema --list`.
+
+## Validate before committing {#validate}
+
+<Steps>
+  <Step title="Check syntax and profile rules">
+
+```sh
+qualitylayer factory validate delivery
+```
+
+Pass `--json` for structured line-level errors and fix hints.
+
+  </Step>
+  <Step title="Open in Factories Studio">Open **Factories** in the App to inspect the visual Blueprint, edit YAML side by side, and test any stage with **Preview stage**.</Step>
+  <Step title="Eject when you want full control">`qualitylayer factory eject ql/blueprint/standard --as team-standard` copies the built-in blueprint into `.qualitylayer/factories/team-standard/`.</Step>
+</Steps>
+
+## Share through Git (watch `.gitignore`) {#git-sharing}
+
+<Warning>Many repositories ignore `.qualitylayer/` to keep local task state out of Git. If `.qualitylayer/*` is ignored, teammates will never receive your factory file.</Warning>
+
+Check and fix visibility before committing:
+
+```sh
+qualitylayer factory check-ignore delivery
+qualitylayer factory check-ignore delivery --apply
+```
+
+`--apply` updates `.gitignore` so `.qualitylayer/factories/` and `.qualitylayer/components/` are tracked while local runtime state stays ignored.
+
+| Path | Commit to Git? | Contains |
+| --- | --- | --- |
+| `.qualitylayer/factories/<name>/` | Yes | `factory.yaml`, stage prompts, worker briefs |
+| `.qualitylayer/components/<name>/` | Yes | Shared custom Lego-block components |
+| `~/.qualitylayer/projects/<id>/factories.local.json` | No (local) | Your agent roles and command/Tier 2 trust consent |
+
+## Teammate agent roles {#agent-roles}
+
+Factory YAML never hardcodes a single vendor or model ID. Workers reference an abstract alias:
+
+```yaml
+workerDefaults:
+  model: ql/role
+```
+
+Each teammate binds `ql/role` (and review roles) to their own installed CLI in **Settings › Models**. One developer can run Claude Code while another runs Codex on the exact same factory file.
+
+<Tip>No personal memory records, credentials, or approval bypass flags belong in committed factory files.</Tip>
+
+<NextSteps items={[
+  { title: "Factory schema reference", href: "/docs/reference/factory-schema", text: "Complete OFS v0.2.0 and Profile v1 key reference." },
+  { title: "Scheduled & event triggers", href: "/docs/factories/triggers", text: "Add PR watchers and sleep-safe schedules." },
+]} />

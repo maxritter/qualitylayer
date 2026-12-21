@@ -209,7 +209,7 @@
 <td>Questions wait for your answer instead of expiring after 30 minutes</td>
 </tr>
 </tbody></table>
-<h2 id="models">Models</h2><p>Pick the agent by name, then the model for each job. A fresh setup recommends Opus in Claude Code and GPT-6.3 Astra in Codex and Pi for planning, full builds and reviews; OpenCode starts on its own settings. Each launch can still pick another model. <strong>Reset to recommended</strong> restores a group.</p>
+<h2 id="models">Models</h2><p>Pick the agent by name, then the model for each <strong>agent role</strong> (<code>ql/role</code>). Custom factories reference these role defaults so teammates can use different CLIs on the same committed YAML. A fresh setup recommends Opus in Claude Code and GPT-6.3 Astra in Codex and Pi for planning, full builds and reviews; OpenCode starts on its own settings. Each launch can still pick another model. <strong>Reset to recommended</strong> restores a group.</p>
 <table>
 <thead>
 <tr>
@@ -253,7 +253,7 @@
 </tbody></table>
 <h2 id="machines">Machines</h2><p>Work on another Linux or macOS computer, or a dev container, over ssh (<a href="machines.html">guide</a>). <strong>Add machine</strong> takes <code>user@host</code>, a Mac nearby, a host from your ssh config or a running dev container. It installs QualityLayer there and activates your licence key, asking for the password at most once and storing none. The sidebar&#39;s head then switches between <strong>This computer</strong> and each machine.</p>
 <p>A machine keeps working while this computer sleeps. One that is down says why and offers the fix: <strong>Try now</strong>, <strong>Pair again</strong> or <strong>Trust new key</strong>. <strong>Remove…</strong> also takes QualityLayer&#39;s key off it; tick <strong>Also release its licence</strong> to free the activation.</p>
-<h2 id="memory">Memory</h2><p><strong>Remember useful lessons</strong> and <strong>Lessons in every session</strong> switch capture and recall. <strong>Saved memories</strong> lets you search, pin or retire lessons, including <strong>Yours</strong>, the lessons about you. <strong>Share through Git</strong> exports a project&#39;s lessons for your next commit; <strong>Manage projects</strong> picks which (<a href="index.html">Project memory</a>). <strong>Lessons from removed projects</strong> appears when a project&#39;s folder is gone and moves its lessons to a current project. Import memories from Pilot Shell here too.</p>
+<h2 id="memory">Memory</h2><p><strong>Remember useful lessons</strong> and <strong>Lessons in every session</strong> switch capture and recall. <strong>Saved memories</strong> lets you search, pin or retire lessons, including <strong>Yours</strong>, the lessons about you. <strong>Share through Git</strong> exports eligible project lessons for your next commit; personal lessons stay local. <strong>Manage projects</strong> picks which (<a href="index.html">Project memory</a>). <strong>Lessons from removed projects</strong> appears when a project&#39;s folder is gone and moves its lessons to a current project. Import memories from Pilot Shell here too.</p>
 <h2 id="git-and-editor">Git and editor</h2><p>QualityLayer never commits for you. Verify always reads <code>git diff &lt;base&gt;...HEAD</code>, your working tree and untracked files.</p>
 <table>
 <thead>

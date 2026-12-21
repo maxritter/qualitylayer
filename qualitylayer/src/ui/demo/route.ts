@@ -60,6 +60,7 @@ const isValidTaskRoute = (route: Record<string, unknown>): boolean =>
 const ROUTE_CHECKERS: Record<string, (route: Record<string, unknown>) => boolean> = {
   home: () => true,
   artifacts: () => true,
+  factories: () => true,
   board: (route) =>
     isNonEmptyBoundedString(route.project, 256) &&
     (route.card === undefined || isNonEmptyBoundedString(route.card, 256)),

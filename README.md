@@ -50,9 +50,9 @@ Approve the plan, let your agent build it, then review the result.
 
 | | |
 | --- | --- |
-| **Your agents** | Use Claude Code, Antigravity, Codex, Cursor, Grok, Pi, Oh My Pi, OpenCode or Copilot with your existing login or API key. |
-| **Visual planning** | Review the plan, mockups and diagrams before your agent writes code. |
-| **Checks** | `ql verify` runs tests, lint and optional security scans without using model tokens. |
+| **Your agents** | Use Claude Code, Antigravity, Codex, Cursor, Grok, Pi, Oh My Pi, OpenCode or Copilot with your existing login or API key. No hosted runner fee. |
+| **Standard or custom YAML** | Start with the Standard factory (`Plan → Implement → Verify`), or define your team’s stages and gates in Git-shared YAML (`OFS v0.2.0`). |
+| **Open building blocks** | Snap open-source 0-token checks (`qlty`, security scans), cross-family reviews and custom views from [`factory-components/`](https://github.com/maxritter/qualitylayer/tree/dev/factory-components) into any factory. |
 | **Project overview** | Prioritize ideas on **Board**. Open **Home** to see which tasks need your answer or approval. |
 
 ---
@@ -90,7 +90,7 @@ Retry failed webhooks up to three times.
 
 In a terminal or IDE, ask your agent *“Using QualityLayer, retry failed webhooks up to three times.”* QualityLayer runs only when you ask for it.
 
-[First task](https://qualitylayer.dev/docs/first-task) · [Chat](https://qualitylayer.dev/docs/chat) · [Review](https://qualitylayer.dev/docs/steps/verify#review-only)
+[First task](https://qualitylayer.dev/docs/first-task) · [Custom factories](https://qualitylayer.dev/docs/factories) · [Open components](https://qualitylayer.dev/docs/factories/components) · [Chat](https://qualitylayer.dev/docs/chat)
 
 <details>
 <summary><b>Five agent skills</b></summary>
@@ -111,7 +111,12 @@ In a terminal or IDE, ask your agent *“Using QualityLayer, retry failed webhoo
 
 <h2 id="features">The workflow</h2>
 
-**Plan** → **Implement** → **Verify** → **Pull request**
+**Standard factory:** **Plan** → **Implement** → **Verify** → **Pull request**. Customize stages, checks and triggers in YAML. [Custom factories guide](https://qualitylayer.dev/docs/factories)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/maxritter/qualitylayer/dev/docs/site/public/img/factory-cycle-dark.svg">
+  <img src="https://raw.githubusercontent.com/maxritter/qualitylayer/dev/docs/site/public/img/factory-cycle-light.svg" alt="Your local software factory cycle with three human gates: approving the Plan, reviewing proof, and approving the pull request." width="960">
+</picture>
 
 ### 1 · Plan
 
@@ -133,7 +138,7 @@ Your agent writes tests first and works through structured slices. QualityLayer 
 
 ### 3 · Verify
 
-`ql verify` runs your project’s checks, [code health checks](https://qualitylayer.dev/docs/reference/code-health) and optional security scans. It covers commits, local edits and new files. You can request an independent review, compare screens side by side and pin comments. [Verify guide](https://qualitylayer.dev/docs/steps/verify)
+`ql verify` runs your project’s checks, [code health checks](https://qualitylayer.dev/docs/reference/code-health) and optional security scans with zero model tokens. Approve the finished change, then confirm **Create pull request** separately. [Verify guide](https://qualitylayer.dev/docs/steps/verify)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/verify-dark.webp">
@@ -155,12 +160,13 @@ Your agent writes tests first and works through structured slices. QualityLayer 
 
 | In the App | |
 | --- | --- |
+| **[Factories](https://qualitylayer.dev/docs/factories)** | Switch between the Standard factory and Git-shared YAML factories, inspect the visual Blueprint, and bind teammates’ own local agents per role. |
 | **[Board](https://qualitylayer.dev/docs/app#board)** | Group feedback into ideas, rank them, pick this computer or a paired machine, and drag a card to **With agents** to start planning. [Try Board](https://qualitylayer.dev/app-demo/#/board/pay) |
 | **Needs you** | Find questions and approvals on Home or get desktop notifications. |
 | **Terminal** | Follow your agent’s conversation and expand the terminal when you need it. Choose from 56 themes or import your own. |
 | **[Artifacts](https://qualitylayer.dev/docs/artifacts)** | Try clickable mockups, inspect diagrams, point at any part to ask for a change, and undo an edit you don't want. |
 | **Usage &amp; Jira** | Track daily costs and plan limits, or sync tasks with Jira. [Settings](https://qualitylayer.dev/docs/reference/settings) |
-| **Memory &amp; automations** | Keep [project lessons](https://qualitylayer.dev/docs/memory) on your computer or export them to Git. Send task events to your own tools with [Automations](https://qualitylayer.dev/docs/automations). |
+| **Memory &amp; automations** | Keep [project lessons](https://qualitylayer.dev/docs/memory) fresh across stages or export them to Git. Run sleep-safe local triggers with [Automations](https://qualitylayer.dev/docs/automations). |
 
 **Herdr Desktop** is our recommended companion. Its side panel puts your tasks and artifacts beside your agent, so you answer and approve without leaving it. You can also use Orca, T3 Code or any terminal or IDE.
 
@@ -169,6 +175,20 @@ Your code and task files stay on machines you control. Your agent may send conte
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/artifact-dark.webp">
   <img src="docs/site/public/product/artifact-light.webp" alt="A backend request diagram in QualityLayer’s artifact viewer. Fictional project." width="1000">
+</picture>
+
+### Architecture
+
+Open Factory Spec v0.2.0 and unencrypted building blocks in [`factory-components/`](https://github.com/maxritter/qualitylayer/tree/dev/factory-components). [Factory schema](https://qualitylayer.dev/docs/reference/factory-schema) · [Component protocol](https://qualitylayer.dev/docs/reference/component-protocol)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/maxritter/qualitylayer/dev/docs/site/public/img/factory-stack-dark.svg">
+  <img src="https://raw.githubusercontent.com/maxritter/qualitylayer/dev/docs/site/public/img/factory-stack-light.svg" alt="Six-layer local-first factory stack from open-source YAML and components at layer 00 to triggers and access at layer 05." width="960">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/maxritter/qualitylayer/dev/docs/site/public/img/factory-blueprint-dark.svg">
+  <img src="https://raw.githubusercontent.com/maxritter/qualitylayer/dev/docs/site/public/img/factory-blueprint-light.svg" alt="Editorial Blueprint showing Plan, Implement, Checks, parallel Reviews, Verify, and separate Pull Request gate." width="960">
 </picture>
 
 ---

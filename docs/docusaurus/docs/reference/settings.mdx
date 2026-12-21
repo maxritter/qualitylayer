@@ -134,7 +134,7 @@ Setup adds each of these only when it is missing. Your own values stay, and `qua
 
 ## Models {#models}
 
-Pick the agent by name, then the model for each job. A fresh setup recommends Opus in Claude Code and GPT-6.3 Astra in Codex and Pi for planning, full builds and reviews; OpenCode starts on its own settings. Each launch can still pick another model. **Reset to recommended** restores a group.
+Pick the agent by name, then the model for each **agent role** (`ql/role`). Custom factories reference these role defaults so teammates can use different CLIs on the same committed YAML. A fresh setup recommends Opus in Claude Code and GPT-6.3 Astra in Codex and Pi for planning, full builds and reviews; OpenCode starts on its own settings. Each launch can still pick another model. **Reset to recommended** restores a group.
 
 | Group | Rows |
 | --- | --- |
@@ -160,7 +160,7 @@ A machine keeps working while this computer sleeps. One that is down says why an
 
 ## Memory {#memory}
 
-**Remember useful lessons** and **Lessons in every session** switch capture and recall. **Saved memories** lets you search, pin or retire lessons, including **Yours**, the lessons about you. **Share through Git** exports a project's lessons for your next commit; **Manage projects** picks which ([Project memory](../memory.mdx)). **Lessons from removed projects** appears when a project's folder is gone and moves its lessons to a current project. Import memories from Pilot Shell here too.
+**Remember useful lessons** and **Lessons in every session** switch capture and recall. **Saved memories** lets you search, pin or retire lessons, including **Yours**, the lessons about you. **Share through Git** exports eligible project lessons for your next commit; personal lessons stay local. **Manage projects** picks which ([Project memory](../memory.mdx)). **Lessons from removed projects** appears when a project's folder is gone and moves its lessons to a current project. Import memories from Pilot Shell here too.
 
 ## Git and editor {#git-and-editor}
 

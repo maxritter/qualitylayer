@@ -34,6 +34,18 @@ A changed file marks a lesson for rechecking. If hooks are off, unavailable or t
 
 Personal lessons apply across repositories on this computer and never go to Git. Find them under **Settings › Memory › Yours · every project**.
 
+## Memory in factories {#memory-in-factories}
+
+Custom factories control how each stage accesses project memory with `x-qualitylayer.memory`:
+
+| Setting | Behavior |
+| --- | --- |
+| `auto` | Reads lessons before the stage; Verify captures and maintains lessons on passing checks |
+| `read-only` | Supplies project lessons as context without writing new ones |
+| `"off"` | Skips memory delivery (used for deterministic 0-token check stages) |
+
+Personal (`Yours`) lessons never enter Git-shared exports, component previews, or check environments.
+
 ## Manage your lessons {#manage-your-lessons}
 
 <Screenshot name="memory" alt="Memory settings with project sharing and saved lessons" />

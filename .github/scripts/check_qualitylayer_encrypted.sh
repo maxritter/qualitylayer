@@ -115,8 +115,9 @@ fi
 
 # The open components are the reverse case: Apache-2.0, never encrypted. A blob of this root that
 # carries git-crypt's header fails, in every mode. (The source policy checks its hashes and types.)
+# Checked before is_guarded: this one exact root inside qualitylayer/ is open, every sibling stays guarded.
 is_open() {
-  case "$1" in factory-components/*) return 0 ;; esac
+  case "$1" in qualitylayer/factory/*) return 0 ;; esac
   return 1
 }
 

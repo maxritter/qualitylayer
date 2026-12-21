@@ -7,7 +7,7 @@ mdx:
 
 import { NextSteps } from "@site/src/components/kit";
 
-**QL Component Protocol v1.0.0** (`protocol: 1`) defines how reusable components plug into QualityLayer factories. Full schemas and normative text live unencrypted in `factory-components/protocol/PROTOCOL.md`.
+**QL Component Protocol v1.0.0** (`protocol: 1`) defines how reusable components plug into QualityLayer factories. Full schemas and normative text live unencrypted in `qualitylayer/factory/protocol/PROTOCOL.md`.
 
 ## Repository layout & identity {#layout}
 
@@ -15,7 +15,7 @@ Component identity is derived from its directory path. `name` in `component.yaml
 
 | Reference | Location | Origin |
 | --- | --- | --- |
-| `ql/<family>/<name>` | `factory-components/<dir>/<name>/` | `builtin` (verified inside the binary) |
+| `ql/<family>/<name>` | `qualitylayer/factory/<dir>/<name>/` | `builtin` (verified inside the binary) |
 | `local/<name>` | `.qualitylayer/components/<name>/` | `local` (shared via Git) |
 | `<alias>/<name>` | `.qualitylayer/components/@<alias>/<name>/` | `import` (pinned by `imports.lock.json`) |
 
@@ -71,7 +71,7 @@ Contradictory exit codes, non-empty `notChecked`, timeouts, oversized output (`>
 
 ## Trust & consent {#trust}
 
-- Built-in `ql/*` components ship verified against `factory-components/index.json`.
+- Built-in `ql/*` components ship verified against `qualitylayer/factory/index.json`.
 - Local Tier 1 blocks render without prompts.
 - Local commands and Tier 2 views require digest-bound human consent in `~/.qualitylayer/projects/<repoId>/factories.local.json`.
 - No CLI flag or MCP tool can write consent.

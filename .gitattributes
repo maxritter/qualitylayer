@@ -2362,6 +2362,7 @@ qualitylayer/src/factory-contracts.ts !filter !diff
 qualitylayer/src/core/factory/ports.ts !filter !diff
 qualitylayer/tests/components/catalog.test.ts !filter !diff
 
-# Open components: Apache-2.0, never encrypted. check_source_policy.py fails any git-crypt pattern that reaches this root.
-factory-components/** !filter !diff
-factory-components/** text eol=lf
+# Open components: Apache-2.0, never encrypted. These lines must stay after qualitylayer/** above:
+# the last match wins, and check_source_policy.py fails any open file whose effective filter or diff is git-crypt.
+qualitylayer/factory/** !filter !diff
+qualitylayer/factory/** text eol=lf

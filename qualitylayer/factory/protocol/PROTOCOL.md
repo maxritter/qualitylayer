@@ -8,7 +8,7 @@ A component is a directory containing `component.yaml` (`../schemas/component.sc
 
 | Reference | Location | Origin |
 | :--- | :--- | :--- |
-| `ql/<family>/<name>` | `factory-components/<dir>/<name>/` (bundled into the QualityLayer binary) | `builtin` |
+| `ql/<family>/<name>` | `qualitylayer/factory/<dir>/<name>/` (bundled into the QualityLayer binary) | `builtin` |
 | `local/<name>` | `<checkout>/.qualitylayer/components/<name>/` (shared via Git) | `local` |
 | `<alias>/<name>` | `<checkout>/.qualitylayer/components/@<alias>/<name>/` (pinned by `imports.lock.json`, Beta 2) | `import` |
 
@@ -67,7 +67,7 @@ Commands run with a scrubbed minimal environment (`PATH`, `HOME`, `LANG`, `TMPDI
 
 ## 5. Trust, consent, and authority boundaries
 
-- Built-in `ql/*` components ship verified inside the signed QualityLayer binary (`factory-components/index.json`).
+- Built-in `ql/*` components ship verified inside the signed QualityLayer binary (`qualitylayer/factory/index.json`).
 - Local `.qualitylayer/components/<name>/` Tier 1 blocks render without prompts; local commands and Tier 2 views require checkout-scoped, digest-bound human confirmation in `~/.qualitylayer/projects/<repoId>/factories.local.json` (`../schemas/local-state.schema.json`).
 - No CLI flag or MCP tool can write consent. No component can declare a `final` gate, a `publish` gate, `skipWhen`, an outward action, or Bypass permissions.
 - Personal (`Yours`) memory records never enter component previews, Tier 2 messages, check environments, or Git-shared exports.

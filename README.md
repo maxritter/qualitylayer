@@ -52,7 +52,7 @@ Approve the plan, let your agent build it, then review the result.
 | --- | --- |
 | **Your agents** | Use Claude Code, Antigravity, Codex, Cursor, Grok, Pi, Oh My Pi, OpenCode or Copilot with your existing login or API key. No hosted runner fee. |
 | **Standard or custom YAML** | Start with the Standard factory (`Plan → Implement → Verify`), or define your team’s stages and gates in Git-shared YAML (`OFS v0.2.0`). |
-| **Open building blocks** | Snap open-source 0-token checks (`qlty`, security scans), cross-family reviews and custom views from [`factory-components/`](https://github.com/maxritter/qualitylayer/tree/dev/factory-components) into any factory. |
+| **Open building blocks** | Snap open-source 0-token checks (`qlty`, security scans), cross-family reviews and custom views from [`qualitylayer/factory/`](https://github.com/maxritter/qualitylayer/tree/dev/qualitylayer/factory) into any factory. |
 | **Project overview** | Prioritize ideas on **Board**. Open **Home** to see which tasks need your answer or approval. |
 
 ---
@@ -179,7 +179,7 @@ Your code and task files stay on machines you control. Your agent may send conte
 
 ### Architecture
 
-Open Factory Spec v0.2.0 and unencrypted building blocks in [`factory-components/`](https://github.com/maxritter/qualitylayer/tree/dev/factory-components). [Factory schema](https://qualitylayer.dev/docs/reference/factory-schema) · [Component protocol](https://qualitylayer.dev/docs/reference/component-protocol)
+Open Factory Spec v0.2.0 and unencrypted building blocks in [`qualitylayer/factory/`](https://github.com/maxritter/qualitylayer/tree/dev/qualitylayer/factory). [Factory schema](https://qualitylayer.dev/docs/reference/factory-schema) · [Component protocol](https://qualitylayer.dev/docs/reference/component-protocol)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/docusaurus/static/img/diagrams/factory-stack-dark.svg">

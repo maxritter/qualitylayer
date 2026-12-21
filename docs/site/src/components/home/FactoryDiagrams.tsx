@@ -75,7 +75,7 @@ export function FactoryArchitecture() {
         ) : (
           <img
             src={`/img/factory-stack-${theme}.svg`}
-            alt="Six-layer local-first factory stack from open-source factory YAML and factory-components at layer 00 up to triggers and access at layer 05."
+            alt="Six-layer local-first factory stack from open-source factory YAML and qualitylayer/factory at layer 00 up to triggers and access at layer 05."
             width={1120}
             height={580}
             loading="lazy"
@@ -84,7 +84,7 @@ export function FactoryArchitecture() {
         )}
       </figure>
       <div className="ed-outcome">
-        <p>Open Factory Spec v0.2.0 and QL Component Protocol v1, unencrypted in factory-components/.</p>
+        <p>Open Factory Spec v0.2.0 and QL Component Protocol v1, unencrypted in qualitylayer/factory/.</p>
         <div><a className="ed-link" href="/docs/factories/components">Browse open components<ArrowRight size={15} aria-hidden="true" /></a></div>
       </div>
     </section>

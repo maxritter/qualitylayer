@@ -2,7 +2,7 @@
 
 Open-source schemas, protocol definitions, built-in blueprints, composable building blocks, deterministic checks, review briefs, stages, skills, and conformance examples for **QualityLayer Factory Profile v1.0.0** (`x-qualitylayer.profile: 1` on **Open Factory Spec v0.2.0**) and **QL Component Protocol v1.0.0** (`protocol: 1`).
 
-Everything under `factory-components/` is plaintext (never `git-crypt` encrypted) and licensed under the **Apache License 2.0** (`LICENSE`), with MIT attribution for the vendored Open Factory Spec v0.2.0 schemas (`NOTICE`, `schemas/ofs-v0.2.0/LICENSE`).
+Everything under `qualitylayer/factory/` is plaintext (never `git-crypt` encrypted) and licensed under the **Apache License 2.0** (`LICENSE`), with MIT attribution for the vendored Open Factory Spec v0.2.0 schemas (`NOTICE`, `schemas/ofs-v0.2.0/LICENSE`).
 
 ## Layout
 

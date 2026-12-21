@@ -206,7 +206,7 @@ def factory_stack(theme="light"):
             out.append(_t(cx + 12, cy + 37, cs, subfg, size=10.3 if n >= 4 else 10.7, weight=400))
 
     # Footer provenance note
-    out.append(_t(w / 2, h - 22, "Open-source, unencrypted factory-components/  ·  Open Factory Spec v0.2.0  ·  QL Component Protocol v1", p["muted"], size=11.5, anchor="middle", mono=True))
+    out.append(_t(w / 2, h - 22, "Open-source, unencrypted qualitylayer/factory/  ·  Open Factory Spec v0.2.0  ·  QL Component Protocol v1", p["muted"], size=11.5, anchor="middle", mono=True))
     return _wrap(w, h, p, "Six-layer local-first QualityLayer factory stack", "".join(out), f"stack-{theme}")
 
 
@@ -497,7 +497,7 @@ def factory_system(theme="light"):
     by, bh = 468, 198
     pillars = [
         (36, 286, "Factory definition", "GIT-SHARED · OFS v0.2.0 + PROFILE v1",
-         [("Stages & Workers", "Skills & Playbooks"), ("Automations", "Suites & Checks"), ("Benchmarks", "Open factory-components/")]),
+         [("Stages & Workers", "Skills & Playbooks"), ("Automations", "Suites & Checks"), ("Benchmarks", "qualitylayer/factory/")]),
         (340, 298, "Local execution", "YOUR CLI SUBSCRIPTIONS",
          [("Claude Code · Codex · Antigravity · Pi · Cursor", None), ("Git worktrees · no hosted runner fee", None), ("Roles resolve via Settings › Models", None)]),
         (656, 282, "QualityLayer App", "DESKTOP & BROWSER",

@@ -70,7 +70,7 @@ x-qualitylayer:
   {
     id: "blocks",
     label: "blocks/",
-    file: "factory-components/checks/qlty/component.yaml",
+    file: "qualitylayer/factory/checks/qlty/component.yaml",
     icon: Blocks,
     summary: "Open-source building blocks: 0-token checks, cross-family reviews and custom views.",
     code: `protocol: 1
@@ -90,14 +90,14 @@ steps:
   - { use: qlty, required: true, with: { mode: structure, failOnNew: true } }
   - { use: betterleaks, required: true, onFail: loop-to-implement }`,
     notes: [
-      "Unencrypted and forkable under factory-components/.",
+      "Unencrypted and forkable under qualitylayer/factory/.",
       "Add project-checks, qlty, betterleaks, osv-scanner, zizmor or opengrep.",
     ],
   },
   {
     id: "automations",
     label: "automations/",
-    file: "factory-components/blueprints/watcher/factory.yaml",
+    file: "qualitylayer/factory/blueprints/watcher/factory.yaml",
     icon: Zap,
     summary: "Sleep-safe local triggers and PR watcher that stay idle when nothing changed.",
     code: `x-qualitylayer:

@@ -12,8 +12,13 @@ PRIVATE_PREFIXES = ('qualitylayer/src/core/licence/', 'qualitylayer/src/commerci
 GUARDED_PREFIXES = ('qualitylayer/', 'docs/site/api/', 'docs/site/scripts/', 'docs/site/workers/', 'docs/video/')
 # Open components: every blob is plaintext, a regular file of a listed type, and named with its hash in the index.
 # The index is the one path of this root in publicFiles, so the reviewed policy pins the whole tree through it.
-OPEN_ROOT = 'factory-components/'
+# The root sits inside the guarded qualitylayer/ tree: only this exact root is classified by the open checks below,
+# and its effective attributes (last match wins) must switch git-crypt off. Every other qualitylayer/ path stays private.
+OPEN_ROOT = 'qualitylayer/factory/'
 OPEN_INDEX = OPEN_ROOT + 'index.json'
+# Trees before the move kept the catalog at the repository root. The reviewed policy of the scanned tree picks the root.
+LEGACY_OPEN_ROOT = 'factory-components/'
+LEGACY_OPEN_INDEX = LEGACY_OPEN_ROOT + 'index.json'
 OPEN_SUFFIXES = ('.yaml', '.yml', '.md', '.json', '.html', '.css', '.js', '.mjs', '.py', '.sh', '.sql', '.txt')
 OPEN_NAMES = {'LICENSE', 'NOTICE', 'COMMIT'}
 OPEN_MAX_BYTES = 1024 * 1024
@@ -55,8 +60,15 @@ def read_policy(spec):
     for path, sha in public_files.items():
         valid = safe(path) and path != POLICY and not private(path) and digest(sha)
         require(valid, 'Public policy names an invalid/private input: ' + str(path))
-        require(not path.startswith(OPEN_ROOT) or path == OPEN_INDEX, 'Open components are pinned through their index: ' + path)
+        for root, index in ((OPEN_ROOT, OPEN_INDEX), (LEGACY_OPEN_ROOT, LEGACY_OPEN_INDEX)):
+            require(not path.startswith(root) or path == index, 'Open components are pinned through their index: ' + path)
+    require(not (OPEN_INDEX in public_files and LEGACY_OPEN_INDEX in public_files), 'Policy pins both open component roots')
     return public_files
+
+def open_root(public, files):
+    """The open root of the scanned tree: the current one unless its reviewed policy and tree are still pre-move."""
+    legacy = bool(public and LEGACY_OPEN_INDEX in public) or (not (public and OPEN_INDEX in public) and any(p.startswith(LEGACY_OPEN_ROOT) for p in files) and not any(p.startswith(OPEN_ROOT) for p in files))
+    return (LEGACY_OPEN_ROOT, LEGACY_OPEN_INDEX) if legacy else (OPEN_ROOT, OPEN_INDEX)
 
 def read_open_index(spec):
     p = git('cat-file', 'blob', spec, allow=True)
@@ -83,11 +95,34 @@ def index_files():
         out[os.fsdecode(path)] = (mode, 'blob', oid)
     return out
 
-def patterns(spec):
+def attribute_lines(spec):
     raw = git('cat-file', 'blob', spec, allow=True)
     if raw.returncode: return []
     lines = (line.split() for line in raw.stdout.decode('utf8').splitlines())
-    return [f[0] for f in lines if f and not f[0].startswith('#') and 'filter=git-crypt' in f[1:]]
+    return [f for f in lines if f and not f[0].startswith('#')]
+
+def patterns(lines):
+    # Every pattern that ever turns git-crypt on. A later reset never removes a path from the private guard.
+    return [f[0] for f in lines if 'filter=git-crypt' in f[1:]]
+
+def crypt_rules(lines):
+    # (pattern, attribute, on) in file order, for the effective value of filter and diff: the last match wins.
+    rules = []
+    for f in lines:
+        for attr in f[1:]:
+            name = attr.lstrip('!-').split('=', 1)[0]
+            if name in ('filter', 'diff'): rules.append((f[0], name, attr == name + '=git-crypt'))
+    return rules
+
+def attr_match(path, pattern):
+    if '/' not in pattern.rstrip('/'): return fnmatch.fnmatchcase(path.rsplit('/', 1)[-1], pattern)
+    return fnmatch.fnmatchcase(path, pattern.lstrip('/'))
+
+def effective_crypt(path, rules):
+    state = {'filter': False, 'diff': False}
+    for pattern, name, on in rules:
+        if attr_match(path, pattern): state[name] = on
+    return state['filter'] or state['diff']
 
 def guarded(path, globs):
     return private(path) or path.startswith(GUARDED_PREFIXES) or path == 'scripts/cutover.sh' or any(fnmatch.fnmatchcase(path, p) for p in globs)
@@ -120,42 +155,53 @@ def check_entry(reader, path, entry, public):
         return None, None
     return 'private', None if encrypted else {'path': path, 'reason': 'private-or-unclassified-plaintext'}
 
-def check_open(reader, path, entry, index, globs):
+def check_open(reader, path, entry, index, rules, root):
     mode, kind, oid = entry
     name = path.rsplit('/', 1)[-1]
     if kind != 'blob' or mode not in ('100644', '100755'): return 'open-nonregular-file'
-    if any(fnmatch.fnmatchcase(path, p) for p in globs): return 'open-path-has-git-crypt-attribute'
+    if effective_crypt(path, rules): return 'open-path-has-git-crypt-attribute'
     if name not in OPEN_NAMES and not name.endswith(OPEN_SUFFIXES): return 'open-file-type-not-listed'
     encrypted, raw_sha, size = reader.facts(oid)
     if encrypted: return 'open-blob-is-encrypted'
     if size > OPEN_MAX_BYTES: return 'open-blob-too-large'
-    if path != OPEN_INDEX and (index is None or index.get(path[len(OPEN_ROOT):]) != raw_sha): return 'open-bytes-not-in-index'
+    if path != root + 'index.json' and (index is None or index.get(path[len(root):]) != raw_sha): return 'open-bytes-not-in-index'
     return None
 
-def scan_open(reader, files, changed, public, globs, index):
-    present = sorted(p for p in files if p.startswith(OPEN_ROOT))
-    if not present: return 0, []
-    # A changed index is checked against every file it names; otherwise only what the commit changed.
-    targets = present if OPEN_INDEX in changed else [p for p in present if p in changed]
-    failures = [{'path': p, 'reason': r} for p in targets for r in [check_open(reader, p, files[p], index, globs)] if r]
-    listed = {OPEN_ROOT + p for p in (index or {})}
-    for path in sorted(listed ^ (set(present) - {OPEN_INDEX})): failures.append({'path': path, 'reason': 'open-index-drift'})
-    if public is None or OPEN_INDEX not in public: failures.append({'path': OPEN_INDEX, 'reason': 'open-index-not-in-policy'})
+def scan_open(reader, files, changed, public, rules, index, root):
+    open_index = root + 'index.json'
+    present = sorted(p for p in files if p.startswith(root))
+    other = LEGACY_OPEN_ROOT if root == OPEN_ROOT else OPEN_ROOT
+    failures = [{'path': other, 'reason': 'open-roots-mixed'}] if any(p.startswith(other) for p in files) and present else []
+    if not present:
+        # A reviewed policy that pins the index needs its root; a deleted catalog must not pass as an empty one.
+        if public and open_index in public: failures.append({'path': open_index, 'reason': 'open-root-missing'})
+        return 0, failures
+    # A changed index, policy or attribute file is checked against every file of the root; otherwise only what changed.
+    whole = open_index in changed or POLICY in changed or '.gitattributes' in changed
+    targets = present if whole else [p for p in present if p in changed]
+    failures += [{'path': p, 'reason': r} for p in targets for r in [check_open(reader, p, files[p], index, rules, root)] if r]
+    listed = {root + p for p in (index or {})}
+    for path in sorted(listed ^ (set(present) - {open_index})): failures.append({'path': path, 'reason': 'open-index-drift'})
+    if public is None or open_index not in public: failures.append({'path': open_index, 'reason': 'open-index-not-in-policy'})
     return len(targets), failures
 
-def is_scannable(path, files, public, globs):
+def is_scannable(path, files, public, globs, root):
     if path not in files or path == POLICY: return False
+    # The open root is classified by scan_open alone; its index is also an exact reviewed public file.
+    if path.startswith(root) and path != root + 'index.json': return False
     return guarded(path, globs) or bool(public and path in public)
 
-def scan(label, files, changed, public, globs, index):
+def scan(label, files, changed, public, lines, read_index):
+    root, open_index = open_root(public, files)
+    globs = patterns(lines); index = read_index(open_index)
     failures = []; counts = {'private': 0, 'public': 0}; reader = Blobs()
     try:
-        targets = (p for p in sorted(changed) if is_scannable(p, files, public, globs))
+        targets = (p for p in sorted(changed) if is_scannable(p, files, public, globs, root))
         for path in targets:
             bucket, failure = check_entry(reader, path, files[path], public)
             if bucket: counts[bucket] += 1
             if failure: failures.append(failure)
-        open_checked, open_failures = scan_open(reader, files, changed, public, globs, index)
+        open_checked, open_failures = scan_open(reader, files, changed, public, crypt_rules(lines), index, root)
         failures.extend(open_failures)
     finally: reader.close()
     return {'scope': label, 'privateChecked': counts['private'], 'publicChecked': counts['public'], 'openChecked': open_checked, 'failures': failures}
@@ -165,14 +211,14 @@ def nul_paths(*args):
 
 def scan_ref(ref, whole_tree):
     public = read_policy(ref + ':' + POLICY); files = tree_files(ref)
-    changed = set(files) if whole_tree else nul_paths('diff-tree', '--root', '-m', '-r', '--no-commit-id', '--no-renames', '--name-only', '--diff-filter=AM', '-z', ref)
-    return scan(ref, files, changed, public, patterns(ref + ':.gitattributes'), read_open_index(ref + ':' + OPEN_INDEX))
+    changed = set(files) if whole_tree else nul_paths('diff-tree', '--root', '-m', '-r', '--no-commit-id', '--no-renames', '--name-only', '--diff-filter=AMD', '-z', ref)
+    return scan(ref, files, changed, public, attribute_lines(ref + ':.gitattributes'), lambda index: read_open_index(ref + ':' + index))
 
 def main():
     ap = argparse.ArgumentParser(); group = ap.add_mutually_exclusive_group(required=True); group.add_argument('--staged', action='store_true'); group.add_argument('--range'); group.add_argument('--tree'); args = ap.parse_args()
     if args.staged:
-        changed = nul_paths('diff', '--cached', '--name-only', '--no-renames', '--diff-filter=AM', '-z', 'HEAD')
-        reports = [scan('staged', index_files(), changed, read_policy(':' + POLICY), patterns(':.gitattributes'), read_open_index(':' + OPEN_INDEX))]
+        changed = nul_paths('diff', '--cached', '--name-only', '--no-renames', '--diff-filter=AMD', '-z', 'HEAD')
+        reports = [scan('staged', index_files(), changed, read_policy(':' + POLICY), attribute_lines(':.gitattributes'), lambda index: read_open_index(':' + index))]
     else:
         refs = [args.tree] if args.tree else git('rev-list', '--reverse', args.range).stdout.decode().splitlines()
         reports = [scan_ref(ref, bool(args.tree)) for ref in refs]

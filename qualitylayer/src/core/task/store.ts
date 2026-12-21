@@ -115,10 +115,6 @@ export function classifyTaskLayout(
   return "three"
 }
 
-/** Whether the task uses the pinned v16 factory runtime layout. */
-export const isFactoryTask = (task: Pick<Task, "earlier" | "layout">): boolean =>
-  task.earlier !== true && task.layout === FACTORY_LAYOUT
-
 /** Whether the task is of this workflow; an earlier task is read, never written. */
 export const isCurrentLayout = (task: Pick<Task, "earlier">): boolean => task.earlier !== true
 

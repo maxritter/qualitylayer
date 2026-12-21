@@ -68,21 +68,3 @@ export function secondOpinionOf(
     changed: named !== null && (named !== auto || model !== own),
   }
 }
-
-/** Agents that share one value, in the order of `here`: one chip each on the Reviews page. */
-export function groupBy<T>(
-  here: readonly NativeAgent[],
-  read: (agent: NativeAgent) => T | null,
-  keyOf: (value: T) => string,
-): { value: T; of: NativeAgent[] }[] {
-  const groups = new Map<string, { value: T; of: NativeAgent[] }>()
-  for (const agent of here) {
-    const value = read(agent)
-    if (value === null) continue
-    const key = keyOf(value)
-    const group = groups.get(key)
-    if (group === undefined) groups.set(key, { value, of: [agent] })
-    else group.of.push(agent)
-  }
-  return [...groups.values()]
-}

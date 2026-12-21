@@ -114,8 +114,8 @@ In a terminal or IDE, ask your agent *“Using QualityLayer, retry failed webhoo
 **Standard factory:** **Plan** → **Implement** → **Verify** → **Pull request**. Customize stages, checks and triggers in YAML. [Custom factories guide](https://qualitylayer.dev/docs/factories)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/maxritter/qualitylayer/dev/docs/site/public/img/factory-cycle-dark.svg">
-  <img src="https://raw.githubusercontent.com/maxritter/qualitylayer/dev/docs/site/public/img/factory-cycle-light.svg" alt="Your local software factory cycle with three human gates: approving the Plan, reviewing proof, and approving the pull request." width="960">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/docusaurus/static/img/diagrams/factory-cycle-dark.svg">
+  <img src="docs/docusaurus/static/img/diagrams/factory-cycle-light.svg" alt="Your local software factory cycle with three human gates: approving the Plan, reviewing proof, and approving the pull request." width="960">
 </picture>
 
 ### 1 · Plan
@@ -182,13 +182,13 @@ Your code and task files stay on machines you control. Your agent may send conte
 Open Factory Spec v0.2.0 and unencrypted building blocks in [`factory-components/`](https://github.com/maxritter/qualitylayer/tree/dev/factory-components). [Factory schema](https://qualitylayer.dev/docs/reference/factory-schema) · [Component protocol](https://qualitylayer.dev/docs/reference/component-protocol)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/maxritter/qualitylayer/dev/docs/site/public/img/factory-stack-dark.svg">
-  <img src="https://raw.githubusercontent.com/maxritter/qualitylayer/dev/docs/site/public/img/factory-stack-light.svg" alt="Six-layer local-first factory stack from open-source YAML and components at layer 00 to triggers and access at layer 05." width="960">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/docusaurus/static/img/diagrams/factory-stack-dark.svg">
+  <img src="docs/docusaurus/static/img/diagrams/factory-stack-light.svg" alt="Six-layer local-first factory stack from open-source YAML and components at layer 00 to triggers and access at layer 05." width="960">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/maxritter/qualitylayer/dev/docs/site/public/img/factory-blueprint-dark.svg">
-  <img src="https://raw.githubusercontent.com/maxritter/qualitylayer/dev/docs/site/public/img/factory-blueprint-light.svg" alt="Editorial Blueprint showing Plan, Implement, Checks, parallel Reviews, Verify, and separate Pull Request gate." width="960">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/docusaurus/static/img/diagrams/factory-blueprint-dark.svg">
+  <img src="docs/docusaurus/static/img/diagrams/factory-blueprint-light.svg" alt="Editorial Blueprint showing Plan, Implement, Checks, parallel Reviews, Verify, and separate Pull Request gate." width="960">
 </picture>
 
 ---

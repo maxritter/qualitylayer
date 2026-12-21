@@ -3,7 +3,7 @@
 
 import type { FlowStepId } from "../../core/flow.ts"
 import { OriginalPlan } from "../adoption/AdoptedPages.tsx"
-import { FactoryStageRouter } from "./factory/FactoryStageRouter.tsx"
+import { LazyFactoryStageRouter } from "./factory/LazyFactoryStageRouter.tsx"
 import { OnSliceReceipts } from "./factory/OnSliceReceipts.tsx"
 import { ImplementStepPage } from "./implement/Page.tsx"
 import type { StepPageProps } from "./page-props.ts"
@@ -27,7 +27,7 @@ export function StepPage(props: StepPageProps) {
         stageDef.surface === "stage")
     ) {
       return (
-        <FactoryStageRouter
+        <LazyFactoryStageRouter
           task={props.task}
           run={factoryRun}
           stageId={props.viewedStageId}

@@ -160,19 +160,24 @@ function Extras({ active, onPick, theme, onOpen }: { active: string; onPick: (id
 /** The tour, then whatever the page puts between it and Also in the App (the plan cards and checks), then Also in the App. */
 export default function Editorial({ between }: { between?: ReactNode } = {}) {
   const { theme } = useTheme();
-  const [extra, setExtra] = useState(EXTRAS[0].id);
+  // A link to a step or an App feature (the hero's stations and /#verify) brings it into view; a feature also opens.
+  const { hash, key } = useLocation();
+  const linked = EXTRAS.some((e) => e.id === hash.slice(1)) ? hash.slice(1) : null;
+  const [extra, setExtra] = useState(linked ?? EXTRAS[0].id);
+  // Each navigation to a feature opens it, during render, so it is open before ScrollToHash measures where to scroll.
+  const [navigation, setNavigation] = useState(key);
+  if (navigation !== key) {
+    setNavigation(key);
+    if (linked) setExtra(linked);
+  }
   const [shown, setShown] = useState<{ shot: Shot; opener: HTMLElement } | null>(null);
   const open = (shot: Shot, opener: HTMLElement) => setShown({ shot, opener });
 
-  // A link to a step or an App feature (the hero's stations and /#verify) brings it into view; a feature also opens.
   // ScrollToHash brings a new hash into view; a repeated link to the same hash changes nothing there, so it scrolls here.
-  const { hash, key } = useLocation();
   const last = useRef<string | null>(null);
-  // A layout effect, so the feature is open before ScrollToHash measures where to scroll.
   useLayoutEffect(() => {
     const id = hash.slice(1);
     const step = STEPS.some((s) => s.id === id);
-    if (EXTRAS.some((e) => e.id === id)) setExtra(id);
     if ((step || EXTRAS.some((e) => e.id === id)) && last.current === hash) requestAnimationFrame(() => scrollAndFocusSection(id));
     last.current = hash;
   }, [hash, key]);

@@ -363,7 +363,7 @@
   .q-mem-boundary thead th {
     border-top: 0;
     color: var(--ql-text-dim);
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 500;
   }
   .q-mem-boundary code {

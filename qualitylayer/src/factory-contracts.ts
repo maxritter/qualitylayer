@@ -9,9 +9,7 @@ import type { MemoryKeptList } from "./memory-contracts.ts"
 
 export const OFS_SCHEMA_VERSION = "0.2.0" as const
 export const QL_FACTORY_PROFILE = 1 as const
-export const QL_FACTORY_PROFILE_LABEL = "1.0.0" as const
 export const QL_COMPONENT_PROTOCOL = 1 as const
-export const QL_COMPONENT_PROTOCOL_LABEL = "1.0.0" as const
 export const QL_COMPONENT_BRIDGE = "ql:component-v1" as const
 export const QL_CHECK_RESULT_FORMAT = "ql-check-result/v1" as const
 export const STANDARD_FACTORY_ID = "ql/standard" as const
@@ -38,22 +36,11 @@ export type ComponentScope = {
 
 export type StageSurface = "plan" | "build" | "checks" | "reviews" | "verify" | "stage"
 
-export const STAGE_SURFACES: readonly StageSurface[] = [
-  "plan",
-  "build",
-  "checks",
-  "reviews",
-  "verify",
-  "stage",
-] as const
-
 export type LegacyStepProjection = "plan" | "implement" | "verify"
 
 // ---------------------------------------------------------------------------
 // 2. 5-Family Composable Building Blocks & PlanSectionEdit
 // ---------------------------------------------------------------------------
-
-export type BuildingBlockFamily = "plan" | "build" | "check" | "review" | "verify"
 
 export type PlanBuiltinSlotId =
   | "your-turn"

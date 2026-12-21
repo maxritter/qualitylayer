@@ -1592,7 +1592,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font: 11.5px var(--font-mono);
+    font: 12px var(--font-mono);
   }
   .q-trust-sha {
     display: inline-flex;

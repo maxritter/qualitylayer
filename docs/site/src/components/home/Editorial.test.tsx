@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { Link, MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it } from "vitest";
 import Editorial from "./Editorial";
 
@@ -97,6 +97,17 @@ it("opens Artifacts from /#artifacts and links to its docs page", () => {
   const tabs = screen.getByRole("tablist", { name: "Also in the App" });
   expect(feature(tabs, "Artifacts").getAttribute("aria-selected")).toBe("true");
   expect(screen.getByRole("link", { name: "Read about artifacts" }).getAttribute("href")).toBe("/docs/artifacts");
+});
+
+it("opens a feature again when its link is followed after another feature was picked", () => {
+  render(<MemoryRouter><Link to="/#memory">Memory link</Link><Editorial /></MemoryRouter>);
+  const tabs = screen.getByRole("tablist", { name: "Also in the App" });
+  fireEvent.click(screen.getByRole("link", { name: "Memory link" }));
+  expect(feature(tabs, "Memory").getAttribute("aria-selected")).toBe("true");
+  fireEvent.click(feature(tabs, "Home"));
+  expect(feature(tabs, "Home").getAttribute("aria-selected")).toBe("true");
+  fireEvent.click(screen.getByRole("link", { name: "Memory link" }));
+  expect(feature(tabs, "Memory").getAttribute("aria-selected")).toBe("true");
 });
 
 it("keeps an honest caption when an image fails", () => {

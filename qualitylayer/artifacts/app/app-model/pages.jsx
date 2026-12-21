@@ -130,140 +130,85 @@
   }
   function Settings({ app }) {
     const { s } = app;
-    const tab = s.route.tab === "team" ? "workflow" : s.route.tab || "workflow";
+    // Legacy tabs (workflow, automations, git, team…) land on their v16 section, as sections.ts sectionOf does.
+    const tab = QL.settingsSectionOf ? QL.settingsSectionOf(s.route.tab) : s.route.tab || "interaction";
     const c = s.config;
-    const [secondPreset, setSecondPreset] = React.useState(() => new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("second") === "on");
     const set = (patch) => app.set({ config: Object.assign({}, c, patch) });
-    // Every agent can review (core/review/cross.ts): Cursor and Antigravity review a disposable copy, since
-    // their headless runs don't refuse edits themselves; Grok and Copilot get only their read tools.
-    const nativeAgents = [{ value: "claude", label: "Claude Code" }, { value: "codex", label: "Codex" }, { value: "pi", label: "Pi" }, { value: "opencode", label: "OpenCode" }, { value: "cursor", label: "Cursor" }, { value: "grok", label: "Grok" }, { value: "antigravity", label: "Antigravity" }, { value: "copilot", label: "GitHub Copilot" }];
     return (
       <div className="stage-in wide settings-page" data-settings-tab={tab}>
         <div className="set" style={tab === "licence" ? { width: "100%", minWidth: 0 } : undefined}>
           <div className="settings-page-head"><h1>{QL.settingsLabel ? QL.settingsLabel(tab) : "Settings"}</h1><p className="lead">{QL.settingsLead ? QL.settingsLead(tab) : ""}</p></div>
           {/* The sections come from settings.jsx; the Settings sidebar replaces the left sidebar. */}
           <div className="sx solo settings-page-body"><div className="sx-body"><QL.SettingsPage app={app} tab={tab} />
-          {tab === "workflow" ? (() => {
-            // One column of rows: a label and what the current choice does on the left, the control on the right.
-            const modelsFor = (agent) => QL.AgentFacts.modelsOf(agent);
+          {tab === "interaction" ? (() => {
+            // v16 Interaction (Interaction.tsx): only personal and machine preferences. Approval cadence, plan handover, reviews
+            // and scans moved into the Standard factory (ql/standard); a note at the top points there.
             const insQuery = new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("ins");
             const insOpen = c.insOpen ?? ["open","conflict","failed"].includes(insQuery);
             const instructionText=c.instructionsText ?? (insQuery === "none" ? "" : INS_TEXT);
             const instructionRequired=instructionLines(instructionText);
-            // The coding agents on this computer (?agents=claude,pi previews another set; Claude Code and Codex by default).
-            const present = QL.ReviewSetup.presentAgents(c);
-            const enough = present.length >= 2;
-            const indie = c.review === "off" || c.review === false ? "off" : c.review === "always" || c.review === true ? "always" : "auto";
-            // ?second=on previews the setting on before anyone has clicked it.
-            const second = c.second === "always" ? "always" : c.second === "auto" || c.second === true || secondPreset ? "auto" : "off";
-            // Who reviews whom is set per agent in Models (QL.ReviewSetup in settings.jsx); this page only shows it.
-            const design = c.designReview === "always" || c.designReview === "designs" ? "always" : c.designReview === "auto" ? "auto" : "off";
             // Effective App defaults stay selected; ?state=mixed shows a saved split preference. Nothing is saved.
             const mixed = new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("state") === "mixed";
             // In my own agent (Max, 11 November 2026): the wire value stays terminal; the hint names every place it can be.
-            const PLACES = [{ value: "app", label: "In the App", icon: QL.ICON["run.app"] }, { value: "agent", label: "In my own agent", icon: QL.ICON["run.terminal"], hint: "Your terminal, IDE or agent app: Claude Code, Codex, T3 Code, Orca…" }];
-            const HANDOVERS = [{ value: "continue", label: "Continue in this session", icon: "play", hint: "Keep the live planning session and warm context; slice subagents use your Build worker model." }, { value: "fresh", label: "Start a fresh build session", icon: "sparkles", hint: "Wait for the planner's turn to end, then start a clean session with your Build defaults." }];
-            const MODES = [{ value: "off", label: "Off", icon: "circle-off" }, { value: "auto", label: "Auto", icon: "sparkles" }, { value: "always", label: "Always", icon: "check" }];
-            const planHandover = c.planHandover === "fresh" ? "fresh" : "continue";
+            const PLACES = [{ value: "app", label: "In the App", icon: "app-window" }, { value: "agent", label: "In my own agent", icon: "square-terminal", hint: "Your terminal, IDE or agent app: Claude Code, Antigravity, Codex, T3 Code, Orca…" }];
             const answerIn = c.answerIn !== undefined ? c.answerIn : mixed ? "agent" : "app";
             const approveIn = c.approveIn !== undefined ? c.approveIn : "app";
             const offer = c.offerPlan !== undefined ? c.offerPlan : true;
             const herdr = c.herdrPanel !== undefined ? c.herdrPanel : true;
-            const scans = c.scans === "off" ? "off" : c.scans === "always" ? "always" : "auto";
             const advisories = c.advisories || "online";
-            // Reviews (approved by Max, 11 November 2026): no Plan reviewers row. Each review row says where it runs, who runs it for
-            // each agent here, and links to Models, where it is changed.
-            const RS = QL.ReviewSetup, here = present;
-            const toModels = (agent, section) => app.go({ view: "settings", tab: "models", modelAgent: agent || here[0], section });
-            const where = (steps) => <span className="rv-where">{steps.map(([icon, label]) => <span key={label} className="rv-step"><Icon name={icon} size={12} />{label}</span>)}</span>;
-            const change = (section) => <button type="button" className="lnk rv-go" onClick={() => toModels(null, section)}>Change in Models<Icon name="chevron-right" size={12} /></button>;
-            // One chip per model in use, like the Second opinion line: the marks of the agents on it, then the model. Each chip's
-            // accessible name lists its agents; clicking it opens the first agent's models.
-            const chips = (modelOf, section, aria) => {
-              const groups = [...new Map(here.map((a) => [RS.shortModel(a, modelOf(a)), []])).entries()].map(([label]) => ({ label, of: here.filter((a) => RS.shortModel(a, modelOf(a)) === label) }));
-              return <ul className="rv-chips" aria-label={aria}>{groups.map(({ label, of }) => <li key={label}><button type="button" className="rv-chip" aria-label={of.map(QL.AgentFacts.agentName).join(", ") + " · " + label + " · change in Models"} title={of.map(QL.AgentFacts.agentName).join(", ")} onClick={() => toModels(of[0], section)}><span className="rv-of">{of.map((a) => <QL.AgentMark key={a} agent={a} size={13} />)}</span><span>{label}</span></button></li>)}<li>{change(section)}</li></ul>;
-            };
-            // Second opinion, grouped by who reads: the marks of the agents it checks, an arrow, then the reader and its model.
-            const seconds = here.map((a) => [a, RS.secondOf(c, a, here)]).filter(([, s]) => s);
-            const readers = [...new Map(seconds.map(([, s]) => [s.agent + "|" + s.model, s])).values()];
-            const pairs2 = readers.map((r) => ({ r, of: seconds.filter(([, s]) => s.agent === r.agent && s.model === r.model).map(([a]) => a) }));
+            const factory = c.defaultFactory || "ql/standard";
+            // ?advisories=missing previews the local copy chosen but not downloaded yet.
+            const localMissing = advisories === "local" && (c.advisoriesMissing ?? new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("advisories") === "missing");
+            const RowI = ({ name }) => <Icon name={name} size={15} className="st-ic" />;
             return (
-              <div className="st">
-                {/* Your agent: the offer first (Max, 11 November 2026), your instructions, then where a task started in your own agent is
-                    answered and approved. Both effective defaults are selected. No Level row: every task reads the one way. */}
-                <section className="st-g" id="in-your-agent" data-testid="in-your-agent" data-screen-label="Your agent">
-                  <h2>Your agent</h2>
-                  <div className="st-r" data-testid="plan-handover-row">
-                    <div className="st-l"><b><RowIcon m="approve.where" />After Plan approval</b><span>How your agent moves from an approved Plan to implementation. Override per task from Approve ▾.</span></div>
-                    <Seg label="After Plan approval" value={planHandover} options={HANDOVERS} onChange={(v) => set({ planHandover: v })} />
+              <div className="st" data-testid="interaction-settings">
+                <div className="st-moved" data-testid="interaction-standard-link"><Icon name="factory" size={15} /><span className="st-moved-text">Approval cadence, plan handover, reviews and scans live in Standard (<code>ql/standard</code>).</span><span className="st-moved-acts"><a className="btn" href="#/factories/ql/standard" onClick={(e) => { e.preventDefault(); app.toast("Opens Factories › ql/standard"); }}>Open ql/standard</a></span></div>
+
+                <section className="st-g" data-testid="interaction-new-tasks" data-screen-label="New tasks">
+                  <h2>New tasks</h2>
+                  <div className="st-r" data-testid="default-factory-row">
+                    <div className="st-l"><b><RowI name="factory" />Default factory</b><span>Used when a repository has no factory of its own. A repo factory wins.</span></div>
+                    <Select label="Default factory" value={factory} options={[{ value: "ql/standard", label: "Standard", icon: "package", note: "Built in" }, { value: "ql/delivery", label: "Delivery", icon: "package" }]} onChange={(v) => set({ defaultFactory: v })} />
                   </div>
                   <div className="st-r">
-                    <div className="st-l"><b><RowIcon m="offer.plan" />Offer QualityLayer</b><span>Your agent asks once when you ask it to plan without naming QualityLayer.</span></div>
+                    <div className="st-l"><b><RowI name="message-square-plus" />Offer QualityLayer</b><span>Your agent asks once when you ask it to plan without naming QualityLayer.</span></div>
                     <Switch on={offer} onChange={(v) => set({ offerPlan: v })} label="Offer QualityLayer" />
                   </div>
+                </section>
+
+                {/* Your agent: your instructions, then where a task started in your own agent is answered and approved, and Herdr's panel. */}
+                <section className="st-g" id="in-your-agent" data-testid="in-your-agent" data-screen-label="Your agent">
+                  <h2>Your agent</h2>
                   {/* ?ins=none is the row with nothing required, as before the feature; ?ins=open opens the editor on its Steps view. */}
                   {!instructionText.trim()
-                    ? <div className="st-r" data-testid="instructions-row"><div className="st-l"><b><RowIcon m="instructions" />Your instructions</b><span>None yet. Your coding standards, tools and rules, like an AGENTS.md. The agent follows them in every task.</span></div><Btn onClick={() => set({ insOpen: true })}>Edit</Btn></div>
-                    : <div className="st-r" id="your-instructions" data-testid="instructions-row" data-screen-label="Your instructions row"><div className="st-l"><b><RowIcon m="instructions" />Your instructions</b><span>{instructionText.trimEnd().split("\n").length} lines · <span className="ins-req">{instructionRequired.length} step check{instructionRequired.length === 1 ? "" : "s"}</span> · saved locally</span></div><Btn onClick={() => set({ insOpen: true })}>Edit</Btn></div>}
+                    ? <div className="st-r" data-testid="instructions-row"><div className="st-l"><b><RowI name="scroll-text" />Your instructions</b><span>None yet. Personal coding rules followed in every task.</span></div><Btn onClick={() => set({ insOpen: true })}>Edit</Btn></div>
+                    : <div className="st-r" id="your-instructions" data-testid="instructions-row" data-screen-label="Your instructions row"><div className="st-l"><b><RowI name="scroll-text" />Your instructions</b><span>{instructionText.trimEnd().split("\n").length} lines · <span className="ins-req">{instructionRequired.length} step check{instructionRequired.length === 1 ? "" : "s"}</span> · saved 2 days ago.</span></div><Btn onClick={() => set({ insOpen: true })}>Edit</Btn></div>}
                   <div className="st-r">
-                    <div className="st-l"><b><RowIcon m="answer.where" />Answer questions in</b><span>For tasks you start in your own agent. You can always answer in the App.</span></div>
+                    <div className="st-l"><b><RowI name="message-circle-question-mark" />Answer questions in</b><span>For tasks started in your own agent. You can always answer in the App.</span></div>
                     <Seg label="Answer questions in" value={answerIn} options={PLACES} onChange={(v) => set({ answerIn: v })} />
                   </div>
                   <div className="st-r">
-                    <div className="st-l"><b><RowIcon m="approve.where" />Approve in</b><span>Where you approve the Plan and the change.</span></div>
+                    <div className="st-l"><b><RowI name="badge-check" />Approve in</b><span>You can approve in either place. The first approval counts.</span></div>
                     <Seg label="Approve in" value={approveIn} options={PLACES} onChange={(v) => set({ approveIn: v })} />
                   </div>
-                  <div className="st-r" data-testid="herdr-panel-row">
-                    <div className="st-l"><b><RowIcon m="herdr.panel" />Panel in Herdr</b><span>Where Herdr is installed: answer, approve and comment beside your agent's terminal.</span></div>
+                  <div className="st-r" data-testid="herdr-panel">
+                    <div className="st-l"><b><RowI name="panel-right" />Panel in Herdr</b><span>Adds the QualityLayer side panel and toggle button to Herdr Desktop.</span></div>
                     <Switch on={herdr} onChange={(v) => set({ herdrPanel: v })} label="Panel in Herdr" />
                   </div>
                 </section>
                 {insOpen ? <InstructionsSheet title="Your instructions" intro="The agent follows these in every task, like an AGENTS.md. They never appear in your documents." text={instructionText} onClose={() => set({ insOpen: false })} onSave={text => set({ instructionsText:text,insOpen:true })} /> : null}
 
-                {/* Reviews: three compact rows with unified Off | Auto | Always segmented controls. */}
-                <section className="st-g st-reviews" id="settings-reviews" data-screen-label="Reviews">
-                  <h2>Reviews<span className="st-rec"><Icon name="coins" size={14} />Auto / Always run extra agents · more tokens &amp; time</span></h2>
-                  <div className={"st-r rv-row" + (indie !== "off" ? "" : " off")} id="review-independent" data-screen-label="Independent review">
-                    <div className="st-l"><b><RowIcon m="review.independent" />Independent review</b>
-                      <span>{where([[QL.ICON["step.verify"], "Verify"], ["rotate-cw", "Each recheck"]])}{indie === "off" ? "Off. Checks run, and you do the final review yourself." : indie === "auto" ? "Auto (default). Skips small tasks; runs a fresh reviewer on full or security-sensitive changes." : "Always. A fresh session checks every Verify round and adds missing tests."}</span>
-                      {chips((a) => RS.reviewOf(c, a), "models-review", "Independent review model per agent")}
+                {/* Security data: the one scan choice about what leaves this computer. The scans themselves run in the factory. */}
+                <section className="st-g" id="settings-security-data" data-testid="security-data-group" data-screen-label="Security data">
+                  <h2>Security data</h2>
+                  <div className="st-r" data-testid="dependency-advisories">
+                    <div className="st-l"><b><RowI name="database" />Dependency advisories</b><span>{advisories === "online" ? "Changed lockfile package names and versions are checked against osv.dev." : "Local advisory database only. Nothing leaves this computer."}</span>
+                      {localMissing ? <div className="st-recovery" role="alert" data-testid="advisories-local-missing"><Icon name="triangle-alert" size={14} /><span>Local advisory database is missing. Scans stay offline until you download it or switch to osv.dev.</span><span className="st-recovery-acts"><Btn sm onClick={() => { set({ advisoriesMissing: false }); app.toast("Downloading the local copy · simulated"); }}>Download local copy</Btn><Btn sm quiet onClick={() => set({ advisories: "online" })}>Use osv.dev</Btn></span></div> : null}
                     </div>
-                    <Seg label="Independent review" value={indie} options={MODES} onChange={(v) => set({ review: v })} />
+                    <Seg label="Dependency advisories" value={advisories} options={[{ value: "online", label: "osv.dev", icon: "cloud" }, { value: "local", label: "Local copy", icon: "hard-drive" }]} onChange={(v) => set({ advisories: v })} />
                   </div>
-                  <div className={"st-r rv-row" + (design !== "off" ? "" : " off")} id="review-design" data-screen-label="Design review">
-                    <div className="st-l"><b><RowIcon m="review.design" />Design review</b>
-                      <span>{where([[QL.ICON["step.plan"], "Plan"], ["palette", "Each design"]])}{design === "off" ? "Off (default). Designs reach you directly after your agent's own screenshots." : design === "auto" ? "Auto. Checks substantial UI designs; skips wireframes and small tweaks." : "Always. A fresh session checks every finished design before you see it."}</span>
-                      {chips((a) => RS.designOf(c, a), "models-design", "Design review model per agent")}
-                    </div>
-                    <Seg label="Design review" value={design} options={MODES} onChange={(v) => set({ designReview: v })} />
-                  </div>
-                  <div className={"st-r rv-row" + (second !== "off" && enough ? "" : " off")} id="review-second" data-screen-label="Second opinion">
-                    <div className="st-l"><b><RowIcon m="review.second" />Second opinion</b>
-                      <span>{where([[QL.ICON["step.plan"], "Plan"], [QL.ICON["step.verify"], "Verify"]])}{!enough ? "Needs a second coding agent on this computer." : second === "off" ? "Off (default). Use +second-opinion on a task when you want another agent's read." : second === "auto" ? "Auto. Another agent reads risky Plans and changes without editing files." : "Always. Another agent reads every Plan and Verify change without editing files."}</span>
-                      {/* Who reads whose work, grouped by reader: the marks it checks, an arrow, the reader and its model. */}
-                      {enough ? <ul className="rv-pairs" aria-label="Who gives each agent's second opinion">{pairs2.map(({ r, of }) => <li key={r.agent + r.model}><button type="button" className="rv-pair" title={"Change in Models"} onClick={() => toModels(of[0], "models-second")}><span className="rv-of">{of.map((a) => <QL.AgentMark key={a} agent={a} size={13} />)}</span><Icon name="arrow-right" size={12} className="dim" /><QL.AgentMark agent={r.agent} size={13} /><b>{QL.AgentFacts.agentName(r.agent)}</b><span className="dim">{r.label}</span></button></li>)}<li>{change("models-second")}</li></ul> : null}
-                    </div>
-                    <Seg label="Second opinion" value={enough ? second : "off"} options={MODES} onChange={(v) => { if (!enough) return; setSecondPreset(false); set({ second: v }); }} />
-                  </div>
-                  <details className="st-more"><summary><Icon name="chevron-right" size={14} />How the reviews work</summary><p className="st-foot">Independent review starts on Auto so small tasks stay fast while large or security-sensitive changes get a fresh reviewer. Design review and Second opinion start Off. Turning a review to Auto or Always spawns extra agent sessions. Each agent's review models are set in Models; click a model to open that agent.</p></details>
+                  <details className="st-more"><summary><Icon name="chevron-right" size={14} />What each scan covers</summary><p className="st-foot">Secrets (Betterleaks), vulnerable packages (OSV-Scanner on lockfiles), GitHub workflows (zizmor), and code checks (OpenGrep) run at 0 model tokens. With osv.dev, only package names and versions leave this computer. The local copy is about 250 MB and refreshes daily.</p></details>
                 </section>
-
-                {/* QualityLayer's own scans of what a task changed, run on this computer beside the project checks. Advisories are the one choice about what leaves it. */}
-                <section className="st-g st-reviews" id="security-scans" data-screen-label="Security scans">
-                  <h2>Security scans<span className="st-rec"><Icon name="zap" size={14} />0 LLM tokens · &lt;1s diff-scoped in Auto</span></h2>
-                  <div className="st-r">
-                    <div className="st-l"><b><RowIcon m="scan.security" />Scan each change</b><span>{scans === "off" ? "Off. Skips local security scans unless you pass --security." : scans === "auto" ? "Auto (default). Runs diff-scoped secrets, lockfile, workflow, and code scans in Verify." : "Always. Runs all deterministic Verify scans plus a turn-end secrets scan."}</span></div>
-                    <Seg label="Scan each change" value={scans} options={MODES} onChange={(v) => set({ scans: v })} />
-                  </div>
-                  {scans !== "off" ? <div className="st-r">
-                    <div className="st-l"><b><RowIcon m="scan.advisories" />Dependency advisories</b><span>{advisories === "online" ? "A changed lockfile's package names and versions are checked against osv.dev." : "A local copy of the advisory database. Nothing leaves this computer."}</span></div>
-                    <Seg label="Dependency advisories" value={advisories} options={[{ value: "online", label: "osv.dev", icon: QL.ICON["advisories.online"] }, { value: "local", label: "Local copy", icon: QL.ICON["advisories.local"] }]} onChange={(v) => set({ advisories: v })} />
-                  </div> : null}
-                  <details className="st-more"><summary><Icon name="chevron-right" size={14} />What each scan covers</summary><p className="st-foot">Secrets (Betterleaks), vulnerable or malicious packages (OSV-Scanner on lockfiles), unsafe GitHub workflows (zizmor), and risky code (OpenGrep on JS/TS/Python diffs). osv.dev is Google's open vulnerability database; only package names and versions go to it, and your code stays on this computer. The local copy is about 250 MB for npm and PyPI, downloaded the first time a project needs it and refreshed daily.</p></details>
-                </section>
-
-                {/* Reviewer models live in Settings › Models › Reviews, beside every other model choice (Max, 5 November 2026). */}
-
               </div>
             );
           })() : null}
@@ -298,6 +243,17 @@
             <div className="st">
               <section className="st-g"><h2>Local memory{c.memoryEnabled !== false ? <span className="st-rec" data-testid="all-recommended">All recommended</span> : null}</h2><div className="st-r"><div className="st-l"><b><Icon name={QL.ICON["memory.remember"]} size={15} className="st-ic" />Remember useful lessons</b><span>Agents save what they learn in tasks and sessions.</span></div><Switch on={c.memoryEnabled !== false} onChange={(memoryEnabled) => set({ memoryEnabled })} label="Remember useful lessons" /></div><div className="st-r"><div className="st-l"><b><Icon name={QL.ICON["memory.sessions"]} size={15} className="st-ic" />Lessons in every session</b><span>Agents start with relevant lessons, yours included.</span></div><Switch on={c.memorySessions !== false} onChange={(memorySessions) => set({ memorySessions })} label="Lessons in every session" /></div>{c.memoryEnabled === false ? <p className="st-foot" role="status">Paused. QualityLayer stops saving and using lessons. Your stored memories stay here.</p> : null}</section>
               {QL.MemoryPortability ? <QL.MemoryPortability app={app}/> : null}
+              {/* v16 (MemorySections.tsx MemoryGitBoundaryTable): factories, project lessons and yours each have their own sharing boundary. */}
+              <section className="st-g" id="memory-git-boundaries" data-screen-label="What travels in Git"><h2>What travels in Git<span className="st-rec">Independent sharing switches</span></h2>
+                <div className="mem-boundary-wrap"><table className="mem-boundary" aria-label="What travels in Git">
+                  <thead><tr><th scope="col">Scope</th><th scope="col">Location</th><th scope="col">Sharing boundary</th></tr></thead>
+                  <tbody>
+                    <tr><td><strong>Factories</strong></td><td><code>.qualitylayer/factories/&lt;name&gt;/</code></td><td>Shared process in Git. Sharing a factory never opts into lesson sharing.</td></tr>
+                    <tr><td><strong>Project lessons</strong></td><td><code>docs/memories/&lt;author&gt;/</code></td><td>Shared lessons, controlled by its own per-project sharing switch.</td></tr>
+                    <tr><td><strong>Yours</strong></td><td><code>Only on this computer</code></td><td>Outside both. Never enters Git, team shares, webhooks, PR text, or factory exports.</td></tr>
+                  </tbody>
+                </table></div>
+              </section>
               {/* As the App: "Saved memories" with search, project and source filters, a preview per lesson, retire and restore. */}
               <section className="st-g ml-group" id="saved-memories" data-screen-label="Saved memories"><h2>Saved memories<span className="st-rec">{lessons.length + (c.memoryImported || 0)} saved · {lessons.filter((l) => l.scope === "Stored in Git").length} shared through Git{c.memoryImported ? " · " + c.memoryImported + " from Pilot" : ""}</span></h2>
               <div className="ml-tools">

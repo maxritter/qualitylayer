@@ -808,12 +808,12 @@
   function FocusedPreviews({ app }) {
     const [overlay, setOverlay] = useState(null);
     const plan = useRef(null), dialog = useRef(null), launcher = useRef(null);
-    const title = overlay === "settings" ? "Settings · Reviews" : "New task dialog";
-    const target = overlay === "settings" ? "settings-workflow.html#settings-reviews" : "new-task.html#new-task-dialog";
+    const title = overlay === "settings" ? "Settings · Security data" : "New task dialog";
+    const target = overlay === "settings" ? "settings-workflow.html#settings-security-data" : "new-task.html#new-task-dialog";
     const freeze = (node, enlarged) => {
       if (!node) return;
       node.inert = true;
-      if (enlarged) for (const id of ["settings-reviews", "new-task-dialog"]) {
+      if (enlarged) for (const id of ["settings-security-data", "new-task-dialog"]) {
         const inner = node.querySelector("#" + id);
         if (inner) inner.id = "enlarged-" + id;
       }
@@ -849,7 +849,7 @@
           <h1>Interface</h1>
           <p className="fp-lead">Click a picture to enlarge it above this Plan. Close returns to the same place; only Open full size enters the artifact, with its sidebar closed.</p>
           <figure className="fp-preview" id="settings-preview" data-screen-label="Focused Settings preview">
-            <div className="pv-bar"><QL.Icon name="app-window" size={14}/><div className="pv-heading"><b title="Settings · Reviews">Settings · Reviews</b><span className="pv-meta"><span className="pv-ago" title="Updated 50 min ago"><QL.Icon name="history" size={13}/><span className="sr">Updated </span>50 min ago</span></span></div><div className="pv-actions"><a className="fp-open" href="settings-workflow.html#settings-reviews" aria-label="Open Reviews settings full size" title="Open full size"><QL.Icon name="maximize-2" size={14}/></a></div></div>
+            <div className="pv-bar"><QL.Icon name="app-window" size={14}/><div className="pv-heading"><b title="Settings · Security data">Settings · Security data</b><span className="pv-meta"><span className="pv-ago" title="Updated 50 min ago"><QL.Icon name="history" size={13}/><span className="sr">Updated </span>50 min ago</span></span></div><div className="pv-actions"><a className="fp-open" href="settings-workflow.html#settings-security-data" aria-label="Open Reviews settings full size" title="Open full size"><QL.Icon name="maximize-2" size={14}/></a></div></div>
             <div className="fp-picture">{crop("settings")}<button type="button" className="fp-picture-action" aria-label="Enlarge Reviews settings preview" aria-haspopup="dialog" onClick={event => enlarge("settings", event)}/></div>
           </figure>
           <figure className="fp-preview" id="new-task-preview" data-screen-label="Focused New task preview">

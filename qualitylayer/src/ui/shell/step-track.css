@@ -35,10 +35,9 @@
   height: auto;
   min-height: 32px;
   min-width: 0;
-  padding-inline: 2px;
+  padding-inline: 2px 6px;
   overflow-x: auto;
   scrollbar-width: thin;
-  mask-image: linear-gradient(to right, transparent, #000 8px, #000 calc(100% - 8px), transparent);
 }
 
 .ir-inline-steps[data-factory-strip="true"] .q-tab {
@@ -127,14 +126,14 @@
 @container factory-strip (max-width: 960px) {
   .ir-inline-steps[data-factory-strip="true"]
     .q-tab:not([aria-current="step"]):not([data-executing="true"]) {
-    padding: 0 5px;
+    padding: 0 4px;
   }
   .ir-inline-steps[data-factory-strip="true"] .q-tab + .q-tab {
-    margin-left: 8px;
+    margin-left: 6px;
   }
   .ir-inline-steps[data-factory-strip="true"] .q-tab + .q-tab::before {
-    left: -7px;
-    width: 6px;
+    left: -5px;
+    width: 4px;
   }
   .ir-inline-steps[data-factory-strip="true"]
     .q-tab:not([aria-current="step"]):not([data-executing="true"])

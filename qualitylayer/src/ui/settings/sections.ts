@@ -236,6 +236,7 @@ const DEFAULT_SECTION = "interaction"
 export const SECTION_ALIASES: Readonly<Record<string, string>> = Object.freeze({
   workflow: "interaction",
   automations: "webhooks",
+  git: "source",
   "component-trust": "trust",
   "second-opinion": "models",
   reviews: "interaction",

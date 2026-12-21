@@ -36,7 +36,7 @@ export function FactoryArchitecture() {
     <section id="architecture" className="ed-section mx-wrap" aria-labelledby="fa-h">
       <div className="ed-head">
         <h2 id="fa-h">How QualityLayer factories run</h2>
-        <p>Work sources feed a zero-token engine on your machine. No hosted runner fee, and every component lives unencrypted in Git.</p>
+        <p>Work sources feed a zero-token engine on your machine. No hosted runner fee, and every factory and building block is open source in Git.</p>
       </div>
       <div className="fd-tabs" role="tablist" aria-label="Factory architecture views">
         <button
@@ -75,7 +75,7 @@ export function FactoryArchitecture() {
         ) : (
           <img
             src={`/img/factory-stack-${theme}.svg`}
-            alt="Six-layer local-first factory stack from open-source factory YAML and qualitylayer/factory at layer 00 up to triggers and access at layer 05."
+            alt="Six-layer local-first factory stack from open-source factory YAML and building blocks at layer 00 up to triggers and access at layer 05."
             width={1120}
             height={580}
             loading="lazy"
@@ -84,8 +84,8 @@ export function FactoryArchitecture() {
         )}
       </figure>
       <div className="ed-outcome">
-        <p>Open Factory Spec v0.2.0 and QL Component Protocol v1, unencrypted in qualitylayer/factory/.</p>
-        <div><a className="ed-link" href="/docs/factories/components">Browse open components<ArrowRight size={15} aria-hidden="true" /></a></div>
+        <p>9 open-source blueprints and their building blocks in factory/.</p>
+        <div><a className="ed-link" href="/docs/factories/components">Browse building blocks<ArrowRight size={15} aria-hidden="true" /></a></div>
       </div>
     </section>
   );

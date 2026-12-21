@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - qualitylayer/**
+      - factory/**
       - docs/site/**
       - LICENSE
       - CONTRIBUTING.md
@@ -27,6 +28,7 @@ on:
       - main
     paths:
       - qualitylayer/**
+      - factory/**
       - docs/site/**
       - LICENSE
       - CONTRIBUTING.md

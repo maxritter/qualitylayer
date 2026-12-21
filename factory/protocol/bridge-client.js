@@ -1,4 +1,4 @@
-// qualitylayer/factory/protocol/bridge-client.js
+// factory/protocol/bridge-client.js
 // Injected by QualityLayer before a Tier 2 view's markup.
 // Exposes the frozen ql:component-v1 window.ql client API.
 (() => {

@@ -319,7 +319,7 @@ export async function checkComponents(): Promise<number> {
   const expected = serializeIndex(componentIndex(catalog))
   const committed = await readFile(join(COMPONENTS_ROOT, INDEX_FILE), "utf8").catch(() => "")
   if (committed !== expected) {
-    console.error("qualitylayer/factory/index.json is stale: run `bun run sync:components`")
+    console.error("factory/index.json is stale: run `bun run sync:components`")
     return 1
   }
   const semanticErrors = lintCatalogSemantics(catalog)

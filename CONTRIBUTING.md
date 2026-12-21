@@ -2,7 +2,7 @@
 
 QualityLayer is paid commercial source-available software. You can inspect its public nonlicensing application and workflow source, report problems and propose improvements to QualityLayer itself. The licence permits contribution forks, copies, edits, focused checks, patches and pull requests without a subscription. It does not grant reuse in another product or standalone distribution.
 
-A contribution that touches only `qualitylayer/factory/` is made under section 5 of the Apache License 2.0 (`qualitylayer/factory/LICENSE`); the Contribution Submission Agreement below covers everything else.
+A contribution that touches only `factory/` is made under section 5 of the Apache License 2.0 (`factory/LICENSE`); the Contribution Submission Agreement below covers everything else.
 
 ## Prepare a contribution
 

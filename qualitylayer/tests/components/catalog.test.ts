@@ -29,7 +29,7 @@ const ALLOWED_KINDS = new Set([
   "verify-block",
 ])
 
-describe("open qualitylayer/factory catalog", () => {
+describe("open factory/ catalog", () => {
   test("index.json matches every plaintext file and component digest bi-directionally", async () => {
     const catalog = await generateComponentCatalog("0.0.0-conformance", COMPONENTS_ROOT)
     const committedText = await readFile(join(COMPONENTS_ROOT, INDEX_FILE), "utf8")

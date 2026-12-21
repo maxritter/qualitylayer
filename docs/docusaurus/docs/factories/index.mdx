@@ -7,9 +7,7 @@ mdx:
 
 import { Card, CardGroup, Steps, Step, NextSteps } from "@site/src/components/kit";
 
-QualityLayer ships with the **Standard factory** (`Plan → Implement → Verify`). It needs no setup file in your repository.
-
-When a team needs extra stages, stricter checks, or parallel reviews, commit a **Custom factory** file in Git.
+A factory is a folder of YAML: stages, the agents that run them, the checks and reviews between them, and the gates where you approve. QualityLayer ships the **Standard factory** (`Plan → Implement → Verify`), which needs no setup file. When your team needs more stages, stricter checks or parallel reviews, start from a blueprint and commit it to Git.
 
 ![Six-layer local-first factory stack from open-source files up to triggers](pathname:///img/diagrams/factory-stack-light.svg)
 ![Six-layer local-first factory stack from open-source files up to triggers](pathname:///img/diagrams/factory-stack-dark.svg)
@@ -31,17 +29,35 @@ Every factory compiles into a visual Blueprint. Stages run with your local codin
 ![Editorial Blueprint flow showing triggers, stage cards, checks, and amber human gates](pathname:///img/diagrams/factory-blueprint-light.svg)
 ![Editorial Blueprint flow showing triggers, stage cards, checks, and amber human gates](pathname:///img/diagrams/factory-blueprint-dark.svg)
 
-## Composable building blocks {#building-blocks}
+## 9 blueprints {#blueprints}
 
-Shipped factories are built from unencrypted, open-source components in `qualitylayer/factory/`. Snap them into your own YAML without rewriting prompts.
+Start from one, then extend it. All are open source (Apache-2.0) in [`factory/blueprints/`](https://github.com/maxritter/qualitylayer/tree/dev/factory/blueprints).
+
+| Blueprint | What it runs |
+| --- | --- |
+| `standard` | Plan → Implement → Verify, with your two approvals |
+| `delivery` | Plan, build, simplify, pre-PR checks, parallel reviews, Verify, pull request |
+| `hotfix` | Reproduce, fix, checks and required reviews, Verify, pull request |
+| `security-hardening` | Threat Plan, build, security suite, cross-family audit, human sign-off |
+| `migration-zero-downtime` | Schema and rollback Plan, dual-write and backfill, dry run, staged pull request |
+| `ci-flake-healer` | Reproduce a flaky test, fix the root cause, prove it with five green runs |
+| `pr-review-triage` | Review someone else's pull request and draft inline findings for you |
+| `docs-and-release` | Audit affected docs, update them, check copy, links and media, sign off |
+| `watcher` | Triage open pull requests, prepare replies, clean up merged worktrees |
+
+## Building blocks {#building-blocks}
+
+Snap blocks into any stage like Lego, without rewriting prompts.
 
 | Family | Built-in IDs | Where they run |
 | --- | --- | --- |
-| Checks (0 tokens) | `ql/check/qlty`, `betterleaks`, `osv-scanner`, `zizmor`, `opengrep`, `sonar`, `tla-ts`, `shell`, `project-checks` | While building (`onSlice`) and at Verify |
-| Reviews | `ql/review/plan`, `security`, `independent`, `design`, `second-opinion` | Parallel read-only review lanes |
-| Plan blocks | `ql/plan/current-state`, `desired-end-state`, `phases`, `api-contract`, `data-privacy`, `migration-rollback`, `references` | Plan sections rendered in Markdown |
-| Build & Verify blocks | `ql/build/slices`, `tdd`, `simplify`, `local-proof`, `visual-capture` · `ql/verify/code-diff`, `acceptance-proof`, `visual-compare`, `memory-maintain`, `pr-draft`, `pr-watch`, `jira-sync` | Native engine bindings |
-| Blueprints | `ql/blueprint/standard`, `hotfix`, `delivery`, `security-hardening`, `migration-zero-downtime`, `pr-review-triage`, `ci-flake-healer`, `docs-and-release`, `watcher` | Starting templates you can extend |
+| [Checks](https://github.com/maxritter/qualitylayer/tree/dev/factory/checks) (0 tokens) | `ql/check/qlty`, `betterleaks`, `osv-scanner`, `zizmor`, `opengrep`, `sonar`, `tla-ts`, `shell`, `project-checks` | While building (`onSlice`) and at Verify |
+| [Reviews](https://github.com/maxritter/qualitylayer/tree/dev/factory/reviews) | `ql/review/plan`, `security`, `independent`, `design`, `second-opinion` | Parallel read-only review lanes |
+| [Plan blocks](https://github.com/maxritter/qualitylayer/tree/dev/factory/blocks/plan) | `ql/plan/current-state`, `desired-end-state`, `phases`, `api-contract`, `data-privacy`, `migration-rollback`, `references` | Plan sections in Markdown |
+| [Build blocks](https://github.com/maxritter/qualitylayer/tree/dev/factory/blocks/build) | `ql/build/slices`, `tdd`, `simplify`, `local-proof`, `visual-capture` | Implement |
+| [Verify blocks](https://github.com/maxritter/qualitylayer/tree/dev/factory/blocks/verify) | `ql/verify/code-diff`, `acceptance-proof`, `visual-compare`, `memory-maintain`, `pr-draft`, `pr-watch`, `jira-sync` | Verify and pull request |
+
+[Stages](https://github.com/maxritter/qualitylayer/tree/dev/factory/stages) and skills are reusable too. To write your own block, see [Building blocks](/docs/factories/components).
 
 ## Quick start in 3 steps {#quick-start}
 
@@ -59,7 +75,7 @@ Your coding agents execute on your machine with your own CLI subscriptions. Ther
 ![System overview showing work sources, zero-token engine, local agents, human handoff, and memory feedback](pathname:///img/diagrams/factory-system-dark.svg)
 
 <NextSteps items={[
-  { title: "Open-source components", href: "/docs/factories/components", text: "Create and share Lego-block Plan views, checks, and reviews." },
+  { title: "Building blocks", href: "/docs/factories/components", text: "Create and share Plan blocks, checks and reviews." },
   { title: "Authoring & Git sharing", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind teammate agent roles." },
   { title: "Scheduled & event triggers", href: "/docs/factories/triggers", text: "Run PR watchers and sleep-safe local schedules." },
   { title: "Factory schema reference", href: "/docs/reference/factory-schema", text: "OFS v0.2.0 and QualityLayer Profile v1 keys." },

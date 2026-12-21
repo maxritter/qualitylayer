@@ -198,7 +198,7 @@ export default function Intro() {
       <section id="local" className="mx-wrap mx-sec" aria-labelledby="local-h">
         <div className="mx-head">
           <h2 id="local-h" className="mx-h2">Open at every layer, runs on your computer</h2>
-          <p className="mx-lead">No hosted runner fee. Bring any local CLI, keep your code in Git, and fork open-source building blocks in qualitylayer/factory/.</p>
+          <p className="mx-lead">No hosted runner fee. Bring any local CLI, keep your code in Git, and fork any of the 9 blueprints and building blocks in factory/, all open source.</p>
         </div>
         <div className="mx-local">
           <span className="mx-local-tag"><Laptop size={15} strokeWidth={1.75} aria-hidden="true" />Your computer</span>

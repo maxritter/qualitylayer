@@ -11,14 +11,13 @@ PRIVATE_EXACT = {'.github/hooks/commit-msg', '.github/hooks/pre-commit', '.githu
 PRIVATE_PREFIXES = ('qualitylayer/src/core/licence/', 'qualitylayer/src/commercial/licensing/', 'docs/site/api/', 'docs/site/workers/', 'docs/video/', '.github/private-workflows/', 'qualitylayer/artifacts/collaboration-data-model/', 'qualitylayer/scripts/backend-preparation/', 'qualitylayer/tests/backend-preparation/')
 GUARDED_PREFIXES = ('qualitylayer/', 'docs/site/api/', 'docs/site/scripts/', 'docs/site/workers/', 'docs/video/')
 # Open components: every blob is plaintext, a regular file of a listed type, and named with its hash in the index.
-# The index is the one path of this root in publicFiles, so the reviewed policy pins the whole tree through it.
-# The root sits inside the guarded qualitylayer/ tree: only this exact root is classified by the open checks below,
-# and its effective attributes (last match wins) must switch git-crypt off. Every other qualitylayer/ path stays private.
-OPEN_ROOT = 'qualitylayer/factory/'
+# The index is the one path of this root in publicFiles, so the reviewed policy pins the whole tree through it,
+# and its effective attributes (last match wins) must switch git-crypt off.
+OPEN_ROOT = 'factory/'
 OPEN_INDEX = OPEN_ROOT + 'index.json'
-# Trees before the move kept the catalog at the repository root. The reviewed policy of the scanned tree picks the root.
-LEGACY_OPEN_ROOT = 'factory-components/'
-LEGACY_OPEN_INDEX = LEGACY_OPEN_ROOT + 'index.json'
+# Earlier trees kept the catalog elsewhere. The reviewed policy of the scanned tree picks its root.
+LEGACY_OPEN_ROOTS = ('qualitylayer/factory/', 'factory-components/')
+OPEN_ROOTS = (OPEN_ROOT, *LEGACY_OPEN_ROOTS)
 OPEN_SUFFIXES = ('.yaml', '.yml', '.md', '.json', '.html', '.css', '.js', '.mjs', '.py', '.sh', '.sql', '.txt')
 OPEN_NAMES = {'LICENSE', 'NOTICE', 'COMMIT'}
 OPEN_MAX_BYTES = 1024 * 1024
@@ -60,15 +59,18 @@ def read_policy(spec):
     for path, sha in public_files.items():
         valid = safe(path) and path != POLICY and not private(path) and digest(sha)
         require(valid, 'Public policy names an invalid/private input: ' + str(path))
-        for root, index in ((OPEN_ROOT, OPEN_INDEX), (LEGACY_OPEN_ROOT, LEGACY_OPEN_INDEX)):
-            require(not path.startswith(root) or path == index, 'Open components are pinned through their index: ' + path)
-    require(not (OPEN_INDEX in public_files and LEGACY_OPEN_INDEX in public_files), 'Policy pins both open component roots')
+        for root in OPEN_ROOTS:
+            require(not path.startswith(root) or path == root + 'index.json', 'Open components are pinned through their index: ' + path)
+    require(sum(root + 'index.json' in public_files for root in OPEN_ROOTS) <= 1, 'Policy pins more than one open component root')
     return public_files
 
 def open_root(public, files):
-    """The open root of the scanned tree: the current one unless its reviewed policy and tree are still pre-move."""
-    legacy = bool(public and LEGACY_OPEN_INDEX in public) or (not (public and OPEN_INDEX in public) and any(p.startswith(LEGACY_OPEN_ROOT) for p in files) and not any(p.startswith(OPEN_ROOT) for p in files))
-    return (LEGACY_OPEN_ROOT, LEGACY_OPEN_INDEX) if legacy else (OPEN_ROOT, OPEN_INDEX)
+    """The open root of the scanned tree: the one its reviewed policy pins, else the one present, else the current one."""
+    for root in OPEN_ROOTS:
+        if public and root + 'index.json' in public: return root, root + 'index.json'
+    for root in OPEN_ROOTS:
+        if any(p.startswith(root) for p in files): return root, root + 'index.json'
+    return OPEN_ROOT, OPEN_INDEX
 
 def read_open_index(spec):
     p = git('cat-file', 'blob', spec, allow=True)
@@ -170,8 +172,8 @@ def check_open(reader, path, entry, index, rules, root):
 def scan_open(reader, files, changed, public, rules, index, root):
     open_index = root + 'index.json'
     present = sorted(p for p in files if p.startswith(root))
-    other = LEGACY_OPEN_ROOT if root == OPEN_ROOT else OPEN_ROOT
-    failures = [{'path': other, 'reason': 'open-roots-mixed'}] if any(p.startswith(other) for p in files) and present else []
+    others = [o for o in OPEN_ROOTS if o != root and any(p.startswith(o) for p in files)]
+    failures = [{'path': o, 'reason': 'open-roots-mixed'} for o in others] if present else []
     if not present:
         # A reviewed policy that pins the index needs its root; a deleted catalog must not pass as an empty one.
         if public and open_index in public: failures.append({'path': open_index, 'reason': 'open-root-missing'})

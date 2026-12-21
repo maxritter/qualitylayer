@@ -1,4 +1,4 @@
-// The open components as one catalog: the only reader of qualitylayer/factory/ for the build, the
+// The open components as one catalog: the only reader of factory/ for the build, the
 // tests and the committed index. Data only: it follows no link, leaves its root for nothing and
 // refuses an encrypted or binary file, so no private source can reach what the binary later ejects
 // as plain text.
@@ -18,7 +18,8 @@ import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 export const PACKAGE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
-export const COMPONENTS_ROOT = resolve(PACKAGE_ROOT, "factory")
+// The catalog sits at the repository root, beside the package: `factory/`.
+export const COMPONENTS_ROOT = resolve(PACKAGE_ROOT, "..", "factory")
 export const INDEX_FILE = "index.json"
 
 const SUFFIXES = [
@@ -285,7 +286,7 @@ async function runCliMain(): Promise<void> {
   else if (args.includes("--check")) {
     const committed = await readFile(join(root, INDEX_FILE), "utf8").catch(() => "")
     if (committed !== index) {
-      console.error("qualitylayer/factory/index.json is stale: run `bun run sync:components`")
+      console.error("factory/index.json is stale: run `bun run sync:components`")
       process.exit(1)
     }
   } else if (value("--out") !== undefined && value("--version") !== undefined)

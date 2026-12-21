@@ -46,7 +46,7 @@ if (
 ) {
   const defaultHash =
     window.location.hash === "" || window.location.hash === "#/"
-      ? "#/factories/omaai-delivery"
+      ? "#/factories/omaai-delivery?project=platform"
       : window.location.hash
   window.history.replaceState(null, "", `?story${defaultHash}`)
 }

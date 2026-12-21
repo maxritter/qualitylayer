@@ -1,9 +1,9 @@
 QualityLayer Open Components
 Copyright 2026 Maximilian Ritter and QualityLayer contributors
 
-This directory (`qualitylayer/factory/`) is licensed under the Apache License,
-Version 2.0 (`qualitylayer/factory/LICENSE`). It is separate from the commercial
-source-available QualityLayer application and CLI in the rest of `qualitylayer/`.
+This directory (`factory/`) is licensed under the Apache License, Version 2.0
+(`factory/LICENSE`). It is separate from the commercial source-available
+QualityLayer application and CLI in `qualitylayer/`.
 
 Third-party notices:
 

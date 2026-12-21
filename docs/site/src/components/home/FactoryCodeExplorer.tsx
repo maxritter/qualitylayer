@@ -70,7 +70,7 @@ x-qualitylayer:
   {
     id: "blocks",
     label: "blocks/",
-    file: "qualitylayer/factory/checks/qlty/component.yaml",
+    file: "factory/checks/qlty/component.yaml",
     icon: Blocks,
     summary: "Open-source building blocks: 0-token checks, cross-family reviews and custom views.",
     code: `protocol: 1
@@ -90,14 +90,14 @@ steps:
   - { use: qlty, required: true, with: { mode: structure, failOnNew: true } }
   - { use: betterleaks, required: true, onFail: loop-to-implement }`,
     notes: [
-      "Unencrypted and forkable under qualitylayer/factory/.",
+      "Open source (Apache-2.0) and forkable in factory/.",
       "Add project-checks, qlty, betterleaks, osv-scanner, zizmor or opengrep.",
     ],
   },
   {
     id: "automations",
     label: "automations/",
-    file: "qualitylayer/factory/blueprints/watcher/factory.yaml",
+    file: "factory/blueprints/watcher/factory.yaml",
     icon: Zap,
     summary: "Sleep-safe local triggers and PR watcher that stay idle when nothing changed.",
     code: `x-qualitylayer:
@@ -167,7 +167,7 @@ export default function FactoryCodeExplorer() {
     <section id="factory-code" className="ed-section mx-wrap" aria-labelledby="fx-h">
       <div className="ed-head">
         <h2 id="fx-h">Define your factory in YAML</h2>
-        <p>Start with the Standard factory. Customize stages, checks and triggers in a Git-shared file built from open-source components.</p>
+        <p>Start with Standard or one of 9 open-source blueprints, snap in building blocks, and share the YAML in Git.</p>
       </div>
       <div className="fx-card">
         <div className="fx-tabs" role="tablist" aria-label="Factory YAML files">
@@ -211,12 +211,12 @@ export default function FactoryCodeExplorer() {
               src={`/img/factory-blueprint-${theme}.svg`}
               alt="Visual Blueprint showing Plan, Implement, Checks, parallel Reviews, Verify, and separate Pull Request gate."
               width={640}
-              height={460}
+              height={469}
               loading="lazy"
               decoding="async"
             />
             <figcaption className="fx-cap">
-              <span>Ask your agent to generate this from your repo — inspect visually, commit to Git.</span>
+              <span>Ask your agent to generate this from your repo, check it visually, and commit it to Git.</span>
               <a className="ed-link" href="/docs/factories">Factory docs<ArrowRight size={15} aria-hidden="true" /></a>
             </figcaption>
           </figure>

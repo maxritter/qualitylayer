@@ -5,6 +5,7 @@ import { demoProductLibrary } from "./product-library.ts"
 // would. Nothing leaves the browser.
 
 import type { BoardAction } from "../../core/board/types.ts"
+import type { StandardDefaultsTarget } from "../api-factories.ts"
 import type { createDemoBoard } from "./board.ts"
 import { DEMO_BOARD_PRODUCT_SOURCES } from "./board-product.ts"
 import { demoMachineAnswer } from "./fetch-machines.ts"
@@ -52,6 +53,70 @@ function matchDemoEndpoint(
   if (Object.hasOwn(simple, pathname)) return json(simple[pathname])
   if (/^\/api\/machines\/[^/]+\/sessions$/.test(pathname)) return json({ ok: true, running: 1 })
   return pathname.startsWith("/api/schedules") ? json({ ok: true, cancelled: true }) : null
+}
+
+async function requestBody(input: RequestInfo | URL, init?: RequestInit) {
+  try {
+    if (typeof init?.body === "string") return JSON.parse(init.body) as Record<string, unknown>
+    if (input instanceof Request && input.method !== "GET") return await input.clone().json()
+  } catch {}
+  return {}
+}
+
+/** `/api/factories*`: listings by scope, a factory and its files, and Standard's defaults. */
+async function demoFactoryAnswer(
+  url: URL,
+  method: string,
+  body: Record<string, unknown>,
+): Promise<Response | null> {
+  const { demoFactoryApi, demoStandardDefaultsApi } = await import("./factory-api.ts")
+  const param = (name: string) => String(body[name] ?? url.searchParams.get(name) ?? "")
+  const ref = {
+    projectId: param("projectId"),
+    checkoutId: param("checkoutId"),
+    factoryId: param("factoryId"),
+  }
+  try {
+    if (url.pathname === "/api/factories/standard-overlay") {
+      const scope = param("scope") || (ref.projectId ? "project" : "personal")
+      if (scope !== "personal" && scope !== "project")
+        return json({ ok: false, error: { message: "Choose personal or project defaults." } }, 400)
+      const target: StandardDefaultsTarget =
+        scope === "project"
+          ? { scope, projectId: ref.projectId, checkoutId: ref.checkoutId }
+          : { scope }
+      const expected = param("expectedRevision")
+      if (method === "GET")
+        return json({ ok: true, ...(await demoStandardDefaultsApi.read(target)) })
+      if (method === "PUT") {
+        const parameters = (body.parameters ?? {}) as Record<string, string | boolean | number>
+        const saved = await demoStandardDefaultsApi.write(target, parameters, expected)
+        return json({ ok: true, ...saved, saved: true })
+      }
+      if (method === "DELETE")
+        return json({
+          ok: true,
+          ...(await demoStandardDefaultsApi.reset(target, expected)),
+          saved: true,
+        })
+      return null
+    }
+    if (method !== "GET") return null
+    if (url.pathname === "/api/factories") {
+      const scope = url.searchParams.get("scope") ?? (ref.projectId || "all")
+      return json({ ok: true, ...(await demoFactoryApi.list(scope, ref.checkoutId || undefined)) })
+    }
+    if (url.pathname === "/api/factories/get")
+      return json({ ok: true, ...(await demoFactoryApi.get(ref)) })
+    if (url.pathname === "/api/factories/file")
+      return json({ ok: true, ...(await demoFactoryApi.readFile(ref, param("relPath"))) })
+    return null
+  } catch (reason) {
+    const status = (reason as { status?: number }).status ?? 500
+    const code = (reason as { code?: string }).code ?? "error"
+    const message = reason instanceof Error ? reason.message : String(reason)
+    return json({ ok: false, error: { code, message } }, status)
+  }
 }
 
 /** The demo's answer to a request, or null for one it leaves alone. */
@@ -149,22 +214,10 @@ export function demoAnswers(
         )
       }
     }
-    // The Board's card dialog and New task read factories by direct fetch; the demo's own factories answer.
-    if (
-      method === "GET" &&
-      (url.pathname === "/api/factories" || url.pathname === "/api/factories/get")
-    ) {
-      const { demoFactoryApi } = await import("./factory-api.ts")
-      const projectId = url.searchParams.get("projectId") ?? ""
-      const checkoutId = url.searchParams.get("checkoutId") ?? ""
-      const factoryId = url.searchParams.get("factoryId") ?? ""
-      return json({
-        ok: true,
-        ...(url.pathname === "/api/factories"
-          ? await demoFactoryApi.list(projectId, checkoutId || undefined)
-          : await demoFactoryApi.get({ projectId, checkoutId, factoryId })),
-      })
-    }
+    // The Board's card dialog, New task and Standard's defaults reach factories by direct fetch; the
+    // demo's own factories answer, as `server/factory-routes.ts` would.
+    if (url.pathname === "/api/factories" || url.pathname.startsWith("/api/factories/"))
+      return demoFactoryAnswer(url, method, await requestBody(input, init))
     // The example pull request a New review card reads; any other link stays unread, as without gh.
     if (
       url.pathname === "/api/integrations/ticket" &&

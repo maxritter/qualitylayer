@@ -11,11 +11,10 @@ Public Source means only the material Maximilian Ritter deliberately releases
 under this licence in the designated public source projection. Third-party
 components retain their own licences and notices.
 
-Open Components. The directory `qualitylayer/factory/` is licensed separately
-under the Apache License 2.0 (`qualitylayer/factory/LICENSE`). This licence does
-not govern it, and sections 3 to 5 do not restrict what that licence permits.
-Official releases bundle those files unchanged; bundling does not relicense
-them.
+Open Components. The directory `factory/` is licensed separately under the
+Apache License 2.0 (`factory/LICENSE`). This licence does not govern it, and
+sections 3 to 5 do not restrict what that licence permits. Official releases
+bundle those files unchanged; bundling does not relicense them.
 
 This licence applies prospectively to versions distributed with it. It does not
 revoke, narrow or replace rights already granted under an earlier licence or a

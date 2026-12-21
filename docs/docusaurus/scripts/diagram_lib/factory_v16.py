@@ -170,10 +170,11 @@ def factory_stack(theme="light"):
     ]
     out = []
     # Top row is 05 (narrowest) down to 00 (widest).
-    widths = [1128, 1072, 1016, 960, 904, 848]
+    widths = [1176, 1120, 1064, 1008, 952, 896]
     row_h = 74
     gap = 12
     start_y = 50
+    pad = 14  # inner card padding on both sides of every label
     for idx in range(5, -1, -1):
         row_pos = 5 - idx
         bw = widths[idx]
@@ -186,38 +187,50 @@ def factory_stack(theme="light"):
         out.append(_t(bx + 24, by + 42, num, numfg, size=13, weight=700, mono=True))
         out.append(_t(bx + 49, by + 42, "····", numfg, size=12, weight=400, mono=True))
         out.append(_t(bx + 82, by + 42, label, fg, size=12.5, weight=700, mono=True, ls="0.04em"))
-        # Right sub-cards
-        right_start = bx + 332 if idx in (0, 3, 4) else bx + 296
+        # Right sub-cards, sized to their labels so every label keeps its padding.
+        right_start = bx + max(300, 82 + len(label) * 8.0 + 24)
         avail = bx + bw - 18 - right_start
         n = len(cards)
         cg = 10
-        cw = (avail - cg * (n - 1)) / n
+        title_size = 11.8 if n >= 4 else 12.2
+        sub_size = 10.3 if n >= 4 else 10.7
+        need = [
+            max(len(ct) * title_size * 0.56 + (14 if ct == "Human in the Loop" else 0), len(cs) * sub_size * 0.48) + 2 * pad
+            for ct, cs in cards
+        ]
+        slack = (avail - cg * (n - 1) - sum(need)) / n
+        assert slack >= 0, f"stack row {num} needs {-slack * n:.0f}px more"
+        cx = right_start
         for ci, (ct, cs) in enumerate(cards):
-            cx = right_start + ci * (cw + cg)
+            cw = need[ci] + slack
             cy = by + 13
             ch = row_h - 26
             out.append(_rect(cx, cy, cw, ch, cbg, cbrd, rx=9, sw=1.0))
-            is_human = ct == "Human in the Loop"
-            if is_human:
-                out.append(f'<circle cx="{cx + 16}" cy="{cy + 18}" r="4.2" fill="{p["amber_dot"]}"/>')
-                out.append(_t(cx + 26, cy + 22, ct, fg, size=12, weight=650))
+            if ct == "Human in the Loop":
+                out.append(f'<circle cx="{cx + pad + 4}" cy="{cy + 18}" r="4.2" fill="{p["amber_dot"]}"/>')
+                out.append(_t(cx + pad + 14, cy + 22, ct, fg, size=title_size, weight=650))
             else:
-                out.append(_t(cx + 12, cy + 22, ct, fg, size=11.8 if n >= 4 else 12.2, weight=650))
-            out.append(_t(cx + 12, cy + 37, cs, subfg, size=10.3 if n >= 4 else 10.7, weight=400))
+                out.append(_t(cx + pad, cy + 22, ct, fg, size=title_size, weight=650))
+            out.append(_t(cx + pad, cy + 37, cs, subfg, size=sub_size, weight=400))
+            cx += cw + cg
 
     # Footer provenance note
-    out.append(_t(w / 2, h - 22, "Open-source, unencrypted qualitylayer/factory/  ·  Open Factory Spec v0.2.0  ·  QL Component Protocol v1", p["muted"], size=11.5, anchor="middle", mono=True))
+    out.append(_t(w / 2, h - 22, "Open-source (Apache-2.0) factory/  ·  Open Factory Spec v0.2.0  ·  QL Component Protocol v1", p["muted"], size=11.5, anchor="middle", mono=True))
     return _wrap(w, h, p, "Six-layer local-first QualityLayer factory stack", "".join(out), f"stack-{theme}")
 
 
 def factory_blueprint(theme="light"):
     """Visual B: Editorial Blueprint Flow Diagram."""
     p = PALETTE[theme]
-    w, h = 1120, 720
+    w = 1120
     cx = 560
-    cw = 320
+    cw = 352
     x0 = cx - cw / 2
     out = []
+
+    def card_height(squares=None, gate=None):
+        # Header 48, run squares row 22, gate badge 24 + 18 breathing room, role line 25.
+        return 48 + (22 if squares else 0) + (42 if gate else 0) + 25
 
     def stage_card(y, ch, icon_color, title, runs_label, squares=None, gate=None, role="uses: ql/foreman"):
         out.append(_rect(x0, y, cw, ch, p["card"], p["line_strong"], rx=12, sw=1.25))
@@ -238,33 +251,44 @@ def factory_blueprint(theme="light"):
             out.append(_rect(x0 + 16, cur_y, gw, 24, p["amber_soft"], p["amber_stroke"], rx=12, sw=1.1))
             out.append(f'<circle cx="{x0 + 28}" cy="{cur_y + 12}" r="3.5" fill="{p["amber_dot"]}"/>')
             out.append(_t(x0 + 38, cur_y + 16, gate, p["amber"], size=11.5, weight=600))
-            cur_y += 32
-        out.append(_t(x0 + 16, y + ch - 13, role, p["dim"], size=11, mono=True))
+            cur_y += 42
+        out.append(_t(x0 + 16, y + ch - 14, role, p["dim"], size=11, mono=True))
+
+    # Stage cards: heights follow their content; gaps leave room for edge pills.
+    specs = [
+        (p["blue"], "Start", "0 runs", None, None, "trigger: manual · cron · pr"),
+        (p["blue"], "Plan", "4 runs", [p["run_blue"], p["run_blue"], p["run_amber"], p["run_green"]],
+         "Gate · Plan approval", "uses: ql/planner · ql/review/plan"),
+        (p["blue"], "Implement", "3 runs", [p["run_pink"], p["run_blue"], p["run_amber"]],
+         None, "uses: ql/builder · onSlice: ql/check/qlty"),
+        (p["violet"], "Checks & Reviews", "3 runs", [p["run_green"], p["run_green"], p["run_amber"]],
+         None, "ql/check/* · ql/review/{security,independent}"),
+        (p["amber_dot"], "Verify & PR", "22 runs", [p["run_green"]] * 5 + [p["run_gray"]],
+         "Gate · Final review", "uses: ql/reviewer · separate Create PR"),
+    ]
+    gaps_after = [40, 54, 40, 54]  # 54 where an edge pill sits on the connector
+    ys, hs = [], []
+    y = 38
+    for i, (col, title, runs, sq, gate, role) in enumerate(specs):
+        ch = card_height(sq, gate)
+        stage_card(y, ch, col, title, runs, squares=sq, gate=gate, role=role)
+        ys.append(y)
+        hs.append(ch)
+        if i < len(gaps_after):
+            y += ch + gaps_after[i]
+    (y_start, y_plan, y_impl, y_chk, y_ver) = ys
+    bottom = [yy + hh for yy, hh in zip(ys, hs)]
+    h = bottom[-1] + 58
 
     # Incoming trigger pill on left of Start
-    px, py, pw, ph = 128, 50, 212, 46
+    px, py, pw, ph = 120, 50, 218, 46
     out.append(_rect(px, py, pw, ph, p["card"], p["line_strong"], rx=23, sw=1.2))
     trig_labels = ["App", "CLI", "Jira", "Git", "Cron"]
     for i, lbl in enumerate(trig_labels):
-        tx = px + 26 + i * 39
-        out.append(_rect(tx - 14, py + 11, 28, 24, p["card_alt"], p["line"], rx=6, sw=0.9))
+        tx = px + 29 + i * 40
+        out.append(_rect(tx - 17, py + 11, 34, 24, p["card_alt"], p["line"], rx=6, sw=0.9))
         out.append(_t(tx, py + 27, lbl, p["muted"], size=9.2, weight=600, anchor="middle", mono=True))
     out.append(f'<line x1="{px + pw + 4}" y1="{py + 23}" x2="{x0 - 6}" y2="{py + 23}" stroke="{p["line_strong"]}" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#arr-{f"bp-{theme}"})"/>')
-
-    # Stage cards
-    stage_card(38, 72, p["blue"], "Start", "0 runs", role="trigger: manual · cron · pr")
-    stage_card(148, 108, p["blue"], "Plan", "4 runs",
-               squares=[p["run_blue"], p["run_blue"], p["run_amber"], p["run_green"]],
-               gate="Gate · Plan approval", role="uses: ql/planner · ql/review/plan")
-    stage_card(304, 88, p["blue"], "Implement", "3 runs",
-               squares=[p["run_pink"], p["run_blue"], p["run_amber"]],
-               role="uses: ql/builder · onSlice: ql/check/qlty")
-    stage_card(436, 92, p["violet"], "Checks & Reviews", "3 runs",
-               squares=[p["run_green"], p["run_green"], p["run_amber"]],
-               role="ql/check/* · ql/review/{security,independent}")
-    stage_card(570, 96, p["amber_dot"], "Verify & PR", "22 runs",
-               squares=[p["run_green"], p["run_green"], p["run_green"], p["run_green"], p["run_green"], p["run_gray"]],
-               gate="Gate · Final review", role="uses: ql/reviewer · separate Create PR")
 
     # Vertical connectors + edge pills
     def vconn(y1, y2, pill=None, amber=False):
@@ -277,47 +301,54 @@ def factory_blueprint(theme="light"):
             out.append(_rect(cx - pw_ / 2, pmy - 11, pw_, 22, p["amber_soft"] if amber else p["card"], p["amber_stroke"] if amber else p["line_strong"], rx=11, sw=1.0))
             out.append(_t(cx, pmy + 3.5, pill, p["amber"] if amber else p["muted"], size=10.5, weight=600, anchor="middle"))
 
-    vconn(110, 148)
-    vconn(256, 304, pill="plan approved", amber=True)
-    vconn(392, 436)
-    vconn(528, 570, pill="all checks green")
+    vconn(bottom[0], y_plan)
+    vconn(bottom[1], y_impl, pill="plan approved", amber=True)
+    vconn(bottom[2], y_chk)
+    vconn(bottom[3], y_ver, pill="all checks green")
 
     # Left amber dashed loop-back: Plan -> Plan (revise -> keep iterating)
+    la, lb = y_plan + 40, y_plan + hs[1] - 40
     out.append(
-        f'<path d="M {x0} 188 L {x0 - 82} 188 Q {x0 - 94} 188 {x0 - 94} 200 L {x0 - 94} 218 '
-        f'Q {x0 - 94} 230 {x0 - 82} 230 L {x0 - 4} 230" fill="none" stroke="{p["amber_stroke"]}" '
+        f'<path d="M {x0} {la} L {x0 - 82} {la} Q {x0 - 94} {la} {x0 - 94} {la + 12} L {x0 - 94} {lb - 12} '
+        f'Q {x0 - 94} {lb} {x0 - 82} {lb} L {x0 - 4} {lb}" fill="none" stroke="{p["amber_stroke"]}" '
         f'stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arr-amber-bp-{theme})"/>'
     )
-    out.append(_rect(x0 - 270, 196, 194, 26, p["amber_soft"], p["amber_stroke"], rx=13, sw=1.1))
-    out.append(_t(x0 - 173, 213, "revise → keep iterating", p["amber"], size=11, weight=600, anchor="middle"))
+    lm = (la + lb) / 2
+    out.append(_rect(x0 - 270, lm - 13, 194, 26, p["amber_soft"], p["amber_stroke"], rx=13, sw=1.1))
+    out.append(_t(x0 - 173, lm + 4, "revise → keep iterating", p["amber"], size=11, weight=600, anchor="middle"))
 
     # Left amber dashed loop-back: Checks & Reviews -> Implement (blocking finding -> fix round)
+    fa, fb = y_chk + 44, y_impl + 44
     out.append(
-        f'<path d="M {x0} 480 L {x0 - 82} 480 Q {x0 - 94} 480 {x0 - 94} 468 L {x0 - 94} 360 '
-        f'Q {x0 - 94} 348 {x0 - 82} 348 L {x0 - 4} 348" fill="none" stroke="{p["amber_stroke"]}" '
+        f'<path d="M {x0} {fa} L {x0 - 82} {fa} Q {x0 - 94} {fa} {x0 - 94} {fa - 12} L {x0 - 94} {fb + 12} '
+        f'Q {x0 - 94} {fb} {x0 - 82} {fb} L {x0 - 4} {fb}" fill="none" stroke="{p["amber_stroke"]}" '
         f'stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arr-amber-bp-{theme})"/>'
     )
-    out.append(_rect(x0 - 282, 401, 206, 26, p["amber_soft"], p["amber_stroke"], rx=13, sw=1.1))
-    out.append(_t(x0 - 179, 418, "blocking finding → fix round", p["amber"], size=11, weight=600, anchor="middle"))
+    fm = (fa + fb) / 2
+    out.append(_rect(x0 - 282, fm - 13, 206, 26, p["amber_soft"], p["amber_stroke"], rx=13, sw=1.1))
+    out.append(_t(x0 - 179, fm + 4, "blocking finding → fix round", p["amber"], size=11, weight=600, anchor="middle"))
 
     # Right orthogonal branch: Start -> Implement (well-defined change)
     rx = x0 + cw + 96
+    ra, rb = y_start + 36, y_impl + 44
     out.append(
-        f'<path d="M {x0 + cw} 74 L {rx - 12} 74 Q {rx} 74 {rx} 86 L {rx} 336 '
-        f'Q {rx} 348 {rx - 12} 348 L {x0 + cw + 4} 348" fill="none" stroke="{p["line_strong"]}" '
+        f'<path d="M {x0 + cw} {ra} L {rx - 12} {ra} Q {rx} {ra} {rx} {ra + 12} L {rx} {rb - 12} '
+        f'Q {rx} {rb} {rx - 12} {rb} L {x0 + cw + 4} {rb}" fill="none" stroke="{p["line_strong"]}" '
         f'stroke-width="1.4" marker-end="url(#arr-bp-{theme})"/>'
     )
-    out.append(_rect(rx - 76, 198, 152, 26, p["card"], p["line_strong"], rx=13, sw=1.1))
-    out.append(_t(rx, 215, "well-defined change", p["muted"], size=11, weight=600, anchor="middle"))
+    rm = (ra + rb) / 2
+    out.append(_rect(rx - 76, rm - 13, 152, 26, p["card"], p["line_strong"], rx=13, sw=1.1))
+    out.append(_t(rx, rm + 4, "well-defined change", p["muted"], size=11, weight=600, anchor="middle"))
 
     # Right orthogonal branch: Verify approved -> Create PR (separate human action)
     rx2 = x0 + cw + 148
+    vy = y_ver + 48
     out.append(
-        f'<path d="M {x0 + cw} 618 L {rx2} 618" fill="none" stroke="{p["blue"]}" stroke-width="1.5" marker-end="url(#arr-blue-bp-{theme})"/>'
+        f'<path d="M {x0 + cw} {vy} L {rx2} {vy}" fill="none" stroke="{p["blue"]}" stroke-width="1.5" marker-end="url(#arr-blue-bp-{theme})"/>'
     )
-    out.append(_rect(rx2 + 4, 594, 152, 48, p["blue_soft"], p["blue"], rx=10, sw=1.2))
-    out.append(_t(rx2 + 80, 614, "Create pull request", p["blue_dark"] if theme == "light" else p["blue"], size=12, weight=650, anchor="middle"))
-    out.append(_t(rx2 + 80, 631, "separate human action", p["muted"], size=10, anchor="middle"))
+    out.append(_rect(rx2 + 4, vy - 26, 160, 52, p["blue_soft"], p["blue"], rx=10, sw=1.2))
+    out.append(_t(rx2 + 84, vy - 5, "Create pull request", p["blue_dark"] if theme == "light" else p["blue"], size=12, weight=650, anchor="middle"))
+    out.append(_t(rx2 + 84, vy + 13, "separate human action", p["muted"], size=10, anchor="middle"))
 
     out.append(_t(w / 2, h - 18, "OFS v0.2.0 + QualityLayer Profile v1  ·  0-token transitions  ·  maxRounds hard cap", p["muted"], size=11.5, anchor="middle", mono=True))
     return _wrap(w, h, p, "QualityLayer Factory Blueprint flow diagram", "".join(out), f"bp-{theme}")
@@ -349,9 +380,9 @@ def factory_cycle(theme="light"):
     )
 
     # Center headline
-    out.append(_t(cx, cy - 22, "Your local", p["text"], size=34, weight=600, anchor="middle"))
-    out.append(_t(cx, cy + 16, "software", p["text"], size=34, weight=600, anchor="middle"))
-    out.append(_t(cx, cy + 54, "factory", p["text"], size=34, weight=600, anchor="middle"))
+    out.append(_t(cx, cy - 28, "Your local", p["text"], size=33, weight=600, anchor="middle"))
+    out.append(_t(cx, cy + 15, "software", p["text"], size=33, weight=600, anchor="middle"))
+    out.append(_t(cx, cy + 58, "factory", p["text"], size=33, weight=600, anchor="middle"))
 
     def person_icon(ix, iy, col):
         return (
@@ -478,8 +509,8 @@ def factory_system(theme="light"):
     out.append(f'<line x1="948" y1="210" x2="980" y2="210" stroke="{p["amber_stroke"]}" stroke-width="1.6" marker-end="url(#arr-amber-sys-{theme})"/>')
 
     # 3. Human handoff (right)
-    out.append(_rect(984, 98, 260, 308, p["surface"], p["amber_stroke"], rx=14, sw=1.25))
-    out.append(_t(1006, 130, "Human handoff", p["text"], size=15, weight=650))
+    out.append(_rect(984, 98, 264, 308, p["surface"], p["amber_stroke"], rx=14, sw=1.25))
+    out.append(_t(1004, 130, "Human handoff", p["text"], size=15, weight=650))
     steps = [
         ("1", "You approve verified changes"),
         ("2", "You confirm Create PR & Jira sync"),
@@ -487,20 +518,20 @@ def factory_system(theme="light"):
     ]
     for i, (num, txt) in enumerate(steps):
         sy = 158 + i * 62
-        out.append(_rect(1004, sy, 220, 48, p["card"], p["line"], rx=9, sw=1.0))
-        out.append(f'<circle cx="1024" cy="{sy + 24}" r="11" fill="{p["amber_soft"]}" stroke="{p["amber_stroke"]}" stroke-width="1.1"/>')
-        out.append(_t(1024, sy + 28, num, p["amber"], size=11, weight=700, anchor="middle"))
-        out.append(_t(1042, sy + 28, txt, p["text"], size=11.3, weight=550))
-    out.append(_t(1114, 376, "Agents never push or merge without you.", p["muted"], size=10.8, anchor="middle"))
+        out.append(_rect(1000, sy, 232, 48, p["card"], p["line"], rx=9, sw=1.0))
+        out.append(f'<circle cx="1019" cy="{sy + 24}" r="11" fill="{p["amber_soft"]}" stroke="{p["amber_stroke"]}" stroke-width="1.1"/>')
+        out.append(_t(1019, sy + 28, num, p["amber"], size=11, weight=700, anchor="middle"))
+        out.append(_t(1037, sy + 28, txt, p["text"], size=11, weight=550))
+    out.append(_t(1116, 376, "Agents never push or merge without you.", p["muted"], size=10.8, anchor="middle"))
 
     # --- Bottom Row (4 pillars) ---
     by, bh = 468, 198
     pillars = [
         (36, 286, "Factory definition", "GIT-SHARED · OFS v0.2.0 + PROFILE v1",
-         [("Stages & Workers", "Skills & Playbooks"), ("Automations", "Suites & Checks"), ("Benchmarks", "qualitylayer/factory/")]),
-        (340, 298, "Local execution", "YOUR CLI SUBSCRIPTIONS",
+         [("Stages & Workers", "Skills & Playbooks"), ("Automations", "Suites & Checks"), ("Benchmarks", "factory/")]),
+        (340, 310, "Local execution", "YOUR CLI SUBSCRIPTIONS",
          [("Claude Code · Codex · Antigravity · Pi · Cursor", None), ("Git worktrees · no hosted runner fee", None), ("Roles resolve via Settings › Models", None)]),
-        (656, 282, "QualityLayer App", "DESKTOP & BROWSER",
+        (668, 272, "QualityLayer App", "DESKTOP & BROWSER",
          [("Visual Blueprint & Split YAML", None), ("Home queue, Board & Artifacts", None), ("Real local plan limits & token usage", None)]),
         (956, 288, "Memory & Measure", "0-TOKEN SIGNALS & BENCH",
          [("Project & Personal Memory on Verify", None), ("0-token structural signal detection", None), ("Opt-in local bench + Agent refine", None)]),

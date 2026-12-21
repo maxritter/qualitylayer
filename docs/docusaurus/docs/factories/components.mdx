@@ -89,6 +89,57 @@ render:
         - { label: Defined in, field: file, format: file }
 ```
 
+## Example: zero-token check {#example-check}
+
+A check is a command that prints one JSON object. Any language works; the built-in checks are Python 3 standard library only.
+
+```yaml
+# checks/i18n-key-parity/component.yaml (excerpt)
+kind: check
+params:
+  baseLocale: { type: string, default: en }
+check:
+  run: python3 {component}/i18n_parity.py --worktree {worktree} --since {since} --base-locale {param:baseLocale}
+  since: base
+  when: { changed: ["**/locales/**"] }
+  result: { format: ql-check-result/v1, failOn: medium }
+```
+
+```json
+{ "format": "ql-check-result/v1", "status": "failed", "summary": "1 translation gap(s) across 2 locale file(s).",
+  "durationMs": 12, "findings": [{ "id": "missing/fr/inbox.empty", "file": "src/locales/fr.json",
+  "startLine": null, "endLine": null, "severity": "medium", "classification": "unambiguous",
+  "message": "fr: missing key `inbox.empty`." }] }
+```
+
+| `status` | Means |
+| --- | --- |
+| `passed` | Checked and clean |
+| `failed` | At least one finding at or above `failOn` |
+| `not-needed` | Nothing of its kind changed; neither passed nor failed |
+| `unavailable` | The tool, base revision or input was missing; never recorded as clean |
+
+Ship a self-test next to the script that builds temporary fixtures for all four statuses, as each built-in check does (`python3 test_*.py`).
+
+## Example: review lens {#example-review}
+
+A review is a `brief.md` read by a read-only reviewer, plus a few lines of `component.yaml`:
+
+```yaml
+kind: review
+review: { mode: agent, point: change, isolation: auto, blocking: [critical, high] }
+```
+
+Write the brief as numbered things to look for, a severity scale, and the exact finding format (`file:line · severity · what breaks · fix`). Use it in a factory with a `when:` rule so it runs only where it matters:
+
+```yaml
+reviews:
+  sql:
+    component: ql/review/sql-query-plan
+    when: { changed: ["**/migrations/**", "**/*.sql"] }
+    required: true
+```
+
 ## Trust and local consent {#trust}
 
 <CardGroup cols={2}>

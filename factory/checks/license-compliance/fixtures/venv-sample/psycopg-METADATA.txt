@@ -1,0 +1,5 @@
+Metadata-Version: 2.1
+Name: psycopg
+Version: 3.2.1
+License: GNU Lesser General Public License v3 (LGPLv3)
+Classifier: License :: OSI Approved :: GNU Lesser General Public License v3 (LGPLv3)

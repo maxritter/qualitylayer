@@ -1,0 +1,12 @@
+{
+  "inbox": {
+    "title": "Posteingang",
+    "empty": "Noch keine Unterhaltungen",
+    "assigned": "Zugewiesen an {name}",
+    "count": "{count, plural, one {# Unterhaltung} other {# Unterhaltungen}}"
+  },
+  "agent": {
+    "handoff": "An einen Menschen übergeben",
+    "typing": "{{agentName}} schreibt…"
+  }
+}

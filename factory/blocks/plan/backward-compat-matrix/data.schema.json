@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["summary", "matrix", "rolloutOrder"],
+  "additionalProperties": false,
+  "$defs": {
+    "cell": { "enum": ["works", "degraded", "breaks", "n/a"] }
+  },
+  "properties": {
+    "summary": { "type": "string", "minLength": 1, "maxLength": 600 },
+    "matrix": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 24,
+      "items": {
+        "type": "object",
+        "required": ["surface", "consumer", "oldClientNewServer", "newClientOldServer", "oldDataNewCode", "newDataOldCode", "proof"],
+        "additionalProperties": false,
+        "properties": {
+          "surface": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "consumer": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "oldClientNewServer": { "$ref": "#/$defs/cell" },
+          "newClientOldServer": { "$ref": "#/$defs/cell" },
+          "oldDataNewCode": { "$ref": "#/$defs/cell" },
+          "newDataOldCode": { "$ref": "#/$defs/cell" },
+          "proof": { "type": "string", "minLength": 1, "maxLength": 200 }
+        }
+      }
+    },
+    "rolloutOrder": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": { "type": "string", "minLength": 1, "maxLength": 200 }
+    }
+  }
+}

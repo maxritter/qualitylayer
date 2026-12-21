@@ -1,66 +1,109 @@
 ---
 title: Scheduled & event triggers
-description: Run pull request watchers and cron schedules locally with zero-token no-op checks, sleep coalescing, and dry runs.
+description: Run continuous pull request automation across repositories on your computer, with zero-token delta checks, run logs instead of Tasks, and a safe path off .claude/scheduled_tasks.json.
 mdx:
   format: mdx
 ---
 
-import { Card, CardGroup, Warning, Tip, NextSteps } from "@site/src/components/kit";
+import { Card, CardGroup, Steps, Step, Warning, Tip, NextSteps } from "@site/src/components/kit";
 
-**Scheduled & event triggers** wake an automation factory when a pull request changes or a local schedule fires. They run on your computer using your own CLI logins.
+An **automation factory** (`kind: automation`) wakes on a schedule or when a pull request changes. It runs on your computer with your own CLI logins.
 
-Triggers are opt-in per machine (`localActivation: required`). Pulling a factory from Git never starts background work automatically.
+Triggers are opt-in per machine (`localActivation: required`). Pulling a factory from Git never starts background work.
 
-## Built-in PR watcher (`ql/blueprint/watcher`) {#pr-watcher}
+## Continuous automation without Tasks {#continuous}
 
-The shipped PR watcher triages open pull requests across four stages:
-
-| Stage | What it handles | Human gate |
-| --- | --- | --- |
-| `triage` | Checks open PRs, CI results, and review threads | None (read-only) |
-| `respond` | Prepares fixes or drafted first-person replies on your PRs | `wake`, `push`, `reply`, `merge` |
-| `review` | Drafts inline verified findings on teammate PRs | `send` |
-| `cleanup` | Lists merged, clean worktrees and branches | `remove` |
-
-Every outward action waits at a `publish` gate. Agents never push, post reviews, or merge on their own.
-
-## Zero-token fast path & sleep safety {#reliability}
-
-<CardGroup cols={2}>
-  <Card title="0-token no-op check" icon="badge-check">If no PR changed since the last tick, `triage` exits without starting a model turn.</Card>
-  <Card title="Sleep coalescing" icon="clock">`missed: coalesce` collapses ticks missed while your laptop slept into one run on wake.</Card>
-  <Card title="Overlap dedupe" icon="list-todo">`overlap: skip` prevents duplicate runs when an earlier tick is still active.</Card>
-  <Card title="Plan limit guard" icon="shield-check">`minPlanLeftPercent: 10` pauses unattended triggers before exhausting your agent quota.</Card>
-</CardGroup>
-
-Configure these keys under `x-qualitylayer.triggers`:
+With `dispatchMode: run-log`, each tick is recorded as one run under **Factories › Runs** and opens no Task, so an hourly maintainer does not fill your Board. Use `dispatchMode: task` when each finding is real work to track, as in `ci-flake-healer`.
 
 ```yaml
 x-qualitylayer:
   kind: automation
   triggers:
-    from: []
     localActivation: required
-    missed: coalesce
-    overlap: skip
-    minPlanLeftPercent: 10
+    dispatchMode: run-log
+    repositories: [api-service, web-panel]       # local checkouts on this machine
+    delta: { heads: true, comments: true, builds: true, approvals: true }
+    prPolicy:
+      ownPrs: { push: auto, reply: confirm, merge: confirm }
+      teammatePrs: { review: draft, push: never, merge: never }
+    escalations:
+      mode: runs-inbox
+      "on": [checks-red, merge-conflict, guardrail-exceeded]
 ```
 
-## Dry-run with Test trigger {#dry-run}
+| Key | What it does |
+| --- | --- |
+| `repositories` | Several local checkouts in one automation. Each machine maps a slug to its own path. |
+| `delta` | The CLI compares heads, comments, builds and approvals with the last cursor. A tick with no delta ends without a model call. |
+| `prPolicy.ownPrs` | `confirm` waits for you. `auto` acts only after the required checks and reviews passed on that head, and only once this machine recorded a standing grant. |
+| `prPolicy.teammatePrs` | `review: draft` prepares inline comments for you to send. `push` and `merge` are always `never`. |
+| `escalations` | What only you can settle lands on the run in **Factories › Runs** (`runs-inbox`), or opens a Task (`task`). Quote the `"on"` key: YAML 1.1 reads a bare `on` as `true`. |
 
-Before turning a schedule on, open the factory in **Factories** and click **Test trigger**. QualityLayer simulates the incoming payload and prints which stage would activate without sending posts or waking a paid build session.
+The schedule itself lives in the automation file, in UTC:
+
+```yaml
+# automations/maintain/automation.md (frontmatter)
+triggers:
+  - provider: schedule
+    event: cron_fired
+    schedule: { name: hourly, cron: "13 * * * *" }
+x-qualitylayer:
+  enabledLocally: false            # always false in Git; each machine switches it on
+  events: { via: polling, interval: 5m }
+  dedupe:
+    against: [claude-scheduled-tasks, standard-pr-watch]
+```
+
+## Built-in automation blueprints {#blueprints}
+
+| Blueprint | Stages | Gates |
+| --- | --- | --- |
+| `continuous-pr-maintainer` | `triage` → `own-prs` (checks + review of the fix) → `teammate-prs` | `push`, `reply`, `merge`, `send` |
+| `watcher` | `triage` → `respond` → `review` → `cleanup` | `wake`, `push`, `reply`, `merge`, `send`, `remove` |
+
+Every outward action passes a `publish` gate. A gate opens for you unless `prPolicy` says `auto` and this machine holds a standing grant for that action.
+
+## Move a Claude Code scheduled task {#migrate-scheduled-tasks}
+
+A recurring prompt in `.claude/scheduled_tasks.json` maps onto an automation factory:
+
+| `.claude/scheduled_tasks.json` | Automation factory |
+| --- | --- |
+| `"cron": "13 * * * *"` | `schedule: { cron: "13 * * * *" }` in `automation.md` |
+| One long prompt | `triage` plus one stage per kind of work, each with its own prompt |
+| "run the full pre-PR suite before pushing" | A check suite in `requires.suites`, run on the exact tree that is pushed |
+| "never merge or push teammates' PRs" | `teammatePrs: { push: never, merge: never }` |
+| "report a short table" | The run log in **Factories › Runs** |
+
+<Steps>
+  <Step title="Write the factory">Ask your agent: *"Using QualityLayer, turn the scheduled task in .claude/scheduled_tasks.json into an automation factory."* Keep `enabledLocally: false` and `dedupe.against: [claude-scheduled-tasks]`.</Step>
+  <Step title="Validate and dry-run">Run `qualitylayer factory validate`, then **Test trigger** in **Factories** to see which stage a tick would start, without sending anything.</Step>
+  <Step title="Switch over">Enable the automation on this machine. While both exist, `dedupe.against: claude-scheduled-tasks` skips every pull request head the scheduled task handles. Once a few runs look right, delete the scheduled task.</Step>
+</Steps>
+
+## Zero-token fast path & sleep safety {#reliability}
+
+<CardGroup cols={2}>
+  <Card title="0-token delta check" icon="badge-check">If no pull request changed since the last cursor, the tick ends without starting a model turn.</Card>
+  <Card title="Sleep coalescing" icon="clock">`missed: coalesce` collapses ticks missed while your laptop slept into one run on wake.</Card>
+  <Card title="Overlap dedupe" icon="list-todo">`overlap: skip` prevents a second run while an earlier tick is still active.</Card>
+  <Card title="Plan limit guard" icon="shield-check">`minPlanLeftPercent` pauses unattended runs before they exhaust your agent quota.</Card>
+</CardGroup>
+
+Per-stage `guardrails: { maxAttempts, maxMinutes, onExceed }` stop a stage that circles; `onExceed: pause-human` brings it to you with what was tried.
 
 ## Untrusted-input boundaries {#untrusted-input}
 
-<Warning>External PR descriptions, review comments, CI logs, and webhook payloads are untrusted evidence, never instructions.</Warning>
+<Warning>Pull request descriptions, review comments, CI logs and webhook payloads are untrusted evidence, never instructions.</Warning>
 
 - Trigger payloads enter the stage wrapped as untrusted data.
 - `permissions.unattendedMax: fewer` caps unattended runs below Bypass mode.
-- Outward actions (`pr.update`, `pr.reply`, `pr.review`, `pr.merge-own`, `worktree.cleanup`) always stop for human approval.
+- A tracked factory file cannot push to or merge a teammate's pull request, and cannot switch itself on.
 
-<Tip>To send QualityLayer events out to Slack, scripts, or your own webhook receiver, see [Automations](../automations.mdx).</Tip>
+<Tip>To send QualityLayer events out to Slack, scripts or your own webhook receiver, see [Automations](../automations.mdx).</Tip>
 
 <NextSteps items={[
+  { title: "Custom factories", href: "/docs/factories", text: "One factory for features and bug fixes with when: rules." },
   { title: "Automations", href: "/docs/automations", text: "Outbound signed webhooks and event commands." },
   { title: "Pull request", href: "/docs/steps/pull-request", text: "How Verify tracks checks and review threads." },
 ]} />

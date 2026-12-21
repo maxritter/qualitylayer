@@ -1,0 +1,17 @@
+protocol: 1
+kind: review
+name: prompt-injection-audit
+version: 1.0.0
+title: Prompt-injection audit
+description: Traces untrusted text into prompts and tools for instruction mixing, tool or approval escalation and data exfiltration.
+icon: shield-alert
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+review:
+  mode: agent
+  point: change
+  isolation: auto
+  familyConstraint: different-family
+  blocking: [critical, high]

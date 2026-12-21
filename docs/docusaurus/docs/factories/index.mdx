@@ -29,21 +29,55 @@ Every factory compiles into a visual Blueprint. Stages run with your local codin
 ![Editorial Blueprint flow showing triggers, stage cards, checks, and amber human gates](pathname:///img/diagrams/factory-blueprint-light.svg)
 ![Editorial Blueprint flow showing triggers, stage cards, checks, and amber human gates](pathname:///img/diagrams/factory-blueprint-dark.svg)
 
-## 9 blueprints {#blueprints}
+## 11 blueprints {#blueprints}
 
 Start from one, then extend it. All are open source (Apache-2.0) in [`factory/blueprints/`](https://github.com/maxritter/qualitylayer/tree/dev/factory/blueprints).
 
-| Blueprint | What it runs |
-| --- | --- |
-| `standard` | Plan → Implement → Verify, with your two approvals |
-| `delivery` | Plan, build, simplify, pre-PR checks, parallel reviews, Verify, pull request |
-| `hotfix` | Reproduce, fix, checks and required reviews, Verify, pull request |
-| `security-hardening` | Threat Plan, build, security suite, cross-family audit, human sign-off |
-| `migration-zero-downtime` | Schema and rollback Plan, dual-write and backfill, dry run, staged pull request |
-| `ci-flake-healer` | Reproduce a flaky test, fix the root cause, prove it with five green runs |
-| `pr-review-triage` | Review someone else's pull request and draft inline findings for you |
-| `docs-and-release` | Audit affected docs, update them, check copy, links and media, sign off |
-| `watcher` | Triage open pull requests, prepare replies, clean up merged worktrees |
+| Blueprint | What it runs | Kind |
+| --- | --- | --- |
+| `standard` | Plan → Implement → Verify, with your two approvals | task |
+| `delivery` | Plan, build, simplify, pre-PR checks, parallel reviews, Verify, pull request | task |
+| `bugfix` | Reproduce → root cause → fix → Verify; no code changes before you confirm the reproduction | task |
+| `hotfix` | Urgent fix: reproduce, fix, checks and required reviews, Verify, pull request | task |
+| `security-hardening` | Threat Plan, build, security suite, cross-family audit, human sign-off | task |
+| `migration-zero-downtime` | Schema and rollback Plan, dual-write and backfill, dry run, staged pull request | task |
+| `ci-flake-healer` | Reproduce a flaky test, fix the root cause, prove it with five green runs | task |
+| `docs-and-release` | Audit affected docs, update them, check copy, links and media, sign off | task |
+| `pr-review-triage` | Review someone else's pull request and draft inline findings for you | review |
+| `continuous-pr-maintainer` | Hourly across repositories: fix and answer your PRs, draft teammate reviews, runs without Tasks | automation |
+| `watcher` | Triage open pull requests, prepare replies, clean up merged worktrees | automation |
+
+## One factory for features and bug fixes {#one-factory}
+
+Most repositories need one factory. `when:` rules on stages, check steps and reviews decide per change what runs, so the same file handles a feature and a bug fix. A rule that does not hold records the step as **not needed**, never as passed.
+
+```yaml
+checks:
+  suites:
+    pre-pr:
+      parallel: true                       # independent steps run at once
+      steps:
+        - id: regression-test              # bug fixes must add a test
+          run: "git diff --name-only {base} | grep -qE '^tests/'"
+          when:
+            all:
+              - { param: changeKind, is: bugfix }
+              - { changed: ["src/**/*.py"] }
+        - use: osv-scanner                 # only when a lockfile changed
+          when: { changed: ["**/uv.lock", "**/package-lock.json"] }
+reviews:
+  sql:
+    component: ql/review/sql-query-plan
+    when: { changed: ["**/migrations/**", "**/*.sql"] }
+```
+
+| Key | Where | What it does |
+| --- | --- | --- |
+| `when` | stage, check step, review | `changed`, `notChanged`, `{ param, is }`, nested `all` / `any`; checked by the CLI, no model call |
+| `guardrails` | stage | `maxAttempts`, `maxMinutes`, `onExceed: pause-human \| fail \| skip`, so a stage cannot circle |
+| `parallel`, `concurrency` | check suite, stage | Run independent checks or review lanes at once, up to `concurrency.max` |
+
+Reach for a specialised blueprint when the shape of the work differs, not only its checks: `bugfix` when a confirmed reproduction must come before any code, `hotfix` for an urgent production fix, `migration-zero-downtime` for schema changes, and `continuous-pr-maintainer` for work that runs on a schedule.
 
 ## Building blocks {#building-blocks}
 
@@ -51,9 +85,9 @@ Snap blocks into any stage like Lego, without rewriting prompts.
 
 | Family | Built-in IDs | Where they run |
 | --- | --- | --- |
-| [Checks](https://github.com/maxritter/qualitylayer/tree/dev/factory/checks) (0 tokens) | `ql/check/qlty`, `betterleaks`, `osv-scanner`, `zizmor`, `opengrep`, `sonar`, `tla-ts`, `shell`, `project-checks` | While building (`onSlice`) and at Verify |
-| [Reviews](https://github.com/maxritter/qualitylayer/tree/dev/factory/reviews) | `ql/review/plan`, `security`, `independent`, `design`, `second-opinion` | Parallel read-only review lanes |
-| [Plan blocks](https://github.com/maxritter/qualitylayer/tree/dev/factory/blocks/plan) | `ql/plan/current-state`, `desired-end-state`, `phases`, `api-contract`, `data-privacy`, `migration-rollback`, `references` | Plan sections in Markdown |
+| [Checks](https://github.com/maxritter/qualitylayer/tree/dev/factory/checks) (0 tokens) | `ql/check/openapi-breaking-diff`, `license-compliance`, `i18n-key-parity`, `dead-code-check`, `qlty`, `betterleaks`, `osv-scanner`, `zizmor`, `opengrep`, `sonar`, `tla-ts`, `project-checks` … | While building (`onSlice`) and at Verify |
+| [Reviews](https://github.com/maxritter/qualitylayer/tree/dev/factory/reviews) | `ql/review/concurrency-and-races`, `sql-query-plan`, `prompt-injection-audit`, `accessibility-audit`, `security`, `independent`, `api-breaking`, `second-opinion` … | Parallel read-only review lanes |
+| [Plan blocks](https://github.com/maxritter/qualitylayer/tree/dev/factory/blocks/plan) | `ql/plan/blast-radius-map`, `backward-compat-matrix`, `observability-plan`, `threat-matrix`, `api-contract`, `migration-rollback`, `performance-budget` … | Plan sections |
 | [Build blocks](https://github.com/maxritter/qualitylayer/tree/dev/factory/blocks/build) | `ql/build/slices`, `tdd`, `simplify`, `local-proof`, `visual-capture` | Implement |
 | [Verify blocks](https://github.com/maxritter/qualitylayer/tree/dev/factory/blocks/verify) | `ql/verify/code-diff`, `acceptance-proof`, `visual-compare`, `memory-maintain`, `pr-draft`, `pr-watch`, `jira-sync` | Verify and pull request |
 
@@ -77,6 +111,6 @@ Your coding agents execute on your machine with your own CLI subscriptions. Ther
 <NextSteps items={[
   { title: "Building blocks", href: "/docs/factories/components", text: "Create and share Plan blocks, checks and reviews." },
   { title: "Authoring & Git sharing", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind teammate agent roles." },
-  { title: "Scheduled & event triggers", href: "/docs/factories/triggers", text: "Run PR watchers and sleep-safe local schedules." },
+  { title: "Scheduled & event triggers", href: "/docs/factories/triggers", text: "Continuous PR automation across repositories, without Tasks." },
   { title: "Factory schema reference", href: "/docs/reference/factory-schema", text: "OFS v0.2.0 and QualityLayer Profile v1 keys." },
 ]} />

@@ -1,0 +1,17 @@
+{
+  "summary": "Renaming the `conversation.status` enum reaches the agent API, two Kafka consumers, the nightly export and the admin panel.",
+  "diagram": "flowchart TD\n  api[agent-api] --> db[(conversations)]\n  api --> topic{{conversation-events}}\n  topic --> search[search-indexer]\n  topic --> billing[billing-consumer]\n  db --> export[nightly-export]\n  api --> panel[admin panel]",
+  "impacts": [
+    { "surface": "agent-api /conversations", "kind": "service", "owner": "Agent team", "effect": "Writes the new status values", "rollback": "Redeploy the previous image" },
+    { "surface": "search-indexer", "kind": "consumer", "owner": "Search team", "effect": "Drops events with an unknown status", "rollback": "Replay the topic from the saved offset" },
+    { "surface": "billing-consumer", "kind": "consumer", "owner": "Billing", "effect": "Counts `closed` as billable; must also accept `resolved`", "rollback": "Ship the consumer first; it accepts both values" },
+    { "surface": "nightly-export", "kind": "job", "owner": "Data", "effect": "CSV column changes value set", "rollback": "Re-run the export for the affected day" },
+    { "surface": "admin panel status filter", "kind": "ui", "owner": "Agent team", "effect": "Filter shows the new label", "rollback": "Feature flag `status-v2` off" }
+  ],
+  "rollback": {
+    "trigger": "Consumer error rate above 1% or billing totals off by more than 0.5% for 15 minutes",
+    "steps": "Turn `status-v2` off, redeploy agent-api N-1, replay conversation-events from the recorded offset",
+    "timeToRecover": "15 minutes",
+    "dataLoss": "None: both values stay readable"
+  }
+}

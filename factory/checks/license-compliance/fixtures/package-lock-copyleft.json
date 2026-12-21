@@ -1,0 +1,12 @@
+{
+  "name": "panel",
+  "version": "1.0.0",
+  "lockfileVersion": 3,
+  "requires": true,
+  "packages": {
+    "": { "name": "panel", "version": "1.0.0" },
+    "node_modules/react": { "version": "18.3.1", "license": "MIT" },
+    "node_modules/ghostscript-wasm": { "version": "0.2.0", "license": "AGPL-3.0-only" },
+    "node_modules/left-pad-ng": { "version": "0.0.1" }
+  }
+}

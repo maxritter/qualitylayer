@@ -83,6 +83,9 @@ export type PlanOptionalBlockId =
   | "ql/plan/threat-matrix"
   | "ql/plan/performance-budget"
   | "ql/plan/release-notes-preview"
+  | "ql/plan/backward-compat-matrix"
+  | "ql/plan/blast-radius-map"
+  | "ql/plan/observability-plan"
 
 export type BuildBlockId =
   | "ql/build/slices"
@@ -106,6 +109,10 @@ export type CheckBlockId =
   | "ql/check/migration-dry-run"
   | "ql/check/docs-links"
   | "ql/check/a11y-contrast"
+  | "ql/check/dead-code-check"
+  | "ql/check/i18n-key-parity"
+  | "ql/check/license-compliance"
+  | "ql/check/openapi-breaking-diff"
 
 export type ReviewBlockId =
   | "ql/review/plan"
@@ -116,6 +123,10 @@ export type ReviewBlockId =
   | "ql/review/api-breaking"
   | "ql/review/deslop-copy"
   | "ql/review/performance"
+  | "ql/review/accessibility-audit"
+  | "ql/review/concurrency-and-races"
+  | "ql/review/prompt-injection-audit"
+  | "ql/review/sql-query-plan"
 
 export type VerifyBlockId =
   | "ql/verify/code-diff"
@@ -378,6 +389,20 @@ export type FactoryTeammateReadiness = {
 // 5. FactorySpec — Validated OFS v0.2.0 + x-qualitylayer Profile 1 Representation
 // ---------------------------------------------------------------------------
 
+export type WhenCondition = {
+  changed?: readonly string[]
+  notChanged?: readonly string[]
+  param?: string
+  is?: string | number | boolean
+  in?: readonly (string | number | boolean)[]
+  all?: readonly WhenCondition[]
+  any?: readonly WhenCondition[]
+}
+export type StageGuardrails = {
+  maxAttempts?: number
+  maxMinutes?: number
+  onExceed?: "pause-human" | "fail" | "skip"
+}
 export type ParamRef = { param: string }
 export type ParamCondition =
   | { param: string; is: string | boolean | number }
@@ -496,6 +521,7 @@ export type FactoryCheckCommon = {
   timeoutSeconds: number
   onUnavailable: "recover" | "warn" | "fail"
   onFail: "loop-to-implement" | "evidence-only"
+  when?: WhenCondition
   whenChanged?: readonly string[]
   cleanup?: readonly string[]
   /** A false value or parameter turns the step off; it records `not-needed` without running. */
@@ -531,6 +557,8 @@ export type FactorySuiteStep =
     })
 
 export type FactorySuiteDef = {
+  parallel?: boolean
+  concurrency?: { max: number }
   id: string
   label?: string
   description?: string
@@ -544,7 +572,7 @@ export type FactoryReviewDef = {
   component?: ComponentRef
   label?: string
   mode?: ModeInput
-  when?: ParamCondition
+  when?: WhenCondition
   point?: "plan" | "change"
   points?: { plan?: "off" | "risky" | "always"; change?: "off" | "risky" | "always" }
   worker?: string
@@ -582,6 +610,8 @@ export type FactoryEdgeDef = {
 }
 
 export type FactoryStageDef = {
+  when?: WhenCondition
+  guardrails?: StageGuardrails
   id: string
   displayName: string
   description?: string
@@ -644,7 +674,23 @@ export type FactoryWorkerDef = {
   instructionsFile: string
 }
 
-export type FactoryAutomationDef = {
+export type AutomationPolicy = {
+  dispatchMode?: "run-log" | "task"
+  delta?: Partial<Record<"heads" | "builds" | "comments" | "approvals", boolean>>
+  minPlanLeftPercent?: number
+  timeoutSeconds?: number
+  prPolicy?: {
+    ownPrs?: {
+      push?: "confirm" | "auto"
+      reply?: "confirm" | "auto"
+      merge?: "never" | "confirm" | "when-approved"
+    }
+    teammatePrs?: { review?: "draft" | "auto"; push?: "never"; merge?: "never" }
+  }
+  escalations?: { mode: "runs-inbox"; on?: readonly string[] }
+}
+export type FactoryAutomationDef = AutomationPolicy & {
+  repositories?: readonly string[]
   id: string
   enabledInDefinition: boolean
   target: { kind: "stage"; stage: string } | { kind: "worker"; worker: string }
@@ -726,7 +772,7 @@ export type FactoryDiagnostic = {
   hint?: string
 }
 
-export type FactorySpec = {
+export type FactorySpec = AutomationPolicy & {
   id: string
   schemaVersion: typeof OFS_SCHEMA_VERSION
   profile: typeof QL_FACTORY_PROFILE
@@ -808,6 +854,7 @@ export type GateKey = {
 }
 
 export type StageAttemptStatus =
+  | "not-needed"
   | "queued"
   | "running"
   | "waiting-human"
@@ -827,6 +874,7 @@ export type StageAttemptRecord = {
   stageLabel: string
   surface: StageSurface
   visit: number
+  reason?: string
   status: StageAttemptStatus
   workerId: string
   resolvedAgent: NativeAgent | null
@@ -865,13 +913,52 @@ export type StageAttemptRecord = {
   error?: string
 }
 
-export type FactoryRunRow = ResolvedFactoryRun & {
-  projectName?: string
-  taskId?: string | null
-  title?: string
-  stage?: string
-  waitingOnHuman?: boolean
+export type AutomationRun = FactoryRef & {
+  dispatchMode: "run-log"
+  runId: string
+  automationId: string
+  createdAt: number
+  updatedAt: number
+  status: "completed" | "failed" | "waiting-human" | "paused"
+  title: string
+  prs: readonly {
+    repository: string
+    number: number
+    headSha: string
+    build: string
+    approval: string
+    changes: readonly string[]
+    own: boolean
+  }[]
+  escalations: readonly { question: string; repository?: string; number?: number }[]
+  denied: readonly string[]
 }
+export type FactoryRunRow = Pick<
+  ResolvedFactoryRun,
+  | "runId"
+  | "factoryId"
+  | "projectId"
+  | "checkoutId"
+  | "taskSlug"
+  | "createdAt"
+  | "updatedAt"
+  | "status"
+  | "trigger"
+  | "attempts"
+  | "gitHeadAtStart"
+  | "executingAttemptId"
+  | "returnBudgetsUsed"
+  | "executingStageId"
+  | "factoryName"
+> &
+  Partial<ResolvedFactoryRun> & {
+    automationRun?: AutomationRun
+    projectName?: string
+    taskId?: string | null
+    title?: string
+    stage?: string
+    waitingOnHuman?: boolean
+  }
 
 export type ResolvedFactoryRun = {
   reducerVersion: 1
@@ -1025,6 +1112,7 @@ export type FactoryDiscoveryEntry = {
 }
 
 export type LocalAutomationRuntimeState = {
+  latestRun?: AutomationRun
   ref: FactoryRef
   automationId: string
   enabledLocally: boolean
@@ -1264,6 +1352,7 @@ export type QlCheckResult = {
 }
 
 export type ComponentCheckRecord = {
+  status?: "not-needed"
   stepId: string
   component: ComponentRef | null
   componentDigest: string | null

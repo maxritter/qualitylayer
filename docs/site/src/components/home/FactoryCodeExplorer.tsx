@@ -167,7 +167,7 @@ export default function FactoryCodeExplorer() {
     <section id="factory-code" className="ed-section mx-wrap" aria-labelledby="fx-h">
       <div className="ed-head">
         <h2 id="fx-h">Define your factory in YAML</h2>
-        <p>Start with Standard or one of 9 open-source blueprints, snap in building blocks, and share the YAML in Git.</p>
+        <p>Start with Standard or one of 11 open-source blueprints, snap in building blocks, and share the YAML in Git.</p>
       </div>
       <div className="fx-card">
         <div className="fx-tabs" role="tablist" aria-label="Factory YAML files">

@@ -117,8 +117,9 @@ describe("open factory/ catalog", () => {
         f.path.startsWith("blueprints/standard/stages/") ||
         (f.path.startsWith("reviews/") && f.path.endsWith("/brief.md")),
     )
-    // 6 Standard stage prompts + 8 review briefs (5 built-in kinds, api-breaking, deslop-copy, performance)
-    expect(standardPrompts.length).toBe(14)
+    // 6 Standard stage prompts + 12 review briefs (5 built-in kinds, api-breaking, deslop-copy, performance,
+    // accessibility-audit, concurrency-and-races, prompt-injection-audit, sql-query-plan)
+    expect(standardPrompts.length).toBe(18)
     for (const prompt of standardPrompts) {
       expect(prompt.text).not.toContain("QualityLayer is commercial software")
       expect(prompt.text.length).toBeGreaterThan(80)

@@ -199,6 +199,12 @@
     gap: 10px;
     margin-left: auto;
   }
+  /* The chevron sits beside its label: preflight makes an svg a block. */
+  .pl-review-acts .q-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
   /* A review panel: the reviewers as agent marks beside the label. */
   .pl-panel {
     display: inline-flex;
@@ -252,15 +258,20 @@
     min-width: 0;
   }
   .pl-finding-top {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 72px;
+    align-items: start;
     gap: 6px 8px;
+  }
+  .pl-finding-detail,
+  .pl-finding-what {
+    overflow-wrap: anywhere;
   }
   .pl-finding-what {
     color: var(--ql-text);
   }
   .pl-finding-chip {
+    justify-self: end;
     display: inline-flex;
     align-items: center;
     height: 19px;

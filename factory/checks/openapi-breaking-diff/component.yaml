@@ -1,0 +1,29 @@
+protocol: 1
+kind: check
+name: openapi-breaking-diff
+version: 1.0.0
+title: OpenAPI breaking diff
+description: Fails when the OpenAPI spec removes a path, method or response field, or newly requires a request field or parameter.
+icon: git-compare-arrows
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+params:
+  spec:
+    type: string
+    label: Spec file
+    description: OpenAPI JSON or YAML file, relative to the repository root. Empty finds openapi.json, openapi.yaml or swagger.* at the root, docs/ or api/.
+    default: ""
+    maxLength: 200
+check:
+  run: python3 {component}/openapi_diff.py --worktree {worktree} --since {since} --spec {param:spec}
+  since: base
+  timeout: 60s
+  when:
+    changed: ["**/openapi.*", "**/swagger.*", "**/*.openapi.*"]
+  onSlice: true
+  result:
+    format: ql-check-result/v1
+    defaultClassification: unambiguous
+    failOn: high

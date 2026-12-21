@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["summary", "signals", "alerts"],
+  "additionalProperties": false,
+  "properties": {
+    "summary": { "type": "string", "minLength": 1, "maxLength": 600 },
+    "signals": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 24,
+      "items": {
+        "type": "object",
+        "required": ["kind", "name", "where", "purpose"],
+        "additionalProperties": false,
+        "properties": {
+          "kind": { "enum": ["metric", "log", "trace", "dashboard"] },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "where": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "purpose": { "type": "string", "minLength": 1, "maxLength": 300 }
+        }
+      }
+    },
+    "alerts": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "required": ["name", "condition", "severity", "runbook"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "condition": { "type": "string", "minLength": 1, "maxLength": 300 },
+          "severity": { "enum": ["page", "ticket", "info"] },
+          "runbook": { "type": "string", "minLength": 1, "maxLength": 200 }
+        }
+      }
+    }
+  }
+}

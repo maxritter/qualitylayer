@@ -1,0 +1,40 @@
+{
+  "format": "ql-check-result/v1",
+  "status": "failed",
+  "summary": "2 translation gap(s) across 2 locale file(s).",
+  "durationMs": 12,
+  "tool": { "name": "i18n-key-parity", "version": "1.0.0" },
+  "checked": 2,
+  "findings": [
+    {
+      "id": "i18n-key-parity/missing/src/locales/fr.json/inbox.empty",
+      "file": "src/locales/fr.json",
+      "startLine": null,
+      "endLine": null,
+      "severity": "medium",
+      "classification": "unambiguous",
+      "message": "fr: missing key `inbox.empty`.",
+      "ruleId": "i18n-key-parity/missing"
+    },
+    {
+      "id": "i18n-key-parity/placeholder/src/locales/fr.json/inbox.assigned",
+      "file": "src/locales/fr.json",
+      "startLine": 4,
+      "endLine": 4,
+      "severity": "medium",
+      "classification": "unambiguous",
+      "message": "fr: `inbox.assigned` placeholders ['nom'] differ from en ['name'].",
+      "ruleId": "i18n-key-parity/placeholder"
+    },
+    {
+      "id": "i18n-key-parity/orphan/src/locales/fr.json/agent.legacyBanner",
+      "file": "src/locales/fr.json",
+      "startLine": 10,
+      "endLine": 10,
+      "severity": "low",
+      "classification": "unambiguous",
+      "message": "fr: key `agent.legacyBanner` is not in en.",
+      "ruleId": "i18n-key-parity/orphan"
+    }
+  ]
+}

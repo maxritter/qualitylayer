@@ -1,0 +1,32 @@
+{
+  "format": "ql-check-result/v1",
+  "status": "failed",
+  "summary": "1 of 3 package(s) violate the license policy.",
+  "durationMs": 21,
+  "tool": { "name": "license-compliance", "version": "1.0.0" },
+  "checked": 3,
+  "findings": [
+    {
+      "id": "license-compliance/denied/ghostscript-wasm@0.2.0",
+      "file": "package-lock.json",
+      "startLine": null,
+      "endLine": null,
+      "severity": "high",
+      "classification": "unambiguous",
+      "message": "ghostscript-wasm 0.2.0 is licensed AGPL-3.0-only, which this project denies.",
+      "suggestion": "Replace the dependency, or record an approved exception in the policy.",
+      "ruleId": "license-compliance/denied"
+    },
+    {
+      "id": "license-compliance/unknown/left-pad-ng@0.0.1",
+      "file": "package-lock.json",
+      "startLine": null,
+      "endLine": null,
+      "severity": "low",
+      "classification": "ambiguous",
+      "message": "left-pad-ng 0.0.1 declares no license.",
+      "suggestion": "Check the package's repository and record its license, or replace it.",
+      "ruleId": "license-compliance/unknown"
+    }
+  ]
+}

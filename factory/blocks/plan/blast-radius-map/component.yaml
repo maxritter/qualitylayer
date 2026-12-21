@@ -1,0 +1,39 @@
+protocol: 1
+kind: plan-block
+name: blast-radius-map
+version: 1.0.0
+title: Blast radius
+description: The services, consumers, jobs and data a change reaches, and how each one rolls back.
+icon: radar
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+planBlock:
+  after: approach
+  hint: Name every service, consumer, job and data store this change reaches, what happens to each, and how it rolls back.
+data:
+  source: fence
+render:
+  tier: 1
+  tree:
+    - { as: callout, from: /summary, tone: info, icon: radar }
+    - { as: diagram, from: /diagram, syntax: mermaid, title: Reach }
+    - as: table
+      title: Impacted
+      from: /impacts
+      rowId: surface
+      columns:
+        - { label: Surface, field: surface, format: code }
+        - { label: Kind, field: kind, format: state }
+        - { label: Owner, field: owner }
+        - { label: Effect, field: effect }
+        - { label: Rollback, field: rollback }
+    - as: key-rows
+      title: Rollback
+      from: /rollback
+      rows:
+        - { label: Trigger, field: trigger }
+        - { label: Steps, field: steps }
+        - { label: Time to recover, field: timeToRecover }
+        - { label: Data loss, field: dataLoss }

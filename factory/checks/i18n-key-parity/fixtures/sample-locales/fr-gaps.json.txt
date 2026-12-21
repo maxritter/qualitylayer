@@ -1,0 +1,12 @@
+{
+  "inbox": {
+    "title": "Boîte de réception",
+    "assigned": "Attribué à {nom}",
+    "count": "{count, plural, one {# conversation} other {# conversations}}"
+  },
+  "agent": {
+    "handoff": "Transférer à un agent humain",
+    "typing": "{{agentName}} écrit…",
+    "legacyBanner": "Ancienne bannière"
+  }
+}

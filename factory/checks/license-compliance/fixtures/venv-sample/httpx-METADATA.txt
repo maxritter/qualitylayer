@@ -1,0 +1,4 @@
+Metadata-Version: 2.4
+Name: httpx
+Version: 0.27.0
+License-Expression: BSD-3-Clause

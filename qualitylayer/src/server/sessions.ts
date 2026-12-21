@@ -25,14 +25,16 @@ export const sessionCookieName = (token: string): string =>
 export const REMEMBER_SECONDS = 30 * 24 * 60 * 60
 const SESSION_MS = REMEMBER_SECONDS * 1000
 /** More pairings than this drop the oldest: a session per `qualitylayer app` call must not pile up. */
-const MAX_SESSIONS = 50
+const MAX_SESSIONS = 200
+const MAX_PAIRINGS = 50
 const MAX_CODES = 4
 
 /** The Set-Cookie value that gives a browser its session: kept 30 days when remembered, else until it closes. */
 export const sessionCookie = (id: string, remember: boolean, token: string): string =>
   `${sessionCookieName(token)}=${id}; Path=/; HttpOnly; SameSite=Strict${remember ? `; Max-Age=${REMEMBER_SECONDS}` : ""}`
 
-type Kept = { hash: string; at: number; keyPaired?: boolean }
+type SessionKind = "interactive" | "cli"
+type Kept = { hash: string; at: number; lastSeen?: number; kind?: SessionKind; keyPaired?: boolean }
 type Pairing = { code: string; remember: boolean; keyPaired: boolean; server: string }
 export type SessionAuthority = { keyPaired: boolean; expiresAt: number }
 
@@ -46,6 +48,7 @@ function isValidPairing(entry: Pairing | undefined): entry is Pairing {
 }
 
 export class Sessions {
+  private readers = new Map<string, number>()
   private codes = new Map<string, Pairing>()
   private server: string | undefined
   private listeners = new Set<() => void>()
@@ -96,11 +99,34 @@ export class Sessions {
   }
 
   /** A new session: its id goes into the cookie, its hash stays here. */
-  async start(keyPaired = false): Promise<string> {
+  retain(id: string) {
+    const key = hashOf(id)
+    const session = this.kept.find((s) => s.hash === key)
+    if (!session) return () => {}
+    session.kind = "interactive"
+    session.lastSeen = this.ctx.clock.now()
+    this.readers.set(key, (this.readers.get(key) ?? 0) + 1)
+    return () => {
+      const count = (this.readers.get(key) ?? 1) - 1
+      if (count) this.readers.set(key, count)
+      else this.readers.delete(key)
+    }
+  }
+
+  async start(keyPaired = false, kind: SessionKind = "cli"): Promise<string> {
     const id = randomBytes(32).toString("base64url")
-    this.kept = [...this.kept, { hash: hashOf(id), at: this.ctx.clock.now(), keyPaired }].slice(
-      -MAX_SESSIONS,
-    )
+    const now = this.ctx.clock.now()
+    const kept = this.kept.filter((s) => now - s.at < SESSION_MS)
+    const inactive = kept
+      .filter((s) => !this.readers.has(s.hash))
+      .sort((a, b) => (a.lastSeen ?? a.at) - (b.lastSeen ?? b.at))
+    const transient = inactive.filter((s) => s.kind === "cli")
+    if (kept.length >= MAX_SESSIONS || (kind === "cli" && transient.length >= MAX_PAIRINGS)) {
+      const oldest = transient[0] ?? inactive[0]
+      if (!oldest) throw Error("All browser sessions are active. Close a window and retry.")
+      kept.splice(kept.indexOf(oldest), 1)
+    }
+    this.kept = [...kept, { hash: hashOf(id), at: now, lastSeen: now, keyPaired, kind }]
     this.changed()
     await this.save()
     return id
@@ -126,6 +152,7 @@ export class Sessions {
     const session = this.kept.find(
       (session) => session.hash === hash && now - session.at < SESSION_MS,
     )
+    if (session) session.lastSeen = now
     return session === undefined
       ? null
       : { keyPaired: session.keyPaired === true, expiresAt: session.at + SESSION_MS }
@@ -136,8 +163,12 @@ export class Sessions {
   }
 
   /** Reusing a cookie keeps its proof; a newly key-minted code may grant it. */
-  async reuse(id: string | null, keyPaired = false): Promise<string> {
-    if (id === null || this.authority(id) === null) return this.start(keyPaired)
+  async reuse(id: string | null, keyPaired = false, kind: SessionKind = "cli"): Promise<string> {
+    if (id === null || this.authority(id) === null) return this.start(keyPaired, kind)
+    if (kind === "interactive") {
+      const held = this.kept.find((s) => s.hash === hashOf(id))
+      if (held) held.kind = kind
+    }
     if (keyPaired && this.authority(id)?.keyPaired !== true) {
       const hash = hashOf(id)
       this.kept = this.kept.map((session) =>

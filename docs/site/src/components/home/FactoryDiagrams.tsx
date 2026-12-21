@@ -84,7 +84,7 @@ export function FactoryArchitecture() {
         )}
       </figure>
       <div className="ed-outcome">
-        <p>9 open-source blueprints and their building blocks in factory/.</p>
+        <p>11 open-source blueprints and their building blocks in factory/.</p>
         <div><a className="ed-link" href="/docs/factories/components">Browse building blocks<ArrowRight size={15} aria-hidden="true" /></a></div>
       </div>
     </section>

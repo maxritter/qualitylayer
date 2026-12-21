@@ -1,0 +1,33 @@
+protocol: 1
+kind: plan-block
+name: backward-compat-matrix
+version: 1.0.0
+title: Compatibility matrix
+description: Which old and new clients, servers, schemas and stored data still work together during the rollout.
+icon: grid-3x3
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+planBlock:
+  after: approach
+  hint: For every changed API, schema or payload, show whether old clients, new clients, old data and new data still work during the rollout.
+data:
+  source: fence
+render:
+  tier: 1
+  tree:
+    - { as: callout, from: /summary, tone: info, icon: grid-3x3 }
+    - as: table
+      title: Matrix
+      from: /matrix
+      rowId: surface
+      columns:
+        - { label: Surface, field: surface, format: code }
+        - { label: Consumer, field: consumer }
+        - { label: Old client · new server, field: oldClientNewServer, format: state }
+        - { label: New client · old server, field: newClientOldServer, format: state }
+        - { label: Old data · new code, field: oldDataNewCode, format: state }
+        - { label: New data · old code, field: newDataOldCode, format: state }
+        - { label: Proof, field: proof, format: code }
+    - { as: bullets, from: /rolloutOrder, title: Rollout order }

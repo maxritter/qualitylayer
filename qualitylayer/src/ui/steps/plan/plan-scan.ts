@@ -89,6 +89,11 @@ export function reviewItem(line: string): [string, string] | null {
   const text = skipSpace(line, from)
   if (text === from) return null
   const last = lastBreak(line)
+  const marker =
+    /\s·\s(?=Panel: (?:all|one|split) · |(?:Taken|Kept|Ask|Asked of you|answered|not answered yet)\b)/g
+  marker.lastIndex = text + 1
+  const known = marker.exec(line)
+  if (known && last < text) return [line.slice(text, known.index), line.slice(known.index + 3)]
   let next = text + 1
   while (next < line.length && !isMiddleDotSplit(line, next, last)) next++
   let breakFrom = firstBreak(line, text)

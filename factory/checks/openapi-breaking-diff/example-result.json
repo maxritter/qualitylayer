@@ -1,0 +1,54 @@
+{
+  "format": "ql-check-result/v1",
+  "status": "failed",
+  "summary": "4 breaking change(s) in openapi.yaml across 3 operation(s).",
+  "durationMs": 38,
+  "tool": { "name": "openapi-breaking-diff", "version": "1.0.0" },
+  "checked": 3,
+  "findings": [
+    {
+      "id": "openapi-breaking-diff/parameter-required/1",
+      "file": "openapi.yaml",
+      "startLine": 9,
+      "endLine": 9,
+      "severity": "high",
+      "classification": "unambiguous",
+      "message": "GET /v1/agents query parameter `limit` is now required.",
+      "suggestion": "Make the parameter optional with a default.",
+      "ruleId": "openapi-breaking-diff/parameter-required"
+    },
+    {
+      "id": "openapi-breaking-diff/response-field-removed/2",
+      "file": "openapi.yaml",
+      "startLine": null,
+      "endLine": null,
+      "severity": "high",
+      "classification": "unambiguous",
+      "message": "GET /v1/agents 200 response lost field `[].tools`.",
+      "suggestion": "Keep the field (deprecated) until every client stopped reading it.",
+      "ruleId": "openapi-breaking-diff/response-field-removed"
+    },
+    {
+      "id": "openapi-breaking-diff/request-field-required/3",
+      "file": "openapi.yaml",
+      "startLine": 52,
+      "endLine": 52,
+      "severity": "high",
+      "classification": "unambiguous",
+      "message": "POST /v1/agents request body now requires `workspaceId`.",
+      "suggestion": "Make the field optional with a server-side default.",
+      "ruleId": "openapi-breaking-diff/request-field-required"
+    },
+    {
+      "id": "openapi-breaking-diff/path-removed/4",
+      "file": "openapi.yaml",
+      "startLine": null,
+      "endLine": null,
+      "severity": "high",
+      "classification": "unambiguous",
+      "message": "Path /v1/agents/{agentId} was removed.",
+      "suggestion": "Keep the route, return 410 with a sunset date, or version the API.",
+      "ruleId": "openapi-breaking-diff/path-removed"
+    }
+  ]
+}

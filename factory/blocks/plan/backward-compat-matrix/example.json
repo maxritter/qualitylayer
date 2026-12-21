@@ -1,0 +1,15 @@
+{
+  "summary": "The `/v1/agents` response gains `capabilities[]` and drops the deprecated `tools` string. Mobile 4.2 still reads `tools`, so it stays one more release.",
+  "matrix": [
+    { "surface": "GET /v1/agents", "consumer": "Web panel", "oldClientNewServer": "works", "newClientOldServer": "degraded", "oldDataNewCode": "works", "newDataOldCode": "n/a", "proof": "tests/api/test_agents_compat.py" },
+    { "surface": "GET /v1/agents", "consumer": "Mobile 4.2", "oldClientNewServer": "works", "newClientOldServer": "works", "oldDataNewCode": "works", "newDataOldCode": "n/a", "proof": "contracts/mobile-4.2/agents.json" },
+    { "surface": "agents.capabilities column", "consumer": "Nightly export", "oldClientNewServer": "n/a", "newClientOldServer": "n/a", "oldDataNewCode": "works", "newDataOldCode": "works", "proof": "alembic upgrade/downgrade in CI" },
+    { "surface": "agent.updated event", "consumer": "search-indexer", "oldClientNewServer": "works", "newClientOldServer": "works", "oldDataNewCode": "works", "newDataOldCode": "works", "proof": "tests/events/test_agent_updated_schema.py" }
+  ],
+  "rolloutOrder": [
+    "Add the nullable `capabilities` column and backfill it",
+    "Deploy the server writing both `tools` and `capabilities`",
+    "Release the web panel reading `capabilities`",
+    "Remove `tools` after Mobile 4.2 drops below 1% of sessions"
+  ]
+}

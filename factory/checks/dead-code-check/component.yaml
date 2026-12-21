@@ -1,0 +1,36 @@
+protocol: 1
+kind: check
+name: dead-code-check
+version: 1.0.0
+title: Dead code
+description: Flags public functions, classes, exports and modules a change adds that nothing references.
+icon: scissors
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+params:
+  engine:
+    type: enum
+    label: Engine
+    choices:
+      - { value: builtin, label: Built-in, icon: cpu, description: "Python and TypeScript, no install, new symbols only." }
+      - { value: vulture, label: vulture, icon: package, description: "Your local vulture, findings on changed Python files." }
+    default: builtin
+  minConfidence:
+    type: number
+    label: vulture confidence
+    default: 80
+    min: 60
+    max: 100
+check:
+  run: python3 {component}/dead_code.py --worktree {worktree} --since {since} --engine {param:engine} --min-confidence {param:minConfidence}
+  since: base
+  timeout: 90s
+  when:
+    changed: ["**/*.py", "**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs"]
+  onSlice: false
+  result:
+    format: ql-check-result/v1
+    defaultClassification: ambiguous
+    failOn: low

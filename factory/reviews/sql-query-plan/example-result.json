@@ -1,0 +1,31 @@
+{
+  "format": "ql-check-result/v1",
+  "status": "failed",
+  "summary": "An N+1 in the conversation list and a migration that locks `messages` while it builds an index.",
+  "durationMs": 52880,
+  "checked": 4,
+  "findings": [
+    {
+      "id": "sql-query-plan/1",
+      "file": "app/api/conversations.py",
+      "startLine": 63,
+      "endLine": 66,
+      "severity": "high",
+      "classification": "unambiguous",
+      "message": "`conversation.last_message` is lazy-loaded inside the list comprehension: 1 query for the page plus 1 per conversation (51 queries for a page of 50).",
+      "suggestion": "Load it with `selectinload(Conversation.last_message)` on the list query.",
+      "ruleId": "sql/n-plus-one"
+    },
+    {
+      "id": "sql-query-plan/2",
+      "file": "alembic/versions/2026_12_18_add_message_tenant_idx.py",
+      "startLine": 21,
+      "endLine": 21,
+      "severity": "critical",
+      "classification": "unambiguous",
+      "message": "`op.create_index('ix_messages_tenant_created', 'messages', ['tenant_id', 'created_at'])` takes a SHARE lock on `messages` (≈40M rows) and blocks every insert while it builds.",
+      "suggestion": "Use `postgresql_concurrently=True` inside `with op.get_context().autocommit_block():`.",
+      "ruleId": "sql/lock-heavy-ddl"
+    }
+  ]
+}

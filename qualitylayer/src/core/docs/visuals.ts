@@ -44,7 +44,10 @@ const NETWORK_PATTERNS: { pattern: Pick<RegExp, "test">; what: string }[] = [
     pattern: /\b(?:src|href|action|poster|data)\s*=\s*(?:["']\s*)?(?:https?:)?\/\//i,
     what: "a network URL in src/href",
   },
-  { pattern: /url\(\s*(?:["']\s*)?(?:https?:)?\/\//i, what: "a network URL in url()" },
+  {
+    pattern: /(?<![A-Za-z0-9_$])url\(\s*(?:["']\s*)?(?:https?:)?\/\//i,
+    what: "a network URL in url()",
+  },
   { pattern: /\bsrcset\s*=\s*["'][^"']*(?:https?:)?\/\//i, what: "a network URL in srcset" },
   { pattern: /\bfetch\s*\(/, what: "a fetch() call" },
   { pattern: /\bXMLHttpRequest\b|\bWebSocket\b|\bEventSource\b/, what: "a network API" },

@@ -52,7 +52,7 @@ Approve the plan, let your agent build it, then review the result.
 | | |
 | --- | --- |
 | **Your agents** | Claude Code, Antigravity, Codex, Cursor, Grok, Pi, Oh My Pi, OpenCode or Copilot, with your own login. No hosted runner fee. |
-| **Factories as code** | Start with Standard (`Plan → Implement → Verify`) or one of 9 blueprints, then shape stages and gates in Git-shared YAML. |
+| **Factories as code** | Start with Standard (`Plan → Implement → Verify`) or one of 11 blueprints, then shape stages and gates in Git-shared YAML. |
 | **Building blocks** | Snap open-source checks, reviews and Plan sections from [`factory/`](https://github.com/maxritter/qualitylayer/tree/dev/factory/) into any stage. |
 | **You decide** | Approve the Plan, review the result, merge. Board and Home show what needs you. |
 

@@ -1,0 +1,42 @@
+{
+  "format": "ql-check-result/v1",
+  "status": "failed",
+  "summary": "The new handoff dialog traps keyboard users and its close button has no name.",
+  "durationMs": 39770,
+  "checked": 3,
+  "findings": [
+    {
+      "id": "accessibility-audit/1",
+      "file": "src/components/HandoffDialog.tsx",
+      "startLine": 27,
+      "endLine": 44,
+      "severity": "high",
+      "classification": "unambiguous",
+      "message": "WCAG 2.1.2 / 2.4.3: focus stays on the page behind the dialog and Escape does nothing, so keyboard users cannot reach or leave it.",
+      "suggestion": "Render with the shared <Dialog> (focus trap, Escape, focus return to the opener) instead of a positioned div.",
+      "ruleId": "a11y/focus-management"
+    },
+    {
+      "id": "accessibility-audit/2",
+      "file": "src/components/HandoffDialog.tsx",
+      "startLine": 31,
+      "endLine": 31,
+      "severity": "medium",
+      "classification": "unambiguous",
+      "message": "WCAG 4.1.2: the icon-only close button has no accessible name; screen readers announce \"button\".",
+      "suggestion": "Add aria-label=\"Close\" (or visually hidden text).",
+      "ruleId": "a11y/name-role-value"
+    },
+    {
+      "id": "accessibility-audit/3",
+      "file": "src/components/HandoffDialog.css",
+      "startLine": 12,
+      "endLine": 14,
+      "severity": "low",
+      "classification": "unambiguous",
+      "message": "WCAG 2.3.3: the slide-in animation ignores prefers-reduced-motion.",
+      "suggestion": "Wrap the transition in @media (prefers-reduced-motion: no-preference).",
+      "ruleId": "a11y/reduced-motion"
+    }
+  ]
+}

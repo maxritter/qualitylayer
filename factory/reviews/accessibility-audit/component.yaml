@@ -1,0 +1,17 @@
+protocol: 1
+kind: review
+name: accessibility-audit
+version: 1.0.0
+title: Accessibility audit
+description: Reads changed UI for keyboard access, focus management, ARIA semantics, contrast and reduced motion against WCAG 2.2 AA.
+icon: accessibility
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+review:
+  mode: agent
+  point: change
+  isolation: auto
+  familyConstraint: any
+  blocking: [high]

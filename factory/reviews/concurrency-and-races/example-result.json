@@ -1,0 +1,31 @@
+{
+  "format": "ql-check-result/v1",
+  "status": "failed",
+  "summary": "2 race conditions: a duplicate webhook can double-credit a wallet, and a sync HTTP call blocks the event loop.",
+  "durationMs": 48210,
+  "checked": 6,
+  "findings": [
+    {
+      "id": "concurrency-and-races/1",
+      "file": "app/webhooks/payments.py",
+      "startLine": 41,
+      "endLine": 49,
+      "severity": "critical",
+      "classification": "unambiguous",
+      "message": "Check-then-act on `payment_events`: two deliveries of the same event both pass `if not await repo.exists(event_id)` before either inserts, so the wallet is credited twice.",
+      "suggestion": "Insert the event id first under a unique constraint (`ON CONFLICT DO NOTHING RETURNING id`) and credit only when a row was inserted.",
+      "ruleId": "concurrency/toctou"
+    },
+    {
+      "id": "concurrency-and-races/2",
+      "file": "app/agents/tools/crm.py",
+      "startLine": 88,
+      "endLine": 88,
+      "severity": "high",
+      "classification": "unambiguous",
+      "message": "`requests.get` inside `async def lookup_contact` blocks the event loop for the whole CRM round trip; under load every conversation on the worker stalls.",
+      "suggestion": "Use the shared `httpx.AsyncClient` and `await` it.",
+      "ruleId": "concurrency/async-blocking"
+    }
+  ]
+}

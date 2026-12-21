@@ -1,0 +1,38 @@
+protocol: 1
+kind: plan-block
+name: observability-plan
+version: 1.0.0
+title: Observability plan
+description: The metrics, structured logs, traces, alerts and dashboards that show the change working in production.
+icon: activity
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+planBlock:
+  after: approach
+  hint: Name the signals that prove the change works in production, where each lives, and the alert that pages when it does not.
+data:
+  source: fence
+render:
+  tier: 1
+  tree:
+    - { as: text, from: /summary }
+    - as: table
+      title: Signals
+      from: /signals
+      rowId: name
+      columns:
+        - { label: Kind, field: kind, format: state }
+        - { label: Name, field: name, format: code }
+        - { label: Where, field: where, format: code }
+        - { label: Shows, field: purpose }
+    - as: table
+      title: Alerts
+      from: /alerts
+      rowId: name
+      columns:
+        - { label: Alert, field: name, format: code }
+        - { label: Fires when, field: condition, format: code }
+        - { label: Severity, field: severity, format: state }
+        - { label: Runbook, field: runbook, format: file }

@@ -1,0 +1,17 @@
+protocol: 1
+kind: review
+name: concurrency-and-races
+version: 1.0.0
+title: Concurrency and races
+description: Reads the change for shared mutable state, check-then-act races, async blocking calls, missing locks and non-idempotent retries.
+icon: git-merge
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+review:
+  mode: agent
+  point: change
+  isolation: auto
+  familyConstraint: any
+  blocking: [critical, high]

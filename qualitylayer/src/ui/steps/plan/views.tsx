@@ -518,6 +518,7 @@ export function PlanBelow({
   file,
   reopen,
   reviewsOpen,
+  plannerWorking,
   where,
 }: {
   sections: readonly DocSection[]
@@ -526,6 +527,7 @@ export function PlanBelow({
   file: string
   reopen: ((card: ItemCard) => void) | undefined
   reviewsOpen: boolean
+  plannerWorking?: boolean
   where: Where
 }) {
   const decided = sectionOf("Decided with you")
@@ -545,7 +547,7 @@ export function PlanBelow({
           <Prerequisites section={prerequisites} taskId={taskId} {...where} />
         ) : null}
         {reviews !== undefined ? (
-          <Reviews section={reviews} taskId={taskId} open={reviewsOpen} />
+          <Reviews section={reviews} taskId={taskId} open={reviewsOpen} working={plannerWorking} />
         ) : null}
       </FoldedGroup>
       <TechnicalPart sections={sections} taskId={taskId} {...where} />

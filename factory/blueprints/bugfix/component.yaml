@@ -1,0 +1,11 @@
+protocol: 1
+kind: blueprint
+name: bugfix
+version: 1.0.0
+title: Bugfix
+description: "Reproduce first, then root cause, fix with a regression test that was red, and Verify: a confirmed reproduction before any code changes."
+icon: bug
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

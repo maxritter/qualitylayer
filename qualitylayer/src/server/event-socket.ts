@@ -17,18 +17,20 @@ export type EventSocketData = {
 export type AppSocketData = AgentSocketData | EventSocketData
 export const EVENT_SOCKET_BUFFER_BYTES = 64 * 1024
 export type EventAccess = {
-  sessions: Pick<Sessions, "authority" | "subscribe">
+  sessions: Pick<Sessions, "authority" | "subscribe"> & Partial<Pick<Sessions, "retain">>
   now(): number
 }
 
 /** The existing session's fixed deadline and revocation signal, owned by one live reader. */
 export function watchEventSession(access: EventAccess, session: string | null, end: () => void) {
+  const release = session ? access.sessions.retain?.(session) : undefined
   let stopped = false
   let timer: ReturnType<typeof setTimeout> | undefined
   let unsubscribe = () => {}
   const stop = () => {
     if (stopped) return
     stopped = true
+    release?.()
     clearTimeout(timer)
     unsubscribe()
   }

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "x-qualitylayer (profile 1) for Open Factory Spec 0.2.0",
-  "description": "Every QualityLayer extension block. Each $defs entry named in `x-ql-locations` validates the VALUE of an `x-qualitylayer` key at one Open Factory Spec location, or one whole local document. No tracked block can express Bypass permissions, an automatic commit, push or merge, or local activation of a trigger.",
+  "description": "Every QualityLayer extension block. Each $defs entry named in `x-ql-locations` validates the VALUE of an `x-qualitylayer` key at one Open Factory Spec location, or one whole local document. No tracked block can express Bypass permissions, an automatic commit, a push or merge on a teammate's pull request, or local activation of a trigger. An automation's prPolicy `auto` on the person's own pull requests takes effect only after its checks and reviews passed and that machine recorded a standing grant.",
   "x-ql-locations": {
     "factory.yaml#/x-qualitylayer": "#/$defs/factoryRoot",
     "factory.yaml#/blueprint/**/stages/*/x-qualitylayer": "#/$defs/stage",
@@ -221,6 +221,279 @@
         }
       ],
       "description": "A deterministic test of one parameter, evaluated by the CLI with no model call."
+    },
+    "globList": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "maxItems": 40,
+      "items": {
+        "$ref": "#/$defs/glob"
+      }
+    },
+    "whenCondition": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "changed": {
+          "$ref": "#/$defs/globList",
+          "description": "Holds when the diff touches at least one of these globs."
+        },
+        "notChanged": {
+          "$ref": "#/$defs/globList",
+          "description": "Holds when the diff touches none of these globs."
+        },
+        "param": {
+          "$ref": "#/$defs/paramId"
+        },
+        "is": {
+          "$ref": "#/$defs/scalar"
+        },
+        "in": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/scalar"
+          }
+        },
+        "all": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/whenCondition"
+          },
+          "description": "Holds when every nested condition holds."
+        },
+        "any": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/whenCondition"
+          },
+          "description": "Holds when at least one nested condition holds."
+        }
+      },
+      "dependentRequired": {
+        "is": [
+          "param"
+        ],
+        "in": [
+          "param"
+        ]
+      },
+      "dependentSchemas": {
+        "param": {
+          "oneOf": [
+            {
+              "required": [
+                "is"
+              ]
+            },
+            {
+              "required": [
+                "in"
+              ]
+            }
+          ]
+        }
+      },
+      "description": "A deterministic test the CLI evaluates with no model call: changed or notChanged file globs, a parameter test, and nested all/any lists. Several keys in one object must all hold. A condition that does not hold records the stage, step or review as `not needed`, neither passed nor failed."
+    },
+    "guardrails": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "maxAttempts": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Entries into this stage within one run, the first included."
+        },
+        "maxMinutes": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Wall-clock minutes this stage may spend across its attempts."
+        },
+        "onExceed": {
+          "type": "string",
+          "enum": [
+            "pause-human",
+            "fail",
+            "skip"
+          ],
+          "default": "pause-human",
+          "description": "pause-human: the run waits for the person with what was tried. fail: the run ends as failed. skip: the stage is recorded as skipped and the run goes on."
+        }
+      },
+      "description": "Per-stage limits that stop a stage from circling."
+    },
+    "parallelLanes": {
+      "oneOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        }
+      ],
+      "description": "true: every independent lane runs at once. A list: these named lanes (reviews, check suites, or check steps) run at once; the rest run in order."
+    },
+    "concurrencyLimit": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 3
+        }
+      },
+      "description": "How many parallel lanes run at the same time."
+    },
+    "dispatchMode": {
+      "type": "string",
+      "enum": [
+        "run-log",
+        "task"
+      ],
+      "description": "run-log: each tick is recorded under Factories › Runs and creates no Task (default for kind: automation). task: real work opens or joins a Task."
+    },
+    "repositoryList": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "pattern": "^(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\\\s]+$"
+      },
+      "description": "Local checkouts this automation covers: a repository slug known to this machine or a path. Each machine maps a slug to its own checkout."
+    },
+    "deltaTriggers": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "heads": {
+          "type": "boolean",
+          "description": "A pull request's head commit moved."
+        },
+        "comments": {
+          "type": "boolean",
+          "description": "A new comment or review thread."
+        },
+        "builds": {
+          "type": "boolean",
+          "description": "A build or check status changed."
+        },
+        "approvals": {
+          "type": "boolean",
+          "description": "An approval was given or withdrawn."
+        }
+      },
+      "description": "Deterministic pull request deltas, compared by the CLI against the last cursor with no model call. A tick with no selected delta ends at once and costs no tokens."
+    },
+    "prPolicy": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "ownPrs": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "push": {
+              "type": "string",
+              "enum": [
+                "confirm",
+                "auto"
+              ],
+              "default": "confirm"
+            },
+            "reply": {
+              "type": "string",
+              "enum": [
+                "confirm",
+                "auto"
+              ],
+              "default": "confirm"
+            },
+            "merge": {
+              "type": "string",
+              "enum": [
+                "never",
+                "confirm",
+                "when-approved"
+              ],
+              "default": "never"
+            }
+          },
+          "description": "The person's own pull requests. auto and when-approved take effect only after the required checks and reviews passed on that head, and only once this machine recorded a standing grant; until then they behave like confirm."
+        },
+        "teammatePrs": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "review": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "auto"
+              ],
+              "default": "draft"
+            },
+            "push": {
+              "const": "never",
+              "default": "never"
+            },
+            "merge": {
+              "const": "never",
+              "default": "never"
+            }
+          },
+          "description": "Teammates' pull requests. Never pushed to or merged."
+        }
+      },
+      "description": "What an automation may do on pull requests without asking first."
+    },
+    "escalations": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "runs-inbox",
+            "task"
+          ],
+          "default": "runs-inbox",
+          "description": "runs-inbox: a matter for the person appears on the run in Factories › Runs. task: it opens a Task."
+        },
+        "on": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "description": "Event names that escalate, e.g. guardrail-exceeded, merge-conflict, checks-red, review-requested-changes."
+        }
+      },
+      "description": "Where an automation brings what only the person can settle."
     },
     "command": {
       "type": "string",
@@ -707,6 +980,13 @@
           "items": {
             "$ref": "#/$defs/checkStep"
           }
+        },
+        "parallel": {
+          "$ref": "#/$defs/parallelLanes",
+          "description": "true: independent steps run at once. A list: these step ids run at once; the rest run in order. Omitted: steps run in order."
+        },
+        "concurrency": {
+          "$ref": "#/$defs/concurrencyLimit"
         }
       }
     },
@@ -761,22 +1041,8 @@
           "description": "loop-to-implement: the writer session fixes it and the suite reruns. evidence-only: the red result is evidence for the reviews and the person, never a stop."
         },
         "when": {
-          "type": "object",
-          "required": [
-            "changed"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "changed": {
-              "type": "array",
-              "minItems": 1,
-              "uniqueItems": true,
-              "items": {
-                "$ref": "#/$defs/glob"
-              }
-            }
-          },
-          "description": "Run only when the diff touches one of these globs; otherwise the result is `not needed`, which is neither passed nor failed."
+          "$ref": "#/$defs/whenCondition",
+          "description": "Run only while this holds (e.g. `{ changed: [\"src/**\"] }`); otherwise the result is `not needed`, which is neither passed nor failed."
         },
         "cleanup": {
           "type": "array",
@@ -924,8 +1190,8 @@
           "$ref": "#/$defs/modeInput"
         },
         "when": {
-          "$ref": "#/$defs/condition",
-          "description": "The review exists only while this holds."
+          "$ref": "#/$defs/whenCondition",
+          "description": "The review exists only while this holds (a parameter test, changed or notChanged globs, or all/any of them)."
         },
         "point": {
           "type": "string",
@@ -1602,6 +1868,22 @@
           "maximum": 100,
           "default": 10,
           "description": "No unattended start while the CLI's tightest plan window has less than this left."
+        },
+        "dispatchMode": {
+          "$ref": "#/$defs/dispatchMode",
+          "description": "Factory-wide default for its automations. Omitted: run-log for kind: automation, task otherwise."
+        },
+        "repositories": {
+          "$ref": "#/$defs/repositoryList"
+        },
+        "delta": {
+          "$ref": "#/$defs/deltaTriggers"
+        },
+        "prPolicy": {
+          "$ref": "#/$defs/prPolicy"
+        },
+        "escalations": {
+          "$ref": "#/$defs/escalations"
         }
       }
     },
@@ -2079,28 +2361,18 @@
           "$ref": "#/$defs/id"
         },
         "parallel": {
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 8,
-          "uniqueItems": true,
-          "items": {
-            "$ref": "#/$defs/id"
-          }
+          "$ref": "#/$defs/parallelLanes",
+          "description": "Lanes of this stage that run at once: review ids, or the verify lanes `checks`, `security` and `reviews`. true: every independent lane."
         },
         "concurrency": {
-          "type": "object",
-          "required": [
-            "max"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "max": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 6,
-              "default": 3
-            }
-          }
+          "$ref": "#/$defs/concurrencyLimit"
+        },
+        "when": {
+          "$ref": "#/$defs/whenCondition",
+          "description": "The stage runs only while this holds; otherwise it is recorded as `not needed` and the run follows its next edge."
+        },
+        "guardrails": {
+          "$ref": "#/$defs/guardrails"
         },
         "sections": {
           "$ref": "#/$defs/sectionEdits",
@@ -2623,6 +2895,22 @@
               "$ref": "#/$defs/worktreeCleanup"
             }
           }
+        },
+        "dispatchMode": {
+          "$ref": "#/$defs/dispatchMode",
+          "description": "run-log: a tick is a run under Factories › Runs and opens no Task (default for kind: automation). task: work items such as a flaky test open or join a Task."
+        },
+        "repositories": {
+          "$ref": "#/$defs/repositoryList"
+        },
+        "delta": {
+          "$ref": "#/$defs/deltaTriggers"
+        },
+        "prPolicy": {
+          "$ref": "#/$defs/prPolicy"
+        },
+        "escalations": {
+          "$ref": "#/$defs/escalations"
         }
       }
     },

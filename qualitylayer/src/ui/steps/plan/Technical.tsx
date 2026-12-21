@@ -385,6 +385,7 @@ export function DecidedWithYou({
 
 /** Reviews: who read the Plan and what the planner did with each finding; open while it waits on the review. */
 export function Reviews({
+  working,
   section,
   taskId,
   open,
@@ -392,6 +393,7 @@ export function Reviews({
   section: DocSection
   taskId?: string
   open: boolean
+  working?: boolean
 }) {
   const review = reviewOf(bodyOf(section.markdown))
   if (review === null) return null
@@ -405,7 +407,7 @@ export function Reviews({
       gist={gist}
       open={open}
     >
-      <ReviewBlock review={review} taskId={taskId} />
+      <ReviewBlock review={review} working={working} taskId={taskId} />
     </TechFold>
   )
 }

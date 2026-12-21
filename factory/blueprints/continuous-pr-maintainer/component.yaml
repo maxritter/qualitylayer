@@ -1,0 +1,11 @@
+protocol: 1
+kind: blueprint
+name: continuous-pr-maintainer
+version: 1.0.0
+title: Continuous PR maintainer
+description: "Hourly automation across repositories: 0-token PR deltas, fixes and replies on my pull requests, drafted reviews for teammates, logged as runs with no Tasks."
+icon: git-pull-request-arrow
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

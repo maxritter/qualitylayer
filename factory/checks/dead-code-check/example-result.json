@@ -1,0 +1,32 @@
+{
+  "format": "ql-check-result/v1",
+  "status": "failed",
+  "summary": "2 new unused symbol(s) or file(s) in 2 changed file(s).",
+  "durationMs": 184,
+  "tool": { "name": "dead-code-check", "version": "1.0.0" },
+  "checked": 2,
+  "findings": [
+    {
+      "id": "dead-code-check/unused-symbol/app/billing.py:13",
+      "file": "app/billing.py",
+      "startLine": 13,
+      "endLine": 13,
+      "severity": "low",
+      "classification": "ambiguous",
+      "message": "`legacy_rounding` is new and referenced nowhere in the repository.",
+      "suggestion": "Use it, make it private, or delete it.",
+      "ruleId": "dead-code-check/unused-symbol"
+    },
+    {
+      "id": "dead-code-check/unreferenced-file/lib/format.ts:0",
+      "file": "lib/format.ts",
+      "startLine": null,
+      "endLine": null,
+      "severity": "low",
+      "classification": "ambiguous",
+      "message": "lib/format.ts is new and no other file imports or names it.",
+      "suggestion": "Import it where it is needed, or delete it.",
+      "ruleId": "dead-code-check/unreferenced-file"
+    }
+  ]
+}

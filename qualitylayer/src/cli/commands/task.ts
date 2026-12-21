@@ -22,7 +22,7 @@ import { takeoverCmd } from "./task-takeover.ts"
 export { commentsCmd }
 
 const TASK_USAGE =
-  'usage: qualitylayer task start "<request>" [--type feature|bug|chat|review] [--title <words>] [--factory <ref>] [--gates two-gates|verify-only|autonomous] [--from <ticket link> | --from-plan <file|->] [--plan [--agent <id>]] · task handback "<reason>" --prompt "<prompt>" · task abandon · task set answers=app|terminal approvals=app|terminal type=feature|bug|bugfix ui=true|false profile=small|full title=<short name> [--task <slug>] · task override <+name|-name>… · task archive <task> [--asked "<their words>"] · task restore <task> · task takeover [<task>] [--force] · task friction "<what happened>" [--kind environment|harness]'
+  'usage: qualitylayer task start "<request>" [--type feature|bug|chat|review] [--title <words>] [--factory <ref>] [--gates two-gates|verify-only|autonomous] [--from <ticket link> | --from-plan <file|->] [--plan [--agent <id>]] · task handback "<reason>" --prompt "<prompt>" · task abandon · task set gates=two-gates|verify-only|autonomous answers=app|terminal approvals=app|terminal type=feature|bug|bugfix ui=true|false profile=small|full title=<short name> [--task <slug>] · task override <+name|-name>… · task archive <task> [--asked "<their words>"] · task restore <task> · task takeover [<task>] [--force] · task friction "<what happened>" [--kind environment|harness]'
 
 /** `task handback "<reason>" --prompt "<prompt>"`: close the Plan task and keep the plain prompt. */
 async function handbackCmd(ctx: Ctx, words: string[]): Promise<Result<unknown>> {
@@ -59,6 +59,7 @@ const TYPE_ALIASES: Record<string, "feature" | "bugfix"> = {
 }
 
 const ENUM_SETTERS: Record<string, readonly string[]> = {
+  gates: ["two-gates", "verify-only", "autonomous"],
   profile: ["small", "full"],
   answers: ["app", "terminal"],
   approvals: ["app", "terminal"],
@@ -72,13 +73,14 @@ function parseSetPairs(pairs: string[]): Result<Record<string, string | boolean>
     const value = split === -1 ? "" : pair.slice(split + 1)
     const normalizedType = key === "type" ? TYPE_ALIASES[value] : undefined
     if (normalizedType !== undefined) patch.type = normalizedType
-    else if (ENUM_SETTERS[key]?.includes(value)) patch[key] = value
+    else if (Object.hasOwn(ENUM_SETTERS, key) && ENUM_SETTERS[key]?.includes(value))
+      patch[key === "gates" ? "gate_mode" : key] = value
     else if (key === "ui" && (value === "true" || value === "false")) patch.ui = value === "true"
     else if (key === "title" && value.trim() !== "") patch.title = taskTitle("", value)
     else
       return err({
         code: "bad_args",
-        message: `cannot set "${pair}"; use answers=app|terminal, approvals=app|terminal, type=feature|bug|bugfix, ui=true|false, profile=small|full or title=<short name>`,
+        message: `cannot set "${pair}"; use gates=two-gates|verify-only|autonomous, answers=app|terminal, approvals=app|terminal, type=feature|bug|bugfix, ui=true|false, profile=small|full or title=<short name>`,
       })
   }
   return ok(patch)
@@ -87,6 +89,8 @@ function parseSetPairs(pairs: string[]): Result<Record<string, string | boolean>
 /** Why `task set` refuses these pairs for this task, or null when it may set them. */
 function setRefusal(task: Pick<Task, "stage" | "type">, pairs: string[]): string | null {
   const only = (allowed: RegExp) => pairs.every((pair) => allowed.test(pair))
+  if (task.stage !== "plan" && pairs.some((p) => p.startsWith("gates=")))
+    return "Change gates only during Plan, before approval."
   if (task.type === "chat" && !only(/^(answers|approvals|title)=/))
     return "this is a Chat; Convert to task first"
   if (task.type === "review" && !only(/^title=/))

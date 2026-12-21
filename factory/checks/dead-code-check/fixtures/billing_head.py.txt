@@ -1,0 +1,14 @@
+"""Billing helpers (head revision): adds a used helper and a forgotten one."""
+from decimal import Decimal
+
+
+def invoice_total(lines):
+    return sum(line["amount"] for line in lines)
+
+
+def apply_discount(total, percent):
+    return total * (Decimal(100) - percent) / Decimal(100)
+
+
+def legacy_rounding(total):
+    return round(total, 1)

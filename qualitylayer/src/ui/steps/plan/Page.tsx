@@ -12,6 +12,7 @@ import { LayersIcon, ListIcon } from "lucide-react"
 import { useMemo, useState } from "react"
 import { headingSlug } from "../../../core/docs/anchor.ts"
 import { resolvePlanLayout } from "../../../core/factory/plan-sections.ts"
+import { livenessOf } from "../../../core/live/liveness.ts"
 import type { ComponentIntent } from "../../../factory-contracts.ts"
 import type { TaskDetail } from "../../api.ts"
 import { LiveComponent } from "../../components-protocol/index.ts"
@@ -290,6 +291,11 @@ export function PlanStepPage({
               file={document.file}
               reopen={reopen}
               reviewsOpen={reviewsOpen}
+              plannerWorking={
+                open &&
+                !!task.live?.signals &&
+                livenessOf(task.live.signals, Date.now()).state === "working"
+              }
               where={where}
             />
           </>

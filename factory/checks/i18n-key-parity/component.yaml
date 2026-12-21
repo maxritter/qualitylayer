@@ -1,0 +1,41 @@
+protocol: 1
+kind: check
+name: i18n-key-parity
+version: 1.0.0
+title: Translation key parity
+description: Compares locale JSON files with the base locale for missing keys, orphan keys and mismatched placeholders.
+icon: languages
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+params:
+  dir:
+    type: string
+    label: Locale folder
+    description: Relative to the repository root. Empty finds every locales/, i18n/, lang/, translations/ or messages/ folder.
+    default: ""
+    maxLength: 200
+  baseLocale:
+    type: string
+    label: Base locale
+    default: en
+    maxLength: 20
+  orphans:
+    type: enum
+    label: Orphan keys
+    choices:
+      - { value: report, label: Report, icon: flag }
+      - { value: ignore, label: Ignore, icon: eye-off }
+    default: report
+check:
+  run: python3 {component}/i18n_parity.py --worktree {worktree} --since {since} --dir {param:dir} --base-locale {param:baseLocale} --orphans {param:orphans}
+  since: base
+  timeout: 30s
+  when:
+    changed: ["**/locales/**", "**/i18n/**", "**/lang/**", "**/translations/**", "**/messages/**"]
+  onSlice: true
+  result:
+    format: ql-check-result/v1
+    defaultClassification: unambiguous
+    failOn: medium

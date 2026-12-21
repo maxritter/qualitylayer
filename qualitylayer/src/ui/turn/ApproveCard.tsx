@@ -211,6 +211,7 @@ function useReviewConfirm(
 }
 
 function ApproveAnywayDialog({
+  working,
   open,
   reviewState,
   saving,
@@ -218,6 +219,7 @@ function ApproveAnywayDialog({
   onApproveAnyway,
 }: {
   open: boolean
+  working: boolean
   reviewState: string | undefined
   saving: boolean
   onClose: () => void
@@ -231,12 +233,14 @@ function ApproveAnywayDialog({
           <DialogTitle>
             {running
               ? "Second opinion is still running"
-              : "Review findings are still being incorporated"}
+              : working
+                ? "Incorporating findings"
+                : "Waiting for the planner"}
           </DialogTitle>
           <DialogDescription>
             {running
               ? "The second opinion is still running and its findings will be incorporated automatically. Wait for it to finish, or approve the Plan as it stands?"
-              : "Your agent is automatically incorporating the second opinion's findings into the Plan. Wait for the updated Plan, or approve as it stands?"}
+              : "Wait for the planner to address the findings, or approve the Plan as it stands?"}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -287,7 +291,7 @@ export function ApproveCard({
   })
 
   if (autonomousWaiting) {
-    const label = state.review?.state === "running" ? "Reviewing Plan" : "Incorporating findings"
+    const label = state.review?.state === "running" ? "Reviewing Plan" : state.reviewLabel
     const tip =
       "Autonomous approval cadence is active — the Plan auto-approves into Implement once review findings are folded in."
     return (
@@ -354,6 +358,7 @@ export function ApproveCard({
       </fieldset>
       <ApproveAnywayDialog
         open={confirm.open}
+        working={state.working}
         reviewState={state.review?.state}
         saving={saving}
         onClose={confirm.close}

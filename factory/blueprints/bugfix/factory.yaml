@@ -1,0 +1,231 @@
+# ql/blueprint/bugfix: reproduce first, then root cause, then the smallest fix with a regression test.
+schemaVersion: "0.2.0"
+name: Bugfix
+description: Reproduce the bug before any code changes, find the root cause, fix it with a regression test that was red first, then Verify and an explicit pull request.
+repositories: []
+workerDefaults:
+  model: ql/role
+
+x-qualitylayer:
+  profile: 1
+  kind: task
+  category: Delivery
+  icon: bug
+  taskTypes: [bugfix]
+  workspace:
+    mode: worktree
+    branch: "fix/{slug}"
+    worktree:
+      cleanup: { when: merged, requireClean: true, requireOwned: true, requireInactive: true }
+  parameters:
+    planApproval:
+      type: enum
+      label: Root-cause approval
+      description: Stop for your approval of the root cause and fix approach. The reproduction stop always opens.
+      choices:
+        - { value: ask, label: Ask me, icon: hand }
+        - { value: skip, label: Skip, icon: fast-forward }
+      default: ask
+      scope: task
+      stage: root-cause
+    securityScans:
+      type: enum
+      label: Security scans
+      choices:
+        - { value: "off", label: "Off", icon: circle-off }
+        - { value: auto, label: Auto, icon: sparkles }
+        - { value: always, label: Always, icon: check-check }
+      default: auto
+      scope: task
+      stage: verify
+
+  checks:
+    suites:
+      pre-pr:
+        label: Pre-PR checks
+        parallel: true
+        concurrency: { max: 3 }
+        steps:
+          # Reproduce-first proof on the final tree: the change must add or edit a test.
+          - id: regression-test
+            label: Regression test present
+            run: "(git diff --name-only {base}; git ls-files --others --exclude-standard) | grep -qE '(^|/)(tests?|__tests__|spec)/|(^|/)test_[^/]+\\.py$|_test\\.(py|go)$|\\.(test|spec)\\.[cm]?[jt]sx?$'"
+            required: true
+            onFail: loop-to-implement
+            onUnavailable: fail
+          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }
+          - { use: betterleaks, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }
+          - use: osv-scanner
+            mode: { param: securityScans }
+            when: { changed: ["**/package-lock.json", "**/pnpm-lock.yaml", "**/yarn.lock", "**/uv.lock", "**/poetry.lock", "**/requirements*.txt", "**/go.sum", "**/Cargo.lock"] }
+            required: true
+            onFail: loop-to-implement
+            onUnavailable: warn
+          - use: opengrep
+            mode: { param: securityScans }
+            when: { notChanged: ["**/*.md", "docs/**"] }
+            required: true
+            onFail: loop-to-implement
+            onUnavailable: warn
+          - component: ql/check/openapi-breaking-diff
+            when: { changed: ["**/openapi.*", "**/swagger.*"] }
+            required: true
+            onFail: loop-to-implement
+          - { use: qlty, required: false, onFail: evidence-only, onUnavailable: warn, with: { mode: structure } }
+
+  reviews:
+    code:
+      kind: code
+      label: Root-cause review
+      mode: always
+      worker: reviewer
+      isolation: auto
+      required: true
+      blocking: { severities: [critical, high] }
+    security:
+      kind: security
+      label: Security review
+      mode: auto
+      worker: security-reviewer
+      when:
+        any:
+          - { param: securityScans, is: always }
+          - { changed: ["**/auth/**", "**/security/**", "**/permissions/**", "**/*token*", "**/*secret*", "**/middleware/**"] }
+      isolation: auto
+      required: true
+      fallback: { otherwise: fresh-session }
+      blocking: { severities: [critical, high] }
+    races:
+      component: ql/review/concurrency-and-races
+      when: { changed: ["**/*worker*", "**/*queue*", "**/*consumer*", "**/*webhook*", "**/*lock*", "**/*async*", "**/tasks/**"] }
+      required: true
+    sql:
+      component: ql/review/sql-query-plan
+      when: { changed: ["**/*.sql", "**/migrations/**", "**/alembic/**", "**/models/**", "**/repositories/**"] }
+      required: true
+
+  pr:
+    forge: github
+    requires:
+      suites: [pre-pr]
+      reviews: [code]
+      finalTree: true
+    create: { gate: publish, confirm: per-run }
+    merge: never
+    watch: { mode: true, wake: true }
+  triggers:
+    from: [new-task, board, issue-link]
+    localActivation: required
+
+blueprint:
+  worker: lead
+  start:
+    to: reproduce
+  stages:
+    reproduce:
+      displayName: Reproduce
+      worker: lead
+      prompt: { file: stages/reproduce.md }
+      inputs: The bug report, logs and the issue link.
+      outputs: The exact command or failing test, its red output on the unchanged code, and expected versus actual behaviour.
+      gates:
+        repro:
+          prompt: Review the reproduction and its red output. No code has changed yet.
+          outputs: Confirm the reproduction, or correct it.
+          x-qualitylayer: { kind: approve }
+      to:
+        - stage: reproduce
+          when: The person corrected the reproduction.
+          x-qualitylayer: { fact: gate.changes-requested, gate: repro }
+        - stage: root-cause
+          when: The person confirmed the reproduction.
+          x-qualitylayer: { fact: gate.approved, gate: repro }
+      x-qualitylayer:
+        surface: stage
+        icon: bug-play
+        uses: ql/planner
+        session: { writes: none }
+        questions: ask
+        memory: auto
+        guardrails: { maxAttempts: 3, maxMinutes: 20, onExceed: pause-human }
+    root-cause:
+      displayName: Root cause
+      worker: lead
+      prompt: { file: stages/root-cause.md }
+      inputs: The confirmed reproduction.
+      outputs: The root cause with file and line, why it produces the symptom, the smallest fix, and Done means.
+      gates:
+        plan:
+          prompt: Review the root cause, the fix approach and Done means.
+          outputs: Approve, or request changes.
+          x-qualitylayer:
+            kind: approve
+            skipWhen: { param: planApproval, is: skip }
+      to:
+        - stage: root-cause
+          when: The person requested changes.
+          x-qualitylayer: { fact: gate.changes-requested, gate: plan }
+        - stage: fix
+          when: The person approved the root cause.
+          x-qualitylayer: { fact: gate.approved, gate: plan }
+        - stage: fix
+          when: Root-cause approval is set to Skip.
+          x-qualitylayer: { fact: gate.skipped, gate: plan }
+      x-qualitylayer:
+        surface: plan
+        uses: ql/planner
+        questions: non-blocking
+        memory: auto
+        sections:
+          - { add: reproduction, title: Reproduction, as: text, after: summary, hint: "Exact command, its red output, expected and actual behaviour." }
+        guardrails: { maxAttempts: 3, maxMinutes: 20, onExceed: pause-human }
+        blocks: [ql/plan/blast-radius-map]
+    fix:
+      displayName: Fix
+      worker: lead
+      prompt: { file: stages/fix.md }
+      inputs: The approved root cause and the reproduction.
+      outputs: A regression test that was red before the fix and is green after it, and the smallest fix.
+      to: verify
+      x-qualitylayer:
+        surface: build
+        session: { start: continue, writes: workspace }
+        memory: auto
+        guardrails: { maxAttempts: 3, maxMinutes: 20, onExceed: pause-human }
+    verify:
+      displayName: Verify & PR
+      worker: lead
+      prompt: { file: stages/verify.md }
+      outputs: The reproduction red before and green after, check results, review verdicts and the drafted pull request.
+      gates:
+        final:
+          prompt: Review the fix, the reproduction before and after, and the review verdicts.
+          outputs: Approve, or give feedback for a fix.
+          x-qualitylayer: { kind: approve, final: true }
+        publish:
+          when: The person chose to open a pull request.
+          prompt: Show repository, target branch, commits, reviewers, and exact PR title and body.
+          outputs: Push and create the pull request, or leave it.
+          x-qualitylayer: { kind: publish, action: pr.create }
+      to:
+        - stage: fix
+          when: A required check failed.
+          x-qualitylayer: { fact: suite.failed }
+        - stage: fix
+          when: A blocking review finding needs a fix.
+          x-qualitylayer: { fact: reviews.blocking }
+        - stage: fix
+          when: The person requested a fix.
+          x-qualitylayer: { fact: gate.changes-requested, gate: final }
+        - stage: end
+          when: The person approved the change.
+          x-qualitylayer: { fact: gate.approved, gate: final }
+      x-qualitylayer:
+        surface: verify
+        suite: pre-pr
+        parallel: [code, security, races, sql]
+        concurrency: { max: 3 }
+        loop: { maxRounds: 3, onBlocked: ask }
+        memory: { read: true, capture: true, maintain: true }
+        artifacts:
+          compare: { baseline: previous-round, modes: [before, after] }

@@ -1,0 +1,14 @@
+{
+  "summary": "The retry queue for outbound webhooks must show its depth, its failures by reason, and page when deliveries stall.",
+  "signals": [
+    { "kind": "metric", "name": "webhook_retry_queue_depth", "where": "Prometheus · gauge per tenant", "purpose": "Backlog of deliveries waiting for a retry" },
+    { "kind": "metric", "name": "webhook_delivery_total{outcome}", "where": "Prometheus · counter", "purpose": "Delivered, retried and dropped deliveries" },
+    { "kind": "log", "name": "webhook.delivery_failed", "where": "structlog JSON · app.webhooks", "purpose": "One line per failure with tenant_id, attempt, status_code and reason; no payload body" },
+    { "kind": "trace", "name": "webhook.deliver", "where": "OpenTelemetry span", "purpose": "Latency per attempt, linked to the originating request" },
+    { "kind": "dashboard", "name": "Webhooks / Delivery health", "where": "grafana/webhooks.json", "purpose": "Queue depth, success rate and p95 attempt latency on one screen" }
+  ],
+  "alerts": [
+    { "name": "WebhookQueueStalled", "condition": "webhook_retry_queue_depth > 500 for 10m", "severity": "page", "runbook": "docs/runbooks/webhooks.md" },
+    { "name": "WebhookDropRateHigh", "condition": "rate(webhook_delivery_total{outcome=\"dropped\"}[15m]) > 0.02", "severity": "ticket", "runbook": "docs/runbooks/webhooks.md" }
+  ]
+}

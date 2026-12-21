@@ -1,0 +1,42 @@
+protocol: 1
+kind: check
+name: license-compliance
+version: 1.0.0
+title: License compliance
+description: Checks dependency licenses from lockfiles, SBOMs and the local Python environment against allowed and denied SPDX identifiers.
+icon: scale
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+params:
+  allow:
+    type: string
+    label: Allowed licenses
+    description: Comma-separated SPDX ids or globs (MIT,Apache-2.0,BSD-*). Empty allows every license that is not denied.
+    default: ""
+    maxLength: 600
+  deny:
+    type: string
+    label: Denied licenses
+    description: Comma-separated SPDX ids or globs that always fail.
+    default: AGPL-*,GPL-*,SSPL-*,BUSL-*,Commons-Clause
+    maxLength: 600
+  unknown:
+    type: enum
+    label: Undeclared license
+    choices:
+      - { value: report, label: Report, icon: flag }
+      - { value: ignore, label: Ignore, icon: eye-off }
+    default: report
+check:
+  run: python3 {component}/licenses.py --worktree {worktree} --since {since} --allow {param:allow} --deny {param:deny} --unknown {param:unknown}
+  since: base
+  timeout: 60s
+  when:
+    changed: ["**/package-lock.json", "**/*.cdx.json", "**/bom.json", "**/*.spdx.json", "**/pyproject.toml", "**/uv.lock", "**/poetry.lock", "**/requirements*.txt", "**/Pipfile.lock"]
+  onSlice: false
+  result:
+    format: ql-check-result/v1
+    defaultClassification: unambiguous
+    failOn: medium

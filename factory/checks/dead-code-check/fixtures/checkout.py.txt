@@ -1,0 +1,5 @@
+from app.billing import apply_discount, invoice_total
+
+
+def checkout(cart, percent):
+    return apply_discount(invoice_total(cart["lines"]), percent)

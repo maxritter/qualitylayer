@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["summary", "budgets"],
+  "additionalProperties": false,
+  "properties": {
+    "summary": { "type": "string", "minLength": 1, "maxLength": 600 },
+    "budgets": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "required": ["metric", "baseline", "budget", "unit", "measure"],
+        "additionalProperties": false,
+        "properties": {
+          "metric": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "baseline": { "type": "number" },
+          "budget": { "type": "number" },
+          "unit": { "type": "string", "minLength": 1, "maxLength": 20 },
+          "measure": { "type": "string", "minLength": 1, "maxLength": 200 }
+        }
+      }
+    }
+  }
+}

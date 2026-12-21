@@ -1,0 +1,8 @@
+{
+  "summary": "The backfill must not slow the orders API or saturate the primary database.",
+  "budgets": [
+    { "metric": "GET /orders p95", "baseline": 82, "budget": 95, "unit": "ms", "measure": "k6 run perf/orders.js" },
+    { "metric": "Backfill rate", "baseline": 0, "budget": 5000, "unit": "rows/s", "measure": "scripts/backfill --dry-run --report" },
+    { "metric": "Primary CPU during backfill", "baseline": 35, "budget": 60, "unit": "%", "measure": "dashboard db-primary" }
+  ]
+}

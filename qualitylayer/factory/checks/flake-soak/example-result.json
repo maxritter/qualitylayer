@@ -1,0 +1,19 @@
+{
+  "format": "ql-check-result/v1",
+  "status": "failed",
+  "summary": "1 of 5 runs failed: the flake is not fixed.",
+  "durationMs": 48210,
+  "checked": 5,
+  "findings": [
+    {
+      "id": "flake-soak/run-4",
+      "file": null,
+      "startLine": null,
+      "endLine": null,
+      "severity": "high",
+      "classification": "unambiguous",
+      "message": "Run 4 of 5 failed (exit 1): bun run test tests/queue.test.ts\nexpected 3 jobs, received 2",
+      "ruleId": "flake-soak/red-run"
+    }
+  ]
+}

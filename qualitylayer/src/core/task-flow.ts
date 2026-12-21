@@ -9,8 +9,9 @@ import {
   keptAgentControls,
   scanPathsForTask,
 } from "./code-quality/scanners/task-scans.ts"
-import { independentReviewModeOf, readConfig } from "./config.ts"
+import { independentReviewModeOf } from "./config.ts"
 import type { Config } from "./config-values.ts"
+import { taskConfig } from "./factory/task-settings.ts"
 import { independentReviewDue } from "./review-modes.ts"
 
 export { independentReviewDue }
@@ -167,7 +168,7 @@ async function reviewDue(ctx: Ctx, task: Task, config: Config, security: boolean
 
 /** Async wrapper for Verify: evaluates `independentReviewDue` with the task's flow and diff when in `auto` mode. */
 export async function independentReviewActive(ctx: Ctx, task: Task): Promise<boolean> {
-  const config = await readConfig(ctx)
+  const config = await taskConfig(ctx, task)
   const mode = independentReviewModeOf(config)
   if (mode !== "auto" || task.profile !== "small") return mode !== "off"
   const { flow } = await taskFlow(ctx, task)
@@ -178,7 +179,7 @@ export async function taskFlow(ctx: Ctx, task: Task): Promise<TaskFlow> {
   const plan = await readWrittenCards(ctx, task.dir)
   const signals = await flowSignals(ctx, task)
   signals.oneTaskApproved = await oneTaskApproved(ctx, task, plan)
-  const config = await readConfig(ctx)
+  const config = await taskConfig(ctx, task)
   // Settings › Second opinion: Off, Auto (risky Plans & changes), or Always.
   const secondChange = config.secondOpinion.enabled ? config.secondOpinion.change : ("off" as const)
   const scaled = flowFor(task, plan, signals, {

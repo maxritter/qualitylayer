@@ -1,0 +1,11 @@
+protocol: 1
+kind: blueprint
+name: pr-review-triage
+version: 1.0.0
+title: Pull request review
+description: Reads someone else's pull request, runs deterministic checks and a cross-family review, then drafts inline findings for the person to confirm. Never posts or merges on its own.
+icon: message-square-code
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

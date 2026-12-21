@@ -29,6 +29,8 @@ Name **QualityLayer** or **QL** in a request; your agent picks the matching [ski
 
 ## From a ticket {#from-a-ticket}
 
+`qualitylayer task start "<request>" --param <key>=<value>` sets one of the factory's settings for this task only, such as `--param scanSecrets=false`.
+
 `qualitylayer task start --from <link>` starts at Plan from a GitHub or GitLab issue or pull request, a Jira issue or a Confluence page; the task keeps the link. GitHub and GitLab are read with your own `gh` or `glab`: the title and text become the request, images and attachments stay links. QualityLayer signs in to nothing, so your agent reads a Jira or Confluence link with its own tools. In the App, paste the link into **New task**.
 
 ## Approve on GitHub {#approve-on-github}
@@ -123,10 +125,14 @@ Manage [custom factories](../factories/index.mdx) and [open-source components](.
 
 | Command | What it does |
 | --- | --- |
-| `factory list [--json]` | List built-in and local factories, stage counts, and Git status |
+| `factory list [--scope all\|builtin\|repo] [--json]` | List built-in and local factories, stage counts, and Git status |
+| `factory show [ref]` | Show a factory's stages and its settings by stage, with your overrides |
+| `factory defaults get\|set <key>=<value>…\|reset [--project <path>]` | Read or change Standard's defaults for you or one project |
+| `factory default-for <global\|project> <ref>` | Choose the factory **New task** starts with |
+| `factory runs [ref] [--all-repos]` | List factory runs here or in every repository |
 | `factory validate [id\|path] [--json]` | Validate OFS v0.2.0 and Profile v1 rules with line-level hints |
 | `factory schema [name \| --list]` | Print a pinned JSON Schema bundled with the binary |
-| `factory init <name> [--mode overlay\|custom\|eject]` | Scaffold a thin overlay, custom factory, or ejected copy |
+| `factory init <name> --template <blueprint> [--mode overlay\|custom\|eject] [--force]` | Scaffold a thin overlay, custom factory, or ejected copy of any built-in blueprint |
 | `factory inspect <id>` · `factory eject <id> [--as <name>]` | Inspect a blueprint or copy it into `.qualitylayer/factories/` |
 | `factory check-ignore [id] [--apply]` | Verify `.gitignore` allows committing factories and components |
 | `factory bench [id] [--suite <slug>] [--dry-run]` | Validate and replay local OFS benchmark suites |

@@ -1,0 +1,22 @@
+protocol: 1
+kind: check
+name: docs-links
+version: 1.0.0
+title: Docs links
+description: Finds relative links and heading anchors in changed Markdown that point nowhere.
+icon: link-2
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+check:
+  run: python3 {component}/links.py --worktree {worktree} --since {since}
+  since: base
+  timeout: 60s
+  when:
+    changed: ["**/*.md", "**/*.mdx", "*.md"]
+  onSlice: true
+  result:
+    format: ql-check-result/v1
+    defaultClassification: unambiguous
+    failOn: medium

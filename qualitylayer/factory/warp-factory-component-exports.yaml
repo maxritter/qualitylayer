@@ -13,3 +13,21 @@ bundles:
         - osv-scanner
         - zizmor
         - opengrep
+  gallery:
+    blueprints: [delivery, hotfix, watcher, security-hardening, migration-zero-downtime, pr-review-triage, ci-flake-healer, docs-and-release]
+    skills: [factory-authoring, component-authoring]
+    x-qualitylayer:
+      components:
+        - threat-matrix
+        - performance-budget
+        - release-notes-preview
+        - flake-soak
+        - bundle-budget
+        - migration-dry-run
+        - docs-links
+        - a11y-contrast
+        - api-breaking
+        - deslop-copy
+        - performance
+        - triage
+        - docs-sync

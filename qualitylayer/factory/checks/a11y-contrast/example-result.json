@@ -1,0 +1,22 @@
+{
+  "format": "ql-check-result/v1",
+  "status": "failed",
+  "summary": "1 of 6 color pair(s) fall below 4.5:1.",
+  "durationMs": 31,
+  "checked": 6,
+  "notChecked": [
+    { "reason": "only literal hex color pairs inside one rule are measured; variables and inherited backgrounds are not" }
+  ],
+  "findings": [
+    {
+      "id": "a11y-contrast/src/styles/banner.css:12",
+      "file": "src/styles/banner.css",
+      "startLine": 12,
+      "endLine": 12,
+      "severity": "medium",
+      "classification": "unambiguous",
+      "message": ".banner .hint: #9ca3af on #ffffff is 2.54:1, below 4.5:1.",
+      "ruleId": "a11y-contrast/ratio"
+    }
+  ]
+}

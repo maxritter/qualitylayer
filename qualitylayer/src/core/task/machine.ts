@@ -1,7 +1,16 @@
 // advance() is the only writer of `stage`. The table itself lives in
 // stages.ts, import-free, so the Cockpit renders from the same data.
 
+import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import type { ResolvedFactoryRun } from "../../factory-contracts.ts"
+import { readTaskFactoryRun } from "../factory-runtime/pin-store.ts"
+import {
+  advanceFactoryRun,
+  type ReducerEvent,
+  type ReducerInput,
+  type ReducerResult,
+} from "../factory-runtime/reducer.ts"
 import { recordCards } from "../gate/baseline.ts"
 import { reopenWorkingRecords } from "../git/working-records.ts"
 import { originalIntact } from "./adoption.ts"
@@ -32,14 +41,6 @@ async function validateAdvance(
   const layoutKind = classifyTaskLayout(task)
   if (layoutKind === "earlier")
     return err({ code: "earlier_layout", message: EARLIER_LAYOUT_REASON })
-  if (layoutKind === "factory-v1" && event !== "user_abandoned") {
-    return err({
-      code: "illegal_transition",
-      message: `Factory task "${task.slug}" advances through the locked factory reducer, not v15 stage event "${event}".`,
-      from: task.stage,
-      event,
-    })
-  }
   // A Chat changes kind when it starts the workflow at the Plan, from the talk or its saved plan.
   const choosesType =
     event === "workflow_started" || (event === "plan_adopted" && task.stage === "chat")
@@ -99,27 +100,142 @@ async function applyAdvanceEffect(
   }
 }
 
-/** Advance a task through the transition table; the single writer of `stage`. */
-export async function advance(
+type AdvanceOptions = {
+  type?: Exclude<TaskType, "chat">
+  effect?: (updated: Task) => Promise<Result<unknown>>
+}
+
+function projection(run: ResolvedFactoryRun, fallback: Stage): Stage {
+  if (run.status === "completed") return "shipped"
+  if (run.status === "cancelled") return "abandoned"
+  return run.executingStageId
+    ? (run.pinnedSpec.blueprint.stages[run.executingStageId]?.stepProjection ?? fallback)
+    : fallback
+}
+
+/** Advance a task through the transition table or its locked factory. The sole stage writer. */
+export function advance(ctx: Ctx, task: Task, event: ReducerInput): Promise<ReducerResult>
+export function advance(
   ctx: Ctx,
   task: Task,
   event: TaskEvent,
-  options: {
-    type?: Exclude<TaskType, "chat">
-    effect?: (updated: Task) => Promise<Result<unknown>>
-  } = {},
-): Promise<Result<Task>> {
+  options?: AdvanceOptions,
+): Promise<Result<Task>>
+export async function advance(
+  ctx: Ctx,
+  task: Task,
+  event: TaskEvent | ReducerInput,
+  options: AdvanceOptions = {},
+): Promise<Result<Task> | ReducerResult> {
+  if (typeof event !== "string") {
+    return advanceFactoryRun(ctx, task.runtimeDir, event, async (run) => {
+      if (run.runId !== task.factory?.runId) return false
+      const to = projection(run, task.stage)
+      if (to !== task.stage) {
+        const updated = await saveStage(ctx, task, to)
+        await recordTransition(ctx, task, updated, event.event.type)
+      }
+      return true
+    })
+  }
   const checked = await validateAdvance(ctx, task, event, options.type)
   if (!checked.ok) return checked
-  const to = checked.data
-  const updated = await saveStage(ctx, task, to, options.type)
-  const applied = await applyAdvanceEffect(ctx, task, updated, options)
-  if (!applied.ok) return applied
+  const commit = async (to: Stage) => {
+    const updated = await saveStage(ctx, task, to, options.type)
+    const applied = await applyAdvanceEffect(ctx, task, updated, options)
+    if (!applied.ok) return applied
+    return ok(updated)
+  }
+  let result: Result<Task>
+  if (task.layout === "factory-v1") {
+    const run = await readTaskFactoryRun(ctx, task.runtimeDir)
+    // A closing that still needs to publish its local record reads as Verify.
+    // Retry that effect against the saved approval without reducing it twice.
+    if (
+      run?.status === "completed" &&
+      run.runId === task.factory?.runId &&
+      task.stage === "verify" &&
+      event === "gate_approved" &&
+      options.effect &&
+      (await ctx.fs.exists(join(task.runtimeDir, "closing-pending")))
+    )
+      return commit("shipped")
+    const input = run && run.runId === task.factory?.runId && transitionInput(task, run, event)
+    if (!input)
+      return err({
+        code: "illegal_transition",
+        from: task.stage,
+        event,
+        message: "Reload this task and complete its active factory attempt before continuing.",
+      })
+    result = await projectFactoryTransition(ctx, task, input, commit)
+  } else result = await commit(checked.data)
+  if (!result.ok) return result
+  const updated = result.data
+  await recordTransition(ctx, task, updated, event)
+  return ok(updated)
+}
+
+async function recordTransition(ctx: Ctx, task: Task, updated: Task, event: string) {
+  const to = updated.stage
   if (isTerminal(to)) await clearTaskBindings(ctx, updated)
   // The build is declared ready: its cards are fixed in the baseline (a box open again is reopened).
   if (to === "verify") await recordCards(ctx, updated)
   if (event === "follow_up") await reopenWorkingRecords(ctx, updated).catch(() => {})
   await appendEvent(ctx, task, { event, from: task.stage, to })
+}
 
-  return ok(updated)
+function transitionInput(
+  task: Task,
+  run: ResolvedFactoryRun,
+  event: TaskEvent,
+): ReducerInput | null {
+  const active = run.attempts.find((a) => a.attemptId === run.executingAttemptId)
+  const input = (action: ReducerEvent) => ({
+    expectedRevision: run.revision,
+    inputId: `${run.runId}:${run.revision}:${event}`,
+    event: action,
+  })
+  if (event === "follow_up") return input({ type: "follow_up" })
+  if (!active) return null
+  const attemptId = active.attemptId
+  if (event === "user_abandoned" || event === "handed_back")
+    return input({ type: "recovery.resolve", action: "cancel", attemptId })
+  const stage = run.pinnedSpec.blueprint.stages[active.stageId]
+  if (!stage || (stage.stepProjection && stage.stepProjection !== task.stage)) return null
+  const gate = active.gates.find((g) => g.state === "pending")
+  if (event === "gate_approved" && gate?.kind === "approve") {
+    return input({
+      type: "gate.decided",
+      localOnly: true,
+      decision: "approved",
+      decidedBy: (task.approvals ?? task.answers) === "app" ? "app" : "cli",
+      gateKey: {
+        runId: run.runId,
+        attemptId,
+        gateId: gate.gateId,
+        revisionDigest: gate.revisionDigest,
+        candidateDigest: active.candidate?.combinedDigest ?? null,
+      },
+    })
+  }
+  if (gate || active.surface === "checks" || active.surface === "reviews") return null
+  return input({ type: "stage.completed", attemptId })
+}
+
+// The reducer owns attempts. Persist the task projection only after it accepts the input,
+// and leave the pin untouched if the task's closing effect rolls back.
+async function projectFactoryTransition(
+  ctx: Ctx,
+  task: Task,
+  input: ReducerInput,
+  commit: (stage: Stage) => Promise<Result<Task>>,
+): Promise<Result<Task>> {
+  let saved: Result<Task> | undefined
+  const reduced = await advanceFactoryRun(ctx, task.runtimeDir, input, async (run) => {
+    saved = await commit(projection(run, task.stage))
+    return saved.ok
+  })
+  if (saved) return saved
+  return reduced.ok ? ok(task) : err({ code: "bad_args", message: reduced.message })
 }

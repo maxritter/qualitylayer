@@ -1,0 +1,23 @@
+{
+  "summary": "The new webhook endpoint accepts unauthenticated POSTs from the forge and writes task state.",
+  "threats": [
+    {
+      "id": "T1",
+      "boundary": "POST /api/webhooks/github",
+      "threat": "A forged delivery wakes a task with attacker-chosen text",
+      "stride": "spoofing",
+      "risk": "high",
+      "mitigation": "Verify the HMAC-SHA256 signature with a constant-time compare before parsing",
+      "test": "tests/server/webhook-signature.test.ts"
+    },
+    {
+      "id": "T2",
+      "boundary": "Webhook payload → task title",
+      "threat": "A crafted branch name escapes into a shell command",
+      "stride": "tampering",
+      "risk": "medium",
+      "mitigation": "Pass the branch as an argv element, never through a shell",
+      "test": "tests/core/branch-argv.test.ts"
+    }
+  ]
+}

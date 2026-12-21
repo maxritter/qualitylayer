@@ -212,8 +212,11 @@ async function dispatchApiRequest(
     return json({ ok: false, error: { code: "bad_args", message: "malformed URL encoding" } })
   const globalReply = await handleGlobalApiRoute(appDeps, parts, request, url)
   if (globalReply !== null) return globalReply
+  const detailAlias = request.method === "GET" && parts[1] === "task" && parts.length === 3
   const taskReply =
-    parts[1] === "tasks" ? await handleTasksApiRoute(taskDeps, parts, request, url) : null
+    parts[1] === "tasks" || detailAlias
+      ? await handleTasksApiRoute(taskDeps, parts, request, url)
+      : null
   return taskReply ?? new Response("not found", { status: 404 })
 }
 

@@ -2,6 +2,7 @@
 // session is touched, no decision applied. A word or an old flag after it changes nothing; the
 // reply says which verb was meant. Also the extras every verb's reply about a task carries.
 
+import { readTaskFactoryRun } from "../../core/factory-runtime/pin-store.ts"
 import { readComments } from "../../core/gate/comments.ts"
 import { FINAL, readGate } from "../../core/gate/gate.ts"
 import { type Compass, compass, type NextPayload } from "../../core/next.ts"
@@ -42,6 +43,28 @@ export async function nextCmd(ctx: Ctx, args: string[]): Promise<Result<Compass>
   if (current.ok) await reconcilePickerCompletions(ctx, current.data).catch(() => {})
   const read = await compass(ctx, words.join(" "))
   if (!read.ok) return read
+  if (current.ok && current.data.layout === "factory-v1" && current.data.slug === read.data.task) {
+    const run = await readTaskFactoryRun(ctx, current.data.runtimeDir)
+    const active = run?.attempts.find((a) => a.attemptId === run.executingAttemptId)
+    if (
+      active &&
+      active.status === "running" &&
+      ["stage", "checks", "reviews"].includes(active.surface)
+    ) {
+      const evidence = active.surface === "stage" ? "" : " --evidence <records.json>"
+      return ok({
+        ...read.data,
+        message: active.stageLabel,
+        moves: [
+          {
+            command: `qualitylayer factory complete --attempt ${active.attemptId}${evidence}`,
+            does: `Complete ${active.stageLabel}`,
+            by: "agent" as const,
+          },
+        ],
+      })
+    }
+  }
   return ok(meant !== null ? { ...read.data, meant } : read.data)
 }
 

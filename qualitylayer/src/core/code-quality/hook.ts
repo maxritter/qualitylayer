@@ -1,8 +1,12 @@
 import { realpath } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { qltyWhileBuilding } from "../factory/task-settings.ts"
+import { readTaskFactoryRun } from "../factory-runtime/pin-store.ts"
 import { editedPaths, shellPatchedPaths } from "../git/session-edits.ts"
 import { capFolder, QUALITY_HOOK_PENDING_MAX, QUALITY_HOOK_SESSIONS_KEPT } from "../home-caps.ts"
+import { resolveRepo } from "../paths.ts"
+import { resolveBoundTask } from "../task/store-resolve.ts"
 import { claimPendingBatch, recordBatchOutcome, runBatchChecks } from "./hook-batch.ts"
 import {
   asObject,
@@ -120,6 +124,18 @@ function isInterruptedTurn(payload: Payload | null): boolean {
   return payload.reason === "interrupted" || payload.reason === "user_interrupt"
 }
 
+/** Qlty runs at turn end unless the bound task's Implement turned "Qlty while building" off. */
+async function qltyThisTurn(ctx: Ctx): Promise<boolean> {
+  try {
+    const repo = await resolveRepo(ctx)
+    const task = repo.ok ? await resolveBoundTask(ctx, repo.data) : null
+    if (task?.stage !== "implement") return true
+    return qltyWhileBuilding(await readTaskFactoryRun(ctx, task.runtimeDir))
+  } catch {
+    return true
+  }
+}
+
 /** A completed turn checks one batch; failed batches stay queued without retrying the same edit. */
 export async function qualityTurnFeedback(ctx: Ctx, raw: unknown): Promise<string | null> {
   const payload = asObject(raw)
@@ -132,6 +148,7 @@ export async function qualityTurnFeedback(ctx: Ctx, raw: unknown): Promise<strin
     ctx,
     target.root,
     batch.map((entry) => entry.path),
+    { qlty: await qltyThisTurn(ctx) },
   )
   return recordBatchOutcome(ctx, target.file, batch, outcome)
 }

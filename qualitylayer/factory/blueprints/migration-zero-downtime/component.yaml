@@ -1,0 +1,11 @@
+protocol: 1
+kind: blueprint
+name: migration-zero-downtime
+version: 1.0.0
+title: Zero-downtime migration
+description: Schema and rollback Plan with a schema sign-off, dual-write and backfill, a migration dry run, a compatibility review, Verify, then a staged pull request.
+icon: database-backup
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

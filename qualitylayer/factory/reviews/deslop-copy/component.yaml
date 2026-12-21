@@ -1,0 +1,17 @@
+protocol: 1
+kind: review
+name: deslop-copy
+version: 1.0.0
+title: Copy review
+description: Reads changed user-facing text for filler, overclaims, vague wording and AI-sounding phrasing.
+icon: pen-line
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+review:
+  mode: agent
+  point: change
+  isolation: auto
+  familyConstraint: any
+  blocking: [high]

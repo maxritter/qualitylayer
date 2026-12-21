@@ -1,0 +1,8 @@
+{
+  "headline": "Exports now include line-item tax, and the CSV header changed.",
+  "changes": [
+    { "audience": "Finance admins", "change": "Invoice CSV gains tax_amount and tax_rate columns", "impact": "improvement" },
+    { "audience": "API clients", "change": "GET /exports/invoices returns the same new fields", "impact": "action-needed" }
+  ],
+  "upgrade": ["Update CSV import mappings to the two new columns", "No API version bump: the fields are additive"]
+}

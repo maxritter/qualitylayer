@@ -1,8 +1,8 @@
-import { type Ctx, err } from "../../ctx.ts"
-import { factoryEngine } from "../factory/index.ts"
+import type { Ctx } from "../../ctx.ts"
 import { type RepoRef, resolveRepo } from "../paths.ts"
 import { startReviewTask } from "../review/review-only-start.ts"
 import { adoptExistingPlan, PASTED_PLAN_FILE } from "../task/adoption.ts"
+import { withTaskLaunch } from "../task/factory-start.ts"
 import { startTask } from "../task/startup.ts"
 import { loadTask, type Task } from "../task/store.ts"
 import type { RunRecord } from "./contracts.ts"
@@ -49,6 +49,7 @@ async function createPlanningTask(
   repo: RepoRef,
   run: RunRecord & { purpose: Extract<RunRecord["purpose"], { kind: "new-task" }> },
 ): Promise<Task> {
+  if (run.factory) startup = await withTaskLaunch(startup, repo, { factory: run.factory })
   const fromPlan = run.purpose.fromPlan
   const original =
     fromPlan === undefined ? undefined : run.launchFiles?.find((file) => file.name === fromPlan)
@@ -87,29 +88,10 @@ async function startNewTask(startup: Ctx, repo: RepoRef, run: NewTaskRun) {
       ...(purpose.title !== undefined ? { title: purpose.title } : {}),
       ...(settings?.answers !== undefined ? { answers: settings.answers } : {}),
     })
-  const factorySelection = run.factory
-  let factoryRun: Awaited<ReturnType<typeof factoryEngine.pinFactoryClosure>> | undefined
-  if (factorySelection) {
-    try {
-      factoryRun = await factoryEngine.pinFactoryClosure(startup, factorySelection, {
-        kind: "manual",
-        by: "app",
-      })
-    } catch (error) {
-      return err({
-        code: "bad_args",
-        message: `Could not pin factory "${factorySelection.ref.factoryId}": ${
-          error instanceof Error ? error.message : String(error)
-        }`,
-      })
-    }
-  }
   return startTask(startup, repo, purpose.request, {
     title: purpose.title,
     type: purpose.type,
     answers: settings?.answers,
-    ...(factorySelection ? { factory: factorySelection } : {}),
-    ...(factoryRun ? { factoryRun } : {}),
   })
 }
 

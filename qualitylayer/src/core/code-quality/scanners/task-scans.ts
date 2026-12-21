@@ -5,6 +5,7 @@
 import { join, relative } from "node:path"
 import type { Ctx } from "../../../ctx.ts"
 import { securityScansModeOf } from "../../config.ts"
+import { scanKindsOf, securityScansWith, taskParameters } from "../../factory/task-settings.ts"
 import { buildBase } from "../../git/base.ts"
 import { taskCommitDiff } from "../../git/task-diff.ts"
 import { workingTreeDiffSummary } from "../../git/verify-range.ts"
@@ -50,15 +51,23 @@ export async function scanPathsForTask(ctx: Ctx, task: Task): Promise<string[]> 
     .sort((a, b) => a.localeCompare(b))
 }
 
+/** Settings › Security scans with the task's pinned mode and per-scanner choices laid over them. */
+async function taskScanSettings(ctx: Ctx, task: Pick<Task, "runtimeDir">) {
+  const params = await taskParameters(ctx, task)
+  const base = await scanSettings(ctx)
+  return { settings: securityScansWith(base, params), only: scanKindsOf(params) }
+}
+
 /** Scans what the task changed (committed, working-tree, and untracked files) and keeps the record; never throws, never fails the checks. */
 export async function runTaskScans(ctx: Ctx, task: Task): Promise<TaskScans | null> {
   try {
-    const settings = await scanSettings(ctx)
+    const { settings, only } = await taskScanSettings(ctx, task)
     const head = (await ctx.git.run(task.repoRoot, ["rev-parse", "HEAD"])).stdout.trim()
     const paths = await scanPathsForTask(ctx, task)
     const results = await scanChanges(ctx, task.repoRoot, paths, {
       advisories: settings.advisories,
       off: securityScansModeOf({ securityScans: settings }) === "off",
+      ...(only ? { only } : {}),
     })
     const record: TaskScans = { at: ctx.clock.now(), head, results }
     await ctx.fs.mkdir(task.runtimeDir)
@@ -103,10 +112,11 @@ export async function candidateScans(
   ])
   if (listed.code !== 0)
     throw new Error("Could not inventory the selected commit for security review.")
-  const settings = await scanSettings(ctx)
+  const { settings, only } = await taskScanSettings(ctx, task)
   const results = await scanChanges(ctx, task.repoRoot, listed.stdout.split("\0").filter(Boolean), {
     advisories: settings.advisories,
     off: !settings.enabled,
+    ...(only ? { only } : {}),
   })
   const head = await ctx.git.run(task.repoRoot, ["rev-parse", "HEAD"], { fresh: true })
   if (head.code !== 0 || head.stdout.trim() !== candidate.head)

@@ -1,0 +1,15 @@
+displayName: Update docs & changelog
+description: Edit every reader-facing surface the change made stale, and add one changelog entry per user-visible change.
+inputs: The built change and the approved Plan.
+outputs: Updated docs and changelog in the working tree, and the list of surfaces left unchanged with the reason.
+x-qualitylayer:
+  surface: stage
+  icon: book-open-check
+  questions: "off"
+  session:
+    start: continue
+    writes: workspace
+  loop:
+    maxRounds: 1
+    onBlocked: handback
+  memory: read-only

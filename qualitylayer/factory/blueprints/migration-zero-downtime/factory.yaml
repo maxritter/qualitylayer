@@ -1,0 +1,214 @@
+# ql/blueprint/migration-zero-downtime: expand, dual-write, backfill and contract, each step reversible.
+schemaVersion: "0.2.0"
+name: Zero-downtime migration
+description: Schema and rollback Plan with a schema sign-off, dual-write and backfill, a migration dry run, a compatibility review, Verify, then a staged pull request.
+repositories: []
+workerDefaults:
+  model: ql/role
+
+x-qualitylayer:
+  profile: 1
+  kind: task
+  category: Data
+  icon: database-backup
+  taskTypes: [feature]
+  workspace:
+    mode: worktree
+    branch: "migration/{slug}"
+    worktree:
+      cleanup: { when: merged, requireClean: true, requireOwned: true, requireInactive: true }
+  parameters:
+    secondOpinion:
+      type: enum
+      label: Second opinion
+      description: Another model family reads the migration for data loss and lock risks.
+      choices:
+        - { value: auto, label: Auto, icon: sparkles }
+        - { value: always, label: Always, icon: check-check }
+      default: always
+      scope: task
+      stage: compatibility
+    pullRequest:
+      type: enum
+      label: Pull request
+      description: Staged migrations open as drafts by default, one pull request per deploy step.
+      choices:
+        - { value: draft, label: Draft, icon: git-pull-request-draft }
+        - { value: ready, label: Ready for review, icon: git-pull-request }
+      default: draft
+      scope: task
+      stage: staged-pr
+
+  checks:
+    suites:
+      migration:
+        label: Dry run and parity
+        steps:
+          # Set `up` and `down` to commands that migrate a scratch or local database, never production.
+          - { id: dry-run, component: ql/check/migration-dry-run, with: { up: "", down: "" }, required: true, onFail: loop-to-implement, onUnavailable: recover }
+          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }
+          - { use: opengrep, mode: auto, required: true, onFail: loop-to-implement, onUnavailable: warn }
+          - { use: qlty, required: false, onFail: evidence-only, onUnavailable: warn, with: { mode: structure } }
+
+  reviews:
+    compatibility:
+      component: ql/review/api-breaking
+      label: Wire and schema compatibility
+      mode: always
+      worker: reviewer
+      required: true
+    data-safety:
+      kind: second-opinion
+      label: Data-safety second opinion
+      mode: { param: secondOpinion }
+      worker: second-opinion
+      familyConstraint: different-family
+      fallback: { otherwise: fresh-session }
+      required: false
+    independent:
+      kind: independent
+      label: Independent review
+      mode: always
+      worker: reviewer
+      writes: tests-and-docs
+      required: true
+
+  pr:
+    forge: github
+    mode: { param: pullRequest }
+    autoMerge: never
+    merge: never
+    requires:
+      suites: [migration]
+      reviews: [compatibility]
+      finalTree: true
+    create: { gate: publish, confirm: per-run }
+    watch: { mode: true, wake: true }
+  triggers:
+    from: [new-task, board, issue-link]
+    localActivation: required
+
+blueprint:
+  worker: lead
+  start:
+    to: plan
+  stages:
+    plan:
+      displayName: Schema & Rollback Plan
+      worker: lead
+      prompt: { file: stages/plan.md }
+      outputs: The expand and contract steps, the deploy order, the backfill budget and the exact rollback for each step.
+      gates:
+        schema-signoff:
+          prompt: Sign off the schema change, the deploy order, the backfill budget and the rollback for every step.
+          outputs: Sign off, or request changes.
+          x-qualitylayer: { kind: approve }
+      to:
+        - stage: plan
+          when: The person requested changes to the schema plan.
+          x-qualitylayer: { fact: gate.changes-requested, gate: schema-signoff }
+        - stage: implement
+          when: The person signed off the schema plan.
+          x-qualitylayer: { fact: gate.approved, gate: schema-signoff }
+      x-qualitylayer:
+        surface: plan
+        uses: ql/planner
+        questions: ask
+        memory: auto
+        sections:
+          - { component: ql/plan/migration-rollback, after: approach }
+          - { component: ql/plan/performance-budget, after: migration-rollback }
+    implement:
+      displayName: Dual-Write & Backfill
+      worker: lead
+      prompt: { file: stages/implement.md }
+      inputs: The signed-off schema plan.
+      outputs: Expand migration, dual-write code, a resumable batched backfill and its rollback.
+      to: dry-run
+      x-qualitylayer:
+        surface: build
+        session: { start: continue, writes: workspace }
+        memory: auto
+    dry-run:
+      displayName: Migration Dry Run & Parity
+      worker: lead
+      prompt: { file: stages/dry-run.md }
+      outputs: Apply, rollback and re-apply results on a scratch database, and the parity test results.
+      to:
+        - stage: implement
+          when: The dry run or a parity check failed.
+          x-qualitylayer: { fact: suite.failed }
+        - stage: compatibility
+          when: Every required check passed on this tree.
+          x-qualitylayer: { fact: suite.passed }
+      x-qualitylayer:
+        surface: checks
+        runner: ql/local-shell
+        suite: migration
+        loop: { maxRounds: 5, onBlocked: ask }
+        memory: "off"
+    compatibility:
+      displayName: Compatibility Review
+      worker: lead
+      prompt: { file: stages/compatibility.md }
+      outputs: Verified findings on deploy-order compatibility and data safety.
+      to:
+        - stage: implement
+          when: A blocking finding needs a fix.
+          x-qualitylayer: { fact: reviews.blocking }
+        - stage: verify
+          when: Every required review ran and its blocking findings are settled.
+          x-qualitylayer: { fact: reviews.clear }
+      x-qualitylayer:
+        surface: reviews
+        parallel: [compatibility, data-safety]
+        concurrency: { max: 2 }
+        loop: { maxRounds: 3, onBlocked: ask }
+        memory: read-only
+    verify:
+      displayName: Verify
+      worker: lead
+      prompt: { file: stages/verify.md }
+      inputs: The built migration, the dry run and the review verdicts.
+      outputs: Each Done means point proven on the final tree.
+      gates:
+        final:
+          prompt: Review the migration, the dry-run proof, the rollback and the review verdicts.
+          outputs: Approve, or give feedback for a fix.
+          x-qualitylayer: { kind: approve, final: true }
+      to:
+        - stage: implement
+          when: The person gave feedback for a fix.
+          x-qualitylayer: { fact: gate.changes-requested, gate: final }
+        - stage: staged-pr
+          when: The person approved the change.
+          x-qualitylayer: { fact: gate.approved, gate: final }
+      x-qualitylayer:
+        surface: verify
+        suite: migration
+        parallel: [independent]
+        memory: { read: true, capture: true, maintain: true }
+    staged-pr:
+      displayName: Staged PR
+      worker: lead
+      prompt: { file: stages/staged-pr.md }
+      inputs: The approved change.
+      outputs: One drafted pull request per deploy step, in deploy order.
+      gates:
+        publish:
+          when: The person chose to open the pull requests.
+          prompt: Show each pull request in deploy order, its branch, commits and exact title and body.
+          outputs: Push and create them, or leave them.
+          x-qualitylayer: { kind: publish, action: pr.create }
+      to:
+        - stage: end
+          when: The pull requests were created.
+          x-qualitylayer: { fact: publish.done, gate: publish }
+        - stage: end
+          when: The person left the pull requests for later.
+          x-qualitylayer: { fact: publish.declined, gate: publish }
+      x-qualitylayer:
+        surface: stage
+        icon: git-pull-request-draft
+        questions: "off"
+        memory: read-only

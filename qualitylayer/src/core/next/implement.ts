@@ -1,11 +1,12 @@
 import { join } from "node:path"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { detectAgent } from "../agents/detect.ts"
-import { type Config, readConfig } from "../config.ts"
+import type { Config } from "../config.ts"
 import { implementLogPath, readBuildRecord } from "../docs/build-log.ts"
 import { agentFileOf } from "../docs/names.ts"
 import { allTasks, type Outline, progress } from "../docs/outline.ts"
 import { validateDoc } from "../docs/validate.ts"
+import { taskConfig } from "../factory/task-settings.ts"
 import { type GateFile, readGate } from "../gate/gate-types.ts"
 import { recordCheckout } from "../git/branch.ts"
 import {
@@ -159,7 +160,7 @@ export async function implementStop(
       : ""
   const planned = outline === null ? plannedSizeOf(planText) : null
   const gate = await readGate(ctx, task)
-  const handover = approvedHandover(gate, await readConfig(ctx))
+  const handover = approvedHandover(gate, await taskConfig(ctx, task))
   const stop = implementPrompt(
     task,
     agent,

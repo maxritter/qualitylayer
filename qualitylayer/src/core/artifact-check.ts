@@ -11,10 +11,11 @@ import { artifactsInPlan } from "./artifact/store.ts"
 import { takeStoredName } from "./artifact/stored-state.ts"
 import { adoptCompletedReviews } from "./artifact-check-reuse.ts"
 import { artifactCheckHelper, type Helper, salt } from "./briefs.ts"
-import { designReviewOf, readConfig } from "./config.ts"
+import { designReviewOf } from "./config.ts"
 import { sectionText } from "./docs/build-log.ts"
 import { folderDoc, REVIEWS_DIR } from "./docs/names.ts"
 import { doneMeansPath } from "./done-means.ts"
+import { taskConfig } from "./factory/task-settings.ts"
 import { isLowFidelityDesign } from "./review-modes.ts"
 import { smallRequested } from "./scaling.ts"
 import { reviewFindings } from "./task/items.ts"
@@ -85,11 +86,12 @@ export type DueChecks = {
   /** Design review is off and the Plan shows a finished design that would have been checked. */
   off?: true
 }
-const designReviewMode = async (ctx: Ctx) => designReviewOf((await readConfig(ctx)).designReview)
+const designReviewMode = async (ctx: Ctx, task: Task) =>
+  designReviewOf((await taskConfig(ctx, task)).designReview)
 
 /** Whether the Plan's designs get a fresh check: UI task with design review on (and substantial in `auto`). */
 const reviewsDesigns = async (ctx: Ctx, task: Task): Promise<boolean> => {
-  const mode = task.ui ? await designReviewMode(ctx) : "off"
+  const mode = task.ui ? await designReviewMode(ctx, task) : "off"
   return mode === "always" || (mode === "auto" && !smallRequested(task))
 }
 
@@ -153,7 +155,7 @@ const pictureName = (draft: Draft, page: DraftPage, shot: (typeof SHOTS)[number]
 export async function dueArtifactChecks(ctx: Ctx, task: Task, plan: string): Promise<DueChecks> {
   const due: DueChecks = { helpers: [], handles: [], seen: {}, ids: {} }
   if (!task.ui) return due
-  const mode = await designReviewMode(ctx)
+  const mode = await designReviewMode(ctx, task)
   const rawUnchecked = await uncheckedArtifacts(ctx, task, plan)
   if (mode === "off") return rawUnchecked.length > 0 ? { ...due, off: true } : due
   if (mode === "auto" && smallRequested(task)) return due

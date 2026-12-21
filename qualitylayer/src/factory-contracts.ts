@@ -80,6 +80,9 @@ export type PlanOptionalBlockId =
   | "ql/plan/data-privacy"
   | "ql/plan/migration-rollback"
   | "ql/plan/references"
+  | "ql/plan/threat-matrix"
+  | "ql/plan/performance-budget"
+  | "ql/plan/release-notes-preview"
 
 export type BuildBlockId =
   | "ql/build/slices"
@@ -98,6 +101,11 @@ export type CheckBlockId =
   | "ql/check/opengrep"
   | "ql/check/sonar"
   | "ql/check/tla-ts"
+  | "ql/check/flake-soak"
+  | "ql/check/bundle-budget"
+  | "ql/check/migration-dry-run"
+  | "ql/check/docs-links"
+  | "ql/check/a11y-contrast"
 
 export type ReviewBlockId =
   | "ql/review/plan"
@@ -105,6 +113,9 @@ export type ReviewBlockId =
   | "ql/review/independent"
   | "ql/review/design"
   | "ql/review/second-opinion"
+  | "ql/review/api-breaking"
+  | "ql/review/deslop-copy"
+  | "ql/review/performance"
 
 export type VerifyBlockId =
   | "ql/verify/code-diff"
@@ -407,57 +418,66 @@ export type FactoryParameterChoice = {
   description?: string
 }
 
-export type FactoryParameterDef =
-  | {
-      id: string
-      type: "enum"
-      choices: readonly FactoryParameterChoice[]
-      default: string
-      label?: string
-      description?: string
-      scope: "task" | "preset"
-      locked: boolean
-      advanced: boolean
-      span?: SourceSpan
-    }
-  | {
-      id: string
-      type: "boolean"
-      default: boolean
-      label?: string
-      description?: string
-      scope: "task" | "preset"
-      locked: boolean
-      advanced: boolean
-      span?: SourceSpan
-    }
-  | {
-      id: string
-      type: "number"
-      default: number
-      min?: number
-      max?: number
-      step?: number
-      label?: string
-      description?: string
-      scope: "task" | "preset"
-      locked: boolean
-      advanced: boolean
-      span?: SourceSpan
-    }
-  | {
-      id: string
-      type: "string"
-      default: string
-      maxLength?: number
-      pattern?: string
-      label?: string
-      description?: string
-      scope: "task" | "preset"
-      locked: boolean
-      advanced: boolean
-      span?: SourceSpan
-    }
+/** Where a parameter appears in the stage panel, and the older keys it replaces. */
+export type FactoryParameterMeta = {
+  stage?: string
+  group?: string
+  supersededBy?: readonly string[]
+}
+
+export type FactoryParameterDef = FactoryParameterMeta &
+  (
+    | {
+        id: string
+        type: "enum"
+        choices: readonly FactoryParameterChoice[]
+        default: string
+        label?: string
+        description?: string
+        scope: "task" | "preset"
+        locked: boolean
+        advanced: boolean
+        span?: SourceSpan
+      }
+    | {
+        id: string
+        type: "boolean"
+        default: boolean
+        label?: string
+        description?: string
+        scope: "task" | "preset"
+        locked: boolean
+        advanced: boolean
+        span?: SourceSpan
+      }
+    | {
+        id: string
+        type: "number"
+        default: number
+        min?: number
+        max?: number
+        step?: number
+        label?: string
+        description?: string
+        scope: "task" | "preset"
+        locked: boolean
+        advanced: boolean
+        span?: SourceSpan
+      }
+    | {
+        id: string
+        type: "string"
+        default: string
+        maxLength?: number
+        pattern?: string
+        label?: string
+        description?: string
+        scope: "task" | "preset"
+        locked: boolean
+        advanced: boolean
+        span?: SourceSpan
+      }
+  )
 
 export type FactoryBuiltinCheckUse =
   | "project-checks"
@@ -478,6 +498,8 @@ export type FactoryCheckCommon = {
   onFail: "loop-to-implement" | "evidence-only"
   whenChanged?: readonly string[]
   cleanup?: readonly string[]
+  /** A false value or parameter turns the step off; it records `not-needed` without running. */
+  enabled?: boolean | ParamRef
   span?: SourceSpan
 }
 
@@ -526,6 +548,8 @@ export type FactoryReviewDef = {
   point?: "plan" | "change"
   points?: { plan?: "off" | "risky" | "always"; change?: "off" | "risky" | "always" }
   worker?: string
+  /** The role the reviewer runs on, or a parameter naming one. */
+  uses?: FactoryRoleId | ParamRef
   briefFile?: string
   isolation: "auto" | "read-only-worktree" | "read-only-copy"
   familyConstraint: "different-family" | "any"
@@ -581,7 +605,7 @@ export type FactoryStageDef = {
   runner: "ql/local-cli" | "ql/local-shell" | string
   questions: "off" | "ask" | "non-blocking"
   session: {
-    start: "inherit" | "continue" | "fresh" | ParamRef
+    start: "inherit" | "continue" | "same" | "fresh" | ParamRef
     writes: "none" | "workspace"
   }
   loop: {
@@ -594,6 +618,8 @@ export type FactoryStageDef = {
   whileBuilding?: {
     onSlice?: readonly (CheckBlockId | ComponentRef)[]
     onTurnEnd?: readonly (CheckBlockId | ComponentRef)[]
+    /** The checks above run only while this condition holds. */
+    when?: ParamCondition
   }
   verifyBlocks?: readonly VerifyBlockId[]
   /** Stage component this stage instantiates (data schema + Tier 1/2 renderer resolve through it). */
@@ -656,7 +682,10 @@ export type FactoryAutomationDef = {
 export type FactoryPrPolicy = {
   forge: "github" | "bitbucket"
   target?: string | ParamRef
-  draft: boolean
+  draft?: boolean
+  mode?: "draft" | "ready" | ParamRef
+  autoMerge?: "never"
+  writing?: { maxWords?: number; firstPerson?: boolean; noEmDash?: boolean }
   text?: {
     skill?: string
     voice?: "first-person-singular" | "neutral"
@@ -836,6 +865,14 @@ export type StageAttemptRecord = {
   error?: string
 }
 
+export type FactoryRunRow = ResolvedFactoryRun & {
+  projectName?: string
+  taskId?: string | null
+  title?: string
+  stage?: string
+  waitingOnHuman?: boolean
+}
+
 export type ResolvedFactoryRun = {
   reducerVersion: 1
   /** Distinguishes component-aware pins (`pinFormat: 2`) from legacy component-free pins; fails closed on old readers. */
@@ -969,6 +1006,9 @@ export type MigrationResult = MigrationStatusView & {
 // ---------------------------------------------------------------------------
 
 export type FactoryDiscoveryEntry = {
+  projectId?: string
+  checkoutId?: string
+  projectName?: string
   id: string
   name: string
   description?: string
@@ -1377,19 +1417,28 @@ export interface FactoryBrowserApi {
     expectedGitignoreDigest: string | null,
   ): Promise<{ applied: true; gitVisibility: FactoryGitVisibility }>
   saveStandardOverlay(input: {
+    scope?: "personal" | "project"
+    projectId?: string
+    checkoutId?: string
     expectedRevision: string
     parameters: Readonly<Record<string, string | boolean | number>>
   }): Promise<{ saved: true; revision: string; spec: FactorySpec }>
-  resetStandardOverlay(): Promise<{ revision: string; spec: FactorySpec }>
+  resetStandardOverlay(input?: {
+    scope?: "personal" | "project"
+    projectId?: string
+    checkoutId?: string
+    expectedRevision?: string
+  }): Promise<{ revision: string; spec: FactorySpec }>
   copyOrEjectToProject(
     ref: FactoryRef,
     targetName: string,
     mode: "copy" | "eject",
+    overwrite?: boolean,
   ): Promise<{ factoryId: string; files: readonly string[]; gitVisibility: FactoryGitVisibility }>
   components: ComponentBrowserApi
   runs(
     ref: FactoryRef,
-  ): Promise<{ runs: readonly ResolvedFactoryRun[]; insights: readonly FactoryStructuralInsight[] }>
+  ): Promise<{ runs: readonly FactoryRunRow[]; insights: readonly FactoryStructuralInsight[] }>
   dismissInsight(ref: FactoryRef, insightId: string): Promise<{ dismissed: true }>
   automations(ref: FactoryRef): Promise<{ items: readonly LocalAutomationRuntimeState[] }>
   setAutomationEnabled(

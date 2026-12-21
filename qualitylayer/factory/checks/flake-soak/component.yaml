@@ -1,0 +1,34 @@
+protocol: 1
+kind: check
+name: flake-soak
+version: 1.0.0
+title: Flake soak
+description: Repeats the reproduction or test command N times and fails on any red run, proving a flake fix holds.
+icon: repeat
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+params:
+  runs:
+    type: number
+    label: Runs
+    description: How many consecutive runs must all pass.
+    default: 5
+    min: 2
+    max: 20
+    step: 1
+  command:
+    type: string
+    label: Command
+    description: The command to repeat. Left empty, the project's test command runs (package.json test script, pytest, go test or cargo test).
+    default: ""
+    maxLength: 500
+check:
+  run: python3 {component}/soak.py --worktree {worktree} --runs {param:runs} --command {param:command}
+  timeout: 30m
+  onSlice: false
+  result:
+    format: ql-check-result/v1
+    defaultClassification: unambiguous
+    failOn: high

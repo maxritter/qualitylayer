@@ -554,6 +554,24 @@
         "pattern": {
           "type": "string",
           "maxLength": 200
+        },
+        "stage": {
+          "$ref": "#/$defs/stageKey",
+          "description": "The stage whose settings panel shows this control (Section B: Plan, Implement, Verify). Omitted: shown with the factory-wide controls. Agents set the same value with `qualitylayer factory` commands or a launch parameter."
+        },
+        "group": {
+          "$ref": "#/$defs/paramId",
+          "description": "Another parameter of this factory this one belongs to: the control shows it as a sub-option of that parameter's control (e.g. scanner flags under `securityScans`)."
+        },
+        "supersededBy": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/paramId"
+          },
+          "description": "A compatibility parameter kept so older launches and migrated settings still pin. The named parameters decide; the App hides this one."
         }
       },
       "allOf": [
@@ -768,6 +786,18 @@
             "$ref": "#/$defs/relPath"
           },
           "description": "Untracked paths inside the workspace to remove after the step, whatever its result. A tracked file is never removed."
+        },
+        "enabled": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/paramRef"
+            }
+          ],
+          "default": true,
+          "description": "false, or a boolean parameter that is false: the step is skipped and recorded as `not needed`. Combines with `mode`: a step runs only while both allow it."
         }
       }
     },
@@ -1032,6 +1062,17 @@
         },
         "with": {
           "$ref": "#/$defs/componentWith"
+        },
+        "uses": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/role"
+            },
+            {
+              "$ref": "#/$defs/paramRef"
+            }
+          ],
+          "description": "The role this review's session binds, in place of its worker's own (e.g. a reviewer model role, or a cross-family role for a second opinion). The machine binds the role to a CLI and model in Settings › Models; `familyConstraint` still applies."
         }
       },
       "allOf": [
@@ -1105,7 +1146,8 @@
               "points": false,
               "writes": false,
               "familyConstraint": false,
-              "isolation": false
+              "isolation": false,
+              "uses": false
             }
           }
         },
@@ -1122,7 +1164,8 @@
               "points": false,
               "writes": false,
               "familyConstraint": false,
-              "isolation": false
+              "isolation": false,
+              "uses": false
             }
           },
           "else": {
@@ -1173,7 +1216,8 @@
         },
         "draft": {
           "type": "boolean",
-          "default": false
+          "default": false,
+          "description": "Older spelling of `mode: draft`. Use one of `draft` and `mode`."
         },
         "text": {
           "type": "object",
@@ -1362,7 +1406,55 @@
             }
           },
           "description": "Follow the task's own pull request while it is open. In a tracked factory this is a definition: each machine switches it on for itself."
+        },
+        "mode": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "draft",
+                "ready"
+              ]
+            },
+            {
+              "$ref": "#/$defs/paramRef"
+            }
+          ],
+          "default": "ready",
+          "description": "draft: the pull request opens as a draft. ready: it opens ready for review. A parameter may yield either (Section B: Verify › Pull request)."
+        },
+        "autoMerge": {
+          "const": "never",
+          "description": "QualityLayer never merges on its own. Written to make the rule visible; `merge` only allows merging the person's own pull request when they ask."
+        },
+        "writing": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "properties": {
+            "maxWords": {
+              "type": "integer",
+              "minimum": 30,
+              "maximum": 2000,
+              "description": "Longest body, in words."
+            },
+            "firstPerson": {
+              "type": "boolean",
+              "description": "true: the body speaks as one engineer (\"I\"), never \"we\"."
+            },
+            "noEmDash": {
+              "type": "boolean",
+              "description": "true: title and body use no em dash."
+            }
+          },
+          "description": "Opt-in writing rules the PR draft must meet before `pr.create` opens. Omitted: no rule is enforced (ql/standard omits it)."
         }
+      },
+      "not": {
+        "required": [
+          "draft",
+          "mode"
+        ]
       }
     },
     "jira": {
@@ -1886,7 +1978,7 @@
                 }
               ],
               "default": "inherit",
-              "description": "inherit: OFS: the same worker as the scope runs inline, another worker is a child run. continue: stay in this worker's live session. fresh: a new native session of the same worker, given the stage's inputs."
+              "description": "inherit: OFS: the same worker as the scope runs inline, another worker is a child run. continue: stay in this worker's live session. fresh: a new native session of the same worker, given the stage's inputs. A parameter may also yield `same`, read as `continue` (Section B: Implement › Session)."
             },
             "writes": {
               "type": "string",
@@ -2051,6 +2143,10 @@
               "items": {
                 "$ref": "#/$defs/componentRef"
               }
+            },
+            "when": {
+              "$ref": "#/$defs/condition",
+              "description": "The per-slice and turn-end checks run only while this holds (e.g. `{ param: qltyWhileBuilding, is: true }`)."
             }
           }
         }
@@ -2626,7 +2722,106 @@
           },
           "additionalProperties": {
             "$ref": "#/$defs/scalar"
-          }
+          },
+          "properties": {
+            "planApproval": {
+              "type": "string",
+              "enum": [
+                "ask",
+                "skip"
+              ]
+            },
+            "designReview": {
+              "type": "string",
+              "enum": [
+                "off",
+                "auto",
+                "always"
+              ]
+            },
+            "sessionMode": {
+              "type": "string",
+              "enum": [
+                "fresh",
+                "same"
+              ]
+            },
+            "qltyWhileBuilding": {
+              "type": "boolean"
+            },
+            "finalApproval": {
+              "type": "string",
+              "enum": [
+                "ask",
+                "skip"
+              ]
+            },
+            "independentReview": {
+              "type": "string",
+              "enum": [
+                "off",
+                "auto",
+                "always"
+              ]
+            },
+            "secondOpinion": {
+              "type": "string",
+              "enum": [
+                "off",
+                "auto",
+                "always"
+              ]
+            },
+            "securityScans": {
+              "type": "string",
+              "enum": [
+                "off",
+                "auto",
+                "always"
+              ]
+            },
+            "scanSecrets": {
+              "type": "boolean"
+            },
+            "scanDependencies": {
+              "type": "boolean"
+            },
+            "scanWorkflows": {
+              "type": "boolean"
+            },
+            "scanRiskyCode": {
+              "type": "boolean"
+            },
+            "sonar": {
+              "type": "boolean"
+            },
+            "pullRequest": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "ready"
+              ]
+            },
+            "pullRequestWatch": {
+              "type": "boolean"
+            },
+            "approvalCadence": {
+              "type": "string",
+              "enum": [
+                "two-gates",
+                "verify-only",
+                "autonomous"
+              ]
+            },
+            "planHandover": {
+              "type": "string",
+              "enum": [
+                "continue",
+                "fresh"
+              ]
+            }
+          },
+          "description": "The person's values for ql/standard's parameters. The Section B keys are typed; any other declared parameter takes a scalar."
         },
         "reviews": {
           "type": "object",

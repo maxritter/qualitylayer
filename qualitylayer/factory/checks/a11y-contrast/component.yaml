@@ -1,0 +1,30 @@
+protocol: 1
+kind: check
+name: a11y-contrast
+version: 1.0.0
+title: Contrast check
+description: Computes WCAG contrast for color and background pairs declared in changed CSS rules.
+icon: contrast
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+params:
+  minRatio:
+    type: number
+    label: Minimum ratio
+    description: WCAG AA is 4.5 for body text, 3 for large text.
+    default: 4.5
+    min: 3
+    max: 7
+check:
+  run: python3 {component}/contrast.py --worktree {worktree} --since {since} --min-ratio {param:minRatio}
+  since: base
+  timeout: 60s
+  when:
+    changed: ["**/*.css", "**/*.scss"]
+  onSlice: true
+  result:
+    format: ql-check-result/v1
+    defaultClassification: unambiguous
+    failOn: medium

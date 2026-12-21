@@ -1,0 +1,19 @@
+{
+  "format": "ql-check-result/v1",
+  "status": "failed",
+  "summary": "1 broken link(s) in 3 changed Markdown file(s).",
+  "durationMs": 85,
+  "checked": 3,
+  "findings": [
+    {
+      "id": "docs-links/docs/guide.md:42:../api/exports.md#csv-columns",
+      "file": "docs/guide.md",
+      "startLine": 42,
+      "endLine": 42,
+      "severity": "medium",
+      "classification": "unambiguous",
+      "message": "Broken link: links to #csv-columns, which no heading in docs/api/exports.md defines.",
+      "ruleId": "docs-links/broken"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+protocol: 1
+kind: blueprint
+name: ci-flake-healer
+version: 1.0.0
+title: CI flake healer
+description: Collects failure logs and reproduces the flake, fixes its root cause, proves the fix with five consecutive green runs, then Verify and a draft fix PR.
+icon: activity
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

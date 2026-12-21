@@ -1,0 +1,160 @@
+# ql/blueprint/ci-flake-healer: a flaky test is fixed only when N consecutive runs pass.
+schemaVersion: "0.2.0"
+name: CI flake healer
+description: Collects failure logs and reproduces the flake, fixes its root cause, proves the fix with five consecutive green runs, then Verify and a draft fix PR.
+repositories: []
+workerDefaults:
+  model: ql/role
+
+x-qualitylayer:
+  profile: 1
+  kind: task
+  category: Maintenance
+  icon: activity
+  taskTypes: [bugfix]
+  workspace:
+    mode: worktree
+    branch: "fix/flake-{slug}"
+    worktree:
+      cleanup: { when: merged, requireClean: true, requireOwned: true, requireInactive: true }
+  parameters:
+    planApproval:
+      type: enum
+      label: Plan approval
+      description: Stop for your approval of the reproduction and root cause before the fix.
+      choices:
+        - { value: ask, label: Ask me, icon: hand }
+        - { value: skip, label: Skip, icon: fast-forward }
+      default: skip
+      scope: task
+      stage: reproduce
+    pullRequest:
+      type: enum
+      label: Pull request
+      choices:
+        - { value: draft, label: Draft, icon: git-pull-request-draft }
+        - { value: ready, label: Ready for review, icon: git-pull-request }
+      default: draft
+      scope: task
+      stage: verify
+
+  checks:
+    suites:
+      soak:
+        label: Soak proof
+        steps:
+          # Five consecutive runs of the project's test command; set `command` to the flaky test alone to soak faster.
+          - { id: soak, component: ql/check/flake-soak, with: { runs: 5, command: "" }, required: true, onFail: loop-to-implement, onUnavailable: recover, timeout: 30m }
+          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }
+
+  reviews:
+    independent:
+      kind: independent
+      label: Root-cause review
+      mode: always
+      worker: reviewer
+      writes: tests-and-docs
+      required: true
+
+  pr:
+    forge: github
+    mode: { param: pullRequest }
+    autoMerge: never
+    merge: never
+    requires:
+      suites: [soak]
+      finalTree: true
+    create: { gate: publish, confirm: per-run }
+    watch: { mode: true, wake: true }
+  triggers:
+    from: [new-task, board, issue-link]
+    localActivation: required
+
+blueprint:
+  worker: lead
+  start:
+    to: reproduce
+  stages:
+    reproduce:
+      displayName: Collect Logs & Reproduce
+      worker: lead
+      prompt: { file: stages/reproduce.md }
+      outputs: The failing CI logs, a local reproduction command, the root cause and Done means.
+      gates:
+        plan:
+          prompt: Review the reproduction and the root cause before the fix.
+          outputs: Approve, or request changes.
+          x-qualitylayer:
+            kind: approve
+            skipWhen: { param: planApproval, is: skip }
+      to:
+        - stage: reproduce
+          when: The person requested changes.
+          x-qualitylayer: { fact: gate.changes-requested, gate: plan }
+        - stage: fix
+          when: The person approved the reproduction.
+          x-qualitylayer: { fact: gate.approved, gate: plan }
+        - stage: fix
+          when: Plan approval is set to Skip.
+          x-qualitylayer: { fact: gate.skipped, gate: plan }
+      x-qualitylayer:
+        surface: plan
+        uses: ql/planner
+        questions: non-blocking
+        memory: auto
+    fix:
+      displayName: Root-Cause Fix
+      worker: lead
+      prompt: { file: stages/fix.md }
+      inputs: The reproduction and root cause.
+      outputs: The fix, with a test that fails reliably without it.
+      to: soak
+      x-qualitylayer:
+        surface: build
+        session: { start: continue, writes: workspace }
+        memory: auto
+    soak:
+      displayName: Soak Proof (5 runs)
+      worker: lead
+      prompt: { file: stages/soak.md }
+      outputs: Five consecutive run results on the candidate tree.
+      to:
+        - stage: fix
+          when: A soak run failed.
+          x-qualitylayer: { fact: suite.failed }
+        - stage: verify
+          when: Every soak run passed.
+          x-qualitylayer: { fact: suite.passed }
+      x-qualitylayer:
+        surface: checks
+        runner: ql/local-shell
+        suite: soak
+        loop: { maxRounds: 4, onBlocked: ask }
+        memory: "off"
+    verify:
+      displayName: Verify & Draft Fix PR
+      worker: lead
+      prompt: { file: stages/verify.md }
+      inputs: The fix and the soak proof.
+      outputs: The root cause, the fix and the soak runs on the final tree, and the drafted pull request.
+      gates:
+        final:
+          prompt: Review the root cause, the fix and the five green runs.
+          outputs: Approve, or give feedback for a fix.
+          x-qualitylayer: { kind: approve, final: true }
+        publish:
+          when: The person chose to open a pull request.
+          prompt: Show the repository, branches, commits and the exact title and body.
+          outputs: Push and create the pull request, or leave it.
+          x-qualitylayer: { kind: publish, action: pr.create }
+      to:
+        - stage: fix
+          when: The person gave feedback for a fix.
+          x-qualitylayer: { fact: gate.changes-requested, gate: final }
+        - stage: end
+          when: The person approved the fix.
+          x-qualitylayer: { fact: gate.approved, gate: final }
+      x-qualitylayer:
+        surface: verify
+        parallel: [independent]
+        memory: { read: true, capture: true, maintain: true }

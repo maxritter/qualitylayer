@@ -1,0 +1,11 @@
+protocol: 1
+kind: stage
+name: triage
+version: 1.0.0
+title: Read diff & context
+description: Reads a branch or pull request, its linked issue and its checks, and writes the review brief the later stages work from.
+icon: scan-search
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

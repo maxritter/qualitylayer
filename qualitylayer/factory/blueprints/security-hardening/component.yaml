@@ -1,0 +1,11 @@
+protocol: 1
+kind: blueprint
+name: security-hardening
+version: 1.0.0
+title: Security hardening
+description: Threat and trust-boundary Plan, build, a deterministic security suite, a cross-family security audit, then a human security sign-off.
+icon: shield-half
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

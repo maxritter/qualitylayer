@@ -1,0 +1,164 @@
+# ql/blueprint/pr-review-triage: review a teammate's pull request. Findings stay drafts until the
+# person confirms them; nothing is posted, approved or merged by the factory.
+schemaVersion: "0.2.0"
+name: Pull request review
+description: Reads someone else's pull request, runs deterministic checks and a cross-family review, then drafts inline findings for the person to confirm. Never posts or merges on its own.
+repositories: []
+workerDefaults:
+  model: ql/role
+
+x-qualitylayer:
+  profile: 1
+  kind: review
+  category: Review
+  icon: message-square-code
+  workspace:
+    mode: worktree
+    branch: "review/{slug}"
+    worktree:
+      cleanup: { when: merged, requireClean: true, requireOwned: true, requireInactive: true }
+  parameters:
+    secondOpinion:
+      type: enum
+      label: Second opinion
+      description: Another model family reads the pull request.
+      choices:
+        - { value: "off", label: "Off", icon: circle-off }
+        - { value: auto, label: Auto, icon: sparkles }
+        - { value: always, label: Always, icon: check-check }
+      default: always
+      scope: task
+      stage: reviews
+    performanceReview:
+      type: boolean
+      label: Performance review
+      description: Adds a review for hot-path regressions.
+      default: true
+      scope: task
+      stage: reviews
+
+  checks:
+    suites:
+      review:
+        label: Deterministic checks
+        steps:
+          - { use: project-checks, required: true, onFail: evidence-only, onUnavailable: warn }
+          - { use: betterleaks, mode: auto, required: true, onFail: evidence-only, onUnavailable: warn }
+          - { use: osv-scanner, mode: auto, required: true, onFail: evidence-only, onUnavailable: warn }
+          - { use: opengrep, mode: auto, required: true, onFail: evidence-only, onUnavailable: warn }
+          - { id: docs-links, component: ql/check/docs-links, required: false, onFail: evidence-only, onUnavailable: warn }
+          # Reports the built bundle's gzipped size when the pull request's build output exists.
+          - { id: bundle, component: ql/check/bundle-budget, with: { dir: dist, maxKb: 250 }, when: { changed: ["package.json", "**/*.ts", "**/*.tsx", "**/*.js", "**/*.css"] }, required: false, onFail: evidence-only, onUnavailable: warn }
+
+  reviews:
+    code:
+      kind: code
+      label: Code review
+      mode: always
+      worker: reviewer
+      isolation: read-only-worktree
+      required: true
+      blocking: { severities: [critical, high] }
+    api-breaking:
+      component: ql/review/api-breaking
+      label: Breaking changes
+      mode: always
+      worker: reviewer
+      required: true
+    performance:
+      component: ql/review/performance
+      label: Performance
+      mode: always
+      when: { param: performanceReview, is: true }
+      worker: reviewer
+      required: false
+    second-opinion:
+      kind: second-opinion
+      label: Second opinion
+      mode: { param: secondOpinion }
+      worker: second-opinion
+      familyConstraint: different-family
+      fallback: { otherwise: fresh-session }
+      required: false
+
+  pr:
+    forge: github
+    merge: never
+    autoMerge: never
+  triggers:
+    from: [new-task, board, issue-link]
+    localActivation: required
+
+blueprint:
+  worker: lead
+  start:
+    to: triage
+  stages:
+    triage:
+      displayName: Read Diff & Context
+      worker: lead
+      prompt: { file: stages/triage.md }
+      outputs: A review brief with intent, touched areas, risky files and what the reviews must look at.
+      to: checks
+      x-qualitylayer:
+        surface: stage
+        icon: scan-search
+        component: ql/stage/triage
+        questions: "off"
+        session: { start: fresh, writes: none }
+        memory: read-only
+    checks:
+      displayName: Deterministic Checks
+      worker: lead
+      prompt: { file: stages/checks.md }
+      outputs: Check results on the pull request's head, recorded as evidence.
+      to:
+        - stage: reviews
+          when: The suite finished, whatever its result.
+          x-qualitylayer: { fact: always }
+      x-qualitylayer:
+        surface: checks
+        runner: ql/local-shell
+        suite: review
+        memory: "off"
+    reviews:
+      displayName: Cross-Family Review
+      worker: lead
+      prompt: { file: stages/reviews.md }
+      outputs: Verified findings with file, line, severity and a concrete failing example.
+      to:
+        - stage: findings
+          when: Every review ran.
+          x-qualitylayer: { fact: always }
+      x-qualitylayer:
+        surface: reviews
+        parallel: [code, api-breaking, performance, second-opinion]
+        concurrency: { max: 3 }
+        memory: read-only
+    findings:
+      displayName: Draft Inline Findings
+      worker: lead
+      prompt: { file: stages/findings.md }
+      inputs: The review brief, the check results and the verified findings.
+      outputs: Inline comments anchored to file and line, and one short summary comment, all as drafts.
+      gates:
+        final:
+          prompt: Read each drafted inline comment and the summary. Drop, edit or keep each one.
+          outputs: Confirm the drafts, or ask for changes.
+          x-qualitylayer: { kind: approve, final: true }
+        post:
+          when: The person chose to post the confirmed review.
+          prompt: Show the pull request, every inline comment at its file and line, and the summary exactly as they will be posted.
+          outputs: Post the review, or keep it as a draft.
+          x-qualitylayer: { kind: publish, action: pr.review }
+      to:
+        - stage: findings
+          when: The person asked for changes to the drafts.
+          x-qualitylayer: { fact: gate.changes-requested, gate: final }
+        - stage: end
+          when: The person confirmed the drafts.
+          x-qualitylayer: { fact: gate.approved, gate: final }
+      x-qualitylayer:
+        surface: verify
+        questions: "off"
+        memory: { read: true, capture: true, maintain: false }

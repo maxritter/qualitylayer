@@ -1,0 +1,11 @@
+displayName: Read diff & context
+description: Read the pull request or branch, its description, linked issue and CI status before any check or review runs.
+outputs: A short brief of intent, touched areas, risky files and what the reviews must look at.
+x-qualitylayer:
+  surface: stage
+  icon: scan-search
+  questions: "off"
+  session:
+    start: fresh
+    writes: none
+  memory: read-only

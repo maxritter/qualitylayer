@@ -1,0 +1,29 @@
+protocol: 1
+kind: plan-block
+name: release-notes-preview
+version: 1.0.0
+title: Release notes preview
+description: The customer-facing note, per-audience impact, and upgrade steps, reviewed with the Plan.
+icon: newspaper
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+planBlock:
+  after: approach
+  hint: Draft the release note now, so the person approves what users will read along with what will be built.
+data:
+  source: fence
+render:
+  tier: 1
+  tree:
+    - { as: callout, from: /headline, tone: info, icon: newspaper }
+    - as: table
+      title: Who it changes things for
+      from: /changes
+      rowId: audience
+      columns:
+        - { label: Audience, field: audience }
+        - { label: What changes, field: change }
+        - { label: Impact, field: impact, format: state }
+    - { as: numbered, title: Upgrade steps, from: /upgrade, when: /upgrade }

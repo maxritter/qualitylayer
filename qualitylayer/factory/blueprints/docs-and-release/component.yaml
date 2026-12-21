@@ -1,0 +1,11 @@
+protocol: 1
+kind: blueprint
+name: docs-and-release
+version: 1.0.0
+title: Docs and release
+description: Audits every surface a change affects, updates docs and changelog, runs copy, link and build checks and a visual media check, then a human release sign-off.
+icon: book-open-check
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

@@ -1,0 +1,11 @@
+protocol: 1
+kind: stage
+name: docs-sync
+version: 1.0.0
+title: Update docs & changelog
+description: Brings README, guides, reference pages and the changelog in line with what the change actually does.
+icon: book-open-check
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1

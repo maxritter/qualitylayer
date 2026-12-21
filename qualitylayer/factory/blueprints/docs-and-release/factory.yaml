@@ -1,0 +1,203 @@
+# ql/blueprint/docs-and-release: keep README, guides, changelog and screenshots true to what shipped.
+schemaVersion: "0.2.0"
+name: Docs and release
+description: Audits every surface a change affects, updates docs and changelog, runs copy, link and build checks and a visual media check, then a human release sign-off.
+repositories: []
+workerDefaults:
+  model: ql/role
+
+x-qualitylayer:
+  profile: 1
+  kind: task
+  category: Release
+  icon: book-open-check
+  taskTypes: [feature, bugfix]
+  workspace:
+    mode: launch-choice
+  parameters:
+    planApproval:
+      type: enum
+      label: Plan approval
+      description: Stop for your approval of the surface audit and release note before edits.
+      choices:
+        - { value: ask, label: Ask me, icon: hand }
+        - { value: skip, label: Skip, icon: fast-forward }
+      default: ask
+      scope: task
+      stage: audit
+    contrastRatio:
+      type: enum
+      label: Contrast target
+      description: Minimum WCAG contrast for changed styles in the media check.
+      choices:
+        - { value: aa, label: AA 4.5, icon: contrast }
+        - { value: aaa, label: AAA 7, icon: eye }
+      default: aa
+      scope: preset
+      advanced: true
+      stage: media
+    pullRequest:
+      type: enum
+      label: Pull request
+      choices:
+        - { value: ready, label: Ready for review, icon: git-pull-request }
+        - { value: draft, label: Draft, icon: git-pull-request-draft }
+      default: ready
+      scope: task
+      stage: signoff
+
+  checks:
+    suites:
+      docs:
+        label: Link and build checks
+        steps:
+          - { id: links, component: ql/check/docs-links, required: true, onFail: loop-to-implement, onUnavailable: warn }
+          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }
+      media:
+        label: Visual media check
+        steps:
+          - { id: contrast-aa, component: ql/check/a11y-contrast, with: { minRatio: 4.5 }, enabled: true, required: true, onFail: loop-to-implement, onUnavailable: warn }
+          - { use: betterleaks, mode: always, required: true, onFail: loop-to-implement, onUnavailable: warn }
+
+  reviews:
+    copy:
+      component: ql/review/deslop-copy
+      label: Copy review
+      mode: always
+      worker: copy-reviewer
+      required: true
+
+  pr:
+    forge: github
+    mode: { param: pullRequest }
+    autoMerge: never
+    merge: never
+    writing: { maxWords: 250, noEmDash: true }
+    text:
+      visuals: required-when-visible
+    requires:
+      suites: [docs, media]
+      reviews: [copy]
+      finalTree: true
+    create: { gate: publish, confirm: per-run }
+    watch: { mode: true, wake: true }
+  triggers:
+    from: [new-task, board, issue-link]
+    localActivation: required
+
+blueprint:
+  worker: lead
+  start:
+    to: audit
+  stages:
+    audit:
+      displayName: Diff & Surface Audit
+      worker: lead
+      prompt: { file: stages/audit.md }
+      outputs: Every surface the change affects with its stale text, and the release note preview.
+      gates:
+        plan:
+          prompt: Review the surfaces to update and the release note users will read.
+          outputs: Approve, or request changes.
+          x-qualitylayer:
+            kind: approve
+            skipWhen: { param: planApproval, is: skip }
+      to:
+        - stage: audit
+          when: The person requested changes.
+          x-qualitylayer: { fact: gate.changes-requested, gate: plan }
+        - stage: update
+          when: The person approved the audit.
+          x-qualitylayer: { fact: gate.approved, gate: plan }
+        - stage: update
+          when: Plan approval is set to Skip.
+          x-qualitylayer: { fact: gate.skipped, gate: plan }
+      x-qualitylayer:
+        surface: plan
+        uses: ql/planner
+        questions: ask
+        memory: auto
+        sections:
+          - { component: ql/plan/release-notes-preview, after: approach }
+    update:
+      displayName: Update Docs & Changelog
+      worker: lead
+      prompt: { file: stages/update.md }
+      inputs: The approved surface audit and release note.
+      outputs: Updated docs and changelog in the working tree.
+      to: copy-checks
+      x-qualitylayer:
+        surface: build
+        session: { start: continue, writes: workspace }
+        memory: auto
+        whileBuilding:
+          onSlice: [ql/check/docs-links]
+    copy-checks:
+      displayName: Deslop & Link/Build Checks
+      worker: lead
+      prompt: { file: stages/copy-checks.md }
+      outputs: Copy findings with rewrites, and link and docs-build results.
+      to:
+        - stage: update
+          when: A link or build check failed.
+          x-qualitylayer: { fact: suite.failed }
+        - stage: update
+          when: A blocking copy finding needs a rewrite.
+          x-qualitylayer: { fact: reviews.blocking }
+        - stage: media
+          when: The checks passed and the copy review is clear.
+          x-qualitylayer: { fact: reviews.clear }
+      x-qualitylayer:
+        surface: reviews
+        suite: docs
+        parallel: [copy]
+        loop: { maxRounds: 3, onBlocked: handback }
+        memory: read-only
+    media:
+      displayName: Visual Media Check
+      worker: lead
+      prompt: { file: stages/media.md }
+      outputs: Fresh screenshots compared with the previous ones, and contrast results for changed styles.
+      to:
+        - stage: update
+          when: A media check failed.
+          x-qualitylayer: { fact: suite.failed }
+        - stage: signoff
+          when: Every media check passed.
+          x-qualitylayer: { fact: suite.passed }
+      x-qualitylayer:
+        surface: checks
+        runner: ql/local-shell
+        suite: media
+        blocks: [ql/build/visual-capture, ql/verify/visual-compare]
+        loop: { maxRounds: 3, onBlocked: ask }
+        memory: "off"
+    signoff:
+      displayName: Human Release Sign-Off
+      worker: lead
+      prompt: { file: stages/signoff.md }
+      inputs: The updated docs, the checks and the media comparison.
+      outputs: The release note, the doc diff and the screenshots, ready for the person.
+      gates:
+        final:
+          prompt: Read the release note, the doc changes and the before and after screenshots.
+          outputs: Sign off the release, or give feedback.
+          x-qualitylayer: { kind: approve, final: true }
+        publish:
+          when: The person chose to open a pull request.
+          prompt: Show the repository, branches, commits and the exact title and body.
+          outputs: Push and create the pull request, or leave it.
+          x-qualitylayer: { kind: publish, action: pr.create }
+      to:
+        - stage: update
+          when: The person gave feedback.
+          x-qualitylayer: { fact: gate.changes-requested, gate: final }
+        - stage: end
+          when: The person signed off the release.
+          x-qualitylayer: { fact: gate.approved, gate: final }
+      x-qualitylayer:
+        surface: verify
+        suite: docs
+        memory: { read: true, capture: true, maintain: true }
+        artifacts:
+          compare: { baseline: previous-round, modes: [before, side-by-side, after] }

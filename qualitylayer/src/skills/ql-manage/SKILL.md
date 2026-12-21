@@ -21,7 +21,12 @@ setting with `qualitylayer settings set <key> <value>`. An agent's command and
 extra arguments, the terminal's shell program, the permission defaults and who
 may type are the person's to change: the command refuses them and names where,
 so tell the person that place. The shell's arguments (`terminal.shell.args`) are
-settable. Switch the selected
+settable. Factories have the same controls as the App: `qualitylayer factory list
+[--scope all|builtin|repo]`, `factory show [ref]`, Standard's defaults with
+`factory defaults get | set <key>=<value>... | reset [--project <path>]`, the
+default for new tasks with `factory default-for <global|project> <ref>`, and
+runs with `factory runs [ref] [--all-repos]`; add `--json` to read results.
+Switch the selected
 task's answer destination with `qualitylayer task set answers=terminal` or
 `qualitylayer task set answers=app`. Follow validation errors and the returned
 task identity. Choosing Terminal mode does not start a planning/build workflow.

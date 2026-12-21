@@ -1,0 +1,32 @@
+protocol: 1
+kind: check
+name: bundle-budget
+version: 1.0.0
+title: Bundle budget
+description: Fails when the gzipped JavaScript and CSS in the build output exceed the size budget.
+icon: package
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+params:
+  dir:
+    type: string
+    label: Build output
+    description: Folder of the built assets, relative to the repository root.
+    default: dist
+    maxLength: 200
+  maxKb:
+    type: number
+    label: Budget (KiB, gzipped)
+    default: 250
+    min: 1
+    max: 100000
+check:
+  run: python3 {component}/budget.py --worktree {worktree} --dir {param:dir} --max-kb {param:maxKb}
+  timeout: 2m
+  onSlice: false
+  result:
+    format: ql-check-result/v1
+    defaultClassification: unambiguous
+    failOn: medium

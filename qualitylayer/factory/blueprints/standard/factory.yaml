@@ -13,57 +13,20 @@ x-qualitylayer:
   taskTypes: [feature, bugfix]
   workspace:
     mode: launch-choice     # checkout, branch or worktree, picked on the start card
+  # One parameter per Section B control. The App's toggles, a launch parameter (`--param`), the
+  # personal overlay (~/.qualitylayer/factories/standard.override.yaml) and an agent all set these keys.
   parameters:
-    approvalCadence:
+    # Plan
+    planApproval:
       type: enum
-      label: Approval cadence
-      description: How many approval stops a task takes. The final review always asks.
+      label: Plan approval
+      description: Stop for your approval of the Plan before any code is written.
       choices:
-        - { value: two-gates, label: Plan + Verify, icon: list-checks }
-        - { value: verify-only, label: Verify only, icon: shield-check }
-        - { value: autonomous, label: Autonomous, icon: bot }
-      default: two-gates
+        - { value: ask, label: Ask me, icon: hand }
+        - { value: skip, label: Skip, icon: fast-forward }
+      default: ask
       scope: task
-    independentReview:
-      type: enum
-      label: Independent review
-      description: A fresh agent that never wrote the code proves each Done means point.
-      choices:
-        - { value: "off", label: "Off", icon: circle-off }
-        - { value: auto, label: Auto, icon: sparkles }
-        - { value: always, label: Always, icon: check-check }
-      default: auto
-      scope: task
-    secondOpinion:
-      type: enum
-      label: Second opinion
-      description: Another model family looks for what would break.
-      choices:
-        - { value: "off", label: "Off", icon: circle-off }
-        - { value: auto, label: Auto, icon: sparkles }
-        - { value: always, label: Always, icon: check-check }
-      default: "off"
-      scope: task
-    securityScans:
-      type: enum
-      label: Security scans
-      description: Secrets, dependencies, GitHub workflows and code, on what the task changed.
-      choices:
-        - { value: "off", label: "Off", icon: circle-off }
-        - { value: auto, label: Auto, icon: sparkles }
-        - { value: always, label: Always, icon: check-check }
-      default: auto
-      scope: task
-    planHandover:
-      type: enum
-      label: After Plan approval
-      description: Continue in the planning session, or start a fresh build session.
-      choices:
-        - { value: continue, label: Continue in this session, icon: arrow-right }
-        - { value: fresh, label: Start a fresh build session, icon: refresh-cw }
-      default: continue
-      scope: task
-      advanced: true
+      stage: plan
     designReview:
       type: enum
       label: Design review
@@ -74,7 +37,118 @@ x-qualitylayer:
         - { value: always, label: Always, icon: check-check }
       default: "off"
       scope: preset
-      advanced: true
+      stage: plan
+    # Implement
+    sessionMode:
+      type: enum
+      label: Build session
+      description: Build in the planning session, or start a fresh session with the approved Plan.
+      choices:
+        - { value: same, label: Same session, icon: arrow-right }
+        - { value: fresh, label: Fresh session, icon: refresh-cw }
+      default: same
+      scope: task
+      stage: implement
+    qltyWhileBuilding:
+      type: boolean
+      label: Qlty while building
+      description: Run Qlty's diff-scoped maintainability check after each slice, not only in Verify.
+      default: false
+      scope: task
+      stage: implement
+    # Verify
+    finalApproval:
+      type: enum
+      label: Final approval
+      description: "Ask me: you approve the finished change. Skip: the agents plan, build, verify and fix end to end without stopping you; the final review still opens before anything leaves this computer."
+      choices:
+        - { value: ask, label: Ask me, icon: hand }
+        - { value: skip, label: Skip, icon: bot }
+      default: ask
+      scope: task
+      stage: verify
+    independentReview:
+      type: enum
+      label: Independent review
+      description: A fresh agent that never wrote the code proves each Done means point.
+      choices:
+        - { value: "off", label: "Off", icon: circle-off }
+        - { value: auto, label: Auto, icon: sparkles }
+        - { value: always, label: Always, icon: check-check }
+      default: auto
+      scope: task
+      stage: verify
+    secondOpinion:
+      type: enum
+      label: Second opinion
+      description: Another model family looks for what would break.
+      choices:
+        - { value: "off", label: "Off", icon: circle-off }
+        - { value: auto, label: Auto, icon: sparkles }
+        - { value: always, label: Always, icon: check-check }
+      default: "off"
+      scope: task
+      stage: verify
+    securityScans:
+      type: enum
+      label: Security scans
+      description: Secrets, dependencies, GitHub workflows and code, on what the task changed.
+      choices:
+        - { value: "off", label: "Off", icon: circle-off }
+        - { value: auto, label: Auto, icon: sparkles }
+        - { value: always, label: Always, icon: check-check }
+      default: auto
+      scope: task
+      stage: verify
+    scanSecrets:
+      type: boolean
+      label: Secrets
+      description: Betterleaks looks for credentials in the change.
+      default: true
+      scope: task
+      stage: verify
+      group: securityScans
+    scanDependencies:
+      type: boolean
+      label: Dependencies
+      description: OSV-Scanner checks changed lockfiles for known vulnerabilities.
+      default: true
+      scope: task
+      stage: verify
+      group: securityScans
+    scanWorkflows:
+      type: boolean
+      label: Workflows
+      description: Zizmor checks changed GitHub Actions workflows.
+      default: true
+      scope: task
+      stage: verify
+      group: securityScans
+    scanRiskyCode:
+      type: boolean
+      label: Risky code
+      description: Opengrep looks for injection, path escapes and unsafe calls in changed code.
+      default: true
+      scope: task
+      stage: verify
+      group: securityScans
+    sonar:
+      type: boolean
+      label: SonarQube
+      description: Report the local SonarQube quality gate, when the project has one.
+      default: true
+      scope: task
+      stage: verify
+    pullRequest:
+      type: enum
+      label: Pull request
+      description: How a pull request opens once you confirm it. QualityLayer never merges on its own.
+      choices:
+        - { value: ready, label: Ready for review, icon: git-pull-request }
+        - { value: draft, label: Draft, icon: git-pull-request-draft }
+      default: ready
+      scope: task
+      stage: verify
     pullRequestWatch:
       type: boolean
       label: Watch pull requests
@@ -82,6 +156,31 @@ x-qualitylayer:
       default: true
       scope: preset
       advanced: true
+      stage: verify
+    # Compatibility: earlier launches and settings migrated from config.json still pin these.
+    approvalCadence:
+      type: enum
+      label: Approval cadence
+      description: Earlier spelling of Plan approval and Final approval.
+      choices:
+        - { value: two-gates, label: Plan + Verify, icon: list-checks }
+        - { value: verify-only, label: Verify only, icon: shield-check }
+        - { value: autonomous, label: Autonomous, icon: bot }
+      default: two-gates
+      scope: task
+      advanced: true
+      supersededBy: [planApproval, finalApproval]
+    planHandover:
+      type: enum
+      label: After Plan approval
+      description: Earlier spelling of Build session.
+      choices:
+        - { value: continue, label: Continue in this session, icon: arrow-right }
+        - { value: fresh, label: Start a fresh build session, icon: refresh-cw }
+      default: continue
+      scope: task
+      advanced: true
+      supersededBy: [sessionMode]
 
   checks:
     suites:
@@ -89,13 +188,13 @@ x-qualitylayer:
         label: Checks and security
         steps:
           - { use: project-checks, required: true, onFail: evidence-only, onUnavailable: warn }
-          - { use: betterleaks, mode: { param: securityScans }, required: true, onFail: evidence-only, onUnavailable: warn }
-          - { use: osv-scanner, mode: { param: securityScans }, required: true, onFail: evidence-only, onUnavailable: warn }
-          - { use: zizmor, mode: { param: securityScans }, required: true, onFail: evidence-only, onUnavailable: warn }
-          - { use: opengrep, mode: { param: securityScans }, required: true, onFail: evidence-only, onUnavailable: warn }
+          - { use: betterleaks, mode: { param: securityScans }, enabled: { param: scanSecrets }, required: true, onFail: evidence-only, onUnavailable: warn }
+          - { use: osv-scanner, mode: { param: securityScans }, enabled: { param: scanDependencies }, required: true, onFail: evidence-only, onUnavailable: warn }
+          - { use: zizmor, mode: { param: securityScans }, enabled: { param: scanWorkflows }, required: true, onFail: evidence-only, onUnavailable: warn }
+          - { use: opengrep, mode: { param: securityScans }, enabled: { param: scanRiskyCode }, required: true, onFail: evidence-only, onUnavailable: warn }
           - { use: qlty, required: false, onFail: evidence-only, onUnavailable: warn, with: { mode: structure } }
           - { use: tla-ts, required: true, onFail: evidence-only, onUnavailable: warn, timeout: 60s }
-          - { use: sonar, required: false, onFail: evidence-only, onUnavailable: warn }
+          - { use: sonar, enabled: { param: sonar }, required: false, onFail: evidence-only, onUnavailable: warn }
 
   reviews:
     design:
@@ -128,8 +227,10 @@ x-qualitylayer:
 
   pr:
     forge: github
+    mode: { param: pullRequest }
     create: { gate: publish, confirm: per-run }
     merge: never
+    autoMerge: never
     watch: { mode: { param: pullRequestWatch }, wake: true }
   jira:
     read: on-link
@@ -156,7 +257,7 @@ blueprint:
           outputs: Approve, or request changes.
           x-qualitylayer:
             kind: approve
-            skipWhen: { param: approvalCadence, in: [verify-only, autonomous] }
+            skipWhen: { param: planApproval, is: skip }
       to:
         - stage: plan
           when: The person requested changes to the Plan.
@@ -165,7 +266,7 @@ blueprint:
           when: The person approved the Plan.
           x-qualitylayer: { fact: gate.approved, gate: plan }
         - stage: implement
-          when: The approval cadence takes no Plan stop.
+          when: Plan approval is set to Skip.
           x-qualitylayer: { fact: gate.skipped, gate: plan }
       x-qualitylayer:
         surface: plan
@@ -185,8 +286,11 @@ blueprint:
       x-qualitylayer:
         surface: build
         session:
-          start: { param: planHandover }
+          start: { param: sessionMode }
           writes: workspace
+        whileBuilding:
+          onSlice: [ql/check/qlty]
+          when: { param: qltyWhileBuilding, is: true }
         memory: auto
     verify:
       displayName: Verify

@@ -1,0 +1,31 @@
+protocol: 1
+kind: plan-block
+name: threat-matrix
+version: 1.0.0
+title: Threat matrix
+description: Assets, trust boundaries, STRIDE threats, and the mitigation and test that close each one.
+icon: shield-alert
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+planBlock:
+  after: approach
+  hint: List every trust boundary this change crosses, the threat at each, its mitigation, and the test that proves it.
+data:
+  source: fence
+render:
+  tier: 1
+  tree:
+    - { as: callout, from: /summary, tone: warn, icon: shield-alert }
+    - as: table
+      title: Threats
+      from: /threats
+      rowId: id
+      columns:
+        - { label: Boundary, field: boundary, format: code }
+        - { label: Threat, field: threat }
+        - { label: STRIDE, field: stride, format: state }
+        - { label: Risk, field: risk, format: state }
+        - { label: Mitigation, field: mitigation }
+        - { label: Proof, field: test, format: code }

@@ -1,0 +1,34 @@
+protocol: 1
+kind: check
+name: migration-dry-run
+version: 1.0.0
+title: Migration dry run
+description: Applies, rolls back and re-applies changed migrations against a scratch database to prove the rollback path works.
+icon: database-zap
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+params:
+  up:
+    type: string
+    label: Apply command
+    description: Applies pending migrations to a scratch or local database, never production.
+    default: ""
+    maxLength: 500
+  down:
+    type: string
+    label: Rollback command
+    description: Rolls back the migrations the apply command ran.
+    default: ""
+    maxLength: 500
+check:
+  run: python3 {component}/dry_run.py --worktree {worktree} --up {param:up} --down {param:down}
+  timeout: 10m
+  when:
+    changed: ["**/migrations/**", "migrations/**", "db/**", "**/*.sql"]
+  onSlice: false
+  result:
+    format: ql-check-result/v1
+    defaultClassification: unambiguous
+    failOn: high

@@ -1,0 +1,224 @@
+# ql/blueprint/security-hardening: close known weaknesses with a threat model, a deterministic suite,
+# a cross-family audit and a human sign-off. Open Factory Spec 0.2.0 + x-qualitylayer profile 1.
+schemaVersion: "0.2.0"
+name: Security hardening
+description: Threat and trust-boundary Plan, build, a deterministic security suite, a cross-family security audit, then a human security sign-off.
+repositories: []
+workerDefaults:
+  model: ql/role
+
+x-qualitylayer:
+  profile: 1
+  kind: task
+  category: Security
+  icon: shield-half
+  taskTypes: [feature, bugfix]
+  workspace:
+    mode: worktree
+    branch: "security/{slug}"
+    worktree:
+      cleanup: { when: merged, requireClean: true, requireOwned: true, requireInactive: true }
+  permissions:
+    unattendedMax: own
+  parameters:
+    securityScans:
+      type: enum
+      label: Security scans
+      description: Auto scans what changed by kind; Always scans on every round.
+      choices:
+        - { value: auto, label: Auto, icon: sparkles }
+        - { value: always, label: Always, icon: check-check }
+      default: always
+      scope: task
+      stage: checks
+    blockOnMedium:
+      type: boolean
+      label: Block on medium findings
+      description: Medium security findings also go back to the build, not only critical and high.
+      default: true
+      scope: task
+      stage: audit
+    pullRequest:
+      type: enum
+      label: Pull request
+      choices:
+        - { value: draft, label: Draft, icon: git-pull-request-draft }
+        - { value: ready, label: Ready for review, icon: git-pull-request }
+      default: draft
+      scope: task
+      stage: verify
+
+  checks:
+    suites:
+      security:
+        label: Security suite
+        steps:
+          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }
+          - { use: betterleaks, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: fail }
+          - { use: osv-scanner, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: fail }
+          - { use: zizmor, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }
+          - { use: opengrep, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: fail }
+          - { use: qlty, required: false, onFail: evidence-only, onUnavailable: warn, with: { mode: structure } }
+
+  reviews:
+    security:
+      kind: security
+      label: Security review
+      mode: always
+      worker: security-reviewer
+      isolation: read-only-copy
+      required: true
+      fallback: { otherwise: fresh-session }
+      blocking: { severities: [critical, high] }
+    security-strict:
+      kind: security
+      label: Medium-severity gate
+      mode: always
+      when: { param: blockOnMedium, is: true }
+      worker: security-reviewer
+      isolation: read-only-copy
+      required: true
+      fallback: { otherwise: fresh-session }
+      blocking: { severities: [critical, high, medium] }
+    audit:
+      kind: second-opinion
+      label: Cross-family security audit
+      mode: always
+      worker: auditor
+      brief: { file: prompts/security-audit.md }
+      familyConstraint: different-family
+      fallback: { otherwise: block }
+      required: true
+    independent:
+      kind: independent
+      label: Independent review
+      mode: always
+      worker: reviewer
+      writes: tests-and-docs
+      required: true
+
+  pr:
+    forge: github
+    mode: { param: pullRequest }
+    autoMerge: never
+    merge: never
+    writing: { maxWords: 300, firstPerson: true, noEmDash: true }
+    text:
+      checksSummary: one-line-per-check
+    requires:
+      suites: [security]
+      reviews: [security, audit]
+      finalTree: true
+    create: { gate: publish, confirm: per-run }
+    watch: { mode: true, wake: true }
+  triggers:
+    from: [new-task, board, issue-link]
+    localActivation: required
+
+blueprint:
+  worker: lead
+  start:
+    to: plan
+  stages:
+    plan:
+      displayName: Threat & Trust-Boundary Plan
+      worker: lead
+      prompt: { file: stages/plan.md }
+      outputs: The threat matrix, the mitigations with their tests, and Done means.
+      gates:
+        plan:
+          prompt: Review the trust boundaries, each threat, its mitigation and the test that proves it.
+          outputs: Approve, or request changes.
+          x-qualitylayer: { kind: approve }
+      to:
+        - stage: plan
+          when: The person requested changes to the Plan.
+          x-qualitylayer: { fact: gate.changes-requested, gate: plan }
+        - stage: implement
+          when: The person approved the Plan.
+          x-qualitylayer: { fact: gate.approved, gate: plan }
+      x-qualitylayer:
+        surface: plan
+        uses: ql/planner
+        questions: ask
+        memory: auto
+        sections:
+          - { component: ql/plan/threat-matrix, after: approach }
+    implement:
+      displayName: Implement
+      worker: lead
+      prompt: { file: stages/implement.md }
+      inputs: The approved Plan and its threat matrix.
+      outputs: The hardened change with one test per mitigation.
+      to: checks
+      x-qualitylayer:
+        surface: build
+        session: { start: continue, writes: workspace }
+        memory: auto
+        whileBuilding:
+          onSlice: [ql/check/betterleaks]
+    checks:
+      displayName: Deterministic Security Suite
+      worker: lead
+      prompt: { file: stages/checks.md }
+      outputs: Recorded scanner and project check results on this exact tree.
+      to:
+        - stage: implement
+          when: A required check failed.
+          x-qualitylayer: { fact: suite.failed }
+        - stage: audit
+          when: Every required check passed on this tree.
+          x-qualitylayer: { fact: suite.passed }
+      x-qualitylayer:
+        surface: checks
+        runner: ql/local-shell
+        suite: security
+        loop: { maxRounds: 5, onBlocked: ask }
+        memory: "off"
+    audit:
+      displayName: Cross-Family Security Audit
+      worker: lead
+      prompt: { file: stages/audit.md }
+      outputs: Verified findings with file, line, severity and disposition.
+      to:
+        - stage: implement
+          when: A blocking finding needs a fix.
+          x-qualitylayer: { fact: reviews.blocking }
+        - stage: verify
+          when: Every required review ran and its blocking findings are settled.
+          x-qualitylayer: { fact: reviews.clear }
+      x-qualitylayer:
+        surface: reviews
+        parallel: [security, security-strict, audit]
+        concurrency: { max: 3 }
+        loop: { maxRounds: 3, onBlocked: ask }
+        memory: read-only
+    verify:
+      displayName: Human Security Sign-Off
+      worker: lead
+      prompt: { file: stages/verify.md }
+      inputs: The hardened change, the suite results and the audit verdicts.
+      outputs: Each mitigation proven on the final tree, and the drafted pull request.
+      gates:
+        final:
+          prompt: Review each threat's mitigation, the proof that it holds, the scan results and the audit verdicts.
+          outputs: Sign off, or give feedback for a fix.
+          x-qualitylayer: { kind: approve, final: true }
+        publish:
+          when: The person chose to open a pull request.
+          prompt: Show the repository, branches, commits and the exact title and body.
+          outputs: Push and create the pull request, or leave it.
+          x-qualitylayer: { kind: publish, action: pr.create }
+      to:
+        - stage: implement
+          when: The person gave feedback for a fix.
+          x-qualitylayer: { fact: gate.changes-requested, gate: final }
+        - stage: end
+          when: The person signed off.
+          x-qualitylayer: { fact: gate.approved, gate: final }
+      x-qualitylayer:
+        surface: verify
+        suite: security
+        parallel: [independent]
+        loop: { maxRounds: 3, onBlocked: handback }
+        memory: { read: true, capture: true, maintain: true }

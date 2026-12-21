@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["headline", "changes"],
+  "additionalProperties": false,
+  "properties": {
+    "headline": { "type": "string", "minLength": 1, "maxLength": 140 },
+    "changes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "required": ["audience", "change", "impact"],
+        "additionalProperties": false,
+        "properties": {
+          "audience": { "type": "string", "minLength": 1, "maxLength": 60 },
+          "change": { "type": "string", "minLength": 1, "maxLength": 300 },
+          "impact": { "type": "string", "enum": ["breaking", "action-needed", "improvement", "fix"] }
+        }
+      }
+    },
+    "upgrade": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": { "type": "string", "minLength": 1, "maxLength": 200 }
+    }
+  }
+}

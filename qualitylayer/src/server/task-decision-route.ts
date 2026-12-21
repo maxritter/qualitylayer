@@ -1,11 +1,11 @@
 import { createForgePullRequest } from "../core/factory-runtime/forge-adapter.ts"
 import { readTaskFactoryRun } from "../core/factory-runtime/pin-store.ts"
-import {
-  advanceFactoryRun,
-  validateFactoryPublishPreflight,
-} from "../core/factory-runtime/reducer.ts"
+import { branchError, prDescription, prRules } from "../core/factory-runtime/pull-request.ts"
+import { validateFactoryPublishPreflight } from "../core/factory-runtime/reducer.ts"
+import { currentBranch } from "../core/git/repo.ts"
 import { outsideState, sendFromApp, targetOf } from "../core/integrations/approval-app.ts"
 import { readReviewCandidates, selectReviewCandidate } from "../core/review-candidate.ts"
+import { advance } from "../core/task/machine.ts"
 import type { Task } from "../core/task/store.ts"
 import { type Ctx, err, ok } from "../ctx.ts"
 import type { GateKey } from "../factory-contracts.ts"
@@ -46,7 +46,7 @@ async function factoryGateDecision(ctx: Ctx, task: Task, request: Request): Prom
       "expectedRevision, inputId, gateKey, and decision are required.",
     )
   }
-  const res = await advanceFactoryRun(ctx, task.runtimeDir, {
+  const res = await advance(ctx, task, {
     expectedRevision,
     inputId,
     event: {
@@ -134,15 +134,10 @@ async function createPrForPublish(
   const run = await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null)
   const prPolicy = run?.pinnedSpec.pr
   const forge = req.raw.forge === "bitbucket" ? "bitbucket" : (prPolicy?.forge ?? "github")
-  const baseBranch =
-    nonEmptyString(req.raw.targetBranch) ??
-    nonEmptyString(req.raw.baseBranch) ??
-    run?.pinnedSpec.baseBranch ??
-    "main"
-  const headBranch =
-    nonEmptyString(req.raw.sourceBranch) ?? nonEmptyString(req.raw.headBranch) ?? task.branch ?? ""
+  const baseBranch = nonEmptyString(req.raw.targetBranch) ?? ""
+  const headBranch = nonEmptyString(req.raw.sourceBranch) ?? ""
   const title = typeof req.raw.title === "string" ? req.raw.title.trim() : task.title
-  const prBody = typeof req.raw.body === "string" ? req.raw.body : ""
+  const prBody = typeof req.raw.body === "string" ? req.raw.body : await prDescription(ctx, task)
   const reviewers = Array.isArray(req.raw.reviewers)
     ? req.raw.reviewers.filter((r): r is string => nonEmptyString(r) !== null)
     : (prPolicy?.reviewers?.assign ?? [])
@@ -162,7 +157,7 @@ async function createPrForPublish(
     approvedHeadSha,
     title,
     body: prBody,
-    draft: req.raw.draft !== undefined ? req.raw.draft === true : (prPolicy?.draft ?? true),
+    draft: req.raw.draft !== undefined ? req.raw.draft === true : (prRules(run)?.draft ?? true),
     reviewers,
     ...(assetBranch ? { assetBranch } : {}),
   })
@@ -186,6 +181,30 @@ async function factoryPublishConfirm(ctx: Ctx, task: Task, request: Request): Pr
     )
   }
 
+  if (shouldCreatePr(parsed)) {
+    const run = await readTaskFactoryRun(ctx, task.runtimeDir)
+    const target = run?.pinnedSpec.pr?.target
+    const base =
+      nonEmptyString(parsed.raw.targetBranch) ??
+      nonEmptyString(parsed.raw.baseBranch) ??
+      (typeof target === "string"
+        ? target
+        : target
+          ? nonEmptyString(run?.parameters[target.param]?.value)
+          : undefined) ??
+      run?.pinnedSpec.baseBranch ??
+      "main"
+    const head =
+      nonEmptyString(parsed.raw.sourceBranch) ??
+      nonEmptyString(parsed.raw.headBranch) ??
+      task.branch ??
+      (await currentBranch(ctx, task.repoRoot)) ??
+      ""
+    const invalid = branchError(head, base)
+    if (invalid) return errJson(400, "bad_args", invalid)
+    parsed.raw.sourceBranch = head
+    parsed.raw.targetBranch = base
+  }
   let createdPrUrl = parsed.createdPrUrl
   const publishEvent = {
     type: "publish.confirm" as const,
@@ -215,7 +234,7 @@ async function factoryPublishConfirm(ctx: Ctx, task: Task, request: Request): Pr
     createdPrUrl = pr.url
   }
 
-  const res = await advanceFactoryRun(ctx, task.runtimeDir, {
+  const res = await advance(ctx, task, {
     expectedRevision: parsed.expectedRevision,
     inputId: parsed.inputId,
     event: {

@@ -24,11 +24,18 @@ import {
   LAYOUT,
 } from "../docs/names.ts"
 import { agentsTemplateFor, docTypeOf, schemaForDoc, templateFrom } from "../docs/schema.ts"
-import { bindStagedFactoryPin, stageFactoryPin } from "../factory-runtime/pin-store.ts"
+import {
+  bindStagedFactoryPin,
+  readTaskFactoryRun,
+  stageFactoryPin,
+} from "../factory-runtime/pin-store.ts"
+import { advanceFactoryRun } from "../factory-runtime/reducer.ts"
+import { readGate } from "../gate/gate-types.ts"
 import { projectRuntimeDir, type RepoRef, taskDir, taskRuntimeDir } from "../paths.ts"
 import { answerModeStamp, approvalModeStamp } from "./answer-mode.ts"
 import { placeFor } from "./answers.ts"
 // Type-only import: store must not import machine values (machine imports store).
+import { resolveTaskLaunch } from "./factory-start.ts"
 import { isOneStepType } from "./kinds.ts"
 import type { Stage } from "./machine.ts"
 import { TERMINAL_STAGES } from "./stages.ts"
@@ -278,6 +285,9 @@ export async function createTask(
     const existing = await claimTaskReservation(ctx, repo, reserved, request)
     if (existing !== null) return existing
   }
+  const type = options.type ?? "feature"
+  const oneStep = isOneStepType(type)
+  const run = oneStep ? undefined : (await resolveTaskLaunch(ctx, repo, options)).factoryRun
   const slug = reserved?.slug ?? (await reserveTaskSlug(ctx, repo, title))
   const runtimeDir = taskRuntimeDir(ctx, repo.id, slug)
   const dir = taskDir(repo.root, slug)
@@ -287,23 +297,27 @@ export async function createTask(
   const approvals = options.approvals ?? place.approvals
   const split = approvals !== answers
   // A task keeps the approval cadence it started with; a board card always takes both approvals.
-  const gateMode: GateMode = options.board ? "two-gates" : config.gateMode
-  const type = options.type ?? "feature"
-  const oneStep = isOneStepType(type)
-  const isFactory = options.factoryRun !== undefined || options.factory !== undefined
-  const factoryMeta = options.factoryRun
-    ? {
-        id: options.factoryRun.factoryId,
-        runId: options.factoryRun.runId,
-        definitionDigest: options.factoryRun.definitionDigest,
-      }
-    : options.factory
-      ? {
-          id: options.factory.ref.factoryId,
-          runId: `run-${created.toString(36)}`,
-          definitionDigest: options.factory.definitionDigest,
-        }
-      : undefined
+  const planApproval = run?.parameters.planApproval?.value
+  const cadence =
+    planApproval === "ask"
+      ? "two-gates"
+      : planApproval === "skip"
+        ? run?.parameters.finalApproval?.value === "skip"
+          ? "autonomous"
+          : "verify-only"
+        : run?.parameters.approvalCadence?.value
+  const gateMode: GateMode = options.board
+    ? "two-gates"
+    : cadence === "two-gates" || cadence === "verify-only" || cadence === "autonomous"
+      ? cadence
+      : run
+        ? "two-gates"
+        : config.gateMode
+  const isFactory = !!run
+  const factoryMeta = run
+    ? { id: run.factoryId, runId: run.runId, definitionDigest: run.definitionDigest }
+    : undefined
+  const start = run?.pinnedSpec.blueprint.start[0]?.stage
   const task: Task = {
     answers,
     ...(split ? { approvals } : {}),
@@ -312,7 +326,9 @@ export async function createTask(
     type,
     ui: false,
     overrides: [],
-    stage: oneStep ? "chat" : "plan",
+    stage: oneStep
+      ? "chat"
+      : (start && run?.pinnedSpec.blueprint.stages[start]?.stepProjection) || "plan",
     iterations: 0,
     ...(options.origin ? { origin: options.origin } : {}),
     ...(isFactory && factoryMeta
@@ -326,7 +342,7 @@ export async function createTask(
     runtimeDir,
   }
   // Stage immutable `factory.lock.json` BEFORE task folder creation so crashes leave no half-bound pin.
-  const staged = options.factoryRun ? await stageFactoryPin(ctx, options.factoryRun) : null
+  const staged = run ? await stageFactoryPin(ctx, run) : null
   await ctx.fs.mkdir(dir)
   await ctx.fs.mkdir(runtimeDir)
   await registerProject(ctx, repo)
@@ -364,7 +380,13 @@ export async function createTask(
   const plain = oneStep || options.origin === "existing-plan"
   await writeNewTaskFiles(ctx, task, frontmatter, request, plain)
   if (staged !== null) {
-    await bindStagedFactoryPin(ctx, repo.id, staged.launchId, { taskSlug: slug })
+    const bound = await bindStagedFactoryPin(ctx, repo.id, staged.launchId, { taskSlug: slug })
+    const started = await advanceFactoryRun(ctx, runtimeDir, {
+      inputId: `start:${bound.record.run.runId}`,
+      expectedRevision: 0,
+      event: { type: "start" },
+    })
+    if (!started.ok) throw new Error(started.message)
   }
   await appendEvent(ctx, task, {
     event: "task_created",
@@ -389,13 +411,15 @@ export async function saveStage(
 
 export async function patchReadme(
   ctx: Ctx,
-  task: Pick<Task, "dir">,
+  task: Pick<Task, "dir"> & Partial<Pick<Task, "runtimeDir" | "layout" | "stage">>,
   patch: Frontmatter,
   source = "unknown",
 ): Promise<void> {
   const path = readmePath(task)
   const markdown = await ctx.fs.readFile(path)
   const before = parseDoc(markdown).frontmatter
+  if (task.layout === "factory-v1" && task.runtimeDir && "gate" in patch)
+    await syncFactoryGate(ctx, task.runtimeDir, patch.gate)
   const side = (value: unknown) => (value === "app" || value === "terminal" ? value : null)
   const previous = before?.answers === "terminal" ? "terminal" : "app"
   const value = side(patch.answers)
@@ -422,4 +446,47 @@ export async function readmeFrontmatter(ctx: Ctx, task: Pick<Task, "dir">): Prom
   const path = readmePath(task)
   if (!(await ctx.fs.exists(path))) return {}
   return parseDoc(await ctx.fs.readFile(path)).frontmatter ?? {}
+}
+
+async function syncFactoryGate(ctx: Ctx, runtimeDir: string, value: unknown) {
+  const run = await readTaskFactoryRun(ctx, runtimeDir)
+  const active = run?.attempts.find((a) => a.attemptId === run.executingAttemptId)
+  const gate = active?.gates.find((g) => g.state === "pending")
+  if (!run || !active || gate?.kind !== "approve") return
+  const attemptId = active.attemptId
+  if (typeof value === "string" && run.status === "running") {
+    const waiting = await advanceFactoryRun(ctx, runtimeDir, {
+      expectedRevision: run.revision,
+      inputId: `gate-open:${attemptId}`,
+      event: { type: "stage.completed", attemptId },
+    })
+    if (!waiting.ok) throw new Error(waiting.message)
+  } else if (value === null && run.status === "waiting-human") {
+    const decision = await readGate(ctx, { runtimeDir })
+    if (decision?.decision !== "changes") return
+    const stage = run.pinnedSpec.blueprint.stages[active.stageId]
+    if (
+      !stage?.to.some(
+        (edge) => edge.stage === active.stageId && edge.fact === "gate.changes-requested",
+      )
+    )
+      return
+    const changed = await advanceFactoryRun(ctx, runtimeDir, {
+      expectedRevision: run.revision,
+      inputId: `changes:${attemptId}`,
+      event: {
+        type: "gate.decided",
+        decision: "changes-requested",
+        decidedBy: decision.requestChanges?.by === "cockpit" ? "app" : "cli",
+        gateKey: {
+          runId: run.runId,
+          attemptId,
+          gateId: gate.gateId,
+          revisionDigest: gate.revisionDigest,
+          candidateDigest: active.candidate?.combinedDigest ?? null,
+        },
+      },
+    })
+    if (!changed.ok) throw new Error(changed.message)
+  }
 }

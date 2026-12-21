@@ -1,0 +1,8 @@
+{
+  "format": "ql-check-result/v1",
+  "status": "passed",
+  "summary": "Apply, rollback and re-apply all succeeded on the scratch database.",
+  "durationMs": 9120,
+  "checked": 3,
+  "findings": []
+}

@@ -1,0 +1,8 @@
+{
+  "format": "ql-check-result/v1",
+  "status": "passed",
+  "summary": "212.4 KiB gzipped, within the 250 KiB budget.",
+  "durationMs": 640,
+  "checked": 14,
+  "findings": []
+}

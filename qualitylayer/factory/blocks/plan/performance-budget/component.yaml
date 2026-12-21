@@ -1,0 +1,30 @@
+protocol: 1
+kind: plan-block
+name: performance-budget
+version: 1.0.0
+title: Performance budget
+description: Baseline, budget, and how each latency, throughput, memory, or size number is measured.
+icon: gauge
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+planBlock:
+  after: approach
+  hint: Name each number that must not regress, today's baseline, the budget, and the command that measures it.
+data:
+  source: fence
+render:
+  tier: 1
+  tree:
+    - { as: text, from: /summary }
+    - as: table
+      title: Budgets
+      from: /budgets
+      rowId: metric
+      columns:
+        - { label: Metric, field: metric }
+        - { label: Baseline, field: baseline, format: number, align: end }
+        - { label: Budget, field: budget, format: number, align: end }
+        - { label: Unit, field: unit, format: code }
+        - { label: Measured by, field: measure, format: code }

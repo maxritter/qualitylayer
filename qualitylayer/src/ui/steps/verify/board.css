@@ -101,6 +101,34 @@
     color: var(--ql-danger);
     border: 0;
   }
+  /* While the agents still work on what failed, the failure is theirs to fix: a calm, muted amber
+     instead of the alert red. The stage badge stays neutral; red returns once the board stops. */
+  .vb[data-tone="fixing"] {
+    --vb-fixing: color-mix(in srgb, var(--ql-amber-edge) 70%, var(--ql-text-dim));
+    --vb-fixing-ink: color-mix(in srgb, var(--ql-amber-ink) 72%, var(--ql-text-muted));
+  }
+  .vb[data-tone="fixing"] .vb-stage[data-state="fail"] .vb-head > .sp-no {
+    border-color: var(--ql-border);
+    background: var(--ql-bg-sunken);
+    color: var(--ql-text-muted);
+  }
+  .vb-tm.fix {
+    border: 0;
+  }
+  .vb .sp-state.fix::before,
+  .vb-tm.fix::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--vb-fixing);
+  }
+  .vb[data-tone="fixing"] .vb-segs i.f {
+    background: var(--vb-fixing);
+  }
+  .vb[data-tone="fixing"] .vb-checks > li[data-state="fail"] .vb-lr {
+    color: var(--vb-fixing-ink);
+  }
   .vb-evidence {
     margin: 0 0 8px 22px;
     color: var(--ql-text-muted);

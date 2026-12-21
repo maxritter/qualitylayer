@@ -2,11 +2,13 @@
 // with its checks, who runs them and what they found, filling in as they finish. A stage still ahead
 // is one quiet row with its condition. The Project checks disclosure keeps its recorded results and
 // checkout together. Acceptance verdicts and approval use their own records.
+// While a stage is still in work, a failed check is the agents' to fix: it reads in a calm amber
+// ("fixing"). Red stays for a board that stopped on a failure.
 
 import { BotIcon, CheckIcon, TriangleAlertIcon } from "lucide-react"
 import type { VerifyActivity } from "../../../core/verify-activity.ts"
 import { WhoMark } from "../../kit/WhoMark.tsx"
-import { TitleWithState } from "../../step-page/kit/StateMark.tsx"
+import { type MarkState, TitleWithState } from "../../step-page/kit/StateMark.tsx"
 import { CheckEvidence } from "./CheckEvidence.tsx"
 import type { BoardCheck, BoardStage, StageState } from "./progress.ts"
 
@@ -18,7 +20,18 @@ const STAGE_WORDS: Record<StageState, string> = {
   skipped: "not run here",
 }
 
-function Mark({ state }: { state: BoardCheck["state"] }) {
+const FIXING_WORD = "being fixed"
+
+/** The board's tone: `fixing` while the agents still work on what failed, `settled` otherwise. */
+type BoardTone = "fixing" | "settled"
+
+function boardTone(stages: readonly BoardStage[]): BoardTone {
+  const failed = stages.some((stage) => stage.state === "fail")
+  const working = stages.some((stage) => stage.state === "running")
+  return failed && working ? "fixing" : "settled"
+}
+
+function Mark({ state, fixing }: { state: BoardCheck["state"]; fixing: boolean }) {
   if (state === "done")
     return (
       <span className="vb-tm done" role="img" aria-label="done">
@@ -31,6 +44,8 @@ function Mark({ state }: { state: BoardCheck["state"] }) {
         <WhoMark who="agent" running />
       </span>
     )
+  if (state === "fail" && fixing)
+    return <span className="vb-tm fix" role="img" aria-label={FIXING_WORD} />
   if (state === "fail")
     return (
       <span className="vb-tm fail" role="img" aria-label="failed">
@@ -46,16 +61,18 @@ function Check({
   check,
   stageRunning,
   receipt,
+  fixing,
 }: {
   check: BoardCheck
   stageRunning: boolean
   receipt: ProjectReceipt
+  fixing: boolean
 }) {
   const inWork = check.state === "running"
   return (
     <li id={`vb-lane-${check.lane}`} data-testid="board-check" data-state={check.state}>
       <div className="vb-row">
-        <Mark state={check.state} />
+        <Mark state={check.state} fixing={fixing} />
         <span className="vb-ln">
           <b>{check.name}</b>
           <span className="vb-who">{check.who}</span>
@@ -75,7 +92,22 @@ function Check({
   )
 }
 
-function Stage({ stage, receipt }: { stage: BoardStage; receipt: ProjectReceipt }) {
+function stageMark(state: StageState, fixing: boolean): MarkState {
+  if (state === "running") return "work"
+  if (state === "skipped" || state === "waiting") return "todo"
+  if (state === "fail" && fixing) return "fix"
+  return state
+}
+
+function Stage({
+  stage,
+  receipt,
+  fixing,
+}: {
+  stage: BoardStage
+  receipt: ProjectReceipt
+  fixing: boolean
+}) {
   // A stage ahead, or one that was not needed, says its condition (`not needed`) on its row.
   const ahead =
     (stage.state === "waiting" || stage.state === "skipped") && stage.checks.length === 0
@@ -94,14 +126,8 @@ function Stage({ stage, receipt }: { stage: BoardStage; receipt: ProjectReceipt 
         </span>
         <span className="vb-title">
           <TitleWithState
-            state={
-              stage.state === "running"
-                ? "work"
-                : stage.state === "skipped" || stage.state === "waiting"
-                  ? "todo"
-                  : stage.state
-            }
-            word={STAGE_WORDS[stage.state]}
+            state={stageMark(stage.state, fixing)}
+            word={stage.state === "fail" && fixing ? FIXING_WORD : STAGE_WORDS[stage.state]}
           >
             {stage.name}
           </TitleWithState>
@@ -111,7 +137,7 @@ function Stage({ stage, receipt }: { stage: BoardStage; receipt: ProjectReceipt 
           <span
             className="vb-segs"
             role="img"
-            aria-label={`${checked} of ${stage.segments.length} checks done${failed ? `, ${failed} failed` : ""}`}
+            aria-label={`${checked} of ${stage.segments.length} checks done${failed ? `, ${failed} ${fixing ? FIXING_WORD : "failed"}` : ""}`}
           >
             {stage.segments.map((segment, index) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: one mark per check, in order
@@ -130,6 +156,7 @@ function Stage({ stage, receipt }: { stage: BoardStage; receipt: ProjectReceipt 
               check={check}
               stageRunning={stage.state === "running"}
               receipt={receipt}
+              fixing={fixing}
             />
           ))}
         </ul>
@@ -145,10 +172,11 @@ export function VerifyBoard({
   stages: readonly BoardStage[]
   receipt?: ProjectReceipt
 }) {
+  const tone = boardTone(stages)
   return (
-    <div className="vb" data-testid="verify-board">
+    <div className="vb" data-testid="verify-board" data-tone={tone}>
       {stages.map((stage) => (
-        <Stage key={stage.n} stage={stage} receipt={receipt} />
+        <Stage key={stage.n} stage={stage} receipt={receipt} fixing={tone === "fixing"} />
       ))}
     </div>
   )

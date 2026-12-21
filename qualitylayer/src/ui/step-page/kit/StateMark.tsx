@@ -5,13 +5,15 @@
 import { CheckIcon, TriangleAlertIcon } from "lucide-react"
 import type { ReactNode } from "react"
 
-export type MarkState = "done" | "work" | "todo" | "fail"
+/** `fix`: failed, and the agents are still working on it (a calm amber dot instead of the alert). */
+export type MarkState = "done" | "work" | "todo" | "fail" | "fix"
 
 const WORDS: Record<MarkState, string> = {
   done: "done",
   work: "in work",
   todo: "to come",
   fail: "failed",
+  fix: "being fixed",
 }
 
 export function StateMark({ state, word }: { state: MarkState; word?: string }) {

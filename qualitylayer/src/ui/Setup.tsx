@@ -292,6 +292,12 @@ function footNote(flow: ReturnType<typeof useSetupFlow>): string | null {
   return null
 }
 
+/** The main action names how many chosen projects it adds. */
+export function openLabel(chosen: number): string {
+  if (chosen === 0) return "Open QualityLayer"
+  return `Open with ${chosen} ${chosen === 1 ? "project" : "projects"}`
+}
+
 function SetupFooter({
   flow,
   canStartTask,
@@ -345,7 +351,7 @@ function SetupFooter({
         disabled={!flow.canOpen}
         onClick={() => void flow.open()}
       >
-        Open QualityLayer
+        {openLabel(flow.found.available && !flow.guided ? flow.found.chosen.size : 0)}
       </button>
     )
     // Side by side on a guided setup, so the main action never changes its words while typing.

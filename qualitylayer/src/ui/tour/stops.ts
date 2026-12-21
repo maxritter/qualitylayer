@@ -157,7 +157,7 @@ export const STOPS: TourStop[] = [
     label: "New task",
     icon: PlusIcon,
     sel: "[data-testid=new-task]",
-    text: "The + starts a Task to plan a feature or bug fix, or a Chat for free-form work with no steps.",
+    text: "The + starts a Task to plan a feature or fix, run by Standard or a factory you pick, or a free-form Chat.",
     // The + is in the task list: Back from Questions, which hides it, must bring it back to open the card.
     // Below 900 px the list is a sheet that closes as the card opens: it stays closed then, or the two
     // would take turns for ever (the Report stop does the same).

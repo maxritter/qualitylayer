@@ -46,7 +46,7 @@ const ENTRIES: readonly SettingsSection[] = [
     words:
       "workflow default factory standard instructions answer questions approve approval handover after plan continue session fresh build cadence where terminal ide own agent app claude code codex t3 code orca chat offer independent review design review security scans secrets osv advisories vulnerable packages local copy herdr default artifact fidelity",
     rows: [
-      "Default factory",
+      "Default on this computer",
       "Offer QualityLayer",
       "Your instructions",
       "Answer questions in",
@@ -259,7 +259,12 @@ const offered = (): readonly SettingsSection[] =>
 
 /** What a row is also called: legacy names, browser notifications, licence tiers, updates. */
 export const ROW_ALIASES: Record<string, readonly string[]> = {
-  "Default factory": ["Workflow", "Approval cadence", "After Plan approval"],
+  "Default on this computer": [
+    "Default factory",
+    "Workflow",
+    "Approval cadence",
+    "After Plan approval",
+  ],
   "Model list": NATIVE_AGENTS.map((agent) => `${AGENT_NAMES[agent]} models`),
   "ql/planner": ["Plan"],
   "ql/builder": ["Implement", "Build lead"],

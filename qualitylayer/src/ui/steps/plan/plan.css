@@ -4,7 +4,7 @@
    layers and flip their order. */
 
 @layer components {
-  /* The header's facts strip (Facts.tsx): the bands' chips, each value cut to one line. */
+  /* The header's facts strip (Facts.tsx): the bands' chips, numeric facts stay compact. */
   .pl-facts {
     gap: 6px;
   }
@@ -29,6 +29,20 @@
     color: var(--ql-text-muted);
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .pl-facts li[data-fact="Trust boundary"] {
+    flex-basis: 100%;
+    max-width: 100%;
+    height: auto;
+    align-items: baseline;
+    border-radius: 8px;
+  }
+  .pl-facts li[data-fact="Trust boundary"] span {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.5;
   }
   .pl-reference-title {
     color: var(--ql-text-muted);
@@ -1134,4 +1148,9 @@
 .sp-page[data-step="plan"] .sp-html th {
   background: var(--ql-bg-sunken);
   white-space: nowrap;
+}
+
+/* Only the answer receipt can assert a save. An open question has no acknowledgement. */
+.ir-task-frame[data-task-stage="plan"] .qbc-help .qbc-saved {
+  display: none;
 }

@@ -1,15 +1,19 @@
 // The actions ⌘K leads with, in the App Model's order: a new task, the open task's file finder,
 // Settings › Agents and Usage, the pages the person is not on, what the list shows and the theme.
-// While something is typed the other Settings sections and Report join them; a Settings section
-// is also found by what it holds ("limits" finds Usage), listed after everything else.
+// While something is typed the built-in blueprints, the other Settings sections and Report join
+// them, a destination named exactly what was typed first; a Settings section is also found by what
+// it holds ("limits" finds Usage), listed after everything else.
 
 import {
+  CalendarClockIcon,
+  FactoryIcon,
   FileTextIcon,
   FlagIcon,
   HouseIcon,
   ListFilterIcon,
   type LucideIcon,
   MoonIcon,
+  PackageIcon,
   PlusIcon,
   ShapesIcon,
   SunIcon,
@@ -34,8 +38,13 @@ type Action = {
   /** Words besides the label that a search for the action answers to. */
   words?: string
   keys?: Chord
+  /** The destination's own name, when the label adds a path ("Factories › Standard"). */
+  name?: string
   act: CommandRow["act"]
 }
+
+/** Factories answers to what it holds. */
+const FACTORY_WORDS = "factory standard blueprint blueprints runs automations"
 
 const when = (condition: boolean, action: Action): Action[] => (condition ? [action] : [])
 
@@ -105,6 +114,13 @@ function leadingActions(input: CommandInput, task: TaskSummary | undefined): Act
       label: "Artifacts",
       act: goTo({ view: "artifacts" }),
     }),
+    ...when(route.view !== "factories" || route.factoryId !== undefined, {
+      id: "factories",
+      icon: FactoryIcon,
+      label: "Factories",
+      words: FACTORY_WORDS,
+      act: goTo({ view: "factories" }),
+    }),
     ...when(input.filter.need !== "you", {
       id: "needs-you",
       icon: ListFilterIcon,
@@ -121,9 +137,35 @@ function leadingActions(input: CommandInput, task: TaskSummary | undefined): Act
   ]
 }
 
+/** The built-in blueprints, each opening its Studio in Factories. */
+const BLUEPRINTS: readonly (readonly [id: string, name: string])[] = [
+  ["ql/standard", "Standard"],
+  ["ql/hotfix", "Hotfix"],
+  ["ql/delivery", "Delivery"],
+  ["ql/security-hardening", "Security hardening"],
+  ["ql/migration-zero-downtime", "Zero-downtime migration"],
+  ["ql/pr-review-triage", "PR review triage"],
+  ["ql/ci-flake-healer", "CI flake healer"],
+  ["ql/docs-and-release", "Docs and release"],
+  ["ql/watcher", "Watcher"],
+]
+
+const blueprintActions = (input: CommandInput): Action[] =>
+  BLUEPRINTS.filter(([id]) => input.route.view !== "factories" || input.route.factoryId !== id).map(
+    ([id, name]) => ({
+      id: `factory:${id}`,
+      icon: id === "ql/watcher" ? CalendarClockIcon : PackageIcon,
+      label: `Factories › ${name}`,
+      name,
+      words: `${id} blueprint factory built-in`,
+      act: goTo({ view: "factories", factoryId: id }),
+    }),
+  )
+
 /** What only a typed word brings up, after the model's set. */
 function typedActions(input: CommandInput): Action[] {
   return [
+    ...blueprintActions(input),
     ...otherSections(input)
       .filter((s) => !LEADING_SETTINGS.includes(s.id))
       .map(settingsAction),
@@ -157,9 +199,18 @@ export function actionRows(
     const shown = mode === "actions" ? leading : leading.slice(0, ACTIONS_AT_REST)
     return shown.map((action) => asRow(action, input))
   }
+  // A destination named exactly what was typed leads; then one whose name holds it; then a word hit.
+  const rank = (action: Action): number => {
+    const typed = term.toLowerCase()
+    const name = (action.name ?? action.label).toLowerCase()
+    if (name === typed || action.label.toLowerCase() === typed) return 0
+    return matches(action.label, term) ? 1 : 2
+  }
   return [...leading, ...typedActions(input)]
     .filter((a) => matches(`${a.label} ${a.words ?? ""}`, term))
-    .map((action) => asRow(action, input))
+    .map((action, at) => ({ action, at, rank: rank(action) }))
+    .sort((a, b) => a.rank - b.rank || a.at - b.at)
+    .map(({ action }) => asRow(action, input))
 }
 
 /** The Settings sections a typed word finds by what they hold, not by their name. */

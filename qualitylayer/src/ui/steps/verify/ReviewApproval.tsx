@@ -4,12 +4,13 @@ import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import type { TaskSurfaceProps } from "../../interaction/props.ts"
 import { useMainShortcut } from "../../kit/StepLine.tsx"
-import { GetApproval } from "../../turn/GetApproval.tsx"
+import { useFeedbackGuard } from "./FeedbackGuard.tsx"
+import { RequestReview } from "./RequestReview.tsx"
 
 /** The person's approval of the change: it ships as it stands, never pushed by this click. */
 async function saveDecision(surface: TaskSurfaceProps) {
   const { task } = surface
-  if (task.factoryRun && surface.api.factoryGate) {
+  if (task.gate?.target !== "final" && task.factoryRun && surface.api.factoryGate) {
     const pendingAttempt = [...task.factoryRun.attempts]
       .reverse()
       .find((attempt) =>
@@ -111,7 +112,17 @@ export function ReviewApproval({
   const [error, setError] = useState<string | null>(null)
   // Approve works even if the agent is stopped and NEVER pushes or opens a pull request.
   const disabled = saving || surface.live.busy || saved
-  const approve = async () => {
+  const feedback = useFeedbackGuard(surface.task, surface.api, surface.reload, () =>
+    surface.onReviewDecision
+      ? surface.onReviewDecision("changes")
+      : surface.api
+          .gate(surface.task.id, "changes", undefined, surface.task.gate?.id, undefined, {
+            revision: surface.task.gate?.revision,
+          })
+          .then(() => true),
+  )
+  const approve = async (discarded = false) => {
+    if (!discarded && !feedback.confirm()) return
     if (disabled) return
     setSaving(true)
     onApprovalActiveChange?.(true)
@@ -131,21 +142,24 @@ export function ReviewApproval({
       onApprovalActiveChange?.(false)
     }
   }
-  useMainShortcut({ label: "Approve", disabled, onClick: () => void approve() })
+  useMainShortcut({
+    label: "Approve",
+    disabled: disabled || feedback.open,
+    onClick: () => void approve(),
+  })
   return (
     <fieldset
       className="ir-plan-approval review-header-actions"
       aria-label="Review actions"
       data-testid="review-approval-actions"
     >
-      <GetApproval
+      <RequestReview
         key={surface.task.id}
-        task={surface.task.id}
-        detail={surface.task}
-        target="final"
+        task={surface.task}
         disabled={disabled}
-        onSettled={surface.reload}
+        reload={surface.reload}
       />
+      {feedback.dialog(() => approve(true))}
       <ApprovalStatus saving={saving} saved={saved} error={error} />
       {/* A plain Approve that never pushes (Max, 11 Nov): the Pull request button beside it does that. */}
       <Button disabled={disabled} onClick={() => void approve()}>

@@ -193,7 +193,15 @@ export function useUpdates({
         data-testid="update-line"
       >
         <span className="q-update-dot" aria-hidden="true" />
-        <b>Update ready</b>
+        <b>
+          {info.state === "installing"
+            ? "Installing…"
+            : info.state === "failed"
+              ? "Update failed"
+              : info.state === "waiting"
+                ? "Waiting for commands"
+                : "Update ready"}
+        </b>
         <span className="q-dim">{shortVersion(info.available)}</span>
         <span className="q-chev ml-auto" aria-hidden="true" />
       </button>

@@ -152,7 +152,13 @@ const BODIES: Record<string, (body: Body) => ReactNode> = {
       onCopy={body.onCopy}
     />
   ),
-  webhooks: (body) => <WebhooksTab api={body.api} onCopy={body.onCopy} />,
+  webhooks: (body) => (
+    <WebhooksTab
+      api={body.api}
+      onCopy={body.onCopy}
+      {...(body.factoryApi ? { factoryApi: body.factoryApi } : {})}
+    />
+  ),
   appearance: (body) => (
     <AppearanceTab config={body.config} inApp={body.inApp} onChange={body.onChange} />
   ),

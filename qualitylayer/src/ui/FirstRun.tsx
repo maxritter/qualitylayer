@@ -11,6 +11,7 @@ import {
   LoaderCircleIcon,
   LogInIcon,
   NetworkIcon,
+  PackageIcon,
   SettingsIcon,
   ShieldCheckIcon,
   SquareTerminalIcon,
@@ -343,6 +344,13 @@ export function FirstRun({
           ) : null}
           {terminal ? <div className="q-fr-term">{terminal}</div> : null}
           <FlowRow />
+          <p className="q-fr-factory" data-testid="first-factory">
+            <PackageIcon className="q-fr-factory-ic size-[14px]" aria-hidden="true" />
+            <span>
+              <b>Standard</b> runs your first task. Choose another factory when your project needs
+              it.
+            </span>
+          </p>
           <StayInAgent />
         </div>
       </main>

@@ -9,12 +9,15 @@ import type { TaskDetail } from "../../api.ts"
 import { startFollowUp } from "../../follow-up.ts"
 import type { TaskSurfaceProps } from "../../interaction/props.ts"
 import { finalApproved, landingOf, landingWaits, pendingHead, prOpen } from "../../shell/lines.ts"
-import { CreatePrSheet, type CreatePrSubmission } from "./CreatePrSheet.tsx"
+import { CreatePrSheet, factoryApproved, publication } from "./CreatePrSheet.tsx"
 
 /** Whether the header has something to offer for this task after its approval. */
 export const landingActionsShow = (task: TaskDetail): boolean =>
   !task.archived &&
-  ((finalApproved(task) && !prOpen(task) && task.landing?.state !== "landed") ||
+  (task.pullRequest?.state === "merged" ||
+    ((finalApproved(task) || factoryApproved(task)) &&
+      !prOpen(task) &&
+      task.landing?.state !== "landed") ||
     (task.stage === "shipped" &&
       (landingWaits(task) || (task.landing?.state === "landed" && task.landing.how !== "legacy"))))
 
@@ -24,47 +27,23 @@ export function LandingActions({ surface }: { surface: TaskSurfaceProps }) {
   const [error, setError] = useState<string | null>(null)
   const [prSheetOpen, setPrSheetOpen] = useState(false)
   if (!landingActionsShow(task)) return null
-  const canCreatePr = finalApproved(task) && !prOpen(task) && task.landing?.state !== "landed"
-  const submitCreatePr = async (submission: CreatePrSubmission) => {
-    const run = task.factoryRun
-    const publishAttempt = run
-      ? [...run.attempts].reverse().find((a) => a.gates.some((g) => g.kind === "publish"))
-      : undefined
-    const publishGate = publishAttempt?.gates.find((g) => g.kind === "publish")
-    if (run && publishAttempt && publishGate && surface.api.factoryPublish) {
-      const headDigest =
-        publishAttempt.candidate?.combinedDigest ??
-        run.attempts.at(-1)?.candidate?.combinedDigest ??
-        task.checkedChange?.head ??
-        ""
-      await surface.api.factoryPublish(task.id, {
-        expectedRevision: run.revision,
-        inputId: crypto.randomUUID(),
-        attemptId: publishAttempt.attemptId,
-        gateId: publishGate.gateId,
-        approvedHeadDigest: headDigest,
-        outcome: "done",
-        title: submission.title,
-        body: submission.body,
-        forge: submission.forge,
-        sourceBranch: submission.sourceBranch,
-        targetBranch: submission.targetBranch,
-        reviewers: submission.reviewers,
-        assetBranch: submission.assetBranch,
-      })
-      surface.reload()
-      return
-    }
-    await surface.api.gate(
-      task.id,
-      "approved",
-      `${submission.title}\n\n${submission.body}`,
-      task.gate?.id,
-      "pull-request",
-      { revision: task.gate?.revision },
+  const pr = publication(task, surface.api, surface.reload)
+  const canCreatePr = (finalApproved(task) || factoryApproved(task)) && pr.canCreate
+  if (task.pullRequest?.state === "merged")
+    return (
+      <div className="flex items-center gap-2" data-testid="landing-actions">
+        {task.pullRequest.url ? (
+          <a className="q-link" href={task.pullRequest.url} target="_blank" rel="noreferrer">
+            View #{task.pullRequest.number}
+          </a>
+        ) : (
+          "Merged"
+        )}
+        <Button variant="outline" data-testid="start-follow-up" onClick={() => startFollowUp(task)}>
+          Start a follow-up
+        </Button>
+      </div>
     )
-    surface.reload()
-  }
   const head = pendingHead(landingOf(task))
   if (!landingWaits(task) || head === null)
     return (
@@ -100,7 +79,8 @@ export function LandingActions({ surface }: { surface: TaskSurfaceProps }) {
             open={prSheetOpen}
             onOpenChange={setPrSheetOpen}
             task={task}
-            onSubmit={submitCreatePr}
+            copyOnly={pr.copyOnly}
+            onSubmit={pr.onSubmit}
           />
         ) : null}
       </>

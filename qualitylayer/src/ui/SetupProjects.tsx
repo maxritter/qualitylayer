@@ -1,9 +1,10 @@
 // "Your projects" in Setup: the repositories the person's coding agents worked in lately, found in
 // their own history on this computer. The ones with a session in the last 14 days start checked;
-// "Open QualityLayer" adds the checked ones through the same add-project route as New task.
+// "Open with N projects" adds the checked ones through the same add-project route as New task. The
+// checked ones are listed together at the top, so none hides behind the footer.
 
 import { FolderPlusIcon } from "lucide-react"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { toast } from "sonner"
 import { Input } from "@/components/ui/input"
 import type { FoundProject } from "../core/agents/history.ts"
@@ -13,6 +14,7 @@ import { Mark } from "./setup-parts.tsx"
 import { ProjectTile } from "./sidebar/ProjectTile.tsx"
 import { projectLetters } from "./sidebar/project-model.ts"
 import type { FoundProjects } from "./use-found-projects.ts"
+import "./first-run.css"
 
 const DAY = 86_400_000
 
@@ -63,7 +65,7 @@ function ProjectRow({
     <label className="q-onb-proj" data-on={on || undefined}>
       <input
         type="checkbox"
-        className="q-onb-proj-check"
+        className="q-onb-proj-check q-fr-proj-check"
         checked={on}
         onChange={onToggle}
         aria-label={name}
@@ -97,6 +99,31 @@ function AddFirstFolder({ said, onAdd }: { said: string; onAdd: () => void }) {
   )
 }
 
+/**
+ * The found projects with the chosen ones together at the top, so every selection shows above the
+ * sticky footer. The order is taken when the list arrives; ticking a box never moves a row.
+ */
+export function chosenFirst(
+  projects: readonly FoundProject[],
+  chosen: ReadonlySet<string>,
+): FoundProject[] {
+  return [...projects].sort((a, b) => Number(chosen.has(b.path)) - Number(chosen.has(a.path)))
+}
+
+function useChosenFirst(found: FoundProjects): FoundProject[] {
+  const order = useRef<{ from: readonly FoundProject[]; paths: string[] } | null>(null)
+  if (order.current?.from !== found.projects)
+    order.current = {
+      from: found.projects,
+      paths: chosenFirst(found.projects, found.chosen).map((p) => p.path),
+    }
+  const at = new Map(order.current.paths.map((path, index) => [path, index]))
+  return [...found.projects].sort(
+    (a, b) =>
+      (at.get(a.path) ?? Number.MAX_SAFE_INTEGER) - (at.get(b.path) ?? Number.MAX_SAFE_INTEGER),
+  )
+}
+
 export function ProjectsStep({
   found,
   waiting = false,
@@ -111,6 +138,7 @@ export function ProjectsStep({
   const [typing, setTyping] = useState(false)
   const [path, setPath] = useState("")
   const total = found.projects.length
+  const shown = useChosenFirst(found)
   const offer = () => (typed ? setTyping(true) : void found.addFolder())
   // Optional until a project is chosen: only then a check.
   const chosen = found.chosen.size > 0
@@ -153,7 +181,7 @@ export function ProjectsStep({
               </p>
             ) : null}
             <ul className="q-onb-proj-list" aria-label="Projects found">
-              {found.projects.map((project) => (
+              {shown.map((project) => (
                 <li key={project.path}>
                   <ProjectRow
                     project={project}

@@ -41,6 +41,22 @@ type Props = {
   onDiscardUnfinished?: () => void
 }
 
+// The Settings tab is lazy. Focus its search field as soon as the selected project's lessons mount.
+function revealLessons() {
+  const observer = new MutationObserver(() => {
+    const field = document.querySelector<HTMLInputElement>(
+      '.q-memory input[aria-label="Search saved memories"]',
+    )
+    if (!field?.closest("section")?.querySelector(".q-sg-end")) return
+    observer.disconnect()
+    clearTimeout(timeout)
+    field.focus({ preventScroll: true })
+    requestAnimationFrame(() => field.closest("section")?.scrollIntoView?.({ block: "start" }))
+  })
+  const timeout = setTimeout(() => observer.disconnect(), 5000)
+  observer.observe(document.body, { subtree: true, childList: true })
+}
+
 function useHomeMemories(memoryApi: Api["memory"], project: string): MemoryOverview | null {
   const [memories, setMemories] = useState<MemoryOverview | null>(null)
   const memoryScope = useRef({ api: memoryApi, project })
@@ -155,7 +171,10 @@ export function Home({
         tasks={tasks}
         shippedCount={groups.shipped.length}
         archivedCount={groups.archived.length}
-        go={go}
+        go={(route) => {
+          if (route.view === "settings" && route.tab === "memory") revealLessons()
+          go(route)
+        }}
       />
       <div className="hf-grid">
         <div className="hf-main" data-testid="home-main-column">

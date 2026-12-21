@@ -1,3 +1,5 @@
+import { useRecommendationReview } from "./steps/plan/RecommendationReview.tsx"
+import { useFeedbackGuard } from "./steps/verify/FeedbackGuard.tsx"
 // One task: the header (title, the file chip, Cost, Archive and Delete), the three step tabs, the
 // step line of the step in view, the Needs you card, the document or view, and the right sidebar
 // (Conversation, Terminal and Files) as a column beside it. Marking text, an artifact or code lines
@@ -213,6 +215,14 @@ function TaskViewContent(props: TaskViewProps) {
     menu = null,
   } = props
   const c = useTaskViewController(props)
+  const recommendations = useRecommendationReview(c.task, api, reload)
+  // The step action bar and review queue can also approve without going through the header.
+  const stepFeedback = useFeedbackGuard(c.task, api, reload, () => c.approval.decide("changes"))
+  const decideStep: typeof c.approval.decide = (...args) => {
+    if (c.task.stage === "verify" && args[0] === "approved" && !stepFeedback.confirm())
+      return Promise.resolve(false)
+    return c.approval.decide(...args)
+  }
   const startBuild = useHeaderStartBuild(c.task.id, c.approval.openBuildChoice, () => {
     reload()
     void c.windows?.refresh()
@@ -317,7 +327,7 @@ function TaskViewContent(props: TaskViewProps) {
     steadyDoc: c.steady.doc,
     markdown: c.docState.markdown,
     markPassage: c.markPassage,
-    decide: c.approval.decide,
+    decide: decideStep,
     questionActions: c.questionActions,
     open: c.open,
     setNeed: c.setNeed,
@@ -513,6 +523,10 @@ function TaskViewContent(props: TaskViewProps) {
   })
   return (
     <>
+      {stepFeedback.dialog(async () => {
+        await c.approval.decide("approved", undefined, "only")
+      })}
+      {recommendations.dialog}
       {c.docMenu.menu}
       {quickAsk}
       {reviewWorkspace}
@@ -522,6 +536,9 @@ function TaskViewContent(props: TaskViewProps) {
           !resizing && "transition-[grid-template-columns] duration-200 ease-ql",
         )}
         style={{ gridTemplateColumns: taskFrameColumns(railOpen, c.compact, c.effectiveRailWidth) }}
+        onClickCapture={recommendations.capture}
+        onKeyDownCapture={recommendations.capture}
+        data-task-stage={c.task.stage}
         data-testid="task-view"
         data-rail={railOpen ? "open" : "closed"}
       >
@@ -612,7 +629,7 @@ function TaskViewContent(props: TaskViewProps) {
                         answer={c.answer}
                         renderMedia={renderMedia}
                         busy={c.approval.busy}
-                        decide={c.approval.decide}
+                        decide={decideStep}
                         onDiff={() => c.setDiffOpen(true)}
                         showSidebar={c.sidebarState.showSidebar}
                         open={c.open}

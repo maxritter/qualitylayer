@@ -359,8 +359,17 @@ export function PullRequestCard({
       <header className="pr-h">
         <GitPullRequestIcon aria-hidden="true" className="pr-icon" data-state={life.state} />
         <h2>Pull request{life.number !== null ? ` #${life.number}` : ""}</h2>
-        <span className="pr-n">
-          {branchText}
+        <span
+          className="pr-n"
+          style={{ whiteSpace: "normal", overflowWrap: "anywhere", minWidth: 0 }}
+        >
+          {life.branch && life.base ? (
+            <>
+              {life.branch} <span className="inline-block">→ {life.base}</span>
+            </>
+          ) : (
+            branchText
+          )}
           {stats !== null ? ` · ${stats}` : ""}
         </span>
         {life.url !== "" ? (

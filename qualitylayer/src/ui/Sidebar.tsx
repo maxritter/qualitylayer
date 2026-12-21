@@ -8,7 +8,6 @@
 import { FolderPlusIcon } from "lucide-react"
 import { type ReactNode, useMemo, useState } from "react"
 import { type LookPatch, NO_LOOKS, type ProjectLooks } from "../core/project-look.ts"
-import { STANDARD_FACTORY_ID } from "../factory-contracts.ts"
 import type { HomeQuestion, Licence, Project, TaskSummary } from "./api.ts"
 import { type Route, useNow } from "./hooks.ts"
 import { NavLoading } from "./kit/LoadingState.tsx"
@@ -20,6 +19,7 @@ import { runAttention } from "./run-attention.ts"
 import { type RunWindow, useOptionalRuns } from "./run-context.tsx"
 import { buildRunsVersion, runTaskId } from "./runs-api.ts"
 import { ACTIVITY_WINDOWS, type ActivityWindow, matchingTasks } from "./sidebar/activity.ts"
+import { factoryOptions } from "./sidebar/factory-filter.ts"
 import type { NewKind } from "./sidebar/NewMenu.tsx"
 import { ProjectList } from "./sidebar/ProjectList.tsx"
 import {
@@ -41,6 +41,9 @@ import {
   sidebarRailState,
 } from "./sidebar-helpers.ts"
 import { SidebarStatusGroups, SidebarTopChrome } from "./sidebar-status-groups.tsx"
+
+/** The View menu's Factory filter, kept in this browser: a filter key of `sidebar/factory-filter.ts`. */
+export const SIDEBAR_FACTORY_PREF = "qualitylayer-sidebar-factory"
 
 type Props = {
   /** Explicitly enabled by the mounted interaction adapter; older adapters keep their list. */
@@ -207,7 +210,15 @@ function useSidebarPrefs() {
 }
 
 export function Sidebar(props: Props) {
-  const { tasks, projects, filter, route, go } = props
+  const { tasks, projects, route, go } = props
+  // The Factory filter is the list's own, kept in this browser like the others; the page's filter
+  // carries need, agent and project.
+  const [factoryPref, setFactoryPref] = usePref<string>(SIDEBAR_FACTORY_PREF, "")
+  const filter: TaskFilter = { ...props.filter, factory: props.filter.factory || factoryPref }
+  const onFilter = (patch: Partial<TaskFilter>) => {
+    if (patch.factory !== undefined) setFactoryPref(patch.factory)
+    props.onFilter(patch)
+  }
   const looks = props.looks ?? NO_LOOKS
   const windows = useOptionalRuns()
   const prefs = useSidebarPrefs()
@@ -235,20 +246,7 @@ export function Sidebar(props: Props) {
       ...(filter.project !== "" ? { project: filter.project } : {}),
     })
   }
-  const factoryOptions = useMemo(() => {
-    const map = new Map<string, string>()
-    let hasNonDefault = false
-    for (const task of tasks) {
-      if (task.factory) {
-        map.set(task.factory.id, task.factory.name)
-        if (task.factory.id !== STANDARD_FACTORY_ID) hasNonDefault = true
-      }
-    }
-    if (!hasNonDefault && !filter.factory) return []
-    if (!map.has(STANDARD_FACTORY_ID)) map.set(STANDARD_FACTORY_ID, "Standard")
-    if (filter.factory && !map.has(filter.factory)) map.set(filter.factory, filter.factory)
-    return Array.from(map.entries()).map(([id, name]) => ({ id, name }))
-  }, [tasks, filter.factory])
+  const factories = useMemo(() => factoryOptions(tasks, filter.factory), [tasks, filter.factory])
   const { managedRuns, unboundRuns } = sidebarManagedRuns(windows?.runs, filter, tasks, searching)
   const openRun = (run: RunWindow) => {
     windows?.select(run.id)
@@ -344,7 +342,7 @@ export function Sidebar(props: Props) {
     archivedOpen,
   })
   const showAll = () => {
-    props.onFilter({ project: "", need: "", agent: "", factory: "" })
+    onFilter({ project: "", need: "", agent: "", factory: "" })
     prefs.setActivity("any")
     closeFind()
   }
@@ -394,7 +392,7 @@ export function Sidebar(props: Props) {
   })
   const factoryChipLabel =
     filter.factory && filter.factory !== ""
-      ? (factoryOptions.find((entry) => entry.id === filter.factory)?.name ?? filter.factory)
+      ? (factories.find((entry) => entry.id === filter.factory)?.name ?? filter.factory)
       : ""
   const chip = factoryChipLabel ? [...baseChip, `Factory: ${factoryChipLabel}`] : baseChip
   const filtered = chip.length > 0
@@ -445,12 +443,12 @@ export function Sidebar(props: Props) {
           onGroupBy={prefs.setGroupBy}
           need={filter.need}
           counts={counts}
-          onNeed={(need) => props.onFilter({ need })}
+          onNeed={(need) => onFilter({ need })}
           agent={filter.agent}
-          onAgent={(agent) => props.onFilter({ agent })}
+          onAgent={(agent) => onFilter({ agent })}
           factory={filter.factory ?? ""}
-          onFactory={(factory) => props.onFilter({ factory })}
-          factories={factoryOptions}
+          onFactory={(factory) => onFilter({ factory })}
+          factories={factories}
           activity={prefs.activity}
           onActivity={prefs.setActivity}
           rows={prefs.rows}

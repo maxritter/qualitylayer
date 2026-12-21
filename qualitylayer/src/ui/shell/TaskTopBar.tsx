@@ -1,5 +1,7 @@
+import { FactoryIcon } from "lucide-react"
 import { type ReactNode, useRef } from "react"
 import { createPortal } from "react-dom"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import type { TaskCost } from "../../core/cost/labels.ts"
 import { type FlowStepId, flowStepOf } from "../../core/flow.ts"
 import { STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
@@ -15,7 +17,7 @@ import { ReviewApproval } from "../steps/verify/ReviewApproval.tsx"
 import { ApproveCard } from "../turn/ApproveCard.tsx"
 import { useTurnSnapshot } from "../turn/projection.ts"
 import { ShellApiContext } from "./context.ts"
-import { type FactoryChipLink, type LiveStageJump, StepTrack } from "./StepTrack.tsx"
+import { type LiveStageJump, StepTrack } from "./StepTrack.tsx"
 import { TaskActions } from "./TaskActions.tsx"
 import { attentionCount, computeTopBarGateState, useTopBarHosts } from "./top-bar-helpers.ts"
 
@@ -167,25 +169,74 @@ function resolveLiveStageJump(
   }
 }
 
-function resolveFactoryChip(props: OwnerBarProps): FactoryChipLink | null {
-  const id = props.task.factoryRun?.factoryId ?? props.task.factory?.id
-  const name = props.task.factoryRun?.factoryName ?? props.task.factory?.name
-  if (!id || !name || id === STANDARD_FACTORY_ID) return null
-  return {
-    id,
-    name,
-    onOpen: () => {
-      if (props.onOpenFactory) {
-        props.onOpenFactory(id)
-      } else if (typeof window !== "undefined") {
-        window.location.hash = routeHash({
-          view: "factories",
-          project: props.task.project,
-          factoryId: id,
-        })
-      }
-    },
-  }
+export function TaskFactoryBadge({ task }: Pick<OwnerBarProps, "task">) {
+  const run = task.factoryRun
+  const id = run?.factoryId ?? task.factoryId ?? task.factory?.id
+  const classic = task.isClassic ?? !id
+  const name = classic
+    ? "Classic"
+    : id === STANDARD_FACTORY_ID
+      ? "Standard"
+      : (run?.factoryName ?? task.displayName ?? task.factory?.name ?? id)
+  const count =
+    task.stageCount ?? run?.pinnedSpec.blueprint?.stageOrder.length ?? (classic ? 3 : null)
+  const digest = run?.definitionDigest ?? task.pinDigest
+  const overrides = Object.entries(run?.parameters ?? {}).filter(
+    ([, v]) => v.origin !== "factory" && v.origin !== "default",
+  )
+  return (
+    <Popover>
+      <PopoverTrigger
+        render={
+          <button type="button" className="ir-factory-chip" data-testid="task-factory-chip" />
+        }
+      >
+        <FactoryIcon size={13} />
+        {name}
+        {!classic && id !== STANDARD_FACTORY_ID && count ? ` · ${count} stages` : null}
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="grid w-80 gap-2 p-4 text-[13px]"
+        aria-label="Factory snapshot"
+      >
+        <strong>{name}</strong>
+        <span>
+          {classic
+            ? "Legacy workflow"
+            : task.source === "builtin" || run?.pinnedSpec.builtIn || id === STANDARD_FACTORY_ID
+              ? "Built-in"
+              : "Repository"}
+          {count ? ` · ${count} stages` : ""}
+        </span>
+        {overrides.length > 0 ? (
+          <dl className="grid max-h-48 grid-cols-[1fr_auto] gap-1 overflow-auto">
+            {overrides.map(([key, v]) => (
+              <div key={key} className="contents">
+                <dt>{run?.pinnedSpec.parameters?.[key]?.label ?? key}</dt>
+                <dd className="font-mono">{String(v.value)}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+        {digest ? (
+          <span className="break-all text-xs text-muted-foreground">
+            Pinned · <code>{digest}</code>
+          </span>
+        ) : null}
+        <a
+          className="q-link"
+          href={routeHash({
+            view: "factories",
+            project: task.project,
+            ...(id ? { factoryId: id } : {}),
+          })}
+        >
+          {classic ? "Browse factories" : "Open factory"}
+        </a>
+      </PopoverContent>
+    </Popover>
+  )
 }
 
 function OwnTaskTopBar(props: OwnerBarProps) {
@@ -206,7 +257,6 @@ function OwnTaskTopBar(props: OwnerBarProps) {
   const routeAttemptId = parsedRoute.view === "task" ? parsedRoute.attemptId : undefined
   const effectiveStageId = props.viewedStageId ?? routeStageId
   const livePill = resolveLiveStageJump(props, routeStageId, routeAttemptId)
-  const factoryChip = resolveFactoryChip(props)
   const activeKey = effectiveStageId ? `stage:${effectiveStageId}` : props.view
   const placeDecision = (element: ReactNode) =>
     decisionHost ? createPortal(element, decisionHost) : element
@@ -234,7 +284,6 @@ function OwnTaskTopBar(props: OwnerBarProps) {
         starting={props.task.action === "implement"}
         look="strip"
         livePill={livePill}
-        factoryChip={factoryChip}
       />
     )
   return (
@@ -264,6 +313,11 @@ function OwnTaskTopBar(props: OwnerBarProps) {
         </div>
         {landingActionsShow(props.task) ? placeDecision(<LandingActions surface={props} />) : null}
         {originHost !== null ? createPortal(<ProjectOrigin project={project} />, originHost) : null}
+        {originHost?.parentElement ? (
+          createPortal(<TaskFactoryBadge task={props.task} />, originHost.parentElement)
+        ) : (
+          <TaskFactoryBadge task={props.task} />
+        )}
         {props.actions === false ? null : <TaskActions {...props} host={header} />}
       </div>
     </ShellApiContext.Provider>

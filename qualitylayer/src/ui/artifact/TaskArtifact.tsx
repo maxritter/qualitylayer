@@ -18,6 +18,7 @@ import type { TaskCost } from "../../core/cost/labels.ts"
 import { flowStepOf } from "../../core/flow.ts"
 import { taskContextTarget } from "../agent-window/conversation/context-draft.ts"
 import type { Api, ArtifactWhere, TaskArtifacts, TaskDetail } from "../api.ts"
+import { conflictPages } from "../artifacts/model-rows.ts"
 import { PLAN_TURN_READY } from "../docs/PlanTurn.tsx"
 import { type Query, useQuery } from "../hooks.ts"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
@@ -263,6 +264,7 @@ function useTaskArtifactPageData(args: {
 
 export function TaskArtifactView({
   api,
+  chooseDraft,
   task,
   state,
   file,
@@ -285,6 +287,7 @@ export function TaskArtifactView({
   api: Api
   task: TaskDetail
   state: TaskArtifactState
+  chooseDraft?: (task: string, file: string) => void
   surface?: TaskSurfaceProps
   cost?: TaskCost | null
   topBar?: HTMLElement | null
@@ -328,62 +331,122 @@ export function TaskArtifactView({
     reload: state.list.reload,
   })
   const { line, base } = resolveDraftBase(artifact, lasting, task)
+  // Library links to a shared page use its first draft as the entry point. Resolve that ambiguity before showing the page.
+  const [chosen, setChosen] = useState<string>()
+  const initial = base?.artifact.changing[0]
+  const shared =
+    base && initial?.task.id === task.id && initial.draft === artifact?.name
+      ? conflictPages(base.artifact).filter((page) => initial.pages.includes(page))
+      : []
+  const options =
+    base?.artifact.changing.filter((change) =>
+      change.pages.some((page) => shared.includes(page)),
+    ) ?? []
+  const identity = JSON.stringify([task.id, file, shared, options.map((option) => option.task.id)])
+  const resolving =
+    chooseDraft &&
+    ((!state.list.data && state.list.loading) ||
+      (artifact?.draftOn && !lasting.query.data && lasting.query.loading))
+  const choosing = chooseDraft && options.length > 1 && chosen !== identity
   const openBase = () => {
     if (base !== null) menus.openInLibrary(base.owner, base.artifact, artifact?.draftOn?.page)
   }
   const main = (
     <main className="@container ir-artifact-workspace flex min-h-0 min-w-0 flex-col">
-      <ArtifactPage
-        section={section}
-        manager={{
-          api,
-          where: state.where,
-          file,
-          readOnly: state.readOnly,
-          onChanged: (next, deleted) => {
-            reload()
-            state.list.reload()
-            if (deleted) back.onClick()
-            else if (next !== file) surface?.onOpen(next)
-          },
-        }}
-        collection={{
-          artifacts: state.list.data?.task ?? [],
-          load: loadBoard,
-          onOpen: (next) => surface?.onOpen(next.file),
-        }}
-        loadPage={loadBoard}
-        onPageChange={setSelectedPage}
-        title={title}
-        readOnly={state.readOnly}
-        artifact={artifact}
-        html={html.data}
-        error={html.error !== null && html.data === null ? html.error.message : null}
-        back={surface ? { ...back, labelled: true } : back}
-        relation={
-          <DraftRelationBadge line={line} title={title} base={base} onOpenBase={openBase} />
-        }
-        status={surface ? undefined : status}
-        {...(onMark && !state.readOnly
-          ? { onMark: (mark) => onMark(mark, title), onUnmark: () => closeQuickAsk() }
-          : {})}
-        onOpenBrowser={(location) =>
-          openArtifactInBrowser(api, state.where, selectedFile, location, (msg) => toast.error(msg))
-        }
-        rail={surface ? undefined : rail}
-        fullScreen={fullScreen}
-        onFullScreen={onFullScreen}
-        menu={surface ? null : menu}
-        compact={compact}
-        moreItems={TaskArtifactMoreItems({
-          artifact,
-          base,
-          deletedBase: line?.state === "deleted",
-          readOnly: state.readOnly,
-          onOpenBase: openBase,
-          onKeep: menus.keep,
-        })}
-      />
+      {resolving ? (
+        <p role="status" className="p-5 text-muted-foreground">
+          Loading draft…
+        </p>
+      ) : choosing ? (
+        <section
+          className="mx-auto my-12 grid w-full max-w-2xl gap-3 p-5"
+          aria-label="Choose a draft"
+        >
+          <h2 className="break-all text-lg font-semibold">{shared.join(", ")}</h2>
+          <p className="text-sm text-muted-foreground">
+            {options.length} tasks change the same page. Choose a draft to review.
+          </p>
+          {options.map((option) => (
+            <div
+              key={option.task.id + option.file}
+              className="flex items-center justify-between gap-4 border-t border-line py-3"
+            >
+              <div className="min-w-0 break-words">
+                <strong>{option.task.title}</strong>
+                <p className="text-xs text-muted-foreground">{option.pages.join(", ")}</p>
+              </div>
+              <button
+                type="button"
+                className="q-btn sm shrink-0"
+                aria-label={`Open draft for ${option.task.title}`}
+                onClick={() => {
+                  if (option === initial) setChosen(identity)
+                  else chooseDraft(option.task.id, option.file)
+                }}
+              >
+                Open draft
+              </button>
+            </div>
+          ))}
+          <button type="button" className="q-btn quiet sm justify-self-start" onClick={openBase}>
+            Open in Library
+          </button>
+        </section>
+      ) : (
+        <ArtifactPage
+          section={section}
+          manager={{
+            api,
+            where: state.where,
+            file,
+            readOnly: state.readOnly,
+            onChanged: (next, deleted) => {
+              reload()
+              state.list.reload()
+              if (deleted) back.onClick()
+              else if (next !== file) surface?.onOpen(next)
+            },
+          }}
+          collection={{
+            artifacts: state.list.data?.task ?? [],
+            load: loadBoard,
+            onOpen: (next) => surface?.onOpen(next.file),
+          }}
+          loadPage={loadBoard}
+          onPageChange={setSelectedPage}
+          title={title}
+          readOnly={state.readOnly}
+          artifact={artifact}
+          html={html.data}
+          error={html.error !== null && html.data === null ? html.error.message : null}
+          back={surface ? { ...back, labelled: true } : back}
+          relation={
+            <DraftRelationBadge line={line} title={title} base={base} onOpenBase={openBase} />
+          }
+          status={surface ? undefined : status}
+          {...(onMark && !state.readOnly
+            ? { onMark: (mark) => onMark(mark, title), onUnmark: () => closeQuickAsk() }
+            : {})}
+          onOpenBrowser={(location) =>
+            openArtifactInBrowser(api, state.where, selectedFile, location, (msg) =>
+              toast.error(msg),
+            )
+          }
+          rail={surface ? undefined : rail}
+          fullScreen={fullScreen}
+          onFullScreen={onFullScreen}
+          menu={surface ? null : menu}
+          compact={compact}
+          moreItems={TaskArtifactMoreItems({
+            artifact,
+            base,
+            deletedBase: line?.state === "deleted",
+            readOnly: state.readOnly,
+            onOpenBase: openBase,
+            onKeep: menus.keep,
+          })}
+        />
+      )}
       {menus.node}
     </main>
   )

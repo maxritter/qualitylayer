@@ -149,6 +149,22 @@ export function demoAnswers(
         )
       }
     }
+    // The Board's card dialog and New task read factories by direct fetch; the demo's own factories answer.
+    if (
+      method === "GET" &&
+      (url.pathname === "/api/factories" || url.pathname === "/api/factories/get")
+    ) {
+      const { demoFactoryApi } = await import("./factory-api.ts")
+      const projectId = url.searchParams.get("projectId") ?? ""
+      const checkoutId = url.searchParams.get("checkoutId") ?? ""
+      const factoryId = url.searchParams.get("factoryId") ?? ""
+      return json({
+        ok: true,
+        ...(url.pathname === "/api/factories"
+          ? await demoFactoryApi.list(projectId, checkoutId || undefined)
+          : await demoFactoryApi.get({ projectId, checkoutId, factoryId })),
+      })
+    }
     // The example pull request a New review card reads; any other link stays unread, as without gh.
     if (
       url.pathname === "/api/integrations/ticket" &&

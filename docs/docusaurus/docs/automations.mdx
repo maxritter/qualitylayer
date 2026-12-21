@@ -53,9 +53,9 @@ createServer((req, res) => {
   <Step title="Send a test event">`qualitylayer automations test <id>`. The receiver prints `verified automation.test`.</Step>
 </Steps>
 
-From now on every task event reaches it. In the App, the same steps are **Settings › Automations › Add**, then the send button on its row. Your agent can set it up too: "Send QualityLayer events to https://example.com/hook."
+From now on every task event reaches it. In the App, the same steps are **Settings › Webhooks › Add**, then the send button on its row. Your agent can set it up too: "Send QualityLayer events to https://example.com/hook."
 
-<Screenshot name="automations" alt="Settings › Automations with one webhook, its events and its last delivery" />
+<Screenshot name="automations" alt="Settings › Webhooks with one webhook, its events and its last delivery" />
 
 ## Manage automations {#manage-automations}
 
@@ -144,7 +144,7 @@ A URL receives a `POST` with these headers:
   <Card title="Delivered" icon="badge-check">A 2xx answer within 10 seconds. Redirects are not followed.</Card>
   <Card title="Retried" icon="info">After 1 minute, 5 minutes, 30 minutes, 2 hours and 6 hours, then given up. Every try sends the same body and `id`.</Card>
   <Card title="In order" icon="list-todo">One task's events arrive in order: a later one waits while an earlier one is retried. Other tasks go on.</Card>
-  <Card title="Never in the way" icon="shield-check">A failing automation never holds a task. **Settings › Automations** and `automations log` show what failed.</Card>
+  <Card title="Never in the way" icon="shield-check">A failing automation never holds a task. **Settings › Webhooks** and `automations log` show what failed.</Card>
 </CardGroup>
 
 QualityLayer's local server sends every event; a command that queues one starts it when none runs. It keeps running in the background until a failed delivery's tries are done, and they go on after sleep or a restart.

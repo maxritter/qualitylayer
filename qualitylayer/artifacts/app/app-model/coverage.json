@@ -1145,7 +1145,7 @@
         "qualitylayer/src/ui/new-task-copy.tsx",
         "qualitylayer/src/ui/new-task-link.tsx"
       ],
-      "demo": "/app-demo/?moment=now&open=new-task-button,text*:A branch or pull request,fill:@new-task-field=https://github.com/acme/platform/pull/431#/home",
+      "demo": "/app-demo/?moment=now&open=new-task-button,text*:Current branch or pull request,fill:@new-task-field=https://github.com/acme/platform/pull/431#/home",
       "note": "22 December 2026. Review accepts the current branch or a pull request. Invalid input hides the copy prompt. 22 December 2026: a review factory's card and Studio say New review and open this card with it chosen; Start waits until a pull request is named. 21 December 2026 (launch polish): the same card and rows as New task: Project, Runs, Reviewer, Permissions; a pull request's worktree line stands where the branch would. 22 December 2026: with a pull request named, a Factory row offers the review factories beside Standard review (NewTaskLaunch.tsx ReviewFactoryRow); a chosen one starts its own task and needs no worktree. A signed-out gh is said in our words, not its own help text. The New trigger and dialog use their visible name and matching menu icon. See app-review-contract.md and the current App demo. 5 December 2026, approved by Max from the review-and-graph draft (app-menu.html): + names Task, Chat and Review; Review opens the New task card as New review with one field (a pull request link, or empty for the current branch), the pull request's card read with gh, the worktree line in place of the branch row, and the Reviewer. Captured from the source App demo in both themes at 1440 px; Start review then creates a review task and opens its page (Workflow review-only.html). 6 December 2026 (review-page-redesign, approved by Max): section review-rows draws the review's scan-eye icon on Home, in the sidebar and the header, and a saved review under Needs you as Review ready; captured from the source App demo (?review=pr, ?review=running) in both themes at 1440 px. 19 December 2026: New task's agent picker marks an agent that is not signed in; nothing else changes here.",
       "gap": "21 December 2026 (v16.0.0-beta.1 Wave 2B/2C): integrated Open Factory Spec v0.2.0 and Open Component Protocol v1.0.0 surfaces (Factories navigation & Studio, 14 Tier 1 primitives + hardened Tier 2 srcDoc sandbox, 2-row TaskTopBar for 4+ stages, custom stage surfaces, separated Verify Approve vs Create PR sheet, attempt-grouped MemoryRecord, slim Settings \u203a Interaction/Models/Webhooks/Component trust, and MigrationBanner); whole-view visual parity captures remain pending for Wave 3/4."
     },
@@ -2038,7 +2038,7 @@
         "qualitylayer/src/ui/artifact/ArtifactMenus.tsx",
         "qualitylayer/src/ui/artifact/task-lasting.css"
       ],
-      "demo": "/app-demo/?tasks=all&open=text:Files,label:Actions for queue-sketch,text*:Add as a page of,wait:500#/task/queue",
+      "demo": "/app-demo/?tasks=all&open=text:Files,label:Actions for Queue overview,text*:Add as a page of,wait:500#/task/queue",
       "note": "the demo's drafts are all drafts on a Library artifact already, so its menu offers no Add as a page UI review, 31 October 2026: \"Add as a page\" uses the file mark for a page and the shapes mark for the artifact; a collision warning appears only on a real collision.",
       "gap": "Local-first shared shell and native contextual drafts are proposed; current production parity and full-view comparisons remain required."
     },
@@ -2373,7 +2373,7 @@
         "qualitylayer/src/ui/artifact/ArtifactCanvas.tsx",
         "qualitylayer/src/ui/artifact/canvas.css"
       ],
-      "demo": "/app-demo/?tasks=all&open=text:Files,label:Actions for queue-sketch,text:Open,wait:2500,label:More artifact tools,text:Compare artboards,wait:800#/task/queue",
+      "demo": "/app-demo/?tasks=all&open=text:Files,label:Actions for Queue overview,text:Open,wait:2500,label:More artifact tools,text:Compare artboards,wait:800#/task/queue",
       "note": "Compare artboards: the viewer bar (back, Compare and a count, toggle chips, Find, zoom group) over the artboards of one page set. UI review, 31 October 2026: Compare artboards reuses the viewer bar; an artboard is the frame mark. Sync 31 October 2026: a task's draft opens inside the task: the model keeps the task header and the seven steps above the artifact toolbar, as the App does. Sync 2, 31 October 2026: the demo URL reaches Compare artboards (checked three times, 1440); the cards now match ArtifactCanvas.tsx: fitted to the room two to a row, a plain title above each board, no selection frame or count, the caption at 65 characters.",
       "gap": "Local-first shared shell and native contextual drafts are proposed; current production parity and full-view comparisons remain required."
     },

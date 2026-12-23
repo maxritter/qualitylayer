@@ -15,7 +15,9 @@ type Asked = { link?: { artifact: string; screenId: string }; remove: boolean }
 /** `--artifact` with `--screen` links one, `--remove` unlinks it, neither shows it. */
 function readAsked({ positional, flags }: ProductCmdCtx["parsed"]): Asked | null {
   const { artifact, screen } = flags
-  const names = Object.keys(flags).sort().join(" ")
+  const names = Object.keys(flags)
+    .sort((a, b) => a.localeCompare(b))
+    .join(" ")
   if (positional.length > 2) return null
   if (names === "") return { remove: false }
   if (names === "remove") return flags.remove === true ? { remove: true } : null

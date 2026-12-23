@@ -31,7 +31,7 @@ const wakeReply = (wake: WakeOutcome) =>
     ? {
         woken: false,
         message: "No session of this task that the App started could be woken.",
-        then: wake.copyCommand,
+        then: wake.copyCommand, // NOSONAR — JSON CLI protocol string field, not a thenable
       }
     : {
         woken: wake.status === "delivered",

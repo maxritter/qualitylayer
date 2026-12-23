@@ -68,12 +68,12 @@ export async function recoverStage(
     inputId,
     event: { type: "recovery.resolve", attemptId, action },
   })
-  if (!wake || !res.ok || !res.applied || res.duplicate) return res
-  const stageId = res.run.attempts.find((each) => each.attemptId === attemptId)?.stageId
-  if (stageId)
+  const recovered = wake && res.ok && res.applied && !res.duplicate ? res.run : null
+  const stageId = recovered?.attempts.find((each) => each.attemptId === attemptId)?.stageId
+  if (recovered && stageId)
     await wakeTaskSession(ctx, task, {
       kind: "factory-gate",
-      runId: res.run.runId,
+      runId: recovered.runId,
       stageId,
       gateId: "recovery",
       decision: "changes-requested",

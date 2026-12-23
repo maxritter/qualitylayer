@@ -9,16 +9,18 @@ type Said = { ok?: boolean; error?: { message?: string } | string }
 
 const reason = ({ error }: Said) => (typeof error === "string" ? error : error?.message)
 
+const PLAIN_WORDS = {
+  closed: "QualityLayer is not running here. Start it with qualitylayer app ensure.",
+  failed: "QualityLayer could not do this. Try again.",
+}
+
 /** One request to the project's Board on this computer's server, with its key; throws what it refuses. */
 export async function askBoardServer<T>(
   ctx: Ctx,
   repo: RepoRef,
   path: string,
   input?: unknown,
-  words = {
-    closed: "QualityLayer is not running here. Start it with qualitylayer app ensure.",
-    failed: "QualityLayer could not do this. Try again.",
-  },
+  words = PLAIN_WORDS,
 ): Promise<T> {
   await registerProject(ctx, repo)
   const lock = await ensureCockpit(ctx, { explicit: false })

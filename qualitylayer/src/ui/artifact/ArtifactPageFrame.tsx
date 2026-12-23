@@ -9,9 +9,6 @@ import type { ArtifactElementRef, ArtifactRect } from "../../core/artifact/forma
 import { type BridgeMessage, onScreen, readBridge } from "./artifact-frame-bridge.ts"
 import { buildFrameSource } from "./artifact-frame-source.ts"
 
-/** A sandboxed page has no origin that `postMessage` could name; these messages go to this frame's own window. */
-const OPAQUE_FRAME_TARGET = "*"
-
 export { onScreen, readBridge }
 
 export type ArtifactPart = {
@@ -183,6 +180,10 @@ export const CANVAS_PAD = 24
 
 /** The width a page may fill in a canvas `room` px wide: the room less the margin on both sides. */
 export const fitRoom = (room: number): number => Math.max(room - 2 * CANVAS_PAD, room / 2)
+
+/** A sandboxed page has no origin to name; the message goes to this frame's own window. */
+const say = (frame: HTMLIFrameElement | null, message: object) =>
+  frame?.contentWindow?.postMessage(message, "*") // NOSONAR
 
 function dispatchSelectionMessage(
   selection: ArtifactMark | null,
@@ -368,7 +369,8 @@ export function ArtifactPageFrame({
   }, [])
   // The mode is said to the page whenever it changes, and again whenever the page reloads.
   const tell = () =>
-    frame.current?.contentWindow?.postMessage(
+    say(
+      frame.current,
       modeMessage({
         marking,
         armed,
@@ -382,28 +384,19 @@ export function ArtifactPageFrame({
         look,
         pins,
       }),
-      OPAQUE_FRAME_TARGET,
     )
   // biome-ignore lint/correctness/useExhaustiveDependencies: the mode and pins are what is said
   useLayoutEffect(() => {
     tell()
   }, [armed, marking, multi, select, state, theme, pins, full, code, look])
   const findPlaces = () => {
-    if (places !== undefined)
-      frame.current?.contentWindow?.postMessage(
-        { type: "ql:artifact", kind: "locate", places },
-        OPAQUE_FRAME_TARGET,
-      )
+    if (places !== undefined) say(frame.current, { type: "ql:artifact", kind: "locate", places })
   }
   // biome-ignore lint/correctness/useExhaustiveDependencies: the places are what is asked
   useLayoutEffect(() => findPlaces(), [places])
   useLayoutEffect(() => {
     if (!tellRef) return
-    tellRef.current = (data) =>
-      frame.current?.contentWindow?.postMessage(
-        { type: "ql:artifact", ...data },
-        OPAQUE_FRAME_TARGET,
-      )
+    tellRef.current = (data) => say(frame.current, { type: "ql:artifact", ...data })
     return () => {
       tellRef.current = null
     }

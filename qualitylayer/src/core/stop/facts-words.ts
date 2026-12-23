@@ -23,6 +23,9 @@ function movedWords({ commit, code }: PassJudgedOn): string {
   return `the code changed since${commit ? ` commit ${commit}` : ""}`
 }
 
+/** What a moved proof was given on when the caller does not say: this task's code. */
+const CODE_MOVED: PassJudgedOn = { commit: null, code: true }
+
 /**
  * `6 of 6 proven · all checks passed`, or what is open first: failed, still the person's, not run,
  * red before this change, and that the code moved. `said`: what a point is, `proven` or `hold`.
@@ -31,7 +34,7 @@ function movedWords({ commit, code }: PassJudgedOn): string {
 export function factsWords(
   facts: Counted,
   said: "proven" | "hold" = "proven",
-  judged: PassJudgedOn = { commit: null, code: true },
+  judged: PassJudgedOn = CODE_MOVED,
 ): string {
   const { points, checks, moved } = facts
   const lead = points === null ? [] : [`${points.proven} of ${points.total} ${said}`]

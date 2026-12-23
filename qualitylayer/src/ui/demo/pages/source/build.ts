@@ -187,7 +187,7 @@ async function build(page: Page, task: string, file: string): Promise<void> {
     `<main class="w">\n${body.trim()}\n</main>`,
     [SCRIPT, ...screens, ...own].join("\n"),
   ).replace("</style></head>", () => `</style>${style}</head>`)
-  const left = /\{\{.+?\}\}/.exec(html)
+  const left = /\{\{[^{}]+\}\}/.exec(html)
   if (left !== null) throw new Error(`${task}/${file} still holds ${left[0]}`)
   mkdirSync(join(HERE, "..", task), { recursive: true })
   writeFileSync(join(HERE, "..", task, file), html)

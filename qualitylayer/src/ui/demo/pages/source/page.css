@@ -23,6 +23,7 @@ section[data-ql-proof]:empty{margin:0}section[data-ql-proof] h2{margin-bottom:10
 .table th,.table td{padding:11px 16px 11px 0;border-bottom:1px solid var(--line);vertical-align:top}
 .table th:last-child,.table td:last-child{padding-right:0}
 .table td:first-child{font-weight:600}
+.table th[scope=row]{font-size:inherit;font-weight:600;color:inherit}
 .flow{display:grid;grid-template-columns:1fr 20px 1fr 20px 1fr 20px 1fr;gap:8px;align-items:center;list-style:none;margin:0;padding:0}
 .flow li:not(.a){border:1px solid var(--line);border-radius:8px;padding:14px 16px;align-self:stretch;min-width:0}
 .flow p{color:var(--mute);font-size:14px}

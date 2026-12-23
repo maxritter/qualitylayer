@@ -371,10 +371,13 @@
   border-collapse: collapse;
   font-size: 13px;
 }
+.acme .bill th,
 .acme .bill td {
   padding: 8px 0;
   border-bottom: 1px solid var(--line);
   vertical-align: top;
+  text-align: left;
+  font-weight: inherit;
 }
 .acme .bill td:last-child {
   text-align: right;
@@ -385,6 +388,7 @@
 .acme .bill small {
   display: block;
 }
+.acme .bill .sum th,
 .acme .bill .sum td {
   border-bottom: 0;
   font-weight: 600;
@@ -450,7 +454,9 @@
   color: var(--mute);
   background: var(--soft);
 }
-.acme .file .hd1 td {
+.acme .file .hd1 th {
+  color: inherit;
+  background: none;
   font-weight: 600;
 }
 @container (max-width: 820px) {

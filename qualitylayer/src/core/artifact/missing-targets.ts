@@ -20,7 +20,7 @@ const DRAWN_FROM = new Set([
   "style",
 ])
 
-const LOCAL_URL = /url\(\s*(["']?)#([^"')]+)\1\s*\)/g
+const LOCAL_URL = /url\(\s*(["']?)#([^"')\s]+)\1\s*\)/g
 
 function named(raw: string): string {
   try {

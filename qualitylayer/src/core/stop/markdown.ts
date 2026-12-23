@@ -95,7 +95,13 @@ function list(element: Element, options: Options): string {
 
 /** A cell on one line; a hidden one says nothing and keeps its column. */
 const cellText = (cell: Element, options: Options): string =>
-  isRead(cell) ? item(cell, options).replace(/\s*\n\s*/g, " ") : ""
+  isRead(cell)
+    ? item(cell, options)
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .join(" ")
+    : ""
 
 /** `dt` and `dd` pairs, also inside the `div`s a page groups them with. */
 function definitions(element: Element, options: Options): string {

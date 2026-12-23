@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "sourceDigest": "ab8ec67ebf43bc54fd5b87543bb6614b73ffc312ef7aa80c87deef4cc8cbd016",
+  "sourceDigest": "c54f64c70136a1a571268b228774e5495e04ac39196903872f520f0165b0327b",
   "source": [
     {
       "path": "LICENSE",
@@ -2754,8 +2754,8 @@
     },
     {
       "path": "qualitylayer/src/cli/commands/gate-wait.ts",
-      "bytes": 11612,
-      "sha256": "3bac6d607afb6034cd6260d9bc4768f94b01238e66fd9322b3a21a6bcdc5100a"
+      "bytes": 11744,
+      "sha256": "530d2a4b1adad08c12df2b0d1e6be595080ab3f2d848a5c81832b228978e9a5c"
     },
     {
       "path": "qualitylayer/src/cli/commands/gate.ts",
@@ -3664,8 +3664,8 @@
     },
     {
       "path": "qualitylayer/src/core/artifact/missing-targets.ts",
-      "bytes": 2312,
-      "sha256": "d6a79e63d725fa413070e9706112cfa5a4f38050385467baf4bdbd5db8366507"
+      "bytes": 2314,
+      "sha256": "47d521ef582c4d7911b6282efa2c3f6c193dc4cd61e749ae0b2e2a6b732103e2"
     },
     {
       "path": "qualitylayer/src/core/artifact/pack-assets.ts",
@@ -5614,8 +5614,8 @@
     },
     {
       "path": "qualitylayer/src/core/engine/next/verify-judge.ts",
-      "bytes": 9307,
-      "sha256": "957d876d2ad24a3ef17ccd7572138a40b3b83109d317f4dd165ed71df96f169f"
+      "bytes": 9369,
+      "sha256": "6aaba2fcbd3c8ad985410e116ff0a7ac079c28de6002c11808e4752283fea149"
     },
     {
       "path": "qualitylayer/src/core/engine/next/verify-payload.ts",
@@ -5649,8 +5649,8 @@
     },
     {
       "path": "qualitylayer/src/core/engine/next/verify-verdicts.ts",
-      "bytes": 8898,
-      "sha256": "8f908b47f91d6f77d04e80dcd6374112789c030d4b8158eb676c64a692d27fd0"
+      "bytes": 8960,
+      "sha256": "2fa0756f1210a3e90cbab1079c0f2ce12203ed3865d57fbd68ce01a0898fc960"
     },
     {
       "path": "qualitylayer/src/core/engine/parts.ts",
@@ -5804,8 +5804,8 @@
     },
     {
       "path": "qualitylayer/src/core/factory-runtime/person-request.ts",
-      "bytes": 5960,
-      "sha256": "320ff65d52ec062ecf72be96fc6feda7db8be032527f4d56712958d35284e8a2"
+      "bytes": 6022,
+      "sha256": "b6de5f98878f3c0c39d88e54a109a41f5fb2796b8b7b770eae3b93f648af4a86"
     },
     {
       "path": "qualitylayer/src/core/factory-runtime/pin-store.ts",
@@ -6404,8 +6404,8 @@
     },
     {
       "path": "qualitylayer/src/core/gate/gate-settle.ts",
-      "bytes": 7626,
-      "sha256": "e07ae12b0384c4cbbd363b7e6f0c3d38829c012ee7f2da6bbe9ce1cd7649e04b"
+      "bytes": 7688,
+      "sha256": "e0b0bea238446ff76018fd2a8d78ed08ae5945773dc70f8d31e1a1e6978f0b9d"
     },
     {
       "path": "qualitylayer/src/core/gate/gate-standing.ts",
@@ -10434,8 +10434,8 @@
     },
     {
       "path": "qualitylayer/src/core/stop/facts-words.ts",
-      "bytes": 2244,
-      "sha256": "2ba7b784532272f2088dea989c2412416e4caa8d94150056b026b4b91f6cd116"
+      "bytes": 2376,
+      "sha256": "39d811d2577370dc4785d26d2d2829085e2baae733d93d7602543b9cbb85df3b"
     },
     {
       "path": "qualitylayer/src/core/stop/facts.ts",
@@ -10479,8 +10479,8 @@
     },
     {
       "path": "qualitylayer/src/core/stop/markdown.ts",
-      "bytes": 12419,
-      "sha256": "4bd80d25655531e73e4b9f8ca48773622a2a3705bb31cc78b879c169ffdacdd4"
+      "bytes": 12502,
+      "sha256": "dd8f213634be400e3f69eeb1debaaff6fbb987be7da3e1e510c21dc385f88eb6"
     },
     {
       "path": "qualitylayer/src/core/stop/names.ts",
@@ -10509,8 +10509,8 @@
     },
     {
       "path": "qualitylayer/src/core/stop/proof-section.ts",
-      "bytes": 5570,
-      "sha256": "9ca9cf9f52f9b5b2f48d86b0c373b6b3698e48546f94894309ce075df30abcbc"
+      "bytes": 5612,
+      "sha256": "b1961b65f0140538793af89930407004707f9712187514fe7184471dbb3ca9e3"
     },
     {
       "path": "qualitylayer/src/core/stop/proof.ts",
@@ -10524,8 +10524,8 @@
     },
     {
       "path": "qualitylayer/src/core/stop/record.ts",
-      "bytes": 6567,
-      "sha256": "60c163ab22ec95376da5e749e09585ecbb246ea3420a2941dd3aa956b390bdf8"
+      "bytes": 6578,
+      "sha256": "7879f09c97b2d2015f99da41176d08f67b1df3bec72d65f6f29ab0329257f80b"
     },
     {
       "path": "qualitylayer/src/core/stop/reply.ts",
@@ -14464,8 +14464,8 @@
     },
     {
       "path": "qualitylayer/src/ui/artifact/ArtifactPageFrame.tsx",
-      "bytes": 14277,
-      "sha256": "f7c2728cc7c460bc1d00bc7b9664abdcb820878959cf97165534b23ef6dbc194"
+      "bytes": 14498,
+      "sha256": "9b8bb06802acd04d6a03a0eeef5817709d46a8c60168ea53bb92b86660932a73"
     },
     {
       "path": "qualitylayer/src/ui/artifact/ArtifactPageToolbar.tsx",
@@ -16034,18 +16034,18 @@
     },
     {
       "path": "qualitylayer/src/ui/demo/pages/export-timeout/page-reproduce.html",
-      "bytes": 81931,
-      "sha256": "c2442fc452e98f3de1405931ece6e65cf6aa7677fbe81ecc14aa27b1a93a3b2a"
+      "bytes": 82107,
+      "sha256": "2745a54fb9aff89391f550479c2f35c07eb5b5271ea49e79d61bf4db691a6d62"
     },
     {
       "path": "qualitylayer/src/ui/demo/pages/export-timeout/page-root-cause.html",
-      "bytes": 61737,
-      "sha256": "671df24d01ed4789b0be5e59d3083f13b189674b4ee6d0a94d2feeec003a8d2c"
+      "bytes": 61913,
+      "sha256": "df7050b7fc40a51cee1d9746715c9c6f80c16974c904add0f4167e5e6454d102"
     },
     {
       "path": "qualitylayer/src/ui/demo/pages/export-timeout/page-verify.html",
-      "bytes": 120216,
-      "sha256": "8b4da5007492b899f8b80bb927f6616ca972843d614469273a5b98c2aab65b07"
+      "bytes": 120092,
+      "sha256": "ac560e5ddb9acdc659de36e1962f997310b8bd5767fd2a39d9e21aef2b1f569c"
     },
     {
       "path": "qualitylayer/src/ui/demo/pages/index.ts",
@@ -16054,23 +16054,23 @@
     },
     {
       "path": "qualitylayer/src/ui/demo/pages/invoice-dates/page-plan.html",
-      "bytes": 62297,
-      "sha256": "cf7375e2634dc7847a34bda132482a4a379e5d483bce08765b0cc829362726e2"
+      "bytes": 62473,
+      "sha256": "4679039059774e624dd6598f4689dcec442c11108c6007337e5763d6a657fb01"
     },
     {
       "path": "qualitylayer/src/ui/demo/pages/invoice-dates/page-verify.html",
-      "bytes": 137892,
-      "sha256": "622f80b85c01fa2725db3f6a209c0452428ee14a364db408accb9a3c3fbca315"
+      "bytes": 138068,
+      "sha256": "f2d083237661d000681202c6f6771472fceb2c5b8d0f4d575cf5cc0670b314b6"
     },
     {
       "path": "qualitylayer/src/ui/demo/pages/pull-requests/page-report.html",
-      "bytes": 56948,
-      "sha256": "a7a18a94f7c22974d443d7061b925f0a3d651e8b39871a22b403c79ef86676de"
+      "bytes": 57124,
+      "sha256": "fac0c39788d876ae0f31f100675287c7f014786a8b5010daa8034743f78dc76d"
     },
     {
       "path": "qualitylayer/src/ui/demo/pages/source/acme.css",
-      "bytes": 8657,
-      "sha256": "c6d0b4dc5e315dfcfadbd9dcb1d04e79d64117fc882d7fa6d6182bc3003f8e50"
+      "bytes": 8776,
+      "sha256": "2237b4bc8bd14ad85ee902b91c0fd83d0eecdedde4f9a1c0bfe778ae7912874f"
     },
     {
       "path": "qualitylayer/src/ui/demo/pages/source/acme.js",
@@ -16079,8 +16079,8 @@
     },
     {
       "path": "qualitylayer/src/ui/demo/pages/source/build.ts",
-      "bytes": 8698,
-      "sha256": "7f9c8c2e81f8d2e22a0f2adba910e75a19353e6d04c6373fb23ffde013da1602"
+      "bytes": 8701,
+      "sha256": "f5f756c2bb485fc83a7360d37be66412b917974a3aa27c5f9e84b8c570599661"
     },
     {
       "path": "qualitylayer/src/ui/demo/pages/source/export-timeout/page-reproduce.html",
@@ -16109,8 +16109,8 @@
     },
     {
       "path": "qualitylayer/src/ui/demo/pages/source/page.css",
-      "bytes": 7693,
-      "sha256": "53384f8bd0f663e814292adf93f8da806a72d5ab8b3f8c52ae8be3ec4569734d"
+      "bytes": 7763,
+      "sha256": "32d32f7d5e14c1fb6ad055779ad19057792495e07a3a1695e6767e27b22b8cf1"
     },
     {
       "path": "qualitylayer/src/ui/demo/pages/source/page.js",
@@ -16159,13 +16159,13 @@
     },
     {
       "path": "qualitylayer/src/ui/demo/pages/source/parts/invoice-after.html",
-      "bytes": 913,
-      "sha256": "464d861d10cd3b392e86ee7b6d0ca91b1f718faad0048a622dae3ca9f53f0358"
+      "bytes": 985,
+      "sha256": "22706a762da0f51f697ae7509a2f1bd951a25aceade28ed69ea7b7acb28a6f40"
     },
     {
       "path": "qualitylayer/src/ui/demo/pages/source/parts/invoice-before.html",
-      "bytes": 258,
-      "sha256": "717a5dfdd40be2f966a086d9b8515e148296ad5716ebcf71be9f3bd426bef2bd"
+      "bytes": 282,
+      "sha256": "57653d0b8da9ff74f632729f62ab1c58cf2aa547806de3e6ae519f46add4af38"
     },
     {
       "path": "qualitylayer/src/ui/demo/pages/source/parts/limits-after.html",
@@ -16199,13 +16199,13 @@
     },
     {
       "path": "qualitylayer/src/ui/demo/pages/source/parts/usage-file-empty.html",
-      "bytes": 293,
-      "sha256": "f99c41fd21565a7dc4bc1bb017daca1cce928d556a183d1b9cfece5722ff149b"
+      "bytes": 341,
+      "sha256": "dba06b5d67f852f72a1dd37df2508da9d78d474a04700fbe586a66bea66eb7cc"
     },
     {
       "path": "qualitylayer/src/ui/demo/pages/source/parts/usage-file.html",
-      "bytes": 771,
-      "sha256": "70578b4e17e9b1a32095dbf2fafe824c25b72ac0798618aa9880da84cc19599f"
+      "bytes": 819,
+      "sha256": "c5d3667445010a8d1cebfd36791a4aeb6fdf5dda908e61976067ece4b00b2bdd"
     },
     {
       "path": "qualitylayer/src/ui/demo/pages/source/pull-requests/page-report.html",
@@ -16229,23 +16229,23 @@
     },
     {
       "path": "qualitylayer/src/ui/demo/pages/source/usage-export/page-review.html",
-      "bytes": 5300,
-      "sha256": "3b4531554d3158b506f79d90e692cdc67f63fb24293f5d5eb8eb1c008dc30b9c"
+      "bytes": 5276,
+      "sha256": "e132a038aba0ed27c271de7217685b344b8f0992dcf00b7d8c3cf5a1f6bdd784"
     },
     {
       "path": "qualitylayer/src/ui/demo/pages/usage-billing/page-plan.html",
-      "bytes": 75639,
-      "sha256": "6981bb2c7981ffd868c91fbfbf9af51a08f4536a4536b6446d4b6b65847bf3f6"
+      "bytes": 75910,
+      "sha256": "c009cc4cab24a66b9fd14a9adf1db6529c622d7608e445374b9a707856de9753"
     },
     {
       "path": "qualitylayer/src/ui/demo/pages/usage-billing/page-verify.html",
-      "bytes": 465410,
-      "sha256": "73b040492bfd86a23af4bb3a8bbd656a219650797f6b88b1a9bff3c7dfe2d151"
+      "bytes": 465609,
+      "sha256": "adceba012b4af60282a8a45492e14b5cc4fcae64f572cd38331f39702bb6279a"
     },
     {
       "path": "qualitylayer/src/ui/demo/pages/usage-export/page-review.html",
-      "bytes": 160056,
-      "sha256": "606e6be027f9cf9f28d95c6098714f0f648f991fe11bb257e220c7862a82e018"
+      "bytes": 160244,
+      "sha256": "62bb1e4d829f1d5a2f9d3d6055e73df416df08560e45b06c209c604635936ad0"
     },
     {
       "path": "qualitylayer/src/ui/demo/person.ts",
@@ -22222,82 +22222,82 @@
     {
       "path": "billing-business.html",
       "bytes": 2075,
-      "sha256": "2f85dc7e1256277251e4e0cf275b894e95b92a2fdfc17efd0230affc91c97c87"
+      "sha256": "4da8b2d5af14202f1ea382d5c3e16a15931737caf50ade61f75f8eb9851aa643"
     },
     {
       "path": "billing.html",
       "bytes": 2064,
-      "sha256": "d5970ee7196354af424f7b99624ef38a74a351cab5c42c31ff698d45b5848cbe"
+      "sha256": "38d232e1c38ba41f4d81d04b1fa74808516c3857c30fd3d65f0bac76079d5fc2"
     },
     {
       "path": "checkout-success.html",
       "bytes": 2085,
-      "sha256": "135e87956845d9cb22af7f62d4b7808b9b816a288d2de77f90695578be7e7220"
+      "sha256": "1bc570139923948584bbe546ca3c2ba792dc18133e07e9ec855dd3e657fd08e9"
     },
     {
       "path": "compare-bmad-method.html",
       "bytes": 2086,
-      "sha256": "1e197f930287cf9a5ac46bdb945b399eb316918127d7c1dc1f12aaf670f6e21d"
+      "sha256": "d9c79fab96dcf0eb2f83c5fe36a8621eb8dcb47c4654ac0c48ab50b3fcfc4a95"
     },
     {
       "path": "compare-claude-code-plan-mode.html",
       "bytes": 2116,
-      "sha256": "57b6b918c91c79440209cb95b5c9dd55f96fd51429b3b69c091e5aa26a912b67"
+      "sha256": "23916fcf630693d0c91aeb28b6ac780ccbe74f1694ab0b3ccded116c7637ea87"
     },
     {
       "path": "compare-compound-engineering.html",
       "bytes": 2113,
-      "sha256": "dd198a8ed9c808850c7bafe3b99df7ee9bc04c888559e2dc0524a1b441eaaeb5"
+      "sha256": "a4d353abfef16893ff2bb17dcb6b521dbdcdbb8523ee49e778d3558ecd54ceb3"
     },
     {
       "path": "compare-cursor-plan-mode.html",
       "bytes": 2101,
-      "sha256": "35bedb665f797e58b89501dfd9a094ec43ac336aca889a3faa3348406ac0a832"
+      "sha256": "e1161814712cca992ec6c9ae4e703bad4e83ff7855c8588aa7102179e2daf88a"
     },
     {
       "path": "compare-gsd.html",
       "bytes": 2062,
-      "sha256": "761ce9709c7a3071ce2804f40619e80ca9b95b9901b4a34ee32c2148c128449a"
+      "sha256": "035f43f416de5c83488ead60f8b98b9df1dd86e00a3767b1cb1c7cd40175411d"
     },
     {
       "path": "compare-humanlayer.html",
       "bytes": 2083,
-      "sha256": "afef5afee6771d38658c7816317f9683b4140be269e1db1e6ce6d8be6d93468c"
+      "sha256": "3f7b4bf09b7990c3ed66d749b3070e6cac2271efa89ee20f64dbacfd1409f3b6"
     },
     {
       "path": "compare-kiro.html",
       "bytes": 2065,
-      "sha256": "674159f8ac960dfa2b1259b774011011721ea5678e2d6885e97a166b05dd9f66"
+      "sha256": "375130973509e2fe08172272f196f4e85637620af2cb2da0f8c53a25f277d616"
     },
     {
       "path": "compare-openspec.html",
       "bytes": 2077,
-      "sha256": "625207f8384e7af98766b41823ff7a26585052ea09ebbc8c0cf82086163d3bbb"
+      "sha256": "a640c20d4008cecdaebb58e6308456ea674ad6dfb8e51a0b30e83981ce6f6db0"
     },
     {
       "path": "compare-spec-kit.html",
       "bytes": 2091,
-      "sha256": "dfb1239342cf8a565b935bb7e3a5bcf2e036f9b02168cbb0a5fd532b2738a30d"
+      "sha256": "8e87cf8d0f044318d5aab5008f3d005913b1c65082be3aaac4d0b40a323cc7c9"
     },
     {
       "path": "compare-superpowers.html",
       "bytes": 2086,
-      "sha256": "847352a1d10dc1a1900aca62f52b057ee7c115d317ce4a1b4e5dbc5950d54ffd"
+      "sha256": "65348fadfde7a4a157100e16d688dd221d29ce4f43944efc740eed77674ebeef"
     },
     {
       "path": "compare-traycer.html",
       "bytes": 2074,
-      "sha256": "4561fb117556090b72a03ffa1433f862edacbce2cd0023a35eff51f534bffb27"
+      "sha256": "f32604b9560acb3debfe81d4b3019040e15437a2e4b5a023ea93661b291aa274"
     },
     {
       "path": "compare.html",
       "bytes": 2060,
-      "sha256": "36f2a2c371273242e94b9b4138cecd7ca0087f2d9614b6d760a858a0567552d5"
+      "sha256": "db0d1adc075b335256cfb973a9956237f2e2ad2df2cb913faa5da144009879d5"
     },
     {
       "path": "deep-dive.html",
       "bytes": 2049,
-      "sha256": "5a64996932d72a09f7da6a01e87c0080813cf657c706a9e94abaeb344c3150c5"
+      "sha256": "8695baed90db5240a05cfc79696143b2f0ea6e6e06fa368e49e0ae4a7c747433"
     },
     {
       "path": "docs--agents--native.html",
@@ -23387,7 +23387,7 @@
     {
       "path": "download.html",
       "bytes": 2029,
-      "sha256": "3325baa9c7f493c55fdf11d3a0435f17e33ebb4f69fe28b348082abeecdfd2e0"
+      "sha256": "2a421c0f6dd4838bd17eba89f059219b99ed80d1dda1370dd065adc17b02394a"
     },
     {
       "path": "hero-b-images/question-dark.webp",
@@ -23407,12 +23407,12 @@
     {
       "path": "imprint.html",
       "bytes": 2034,
-      "sha256": "cd10717db04f17b2a9ed7156ee28beb460fe6f6c94cd3a7c837cba5fce1eb182"
+      "sha256": "e4297e3c6c393665798717e834228283b9a657e371e38ff06f4834a864c52e29"
     },
     {
       "path": "index.html",
       "bytes": 2021,
-      "sha256": "e3a3f935d13427b5450d8c36869943993413ca7d2d1463e6bc94242091c04325"
+      "sha256": "c76a59346ca35d79c4b3881a4c9df7f7dc9bcdb80af9a9be4caa4209682faca5"
     },
     {
       "path": "natural-language.html",
@@ -23457,22 +23457,22 @@
     {
       "path": "pricing.html",
       "bytes": 2034,
-      "sha256": "b608d22181775f2e796761225b94128d9a93d40b625102045380e0f326220aec"
+      "sha256": "243939f09d0e9fa67ce6ac3b3e882c3a4f6bb31919900aa84ae18a15d5bdf9a0"
     },
     {
       "path": "privacy.html",
       "bytes": 2048,
-      "sha256": "08dd777a997b5505293a063ed2c3b2c9e0756c4d1d19aa18d15fa8c085f65c40"
+      "sha256": "36cd157ded2bd5db03a6a57ae3e035b2bfc26c82eb8ab20f2a0071d3f2e9eb08"
     },
     {
       "path": "spec-driven-tools.html",
       "bytes": 2105,
-      "sha256": "5e6033a5b7e7cfd754320f24e0f60f76f82e6dcacdd01ccd86e5bd845c689275"
+      "sha256": "bf9926e80ea0eb817c0d775f4e6c979ed78fc716b6c7f9617df6207b6a152b25"
     },
     {
       "path": "terms.html",
       "bytes": 2050,
-      "sha256": "7cfdf489821362429f6f943d80768cad93b5b9cd01705e81fc7e19973f7f431f"
+      "sha256": "eb4378a0e33dbf90dfe2c8aca5767a90b5cf1a4e369c2eac8e4cfdcda39a5e4e"
     },
     {
       "path": "vite_react_shadcn_ts.css",

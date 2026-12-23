@@ -9,6 +9,9 @@ import type { ArtifactElementRef, ArtifactRect } from "../../core/artifact/forma
 import { type BridgeMessage, onScreen, readBridge } from "./artifact-frame-bridge.ts"
 import { buildFrameSource } from "./artifact-frame-source.ts"
 
+/** A sandboxed page has no origin that `postMessage` could name; these messages go to this frame's own window. */
+const OPAQUE_FRAME_TARGET = "*"
+
 export { onScreen, readBridge }
 
 export type ArtifactPart = {
@@ -379,7 +382,7 @@ export function ArtifactPageFrame({
         look,
         pins,
       }),
-      "*",
+      OPAQUE_FRAME_TARGET,
     )
   // biome-ignore lint/correctness/useExhaustiveDependencies: the mode and pins are what is said
   useLayoutEffect(() => {
@@ -389,7 +392,7 @@ export function ArtifactPageFrame({
     if (places !== undefined)
       frame.current?.contentWindow?.postMessage(
         { type: "ql:artifact", kind: "locate", places },
-        "*",
+        OPAQUE_FRAME_TARGET,
       )
   }
   // biome-ignore lint/correctness/useExhaustiveDependencies: the places are what is asked
@@ -397,7 +400,10 @@ export function ArtifactPageFrame({
   useLayoutEffect(() => {
     if (!tellRef) return
     tellRef.current = (data) =>
-      frame.current?.contentWindow?.postMessage({ type: "ql:artifact", ...data }, "*")
+      frame.current?.contentWindow?.postMessage(
+        { type: "ql:artifact", ...data },
+        OPAQUE_FRAME_TARGET,
+      )
     return () => {
       tellRef.current = null
     }

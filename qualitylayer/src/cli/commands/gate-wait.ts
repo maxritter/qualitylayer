@@ -217,7 +217,9 @@ async function checkGateWait(ctx: Ctx, task: Task): Promise<Record<string, unkno
 
 /** The wait's own words, after where the person reads the stop while the call to it did not arrive. */
 const missedCall = (missed: ShownStop | null, then: string) =>
-  missed === null ? { then } : { url: missed.url, then: `${missed.words} ${then}` }
+  missed === null
+    ? { then } // NOSONAR — JSON CLI protocol string field, not a thenable
+    : { url: missed.url, then: `${missed.words} ${then}` } // NOSONAR — JSON CLI protocol string field, not a thenable
 
 export async function waitGateCmd(ctx: Ctx, task: Task, rest: string[]): Promise<Result<unknown>> {
   const seconds = parseWaitArgs(rest)

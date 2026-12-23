@@ -83,15 +83,16 @@ export async function stampStopPage(
   stop: Stop,
 ): Promise<StopPageFile | null> {
   const page = await readStopPage(ctx, task, stop.id)
-  if (page === null || sameVersion(await readStopRecord(ctx, task, stop.id), page)) return page
-  const code = stop.built ? await codeAt(ctx, task, page.drawnAt) : null
-  await change(ctx, task, stop.id, (before) => ({
-    ...before,
-    file: page.file,
-    digest: page.digest,
-    at: page.drawnAt,
-    code,
-  }))
+  if (page !== null && !sameVersion(await readStopRecord(ctx, task, stop.id), page)) {
+    const code = stop.built ? await codeAt(ctx, task, page.drawnAt) : null
+    await change(ctx, task, stop.id, (before) => ({
+      ...before,
+      file: page.file,
+      digest: page.digest,
+      at: page.drawnAt,
+      code,
+    }))
+  }
   return page
 }
 

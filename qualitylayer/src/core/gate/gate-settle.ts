@@ -53,7 +53,7 @@ async function buildSettledOutcome(
       decision: "approved",
       next: "qualitylayer next",
       ...(gate.target === PLAN_TARGET ? { afterApproval: PLAN_APPROVED_RULE } : {}),
-      ...(open.length > 0 ? { notes: open, then: NOTES_THEN } : {}),
+      ...(open.length > 0 ? { notes: open, then: NOTES_THEN } : {}), // NOSONAR — JSON CLI protocol string field, not a thenable
     })
   }
   return ok({

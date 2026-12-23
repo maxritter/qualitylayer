@@ -40,7 +40,7 @@ export async function ownDecision(ctx: Ctx, task: Task) {
     target: from.id,
     ...(gate.remark && from.id === run.executingStageId ? { remark: gate.remark } : {}),
     ...(message ? { message } : {}),
-    then: "qualitylayer next",
+    then: "qualitylayer next", // NOSONAR — JSON CLI protocol string field, not a thenable
   }
 }
 

@@ -56,7 +56,8 @@ function startTag(html: string, section: Element, heading: string): string {
     attrOf(section, "id") === undefined ? ' id="ql-proof"' : "",
     attrOf(section, "data-screen-label") === undefined ? ` data-screen-label="${heading}"` : "",
   ].join("")
-  return html.slice(at.startOffset, at.endOffset).replace(/\s*\/?>$/, () => `${extra}>`)
+  const tag = html.slice(at.startOffset, at.endOffset)
+  return `${tag.slice(0, tag.endsWith("/>") ? -2 : -1).trimEnd()}${extra}>`
 }
 
 /** Where a section the agent left out goes: the end of `<main>`, else of `<body>`. */

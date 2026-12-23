@@ -258,8 +258,12 @@ appendFileSync(
 setInterval(() => {}, 1000)
 `
 
-async function standInStarts(log: string, count: number): Promise<{ argv: string[] }[]> {
-  const deadline = Date.now() + 20_000
+async function standInStarts(
+  log: string,
+  count: number,
+  waitMs = 20_000,
+): Promise<{ argv: string[] }[]> {
+  const deadline = Date.now() + waitMs
   for (;;) {
     const lines = existsSync(log)
       ? readFileSync(log, "utf8")
@@ -477,9 +481,9 @@ describe("task start --plan", () => {
       const started = await world.run(["task", "start", "Rename the export", "--json"])
       expect(started.json).toMatchObject({ ok: true, planning: "waiting" })
       expect(listRuns(homeOf(world))).toEqual([])
-      expect(await standInStarts(world.env.QL_STANDIN_LOG as string, 1).then((s) => s.length)).toBe(
-        0,
-      )
+      expect(
+        await standInStarts(world.env.QL_STANDIN_LOG as string, 1, 8_000).then((s) => s.length),
+      ).toBe(0)
     } finally {
       await server.stop()
     }

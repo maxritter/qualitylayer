@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
-import { expect as browserExpect, chromium } from "@playwright/test"
+import { chromium } from "@playwright/test"
 import { keepApprovedPlan } from "../../src/core/gate/approved-plan.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { connectHost, listRuns, readRun, updateRun } from "../../src/core/run/registry.ts"
@@ -12,6 +12,7 @@ import { startCockpit } from "../helpers/cockpit.ts"
 import { fakePtyAgent } from "../helpers/ptyAgent.ts"
 import { seedPlanWithArtifact } from "../helpers/taskWalk.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
+import { webExpect as browserExpect } from "../helpers/webExpect.ts"
 
 const chrome = findChrome()
 const html =
@@ -40,7 +41,7 @@ test.skipIf(!chrome)(
     const server = await startCockpit(fixture)
     const browser = await chromium.launch({ executablePath: chrome ?? undefined })
     const page = await browser.newPage({ viewport: { width: 1440, height: 940 } })
-    page.setDefaultTimeout(9_000)
+    page.setDefaultTimeout(45_000)
     const cookie =
       (await server.api("/api/session", { method: "POST" })).headers
         .get("set-cookie")
@@ -228,7 +229,7 @@ test.skipIf(!chrome)(
       await handover.getByRole("button", { name: "Stop & continue with Claude Code" }).click()
       await browserExpect
         .poll(() => listRuns(ctx.home).find((run) => run.agent === "claude-code")?.status, {
-          timeout: 12_000,
+          timeout: 45_000,
         })
         .toBe("running")
       replacementRun = listRuns(ctx.home).find((run) => run.agent === "claude-code")

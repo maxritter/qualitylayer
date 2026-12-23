@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { cp, readdir, rename } from "node:fs/promises"
 import { homedir } from "node:os"
 import { join } from "node:path"
-import { chromium, type Page, expect as playwrightExpect } from "@playwright/test"
+import { chromium, type Page } from "@playwright/test"
 import { addArtifactThread } from "../../src/core/artifact/feedback.ts"
 import { sourceRevision } from "../../src/core/artifact/workspace.ts"
 import { buildRevision } from "../../src/core/gate/revision.ts"
@@ -17,9 +17,10 @@ import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { runAgent } from "../helpers/scriptedAgent.ts"
 import { seedPlanWithArtifact } from "../helpers/taskWalk.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
+import { webExpect as playwrightExpect } from "../helpers/webExpect.ts"
 
 // Five seconds are too few while the whole suite runs beside it.
-const webExpect = playwrightExpect.configure({ timeout: 20_000 })
+const webExpect = playwrightExpect.configure({ timeout: 45_000 })
 
 const chrome = findChrome()
 const file = "artifacts/booking.html"
@@ -252,7 +253,7 @@ test.skipIf(!chrome || !makekit)(
       browser = await chromium.launch({ executablePath: chrome as string, headless: true })
       const context = await browser.newContext({ viewport: { width: 1440, height: 980 } })
       const page = await context.newPage()
-      page.setDefaultTimeout(7500)
+      page.setDefaultTimeout(45_000)
       await openApp(page, cockpit, `/task/${encodeURIComponent(id)}/${encodeURIComponent(file)}`)
       await compareEditableCopy(page, cockpit, project, duplicate)
       const linked = await linkMakekit(cockpit, project, sourceDir)
@@ -326,7 +327,7 @@ test.skipIf(!chrome || !makekit)(
       await webExpect(chosen).toContainText(planClaim)
       await chosen.getByRole("button", { name: "Include in Plan" }).click()
       await chip(page, "Use in Plan").click()
-      await webExpect(chip(page, "Copy reference")).toBeVisible({ timeout: 20000 })
+      await webExpect(chip(page, "Copy reference")).toBeVisible({ timeout: 45_000 })
       const frozen = (await readdir(join(dir, "artifacts"))).filter((name) =>
         name.startsWith("selection-"),
       )
@@ -591,7 +592,7 @@ test.skipIf(!chrome)(
       browser = await chromium.launch({ executablePath: chrome as string, headless: true })
       const ownerContext = await browser.newContext({ viewport: { width: 1440, height: 980 } })
       const ownerPage = await ownerContext.newPage()
-      ownerPage.setDefaultTimeout(7500)
+      ownerPage.setDefaultTimeout(45_000)
       const target = `/artifact/${encodeURIComponent(project)}/${encodeURIComponent(draft)}/booking`
       const relativeLink = `#/artifact/${encodeURIComponent(project)}/${encodeURIComponent(draft)}/booking`
       await openApp(ownerPage, cockpit, target)

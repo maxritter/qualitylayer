@@ -2,13 +2,14 @@ import { expect, test } from "bun:test"
 import { randomUUID } from "node:crypto"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
-import { chromium, type Page, expect as webExpect } from "@playwright/test"
+import { chromium, type Page } from "@playwright/test"
 import { recordCall, recordHook } from "../../src/core/live/record.ts"
 import { err, realCtx } from "../../src/ctx.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { runAgent } from "../helpers/scriptedAgent.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
+import { webExpect } from "../helpers/webExpect.ts"
 
 const chrome = findChrome()
 

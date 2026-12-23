@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
-import { chromium, expect as webExpect } from "@playwright/test"
+import { chromium } from "@playwright/test"
 import { saveChatPlan } from "../../src/core/chat/documents.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { createTask, registerProject } from "../../src/core/task/store.ts"
@@ -9,6 +9,7 @@ import { realCtx } from "../../src/ctx.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
+import { webExpect } from "../helpers/webExpect.ts"
 
 const chrome = findChrome()
 const request =

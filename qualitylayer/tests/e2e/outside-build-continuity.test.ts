@@ -5,7 +5,7 @@ import { createHash, randomUUID } from "node:crypto"
 import { existsSync, readFileSync, rmSync } from "node:fs"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
-import { chromium, expect as webExpect } from "@playwright/test"
+import { chromium } from "@playwright/test"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { keyOf } from "../../src/core/task/binding.ts"
 import { loadTask } from "../../src/core/task/store.ts"
@@ -17,6 +17,7 @@ import { startCockpit } from "../helpers/cockpit.ts"
 import { leaveAtPlan, runAgent } from "../helpers/scriptedAgent.ts"
 import { TASK_CARDS } from "../helpers/taskDocs.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
+import { webExpect } from "../helpers/webExpect.ts"
 
 let producerReadinessFailed = false
 const chrome = findChrome()

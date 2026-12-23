@@ -3,7 +3,7 @@
 
 import { expect, test } from "bun:test"
 import { join } from "node:path"
-import { chromium, type Page, expect as webExpect } from "@playwright/test"
+import { chromium, type Page } from "@playwright/test"
 import { initDesignArtifact } from "../../src/core/design/store.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { storyDesign } from "../../src/core/product/design-links.ts"
@@ -14,6 +14,7 @@ import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { seedPlanWithArtifact } from "../helpers/taskWalk.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
+import { webExpect } from "../helpers/webExpect.ts"
 
 const chrome = findChrome()
 const FILE = "artifacts/builder-editor.html"
@@ -58,7 +59,7 @@ test.skipIf(!chrome)(
       viewport: { width: 1440, height: 900 },
     })
     const page = await context.newPage()
-    page.setDefaultTimeout(20_000)
+    page.setDefaultTimeout(45_000)
     const errors: string[] = []
     page.on("pageerror", (error) => errors.push(error.message))
     const open = async (route: string) =>

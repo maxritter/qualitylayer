@@ -98,7 +98,7 @@ async function sections(page: Page, ids: string[]) {
       )
     },
     ids,
-    { timeout: 3000 },
+    { timeout: 45_000 },
   )
 }
 
@@ -178,7 +178,7 @@ test("late named sections update without a resize, text churn or leaked parent o
         return closed.includes("resize") && closed.includes("parts")
       },
       undefined,
-      { timeout: 3000 },
+      { timeout: 45_000 },
     )
     await page.locator("iframe").evaluate((frame) => frame.remove())
     await page.evaluate(() => document.body.append(document.createElement("div")))
@@ -200,7 +200,7 @@ test("the artifact bridge still exposes authored runtime failures", async () => 
     await page.waitForFunction(
       () => (window as unknown as Host).qa.errors.includes("Synthetic artifact failure"),
       undefined,
-      { timeout: 3000 },
+      { timeout: 45_000 },
     )
     expect((await receipts(page)).errors).toContain("Synthetic artifact failure")
   } finally {

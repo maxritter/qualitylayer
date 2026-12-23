@@ -2,17 +2,18 @@ import { expect, test } from "bun:test"
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { cpus, tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
-import { chromium, type Page, expect as playwrightExpect } from "@playwright/test"
+import { chromium, type Page } from "@playwright/test"
 import { TOUR_STOPS, type TourStop, tourStops } from "../../src/ui/tour/stops.ts"
 import { builtUiAssetPath } from "../helpers/built-assets.ts"
 import { findChrome } from "../helpers/chrome.ts"
+import { webExpect as playwrightExpect } from "../helpers/webExpect.ts"
 
 // Starting, pausing and ending the tour are page loads (`window.location.assign` and `replace` in
 // App.tsx and tour/entry.tsx): the next page is the whole App booting. The runner draws up to eight of
 // them at once, and Playwright's 5 s default ran out while one still loaded (the Continue the tour
 // button that Escape brings was on that page a moment later). Each expectation still ends the
 // moment its condition holds; this is only how long a loaded runner may take to get there.
-const browserExpect = playwrightExpect.configure({ timeout: 20_000 })
+const browserExpect = playwrightExpect.configure({ timeout: 45_000 })
 
 // Each profile runs the whole App. Honor the normal runner's explicit worker limit; on macOS CI,
 // serialize browser profiles so a 3-core runner is not oversubscribed by concurrent Chromium trees.

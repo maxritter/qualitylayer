@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
-import { chromium, expect as webExpect } from "@playwright/test"
+import { chromium } from "@playwright/test"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { leaveAtPlan, runAgent } from "../helpers/scriptedAgent.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
+import { webExpect } from "../helpers/webExpect.ts"
 
 const chrome = findChrome()
 

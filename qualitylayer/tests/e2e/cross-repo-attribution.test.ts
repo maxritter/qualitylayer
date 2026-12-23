@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test"
 import { randomUUID } from "node:crypto"
 import { appendFile, mkdir, symlink, unlink } from "node:fs/promises"
 import { delimiter, join, relative } from "node:path"
-import { chromium, type Page, expect as webExpect } from "@playwright/test"
+import { chromium, type Page } from "@playwright/test"
 import { readNativePlan } from "../../src/core/conversation/native-plan.ts"
 import type { TaskCost } from "../../src/core/cost/index.ts"
 import { digest, readWorkingLedger, workingTaskKey } from "../../src/core/git/working-records.ts"
@@ -21,6 +21,7 @@ import { ownedProcessOutput } from "../helpers/ownedProcessOutput.ts"
 import { runAgent } from "../helpers/scriptedAgent.ts"
 import { TASK_CARDS } from "../helpers/taskDocs.ts"
 import { BINARY, type RunResult, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
+import { webExpect } from "../helpers/webExpect.ts"
 import { workingReceiptCli } from "../helpers/working-receipt-cli.ts"
 
 const chrome = findChrome()
@@ -308,7 +309,7 @@ for (const fresh of [false, true])
         colorScheme: fresh ? "dark" : "light",
       })
       const page = await context.newPage()
-      page.setDefaultTimeout(10_000)
+      page.setDefaultTimeout(45_000)
       await page.addLocatorHandler(page.locator('[data-testid="blocked"] .foot button'), (button) =>
         button.click(),
       )

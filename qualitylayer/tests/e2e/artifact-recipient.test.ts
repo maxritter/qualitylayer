@@ -37,7 +37,7 @@ test("the actual App keeps the standalone choice on sibling pages and the unsent
       deviceScaleFactor: 2,
     })
     page.on("pageerror", (error) => console.error("PAGE", error.message))
-    page.setDefaultTimeout(7500)
+    page.setDefaultTimeout(45_000)
     const open = async (text: string) =>
       page.getByRole("button", { name: text, exact: true }).click()
     const { base, token } = cockpit

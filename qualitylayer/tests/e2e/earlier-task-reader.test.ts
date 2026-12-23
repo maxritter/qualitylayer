@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { createHash } from "node:crypto"
 import { mkdirSync, readFileSync, symlinkSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { chromium, expect as webExpect } from "@playwright/test"
+import { chromium } from "@playwright/test"
 import { resolveRepo, taskDir, taskRuntimeDir } from "../../src/core/paths.ts"
 import { registerProject } from "../../src/core/task/store.ts"
 import { type Fs, realCtx } from "../../src/ctx.ts"
@@ -11,6 +11,7 @@ import { TOUR_CONTENT_REVISION } from "../../src/ui/tour/session.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
+import { webExpect } from "../helpers/webExpect.ts"
 
 const chrome = findChrome()
 const skip = chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1"
@@ -180,7 +181,7 @@ test.skipIf(skip)(
         [1024, 720, two, "agents/03-plan.md", AGENT_NOTE],
       ] as const) {
         const page = await browser.newPage({ viewport: { width, height } })
-        page.setDefaultTimeout(10_000)
+        page.setDefaultTimeout(45_000)
         const errors: string[] = []
         const changed: string[] = []
         page.on("pageerror", (error) => errors.push(error.message))

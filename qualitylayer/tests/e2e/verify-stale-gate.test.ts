@@ -1,6 +1,6 @@
 import { beforeAll, expect, test } from "bun:test"
 import { join } from "node:path"
-import { type Browser, expect as browserExpect, chromium } from "@playwright/test"
+import { type Browser, chromium } from "@playwright/test"
 import { open, readGate } from "../../src/core/gate/gate.ts"
 import { gateRevision } from "../../src/core/gate/revision.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
@@ -11,6 +11,7 @@ import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { runAgent } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
+import { webExpect as browserExpect } from "../helpers/webExpect.ts"
 
 beforeAll(ensureBuilt)
 

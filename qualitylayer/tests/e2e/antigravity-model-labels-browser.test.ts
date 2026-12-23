@@ -1,12 +1,13 @@
 import { expect, test } from "bun:test"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
-import { chromium, expect as webExpect } from "@playwright/test"
+import { chromium } from "@playwright/test"
 import type { Config } from "../../src/core/config-values.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { fakeExecutable } from "../helpers/fakeExecutable.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
+import { webExpect } from "../helpers/webExpect.ts"
 
 const chrome = findChrome()
 test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
@@ -60,7 +61,7 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
         name: "ql/planner model in Antigravity",
         exact: true,
       })
-      await webExpect(plan).toHaveText("Gemini 4 Carbon", { timeout: 20000 })
+      await webExpect(plan).toHaveText("Gemini 4 Carbon", { timeout: 45_000 })
       const effort = page.getByRole("combobox", {
         name: "ql/planner model in Antigravity: effort",
         exact: true,

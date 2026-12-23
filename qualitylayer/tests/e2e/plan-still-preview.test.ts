@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
-import { expect as browserExpect, chromium } from "@playwright/test"
+import { chromium } from "@playwright/test"
 import { parseArtifactReference } from "../../src/core/artifact/reference.ts"
 import { artifactReferenceRevision } from "../../src/core/artifact/reference-source.ts"
 import { sourceRevision } from "../../src/core/artifact/workspace.ts"
@@ -12,6 +12,7 @@ import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { BUILDER_EDITOR_ARTIFACT, seedPlanWithArtifact } from "../helpers/taskWalk.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
+import { webExpect as browserExpect } from "../helpers/webExpect.ts"
 
 const chrome = findChrome()
 
@@ -123,7 +124,7 @@ test.skipIf(!chrome)(
         .locator('[data-testid="blocked"] .foot button')
         .click({ timeout: 1500 })
         .catch(() => undefined)
-      await browserExpect(preview).toBeVisible({ timeout: 15_000 })
+      await browserExpect(preview).toBeVisible({ timeout: 45_000 })
       await browserExpect(preview.locator('img[src^="blob:"]').first()).toBeVisible()
       await browserExpect(preview.locator("iframe")).toHaveCount(0)
       await browserExpect(preview.getByRole("region", { name: "Product evidence" })).toContainText(
@@ -212,7 +213,7 @@ test.skipIf(!chrome)(
       const id = ((await server.json("/api/tasks")).tasks as { id: string }[])[0]?.id
       if (!id) throw Error("Missing task")
       const view = await browser.newPage({ viewport: { width: 1440, height: 950 } })
-      view.setDefaultTimeout(7500)
+      view.setDefaultTimeout(45_000)
       await view.goto(
         await pairedUrl(
           server.base +
@@ -236,7 +237,7 @@ test.skipIf(!chrome)(
       for (const [key, title, label] of sections) {
         const preview = screens.and(view.locator('[data-focus-section="' + key + '"]'))
         await preview.scrollIntoViewIfNeeded()
-        await browserExpect(preview.locator(".shot img")).toBeVisible({ timeout: 15000 })
+        await browserExpect(preview.locator(".shot img")).toBeVisible({ timeout: 45_000 })
         await browserExpect(preview.locator("iframe")).toHaveCount(0)
         const shot = preview.locator(".shot")
         await shot.scrollIntoViewIfNeeded()

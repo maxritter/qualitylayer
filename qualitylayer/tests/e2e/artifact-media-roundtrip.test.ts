@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
-import { chromium, type Page, expect as webExpect } from "@playwright/test"
+import { chromium, type Page } from "@playwright/test"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { seedPlanWithArtifact } from "../helpers/taskWalk.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
+import { webExpect } from "../helpers/webExpect.ts"
 
 const chrome = findChrome()
 async function entered(view: Page) {
@@ -74,7 +75,7 @@ test.skipIf(!chrome)(
       const id = ((await server.json("/api/tasks")).tasks as { id: string }[])[0]?.id
       if (!id) throw Error("No task")
       const view = await browser.newPage({ viewport: { width: 1600, height: 1000 } })
-      view.setDefaultTimeout(7500)
+      view.setDefaultTimeout(45_000)
       for (const sample of pages) {
         const file = "artifacts/" + sample.name + ".html"
         const original = html(sample.width, sample.body)

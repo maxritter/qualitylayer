@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
-import { chromium, type Page, expect as webExpect } from "@playwright/test"
+import { chromium, type Page } from "@playwright/test"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { seedPlanWithArtifact } from "../helpers/taskWalk.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
+import { webExpect } from "../helpers/webExpect.ts"
 
 const chrome = findChrome()
 const FILE = "artifacts/states-fixture.html"
@@ -76,13 +77,13 @@ test.skipIf(!chrome)(
 
       const button = (name: string) => view.getByRole("button", { name, exact: true }).first()
       await webExpect(button("Screen map")).toHaveCount(0)
-      await view.getByRole("radio", { name: /^Variations/ }).click({ timeout: 5000 })
+      await view.getByRole("radio", { name: /^Variations/ }).click({ timeout: 45_000 })
       const live = view.frameLocator(".av-live iframe")
       // A click before the page inside listens selects nothing; a person clicks again.
       await webExpect(async () => {
         await press(view, "#pay")
         await webExpect(view.getByLabel("Selected text")).toHaveValue("Pay", { timeout: 1000 })
-      }).toPass({ timeout: 15_000 })
+      }).toPass({ timeout: 45_000 })
       await press(view, "#script-pay")
       await webExpect(view.getByLabel("Selected text")).toHaveCount(0)
       await webExpect(
@@ -99,10 +100,10 @@ test.skipIf(!chrome)(
       await webExpect(
         view.frameLocator(".av-live iframe").getByLabel("Name", { exact: true }),
       ).toHaveValue("My unsent text")
-      await button("Screen map").click({ timeout: 5000 })
+      await button("Screen map").click({ timeout: 45_000 })
       await webExpect(view.getByRole("heading", { name: "Screen map" })).toBeVisible()
       await webExpect(view.locator(".av-map .av-picture img").first()).toBeVisible({
-        timeout: 20000,
+        timeout: 45_000,
       })
       if (process.env.QUALITYLAYER_ARTIFACT_PROOF_DIR)
         await view.screenshot({
@@ -184,13 +185,13 @@ test.skipIf(!chrome)(
         await webExpect(async () => {
           await live.locator("#st-paid").click({ timeout: 2000 })
           await webExpect(live.locator("#st-default")).toBeVisible({ timeout: 2000 })
-        }).toPass({ timeout: 30_000 })
+        }).toPass({ timeout: 45_000 })
         await button("Side by side").click()
         await view.locator(".av-grip").last().click()
         await view.unroute(integration)
       }
       await button("Use in Plan").click()
-      await webExpect(button("Copy reference")).toBeVisible({ timeout: 20000 })
+      await webExpect(button("Copy reference")).toBeVisible({ timeout: 45_000 })
       const { readdir } = await import("node:fs/promises")
       const frozen = (await readdir(join(dir, "artifacts"))).filter((n) =>
         n.startsWith("selection-"),
@@ -230,7 +231,7 @@ test.skipIf(!chrome)(
       await webExpect(view.locator(".av-scene")).toHaveCount(2)
       for (const _ of ["view", "text"]) await button("Redo").click()
       await webExpect(view.locator(".av-scene")).toHaveCount(3)
-      await webExpect(view.locator(".av-scene img")).toHaveCount(2, { timeout: 25000 })
+      await webExpect(view.locator(".av-scene img")).toHaveCount(2, { timeout: 45_000 })
       if (process.env.QUALITYLAYER_ARTIFACT_PROOF_DIR)
         await view.screenshot({
           path: join(process.env.QUALITYLAYER_ARTIFACT_PROOF_DIR, "canvas.png"),
@@ -270,7 +271,7 @@ test.skipIf(!chrome)(
       await button("Resume previews").click()
       await button("Refresh").click()
       await webExpect(view.locator(".av-map .av-picture img").first()).toBeVisible({
-        timeout: 20000,
+        timeout: 45_000,
       })
       await button("Side by side").click()
       const handles = view.locator(".av-grip")

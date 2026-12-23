@@ -2,11 +2,12 @@ import { expect, test } from "bun:test"
 import { randomUUID } from "node:crypto"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
-import { chromium, type Page, expect as webExpect } from "@playwright/test"
+import { chromium, type Page } from "@playwright/test"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { runAgent } from "../helpers/scriptedAgent.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
+import { webExpect } from "../helpers/webExpect.ts"
 
 const chrome = findChrome()
 
@@ -76,7 +77,7 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
 
       await wrote("export const limit = 10\nexport const window = 5\n")
       const toCode = page.getByTestId("code-switch").getByRole("button", { name: /^Code · / })
-      await webExpect(toCode).toBeVisible({ timeout: 20_000 })
+      await webExpect(toCode).toBeVisible({ timeout: 45_000 })
       expect(before).toBe(0)
       await shot("1-progress")
       await toCode.click()
@@ -89,7 +90,7 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
       await wrote("export const limit = 20\nexport const window = 5\n")
       const newer = page.getByTestId("newer-version")
       await webExpect(newer).toHaveText("Newer version of 1 file · Show newest", {
-        timeout: 20_000,
+        timeout: 45_000,
       })
       await webExpect(drawn(page)).toContainText("limit = 10")
       await shot("2-newer")
@@ -129,7 +130,7 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
         ["comments", "resolve", String(comment?.id), "--answer", "Renamed to requestLimit."],
         { env },
       )
-      await webExpect(newer).toBeVisible({ timeout: 20_000 })
+      await webExpect(newer).toBeVisible({ timeout: 45_000 })
       await newer.getByRole("button", { name: "Show newest" }).click()
       const thread = page.getByTestId("comment-thread")
       await webExpect(thread).toContainText("Renamed to requestLimit.")

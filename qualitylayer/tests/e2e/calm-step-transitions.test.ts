@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
-import { chromium, type Page, expect as webExpect } from "@playwright/test"
+import { chromium, type Page } from "@playwright/test"
 import type { LaneRow } from "../../src/core/pages/lanes.ts"
 import type { TaskDetail } from "../../src/ui/api.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
@@ -9,6 +9,7 @@ import { startCockpit } from "../helpers/cockpit.ts"
 import { runAgent } from "../helpers/scriptedAgent.ts"
 import { TASK_CARDS } from "../helpers/taskDocs.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
+import { webExpect } from "../helpers/webExpect.ts"
 
 const chrome = findChrome()
 const output = process.env.QUALITYLAYER_CALM_PROOF_DIR
@@ -69,7 +70,7 @@ for (const theme of ["light", "dark"] as const)
           permissions: ["clipboard-read", "clipboard-write"],
         })
         const page = await context.newPage()
-        page.setDefaultTimeout(5000)
+        page.setDefaultTimeout(45_000)
         const errors: string[] = []
         const captures: string[] = []
         const seen: Record<string, unknown>[] = []

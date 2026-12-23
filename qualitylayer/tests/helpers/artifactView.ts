@@ -2,7 +2,8 @@
 // while the names fit, and fold into "More view options" (device first, then theme, then zoom) when they do
 // not, so a check must work in either place.
 
-import { expect, type Locator, type Page } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
+import { webExpect as expect } from "./webExpect.ts"
 
 const viewOptions = (page: Page): Locator => page.getByRole("button", { name: "More view options" })
 

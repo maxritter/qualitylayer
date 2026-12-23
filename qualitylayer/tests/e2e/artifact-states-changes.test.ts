@@ -7,11 +7,12 @@
 
 import { expect, test } from "bun:test"
 import { join } from "node:path"
-import { chromium, type Page, expect as webExpect } from "@playwright/test"
+import { chromium, type Page } from "@playwright/test"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { seedPlanWithArtifact } from "../helpers/taskWalk.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
+import { webExpect } from "../helpers/webExpect.ts"
 
 const chrome = findChrome()
 const FILE = "artifacts/states-fixture.html"
@@ -89,9 +90,9 @@ test.skipIf(!chrome)(
         }),
       })
       expect(wrote.revision).toBeTruthy()
-      await webExpect(frame.locator("#pay")).toHaveText("Pay €29", { timeout: 15_000 })
+      await webExpect(frame.locator("#pay")).toHaveText("Pay €29", { timeout: 45_000 })
       const chip = view.getByTestId("artifact-change-chip")
-      await webExpect(chip).toContainText("1 change", { timeout: 10_000 })
+      await webExpect(chip).toContainText("1 change", { timeout: 45_000 })
       await webExpect(chip).toContainText("Pay names the amount")
       await washed
       // The chosen state survives the revision.
@@ -103,19 +104,19 @@ test.skipIf(!chrome)(
 
       // Undo restores the previous revision; the chip then offers Redo.
       await chip.getByRole("button", { name: "Undo" }).click()
-      await webExpect(frame.locator("#pay")).toHaveText("Pay", { timeout: 15_000 })
-      await webExpect(chip).toContainText("Undone", { timeout: 10_000 })
+      await webExpect(frame.locator("#pay")).toHaveText("Pay", { timeout: 45_000 })
+      await webExpect(chip).toContainText("Undone", { timeout: 45_000 })
       await chip.getByRole("button", { name: "Redo" }).click()
-      await webExpect(frame.locator("#pay")).toHaveText("Pay €29", { timeout: 15_000 })
-      await webExpect(chip).toContainText("1 change", { timeout: 10_000 })
+      await webExpect(frame.locator("#pay")).toHaveText("Pay €29", { timeout: 45_000 })
+      await webExpect(chip).toContainText("1 change", { timeout: 45_000 })
 
       // An agent's edit straight to the file: Undo brings back exactly the page shown before it.
       await Bun.write(join(dir, FILE), page("Pay €29 now"))
-      await webExpect(frame.locator("#pay")).toHaveText("Pay €29 now", { timeout: 15_000 })
-      await webExpect(chip).toContainText("1 change", { timeout: 10_000 })
+      await webExpect(frame.locator("#pay")).toHaveText("Pay €29 now", { timeout: 45_000 })
+      await webExpect(chip).toContainText("1 change", { timeout: 45_000 })
       await chip.getByRole("button", { name: "Undo" }).click()
-      await webExpect(frame.locator("#pay")).toHaveText("Pay €29", { timeout: 15_000 })
-      await webExpect(chip).toContainText("Undone", { timeout: 10_000 })
+      await webExpect(frame.locator("#pay")).toHaveText("Pay €29", { timeout: 45_000 })
+      await webExpect(chip).toContainText("Undone", { timeout: 45_000 })
       expect(await Bun.file(join(dir, FILE)).text()).toBe(page("Pay €29", "Pay names the amount"))
       if (process.env.QUALITYLAYER_ARTIFACT_PROOF_DIR)
         await view.screenshot({

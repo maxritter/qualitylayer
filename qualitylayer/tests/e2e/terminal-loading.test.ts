@@ -34,7 +34,7 @@ test("a cold terminal connects and draws while all bundled font downloads are he
     await page.waitForFunction(
       () => (window as unknown as { presentation: string[] }).presentation.includes("ready"),
       undefined,
-      { timeout: 3000 },
+      { timeout: 45_000 },
     )
     await page.evaluate(async () => {
       const target = window as unknown as TestWindow

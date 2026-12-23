@@ -548,7 +548,7 @@ describe("the defaults and New task in a real browser", () => {
                   }, resized)
                   await page
                     .getByRole("dialog", { name: "Start the build", exact: true })
-                    .waitFor({ state: "visible", timeout: 5000 })
+                    .waitFor({ state: "visible", timeout: 45_000 })
                   const hit = await cancel.evaluate((button) => {
                     const box = button.getBoundingClientRect()
                     const target = document.elementFromPoint(

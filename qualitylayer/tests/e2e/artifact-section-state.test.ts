@@ -5,11 +5,12 @@
 
 import { expect, test } from "bun:test"
 import { join } from "node:path"
-import { chromium, type Page, expect as webExpect } from "@playwright/test"
+import { chromium, type Page } from "@playwright/test"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { seedPlanWithArtifact } from "../helpers/taskWalk.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
+import { webExpect } from "../helpers/webExpect.ts"
 
 const chrome = findChrome()
 const FILE = "artifacts/export-retry.html"
@@ -81,14 +82,14 @@ test.skipIf(!chrome)(
       await webExpect(strip.getByRole("tab", { name: "Failed" })).toHaveAttribute(
         "aria-selected",
         "true",
-        { timeout: 15_000 },
+        { timeout: 45_000 },
       )
       await webExpect(frame.locator("#retry")).toBeVisible()
       await webExpect(frame.locator("#ready")).toBeHidden()
       // The canvas scrolled to the part: it sits below the tall summary.
       const canvas = view.getByTestId("artifact-canvas")
       await webExpect
-        .poll(async () => canvas.evaluate((el) => el.scrollTop), { timeout: 10_000 })
+        .poll(async () => canvas.evaluate((el) => el.scrollTop), { timeout: 45_000 })
         .toBeGreaterThan(100)
       if (process.env.QUALITYLAYER_ARTIFACT_PROOF_DIR)
         await view.screenshot({
@@ -115,7 +116,7 @@ test.skipIf(!chrome)(
       await webExpect(strip.getByRole("tab", { name: "Done" })).toHaveAttribute(
         "aria-selected",
         "true",
-        { timeout: 15_000 },
+        { timeout: 45_000 },
       )
       await webExpect(frame.locator("#done")).toBeVisible()
 

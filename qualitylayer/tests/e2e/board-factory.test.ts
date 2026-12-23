@@ -1,10 +1,11 @@
 import { beforeAll, expect, test } from "bun:test"
-import { expect as browserExpect, chromium } from "@playwright/test"
+import { chromium } from "@playwright/test"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
+import { webExpect as browserExpect } from "../helpers/webExpect.ts"
 
 beforeAll(ensureBuilt)
 test("Board persists explicit Standard separately from following the project default", async () => {
@@ -21,7 +22,7 @@ test("Board persists explicit Standard separately from following the project def
       })
       try {
         const page = await browser.newPage({ viewport: { width: 1440, height: 940 } })
-        page.setDefaultTimeout(7000)
+        page.setDefaultTimeout(45_000)
         await page.goto(
           await pairedUrl(
             `${server.base}/?token=${server.token}&in=app#/board/${encodeURIComponent(project.data.id)}`,

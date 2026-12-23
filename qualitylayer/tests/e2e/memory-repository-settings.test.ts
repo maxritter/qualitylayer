@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test"
 import { readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import { expect as browserExpect, chromium } from "@playwright/test"
+import { chromium } from "@playwright/test"
 import type { MemoryRecord } from "../../src/memory-contracts.ts"
 import { findChrome } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
+import { webExpect as browserExpect } from "../helpers/webExpect.ts"
 
 async function memory(fixture: TmpRepo, ...args: string[]) {
   const result = await fixture.run(["memory", ...args])

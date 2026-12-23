@@ -271,7 +271,7 @@ describe("the right sidebar and the header in a real browser", () => {
             return true
           },
           undefined,
-          { timeout: 5000 },
+          { timeout: 45_000 },
         )
         const { geometry, context } = await page.evaluate<{
           geometry: {

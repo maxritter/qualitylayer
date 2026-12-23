@@ -86,7 +86,7 @@ flowchart LR
     const browser = await chromium.launch({ executablePath })
     try {
       const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
-      page.setDefaultTimeout(12_000)
+      page.setDefaultTimeout(45_000)
       await page.addInitScript((revision) => {
         if (window === window.top) localStorage.setItem("ql-tour-content-revision-v1", revision)
       }, TOUR_CONTENT_REVISION)

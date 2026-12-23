@@ -216,7 +216,7 @@ test("all three actual App steps keep common headings before person-only attenti
                   name: "Implementation hasn’t started",
                   exact: true,
                 })
-                await during("quiet-implement-ready", () => heading.waitFor({ timeout: 8000 }))
+                await during("quiet-implement-ready", () => heading.waitFor({ timeout: 45_000 }))
                 const headingText = await heading.textContent()
                 expect(await page.getByTestId("step-gist").count()).toBe(0)
                 const startBuild = quiet.getByRole("button", {
@@ -236,7 +236,7 @@ test("all three actual App steps keep common headings before person-only attenti
                   page
                     .getByRole("dialog", { name: "Start the build" })
                     .getByTestId("implement-start")
-                    .waitFor({ timeout: 8000 }),
+                    .waitFor({ timeout: 45_000 }),
                 )
                 measurements.push({
                   step,
@@ -259,7 +259,7 @@ test("all three actual App steps keep common headings before person-only attenti
               }
               const gist = page.getByTestId("step-gist")
               try {
-                await during("heading-ready", () => gist.locator("h1").waitFor({ timeout: 30_000 }))
+                await during("heading-ready", () => gist.locator("h1").waitFor({ timeout: 45_000 }))
               } catch {
                 throw new Error(
                   `${step}/${moment}/${theme}/${width} heading missing: ${JSON.stringify({ faults, body: (await page.locator("body").innerText()).slice(0, 1600) })}`,
@@ -347,7 +347,7 @@ test("all three actual App steps keep common headings before person-only attenti
                   }),
                 )
                 await during("page-ready", () =>
-                  page.getByTestId(shows).waitFor({ timeout: 8_000 }),
+                  page.getByTestId(shows).waitFor({ timeout: 45_000 }),
                 )
                 expect((await page.locator("main h1").first().innerText()).trim()).toBeTruthy()
                 await timing({

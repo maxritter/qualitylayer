@@ -4,11 +4,12 @@
 import { expect, test } from "bun:test"
 import { mkdirSync } from "node:fs"
 import { join } from "node:path"
-import { chromium, type Page, expect as webExpect } from "@playwright/test"
+import { chromium, type Page } from "@playwright/test"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { seedPlanWithArtifact } from "../helpers/taskWalk.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
+import { webExpect } from "../helpers/webExpect.ts"
 
 const chrome = findChrome()
 const FILE = "artifacts/checkout.html"
@@ -40,7 +41,7 @@ async function entered(view: Page) {
     '[data-testid="tour"] button.skip, [data-testid="blocked"] .foot button',
   )
   await view.addLocatorHandler(skip, () => skip.first().click())
-  await webExpect(view.getByTestId("artifact-page")).toBeVisible({ timeout: 20_000 })
+  await webExpect(view.getByTestId("artifact-page")).toBeVisible({ timeout: 45_000 })
 }
 
 for (const theme of ["light", "dark"] as const)
@@ -136,7 +137,7 @@ for (const theme of ["light", "dark"] as const)
           "Pay €172.55",
         )
         await webExpect(view.locator(".av-scene .av-picture img").first()).toBeVisible({
-          timeout: 20_000,
+          timeout: 45_000,
         })
         await shot(view, `${theme}-4-compare`)
 

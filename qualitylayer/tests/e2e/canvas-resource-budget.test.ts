@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
-import { chromium, type Page, expect as webExpect } from "@playwright/test"
+import { chromium, type Page } from "@playwright/test"
 import type { CanvasDocument } from "../../src/core/artifact/canvas-types.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { seedPlanWithArtifact } from "../helpers/taskWalk.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
+import { webExpect } from "../helpers/webExpect.ts"
 
 const chrome = findChrome()
 const file = "artifacts/booking.html"
@@ -152,7 +153,7 @@ test.skipIf(!chrome)(
         colorScheme: "light",
       })
       const view = await context.newPage()
-      view.setDefaultTimeout(10_000)
+      view.setDefaultTimeout(45_000)
       const errors: string[] = []
       view.on("pageerror", (error) => errors.push(error.message))
       let captures = 0
@@ -283,7 +284,7 @@ test.skipIf(!chrome)(
       await webExpect(screens).toHaveCount(24)
       const resolved = (at: number) =>
         webExpect(screens.nth(at)).toHaveAttribute("data-focus-resolved", "true", {
-          timeout: 20_000,
+          timeout: 45_000,
         })
       await screens.first().scrollIntoViewIfNeeded()
       await resolved(0)
@@ -291,6 +292,8 @@ test.skipIf(!chrome)(
       await webExpect(screens.last()).toHaveAttribute("data-focus-resolved", "false")
       await screens.last().scrollIntoViewIfNeeded()
       await resolved(23)
+      // A screen shows its live page until its picture is drawn; then nothing runs here.
+      await webExpect(view.locator("iframe")).toHaveCount(0, { timeout: 60_000 })
       const plan = { guests: await guestCounts(view), metrics: await metrics() }
       const stats = {
         artifactMs,

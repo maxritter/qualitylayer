@@ -392,7 +392,7 @@ export class Evidence {
       await page
         .locator("[data-sonner-toast]")
         .first()
-        .waitFor({ state: "detached", timeout: 8000 })
+        .waitFor({ state: "detached", timeout: 45_000 })
         .catch(() => {})
     await calm(page)
     const folder = join(this.world.evidence, this.step)

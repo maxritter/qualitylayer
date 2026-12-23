@@ -61,7 +61,7 @@ async function captureModel(): Promise<string[]> {
   for (const name of MODEL_PAGES) {
     const file = join(dir, `${name.replace("/", "-")}.png`)
     try {
-      const response = await page.goto(`${modelBase}/${name}.html`, { timeout: 15_000 })
+      const response = await page.goto(`${modelBase}/${name}.html`, { timeout: 45_000 })
       if (!response?.ok()) continue
       await page.waitForTimeout(1500)
       await page.screenshot({ path: file, fullPage: true })

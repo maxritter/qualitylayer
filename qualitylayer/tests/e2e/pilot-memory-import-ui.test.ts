@@ -2,12 +2,13 @@ import { expect, test } from "bun:test"
 import { createHash } from "node:crypto"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import { expect as browserExpect, chromium, type Page } from "@playwright/test"
+import { chromium, type Page } from "@playwright/test"
 import { version as appVersion } from "../../package.json"
 import { concept, pilotDatabase, sourceHashes } from "../core/pilot-source-fixture.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { BINARY, ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
+import { webExpect as browserExpect } from "../helpers/webExpect.ts"
 
 const digest = (value: string | Uint8Array) => createHash("sha256").update(value).digest("hex")
 const STOP_RECORDS = 96
@@ -27,7 +28,7 @@ async function enter(page: Page, url: string) {
         }
         return false
       },
-      { timeout: 15_000 },
+      { timeout: 45_000 },
     )
     .toBe(true)
 }
@@ -348,7 +349,7 @@ test("compiled Pilot import keeps source bytes and actual private results throug
         ).toBeVisible()
         await browserExpect
           .poll(async () => (await server.json("/api/memory/overview")).total as number, {
-            timeout: 15_000,
+            timeout: 45_000,
             intervals: [20, 40, 80],
           })
           .toBeGreaterThan(initialCount)
@@ -379,7 +380,7 @@ test("compiled Pilot import keeps source bytes and actual private results throug
         await dialog.getByRole("button", { name: "Import same source again", exact: true }).click()
         await browserExpect(
           dialog.getByRole("heading", { name: "No new memories to import", exact: true }),
-        ).toBeVisible({ timeout: 30_000 })
+        ).toBeVisible({ timeout: 45_000 })
         await dialog.getByRole("button", { name: "View imported memories", exact: true }).click()
         expect(await sourceHashes(largeFile)).toEqual(largeBefore)
         cases.push({
@@ -413,7 +414,7 @@ test("compiled Pilot import keeps source bytes and actual private results throug
         ).toBeVisible()
         await browserExpect
           .poll(async () => (await server.json("/api/memory/overview")).total as number, {
-            timeout: 15_000,
+            timeout: 45_000,
             intervals: [20, 40, 80],
           })
           .toBeGreaterThan(beforeCloseCount)

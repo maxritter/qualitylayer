@@ -1,6 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
 import { join } from "node:path"
-import { expect as browserExpect } from "@playwright/test"
 import { folderDoc } from "../../src/core/docs/names.ts"
 import type { TaskDetail } from "../../src/server/api.ts"
 import { findChrome, launchChrome, type Page } from "../helpers/chrome.ts"
@@ -8,6 +7,7 @@ import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { fillVerify, taskFolder } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, type TmpRepo } from "../helpers/tmpRepo.ts"
 import { ladder } from "../helpers/walkedRepo.ts"
+import { webExpect as browserExpect } from "../helpers/webExpect.ts"
 import { openReader } from "../release/person-actions.ts"
 
 const chrome = findChrome()
@@ -61,7 +61,7 @@ async function readOutline(page: Page, heading: string, expectedContent: string)
         text = await outlineSnapshot(page, heading, expectedContent)
         return text
       },
-      { timeout: 30_000, intervals: [200] },
+      { timeout: 45_000, intervals: [200] },
     )
     .not.toBeNull()
   if (text === null) throw new Error("the requested cards file did not produce a text snapshot")

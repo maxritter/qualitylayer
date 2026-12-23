@@ -1,7 +1,8 @@
 // The page picker in an artifact's header, driven the way a person does: read the open page off the
 // button, open the menu, pick a row.
 
-import { expect, type Locator, type Page } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
+import { webExpect as expect } from "./webExpect.ts"
 
 export const pagePicker = (page: Page): Locator => page.getByTestId("artifact-page-picker")
 

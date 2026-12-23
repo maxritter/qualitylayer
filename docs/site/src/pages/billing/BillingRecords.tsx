@@ -115,7 +115,7 @@ function LicenceMachines(props: {
               {licence.machines.map((machine) => (
                 <TableRow key={machine.id}>
                   <TableCell><div className="bl-machine-name"><span>{machine.name ?? "Unnamed machine"}</span><code>{machine.label}</code></div></TableCell>
-                  <TableCell>{machine.product ?? "Pilot Shell or an earlier QualityLayer"}</TableCell>
+                  <TableCell>{machine.product ?? "An earlier version"}</TableCell>
                   <TableCell className="tabular-nums">{billingDate(machine.added)}</TableCell>
                   <TableCell className="bl-machine-action">
                     <Button
@@ -165,7 +165,7 @@ function LicencesTab(props: {
       ) : (
         <p className="bl-empty">Your licence keys will appear here after Polar grants them.</p>
       )}
-      <p className="bl-hint">Paste your key in the App to activate a computer. Pilot Shell uses places on the same key. Release machines you no longer use to make room for others.</p>
+      <p className="bl-hint">Paste your key in the App to activate a computer. Release machines you no longer use to make room for others.</p>
       <Link to="/download">Download the App</Link>
     </TabsContent>
   );

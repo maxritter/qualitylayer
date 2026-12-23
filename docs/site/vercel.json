@@ -8,6 +8,7 @@
   "trailingSlash": false,
   "cleanUrls": true,
   "redirects": [
+    { "source": "/docs/moving-from-pilot-shell", "destination": "/docs/install", "permanent": true },
     { "source": "/docs/reference/changelog", "destination": "/docs/changelog", "permanent": true },
     { "source": "/docs/required-lines", "destination": "/docs/reference/settings#step-checks", "permanent": true },
     {

@@ -35,7 +35,7 @@ describe("FAQ", () => {
   });
 
   it("says which source is readable, encrypted and open, and leaves prices to the pricing page", () => {
-    expect(FAQS).toHaveLength(8);
+    expect(FAQS).toHaveLength(7);
     const source = FAQS.find(({ question }) => question === "Can I read the source?")!.answer;
     expect(source).toContain("The licence check, the workflow engine, billing and the release build are encrypted.");
     expect(source).toContain("factory/ are open source under Apache-2.0");

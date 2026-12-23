@@ -17,10 +17,6 @@ export const FAQS: Faq[] = [
     "Can I read the source?",
     "Yes. The App, the CLI and the workflows are on GitHub: read them, change your fork and open a pull request. The licence check, the workflow engine, billing and the release build are encrypted. The factories in factory/ are open source under Apache-2.0, and you can use them without a QualityLayer licence.",
   ),
-  faq(
-    "I use Pilot Shell 11. What happens?",
-    "It keeps working, and your subscription and its price stay as they are. The same licence key works in QualityLayer: run pilot update or download it. In Settings › Memory, review and import saved lessons from your Pilot memory folder, SQLite database, backup or exported files.",
-  ),
 ];
 
 export const PRICING_FAQS: Faq[] = [

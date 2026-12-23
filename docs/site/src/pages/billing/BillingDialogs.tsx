@@ -189,7 +189,7 @@ export function ReleaseMachineModal(props: {
           onPointerDownOutside={(event) => { if (busy) event.preventDefault(); }}
         >
           <Modal.Title>{`Release ${release?.name ?? "this machine"}?`}</Modal.Title>
-          <Modal.Description>Its place on this key is freed now. If QualityLayer or Pilot Shell runs there again, it asks for the key and takes a place again.</Modal.Description>
+          <Modal.Description>Its place on this key is freed now. If QualityLayer runs there again, it asks for the key and takes a place again.</Modal.Description>
           {error && <p role="alert" className="bl-dialog-error">{error}</p>}
           <div className="bl-actions">
             <Button disabled={busy} onClick={onConfirm}>{busy ? "Releasing…" : "Release machine"}</Button>

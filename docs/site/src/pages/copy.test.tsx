@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import Hero from "@/components/home/Hero";
 import Sections from "@/components/home/Sections";
 import { BANNED_WORDS } from "@/lib/banned-words";
-import { FAQS } from "@/lib/content";
+import { FAQS, PRICING_FAQS } from "@/lib/content";
 import { CHAT_GUIDANCE, DESCRIPTION, ENGINEER_QUOTE, LEDE_AGENTS, LEDE_LEAD, LEDE_REST, STORY_URL, USER_QUOTE } from "@/lib/product";
 import { DownloadView } from "./Download";
 import { readdirSync, readFileSync } from "node:fs";
@@ -84,15 +84,11 @@ describe("the site's copy", () => {
     expect(guide).toContain("before the build");
   });
 
-  it("tells Pilot Shell users that nothing ends, and how to bring their memories", () => {
-    const pilot = FAQS.find((faq) => faq.question === "I use Pilot Shell 11. What happens?")!.answer;
-    expect(pilot).toContain("It keeps working, and your subscription and its price stay as they are.");
-    expect(pilot).toContain("The same licence key works in QualityLayer");
-    expect(pilot).toContain("review and import saved lessons");
-    expect(pilot).toContain("Pilot memory folder, SQLite database, backup or exported files");
-    const guide = readFileSync(new URL("../../../docusaurus/docs/moving-from-pilot-shell.mdx", import.meta.url), "utf8");
-    expect(guide).toContain("| **Pilot memory folder** | The database and private knowledge together |");
-    expect(guide).toContain("| **Exported memory files** | Markdown or JSONL exports you already have |");
+  it("names no earlier product in the questions, the README or the guides", () => {
+    const guides = new URL("../../../docusaurus/docs/", import.meta.url);
+    const texts = readdirSync(guides, { recursive: true, encoding: "utf8" }).filter((name) => /\.mdx?$/.test(name)).map((name) => readFileSync(new URL(name, guides), "utf8"));
+    texts.push(JSON.stringify(FAQS), JSON.stringify(PRICING_FAQS), readFileSync(new URL("../../../../README.md", import.meta.url), "utf8"));
+    for (const text of texts) expect(text).not.toMatch(/pilot[ -]?shell|\bpilot update\b/i);
   });
 
   it("shows one change from plan to checks, without quotes", async () => {

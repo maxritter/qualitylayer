@@ -108,10 +108,9 @@ irm https://qualitylayer.dev/install.ps1 | iex
 You’ll need Git. [Other agents](https://qualitylayer.dev/docs/agents/other) can use the CLI. To work over SSH, open **Settings › Machines**. [Install guide](https://qualitylayer.dev/docs/install)
 
 <details>
-<summary><b>Uninstall and Pilot Shell 11</b></summary>
+<summary><b>Uninstall</b></summary>
 
-- **Uninstall** with `qualitylayer uninstall`. Your plans stay on disk. If the command is unavailable on Windows, run `& ([scriptblock]::Create((irm https://qualitylayer.dev/install.ps1))) -Uninstall`.
-- **Pilot Shell 11** keeps working, and your subscription stays as it is. The same licence key works in QualityLayer: run `pilot update` or download it. [Migration guide](https://qualitylayer.dev/docs/moving-from-pilot-shell)
+Run `qualitylayer uninstall`. Your plans stay on disk. If the command is unavailable on Windows, run `& ([scriptblock]::Create((irm https://qualitylayer.dev/install.ps1))) -Uninstall`.
 
 </details>
 

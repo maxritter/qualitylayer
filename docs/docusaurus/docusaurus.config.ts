@@ -24,7 +24,7 @@ const config: Config = {
   trailingSlash: false,
 
   organizationName: "maxritter",
-  projectName: "pilot-shell",
+  projectName: "qualitylayer",
 
   onBrokenLinks: "throw",
 

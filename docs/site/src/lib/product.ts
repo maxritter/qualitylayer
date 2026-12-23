@@ -41,7 +41,7 @@ export const DEEP_DIVE = { label: "Deep dive", title: "Inside QualityLayer", hre
 export const ENGINEER_QUOTE = "With QualityLayer, developing software with agents finally feels like doing real engineering again.";
 export const USER_QUOTE = {
   text: "I just wanted to say how much I LOVE QualityLayer. I feel like my productivity shot through the roof!",
-  context: "Former Pilot Shell user, now using QualityLayer",
+  context: "QualityLayer user",
 };
 
 /** Conversation capabilities follow each supported agent’s native integration. */

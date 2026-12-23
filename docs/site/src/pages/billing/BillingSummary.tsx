@@ -65,7 +65,7 @@ function SubscriptionPanel({ subscription, paidBefore, busy, onShow, onQuotePeri
         </div>
       </dl>
       {subscription.legacy && (
-        <p className="bl-hint">Your Pilot Shell subscription keeps its current price. Contact support to change products.</p>
+        <p className="bl-hint">Your subscription keeps its current price. Contact support to change products.</p>
       )}
       {subscription.status === "past_due" && (
         <p className="bl-hint">A renewal payment failed. Update your payment method to restore payment.</p>

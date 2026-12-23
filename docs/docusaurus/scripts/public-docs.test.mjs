@@ -64,7 +64,7 @@ const text = (route) => htmlToText(article(route), " ").replace(/\s+/g, " ");
 
 // Every guide in the sidebar, by route. The changelog reads GitHub Releases and is checked on its own.
 const guides = [
-  "", "install/", "machines/", "first-task/", "work-in-your-agent/", "agents/native/", "agents/other/", "moving-from-pilot-shell/",
+  "", "install/", "machines/", "first-task/", "work-in-your-agent/", "agents/native/", "agents/other/",
   "steps/plan/", "steps/implement/", "steps/verify/", "steps/pull-request/",
   "app/", "chat/", "artifacts/", "reference/code-health/", "memory/", "automations/",
   "reference/commands/", "reference/settings/", "reference/files/", "reference/antivirus/",

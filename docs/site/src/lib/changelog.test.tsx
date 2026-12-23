@@ -10,9 +10,12 @@ import { CHANGELOG_URL } from "./product";
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); location.hash = ""; });
 const first: ReleasePage = { notes: [
   { version: "12.2.0", label: "12.2.0", published: "2026-10-24T16:33:50Z", notes: "The current release.\n\n- **Chat** in your terminal." },
-  { version: "11.0.9", label: "11.0.9 (Pilot Shell)", published: "2026-10-21T09:03:51Z", notes: "### Bug Fixes\n\n- Existing Pilot notes." },
+  { version: "12.1.0", label: "12.1.0", published: "2026-10-21T09:03:51Z", notes: "### Bug Fixes\n\n- An earlier fix." },
 ], nextPage: 2 };
-const older: ReleasePage = { notes: [{ version: "8.6.2", label: "8.6.2 (Pilot Shell)", published: "2026-05-06T14:36:41Z", notes: "- Earlier notes." }], nextPage: null };
+const older: ReleasePage = { notes: [
+  { version: "12.0.0", label: "12.0.0", published: "2026-10-06T14:36:41Z", notes: "- The first release." },
+  { version: "11.0.9", label: "11.0.9", published: "2026-05-06T14:36:41Z", notes: "- Another product." },
+], nextPage: 3 };
 
 describe("native changelog", () => {
   it("renders GitHub wording and publication times, then retains notes across an older-history failure and retry", async () => {
@@ -22,17 +25,17 @@ describe("native changelog", () => {
     await screen.findByRole("heading", { name: "12.2.0, latest release" });
     expect(screen.getByText("Chat").tagName).toBe("STRONG");
     expect(screen.getByText(/Published 24 Oct 2026/).getAttribute("dateTime")).toBe("2026-10-24T16:33:50Z");
-    const history = screen.getByText("Pilot Shell release history").parentElement as HTMLDetailsElement;
-    history.open = true;
     fireEvent.click(screen.getByRole("button", { name: "Load earlier releases" }));
     await screen.findByRole("alert");
     expect(screen.getByRole("heading", { name: "12.2.0, latest release" })).toBeTruthy();
     const retry = screen.getByRole("button", { name: "Retry earlier releases" });
     retry.focus();
     fireEvent.click(retry);
-    await screen.findByRole("heading", { name: "8.6.2" });
-    await waitFor(() => expect(document.activeElement?.id).toBe("862"));
-    expect(screen.getByRole("heading", { name: "11.0.9" })).toBeTruthy();
+    await screen.findByRole("heading", { name: "12.0.0" });
+    await waitFor(() => expect(document.activeElement?.id).toBe("1200"));
+    // Version 12 is the first one: what came before it is not shown, and nothing more is offered.
+    expect(screen.queryByRole("heading", { name: "11.0.9" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /earlier releases/ })).toBeNull();
     expect(screen.getByText("All published release notes are shown.")).toBeTruthy();
     expect(load.mock.calls.map(([page]) => page)).toEqual([1, 2, 2]);
   });
@@ -47,16 +50,14 @@ describe("native changelog", () => {
     expect(document.activeElement?.id).toBe("changelog");
   });
 
-  it("opens the legacy disclosure for an existing release anchor and keeps that reading position when more notes load", async () => {
-    location.hash = "#1109";
+  it("goes to an existing release anchor and keeps that reading position when more notes load", async () => {
+    location.hash = "#1210";
     const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
     render(<Changelog load={vi.fn().mockResolvedValueOnce(first).mockResolvedValueOnce(older)} />);
-    await screen.findByRole("heading", { name: "11.0.9" });
-    const history = screen.getByText("Pilot Shell release history").parentElement as HTMLDetailsElement;
-    expect(history.open).toBe(true);
+    await screen.findByRole("heading", { name: "12.1.0" });
     expect(scroll).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Load earlier releases" }));
-    await screen.findByRole("heading", { name: "8.6.2" });
+    await screen.findByRole("heading", { name: "12.0.0" });
     expect(scroll).toHaveBeenCalledTimes(1);
   });
 

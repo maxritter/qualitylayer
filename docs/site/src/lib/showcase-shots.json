@@ -3,12 +3,12 @@
   "public/product/board-idea-dark.webp": "0053b61fdb0305672e0b19c914610ad0eb6a478203cf8e0c1583712ee3e4e184",
   "public/product/board-planning-light.webp": "c2629d56d704485506c8d0a8395b6f79051ee700229f0b9a097852223e096776",
   "public/product/board-planning-dark.webp": "c589255307020e7c9300a4c75aac1cd775e1ab51bb7a533b338664ee26ae9ec2",
-  "public/product/plan-light.webp": "de2876ce6f7cce40054bb51becbdd71c1a68ef20f1fbf94d1c2564a78cd8d154",
-  "public/product/plan-dark.webp": "29dc7262c0d969d5f41c6fa503592d61abfa9f88f48d23f53a752c7e7c8fc265",
+  "public/product/plan-light.webp": "fe045a45bf2babf1d12571665f758263669486cd726e2d847dddb432e7f3b199",
+  "public/product/plan-dark.webp": "8259ceca4e660688adbf1b21b5571d5b840d5642d6f7a12a01d168df00e3c4fd",
   "public/product/implement-light.webp": "910556d0ba91a484a0b4752c66115e22361f6fd8eb8a253d8d4ce4007cdb7f7e",
   "public/product/implement-dark.webp": "1c9ddc57e1aaadd365376afef03f068432f2a9038656fec4b4ab1727589feb9b",
-  "public/product/verify-light.webp": "1d372b2225186ac0e361741778039789dec692afa6ff5b173a902f4ac637cb58",
-  "public/product/verify-dark.webp": "e4e041899d0088a5a0b259abb74df36187c69ced9196360b50334f68fc258b2e",
-  "public/product/pull-request-light.webp": "b64a3c2c9b2cb6a2b39267c7804a1c3139c1cecae10dc39f20cc93ef9a1ad56d",
-  "public/product/pull-request-dark.webp": "4608527d4b2e71b52c88cfc5cee4b5cb23879caaf86b2238785f5e476b87cf92"
+  "public/product/verify-light.webp": "a80637617bed288b9020c49368a532f27142ddccb1a6a41a76e45d05ccb36f6c",
+  "public/product/verify-dark.webp": "62c036c8539888258e167b6caa45716626d38cdbf01162b55daeb2178d302355",
+  "public/product/pull-request-light.webp": "483669b087267638e04cb7e1e685f38e66b78a6db4ddbd1740e015cfcc241210",
+  "public/product/pull-request-dark.webp": "929e657812a6ef57b342df4009ef1f495a8fad8cd350e8d576fe300708dc779e"
 }

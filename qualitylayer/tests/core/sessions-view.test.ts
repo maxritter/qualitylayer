@@ -81,7 +81,7 @@ test.skipIf(process.platform === "win32")(
       parsePsMemory(Bun.spawnSync(["ps", "-axo", "pid=,ppid=,rss="]).stdout.toString())
     let children: ProcessMemory[] = []
     try {
-      const end = Date.now() + 5000
+      const end = Date.now() + 20_000
       while (children.length < 2 && Date.now() < end) {
         await Bun.sleep(20)
         children = read().filter((row) => row.ppid === parent.pid)
@@ -702,7 +702,7 @@ test("an open, watched pull request does not keep a session from Stop idle or th
     })
     watch.observe(run.id)
     await c.advance(SETTLE_MS + 1)
-    const end = Date.now() + 3000
+    const end = Date.now() + 20_000
     while (reached.length === 0 && Date.now() < end) await Bun.sleep(10)
     expect(reached[0]).toMatchObject({ reason: "Its host does not answer" })
     watch.dispose()

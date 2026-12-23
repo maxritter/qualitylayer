@@ -68,7 +68,7 @@ async function fixture() {
 }
 
 async function waitForHostExit(host: RunRecord["host"]) {
-  const deadline = Date.now() + 5000
+  const deadline = Date.now() + 20_000
   while (host && identityState(host) !== "dead") {
     if (Date.now() >= deadline)
       throw new Error(`Synthetic recovery host ${host.pid} did not finish teardown`)

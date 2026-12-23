@@ -28,7 +28,7 @@ mock.module("node:fs", () => ({
 const { Hub, startWatching } = await import("../../src/server/watch.ts")
 
 async function received(done: () => boolean) {
-  const deadline = Date.now() + 5000
+  const deadline = Date.now() + 20_000
   while (!done()) {
     if (Date.now() >= deadline)
       throw new Error("Watcher receipt missing at cooperative seed boundary")

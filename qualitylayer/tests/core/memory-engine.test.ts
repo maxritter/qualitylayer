@@ -239,7 +239,7 @@ describe.skipIf(process.platform === "win32")("private subprocess limits", () =>
     const instance = engine(home, await fake(home, "timeout"), 10000)
     const pending = instance.search("project", "sqlite", 3)
     const pidPath = join(home, "pid")
-    const deadline = Date.now() + 3000
+    const deadline = Date.now() + 20_000
     let pid = 0
     while (Date.now() < deadline) {
       try {

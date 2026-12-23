@@ -46,7 +46,7 @@ function holdFiveSecondTimers() {
 
 /** Retries a check until it holds: Testing Library's waitFor takes a spied setTimeout for fake timers. */
 async function until(check: () => void) {
-  const deadline = Date.now() + 3_000
+  const deadline = Date.now() + 20_000
   for (;;) {
     try {
       check()

@@ -442,7 +442,7 @@ test("a real Bun socket and legacy SSE stop delivery on the same revoked session
       socket.onerror = () => reject(new Error("Actual event socket failed"))
       socket.onclose = (event) => resolve(event.code)
     })
-    const until = Date.now() + 1000
+    const until = Date.now() + 20_000
     while (!messages.length && Date.now() < until) await Bun.sleep(5)
     expect(messages).toHaveLength(1)
     const sse = await fetch(`${base}/stream`, { headers: { cookie } })

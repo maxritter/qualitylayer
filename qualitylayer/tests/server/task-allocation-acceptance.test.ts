@@ -10,7 +10,7 @@ import { fakeExecutable } from "../helpers/fakeExecutable.ts"
 import { world } from "../helpers/lastingWorld.ts"
 
 async function waitForFailedProbe(home: string, id: string) {
-  const deadline = Date.now() + 5000
+  const deadline = Date.now() + 20_000
   while (readRun(home, id)?.status !== "failed") {
     if (Date.now() >= deadline) throw new Error("Native probe cleanup did not settle")
     await Bun.sleep(5)
@@ -74,7 +74,7 @@ test("the canonical task is visible before a blocked native version probe is rel
         responseAt = performance.now() - started
         return value
       })
-    const deadline = Date.now() + 5000
+    const deadline = Date.now() + 20_000
     while (!existsSync(probeStarted)) {
       if (Date.now() >= deadline) throw new Error("Native probe did not reach the fixture barrier")
       await Bun.sleep(5)

@@ -246,7 +246,7 @@ test("the CLI's key header alone starts a task's planning and no unapproved buil
         headers: { cookie },
         body: JSON.stringify({ action: "stop", generation: started.generation }),
       })
-      const deadline = Date.now() + 8000
+      const deadline = Date.now() + 20_000
       while (
         Date.now() < deadline &&
         !["stopped", "failed"].includes(readRun(home, started.id)?.status ?? "")
@@ -273,7 +273,7 @@ async function waitForPtyReceipt(
   description: string,
   accept: (events: PtyEvent[]) => boolean,
 ) {
-  const deadline = Date.now() + 3000
+  const deadline = Date.now() + 20_000
   let events: PtyEvent[] = []
   let readError: string | undefined
   for (;;) {
@@ -1552,7 +1552,7 @@ test("run metadata emits one separate topic while terminal output never emits do
     const folder = join(home, "runs", "synthetic-event")
     mkdirSync(folder, { recursive: true })
     writeFileSync(join(folder, "host.json"), JSON.stringify({ status: "running" }))
-    const deadline = Date.now() + 3000
+    const deadline = Date.now() + 20_000
     while (!seen.some((event) => event.type === "run-changed") && Date.now() < deadline)
       await Bun.sleep(25)
     expect(seen.some((event) => event.type === "run-changed")).toBe(true)

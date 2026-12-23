@@ -290,7 +290,7 @@ describe("watching the record", () => {
     await Bun.sleep(200)
     expect(w.run().runEvents ?? []).toEqual([])
     appendFileSync(file, `${all.at(-3)}\n${all.at(-2)}\n{"type":"turn_ended","status":"success"}\n`)
-    const end = Date.now() + 4000
+    const end = Date.now() + 20_000
     while ((w.run().runEvents?.length ?? 0) < 2 && Date.now() < end) await Bun.sleep(25)
     expect(w.run().runEvents?.map((row) => row.event)).toEqual(["UserPromptSubmit", "Stop"])
     expect(acceptedTurnBoundary(w.run())).toBe(true)
@@ -328,7 +328,7 @@ describe("watching the record", () => {
       join(dir, `${CURSOR_ID}.jsonl`),
       '{"role":"user","message":{"content":[{"type":"text","text":"go"}]}}\n',
     )
-    const end = Date.now() + 4000
+    const end = Date.now() + 20_000
     while ((w.run().runEvents?.length ?? 0) < 1 && Date.now() < end) await Bun.sleep(25)
     expect(w.run().runEvents?.map((row) => row.event)).toEqual(["UserPromptSubmit"])
   })

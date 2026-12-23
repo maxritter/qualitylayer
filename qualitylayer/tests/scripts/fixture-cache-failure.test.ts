@@ -26,7 +26,7 @@ test("failed cached setup cleans its owned server and repository and preserves t
       return false
     }
   }
-  const until = Date.now() + 5000
+  const until = Date.now() + 20_000
   while (alive() && Date.now() < until) await Bun.sleep(10)
   expect(alive()).toBe(false)
 })

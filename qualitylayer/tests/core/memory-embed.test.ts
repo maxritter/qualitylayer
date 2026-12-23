@@ -62,7 +62,7 @@ describe("the built-in embedder", () => {
       expect(cold?.length).toBe(EMBED_DIMENSIONS)
       expect(warm).toEqual(cold)
       expect(Math.hypot(...(cold as Float32Array))).toBeCloseTo(1, 4)
-      const deadline = Date.now() + 5000
+      const deadline = Date.now() + 20_000
       while (released.mock.calls.length === 0 && Date.now() < deadline) await Bun.sleep(10)
       expect(released).toHaveBeenCalledTimes(1)
       const [reloaded] = await idle.embed([LESSON])

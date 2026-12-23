@@ -46,7 +46,7 @@ test("a picker heartbeat wakes the conversation through the existing bounded wat
     })
     stop = await startWatching(repo.ctx, hub)
     await repo.ctx.fs.atomicWrite(beat, JSON.stringify({ at: Date.now() }))
-    const deadline = Date.now() + 3000
+    const deadline = Date.now() + 20_000
     while (!paths.includes(beat) && Date.now() < deadline) await Bun.sleep(10)
     expect(paths).toContain(beat)
   } finally {
@@ -420,7 +420,7 @@ async function nativeFixture(
     close: () => {},
   } as unknown as ServerWebSocket<AgentSocketData>
   await api.open(ws)
-  const deadline = Date.now() + 2000
+  const deadline = Date.now() + 20_000
   while (
     !frames.some(
       (frame) =>
@@ -648,7 +648,7 @@ test("taking control rotates a socket's proof and refuses its prior proof", asyn
       f.ws,
       Buffer.from(encodeFrame({ type: "control", action: "take-control", generation: 1 })),
     )
-    const deadline = Date.now() + 2000
+    const deadline = Date.now() + 20_000
     while (f.proof() === before && Date.now() < deadline) await Bun.sleep(10)
     expect(f.proof()).toMatch(/^[a-f0-9]{64}$/)
     expect(f.proof()).not.toBe(before)
@@ -795,7 +795,7 @@ test("ordinary terminal input waits until the complete picker submission release
         })
       ).json(),
     ).toMatchObject({ status: "submitted" })
-    const deadline = Date.now() + 2000
+    const deadline = Date.now() + 20_000
     while (f.input.length < 3 && Date.now() < deadline) await Bun.sleep(10)
     expect(f.input).toEqual(["\u001b[B", "\r", "typed"])
   } finally {

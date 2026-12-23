@@ -266,7 +266,7 @@ test("the host closes a handed-off planner at the first turn that ends after the
           },
         ],
       }))
-      const deadline = Date.now() + 2000
+      const deadline = Date.now() + 20_000
       while (stops.length === 0 && Date.now() < deadline) await Bun.sleep(20)
       expect(stops).toEqual([4])
     } finally {

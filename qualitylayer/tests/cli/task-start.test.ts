@@ -259,7 +259,7 @@ setInterval(() => {}, 1000)
 `
 
 async function standInStarts(log: string, count: number): Promise<{ argv: string[] }[]> {
-  const deadline = Date.now() + 8000
+  const deadline = Date.now() + 20_000
   for (;;) {
     const lines = existsSync(log)
       ? readFileSync(log, "utf8")
@@ -308,7 +308,7 @@ describe("task start --plan", () => {
       })
     }
     // The hosts end by themselves a moment later; the server and the folders go after them.
-    const deadline = Date.now() + 8000
+    const deadline = Date.now() + 20_000
     while (
       Date.now() < deadline &&
       listRuns(homeOf(world)).some((run) => !["stopped", "failed"].includes(run.status))

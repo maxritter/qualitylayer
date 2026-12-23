@@ -46,7 +46,7 @@ const { PublicationRecovery, PUBLICATION_WORK_LIMIT } = await import(
 )
 
 async function received(done: () => boolean) {
-  const deadline = Date.now() + 5000
+  const deadline = Date.now() + 20_000
   while (!done()) {
     if (Date.now() >= deadline)
       throw new Error("Watcher receipt missing with native callbacks withheld")

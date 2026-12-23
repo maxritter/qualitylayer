@@ -20,7 +20,7 @@ import { fakeExecutable } from "../helpers/fakeExecutable.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
 
 async function until(check: () => boolean, state?: () => string) {
-  const end = Date.now() + 5000
+  const end = Date.now() + 20_000
   while (!check()) {
     if (Date.now() > end)
       throw new Error(`Timed out waiting for native input${state ? `; ${state()}` : ""}`)

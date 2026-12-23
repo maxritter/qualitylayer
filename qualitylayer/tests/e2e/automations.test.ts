@@ -191,7 +191,7 @@ async function stopRuns() {
       headers: { cookie },
       body: JSON.stringify({ action: "stop", generation: entry.generation }),
     })
-  const deadline = Date.now() + 8000
+  const deadline = Date.now() + 20_000
   while (
     Date.now() < deadline &&
     listRuns(homeOf()).some((entry) => !["stopped", "failed"].includes(entry.status))

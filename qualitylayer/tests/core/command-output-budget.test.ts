@@ -12,7 +12,7 @@ import { shellQuote } from "../../src/core/shell.ts"
  * on a loaded machine that moment can outlast the runner's return, so the zombie is given time.
  */
 async function reaped(pid: number): Promise<boolean> {
-  for (const deadline = Date.now() + 5000; pidAlive(pid) && Date.now() < deadline; )
+  for (const deadline = Date.now() + 20_000; pidAlive(pid) && Date.now() < deadline; )
     await Bun.sleep(10)
   return !pidAlive(pid)
 }

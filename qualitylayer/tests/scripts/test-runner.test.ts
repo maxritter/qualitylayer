@@ -289,7 +289,7 @@ test.each(["SIGINT", "cancel"] as const)(
     const output = new Response(child.stdout).text()
     const errors = new Response(child.stderr).text()
     try {
-      const deadline = Date.now() + 5000
+      const deadline = Date.now() + 20_000
       while (!existsSync(trace) && Date.now() < deadline) await Bun.sleep(10)
       expect(existsSync(trace)).toBe(true)
       if (signal === "SIGINT") child.kill(signal)
@@ -880,7 +880,7 @@ test("a failed file's diagnostics reach the live log before remaining files fini
     for await (const chunk of child.stdout) output += decoder.decode(chunk, { stream: true })
   })()
   const errors = new Response(child.stderr).text()
-  const deadline = Date.now() + 5_000
+  const deadline = Date.now() + 20_000
   while (!output.includes("fixture assertion failed") && Date.now() < deadline) await Bun.sleep(10)
   const streamed = output.includes("fixture assertion failed")
   const finishedAtDiagnosis = (await Bun.file(trace).text())

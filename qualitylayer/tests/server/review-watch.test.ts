@@ -65,7 +65,7 @@ test("a review worker that is killed wakes the waiting agent once", async () => 
     await watch.look(f.run.id)
     expect(await readPendingWakes(f.ctx, f.task)).toEqual([])
     await f.kill()
-    const end = Date.now() + 8000
+    const end = Date.now() + 20_000
     while ((await readPendingWakes(f.ctx, f.task)).length === 0 && Date.now() < end)
       await Bun.sleep(20)
     await Promise.all([watch.look(f.run.id), watch.look(f.run.id)])

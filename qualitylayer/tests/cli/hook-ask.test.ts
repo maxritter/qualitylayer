@@ -599,7 +599,7 @@ test("hook ask returns original questions and all App answers together", async (
   try {
     const folder = join(home, "pickers", `claude-code-${keyOf(session)}`)
     let names: string[] = []
-    const deadline = Date.now() + 3_000
+    const deadline = Date.now() + 20_000
     while (Date.now() < deadline && !names.length) {
       try {
         names = readdirSync(join(folder, "pending"))

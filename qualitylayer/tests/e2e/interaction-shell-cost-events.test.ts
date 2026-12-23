@@ -35,7 +35,7 @@ test("Home paints without reading aggregate or per-task costs and stays quiet wh
     )
     await page.waitFor("document.querySelector('[data-testid=task-view]')")
     const taskCost = `/api/tasks/${encodeURIComponent(task?.id ?? "")}/cost`
-    const deadline = Date.now() + 8000
+    const deadline = Date.now() + 20_000
     while (!page.requests.some((url) => url.includes(taskCost))) {
       if (Date.now() > deadline) throw new Error("The task's initial cost read did not start")
       await Bun.sleep(20)

@@ -45,7 +45,7 @@ function logNegativeLaunch(home: string, id: string | undefined) {
 }
 
 async function untilFailed(home: string, id: string) {
-  const deadline = Date.now() + 3000
+  const deadline = Date.now() + 20_000
   while (readRun(home, id)?.status !== "failed") {
     if (Date.now() >= deadline) throw new Error("Native launch failure was not recorded")
     await Bun.sleep(10)

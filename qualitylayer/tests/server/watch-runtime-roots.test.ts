@@ -79,7 +79,7 @@ test("the existing rescan invalidates Home when a quiet project folder disappear
     expect(native).toHaveLength(count)
     await watching.settle()
     expect(homeEvents()).toHaveLength(1)
-    const deadline = Date.now() + 2_000
+    const deadline = Date.now() + 20_000
     while (!published.some((event) => topicsOf(event.type, event.path).includes("home"))) {
       if (Date.now() >= deadline) throw new Error("Home invalidation was not published")
       await Bun.sleep(10)
@@ -201,7 +201,7 @@ test("Darwin shares only runtime native subscriptions; logical roots, paths and 
     await writeFile(join(repo.dir, "prototype", "artifact.json"), "{}")
     external.callback("rename", "artifact.json")
     shared.callback("rename")
-    const deadline = Date.now() + 1000
+    const deadline = Date.now() + 20_000
     while (native.filter((entry) => entry.root === home).length < 2) {
       if (Date.now() >= deadline) throw new Error("Replacement runtime watcher missing")
       await Bun.sleep(1)

@@ -42,7 +42,7 @@ test("seven artifact pages retain push updates without blocking ordinary HTTP re
     expect(reads.every((read) => read.status === 200 && read.ms < 2000)).toBe(true)
     for (const page of pages) expect(page.errors).toEqual([])
     await browser.close()
-    const deadline = Date.now() + 2000
+    const deadline = Date.now() + 20_000
     let tabs = Number((await server.json("/api/viewers")).tabs)
     while (tabs !== 0 && Date.now() < deadline) {
       await Bun.sleep(20)

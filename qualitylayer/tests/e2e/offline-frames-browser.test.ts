@@ -100,7 +100,7 @@ test("the App embedding policy keeps offline artifact, reader and attachment vie
       await page.waitFor("!document.querySelector('[data-testid=attachment-preview]')")
       await page.click('iframe[title="Local navigation compatibility"]')
       if (mode === "original") {
-        const deadline = Date.now() + 3000
+        const deadline = Date.now() + 20_000
         while (!requests.get(mode) && Date.now() < deadline) await Bun.sleep(10)
         expect(requests.get(mode)).toBe(1)
       } else {

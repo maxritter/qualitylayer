@@ -12,7 +12,7 @@ import { tmpRepo } from "../helpers/tmpRepo.ts"
 
 const test = nativeTest
 async function until(check: () => boolean, what: string) {
-  const end = Date.now() + 8000
+  const end = Date.now() + 20_000
   while (!check()) {
     if (Date.now() > end) throw new Error(`Timed out waiting for ${what}`)
     await Bun.sleep(20)

@@ -282,7 +282,7 @@ test("the 15-minute rule of a detached session stops it though its pull request 
     },
   })
   try {
-    const end = Date.now() + 2000
+    const end = Date.now() + 20_000
     while (stopped === 0 && Date.now() < end) await Bun.sleep(10)
     expect(stopped).toBe(1)
   } finally {

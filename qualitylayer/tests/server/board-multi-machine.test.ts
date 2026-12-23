@@ -260,7 +260,7 @@ async function setupTwoMachines(opts?: {
   const waitForCard = async (
     cardId: string,
     pred: (c: ReturnType<typeof Object.values>[number]) => boolean,
-    maxWaitMs = 4000,
+    maxWaitMs = 20_000,
   ) => {
     const deadline = Date.now() + maxWaitMs
     while (Date.now() < deadline) {

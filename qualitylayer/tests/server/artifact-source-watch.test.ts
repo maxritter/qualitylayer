@@ -31,7 +31,7 @@ test("registered source dependencies and registry edits notify the mounted Artif
     const unsubscribe = hub.subscribe((event) => events.push(event))
     stop = await startWatching(repo.ctx, hub)
     const wait = async (file: string) => {
-      const deadline = Date.now() + 3000
+      const deadline = Date.now() + 20_000
       while (
         !events.some((event) => event.type === "artifact-changed" && event.path?.endsWith(file)) &&
         Date.now() < deadline

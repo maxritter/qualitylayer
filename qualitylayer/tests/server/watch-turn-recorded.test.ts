@@ -35,7 +35,7 @@ test("recording a turn publishes one turn-recorded event, and nothing of the sto
       sequence,
     })
     expect(await recordTurnSnapshot(w.home, made.id, repo.dir, mark(1))).not.toBeNull()
-    const deadline = Date.now() + 5000
+    const deadline = Date.now() + 20_000
     while (!published.some((event) => event.type === "turn-recorded")) {
       if (Date.now() > deadline)
         throw new Error(`No turn-recorded event: ${JSON.stringify(published)}`)

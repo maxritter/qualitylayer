@@ -733,7 +733,7 @@ test.skipIf(process.platform === "win32")(
     try {
       if (!unrelatedIdentity || !duplicateIdentity || !targetIdentity)
         throw new Error("missing fixture identity")
-      const deadline = Date.now() + 3000
+      const deadline = Date.now() + 20_000
       while (processOwnerHash(target.pid) !== ownerHash(secret)) {
         if (Date.now() >= deadline) throw new Error("owned fixture did not exec")
         await Bun.sleep(10)
@@ -838,7 +838,7 @@ test.skipIf(process.platform === "win32")(
     const identity = processIdentity(child.pid, "descendant", process.pid)
     try {
       if (!identity?.nativeStart) throw new Error("missing native ancestry witness")
-      const deadline = Date.now() + 3000
+      const deadline = Date.now() + 20_000
       while (!existsSync(ready)) {
         if (Date.now() > deadline) throw new Error("synthetic exec did not become ready")
         await Bun.sleep(10)

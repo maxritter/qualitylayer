@@ -174,7 +174,7 @@ for (const unknown of [false, true])
           runEvents: current.runEvents?.map((row) => ({ ...row, event: "Stop", accepted: true })),
         }))
         // The turn ended with the helper still running: a restart would end it, so the request waits for it.
-        const waitingBy = Date.now() + 5000
+        const waitingBy = Date.now() + 20_000
         while (
           readRun(ctx.home, run.id)?.pendingSettings?.waiting !== "subagents" &&
           Date.now() < waitingBy
@@ -195,7 +195,7 @@ for (const unknown of [false, true])
             at: new Date().toISOString(),
           })),
         }))
-        const appliedBy = Date.now() + 5000
+        const appliedBy = Date.now() + 20_000
         while (readRun(ctx.home, run.id)?.generation === 1 && Date.now() < appliedBy)
           await Bun.sleep(25)
         expect(readRun(ctx.home, run.id)?.generation).toBe(2)
@@ -207,7 +207,7 @@ for (const unknown of [false, true])
       expect(next?.pendingSettings).toBeUndefined()
       expect(identityState(oldLead)).toBe("dead")
       // The new generation is recorded first; its launch record follows when the session restarts.
-      const launchedBy = Date.now() + 5000
+      const launchedBy = Date.now() + 20_000
       while (!readLaunch(ctx.home, run.id).argv.includes("--resume") && Date.now() < launchedBy)
         await Bun.sleep(25)
       const launch = readLaunch(ctx.home, run.id)

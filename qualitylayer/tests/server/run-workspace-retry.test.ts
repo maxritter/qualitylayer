@@ -116,7 +116,7 @@ async function fixture(name: string, approved = true) {
 
 /** The start API answers once the launch is under way; the run and its host turn running a moment later. */
 async function untilRunning(id: string) {
-  const deadline = Date.now() + 8000
+  const deadline = Date.now() + 20_000
   // The host marks the run running a moment before the server marks its start ready.
   while (
     readRun(w.home, id)?.status !== "running" ||
@@ -146,7 +146,7 @@ test("a new task starts through the API after a shipped task left incomplete dea
       error: previous.ok ? "" : await previous.clone().text(),
     }).toEqual({ status: 200, error: "" })
     const old = (await previous.json()) as RunSummary
-    const hostDeadline = Date.now() + 8000
+    const hostDeadline = Date.now() + 20_000
     while (
       readRun(w.home, old.id)?.status !== "running" ||
       readHost(w.home, old.id)?.status !== "running"

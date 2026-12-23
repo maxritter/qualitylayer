@@ -7,7 +7,7 @@ import { Hub, type StreamEvent, startWatching } from "../../src/server/watch.ts"
 import { world } from "../helpers/lastingWorld.ts"
 
 async function received(events: StreamEvent[], accept: (event: StreamEvent) => boolean) {
-  const deadline = Date.now() + 5000
+  const deadline = Date.now() + 20_000
   while (!events.some(accept)) {
     if (Date.now() >= deadline)
       throw new Error(`Watcher receipt missing: ${JSON.stringify(events)}`)

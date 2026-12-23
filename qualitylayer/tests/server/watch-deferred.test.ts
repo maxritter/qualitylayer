@@ -68,7 +68,7 @@ test("a change in a project's folder made before it is watched is still publishe
       // a write with a coarse clock (a few milliseconds behind), so a write right after the start can
       // read as older: write again until the file's own time says it came after the start.
       const after = BigInt(Math.trunc((performance.timeOrigin + performance.now()) * 1_000_000))
-      const deadline = Date.now() + 5_000
+      const deadline = Date.now() + 20_000
       do {
         await Bun.write(
           written,

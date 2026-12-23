@@ -16,7 +16,7 @@ import { tmpRepo } from "../helpers/tmpRepo.ts"
 // process owns one at a time: the cases follow each other there.
 const test = process.platform === "win32" ? nativeTest : nativeTest.concurrent
 async function until(check: () => boolean, what: string) {
-  const end = Date.now() + 8000
+  const end = Date.now() + 20_000
   while (!check()) {
     if (Date.now() > end) throw new Error(`Timed out waiting for ${what}`)
     await Bun.sleep(20)

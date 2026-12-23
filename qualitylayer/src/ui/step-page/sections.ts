@@ -13,12 +13,19 @@ import { stripHtmlComments } from "./strip-comments.ts"
 export { factsOfLine } from "./section-text.ts"
 
 /** The DOM id of a section on the page: its fold's summary, or its heading's wrapper. */
-export const sectionId = (title: string): string => `bd-sec-${headingSlug(title)}`
+export const sectionId = (title: string, anchor?: string): string =>
+  `bd-sec-${anchor ?? headingSlug(title)}`
 
 /** A section's text without its `##` heading line and without the comments QualityLayer keeps. */
 export function bodyOf(markdown: string): string {
   return stripHtmlComments(markdown.replace(/^## .*\n?/, "")).trim()
 }
+
+/** The section as written; undefined while it holds only its template. An artifact is written too. */
+export const writtenSection = (markdown: string | undefined): string | undefined =>
+  markdown !== undefined && (bodyOf(markdown) !== "" || /<!--\s*ql:artifact\b/.test(markdown))
+    ? markdown
+    : undefined
 
 function updateFence(
   fence: string | null,
@@ -30,17 +37,21 @@ function updateFence(
   return { fence: opened.startsWith(fence) ? null : fence, toggled: true }
 }
 
-/** The text of a section with the code fences taken out, which no row or sentence is read from. */
-function proseOf(markdown: string): string {
-  const out: string[] = []
+/** A section's words, which every row and sentence is read from, and its code fences as written. */
+export function wordsAndFences(markdown: string): { words: string; fences: string } {
+  const words: string[] = []
+  const fences: string[] = []
   let fence: string | null = null
   for (const line of bodyOf(markdown).split(/\r?\n/)) {
     const next = updateFence(fence, line)
     fence = next.fence
-    if (!next.toggled && fence === null) out.push(line)
+    if (next.toggled || fence !== null) fences.push(line)
+    else words.push(line)
   }
-  return out.join("\n")
+  return { words: words.join("\n"), fences: fences.join("\n") }
 }
+
+const proseOf = (markdown: string): string => wordsAndFences(markdown).words
 
 /** Lines of a section a person reads: not blank, not a heading, not a table's divider or header. */
 export function visibleLines(markdown: string): string[] {

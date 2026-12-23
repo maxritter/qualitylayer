@@ -18,7 +18,6 @@ import {
   compressedLines,
   isRollout,
   oncePerSession,
-  readCompressed,
   readCompressedHead,
   readCompressedSync,
   readCompressedWindow,
@@ -98,7 +97,6 @@ describe("the rollout reader", () => {
     expect(chunks.length).toBeGreaterThan(1)
     for (const chunk of chunks) expect(chunk.endsWith("\n")).toBe(true)
     expect(chunks.join("")).toBe(`${lines.join("\n")}\n`)
-    expect((await readCompressed(path))?.toString()).toBe(`${lines.join("\n")}\n`)
     expect(readCompressedSync(path)?.toString()).toBe(`${lines.join("\n")}\n`)
   })
 

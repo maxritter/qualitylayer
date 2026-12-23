@@ -41,7 +41,7 @@ export const APPROVAL_SETTLE_MS = 10_000
 // Codex's working line ticks every second, so a read follows at most every two seconds while it works.
 const DEBOUNCE_MS = 2000
 
-export { terminalPermissionScreen, watchTerminalPermission } from "./permission-screen.ts"
+export { terminalPermissionScreen } from "./permission-screen.ts"
 
 /** The run's unresolved lead permission request: the event that recorded it and the wait it set. */
 export type PendingApproval = { sequence: number; requestedAt: string; waitSince?: string }

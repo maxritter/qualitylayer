@@ -1,0 +1,41 @@
+# Paths that never enter the public repository, not even encrypted, reviewed in
+# docs/plans/2026-12-21-qualitylayer-free-for-everyone-v16/private-list.md.
+# .github/scripts/check_source_policy.py refuses committing or pushing them
+# (pre-commit, pre-push and CI). One glob per line; "**" crosses directories.
+
+# All video material: Remotion source, scripts, receipts, voice takes, music and media.
+docs/video/**
+
+# Working plans and the local workspace stay local. The plan files the list
+# names are repeated so they stay private even if the docs/plans rule changes.
+docs/plans/**
+docs/plans/2026-11-10-local-first-qualitylayer/r2-resource-manifest.md
+docs/plans/2026-11-10-machines-in-the-app/agents/06-verify.md
+.qualitylayer/**
+
+# Instructions for the maintainer's agents, with internal procedures.
+AGENTS.md
+CLAUDE.md
+docs/agents/**
+
+# Backend deployment, cutover and usage records (model archived) and the operator runbook.
+qualitylayer/artifacts/collaboration-data-model/deployment-contract.html
+qualitylayer/artifacts/collaboration-data-model/index.html
+qualitylayer/artifacts/collaboration-data-model/redis-migration-contract.md
+qualitylayer/artifacts/collaboration-data-model/schema.js
+qualitylayer/scripts/backend-preparation/redis-migration-operator.md
+
+# Internal task records used as test fixtures and generator inputs.
+qualitylayer/tests/fixtures/real-tasks/2026-10-20/02-research.md
+qualitylayer/tests/fixtures/real-tasks/2026-10-20/04-outline.md
+qualitylayer/tests/fixtures/real-tasks/2026-10-25/02-research.md
+qualitylayer/tests/fixtures/real-tasks/2026-10-25/04-outline.md
+qualitylayer/artifacts/app/workflow/generator/inputs/plan/04-outline.md
+qualitylayer/artifacts/app/workflow/generator/inputs/plan/05-implement.checks.txt
+qualitylayer/artifacts/app/workflow/generator/inputs/verify/01-discuss.md
+qualitylayer/artifacts/app/workflow/generator/inputs/verify/04-outline.md
+qualitylayer/artifacts/app/workflow/generator/inputs/verify/06-verify.md
+
+# Internal benchmark and integration records.
+docs/artifacts/workflow-bench-log.md
+qualitylayer/artifacts/app/app-model/task-attribution-parity.json

@@ -37,7 +37,7 @@
       "required": true,
       "show": "lead",
       "writer": "agent",
-      "hint": "the reproduction on the running program: open with `Runs as: <a fixture, a script or a real agent session>` and the setup the steps share; then one `### <n>. <the outcome, at most 10 words>` per point with one sentence on how it shows and its steps in a `| Step | Action | Before the fix | After the fix |` table: the action on the running program, what shows the bug, what shows it gone; step ids run `A1`, `A2` … across the section and are never reused; every point has a step that is red before the fix (a Must keep working point's *Before the fix* says it holds today too); a step that proves two points sits under the first and is named under the second (`also A3`)"
+      "hint": "the reproduction on the running program: open with `Runs as: <a fixture, a script or a real agent session>` and the setup the steps share; then one `### <n>. <the outcome, at most 10 words>` per point with one sentence on how it shows that opens with what will prove it (`By a test:`, `By a screenshot:` or `By you:`) and its steps in a `| Step | Action | Before the fix | After the fix |` table: the action on the running program, what shows the bug, what shows it gone; step ids run `A1`, `A2` … across the section and are never reused; every point has a step that is red before the fix (a Must keep working point's *Before the fix* says it holds today too); a step that proves two points sits under the first and is named under the second (`also A3`)"
     },
     {
       "heading": "Scope",

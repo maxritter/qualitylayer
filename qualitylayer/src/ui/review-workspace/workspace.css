@@ -472,11 +472,6 @@
   background: var(--ql-amber-soft);
   color: var(--ql-amber-ink);
 }
-.rw-reviewing {
-  color: var(--ql-text-muted);
-  font-size: 12.5px;
-  white-space: nowrap;
-}
 /* A file's header, drawn whole into the viewer's custom header: its line of 44 px (mark, path, counts,
    tags, Open, a line to comment on, Viewed) and Why it changed under it, 30 px; HEADER_PX is their sum. */
 .rw-fh-slot {

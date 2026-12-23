@@ -1,53 +1,23 @@
 // The part that shows a task's required lines on the Plan page: its header line. Read-only: a line is
 // done or skipped by the agent, never from this page. Verify and Review draw none (Workflow model).
 
-import { LockIcon } from "lucide-react"
-import type { RequiredStatus, RequiredView } from "../../../core/required-lines.ts"
-import { isProjectCheck } from "../../../core/required-parse.ts"
-import { countWords, firstChanged, ownerWords, stepCounts, teamSkips } from "./model.ts"
+import type { RequiredView } from "../../../core/required-lines.ts"
+import { firstChanged, stepCounts } from "./model.ts"
 
-/** "Team" with a lock, or "You": whose line it is. */
-export function SourceLabel({ source }: { source: RequiredStatus["source"] }) {
-  return (
-    <span className="req-src" data-testid="required-source" data-source={source}>
-      {source === "team" ? <LockIcon className="size-3" aria-hidden="true" /> : null}
-      {source === "team" ? "Team" : "You"}
-    </span>
-  )
-}
-
-/** The line's text; a Project check's command stands in mono. */
-function LineText({ line }: { line: RequiredStatus }) {
-  return line.run !== undefined && isProjectCheck(line) ? <code>{line.run}</code> : line.text
-}
-
-/**
- * The Plan header's line after Expected reach: how many lines the task keeps, a changed command, and
- * each team line the agent skipped with its reason, so the person sees it before approving.
- */
+/** The Plan header's line after Expected reach: how many lines the task keeps, and a changed command. */
 export function PlanRequired({ view }: { view: RequiredView }) {
   const changed = firstChanged(view.lines)
-  const skipped = teamSkips(view.lines)
   return (
     <>
-      {countWords(view.lines)} · {stepCounts(view.lines)}
+      {view.lines.length} from you · {stepCounts(view.lines)}
       {changed?.run !== undefined ? (
         <>
           {" · "}
           <span className="req-new" data-testid="required-changed">
-            {ownerWords(changed)} <code>{changed.run}</code> changed since your last task
+            your <code>{changed.run}</code> changed since your last task
           </span>
         </>
       ) : null}
-      {skipped.map((line) => (
-        <span key={`${line.step} ${line.n}`}>
-          {" · "}
-          <span className="req-new" data-testid="required-team-skip">
-            Team line skipped: <LineText line={line} />
-            {line.note !== undefined ? ` (“${line.note}”)` : ""}
-          </span>
-        </span>
-      ))}
     </>
   )
 }

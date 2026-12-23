@@ -1,4 +1,5 @@
 import { join } from "node:path"
+import { gapsResolved, implementPayload } from "#engine"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { detectAgent } from "../agents/detect.ts"
 import type { Config } from "../config.ts"
@@ -35,18 +36,9 @@ import {
 } from "../task/store.ts"
 import { plannedSizeOf, taskFlow } from "../task-flow.ts"
 import { noteBuildLead, readBuildLead } from "./build-lead.ts"
-import { gapsResolved } from "./implement-gaps.ts"
-import { implementPayload } from "./implement-payload.ts"
 import { type Missing, refused } from "./refusal.ts"
 import { at, base, flowFields, type NextPayload } from "./shared.ts"
 import { unprovenSteps } from "./steps.ts"
-
-export {
-  committedAreas,
-  notesOf,
-  otherWork,
-} from "./implement-gaps.ts"
-export { fixReply, implementPayload } from "./implement-payload.ts"
 
 const handoffMarker = (task: Task) => join(task.runtimeDir, "handoff.json")
 
@@ -109,9 +101,6 @@ export function buildRoute(handover: "continue" | "fresh" = "continue"): Questio
     asked: 0,
   }
 }
-
-/** The build question under the default handover. */
-export const BUILD_ROUTE: Question = buildRoute()
 
 /**
  * Whether the build-choice question QualityLayer handed out with the approval still stands: the

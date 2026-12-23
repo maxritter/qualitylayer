@@ -77,13 +77,19 @@ export function useSavedPaths(files: File[], save: (files: File[]) => Promise<st
   }
 }
 
-/** The requested project keeps its selected checkout, even before the catalog has refreshed. */
+/**
+ * The requested project keeps its selected checkout, even before the catalog has refreshed. With no
+ * project asked for or chosen before, the only one there is stands ready; of several the person picks.
+ */
 export function firstTarget(
   projects: Project[],
   named: string | undefined,
   selected: ProjectTarget | null | undefined,
 ): ProjectTarget | null {
-  if (named === undefined) return selected ?? null
+  if (named === undefined) {
+    if (selected || projects.length !== 1) return selected ?? null
+    return firstTarget(projects, projects[0]?.id, null)
+  }
   if (selected?.project.id === named) return selected
   const project = projects.find((p) => p.id === named)
   return project?.paths[0] ? { project, path: project.paths[0] } : null

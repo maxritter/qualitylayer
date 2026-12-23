@@ -3,7 +3,7 @@ kind: blueprint
 name: security-hardening
 version: 1.0.0
 title: Security hardening
-description: Threat and trust-boundary Plan, build, a deterministic security suite, a cross-family security audit, then a human security sign-off.
+description: For a change that touches access, secrets or untrusted input. You get a threat Plan, security scans and a separate audit before you sign off.
 icon: shield-half
 license: Apache-2.0
 compat:

@@ -25,7 +25,10 @@ export async function subagentModel(
   const models = (await readConfig(ctx)).models[agent]
   if (models.helpers === SESSION_MODEL) return SESSION_MODEL
   const picked =
-    role === "plan-review" || role === "security" || (role === "judge" && share?.kind !== "slices")
+    role === "plan-review" ||
+    role === "security" ||
+    role === "stage-review" ||
+    (role === "judge" && share?.kind !== "slices")
       ? models.judge
       : role === "artifact-check"
         ? models.design

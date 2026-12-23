@@ -7,6 +7,7 @@
 import { HourglassIcon } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { Switch } from "@/components/ui/switch"
+import type { NativeAgent } from "../../core/agents/ids.ts"
 import { usageForMoney } from "../../core/cost/display.ts"
 import type { UsagePeriod } from "../../core/cost/usage.ts"
 import type { AgentLimits } from "../../core/limits/index.ts"
@@ -125,15 +126,22 @@ function planNamesOf(limits: readonly AgentLimits[]): Map<string, string> {
   )
 }
 
+/** An agent that is not on this computer has nothing to read: only limits it reported before stay. */
+const mayHaveLimits = (agent: AgentLimits, installed: readonly NativeAgent[] | undefined) =>
+  agent.state === "reported" || installed === undefined || installed.includes(agent.agent)
+
 export function UsageTab({
   config,
   onChange,
+  installed,
   loadLimits,
   api,
   onLead,
 }: {
   config: Config
   onChange: (patch: unknown) => void
+  /** The agents on this computer; undefined while they are looked for. */
+  installed?: readonly NativeAgent[] | undefined
   /** Reads every agent's plan limits (the same read the Conversation footer uses). */
   loadLimits: Parameters<typeof usePlanLimits>[0]
   api?: Pick<Api, "usage">
@@ -157,9 +165,11 @@ export function UsageTab({
   const limitsShown = useMemo(
     () =>
       limitsReading.reading.status === "ready"
-        ? limitsReading.reading.data.filter((agent) => !keyed.has(agent.agent))
+        ? limitsReading.reading.data.filter(
+            (agent) => !keyed.has(agent.agent) && mayHaveLimits(agent, installed),
+          )
         : [],
-    [limitsReading.reading, keyed],
+    [limitsReading.reading, keyed, installed],
   )
   const plans = useMemo(() => planNamesOf(limitsShown), [limitsShown])
   const onlyBilled = view !== null && view.keyed.length > 0 && view.plan.length === 0

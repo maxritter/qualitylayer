@@ -21,7 +21,7 @@ Save decisions, fixes, constraints and working preferences for your agents to re
 ## What your agents get {#what-your-agents-get}
 
 <CardGroup cols={3}>
-  <Card title="Session lessons" icon="lightbulb">Claude Code, Codex, Pi, OpenCode, Grok and GitHub Copilot receive pinned and matching lessons, and all but Grok again after compaction.</Card>
+  <Card title="Session lessons" icon="lightbulb">Claude Code, Codex, Pi, Oh My Pi, OpenCode, Grok, Antigravity and GitHub Copilot receive pinned and matching lessons, and all but Grok and Antigravity again after compaction.</Card>
   <Card title="Tools" icon="square-terminal">`memory_search`, `memory_read`, `memory_save` and `memory_keep`; Antigravity and any other agent use the [command line](#command-line).</Card>
   <Card title="Task lessons" icon="shield-check" tone="verify">Verify records decisions, fixed findings and amendments, never without recorded passing checks.</Card>
 </CardGroup>
@@ -36,7 +36,7 @@ Personal lessons apply across repositories on this computer and never go to Git.
 
 ## Memory in factories {#memory-in-factories}
 
-Custom factories control how each stage accesses project memory with `x-qualitylayer.memory`:
+Custom factories set each stage's memory access with `x-qualitylayer.memory`:
 
 | Setting | Behavior |
 | --- | --- |
@@ -78,7 +78,7 @@ Imports keep each lesson's history, and a missing file never retires a local les
 
 ## Import Pilot lessons {#import-pilot-lessons}
 
-Pilot Shell memories import per project, in **Settings › Memory › Import from Pilot Shell**, or exported `.md` and `.jsonl` files with `qualitylayer memory import-pilot <file>…`: see [From Pilot Shell](moving-from-pilot-shell.mdx#import-memories-per-project) for the sources it reads.
+Import Pilot Shell memories per project in **Settings › Memory › Import from Pilot Shell**, or exported `.md` and `.jsonl` files with `qualitylayer memory import-pilot <file>…`. [From Pilot Shell](moving-from-pilot-shell.mdx#import-memories-per-project) lists the sources it reads.
 
 ## Command line {#command-line}
 

@@ -99,11 +99,6 @@
   gap: 12px;
   min-width: 0;
 }
-.q-launch-choice .q-model-summary {
-  height: auto;
-  min-height: 34px;
-  flex-wrap: wrap;
-}
 .q-launch-choice .q-model-field > span {
   white-space: normal;
   overflow: visible;
@@ -210,13 +205,5 @@
   }
   .q-launch-defaults > button {
     min-height: 44px;
-  }
-  .q-launch-choice .q-launch-options .q-model-fields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 600px) {
-  .q-launch-choice .q-launch-options .q-model-fields {
-    grid-template-columns: minmax(0, 1fr);
   }
 }

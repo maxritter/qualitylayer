@@ -1,6 +1,4 @@
-import { isDeepStrictEqual } from "node:util"
 import type { Ctx } from "../../ctx.ts"
-import { type AnswerAuthority, itemAnswerRecord, retainItemAnswer } from "../task/item-answers.ts"
 import { parseArchive } from "./archive.ts"
 import {
   ANNOTATION_ARCHIVE,
@@ -19,33 +17,6 @@ import {
   annotationSourceIndex,
   legacySourceOwners,
 } from "./legacy-sources.ts"
-
-export function retainedAnnotationAnswers(rows: AnnotationSource[], authority: AnswerAuthority) {
-  const answers = rows
-    .filter((source) => source.id === "comments" || source.id === "designs-comments")
-    .flatMap((source) =>
-      source.rows.flatMap((row, index) =>
-        row.kind === undefined
-          ? []
-          : [
-              {
-                ...retainItemAnswer(itemAnswerRecord(row), authority),
-                archiveEntry: `${source.id}-${index + 1}`,
-              },
-            ],
-      ),
-    )
-  const unique = new Map<string, (typeof answers)[number]>()
-  for (const answer of answers) {
-    const previous = unique.get(answer.record.id)
-    const sameSource =
-      previous?.archiveEntry.replace(/-\d+$/, "") === answer.archiveEntry.replace(/-\d+$/, "")
-    if (previous && (sameSource || !isDeepStrictEqual(previous.record, answer.record)))
-      throw new Error("Conflicting legacy answer ids; originals were kept")
-    if (!previous) unique.set(answer.record.id, answer)
-  }
-  return [...unique.values()]
-}
 
 export async function buildAnnotationArchive(
   ctx: Ctx,

@@ -235,6 +235,64 @@ test('100 and 60 columns retain the slice, measured task count, distinct bar gly
   }
 })
 
+/** Claude Code's own figures for the session. */
+const reports = (on: any, figures: { model: string; percent?: number }) => {
+  on('session.model', () => ({ value: figures.model }))
+  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 1_000_000, percent: figures.percent }, rateLimits: [] } }))
+  on('session.measure', () => ({ changed: ['context'] }))
+}
+const measured = ($: any) =>
+  $.session.measure({ context: { window: 1_000_000 }, rateLimits: [], changed: ['context'] })
+
+test('the model and the context use stand quietly before Details, and follow each turn', async ($, on) => {
+  const { world: seen } = world(on, WAITING)
+  const figures: { model: string; percent?: number } = { model: 'claude-opus-5-6[1m]' }
+  reports(on, figures)
+  on('config.list', () => ({ value: [{ key: 'theme', value: 'dark' }] }))
+  await start($)
+  const runs = seen.statuses + seen.runs.length
+  const ui = await band($, 120)
+  // Before the first answer Claude Code knows the model alone.
+  expect(await bandText(ui)).toMatch(/Waits for your approval  Opus 5\.6  d: Details$/)
+  figures.percent = 42
+  await measured($)
+  expect(await bandText(ui)).toMatch(/Waits for your approval  Opus 5\.6 · 42 % context  d: Details$/)
+  expect((await bandText(ui)).length).toBe(115)
+  expect((await leafText(ui, 'Opus 5.6 · 42 % context'))?.props).toMatchObject({ dimColor: true })
+  // Amber only once the window is nearly full.
+  figures.percent = 86
+  await measured($)
+  expect((await leafText(ui, 'Opus 5.6 · 86 % context'))?.props.color).toBe('#f7b23b')
+  // Reading them starts no process.
+  expect(seen.statuses + seen.runs.length).toBe(runs)
+  await ui.unmount()
+})
+
+test('the task comes first: a narrow band leaves the model and context out', async ($, on) => {
+  world(on, SAMPLE_BUILD)
+  reports(on, { model: 'claude-opus-5-6', percent: 42 })
+  await start($)
+  const ui = await band($, 60)
+  expect(await bandText(ui)).toContain('3/5 tasks')
+  expect(await bandText(ui)).not.toContain('context')
+  await ui.unmount()
+})
+
+test("a person's own status line stays as it is and the band does not repeat it", async ($, on) => {
+  world(on, WAITING)
+  reports(on, { model: 'claude-opus-5-6', percent: 42 })
+  await start($)
+  const line = await $.ui.mount({
+    plugin: 'qualitylayer', surface: 'terminal', component: 'StatusLine',
+    props: { text: 'mine 42 %', isManaged: false, isWorking: false, maxRows: 5, columns: 120 } as any,
+  } as any)
+  const ui = await band($, 120)
+  expect(await bandText(ui)).not.toContain('context')
+  expect(await bandText(ui)).toContain('Waits for your approval')
+  await ui.unmount()
+  await line.unmount()
+})
+
 test('Details is a plain secondary button and pressing it opens the existing pane', async ($, on) => {
   const { world: seen } = world(on, WAITING)
   await start($)

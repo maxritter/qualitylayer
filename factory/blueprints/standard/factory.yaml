@@ -2,7 +2,7 @@
 # Open Factory Spec 0.2.0. Everything QualityLayer-specific sits under x-qualitylayer (profile 1).
 schemaVersion: "0.2.0"
 name: Standard
-description: Plan, Implement, Verify. The person approves the Plan before code and the change before it ships.
+description: For everyday features and bug fixes. You approve the Plan before any code, and the checked change before it ships.
 repositories: []            # bound to the selected checkout at launch
 workerDefaults:
   model: ql/role            # a local alias: each worker's x-qualitylayer.uses names the role this machine binds
@@ -47,13 +47,6 @@ x-qualitylayer:
         - { value: same, label: Same session, icon: arrow-right }
         - { value: fresh, label: Fresh session, icon: refresh-cw }
       default: same
-      scope: task
-      stage: implement
-    qltyWhileBuilding:
-      type: boolean
-      label: Qlty while building
-      description: Run Qlty's diff-scoped maintainability check after each slice, not only in Verify.
-      default: false
       scope: task
       stage: implement
     # Verify
@@ -288,9 +281,6 @@ blueprint:
         session:
           start: { param: sessionMode }
           writes: workspace
-        whileBuilding:
-          onSlice: [ql/check/qlty]
-          when: { param: qltyWhileBuilding, is: true }
         memory: auto
     verify:
       displayName: Verify

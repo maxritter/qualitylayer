@@ -34,9 +34,10 @@
     if (/fable-5-2/.test(m)) return [8, 40, 0.2];
     if (/fable-5-1/.test(m)) return [10, 50, 0.25];
     if (/haiku-5-5/.test(m)) return [0.1, 0.5, 0.01];
-    if (/sonnet-5-5/.test(m)) return [2, 10, 0.1];
+    if (/sonnet-5-[56]/.test(m)) return [2, 10, 0.1];
     if (/opus/.test(m)) return [4, 20, 0.2];
     if (/^gpt-6\.1-sol$/.test(m)) return [2, 10, 0.1];
+    if (/^gpt-6-luna$/.test(m)) return [0.1, 0.5, 0.01];
     return null;
   }
   // Per agent: tokens on an ordinary weekday, its models and their share, the kinds [cache read, cache write, input, output],

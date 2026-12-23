@@ -348,9 +348,6 @@ export async function readRunning(id: string, signal?: AbortSignal): Promise<num
   }
 }
 
-/** How many computers one licence key covers. */
-export const COMPUTERS_PER_KEY = 5
-
 /** The system as a person names it: `uname`'s Darwin is macOS. */
 export const systemWord = (system: string | undefined): string | null => {
   const first = system?.trim().split(/\s+/)[0] ?? ""

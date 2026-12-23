@@ -15,10 +15,12 @@ import {
 const failureMessage = (cause: unknown, fallback: string) =>
   cause instanceof Error ? cause.message : fallback
 
-async function outsideRequest(source: Source, request: string) {
+async function outsideRequest(source: Source, request: string, revision?: string) {
   const context = await source.contextApi.context(source.address)
   if (!source.mounted.current) return
   if (!context.prompt) throw new Error("Refresh the artifact to read its current source.")
+  if (revision && revision !== context.revision)
+    throw new Error("The artifact changed. Select the place again. Your request is kept.")
   return {
     folder: context.folder,
     prompt: `Using QualityLayer, update this artifact: ${request.trim()}\n\n${context.prompt}`,
@@ -79,14 +81,14 @@ export function useArtifactOutsideCopy(source: Source) {
     setCopied(false)
     setCommand(undefined)
   }
-  const copy = async (request: string) => {
+  const copy = async (request: string, revision?: string) => {
     if (source.mutex.current || !request.trim()) return
     source.mutex.current = true
     setBusy(true)
     setProblem(undefined)
     setCopied(false)
     try {
-      const prepared = await outsideRequest(source, request)
+      const prepared = await outsideRequest(source, request, revision)
       if (!prepared) return
       setFolder(prepared.folder)
       setCommand(prepared.prompt)

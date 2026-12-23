@@ -54,6 +54,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const SETTINGS_COMMAND =
   /^<command-name>\/(model|effort)<\/command-name>\s*<command-message>\1<\/command-message>\s*<command-args>[^<>]{0,256}<\/command-args>$/
 const MODELS = new Map([
+  ["Sonnet 5.6", "claude-sonnet-5-6"],
+  ["Opus 5.6", "claude-opus-5-6"],
   ["Sonnet 5.5", "claude-sonnet-5-5"],
   ["Opus 5.5", "claude-opus-5-5"],
 ])

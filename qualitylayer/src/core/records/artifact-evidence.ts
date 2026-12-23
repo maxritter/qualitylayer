@@ -12,12 +12,9 @@ import {
   recordHash,
 } from "./contract.ts"
 import { readRecordBytes, recordFileIO } from "./files.ts"
-import {
-  annotationSourceIndex,
-  buildAnnotationArchive,
-  readAnnotationSources,
-} from "./legacy-annotations.ts"
+import { buildAnnotationArchive } from "./legacy-archive.ts"
 import type { LegacyAttachmentCopy } from "./legacy-attachments.ts"
+import { annotationSourceIndex, readAnnotationSources } from "./legacy-sources.ts"
 
 export type ArtifactCapture = Awaited<ReturnType<typeof captureArtifactAnnotations>>
 type Capture = ArtifactCapture

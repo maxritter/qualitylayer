@@ -4,7 +4,7 @@
 import { writeFile } from "node:fs/promises"
 import { extname, join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import { sniffImage } from "../feedback/report.ts"
+import { sniffImage } from "../image-sniff.ts"
 import type { Task } from "../task/store.ts"
 
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS, TEXT_EXTENSIONS } from "./attachment-rules.ts"
@@ -130,15 +130,6 @@ export async function saveAttachments(
   }
   return saved
 }
-
-/** How a comment's files read for the agent beside its words: " (attached: /…/a.png, /…/b.pdf)". */
-export const attachmentLine = (files: Attachment[] | undefined): string =>
-  files === undefined || !files.some((f) => f.missing !== true)
-    ? ""
-    : ` (attached: ${files
-        .filter((f) => f.missing !== true)
-        .map((f) => f.path)
-        .join(", ")})`
 
 /** What the agent is told once when comments carry files; nothing when none do. */
 export const attachmentHint = (comments: readonly object[]) =>

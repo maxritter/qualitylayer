@@ -7,8 +7,18 @@ import type { AgentLimits } from "../../core/limits/index.ts"
 import type { UsageDisplay } from "../../core/usage-display.ts"
 import { InfoHint } from "../kit/InfoHint.tsx"
 import { AgentMark } from "../kit/marks/index.ts"
-import { SettingRow, SettingsGroup, SettingsMore } from "./Rows.tsx"
+import { Pick, SettingRow, SettingsGroup, SettingsMore } from "./Rows.tsx"
 import "./usage-display.css"
+
+const PERCENTS = [
+  { id: "used", name: "Used" },
+  { id: "remaining", name: "Remaining" },
+]
+const TOTALS = [
+  { id: "off", name: "Off" },
+  { id: "spend", name: "API spend ($)" },
+  { id: "value", name: "All usage at API prices ($)" },
+]
 
 export function UsageDisplaySettings({
   value,
@@ -42,15 +52,12 @@ export function UsageDisplaySettings({
         hint="Show used or remaining usage across the App."
         icon={<GaugeIcon className="size-[15px]" />}
       >
-        <select
-          className="q-usage-select"
-          aria-label="Subscription percentages"
+        <Pick
+          label="Subscription percentages"
           value={value.percent}
-          onChange={(event) => onChange({ percent: event.target.value as UsageDisplay["percent"] })}
-        >
-          <option value="used">Used</option>
-          <option value="remaining">Remaining</option>
-        </select>
+          options={PERCENTS}
+          onChange={(percent) => onChange({ percent: percent as UsageDisplay["percent"] })}
+        />
       </SettingRow>
       <SettingRow
         label="Show usage in the menu bar"
@@ -77,24 +84,18 @@ export function UsageDisplaySettings({
         hint="Menu-bar total. The money basis also applies to statistics."
         icon={<CalculatorIcon className="size-[15px]" />}
       >
-        <select
-          className="q-usage-select"
-          aria-label="Daily total"
+        <Pick
+          label="Daily total"
           disabled={!value.menuBar}
           value={totalMode}
-          onChange={(event) =>
+          options={TOTALS}
+          onChange={(mode) =>
             onChange({
-              total: event.target.value !== "off",
-              ...(event.target.value !== "off"
-                ? { money: event.target.value as UsageDisplay["money"] }
-                : {}),
+              total: mode !== "off",
+              ...(mode === "off" ? {} : { money: mode as UsageDisplay["money"] }),
             })
           }
-        >
-          <option value="off">Off</option>
-          <option value="spend">API spend ($)</option>
-          <option value="value">All usage at API prices ($)</option>
-        </select>
+        />
       </SettingRow>
       <SettingsMore
         summary={

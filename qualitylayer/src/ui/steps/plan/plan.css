@@ -44,43 +44,6 @@
     overflow-wrap: anywhere;
     line-height: 1.5;
   }
-  .pl-reference-title {
-    color: var(--ql-text-muted);
-    font-size: 14px;
-  }
-  .pl-reference {
-    border-top: 1px solid var(--ql-line);
-    font-size: 13px;
-  }
-  .pl-reference > summary {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 12px 0;
-    cursor: pointer;
-    color: var(--ql-text-muted);
-    list-style: none;
-  }
-  .pl-reference > summary::-webkit-details-marker {
-    display: none;
-  }
-  .pl-reference > summary:focus-visible {
-    outline: 2px solid var(--ql-accent);
-    outline-offset: 2px;
-  }
-  .pl-reference .r {
-    margin-left: auto;
-    font-size: 12px;
-  }
-  .pl-reference .n {
-    font-size: 12px;
-  }
-  .pl-reference-body {
-    padding-bottom: 14px;
-  }
-  .pl-reference .pl-review {
-    border: 0;
-  }
   .pl-fold {
     border: 1px solid var(--ql-border);
     border-radius: 10px;
@@ -98,8 +61,7 @@
   .pl-fold > summary::-webkit-details-marker {
     display: none;
   }
-  .pl-fold > summary:focus-visible,
-  .pl-findings > summary:focus-visible {
+  .pl-fold > summary:focus-visible {
     outline: 2px solid var(--ql-accent);
     outline-offset: -2px;
     border-radius: 10px;
@@ -297,13 +259,6 @@
   .pl-finding-detail {
     font-size: 12.5px;
     color: var(--ql-text-dim);
-  }
-  .pl-findings .a {
-    color: var(--ql-text-muted);
-  }
-  /* Who backs a panel's finding sits on its own quiet line under it, before the planner's answer. */
-  .pl-findings li + li {
-    margin-top: 6px;
   }
   .pl-back {
     display: flex;
@@ -708,77 +663,6 @@
   .pl-plain p {
     margin: 0;
   }
-  /* A bug's Before and after, as the Workflow model draws it: a framed table, the labels on a sunken column. */
-  .pl-bugt {
-    display: grid;
-    grid-template-columns: minmax(96px, 150px) minmax(0, 1fr);
-    margin: 0;
-    overflow: hidden;
-    border: 1px solid var(--ql-border);
-    border-radius: 10px;
-    font-size: 13.5px;
-    line-height: 1.5;
-  }
-  .pl-bugt > div {
-    display: contents;
-  }
-  .pl-bugt dt,
-  .pl-bugt dd {
-    margin: 0;
-    padding: 8px 12px;
-    border-top: 1px solid var(--ql-line);
-  }
-  .pl-bugt > div:first-child > dt,
-  .pl-bugt > div:first-child > dd {
-    border-top: 0;
-  }
-  .pl-bugt dt {
-    background: var(--ql-bg-sunken);
-    color: var(--ql-text-dim);
-    font-size: 12.5px;
-  }
-  .pl-bugt dd {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  @container bands (max-width: 480px) {
-    .pl-bugt {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .pl-bugt dd {
-      border-top: 0;
-    }
-  }
-  .pl-bugsteps {
-    display: flex;
-    flex-direction: column;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    border: 1px solid var(--ql-border);
-    border-radius: 10px;
-    font-size: 13.5px;
-    line-height: 1.5;
-  }
-  .pl-bugsteps li {
-    display: grid;
-    grid-template-columns: minmax(0, 0.45fr) minmax(0, 1fr);
-    gap: 4px 14px;
-    padding: 9px 12px;
-    border-top: 1px solid var(--ql-line);
-  }
-  .pl-bugsteps li:first-child {
-    border-top: 0;
-  }
-  .pl-bugsteps span {
-    color: var(--ql-text-muted);
-    overflow-wrap: anywhere;
-  }
-  @container bands (max-width: 480px) {
-    .pl-bugsteps li {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
 
   /* ── Below the core: Decided with you, Technical, Reviews, the file row ── */
   .pl-below {
@@ -866,85 +750,10 @@
   .bd-part > .bd-sumb + .bd-fold {
     margin-top: 2px;
   }
-  .pl-files,
   .pl-takes {
     margin: 0;
     padding: 0;
     list-style: none;
-  }
-  /* Code: files grouped by folder, one monospace column of short names beside what changes. */
-  .pl-files {
-    container-type: inline-size;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-  .pl-fg h4 {
-    margin: 0 0 2px;
-    font-size: 12px;
-    font-weight: 400;
-    color: var(--ql-text-dim);
-  }
-  .pl-fg h4 code {
-    font-size: 12px;
-    color: var(--ql-text-dim);
-    overflow-wrap: anywhere;
-  }
-  .pl-fg > ul {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    column-gap: 18px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .pl-fg > ul > li {
-    display: grid;
-    grid-template-columns: subgrid;
-    grid-column: 1 / -1;
-    align-items: baseline;
-    padding: 5px 0;
-    border-top: 1px solid var(--ql-line);
-  }
-  .pl-fg > ul > li:first-child {
-    border-top: 0;
-  }
-  .pl-fg .f {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    white-space: nowrap;
-  }
-  .pl-fg code {
-    font-size: 12.5px;
-    color: var(--ql-text);
-  }
-  .pl-files .w {
-    min-width: 0;
-    color: var(--ql-text-muted);
-    font-size: 13px;
-  }
-  .pl-mark {
-    padding: 0 7px;
-    border: 1px solid var(--ql-border);
-    border-radius: 999px;
-    color: var(--ql-text-dim);
-    font-size: 11.5px;
-  }
-  .pl-mark.new {
-    border-color: var(--ql-accent-line);
-    color: var(--ql-accent);
-  }
-  @container (max-width: 520px) {
-    .pl-fg > ul {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .pl-fg > ul > li {
-      padding: 5px 0 6px;
-    }
-    .pl-fg .w {
-      font-size: 12.5px;
-    }
   }
   /* Data and interfaces: one row per item, its name, where it lives, one sentence. */
   .pl-data ul {
@@ -1069,52 +878,6 @@
     margin-left: -18px;
     font-size: 12px;
   }
-}
-
-.pl-indicators {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 7px;
-  margin-block: 10px;
-}
-.pl-indicators .bd-facts {
-  margin: 0;
-}
-.pl-indicator {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 9px;
-  border: 1px solid var(--ql-border);
-  border-radius: 99px;
-  background: transparent;
-  font: inherit;
-  font-size: 12px;
-  color: var(--ql-text-muted);
-  cursor: pointer;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-.pl-indicator strong {
-  color: var(--ql-text);
-  font-weight: 600;
-}
-.pl-indicator[aria-expanded="true"],
-.pl-indicator:hover {
-  background: var(--ql-surface-2);
-}
-.pl-indicator[aria-expanded="true"] svg:last-child {
-  transform: rotate(180deg);
-}
-.pl-indicator-detail {
-  flex-basis: 100%;
-  max-width: 64ch;
-  border: 1px solid var(--ql-border);
-  border-radius: 8px;
-  padding: 12px 15px;
-  font-size: 13px;
-  line-height: 1.5;
 }
 
 .sp-page[data-step="plan"] :is(.sp-html, .sp-comment-block) {

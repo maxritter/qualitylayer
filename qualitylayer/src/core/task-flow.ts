@@ -33,6 +33,7 @@ import {
   lightPlan,
   planReviewWhen,
 } from "./scaling.ts"
+import type { ReviewSkip } from "./scaling-line.ts"
 import { artifactMarkers, firstLookFiles, smallBounds } from "./small-change.ts"
 import { answeredQuestions } from "./task/question.ts"
 import { STAGE_ORDER } from "./task/stages.ts"
@@ -58,7 +59,7 @@ export function trustBoundaryOf(plan: string): string | null {
 /** The slices the Plan's `**Size:** about N slices …` line names; null without the line. */
 export function plannedSlicesOf(plan: string): number | null {
   const count = proseMatch(plan, /^\*\*Size:\*\*[ \t]*(?:about\s+)?(\d+)\s+slices?\b/i)
-  const n = count === null ? NaN : Number(count)
+  const n = count === null ? Number.NaN : Number(count)
   return Number.isSafeInteger(n) && n > 0 ? n : null
 }
 
@@ -69,7 +70,7 @@ export function plannedSlicesOf(plan: string): number | null {
 export function plannedSizeOf(plan: string): { slices: number; tasks: number | null } | null {
   const slices = plannedSlicesOf(plan)
   if (slices === null) return null
-  const tasks = Number(proseMatch(plan, /^\*\*Size:\*\*.*?\b(\d+)\s+tasks?\b/i) ?? NaN)
+  const tasks = Number(proseMatch(plan, /^\*\*Size:\*\*.*?\b(\d+)\s+tasks?\b/i) ?? Number.NaN)
   return { slices, tasks: Number.isSafeInteger(tasks) && tasks > 0 ? tasks : null }
 }
 
@@ -166,6 +167,10 @@ async function reviewDue(ctx: Ctx, task: Task, config: Config, security: boolean
   return independentReviewDue(config, task, { security, changedFiles })
 }
 
+/** Why no fresh reviewer is due, where none is: Settings say Off, or Auto finds the change small. */
+export const reviewSkipOf = (config: Config): ReviewSkip =>
+  independentReviewModeOf(config) === "off" ? "off" : "small"
+
 /** Async wrapper for Verify: evaluates `independentReviewDue` with the task's flow and diff when in `auto` mode. */
 export async function independentReviewActive(ctx: Ctx, task: Task): Promise<boolean> {
   const config = await taskConfig(ctx, task)
@@ -173,6 +178,16 @@ export async function independentReviewActive(ctx: Ctx, task: Task): Promise<boo
   if (mode !== "auto" || task.profile !== "small") return mode !== "off"
   const { flow } = await taskFlow(ctx, task)
   return reviewDue(ctx, task, config, flow.security)
+}
+
+/**
+ * The agent instructions, hooks, install scripts and CI the change touches. Read from git in Verify
+ * only; a shipped task reuses what Verify kept, so it reads no history.
+ */
+async function agentControlsOf(ctx: Ctx, task: Task) {
+  if (task.stage === "verify") return agentControlChanges(ctx, task)
+  const verified = STAGE_ORDER.indexOf(task.stage) > STAGE_ORDER.indexOf("verify")
+  return verified ? keptAgentControls(ctx, task) : []
 }
 
 export async function taskFlow(ctx: Ctx, task: Task): Promise<TaskFlow> {
@@ -197,14 +212,8 @@ export async function taskFlow(ctx: Ctx, task: Task): Promise<TaskFlow> {
     scaled.planReview = "second-opinion"
   // A build that changed agent instructions, hooks, install scripts or CI crosses a trust boundary,
   // whatever the Plan's line says: the Security review reads it.
-  // Read from git in Verify only; a shipped task reuses what Verify kept, so it reads no history.
   if (!scaled.security && !task.overrides.includes("-security")) {
-    const controls =
-      task.stage === "verify"
-        ? await agentControlChanges(ctx, task)
-        : STAGE_ORDER.indexOf(task.stage) > STAGE_ORDER.indexOf("verify")
-          ? await keptAgentControls(ctx, task)
-          : []
+    const controls = await agentControlsOf(ctx, task)
     if (controls.length > 0) Object.assign(scaled, { security: true, agentControls: controls })
   }
   // Once the Plan is approved the build is under way and nobody can act on a split.
@@ -233,7 +242,7 @@ export async function taskFlow(ctx: Ctx, task: Task): Promise<TaskFlow> {
     : false
   return {
     flow,
-    line: flowLine(flow, plan, signals, { off, otherAgentMissing }),
+    line: flowLine(flow, plan, signals, { off, otherAgentMissing }, reviewSkipOf(config)),
     plan,
     signals,
   }

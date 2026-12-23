@@ -28,7 +28,6 @@ const MAC_MINI_ROW = (now: number): Machine => ({
   version: DEMO_VERSION,
   // The port this computer serves the Mac Mini's page on; the demo hands its own page instead.
   port: 47_311,
-  activated: true,
 })
 
 /** The Mac Mini's page: this demo in the Mac Mini's world, with every task it keeps, in this page's theme. */

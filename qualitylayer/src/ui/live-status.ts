@@ -4,14 +4,8 @@
 // error of QualityLayer's own, and done. Pure: the components draw it, the logic suites test it.
 
 import { HELPER_FRESH_MS } from "../core/estimate.ts"
-import { stoppedResume } from "../core/interaction-shell/status.ts"
-import {
-  agentName,
-  agoShort,
-  type Liveness,
-  livenessOf,
-  QUIET_TOOL_MS,
-} from "../core/live/liveness.ts"
+import { agentLiveness, stoppedResume } from "../core/interaction-shell/status-helpers.ts"
+import { agentName, agoShort, type Liveness, QUIET_TOOL_MS } from "../core/live/liveness.ts"
 import { askedInAgent } from "../core/task/sides.ts"
 import type { LiveReport } from "../server/api.ts"
 import type { TaskDetail, TaskSummary } from "./api.ts"
@@ -185,7 +179,7 @@ function livenessForTask(task: StatusInput, now: number): Liveness {
           agents: [],
         }
       : null)
-  return signals !== null ? livenessOf(signals, now) : NO_SIGNALS
+  return signals !== null ? agentLiveness(task, signals, now) : NO_SIGNALS
 }
 
 function liveStatusOf(task: StatusInput, now: number): Status {

@@ -95,40 +95,46 @@ async function resolvePagesAndTitle(
   return ok({ pages, ownTitle: "", kind: folder ? "folder" : "file" })
 }
 
-async function loadArtifactSource(ctx: Ctx, input: ArtifactAgentInput) {
+/** Why this address cannot be loaded at all, or null when it can be looked up. */
+async function addressRefusal(ctx: Ctx, input: ArtifactAgentInput) {
   if (!isValidArtifactAgentInput(input)) {
     return err({
       code: "bad_args",
       message: "Expected an exact artifact address, revision and request.",
     })
   }
-  if (input.scope === "task") {
-    const closed = await ensureTaskOpen(ctx, input.id)
-    if (closed) return closed
-  }
-  if (input.scope === "project" && input.file === PRODUCT_AGENT_DOC) {
-    const project = await findProject(ctx, input.id)
-    if (!project.ok) return project
-    for (const home of await projectHomes(ctx, project.data)) {
-      const root = (home as { root: string }).root
-      const path = join(root, PRODUCT_AGENT_DOC)
-      const textRes = await safeReadText(root, path)
-      if (!textRes.ok) return textRes
-      if (textRes.data !== null) {
-        const realPath = await realpath(path)
-        return ok({
-          found: {
-            home,
-            path: realPath,
-            repoId: project.data.id,
-            folder: dirname(realPath),
-          },
-          html: `<!-- product-workspace -->\n${textRes.data}`,
-        })
-      }
+  return input.scope === "task" ? ensureTaskOpen(ctx, input.id) : null
+}
+
+async function loadProductDoc(ctx: Ctx, projectId: string) {
+  const project = await findProject(ctx, projectId)
+  if (!project.ok) return project
+  for (const home of await projectHomes(ctx, project.data)) {
+    const root = (home as { root: string }).root
+    const path = join(root, PRODUCT_AGENT_DOC)
+    const textRes = await safeReadText(root, path)
+    if (!textRes.ok) return textRes
+    if (textRes.data !== null) {
+      const realPath = await realpath(path)
+      return ok({
+        found: {
+          home,
+          path: realPath,
+          repoId: project.data.id,
+          folder: dirname(realPath),
+        },
+        html: `<!-- product-workspace -->\n${textRes.data}`,
+      })
     }
-    return err({ code: "no_task", message: `${PRODUCT_AGENT_DOC} does not exist` })
   }
+  return err({ code: "no_task", message: `${PRODUCT_AGENT_DOC} does not exist` })
+}
+
+async function loadArtifactSource(ctx: Ctx, input: ArtifactAgentInput) {
+  const refused = await addressRefusal(ctx, input)
+  if (refused) return refused
+  if (input.scope === "project" && input.file === PRODUCT_AGENT_DOC)
+    return loadProductDoc(ctx, input.id)
   const located = await locateArtifact(ctx, input.scope, input.id, input.file)
   if (!located.ok) return located
   if (input.file.endsWith("/design.json")) {
@@ -139,8 +145,9 @@ async function loadArtifactSource(ctx: Ctx, input: ArtifactAgentInput) {
     })
   }
   const source = await artifactWorkspaceRead(ctx, input.scope, input.id, input.file, "source")
-  if (!source.ok) return source
-  return ok({ found: located.data, html: (source.data as { html: string }).html })
+  return source.ok
+    ? ok({ found: located.data, html: (source.data as { html: string }).html })
+    : source
 }
 
 /** Preview and launch share one resolver; native hooks retain only its server-derived binding. */

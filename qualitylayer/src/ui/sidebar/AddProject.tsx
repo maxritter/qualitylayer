@@ -1,7 +1,6 @@
 // Add a project, in two steps in a card under the list header's Add button: the folder (the same
-// folder browser New task uses), then the name it shows in the list and its color. Add project saves
-// the look and closes; Cancel, Esc or a press outside at either step closes it and changes no look.
-// Choosing the folder registers the repository, as New task does, so it can be picked again later.
+// folder browser New task uses), which adds it, then the name it shows in the list and its color.
+// Save appearance saves the look and closes; Keep defaults, Esc or a press outside leaves the look.
 
 import { useEffect, useId, useRef, useState } from "react"
 import type { ProjectColor } from "../../core/project-look.ts"
@@ -66,7 +65,7 @@ function AddProjectNameForm({
   setColor,
   problem,
   saving,
-  onClose,
+  onKeep,
   onSave,
 }: {
   path: string
@@ -77,7 +76,7 @@ function AddProjectNameForm({
   setColor: (color: ProjectColor) => void
   problem: string | null
   saving: boolean
-  onClose: () => void
+  onKeep: () => void
   onSave: () => void
 }) {
   return (
@@ -111,11 +110,11 @@ function AddProjectNameForm({
         </p>
       ) : null}
       <div className="pj-add-actions">
-        <button type="button" className="q-btn" onClick={onClose}>
-          Cancel
+        <button type="button" className="q-btn" disabled={saving} onClick={onKeep}>
+          Keep defaults
         </button>
         <button type="submit" className="q-btn primary" disabled={saving || name.trim() === ""}>
-          Add project
+          Save appearance
         </button>
       </div>
     </form>
@@ -154,8 +153,6 @@ export function AddProject({
   const titleId = useId()
   const nameId = useId()
 
-  useDismissAddProject(card, onClose)
-
   const choose = (picked: ProjectTarget) => {
     setTarget(picked)
     setName(
@@ -165,21 +162,33 @@ export function AddProject({
     setColor(defaultColor(picked.project.id))
     setProblem(null)
   }
-  const save = async () => {
-    if (target === null || saving) return
+  const typedLook = (project: Project): AddedLook => {
     const label = name.replace(/\s+/g, " ").trim()
+    return { label: label === "" || label === project.name ? null : label, color }
+  }
+  const save = async (look?: AddedLook) => {
+    if (target === null || saving) return
     setSaving(true)
     setProblem(null)
     try {
-      await onAdd(target.project, {
-        label: label === "" || label === target.project.name ? null : label,
-        color,
-      })
+      await onAdd(target.project, look ?? typedLook(target.project))
     } catch (cause) {
-      setProblem(cause instanceof Error ? cause.message : "The project could not be added.")
+      setProblem(cause instanceof Error ? cause.message : "The appearance could not be saved.")
       setSaving(false)
     }
   }
+
+  // A project hidden from the list comes back with the look it had; any other is already in the list.
+  const keep = () => {
+    const kept = target ? looks.projects[target.project.id] : undefined
+    if (target === null || kept?.hidden !== true) return onClose()
+    void save({
+      label: kept.label ?? null,
+      color: kept.color ?? defaultColor(target.project.id),
+    })
+  }
+
+  useDismissAddProject(card, keep)
 
   return (
     <div
@@ -193,9 +202,9 @@ export function AddProject({
       style={addProjectCardStyle(anchor, compact)}
     >
       <div className="pj-add-h">
-        <b id={titleId}>Add a project</b>
+        <b id={titleId}>{target === null ? "Add a project" : "Project added"}</b>
         <span className="flex-1" />
-        <button type="button" className="q-link" title="Close · Esc" onClick={onClose}>
+        <button type="button" className="q-link" title="Close · Esc" onClick={keep}>
           Close · Esc
         </button>
       </div>
@@ -214,6 +223,7 @@ export function AddProject({
             canChoose={canChoose}
             disabled={false}
             onBusy={setBrowsing}
+            folderAction="Add this project"
           />
           <div className="pj-add-actions">
             <button type="button" className="q-btn" disabled={browsing} onClick={onClose}>
@@ -231,7 +241,7 @@ export function AddProject({
           setColor={setColor}
           problem={problem}
           saving={saving}
-          onClose={onClose}
+          onKeep={keep}
           onSave={() => void save()}
         />
       )}

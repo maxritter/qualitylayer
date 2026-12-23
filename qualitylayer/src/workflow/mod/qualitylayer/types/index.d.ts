@@ -68,6 +68,8 @@ export type BoardRow = {
 export type BoardPart = { rows: BoardRow[]; count: number }
 /** Every other task: what needs the person, what agents run, the open pull requests that wait on no one. */
 export type Board = { needs: BoardPart; running: BoardPart; prs: BoardPart; home: string | null }
+/** What Claude Code reports of this session: its model, and how full the context window is once known. */
+export type SessionUse = { model: string; percent: number | null }
 export type BoardPartKey = 'needs' | 'running' | 'prs'
 
 declare module 'claude-code' {
@@ -76,6 +78,8 @@ declare module 'claude-code' {
       snapshot: Snapshot | null
       /** The other tasks, read on the board's own slower clock; null until the first read. */
       board: Board | null
+      /** This session's model and context use; null until Claude Code reports them. */
+      use: SessionUse | null
       /** The pane's parts the person folded. */
       folds: BoardPartKey[]
       /** The pane is open: the band keeps only its first line. */

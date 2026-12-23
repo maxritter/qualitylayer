@@ -19,6 +19,7 @@ import {
   SunIcon,
 } from "lucide-react"
 import type { TaskSummary } from "../api.ts"
+import { factoryLabel, sortBuiltins } from "../factory/factory-helpers.ts"
 import { agentInfo, NEED_WORD } from "../model.ts"
 import { SECTIONS, type SettingsSection, sectionOf } from "../settings/sections.ts"
 import { projectLabel } from "../sidebar/project-model.ts"
@@ -137,30 +138,18 @@ function leadingActions(input: CommandInput, task: TaskSummary | undefined): Act
   ]
 }
 
-/** The built-in blueprints, each opening its Studio in Factories. */
-const BLUEPRINTS: readonly (readonly [id: string, name: string])[] = [
-  ["ql/standard", "Standard"],
-  ["ql/hotfix", "Hotfix"],
-  ["ql/delivery", "Delivery"],
-  ["ql/security-hardening", "Security hardening"],
-  ["ql/migration-zero-downtime", "Zero-downtime migration"],
-  ["ql/pr-review-triage", "PR review triage"],
-  ["ql/ci-flake-healer", "CI flake healer"],
-  ["ql/docs-and-release", "Docs and release"],
-  ["ql/watcher", "Watcher"],
-]
-
+/** The built-in blueprints, each opening its page in Factories. */
 const blueprintActions = (input: CommandInput): Action[] =>
-  BLUEPRINTS.filter(([id]) => input.route.view !== "factories" || input.route.factoryId !== id).map(
-    ([id, name]) => ({
-      id: `factory:${id}`,
-      icon: id === "ql/watcher" ? CalendarClockIcon : PackageIcon,
-      label: `Factories › ${name}`,
-      name,
-      words: `${id} blueprint factory built-in`,
-      act: goTo({ view: "factories", factoryId: id }),
-    }),
-  )
+  sortBuiltins(input.factories)
+    .filter(({ id }) => input.route.view !== "factories" || input.route.factoryId !== id)
+    .map((entry) => ({
+      id: `factory:${entry.id}`,
+      icon: entry.kind === "automation" ? CalendarClockIcon : PackageIcon,
+      label: `Factories › ${factoryLabel(entry)}`,
+      name: entry.name,
+      words: `${entry.id} blueprint factory built-in`,
+      act: goTo({ view: "factories", factoryId: entry.id }),
+    }))
 
 /** What only a typed word brings up, after the model's set. */
 function typedActions(input: CommandInput): Action[] {

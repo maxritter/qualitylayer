@@ -67,7 +67,8 @@ function projectArtifact(
 
 /**
  * A mark on a standalone artifact (a spot, an area, words): its Conversation opens with the place as
- * context, ready for the person's words. A problem is said, never thrown into the viewer.
+ * context, ready for the person's words. A problem is said, never thrown into the viewer; true once
+ * the draft waits there.
  */
 export function askArtifactAgentAt({
   api,
@@ -81,9 +82,9 @@ export function askArtifactAgentAt({
   title: string
   mark: { x: number; y: number; section?: string; quote: string; file: string | null; html: string }
   open(): void
-}): void {
+}): Promise<boolean> {
   const file = mark.file ?? (target?.kind === "artifact" ? target.file : "")
-  void askArtifactAgent({
+  return askArtifactAgent({
     api,
     target,
     title,
@@ -91,8 +92,12 @@ export function askArtifactAgentAt({
     quote: mark.quote || title,
     source: { file, html: mark.html, load: () => Promise.resolve(mark.html), current: () => true },
     open,
-  }).catch((cause: unknown) =>
-    toast.error(cause instanceof Error ? cause.message : "The agent could not be asked."),
+  }).then(
+    () => true,
+    (cause: unknown) => {
+      toast.error(cause instanceof Error ? cause.message : "The agent could not be asked.")
+      return false
+    },
   )
 }
 
@@ -165,6 +170,7 @@ export function libraryArtifactMark({
     boxes: mark.mark === "spot" ? [] : mark.boxes,
     ...(mark.mark === "region" ? { region: true } : {}),
     ...selectionFields(mark),
+    ...(mark.canvas ? { canvas: mark.canvas } : {}),
     context: async (): Promise<ContextualRequest> => {
       const { artifact, read } = projectArtifact(target, api, WORDS_KEPT)
       // A revision landed under the open field: its places point at the page that was.
@@ -192,6 +198,7 @@ export function libraryArtifactMark({
         place,
         mark: "artifact",
         ...placesContext(mark),
+        ...(mark.canvas ? { canvas: mark.canvas } : {}),
       }
     },
   }
@@ -277,19 +284,26 @@ export function designArtifactMark({
 export function libraryArtifactDelivery({
   target,
   running,
+  validate,
+  blocked,
   open,
 }: {
   target: ContextDraftTarget | undefined
   running: boolean
+  validate?: () => boolean
+  blocked?: boolean
   open(): void
 }) {
   return async (draft: MessageDraft): Promise<QuickAskResult> => {
     if (target?.kind !== "artifact")
       return { status: "failed", reason: "The artifact is still opening. Try again." }
-    if (running) {
-      const sent = await sendQuickAsk(artifactAskKey(target), draft, { show: open, wait: 4000 })
-      if (sent.status !== "failed") return sent
-    }
+    if (blocked)
+      return {
+        status: "failed",
+        reason: "The artifact agent is working on another page. Your request is kept.",
+      }
+    if (running)
+      return sendQuickAsk(artifactAskKey(target), draft, { show: open, wait: 4000, validate })
     if (!draft.context)
       return { status: "failed", reason: "The marked place could not be read. Mark it again." }
     if (!openContextualDraft(draft.context, open, { text: draft.text, files: draft.files }))

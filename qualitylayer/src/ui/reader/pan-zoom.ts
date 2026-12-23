@@ -91,11 +91,6 @@ export function zoomInBounds(view: View, scale: number, at: Point, bounds: ZoomB
   )
 }
 
-/** Zoom by a factor around `at`. */
-export function zoomBy(view: View, factor: number, at: Point, room: Size, content: Size): View {
-  return zoomInBounds(view, view.scale * factor, at, { room, content })
-}
-
 /** The middle of the viewport: where the buttons and keys zoom around, so the view stays centred. */
 export const centreOf = (room: Size): Point => ({ x: room.width / 2, y: room.height / 2 })
 

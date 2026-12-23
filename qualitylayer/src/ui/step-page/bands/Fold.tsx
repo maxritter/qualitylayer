@@ -15,9 +15,8 @@
 import type { LucideIcon } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { fullText } from "@/components/ui/cut-text"
-import { headingSlug } from "../../../core/docs/anchor.ts"
 import { Disclosure } from "../../kit/Fold.tsx"
-import { WhoMark } from "../../kit/WhoMark.tsx"
+import { usePassageSection } from "./part-head.ts"
 
 /** A fold past this many lines groups them; fewer stay one flat list. */
 export const FOLD_GROUPS_PAST = 12
@@ -70,29 +69,6 @@ export function Limited({
   )
 }
 
-/** One mark of a fold's count: which state, how many, and the words for the tooltip and the accessible name. */
-export type FoldMark = { who: "check" | "stop" | "you" | "todo"; n: number; word: string }
-
-/**
- * A fold's count as marks and numbers (violet diamond 10, red dot 1): the state is the mark, the words
- * are the tooltip and the accessible name, so the summary stays one short row at any width.
- */
-export function FoldMarks({ marks, label }: { marks: readonly FoldMark[]; label?: string }) {
-  const shown = marks.filter((mark) => mark.n > 0)
-  if (shown.length === 0) return null
-  const words = label ?? shown.map((mark) => `${mark.n} ${mark.word}`).join(" · ")
-  return (
-    <span className="bd-marks" role="img" aria-label={words} title={words} data-testid="fold-marks">
-      {shown.map((mark) => (
-        <span key={mark.who} className={`bd-mk ${mark.who}`}>
-          <WhoMark who={mark.who} />
-          {mark.n}
-        </span>
-      ))}
-    </span>
-  )
-}
-
 export function Fold({
   id,
   title,
@@ -121,6 +97,7 @@ export function Fold({
   testId?: string
   children: ReactNode
 }) {
+  const passage = usePassageSection(sectionTitle)
   const grouped = groupsApply(lines, groups)
   const line = grouped && groups !== undefined ? groupLine(groups) : takeaway
   return (
@@ -131,7 +108,7 @@ export function Fold({
       data-fold={title}
       chevronClassName="bd-chev size-3.5"
       // The document's own heading slug: a comment made inside the fold is about that section.
-      summaryProps={{ id, tabIndex: -1, "data-passage-section": headingSlug(sectionTitle) }}
+      summaryProps={{ id, tabIndex: -1, "data-passage-section": passage }}
       head={
         <>
           {Icon !== undefined ? <Icon className="bd-fi size-3.5" aria-hidden="true" /> : null}
@@ -202,12 +179,13 @@ export function Part({
   count?: ReactNode
   children: ReactNode
 }) {
+  const passage = usePassageSection(title)
   return (
     <section className="bd-part" aria-label={title} data-testid="step-part">
       <h2
         id={id}
         tabIndex={-1}
-        data-passage-section={headingSlug(title)}
+        data-passage-section={passage}
         className={Icon !== undefined ? "bd-ph" : undefined}
       >
         {Icon !== undefined ? <Icon className="bd-fi size-3.5" aria-hidden="true" /> : null}

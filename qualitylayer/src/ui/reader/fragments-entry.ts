@@ -1,7 +1,6 @@
 // The HTML and CSS parsers (parse5, css-tree) and what is built on them: fence validation, the
-// wireframe and panel page, and inert shared artboards. Only a page that draws one of these needs
+// wireframe and panel page. Only a page that draws one of these needs
 // them, so they are built as a file of their own, /fragments.js (fragments.ts loads it).
 
-export { fenceValid, panelNodes, parseFence } from "../../core/docs/fragments.ts"
-export { sharedArtifactHtml } from "../artifact/shared-html.ts"
+export { panelNodes, parseFence } from "../../core/docs/fragments.ts"
 export { fencedPage, fragmentIds } from "./fenced-page.ts"

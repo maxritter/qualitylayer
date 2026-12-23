@@ -79,3 +79,26 @@
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
+/* New task's one-row form (BranchPick): the choice, then the new name beside it. */
+.q-branch-pick {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  color: var(--ql-text-muted);
+  font-size: 12px;
+}
+.q-branch-row {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+.q-branch-row > .q-dpick {
+  flex: 1 1 0;
+}
+.q-branch-row > input {
+  flex: 1.6 1 0;
+  min-width: 0;
+  height: var(--ql-control-h);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}

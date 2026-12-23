@@ -9,6 +9,7 @@ import {
   launchOwnerState,
   launchPhaseBlockReason,
   preHost,
+  UNFINISHED_START,
   verifyHostLock,
 } from "./abandoned-checks.ts"
 import type { RunRecord } from "./contracts.ts"
@@ -29,7 +30,7 @@ function recordBlockedStart(
   run: RunRecord,
   detail: string,
 ): void {
-  const reason = `Run ${run.id} cannot be retired: ${detail}. Its native conversation, task and launch choices were kept. Inspect the recorded launch before a guarded retry or isolate its checkout.`
+  const reason = `${UNFINISHED_START}: ${detail}. Its conversation, task and choices were kept. Start in a new worktree, or on the branch as it is.`
   const current = readRun(ctx.home, run.id)
   if (!current || current.generation !== run.generation || !preHost(current)) return
   try {
@@ -45,18 +46,18 @@ function recordBlockedStart(
 async function blockReasonForHostCleanup(ctx: Ctx, run: RunRecord): Promise<string | null> {
   const host = readHost(ctx.home, run.id)
   if (host && (host.run !== run.id || host.generation > run.generation))
-    return "the recorded host belongs to a different run generation"
+    return "a later start took over its window"
   const hostLock = join(runDir(ctx.home, run.id), "host.lock")
   const hasHostLock = await ctx.fs.exists(hostLock)
   const witnesses = collectRunWitnesses(run, host)
   if (witnesses.some((identity) => !isDeadIdentity(identity)))
-    return "a recorded native process is still alive or unverified"
+    return "its agent may still be running"
   const previousHostClean = isPreviousHostClean(run, host)
   const needsCleanupProof = witnesses.length > 0 || hasHostLock || Boolean(run.cleanup)
   if (needsCleanupProof && !cleanupConfirmed(run.cleanup) && !previousHostClean)
-    return "native process cleanup has not been proved complete"
+    return "its agent may not have stopped cleanly"
   if (hasHostLock && !(await verifyHostLock(ctx, hostLock, host, previousHostClean)))
-    return "the host lock's process ownership is unverified"
+    return "another process may still hold it"
   return null
 }
 
@@ -88,7 +89,8 @@ async function retireAbandonedLocked(
       errors: [],
       at: new Date().toISOString(),
     },
-    error: `Run ${run.id} was interrupted before native launch. Its task, native conversation and launch choices were kept; retry this run explicitly.`,
+    error:
+      "The start was interrupted before the agent opened. Its task, conversation and choices were kept; start it again.",
   })
   await releaseRunLeases(ctx, retired.id, retired.generation)
   result.retired.push(run.id)
@@ -102,12 +104,7 @@ async function reconcileOneAbandoned(
   const state = launchOwnerState(saved)
   if (state === "live") return
   if (state === "unknown") {
-    recordBlockedStart(
-      ctx,
-      result,
-      saved,
-      "the starter's generation and process ownership cannot be verified",
-    )
+    recordBlockedStart(ctx, result, saved, "QualityLayer cannot tell whether it is still starting")
     return
   }
   try {
@@ -129,7 +126,7 @@ async function reconcileOneAbandoned(
         ctx,
         result,
         run,
-        cause instanceof Error ? cause.message : "launch ownership could not be checked",
+        cause instanceof Error ? cause.message : "its state could not be checked",
       )
   }
 }

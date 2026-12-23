@@ -8,6 +8,9 @@ import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { type Comment, markPullRequestNotes, readComments } from "../gate/comments.ts"
 import type { Task } from "../task/store.ts"
+import { isAncestor } from "./landing-git.ts"
+import { readRecord } from "./landing-record.ts"
+import { readPullRequestRecord } from "./pr-record.ts"
 import { run } from "./pull-request.ts"
 
 /** A comment on a line of the change that asks for something and waits for no one: a note now. */
@@ -81,6 +84,16 @@ function reviewEndpoint(url: string): string | null {
   return where === null ? null : `repos/${where[1]}/${where[2]}/pulls/${where[3]}/reviews`
 }
 
+/** Whether the pull request, as last read, holds the approved commit the notes were written on. */
+async function showsApproved(ctx: Ctx, task: Task, url: string): Promise<boolean> {
+  const [approval, pull] = await Promise.all([
+    readRecord(ctx, task).catch(() => null),
+    readPullRequestRecord(ctx, task),
+  ])
+  if (approval === null || pull?.url !== url || pull.head === "") return true
+  return isAncestor(ctx, task.repoRoot, approval.approvedHead, pull.head)
+}
+
 /**
  * Post the open line comments to the pull request at `url` and mark them sent; how many went, and
  * why none did when GitHub refused both ways. Every read of an open pull request calls this, so a
@@ -93,6 +106,7 @@ export async function postPullRequestNotes(
 ): Promise<{ posted: number; error?: string }> {
   const notes = (await readComments(ctx, task)).filter(pullRequestNote)
   if (notes.length === 0) return { posted: 0 }
+  if (!(await showsApproved(ctx, task, url))) return { posted: 0 }
   const last = refused.get(url)
   if (last !== undefined && ctx.clock.now() - last < RETRY_MS)
     return { posted: 0, error: "GitHub refused the notes a moment ago; they are tried again soon" }

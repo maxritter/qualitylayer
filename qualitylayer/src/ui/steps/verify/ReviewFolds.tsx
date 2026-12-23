@@ -2,8 +2,8 @@
 // board's four stages, every picture the verdicts cite, and one closed Project lessons fold linking
 // to Settings › Memory when Verify revised, retired, or confirmed lessons.
 
-import { BrainIcon, ClipboardCheckIcon, ImageIcon } from "lucide-react"
-import { useMemo } from "react"
+import { BrainIcon, ImageIcon } from "lucide-react"
+import { type ReactNode, useMemo } from "react"
 import type { VerificationRun } from "../../../core/review/screen-evidence.ts"
 import type { MemoryStepLesson, MemoryTaskActivityView } from "../../../memory-contracts.ts"
 import { useQuery } from "../../hooks.ts"
@@ -12,9 +12,10 @@ import { FoldedGroup } from "../../step-page/bands/FoldedGroup.tsx"
 import { sectionId } from "../../step-page/sections.ts"
 import { IconFold } from "../implement/heads.tsx"
 import type { StepPageProps } from "../page-props.ts"
-import { VerifyBoard } from "./Board.tsx"
+import { factoryFolds } from "./factory-verify.tsx"
 import { picturesOf, VerifyPictures } from "./Pictures.tsx"
 import { verifyView } from "./progress.ts"
+import { anyCheckOf, ChecksFold, type ChecksView } from "./review-parts.tsx"
 import { loadVerificationScreens } from "./screens-api.ts"
 
 type VerifyLessonsSummary = {
@@ -76,11 +77,64 @@ function summarizeVerifyLessons(activity: MemoryTaskActivityView | null): Verify
   return { revised, retired, confirmed }
 }
 
-export function ReviewFolds({ task, state, mode, live, api }: StepPageProps) {
-  const view = useMemo(
-    () => verifyView(task, task.verifyLanes ?? [], state.verify?.proof.rows ?? [], Date.now()),
+/** The lessons this change revised, retired or confirmed, each opening in Settings. */
+function LessonRows({
+  words,
+  lessons,
+  project,
+}: {
+  words: string
+  lessons: ReturnType<typeof summarizeVerifyLessons>["revised"]
+  project: string
+}) {
+  return lessons.map((lesson) => (
+    <li key={lesson.id} className="border-t border-line py-1.5 first:border-t-0">
+      <span className="mr-2 text-[12px] text-muted-foreground">{words}</span>
+      <a
+        className="q-link"
+        href={routeHash({
+          view: "settings",
+          tab: "memory",
+          memoryProject: project,
+          memoryLesson: lesson.id,
+        })}
+      >
+        {lesson.title ?? lesson.id}
+      </a>
+      {lesson.reason ? (
+        <span className="ml-2 text-[12px] text-muted-foreground">{lesson.reason}</span>
+      ) : null}
+    </li>
+  ))
+}
+
+/** The checks as they ended, with where the project's own ran. */
+export function useChecks(task: StepPageProps["task"], state: StepPageProps["state"]): ChecksView {
+  return useMemo(
+    () => ({
+      ...verifyView(task, task.verifyLanes ?? [], state.verify?.proof.rows ?? [], Date.now()),
+      receipt: task.verifyActivity?.projectChecks,
+    }),
     [task, state.verify?.proof.rows],
   )
+}
+
+export function ReviewFolds({
+  task,
+  mode,
+  live,
+  api,
+  checks: view,
+  added,
+  joined = false,
+}: StepPageProps & {
+  /** Null where a factory's own page draws them itself. */
+  checks: ChecksView | null
+  /** What the agent wrote beyond the page's sections, as folds. */
+  added: readonly ReactNode[]
+  /** The rows join the frame of the page's last folds instead of standing in their own. */
+  joined?: boolean
+}) {
   const recorded = useQuery(
     (signal) =>
       api === undefined || mode !== "live"
@@ -109,15 +163,24 @@ export function ReviewFolds({ task, state, mode, live, api }: StepPageProps) {
 
   const runs: readonly VerificationRun[] = recorded.data?.runs ?? []
   const pictures = picturesOf(runs, new Map()).files.length
-  const checks = view.stages.filter((stage) => stage.checks.length > 0).length
-  if (checks === 0 && pictures === 0 && lessonTotal === 0) return null
+  const checks = view !== null && anyCheckOf(view) ? view : null
+  const stages = factoryFolds(task)
+  if (
+    stages === null &&
+    checks === null &&
+    added.length === 0 &&
+    pictures === 0 &&
+    lessonTotal === 0
+  )
+    return null
   const settingsMemoryHash = routeHash({
     view: "settings",
     tab: "memory",
     memoryProject: task.project,
   })
-  return (
-    <FoldedGroup>
+  const rows = (
+    <>
+      {stages}
       {lessonTotal > 0 ? (
         <IconFold
           id={sectionId("Project lessons")}
@@ -128,72 +191,9 @@ export function ReviewFolds({ task, state, mode, live, api }: StepPageProps) {
         >
           <div className="flex flex-col gap-2 text-[13px]" data-testid="verify-project-lessons">
             <ul className="m-0 list-none p-0">
-              {lessons.revised.map((lesson) => (
-                <li
-                  key={`rev:${lesson.id}`}
-                  className="border-t border-line py-1.5 first:border-t-0"
-                >
-                  <span className="mr-2 text-[12px] text-muted-foreground">Revised</span>
-                  <a
-                    className="q-link"
-                    href={routeHash({
-                      view: "settings",
-                      tab: "memory",
-                      memoryProject: task.project,
-                      memoryLesson: lesson.id,
-                    })}
-                  >
-                    {lesson.title ?? lesson.id}
-                  </a>
-                  {lesson.reason ? (
-                    <span className="ml-2 text-[12px] text-muted-foreground">{lesson.reason}</span>
-                  ) : null}
-                </li>
-              ))}
-              {lessons.retired.map((lesson) => (
-                <li
-                  key={`ret:${lesson.id}`}
-                  className="border-t border-line py-1.5 first:border-t-0"
-                >
-                  <span className="mr-2 text-[12px] text-muted-foreground">Retired</span>
-                  <a
-                    className="q-link"
-                    href={routeHash({
-                      view: "settings",
-                      tab: "memory",
-                      memoryProject: task.project,
-                      memoryLesson: lesson.id,
-                    })}
-                  >
-                    {lesson.title ?? lesson.id}
-                  </a>
-                  {lesson.reason ? (
-                    <span className="ml-2 text-[12px] text-muted-foreground">{lesson.reason}</span>
-                  ) : null}
-                </li>
-              ))}
-              {lessons.confirmed.map((lesson) => (
-                <li
-                  key={`conf:${lesson.id}`}
-                  className="border-t border-line py-1.5 first:border-t-0"
-                >
-                  <span className="mr-2 text-[12px] text-muted-foreground">Still holds</span>
-                  <a
-                    className="q-link"
-                    href={routeHash({
-                      view: "settings",
-                      tab: "memory",
-                      memoryProject: task.project,
-                      memoryLesson: lesson.id,
-                    })}
-                  >
-                    {lesson.title ?? lesson.id}
-                  </a>
-                  {lesson.reason ? (
-                    <span className="ml-2 text-[12px] text-muted-foreground">{lesson.reason}</span>
-                  ) : null}
-                </li>
-              ))}
+              <LessonRows words="Revised" lessons={lessons.revised} project={task.project} />
+              <LessonRows words="Retired" lessons={lessons.retired} project={task.project} />
+              <LessonRows words="Still holds" lessons={lessons.confirmed} project={task.project} />
             </ul>
             <div>
               <a className="q-link text-[12.5px]" href={settingsMemoryHash}>
@@ -203,19 +203,10 @@ export function ReviewFolds({ task, state, mode, live, api }: StepPageProps) {
           </div>
         </IconFold>
       ) : null}
-      {checks > 0 ? (
-        <IconFold
-          id={sectionId("Checks")}
-          title="Checks"
-          icon={ClipboardCheckIcon}
-          count={view.stages.length}
-          takeaway={[view.roundWords, view.phase === "verified" ? "all passed" : ""]
-            .filter((part) => part !== "")
-            .join(" · ")}
-        >
-          <VerifyBoard stages={view.stages} receipt={task.verifyActivity?.projectChecks} />
-        </IconFold>
+      {checks !== null ? (
+        <ChecksFold title="Checks" view={checks} beside={stages !== null} />
       ) : null}
+      {added}
       {pictures > 0 ? (
         <IconFold
           id={sectionId("Pictures")}
@@ -227,6 +218,7 @@ export function ReviewFolds({ task, state, mode, live, api }: StepPageProps) {
           <VerifyPictures runs={runs} loadEvidence={live?.loadEvidence} />
         </IconFold>
       ) : null}
-    </FoldedGroup>
+    </>
   )
+  return joined ? rows : <FoldedGroup>{rows}</FoldedGroup>
 }

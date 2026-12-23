@@ -29,7 +29,12 @@ export {
 export { recordChatApproval, recordPickedAnswer } from "./gate-picks.ts"
 export { record, saveDecision } from "./gate-record.ts"
 export { settle } from "./gate-settle.ts"
-export { approvalWouldAskChanges, reviewSettled, reviewStanding } from "./gate-standing.ts"
+export {
+  approvalWouldAskChanges,
+  passStandsNow,
+  reviewSettled,
+  reviewStanding,
+} from "./gate-standing.ts"
 export {
   type ChatQuestion,
   FINAL,

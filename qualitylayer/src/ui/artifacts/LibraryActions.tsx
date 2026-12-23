@@ -93,7 +93,6 @@ function LibraryMenuItems({
   archived,
   stale,
   busy,
-  directLifecycle,
   onOpen,
   onFlip,
 }: {
@@ -101,7 +100,6 @@ function LibraryMenuItems({
   archived: boolean
   stale: boolean
   busy: boolean
-  directLifecycle: boolean
   onOpen: (next: Open) => void
   onFlip: (action: "archive" | "restore") => void
 }) {
@@ -127,31 +125,27 @@ function LibraryMenuItems({
         <FolderInputIcon aria-hidden="true" />
         Copy or show in another project…
       </DropdownMenuItem>
-      {!directLifecycle ? (
-        <>
-          <DropdownMenuSeparator />
-          {archived ? (
-            <DropdownMenuItem disabled={stale || busy} onClick={() => onFlip("restore")}>
-              <RotateCcwIcon aria-hidden="true" />
-              Restore to the Library
-            </DropdownMenuItem>
-          ) : (
-            <DropdownMenuItem disabled={stale || busy} onClick={() => onFlip("archive")}>
-              <ArchiveIcon aria-hidden="true" />
-              Archive
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuItem variant="destructive" disabled={stale} onClick={() => onOpen("delete")}>
-            <Trash2Icon aria-hidden="true" />
-            Delete…
-          </DropdownMenuItem>
-        </>
-      ) : null}
+      <DropdownMenuSeparator />
+      {archived ? (
+        <DropdownMenuItem disabled={stale || busy} onClick={() => onFlip("restore")}>
+          <RotateCcwIcon aria-hidden="true" />
+          Restore to the Library
+        </DropdownMenuItem>
+      ) : (
+        <DropdownMenuItem disabled={stale || busy} onClick={() => onFlip("archive")}>
+          <ArchiveIcon aria-hidden="true" />
+          Archive
+        </DropdownMenuItem>
+      )}
+      <DropdownMenuItem variant="destructive" disabled={stale} onClick={() => onOpen("delete")}>
+        <Trash2Icon aria-hidden="true" />
+        Delete…
+      </DropdownMenuItem>
     </>
   )
 }
 
-function LibraryActiveDialog({
+export function LibraryActiveDialog({
   open,
   api,
   artifact,
@@ -226,7 +220,7 @@ function LibraryActiveDialog({
   return null
 }
 
-async function runFlipAction(params: {
+export async function runFlipAction(params: {
   api: Api
   artifact: LastingArtifact
   owner: string
@@ -423,7 +417,6 @@ export function LibraryActions({
               archived={archived}
               stale={stale}
               busy={busy}
-              directLifecycle={directLifecycle}
               onOpen={setOpen}
               onFlip={(action) => void flip(action)}
             />

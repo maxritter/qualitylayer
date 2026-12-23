@@ -6,6 +6,10 @@
   const { Icon, Mark, Logo, Btn, IconBtn, Popover, Resizer, AgentChip, fmt, Pips, Cmd, Seg, Select, Tile, Origin } = QL;
   // App hints name its native-window shortcut; this artifact's browser keeps its own keys.
   const navigationHint = (label, key) => label + " · " + (/Mac/.test(navigator.platform) ? "⌘" : "Ctrl+") + key;
+  // A place whose page is a model page of its own.
+  const PagePlace = ({ icon, label, page, title }) => <a className="nav-place" href={page} title={title}><Icon name={icon} size={16} /><span className="t">{label}</span></a>;
+  // Product joins the places with MakeKit installed: `?product=yes` shows it.
+  const productShown = () => new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("product") === "yes";
   // The model's finer moments, in order, inside the three steps: questions and reading the code are the Plan's, writing
   // the cards Implement's, the person's review Verify's. Every name a person reads is the step's (STEP_LABEL).
   const STEPS = ["discuss", "research", "plan", "outline", "implement", "verify", "review"];
@@ -24,6 +28,8 @@
   const SHOW_WORD = { "": "All open", you: "What needs you", running: "Running", shipped: "Shipped" };
   const NOTHING_WORD = { "": "matches", you: "needs you", running: "is running", shipped: "shipped" };
   const PAST_SHOWN = 12;
+  // A task no agent works on and that asks nothing is open too, in its own quiet group.
+  const OPEN_GROUPS = ["you", "running", "idle"];
   const NAV_ACTIVITY = [{ value: "any", label: "Any time" }, { value: "24h", label: "Last 24 hours" }, { value: "3d", label: "Last 3 days" }, { value: "7d", label: "Last 7 days" }];
   const NAV_WINDOW = { "24h": 86400000, "3d": 259200000, "7d": 604800000 };
   const activityOf = (app) => app.s.sidebarActivity || "any";
@@ -42,7 +48,7 @@
       A chat, an archived or handed-back task keeps its word; an earlier-workflow task says so. */
   const VM_MARK = { you: "you", running: "work", shipped: "done" };
   const NAV_TONE = { you: "you", work: "work", quiet: "quiet", stop: "stop", err: "stop", done: "done" };
-  const navStrip = (t, stage) => {
+  const navStrip = (t, stage, live) => {
     if (t.earlier) return <span className="nav-stage">Earlier workflow</span>;
     // A review has one step and no ring: the review's icon and its word (the App's RowMeta tm-stage).
     if (t.review) return <span className="nav-stage" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Icon name={QL.ICON["task.review"]} size={13} />Review</span>;
@@ -51,8 +57,9 @@
     const step = raw && QL.STEP3[raw];
     if (!shipped && !step) return <span className="nav-stage">{stage}</span>;
     const id = shipped ? "verify" : step;
-    const tone = shipped ? "done" : NAV_TONE[t.mark] || "done";
-    const words = (shipped ? stage : QL.STEP3_LABEL[id]) + (shipped ? "" : ", " + (t.mark === "you" ? "needs you" : t.mark === "work" ? "agent working" : t.mark === "quiet" ? "quiet" : t.mark === "done" ? "done" : "stopped"));
+    // A stopped build colours its step as its row: red, or neutral when the person asked for the stop.
+    const tone = shipped ? "done" : live?.build ? (live.asked ? "wait" : "stop") : NAV_TONE[t.mark] || "done";
+    const words = (shipped ? stage : QL.STEP3_LABEL[id]) + (shipped ? "" : ", " + (live?.build ? "stopped" : t.mark === "you" ? "needs you" : t.mark === "work" ? "agent working" : t.mark === "quiet" ? "quiet" : t.mark === "done" ? "done" : "stopped"));
     return <span className="tm-step" data-testid="task-item-step"><QL.StepMark step={id} tone={tone} title={words} named /></span>;
   };
   /** Every badge counts what its destination lists: Home and the task-list toggle the rows of Needs you, Team its My attention tab. */
@@ -86,7 +93,7 @@
       if (s.project !== "" && s.project !== p.id) continue;
       const all = v.navTasks.filter((t) => t.project === p.id);
       const mine = all.filter((t) => agent === "" || t.agent === agent);
-      const open = mine.filter((t) => t.group === "you" || t.group === "running").sort(bySeat);
+      const open = mine.filter((t) => OPEN_GROUPS.includes(t.group)).sort(bySeat);
       const shipped = mine.filter((t) => t.group === "shipped"), archived = mine.filter((t) => t.group === "archived");
       const pool = need === "you" ? open.filter((t) => t.group === "you")
         : need === "running" ? mine.filter((t) => t.group === "running" || t.alsoRunning).sort(bySeat)
@@ -133,12 +140,13 @@
     const listed = shown.filter((t) => navRecent(t, activityOf(app)) && (!searching || matches(t.title + " " + facts(t.project).label, query)));
     const you = listed.filter((t) => t.group === "you").sort(bySeat);
     const running = listed.filter((t) => t.group === "running").sort(bySeat);
+    const idle = need === "" ? listed.filter((t) => t.group === "idle") : [];
     const shipped = listed.filter((t) => t.group === "shipped"), archived = listed.filter((t) => t.group === "archived");
     const show = (k) => need === "" || need === k;
     const shippedOpen = !!s.shippedOpen || need === "shipped" || searching;
     const archivedOpen = !!s.archivedOpen || searching;
-    const current = active && !((show("you") && you.includes(active)) || (show("running") && running.includes(active)) || (show("shipped") && shippedOpen && shipped.includes(active)) || (need === "" && archivedOpen && archived.includes(active))) ? active : null;
-    return { you, running, shipped, archived, show, shippedOpen, archivedOpen, current, searching, filtering: searching || need !== "" || agent !== "" || activityOf(app) !== "any", query, empty: you.length + running.length + shipped.length + archived.length === 0 };
+    const current = active && !((show("you") && you.includes(active)) || (show("running") && running.includes(active)) || idle.includes(active) || (show("shipped") && shippedOpen && shipped.includes(active)) || (need === "" && archivedOpen && archived.includes(active))) ? active : null;
+    return { you, running, idle, shipped, archived, show, shippedOpen, archivedOpen, current, searching, filtering: searching || need !== "" || agent !== "" || activityOf(app) !== "any", query, empty: you.length + running.length + shipped.length + archived.length === 0 };
   }
 
   function FoldedSign({ g }) {
@@ -176,7 +184,7 @@
     const showTip = () => { const r = ref.current.getBoundingClientRect(); app.set({ navTip: { id, label, left: Math.max(12, Math.min(r.left, innerWidth - 352)), ...(r.bottom + 130 > innerHeight ? { bottom: Math.max(12, innerHeight - r.top + 8) } : { top: r.bottom + 8 }) } }); };
     const closeTip = () => { if (app.s.navTip?.id === id) app.set({ navTip: null }); };
     return (<>
-      <button ref={ref} type="button" className={"trow nav-task" + (live ? " ses-row ses-" + live.state : "") + (oneLine ? " one" : "") + (detail ? " detail" : "") + (t.on ? " on" : "") + (nested ? " pj-row" : "") + (tile ? " has-tile" : "") + (t.group === "shipped" || t.group === "archived" ? " past" : "")} aria-current={t.on ? "page" : undefined} aria-label={label} aria-describedby={tip?.id === id ? id : undefined} onClick={t.go} onFocus={showTip} onBlur={closeTip} onMouseEnter={showTip} onMouseLeave={() => { if (document.activeElement !== ref.current) closeTip(); }} onKeyDown={(e) => { if (e.key === "Escape" && tip?.id === id) { e.stopPropagation(); closeTip(); } }} data-nav="1" data-group={t.group}>
+      <button ref={ref} type="button" className={"trow nav-task" + (live ? " ses-row ses-" + live.state + (live.asked ? " ses-asked" : "") : "") + (oneLine ? " one" : "") + (detail ? " detail" : "") + (t.on ? " on" : "") + (nested ? " pj-row" : "") + (tile ? " has-tile" : "") + (t.group === "shipped" || t.group === "archived" ? " past" : "")} aria-current={t.on ? "page" : undefined} aria-label={label} aria-describedby={tip?.id === id ? id : undefined} onClick={t.go} onFocus={showTip} onBlur={closeTip} onMouseEnter={showTip} onMouseLeave={() => { if (document.activeElement !== ref.current) closeTip(); }} onKeyDown={(e) => { if (e.key === "Escape" && tip?.id === id) { e.stopPropagation(); closeTip(); } }} data-nav="1" data-group={t.group}>
         <Mark state={live ? live.mark : t.mark} />
         <span className="tt">{t.title}</span>
         {oneLine ? null : <span className="age">{t.also ? <Mark state="work" sm /> : null}{unread ? <i className="unread" aria-hidden="true" /> : null}{facts.age || ""}</span>}
@@ -186,7 +194,7 @@
             {live ? null : !detail && stage.toLowerCase() !== sub.toLowerCase() ? <><span className="nav-stage">{stage}</span><span aria-hidden="true"> · </span></> : null}<span className="nav-status">{sub}</span>
           </span>
         )}
-        {detail ? <span className="nav-meta">{navStrip(t, stage)}<QL.TaskMeta t={t} /></span> : null}
+        {detail ? <span className="nav-meta">{navStrip(t, stage, live)}<QL.TaskMeta t={t} /></span> : null}
       </button>
       {live && detail && QL.LiveCard ? <QL.LiveCard live={live} t={t} app={app} /> : null}
       {tip?.id === id && ref.current ? ReactDOM.createPortal(<div id={id} role="tooltip" className="nav-row-tip" style={{ left: tip.left, top: tip.top, bottom: tip.bottom }}>{tip.label}</div>, ref.current.closest(".ql")) : null}
@@ -242,7 +250,7 @@
     const byStatus = s.groupBy === "status";
     const agentOk = (t) => s.agentFilter === "" || t.agent === s.agentFilter;
     const list = v.navTasks.filter((t) => agentOk(t) && navRecent(t, activityOf(app)) && (s.project === "" || t.project === s.project));
-    const counts = { "": list.filter((t) => t.group === "you" || t.group === "running").length, you: list.filter((t) => t.group === "you").length, running: list.filter((t) => t.group === "running" || t.alsoRunning).length, shipped: list.filter((t) => t.group === "shipped").length };
+    const counts = { "": list.filter((t) => OPEN_GROUPS.includes(t.group)).length, you: list.filter((t) => t.group === "you").length, running: list.filter((t) => t.group === "running" || t.alsoRunning).length, shipped: list.filter((t) => t.group === "shipped").length };
     const changed = s.findText.trim() !== "" || s.filter !== "" || s.agentFilter !== "" || activityOf(app) !== "any";
     const close = () => app.set({ pop: null });
     const kbd = (k) => <kbd className="vm-kbd">{k}</kbd>;
@@ -301,7 +309,7 @@
         <IconBtn icon="folder-plus" label="Add a project" side="left" sm on={s.pop === "add"} data-pop-anchor onClick={() => { app.set({ addProject: null }); app.togglePop("add"); }} />
         <Popover open={s.pop === "add"} onClose={close} align="left" style={{ width: 280, maxWidth: "100%" }}>
           <div className="pj-add">
-            <div className="pj-add-h"><b>Add a project</b><span className="sp" /><button type="button" className="lnk" onClick={close}>Close · Esc</button></div>
+            <div className="pj-add-h"><b>{add ? "Project added" : "Add a project"}</b><span className="sp" /><button type="button" className="lnk" onClick={close}>Close · Esc</button></div>
             {!add ? (
               <>
                 <p className="pj-add-lead">{onMachine ? "A repository on this machine. Type its folder’s path. Its tasks group under it." : "A project is a repository on this computer. Choose its folder."}</p>
@@ -319,7 +327,7 @@
                 <p className="pj-add-folder">~/repos/{add.folder}</p>
                 <label className="pj-add-field">Name<input className="pj-add-name" value={add.name} maxLength={40} spellCheck={false} onChange={(e) => app.set({ addProject: Object.assign({}, add, { name: e.target.value }) })} /></label>
                 <div><p className="pj-menu-sh" style={{ padding: 0 }}>Color</p><Swatches color={add.color} onPick={(color) => app.set({ addProject: Object.assign({}, add, { color }) })} /></div>
-                <div className="pj-add-actions"><Btn sm onClick={() => app.set({ addProject: null })}>Back</Btn><Btn sm pri disabled={!add.name.trim()} onClick={() => app.addProject(add)}>Add</Btn></div>
+                <div className="pj-add-actions"><Btn sm onClick={() => app.addProject(Object.assign({}, add, { name: add.folder }))}>Keep defaults</Btn><Btn sm pri disabled={!add.name.trim()} onClick={() => app.addProject(add)}>Save appearance</Btn></div>
               </div>
             )}
           </div>
@@ -355,8 +363,6 @@
     const openAsks = data.team.asks.filter((a) => !(s.teamAnswered || {})[a.id]);
     const teamOpen = openAsks.length + (v.yourTurnCount || 0);
     const needsYou = needsYouOf(app);
-    // The Team space keeps the projects tree as on Home: the team's questions and shared tasks live in its My attention and Everyone tabs only.
-    const inTeam = s.route.view === "team" && s.licenceTier === "team"; // the account line under the avatar names the team here
     // A header the list redrew takes the focus back (after a move or a rename).
     useEffect(() => {
       if (!s.refocus) return;
@@ -403,8 +409,8 @@
     };
     const showAll = () => app.set({ filter: "", agentFilter: "", sidebarActivity: "any", project: "", findText: "" });
     const chip = [(s.findText.trim()) ? "Name has “" + s.findText.trim() + "”" : "", s.filter ? SHOW_WORD[s.filter] : "", s.agentFilter ? QL.AgentFacts.agentName(s.agentFilter) : "", s.project ? v.projectTile(s.project).label : "", activityOf(app) !== "any" ? NAV_ACTIVITY.find((choice) => choice.value === activityOf(app)).label : ""].filter(Boolean);
-    const matching = v.navTasks.filter((t) => (s.filter ? t.group === s.filter || s.filter === "running" && t.alsoRunning : t.group === "you" || t.group === "running" || s.findText.trim()) && (s.agentFilter === "" || t.agent === s.agentFilter) && (s.project === "" || t.project === s.project) && navRecent(t, activityOf(app)) && (!s.findOpen || matches(t.title + " " + v.projectTile(t.project).label, s.findText.trim())));
-    const outside = v.navTasks.filter((t) => (t.group === "you" || t.group === "running") && !matching.includes(t) && t !== v.activeTask).length;
+    const matching = v.navTasks.filter((t) => (s.filter ? t.group === s.filter || s.filter === "running" && t.alsoRunning : OPEN_GROUPS.includes(t.group) || s.findText.trim()) && (s.agentFilter === "" || t.agent === s.agentFilter) && (s.project === "" || t.project === s.project) && navRecent(t, activityOf(app)) && (!s.findOpen || matches(t.title + " " + v.projectTile(t.project).label, s.findText.trim())));
+    const outside = v.navTasks.filter((t) => OPEN_GROUPS.includes(t.group) && !matching.includes(t) && t !== v.activeTask).length;
     const emptyFiltered = chip.length > 0 && matching.length === 0;
     const body = (g) => (
       <>
@@ -463,6 +469,7 @@
         {status.current ? <div className="grp"><div className="gh"><span>Open now</span></div><TaskRow t={status.current} tile oneLine={oneLine} app={app} /></div> : null}
         {status.show("you") && (!status.filtering || status.you.length) ? <div className="grp" data-group="you"><div className="gh you"><span>Your turn</span><span className="n">{status.you.length}</span></div>{status.you.map((t) => <TaskRow key={t.id} t={t} tile oneLine={oneLine} app={app} />)}{status.you.length === 0 ? <div className="nav-empty">Nothing right now</div> : null}</div> : null}
         {status.show("running") && (!status.filtering || status.running.length) ? <div className="grp" data-group="running"><div className="gh"><span>Running</span><span className="n">{status.running.length}</span></div>{status.running.map((t) => <TaskRow key={t.id} t={t} tile oneLine={oneLine} app={app} />)}{status.running.length === 0 ? <div className="nav-empty">No agent is working</div> : null}</div> : null}
+        {status.idle.length ? <div className="grp" data-group="idle"><div className="gh"><span>No agent</span><span className="n">{status.idle.length}</span></div>{status.idle.map((t) => <TaskRow key={t.id} t={t} tile oneLine={oneLine} app={app} />)}</div> : null}
         {status.show("shipped") && (!status.filtering || status.shipped.length) ? (
           <div className="grp" data-group="shipped">
             <button type="button" className="gh folds" aria-expanded={status.shippedOpen} onClick={() => app.set({ shippedOpen: !s.shippedOpen })}><span>Shipped</span><span className="n">{status.shipped.length}<Icon name={status.shippedOpen ? "chevron-down" : "chevron-right"} size={12} /></span></button>
@@ -502,10 +509,13 @@
             <span className="t">Home</span>
             {needsYou ? <span className="n">{needsYou}</span> : null}
           </button>
+          <PagePlace icon="columns-3" label="Board" page="board.html" title="Board · Prioritize ideas and track delivery" />
+          {productShown() ? <PagePlace icon="compass" label="Product" page="product-workspace.html" title="Product" /> : null}
           <button type="button" className={"nav-place" + (s.route.view === "artifacts" || s.route.view === "lasting" ? " on" : "")} onClick={() => go({ view: "artifacts" })} aria-current={s.route.view === "artifacts" || s.route.view === "lasting" ? "page" : undefined} title={navigationHint("Artifacts · every project's lasting artifacts and the drafts in open tasks", "3")} data-testid="artifacts-place">
             <Icon name="shapes" size={16} />
             <span className="t">Artifacts</span>
           </button>
+          <PagePlace icon="factory" label="Factories" page="factory-studio.html" title="Factories" />
           <div className="lh" data-testid="task-list-header">
             <h2 className="pj-label">{byProject ? "Projects" : "Tasks"}</h2>
             <ViewMenu app={app} />
@@ -529,24 +539,26 @@
           </div>
           <div className="nav-foot">
             <UpdateLine app={app} />
+            <QL.LicenceLine app={app} />
             <div className="foot-id">
             <div style={{position:"relative"}}>
-            <button type="button" className="me team-upgrade-account" data-pop-anchor title={data.me.name + " · " + (s.licenceTier === "trial" ? "Trial · 7 days left" : s.licenceTier === "solo" ? "Individual licence" : "Business licence")} aria-label="Account" aria-expanded={s.pop === "account"} onClick={()=>app.set({pop:s.pop === "account"?null:"account"})}>
+            <button type="button" className="me team-upgrade-account" data-pop-anchor title={data.me.name + " · " + QL.licenceOf(app).plan} aria-label="Account" aria-expanded={s.pop === "account"} onClick={()=>app.set({pop:s.pop === "account"?null:"account"})}>
               <span className="av">{data.me.initials}</span>
             </button>
             <Popover open={s.pop === "account"} onClose={()=>app.set({pop:null})} align="left" label="Account" style={{top:"auto",bottom:"calc(100% + 8px)",width:232}}>
               <div className="menu">
-                <div className="pj-menu-path"><div className="me-n">{data.me.name}</div><div className="me-l">{s.licenceTier === "trial" ? "Trial · 7 days left" : s.licenceTier === "solo" ? "Individual licence" : "Business licence"}</div></div>
+                <div className="pj-menu-path"><div className="me-n">{data.me.name}</div><div className="me-l">{QL.licenceOf(app).plan}</div></div>
                 <div className="menu-sep"/>
-                <a className="mi" href="https://qualitylayer.dev/pricing" target="_blank" rel="noopener noreferrer"><Icon name={QL.ICON["link.external"]} size={14}/><span>Plans and pricing</span></a>
-                <button type="button" className="mi" onClick={()=>{app.set({pop:null});go({view:"settings",tab:"licence"});}}><Icon name={QL.ICON["data.licence"]} size={14}/><span>Licence and billing</span></button>
-                <div className="menu-sep"/><div className="pj-menu-path">QualityLayer {QL.settingsModelVersion}</div>
+                <button type="button" className="mi" onClick={() => { app.set({ pop: null }); go({ view: "settings", tab: "licence" }); }}><Icon name={QL.ICON["licence.key"]} size={14}/><span>Licence and billing</span></button>
+                <a className="mi" href={QL.LICENCE_WEB.plans} target="_blank" rel="noopener noreferrer"><Icon name={QL.ICON["link.external"]} size={14}/><span>Plans and pricing</span></a>
+                <a className="mi" href="https://maxritter.net" target="_blank" rel="noopener noreferrer"><Icon name={QL.ICON["link.external"]} size={14}/><span>Made by Max Ritter</span></a>
+                <div className="menu-sep"/>
+                <div className="pj-menu-path">QualityLayer {QL.licenceOf(app).version || QL.settingsModelVersion}</div>
               </div>
             </Popover>
             </div>
             {QL.UsageFoot ? <QL.UsageFoot app={app} /> : null}
             </div>
-            {s.licenceTier === "trial" ? <a className={"btn team-upgrade-trial-plan"+(s.route.view === "team"?"":" pri")} href="https://qualitylayer.dev/pricing" target="_blank" rel="noopener noreferrer">Choose a plan</a> : null}
             <div className="foot-row">
               <IconBtn icon="settings" label={navigationHint("Settings", ",")} side="right" on={s.route.view === "settings"} onClick={() => go({ view: "settings", tab: "workflow" })} />
               <IconBtn icon="book-open" label="Docs" side="top" onClick={() => app.toast("Opens qualitylayer.dev/docs in the browser")} />
@@ -628,7 +640,8 @@
     const all = v.navTasks;
     const you = all.filter((t) => t.group === "you");
     const running = all.filter((t) => t.group === "running");
-    const current = all.find((t) => t.on && !you.includes(t) && !running.includes(t));
+    const idle = all.filter((t) => t.group === "idle");
+    const current = all.find((t) => t.on && !you.includes(t) && !running.includes(t) && !idle.includes(t));
     const place = (icon, label, view, on, count, tipLabel) => (
       <button type="button" className={"rail-ib" + (on ? " on" : "")} aria-current={on ? "page" : undefined} {...tip.props(tipLabel || label, { home: "1", team: "2", artifacts: "3" }[view])} onClick={() => go({ view })}>
         <Icon name={icon} size={16} />
@@ -669,7 +682,10 @@
         <div className="rail-sep" />
         <nav className="rail-places" aria-label="Places">
           {place("house", "Home", "home", s.route.view === "home", needs, "Home" + (needs ? " · " + needs + " need you" : ""))}
+          <a className="rail-ib" href="board.html" {...tip.props("Board · Prioritize ideas and track delivery")}><Icon name="columns-3" size={16} /></a>
+          {productShown() ? <a className="rail-ib" href="product-workspace.html" {...tip.props("Product")}><Icon name="compass" size={16} /></a> : null}
           {place("shapes", "Artifacts", "artifacts", ["artifacts", "lasting"].includes(s.route.view), 0)}
+          <a className="rail-ib" href="factory-studio.html" {...tip.props("Factories")}><Icon name="factory" size={16} /></a>
         </nav>
         <div className="rail-sep" />
         <div className="rail-tiles" ref={tilesRef}>
@@ -677,6 +693,7 @@
           {you.length ? <div className="rail-group" role="group" aria-label="Your turn">{you.map(task)}</div> : null}
           {you.length && running.length ? <div className="rail-sep thin" /> : null}
           {running.length ? <div className="rail-group" role="group" aria-label="Running">{running.map(task)}</div> : null}
+          {idle.length ? <><div className="rail-sep thin" /><div className="rail-group" role="group" aria-label="No agent">{idle.map(task)}</div></> : null}
         </div>
         <div className="rail-foot">
           <RailUsage app={app} tip={tip} />
@@ -720,7 +737,7 @@
           <div className="menu" role="menu">
             {row("task", "list-checks", "Task", "Feature or bug fix", () => app.set({ newProject: null, pop: "new" }))}
             {row("chat", QL.ICON["kind.chat"], "Chat", "Free-form, no steps", () => app.set({ pop: "new-chat" }))}
-            {row("review", QL.ICON["task.review"], "Review", "A branch or pull request", () => app.set({ pop: "new-review" }))}
+            {row("review", QL.ICON["task.review"], "Review", "Current branch or pull request", () => app.set({ pop: "new-review" }))}
           </div>
         </Popover>
       </span>
@@ -1066,7 +1083,7 @@
               // No App session: the chip names what the sidebar knows (no installed agent, or the agent used outside), never a fixture agent.
               const none = !s.run && Array.isArray(s.config.installedAgents) && !s.config.installedAgents.length;
               const outside = !s.run && !none && s.externalAgent === "other";
-              const word = s.run ? AGENT_WORD[s.run.agent] || "Agent" : none ? "No agent connected" : outside ? "Another agent" : v.agent.name;
+              const word = s.run ? AGENT_WORD[s.run.agent] || "Agent" : none ? "No agent" : outside ? "Another agent" : v.agent.name;
               return <button type="button" className="chip" aria-label={"Agent status · " + word} data-pop-anchor onClick={() => app.togglePop("status")}><Mark state={none || outside ? "open" : s.run?.state === "stopped" ? "open" : s.run?.state === "failed" ? "stop" : v.yourTurn ? "you" : "work"} sm />{none || outside ? null : <QL.AgentMark agent={s.run ? s.run.agent : v.agent.name} size={14} />}<b>{word}</b><Icon name="chevron-down" size={12} className="chip-chev" /></button>;
             })()}
             <StatusPop app={app}/>
@@ -1145,7 +1162,7 @@
         {inArtifact?null:<nav className="connected-steps s3" aria-label="Task steps">{TRACK.map(([id,name],i)=><button type="button" key={id} aria-current={on===i?"step":undefined} onClick={()=>app.go({view:"task",step:goTo(id)})}><PhaseMark step={id} state={i<at?"done":i===at?(v.stepStates[v.stage]?.you?"you":s.handback?"done":"work"):"open"}/><span>{name}</span></button>)}</nav>}
         {turnN&&!inArtifact?<button type="button" className="turn-pill" onClick={()=>{app.go({view:"task",step:yt.step});app.flashTurn();}}>Your turn · {turnN}</button>:null}
         {window.QL_REVIEW_SIMPLIFIED && s.route.step === "review" && v.stage === "review" && !s.approved ? <div className="workspace-approval" id="review-header-approval" /> : null}
-        {plan&&s.taskWhere==="terminal"&&ready&&s.outsidePlanner?<div className="workspace-approval workspace-approval-outside" data-outside-planner={s.outsidePlanner}><span className="dim workspace-outside-where"><Icon name="square-terminal" size={14}/>{s.outsidePlanner==="waiting"?"Waiting in your own agent":"Stopped in your own agent"}</span><QL.PlanApproveSplit app={app} ready={ready}/></div>:plan&&s.taskWhere==="terminal"&&ready&&QL.data.task.adopted?<div className="workspace-approval workspace-approval-outside"><span className="dim"><Icon name="square-terminal" size={14}/> Ready to approve · here or in your own agent</span><Btn pri icon="check" onClick={()=>app.set({agentDialog:"build"})}>Approve Plan</Btn></div>:plan&&s.taskWhere==="terminal"?<div className="workspace-approval workspace-approval-outside"><Icon name="square-terminal"size={14}/><span className="dim">{ready?"Approve the Plan or ask your agent in its terminal":v.gateStep==="decisions"?"1 call left · answer it in your own agent":"The Plan is being written in your own agent"}</span><button type="button" className="lnk" onClick={()=>app.set({agentDialog:"takeover"})}>Continue in QualityLayer</button></div>:plan?<div className="workspace-approval">{v.gateStep==="decisions"?<button type="button" className="call-chip" data-testid="calls-left" title="Go to the first call" onClick={()=>app.jump("call-" + (QL.data.task.plan.decisions.find((d) => d.late) || {}).id)}><Mark state="you" sm/>1 call left</button>:null}{!ready&&v.gateStep!=="decisions"?<span className="model-plan-status" tabIndex={0} title={s.moment==="plan-findings"?"The planner is addressing the review findings. No action needed.":"Codex is reviewing the Plan. No action needed."}><Mark state="work" sm/>{s.moment==="plan-findings"?"Updating Plan":"Reviewing Plan"}</span>:<span className="model-approve-wrap">{QL.GetApproval?<QL.GetApproval ready={ready}/>:null}<QL.PlanApproveSplit app={app} ready={ready}/></span>}</div>:null}
+        {plan&&s.taskWhere==="terminal"&&ready&&s.outsidePlanner?<div className="workspace-approval workspace-approval-outside" data-outside-planner={s.outsidePlanner}><span className="dim workspace-outside-where"><Icon name="square-terminal" size={14}/>{s.outsidePlanner==="waiting"?"Waiting in your own agent":"Stopped in your own agent"}</span><QL.PlanApproveSplit app={app} ready={ready}/></div>:plan&&s.taskWhere==="terminal"&&ready&&QL.data.task.adopted?<div className="workspace-approval workspace-approval-outside"><span className="dim"><Icon name="square-terminal" size={14}/> Ready to approve · here or in your own agent</span><Btn pri icon="check" onClick={()=>app.set({agentDialog:"build"})}>Approve Plan</Btn></div>:plan&&s.taskWhere==="terminal"?<div className="workspace-approval workspace-approval-outside"><Icon name="square-terminal"size={14}/><span className="dim">{ready?"Approve the Plan or ask your agent in its terminal":v.gateStep==="decisions"?"1 call left · answer it in your own agent":"The Plan is being written in your own agent"}</span><button type="button" className="lnk" onClick={()=>app.set({agentDialog:"takeover"})}>Continue in QualityLayer</button></div>:plan?<div className="workspace-approval">{v.gateStep==="decisions"?<button type="button" className="call-chip" data-testid="calls-left" title="Go to the first call" onClick={()=>app.jump("call-" + (QL.data.task.plan.decisions.find((d) => d.late) || {}).id)}><Mark state="you" sm/>1 call left</button>:null}{!ready&&v.gateStep!=="decisions"?<span className="model-plan-status" tabIndex={0} title={s.moment==="plan-findings"?"The planner is addressing the review findings. No action needed.":"Codex is reviewing the Plan. No action needed."}><Mark state="work" sm/>{s.moment==="plan-findings"?"Updating Plan":"Reviewing Plan"}</span>:<QL.PlanApproveSplit app={app} ready={ready}/>}</div>:null}
       </div>
       {feedback?<div className="plan-feedback"><label htmlFor="model-plan-feedback">What should change?</label><textarea id="model-plan-feedback" className="field" rows={3} value={words} onChange={(e)=>setWords(e.target.value)}/><div className="row"><span className="sp"/><Btn sm onClick={()=>setFeedback(false)}>Cancel</Btn><Btn sm pri disabled={!words.trim()} onClick={()=>{app.comment(words.trim());setFeedback(false);setWords("");app.setMoment("plan-work",true);app.toast("Feedback sent. The planner is revising the Plan.");}}>Send feedback</Btn></div></div>:null}
     </>;
@@ -1273,7 +1290,7 @@
                 return (
                   <div className="fentry" key={d.id} data-draft={d.id}>
                     <button type="button" className={"fr fdr" + (s.route.view === "artifact" && s.route.artifactId === d.id ? " on" : "")} onClick={() => app.openArtifact(d.id)} onContextMenu={(e) => openDraftMenu(e, "draft", d.id)} title={d.title + " · " + d.file} data-testid="artifact-row">
-                      <Icon name="image" size={13} />
+                      <span className="fthumb" aria-hidden="true"><Icon name="image" size={13} /></span>
                       <span className="fdraft"><span className="fdn">{d.id}{!dn || dn.gone ? <i className="dot new-dot" title={dn && dn.gone ? "New · its base was deleted from the Library" : "New · not in the Library"} data-testid="artifact-new" /> : null}</span>{dn && !dn.gone ? <span className="fdl">{dn.title}{dn.archived ? " (archived)" : ""}{dn.pages.length ? " › " + dn.pages.join(", ") : ""}</span> : null}</span>
                       <span className="k">{k}</span>
                     </button>
@@ -1284,6 +1301,19 @@
               {artifactsShown.length < artifacts.length ? <button type="button" className="fr" onClick={() => app.set({ artifactsAll: true })}><Icon name="chevron-down" size={13} /><span className="name plain">{artifacts.length - artifactsShown.length} more</span><span className="k" /></button> : null}
               {artifacts.length === 0 ? <div className="nav-empty">drawn while planning, when a question or decision needs one</div> : null}
             </div>
+            {/* What the task drew and captured: each diagram opens the page it stands on, each screenshot opens large. */}
+            {!earlierFiles && !unwritten(0) ? (
+              <div className="files-g" data-testid="files-diagrams">
+                <div className="rs-sh"><span>Diagrams</span><span>2</span></div>
+                {[["columns-2", "Before and after"], ["workflow", "A session continues once"]].map(([icon, name]) => <button type="button" className="fr" key={name} onClick={() => app.toast("Opens the Plan at its diagrams.")}><Icon name={icon} size={13} /><span className="name plain">{name}</span><span className="k">Plan</span></button>)}
+              </div>
+            ) : null}
+            {!earlierFiles && !unwritten(2) ? (
+              <div className="files-g" data-testid="files-screenshots">
+                <div className="rs-sh"><span>Screenshots</span><span>4</span></div>
+                <div className="fshots">{[1, 2, 3, 4].map((n) => <button type="button" key={n} aria-label={"Open picture: Scenario " + n} onClick={() => app.toast("Opens the picture large.")}><Icon name="image" size={15} /></button>)}</div>
+              </div>
+            ) : null}
             {reviews.length ? (
               <div className="files-g" data-testid="files-reviews">
                 <div className="rs-sh"><span>Reviews</span></div>
@@ -1371,7 +1401,13 @@
     if (ctx.kind === "lasting") {
       const l = all.find((x) => x.id === ctx.id);
       if (!l) return null;
-      items = [item("o", QL.ICON.library, "Open in the Library", () => QL.openLibrary(app, l)), item("d", QL.ICON.agent, "Draft on it in this task", () => app.toast("Starts a draft of " + l.title + " in this task: qualitylayer artifact new <name> --on " + l.name))];
+      items = [item("o", QL.ICON.library, "Open in the Library", () => QL.openLibrary(app, l)), item("d", QL.ICON.agent, "Draft on it in this task", () => app.toast("Starts a draft of " + l.title + " in this task: qualitylayer artifact new <name> --on " + l.name)),
+        <div key="library-sep" className="menu-sep" />,
+        item("r", "pencil", "Rename…", () => QL.libActions.ask(app, "rename", { id: l.id })),
+        item("dup", "copy", "Duplicate…", () => QL.libActions.ask(app, "copy", { id: l.id, to: l.project })),
+        <div key="archive-sep" className="menu-sep" />,
+        item("a", "archive", "Archive", () => QL.libActions.archive(app, l)),
+        item("x", "trash-2", "Delete…", () => QL.libActions.ask(app, "delete", { id: l.id }))];
     } else {
       const dn = draftOf(ctx.id, s);
       const first = all.find((l) => l.project === t.project && !l.archived);
@@ -1382,10 +1418,10 @@
         dn && !dn.gone ? item("cmp", "columns-2", "Compare with " + dn.title, () => app.toast("Compare: " + dn.title + " beside the draft, one tab per page")) : first ? item("add", QL.ICON.library, "Add as a page of " + first.title + "…", () => app.toast("Adds the draft as a page of " + first.title)) : null,
         <div key="s1" className="menu-sep" />,
         item("r", "pencil", "Rename…", () => app.toast("Renames the draft")),
+        item("dup", "copy", "Duplicate…", () => app.toast("Copies every page and asset into a separate draft")),
         item("p", "copy", "Copy path", () => app.copy("draftpath", t.files.folder + "/artifacts/" + ctx.id + ".html")),
-        item("sh", "users", "Task sharing…", () => app.set({ pop: "share" })),
         <div key="s2" className="menu-sep" />,
-        item("x", "trash-2", "Delete…", () => app.toast("Asks to delete the draft")),
+        item("x", "trash-2", "Delete…", () => app.toast("Delete moves the whole draft to Archived › Recently deleted")),
       ];
     }
     return <div className="pop menu dmenu" role="menu" aria-label={ctx.kind === "lasting" ? "Lasting artifact actions" : "Draft actions"} style={{ left: ctx.x, top: ctx.y }}>{items.filter(Boolean)}</div>;
@@ -1736,7 +1772,19 @@
   }
   /* The bar above every page but Settings: which version is ready, how far behind, and the two ways forward. */
   function UpdateBar({ app }) {
-    const s = app.s, level = updateLevel(s);
+    const s = app.s, level = updateLevel(s), held = QL.licenceOf(app).withheld;
+    // A version that came out after the updates ended: never downloaded, no Restart, never in the accent. Later hides it for a day.
+    if (held && !s.withheldLater && s.route.view !== "settings") return (
+      <section className="upb" data-level="withheld" aria-label="Newer version" data-testid="update-withheld" data-screen-label="Update bar · updates ended" id="update-withheld">
+        <Icon name={QL.ICON["licence.updates"]} size={14} />
+        <div className="upb-t"><b>Version {held.version} is out.</b><span>Your updates ended on {held.until}.</span></div>
+        <div className="upb-act">
+          <button type="button" className="lnk" onClick={() => app.toast("Opens the release notes of " + held.version)}>What's new</button>
+          <button type="button" className="btn quiet sm" onClick={() => { app.set({ withheldLater: true }); app.toast("Hidden for a day · Settings › Licence keeps it"); }}>Later</button>
+          <QL.LicenceAct app={app} act={{ words: "Add a year of updates", to: "updates" }} sm />
+        </div>
+      </section>
+    );
     if (!updateOn(s) || s.updateLater || level === "fresh" || s.route.view === "settings") return null;
     return (
       <section className="upb" data-level={level} aria-label="Update ready" data-testid="update-bar" data-screen-label="Update bar" id="update-bar">

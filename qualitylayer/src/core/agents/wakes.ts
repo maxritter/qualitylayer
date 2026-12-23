@@ -55,6 +55,15 @@ export const AGENT_WAKES: Readonly<Record<NativeAgent, Wakes>> = {
   copilot: { wakes: "record", record: "copilot-events" },
 }
 
+/**
+ * Whether a command the agent leaves in the background starts its next turn when it ends. Codex's
+ * record is of its goals, which such a command is not.
+ */
+export function commandEndWakes(agent: string | null | undefined): boolean {
+  const known = wakesOf(agent)
+  return known.wakes === "record" && known.record !== "codex-goals"
+}
+
 /** What a turn end of this agent can say on its own; an agent QualityLayer does not know is `unknown`. */
 export function wakesOf(agent: string | null | undefined): Wakes {
   return isNativeAgent(agent)

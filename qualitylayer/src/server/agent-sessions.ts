@@ -39,6 +39,7 @@ function purposeTitle(run: RunRecord): string {
   const { purpose } = run
   if (purpose.kind === "new-task") return taskTitle(purpose.request, purpose.title)
   if (purpose.kind === "artifact") return run.artifactBinding?.title ?? purpose.file
+  if (purpose.kind === "factory") return purpose.factory
   return basename(run.cwd)
 }
 

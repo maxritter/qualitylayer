@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import Page from "@/components/Page";
 import SEO from "@/components/SEO";
 import { AGENT_TOOLS, COMPARISONS, ROUNDUP_FAQS, ROUNDUP_PATH, SPEC_TOOLS, type Comparison, type ComparisonSource } from "@/lib/comparisons";
+import { PRICE_SUMMARY, TRIAL_DAYS } from "@/lib/pricing";
 import { SITE_URL } from "@/lib/product";
 import { pageMetadata } from "@/lib/seo";
 import { faqStructuredData } from "@/lib/structured-data";
@@ -100,7 +101,7 @@ function ProofAndReview() {
       <h2 id="proof">How QualityLayer carries proof into review</h2>
       <ul>
         <li><b>Before code</b><span>You approve the Plan: what changes, what stays, and how you will know it works.</span></li>
-        <li><b>After the build</b><span><a href="/docs/steps/verify">Verify</a> records output, screenshots or files for each outcome. Failed and blocked checks stay visible in <a href="/docs/steps/verify#items">your review</a>. An agent that did not write the code checks the change unless disabled in Settings.</span></li>
+        <li><b>After the build</b><span><a href="/docs/steps/verify">Verify</a> records output, screenshots or files for each outcome. Failed and blocked checks stay visible in <a href="/docs/steps/verify#items">your review</a>. An agent that did not write the code checks the change, unless it is small and routine or you turn that review off.</span></li>
         <li><b>Until it merges</b><span>With GitHub's <code>gh</code> CLI, QualityLayer <a href="/docs/steps/pull-request">follows PR checks and reviews</a>. You control the merge.</span></li>
       </ul>
     </section>
@@ -212,10 +213,10 @@ function HeadToHead({ comparison: c }: { comparison: Comparison }) {
 
 function CompareIndex() {
   return (
-    <Frame title="Compare QualityLayer" lead="Compare visual planning, implementation checks and human review across spec-driven tools, agent plan modes and coding agents." sources={COMPARISONS.map((c) => c.sources.at(-1)!)} {...span(COMPARISONS)} data={[comparisonList]}>
+    <Frame title="Compare QualityLayer" lead="How QualityLayer differs from spec-driven tools, plan modes and coding agents, from their public documentation." sources={COMPARISONS.map((c) => c.sources.at(-1)!)} {...span(COMPARISONS)} data={[comparisonList]}>
       <section aria-labelledby="glance">
         <h2 id="glance">At a glance</h2>
-        <p>Each tool's name opens its side-by-side comparison.</p>
+        <p>Pick a tool to see it side by side with QualityLayer.</p>
         <h3>Spec-driven tools and plan modes</h3>
         <Glance tools={SPEC_TOOLS} label="Spec-driven development tools at a glance" />
         <h3>Coding agents and agent managers</h3>
@@ -225,6 +226,13 @@ function CompareIndex() {
       <ProofAndReview />
     </Frame>
   );
+}
+
+/** A tool's price and licence row with its source, or, for a built-in plan mode, the agent it is part of. */
+function priceCell(rows: Comparison["rows"], sources: ComparisonSource[], runsIn: string) {
+  const price = rows.find(({ topic }) => topic.startsWith("Price"));
+  if (!price) return `Part of ${runsIn}, at no extra cost.`;
+  return <>{price.other} <a href={sources[price.source - 1].url}>Source</a></>;
 }
 
 function Roundup() {
@@ -241,17 +249,17 @@ function Roundup() {
         <div className="cp-table-scroll" role="region" aria-label="Spec-driven development tools by use case" tabIndex={0}>
           <table>
             <caption>A starting point for evaluating your own workflow</caption>
-            <thead><tr><th scope="col">Tool</th><th scope="col">Consider it for</th><th scope="col">What the docs describe</th></tr></thead>
+            <thead><tr><th scope="col">Tool</th><th scope="col">Consider it for</th><th scope="col">What the docs describe</th><th scope="col">Price and licence</th></tr></thead>
             <tbody>
-              {SPEC_TOOLS.map(({ slug, name, bestFor, plansWith, sources: [docs] }) => <tr key={slug}><th scope="row"><Link to={`/compare/${slug}`}>{name}</Link></th><td>{bestFor}</td><td>Plans with: {plansWith}. <a href={docs.url}>Docs</a></td></tr>)}
-              <tr><th scope="row"><Link to="/">QualityLayer</Link></th><td>Visual planning and human review with recorded proof</td><td>Approve the Plan, check agreed outcomes in Verify and review the evidence before opening a pull request. <a href="/docs/steps/verify">Docs</a></td></tr>
+              {SPEC_TOOLS.map(({ slug, name, bestFor, plansWith, sources, rows, runsIn }) => <tr key={slug}><th scope="row"><Link to={`/compare/${slug}`}>{name}</Link></th><td>{bestFor}</td><td>Plans with: {plansWith}. <a href={sources[0].url}>Docs</a></td><td>{priceCell(rows, sources, runsIn)}</td></tr>)}
+              <tr><th scope="row"><Link to="/">QualityLayer</Link></th><td>Visual planning and human review with recorded proof</td><td>Approve the Plan, check agreed outcomes in Verify and review the evidence before opening a pull request. <a href="/docs/steps/verify">Docs</a></td><td>{PRICE_SUMMARY} <Link to="/pricing">Pricing</Link></td></tr>
             </tbody>
           </table>
         </div>
       </section>
       <section aria-labelledby="agent-fit">
         <h2 id="agent-fit">Keeping Claude Code or Codex</h2>
-        <p>QualityLayer, <a href="https://github.com/humanlayer/skills#rpi">HumanLayer's RPI skills</a>, <a href="https://github.github.io/spec-kit/reference/integrations.html">Spec Kit</a> and <a href="https://openspec.dev/docs/supported-tools">OpenSpec</a> all support Claude Code and Codex.</p>
+        <p>QualityLayer, <a href="https://github.com/humanlayer/skills#rpi">HumanLayer's RPI skills</a>, <a href="https://github.github.io/spec-kit/integrations/index.html">Spec Kit</a> and <a href="https://openspec.dev/docs/supported-tools">OpenSpec</a> all support Claude Code and Codex.</p>
         <p><a href="https://kiro.dev/docs/specs/">Kiro's docs</a> describe specs across its own IDE, CLI and web surfaces. Consider Kiro if you want that integrated environment; compare the other options if you want a process in your existing agent session.</p>
       </section>
       <section aria-labelledby="verify-code">
@@ -268,7 +276,7 @@ function Roundup() {
       <section aria-labelledby="next">
         <h2 id="next">Evaluate it on a real change</h2>
         <p>Use a task with a testable outcome and an edge case. Compare how much you understand before implementation and what you can verify afterward.</p>
-        <p><Link to="/compare">Read the detailed comparisons</Link>, including coding agents such as Cline, Aider and Devin, explore <a href="/docs/steps/plan">Plan</a> and <a href="/docs/steps/verify">Verify</a>, or check <Link to="/pricing">QualityLayer pricing</Link>.</p>
+        <p><Link to="/compare">Read the detailed comparisons</Link>, including coding agents such as Cline, Aider and Devin, explore <a href="/docs/steps/plan">Plan</a> and <a href="/docs/steps/verify">Verify</a>, or <Link to="/download">try QualityLayer for {TRIAL_DAYS} days</Link>. <Link to="/pricing">See pricing</Link>.</p>
       </section>
     </Frame>
   );

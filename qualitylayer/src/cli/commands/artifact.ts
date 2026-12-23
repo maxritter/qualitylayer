@@ -8,6 +8,7 @@
 import { artifactQuery } from "../../core/app-routes.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, type Result } from "../../ctx.ts"
+import { canvasCmd } from "./artifact-canvas.ts"
 import { checkArtifactCmd } from "./artifact-check.ts"
 import { artifactCommentsCmd } from "./artifact-comments-cmd.ts"
 import { ARTIFACT_LIBRARY_USAGE, artifactLibraryCmd } from "./artifact-library.ts"
@@ -48,20 +49,24 @@ const WORKSPACE_SUBS = new Set([
 ])
 
 const STRICT_FLAGS: Readonly<Record<string, readonly string[]>> = {
+  canvas: ["project", "page", "operation"],
   check: ["project", "page", "render"],
   open: ["project", "page", "section", "query", "browser", "no-open"],
   show: ["project", "page", "changed", "open", "terminal"],
 }
 
 const NEW_USAGE_LINE =
-  'qualitylayer artifact new <name> [--purpose "<line>"] [--project] [--wire] [--folder] [--on <artifact>[/<page>[,<page>…]]]'
+  'qualitylayer artifact new <name> [--purpose "<line>"] [--task <slug>] [--project] [--wire] [--folder] [--on <artifact>[/<page>[,<page>…]]]'
 
 const SUB_USAGE = {
+  canvas:
+    "qualitylayer artifact canvas <name> [--page <page>] [--project] [--operation <json>] [--json]",
   guide: "qualitylayer artifact guide [authoring|review]",
   new: [
     NEW_USAGE_LINE,
     '  --purpose "<line>"  One-line purpose written into the page metadata',
-    "  --project           Save under docs/artifacts/ instead of the active task's artifacts/",
+    "  --task <slug>       Draft in this task's artifacts/ (default: the task this session is bound to)",
+    "  --project           Save under docs/artifacts/ (also the fallback when the session is bound to no task)",
     "  --wire              Start a wireframe for an unresolved layout (two options when <name> ends in -options)",
     "  --folder            Create a multi-file folder artifact (index.html plus local styles, scripts and pages)",
     "  --on <artifact>     Draft on a lasting Library artifact (optionally /<page>[,<page>…])",
@@ -72,9 +77,9 @@ const SUB_USAGE = {
   list: "qualitylayer artifact list [--project] [--task <slug>] [--lasting] [--name <name or title>] [--compact]",
   check:
     "qualitylayer artifact check <name> [--project] [--task <slug>] [--page <page>] [--render]",
-  shot: "qualitylayer artifact shot <name> [--page <page>] [--query <state-parameters>] [--width <px>] [--theme light|dark] [--matrix] [--section <label>] [--clean] [--out <file>] [--task <slug>]",
+  shot: "qualitylayer artifact shot <name> [--page <page>] [--query <state-parameters>] [--width <px>] [--theme light|dark] [--matrix] [--section <label>] [--frame <canvas view>] [--clean] [--out <file>] [--task <slug>]",
   comments:
-    'qualitylayer artifact comments <name> [--project] [--page <page>] [resolve <id…|all> [--answer "<one line>"]] · artifact comments add <name> [--project] [--page <page>] [--section <id>] --asked "<the person\'s words>"',
+    'qualitylayer artifact comments <name> [--task <slug>] [--page <page>] [resolve <id…|all> [--answer "<one line>"]] · artifact comments add <name> [--task <slug>] [--page <page>] [--section <id>] --asked "<the person\'s words>" (a task\'s artifacts only)',
   review: `qualitylayer ${REVIEW_USAGE}`,
   tokens: `qualitylayer ${TOKENS_USAGE}`,
   adopt: `qualitylayer ${ADOPTION_USAGE}`,
@@ -86,11 +91,11 @@ const SUB_USAGE = {
   copy: "qualitylayer artifact copy <name> --to <name> --if-match <revision> [--project]",
   rename: "qualitylayer artifact rename <name> --to <name> --if-match <revision> [--project]",
   delete:
-    "qualitylayer artifact delete <name> [--project] [--task <slug>] [--page <page>] [--if-match <revision>]",
-  retire: "qualitylayer artifact retire <name> [--project] [--if-match <revision>]",
-  history: "qualitylayer artifact history <name> [--project]",
+    "qualitylayer artifact delete <name> [--project] [--task <slug>] [--page <page>] [--if-match <revision>] (moves a whole draft to Recently deleted; use folderRevision from inspect for a folder, revision for one page)",
+  retire: "qualitylayer artifact retire <name> [--project] [--page <page>] [--if-match <revision>]",
+  history: "qualitylayer artifact history <name> [--project] [--page <page>]",
   restore:
-    "qualitylayer artifact restore <name> --revision <id> --if-match <revision|0> [--project]",
+    "qualitylayer artifact restore <name> [--project | --task <slug>] [--if-match <deletion-id>] · artifact restore <name> --revision <id> --if-match <revision|0> [--project] [--page <page>]",
   metadata:
     "qualitylayer artifact metadata <name> [--title <title>] [--purpose <purpose>] --if-match <revision> [--project]",
   library: ARTIFACT_LIBRARY_USAGE,
@@ -100,6 +105,7 @@ const SUB_USAGE = {
 /** Single source of truth for both `qualitylayer artifact --help` and `bad_args` usage output. */
 export const ARTIFACT_FULL_USAGE = [
   SUB_USAGE.guide,
+  SUB_USAGE.canvas,
   NEW_USAGE_LINE,
   SUB_USAGE.show,
   SUB_USAGE.open,
@@ -130,11 +136,13 @@ export const ARTIFACT_FULL_USAGE = [
 function artifactArgs(args: string[]) {
   return parseArgs(args, [
     "name",
+    "operation",
     "purpose",
     "changed",
     "width",
     "theme",
     "section",
+    "frame",
     "out",
     "answer",
     "from",
@@ -154,10 +162,31 @@ function artifactArgs(args: string[]) {
   ])
 }
 
-/** Passive artifact tools join only the workflow explicitly named or bound to this session. */
+/** Viewing a draft does not start or wake its task. */
 export async function artifactWorkflowTask(ctx: Ctx, args: string[]): Promise<Task | null> {
-  if (["guide", "library", "adopt", "claude"].includes(args[0] ?? "")) return null
-  const { flags } = artifactArgs(args)
+  const { positional, flags } = artifactArgs(args)
+  const [sub, target, action] = positional
+  if (
+    [
+      "guide",
+      "library",
+      "adopt",
+      "claude",
+      "list",
+      "open",
+      "context",
+      "inspect",
+      "pull",
+      "export",
+      "history",
+      "shot",
+      "check",
+    ].includes(sub ?? "")
+  )
+    return null
+  if (sub === "comments" && target !== "add" && action !== "resolve") return null
+  if (sub === "canvas" && !flags.operation) return null
+  if (sub === "tokens" && !flags.refresh) return null
   const at = await whereArtifact(ctx, flags.project === true)
   return at.ok ? at.data.task : null
 }
@@ -165,6 +194,16 @@ export async function artifactWorkflowTask(ctx: Ctx, args: string[]): Promise<Ta
 /** What `qualitylayer artifact <sub> --help` prints: that subcommand's own usage, the full usage for `artifact --help`, or null for an unknown subcommand. */
 export function artifactSubUsage(sub: string | undefined): string | null {
   if (sub === undefined || sub === "--help" || sub === "-h") return ARTIFACT_FULL_USAGE
+  if (sub === "canvas")
+    return [
+      SUB_USAGE.canvas,
+      "Read the current canvas and use its revision, frame IDs and source revisions. The canvas of a lasting artifact works the same: no draft is needed.",
+      `Make a variation of a view: --operation '{"kind":"fork","from":"<frame>","expected":"<layout revision>","sourceRevision":"<source revision>"}'`,
+      `Restyle a variation: edit the page file the reply names, then save it: --operation '{"kind":"save","frame":"<frame>","expected":"<layout revision>","sourceRevision":"<source revision>"}'`,
+      `Change one text: --operation '{"kind":"edit","frame":"<frame>","element":"<element>","expected":"<layout revision>","sourceRevision":"<source revision>","text":"<words>"}'`,
+      `Point for Follow: --operation '{"kind":"point","frame":"<frame>","sourceRevision":"<source revision>"}' (the reply's "pointed" names the frame the App accepted)`,
+      `Get the file path of an attached image: --operation '{"kind":"reference","frame":"<reference frame>","expected":"<layout revision>"}'`,
+    ].join("\n")
   if (!Object.hasOwn(SUB_USAGE, sub)) return null
   return SUB_USAGE[sub as keyof typeof SUB_USAGE]
 }
@@ -208,7 +247,20 @@ function validatePreDispatch(
   if (
     ctx.invocationTask !== undefined &&
     flags.project === true &&
-    ["open", "show", "check", "list", "review", "delete"].includes(sub)
+    [
+      "open",
+      "show",
+      "check",
+      "list",
+      "review",
+      "delete",
+      "retire",
+      "restore",
+      "copy",
+      "inspect",
+      "canvas",
+      "comments",
+    ].includes(sub)
   )
     return badArgs(
       `artifact ${sub}: --task selects a task's drafts and --project the project's; use one of them`,
@@ -225,6 +277,7 @@ function dispatchArtifactSub(
   if (sub === "check") return checkArtifactCmd(ctx, at, name, flags)
   if (WORKSPACE_SUBS.has(sub)) return workspaceCmd(ctx, at, sub, name, flags)
   const handlers: Record<string, () => Promise<Result<unknown>> | Result<unknown>> = {
+    canvas: () => canvasCmd(ctx, at, name, flags),
     adopt: () => adoptCmd(ctx, at, name, rest, flags),
     context: () => contextCmd(ctx, at),
     open: () => openCmd(ctx, at, name, flags),
@@ -247,15 +300,14 @@ function dispatchArtifactSub(
 }
 
 function dispatchGuide(
-  ctx: Ctx,
   name: string | undefined,
   rest: string[],
   flags: ArtifactFlags,
-): Promise<Result<unknown>> | Result<unknown> {
+): Result<unknown> {
   const validTopic = name === undefined || name === "authoring" || name === "review"
   if (!validTopic || rest.length > 0 || Object.keys(flags).length > 0)
     return badArgs("usage: qualitylayer artifact guide [authoring|review]")
-  return guideCmd(ctx, name ?? "authoring")
+  return guideCmd(name ?? "authoring")
 }
 
 export async function artifactCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
@@ -265,7 +317,7 @@ export async function artifactCmd(ctx: Ctx, args: string[]): Promise<Result<unkn
   const addingComment = sub === "comments" && target === "add"
   const name = addingComment ? remaining[0] : target
   const rest = addingComment ? ["add", ...remaining.slice(1)] : remaining
-  if (sub === "guide") return dispatchGuide(ctx, name, rest, flags)
+  if (sub === "guide") return dispatchGuide(name, rest, flags)
   const bad = validatePreDispatch(ctx, sub, name, rest, flags)
   if (bad !== null) return bad
   const at = await whereArtifact(ctx, flags.project === true)

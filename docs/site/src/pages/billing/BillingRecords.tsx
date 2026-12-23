@@ -35,7 +35,7 @@ function InvoicesTab(props: {
   const visible = invoices.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   return (
     <TabsContent value="invoices" className="bl-panel">
-      <div className="bl-list-heading"><div><h2>Invoices</h2><p>Invoices and receipts for your subscriptions.</p></div></div>
+      <div className="bl-list-heading"><div><h2>Invoices</h2><p>Invoices and receipts for everything you bought.</p></div></div>
       {invoices.length ? (
         <>
           <Table className="bl-invoices">
@@ -165,7 +165,7 @@ function LicencesTab(props: {
       ) : (
         <p className="bl-empty">Your licence keys will appear here after Polar grants them.</p>
       )}
-      <p className="bl-hint">Paste your key in the App to activate this computer. Pilot Shell uses places on the same key. Release machines you no longer use to free a place.</p>
+      <p className="bl-hint">Paste your key in the App to activate a computer. Pilot Shell uses places on the same key. Release machines you no longer use to make room for others.</p>
       <Link to="/download">Download the App</Link>
     </TabsContent>
   );
@@ -281,7 +281,7 @@ export interface BillingRecordsProps {
 
 export function BillingRecordsTabs(props: BillingRecordsProps) {
   return (
-    <Tabs className="bl-records" value={props.detailTab} onValueChange={props.onTabChange}>
+    <Tabs id="records" className="bl-records" value={props.detailTab} onValueChange={props.onTabChange}>
       <TabsList variant="line" className="bl-tabs" aria-label="Billing details">
         <TabsTrigger value="invoices">Invoices</TabsTrigger>
         <TabsTrigger value="licences">Licence keys</TabsTrigger>

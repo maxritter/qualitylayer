@@ -4,53 +4,6 @@
 // time are in the state sentence. Pure, so a test reads it as it is.
 
 import { isLineText, skipWhitespace } from "../../core/text-boundaries.ts"
-import type { Fact } from "../step-page/bands/FactRow.tsx"
-import { stripHtmlComments } from "../step-page/strip-comments.ts"
-
-/** A section's text without comments and its `##` heading: the lines a person reads. */
-const linesOf = (markdown: string): string[] =>
-  stripHtmlComments(markdown.replace(/^## .*\n?/, ""))
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l !== "")
-
-/** `14 of 28 tasks` → value "14 of 28", label "tasks"; `48 min` and `$11.40` → "spent". */
-const COUNT_VALUE = /^\$?\d[\d,.]*(?:\s+of\s+\d[\d,.]*)?(?:\s+h(?:\s+\d+\s+min)?|\s+min)?(?=\s|$)/
-
-function countOf(text: string): { value: string; label?: string } | null {
-  const value = COUNT_VALUE.exec(text)?.[0]
-  if (value === undefined) return null
-  const label = text.slice(skipWhitespace(text, value.length))
-  if (!isLineText(label)) return null
-  return label === "" ? { value } : { value, label }
-}
-
-/**
- * The facts a summary's counts line carries, at most five: each part that opens with a number. A
- * duration with no word after it is the time spent, an amount of money the cost.
- */
-export function summaryFacts(summary: string): Fact[] {
-  const first = linesOf(summary)[0] ?? ""
-  if (!/\s·\s/.test(first) && !/^\d/.test(first)) return []
-  const facts: Fact[] = []
-  for (const part of first.split(/(?<!\s)\s+·\s+/)) {
-    const found = countOf(part.trim())
-    if (found === null) continue
-    // "3 h 10 min so far" is how long the build has run, said in the meta line, not a count.
-    if (/^so far\b/i.test(found.label ?? "")) continue
-    const label =
-      found.label?.replace(/\.$/, "") ?? (found.value.startsWith("$") ? "cost" : "spent")
-    facts.push({ value: found.value, label })
-  }
-  return facts.slice(0, 5)
-}
-
-/** The state sentence: the line after the counts, or the only line when there are no counts. */
-export function summaryState(summary: string): string {
-  const lines = linesOf(summary)
-  const counts = countOf(lines[0] ?? "") === null ? 0 : 1
-  return lines.slice(counts).join(" ")
-}
 
 function isPunctuationEndValid(summary: string, mark: string, after: number): boolean {
   if (mark === ".") {

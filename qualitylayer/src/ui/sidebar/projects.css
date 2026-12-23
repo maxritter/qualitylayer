@@ -315,7 +315,6 @@
 
 /* Home and Team without their subtitle lines: one 32 px row, the words in the tooltip. */
 .q-model-side[data-interaction="true"] .ir-home-nav,
-.q-model-side[data-interaction="true"] .ir-team-nav,
 .q-model-side[data-interaction="true"] .ir-product-nav,
 .q-model-side[data-interaction="true"] .ir-artifacts-nav {
   align-items: center;
@@ -352,7 +351,6 @@
     display: inline-flex;
   }
   .q-model-side[data-interaction="true"] .ir-home-nav,
-  .q-model-side[data-interaction="true"] .ir-team-nav,
   .q-model-side[data-interaction="true"] .ir-artifacts-nav {
     height: 44px;
   }
@@ -783,12 +781,6 @@
   border: 1px solid var(--ql-border-strong);
   border-radius: 8px;
   background: var(--ql-bg);
-}
-
-/* The Team list's project groups: the same header, its rows indented to the tile. */
-.q-model-side .q-sitem.pj-trow {
-  padding: 6px 10px 6px 26px;
-  border-radius: 8px;
 }
 
 /* Where a task comes from: the project's tile and name. */

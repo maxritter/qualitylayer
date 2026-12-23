@@ -119,7 +119,7 @@ export async function reviewerContext(
 }
 
 /** A second opinion's reviewer with the model it reads on. */
-export type SelectedReviewer = ReviewerPick & { model: string }
+export type SelectedReviewer = ReviewerPick & { model: string; effort?: string }
 
 /**
  * The second opinion's reviewer of the working agent's work: the agent and model Settings › Models
@@ -147,7 +147,8 @@ export async function selectedReviewer(
     const model = chosen.model || secondOpinion.models[chosenAgent]
     const models = { ...context.models, [chosenAgent]: model }
     const pick = pickReviewer(working, chosenAgent, installed, { ...context, models })
-    if (pick !== null) return { ...pick, model }
+    if (pick !== null)
+      return { ...pick, model, ...(chosen.effort ? { effort: chosen.effort } : {}) }
   }
   const pick = pickReviewer(working, "auto", installed, context)
   return pick === null ? null : { ...pick, model: secondOpinion.models[pick.agent] }

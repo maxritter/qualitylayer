@@ -9,7 +9,7 @@ import { applyVerifyVariant } from "../verify.ts"
 import { setVerifyMode, verifyModeField } from "../verify-mode.ts"
 import type { Area } from "./area.ts"
 import { agentFilesThrough, TASK_AGENT_FILES, TASK_FILES } from "./documents.ts"
-import type { Moment } from "./moments.ts"
+import { MOMENTS, type Moment } from "./moments.ts"
 import { stepPage } from "./page.ts"
 import {
   demoLanes,
@@ -112,6 +112,7 @@ function verifyEvents(task: TaskDetail, mode: Mode): Record<string, unknown>[] {
 /** The pictures the verdicts cite at a mode, latest run first: the review's run, then the recheck's. */
 export function demoVerificationRuns(moment: Moment): VerificationRun[] {
   const mode = modeOf(moment)
+  if (MOMENTS[moment].stage === "shipped") return [SECOND_RUN, FIRST_RUN]
   if (mode === null) return []
   return reading(mode) || mode === "fixing" ? [FIRST_RUN] : [SECOND_RUN, FIRST_RUN]
 }

@@ -38,7 +38,7 @@
       "required": true,
       "show": "lead",
       "writer": "agent",
-      "hint": "open with `Runs as: <a fixture, a script or a real agent session>` and the setup the steps share; then one `### <n>. <the outcome, at most 10 words>` per point, numbered from 1, with one sentence on how it shows and its steps in a `| Step | Action | Expected |` table; step ids run `A1`, `A2` … across the section and are never reused; every point has a step that can fail while every task passes; a step that proves two points sits under the first and is named under the second (`also A3`); a point proven another way says how; a judgement only the person can make (a design, the wording) is asked now or made when they approve what shows it; a screen a step shows belongs in Interface"
+      "hint": "open with `Runs as: <a fixture, a script or a real agent session>` and the setup the steps share; then one `### <n>. <the outcome, at most 10 words>` per point, numbered from 1, with one sentence on how it shows that opens with what will prove it (`By a test:`, `By a screenshot:` or `By you:`) and its steps in a `| Step | Action | Expected |` table; step ids run `A1`, `A2` … across the section and are never reused; every point has a step that can fail while every task passes; a step that proves two points sits under the first and is named under the second (`also A3`); a judgement only the person can make (a design, the wording) is asked now or made when they approve what shows it; a screen a step shows belongs in Interface"
     },
     {
       "heading": "Scope",

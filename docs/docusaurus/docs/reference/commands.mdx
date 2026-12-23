@@ -25,19 +25,17 @@ Name **QualityLayer** or **QL** in a request; your agent picks the matching [ski
 
 ## Existing plans {#existing-plans}
 
-`qualitylayer task start "<request>" --from-plan ./plan.md` starts at Plan from your own Markdown or plain-text plan (`-` reads standard input). Your file stays unchanged ([Plan](../steps/plan.mdx#a-bug)).
+Run `qualitylayer task start --from-plan ./plan.md` with a Markdown or plain-text plan. Use `-` for standard input. To name the task, add `--title "Retry failed webhooks"`. Your file stays unchanged ([Plan](../steps/plan.mdx#a-bug)).
 
 ## From a ticket {#from-a-ticket}
-
-`qualitylayer task start "<request>" --param <key>=<value>` sets one of the factory's settings for this task only, such as `--param scanSecrets=false`.
 
 `qualitylayer task start --from <link>` starts at Plan from a GitHub or GitLab issue or pull request, a Jira issue or a Confluence page; the task keeps the link. GitHub and GitLab are read with your own `gh` or `glab`: the title and text become the request, images and attachments stay links. QualityLayer signs in to nothing, so your agent reads a Jira or Confluence link with its own tools. In the App, paste the link into **New task**.
 
 ## Approve on GitHub {#approve-on-github}
 
-On a GitHub.com repository, `qualitylayer gate open plan --via github` (or **Pull request** on the Plan) pushes the Plan on its own branch and opens GitHub's compare page; you create the pull request there. `gate open final --via github` (or **Pull request** on Verify) does the same for the finished change, with the Verify page as its description.
+On a GitHub.com repository, `qualitylayer gate open final --via github` (or **Request review on GitHub…** on Verify) pushes the task's branch and opens GitHub's compare page with the pull request description; you create the pull request there. It refuses while files of the change are not committed.
 
-An approving review there, by someone else with write access, approves the gate, and every comment comes back to your agent as feedback. Approving a Plan in QualityLayer instead closes the Plan's pull request and deletes its branch.
+An approving review there, by someone else with write access, approves the change. Comments stay on the pull request.
 
 ## Chat {#chat}
 
@@ -69,6 +67,7 @@ Keep a task's questions and approvals in your agent's chat ([In your agent](../w
 | --- | --- |
 | `task set answers=terminal\|app` · `approvals=terminal\|app` | Where you answer and approve, for the current task |
 | `settings set answers terminal` · `settings set approvals terminal` | The same, for tasks you start in your agent |
+| `settings set perm own` | Each agent asks as its own settings say. Only Setup and **Settings › Agents** turn the prompts off |
 | `settings set offerWorkflow false` | Your agent stops offering QualityLayer when you ask it to plan |
 | `settings set herdr off` | Removes the [panel in Herdr Desktop](../work-in-your-agent.mdx#herdr); `on` places it again |
 | `read 01-plan.md [--lead]` · `read artifact <name>` | Read a document or artifact page as text |
@@ -85,9 +84,9 @@ Prefix each with `qualitylayer`, for example `qualitylayer board list`.
 | Tasks | `find` · `tasks` · `status` · `task start` · `task set` · `task override` · `task archive\|restore\|takeover` · `branch new` |
 | [Step checks](settings.mdx#step-checks) | `instructions` · `instructions add <step> "<line>"` · `instructions done\|skip <step> <n>` |
 | [Automations](../automations.mdx) | `automations list` · `automations add --url <url> \| --command "<command>"` · `automations set\|remove\|test\|log\|secret <id>` · `automations events` |
-| App | `app` opens it · `app status` · `app restart` · `agents list\|check\|repair` |
-| Setup | `doctor [--repair]` · `update` · `uninstall [--purge \| --keep-data]` · `reset --first-start` · `licence status\|activate\|deactivate\|portal` · `feedback` |
-| Settings | `settings get\|set <key> <value>` changes any setting except the permission mode, who may type in a session, and the programs QualityLayer starts (an agent's command and arguments, Another agent, a custom editor, the terminal shell). Those stay in the App, and the refusal says where |
+| App | `app` opens it · `app pair [--no-open]` opens it in a browser · `app status` · `app restart` · `agents list\|check\|repair` |
+| Setup | `doctor [--repair]` · `update` · `uninstall [--purge \| --keep-data]` · `reset --first-start` · `licence status\|refresh\|activate\|deactivate\|portal` · `feedback` |
+| Settings | `settings get\|set <key> <value>` changes any setting except a looser permission mode, who may type in a session, and the programs QualityLayer starts (an agent's command and arguments, Another agent, a custom editor, the terminal shell). Those stay in the App, and the refusal says where |
 | Usage | `usage import cursor <file.csv> --from <ISO time> --to <ISO time> [--account <label>]` imports Cursor usage from a local CSV; import again to add later usage |
 
 <details>
@@ -99,9 +98,9 @@ Prefix each with `qualitylayer`, for example `qualitylayer board list`.
 | Questions | `question ask` · `question poll` · `question show` · `question answered` · `inbox` |
 | Building | `build start` · `progress` · `check slice\|task\|step\|all` · `build done` |
 | Checking | `verify` (project checks, security scans, Qlty, optional Sonar or `tla-ts`) · `review` · `evidence shot` |
-| Shipping | `ship` · `pr watch` · `pr hand <thread-id>` |
+| Shipping | `ship [--task <name>]` after your approval; it lists files not committed yet and never commits them · `pr watch` · `pr read` · `pr hand <id>` |
 
-Outside the App, `gate wait` holds your agent at the Plan approval, a running review or the final review until you approve, ask for changes or comment.
+Outside the App, `gate wait` holds your agent at the Plan approval, a running review or the final review until you approve, ask for changes or comment, and `question poll --wait` waits for your answers. Take as long as you like: your agent goes on when you act. Codex, Cursor, Pi and Oh My Pi wait within their turn; if one has stopped, send it any message.
 
 </details>
 
@@ -109,15 +108,22 @@ Outside the App, `gate wait` holds your agent at the Plan approval, a running re
 
 | Command | What it does |
 | --- | --- |
-| `artifact new <name> [--wire] [--folder] [--on <artifact>]` | Start an artifact, a wireframe, a multi-page folder, or a draft on a lasting artifact |
+| `artifact new <name> [--task <slug>] [--wire] [--folder] [--on <artifact>]` | Start an artifact, a wireframe, a multi-page folder, or a draft on a lasting artifact; `--task` names the task when the session has none |
 | `artifact show\|open <name> [--page <page>] [--section <id>] [--browser]` | Show the latest version, or open an exact page |
 | `artifact keep <name> [--only-here]` | Make a draft a lasting artifact |
 | `artifact list` | List local artifacts |
-| `artifact check\|shot <name> [--page <page>]` · `artifact shot <name> --matrix` · `artifact review <name>` | Check the HTML, take pictures (`--matrix`: its width and 390 px, light and dark; `--clean`: without `data-ql-controls` prototype controls), or brief a design review |
+| `artifact check\|shot <name> [--page <page>]` · `artifact shot <name> --matrix` · `artifact review <name>` | Check the HTML or a structured design, take pictures (`--matrix`: its width and 390 px, light and dark; `--clean`: without `data-ql-controls` prototype controls; `--frame`: a variation on its canvas), or brief a design review |
 | `artifact tokens <name> [--refresh]` | Fix values that differ from the project's design file |
-| `artifact library inspect\|rename\|copy\|archive\|restore\|delete <name>` | Manage lasting artifacts. `artifact delete <name> --project` removes a draft |
+| `artifact library inspect\|rename\|copy\|archive\|restore\|delete <name>` | Manage lasting artifacts |
+| `artifact delete <name>` · `artifact restore <name>` | Move a whole draft to **Recently deleted** or restore it without overwriting a new file or folder. Choose `--project` or `--task <slug>` to specify which draft. `retire` works like `delete` |
+| `artifact inspect <name>` | To delete only the version you inspected, pass `--if-match` with `folderRevision` for a whole folder or `revision` for a single page |
+| `artifact delete <name> --page <file.html>` | Delete just one page. Use the same `--page` with `artifact history <name>` and `artifact restore <name> --revision <id> --if-match 0` to recover a missing page |
+| `artifact comments <name> [--page <page>] resolve all` | Resolve only the task comments the agent has read on that page that still need an answer. Existing answers stay visible |
+| `artifact canvas <name> [--page <page>] [--project] [--operation <json>]` | Inspect the canvas, make a variation, or apply one operation the person's request covers |
+| `product context [query]` · `product search [query] [--kind <kind>] [--related <ref>] [--cursor <cursor>]` · `product read <ref> [--cursor <cursor>]` | Read the active Product's guidance, related records and exact references. Supported component reads can include a `designOps` array for `design apply`. Use `--json` for scripts |
+| `product library preview <folder>` · `product library link <folder> --source-revision <rev> --if-match <rev>` | Preview a MakeKit folder, then link it read-only. Get the project revision from `product library status` |
 
-Edits take `--if-match <revision>` from `artifact inspect` or `artifact library inspect`. `artifact shot` and `artifact check --render` need Chrome.
+Edits take `--if-match <revision>` from `artifact inspect` or `artifact library inspect`. For structured designs, get the revision from `design inspect <name>` before using `design apply`. Only use `design init <name>` for a new name. `artifact shot` and `artifact check --render` need Chrome.
 
 ## Factories and components {#factories}
 
@@ -129,18 +135,19 @@ Manage [custom factories](../factories/index.mdx) and [building blocks](../facto
 | `factory show [ref]` | Show a factory's stages and its settings by stage, with your overrides |
 | `factory defaults get\|set <key>=<value>…\|reset [--project <path>]` | Read or change Standard's defaults for you or one project |
 | `factory default-for <global\|project> <ref>` | Choose the factory **New task** starts with |
+| `task start "<request>" --param <key>=<value>` | Set one of the factory's settings for this task only, such as `--param scanSecrets=false` |
 | `factory runs [ref] [--all-repos]` | List factory runs here or in every repository |
+| `factory complete --attempt <id> [--output <file>] [--not-run "<why>"]` | For the agent: end a factory's own stage. QualityLayer runs its checks and reads its reviewers' verdicts; `--not-run` goes on without a required check that cannot run, recorded as not run |
 | `factory validate [id\|path] [--json]` | Validate OFS v0.2.0 and Profile v1 rules with line-level hints |
 | `factory schema [name \| --list]` | Print a pinned JSON Schema bundled with the binary |
-| `factory init <name> --template <blueprint> [--mode overlay\|custom\|eject] [--force]` | Scaffold a thin overlay, custom factory, or ejected copy of any built-in blueprint |
+| `factory init <name> [--template <blueprint>] [--extends \| --mode overlay\|custom\|eject] [--force]` | Start from a built-in blueprint. Without a template you get Standard |
 | `factory inspect <id>` · `factory eject <id> [--as <name>]` | Inspect a blueprint or copy it into `.qualitylayer/factories/` |
 | `factory check-ignore [id] [--apply]` | Verify `.gitignore` allows committing factories and components |
-| `factory bench [id] [--suite <slug>] [--dry-run]` | Validate and replay local OFS benchmark suites |
 | `factory migrate [--status \| --rollback \| --dry-run]` | Inspect or run lossless `config.json` migration |
-| `component list` · `component schema [name]` | Browse built-in and local Lego-block components and schemas |
+| `component list` · `component schema [name]` | Browse built-in and local components and their schemas |
 | `component init <name> --kind <kind> [--tier 1\|2]` | Scaffold a `plan-block`, `check`, `review`, or `stage` |
 | `component validate\|preview <ref>` | Validate a component or render `example.json` locally |
-| `component use <ref> --factory <id>` · `eject <ql-ref>` | Wire a component into a factory, or fork a built-in one |
+| `component use <ref> --factory <id>` · `component eject <ql-ref>` | Wire a component into a factory, or fork a built-in one |
 
 ## Code health and security scans {#code-health}
 
@@ -149,9 +156,10 @@ Run [code health checks](code-health.mdx) from any folder in the repository; rel
 | Command | What it does |
 | --- | --- |
 | `quality check [paths... \| --since <rev>] [--all] [--duplication] [--fail-on-new] [--json]` | Check changed and untracked source, or the files you name |
+| `quality check --ratchet [--update] [--json]` | Fail when a rule has more findings in the repository than `.qualitylayer/quality-baseline.json`; `--update` creates or lowers it |
 | `quality scan [paths... \| --since <rev>] [--secrets\|--dependencies\|--workflows\|--code] [--local] [--json]` | Scan changed or named files for secrets, vulnerable packages, unsafe workflows and risky code |
 | `quality metrics\|lint [paths...]` | Function metrics, or the project's linters |
-| `quality acknowledge <id> --reason "<evidence>"` | Keep a reviewed structure or duplication finding (IDs from `quality check --json`; not security findings) |
+| `quality acknowledge <id> --false-positive --reason "<why>"` | Record that Qlty misreads the code (IDs from `quality check --json`; not security findings). `--accept-debt` keeps a new finding and is yours alone, in your own terminal |
 | `quality prune [--keep <n>]` | Remove stored quality data for deleted worktrees, or trim the oldest inactive checkouts down to `n` |
 | `quality status\|setup\|on\|off` | Show the tools and the last error, reinstall them, or resume or pause automatic checks. On Windows, see [Setup under antivirus](antivirus.mdx) |
 
@@ -169,7 +177,7 @@ One local lesson store for the App and your agents ([Project memory](../memory.m
 | `memory pause\|resume` · `memory sessions on\|off` | Pause capture, or lessons in sessions |
 | `memory share on\|off` · `memory export` · `memory import` | Opt into Git export, write the records, or read them back. Never commits, pushes or pulls |
 | `memory conflicts` · `memory reconcile <id> --revision <n> --candidate local\|<fingerprint>` | Inspect conflicting versions and pick one |
-| `memory mcp` · `memory import-pilot <file>…` | Serve the lesson tools over MCP, or import Pilot Shell records |
+| `memory mcp` · `memory import-pilot <file>…` | Serve four Memory tools over MCP, or import Pilot Shell records |
 
 ## Machines {#machines}
 
@@ -192,10 +200,11 @@ Other computers and dev containers you reach over ssh ([Machines](../machines.md
 ```bash
 qualitylayer status --json --task <task>
 qualitylayer inbox --json
-qualitylayer inbox mcp   # MCP server: inbox_list, inbox_show, inbox_comment, inbox_decide, verify_run
+qualitylayer inbox show <task> --json
+qualitylayer verify --json
 ```
 
-`inbox approve` and `inbox_decide` follow `gate decide`: only you approve, in the App, at your own terminal, or with your words passed as `--asked` (`asked`). From an agent or a script without them, an approval is refused. `inbox mcp` notifies a subscriber when a task's gate, questions, comments or Plan change.
+Only you can approve a task. Like `gate decide`, `inbox approve` accepts your decision in your own terminal or your exact words passed with `--asked`. You can also approve in the App.
 
 | Status field | What it reports |
 | --- | --- |

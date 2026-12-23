@@ -16,18 +16,13 @@ import type { Config, Editor } from "../core/config-values.ts"
 import type { TaskCost } from "../core/cost/index.ts"
 import type { Usage, UsagePeriod } from "../core/cost/usage.ts"
 import type { ExportFile, ExportInput } from "../core/export/types.ts"
-import type { Delivery } from "../core/feedback/outbox.ts"
-import type {
-  PublicDelivery,
-  PublicReviewView,
-  PublicSystem,
-} from "../core/feedback/public-contract.ts"
 import type { Diagnostics } from "../core/feedback/words.ts"
 import type { BuildAnchor, Comment } from "../core/gate/comments.ts"
 import type { StartRecord } from "../core/handoff/start-values.ts"
 import type { RepairReport } from "../core/install/install.ts"
 import type { IntegrationHealth } from "../core/install/integration.ts"
 import type { AnswerKind } from "../core/items.ts"
+import type { LicenceStatus } from "../core/licensing-client/contract.ts"
 import type { Need } from "../core/need/need.ts"
 import type { ReviewFileSource, SourceRequest } from "../core/review/file-source.ts"
 import type { AnotherRun, LineFinding } from "../core/review/findings.ts"
@@ -38,6 +33,9 @@ import type { ServerPortView } from "../core/server-port.ts"
 import type { LandingState } from "../core/ship/landing.ts"
 import type { LandingDiff } from "../core/ship/landing-diff.ts"
 import type { PullRequestLife } from "../core/ship/pr-life.ts"
+import type { PrFix } from "../core/ship/pr-words.ts"
+import type { PublishInput, PublishStep, StepResult } from "../core/ship/publish.ts"
+import type { PublishFacts } from "../core/ship/publish-facts.ts"
 import type { AnswerChange } from "../core/task/question.ts"
 import type { Intake } from "../core/task-flow.ts"
 import type { ToolsStatus } from "../core/tools-status.ts"
@@ -60,12 +58,12 @@ import type {
 import type { TaskArtifacts } from "../server/artifacts.ts"
 import type { AutomationsReply, AutomationView, DeliveryView } from "../server/automations.ts"
 import type { DocSections } from "../server/doc-sections-split.ts"
-import type { FeedbackWho } from "../server/feedback.ts"
 import type { ProjectFolder } from "../server/projects.ts"
+import type { ReviewedCode } from "../server/reviewed-code.ts"
 import type { SetupState } from "../server/setup.ts"
 import type { AgentHistoryApi } from "./agent-history-api.ts"
 import { artifactApi, artifactThumbUrl } from "./api-artifacts.ts"
-import { automationsApi, interactionApi, memoryApi } from "./api-endpoints.ts"
+import { activateLicence, automationsApi, interactionApi, memoryApi } from "./api-endpoints.ts"
 import { type Machine, readMachines } from "./machines/machines-api.ts"
 import { type DiffPage, type DiffReadOptions, readDiffPages } from "./review-workspace/read-diff.ts"
 import { noticeTaskDisposition, type TaskDispositionTarget } from "./task-disposition.ts"
@@ -98,16 +96,13 @@ export type GateResult = {
   }
 }
 
-/** The licence as the CLI reports it, with the running version. */
 export type {
   Artifact,
   Changes,
   Comment,
   Config,
-  Delivery,
   Diagnostics,
   Evidence,
-  FeedbackWho,
   HomeQuestion,
   ImplementOption,
   Project,
@@ -125,20 +120,14 @@ export type {
 /** What the QualityLayer home holds on disk, with where it is; `partial` when the walk stopped at its budget. */
 export type DiskUse = { bytes: number; partial: boolean; path: string }
 
-export type Licence = {
-  state?: string
-  tier?: string | null
-  email?: string
-  /** What the person is called: the name they set, else the licence's email. */
-  name?: string
-  daysLeft?: number | null
-  /** The key this computer holds, masked by the server: never whole. Absent for a trial. */
-  key?: string | null
-  /** How a paid plan renews, when qualitylayer.dev said: how often and the next date (epoch ms). */
-  renews?: { every: "month" | "year"; at: number | null } | null
-  portal?: string
-  buy?: string
+/** The licence as the CLI reports it, from `/api/licence`. A page may know only part of it. */
+export type Licence = Partial<Omit<LicenceStatus, "state">> & { state?: string }
+
+/** The running version and the name the person set, from `/api/identity`. */
+export type Identity = {
   version?: string
+  /** What the person is called: the name they set in Settings. */
+  name?: string
 }
 
 export type { DocSection, DocSections } from "../server/doc-sections-split.ts"
@@ -285,6 +274,19 @@ export const api = {
       method: "POST",
       body: JSON.stringify(input),
     }),
+  factoryRecover: (
+    id: string,
+    input: {
+      expectedRevision: number
+      inputId: string
+      attemptId: string
+      action: "retry-stage" | "back"
+    },
+  ) =>
+    call<{ ok: true }>(`/api/tasks/${enc(id)}/factory-recover`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
   factoryGate: (
     id: string,
     input: {
@@ -312,15 +314,7 @@ export const api = {
       attemptId: string
       gateId: string
       approvedHeadDigest: string
-      outcome: "done" | "declined"
-      prUrl?: string
-      title?: string
-      body?: string
-      forge?: "github" | "bitbucket"
-      sourceBranch?: string
-      targetBranch?: string
-      reviewers?: readonly string[]
-      assetBranch?: string | null
+      outcome: "declined"
     },
   ) =>
     call<{
@@ -328,7 +322,6 @@ export const api = {
       applied: boolean
       duplicate: boolean
       run: import("../factory-contracts.ts").ResolvedFactoryRun
-      prUrl?: string
     }>(`/api/tasks/${enc(id)}/factory-publish`, {
       method: "POST",
       body: JSON.stringify(input),
@@ -411,6 +404,11 @@ export const api = {
   reviewFileSource: (id: string, request: SourceRequest, checked?: string) =>
     call<ReviewFileSource>(
       `/api/tasks/${enc(id)}/changes/source?${new URLSearchParams({ ...request, ...(checked ? { checked } : {}) })}`,
+    ),
+  /** The lines a review's drafted comment stands on, as the reviewed commit has them. */
+  reviewedCode: (id: string, at: { file: string; line: number; end: number }) =>
+    call<ReviewedCode>(
+      `/api/tasks/${enc(id)}/reviewed-code?${new URLSearchParams({ path: at.file, line: `${at.line}`, end: `${at.end}` })}`,
     ),
   clearTaskChanges: (id: string) =>
     call<{ cleared: true }>(`/api/tasks/${enc(id)}/changes`, { method: "DELETE" }),
@@ -560,10 +558,10 @@ export const api = {
   cancelMore: (id: string) =>
     call<{ question: unknown }>(`/api/tasks/${enc(id)}/question/cancel`, { method: "POST" }),
   /** Change on a receipt: correct the answer to question `number`; `choices` is a several-answer question's whole set. */
-  changeAnswer: (id: string, body: AnswerChange) =>
+  changeAnswer: (id: string, body: AnswerChange, files: readonly File[] = []) =>
     call<{ answered: unknown }>(`/api/tasks/${enc(id)}/question/change`, {
       method: "POST",
-      body: JSON.stringify(body),
+      body: answerBody(body, files),
     }),
   /** "Done, it's set" for a need of the build, with an optional note that is never a key. */
   needSet: (id: string, need: string, note: string) =>
@@ -571,11 +569,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ note }),
     }).then((r) => r.need),
-  /** *Push the fix*: the commits made after the pull request was pushed go to its branch, on the person's click. */
-  pushFix: (id: string) =>
+  /** *Push the fix*: the commits the card named go to the place it named, on the person's click. */
+  pushFix: (id: string, shown: Pick<PrFix, "head" | "to">) =>
     call<{ pushed: true; branch: string; pullRequest: PullRequestLife | null }>(
       `/api/tasks/${enc(id)}/push`,
-      { method: "POST" },
+      { method: "POST", body: JSON.stringify(shown) },
     ),
   /** *Leave them for now*: what waits on the pull request stops asking until something new comes. */
   leavePullRequest: (id: string) =>
@@ -583,7 +581,7 @@ export const api = {
       `/api/tasks/${enc(id)}/pull-request/leave`,
       { method: "POST" },
     ),
-  /** *Hand to agent*: a held review thread (a comment in it by someone who cannot write to the repository) goes to the agent like any other. */
+  /** *Hand to agent*: a held review thread or comment (by someone who cannot write to the repository) goes to the agent like any other. */
   handPullRequestThread: (id: string, thread: string) =>
     call<{ handed: true; pullRequest: PullRequestLife | null }>(
       `/api/tasks/${enc(id)}/pull-request/hand`,
@@ -595,6 +593,14 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ scope }),
     }).then((r) => r.landing),
+  /** What the *Create pull request* sheet shows before its click: files, commits, branch, message. */
+  publishFacts: (id: string) => call<PublishFacts>(`/api/tasks/${enc(id)}/publish`),
+  /** One step of the sheet's click: `commit`, `push` or `create`; each answers what it did, or why not. */
+  publishStep: (id: string, step: PublishStep, input: PublishInput) =>
+    call<{ result: StepResult }>(`/api/tasks/${enc(id)}/publish`, {
+      method: "POST",
+      body: JSON.stringify({ ...input, step }),
+    }).then((r) => r.result),
   /** What changed since the approval, from git: the files and the patch the person looks at before *Approve change*. */
   landingDiff: (id: string) =>
     call<LandingDiff & { from: string; to: string }>(`/api/tasks/${enc(id)}/landing/diff`),
@@ -681,7 +687,14 @@ export const api = {
     call<{ config: Config }>("/api/config", { method: "PUT", body: JSON.stringify(patch) }).then(
       (r) => r.config,
     ),
+  identity: () => call<{ identity: Identity }>("/api/identity").then((r) => r.identity),
   licence: () => call<{ licence: Licence }>("/api/licence").then((r) => r.licence),
+  /** Asks qualitylayer.dev again now: after a payment, or once the computer is online. */
+  refreshLicence: () =>
+    call<Record<string, unknown>>("/api/licence/refresh", { method: "POST", body: "{}" }).then(
+      () => undefined,
+    ),
+  activateLicence,
   /** Keep this browser's session for 30 days instead of until it closes. */
   rememberBrowser: () =>
     call<Record<string, never>>("/api/session", {
@@ -746,34 +759,12 @@ export const api = {
     call<{ requested: string }>(`/api/update/${action}`, { method: "POST", body: "{}" }),
   /** Published GitHub release notes, with a local offline copy. */
   releases: () => call<{ releases: Release[] }>("/api/update/releases").then((r) => r.releases),
-  /** Who a feedback report would be from: the licence, or a trial that asks for a name and e-mail. */
-  feedbackWho: () => call<{ who: FeedbackWho }>("/api/feedback").then((r) => r.who),
-  /** The diagnostics exactly as they would be sent, for "Show what is sent". */
+  /** The App and system details a report's GitHub issue carries, as the sheet shows them first. */
   feedbackPreview: (body: { page?: string; errors?: { count: number; kinds: string[] } }) =>
-    call<{ diagnostics: Diagnostics }>("/api/feedback/diagnostics", {
+    call<{ diagnostics: Diagnostics }>("/api/issue/details", {
       method: "POST",
       body: JSON.stringify(body),
     }).then((r) => r.diagnostics),
-  /** Send a report: the multipart form the sheet builds (`report` as JSON, `image` files). */
-  sendFeedback: (form: FormData) => call<Delivery>("/api/feedback", { method: "POST", body: form }),
-  publicFeedbackSystem: () =>
-    call<{ system: PublicSystem }>("/api/feedback/public/system").then((r) => r.system),
-  publicFeedbackPreview: (form: FormData) =>
-    call<PublicReviewView>("/api/feedback/public/preview", { method: "POST", body: form }),
-  publicFeedbackSubmit: (id: string, digest: string) =>
-    call<PublicDelivery>("/api/feedback/public/submit", {
-      method: "POST",
-      body: JSON.stringify({ id, digest, confirmed: true }),
-    }),
-  publicFeedbackCancel: (id: string) =>
-    call<{ stopped: true }>("/api/feedback/public/cancel", {
-      method: "POST",
-      body: JSON.stringify({ id }),
-    }),
-  publicFeedbackStatus: (id: string) =>
-    call<{ delivery: PublicDelivery | null }>(`/api/feedback/public/status/${enc(id)}`).then(
-      (r) => r.delivery,
-    ),
 }
 
 /** A workflow instructions text with the `updated` (ms) of the file it came from. */
@@ -783,7 +774,14 @@ export type InstructionsOutcome = { saved: InstructionsText } | { conflict: Inst
 
 type CandidateMethods = Pick<
   typeof api,
-  "reviewCandidates" | "selectReviewCandidate" | "factoryGate" | "factoryPublish"
+  | "reviewedCode"
+  | "reviewCandidates"
+  | "selectReviewCandidate"
+  | "factoryGate"
+  | "factoryRecover"
+  | "factoryPublish"
+  | "publishFacts"
+  | "publishStep"
 >
 
 type OptionalProjectMethods = Pick<
@@ -808,6 +806,7 @@ type OptionalArtifactMethods = Pick<
   | "artifactAnnotationUrl"
   | "artifactHistory"
   | "artifactProvenance"
+  | "artifactRevision"
   | "artifactMutate"
 >
 

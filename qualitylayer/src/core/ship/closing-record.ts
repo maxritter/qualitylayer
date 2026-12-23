@@ -4,8 +4,10 @@
 
 import { join } from "node:path"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
+import { folderDoc } from "../docs/names.ts"
 import { cardsPath, readCards } from "../docs/outline-files.ts"
 import { verifyTemplate } from "../docs/schema.ts"
+import { schemaForTask } from "../factory-runtime/task-schema.ts"
 import { buildBase } from "../git/base.ts"
 import { changes } from "../git/changes.ts"
 import { currentBranch } from "../git/repo.ts"
@@ -19,7 +21,7 @@ import {
   passOf,
 } from "./closing-pass.ts"
 import { recordApproval } from "./landing.ts"
-import { markUnknown, updateRecord } from "./landing-record.ts"
+import { markUnknown } from "./landing-record.ts"
 import { pullRequestBodyFile } from "./pr-body.ts"
 
 export {
@@ -72,16 +74,15 @@ export async function publishClosingRecord(ctx: Ctx, task: Task): Promise<void> 
   })
 }
 
-/** Heads the generated draft until the agent has rewritten it from the diff. */
-export const DRAFT_MARKER =
-  "<!-- draft: rewrite this description from the diff, then delete this line -->"
+const draftDescription = async (ctx: Ctx, task: Task): Promise<string> =>
+  verifyTemplate(task, task.title, await schemaForTask(ctx, task, folderDoc("verify")))
 
 /** Write the draft for the final gate, unless a description is there already. */
 export async function ensureDraftDescription(ctx: Ctx, task: Task): Promise<string> {
   const path = descriptionPath(task)
   if (await ctx.fs.exists(path)) return ctx.fs.readFile(path)
   // Its markers QualityLayer fills (core/pages/refresh.ts); its Why the agent writes.
-  const text = verifyTemplate(task, task.title)
+  const text = await draftDescription(ctx, task)
   await ctx.fs.writeFile(path, text)
   return text
 }
@@ -94,14 +95,6 @@ async function landingRecordFailed(ctx: Ctx, task: Task, cause: unknown): Promis
     event: "landing_record_failed",
     reason: cause instanceof Error ? cause.message : String(cause),
   }).catch(() => undefined)
-}
-
-/** Set the landing record's approved head to the head the person approved on, when it differs. */
-async function bindApprovedHead(ctx: Ctx, task: Task, head: string | undefined): Promise<void> {
-  if (head === undefined || head === "") return
-  await updateRecord(ctx, task, (fresh) =>
-    fresh === null || fresh.approvedHead === head ? null : { ...fresh, approvedHead: head },
-  )
 }
 
 async function reuseExistingClosing(ctx: Ctx, task: Task): Promise<ClosingRecord | null> {
@@ -133,6 +126,8 @@ export async function closeTask(
      * it the head at this write is taken (an approval applied where it was given).
      */
     approvedHead?: string
+    /** The person approved while the agents were changing the code again. */
+    duringWork?: boolean
   } = {},
 ): Promise<Result<ClosingRecord>> {
   const existing = await reuseExistingClosing(ctx, task)
@@ -163,7 +158,7 @@ export async function closeTask(
   // reached it without one gets the generated text.
   if (!(await ctx.fs.exists(descriptionPath(task)))) {
     await ctx.fs.mkdir(task.runtimeDir)
-    await ctx.fs.writeFile(descriptionPath(task), verifyTemplate(task, task.title))
+    await ctx.fs.writeFile(descriptionPath(task), await draftDescription(ctx, task))
   }
   if (!pass.stands) await nameJudgedCommit(ctx, task, pass)
   // The description and closing record stay on disk; committing them is the person's choice.
@@ -171,12 +166,12 @@ export async function closeTask(
 
   // What the approval covers, for the landing state after it. Bookkeeping: it never fails the close,
   // but a failure is kept in the task's events, since without the record the task reads as closed.
-  await recordApproval(ctx, task, record.branch)
-    // The approval was given on an earlier head than the one this write finds (it was applied
-    // later): the landing record keeps the head at the click, so what was committed after it is
-    // listed as a change since the approval and never counts as approved.
-    .then(() => bindApprovedHead(ctx, task, options.approvedHead))
-    .catch((cause: unknown) => landingRecordFailed(ctx, task, cause))
+  // An approval applied later than it was given keeps the head at the click, so what was committed
+  // after it is listed as a change since the approval and never counts as approved.
+  await recordApproval(ctx, task, record.branch, {
+    head: options.approvedHead,
+    duringWork: options.duringWork,
+  }).catch((cause: unknown) => landingRecordFailed(ctx, task, cause))
 
   // `verified` was read before these writes. The pass is read once more at the write that the
   // shipped record is made from: code that moved in between closes as `approved`, with its commit named.

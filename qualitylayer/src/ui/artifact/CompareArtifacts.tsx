@@ -35,6 +35,8 @@ export type CompareSides = {
   draft: { name: string; title: string; pages: ComparePage[] }
   /** The page to open on. */
   page?: string
+  /** False where a note on the comparison has nobody to go to. */
+  pinning?: false
 }
 
 const HEIGHT = 480
@@ -246,7 +248,7 @@ function ComparePageTabs({
   )
 }
 
-export function CompareView({ api, task, project, artifact, draft, page }: CompareSides) {
+export function CompareView({ api, task, project, artifact, draft, page, pinning }: CompareSides) {
   const pages = draft.pages
   const [current, setCurrent] = useState(
     pages.find((each) => each.page === page)?.page ?? pages[0]?.page ?? "",
@@ -284,7 +286,7 @@ export function CompareView({ api, task, project, artifact, draft, page }: Compa
         pinArmed={pinArmed}
         pinCount={pins.length}
         onMode={setMode}
-        onTogglePin={() => setPinArmed((on) => !on)}
+        onTogglePin={pinning === false ? undefined : () => setPinArmed((on) => !on)}
       />
       <ComparePageTabs
         pages={pages}

@@ -1,6 +1,6 @@
 // Home's queue: each row says which task and who asks, where the task is in the three steps, and
 // whose move it is. App Model: Home (attention.jsx, Queue / Row / StepStrip). The title is the row's
-// button and its hit area covers the row; a control inside a row (Remind) stays reachable above it.
+// button and its hit area covers the row; a control inside a row stays reachable above it.
 
 import {
   ChevronRightIcon,
@@ -12,7 +12,6 @@ import {
 import { Fragment, type ReactNode, useId } from "react"
 import { STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
 import type { HomeRow, RowStep, RowTone } from "../home-rows.ts"
-import { Avatar } from "../kit/Avatar.tsx"
 import { AgentMark } from "../kit/marks/AgentMark.tsx"
 import { type Who, WhoMark } from "../kit/WhoMark.tsx"
 import { stepLabel } from "../model.ts"
@@ -118,12 +117,6 @@ export function QueueRow({
           </button>
           <span className="hf-meta">
             {row.origin !== undefined ? <ProjectOrigin project={project} /> : null}
-            {row.person !== undefined && row.asker !== undefined ? (
-              <span className="hf-owner">
-                <Avatar name={row.person.name || row.person.email} small />
-                {row.asker}
-              </span>
-            ) : null}
             {row.agent !== undefined ? (
               <span className="hf-agent">
                 <AgentMark agent={row.agent.id} size={12} />

@@ -2,9 +2,8 @@ import "../start-model.css"
 import { intentReasonText, isNoProgressHalt, type RunIntent } from "../../core/run/contracts.ts"
 
 /**
- * A blocked run intent in its window. A halted auto-continue is a pause the person ends by writing,
- * said calmly (also on a record from before 12.10, which shows today's words); any other blocker
- * stays a red alert.
+ * Why the build's agent stopped, in its window. A stop the person asked for, an answered question and a
+ * halted auto-continue end with their next message and are said calmly; any other blocker is a red alert.
  */
 export function RunIntentNote({
   intent,
@@ -16,7 +15,7 @@ export function RunIntentNote({
   /** The framed window note; the recovery card shows the bare line. */
   framed?: boolean
 }) {
-  const paused = isNoProgressHalt(intent)
+  const paused = isNoProgressHalt(intent) || intent.state !== "blocked"
   return (
     <p
       className={framed ? (paused ? "q-run-note" : "q-run-error") : undefined}

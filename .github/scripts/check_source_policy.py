@@ -1,230 +1,329 @@
 #!/usr/bin/env python3
-"""Keyless raw-blob protection: exact reviewed public bytes, independently private paths."""
-import argparse, fnmatch, hashlib, json, os, re, subprocess, sys
-POLICY = '.github/scripts/public-source-policy.json'
+"""Source guard: what may be committed to and pushed from this public repository.
+
+- A path on .github/private-paths.txt is refused in any form, encrypted or not.
+- A file in a private folder (.github/private-folders.txt and PRIVATE_FOLDERS below) must be
+  git-crypt ciphertext, whatever .gitattributes says about it. A link or submodule there is refused.
+- A file anywhere else must not be ciphertext.
+- A licence file must not carry the Functional Source License.
+
+Deletions always pass. Reads raw blobs only: it needs neither the key nor git-crypt, and prints
+paths, never contents.
+
+  check_source_policy.py --staged | --tree <ref> | --range <rev-range> | --self-test
+  check_source_policy.py --push <object> --remote <name>   every commit and blob the remote lacks
+"""
+import argparse, fnmatch, json, os, re, shutil, subprocess, sys, tempfile
+
+LIST = '.github/private-paths.txt'
+FOLDERS = '.github/private-folders.txt'
+# The same folders as the file, so that emptying or deleting it opens nothing.
+PRIVATE_FOLDERS = (
+    'qualitylayer/src/core/licence/**',
+    'qualitylayer/src/core/engine/**',
+    'qualitylayer/scripts/build/**',
+    'qualitylayer/tests/private/**',
+    'docs/site/api/**',
+    'docs/site/scripts/**',
+    'docs/site/workers/**',
+    'qualitylayer/scripts/backend-preparation/**',
+    '.github/private-workflows/**',
+)
 HEADER = b'\0GITCRYPT\0'
-HEX_40 = re.compile(r'[0-9a-f]{40}')
-HEX_64 = re.compile(r'[0-9a-f]{64}')
-PUBLIC_LICENCE = {'qualitylayer/src/core/licence/address-policy.ts', 'qualitylayer/src/core/licence/mask.ts', 'qualitylayer/src/core/licence/workflow.ts'}
-LEGACY_METADATA = {'qualitylayer/package.json', 'qualitylayer/bun.lock', 'qualitylayer/tsconfig.json', 'qualitylayer/biome.json'}
-PRIVATE_EXACT = {'.github/hooks/commit-msg', '.github/hooks/pre-commit', '.github/hooks/pre-push', '.github/scripts/verify-promotion-source.sh', '.github/workflows/scripts/verify-authenticode.ps1', '.github/workflows/scripts/windows-sign.ps1', 'docs/agents/models.md', 'docs/agents/operations.md', 'docs/agents/release.md', 'docs/agents/reviews/12.2-public-feedback.json', 'docs/agents/verification.md', 'docs/plans/2026-11-10-local-first-qualitylayer/r2-resource-manifest.md', 'docs/plans/2026-11-10-machines-in-the-app/agents/06-verify.md', 'docs/site/scripts/build-deploy.sh', 'docs/site/scripts/capture-evidence.mjs', 'docs/site/scripts/capture-publish.mjs', 'docs/site/scripts/capture-scenes.mjs', 'docs/site/scripts/capture-source.mjs', 'docs/site/scripts/capture-source.test.mjs', 'docs/site/scripts/check-billing.mjs', 'docs/site/scripts/check-captures.mjs', 'docs/site/scripts/check-captures.test.mjs', 'docs/site/scripts/compile-shared-api.mjs', 'docs/site/scripts/indexnow-submit.mjs', 'docs/site/scripts/record-showcase.mjs', 'docs/site/scripts/test-billing.mjs', 'docs/site/vercel-build-check.sh', 'docs/site/vercel-config.test.ts'}
-PRIVATE_PREFIXES = ('qualitylayer/src/core/licence/', 'qualitylayer/src/commercial/licensing/', 'docs/site/api/', 'docs/site/workers/', 'docs/video/', '.github/private-workflows/', 'qualitylayer/artifacts/collaboration-data-model/', 'qualitylayer/scripts/backend-preparation/', 'qualitylayer/tests/backend-preparation/')
-GUARDED_PREFIXES = ('qualitylayer/', 'docs/site/api/', 'docs/site/scripts/', 'docs/site/workers/', 'docs/video/')
-# Open components: every blob is plaintext, a regular file of a listed type, and named with its hash in the index.
-# The index is the one path of this root in publicFiles, so the reviewed policy pins the whole tree through it,
-# and its effective attributes (last match wins) must switch git-crypt off.
-OPEN_ROOT = 'factory/'
-OPEN_INDEX = OPEN_ROOT + 'index.json'
-# Earlier trees kept the catalog elsewhere. The reviewed policy of the scanned tree picks its root.
-LEGACY_OPEN_ROOTS = ('qualitylayer/factory/', 'factory-components/')
-OPEN_ROOTS = (OPEN_ROOT, *LEGACY_OPEN_ROOTS)
-OPEN_SUFFIXES = ('.yaml', '.yml', '.md', '.json', '.html', '.css', '.js', '.mjs', '.py', '.sh', '.sql', '.txt')
-OPEN_NAMES = {'LICENSE', 'NOTICE', 'COMMIT'}
-OPEN_MAX_BYTES = 1024 * 1024
+NEVER_LISTED = {LIST, FOLDERS, '.gitattributes'}
+REGULAR = ('100644', '100755')
+LICENCE_FILE = re.compile(r'(^|/)(licen[cs]e|copying)([.-][^/]*)?$', re.I)
+REFUSED_LICENCE = re.compile(rb'functional\s+source\s+license|\bFSL-1', re.I)
 
-def require(ok, message):
-    if not ok: raise ValueError(message)
 
-def private(path):
-    if path in PUBLIC_LICENCE: return False
-    return path.startswith(PRIVATE_PREFIXES) or path in PRIVATE_EXACT or path == 'qualitylayer/app/src-tauri/build.rs'
-
-def safe(path):
-    if not isinstance(path, str) or not path: return False
-    return '\\' not in path and '\0' not in path and all(p not in ('', '.', '..') for p in path.split('/'))
-
-def digest(value):
-    return isinstance(value, str) and bool(HEX_64.fullmatch(value))
-
-def git(*args, data=None, allow=False):
-    p = subprocess.run(['git', '--no-optional-locks', *args], input=data, capture_output=True)
-    if p.returncode and not allow: raise RuntimeError('Git metadata operation failed')
+def git(*args, allow=False):
+    p = subprocess.run(['git', '--no-optional-locks', *args], capture_output=True)
+    if p.returncode and not allow: raise RuntimeError('git ' + args[0] + ' failed')
     return p
 
-def no_duplicates(pairs):
-    result = dict(pairs)
-    require(len(result) == len(pairs), 'Duplicate policy field')
-    return result
 
-def read_policy(spec):
+def blob_text(spec):
     p = git('cat-file', 'blob', spec, allow=True)
-    if p.returncode: return None
-    require(len(p.stdout) <= 4 * 1024 * 1024, 'Policy byte limit')
-    data = json.loads(p.stdout, object_pairs_hook=no_duplicates)
-    require(set(data) == {'schema', 'sourceHead', 'reviewManifestSha256', 'publicFiles'} and data['schema'] == 1, 'Invalid source policy schema')
-    head = data['sourceHead']
-    require(isinstance(head, str) and bool(HEX_40.fullmatch(head)) and digest(data['reviewManifestSha256']), 'Invalid policy source identity')
-    public_files = data['publicFiles']
-    require(isinstance(public_files, dict) and len(public_files) <= 20000, 'Invalid public member set')
-    for path, sha in public_files.items():
-        valid = safe(path) and path != POLICY and not private(path) and digest(sha)
-        require(valid, 'Public policy names an invalid/private input: ' + str(path))
-        for root in OPEN_ROOTS:
-            require(not path.startswith(root) or path == root + 'index.json', 'Open components are pinned through their index: ' + path)
-    require(sum(root + 'index.json' in public_files for root in OPEN_ROOTS) <= 1, 'Policy pins more than one open component root')
-    return public_files
+    return p.stdout.decode('utf8', 'replace') if p.returncode == 0 else ''
 
-def open_root(public, files):
-    """The open root of the scanned tree: the one its reviewed policy pins, else the one present, else the current one."""
-    for root in OPEN_ROOTS:
-        if public and root + 'index.json' in public: return root, root + 'index.json'
-    for root in OPEN_ROOTS:
-        if any(p.startswith(root) for p in files): return root, root + 'index.json'
-    return OPEN_ROOT, OPEN_INDEX
 
-def read_open_index(spec):
-    p = git('cat-file', 'blob', spec, allow=True)
-    if p.returncode: return None
-    require(len(p.stdout) <= OPEN_MAX_BYTES, 'Open index byte limit')
-    data = json.loads(p.stdout, object_pairs_hook=no_duplicates)
-    listed = data.get('files') if isinstance(data, dict) else None
-    require(isinstance(listed, dict) and len(listed) <= 5000, 'Invalid open index')
-    for path, sha in listed.items(): require(safe(path) and digest(sha), 'Invalid open index entry: ' + str(path))
-    return listed
+def list_patterns(text):
+    return [line.strip() for line in text.splitlines() if line.strip() and not line.lstrip().startswith('#')]
 
-def tree_files(ref):
-    out = {}
-    for record in filter(None, git('ls-tree', '-r', '-z', ref).stdout.split(b'\0')):
-        meta, path = record.split(b'\t', 1); mode, kind, oid = meta.decode().split()
-        out[os.fsdecode(path)] = (mode, kind, oid)
-    return out
 
-def index_files():
-    out = {}
-    for record in filter(None, git('ls-files', '--stage', '-z').stdout.split(b'\0')):
-        meta, path = record.split(b'\t', 1); mode, oid, stage = meta.decode().split()
-        require(stage == '0', 'Unmerged private index')
-        out[os.fsdecode(path)] = (mode, 'blob', oid)
-    return out
+def parents(rev):
+    p = git('rev-parse', rev + '^@', allow=True)
+    return p.stdout.decode().split() if p.returncode == 0 else []
 
-def attribute_lines(spec):
-    raw = git('cat-file', 'blob', spec, allow=True)
-    if raw.returncode: return []
-    lines = (line.split() for line in raw.stdout.decode('utf8').splitlines())
-    return [f for f in lines if f and not f[0].startswith('#')]
 
-def patterns(lines):
-    # Every pattern that ever turns git-crypt on. A later reset never removes a path from the private guard.
-    return [f[0] for f in lines if 'filter=git-crypt' in f[1:]]
+def patterns_of(name, specs):
+    # Every given tree's list and the working copy's: a commit that drops a line and adds the file
+    # it protected never opens the path.
+    texts = [blob_text(spec + name) for spec in specs]
+    top = git('rev-parse', '--show-toplevel', allow=True).stdout.decode().strip()
+    if top and os.path.isfile(os.path.join(top, name)):
+        with open(os.path.join(top, name), encoding='utf8') as f: texts.append(f.read())
+    return {pattern for text in texts for pattern in list_patterns(text)}
 
-def crypt_rules(lines):
-    # (pattern, attribute, on) in file order, for the effective value of filter and diff: the last match wins.
-    rules = []
-    for f in lines:
-        for attr in f[1:]:
-            name = attr.lstrip('!-').split('=', 1)[0]
-            if name in ('filter', 'diff'): rules.append((f[0], name, attr == name + '=git-crypt'))
-    return rules
 
-def attr_match(path, pattern):
-    if '/' not in pattern.rstrip('/'): return fnmatch.fnmatchcase(path.rsplit('/', 1)[-1], pattern)
-    return fnmatch.fnmatchcase(path, pattern.lstrip('/'))
+def matches(path, patterns):
+    # Case does not separate a file from its folder on macOS and Windows, so it does not here.
+    if path in NEVER_LISTED: return False
+    path = path.lower()
+    for pattern in patterns:
+        pattern = pattern.lstrip('/').lower()
+        # The folder's own name too: a link in its place would carry the files elsewhere.
+        if pattern.endswith('/**') and (path + '/').startswith(pattern[:-2]): return True
+        for form in {pattern, pattern.replace('/**/', '/')}:
+            if fnmatch.fnmatchcase(path, form.replace('**', '*')): return True
+    return False
 
-def effective_crypt(path, rules):
-    state = {'filter': False, 'diff': False}
-    for pattern, name, on in rules:
-        if attr_match(path, pattern): state[name] = on
-    return state['filter'] or state['diff']
-
-def guarded(path, globs):
-    return private(path) or path.startswith(GUARDED_PREFIXES) or path == 'scripts/cutover.sh' or any(fnmatch.fnmatchcase(path, p) for p in globs)
 
 class Blobs:
-    def __init__(self): self.process = subprocess.Popen(['git', '--no-optional-locks', 'cat-file', '--batch'], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-    def facts(self, oid):
-        self.process.stdin.write((oid + '\n').encode()); self.process.stdin.flush()
-        row = self.process.stdout.readline().decode().strip().split()
-        require(len(row) == 3 and row[1] == 'blob', 'Unreadable raw blob')
-        remaining = int(row[2]); h = hashlib.sha256(); prefix = b''
-        while remaining:
-            part = self.process.stdout.read(min(65536, remaining))
-            require(bool(part), 'Truncated raw blob')
-            prefix += part[:max(0, 10 - len(prefix))]
-            h.update(part); remaining -= len(part)
-        require(self.process.stdout.read(1) == b'\n', 'Invalid raw blob framing')
-        return prefix == HEADER, h.hexdigest(), int(row[2])
-    def close(self): self.process.stdin.close(); self.process.wait(timeout=10)
+    def __init__(self): self.p = subprocess.Popen(['git', '--no-optional-locks', 'cat-file', '--batch'], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    def read(self, oid, whole=False):
+        """(is ciphertext, content when asked for the whole blob)"""
+        self.p.stdin.write((oid + '\n').encode()); self.p.stdin.flush()
+        row = self.p.stdout.readline().decode().split()
+        if len(row) != 3 or row[1] != 'blob': raise RuntimeError('Unreadable blob')
+        size = int(row[2]); kept = self.p.stdout.read(size if whole else min(size, len(HEADER))); rest = size - len(kept)
+        while rest:
+            part = self.p.stdout.read(min(65536, rest))
+            if not part: raise RuntimeError('Truncated blob')
+            rest -= len(part)
+        self.p.stdout.read(1)
+        return kept.startswith(HEADER), kept
+    def close(self): self.p.stdin.close(); self.p.wait(timeout=10)
 
-def check_entry(reader, path, entry, public):
-    mode, kind, oid = entry
-    if kind != 'blob' or mode not in ('100644', '100755'):
-        return None, {'path': path, 'reason': 'nonregular-guarded-input'}
-    encrypted, raw_sha, _ = reader.facts(oid)
-    if public is not None and path in public:
-        ok = not private(path) and not encrypted and raw_sha == public[path]
-        return 'public', None if ok else {'path': path, 'reason': 'public-bytes-not-reviewed-policy'}
-    if public is None and path in LEGACY_METADATA and not private(path):
-        return None, None
-    return 'private', None if encrypted else {'path': path, 'reason': 'private-or-unclassified-plaintext'}
 
-def check_open(reader, path, entry, index, rules, root):
-    mode, kind, oid = entry
-    name = path.rsplit('/', 1)[-1]
-    if kind != 'blob' or mode not in ('100644', '100755'): return 'open-nonregular-file'
-    if effective_crypt(path, rules): return 'open-path-has-git-crypt-attribute'
-    if name not in OPEN_NAMES and not name.endswith(OPEN_SUFFIXES): return 'open-file-type-not-listed'
-    encrypted, raw_sha, size = reader.facts(oid)
-    if encrypted: return 'open-blob-is-encrypted'
-    if size > OPEN_MAX_BYTES: return 'open-blob-too-large'
-    if path != root + 'index.json' and (index is None or index.get(path[len(root):]) != raw_sha): return 'open-bytes-not-in-index'
-    return None
+def refusal(path, mode, oid, listed, folders, reader):
+    """Why an entry may not be in the repository, or None."""
+    if matches(path, listed): return 'private-path-tracked'
+    private = matches(path, folders)
+    if mode not in REGULAR: return 'private-folder-not-a-file' if private else None
+    licence = LICENCE_FILE.search(path) is not None
+    encrypted, content = reader.read(oid, whole=licence and not private)
+    if private: return None if encrypted else 'private-folder-plaintext'
+    if encrypted: return 'ciphertext-outside-private-folders'
+    return 'refused-licence' if licence and REFUSED_LICENCE.search(content) else None
 
-def scan_open(reader, files, changed, public, rules, index, root):
-    open_index = root + 'index.json'
-    present = sorted(p for p in files if p.startswith(root))
-    others = [o for o in OPEN_ROOTS if o != root and any(p.startswith(o) for p in files)]
-    failures = [{'path': o, 'reason': 'open-roots-mixed'} for o in others] if present else []
-    if not present:
-        # A reviewed policy that pins the index needs its root; a deleted catalog must not pass as an empty one.
-        if public and open_index in public: failures.append({'path': open_index, 'reason': 'open-root-missing'})
-        return 0, failures
-    # A changed index, policy or attribute file is checked against every file of the root; otherwise only what changed.
-    whole = open_index in changed or POLICY in changed or '.gitattributes' in changed
-    targets = present if whole else [p for p in present if p in changed]
-    failures += [{'path': p, 'reason': r} for p in targets for r in [check_open(reader, p, files[p], index, rules, root)] if r]
-    listed = {root + p for p in (index or {})}
-    for path in sorted(listed ^ (set(present) - {open_index})): failures.append({'path': path, 'reason': 'open-index-drift'})
-    if public is None or open_index not in public: failures.append({'path': open_index, 'reason': 'open-index-not-in-policy'})
-    return len(targets), failures
 
-def is_scannable(path, files, public, globs, root):
-    if path not in files or path == POLICY: return False
-    # The open root is classified by scan_open alone; its index is also an exact reviewed public file.
-    if path.startswith(root) and path != root + 'index.json': return False
-    return guarded(path, globs) or bool(public and path in public)
-
-def scan(label, files, changed, public, lines, read_index):
-    root, open_index = open_root(public, files)
-    globs = patterns(lines); index = read_index(open_index)
-    failures = []; counts = {'private': 0, 'public': 0}; reader = Blobs()
+def scan(label, entries, changed, specs, seen=None):
+    """entries: path -> (mode, oid) of the scanned tree; changed: the paths to check;
+    specs: the trees whose lists apply; seen: collects the checked object ids."""
+    listed = patterns_of(LIST, specs)
+    folders = set(PRIVATE_FOLDERS) | patterns_of(FOLDERS, specs)
+    failures, reader = [], Blobs()
     try:
-        targets = (p for p in sorted(changed) if is_scannable(p, files, public, globs, root))
-        for path in targets:
-            bucket, failure = check_entry(reader, path, files[path], public)
-            if bucket: counts[bucket] += 1
-            if failure: failures.append(failure)
-        open_checked, open_failures = scan_open(reader, files, changed, public, crypt_rules(lines), index, root)
-        failures.extend(open_failures)
-    finally: reader.close()
-    return {'scope': label, 'privateChecked': counts['private'], 'publicChecked': counts['public'], 'openChecked': open_checked, 'failures': failures}
+        for path in sorted(p for p in changed if p in entries):
+            mode, oid = entries[path]
+            if seen is not None: seen.add(oid)
+            reason = refusal(path, mode, oid, listed, folders, reader)
+            if reason: failures.append({'path': path, 'reason': reason})
+    finally:
+        reader.close()
+    return {'scope': label, 'checked': len(changed), 'failures': failures}
 
-def nul_paths(*args):
-    return {os.fsdecode(p) for p in git(*args).stdout.split(b'\0') if p}
 
-def scan_ref(ref, whole_tree):
-    public = read_policy(ref + ':' + POLICY); files = tree_files(ref)
-    changed = set(files) if whole_tree else nul_paths('diff-tree', '--root', '-m', '-r', '--no-commit-id', '--no-renames', '--name-only', '--diff-filter=AMD', '-z', ref)
-    return scan(ref, files, changed, public, attribute_lines(ref + ':.gitattributes'), lambda index: read_open_index(ref + ':' + index))
+def nul(args):
+    return [os.fsdecode(p) for p in git(*args).stdout.split(b'\0') if p]
+
+
+def tree_entries(ref):
+    out = {}
+    for record in nul(['ls-tree', '-r', '-z', ref]):
+        meta, path = record.split('\t', 1); mode, _, oid = meta.split()
+        out[path] = (mode, oid)
+    return out
+
+
+def index_entries():
+    out = {}
+    for record in nul(['ls-files', '--stage', '-z']):
+        meta, path = record.split('\t', 1); mode, oid, stage = meta.split()
+        if stage != '0': raise RuntimeError('Unmerged index')
+        out[path] = (mode, oid)
+    return out
+
+
+def scan_commits(commits, tip, seen=None):
+    reports = []
+    for commit in commits:
+        # T: a file turned into a link is a change too.
+        changed = nul(['diff-tree', '--root', '-m', '-r', '--no-commit-id', '--no-renames', '--name-only', '--diff-filter=AMT', '-z', commit])
+        specs = [commit + ':', tip + ':', *(parent + ':' for parent in parents(commit))]
+        reports.append(scan(commit, tree_entries(commit), changed, specs, seen))
+    return reports
+
+
+def scan_push(target, remote):
+    """Everything a push of this object would add to the remote."""
+    kind, oid = git('cat-file', '-t', target).stdout.decode().strip(), git('rev-parse', '--verify', target).stdout.decode().strip()
+    while kind == 'tag':
+        head = git('cat-file', 'tag', oid).stdout.decode('utf8', 'replace').split('\n')
+        oid, kind = head[0].split()[1], head[1].split()[1]
+    if kind != 'commit':
+        return [{'scope': target, 'checked': 0, 'failures': [{'path': target, 'reason': 'not-a-commit'}]}]
+    new = ['--not', '--remotes=' + remote]
+    seen = set()
+    reports = scan_commits(git('rev-list', '--reverse', '--topo-order', oid, *new).stdout.decode().split(), oid, seen)
+    # Each new blob was checked under a path; one that was not has no reviewed place in a commit.
+    names = [line.split(' ', 1) for line in git('rev-list', '--objects', oid, *new).stdout.decode('utf8', 'replace').splitlines()]
+    kinds = subprocess.run(['git', 'cat-file', '--batch-check=%(objecttype) %(objectname)'], input='\n'.join(n[0] for n in names).encode(), capture_output=True, check=True).stdout.decode().splitlines()
+    blobs = {row.split()[1] for row in kinds if row.startswith('blob ')}
+    stray = [{'path': (n[1] if len(n) > 1 else n[0]), 'reason': 'unchecked-object'} for n in names if n[0] in blobs - seen]
+    if stray: reports.append({'scope': 'objects', 'checked': len(blobs), 'failures': stray})
+    return reports
+
+
+def run(args):
+    if args.staged:
+        head = git('rev-parse', '--verify', '-q', 'HEAD', allow=True).returncode == 0
+        base = 'HEAD' if head else git('hash-object', '-t', 'tree', '--stdin').stdout.decode().strip()
+        changed = nul(['diff', '--cached', '--name-only', '--no-renames', '--diff-filter=AMT', '-z', base])
+        return [scan('staged', index_entries(), changed, [':', *(['HEAD:'] if head else [])])]
+    if args.tree:
+        entries = tree_entries(args.tree)
+        return [scan(args.tree, entries, list(entries), [args.tree + ':', *(p + ':' for p in parents(args.tree))])]
+    if args.push: return scan_push(args.push, args.remote)
+    commits = git('rev-list', '--reverse', args.range).stdout.decode().split()
+    return scan_commits(commits, commits[-1]) if commits else []
+
+
+def self_test():
+    """A scratch repository with a remote; the remote never receives anything refused."""
+    root = tempfile.mkdtemp(prefix='ql-source-guard-')
+    env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
+    env.update(HOME=root, GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull)
+    repo = os.path.join(root, 'repo')
+    cipher = HEADER + b'cipher'
+    results = []
+
+    def sh(*a): return subprocess.run(['git', *a], cwd=repo, env=env, check=True, capture_output=True).stdout.decode().strip()
+    def put(path, data):
+        full = os.path.join(repo, path); os.makedirs(os.path.dirname(full), exist_ok=True)
+        if os.path.islink(full): os.remove(full)
+        with open(full, 'wb') as f: f.write(data)
+    def commit(message): sh('add', '-A'); sh('commit', '-q', '--no-verify', '-m', message)
+    def guard(*a):
+        p = subprocess.run([sys.executable, os.path.abspath(__file__), *a], cwd=repo, env=env, capture_output=True)
+        return p.returncode, p.stdout.decode()
+    def expect(name, result, code, *wanted):
+        ok = result[0] == code and all(text in result[1] for text in wanted)
+        print(('ok    ' if ok else 'FAIL  ') + name + ('' if ok else ': ' + result[1][:300]))
+        results.append(ok)
+    def push(tip='HEAD'): return guard('--push', tip, '--remote', 'origin')
+    def back(): sh('reset', '-q', '--hard', 'origin/main')
+
+    try:
+        os.makedirs(repo)
+        sh('init', '-q', '-b', 'main'); sh('config', 'user.email', 'guard@example.invalid'); sh('config', 'user.name', 'Guard')
+        put(LIST, b'docs/video/**\ndocs/plans/**\nAGENTS.md\n')
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'private-folders.txt'), 'rb') as f: folders = f.read()
+        put(FOLDERS, folders)
+        put('.gitattributes', b'* text=auto\n')
+        put('README.md', b'public\n'); put('LICENSE', b'Commercial source-available licence\n')
+        put('docs/site/api/billing.ts', cipher)
+        commit('base')
+        sh('update-ref', 'refs/remotes/origin/main', 'HEAD')
+        expect('the script and the file name the same folders', (0, ' '.join(sorted(list_patterns(folders.decode())))), 0, ' '.join(sorted(PRIVATE_FOLDERS)))
+        expect('a clean tree passes', guard('--tree', 'HEAD'), 0)
+
+        # Private folders need ciphertext although no .gitattributes line asks for it.
+        for folder in PRIVATE_FOLDERS:
+            put(folder.replace('**', 'deep/file.ts'), b'export {}\n'); sh('add', '-A')
+            expect('plaintext in ' + folder + ' is refused', guard('--staged'), 1, 'private-folder-plaintext')
+            put(folder.replace('**', 'deep/file.ts'), cipher); sh('add', '-A')
+            expect('ciphertext in ' + folder + ' passes', guard('--staged'), 0)
+            back()
+        put('qualitylayer/src/main.ts', cipher); sh('add', '-A')
+        expect('ciphertext outside the private folders is refused', guard('--staged'), 1, 'ciphertext-outside-private-folders')
+        back()
+        put('Docs/Site/API/leak.ts', b'export {}\n'); sh('add', '-A')
+        expect('another spelling of a private folder is refused', guard('--staged'), 1, 'private-folder-plaintext')
+        sh('rm', '-rfq', '--cached', '.'); sh('reset', '-q', '--hard', 'origin/main')
+
+        # Listed paths never enter, encrypted or not.
+        for name, data in (('plain', b'# plan\n'), ('encrypted', cipher)):
+            put('docs/plans/plan.md', data); sh('add', '-A')
+            expect('a listed path is refused ' + name, guard('--staged'), 1, 'private-path-tracked')
+            back()
+        put('AGENTS.md', b'# rules\n'); sh('add', '-A')
+        expect('a listed file at the root is refused', guard('--staged'), 1, 'AGENTS.md')
+        back()
+        put('docs/plans/a.md', b'# plan\n'); commit('leak'); sh('rm', '-q', 'docs/plans/a.md')
+        expect('removing a listed path passes', guard('--staged'), 0)
+        back()
+
+        # Removing the lists opens nothing.
+        sh('rm', '-q', FOLDERS); put('docs/site/api/open.ts', b'export {}\n'); sh('add', '-A')
+        expect('deleting the folder list does not open a folder', guard('--staged'), 1, 'docs/site/api/open.ts')
+        commit('drop list')
+        expect('nor for the push', push(), 1, 'docs/site/api/open.ts')
+        back()
+        put(LIST, b'docs/video/**\n'); put('docs/plans/again.md', b'# plan\n'); commit('drop line and leak')
+        expect('dropping a listed line in the same commit does not open the path', push(), 1, 'docs/plans/again.md')
+        back()
+        # A folder that becomes private at the tip counts for every pushed commit.
+        put('lib/secret.ts', b'export {}\n'); commit('early'); put(FOLDERS, folders + b'lib/**\n'); put('lib/secret.ts', cipher); commit('late rule')
+        expect('the tip\'s folder list applies to the commits before it', push(), 1, 'lib/secret.ts')
+        back()
+
+        # Every pushed commit counts, not only the last.
+        put('docs/site/api/leak.ts', b'export {}\n'); commit('leak'); sh('rm', '-q', 'docs/site/api/leak.ts'); commit('hide'); put('notes.md', b'open\n'); commit('more')
+        expect('the tip alone looks clean', guard('--tree', 'HEAD'), 0)
+        expect('a bad blob in the middle of a range is refused', push(), 1, 'docs/site/api/leak.ts')
+        expect('the range form refuses it too', guard('--range', 'origin/main..HEAD'), 1, 'docs/site/api/leak.ts')
+        bad = sh('rev-parse', 'HEAD~2'); back()
+        sh('tag', 'light', bad); sh('tag', '-a', '-m', 'v', 'heavy', bad); sh('tag', '-a', '-m', 'v', 'nested', 'heavy')
+        for tag in ('light', 'heavy', 'nested'):
+            expect('a bad blob under a ' + tag + ' tag is refused', push('refs/tags/' + tag), 1, 'docs/site/api/leak.ts')
+        sh('tag', '-a', '-m', 'v', 'blob', sh('rev-parse', bad + ':docs/site/api/leak.ts'))
+        expect('a tag on a bare blob is refused', push('refs/tags/blob'), 1, 'not-a-commit')
+        # A leak that only a merge commit carries.
+        sh('checkout', '-q', '-b', 'side'); put('side.md', b'side\n'); commit('side'); sh('checkout', '-q', 'main'); put('main.md', b'main\n'); commit('main')
+        sh('merge', '-q', '--no-commit', '--no-ff', 'side'); put('docs/site/workers/w.js', b'leak\n'); commit('merge')
+        expect('a bad blob added by a merge is refused', push(), 1, 'docs/site/workers/w.js')
+        back()
+
+        # Links.
+        os.symlink('../../../README.md', os.path.join(repo, 'docs/site/api/link.ts')); sh('add', '-A')
+        expect('a link inside a private folder is refused', guard('--staged'), 1, 'private-folder-not-a-file')
+        sh('rm', '-q', '--cached', 'docs/site/api/link.ts'); os.remove(os.path.join(repo, 'docs/site/api/link.ts'))
+        os.remove(os.path.join(repo, 'docs/site/api/billing.ts')); os.symlink('../../../README.md', os.path.join(repo, 'docs/site/api/billing.ts')); commit('retype')
+        expect('a private file turned into a link is refused', push(), 1, 'docs/site/api/billing.ts')
+        back()
+        shutil.rmtree(os.path.join(repo, 'docs/site/api')); os.symlink('../../lib', os.path.join(repo, 'docs/site/api')); commit('folder link')
+        expect('a private folder replaced by a link is refused', push(), 1, 'private-folder-not-a-file')
+        os.remove(os.path.join(repo, 'docs/site/api')); back()
+
+        # The licence.
+        put('LICENSE', b'# Functional Source License, Version 1.1, ALv2 Future License\n'); commit('fsl'); put('LICENSE', b'Commercial\n'); commit('back')
+        expect('a Functional Source License in between is refused', push(), 1, 'refused-licence')
+        back()
+        put('README.md', b'Not under the Functional Source License.\n'); put('docs/site/api/billing.ts', cipher + b'2'); commit('fine')
+        expect('words elsewhere and new ciphertext pass', push(), 0)
+        expect('nothing new passes', push('origin/main'), 0)
+        return 0 if all(results) else 1
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
 
 def main():
-    ap = argparse.ArgumentParser(); group = ap.add_mutually_exclusive_group(required=True); group.add_argument('--staged', action='store_true'); group.add_argument('--range'); group.add_argument('--tree'); args = ap.parse_args()
-    if args.staged:
-        changed = nul_paths('diff', '--cached', '--name-only', '--no-renames', '--diff-filter=AMD', '-z', 'HEAD')
-        reports = [scan('staged', index_files(), changed, read_policy(':' + POLICY), attribute_lines(':.gitattributes'), lambda index: read_open_index(':' + index))]
-    else:
-        refs = [args.tree] if args.tree else git('rev-list', '--reverse', args.range).stdout.decode().splitlines()
-        reports = [scan_ref(ref, bool(args.tree)) for ref in refs]
-    result = {'ok': all(not r['failures'] for r in reports), 'reports': reports}; print(json.dumps(result)); return 0 if result['ok'] else 1
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    group = ap.add_mutually_exclusive_group(required=True)
+    group.add_argument('--staged', action='store_true'); group.add_argument('--range'); group.add_argument('--tree'); group.add_argument('--push'); group.add_argument('--self-test', action='store_true')
+    ap.add_argument('--remote', default='origin')
+    args = ap.parse_args()
+    if args.self_test: return self_test()
+    reports = run(args)
+    result = {'ok': all(not r['failures'] for r in reports), 'reports': reports}
+    print(json.dumps(result))
+    for report in reports:
+        for failure in report['failures']: print('source guard: ' + failure['path'] + ' (' + failure['reason'] + ')', file=sys.stderr)
+    return 0 if result['ok'] else 1
+
+
 if __name__ == '__main__':
     try: sys.exit(main())
-    except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as e: print(json.dumps({'ok': False, 'error': str(e)})); sys.exit(2)
+    except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as e: print(json.dumps({'ok': False, 'error': str(e)})); print('source guard: ' + str(e), file=sys.stderr); sys.exit(2)

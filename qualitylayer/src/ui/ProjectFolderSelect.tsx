@@ -1,9 +1,11 @@
 import { CheckIcon, ChevronDownIcon } from "lucide-react"
 import { useId, useRef, useState } from "react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { trimEndCharacters } from "../core/text-boundaries.ts"
 import type { ProjectTarget } from "./ProjectPicker.tsx"
 import { useProjectLooks } from "./sidebar/look-context.tsx"
-import { projectLabel } from "./sidebar/project-model.ts"
+import { ProjectTile } from "./sidebar/ProjectTile.tsx"
+import { projectFacts, projectLabel } from "./sidebar/project-model.ts"
 
 function isTypedFolderPath(
   typedPath: string,
@@ -12,6 +14,21 @@ function isTypedFolderPath(
 ): boolean {
   if (onPath === undefined || !/^(?:[/~]|[A-Za-z]:[\\/])/.test(typedPath)) return false
   return !options.some((item) => item.path === typedPath)
+}
+
+/**
+ * A path that gives way in its middle: the start shortens, the last two folders stay, since they say
+ * which checkout it is.
+ */
+function FolderPath({ path }: { path: string }) {
+  const at = trimEndCharacters(path, "\\/").split(/(?=[\\/])/)
+  const kept = at.slice(-2).join("")
+  return (
+    <small className="q-project-path-line" title={path}>
+      <span>{path.slice(0, path.length - kept.length)}</span>
+      <span>{kept}</span>
+    </small>
+  )
 }
 
 function FolderOptionRow({
@@ -48,7 +65,7 @@ function FolderOptionRow({
     >
       <span>
         <b>{item.path.split(/[\\/]/).filter(Boolean).at(-1) ?? name}</b>
-        <small>{item.path}</small>
+        <FolderPath path={item.path} />
       </span>
       {item.available === false ? <small>Unavailable</small> : null}
       <span className="q-project-option-mark">
@@ -153,6 +170,7 @@ function ProjectFolderMenu({
   onActive,
   onChoose,
   onTakePath,
+  folderAction,
 }: {
   id: string
   inputRef: React.RefObject<HTMLInputElement | null>
@@ -171,6 +189,7 @@ function ProjectFolderMenu({
   onActive: (path: string) => void
   onChoose: (item: ProjectTarget) => void
   onTakePath: () => void
+  folderAction: string
 }) {
   return (
     <PopoverContent
@@ -227,7 +246,7 @@ function ProjectFolderMenu({
             onClick={onTakePath}
           >
             <span>
-              <b>Use this folder</b>
+              <b>{folderAction}</b>
               <small>{typedPath}</small>
             </span>
             <span className="q-project-option-mark" />
@@ -252,6 +271,8 @@ export function ProjectFolderSelect({
   disabled,
   label,
   onPath,
+  placeholder = "Choose a project folder",
+  folderAction = "Use this folder",
 }: {
   options: ProjectTarget[]
   value: ProjectTarget | null
@@ -260,6 +281,9 @@ export function ProjectFolderSelect({
   label: string
   /** Where folders are typed (a machine's page): a typed absolute path no project matches is used as it is. */
   onPath?(path: string): void
+  /** The button's words while nothing is chosen. */
+  placeholder?: string
+  folderAction?: string | undefined
 }) {
   const looks = useProjectLooks()
   const id = useId()
@@ -277,6 +301,7 @@ export function ProjectFolderSelect({
   const groups = [...new Set(shown.map((item) => item.project.id))]
   const typedPath = search.trim()
   const pathTyped = isTypedFolderPath(typedPath, onPath, options)
+  const tile = value ? projectFacts(value.project, looks) : null
   const openMenu = () => {
     setSearch("")
     setActive(value?.path ?? "")
@@ -313,14 +338,11 @@ export function ProjectFolderSelect({
           />
         }
       >
+        {tile ? <ProjectTile letters={tile.letters} color={tile.color} size="row" /> : null}
         <span>
-          <b>{value ? projectLabel(value.project, looks) : "Choose a project folder"}</b>
-          {value ? (
-            <small title={value.path}>
-              {value.path}
-              {value.available === false ? " · Unavailable" : ""}
-            </small>
-          ) : null}
+          <b>{value ? projectLabel(value.project, looks) : placeholder}</b>
+          {value ? <FolderPath path={value.path} /> : null}
+          {value?.available === false ? <small>Unavailable</small> : null}
         </span>
         <ChevronDownIcon size={14} aria-hidden="true" />
       </PopoverTrigger>
@@ -354,6 +376,7 @@ export function ProjectFolderSelect({
         onActive={setActive}
         onChoose={choose}
         onTakePath={takePath}
+        folderAction={folderAction}
       />
     </Popover>
   )

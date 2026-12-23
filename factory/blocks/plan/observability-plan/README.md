@@ -11,7 +11,10 @@
 Good fit for new background jobs, queues, external calls and anything on call will be asked about.
 
 ```yaml
-x-qualitylayer:
-  surface: plan
-  blocks: [ql/plan/observability-plan]
+blueprint:
+  stages:
+    plan:
+      x-qualitylayer:
+        surface: plan
+        blocks: [ql/plan/observability-plan]
 ```

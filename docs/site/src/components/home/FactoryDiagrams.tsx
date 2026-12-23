@@ -1,7 +1,9 @@
-/** Canonical v16 diagrams: Visual C (human-in-the-loop cycle) and tabbed Visual D (system) / Visual A (6-layer stack). */
-import { useState } from "react";
+/** The factory diagrams: the cycle with your decisions, and the tabbed system overview and layers. */
+import { useRef, useState, type KeyboardEvent } from "react";
 import { ArrowRight } from "lucide-react";
 import { useTheme } from "@/hooks/useTheme";
+import { listTarget } from "@/lib/list-keys";
+import { LocalChain } from "./Intro";
 import "@/styles/factory-explorer.css";
 
 export function FactoryCycle() {
@@ -10,13 +12,13 @@ export function FactoryCycle() {
     <section id="factory-cycle" className="ed-section mx-wrap" aria-labelledby="fc-h">
       <div className="ed-head">
         <h2 id="fc-h">Your local software factory</h2>
-        <p>Three human approvals keep you in control: approving the Plan, reviewing verified proof, and confirming the pull request.</p>
+        <p>A factory defines the steps, checks and approvals for a change. Standard needs no YAML.</p>
       </div>
       <figure className="fd-frame" aria-label="Your local software factory cycle">
         <img
           src={`/img/factory-cycle-${theme}.svg`}
-          alt="Circular human-in-the-loop cycle: Plan, Implement with zero-token checks and reviews, Verify, and Watch and Remember, with amber touchpoints where you decide."
-          width={1040}
+          alt="A cycle: a new idea, bug or trigger, then Plan, Implement, Verify, and Watch and remember. Amber marks three decisions: you approve the Plan, you review the change, and you open and merge the pull request."
+          width={1120}
           height={560}
           loading="lazy"
           decoding="async"
@@ -26,65 +28,55 @@ export function FactoryCycle() {
   );
 }
 
-type ArchTab = "system" | "stack";
+type ArchTab = "local" | "system" | "stack";
+const ARCH: [ArchTab, string][] = [["local", "On your computer"], ["system", "How a factory runs"], ["stack", "What it is made of"]];
 
 export function FactoryArchitecture() {
   const { theme } = useTheme();
-  const [tab, setTab] = useState<ArchTab>("system");
+  const [tab, setTab] = useState<ArchTab>("local");
+  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  const move = (event: KeyboardEvent<HTMLButtonElement>, i: number) => {
+    const next = listTarget(event.key, i, ARCH.length);
+    if (next === undefined) return;
+    event.preventDefault();
+    setTab(ARCH[next][0]);
+    tabs.current[next]?.focus();
+  };
 
   return (
     <section id="architecture" className="ed-section mx-wrap" aria-labelledby="fa-h">
       <div className="ed-head">
-        <h2 id="fa-h">How QualityLayer factories run</h2>
-        <p>Work sources feed a zero-token engine on your machine. No hosted runner fee, and every factory and building block is open source in Git.</p>
+        <h2 id="fa-h">Everything runs on your computer</h2>
+        <p>QualityLayer runs the factory and stores plans and evidence in your repository. Your agent may send context to its provider.</p>
       </div>
       <div className="fd-tabs" role="tablist" aria-label="Factory architecture views">
-        <button
-          type="button"
-          role="tab"
-          id="fa-tab-system"
-          className="fd-tab"
-          aria-selected={tab === "system"}
-          aria-controls="fa-panel"
-          onClick={() => setTab("system")}
-        >
-          How it runs
-        </button>
-        <button
-          type="button"
-          role="tab"
-          id="fa-tab-stack"
-          className="fd-tab"
-          aria-selected={tab === "stack"}
-          aria-controls="fa-panel"
-          onClick={() => setTab("stack")}
-        >
-          6-layer stack
-        </button>
+        {ARCH.map(([id, label], i) => (
+          <button key={id} ref={(el) => { tabs.current[i] = el; }} type="button" role="tab" id={`fa-tab-${id}`} className="fd-tab" aria-selected={tab === id} aria-controls="fa-panel" tabIndex={tab === id ? 0 : -1} onClick={() => setTab(id)} onKeyDown={(event) => move(event, i)}>{label}</button>
+        ))}
       </div>
-      <figure className="fd-frame" id="fa-panel" role="tabpanel" aria-labelledby={tab === "system" ? "fa-tab-system" : "fa-tab-stack"}>
-        {tab === "system" ? (
+      <figure className={tab === "local" ? "fd-plain" : "fd-frame"} id="fa-panel" role="tabpanel" aria-labelledby={`fa-tab-${tab}`}>
+        {tab === "local" ? <LocalChain /> : tab === "system" ? (
           <img
             src={`/img/factory-system-${theme}.svg`}
-            alt="System overview showing work sources, the zero-token engine, Plan, Implement, Checks and Reviews, Verify, and explicit 1-2-3 human handoff."
-            width={1120}
-            height={620}
+            alt="Work sources feed Plan, Implement, Checks and reviews, and Verify; a failed check goes back as a fix round. Then you approve the change, create the pull request and merge it."
+            width={1280}
+            height={640}
             loading="lazy"
             decoding="async"
           />
         ) : (
           <img
             src={`/img/factory-stack-${theme}.svg`}
-            alt="Six-layer local-first factory stack from open-source factory YAML and building blocks at layer 00 up to triggers and access at layer 05."
-            width={1120}
-            height={580}
+            alt="Six layers, from factories as code at the bottom through memory, your agents, building blocks and your approvals to triggers and access at the top."
+            width={1200}
+            height={600}
             loading="lazy"
             decoding="async"
           />
         )}
       </figure>
       <div className="ed-outcome">
-        <p>11 open-source blueprints and their building blocks in factory/.</p>
+        <p>The 11 blueprints and their building blocks are open source (Apache-2.0).</p>
         <div><a className="ed-link" href="/docs/factories/components">Browse building blocks<ArrowRight size={15} aria-hidden="true" /></a></div>
       </div>
     </section>

@@ -136,8 +136,32 @@ export function lastIteration(log: Pick<BuildLog, "verification">): Iteration | 
   return log.verification[log.verification.length - 1] ?? null
 }
 
-/** A deviations section that says nothing is treated as empty. */
-export function hasDeviations(log: Pick<BuildLog, "deviations">): boolean {
-  const text = log.deviations.trim()
-  return text !== "" && !/^(-\s*)?none\.?$/i.test(text)
+/**
+ * The last round QualityLayer read and counted (`n` up to the task's `iterations`). A block a judge
+ * wrote after it is not evidence yet: `verify judge` may still refuse or set it aside.
+ */
+export function lastCountedIteration(
+  log: Pick<BuildLog, "verification">,
+  counted: number,
+): Iteration | null {
+  return log.verification.findLast((iteration) => iteration.n <= counted) ?? null
+}
+
+/**
+ * The round a page shows: the last counted one while the agents work in Verify, the last one
+ * recorded once the person reviews the change or Verify has ended.
+ */
+export function readableIteration(
+  log: Pick<BuildLog, "verification">,
+  task: { stage: string; iterations: number },
+  reviewing: boolean,
+): Iteration | null {
+  return task.stage === "verify" && !reviewing
+    ? lastCountedIteration(log, task.iterations)
+    : lastIteration(log)
+}
+
+/** Whether a judge writes, or wrote, a round QualityLayer has not read yet. */
+export function hasUnreadIteration(log: Pick<BuildLog, "verification">, counted: number): boolean {
+  return log.verification.some((iteration) => iteration.n > counted)
 }

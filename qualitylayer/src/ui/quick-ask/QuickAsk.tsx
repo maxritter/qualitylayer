@@ -66,7 +66,7 @@ type ArtifactStart = ReturnType<typeof useArtifactStart>
 
 /** The agent Send names: the one the field starts, or the session's. */
 function startedAgentName(start: ArtifactStart, sessionAgent: string) {
-  return start ? AGENT_NAMES[start.choice.agent as keyof typeof AGENT_NAMES] : sessionAgent
+  return start && start.choice.agent !== "other" ? AGENT_NAMES[start.choice.agent] : sessionAgent
 }
 
 /** Starts the chosen agent with the words, or sends them another way, or into the task's session. */
@@ -150,7 +150,13 @@ export function QuickAskHost({
       from.onSettled?.("failed")
       setStatus(null)
       setAnnounce(`${agentName} did not get it. Your words and files are kept.`)
-      setFailed({ mark: from, text: draft.text, files: draft.files, reason: result.reason })
+      setFailed({
+        mark: from,
+        text: draft.text,
+        files: draft.files,
+        reason: result.reason,
+        canvas: draft.context?.canvas,
+      })
       return
     }
     from.onSettled?.(result.status === "staged" ? "staged" : "sent")

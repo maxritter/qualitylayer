@@ -306,22 +306,12 @@ describe("Resume when a limit resets", () => {
   })
 
   test("it follows the config", async () => {
-    const config = { ...DEFAULT_CONFIG, limits: { resumeAfterReset: false, tokenWarning: true } }
+    const config = { ...DEFAULT_CONFIG, limits: { resumeAfterReset: false } }
     const view = show({ limits: async () => demoLimits(), config })
     await settle()
     expect(
       view.getByRole("switch", { name: "Resume when a limit resets" }).getAttribute("aria-checked"),
     ).toBe("false")
-  })
-})
-
-describe("Token use", () => {
-  test("usage reporting has no unsolicited warning control", async () => {
-    const view = show({ limits: async () => demoLimits(), usage: scenario("api") })
-    await settle()
-    expect(view.queryByTestId("token-use")).toBeNull()
-    expect(view.queryByRole("switch", { name: "Warn about heavy token use" })).toBeNull()
-    expect(view.getByTestId("usage-history")).not.toBeNull()
   })
 })
 
@@ -351,7 +341,7 @@ describe("What your agents used", () => {
     const view = read("api")
     await settle()
     const usage = demoUsage(30, "api", NOW)
-    expect(view.getByTestId("usage-total").textContent).toContain("$2,482.66")
+    expect(view.getByTestId("usage-total").textContent).toContain("$2,484.76")
     expect(view.getByTestId("usage-total").textContent).toContain("estimate")
     const table = rtl.within(view.getByRole("table", { name: "By agent" }))
     const rows = table.getAllByRole("row").slice(1)
@@ -363,17 +353,15 @@ describe("What your agents used", () => {
     ])
     expect(rows[0]?.textContent).toContain("Gateway")
     expect(rows[1]?.textContent).toContain("API key")
-    expect(rows[1]?.querySelector('[data-testid="agent-cost"]')?.textContent).toBe(
-      "$435.97 + no price",
-    )
-    expect(usage.totals.costUsd).toBeCloseTo(2482.66, 2)
-    expect(view.getByTestId("usage-unpriced").textContent).toContain("2 unpriced models")
+    expect(rows[1]?.querySelector('[data-testid="agent-cost"]')?.textContent).toBe("$438.07")
+    expect(usage.totals.costUsd).toBeCloseTo(2484.76, 2)
+    expect(view.getByTestId("usage-unpriced").textContent).toContain("1 unpriced model")
   })
 
   test("billed by use and on a plan are two figures, each with its change against the period before", async () => {
     const view = read("mixed")
     await settle()
-    expect(view.getByTestId("usage-billed").textContent).toContain("$435.97")
+    expect(view.getByTestId("usage-billed").textContent).toContain("$438.07")
     expect(view.getByTestId("usage-billed").textContent).toContain("Codex")
     expect(view.getByTestId("usage-billed").textContent).toContain("24 % on the 30 days before")
     expect(view.getByTestId("usage-plans").textContent).toContain("1.60B")
@@ -404,7 +392,7 @@ describe("What your agents used", () => {
     expect(claudeRow()?.textContent).toMatch(/\$[\d,]+\.\d\d\s*not billed/)
     // The estimate of what is billed by use stays what it was: the plan's dollars are never added to it.
     rtl.fireEvent.click(toggle)
-    expect(view.getByTestId("usage-billed").textContent).toContain("$435.97")
+    expect(view.getByTestId("usage-billed").textContent).toContain("$438.07")
     expect(claudeRow()?.textContent).not.toContain("not billed")
   })
 
@@ -443,7 +431,7 @@ describe("What your agents used", () => {
     const view = read("api")
     await settle()
     const plot = view.getByTestId("usage-chart").querySelector(".q-ug-ch-plot") as HTMLElement
-    expect(plot.getAttribute("role")).toBe("img")
+    expect(plot.getAttribute("role")).toBe("slider")
     expect(plot.getAttribute("aria-label")).toContain("Estimated cost per day, 23 Sep to 22 Oct")
     plot.focus()
     rtl.fireEvent.keyDown(plot, { key: "End" })
@@ -454,8 +442,10 @@ describe("What your agents used", () => {
     expect(plot.querySelector(".q-ug-ch-tip")?.textContent).toContain("Total")
     rtl.fireEvent.keyDown(plot, { key: "ArrowLeft" })
     expect(plot.querySelector(".q-ug-ch-tip")?.textContent).toContain("Wed 21 Oct")
+    expect(plot.getAttribute("aria-valuetext")).toContain("Wed 21 Oct")
     rtl.fireEvent.keyDown(plot, { key: "Home" })
     expect(plot.querySelector(".q-ug-ch-tip")?.textContent).toContain("23 Sep")
+    expect(plot.getAttribute("aria-valuenow")).toBe("0")
     rtl.fireEvent.keyDown(plot, { key: "Escape" })
     expect(plot.querySelector(".q-ug-ch-tip")).toBeNull()
     expect(tip).toBeDefined()
@@ -490,12 +480,12 @@ describe("What your agents used", () => {
     const view = read("api")
     await settle()
     const kinds = view.getByTestId("usage-kinds").textContent ?? ""
-    for (const word of ["2.19B", "1.94B", "84.2M", "71.6M", "92.9M", "$6,511.71"])
+    for (const word of ["2.19B", "1.94B", "84.2M", "71.6M", "92.9M", "$6,515.41"])
       expect(kinds).toContain(word)
     expect(kinds).toContain("Estimated cost by type")
     expect(kinds).toContain("Estimated cost by speed")
-    expect(kinds).toContain("$373.06")
-    expect(kinds).toContain("$2,109.60")
+    expect(kinds).toContain("$373.76")
+    expect(kinds).toContain("$2,111.00")
     expect(kinds).toContain("Saved by the cache, est.")
   })
 
@@ -516,10 +506,11 @@ describe("What your agents used", () => {
     expect(rows).toHaveLength(8)
     expect(rows[0]?.textContent).toContain("Opus 5.5")
     expect(rows[0]?.textContent).toContain("52 %")
-    expect(rows.at(-1)?.textContent).toContain("no price")
-    expect(rows.at(-1)?.textContent).toContain("—")
     rtl.fireEvent.click(view.getByRole("button", { name: "Show all 9 models" }))
-    expect(rtl.within(table).getAllByRole("row").slice(1)).toHaveLength(9)
+    const all = rtl.within(table).getAllByRole("row").slice(1)
+    expect(all).toHaveLength(9)
+    expect(all.at(-1)?.textContent).toContain("no price")
+    expect(all.at(-1)?.textContent).toContain("—")
     rtl.fireEvent.click(view.getByRole("button", { name: "Show fewer" }))
     expect(rtl.within(table).getAllByRole("row").slice(1)).toHaveLength(8)
   })
@@ -722,7 +713,7 @@ describe("What your agents used", () => {
     expect(failed.getByTestId("plan-limits")).toBeTruthy()
     rtl.fireEvent.click(failed.getByRole("button", { name: "Try again" }))
     await settle()
-    expect(failed.getByTestId("usage-total").textContent).toContain("$2,482.66")
+    expect(failed.getByTestId("usage-total").textContent).toContain("$2,484.76")
     rtl.cleanup()
     const missing = show({ limits: async () => demoLimits() })
     await settle()

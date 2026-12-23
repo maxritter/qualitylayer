@@ -31,7 +31,17 @@ function boardTone(stages: readonly BoardStage[]): BoardTone {
   return failed && working ? "fixing" : "settled"
 }
 
-function Mark({ state, fixing }: { state: BoardCheck["state"]; fixing: boolean }) {
+function Mark({
+  state,
+  fixing,
+  notRun,
+}: {
+  state: BoardCheck["state"]
+  fixing: boolean
+  notRun: boolean
+}) {
+  if (state === "done" && notRun)
+    return <span className="vb-tm" role="img" aria-label="not all of it ran" />
   if (state === "done")
     return (
       <span className="vb-tm done" role="img" aria-label="done">
@@ -62,24 +72,28 @@ function Check({
   stageRunning,
   receipt,
   fixing,
+  drift,
 }: {
   check: BoardCheck
   stageRunning: boolean
   receipt: ProjectReceipt
   fixing: boolean
+  drift: boolean
 }) {
   const inWork = check.state === "running"
   return (
     <li id={`vb-lane-${check.lane}`} data-testid="board-check" data-state={check.state}>
       <div className="vb-row">
-        <Mark state={check.state} fixing={fixing} />
+        <Mark state={check.state} fixing={fixing} notRun={check.notRun !== undefined} />
         <span className="vb-ln">
           <b>{check.name}</b>
           <span className="vb-who">{check.who}</span>
         </span>
         {check.result !== "" ? <span className="vb-lr">{check.result}</span> : null}
       </div>
-      {check.lane === "checks" && receipt ? <CheckEvidence receipt={receipt} /> : null}
+      {check.lane === "checks" && receipt ? (
+        <CheckEvidence receipt={receipt} drift={drift} />
+      ) : null}
       {inWork && stageRunning && check.activity ? (
         <p className="vb-now" role="status">
           <BotIcon className="size-3.5" aria-hidden="true" />
@@ -103,10 +117,12 @@ function Stage({
   stage,
   receipt,
   fixing,
+  drift,
 }: {
   stage: BoardStage
   receipt: ProjectReceipt
   fixing: boolean
+  drift: boolean
 }) {
   // A stage ahead, or one that was not needed, says its condition (`not needed`) on its row.
   const ahead =
@@ -157,6 +173,7 @@ function Stage({
               stageRunning={stage.state === "running"}
               receipt={receipt}
               fixing={fixing}
+              drift={drift}
             />
           ))}
         </ul>
@@ -168,15 +185,24 @@ function Stage({
 export function VerifyBoard({
   stages,
   receipt,
+  drift = false,
 }: {
   stages: readonly BoardStage[]
   receipt?: ProjectReceipt
+  /** The person's review: name a checked commit that is not the checkout's. */
+  drift?: boolean
 }) {
   const tone = boardTone(stages)
   return (
     <div className="vb" data-testid="verify-board" data-tone={tone}>
       {stages.map((stage) => (
-        <Stage key={stage.n} stage={stage} receipt={receipt} fixing={tone === "fixing"} />
+        <Stage
+          key={stage.n}
+          stage={stage}
+          receipt={receipt}
+          fixing={tone === "fixing"}
+          drift={drift}
+        />
       ))}
     </div>
   )

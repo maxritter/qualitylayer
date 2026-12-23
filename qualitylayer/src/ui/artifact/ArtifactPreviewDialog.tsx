@@ -254,6 +254,7 @@ export function ArtifactPreviewDialog({
   name,
   file,
   html,
+  error,
   width,
   layout,
   section,
@@ -270,6 +271,7 @@ export function ArtifactPreviewDialog({
   name: string
   file?: string
   html: string
+  error?: string | null
   width: number
   layout: ArtifactLayout | null
   section?: string
@@ -354,29 +356,36 @@ export function ArtifactPreviewDialog({
           style={{ overflowY: "auto" }}
           onScroll={(event) => metrics.onScroll(event.currentTarget.scrollTop)}
         >
-          <div
-            className="dg-preview-dialog-picture"
-            data-testid="artifact-preview-page"
-            style={{ width: width * scale, height: height * scale }}
-          >
-            <ArtifactPageFrame
-              html={paging.shownHtml}
-              title={`${paging.activeTitle}, enlarged preview`}
-              width={width}
-              height={Math.max(900, height)}
-              scale={scale}
-              theme={theme}
-              armed={point.armed}
-              select={point.canAsk}
-              tellRef={point.tellRef}
-              pins={point.canAsk ? point.pins : undefined}
-              onMark={point.onMark}
-              onLayout={setCurrent}
-              onKey={onFrameKey}
-              onScroll={handleFrameScroll}
-              className="dg-preview-dialog-frame"
-            />
-          </div>
+          {paging.shownHtml ? (
+            <div
+              className="dg-preview-dialog-picture"
+              data-testid="artifact-preview-page"
+              style={{ width: width * scale, height: height * scale }}
+            >
+              <ArtifactPageFrame
+                html={paging.shownHtml}
+                title={`${paging.activeTitle}, enlarged preview`}
+                width={width}
+                height={Math.max(900, height)}
+                scale={scale}
+                theme={theme}
+                armed={point.armed}
+                select={point.canAsk}
+                tellRef={point.tellRef}
+                pins={point.canAsk ? point.pins : undefined}
+                onMark={point.onMark}
+                state={focused?.state}
+                onLayout={setCurrent}
+                onKey={onFrameKey}
+                onScroll={handleFrameScroll}
+                className="dg-preview-dialog-frame"
+              />
+            </div>
+          ) : (
+            <p className="p-4 text-sm text-muted-foreground" role="status">
+              {error ?? "Loading preview"}
+            </p>
+          )}
         </div>
         <div ref={setLayer} />
         {ask && open && layer ? (

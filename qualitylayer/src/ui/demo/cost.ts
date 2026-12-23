@@ -5,9 +5,9 @@ import type { FlowStepId } from "../../core/flow.ts"
 import { DEMO_TASK_ID } from "./identity.ts"
 import { MIN } from "./story.ts"
 
-const opus = "claude-opus-5-5"
-const sonnet = "claude-sonnet-5-5"
-const codex = "gpt-6.1-sol"
+const opus = "claude-opus-5-6"
+const sonnet = "claude-sonnet-5-6"
+const codex = "gpt-6.3-astra"
 
 /** Cache reads are most of a real run's tokens, so the demo shows every line as cache reads. */
 const line = (usd: number) => {

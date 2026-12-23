@@ -3,7 +3,7 @@
 // and repeats a resumed session's messages: usage counts once per `message.id`. Codex writes
 // cumulative `token_count` totals: a call is the step between two of them.
 
-import type { Tokens } from "./prices.ts"
+import { recordedPricing, type Tokens } from "./prices.ts"
 import { type CodexParserState, codexCalls } from "./transcript-codex.ts"
 import { piCalls } from "./transcript-pi.ts"
 import {
@@ -75,11 +75,14 @@ function applyClaudeRow(row: Record<string, unknown>, acc: ClaudeAcc): void {
     return
   // A message's lines share its id; the last one holds the final output count.
   const earlier = acc.messages.get(message.id)
+  const pricing = recordedPricing({ ...message.usage })
+  const standard = (pricing.serviceTier ?? "standard") === "standard" && !pricing.regional
   acc.messages.set(message.id, {
     id: message.id,
     at: earlier?.at ?? timeOf(row),
     model: message.model ?? "unknown",
     tokens: claudeTokens(message.usage),
+    ...(standard ? {} : { pricing }),
   })
 }
 

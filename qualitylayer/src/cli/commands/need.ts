@@ -14,7 +14,7 @@ import { autonomousNow } from "../../core/review/in-review.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { requireTask } from "./shared.ts"
 
-const USAGE = `usage: qualitylayer need "<what is needed. Why the agent cannot do it>" --for T<n> [--kind ${NEED_KINDS.join("|")}] [--check <ENV_VAR or file>] [--step "<one step for the person>"] · need resolved T<n> (after verifying the prerequisite) · need reopen T<n> "<what you did not find>" · need list`
+const USAGE = `usage: qualitylayer need "<what is needed. Why the agent cannot do it>" --for T<n> [--kind ${NEED_KINDS.join("|")} (default secret)] [--check <ENV_VAR or file>] [--step "<one step for the person>"] · need resolved T<n> (after verifying the prerequisite) · need reopen T<n> "<what you did not find>" · need list`
 
 /** `--name value`, repeatable for `--step`; the rest are the words. */
 function parse(args: string[]): { words: string[]; flags: Record<string, string[]> } {
@@ -30,6 +30,10 @@ function parse(args: string[]): { words: string[]; flags: Record<string, string[
   }
   return { words, flags }
 }
+
+/** Said with every recorded need: an open one keeps Verify from turning to the person. */
+const RESOLVE_WHEN_MET = (id: string) =>
+  `Once it is met (set up, answered, or no longer needed), check it and run \`qualitylayer need resolved ${id}\`: an open need keeps Verify from turning to the person.`
 
 type LoadedTask = Awaited<ReturnType<typeof requireTask>> extends Result<infer T> ? T : never
 
@@ -84,8 +88,8 @@ async function needRecord(ctx: Ctx, task: LoadedTask, args: string[]): Promise<R
     state: need.state,
     ...(need.place !== null ? { place: need.place } : {}),
     instructions: autonomous
-      ? `Recorded as unverified for the person's review in Verify. \`qualitylayer next\` continues available work without asking the person; ${need.for} remains unresolved. Never ask for a secret value or print it.`
-      : `Recorded. The App asks the person. Never ask for a secret value or print it. Their answer reaches you with a later reply; build everything else meanwhile.`,
+      ? `Recorded as unverified for the person's review in Verify. \`qualitylayer next\` shows what can proceed independently; ${need.for} remains unresolved. Never ask for a secret value or print it. ${RESOLVE_WHEN_MET(need.for)}`
+      : `Recorded. The App asks the person. Never ask for a secret value or print it. Their answer reaches you with a later reply; build everything else meanwhile. ${RESOLVE_WHEN_MET(need.for)}`,
   })
 }
 

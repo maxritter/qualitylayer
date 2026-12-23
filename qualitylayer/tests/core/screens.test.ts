@@ -13,11 +13,7 @@ import {
 import { pageState } from "../../src/core/pages/state.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { capturePlanAssets } from "../../src/core/plan-assets.ts"
-import {
-  screenStillKey,
-  screensFromReview,
-  withScreenStills,
-} from "../../src/core/review/screen-pairs.ts"
+import { stepsProven } from "../../src/core/proof-words.ts"
 import {
   acceptanceAsRun,
   checkedScreenPng,
@@ -45,20 +41,6 @@ import type { TmpRepo } from "../helpers/tmpRepo.ts"
 let repo: TmpRepo
 afterEach(() => repo?.cleanup())
 
-test("Review reconstruction retains the same full screen keys as captured evidence", () => {
-  const keys = [
-    "settings#Permissions",
-    "app/settings.html#Permissions",
-    "project/app-model/settings.html#Permissions",
-  ]
-  const review = `# Review\n\n## Screens\n\n${keys.map((key) => `- **${key}** · 1024 × 900 px · dark · captured · current`).join("\n")}`
-  expect(screensFromReview(review).map((screen) => screen.key)).toEqual(keys)
-  for (const key of ["project/../settings.html", "app/settings.html#", "app/../settings.html"])
-    expect(
-      screensFromReview(`## Screens\n\n- **${key}** · 1024 px · dark · captured · current`),
-    ).toEqual([])
-})
-
 test("screen comparisons retain exact surface, width and theme identities", () => {
   const report = [
     "- settings: Generic earlier observation.",
@@ -85,7 +67,7 @@ test("screen comparison matches the recorded height before a legacy width-only v
   expect(screenComparison(report, "settings", 1024, "light")).toBe("Old width-only note.")
 })
 
-test("Review and shared still identities retain viewport height and refresh reasons", async () => {
+test("Review retains each screen's viewport height and refresh reasons", async () => {
   const f = await fixture()
   await recordScreen(f.ctx, f.task, { ...f.input, width: 1024, height: 720 }, png())
   await recordScreen(f.ctx, f.task, { ...f.input, width: 1024, height: 900 }, png(1))
@@ -100,19 +82,9 @@ test("Review and shared still identities retain viewport height and refresh reas
     byTask: null,
   })
   const text = `# Review\n\n## Screens\n\n${screensMarkdown(view)}`
-  const read = screensFromReview(text)
-  expect(read.map(screenStillKey)).toEqual([
-    "screen/settings/1024x720/light",
-    "screen/settings/1024x900/light",
-  ])
-  expect(read.every((screen) => screen.staleReason?.includes("artifact content changed"))).toBe(
-    true,
-  )
-  const hydrated = withScreenStills(read, {
-    "screen/settings/1024x720/light": { title: "Compact", image: "compact" },
-    "screen/settings/1024x900/light": { title: "Tall", image: "tall" },
-  })
-  expect(hydrated.map((screen) => screen.image)).toEqual(["compact", "tall"])
+  expect(text).toContain("- **settings** · 1024 × 720 px · light")
+  expect(text).toContain("- **settings** · 1024 × 900 px · light")
+  expect(text.match(/artifact content changed/g)).toHaveLength(2)
 })
 
 function png(pixel = 0, textBytes = 0, filter = 0): Buffer {
@@ -307,6 +279,22 @@ async function passRun(f: Awaited<ReturnType<typeof fixture>>, run: string, at =
   await f.ctx.fs.append(
     join(f.task.runtimeDir, "verdicts", "judge-1.jsonl"),
     `${JSON.stringify({ at, item: "scenario:1", verdict: "pass", text: "ok", run, mode: "scripted" })}\n`,
+  )
+}
+
+/** The judge passed these acceptance steps on what the run recorded. */
+async function passSteps(
+  f: Awaited<ReturnType<typeof fixture>>,
+  run: string,
+  steps = ["A1", "A2", "A3"],
+  { at = 1, mode = "scripted" } = {},
+) {
+  await f.ctx.fs.mkdir(join(f.task.runtimeDir, "verdicts"))
+  const line = (step: string) =>
+    `${JSON.stringify({ at, item: `acceptance:${step}`, verdict: "pass", text: "ok", run, mode })}\n`
+  await f.ctx.fs.append(
+    join(f.task.runtimeDir, "verdicts", "judge-1.jsonl"),
+    steps.map(line).join(""),
   )
 }
 
@@ -807,8 +795,6 @@ test("a Plan artifact's approved picture is paired with the last capture of the 
   const view = await readWalkthrough(f.ctx, f.task, { sources: state, byTask: null })
   const text = screensMarkdown(view)
   expect(text).toContain(`  - Designed: \`${asset?.file}\``)
-  const read = screensFromReview(`## Screens\n\n${text}\n`)
-  expect(read.find((s) => s.key === "checkout")?.approved).toBe(asset?.file)
 })
 
 /** A picture that shows something: the Plan's captures refuse a blank one. */
@@ -907,7 +893,7 @@ test("the acceptance test as it ran: the run that passed, whether scripted or a 
   const b2 = await add("it2", "real-session", "A2", "output", 0)
   const b3 = await add("it2", "real-session", "A3", "picture", 3)
   // Only the run the verdicts passed counts, not the latest one and not the pictures picked afterwards.
-  await passRun(f, "it1")
+  await passSteps(f, "it1")
   const scripted = await acceptanceAsRun(f.ctx, f.task)
   expect(scripted).toMatchObject({ run: "it1", mode: "scripted" })
   expect(scripted.steps.map((s) => s.evidence.map((e) => e.kind))).toEqual([
@@ -917,7 +903,7 @@ test("the acceptance test as it ran: the run that passed, whether scripted or a 
   ])
   expect(scripted.steps[0]?.evidence[0]?.file).toBe(a1.file)
   expect(acceptanceMarkdown(scripted)).toStartWith("Passed in a scripted run (run it1).")
-  await passRun(f, "it2", 5)
+  await passSteps(f, "it2", undefined, { at: 5, mode: "real-session" })
   const real = await acceptanceAsRun(f.ctx, f.task)
   expect(real).toMatchObject({ run: "it2", mode: "real-session" })
   expect(real.steps.map((s) => s.evidence.map((e) => e.file))).toEqual([
@@ -932,6 +918,50 @@ test("the acceptance test as it ran: the run that passed, whether scripted or a 
     "- A1 · Finish the Plan in the terminal → the planner waits for its approval",
   )
   expect(text).toContain(`\`${b1.file}\``)
+})
+
+test("a run proves only the steps it was judged on; the rest claim nothing, on the page and in the pull request", async () => {
+  const f = await fixture()
+  await writePlan(f, ACCEPTANCE_PLAN)
+  const record = (step: string) =>
+    recordEvidence(
+      f.ctx,
+      f.task,
+      { run: "it1", mode: "scripted", step, kind: "output", buildRevision: "build-1" },
+      new TextEncoder().encode(`run it1 ${step}\n`),
+    )
+  await record("A1")
+  const second = await record("A2")
+  const said = async () => {
+    const acceptance = await acceptanceAsRun(f.ctx, f.task)
+    const text = acceptanceMarkdown(acceptance)
+    return {
+      acceptance,
+      text,
+      proven: acceptance.steps.map((step) => stepsProven(acceptance, [step])),
+      body: pullRequestBody(`# T\n\n## Done means\n\n${text}\n\n## Ship\n\nx\n`),
+    }
+  }
+  // A pass of something else than a step proves none of them.
+  await passRun(f, "it1")
+  const none = await said()
+  expect(none.proven).toEqual([false, false, false])
+  expect(none.body.trim()).toBe("")
+
+  await passSteps(f, "it1", ["A1"])
+  const one = await said()
+  expect(one.proven).toEqual([true, false, false])
+  expect(one.acceptance).toMatchObject({ run: null, mode: null })
+  expect(one.text).toStartWith("The independent review passed 1 of 3 steps.")
+  expect(one.body).toContain("The planner waits")
+  expect(one.body).not.toContain("Build here")
+  // What the run recorded for the second step is still there to look at.
+  expect(one.acceptance.steps[1]?.evidence).toEqual([
+    { file: second.file as string, kind: "output" },
+  ])
+
+  await passSteps(f, "it1", ["A2", "A3"])
+  expect((await said()).text).toStartWith("Passed in a scripted run (run it1).")
 })
 
 test("the pictures a verdict cites are listed by run, the latest run first, with their step and mode", async () => {
@@ -981,7 +1011,7 @@ test("a bug's acceptance test carries the baseline run recorded before the fix; 
   // The baseline run at the commit before the fix, then the run that passed.
   const red = await add("base", "A1", "output", 0)
   const green = await add("fixed", "A1", "picture", 4)
-  await passRun(f, "fixed")
+  await passSteps(f, "fixed")
   const feature = await acceptanceAsRun(f.ctx, f.task)
   expect(feature.before).toBeUndefined()
   expect(feature.steps[0]?.evidence.map((e) => e.file)).toEqual([green.file])
@@ -989,6 +1019,42 @@ test("a bug's acceptance test carries the baseline run recorded before the fix; 
   expect(bug.run).toBe("fixed")
   expect(bug.before).toMatchObject({ run: "base", mode: "scripted" })
   expect(bug.before?.steps[0]?.evidence.map((e) => e.file)).toEqual([red.file])
+})
+
+test("a step left for the person keeps the pictures of the run that passed, and claims no pass", async () => {
+  const f = await fixture()
+  await writePlan(f, ACCEPTANCE_PLAN)
+  const add = (run: string, step: string, pixel: number) =>
+    recordEvidence(
+      f.ctx,
+      f.task,
+      { run, mode: "scripted", step, kind: "picture", buildRevision: "build-1" },
+      png(pixel),
+    )
+  const base = await add("base", "A2", 1)
+  const one = await add("it1", "A1", 2)
+  const two = await add("it1", "A2", 3)
+  await passRun(f, "it1")
+  const round = (verdict: string, result: string) =>
+    f.ctx.fs.writeFile(
+      verifyLogPath(f.task),
+      `# Verify\n\n## Verification\n\n### Iteration 1\n\n- [PASS] acceptance A1: seen\n- [${verdict}] acceptance A2: seen\n- [PASS] acceptance A3: seen\n\n**Result:** ${result}\n`,
+    )
+  const files = (steps: { evidence: { file: string }[] }[] = []) =>
+    steps.map((step) => step.evidence.map((e) => e.file))
+
+  await round("USER", "pass")
+  const waiting = await acceptanceAsRun(f.ctx, { ...f.task, type: "bugfix" })
+  expect(waiting).toMatchObject({ run: null, mode: null, before: { run: "base" } })
+  expect(files(waiting.steps)).toEqual([[one.file], [two.file], []])
+  expect(files(waiting.before?.steps)).toEqual([[], [base.file], []])
+  expect(acceptanceMarkdown(waiting)).toStartWith("The independent review passed 2 of 3 steps.")
+
+  // A later round that fails the step: the run that passed before it proves nothing now.
+  await round("FAIL", "fail")
+  const failed = await acceptanceAsRun(f.ctx, f.task)
+  expect(files(failed.steps)).toEqual([[], [], []])
+  expect(acceptanceMarkdown(failed)).toStartWith("The independent review passed 2 of 3 steps.")
 })
 
 test("a cited picture says what it proves, in the words of the verdict that cites it", async () => {
@@ -1072,7 +1138,7 @@ test("a points Plan's acceptance test as it ran: a row per Done means point, a s
     )
   const a1 = await add("A1", "picture", 1)
   const a2 = await add("A2", "output", 0)
-  await passRun(f, "it1")
+  await passSteps(f, "it1")
   const run = await acceptanceAsRun(f.ctx, f.task)
   expect(run).toMatchObject({ run: "it1", mode: "scripted" })
   // Every step once, with its action and what passes apart.

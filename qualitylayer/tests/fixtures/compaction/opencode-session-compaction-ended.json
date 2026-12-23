@@ -1,0 +1,8 @@
+{
+  "type": "session.compaction.ended",
+  "data": {
+    "sessionID": "ses_lead",
+    "reason": "auto",
+    "text": "What the session did so far."
+  }
+}

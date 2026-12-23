@@ -1,0 +1,141 @@
+/* The bar under an artifact's header, on the canvas and on a structured design, and the controls it
+   shares with the inspector and the Screen map: 30px high, 13px words, an icon first. The base rules weigh one class at most: a
+   view opened later loads this file again after canvas.css, which must still win. */
+.av-chrome :where(svg) {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+:where(.av-tools) {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 6px var(--av-gutter-end, 12px) 6px var(--av-gutter, 12px);
+  border-bottom: 1px solid var(--ql-line);
+}
+.av-chrome :where(button:not([data-slot="select-trigger"], [role="radio"], .q-btn)) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 30px;
+  min-height: 30px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  color: var(--ql-text-muted);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.av-chrome :where(button:not([data-slot="select-trigger"], [role="radio"], .q-btn)):hover {
+  background: var(--ql-surface-2);
+  color: var(--ql-text);
+}
+.av-chrome
+  button:where(:not([data-slot="select-trigger"], [role="radio"], .q-btn))[aria-pressed="true"] {
+  color: var(--ql-accent-hover);
+  background: var(--ql-accent-soft);
+}
+.av-chrome :where(button:not([data-slot="select-trigger"], [role="radio"], .q-btn)):disabled {
+  opacity: 0.45;
+  cursor: default;
+  background: transparent;
+}
+.av-chrome button:focus-visible {
+  outline: 2px solid var(--ql-accent);
+  outline-offset: 1px;
+}
+.av-chrome .q-btn svg {
+  width: 14px;
+  height: 14px;
+}
+.av-chrome :where(input:not([hidden], [type="file"], [role]), textarea) {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 5px 8px;
+  border: 1px solid var(--ql-border);
+  border-radius: 7px;
+  background: var(--ql-bg);
+  color: var(--ql-text);
+  font: inherit;
+}
+.av-chrome :is(input, textarea)::placeholder {
+  color: var(--ql-text-dim);
+}
+.av-chrome :is(input, textarea):focus-visible {
+  outline: 2px solid var(--ql-accent);
+  outline-offset: 0;
+}
+.av-chrome .q-field-pick {
+  height: 30px;
+  font-size: 13px;
+}
+.av-page-pick {
+  width: 160px;
+}
+.av-space {
+  flex: 1;
+}
+.av-count {
+  color: var(--ql-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The toolbar's sets: one bordered row each, as the viewer's own zoom and theme groups. */
+.av-set {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 1px;
+  border: 1px solid var(--ql-border);
+  border-radius: 9px;
+}
+.av-chrome .av-set button {
+  min-height: 26px;
+  border-radius: 7px;
+}
+.av-chrome .av-modes button {
+  padding-inline: 9px;
+  font-weight: 500;
+}
+.av-pct {
+  font-variant-numeric: tabular-nums;
+}
+.av-chrome button.av-pct {
+  min-width: 46px;
+}
+.av-modes small {
+  color: var(--ql-text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.av-modes [aria-pressed="true"] small {
+  color: inherit;
+}
+
+/* Beside an open sidebar the bar stays on one row: the modes keep their icons, names in tooltips. */
+.av-bar-room {
+  container: bar / inline-size;
+  flex: none;
+  min-width: 0;
+}
+@container bar (max-width: 860px) {
+  .av-modes button > span {
+    display: none;
+  }
+}
+/* An action of its own at the bar's end, apart from the sets that change the view. */
+.av-chrome button.av-outlined {
+  border: 1px solid var(--ql-border);
+  color: var(--ql-text);
+  font-weight: 500;
+}
+.av-chrome button.av-outlined[aria-pressed="true"] {
+  border-color: var(--ql-accent-line);
+}

@@ -264,6 +264,8 @@ export const HELPER_ROLES = {
   slice: "slice build",
   security: "security review",
   judge: "verify judge",
+  /** A review a factory's own stage or Verify asks for. */
+  "stage-review": "review",
 } as const
 export type HelperRole = keyof typeof HELPER_ROLES
 

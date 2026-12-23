@@ -1,0 +1,162 @@
+schemaVersion: "0.2.0"
+name: acme-delivery
+description: For features in this repository. The Plan shows every API change, and the code gets a clean-up, checks and two reviews before Verify.
+repositories: []
+workerDefaults:
+  model: ql/role
+
+x-qualitylayer:
+  profile: 1
+  kind: task
+  parameters:
+    runSecurity:
+      type: boolean
+      label: Security review
+      description: A separate agent also reviews inputs, access and secrets.
+      default: true
+      scope: task
+  checks:
+    suites:
+      pre-pr:
+        label: Pre-PR checks
+        steps:
+          - { use: project-checks, required: true, onFail: loop-to-implement }
+          - { use: qlty, required: true, onFail: loop-to-implement, onUnavailable: warn, with: { failOnNew: true } }
+          - { use: betterleaks, required: true, onFail: loop-to-implement, onUnavailable: warn }
+      contract:
+        label: Contract tests
+        steps:
+          - { id: client-contracts, label: Client contracts, run: npm run test:contract, required: true, onFail: loop-to-implement }
+  reviews:
+    code:
+      component: ql/review/independent
+      label: Code review
+      mode: always
+      worker: reviewer
+      required: true
+      blocking: { severities: [critical, high] }
+    security:
+      component: ql/review/security
+      label: Security review
+      mode: always
+      when: { param: runSecurity, is: true }
+      worker: reviewer
+      required: true
+      blocking: { severities: [critical, high] }
+  pr:
+    forge: github
+    create: { gate: publish, confirm: per-run }
+    merge: never
+  triggers:
+    from: [new-task, board]
+    localActivation: required
+
+blueprint:
+  worker: builder
+  start:
+    to: plan
+  stages:
+    plan:
+      displayName: Plan
+      worker: planner
+      prompt: { file: stages/plan.md }
+      outputs: The Plan with diagrams, mockups, the API changes and Done means.
+      gates:
+        plan:
+          prompt: Review the Plan before code starts.
+          outputs: Approve, or request changes.
+          x-qualitylayer: { kind: approve }
+      to:
+        - stage: plan
+          when: You requested changes to the Plan.
+          x-qualitylayer: { fact: gate.changes-requested, gate: plan }
+        - stage: implement
+          when: You approved the Plan.
+          x-qualitylayer: { fact: gate.approved, gate: plan }
+      x-qualitylayer:
+        surface: plan
+        page: pages/plan.md
+        memory: auto
+    implement:
+      displayName: Implement
+      worker: builder
+      prompt: { file: stages/implement.md }
+      outputs: The built change, with its tests.
+      to: checks
+      x-qualitylayer: { surface: build, page: pages/implement.md, memory: auto }
+    checks:
+      displayName: Pre-PR Checks
+      worker: builder
+      prompt: { file: stages/checks.md }
+      outputs: A recorded result for every check.
+      to:
+        - stage: implement
+          when: A required check failed.
+          x-qualitylayer: { fact: suite.failed }
+        - stage: contract
+          when: Every required check passed.
+          x-qualitylayer: { fact: suite.passed }
+      x-qualitylayer:
+        surface: checks
+        runner: ql/local-shell
+        suite: pre-pr
+        loop: { maxRounds: 5, onBlocked: ask }
+        memory: "off"
+    contract:
+      displayName: Contract Tests
+      worker: builder
+      prompt: { file: stages/contract.md }
+      outputs: Every client's contract test, green against the changed API.
+      to:
+        - stage: implement
+          when: A client's contract broke.
+          x-qualitylayer: { fact: suite.failed }
+        - stage: reviews
+          when: Every contract holds.
+          x-qualitylayer: { fact: suite.passed }
+      x-qualitylayer:
+        surface: checks
+        runner: ql/local-shell
+        suite: contract
+        loop: { maxRounds: 3, onBlocked: ask }
+        memory: "off"
+    reviews:
+      displayName: Parallel Reviews
+      worker: builder
+      prompt: { file: stages/reviews.md }
+      outputs: Findings with file and line, each fixed or answered.
+      to:
+        - stage: implement
+          when: A blocking finding needs a fix.
+          x-qualitylayer: { fact: reviews.blocking }
+        - stage: verify
+          when: No blocking finding is left.
+          x-qualitylayer: { fact: reviews.clear }
+      x-qualitylayer:
+        surface: reviews
+        parallel: [code, security]
+        loop: { maxRounds: 2, onBlocked: ask }
+        memory: read-only
+    verify:
+      displayName: Verify & PR
+      worker: builder
+      prompt: { file: stages/verify.md }
+      outputs: Proof of each Done means point, and the drafted pull request.
+      gates:
+        final:
+          prompt: Review the change and the proof of each Done means point.
+          outputs: Approve, or give feedback for a fix.
+          x-qualitylayer: { kind: approve, final: true }
+        publish:
+          when: You chose to open a pull request.
+          prompt: Show the repository, branch, commits, title and description.
+          outputs: Commit, push and create the pull request, or leave it.
+          x-qualitylayer: { kind: publish, action: pr.create }
+      to:
+        - stage: implement
+          when: You asked for a fix.
+          x-qualitylayer: { fact: gate.changes-requested, gate: final }
+        - stage: end
+          when: You approved the change.
+          x-qualitylayer: { fact: gate.approved, gate: final }
+      x-qualitylayer: { surface: verify, page: pages/verify.md, suite: pre-pr, memory: auto }

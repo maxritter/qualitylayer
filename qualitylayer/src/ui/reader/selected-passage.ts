@@ -61,9 +61,6 @@ function capturePassage(selection: Selection, quoteLimit: number): PassageSelect
   }
 }
 
-export const selectedPassage = (selection: Selection): PassageSelection | null =>
-  capturePassage(selection, 2000)
-
 /** Native context keeps the full selection; the existing draft byte budget decides whether it fits. */
 export const selectedContextPassage = (selection: Selection): PassageSelection | null =>
   capturePassage(selection, Number.POSITIVE_INFINITY)

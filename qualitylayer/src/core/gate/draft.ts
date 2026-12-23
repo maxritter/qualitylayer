@@ -13,6 +13,7 @@ import { folderDoc } from "../docs/names.ts"
 import { tidyLeftoverSlots } from "../docs/slots.ts"
 import { validateDoc } from "../docs/validate.ts"
 import { withFollowUpCommand } from "../follow-up.ts"
+import { planProofWarnings } from "../plan-proof.ts"
 import { missingCheckError, missingFromPlan } from "../required-lines.ts"
 import {
   couldNotRunLine,
@@ -62,10 +63,10 @@ async function noReviewReason(ctx: Ctx, task: Task): Promise<string> {
   if (words.includes("-second-opinion") || words.includes("-second-opinion:plan"))
     return "the task's own words switched it off"
   const config = await readConfig(ctx)
-  if (!config.secondOpinion.enabled) return "Settings › Second opinion is Off"
+  if (!config.secondOpinion.enabled) return "Factories › Standard › Second opinion is Off"
   const { flow } = await taskFlow(ctx, task)
   if (flow.planReview === "none")
-    return "the Plan is not risky, and Settings › Second opinion reviews a risky Plan only; your reread is its check"
+    return "the Plan is not risky, and Factories › Standard › Second opinion reviews a risky Plan only; your reread is its check"
   return "no agent can run it here"
 }
 
@@ -105,8 +106,10 @@ async function validateDraftPlan(
   // The design check of each artifact runs beside the draft and never holds it back: what it has not
   // reported, and each finding still without an answer, come back as warnings, as does a broken
   // `ql:` marker the App could not show.
-  const markers = parseMarkers(await ctx.fs.readFile(join(task.dir, document))).problems
+  const plan = await ctx.fs.readFile(join(task.dir, document))
+  const markers = parseMarkers(plan).problems
   return ok([
+    ...planProofWarnings(plan),
     ...report.data.errors.filter((e) => e.severity === "warning"),
     ...markers.map(
       (p): ValidationError => ({
@@ -130,6 +133,16 @@ export function draftWarningsAside(count: number): string {
     : ` ${count} warning(s) are in \`warnings\`: fix what you agree with; the design check of each artifact runs beside the draft (\`qualitylayer next\` hands it out).`
 }
 
+/** What the reply opens with: a Plan that is unwritten or that nothing will prove is never called valid. */
+function draftedWords(document: string, warnings: readonly ValidationError[]): string {
+  const gap =
+    warnings.find((w) => w.rule === "done-means-step") ??
+    warnings.find((w) => w.rule === "plan-unwritten")
+  return gap === undefined
+    ? `${document} is drafted and valid.`
+    : `${document} is drafted, but ${gap.message}: ${gap.fix_hint}.`
+}
+
 async function draftUnlocked(ctx: Ctx, task: Task): Promise<Result<Drafted>> {
   const document = folderDoc("plan")
   const validated = await validateDraftPlan(ctx, task, document)
@@ -144,7 +157,7 @@ async function draftUnlocked(ctx: Ctx, task: Task): Promise<Result<Drafted>> {
   )
   await appendEvent(ctx, task, { event: "plan_drafted", review: run?.by ?? null })
   const then = "qualitylayer gate open plan"
-  const aside = draftWarningsAside(warnings.length)
+  const lead = `${draftedWords(document, warnings)}${draftWarningsAside(warnings.length)}`
   if (run === null)
     return ok({
       drafted: true,
@@ -152,7 +165,7 @@ async function draftUnlocked(ctx: Ctx, task: Task): Promise<Result<Drafted>> {
       reviews: [],
       warnings,
       message:
-        `${document} is drafted and valid.${aside} No review of the Plan runs: ${await noReviewReason(ctx, task)}. ` +
+        `${lead} No review of the Plan runs: ${await noReviewReason(ctx, task)}. ` +
         `Reread the Plan once as a reviewer would, then run \`${then}\`.`,
       then,
     })
@@ -178,9 +191,9 @@ async function draftUnlocked(ctx: Ctx, task: Task): Promise<Result<Drafted>> {
     warnings,
     message:
       run.state === "running"
-        ? `${document} is drafted and valid.${aside} ${reading} Run \`${then}\` now: the Plan can be read while the review runs; Approve asks whether to wait for it. ` +
+        ? `${lead} ${reading} Run \`${then}\` now: the Plan can be read while the review runs; Approve asks whether to wait for it. ` +
           `When the findings arrive, ${fold}, then run \`${then}\` again.`
-        : `${document} is drafted and valid.${aside} ${reading} ${coverage}Reread the Plan as the reviewer will and ${fold}. ` +
+        : `${lead} ${reading} ${coverage}Reread the Plan as the reviewer will and ${fold}. ` +
           `Then run \`${then}\`: the person is told once the gate is open and the findings are processed.`,
   }
   return ok(withFollowUpCommand(payload, then) as unknown as Drafted)

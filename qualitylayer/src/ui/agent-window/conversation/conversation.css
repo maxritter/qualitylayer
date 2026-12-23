@@ -342,6 +342,17 @@
 .cv-you-text {
   overflow-wrap: anywhere;
 }
+.cv-you-more {
+  margin-top: 8px;
+  color: var(--ql-text-muted);
+}
+.cv-you-more > summary {
+  width: max-content;
+  font-size: 12.5px;
+}
+.cv-you-more[open] > summary {
+  margin-bottom: 6px;
+}
 .cv-say {
   min-width: 0;
   overflow-wrap: anywhere;

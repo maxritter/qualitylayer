@@ -1,7 +1,7 @@
-# ql/blueprint/migration-zero-downtime: expand, dual-write, backfill and contract, each step reversible.
+# ql/blueprint/migration-zero-downtime: expand, dual-write and backfill, each step reversible. The contract step is a task of its own.
 schemaVersion: "0.2.0"
 name: Zero-downtime migration
-description: Schema and rollback Plan with a schema sign-off, dual-write and backfill, a migration dry run, a compatibility review, Verify, then a staged pull request.
+description: For a database change without downtime. You sign off the schema and rollback Plan, and the migration runs on a scratch database first.
 repositories: []
 workerDefaults:
   model: ql/role
@@ -12,32 +12,27 @@ x-qualitylayer:
   category: Data
   icon: database-backup
   taskTypes: [feature]
-  workspace:
-    mode: worktree
-    branch: "migration/{slug}"
-    worktree:
-      cleanup: { when: merged, requireClean: true, requireOwned: true, requireInactive: true }
   parameters:
     secondOpinion:
       type: enum
       label: Second opinion
-      description: Another model family reads the migration for data loss and lock risks.
+      description: Another model family reads the finished migration in Verify, when one is installed.
       choices:
         - { value: auto, label: Auto, icon: sparkles }
         - { value: always, label: Always, icon: check-check }
       default: always
       scope: task
-      stage: compatibility
+      stage: verify
     pullRequest:
       type: enum
       label: Pull request
-      description: Staged migrations open as drafts by default, one pull request per deploy step.
+      description: Opens as a draft by default; the description names the deploy steps in order.
       choices:
         - { value: draft, label: Draft, icon: git-pull-request-draft }
         - { value: ready, label: Ready for review, icon: git-pull-request }
       default: draft
       scope: task
-      stage: staged-pr
+      stage: verify
 
   checks:
     suites:
@@ -58,8 +53,15 @@ x-qualitylayer:
       worker: reviewer
       required: true
     data-safety:
+      kind: code
+      label: Data safety
+      mode: always
+      worker: reviewer
+      brief: { file: prompts/data-safety.md }
+      required: true
+    second-opinion:
       kind: second-opinion
-      label: Data-safety second opinion
+      label: Second opinion
       mode: { param: secondOpinion }
       worker: second-opinion
       familyConstraint: different-family
@@ -170,45 +172,26 @@ blueprint:
       worker: lead
       prompt: { file: stages/verify.md }
       inputs: The built migration, the dry run and the review verdicts.
-      outputs: Each Done means point proven on the final tree.
+      outputs: Each Done means point proven on the final tree, and the drafted pull request.
       gates:
         final:
           prompt: Review the migration, the dry-run proof, the rollback and the review verdicts.
           outputs: Approve, or give feedback for a fix.
           x-qualitylayer: { kind: approve, final: true }
+        publish:
+          when: The person chose to open a pull request.
+          prompt: Show the repository, branches, commits and the exact title and body.
+          outputs: Push and create the pull request, or leave it.
+          x-qualitylayer: { kind: publish, action: pr.create }
       to:
         - stage: implement
           when: The person gave feedback for a fix.
           x-qualitylayer: { fact: gate.changes-requested, gate: final }
-        - stage: staged-pr
+        - stage: end
           when: The person approved the change.
           x-qualitylayer: { fact: gate.approved, gate: final }
       x-qualitylayer:
         surface: verify
         suite: migration
-        parallel: [independent]
+        parallel: [independent, second-opinion]
         memory: { read: true, capture: true, maintain: true }
-    staged-pr:
-      displayName: Staged PR
-      worker: lead
-      prompt: { file: stages/staged-pr.md }
-      inputs: The approved change.
-      outputs: One drafted pull request per deploy step, in deploy order.
-      gates:
-        publish:
-          when: The person chose to open the pull requests.
-          prompt: Show each pull request in deploy order, its branch, commits and exact title and body.
-          outputs: Push and create them, or leave them.
-          x-qualitylayer: { kind: publish, action: pr.create }
-      to:
-        - stage: end
-          when: The pull requests were created.
-          x-qualitylayer: { fact: publish.done, gate: publish }
-        - stage: end
-          when: The person left the pull requests for later.
-          x-qualitylayer: { fact: publish.declined, gate: publish }
-      x-qualitylayer:
-        surface: stage
-        icon: git-pull-request-draft
-        questions: "off"
-        memory: read-only

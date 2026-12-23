@@ -2,7 +2,7 @@
 // left and where an even pace stands. Pure; every reader (usage command, session record, account
 // call) returns these.
 
-import type { NativeAgent } from "../agents/ids.ts"
+import { AGENT_NAMES, type NativeAgent } from "../agents/ids.ts"
 
 /** Where a reading came from. */
 export type LimitSource = "usage-command" | "session-record" | "app-server"
@@ -34,9 +34,26 @@ export type LimitWindow = {
 /**
  * Why an agent shows no windows. `unreported`: it has no limits to report. `no-plan`: it is signed in
  * with something that has no plan to limit, an API key. `failed`: its answer could not be read this
- * time. `not-read`: nothing has been read on this computer yet.
+ * time. `not-read`: nothing has been read on this computer yet. `not-installed`: its command is not on
+ * this computer, so there is nothing to read and nothing to say about it.
  */
-export type LimitCause = "unreported" | "no-plan" | "failed" | "not-read"
+export const LIMIT_CAUSES = [
+  "unreported",
+  "no-plan",
+  "failed",
+  "not-read",
+  "not-installed",
+] as const
+export type LimitCause = (typeof LIMIT_CAUSES)[number]
+
+export const notInstalled = (agent: NativeAgent): { reason: string; cause: LimitCause } => ({
+  reason: `${AGENT_NAMES[agent]} is not installed`,
+  cause: "not-installed",
+})
+
+/** Whether a stored word is a cause this version knows. */
+export const isLimitCause = (value: unknown): value is LimitCause =>
+  (LIMIT_CAUSES as readonly unknown[]).includes(value)
 
 export type AgentLimits = {
   agent: NativeAgent

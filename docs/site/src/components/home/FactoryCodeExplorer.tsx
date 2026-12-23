@@ -1,10 +1,14 @@
-/** Compact 5-tab OFS v0.2.0 + QL Profile v1 YAML explorer paired with the Blueprint preview. */
+/**
+ * A factory's YAML in four parts beside its Blueprint.
+ * Each snippet validates as printed: tests/scripts/documented-factory-yaml.test.ts pastes it into a factory.
+ */
 import { useRef, useState, type KeyboardEvent } from "react";
-import { ArrowRight, Blocks, FileCode2, Gauge, Layers, Zap } from "lucide-react";
+import { ArrowDown, ArrowRight, Blocks, FileCode2, Layers, Zap } from "lucide-react";
 import { useTheme } from "@/hooks/useTheme";
+import { listTarget } from "@/lib/list-keys";
 import "@/styles/factory-explorer.css";
 
-type TabId = "factory" | "stages" | "blocks" | "automations" | "benchmarks";
+type TabId = "factory" | "stages" | "blocks" | "automations";
 
 type ExplorerTab = {
   id: TabId;
@@ -19,92 +23,108 @@ type ExplorerTab = {
 const TABS: ExplorerTab[] = [
   {
     id: "factory",
-    label: "factory.yaml",
-    file: ".qualitylayer/factories/delivery.yaml",
+    label: "Factory",
+    file: ".qualitylayer/factories/delivery/factory.yaml",
     icon: FileCode2,
-    summary: "Standard factory defaults or your own Git-shared stages, roles and approvals.",
+    summary: "This replaces Feature delivery’s seven pre-PR checks with the two below.",
     code: `schemaVersion: "0.2.0"
-name: Feature delivery
+name: Team delivery
+repositories: []
 workerDefaults:
-  model: ql/role          # binds to each teammate's local CLI
+  model: ql/role          # each person's own agent
 
 x-qualitylayer:
   profile: 1
-  workspace:
-    mode: worktree
+  kind: task
   pr:
-    create: { confirm: per-run }
-    merge: never          # merging always stays yours`,
+    merge: never          # merging always stays yours
+  checks:
+    suites:
+      pre-pr:
+        steps:
+          - use: project-checks
+          - use: osv-scanner
+            when: { changed: ["**/package-lock.json"] }
+
+blueprint:
+  extends: ql/blueprint/delivery`,
     notes: [
-      "OFS v0.2.0 + QL Profile v1 — plain YAML committed to Git.",
-      "Approval and Create pull request are separate actions.",
+      "The dependency scan runs only when package-lock.json changes.",
+      "Everyone who pulls the repository gets the same factory.",
     ],
   },
   {
     id: "stages",
-    label: "stages/",
-    file: "blueprint.stages",
+    label: "Stages",
+    file: ".qualitylayer/factories/delivery/factory.yaml",
     icon: Layers,
-    summary: "Chain Plan, Implement, Simplify, Checks, Reviews and Verify with explicit approvals.",
+    summary: "Each stage says what it produces, what checks it and what comes next.",
     code: `blueprint:
   start: { to: plan }
   stages:
     plan:
       outputs: Visual Plan and Done means
-      x-qualitylayer: { surface: plan, questions: ask, memory: auto }
+      x-qualitylayer: { surface: plan, memory: auto }
     implement:
       to: simplify
-      x-qualitylayer: { surface: build, session: { start: fresh } }
+      x-qualitylayer: { surface: build, memory: auto }
     checks:
-      x-qualitylayer: { surface: checks, suite: pre-pr, loop: { maxRounds: 5 } }
+      x-qualitylayer:
+        surface: checks
+        suite: pre-pr
+        loop: { maxRounds: 5 }
     reviews:
-      x-qualitylayer: { surface: reviews, parallel: [code, security] }
+      x-qualitylayer:
+        surface: reviews
+        parallel: [code, security]
     verify:
       outputs: Proof of each Done means point
-      x-qualitylayer: { surface: verify, suite: pre-pr, memory: auto }`,
+      x-qualitylayer: { surface: verify, suite: pre-pr }`,
     notes: [
-      "Deterministic advance engine runs transitions at zero tokens.",
-      "Blocking findings loop back to Implement up to maxRounds.",
+      "QualityLayer runs the checks itself; fresh agents do the reviews.",
+      "A blocking finding goes back to Implement, at most maxRounds times.",
     ],
   },
   {
     id: "blocks",
-    label: "blocks/",
-    file: "factory/checks/qlty/component.yaml",
+    label: "Building blocks",
+    file: ".qualitylayer/factories/delivery/factory.yaml",
     icon: Blocks,
-    summary: "Open-source building blocks: 0-token checks, cross-family reviews and custom views.",
-    code: `protocol: 1
-kind: check
-name: qlty
-version: 1.0.0
-title: Qlty maintainability
-license: Apache-2.0
-compat:
-  ofs: "0.2.0"
-  qlProfile: 1
-engine: ql/check/qlty
+    summary: "These lists replace the checks and parallel reviews. Keep the entries you still need.",
+    code: `x-qualitylayer:
+  checks:
+    suites:
+      pre-pr:
+        steps:
+          - { use: project-checks, onFail: loop-to-implement }
+          - { use: qlty, with: { failOnNew: true } }
+          - { use: betterleaks, onFail: loop-to-implement }
+  reviews:
+    sql:
+      component: ql/review/sql-query-plan
+      when: { changed: ["**/migrations/**", "**/*.sql"] }
 
-# Inside a factory suite:
-steps:
-  - { use: project-checks, required: true, onFail: loop-to-implement }
-  - { use: qlty, required: true, with: { mode: structure, failOnNew: true } }
-  - { use: betterleaks, required: true, onFail: loop-to-implement }`,
+blueprint:
+  stages:
+    reviews:
+      x-qualitylayer: { parallel: [code, security, adversarial, sql] }`,
     notes: [
-      "Open source (Apache-2.0) and forkable in factory/.",
-      "Add project-checks, qlty, betterleaks, osv-scanner, zizmor or opengrep.",
+      "The SQL review runs only when a migration or query changed.",
+      "Every block is open source (Apache-2.0): copy one and change it.",
     ],
   },
   {
     id: "automations",
-    label: "automations/",
-    file: "factory/blueprints/watcher/factory.yaml",
+    label: "Automations",
+    file: ".qualitylayer/factories/watcher/factory.yaml",
     icon: Zap,
-    summary: "Sleep-safe local triggers and PR watcher that stay idle when nothing changed.",
+    summary: "Pull request watcher checks your open pull requests every five minutes.",
     code: `x-qualitylayer:
   profile: 1
   kind: automation
   triggers:
     localActivation: required
+    dispatchMode: run-log  # a report under Runs, no Task
     missed: coalesce       # merges ticks missed while sleeping
     overlap: skip
     minPlanLeftPercent: 10 # pauses when local plan quota is low
@@ -113,50 +133,28 @@ blueprint:
   start: { to: triage }
   stages:
     triage:
-      to:
-        - { stage: respond, when: "Failing check or unanswered thread." }
-        - { stage: review,  when: "Teammate PR awaits my review." }
-        - { stage: end,     when: "Nothing requires action." }`,
+      worker: lead
+      prompt: { file: stages/triage.md }
+      outputs: What changed, and what needs you
+      to: end
+      x-qualitylayer: { surface: stage, memory: read-only }`,
     notes: [
-      "Runs on your machine with no hosted runner fee.",
-      "Drafts replies and fixes; asks you before pushing or posting.",
-    ],
-  },
-  {
-    id: "benchmarks",
-    label: "benchmarks/",
-    file: "qualitylayer factory bench",
-    icon: Gauge,
-    summary: "Opt-in local replay and 0-token structural signals. Never auto-mutates YAML.",
-    code: `# Run an opt-in local benchmark against recorded tasks:
-$ qualitylayer factory validate .qualitylayer/factories/delivery.yaml
-$ qualitylayer factory bench --factory delivery
-
-# Output: 0-token factual telemetry
-# - Checks pass rate on first round
-# - Fix-round count per stage
-# - Diff-preview refinement suggestions (you review & commit)`,
-    notes: [
-      "Project memory updates explicitly during Verify.",
-      "Factual local telemetry — zero vanity LLM scorers.",
+      "Turn on the watcher separately on each computer.",
+      "It only reads. You push, reply and merge.",
     ],
   },
 ];
 
-const LIST_STEP: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
 export default function FactoryCodeExplorer() {
   const { theme } = useTheme();
   const [active, setActive] = useState<TabId>("factory");
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const watcher = active === "automations";
   const current = TABS.find((tab) => tab.id === active) ?? TABS[0];
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const step = LIST_STEP[event.key];
-    let next: number | undefined;
-    if (step !== undefined) next = (index + step + TABS.length) % TABS.length;
-    else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = TABS.length - 1;
+    const next = listTarget(event.key, index, TABS.length);
     if (next === undefined) return;
     event.preventDefault();
     setActive(TABS[next].id);
@@ -167,10 +165,10 @@ export default function FactoryCodeExplorer() {
     <section id="factory-code" className="ed-section mx-wrap" aria-labelledby="fx-h">
       <div className="ed-head">
         <h2 id="fx-h">Define your factory in YAML</h2>
-        <p>Start with Standard or one of 11 open-source blueprints, snap in building blocks, and share the YAML in Git.</p>
+        <p>Start from one of 11 blueprints, change its stages and share it in Git. Those marked Preview are still being tested.</p>
       </div>
       <div className="fx-card">
-        <div className="fx-tabs" role="tablist" aria-label="Factory YAML files">
+        <div className="fx-tabs" role="tablist" aria-label="Parts of a factory">
           {TABS.map((tab, i) => {
             const on = tab.id === current.id;
             const Glyph = tab.icon;
@@ -198,26 +196,38 @@ export default function FactoryCodeExplorer() {
           <div className="fx-code-pane" role="tabpanel" id={`fx-panel-${current.id}`} aria-labelledby={`fx-tab-${current.id}`}>
             <div className="fx-file-bar">
               <span className="fx-file">{current.file}</span>
-              <span className="fx-badge">OFS v0.2.0</span>
+              <span className="fx-badge">Open Factory Spec</span>
             </div>
             <p className="fx-summary">{current.summary}</p>
-            <pre className="fx-pre"><code>{current.code}</code></pre>
+            <pre className="fx-pre" tabIndex={0} aria-label={current.file}><code>{current.code}</code></pre>
             <ul className="fx-notes">
               {current.notes.map((note) => <li key={note}>{note}</li>)}
             </ul>
           </div>
           <figure className="fx-preview" aria-label="Factory blueprint preview">
-            <img
-              src={`/img/factory-blueprint-${theme}.svg`}
-              alt="Visual Blueprint showing Plan, Implement, Checks, parallel Reviews, Verify, and separate Pull Request gate."
-              width={640}
-              height={469}
-              loading="lazy"
-              decoding="async"
-            />
+            {watcher ? (
+              <div className="fx-watcher">
+                <strong>Every five minutes</strong>
+                <ArrowDown aria-hidden="true" />
+                <strong>Check your open pull requests</strong>
+                <span>No changes? The watcher stops here.</span>
+                <ArrowDown aria-hidden="true" />
+                <strong>Read the report in Runs</strong>
+                <span>No task opens. Nothing is posted.</span>
+              </div>
+            ) : (
+              <img
+                src={`/img/factory-blueprint-${theme}.svg`}
+                alt="The factory's Blueprint: Start, Plan with your approval, Implement, Checks and reviews with a way back for fixes, Verify with your approval, then the pull request."
+                width={760}
+                height={684}
+                loading="lazy"
+                decoding="async"
+              />
+            )}
             <figcaption className="fx-cap">
-              <span>Ask your agent to generate this from your repo, check it visually, and commit it to Git.</span>
-              <a className="ed-link" href="/docs/factories">Factory docs<ArrowRight size={15} aria-hidden="true" /></a>
+              <span>{watcher ? "Pull request watcher" : "Feature delivery"}</span>
+              <a className="ed-link" href={watcher ? "/docs/factories/triggers" : "/docs/factories"}>Factory docs<ArrowRight size={15} aria-hidden="true" /></a>
             </figcaption>
           </figure>
         </div>

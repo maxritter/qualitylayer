@@ -38,19 +38,13 @@ describe("open factory/ catalog", () => {
     expect(catalog.components.length).toBeGreaterThanOrEqual(37)
   })
 
-  test("licensing, schemas, protocol files, and export manifest are present and well-formed", async () => {
+  test("licensing, schemas and protocol files are present and well-formed", async () => {
     const license = await readFile(join(COMPONENTS_ROOT, "LICENSE"), "utf8")
     expect(license).toContain("Apache License")
     expect(license).toContain("Version 2.0")
 
     const notice = await readFile(join(COMPONENTS_ROOT, "NOTICE"), "utf8")
     expect(notice).toContain("Open Factory Spec v0.2.0")
-
-    const exportsYaml = Bun.YAML.parse(
-      await readFile(join(COMPONENTS_ROOT, "warp-factory-component-exports.yaml"), "utf8"),
-    ) as { schemaVersion?: string; bundles?: Record<string, unknown> }
-    expect(exportsYaml.schemaVersion).toBe("0.2.0")
-    expect(exportsYaml.bundles?.standard).toBeDefined()
 
     const tokens = JSON.parse(
       await readFile(join(COMPONENTS_ROOT, "protocol/tokens.json"), "utf8"),

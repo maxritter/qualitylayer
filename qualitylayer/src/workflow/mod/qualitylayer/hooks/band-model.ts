@@ -5,9 +5,12 @@ export const QUALITY: Record<string, string> = {
   security: 'Security review',
 }
 
-/** A stage's word on the task's three steps: a shipped task stands on Verify. */
+/** The step the track stands on (a custom factory's own stage by its name); a shipped task stands on Verify. */
 const stepOf = (snap: Snapshot): string => (snap.task.stage === 'shipped' ? 'verify' : snap.task.stage)
-export const stageLabel = (snap: Snapshot): string => (snap.track ?? []).find(one => one.id === stepOf(snap))?.label ?? snap.task.stage
+export const stageLabel = (snap: Snapshot): string => {
+  const track = snap.track ?? []
+  return (track.find(one => one.state === 'now') ?? track.find(one => one.id === stepOf(snap)))?.label ?? snap.task.stage
+}
 
 /** What the open gate asks, in the step line's words. */
 export const gateWords = (snap: Snapshot): string =>

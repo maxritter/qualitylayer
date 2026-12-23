@@ -97,6 +97,7 @@ export function DailyChart({
   const [at, setAt] = useState<number | null>(null)
   const { days, values, totals, top, empty } = chartSeries(usage, agents, measure)
   const today = days.at(-1) ?? ""
+  const lastDay = Math.max(0, days.length - 1)
   const money = measure === "cost"
   const fmt = money ? usd : (n: number) => `${tok(n)} tokens`
   const axis = money ? usdAxis : tok
@@ -112,10 +113,13 @@ export function DailyChart({
       <div className="q-ug-ch-body">
         <div
           className="q-ug-ch-plot"
-          // biome-ignore lint/a11y/noNoninteractiveTabindex: the chart is read day by day with the arrow keys
           tabIndex={0}
-          role="img"
+          role="slider"
           aria-label={ariaLabel}
+          aria-valuemin={0}
+          aria-valuemax={lastDay}
+          aria-valuenow={at ?? lastDay}
+          aria-valuetext={`${dayLong(days[at ?? lastDay] ?? "", today)}, ${fmt(totals[at ?? lastDay] ?? 0)}`}
           onKeyDown={(event) => handleChartKeyDown(event, days.length, setAt)}
           onBlur={() => setAt(null)}
           onMouseMove={(event) => setAt(dayAt(event, days.length))}

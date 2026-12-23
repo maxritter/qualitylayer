@@ -17,6 +17,8 @@ import {
 import { readLedger, readTaskLedger } from "./ledger-scan.ts"
 import { indexedTranscript, offsetFile } from "./ledger-transcript.ts"
 import { upsertLedger } from "./ledger-upsert.ts"
+import { reviewCostPath } from "./reviews.ts"
+import { SESSIONS_FILE } from "./task-cost-notes.ts"
 
 export type { LedgerCall, TaskCostTotal }
 export {
@@ -104,7 +106,15 @@ export async function indexSessions(ctx: Ctx): Promise<number> {
     join(ledgerFolder(ctx), "tasks.json"),
     {},
   )
-  for (const task of Object.values(tasks)) await taskCost(ctx, task)
+  for (const task of Object.values(tasks)) {
+    // Without either input there is nothing to index. Reading the task would load its ledger
+    // history just to discard the totals.
+    if (
+      (await ctx.fs.exists(join(task.runtimeDir, SESSIONS_FILE))) ||
+      (await ctx.fs.exists(reviewCostPath(task)))
+    )
+      await taskCost(ctx, task)
+  }
   return Math.max(0, (await highestRevision(ctx)) - before)
 }
 

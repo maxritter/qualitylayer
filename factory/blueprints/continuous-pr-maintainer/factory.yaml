@@ -1,9 +1,8 @@
-# ql/blueprint/continuous-pr-maintainer: keeps open pull requests moving on a schedule, without creating Tasks.
-# Each tick compares PR heads, comments, builds and approvals with the last cursor (no model call);
-# only a tick with a real delta starts an agent. Runs appear under Factories › Runs.
+# ql/blueprint/continuous-pr-maintainer: an hourly report on every open pull request, across repositories.
+# Open Factory Spec 0.2.0 + x-qualitylayer profile 1. It only reads: nothing is pushed, posted or merged.
 schemaVersion: "0.2.0"
-name: Continuous PR maintainer
-description: Every hour, find what changed on open pull requests, fix and answer my own, draft reviews for teammates', and log each tick as a run instead of a Task.
+name: Pull request report
+description: "Every hour, a report on all open pull requests in this repository or the ones you list: what changed and what needs you. It only reads."
 repositories: []
 workerDefaults:
   model: ql/role
@@ -13,51 +12,9 @@ x-qualitylayer:
   kind: automation
   category: Pull requests
   icon: git-pull-request-arrow
-  workspace:
-    mode: worktree
-    worktree:
-      cleanup: { when: merged, requireClean: true, requireOwned: true, requireInactive: true }
   permissions:
-    max: fewer
-    unattendedMax: fewer
-
-  checks:
-    suites:
-      pre-push:
-        label: Before pushing to my PR
-        parallel: true
-        steps:
-          - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }
-          - { use: betterleaks, mode: always, required: true, onFail: loop-to-implement, onUnavailable: fail }
-
-  reviews:
-    own-fix:
-      kind: code
-      label: Review of my fix
-      mode: always
-      worker: reviewer
-      isolation: read-only-worktree
-      required: true
-      blocking: { severities: [critical, high] }
-    teammate:
-      kind: code
-      label: Teammate PR review
-      mode: always
-      worker: reviewer
-      isolation: read-only-worktree
-      required: true
-      fallback: { otherwise: not-run }
-
-  pr:
-    forge: github
-    text:
-      voice: first-person-singular
-    requires:
-      suites: [pre-push]
-      reviews: [own-fix]
-      finalTree: true
-    merge: own-on-request
-
+    max: own
+    unattendedMax: own
   triggers:
     from: []
     localActivation: required
@@ -65,13 +22,6 @@ x-qualitylayer:
     overlap: skip
     minPlanLeftPercent: 20
     dispatchMode: run-log
-    delta: { heads: true, comments: true, builds: true, approvals: true }
-    prPolicy:
-      ownPrs: { push: auto, reply: confirm, merge: confirm }
-      teammatePrs: { review: draft, push: never, merge: never }
-    escalations:
-      mode: runs-inbox
-      "on": [checks-red, merge-conflict, review-requested-changes, guardrail-exceeded]
 
 blueprint:
   worker: lead
@@ -82,71 +32,12 @@ blueprint:
       displayName: Triage
       worker: lead
       prompt: { file: stages/triage.md }
-      inputs: The deltas since the last cursor (heads, comments, builds, approvals) per repository.
-      outputs: One line per pull request with what changed and which stage handles it.
-      to:
-        - stage: own-prs
-          when: One of my pull requests has a red build, a merge conflict, or an unanswered review comment.
-        - stage: teammate-prs
-          when: A teammate's pull request asks for my review or changed since my last review.
-        - stage: end
-          when: Nothing needs action.
+      inputs: The pull requests whose head, comments, build or approvals changed since the last check, per repository.
+      outputs: One line per pull request with what changed and what needs you, in this factory's Runs tab.
+      to: end
       x-qualitylayer:
         surface: stage
         icon: git-pull-request
         questions: "off"
+        session: { start: fresh, writes: none }
         memory: read-only
-        guardrails: { maxMinutes: 5, onExceed: fail }
-    own-prs:
-      displayName: My pull requests
-      worker: lead
-      prompt: { file: stages/own-prs.md }
-      outputs: A verified fix or rebase on each affected PR, and drafted first-person replies.
-      gates:
-        push:
-          when: A fix or rebase passed the checks and the review of the fix.
-          prompt: Show the commits, check results, review verdict and target branch.
-          outputs: Push, or leave it.
-          x-qualitylayer: { kind: publish, action: pr.update }
-        reply:
-          when: A reviewer thread has no reply yet.
-          prompt: Show each drafted reply with its thread.
-          outputs: Send, or edit first.
-          x-qualitylayer: { kind: publish, action: pr.reply }
-        merge:
-          when: My pull request is approved, green and mergeable.
-          prompt: Show approvals, green checks and the merge target.
-          outputs: Merge, or leave it.
-          x-qualitylayer: { kind: publish, action: pr.merge-own }
-      to:
-        - stage: teammate-prs
-          when: A teammate's pull request also needs my review.
-        - stage: end
-          when: Nothing else needs action.
-      x-qualitylayer:
-        surface: verify
-        suite: pre-push
-        parallel: [own-fix]
-        session: { start: fresh, writes: workspace }
-        questions: non-blocking
-        loop: { maxRounds: 2, onBlocked: stop }
-        memory: read-only
-        guardrails: { maxAttempts: 2, maxMinutes: 15, onExceed: pause-human }
-    teammate-prs:
-      displayName: Teammates' pull requests
-      worker: lead
-      prompt: { file: stages/teammate-prs.md }
-      outputs: Inline review comments anchored to file and line, plus one short summary, as a draft.
-      gates:
-        send:
-          prompt: Show every inline comment, the summary and the verdict before posting.
-          outputs: Send the review, or edit first.
-          x-qualitylayer: { kind: publish, action: pr.review }
-      to: end
-      x-qualitylayer:
-        surface: reviews
-        parallel: [teammate]
-        concurrency: { max: 2 }
-        questions: "off"
-        memory: read-only
-        guardrails: { maxMinutes: 20, onExceed: pause-human }

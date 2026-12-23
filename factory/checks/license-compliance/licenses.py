@@ -165,6 +165,45 @@ def sources(worktree, changed):
     return found
 
 
+def read_packages(found):
+    """((source, name, version, license) of each distinct package, unreadable sources)"""
+    packages, not_checked = {}, []
+    for rel, reader, paths in found:
+        for path in paths:
+            try:
+                entries = list(reader(path))
+            except (OSError, ValueError) as err:
+                not_checked.append({"path": rel, "reason": f"unreadable: {str(err)[:150]}"})
+                continue
+            for name, version, lic in entries:
+                packages.setdefault((name, version), (rel, name, version, lic))
+    return list(packages.values()), not_checked
+
+
+def finding(rule, severity, package, message, suggestion):
+    rel, name, version, _ = package
+    return {
+        "id": f"license-compliance/{rule}/{name}@{version}", "file": rel if rel not in (".venv", "venv") else None,
+        "startLine": None, "endLine": None, "severity": severity,
+        "classification": "ambiguous" if rule == "unknown" else "unambiguous",
+        "message": f"{name} {version} {message}", "suggestion": suggestion, "ruleId": f"license-compliance/{rule}"}
+
+
+def judge(package, allow, deny):
+    """The finding for one package, or None when its license complies."""
+    expr = normalize(package[3])
+    if expr is None:
+        return finding("unknown", "low", package, "declares no license.",
+                       "Check the package's repository and record its license, or replace it.")
+    result = verdict(expr, allow, deny)
+    if result is None:
+        return None
+    rule, severity = result
+    policy = "denies" if rule == "denied" else "has not allowed"
+    return finding(rule, severity, package, f"is licensed {expr}, which this project {policy}.",
+                   "Replace the dependency, or record an approved exception in the policy.")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--worktree", required=True)
@@ -187,41 +226,13 @@ def main():
     found = sources(worktree, changed)
     if not found:
         emit("not-needed", "No dependency lockfile, SBOM or Python environment changed.")
-    findings, not_checked, seen = [], [], set()
-    checked = 0
-    for rel, reader, paths in found:
-        for path in paths:
-            try:
-                entries = list(reader(path))
-            except (OSError, ValueError) as err:
-                not_checked.append({"path": rel, "reason": f"unreadable: {str(err)[:150]}"})
-                continue
-            for name, version, lic in entries:
-                if (name, version) in seen:
-                    continue
-                seen.add((name, version))
-                checked += 1
-                expr = normalize(lic)
-                if expr is None:
-                    if a.unknown == "report":
-                        findings.append({
-                            "id": f"license-compliance/unknown/{name}@{version}", "file": rel if rel not in (".venv", "venv") else None,
-                            "startLine": None, "endLine": None, "severity": "low", "classification": "ambiguous",
-                            "message": f"{name} {version} declares no license.",
-                            "suggestion": "Check the package's repository and record its license, or replace it.",
-                            "ruleId": "license-compliance/unknown"})
-                    continue
-                result = verdict(expr, allow, deny)
-                if result:
-                    rule, severity = result
-                    findings.append({
-                        "id": f"license-compliance/{rule}/{name}@{version}", "file": rel if rel not in (".venv", "venv") else None,
-                        "startLine": None, "endLine": None, "severity": severity, "classification": "unambiguous",
-                        "message": f"{name} {version} is licensed {expr}, which this project {'denies' if rule == 'denied' else 'has not allowed'}.",
-                        "suggestion": "Replace the dependency, or record an approved exception in the policy.",
-                        "ruleId": f"license-compliance/{rule}"})
+    packages, not_checked = read_packages(found)
+    checked = len(packages)
     if not checked and not_checked:
         emit("unavailable", "No dependency source could be read.", not_checked=not_checked)
+    findings = [f for f in (judge(package, allow, deny) for package in packages) if f]
+    if a.unknown == "ignore":
+        findings = [f for f in findings if f["ruleId"] != "license-compliance/unknown"]
     blocking = [f for f in findings if f["severity"] in ("high", "medium")]
     if blocking:
         emit("failed", f"{len(blocking)} of {checked} package(s) violate the license policy.", findings, checked, not_checked)

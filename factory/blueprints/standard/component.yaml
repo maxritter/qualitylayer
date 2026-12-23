@@ -3,7 +3,7 @@ kind: blueprint
 name: standard
 version: 1.0.0
 title: Standard
-description: Plan, Implement, Verify. The person approves the Plan before code and the change before it ships.
+description: For everyday features and bug fixes. You approve the Plan before any code, and the checked change before it ships.
 icon: workflow
 license: Apache-2.0
 compat:

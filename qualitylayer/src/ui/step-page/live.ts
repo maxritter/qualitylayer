@@ -1,4 +1,4 @@
-// What a step page can do in the App, as the task's page hands it over. In snapshot and plain mode
+// What a step page can do in the App, as the task's page hands it over. In plain mode
 // there is none: the page draws the same parts without a control that acts.
 
 import type { ItemAnswer } from "../../core/items.ts"
@@ -8,8 +8,6 @@ import type { ExportWriter } from "../export/ExportCard.tsx"
 import type { QuestionActions } from "../FocusQuestion.tsx"
 import type { BuildArtifacts } from "../ImplementStart.tsx"
 import type { ReaderMark } from "../reader/DocReader.tsx"
-
-export type ShipChoice = "pull-request" | "only" | "commands"
 
 export type StepLive = {
   exportFile?: ExportWriter
@@ -32,8 +30,6 @@ export type StepLive = {
   answer: (id: string, answer: ItemAnswer | null) => void
   /** The Plan's approval: Approve, or Send N changes. */
   decide: (decision: "approved" | "changes") => void
-  /** The final approval, the way the person picked. QualityLayer never merges. */
-  ship: (choice: ShipChoice) => void
   /** Answer the build's question (a need), change an earlier answer: the question card's own actions. */
   question: QuestionActions
   /** "Done, it's set" for a need of the build, with the person's note; false when it did not go. */

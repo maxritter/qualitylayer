@@ -31,6 +31,7 @@ import {
   writeBaseline,
 } from "./baseline.ts"
 import { lockPath } from "./gate.ts"
+import { FINAL, readGate, writeGate } from "./gate-types.ts"
 import { movedByUser, movedSinceApproval } from "./plan-moved.ts"
 import { approvalCurrent } from "./revision.ts"
 import { type StaleStep, staleSteps } from "./stale-steps.ts"
@@ -123,7 +124,11 @@ async function reopenShipped(
       outcome.amended = await amendWithin(ctx, updated, { ...options, afterApproval: true })
       // An empty amendment fails the effect too, so the task is put back as shipped.
       const empty = outcome.amended.ok && outcome.amended.data.lines.length === 0
-      return empty ? err({ code: "bad_args", message: "nothing was amended" }) : outcome.amended
+      if (empty) return err({ code: "bad_args", message: "nothing was amended" })
+      const approval = await readGate(ctx, updated)
+      if (outcome.amended.ok && approval?.target === FINAL && approval.settled)
+        await writeGate(ctx, updated, { ...approval, reopened: true })
+      return outcome.amended
     },
   })
   // The effect runs whenever the task could reopen: its answer stands, kept or put back.

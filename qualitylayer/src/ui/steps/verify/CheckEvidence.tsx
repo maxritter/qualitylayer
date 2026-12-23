@@ -43,11 +43,16 @@ function different(checked: VerifyRevision, checkout: VerifyRevision): boolean {
   )
 }
 
-export function CheckEvidence({ receipt }: { receipt: CheckReceipt }) {
+/**
+ * `drift`: say on the row when the checks ran on another commit than the checkout. Only the person's
+ * review says so: while the agents work, Verify runs the checks again on the finished tree before it
+ * turns to the person, so an older run is theirs to refresh. The fold keeps both revisions either way.
+ */
+export function CheckEvidence({ receipt, drift }: { receipt: CheckReceipt; drift: boolean }) {
   const { commands, checked, checkout, candidate } = receipt
   return (
     <div className="vb-evidence" data-testid="verify-check-evidence">
-      {checked && checkout && different(checked, checkout) ? (
+      {drift && checked && checkout && different(checked, checkout) ? (
         <p className="vb-revision">
           Checked <Revision revision={checked} branchFirst />. Current checkout{" "}
           <Revision revision={checkout} branchFirst />.

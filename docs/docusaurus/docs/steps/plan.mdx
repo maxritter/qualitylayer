@@ -45,7 +45,7 @@ Your agent asks only about choices the code leaves open, each with a recommendat
 <Steps>
   <Step title="Pick a choice">**Your turn** shows one question at a time. Press **Choose this**, or write your own answer and press **Send**.</Step>
   <Step title="Go faster">Answer in any order from the numbered strip. **Use all recommended** takes every recommendation. **Tell me more** asks the agent to explain the choices.</Step>
-  <Step title="Change your mind">Each answer saves at once. **Change** reopens it.</Step>
+  <Step title="Change your mind">Each answer saves at once. **Change**, or its number, shows it as you gave it, with your words and files. It stands until you send a different one.</Step>
 </Steps>
 
 <Screenshot name="question" alt="A Plan question in Your turn: the recommended choice open with its diagram, the other folded to one line, and your own answer below" />
@@ -56,12 +56,12 @@ Your agent asks only about choices the code leaves open, each with a recommendat
 
 <CardGroup cols={2}>
   <Card title="Summary" icon="file-text">What users get, with its size and the systems it touches.</Card>
-  <Card title="Done means" icon="badge-check">The numbered results you accept the change by. Verify shows each one as it ran.</Card>
+  <Card title="Done means" icon="badge-check">The numbered results you accept the change by, each marked with what will prove it: a test, a screenshot or you. Verify shows each one as it ran.</Card>
   <Card title="Diagrams" icon="spline">The request, decision or tool flow. Open any diagram full size.</Card>
-  <Card title="Interface" icon="shapes">The changed screens, Before and After. **Annotate** lets you point at a spot and ask the planner about it; open the [artifact](../artifacts.mdx) for the full page.</Card>
+  <Card title="Interface" icon="shapes">The changed screens, Before and After, with any linked Product rules the design uses. **Annotate** lets you point at a spot, and the [artifact](../artifacts.mdx) opens the full page.</Card>
 </CardGroup>
 
-<Note>The Plan is one file, `01-plan.md`, with its screens and diagrams inline. A [custom factory](../factories/index.mdx) can add custom sections (`key-rows`, `bullets`, `numbered`, `prose`, `gallery`) or [Plan block components](../factories/components.mdx) under `x-qualitylayer`. Answers update the Plan live. **Export** saves it as PDF, Markdown with pictures or a web page; by command, `qualitylayer plan export --out <folder>`.</Note>
+<Note>The Plan is one file, `01-plan.md`, with its screens and diagrams inline. You can [write the page yourself](../factories/authoring.mdx#pages): your sections, in your order, for a factory, a repository or only for you. Answers update the Plan live. **Export** saves it as PDF, Markdown with pictures or a web page; by command, `qualitylayer plan export --out <folder>`.</Note>
 
 ## Approve {#answering}
 
@@ -72,7 +72,7 @@ Your agent asks only about choices the code leaves open, each with a recommendat
   <Step title="Ask for changes">Select a passage, diagram or screen, write what should change and send it. **Compare rev** shows what changed since the last revision.</Step>
   <Step title="Approve">
     <Tabs groupId="where">
-      <Tab value="app" label="In the App">**Approve Plan** in the header. The build starts the way [Settings › Workflow › After Plan approval](../reference/settings.mdx#workflow) says, or pick another way under **▾**.</Tab>
+      <Tab value="app" label="In the App">**Approve Plan** in the header. The build starts the way [**Session mode**](../reference/settings.mdx#standard-defaults) says, or pick another way under **▾**.</Tab>
       <Tab value="agent" label="In my own agent">Pick **Approve Plan** in your agent's chat, or approve in the App: both stay live and the first answer counts. Your agent waits with `qualitylayer gate wait`, then builds the way you chose.</Tab>
     </Tabs>
   </Step>
@@ -85,9 +85,9 @@ Your agent asks only about choices the code leaves open, each with a recommendat
 | **Choose where to build** | Pick the agent, model, effort and branch in [Start the build](implement.mdx#start-implement). |
 | **Schedule build…** | Approve now; the build starts at a time you pick or at the next quota reset. Shown for a planner in the App; for one in your own agent, pick **Later** in [Start the build](implement.mdx#start-implement). |
 
-The menu leaves out the way your setting already gives the button. With **Verify only** or **Autonomous** as your [Approval cadence](../reference/settings.mdx#workflow), the Plan is approved for you and the build starts the same way.
+The menu leaves out the option the button already uses. With [**Plan approval**](../reference/settings.mdx#standard-defaults) on **Skip**, the Plan is approved for you and the build starts the same way.
 
-Answering a question does not approve the Plan; changes after approval show on Verify as amendments. To let a teammate approve, **Pull request** in the header pushes the Plan to GitHub.com, where a review from someone with write access approves it. Other hosts get a [review draft](pull-request.mdx) to copy.
+Answering a question does not approve the Plan; changes after approval show on Verify as amendments.
 
 ## Other kinds of Plan {#a-bug}
 

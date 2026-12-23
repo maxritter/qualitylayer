@@ -29,7 +29,7 @@ Using QualityLayer, plan a CSV export.
 
 If you ask your agent to plan without naming QualityLayer, it asks once: **Yes, plan it with QualityLayer** or **No, just answer**. An ordinary coding request never starts a workflow.
 
-<Tip>To turn the offer off, clear **Offer QualityLayer** in [Settings › Workflow](reference/settings.mdx#workflow), or run `qualitylayer settings set offerWorkflow false`.</Tip>
+<Tip>To turn the offer off, clear **Offer QualityLayer** in [Settings › General](reference/settings.mdx#general), or run `qualitylayer settings set offerWorkflow false`.</Tip>
 
 ## Choose where you answer and approve {#where}
 
@@ -41,9 +41,9 @@ The first task you start in your agent asks once, in the agent's own picker:
   <Card title="Questions here, approvals in the App" icon="message-square">Answer in the chat; approve the Plan and the final review in the App.</Card>
 </CardGroup>
 
-Your pick is saved and not asked again. Change it in **Settings › Workflow**:
+Your pick is saved and not asked again. Change it in **Settings › General**:
 
-<Screenshot name="settings" alt="Settings › Workflow: Approval cadence, After Plan approval, Offer QualityLayer, Answer questions in, Approve in and Panel in Herdr" />
+<Screenshot name="settings" alt="Settings › General: Default for new tasks, Repository overrides, Offer QualityLayer, Your instructions, where you answer and approve, and Panel in Herdr" />
 
 Or by command (`app` sends it to the App, `terminal` keeps it in your agent):
 
@@ -60,7 +60,7 @@ Approvals work in both places either way: the first answer counts. Tasks you sta
 <Steps>
   <Step title="Questions">In Plan, in the agent's own picker.</Step>
   <Step title="The Plan">A short summary and the path of the full file, any **Your call** to settle, then **Approve Plan**, **Give feedback** or **Show the Plan**. Your agent waits with `qualitylayer gate wait`.</Step>
-  <Step title="The build">After approval your agent builds in the same session. With **Start a fresh build session** chosen in [Settings](reference/settings.mdx#workflow) or under **Approve ▾**, it first offers that session's prompt to paste into a new session or another agent.</Step>
+  <Step title="The build">After approval your agent builds in the same session. With a fresh session chosen in [Standard's defaults](reference/settings.mdx#standard-defaults) or under **Approve ▾**, it first offers that session's prompt to paste into a new session or another agent.</Step>
   <Step title="Verify">The final approval, once every point is proven.</Step>
 </Steps>
 
@@ -94,7 +94,7 @@ When **Herdr Desktop** is installed, setup adds a QualityLayer panel beside your
   <Card title="Artifacts" icon="shapes">The project's drafts and lasting artifacts. Open a page in the App or your browser.</Card>
 </CardGroup>
 
-The panel talks to the App's server, so the App, the panel and your agent's chat stay in step and the first answer counts. Turn it off with **Panel in Herdr** in Settings › Workflow, or `qualitylayer settings set herdr off`. QualityLayer works the same in any other terminal or IDE.
+The panel talks to the App's server, so the App, the panel and your agent's chat stay in step and the first answer counts. Turn it off with **Panel in Herdr** in Settings › General, or `qualitylayer settings set herdr off`. QualityLayer works the same in any other terminal or IDE.
 
 ## Use the App anyway {#app}
 

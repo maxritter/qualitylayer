@@ -9,17 +9,15 @@ import Index from "./pages/Index";
 import { PUBLIC_PAGES } from "./lib/seo";
 import { createMetricsFilter } from "./lib/metrics-privacy.js";
 
-const Pricing = lazy(() => import("./pages/Pricing"));
-const Shared = lazy(() => import("./pages/Shared"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const Open = lazy(() => import("./pages/Open"));
-const Download = lazy(() => import("./pages/Download"));
+const Pricing = lazy(() => import("./pages/Pricing"));
 const Billing = lazy(() => import("./pages/Billing"));
 const CheckoutSuccess = lazy(() => import("./pages/CheckoutSuccess"));
+const Download = lazy(() => import("./pages/Download"));
 const Compare = lazy(() => import("./pages/Compare"));
 const Legal = lazy(() => import("./pages/Legal"));
 const DeepDive = lazy(() => import("./pages/DeepDive"));
-const Notifications = lazy(() => import("./pages/Notifications"));
 
 const publicMetricPaths = Object.keys(PUBLIC_PAGES);
 const beforeSend = createMetricsFilter(publicMetricPaths);
@@ -44,14 +42,12 @@ const App = () => (
       <Suspense fallback={null}>
         <Routes>
           <Route path="/" element={<Index />} />
+          <Route path="/open/*" element={<Open />} />
           <Route path="/pricing" element={<Pricing />} />
           <Route path="/billing" element={<Billing />} />
           <Route path="/checkout/success" element={<CheckoutSuccess />} />
-          <Route path="/s/:id" element={<Shared />} />
-          <Route path="/open/*" element={<Open />} />
           <Route path="/download" element={<Download />} />
           <Route path="/inside" element={<DeepDive />} />
-          <Route path="/notifications" element={<Notifications />} />
           <Route path="/compare" element={<Compare />} />
           <Route path="/compare/superpowers" element={<Compare />} />
           <Route path="/compare/bmad-method" element={<Compare />} />

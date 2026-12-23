@@ -21,7 +21,7 @@ import {
   parseUsageReport,
   unanswered,
 } from "./claude-usage-parse.ts"
-import type { LimitCause } from "./window.ts"
+import { isLimitCause, notInstalled } from "./window.ts"
 
 export { CLAUDE_NO_PLAN, CLAUDE_UNANSWERED, CLAUDE_UNREPORTED, type ClaudeReport, parseUsageReport }
 
@@ -101,7 +101,7 @@ export async function askClaude(
     (configured === "" ? await findAgentBinary(ctx, "claude-code") : null)
   // An empty folder of QualityLayer's own, never a project: Claude Code notes each folder it runs in.
   const cwd = join(ctx.home, "limits", "claude-usage")
-  if (executable === null) return unanswered()
+  if (executable === null) return configured === "" ? notInstalled("claude-code") : unanswered()
   // An API key in the environment is the sign-in: it has no plan, so there is nothing to run.
   // Ignore session-scoped proxy tokens inherited from a running Claude Code child session.
   const inheritedProxySession =
@@ -112,7 +112,7 @@ export async function askClaude(
   const env = usageEnv(ctx)
   const first = await runUsageProbe(ctx, executable, cwd, env, timeoutMs)
   if ("windows" in first) return first
-  // A proxy wrapper configured in Settings (for example Apollo Bridge) injects a proxy token, so its
+  // A proxy wrapper configured in Settings (for example a company gateway) injects a proxy token, so its
   // `/usage` sees no Anthropic subscription; fall back once to the native `claude` binary on PATH.
   if (configured !== "" && !(ctx.env.get("QUALITYLAYER_CLAUDE_BIN") ?? "").trim()) {
     const native = await findAgentBinary(ctx, "claude-code")
@@ -127,7 +127,6 @@ export async function askClaude(
 /** The report as it was last read, and when: what the sidebar shows between asks. */
 export type Reading = { at: number; report: ClaudeReport }
 
-const CAUSES: readonly string[] = ["unreported", "no-plan", "failed", "not-read"]
 const readingFile = (ctx: Ctx) => join(ctx.home, "limits", "claude-reading.json")
 
 async function readStored(ctx: Ctx): Promise<Reading | null> {
@@ -138,8 +137,8 @@ async function readStored(ctx: Ctx): Promise<Reading | null> {
     if (report.cause === "no-plan" && report.reason === CLAUDE_UNREPORTED)
       Object.assign(report, unanswered())
     if (typeof report.reason === "string")
-      return CAUSES.includes(report.cause as LimitCause)
-        ? { at: value.at, report: { reason: report.reason, cause: report.cause as LimitCause } }
+      return isLimitCause(report.cause)
+        ? { at: value.at, report: { reason: report.reason, cause: report.cause } }
         : null
     if (typeof report.at !== "number" || !Array.isArray(report.windows)) return null
     return { at: value.at, report: report as unknown as ClaudeReport }

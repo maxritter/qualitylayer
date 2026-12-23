@@ -35,3 +35,16 @@
   opacity: 0;
   cursor: inherit;
 }
+/* In New task's request card: the chosen files, then the card's choices with Attach files at their end. */
+.q-nt-ask > .q-launch-attachments {
+  display: grid;
+  gap: 8px;
+  padding: 0 8px 8px;
+}
+.q-nt-ask .q-launch-file-actions {
+  order: 1;
+}
+.q-nt-ask .q-launch-file-actions > .q-btn {
+  height: var(--ql-control-h);
+  margin-left: auto;
+}

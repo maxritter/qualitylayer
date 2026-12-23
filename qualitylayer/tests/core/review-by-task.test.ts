@@ -2,11 +2,10 @@
 // names and no deviation explains is "not this task" (another session's commit), kept out of the
 // pull request's description.
 
-import { describe, test } from "bun:test"
-import { keepOutOf, tagChanges } from "../../src/core/review/by-task.ts"
+import { describe, expect, test } from "bun:test"
+import { tagChanges } from "../../src/core/review/by-task.ts"
 import { parseCards } from "../helpers/cardFiles.ts"
 import { FIXTURE_CARDS, largeCards, largeTaskFile } from "../helpers/fixtures.ts"
-import { licensedExpect as expect } from "../helpers/licensedExpect.ts"
 
 const outline = parseCards(FIXTURE_CARDS)
 const file = (path: string, additions = 3, deletions = 1) => ({
@@ -76,7 +75,6 @@ describe("tagChanges", () => {
     expect(out.other.map((f) => f.path)).toEqual(["site/Tour.tsx", "site/tour.css"])
     expect(out.other[0]?.tag).toEqual({ kind: "other" })
     expect(out.otherCommits).toEqual(["f653125"])
-    expect(keepOutOf(out)).toEqual(["site/Tour.tsx", "site/tour.css"])
   })
 
   test("a not-this-task file no commit touched is uncommitted: before the build when the checkout already held it, else during", () => {
@@ -103,8 +101,6 @@ describe("tagChanges", () => {
       ["skills/post/SKILL.md", { kind: "other", uncommitted: "during" }],
     ])
     expect(out.otherCommits).toEqual(["f653125"])
-    // All three stay out of the pull request's description.
-    expect(keepOutOf(out)).toEqual(["site/Tour.tsx", ".gitignore", "skills/post/SKILL.md"])
   })
 
   test("a folder in a Files block covers the files under it", () => {

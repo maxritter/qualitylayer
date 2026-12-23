@@ -1,12 +1,7 @@
-// The demonstration's updates and feedback, in memory. `?update=ready|waiting|installing|failed` opens
-// the demo with an update in that state (nothing, by default); Restart and update then comes back updated. `?updated=12.1.0` shows the toast after one.
-// A report is never sent anywhere: the demo says it reached us.
+// The demonstration's updates and report details, in memory. `?update=ready|waiting|installing|failed`
+// opens the demo with an update in that state (nothing, by default); Restart and update then comes back
+// updated. `?update=withheld` has a version that came out after the updates ended. `?updated=12.1.0` shows the toast after one. A report opens a prefilled GitHub issue.
 
-import type {
-  PublicDelivery,
-  PublicReviewView,
-  PublicSystem,
-} from "../../core/feedback/public-contract.ts"
 import type { Release } from "../../core/update/notes.ts"
 import type { Api, Diagnostics, UpdateInfo } from "../api.ts"
 import { DEMO_NEXT_VERSION, DEMO_VERSION } from "./version.ts"
@@ -30,12 +25,6 @@ const NOTES = `### New
 
 const CURRENT = DEMO_VERSION
 const AVAILABLE = DEMO_NEXT_VERSION
-
-const PUBLIC_SYSTEM: PublicSystem = {
-  appVersion: CURRENT,
-  os: { family: "macOS", version: "27.0" },
-  architecture: "arm64",
-}
 
 const RELEASES: Release[] = [
   { version: AVAILABLE, label: AVAILABLE, notes: NOTES },
@@ -79,6 +68,9 @@ function initialUpdateInfo(asked: string | null): UpdateInfo {
     ...(start === "failed" ? { error: "signature" } : {}),
     later: false,
     managed: true,
+    ...(asked === "withheld"
+      ? { withheld: { version: AVAILABLE, until: Date.now() - 20 * 86_400_000 } }
+      : {}),
   }
 }
 
@@ -98,83 +90,6 @@ function releasesFor(waited: number | null): Release[] {
   )
 }
 
-async function buildPublicPreview(
-  form: FormData,
-  publicReviews: Map<string, PublicReviewView>,
-): Promise<PublicReviewView> {
-  const input = JSON.parse(String(form.get("report"))) as {
-    id: string
-    kind: "bug" | "idea"
-    title: string
-    description: string
-  }
-  const images = form
-    .getAll("image")
-    .filter((file): file is File => file instanceof File)
-    .map((file, index) => ({ url: URL.createObjectURL(file), alt: `Screenshot ${index + 1}` }))
-  const content = {
-    kind: input.kind,
-    title: input.title.trim(),
-    description: input.description.trim(),
-    system: PUBLIC_SYSTEM,
-    screenshots: [],
-  }
-  const issue = {
-    repository: "maxritter/qualitylayer" as const,
-    title: content.title,
-    body: `## Description\n\n${content.description}\n\n## Environment\n\n- **QualityLayer version**: ${CURRENT}\n- **OS**: macOS 27.0\n- **Architecture**: arm64`,
-    labels: [input.kind === "bug" ? "bug" : "enhancement", "needs-triage"],
-  }
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(
-      JSON.stringify({
-        version: 1,
-        destination: "maxritter/qualitylayer",
-        id: input.id,
-        content,
-        issue,
-      }),
-    ),
-  )
-  const contentSha256 = Array.from(new Uint8Array(digest), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("")
-  const view: PublicReviewView = {
-    preview: { id: input.id, content, issue, review: { version: 1, contentSha256 } },
-    images,
-  }
-  publicReviews.get(input.id)?.images.forEach((image) => {
-    URL.revokeObjectURL(image.url)
-  })
-  publicReviews.set(input.id, view)
-  return view
-}
-
-function buildPublicDelivery(id: string, feedbackMode: string | null): PublicDelivery {
-  if (feedbackMode === "uncertain") {
-    return {
-      status: "uncertain",
-      id,
-      message:
-        "Illustrative state: GitHub may have received the report. Automatic retry is paused and the draft is kept.",
-    }
-  }
-  if (feedbackMode === "offline") {
-    return {
-      status: "queued",
-      id,
-      message:
-        "Illustrative state: the reviewed public issue is saved to send when the connection returns.",
-    }
-  }
-  return {
-    status: "submitted",
-    reference: "maxritter/qualitylayer#128",
-    issueUrl: "https://github.com/maxritter/qualitylayer/issues/128",
-  }
-}
-
 const previewDiagnostics = (page?: string): Diagnostics => ({
   app: CURRENT,
   cli: CURRENT,
@@ -183,7 +98,6 @@ const previewDiagnostics = (page?: string): Diagnostics => ({
   os: "macOS 27.0",
   arch: "arm64",
   ...(page !== undefined ? { page } : {}),
-  tier: "team",
   errors: { count: 0, kinds: [] },
 })
 
@@ -203,27 +117,11 @@ const UPDATE_PATCHES: Record<string, () => Partial<UpdateInfo>> = {
 }
 
 export function demoUpdates(search: string, onChange: () => void) {
-  const publicReviews = new Map<string, PublicReviewView>()
-  const publicDeliveries = new Map<string, PublicDelivery>()
   const query = new URLSearchParams(search)
   const waited = parseWaitedDays(query)
-  const feedbackMode = query.get("feedback")
   let info = initialUpdateInfo(query.get("update"))
 
-  const api: Pick<
-    Api,
-    | "update"
-    | "updateAction"
-    | "releases"
-    | "feedbackWho"
-    | "feedbackPreview"
-    | "sendFeedback"
-    | "publicFeedbackSystem"
-    | "publicFeedbackPreview"
-    | "publicFeedbackSubmit"
-    | "publicFeedbackCancel"
-    | "publicFeedbackStatus"
-  > = {
+  const api: Pick<Api, "update" | "updateAction" | "releases" | "feedbackPreview"> = {
     update: async () => ({ ok: true as const, ...info }),
     updateAction: async (action) => {
       const makePatch = UPDATE_PATCHES[action]
@@ -234,31 +132,7 @@ export function demoUpdates(search: string, onChange: () => void) {
       return { requested: action }
     },
     releases: async () => releasesFor(waited),
-    feedbackWho: async () => ({
-      kind: "licence" as const,
-      tier: "team" as const,
-      name: "Sam Rivera",
-      email: "sam@example.com",
-    }),
     feedbackPreview: async ({ page }) => previewDiagnostics(page),
-    sendFeedback: async () =>
-      feedbackMode === "offline"
-        ? { status: "queued" as const, id: "demo", why: "offline" as const }
-        : { status: "sent" as const, reference: "QL-128" },
-    publicFeedbackSystem: async () => PUBLIC_SYSTEM,
-    publicFeedbackPreview: (form) => buildPublicPreview(form, publicReviews),
-    publicFeedbackSubmit: async (id, digest) => {
-      if (publicReviews.get(id)?.preview.review.contentSha256 !== digest)
-        throw new Error("Preview the report again.")
-      const delivery = buildPublicDelivery(id, feedbackMode)
-      publicDeliveries.set(id, delivery)
-      return delivery
-    },
-    publicFeedbackCancel: async (id) => {
-      publicDeliveries.delete(id)
-      return { stopped: true }
-    },
-    publicFeedbackStatus: async (id) => publicDeliveries.get(id) ?? null,
   }
   return api
 }

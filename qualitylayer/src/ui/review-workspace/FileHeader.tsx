@@ -8,6 +8,7 @@ import { isGeneratedPath } from "../../core/review/generated.ts"
 import type { WalkFile } from "../../core/review/walkthrough.ts"
 import { splitPath } from "../files/changes-card.ts"
 import { FileIcon } from "../kit/marks/index.ts"
+import { stripInlineCode } from "../step-page/graph-edges.tsx"
 import { kindWord, type Why } from "./details.ts"
 
 /** The header's height: its line of 44 px and the Why it changed bar of 30 px (workspace.css). */
@@ -51,7 +52,7 @@ export function FileHeader({
           {why.tasks.map((t, i) => (
             <span key={t.id}>
               {i > 0 ? " · " : ""}
-              <code>{t.id}</code> {t.title}
+              <code>{t.id}</code> {stripInlineCode(t.title)}
             </span>
           ))}
           {why.note !== "" ? (

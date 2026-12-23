@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "~/.qualitylayer/factories/standard.override.yaml",
-  "description": "Personal machine overlay for ql/standard. Never tracked or shared. `parameters` holds the person's own values for the Section B controls, one key per control: planApproval, designReview (Plan); sessionMode, qltyWhileBuilding (Implement); finalApproval, independentReview, secondOpinion, securityScans with scanSecrets, scanDependencies, scanWorkflows, scanRiskyCode, sonar, pullRequest, pullRequestWatch (Verify). The same keys are ql/standard's parameters, so the App, a launch parameter and an agent all write one value.",
+  "description": "Personal machine overlay for ql/standard. Never tracked or shared. `parameters` holds the person's own values for the Section B controls, one key per control: planApproval, designReview (Plan); sessionMode (Implement); finalApproval, independentReview, secondOpinion, securityScans with scanSecrets, scanDependencies, scanWorkflows, scanRiskyCode, sonar, pullRequest, pullRequestWatch (Verify). The same keys are ql/standard's parameters, so the App, a launch parameter and an agent all write one value.",
   "$ref": "x-qualitylayer.schema.json#/$defs/standardOverlay"
 }

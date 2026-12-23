@@ -11,6 +11,7 @@ export function estimatedUsd(totals: {
   output: number
   cacheRead: number
   cacheWrite: number
+  serviceTier?: string | undefined
 }): number | undefined {
   if (totals.model === undefined) return undefined
   const { input, output, cacheRead, cacheWrite } = totals
@@ -20,7 +21,11 @@ export function estimatedUsd(totals: {
     priceOf(
       totals.model,
       { input, output, cacheRead, cacheWrite5m: cacheWrite, cacheWrite1h: 0 },
-      { promptTokens: 0 },
+      {
+        promptTokens: 0,
+        at: Date.now(),
+        ...(totals.serviceTier === undefined ? {} : { serviceTier: totals.serviceTier }),
+      },
     ) ?? undefined
   )
 }

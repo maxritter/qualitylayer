@@ -50,7 +50,13 @@ export function localArtifactCss(
       }
       if (node.type === "Url" && !localResource(node.value)) node.value = "data:,"
       if (node.type === "Raw") {
-        if (!this.declaration) throw new Error("Unparsed CSS")
+        if (!this.declaration) {
+          // The parser leaves rules nested in a rule as text: they pass the same check on their own.
+          const nested = this.block ? localArtifactCss(node.value) : ""
+          if (!nested) throw new Error("Unparsed CSS")
+          node.value = nested
+          return this.skip
+        }
         this.declaration.value = {
           type: "Value",
           children: new List<CssNode>().fromArray([{ type: "Identifier", name: "none" }]),

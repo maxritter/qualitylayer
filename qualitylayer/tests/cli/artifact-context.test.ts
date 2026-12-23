@@ -6,7 +6,7 @@ import { type World, world } from "../helpers/lastingWorld.ts"
 
 let fixture: World
 beforeAll(async () => {
-  fixture = await world({ offlineTrial: true })
+  fixture = await world({ offline: true })
 })
 afterAll(async () => {
   await fixture?.cleanup()

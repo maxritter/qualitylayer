@@ -4,6 +4,7 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { sectionText } from "../docs/build-log.ts"
 import { folderDoc } from "../docs/names.ts"
 import { proseLines } from "../docs/rules/types.ts"
+import { scopeText } from "../docs/scope.ts"
 import { type RepoRef, repoIdFrom } from "../paths.ts"
 import { reconcile } from "../task/reconcile.ts"
 import type { Task } from "../task/store.ts"
@@ -27,16 +28,16 @@ function parseRepositoryBulletLine(line: string): string | null {
   return resolve(rest)
 }
 
-/** Extract approved additional repository roots from a Plan's Scope (`### In scope`, excluding Out of scope). */
+/**
+ * The additional repository roots a Plan's Scope approves: the ones under `### In scope` (or `### In`).
+ * Under any other heading a repository is only named; a Scope without headings is one approved list.
+ */
 export function approvedRepositoriesFromPlan(plan: string): string[] {
   const scope = proseLines(sectionText(plan, "Scope").replace(/<!--[\s\S]*?(?:-->|$)/g, ""))
     .map(({ text }) => text)
     .join("\n")
-  const inScopeMatch = scope.split(/^### In scope[ \t]*$/m)[1]
-  const section =
-    inScopeMatch !== undefined
-      ? (inScopeMatch.split(/^### /m)[0] ?? "")
-      : (scope.split(/^### Out of scope[ \t]*$/m)[0] ?? "")
+  const parts = scopeText(scope)
+  const section = parts.headed ? parts.in : scope
   const repos: string[] = []
   for (const line of section.split("\n")) {
     const parsed = parseRepositoryBulletLine(line)
@@ -104,7 +105,9 @@ export async function implementRepository(
   if (!admitted.ok) return admitted
   const root = resolve(path)
   if (!(await approvedRepositories(ctx, task)).includes(root))
-    return refused(`${root} is not named as a Repository in the approved Plan’s Scope.`)
+    return refused(
+      `${root} is not named as a Repository under In scope in the approved Plan’s Scope.`,
+    )
   return resolveExtraCheckout(ctx, task, root)
 }
 

@@ -49,6 +49,8 @@ export function roleOf(element: Element): string | null {
   if (tag === "a") return element.hasAttribute("href") ? "link" : null
   if (tag === "input") return INPUT_ROLES[(element as HTMLInputElement).type] ?? "textbox"
   if (tag === "select") return (element as HTMLSelectElement).multiple ? "listbox" : "combobox"
+  // A section is a landmark only once it has a name.
+  if (tag === "section") return element.hasAttribute("aria-label") || element.hasAttribute("aria-labelledby") ? "region" : null
   return STATIC_TAG_ROLES[tag] ?? null
 }
 
@@ -123,6 +125,12 @@ export function press(element: Element) {
   target.dispatchEvent(new PointerEvent("pointerup", pointerInit))
   target.dispatchEvent(new MouseEvent("mouseup", init))
   target.dispatchEvent(new MouseEvent("click", { ...init, detail: 1 }))
+}
+
+/** The element's words selected, as a triple click leaves them; the click's own mouseup then reports them. */
+export function selectWords(element: Element) {
+  centerOf(element)
+  window.getSelection()?.selectAllChildren(element)
 }
 
 /** A value set the way React notices it: through the element's own setter, then an input event. */

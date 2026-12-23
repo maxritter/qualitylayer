@@ -1,20 +1,3 @@
-.q-usage-select {
-  font:
-    13px var(--ql-font-ui, Geist),
-    system-ui,
-    sans-serif;
-  color: var(--ql-text);
-  background: var(--ql-bg);
-  border: 1px solid var(--ql-border-strong);
-  border-radius: 6px;
-  padding: 5px 8px;
-  max-width: 100%;
-  cursor: pointer;
-}
-.q-usage-select:disabled {
-  cursor: default;
-  color: var(--ql-text-muted);
-}
 .q-usage-selected {
   margin-left: auto;
   color: var(--ql-text-muted);

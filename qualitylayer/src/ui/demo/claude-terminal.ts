@@ -79,8 +79,8 @@ export function renderClaudeTerminal(root: HTMLElement, text: string, scene: Sce
   header.append(el("pre", "cc-demo-logo", "▐▛███▜▌\n▝▜█████▛▘\n  ▘▘ ▝▝"))
   const identity = el("div", "")
   identity.append(
-    el("div", "cc-demo-name", "Claude Code v2.1.303"),
-    el("div", "cc-demo-muted", "Opus 5.5 · 1M context"),
+    el("div", "cc-demo-name", "Claude Code v2.1.354"),
+    el("div", "cc-demo-muted", "Opus 5.6 · 1M context"),
     el("div", "cc-demo-muted", `~/acme/${meta.repo}`),
   )
   header.append(identity)
@@ -105,7 +105,7 @@ export function renderClaudeTerminal(root: HTMLElement, text: string, scene: Sce
   const parts: [string, string][] = [
     ["cc-demo-cyan", meta.repo],
     ["", " · "],
-    ["cc-demo-yellow", "Opus 5.5"],
+    ["cc-demo-yellow", "Opus 5.6"],
     ["cc-demo-orange", " ⚡high"],
     ["", " · "],
     ["cc-demo-blue", "◔ 18% · 180K ctx"],

@@ -277,11 +277,6 @@
   .q-head .q-sub > * {
     flex: none;
   }
-  .q-head .q-sub > .q-branch {
-    flex: 0 1 auto;
-    min-width: 48px;
-    overflow: hidden;
-  }
   .q-head.pinned {
     flex-wrap: nowrap;
     align-items: center;
@@ -305,29 +300,8 @@
   }
 
   /* ── The build's need ─────────────────────────────────── */
-  /* A slice whose task waits for the person: its number in amber. */
-  .q-slices .q-slice .num.you {
-    border: 2px solid var(--ql-amber);
-    color: var(--ql-amber-ink);
-  }
   .q-need {
     overflow: hidden;
-    border: 1px solid var(--ql-line);
-    border-radius: 12px;
-    background: var(--ql-bg);
-  }
-  .ir-needs-above,
-  .ir-agent-above {
-    display: grid;
-    gap: 12px;
-    padding: 18px 28px 0;
-  }
-  .ir-agent-above:empty {
-    display: none;
-  }
-  .ir-agent-above > .ir-agent-turn {
-    margin: 0;
-    padding: 14px 18px;
     border: 1px solid var(--ql-line);
     border-radius: 12px;
     background: var(--ql-bg);
@@ -572,10 +546,6 @@
   }
 
   @media (max-width: 820px) {
-    .ir-needs-above,
-    .ir-agent-above {
-      padding: 12px 12px 0;
-    }
     .q-need-ht {
       flex: 1 1 0;
     }

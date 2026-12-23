@@ -1,7 +1,7 @@
 # ql/blueprint/bugfix: reproduce first, then root cause, then the smallest fix with a regression test.
 schemaVersion: "0.2.0"
 name: Bugfix
-description: Reproduce the bug before any code changes, find the root cause, fix it with a regression test that was red first, then Verify and an explicit pull request.
+description: For a bug you want to see proven first. No code changes until you confirm the reproduction; the fix comes with a test that failed before it.
 repositories: []
 workerDefaults:
   model: ql/role
@@ -12,11 +12,6 @@ x-qualitylayer:
   category: Delivery
   icon: bug
   taskTypes: [bugfix]
-  workspace:
-    mode: worktree
-    branch: "fix/{slug}"
-    worktree:
-      cleanup: { when: merged, requireClean: true, requireOwned: true, requireInactive: true }
   parameters:
     planApproval:
       type: enum
@@ -47,12 +42,7 @@ x-qualitylayer:
         concurrency: { max: 3 }
         steps:
           # Reproduce-first proof on the final tree: the change must add or edit a test.
-          - id: regression-test
-            label: Regression test present
-            run: "(git diff --name-only {base}; git ls-files --others --exclude-standard) | grep -qE '(^|/)(tests?|__tests__|spec)/|(^|/)test_[^/]+\\.py$|_test\\.(py|go)$|\\.(test|spec)\\.[cm]?[jt]sx?$'"
-            required: true
-            onFail: loop-to-implement
-            onUnavailable: fail
+          - { use: regression-test, label: Regression test present, required: true, onFail: loop-to-implement, onUnavailable: fail }
           - { use: project-checks, required: true, onFail: loop-to-implement, onUnavailable: recover }
           - { use: betterleaks, mode: { param: securityScans }, required: true, onFail: loop-to-implement, onUnavailable: warn }
           - use: osv-scanner
@@ -147,7 +137,6 @@ blueprint:
         session: { writes: none }
         questions: ask
         memory: auto
-        guardrails: { maxAttempts: 3, maxMinutes: 20, onExceed: pause-human }
     root-cause:
       displayName: Root cause
       worker: lead
@@ -178,7 +167,6 @@ blueprint:
         memory: auto
         sections:
           - { add: reproduction, title: Reproduction, as: text, after: summary, hint: "Exact command, its red output, expected and actual behaviour." }
-        guardrails: { maxAttempts: 3, maxMinutes: 20, onExceed: pause-human }
         blocks: [ql/plan/blast-radius-map]
     fix:
       displayName: Fix
@@ -191,7 +179,6 @@ blueprint:
         surface: build
         session: { start: continue, writes: workspace }
         memory: auto
-        guardrails: { maxAttempts: 3, maxMinutes: 20, onExceed: pause-human }
     verify:
       displayName: Verify & PR
       worker: lead
@@ -208,12 +195,6 @@ blueprint:
           outputs: Push and create the pull request, or leave it.
           x-qualitylayer: { kind: publish, action: pr.create }
       to:
-        - stage: fix
-          when: A required check failed.
-          x-qualitylayer: { fact: suite.failed }
-        - stage: fix
-          when: A blocking review finding needs a fix.
-          x-qualitylayer: { fact: reviews.blocking }
         - stage: fix
           when: The person requested a fix.
           x-qualitylayer: { fact: gate.changes-requested, gate: final }

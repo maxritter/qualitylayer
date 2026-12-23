@@ -200,7 +200,7 @@ export function verifyArtifactCopySource(root: AnchoredRoot, plan: ArtifactCopyP
     throw new Error("Artifact adoption source tree changed; originals and target are preserved")
 }
 
-function installedTreeFingerprint(root: AnchoredRoot, folder: string) {
+export function installedTreeFingerprint(root: AnchoredRoot, folder: string) {
   const tree = copyTree(root, folder, false)
   return recordHash(
     jsonBytes({

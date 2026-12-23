@@ -2,7 +2,7 @@
 # person confirms them; nothing is posted, approved or merged by the factory.
 schemaVersion: "0.2.0"
 name: Pull request review
-description: Reads someone else's pull request, runs deterministic checks and a cross-family review, then drafts inline findings for the person to confirm. Never posts or merges on its own.
+description: For a pull request someone else wrote. You get draft comments on its lines, ready to copy. None of its code runs, and nothing is posted.
 repositories: []
 workerDefaults:
   model: ql/role
@@ -12,16 +12,11 @@ x-qualitylayer:
   kind: review
   category: Review
   icon: message-square-code
-  workspace:
-    mode: worktree
-    branch: "review/{slug}"
-    worktree:
-      cleanup: { when: merged, requireClean: true, requireOwned: true, requireInactive: true }
   parameters:
     secondOpinion:
       type: enum
       label: Second opinion
-      description: Another model family reads the pull request.
+      description: One more fresh reviewer reads the pull request for what would break.
       choices:
         - { value: "off", label: "Off", icon: circle-off }
         - { value: auto, label: Auto, icon: sparkles }
@@ -40,15 +35,14 @@ x-qualitylayer:
   checks:
     suites:
       review:
-        label: Deterministic checks
+        label: Scans of the changed files
+        # Nothing of the pull request is run: these only read its files.
         steps:
-          - { use: project-checks, required: true, onFail: evidence-only, onUnavailable: warn }
-          - { use: betterleaks, mode: auto, required: true, onFail: evidence-only, onUnavailable: warn }
-          - { use: osv-scanner, mode: auto, required: true, onFail: evidence-only, onUnavailable: warn }
-          - { use: opengrep, mode: auto, required: true, onFail: evidence-only, onUnavailable: warn }
+          - { use: betterleaks, mode: always, required: true, onFail: evidence-only, onUnavailable: warn }
+          - { use: osv-scanner, mode: always, required: true, onFail: evidence-only, onUnavailable: warn }
+          - { use: zizmor, mode: always, required: true, onFail: evidence-only, onUnavailable: warn }
+          - { use: opengrep, mode: always, required: true, onFail: evidence-only, onUnavailable: warn }
           - { id: docs-links, component: ql/check/docs-links, required: false, onFail: evidence-only, onUnavailable: warn }
-          # Reports the built bundle's gzipped size when the pull request's build output exists.
-          - { id: bundle, component: ql/check/bundle-budget, with: { dir: dist, maxKb: 250 }, when: { changed: ["package.json", "**/*.ts", "**/*.tsx", "**/*.js", "**/*.css"] }, required: false, onFail: evidence-only, onUnavailable: warn }
 
   reviews:
     code:
@@ -73,12 +67,10 @@ x-qualitylayer:
       worker: reviewer
       required: false
     second-opinion:
-      kind: second-opinion
+      kind: code
       label: Second opinion
       mode: { param: secondOpinion }
       worker: second-opinion
-      familyConstraint: different-family
-      fallback: { otherwise: fresh-session }
       required: false
 
   pr:
@@ -108,10 +100,10 @@ blueprint:
         session: { start: fresh, writes: none }
         memory: read-only
     checks:
-      displayName: Deterministic Checks
+      displayName: Scans
       worker: lead
       prompt: { file: stages/checks.md }
-      outputs: Check results on the pull request's head, recorded as evidence.
+      outputs: What the scanners found in the files the pull request changes.
       to:
         - stage: reviews
           when: The suite finished, whatever its result.
@@ -122,7 +114,7 @@ blueprint:
         suite: review
         memory: "off"
     reviews:
-      displayName: Cross-Family Review
+      displayName: Reviews
       worker: lead
       prompt: { file: stages/reviews.md }
       outputs: Verified findings with file, line, severity and a concrete failing example.
@@ -139,18 +131,13 @@ blueprint:
       displayName: Draft Inline Findings
       worker: lead
       prompt: { file: stages/findings.md }
-      inputs: The review brief, the check results and the verified findings.
+      inputs: The review brief, the scan results and the reviewers' findings.
       outputs: Inline comments anchored to file and line, and one short summary comment, all as drafts.
       gates:
         final:
-          prompt: Read each drafted inline comment and the summary. Drop, edit or keep each one.
+          prompt: Review the drafts together. Approve them or say what to change.
           outputs: Confirm the drafts, or ask for changes.
           x-qualitylayer: { kind: approve, final: true }
-        post:
-          when: The person chose to post the confirmed review.
-          prompt: Show the pull request, every inline comment at its file and line, and the summary exactly as they will be posted.
-          outputs: Post the review, or keep it as a draft.
-          x-qualitylayer: { kind: publish, action: pr.review }
       to:
         - stage: findings
           when: The person asked for changes to the drafts.
@@ -159,6 +146,7 @@ blueprint:
           when: The person confirmed the drafts.
           x-qualitylayer: { fact: gate.approved, gate: final }
       x-qualitylayer:
-        surface: verify
+        surface: stage
+        icon: message-square-code
         questions: "off"
-        memory: { read: true, capture: true, maintain: false }
+        memory: read-only

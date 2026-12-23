@@ -36,7 +36,7 @@ const ROUTE_ENTRIES: Record<string, string> = {
   ...Object.fromEntries(LEGAL_PATHS.map((route) => [route, "src/pages/Legal.tsx"])),
 };
 
-const EXTRA_ROUTES = ["/404", "/billing", "/checkout/success", "/shared", "/open", "/notifications"];
+const EXTRA_ROUTES = ["/404", "/open", "/billing", "/checkout/success"];
 
 async function readIndexTemplate(outDir: string): Promise<string | null> {
   try {

@@ -1,8 +1,8 @@
-// The part of Playwright's page and locator API that the demo's storyboard (scripts/demo/story.mjs) uses,
+// The part of Playwright's page and locator API that the demo's storyboard (tools/demo/story.mjs) uses,
 // on the live page in the visitor's browser: the same beats the presenter plays drive the guided web demo.
 // Roles and names follow the ARIA rules closely enough for the App's own controls, not in general.
 
-import { below, centerOf, matches, nameOf, pointer, press, roleOf, setValue, visible, xpath, type Text } from "./dom.ts"
+import { below, centerOf, matches, nameOf, pointer, press, roleOf, selectWords, setValue, visible, xpath, type Text } from "./dom.ts"
 
 export { centerOf }
 
@@ -133,6 +133,11 @@ export class Locator {
   async count() {
     return this.all().length
   }
+  /** Whether the first match shows now, without waiting, as Playwright answers it. */
+  async isVisible() {
+    const [element] = this.all()
+    return element !== undefined && visible(element)
+  }
   async evaluate<T, A>(fn: (element: Element, arg: A) => T, arg?: A): Promise<T | undefined> {
     if (replay.skipping) return undefined
     return fn(await this.element({ state: "attached" }), arg as A)
@@ -141,9 +146,12 @@ export class Locator {
     if (replay.skipping) return
     ;(await this.element()).scrollIntoView({ block: "nearest" })
   }
-  async click(_options?: unknown) {
+  /** Three clicks select the paragraph under them, as a mouse does. */
+  async click({ clickCount = 1 }: { clickCount?: number; timeout?: number } = {}) {
     if (replay.skipping || this.framed) return
-    press(await this.element())
+    const element = await this.element()
+    if (clickCount === 3) selectWords(element)
+    press(element)
   }
   async hover() {
     if (replay.skipping) return

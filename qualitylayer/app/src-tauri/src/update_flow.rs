@@ -87,6 +87,15 @@ pub struct State {
     pub error: Option<String>,
     /// The version this App was just updated to: the page's toast reads it once.
     pub updated: Option<String>,
+    /// A newer version that came out after this licence's updates ended: named, never downloaded.
+    pub withheld: Option<Withheld>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Withheld {
+    pub version: String,
+    /// When the updates ended (ms).
+    pub until: u64,
 }
 
 impl State {
@@ -101,6 +110,7 @@ impl State {
             waiting_for: None,
             error: None,
             updated: None,
+            withheld: None,
         }
     }
 
@@ -122,6 +132,9 @@ impl State {
         if let Some(version) = &self.updated {
             json["updated"] = json!(version);
         }
+        if let Some(held) = &self.withheld {
+            json["withheld"] = json!({ "version": held.version, "until": held.until });
+        }
         json
     }
 
@@ -139,17 +152,26 @@ impl State {
                 .and_then(|count| usize::try_from(count).ok()),
             error: text("error"),
             updated: text("updated"),
+            withheld: json["withheld"]["version"]
+                .as_str()
+                .zip(json["withheld"]["until"].as_u64())
+                .map(|(version, until)| Withheld {
+                    version: version.to_string(),
+                    until,
+                }),
         })
     }
 
     /// The state a start begins with. An update that was found but not installed is lost with the
     /// process (what was downloaded lives in memory), so its check is due again at once; one that
-    /// was installed keeps its last successful check. `updated` names the version a start just
+    /// was installed keeps its last successful check. One that was held back is looked at again too:
+    /// another year may have been bought meanwhile. `updated` names the version a start just
     /// updated to.
     pub fn at_start(before: Option<&State>, version: &str, updated: Option<&str>) -> State {
         let mut state = State::idle(version);
         let pending = before.is_some_and(|b| b.available.as_deref().is_some_and(|a| a != version));
-        if !pending {
+        let held = before.is_some_and(|b| b.withheld.is_some());
+        if !pending && !held {
             state.checked_at = before.and_then(|b| b.checked_at);
         }
         state.updated = updated.map(str::to_string);
@@ -241,6 +263,16 @@ pub fn take_requests(home: &Path, now: u64) -> Requests {
 pub struct Found {
     pub version: String,
     pub notes: Option<String>,
+    /// When it came out (ms), as the feed dates it.
+    pub released: Option<u64>,
+}
+
+/// Until when this licence's updates run (ms). The command line writes it beside the signed licence
+/// for a licence bought once, and removes it with that licence. It is a hint: it saves a person from
+/// a version that would refuse to run, and the version itself judges the signed licence.
+fn updates_until(home: &Path) -> Option<u64> {
+    let text = fs::read_to_string(home.join("licence.json")).ok()?;
+    serde_json::from_str::<Value>(&text).ok()?["state"]["updatesUntil"].as_u64()
 }
 
 /// Why a step failed: a code for the page, and the words for the log.
@@ -368,6 +400,42 @@ impl<B: Backend> Engine<B> {
         });
     }
 
+    /// Whether this version came out after the licence's updates ended. Without a date on either
+    /// side it is offered as always.
+    fn withheld(&self, found: &Found) -> Option<Withheld> {
+        let until = updates_until(&self.home)?;
+        (found.released? > until).then(|| Withheld {
+            version: found.version.clone(),
+            until,
+        })
+    }
+
+    fn nothing_to_install(&mut self, withheld: Option<Withheld>) {
+        self.ready = None;
+        self.put(|state| {
+            state.available = None;
+            state.notes = None;
+            state.downloaded = false;
+            state.phase = Phase::Idle;
+            state.waiting_for = None;
+            state.error = None;
+            state.withheld = withheld;
+        });
+    }
+
+    /// An update that was downloaded before the licence changed is not installed any more.
+    fn drop_ready_if_withheld(&mut self) -> bool {
+        let held = self
+            .ready
+            .as_ref()
+            .and_then(|(found, _)| self.withheld(found));
+        if held.is_none() {
+            return false;
+        }
+        self.nothing_to_install(held);
+        true
+    }
+
     /// Look for an update and, when there is one, download it and check its signature, all in the
     /// background. A version already downloaded is not downloaded again. Nothing on disk but
     /// `update.json` changes, and a failure says so there (see `check_failed`: `by_person` is
@@ -381,16 +449,10 @@ impl<B: Backend> Engine<B> {
             }
         };
         let now = (self.now)();
-        let Some(found) = found else {
-            self.ready = None;
-            self.put(|state| {
-                state.available = None;
-                state.notes = None;
-                state.downloaded = false;
-                state.phase = Phase::Idle;
-                state.error = None;
-                state.checked_at = Some(now);
-            });
+        let withheld = found.as_ref().and_then(|found| self.withheld(found));
+        let Some(found) = found.filter(|_| withheld.is_none()) else {
+            self.nothing_to_install(withheld);
+            self.put(|state| state.checked_at = Some(now));
             return Checked::UpToDate;
         };
         if self
@@ -413,6 +475,7 @@ impl<B: Backend> Engine<B> {
             state.downloaded = false;
             state.phase = Phase::Downloading;
             state.error = None;
+            state.withheld = None;
         });
         match self.backend.download(&found) {
             Ok(payload) => {
@@ -448,6 +511,9 @@ impl<B: Backend> Engine<B> {
     }
 
     fn ensure_ready(&mut self) -> Result<(), Installed> {
+        if self.drop_ready_if_withheld() {
+            return Err(Installed::UpToDate);
+        }
         if self.ready.is_some() {
             return Ok(());
         }
@@ -505,6 +571,10 @@ impl<B: Backend> Engine<B> {
     }
 
     fn run_locked_install(&mut self, lock: &Path) -> Installed {
+        if self.drop_ready_if_withheld() {
+            let _ = fs::remove_file(lock);
+            return Installed::UpToDate;
+        }
         self.put(|state| {
             state.phase = Phase::Installing;
             state.waiting_for = None;
@@ -587,6 +657,20 @@ mod tests {
     }
 
     const NOW: u64 = 1_800_000_000_000;
+    const RELEASED: u64 = NOW - 60_000;
+
+    /// The licence file as the command line writes it, with the hint or without.
+    fn licence(home: &Path, until: Option<u64>) {
+        let mut state = json!({ "key": "QL-KEY" });
+        if let Some(until) = until {
+            state["updatesUntil"] = json!(until);
+        }
+        fs::write(
+            home.join("licence.json"),
+            json!({ "state": state }).to_string(),
+        )
+        .unwrap();
+    }
 
     fn clock() -> u64 {
         NOW
@@ -617,6 +701,7 @@ mod tests {
         Found {
             version: version.into(),
             notes: Some("### New\n\n- A thing.".into()),
+            released: Some(RELEASED),
         }
     }
 
@@ -750,6 +835,83 @@ mod tests {
         );
         // And it reads back as it was written.
         assert_eq!(State::from_json(&failed), Some(state));
+    }
+
+    #[test]
+    fn a_version_after_the_updates_ended_is_named_and_never_downloaded() {
+        let home = temp("withheld");
+        licence(&home, Some(RELEASED - 1));
+        let log = Rc::new(RefCell::new(Log::default()));
+        let mut engine = build_engine(&home, fake(&home, &log), false);
+        assert_eq!(engine.check(false), Checked::UpToDate);
+        let state = read_state(&home).unwrap();
+        assert_eq!(state.available, None);
+        assert_eq!(state.phase, Phase::Idle);
+        assert_eq!(state.checked_at, Some(NOW));
+        assert_eq!(
+            state.to_json()["withheld"],
+            json!({ "version": "12.0.0-beta.14", "until": RELEASED - 1 })
+        );
+        assert_eq!(engine.install(&AtomicBool::new(false)), Installed::UpToDate);
+        assert_eq!(log.borrow().events, vec!["check", "check"]);
+        // The next start looks again at once: another year may have been bought.
+        assert_eq!(
+            State::at_start(Some(&state), "12.0.0-beta.13", None).checked_at,
+            None
+        );
+        // Another year: the same version is downloaded, and nothing says it is held back.
+        licence(&home, Some(RELEASED));
+        assert_eq!(engine.check(false), Checked::Ready("12.0.0-beta.14".into()));
+        assert_eq!(read_state(&home).unwrap().withheld, None);
+        fs::remove_dir_all(&home).unwrap();
+    }
+
+    #[test]
+    fn without_a_readable_hint_or_date_every_version_is_offered() {
+        for (name, file) in [
+            ("none", None),
+            ("subscription", Some(r#"{"state":{"key":"QL-KEY"}}"#)),
+            ("broken", Some("{")),
+            ("text", Some(r#"{"state":{"updatesUntil":"soon"}}"#)),
+        ] {
+            let home = temp(&format!("hint-{name}"));
+            if let Some(text) = file {
+                fs::write(home.join("licence.json"), text).unwrap();
+            }
+            let log = Rc::new(RefCell::new(Log::default()));
+            let mut engine = build_engine(&home, fake(&home, &log), false);
+            assert_eq!(
+                engine.check(false),
+                Checked::Ready("12.0.0-beta.14".into()),
+                "{name}"
+            );
+            fs::remove_dir_all(&home).unwrap();
+        }
+        let home = temp("withheld-undated");
+        licence(&home, Some(1));
+        let log = Rc::new(RefCell::new(Log::default()));
+        let mut backend = fake(&home, &log);
+        backend.finds = vec![Ok(Some(Found {
+            released: None,
+            ..found("12.0.0-beta.14")
+        }))];
+        let mut engine = build_engine(&home, backend, false);
+        assert_eq!(engine.check(false), Checked::Ready("12.0.0-beta.14".into()));
+        fs::remove_dir_all(&home).unwrap();
+    }
+
+    #[test]
+    fn a_downloaded_update_the_licence_no_longer_covers_is_not_installed() {
+        let home = temp("withheld-late");
+        let log = Rc::new(RefCell::new(Log::default()));
+        let mut engine = build_engine(&home, fake(&home, &log), false);
+        assert_eq!(engine.check(false), Checked::Ready("12.0.0-beta.14".into()));
+        licence(&home, Some(RELEASED - 1));
+        assert_eq!(engine.install(&AtomicBool::new(false)), Installed::UpToDate);
+        assert!(!log.borrow().events.contains(&"install".to_string()));
+        assert!(read_state(&home).unwrap().withheld.is_some());
+        assert!(!update_lock::path(&home).exists());
+        fs::remove_dir_all(&home).unwrap();
     }
 
     #[test]

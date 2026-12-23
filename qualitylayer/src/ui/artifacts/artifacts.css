@@ -12,25 +12,6 @@
     min-height: 0;
     background: var(--ql-bg);
   }
-  .ds-head {
-    display: flex;
-    flex: none;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    min-height: 48px;
-    padding: 8px 20px;
-    border-bottom: 1px solid var(--ql-line);
-  }
-  .ds-crumb {
-    margin: 0;
-    font-size: 14px;
-    font-weight: 600;
-  }
-  .ds-sp {
-    flex: 1 1 auto;
-  }
 
   /* Show, and the view switch: segmented buttons. */
   .ds-seg {
@@ -74,61 +55,9 @@
     font-weight: 600;
   }
   .ds-seg button:focus-visible,
-  .ds-ib:focus-visible,
-  .ds-card:focus-visible,
-  .ds-row:focus-visible,
-  .ds-pr:focus-visible,
-  .ds-crumb-link:focus-visible,
-  .ds-ev.as-button:focus-visible {
+  .ds-crumb-link:focus-visible {
     outline: 2px solid var(--ql-accent);
     outline-offset: 1px;
-  }
-  .ds-ib {
-    display: inline-grid;
-    flex: none;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    padding: 0;
-    border: 0;
-    border-radius: 7px;
-    background: none;
-    color: var(--ql-text-muted);
-    cursor: pointer;
-  }
-  .ds-ib svg {
-    width: 16px;
-    height: 16px;
-  }
-  .ds-ib:hover,
-  .ds-ib.on {
-    background: var(--ql-surface-2);
-    color: var(--ql-text);
-  }
-  .ds-find {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 20px;
-    border-bottom: 1px solid var(--ql-line);
-    color: var(--ql-text-muted);
-  }
-  .ds-find svg {
-    width: 14px;
-    height: 14px;
-    flex: none;
-  }
-  .ds-find input {
-    flex: 1;
-    min-width: 0;
-    height: 28px;
-    border: 0;
-    background: none;
-    color: var(--ql-text);
-    font: inherit;
-    font-size: 13px;
-    outline: none;
   }
 
   .ds-body {
@@ -136,13 +65,6 @@
     min-height: 0;
     padding: 22px 28px 48px;
     overflow: auto;
-  }
-  .ds-lead {
-    max-width: 640px;
-    margin: 0 0 4px;
-    color: var(--ql-text-muted);
-    font-size: 13px;
-    line-height: 1.55;
   }
   .ds-state {
     margin: 24px 0;
@@ -156,51 +78,11 @@
     padding: 24px;
   }
 
-  /* One group per project. */
-  .ds-prj {
-    max-width: 1160px;
-    margin-top: 26px;
-  }
-  .ds-prj-h {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 28px;
-    margin-bottom: 10px;
-  }
   .ds-pn {
     margin: 0;
     font-family: var(--font-mono);
     font-size: 13px;
     font-weight: 500;
-  }
-  .ds-cnt {
-    color: var(--ql-text-dim);
-    font-size: 12px;
-  }
-  .ds-cards {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: 14px;
-  }
-  .ds-card {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    padding: 0;
-    overflow: hidden;
-    border: 1px solid var(--ql-line);
-    border-radius: 12px;
-    background: var(--ql-bg);
-    color: var(--ql-text);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-  .ds-card:hover,
-  .ds-row:hover,
-  .ds-pr:hover {
-    border-color: var(--ql-border-strong);
   }
   .ds-th {
     display: block;
@@ -231,21 +113,6 @@
     width: 22px;
     height: 22px;
   }
-  .ds-cb {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    min-width: 0;
-    padding: 11px 14px 12px;
-  }
-  .ds-cn {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    font-size: 14px;
-    font-weight: 600;
-  }
   .ds-name {
     min-width: 0;
     margin: 0;
@@ -254,51 +121,6 @@
     font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .ds-cp {
-    color: var(--ql-text-muted);
-    font-size: 12.5px;
-    line-height: 1.45;
-  }
-  .ds-cm {
-    color: var(--ql-text-dim);
-    font-size: 12px;
-  }
-  .ds-cs {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: 7px;
-    padding-top: 8px;
-    border-top: 1px solid var(--ql-line);
-    color: var(--ql-text-muted);
-    font-size: 12px;
-  }
-  .ds-cs.calm {
-    color: var(--ql-text-dim);
-  }
-  .ds-badge {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: 4px;
-    height: 20px;
-    padding: 0 7px;
-    border: 1px solid var(--ql-line);
-    border-radius: 10px;
-    color: var(--ql-text-muted);
-    font-size: 11.5px;
-    font-weight: 500;
-    white-space: nowrap;
-  }
-  .ds-badge svg {
-    width: 12px;
-    height: 12px;
-  }
-  .ds-badge.also {
-    margin-left: auto;
-    padding-right: 3px;
-    gap: 5px;
   }
   .ds-dim {
     display: inline-flex;
@@ -310,161 +132,12 @@
     height: 12px;
   }
 
-  /* The same artifacts as one line each. */
-  .ds-rows {
-    overflow: hidden;
-    border: 1px solid var(--ql-line);
-    border-radius: 10px;
-  }
-  .ds-row {
-    display: grid;
-    grid-template-columns: 16px minmax(120px, 190px) minmax(0, 1fr) minmax(0, 280px) 190px;
-    align-items: center;
-    gap: 14px;
-    width: 100%;
-    padding: 10px 14px;
-    border: 0;
-    border-top: 1px solid var(--ql-line);
-    background: var(--ql-bg);
-    color: var(--ql-text);
-    font: inherit;
-    font-size: 13px;
-    text-align: left;
-    cursor: pointer;
-  }
-  .ds-row:first-child {
-    border-top: 0;
-  }
-  .ds-row:hover {
-    background: var(--ql-surface-2);
-  }
-  .ds-ri {
-    width: 16px;
-    height: 16px;
-    color: var(--ql-text-muted);
-  }
-  .ds-ln {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-  }
-  .ds-lp,
-  .ds-lm {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .ds-lp {
-    color: var(--ql-text-muted);
-  }
-  .ds-lm {
-    color: var(--ql-text-dim);
-    font-size: 12px;
-  }
-  .ds-row .ds-cs {
-    margin: 0;
-    padding: 0;
-    border: 0;
-    white-space: nowrap;
-  }
-  .ds-row .ds-badge.also {
-    margin-left: 0;
-  }
-
-  /* Drafts in open tasks. */
-  .ds-dh {
-    margin: 16px 0 8px;
-    color: var(--ql-text-dim);
-    font-size: 12px;
-    font-weight: 500;
-  }
-  .ds-drafts,
-  .ds-personal {
-    overflow: hidden;
-    border: 1px solid var(--ql-line);
-    border-radius: 10px;
-  }
-  .ds-dr {
-    display: grid;
-    grid-template-columns: 14px minmax(0, 1fr) auto auto;
-    align-items: center;
-    gap: 2px 12px;
-    padding: 9px 10px 9px 14px;
-    border-top: 1px solid var(--ql-line);
-  }
-  .ds-dr:first-child {
-    border-top: 0;
-  }
   .ds-tt {
     min-width: 0;
     overflow: hidden;
     font-size: 13.5px;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .ds-step {
-    grid-row: 1 / 3;
-    grid-column: 3;
-    color: var(--ql-text-dim);
-    font-size: 12px;
-  }
-  .ds-dr .q-btn {
-    grid-row: 1 / 3;
-    grid-column: 4;
-  }
-  .ds-dsub {
-    grid-column: 2;
-    overflow: hidden;
-    color: var(--ql-text-dim);
-    font-size: 12px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .ds-dn {
-    color: var(--ql-text-muted);
-    font-family: var(--font-mono);
-    font-size: 12px;
-  }
-  .ds-pr {
-    display: grid;
-    grid-template-columns: 64px minmax(0, 180px) minmax(0, 1fr);
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    padding: 8px 14px;
-    border: 0;
-    border-top: 1px solid var(--ql-line);
-    background: var(--ql-bg);
-    color: var(--ql-text);
-    font: inherit;
-    font-size: 13px;
-    text-align: left;
-    cursor: pointer;
-  }
-  .ds-pr:first-child {
-    border-top: 0;
-  }
-  .ds-pr .ds-th {
-    width: 64px;
-    border: 1px solid var(--ql-line);
-    border-radius: 6px;
-  }
-  .ds-none {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
-    padding: 12px 14px;
-    border: 1px dashed var(--ql-border);
-    border-radius: 10px;
-    color: var(--ql-text-dim);
-    font-size: 12.5px;
-  }
-  .ds-none svg {
-    width: 14px;
-    height: 14px;
-    flex: none;
   }
 
   /* A task's mark: the sidebar's four states. */
@@ -545,8 +218,7 @@
     outline: 2px solid var(--ql-accent);
     outline-offset: 1px;
   }
-  .ds-hint,
-  .ds-opt {
+  .ds-hint {
     color: var(--ql-text-dim);
     font-size: 12px;
     font-weight: 400;
@@ -593,10 +265,6 @@
     font-size: 14px;
   }
 
-  /* The sidebar: Activity, Comments, Details. */
-  .ds-side-body {
-    overflow: auto;
-  }
   .ds-rsec {
     padding: 4px 2px 12px;
   }
@@ -637,14 +305,6 @@
   }
   .ds-ev:first-of-type {
     border-top: 0;
-  }
-  .ds-ev.as-button {
-    padding-inline: 4px;
-    border-radius: 8px;
-    cursor: pointer;
-  }
-  .ds-ev.as-button:hover {
-    background: var(--ql-surface-2);
   }
   .ds-ev .ds-tt {
     font-size: 13px;
@@ -819,66 +479,15 @@
 
   /* Phone: one column; cards become rows; the header wraps. */
   @media (max-width: 640px) {
-    .ds-head {
-      padding: 8px 14px;
-    }
     .ds-body {
       padding: 16px 14px 40px;
-    }
-    .ds-cards {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 8px;
-    }
-    .ds-card {
-      display: grid;
-      grid-template-columns: 88px minmax(0, 1fr);
-      border-radius: 10px;
-    }
-    .ds-card .ds-th {
-      aspect-ratio: auto;
-      height: 100%;
-      min-height: 72px;
-      border-right: 1px solid var(--ql-line);
-      border-bottom: 0;
-    }
-    .ds-cb {
-      padding: 10px 12px;
-    }
-    .ds-cn {
-      flex-wrap: wrap;
-    }
-    .ds-row {
-      grid-template-columns: 16px minmax(0, 1fr);
-      gap: 2px 10px;
-    }
-    .ds-row .ds-lp,
-    .ds-row .ds-lm,
-    .ds-row .ds-cs {
-      grid-column: 2;
-    }
-    .ds-dr {
-      grid-template-columns: 14px minmax(0, 1fr) auto;
-    }
-    .ds-dr .ds-step {
-      display: none;
-    }
-    .ds-dr .q-btn {
-      grid-column: 3;
-      min-height: 44px;
     }
     .ds-seg button {
       min-height: 32px;
     }
-    .ds-seg.vt button,
-    .ds-ib {
+    .ds-seg.vt button {
       min-width: 44px;
       min-height: 44px;
-    }
-    .ds-pr {
-      grid-template-columns: 64px minmax(0, 1fr);
-    }
-    .ds-pr .ds-cp {
-      grid-column: 2;
     }
     .ds-new-form .q-btn {
       min-height: 44px;
@@ -886,127 +495,10 @@
   }
 
   /* ── The Library: projects fold, rows are one line, a preview opens on demand ── */
-  .lib-views {
-    margin-left: 4px;
-  }
-  .ds-seg.lib-views button {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0 8px;
-    font-size: 12px;
-  }
-  .ds-seg.lib-views button svg {
-    width: 13px;
-    height: 13px;
-    flex: none;
-    color: var(--ql-text-dim);
-  }
-  .ds-seg.lib-views button[aria-pressed="true"] svg {
-    color: var(--ql-text);
-  }
-  /* Narrow: only the chosen view keeps its word, the others are a mark with a tooltip. */
-  @container library (max-width: 1040px) {
-    .ds-seg.lib-views button[aria-pressed="false"] .lib-view-w {
-      display: none;
-    }
-    .ds-seg.lib-views button[aria-pressed="false"] {
-      padding: 0 7px;
-    }
-    .lib-filter-trigger .lib-filter-w {
-      display: none;
-    }
-  }
-  .lib-find {
-    display: flex;
-    flex: 1 1 160px;
-    align-items: center;
-    gap: 8px;
-    min-width: 80px;
-    height: 32px;
-    padding: 0 10px;
-    border: 1px solid var(--ql-border);
-    border-radius: 8px;
-    background: var(--ql-bg);
-    color: var(--ql-text-dim);
-  }
-  .lib-find:focus-within {
-    border-color: var(--ql-accent);
-    box-shadow: 0 0 0 1px var(--ql-accent);
-  }
-  .lib-find input {
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-    border: 0;
-    background: none;
-    color: var(--ql-text);
-    font-size: 13px;
-    outline: none;
-  }
-  .lib-filter-trigger {
-    position: relative;
-  }
-  /* A filter is on: a dot on the button says so while the panel is closed. */
-  .lib-filter-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 999px;
-    background: var(--ql-accent);
-  }
-  .lib-sum {
-    color: var(--ql-text-dim);
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
-  }
-  .lib-head {
-    flex-wrap: nowrap;
-    gap: 8px;
-  }
-  .lib-head > :not(.lib-find) {
-    flex-shrink: 0;
-  }
-  .lib-head > .q-btn {
-    font-size: 12px;
-    white-space: nowrap;
-  }
-  @container library (max-width: 900px) {
-    .lib-head {
-      padding-left: 16px;
-      padding-right: 16px;
-      gap: 6px;
-    }
-    .ds-seg.lib-views button {
-      padding: 0 6px;
-    }
-  }
-  .lib-filter-panel {
-    width: 300px;
-    max-width: calc(100vw - 32px);
-  }
-  .lib-filter-panel fieldset {
-    min-width: 0;
-    padding: 0;
-    margin: 0;
-    border: 0;
-  }
-  .lib-filter-heading {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-  }
-  .lib-filter-field {
-    display: grid;
-    min-width: 0;
-    gap: 6px;
-    margin-top: 14px;
-    font-size: 12px;
-    color: var(--ql-text-muted);
-  }
-  .lib-filter-field .q-dpick {
-    width: 100%;
-    min-width: 0;
+  .lib-sort .q-field-pick {
+    width: auto;
+    height: 30px;
+    font-weight: 500;
   }
   .lib-layout label {
     display: grid;
@@ -1040,10 +532,20 @@
     height: 14px;
   }
   .lib-body {
-    padding: 16px 24px 56px;
+    padding: 16px var(--pg-gutter) 56px;
+  }
+  .lib-bare {
+    margin-top: 18px;
+  }
+  .lib-bare > summary {
+    padding: 6px 4px;
+    color: var(--ql-text-muted);
+    font-size: 13px;
+  }
+  .lib-bare > .lib-prj {
+    margin-top: 8px;
   }
   .lib-prj {
-    max-width: 1160px;
     border: 1px solid var(--ql-line);
     border-radius: 12px;
     background: var(--ql-bg);
@@ -1053,7 +555,6 @@
   }
   /* Recently deleted, quiet under the archived groups. */
   .lib-deleted {
-    max-width: 1160px;
     margin-top: 18px;
     border: 1px dashed var(--ql-line);
     border-radius: 12px;
@@ -1192,6 +693,9 @@
     min-height: 48px;
     padding: 6px 10px 6px 6px;
   }
+  .lib-deleted-grid {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+  }
   .lib-grid:hover,
   .lib-row[data-open] .lib-grid {
     background: var(--ql-bg-sunken);
@@ -1230,7 +734,6 @@
     container-name: library;
   }
   .lib-favorites {
-    max-width: 1160px;
     margin-bottom: 24px;
   }
   .lib-favorites-head {
@@ -1248,17 +751,12 @@
     outline: 2px solid var(--ql-accent);
     outline-offset: 4px;
   }
-  .lib-favorites-head > span,
-  .lib-favorites-empty {
+  .lib-favorites-head > span {
     color: var(--ql-text-dim);
     font-size: 12px;
   }
   .lib-favorites > .lib-rows {
     border-bottom: 1px solid var(--ql-line);
-  }
-  .lib-favorites-empty {
-    margin: 0;
-    padding: 8px 0;
   }
   .lib-favorite-error {
     display: flex;
@@ -1299,7 +797,10 @@
     white-space: nowrap;
     cursor: pointer;
   }
-  .lib-title::after {
+  span.lib-title {
+    cursor: default;
+  }
+  button.lib-title::after {
     position: absolute;
     inset: 0;
     content: "";
@@ -1499,7 +1000,6 @@
     padding: 8px 12px;
     border-top: 1px solid var(--ql-line);
   }
-  .lib-empty,
   .lib-gone {
     display: flex;
     flex-direction: column;
@@ -1511,28 +1011,11 @@
     border: 1px dashed var(--ql-border);
     border-radius: 12px;
   }
-  /* The Library's empty states are one line: a mark, what is missing, the action. */
-  .lib-empty {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 12px;
-    padding: 14px 18px;
-  }
-  .lib-empty > svg {
-    flex: none;
-    color: var(--ql-text-dim);
-  }
-  .lib-empty > .q-btn:last-child {
-    margin-left: auto;
-  }
-  .lib-empty h2,
   .lib-gone h2 {
     margin: 0;
     font-size: 15px;
     font-weight: 600;
   }
-  .lib-empty p,
   .lib-gone p {
     margin: 0;
     color: var(--ql-text-muted);
@@ -1597,11 +1080,6 @@
     display: flex;
     align-items: center;
     gap: 8px;
-  }
-  .lib-pick {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px 14px;
   }
   /* ── Gallery: a card per artifact; Shared with you ── */
   .lib-cards {
@@ -1724,12 +1202,6 @@
       opacity: 1;
     }
   }
-  @container library (max-width: 760px) {
-    .lib-head {
-      overflow-x: auto;
-    }
-  }
-
   :where(:root[data-motion="gentle"]) .lib-chev,
   :where(:root[data-motion="gentle"]) .lib-prev svg,
   :where(:root[data-motion="gentle"]) .lib-card,
@@ -1797,9 +1269,6 @@
     .lib-card-acts .lib-more {
       width: 32px;
       height: 32px;
-    }
-    .lib-pick {
-      grid-template-columns: minmax(0, 1fr);
     }
   }
 }

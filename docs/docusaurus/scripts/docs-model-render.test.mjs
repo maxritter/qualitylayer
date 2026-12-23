@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 const realModel = fileURLToPath(new URL("../../../qualitylayer/artifacts/site/website-model/docs/", import.meta.url));
 const realQualityLayer = fileURLToPath(new URL("../../../qualitylayer/", import.meta.url));
 const keys = Object.keys(JSON.parse(readFileSync(join(realModel, "copy.json"), "utf8")).pages);
-const retainedPages = ["blog--hooks-guide.html", "changelog.html", "changelog-loading.html", "changelog-error.html", "changelog-history.html", "changelog-history-error.html"];
+const retainedPages = ["changelog.html", "changelog-loading.html", "changelog-error.html", "changelog-history.html", "changelog-history-error.html"];
 const body = (key, text = "Body") => `---\ntitle: Title of ${key}\n---\n\n## First section\n\n${text} of ${key}.\n`;
 
 let roots = [];

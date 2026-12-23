@@ -1,8 +1,8 @@
 # ql/blueprint/security-hardening: close known weaknesses with a threat model, a deterministic suite,
-# a cross-family audit and a human sign-off. Open Factory Spec 0.2.0 + x-qualitylayer profile 1.
+# an independent audit and a human sign-off. Open Factory Spec 0.2.0 + x-qualitylayer profile 1.
 schemaVersion: "0.2.0"
 name: Security hardening
-description: Threat and trust-boundary Plan, build, a deterministic security suite, a cross-family security audit, then a human security sign-off.
+description: For a change that touches access, secrets or untrusted input. You get a threat Plan, security scans and a separate audit before you sign off.
 repositories: []
 workerDefaults:
   model: ql/role
@@ -13,11 +13,6 @@ x-qualitylayer:
   category: Security
   icon: shield-half
   taskTypes: [feature, bugfix]
-  workspace:
-    mode: worktree
-    branch: "security/{slug}"
-    worktree:
-      cleanup: { when: merged, requireClean: true, requireOwned: true, requireInactive: true }
   permissions:
     unattendedMax: own
   parameters:
@@ -61,10 +56,12 @@ x-qualitylayer:
           - { use: qlty, required: false, onFail: evidence-only, onUnavailable: warn, with: { mode: structure } }
 
   reviews:
+    # One security reviewer reads the change; the parameter decides whether a medium finding blocks.
     security:
       kind: security
       label: Security review
       mode: always
+      when: { param: blockOnMedium, is: false }
       worker: security-reviewer
       isolation: read-only-copy
       required: true
@@ -72,7 +69,7 @@ x-qualitylayer:
       blocking: { severities: [critical, high] }
     security-strict:
       kind: security
-      label: Medium-severity gate
+      label: Security review, medium findings block
       mode: always
       when: { param: blockOnMedium, is: true }
       worker: security-reviewer
@@ -81,13 +78,11 @@ x-qualitylayer:
       fallback: { otherwise: fresh-session }
       blocking: { severities: [critical, high, medium] }
     audit:
-      kind: second-opinion
-      label: Cross-family security audit
+      kind: security
+      label: Security audit
       mode: always
       worker: auditor
       brief: { file: prompts/security-audit.md }
-      familyConstraint: different-family
-      fallback: { otherwise: block }
       required: true
     independent:
       kind: independent
@@ -107,7 +102,7 @@ x-qualitylayer:
       checksSummary: one-line-per-check
     requires:
       suites: [security]
-      reviews: [security, audit]
+      reviews: [audit]
       finalTree: true
     create: { gate: publish, confirm: per-run }
     watch: { mode: true, wake: true }
@@ -155,8 +150,6 @@ blueprint:
         surface: build
         session: { start: continue, writes: workspace }
         memory: auto
-        whileBuilding:
-          onSlice: [ql/check/betterleaks]
     checks:
       displayName: Deterministic Security Suite
       worker: lead
@@ -176,7 +169,7 @@ blueprint:
         loop: { maxRounds: 5, onBlocked: ask }
         memory: "off"
     audit:
-      displayName: Cross-Family Security Audit
+      displayName: Security Audit
       worker: lead
       prompt: { file: stages/audit.md }
       outputs: Verified findings with file, line, severity and disposition.

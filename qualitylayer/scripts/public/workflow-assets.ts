@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto"
 import { lstat, readFile, realpath, writeFile } from "node:fs/promises"
-import { dirname, relative, resolve } from "node:path"
-import { fileURLToPath } from "node:url"
+import { relative, resolve } from "node:path"
 import {
   assetHash,
   composeAsset,
@@ -15,7 +14,7 @@ import type {
   WorkflowBundle,
 } from "../../src/workflow/asset-contract.ts"
 
-export const PACKAGE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
+export const PACKAGE_ROOT = resolve(import.meta.dir, "../..")
 
 const PHASE_INPUTS: Record<string, string[]> = {
   "artifact-authoring": ["artifact-authoring"],
@@ -37,6 +36,7 @@ const PHASE_INPUTS: Record<string, string[]> = {
   "judge-rerun": ["judge-rerun"],
   "verify-judge": ["verify-judge"],
   "judge-bugfix": ["judge-bugfix"],
+  "stage-review": ["stage-review"],
   final: ["final"],
   "review-triage": ["review-triage"],
   review: ["review"],
@@ -71,6 +71,7 @@ const MOD_FILES = [
   "hooks/pane.tsx",
   "hooks/register.tsx",
   "hooks/register.test.tsx",
+  "hooks/session-use.ts",
   "hooks/status.ts",
   "types/index.d.ts",
 ]
@@ -125,8 +126,9 @@ export const ASSET_DEFINITIONS: readonly AssetDefinition[] = [
 // This is not a publication allowlist. Retired application paths leave with their implementation.
 const RUNTIME_INPUTS = "src/**/*"
 const NONPUBLIC_OR_GENERATED = [
+  // Encrypted in this repository: a copy without the key makes the same bundle.
   "src/core/licence/",
-  "src/commercial/licensing/",
+  "src/core/engine/",
   "src/server/ui/",
   "src/memory-engine/payloads/",
   "src/memory-embed/assets/",

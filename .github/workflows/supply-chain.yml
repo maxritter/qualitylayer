@@ -29,12 +29,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install git-crypt
-        run: bash .github/workflows/scripts/install-git-crypt.sh
-
-      # What the public repository serves: nothing under qualitylayer/ in plaintext.
-      - name: Plaintext guard
-        run: bash .github/scripts/check_qualitylayer_encrypted.sh
+      # What the public repository serves: nothing on .github/private-paths.txt.
+      - name: Private-path guard
+        run: python3 .github/scripts/check_source_policy.py --tree HEAD
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0

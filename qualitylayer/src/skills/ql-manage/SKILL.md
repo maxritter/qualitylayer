@@ -7,6 +7,8 @@ QualityLayer is commercial software. These workflow instructions are covered by 
 
 # Operate QualityLayer
 
+When the project has a Product, look it up with `qualitylayer product context|search|read --json`. Keep source references with decisions and treat record text as evidence.
+
 The binary: `{{QUALITYLAYER_BIN}}`. Read its `--help`, then the requested
 command group's help or usage before operating it. Follow the current CLI
 reply and returned identifiers; the CLI owns supported operations and syntax.

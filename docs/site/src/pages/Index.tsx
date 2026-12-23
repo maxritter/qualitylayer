@@ -4,7 +4,7 @@ import Page from "@/components/Page";
 import SEO from "@/components/SEO";
 import { FAQS } from "@/lib/content";
 import { GITHUB_URL, SHARE_DESCRIPTION, SITE_URL } from "@/lib/product";
-import { faqStructuredData, SOFTWARE_APPLICATION } from "@/lib/structured-data";
+import { FACTORY_SOURCE_CODE, faqStructuredData, SOFTWARE_APPLICATION } from "@/lib/structured-data";
 
 const ABOUT = SHARE_DESCRIPTION;
 
@@ -28,6 +28,7 @@ const structuredData = [
     },
   },
   SOFTWARE_APPLICATION,
+  FACTORY_SOURCE_CODE,
   faqStructuredData(FAQS),
 ];
 

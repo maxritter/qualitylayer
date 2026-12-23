@@ -319,3 +319,19 @@ button.chg-changes:hover {
   flex: none;
   color: var(--ql-text-dim);
 }
+/* The pull request is a line of its own between the branch and the changes, on the card's own ground. */
+.chg-changes.chg-request {
+  border-radius: 0;
+  background: transparent;
+}
+.chg-request > svg {
+  color: var(--ql-text-dim);
+}
+.chg-request > .chg-pr {
+  gap: 5px;
+  color: var(--ql-text-muted);
+  font-weight: 400;
+}
+.chg-request > .chg-pr.fail {
+  color: var(--ql-danger);
+}

@@ -75,8 +75,8 @@ function buildFocusActions(
       ? { focus: (id: string) => safely(() => focusFn(props.task.id, id)) }
       : {}),
     cancel: () => safely(() => props.api.cancelMore(props.task.id)),
-    change: (number, answer) =>
-      safely(() => props.api.changeAnswer(props.task.id, { number, ...answer })),
+    change: (number, answer, files) =>
+      safely(() => props.api.changeAnswer(props.task.id, { number, ...answer }, files)),
   }
 }
 

@@ -11,6 +11,18 @@ import {
 } from "../components/ui/select"
 import "./field-select.css"
 
+function OptionWords({ icon, label, hint }: { icon?: ReactNode; label: string; hint?: string }) {
+  return (
+    <span className="q-field-option">
+      {icon}
+      <span>
+        {label}
+        {hint ? <small>{hint}</small> : null}
+      </span>
+    </span>
+  )
+}
+
 export function FieldSelect<T extends string>({
   value,
   options,
@@ -23,7 +35,8 @@ export function FieldSelect<T extends string>({
   title,
 }: {
   value: T
-  options: readonly { value: T; label: string }[]
+  /** An option may lead with its own mark, and carry a short second line that tells it apart. */
+  options: readonly { value: T; label: string; icon?: ReactNode; hint?: string }[]
   onChange: (next: T) => void
   /** The accessible name; the visible label sits above the field. */
   label: string
@@ -56,7 +69,7 @@ export function FieldSelect<T extends string>({
       <SelectContent alignItemWithTrigger={false} align="start">
         {options.map((option) => (
           <SelectItem key={option.value} value={option.value}>
-            {option.label}
+            {option.icon || option.hint ? <OptionWords {...option} /> : option.label}
           </SelectItem>
         ))}
       </SelectContent>

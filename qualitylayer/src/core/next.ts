@@ -5,6 +5,9 @@
 
 import { type Ctx, ok, type Result } from "../ctx.ts"
 import { ciParityWarning } from "./ci-parity.ts"
+import { skippedPageText } from "./factory/page-files.ts"
+import { factoryStageCompass } from "./factory-runtime/stage-compass.ts"
+import { pinnedRunOf } from "./factory-runtime/stage-text.ts"
 import { moveStateOf } from "./next/compass.ts"
 import { movesOf } from "./next/moves.ts"
 import { actionable, refused } from "./next/refusal.ts"
@@ -110,7 +113,10 @@ export async function finish(ctx: Ctx, task: Task, _verb: string, result: Replie
   const { state } = await moveStateOf(ctx, now)
   const warning = isCurrentLayout(now) ? await ciParityWarning(ctx, now) : null
   const moves =
-    now.type === "review" ? undefined : await movesForReply(ctx, now, state, result.data)
+    now.type === "review"
+      ? undefined
+      : ((await factoryStageCompass(ctx, now))?.moves ??
+        (await movesForReply(ctx, now, state, result.data)))
   const data: NextPayload = {
     ...result.data,
     ...(warning !== null
@@ -141,15 +147,35 @@ export async function onTask(
   return finish(ctx, task.data, verb, await act(task.data, repo.data))
 }
 
+/** A start's reply with the shared pages an error kept from applying, for the agent to pass on. */
+async function withSkippedPages(ctx: Ctx, repo: RepoRef, started: Replied): Reply {
+  if (!started.ok) return started
+  const task = await loadTask(ctx, repo, String(started.data.task))
+  const skipped = (task && (await pinnedRunOf(ctx, task))?.skippedPages) ?? []
+  if (skipped.length === 0) return started
+  const warnings = skipped.map(skippedPageText)
+  const { instructions } = started.data
+  return ok({
+    ...started.data,
+    warnings: [...((started.data.warnings as string[] | undefined) ?? []), ...warnings],
+    ...(typeof instructions === "string"
+      ? { instructions: `Tell the person: ${warnings.join(" ")}\n\n${instructions}` }
+      : {}),
+  })
+}
+
 /** `task start "<request>"`: a task at Plan, its brief, and the place question when nothing is chosen. */
 export async function taskStart(ctx: Ctx, request: string, options: StartOptions = {}): Reply {
   const repo = await resolveRepo(ctx)
   if (!repo.ok) return repo
   await registerProject(ctx, repo.data)
-  if (options.fromPlan !== undefined)
-    return startFromPlan(ctx, repo.data, options.fromPlan, options)
-  if (options.type === "review") return startReview(ctx, repo.data, request, options)
-  return startWorkflowTask(ctx, repo.data, request, options)
+  if (options.fromPlan === undefined && options.type === "review")
+    return startReview(ctx, repo.data, request, options)
+  const started =
+    options.fromPlan !== undefined
+      ? await startFromPlan(ctx, repo.data, options.fromPlan, options)
+      : await startWorkflowTask(ctx, repo.data, request, options)
+  return withSkippedPages(ctx, repo.data, started)
 }
 
 async function handbackTaskReply(

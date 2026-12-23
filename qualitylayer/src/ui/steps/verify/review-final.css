@@ -16,14 +16,6 @@
     flex: 1;
     min-width: 0;
   }
-  .review-approval-selection {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex: none;
-    width: 16px;
-    min-height: 20px;
-  }
   .review-final .bd-bands {
     display: flex;
     flex-direction: column;
@@ -165,6 +157,20 @@
   /* A Done means point's steps under its picture or output (the Plan page's list shape). */
   .pl-ssteps.rvw-ssteps {
     margin-top: 8px;
+  }
+  /* Under a step a recorded check proves: the command and its time, across both columns. */
+  .rvw-ssteps .rvw-checked {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+    margin-top: -6px;
+    color: var(--ql-text-dim);
+    overflow-wrap: anywhere;
+  }
+  .rvw-ssteps .rvw-checked > svg {
+    flex: none;
+    margin-top: 3px;
   }
   .rvw-term {
     margin: 0;

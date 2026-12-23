@@ -247,7 +247,7 @@ export function smallChangeModel(agent: StepAgent): string {
 }
 
 /**
- * The catalog's name for a model id (`opus` for `claude-opus-5-5`, `gpt-6-astra` for
+ * The catalog's name for a model id (`opus` for `claude-opus-5-6`, `gpt-6-astra` for
  * `openai/gpt-6-astra`): the first of the agent's `modelOrder` the id holds, ignoring a provider prefix.
  */
 function modelToken(agent: StepAgent, id: string): string | undefined {

@@ -44,7 +44,6 @@ const noted: { kind: ErrorKind; at: number }[] = []
 export function errorKindOf(message: string): ErrorKind {
   const kinds: [ErrorKind, RegExp][] = [
     ["network", /network|offline|failed to fetch|reach|timed out|connection/i],
-    ["licence", /licen[cs]e|trial|\bseat/i],
     ["update", /\bupdate/i],
     ["feedback", /feedback|\breport\b/i],
     ["server", /server|\b5\d\d\b|did not answer|session|internal/i],
@@ -120,7 +119,9 @@ const STEP_WORD: Record<FlowStepId, string> = {
 }
 
 const TAB_WORD: Record<string, string> = {
-  workflow: "Workflow",
+  general: "General",
+  // Older links still name General "workflow".
+  workflow: "General",
   licence: "Licence",
   about: "About",
 }
@@ -152,7 +153,7 @@ export function openPanel(root: ParentNode = document): Panel | undefined {
 
 /**
  * The page as a kind: "Home", "Settings › About", "a task · Verify step · Approve menu open". Never a
- * task's title or id: a form the site does not know is dropped before it is sent.
+ * task's title or id: a form the words do not know is dropped.
  */
 export function pageKindFor(
   route: Route,
@@ -160,7 +161,7 @@ export function pageKindFor(
 ): string | undefined {
   if (route.view === "home") return "Home"
   if (route.view === "settings") {
-    return pageKindOf(`Settings › ${TAB_WORD[route.tab ?? "workflow"] ?? ""}`)
+    return pageKindOf(`Settings › ${TAB_WORD[route.tab ?? "general"] ?? ""}`)
   }
   if (route.view === "task" && where.step !== undefined && where.step !== null) {
     const base = `a task · ${STEP_WORD[where.step]} step`

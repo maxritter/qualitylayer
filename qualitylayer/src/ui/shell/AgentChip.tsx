@@ -15,8 +15,10 @@ import { type Api, api as defaultApi, interactionApi, type TaskDetail } from "..
 import { useEventCount, useNow, useQuery } from "../hooks.ts"
 import { AgentMark } from "../kit/marks/index.ts"
 import { type RunWindow, useOptionalRuns } from "../run-context.tsx"
-import { runTaskId, startupRunFor } from "../runs-api.ts"
+import { permissionRunFor, startupRunFor } from "../runs-api.ts"
 import { useTurnSnapshot, useTurnTask } from "../turn/projection.ts"
+import { NO_AGENT_WORDS } from "./lines.ts"
+import { nobodyWorks } from "./nobody.ts"
 import { StatusPanel } from "./StatusPanel.tsx"
 
 type ObservedRun = Pick<
@@ -138,7 +140,7 @@ function resolveChipStatus({
       },
       now,
     ),
-    run,
+    projected.stopped === undefined ? run : undefined,
     task.stage === "verify",
   )
   // The build's lead ended its turn in its own chat with nothing running: the person's move, as
@@ -178,9 +180,7 @@ export function AgentChip({
   const runs = useOptionalRuns()
   const startupPrompt =
     !task.archived && runs ? startupRunFor(runs.runs, task.id)?.startupPrompt : undefined
-  const waitingRun = task.archived
-    ? undefined
-    : runs?.runs.find((run) => runTaskId(run) === task.id && runPermissionWaiting(run))
+  const waitingRun = task.archived ? undefined : permissionRunFor(runs?.runs ?? [], task.id)
   // The server's count of what waits adds up what the page already holds: the task's open items, the
   // agent's open needs and its question, and the question batch on disk, which a file
   // event moves. A sign of life changes none of them, so it does not read the count again, and
@@ -208,28 +208,37 @@ export function AgentChip({
     run: waitingRun ?? observedRun,
     now,
   })
-  const words = chipAriaWords(status, now)
+  const nobody =
+    status.state === "working" &&
+    observedRun === undefined &&
+    nobodyWorks(projected, runs?.runs ?? [])
+  const state = nobody ? "nobody" : status.state
+  const words = nobody ? NO_AGENT_WORDS : chipAriaWords(status, now)
   // biome-ignore lint/correctness/useExhaustiveDependencies: moving to another task closes its old status panel
   useEffect(() => {
     setOpen(false)
   }, [task.id])
   // A phone's bar names the agent by its first word ("Claude", "Codex"), so the title keeps room.
-  const [first = "", ...rest] = agentName(status.agent).split(" ")
+  const [first = "", ...rest] = nobody ? ["No agent"] : agentName(status.agent).split(" ")
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         render={
           <button
             type="button"
-            className={cn("ir-agent-chip", status.state)}
+            className={cn("ir-agent-chip", state)}
             data-testid={testId}
-            data-state={status.state}
-            aria-label={`Agent status · ${agentName(status.agent)} · ${words}`}
+            data-state={state}
+            aria-label={
+              nobody
+                ? `Agent status · ${words}`
+                : `Agent status · ${agentName(status.agent)} · ${words}`
+            }
           />
         }
       >
         <i aria-hidden="true" />
-        <AgentMark agent={status.agent} size={14} />
+        {nobody ? null : <AgentMark agent={status.agent} size={14} />}
         <b>
           {first}
           {rest.length > 0 ? <span className="ir-agent-rest"> {rest.join(" ")}</span> : null}
@@ -246,13 +255,14 @@ export function AgentChip({
         <StatusPanel
           task={task}
           shell={{
-            status,
+            status: nobody ? { ...status, doing: words } : status,
             signals: status.signals,
             agents: backgroundAgents(task, now),
             steps: [],
             nextForYou: null,
           }}
           now={now}
+          nobody={nobody}
           onClose={() => setOpen(false)}
           onCopy={onCopy}
           observedRun={observedRun}

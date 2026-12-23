@@ -1,7 +1,8 @@
 // What the Plan page reads out of its Scope section, apart from any drawing: its two lists. Pure,
 // so a test reads it as it is.
 
-import { isLineText, skipWhitespace, trimmedLineTail } from "../../../core/text-boundaries.ts"
+import { scopeSideOf, scopeText } from "../../../core/docs/scope.ts"
+import { isLineText, skipWhitespace } from "../../../core/text-boundaries.ts"
 import { bodyOf } from "../../step-page/sections.ts"
 
 export type Scope = { inScope: string[]; outOfScope: string[] }
@@ -17,28 +18,12 @@ const bulletsOf = (lines: string[]): string[] => {
   return out
 }
 
-const INLINE_LABELS: Record<string, keyof Scope> = {
-  in: "inScope",
-  "in scope": "inScope",
-  out: "outOfScope",
-  "out of scope": "outOfScope",
-}
-
 const parseInlineScopeItem = (item: string): [keyof Scope, string] | null => {
   const close = item.startsWith("**") ? item.indexOf(":**", 2) : -1
   if (close === -1) return null
-  const label = item.slice(2, close).trim().replace(/\s+/g, " ").toLowerCase()
-  const bucket = INLINE_LABELS[label]
+  const side = scopeSideOf(item.slice(2, close))
   const value = item.slice(close + 3).trim()
-  return bucket && value !== "" ? [bucket, value] : null
-}
-
-const headingBucket = (line: string): keyof Scope | null | undefined => {
-  const head = line.startsWith("###") ? (trimmedLineTail(line, 3, 1) ?? undefined) : undefined
-  if (head === undefined) return undefined
-  if (/^out of\b/i.test(head)) return "outOfScope"
-  if (/^in\b/i.test(head)) return "inScope"
-  return null
+  return side !== null && value !== "" ? [side === "in" ? "inScope" : "outOfScope", value] : null
 }
 
 const collectInlineScope = (bodyLines: string[]): Scope => {
@@ -52,24 +37,13 @@ const collectInlineScope = (bodyLines: string[]): Scope => {
 
 /** Scope's two lists, under `### In scope` / `### Out of scope` or inline `- **In:**` / `- **Out:**` bullets. */
 export function scopeOf(section: string): Scope {
-  const lists: Scope = { inScope: [], outOfScope: [] }
-  let into: keyof Scope | null = null
-  let lines: string[] = []
-  const close = () => {
-    if (into !== null) lists[into] = bulletsOf(lines)
-    lines = []
+  const body = bodyOf(section)
+  const parts = scopeText(body)
+  const lists = {
+    inScope: bulletsOf(parts.in.split("\n")),
+    outOfScope: bulletsOf(parts.out.split("\n")),
   }
-  const bodyLines = bodyOf(section).split(/\r?\n/)
-  for (const line of bodyLines) {
-    const bucket = headingBucket(line)
-    if (bucket !== undefined) {
-      close()
-      into = bucket
-      continue
-    }
-    if (into !== null) lines.push(line)
-  }
-  close()
-  if (lists.inScope.length > 0 || lists.outOfScope.length > 0) return lists
-  return collectInlineScope(bodyLines)
+  return lists.inScope.length > 0 || lists.outOfScope.length > 0
+    ? lists
+    : collectInlineScope(body.split(/\r?\n/))
 }

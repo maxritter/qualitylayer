@@ -1,4 +1,5 @@
 import { isNativeAgent, validModelId } from "../core/agents/ids.ts"
+import { readCanvasRequest } from "../core/artifact/canvas-assignment.ts"
 import {
   isRunPurpose,
   type RunPurpose,
@@ -103,8 +104,9 @@ function startEnvelope(input: unknown): StartRequest {
 const PURPOSE_FIELDS: Record<RunPurpose["kind"], readonly string[]> = {
   task: ["kind", "task", "phase"],
   terminal: ["kind", "shell", "context"],
-  artifact: ["kind", "scope", "id", "file", "revision", "request"],
-  "new-task": ["kind", "request", "title", "type", "fromPlan"],
+  artifact: ["kind", "scope", "id", "file", "revision", "request", "canvas"],
+  factory: ["kind", "project", "checkout", "factory", "stage", "request"],
+  "new-task": ["kind", "request", "title", "type", "from", "fromPlan"],
 }
 
 function purposeOf(purpose: RunPurpose): RunPurpose {
@@ -121,13 +123,25 @@ function purposeOf(purpose: RunPurpose): RunPurpose {
         ...(purpose.shell ? { shell: true as const } : {}),
         ...(purpose.context ? { context: purpose.context } : {}),
       }
-    case "artifact":
+    case "artifact": {
+      const canvas = readCanvasRequest(purpose.canvas)
       return {
         kind: "artifact",
         scope: purpose.scope,
         id: purpose.id,
         file: purpose.file,
         revision: purpose.revision,
+        request: purpose.request,
+        ...(canvas ? { canvas } : {}),
+      }
+    }
+    case "factory":
+      return {
+        kind: "factory",
+        project: purpose.project,
+        checkout: purpose.checkout,
+        factory: purpose.factory,
+        ...(purpose.stage ? { stage: purpose.stage } : {}),
         request: purpose.request,
       }
     case "new-task":
@@ -136,6 +150,7 @@ function purposeOf(purpose: RunPurpose): RunPurpose {
         request: purpose.request,
         ...(purpose.title !== undefined ? { title: purpose.title } : {}),
         ...(purpose.type !== undefined ? { type: purpose.type } : {}),
+        ...(purpose.from !== undefined ? { from: purpose.from } : {}),
         ...(purpose.fromPlan !== undefined ? { fromPlan: purpose.fromPlan } : {}),
       }
   }

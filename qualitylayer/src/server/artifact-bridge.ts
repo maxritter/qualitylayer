@@ -3,9 +3,10 @@
 // the page, and a small script, the frame's only way to speak, that tells the App the page's natural
 // size, its parts, the words selected and, once the person arms Feedback, the spot or area they marked.
 
-/** What an artifact may load: nothing from anywhere; inline styles and scripts, `data:` pictures and fonts. */
+/** What an artifact may load: nothing from anywhere; inline styles and scripts, `data:` pictures and fonts.
+ * A form sends nothing: the App's frame refuses it, and so does the exported file. */
 export const ARTIFACT_PAGE_CSP =
-  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:"
+  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; form-action 'none'"
 
 /**
  * The policy first, before anything the page says can load or run (after a doctype only, which must
@@ -57,13 +58,14 @@ export const BRIDGE = `(() => {
     }
     if (!stateStyle.isConnected) (document.head || document.documentElement).appendChild(stateStyle);
     for (const el of stateParts()) {
-      if (flat(el.getAttribute("data-ql-state"), 40) === name) el.removeAttribute("data-ql-state-off");
+      if (flat(el.getAttribute("data-ql-state"), 40) === name) {el.removeAttribute("data-ql-state-off"); if(el.hidden)el.hidden=false;}
       else if (!el.hasAttribute("data-ql-state-off")) el.setAttribute("data-ql-state-off", "");
     }
   };
   const parts = () => Array.from(document.querySelectorAll("[data-screen-label][id]")).map((el) => {
     const r = el.getBoundingClientRect();
-    const part = { id: el.id, label: el.getAttribute("data-screen-label") || "", top: Math.round(r.top + scrollY), left: Math.round(r.left + scrollX), width: Math.round(r.width), height: Math.round(r.height) };
+    const owner=el.closest?.("[data-ql-state]");
+    const part = { id: el.id, state: owner ? flat(owner.getAttribute("data-ql-state"),40) : undefined, label: el.getAttribute("data-screen-label") || "", top: Math.round(r.top + scrollY), left: Math.round(r.left + scrollX), width: Math.round(r.width), height: Math.round(r.height) };
     const marked = Array.from(el.querySelectorAll("[data-ql-focus]")).map((m) => m.getBoundingClientRect()).filter((m) => m.width > 0 && m.height > 0);
     if (marked.length) {
       const top = Math.min(...marked.map((m) => m.top)), left = Math.min(...marked.map((m) => m.left));
@@ -202,7 +204,7 @@ export const BRIDGE = `(() => {
   };
   // In select mode a click points at the element itself when it shows something (a heading, a line of
   // text, a picture, a control), else at the nearest part around it; the path then widens it.
-  const PLACE = "[data-ql-name],[data-screen-label],[id],[data-testid],[aria-label],button,a,input,select,textarea,[role],label,h1,h2,h3,h4,h5,h6,p,li,td,th,img,svg,section,article,header,nav,footer,main,aside,form,fieldset,table,ul,ol,dialog,figure";
+  const PLACE = "[data-ql-canvas-key],[data-ql-name],[data-screen-label],[id],[data-testid],[aria-label],button,a,input,select,textarea,[role],label,h1,h2,h3,h4,h5,h6,p,li,td,th,img,svg,section,article,header,nav,footer,main,aside,form,fieldset,table,ul,ol,dialog,figure";
   const placeOf = (el) => {
     if (!el || !el.matches) return el;
     const found = closestDeep(el, PLACE);
@@ -276,11 +278,14 @@ export const BRIDGE = `(() => {
     const text = flat(owned(el), 120);
     const firstClass = typeof el.className === "string" ? el.className.trim().split(/\\s+/)[0] : "";
     const selector = id ? "#" + id : testId ? '[data-testid="' + testId + '"]' : tag + (firstClass ? "." + firstClass.slice(0, 48) : "");
-    return Object.assign({ tag, selector }, id ? { id } : {}, testId ? { testId } : {}, role ? { role } : {}, text ? { text } : {});
+    // The part pointed at, even when it is named by the section around it (a heading with no id).
+    const canvasKey = raw.getAttribute?.("data-ql-canvas-key") || el.getAttribute?.("data-ql-canvas-key");
+    const canvasElement = canvasKey && /^element-[0-9]+$/.test(canvasKey) && document.querySelectorAll('[data-ql-canvas-key="'+canvasKey+'"]').length===1 ? canvasKey : undefined;
+    return Object.assign({ tag, selector }, canvasElement ? {canvasElement} : {}, id ? { id } : {}, testId ? { testId } : {}, role ? { role } : {}, text ? { text } : {});
   };
   const box = (r) => ({ x: Math.round(r.left), y: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) });
   const armedStyle = document.createElement("style");
-  armedStyle.textContent = "*,*::before,*::after{cursor:crosshair !important;user-select:none !important;-webkit-user-select:none !important;touch-action:none !important}[data-ql-hover]{outline:1.5px dashed #2076c5 !important;outline-offset:2px !important}[data-ql-keys] :focus-visible{outline:2px solid #2076c5 !important;outline-offset:2px !important}";
+  armedStyle.textContent = "*,*::before,*::after{cursor:crosshair !important;user-select:none !important;-webkit-user-select:none !important;touch-action:none !important}[data-ql-hover]{outline:1.5px dashed #2076c5 !important;outline-offset:2px !important}:root:not([data-ql-keys]) :focus-visible{outline:none !important}[data-ql-keys] :focus-visible{outline:2px solid #2076c5 !important;outline-offset:2px !important}";
   const pinStyle = document.createElement("style");
   pinStyle.textContent = "[data-ql-wash]{animation:ql-wash 6s ease forwards}@keyframes ql-wash{0%{opacity:0}8%{opacity:1}80%{opacity:1}100%{opacity:0}}@media (prefers-reduced-motion:reduce){[data-ql-wash]{animation:none}}";
   let press = null, drawn = null, hovered = null, hoverTag = null, pinLayer = null, trailingPointer = false;

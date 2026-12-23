@@ -7,6 +7,8 @@ QualityLayer is commercial software. These workflow instructions are covered by 
 
 # QualityLayer workflows
 
+When the project has a Product, use its rules, stories, components and evidence where they apply. Discover them with `qualitylayer product context "<request>" --json`. During Implement and Verify follow the approved revision and treat newer records as comparison.
+
 The binary: `{{QUALITYLAYER_BIN}}`. Use it wherever a reply says `qualitylayer`.
 
 Three steps carry a task: **Plan** (read code, ask only what the person must decide, show visuals/diagrams, get one approval before code), **Implement** (build in the working tree cleanly without auto-committing), **Verify** (0-token deterministic checks/scans + fresh reviewer on `git diff <base>...HEAD` + working tree + untracked files, then the person reviews, approves and ships).
@@ -14,7 +16,7 @@ Three steps carry a task: **Plan** (read code, ask only what the person must dec
 ## Thin idempotent primitives
 
 - `qualitylayer next --json`: read-only state and open `moves`.
-- `qualitylayer inbox [list | show | comment | resolve | approve | changes | mcp]`: plain git task folder (`01-plan.md` and its artifacts), inline comment threads, atomic gate decisions, and stdio MCP server.
+- `qualitylayer inbox [list | show | comment | resolve | approve | changes]`: plain git task folder (`01-plan.md` and its artifacts), inline comments and gate decisions.
 - `qualitylayer plan [draft | amend | export]` · `qualitylayer gate open plan|final` · `qualitylayer gate decide approve|changes`.
 - `qualitylayer build start|done` · `qualitylayer progress "<line>"` · `qualitylayer task friction "<what happened>" [--kind environment|harness]`.
 - `qualitylayer verify` (deterministic 0-token checks + diff-scoped security + Qlty + optional `tla-ts`) · `qualitylayer verify judge|recheck|fix|keep-red`.
@@ -35,7 +37,7 @@ When asked to plan without naming QualityLayer and `qualitylayer settings get of
 ## The loop
 
 1. **Enter:**
-   - New task: `qualitylayer task start --json "<request>" --title "<short name>"` (`--type bug` for bugs, `--type review` for PR/branch review, `--from-plan <file>` for an existing plan, `--terminal` when headless, `--gates two-gates|verify-only|autonomous` to set this task's approvals instead of Settings).
+   - New task: `qualitylayer task start --json "<request>" --title "<short name>"` (`--type bug` for bugs, `--type review` for PR/branch review, `--from-plan <file>` for an existing plan, `--terminal` when headless, `--factory <id>` when they name a factory (`qualitylayer factory list`), `--gates two-gates|verify-only|autonomous` to set this task's approvals instead of Settings).
    - Continue / handle feedback: `qualitylayer next --json --task <task>` or `qualitylayer inbox show <task>`.
    - Build an approved Plan: `qualitylayer build start --json --task <task>`.
 2. **Scale to size & write visual-first:** small single-module tasks keep `01-plan.md` ultra-lean; larger tasks embed mockups (between `<!-- ql:artifact <name> -->` and `<!-- /ql:artifact -->`), fenced `mermaid` diagrams, and parallel helpers as needed. Use **big pictures and little words without withholding key details**: lead with mockups/diagrams and concrete outcomes in terse jargon-free bullets that never repeat what visuals or diffs show.

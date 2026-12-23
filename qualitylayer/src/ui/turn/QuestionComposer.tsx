@@ -174,6 +174,7 @@ export function QuestionComposer({
   testId,
   label,
   showLabel = label !== undefined,
+  canSend,
   onCancel,
 }: {
   id: string
@@ -192,6 +193,8 @@ export function QuestionComposer({
   label?: string
   /** Draw the label above the field; otherwise it is read out only and the placeholder says it. */
   showLabel?: boolean
+  /** The card decides when there is something to send (Change on an answer); else words or files do. */
+  canSend?: boolean
   onCancel?: () => void
 }) {
   const input = useRef<HTMLInputElement>(null)
@@ -202,7 +205,7 @@ export function QuestionComposer({
   const add = (picked: FileList | readonly File[] | null) =>
     addPickedFiles(locked, files, picked, onFiles, setProblem)
   const sendWord = error ? "Try again" : sendLabel
-  const ready = !locked && (!!words.trim() || files.length > 0)
+  const ready = !locked && (canSend ?? (!!words.trim() || files.length > 0))
   const removeHandler = locked
     ? {}
     : {

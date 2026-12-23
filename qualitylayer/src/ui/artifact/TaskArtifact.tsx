@@ -6,6 +6,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -31,6 +32,7 @@ import { useArtifactMenus } from "./ArtifactMenus.tsx"
 import { ArtifactPage, type ArtifactPageMark } from "./ArtifactPage.tsx"
 import type { ArtifactHostValue } from "./ArtifactPreview.tsx"
 import { type ArtifactGroup, ArtifactsTab, anyNew } from "./ArtifactsTab.tsx"
+import { planStillUrl } from "./artifact-preview-still.ts"
 import type { ArtifactFeedbackAddress } from "./feedback-api.ts"
 import { previewCache } from "./preview-cache.ts"
 import { markSeen, useSeenArtifacts } from "./seen.ts"
@@ -123,8 +125,25 @@ export function useTaskArtifacts(
     cache,
     theme,
     version,
-    galleryThumbnails: async () =>
-      galleryThumbnails((await api.taskArtifacts(task.id)).task, where),
+    galleryThumbnails: async (references = []) => {
+      if (api.artifactSource)
+        return new Map(
+          references
+            .slice(0, 4)
+            .map((reference) => [reference, planStillUrl(task.id, reference, version)]),
+        )
+      const thumbs = galleryThumbnails((await api.taskArtifacts(task.id)).task, where)
+      const matched = new Map<string, string>()
+      for (const ref of references) {
+        const file = parseArtifactReference(ref)?.file
+        const thumb = file ? thumbs.get(file) : null
+        if (thumb) matched.set(ref, thumb)
+      }
+      return matched
+    },
+    planStill: api.artifactSource
+      ? (reference) => planStillUrl(task.id, reference, version)
+      : undefined,
     load: (file) =>
       cache.load(file, () =>
         api.artifactPage(
@@ -233,10 +252,16 @@ function useTaskArtifactPageData(args: {
 }) {
   const { api, task, state, file, version, onArtifactContext } = args
   const artifact = state.list.data?.task.find((d) => d.file === file) ?? null
+  const visible =
+    artifact !== null ||
+    state.list.data?.task.some((d) => d.pages?.some((page) => page.file === file))
   const listed = useRef<{ task: string; file: string } | null>(null)
-  if (artifact !== null) listed.current = { task: task.id, file }
+  if (visible) listed.current = { task: task.id, file }
   const removed =
-    artifact === null && listed.current?.task === task.id && listed.current.file === file
+    state.list.data !== null &&
+    !visible &&
+    listed.current?.task === task.id &&
+    listed.current.file === file
   const html = useQuery(
     () => (removed ? Promise.resolve(null) : api.artifactPage(state.where, file)),
     [
@@ -259,7 +284,7 @@ function useTaskArtifactPageData(args: {
   useLayoutEffect(() => {
     onArtifactContext?.({ scope: "task", id: task.id, file: selectedFile }, title)
   }, [onArtifactContext, task.id, selectedFile, title])
-  return { artifact, html, title, selectedFile, setSelectedPage }
+  return { artifact, html, title, selectedFile, setSelectedPage, removed }
 }
 
 export function TaskArtifactView({
@@ -306,14 +331,21 @@ export function TaskArtifactView({
   onArtifactContext?: (address: ArtifactFeedbackAddress, title: string) => void
 }) {
   useTurnData(task, api, version)
-  const { artifact, html, title, selectedFile, setSelectedPage } = useTaskArtifactPageData({
-    api,
-    task,
-    state,
-    file,
-    version,
-    onArtifactContext,
-  })
+  const { artifact, html, title, selectedFile, setSelectedPage, removed } = useTaskArtifactPageData(
+    {
+      api,
+      task,
+      state,
+      file,
+      version,
+      onArtifactContext,
+    },
+  )
+  // The Files menu or another window can remove the draft while its viewer stays open.
+  const leaveRemoved = useEffectEvent(back.onClick)
+  useLayoutEffect(() => {
+    if (removed) leaveRemoved()
+  }, [removed])
   const loadBoard = useCallback(
     (name: string) => api.artifactPage({ scope: "task", id: task.id }, name),
     [api, task.id],
@@ -437,14 +469,19 @@ export function TaskArtifactView({
           onFullScreen={onFullScreen}
           menu={surface ? null : menu}
           compact={compact}
-          moreItems={TaskArtifactMoreItems({
-            artifact,
-            base,
-            deletedBase: line?.state === "deleted",
-            readOnly: state.readOnly,
-            onOpenBase: openBase,
-            onKeep: menus.keep,
-          })}
+          moreItems={
+            <>
+              {menus.viewerItems}
+              {TaskArtifactMoreItems({
+                artifact,
+                base,
+                deletedBase: line?.state === "deleted",
+                readOnly: state.readOnly,
+                onOpenBase: openBase,
+                onKeep: menus.keep,
+              })}
+            </>
+          }
         />
       )}
       {menus.node}

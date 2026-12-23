@@ -1,4 +1,4 @@
-import { SquareTerminalIcon } from "lucide-react"
+import { ChevronLeftIcon, ChevronRightIcon, SquareTerminalIcon } from "lucide-react"
 import { useId } from "react"
 import type { PickerResult } from "../../../core/conversation/codex-picker.ts"
 import type { ConversationQuestion } from "../../../core/conversation/types.ts"
@@ -53,7 +53,29 @@ export function Question({
       <header>
         <b>{q.header}</b>
         <span className="cv-native-head-end">
+          {ctrl.back ? (
+            <button
+              type="button"
+              className="q-btn quiet icon sm"
+              aria-label="Back to the previous question"
+              title="Back"
+              onClick={ctrl.back}
+            >
+              <ChevronLeftIcon size={14} aria-hidden="true" />
+            </button>
+          ) : null}
           {ctrl.at + 1} of {question.questions.length}
+          {ctrl.forward ? (
+            <button
+              type="button"
+              className="q-btn quiet icon sm"
+              aria-label="On to the next question"
+              title="Next"
+              onClick={ctrl.forward}
+            >
+              <ChevronRightIcon size={14} aria-hidden="true" />
+            </button>
+          ) : null}
           <button
             type="button"
             className="q-btn quiet icon sm"

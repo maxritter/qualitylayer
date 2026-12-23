@@ -15,7 +15,7 @@ export const PREF = {
   rail: "qualitylayer-rail",
   archived: "qualitylayer-archived-open",
   shipped: "qualitylayer-shipped-open",
-  /** Home's Shipped lately: `open` (the default) or `folded`. */
+  /** Home's Recently finished: `open` (the default) or `folded`. */
   homeShipped: "qualitylayer-home-shipped",
   /** How the sidebar's list is grouped: by `project` (the default) or by `status`. */
   groupBy: "qualitylayer-group-by",

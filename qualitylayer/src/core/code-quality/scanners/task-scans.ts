@@ -16,7 +16,14 @@ import { scanSettings } from "./settings.ts"
 
 export { agentControlChanges, keptAgentControls } from "./task-scan-controls.ts"
 
-export type TaskScans = { at: number; head: string; results: ScanResult[]; candidate?: string }
+export type TaskScans = {
+  at: number
+  head: string
+  results: ScanResult[]
+  candidate?: string
+  /** `verify`'s own scans: shown on the page, while the Security review still runs fresh ones. */
+  from?: "verify"
+}
 
 const recordPath = (task: Pick<Task, "runtimeDir">) => join(task.runtimeDir, "scans.json")
 
@@ -55,7 +62,10 @@ export async function scanPathsForTask(ctx: Ctx, task: Task): Promise<string[]> 
 async function taskScanSettings(ctx: Ctx, task: Pick<Task, "runtimeDir">) {
   const params = await taskParameters(ctx, task)
   const base = await scanSettings(ctx)
-  return { settings: securityScansWith(base, params), only: scanKindsOf(params) }
+  return {
+    settings: securityScansWith(base, params),
+    only: scanKindsOf(params, securityScansModeOf({ securityScans: base })),
+  }
 }
 
 /** Scans what the task changed (committed, working-tree, and untracked files) and keeps the record; never throws, never fails the checks. */
@@ -75,6 +85,24 @@ export async function runTaskScans(ctx: Ctx, task: Task): Promise<TaskScans | nu
     return record
   } catch {
     return null
+  }
+}
+
+/** Keeps what `verify` scanned, or could not, unless `check all` recorded its scans of this commit. */
+export async function keepVerifyScans(
+  ctx: Ctx,
+  task: Pick<Task, "runtimeDir" | "repoRoot">,
+  results: ScanResult[],
+): Promise<void> {
+  try {
+    const head = (await ctx.git.run(task.repoRoot, ["rev-parse", "HEAD"])).stdout.trim()
+    const kept = await readTaskScans(ctx, task)
+    if (kept !== null && kept.head === head && kept.from !== "verify") return
+    const record: TaskScans = { at: ctx.clock.now(), head, results, from: "verify" }
+    await ctx.fs.mkdir(task.runtimeDir)
+    await ctx.fs.atomicWrite(recordPath(task), `${JSON.stringify(record, null, 2)}\n`)
+  } catch {
+    // The reply still says what ran; only the page goes without it.
   }
 }
 

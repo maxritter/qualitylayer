@@ -7,7 +7,7 @@ mdx:
 
 import { Card, CardGroup, Steps, Step, Tip, NextSteps } from "@site/src/components/kit";
 
-Every blueprint, Plan block, check, review, stage and skill that ships with QualityLayer is open source (Apache-2.0) in [`factory/`](https://github.com/maxritter/qualitylayer/tree/dev/factory). Create your own in `.qualitylayer/components/<name>/`, or ask your agent to, and share it through Git.
+Every blueprint, Plan block, check, review, stage and skill that ships with QualityLayer is open source (Apache-2.0) in [`factory/`](https://github.com/maxritter/qualitylayer/tree/main/factory). Create your own in `.qualitylayer/components/<name>/`, or ask your agent to, and share it through Git.
 
 ## Component families {#families}
 
@@ -45,6 +45,7 @@ qualitylayer component preview local/snowflake-lineage
   <Step title="Wire into a factory">
 
 ```sh
+qualitylayer factory init delivery --mode overlay --template delivery   # once, if you have no copy yet
 qualitylayer component use local/snowflake-lineage --factory delivery --after approach
 ```
 
@@ -64,6 +65,7 @@ name: snowflake-lineage
 version: 1.0.0
 title: Snowflake lineage
 description: Lists Snowflake objects read or written by the change and downstream dbt models.
+license: UNLICENSED
 compat:
   ofs: "0.2.0"
   qlProfile: 1
@@ -89,9 +91,16 @@ render:
         - { label: Defined in, field: file, format: file }
 ```
 
+Its `example.json` fills the preview. Describe the same fields in the scaffold's `data.schema.json`, or delete that file:
+
+```json
+{ "totals": { "objects": 1, "downstream": 2 },
+  "objects": [{ "name": "ANALYTICS.ORDERS", "access": "write", "file": "models/orders.sql" }] }
+```
+
 ## Example: zero-token check {#example-check}
 
-A check is a command that prints one JSON object. Any language works; the built-in checks are Python 3 standard library only.
+A check is a command that prints one JSON object. Any language works; the built-in scripts use only Python 3's standard library.
 
 ```yaml
 # checks/i18n-key-parity/component.yaml (excerpt)
@@ -119,7 +128,7 @@ check:
 | `not-needed` | Nothing of its kind changed; neither passed nor failed |
 | `unavailable` | The tool, base revision or input was missing; never recorded as clean |
 
-Ship a self-test next to the script that builds temporary fixtures for all four statuses, as each built-in check does (`python3 test_*.py`).
+Ship a self-test beside the script that covers all four statuses with temporary fixtures, as `i18n-key-parity` does (`python3 test_*.py`).
 
 ## Example: review lens {#example-review}
 
@@ -130,26 +139,31 @@ kind: review
 review: { mode: agent, point: change, isolation: auto, blocking: [critical, high] }
 ```
 
-Write the brief as numbered things to look for, a severity scale, and the exact finding format (`file:line · severity · what breaks · fix`). Use it in a factory with a `when:` rule so it runs only where it matters:
+Write the brief as numbered things to look for, a severity scale, and the exact finding format (`file:line · severity · what breaks · fix`). In a copy of **Feature delivery**, add the review and its `when:` rule. Append `sql` to the existing `parallel` list to keep the other reviews.
 
 ```yaml
-reviews:
-  sql:
-    component: ql/review/sql-query-plan
-    when: { changed: ["**/migrations/**", "**/*.sql"] }
-    required: true
+x-qualitylayer:
+  reviews:
+    sql:
+      component: ql/review/sql-query-plan
+      when: { changed: ["**/migrations/**", "**/*.sql"] }
+      required: true
+blueprint:
+  stages:
+    reviews:
+      x-qualitylayer: { parallel: [code, security, adversarial, sql] }   # the stage that runs it
 ```
 
 ## Trust and local consent {#trust}
 
 <CardGroup cols={2}>
-  <Card title="Tier 1 declarative blocks" icon="shapes">Render immediately using native App components. No prompt required.</Card>
-  <Card title="Local commands & Tier 2 views" icon="shield-check">Require one checkout-scoped human confirmation stored outside Git.</Card>
+  <Card title="Tier 1 declarative blocks" icon="shapes">Render at once with the App's own components, without asking.</Card>
+  <Card title="Local commands & Tier 2 views" icon="shield-check">Need your confirmation once per checkout, stored outside Git.</Card>
 </CardGroup>
 
 <Tip>Run `qualitylayer component eject ql/check/qlty --as team-qlty` to fork any built-in component into `.qualitylayer/components/team-qlty/`.</Tip>
 
 <NextSteps items={[
   { title: "Component Protocol v1", href: "/docs/reference/component-protocol", text: "Tier 1 primitives, Tier 2 sandbox bridge, and check JSON/SARIF." },
-  { title: "Custom factories", href: "/docs/factories", text: "Snap components into your team's YAML workflow." },
+  { title: "Custom factories", href: "/docs/factories", text: "Add components to your YAML workflow." },
 ]} />

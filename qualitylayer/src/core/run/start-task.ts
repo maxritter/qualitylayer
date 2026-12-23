@@ -1,4 +1,5 @@
-import type { Ctx } from "../../ctx.ts"
+import { type Ctx, err, ok } from "../../ctx.ts"
+import { keepLink, linkedRequest, taskFromLink } from "../integrations/start.ts"
 import { type RepoRef, resolveRepo } from "../paths.ts"
 import { startReviewTask } from "../review/review-only-start.ts"
 import { adoptExistingPlan, PASTED_PLAN_FILE } from "../task/adoption.ts"
@@ -88,11 +89,40 @@ async function startNewTask(startup: Ctx, repo: RepoRef, run: NewTaskRun) {
       ...(purpose.title !== undefined ? { title: purpose.title } : {}),
       ...(settings?.answers !== undefined ? { answers: settings.answers } : {}),
     })
+  if (purpose.from !== undefined) return startLinkedTask(startup, repo, run, purpose.from)
   return startTask(startup, repo, purpose.request, {
     title: purpose.title,
     type: purpose.type,
     answers: settings?.answers,
   })
+}
+
+/** A start from a ticket link: the ticket gives the request, and one link has one open task. */
+async function startLinkedTask(
+  startup: Ctx,
+  repo: RepoRef,
+  { purpose, settings, factory }: NewTaskRun,
+  from: string,
+): Promise<Awaited<ReturnType<typeof startTask>>> {
+  const type = purpose.type === "bugfix" ? "bugfix" : "feature"
+  const linked = await linkedRequest(startup, from, purpose.request, { type })
+  if (!linked.ok) return linked
+  const open = await taskFromLink(startup, repo, linked.data.from)
+  // Its plan goes on in the same checkout; a chosen factory cannot change a task that is already pinned.
+  if (open?.stage === "plan" && open.repoRoot === repo.root && factory === undefined)
+    return ok({ task: open, created: false })
+  if (open !== null)
+    return err({
+      code: "bad_args",
+      message: `“${open.title}” already works on this link. Open that task, or finish it first.`,
+    })
+  const started = await startTask(startup, repo, linked.data.request, {
+    title: purpose.title ?? linked.data.title,
+    type,
+    answers: settings?.answers,
+  })
+  if (started.ok) await keepLink(startup, started.data.task, linked.data.from)
+  return started
 }
 
 /** The server reserves through the same retry journal as CLI intake, owned by this run. */

@@ -141,6 +141,13 @@ export function nativeContextCanReceive(run: RunWindow, entry: RetainedDrafts) {
 
 export function contextTargetMatchesRun(target: ContextDraftTarget, run: RunWindow): boolean {
   if (target.kind === "task") return runTaskId(run) === target.task
+  if (target.kind === "factory")
+    return (
+      run.purpose.kind === "factory" &&
+      run.purpose.project === target.project &&
+      run.purpose.checkout === target.checkout &&
+      run.purpose.factory === target.factory
+    )
   if (run.purpose.kind !== "artifact") return false
   return (
     run.purpose.scope === target.scope &&

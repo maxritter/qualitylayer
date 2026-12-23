@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react"
 import type { MemoryOverview } from "../memory-contracts.ts"
 import type { Api, HomeQuestion, TaskSummary } from "./api.ts"
 import { AllClear, UnfinishedRequest } from "./home/QuietParts.tsx"
-import { HomeHeader, NeedsYouSection, RunningSection } from "./home-parts.tsx"
+import { HomeHeader, NeedsYouSection, NoAgentSection, RunningSection } from "./home-parts.tsx"
 import {
   buildHomeRunningEntries,
   collectHomeManagedRuns,
@@ -33,7 +33,7 @@ type Props = {
   now?: number
   homeQuestions?: HomeQuestion[]
   onReloadQuestions?: () => void
-  /** Opens New task under the pressed button (All clear's New task). */
+  /** Opens New task under the pressed button (the header's). */
   onNewTask?: (button: HTMLElement) => void
   /** What was typed into New task and left there; Continue reopens the card, Discard clears it. */
   unfinished?: { request: string; project?: string } | null
@@ -144,6 +144,9 @@ export function Home({
       />
     ),
   )
+  // A task with a session open in the App is listed under Running by that session.
+  const openRuns = new Set(extraRuns.map((run) => runTaskId(run)))
+  const idle = groups.idle.filter((task) => !openRuns.has(task.id))
   const unfiltered = need === ""
   const allClear = unfiltered && items.length === 0 && runningCount === 0
   const unfinishedRow = buildUnfinishedRow(
@@ -171,6 +174,7 @@ export function Home({
         tasks={tasks}
         shippedCount={groups.shipped.length}
         archivedCount={groups.archived.length}
+        onNewTask={onNewTask}
         go={(route) => {
           if (route.view === "settings" && route.tab === "memory") revealLessons()
           go(route)
@@ -180,7 +184,7 @@ export function Home({
         <div className="hf-main" data-testid="home-main-column">
           {allClear ? (
             <div className="hq-top">
-              <AllClear onNewTask={unfinishedRow ? undefined : onNewTask} />
+              <AllClear />
               {unfinishedRow}
             </div>
           ) : (
@@ -189,8 +193,6 @@ export function Home({
                 <NeedsYouSection
                   items={items}
                   shown={shownYou}
-                  working={working}
-                  runningCount={runningCount}
                   now={now}
                   go={go}
                   onMore={() => setShownYou((n) => n + SHOW_MORE)}
@@ -208,6 +210,7 @@ export function Home({
               {unfinishedRow}
             </>
           )}
+          {unfiltered ? <NoAgentSection tasks={idle} now={now} go={go} /> : null}
           {unfiltered ? (
             <ShippedLately
               shipped={shippedLately}

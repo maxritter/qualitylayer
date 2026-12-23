@@ -6,7 +6,7 @@
 .fx-tab[aria-selected="true"]{border-color:var(--mx-line2);background:var(--mx-panel);color:var(--mx-ink);box-shadow:0 1px 2px rgb(0 0 0 / 5%)}
 .fx-tab:focus-visible{outline:2px solid var(--ql-accent);outline-offset:2px}
 
-.fx-grid{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);align-items:stretch}
+.fx-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch}
 .fx-code-pane{display:flex;flex-direction:column;padding:20px 24px 22px;border-right:1px solid var(--mx-line);min-width:0}
 .fx-file-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
 .fx-file{font:500 12.5px/1.3 "Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mx-ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -18,13 +18,16 @@
 .fx-notes li:before{content:"";position:absolute;left:0;top:.58em;width:6px;height:6px;border-radius:50%;background:var(--ql-amber)}
 
 .fx-preview{display:flex;flex-direction:column;justify-content:space-between;margin:0;padding:20px 24px 18px;background:color-mix(in srgb,var(--mx-sunk) 55%,var(--mx-panel))}
+.fx-watcher{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:360px;flex:1;padding:24px;text-align:center;border:1px solid var(--mx-line);border-radius:12px;background:var(--mx-panel);font-size:15px;color:var(--mx-ink2)}
+.fx-watcher strong{font-size:18px;font-weight:600;color:var(--mx-ink)}
+.fx-watcher svg{margin:14px 0;color:var(--ql-accent)}
 .fx-preview img{display:block;width:100%;height:auto;border:1px solid var(--mx-line);border-radius:12px;background:var(--mx-panel)}
 .fx-cap{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 14px;margin-top:14px;font-size:13.5px;line-height:1.45;color:var(--mx-ink2)}
 .w7-root .fx-cap .ed-link{min-height:32px;font-size:14px;white-space:nowrap}
 
-/* Diagram showcase bands (Visual C cycle, Visual D/A tabbed system + stack) */
-.fd-frame{border:1px solid var(--mx-line2);border-radius:20px;background:var(--mx-panel);padding:20px 24px;overflow:hidden}
-.fd-frame img{display:block;width:100%;height:auto;border-radius:12px}
+/* Diagram showcase bands (Visual C cycle, the tabbed system and layers) */
+.fd-frame{margin:0;border:1px solid var(--mx-line2);border-radius:20px;overflow:hidden}
+.fd-frame img{display:block;width:100%;height:auto}
 .fd-tabs{display:inline-flex;gap:4px;padding:4px;margin-bottom:18px;border:1px solid var(--mx-line2);border-radius:999px;background:var(--mx-sunk)}
 .fd-tab{min-height:34px;padding:0 14px;border:0;border-radius:999px;background:transparent;color:var(--mx-ink2);font:600 13.5px/1 Geist,system-ui,sans-serif;cursor:pointer;transition:background-color .15s var(--ql-ease),color .15s var(--ql-ease)}
 .fd-tab[aria-selected="true"]{background:var(--mx-panel);color:var(--mx-ink);box-shadow:0 1px 2px rgb(0 0 0 / 6%)}
@@ -34,5 +37,4 @@
   .fx-grid{grid-template-columns:minmax(0,1fr)}
   .fx-code-pane{border-right:0;border-bottom:1px solid var(--mx-line);padding:18px 16px}
   .fx-preview{padding:18px 16px}
-  .fd-frame{padding:14px}
 }

@@ -17,6 +17,8 @@ export type ShipRecord = {
   /** Only for "pull-request". */
   state?: PullRequestState
   url?: string
+  /** The branch of a request that was created without GitHub saying where. */
+  branch?: string
   error?: string
   /** When the choice was written, for an opening that never finished. */
   at?: number
@@ -39,6 +41,7 @@ function applyPullRequestFields(
   if (typeof parsed.state === "string" && VALID_STATES.has(parsed.state as PullRequestState))
     record.state = parsed.state as PullRequestState
   if (typeof parsed.url === "string") record.url = parsed.url
+  if (typeof parsed.branch === "string") record.branch = parsed.branch
   if (typeof parsed.error === "string") record.error = parsed.error
   if (at !== undefined) record.at = at
   if (record.state === "opening" && at !== undefined && now - at > OPENING_STALE_MS) {

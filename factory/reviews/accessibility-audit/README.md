@@ -13,9 +13,14 @@
 Blocks on **high** (a task impossible by keyboard or screen reader). Pair it with the deterministic `ql/check/a11y-contrast` for CSS color pairs.
 
 ```yaml
-reviews:
-  a11y:
-    component: ql/review/accessibility-audit
-    when: { changed: ["**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/*.html", "**/*.css"] }
-    required: true
+x-qualitylayer:
+  reviews:
+    a11y:
+      component: ql/review/accessibility-audit
+      when: { changed: ["**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/*.html", "**/*.css"] }
+      required: true
+blueprint:
+  stages:
+    reviews:
+      x-qualitylayer: { parallel: [code, security, a11y] }   # the stage that runs it
 ```

@@ -52,7 +52,7 @@ export function lightLanes(scansOff = false): LaneRow[] {
           who: "QualityLayer itself · no agent",
           state: "skipped",
           result: laneResult("not run", ["off in Settings"]),
-          why: "Off in Settings › Security scans.",
+          why: "Off in Factories › Standard › Security scans.",
         }
       : {
           id: "scans",
@@ -69,13 +69,13 @@ export function lightLanes(scansOff = false): LaneRow[] {
     },
     {
       id: "judge",
-      who: "Claude Code · Opus 5.5 · never saw the build",
+      who: "Claude Code · Opus 5.6 · never saw the build",
       state: "running",
       result: laneResult("running", ["point 2 of 3", "1 test added"]),
     },
     {
       id: "second",
-      who: "Codex · GPT-6.1 Sol · another vendor",
+      who: "Codex · GPT-6.3 Astra · another vendor",
       state: "skipped",
       result: laneResult("skipped", []),
       why: "Does not run because the change is small: one screen's wording and no trust boundary.",

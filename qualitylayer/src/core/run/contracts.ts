@@ -1,17 +1,26 @@
 import type { FactoryLaunchSelection } from "../../factory-contracts.ts"
-import { isNativeAgent, type NativeAgent } from "../agents/ids.ts"
+import { AGENT_NAMES, isNativeAgent, type NativeAgent } from "../agents/ids.ts"
 import type { ArtifactAgentBinding } from "../artifact/agent-context.ts"
+import { readCanvasRequest, sameCanvas } from "../artifact/canvas-assignment.ts"
+import type {
+  CanvasAssignment,
+  CanvasPending,
+  CanvasPoint,
+  CanvasRequest,
+} from "../artifact/canvas-assignment-types.ts"
 import type { PendingApproval } from "../conversation/types.ts"
 import type { Attachment } from "../interaction-docs/attachments.ts"
 import type { ExtraPlanner } from "../review/planners.ts"
 import type { FreshState } from "./fresh-state.ts"
 import type { LaunchDiagnostic } from "./launch-diagnostics.ts"
 import type { StartupPrompt } from "./startup-prompt.ts"
+import type { TerminalPrompt } from "./terminal-menu.ts"
 
 export const PROTOCOL_VERSION = 1
 export const PROTECTED_SETTINGS = [
   "typeFrom",
   "perm",
+  "permChosen",
   "permMode",
   "otherAgent",
   "customEditor",
@@ -48,13 +57,20 @@ export function touchesProtectedSettings(patch: Record<string, unknown>): boolea
 }
 /**
  * What the command line still refuses (Max, 9 November 2026): the permission mode, the program a
- * session launches and its arguments, and who may type. The other protected settings (when you quit
+ * session launches and its arguments, and who may type. Only `perm own` passes, since it can only make
+ * agents ask more; that Setup's question was answered (`permChosen`) is the person's alone. The other protected settings (when you quit
  * the App, an agent's folder, the update channel, pull-request watching) the person may also set with
  * `qualitylayer settings set`; a browser that may only watch still cannot. A plain shell's
  * arguments start no agent and have no App control, so the command line sets them (Max, 19 December
  * 2026).
  */
-const COMMAND_REFUSED = ["typeFrom", "perm", "permMode", "otherAgent", "customEditor"] as const
+const COMMAND_REFUSED = [
+  "typeFrom",
+  "permChosen",
+  "permMode",
+  "otherAgent",
+  "customEditor",
+] as const
 const COMMAND_REFUSED_AGENT = ["command", "args", "permMode"] as const
 
 /** Whether a `terminal` patch holds more than the shell's arguments. */
@@ -67,6 +83,7 @@ function beyondShellArgs(terminal: unknown): boolean {
 
 export function onlyInApp(patch: Record<string, unknown>): boolean {
   if (COMMAND_REFUSED.some((key) => Object.hasOwn(patch, key))) return true
+  if (Object.hasOwn(patch, "perm") && patch.perm !== "own") return true
   if (Object.hasOwn(patch, "terminal") && beyondShellArgs(patch.terminal)) return true
   // The last planning start carries its permission level and mode.
   if (names(patch.planning, ["lastStart"])) return true
@@ -85,6 +102,15 @@ export type TerminalContext =
   | { kind: "task"; task: string }
   | { kind: "artifact"; scope: "task" | "project"; id: string; file: string; revision: string }
   | { kind: "agent-setup"; agent: NativeAgent; operation: "install" | "sign-in" }
+export type FactoryPurpose = {
+  kind: "factory"
+  project: string
+  checkout: string
+  factory: string
+  /** The stage the request is about. */
+  stage?: string
+  request: string
+}
 export type RunPurpose =
   | { kind: "task"; task: string; phase?: "planning" }
   | {
@@ -92,6 +118,8 @@ export type RunPurpose =
       request: string
       title?: string
       type?: "feature" | "bugfix" | "chat" | "review"
+      /** The ticket link the task starts from; `request` holds the person's words beside it, or nothing. */
+      from?: string
       /**
        * The task starts from the person's own plan: the name of the launch file that holds it (one
        * Markdown or text file; a pasted plan travels as `pasted-plan.md`). The server adopts it when it
@@ -106,7 +134,10 @@ export type RunPurpose =
       file: string
       revision: string
       request: string
+      canvas?: CanvasRequest
     }
+  /** A factory changed by asking: the agent works on the App's draft of it, never on the live files. */
+  | FactoryPurpose
   /** A plain session from New terminal: the agent or a login shell, in a known checkout, no task. */
   | { kind: "terminal"; shell?: true; context?: TerminalContext }
 export type RunStatus = "validated" | "starting" | "running" | "stopping" | "stopped" | "failed"
@@ -116,7 +147,7 @@ export function canRecoverRun(
 ): boolean {
   return (
     run.agent !== "other" &&
-    ["task", "new-task", "artifact"].includes(run.purpose.kind) &&
+    ["task", "new-task", "artifact", "factory"].includes(run.purpose.kind) &&
     run.settings?.onQuit !== "stop" &&
     (!run.intent || !["paused", "blocked", "complete"].includes(run.intent.state))
   )
@@ -200,24 +231,51 @@ export type RunIntent = {
   waitSince?: string
   continuation?: { generation: number; sequence: number; stage: string }
 }
-/**
- * The intent stopped nudging because the task's documents did not change since the last nudge. That
- * ends the automatic continuation; it does not say the task failed (a known wait changes no document).
- */
-export const INTENT_NO_PROGRESS =
-  "Auto-continue paused: the task documents did not change since the last continuation. Send a message to keep going."
-/** The same halt as recorded before 12.10; run records written then still carry it. */
-const INTENT_NO_PROGRESS_BEFORE =
-  "No recorded progress since the last continuation. Inspect the blocker before resuming."
+/** Why a build stopped before its step was finished, with nothing recorded to wait on. */
+export type StopCause =
+  /** The stop guard gave up: its caps are reached. */
+  | { kind: "unfinished" }
+  /** The person told it to stop. */
+  | { kind: "asked" }
+  /** The person asked something, and the agent answered. */
+  | { kind: "answered" }
+  /** The turn died on an error of the agent's own (its service, the network, the login). */
+  | { kind: "error"; words: string }
+/** The short label beside a stopped build in a list. */
+export const STOPPED_LABEL = "Stopped"
+const GO_ON = "Send it a message to go on."
+const UNFINISHED = "stopped before this step was finished"
+const ASKED = "stopped as you asked"
+const ANSWERED = "answered and stopped"
+/** What the App records and shows for a stopped build, and the agent's own window says. */
+export function stoppedSentence(agent: string | null, cause: StopCause): string {
+  const name = isNativeAgent(agent) ? AGENT_NAMES[agent] : "The agent"
+  if (cause.kind === "error")
+    return `${name} stopped on an error${cause.words ? `: ${cause.words}` : ""}. ${GO_ON}`
+  const said = { unfinished: UNFINISHED, asked: ASKED, answered: ANSWERED }
+  return `${name} ${said[cause.kind]}. ${GO_ON}`
+}
+/** A stop at the guard's caps as releases before 16 recorded it; a run of theirs still carries it. */
+const UNFINISHED_BEFORE = [
+  "Auto-continue paused: the task documents did not change since the last continuation. Send a message to keep going.",
+  "No recorded progress since the last continuation. Inspect the blocker before resuming.",
+]
+/** The guard gave up. It ends the automatic continuation; it does not say the task failed. */
 export const isNoProgressHalt = (intent: RunIntent | undefined): boolean =>
   intent?.state === "blocked" &&
-  (intent.reason === INTENT_NO_PROGRESS || intent.reason === INTENT_NO_PROGRESS_BEFORE)
-/**
- * The words a recorded intent shows. A no-progress halt always reads as today's pause, also on a
- * record written before 12.10, whose own words sent people looking for a blocker that was not there.
- */
+  (UNFINISHED_BEFORE.includes(intent.reason ?? "") ||
+    intent.reason?.endsWith(`${UNFINISHED}. ${GO_ON}`) === true)
+/** The sentence of a stopped build, null for any other. The person's next message ends it. */
+export function stoppedReason(intent: RunIntent | undefined): string | null {
+  if (intent?.reason?.endsWith(GO_ON)) return intent.reason
+  return isNoProgressHalt(intent) ? stoppedSentence(null, { kind: "unfinished" }) : null
+}
+/** The person's own message ended the build, so its stop is what they wanted and no alarm. */
+export const stoppedByPerson = (reason: string | null | undefined): boolean =>
+  [ASKED, ANSWERED].some((said) => reason?.endsWith(`${said}. ${GO_ON}`) === true)
+/** The words a recorded intent shows. */
 export const intentReasonText = (intent: RunIntent | undefined): string | undefined =>
-  isNoProgressHalt(intent) ? INTENT_NO_PROGRESS : intent?.reason
+  stoppedReason(intent) ?? intent?.reason
 /**
  * Why a queued settings change has not been applied yet. A change restarts the native session, so it
  * waits for the turn to end (`turn`), for the subagents running in the session (`subagents`; a
@@ -307,12 +365,18 @@ export type RunRecord = {
   permissionMode?: string
   runEvents?: RunEvent[]
   eventSequence?: number
+  canvasPending?: CanvasPending
+  canvasAssignment?: CanvasAssignment
+  canvasPoint?: CanvasPoint
   lastPrompt?: { generation: number; sequence: number; turn?: string }
   firstPromptAt?: string
   /** The agent waits on its own start-up question (trust this folder, …) in its terminal; see startup-prompt.ts. */
   startupPrompt?: StartupPrompt
-  /** A live native permission dialog with no supported reply transport; answer in Terminal. */
-  terminalPrompt?: "permission"
+  /**
+   * What the agent's terminal shows that only the terminal answers: a permission dialog with no
+   * supported reply transport, or a menu the person opened (/model), which App messages wait for.
+   */
+  terminalPrompt?: TerminalPrompt
   waitSince?: string
   attention?: "waiting" | "attention" | "clear"
   intent?: RunIntent
@@ -397,7 +461,7 @@ export type ControlRequest = {
   confirmBypass?: boolean
 }
 /** List metadata applies to the session; controller state arrives only on its mounted socket. */
-export type RunSummary = RunRecord & {
+export type RunSummary = Omit<RunRecord, "canvasPending" | "canvasAssignment"> & {
   taskLifecycle?: { stage: string; archived: boolean }
   title: string
   resumeLine: string
@@ -435,6 +499,19 @@ export function runPermissionWaiting(
 function isArtifactPurpose(v: Record<string, unknown>, text: (key: string) => boolean): boolean {
   const validScope = v.scope === "task" || v.scope === "project"
   const validText = text("id") && text("file") && text("revision")
+  if (v.canvas !== undefined) {
+    const canvas = readCanvasRequest(v.canvas)
+    if (
+      !canvas ||
+      !validScope ||
+      !sameCanvas(canvas, {
+        scope: v.scope as "task" | "project",
+        owner: v.id as string,
+        file: v.file as string,
+      })
+    )
+      return false
+  }
   return v.kind === "artifact" && validScope && validText && text("request")
 }
 
@@ -443,12 +520,18 @@ export function isRunPurpose(value: unknown): value is RunPurpose {
   const v = value as Record<string, unknown>
   const text = (key: string) => typeof v[key] === "string" && (v[key] as string).length > 0
   if (v.kind === "task") return text("task")
-  // A review's request may be empty: it then reviews the current branch.
+  // A review's request may be empty: it then reviews the current branch. A ticket link carries its own.
   if (v.kind === "new-task")
-    return v.type === "review" ? typeof v.request === "string" : text("request")
+    return v.type === "review" || v.from !== undefined
+      ? typeof v.request === "string"
+      : text("request")
   if (v.kind === "terminal") {
     const validShell = v.shell === undefined || v.shell === true
     return validShell && (v.context === undefined || isTerminalContext(v.context))
+  }
+  if (v.kind === "factory") {
+    const named = text("project") && text("checkout") && text("factory") && text("request")
+    return named && (v.stage === undefined || text("stage"))
   }
   return isArtifactPurpose(v, text)
 }

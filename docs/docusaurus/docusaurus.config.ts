@@ -4,9 +4,16 @@ import type * as Preset from "@docusaurus/preset-classic";
 import { docsSourceUrl } from "./source-links";
 import path from "node:path";
 
+/** Prism's GitHub colours, darkened to read at 4.5:1 on the code background. */
+const READABLE: Record<string, string> = { "#999988": "#686d63", "#e3116c": "#b80f57", "#36acaa": "#0d7472", "#00a4db": "#0b62a8", "#d73a49": "#b3263a" };
+const lightCode: typeof prismThemes.github = {
+  ...prismThemes.github,
+  styles: prismThemes.github.styles.map(({ types, style, ...rest }) => ({ ...rest, types, style: { ...style, ...(style.color ? { color: READABLE[style.color] ?? style.color } : {}) } })),
+};
+
 const config: Config = {
   title: "QualityLayer",
-  tagline: "Guides and reference for QualityLayer, the software factory with you in the loop",
+  tagline: "Guides and reference for QualityLayer: source-available software factories as code, with you in the loop",
   favicon: "img/favicon.png",
 
   url: "https://qualitylayer.dev",
@@ -39,14 +46,6 @@ const config: Config = {
     configureWebpack: () => ({ resolve: { alias: { marked: path.resolve(__dirname, "../site/node_modules/marked/lib/marked.esm.js") } } }),
   })],
 
-  scripts: [
-    {
-      src: "https://analytics.ahrefs.com/analytics.js",
-      "data-key": "z+ZckeCmmFW1kMjAfQEXLA",
-      async: true,
-    },
-  ],
-
   presets: [
     [
       "classic",
@@ -60,17 +59,17 @@ const config: Config = {
           routeBasePath: "blog",
           path: "./blog",
           blogTitle: "QualityLayer Blog",
-          blogDescription:
-            "Engineering notes and guides. Earlier posts retain their original Pilot Shell context.",
-          blogSidebarTitle: "Recent posts",
-          blogSidebarCount: "ALL",
+          blogDescription: "What is new in QualityLayer, and why I build it the way I do.",
+          blogSidebarCount: 0,
           postsPerPage: 12,
           showReadingTime: true,
+          // Imports and pictures are not reading.
+          readingTime: ({ content, locale, defaultReadingTime }) =>
+            defaultReadingTime({ locale, content: content.replace(/^import .*$/gm, "").replace(/^<[A-Z][\s\S]*?\/>$/gm, "") }),
           feedOptions: {
             type: ["rss", "atom"],
             title: "QualityLayer Blog",
-            description:
-              "QualityLayer engineering notes and earlier Pilot Shell articles.",
+            description: "What is new in QualityLayer, and why it is built the way it is.",
             copyright: `Copyright © ${new Date().getFullYear()} QualityLayer.`,
           },
         },
@@ -92,9 +91,9 @@ const config: Config = {
       {
         name: "keywords",
         content:
-          "QualityLayer, software factory, agentic software factory, human in the loop, coding agents, SDLC, shift left, planning, test-first development, QualityLayer App, Claude Code, Codex, independent review",
+          "QualityLayer, software factory, source-available, human in the loop, coding agents, SDLC, shift left, planning, test-first development, QualityLayer App, Claude Code, Codex, independent review",
       },
-      { property: "og:image:alt", content: "QualityLayer, quality by design: the software factory with you in the loop. Three steps: Plan, Implement, Verify. You approve the Plan and finished work; agents build, test and check." },
+      { property: "og:image:alt", content: "QualityLayer, quality by design: software factories as code, with you in the loop. Three steps: Plan, Implement, Verify. You approve the Plan and finished work; agents build, test and check." },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@maxritter" },
       { property: "og:type", content: "website" },
@@ -185,7 +184,7 @@ const config: Config = {
       copyright: `Copyright ${new Date().getFullYear()} QualityLayer.`,
     },
     prism: {
-      theme: prismThemes.github,
+      theme: lightCode,
       darkTheme: prismThemes.vsDark,
       additionalLanguages: ["bash", "json", "python", "toml"],
     },

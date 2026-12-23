@@ -34,11 +34,6 @@ export function costHeadline(cost: TaskCost): string {
   return costWords({ ...cost.total, usd: knownUsd(cost) })
 }
 
-/** The same known-dollar summary in the task header. */
-export function costChip(cost: TaskCost): string {
-  return costHeadline(cost)
-}
-
 function CostHeadlineSummary({ cost }: { cost: TaskCost }) {
   const hasCredits = cost.total.nativeCredits?.amount !== undefined
   const label = hasCredits

@@ -34,6 +34,15 @@ function writesMeanwhile(task: StatusInput, now: number): boolean {
   return moved > 0 && now - moved < SHELL_WRITING_MS
 }
 
+/** An agent works or worked on this task: a session or a sign of one, also when its name is not known. */
+const agentAttached = (task: StatusInput): boolean =>
+  (task.session ?? null) !== null || (task.live?.signals ?? null) !== null
+
+const helperRuns = (task: StatusInput): boolean => task.helpers.some((h) => h.state === "running")
+
+/** Nobody works on this task and nobody did: it waits until the person starts an agent. */
+export const unattended = (task: StatusInput): boolean => !agentAttached(task) && !helperRuns(task)
+
 /**
  * The one answer to "does an agent work on this task now", for the sidebar's Running group, Home's
  * Running list, its calm line and the spending card's count. The lead agent working or quiet, or a
@@ -41,9 +50,8 @@ function writesMeanwhile(task: StatusInput, now: number): boolean {
  * are not at work.
  */
 export function agentAtWork(task: StatusInput, now = Date.now()): boolean {
-  // No session and no signal ever: no agent is attached, whatever the default state says.
-  if ((task.session ?? null) === null && (task.live?.signals ?? null) === null)
-    return task.helpers.some((h) => h.state === "running")
+  // No agent is attached, whatever the default state says.
+  if (!agentAttached(task)) return helperRuns(task)
   const status = shellStatus(task, now)
   if (status.state === "working" || status.state === "quiet") return true
   if (status.state === "stopped" || task.archived || workEnded(task)) return false

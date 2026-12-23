@@ -361,6 +361,48 @@ fn a_live_update_lock_holds_a_call_back_until_it_is_released() {
     assert_eq!(rest, "echo-err");
 }
 
+/// An agent kills a hook at its limit and holds the turn until then (15 December 2026): a hook that
+/// meets an update ends by itself, in silence, and reports no problem.
+#[test]
+fn a_hook_gives_up_on_a_long_update_in_silence() {
+    let world = World::new("hook-updating");
+    world.point_at_echo();
+    let lock = hold_lock(&world, std::process::id());
+    let mut command = world.launcher();
+    command.args(["hook", "live"]);
+
+    // The lock is held throughout, so only the hook's own limit can end the call.
+    let out = run(command, br#"{"session_id":"s"}"#);
+
+    assert!(lock.exists());
+    assert_eq!(out.status.code(), Some(0));
+    assert!(out.stdout.is_empty(), "{:?}", out.stdout);
+    assert!(out.stderr.is_empty(), "{:?}", out.stderr);
+    assert!(!world.home.join(PROBLEM_FILE).exists());
+}
+
+/// A hook that holds a person's answer has minutes: it waits for the update and then runs.
+#[test]
+fn a_hook_that_waits_for_a_person_waits_for_the_update_too() {
+    let world = World::new("hook-ask-updating");
+    world.point_at_echo();
+    let lock = hold_lock(&world, std::process::id());
+    let mut command = world.launcher();
+    command.args(["hook", "ask"]);
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::thread::sleep(std::time::Duration::from_secs(5));
+    assert!(child.try_wait().unwrap().is_none());
+    fs::remove_file(&lock).unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert!(String::from_utf8(out.stdout).unwrap().contains("stdin:"));
+    assert_eq!(String::from_utf8(out.stderr).unwrap(), "echo-err");
+}
+
 #[test]
 fn a_stale_update_lock_does_not_make_a_call_wait() {
     let world = World::new("stale");

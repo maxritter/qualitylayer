@@ -109,7 +109,7 @@ function projectDraftRefusal(action: string, name: string, file: string): Result
   const base = `"${name}" is a project draft at ${file}, not a lasting Library artifact under .qualitylayer/artifacts/.`
   if (action === "delete")
     return bad(
-      `${base} Remove it with \`qualitylayer artifact delete ${name} --project\` (or remove ${file}).`,
+      `${base} Move it to Recently deleted with \`qualitylayer artifact delete ${name} --project\`.`,
     )
   if (action === "inspect")
     return bad(

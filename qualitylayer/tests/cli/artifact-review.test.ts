@@ -14,7 +14,7 @@ import { page, type World, world } from "../helpers/lastingWorld.ts"
 
 let fixture: World
 beforeAll(async () => {
-  fixture = await world({ offlineTrial: true })
+  fixture = await world({ offline: true })
   await writeConfig(fixture.ctxAt(fixture.root), { designReview: "designs" })
 })
 afterEach(async () => {

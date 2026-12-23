@@ -7,7 +7,7 @@
 import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { FLOW_STEPS, type FlowStepId, flowStepOf } from "./flow.ts"
-import { readPersonal, readTeamCopy } from "./instructions.ts"
+import { readPersonal } from "./instructions.ts"
 import { checkStatesOf, validateRequiredLineNote } from "./required-lines-checks.ts"
 import { isProjectCheck, type RequiredLine, requiredLines, stepLabel } from "./required-parse.ts"
 import { requiredLinesPath } from "./required-skips.ts"
@@ -65,10 +65,9 @@ const seenPath = (ctx: Ctx) => join(ctx.home, "required-runs-seen.json")
 const key = (step: FlowStepId, n: number) => `${step} ${n}`
 const order = (step: FlowStepId) => FLOW_STEPS.findIndex((s) => s.id === step)
 
-/** The lines the instructions require now, the team's first. */
+/** The lines the instructions require now. */
 export async function currentLines(ctx: Ctx): Promise<RequiredLine[]> {
-  const [team, you] = await Promise.all([readTeamCopy(ctx), readPersonal(ctx)])
-  return requiredLines(team?.text ?? null, you?.text ?? null)
+  return requiredLines((await readPersonal(ctx))?.text ?? null)
 }
 
 export async function readStoredRequiredLines(

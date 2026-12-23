@@ -1,5 +1,5 @@
-// The words a report's diagnostics are made of, shared by the page (what it shows before
-// sending) and the server (what it lets through). Pure: no Node, no Bun.
+// The words a report's diagnostics are made of, shared by the page (what it shows before an issue
+// opens) and the server (what it lets through). Pure: no Node, no Bun.
 
 import { AGENT_NAMES, NATIVE_AGENTS, type NativeAgent } from "../agents/ids.ts"
 import { type LaunchDiagnostic, launchDiagnosticRows } from "../run/launch-diagnostics.ts"
@@ -18,20 +18,12 @@ export const versionKey = (
   | "antigravity"
   | "copilot" => (agent === "claude-code" ? "claudeCode" : agent === "oh-my-pi" ? "ohMyPi" : agent)
 
-export const ERROR_KINDS = [
-  "network",
-  "server",
-  "render",
-  "licence",
-  "update",
-  "feedback",
-  "other",
-] as const
+export const ERROR_KINDS = ["network", "server", "render", "update", "feedback", "other"] as const
 export type ErrorKind = (typeof ERROR_KINDS)[number]
 
 export type RecentErrors = { count: number; kinds: ErrorKind[] }
 
-/** What the site's backend reads; its own list of keys is the same. */
+/** The App and system details an issue carries. */
 export type Diagnostics = {
   app: string
   cli: string
@@ -48,7 +40,6 @@ export type Diagnostics = {
   arch: "arm64" | "x64"
   /** The page as a kind of page; never a route, id or title. */
   page?: string
-  tier?: "solo" | "team" | "trial"
   errors?: RecentErrors
   agentStarts?: LaunchDiagnostic[]
 }
@@ -64,7 +55,7 @@ export const PANELS = [
   "Command box",
 ] as const
 const STEPS = ["Plan", "Implement", "Verify"] as const
-const TABS = ["Workflow", "Licence", "About"] as const
+const TABS = ["General", "Licence", "About"] as const
 
 const PAGE = new RegExp(
   `^(?:Home|Settings › (?:${TABS.join("|")})|a task · (?:${STEPS.join("|")}) step(?: · (?:${PANELS.join("|")}) open)?)$`,
@@ -86,8 +77,6 @@ export function recentErrorsOf(value: unknown): RecentErrors | undefined {
   return { count: Math.min(count, 1_000_000), kinds: known }
 }
 
-const TIER_WORD = { solo: "Solo", team: "Team", trial: "Trial" } as const
-
 /** The rows the sheet shows for "Show what is sent", in the words of the artifact. */
 export function diagnosticRows(d: Diagnostics): { label: string; value: string }[] {
   const machine = d.arch === "arm64" && d.os.startsWith("macOS") ? "Apple silicon" : d.arch
@@ -103,7 +92,6 @@ export function diagnosticRows(d: Diagnostics): { label: string; value: string }
     { label: "App", value: `QualityLayer ${d.app} · ${d.os} · ${machine}` },
     { label: "Command line", value: [d.cli, ...agents].join(" · ") },
     ...(d.page !== undefined ? [{ label: "Page", value: d.page }] : []),
-    ...(d.tier !== undefined ? [{ label: "Licence", value: TIER_WORD[d.tier] }] : []),
     { label: "Recent errors", value: errors },
     ...(d.agentStarts ?? []).slice(0, 3).flatMap(launchDiagnosticRows),
   ]

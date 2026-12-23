@@ -20,7 +20,6 @@ import {
   queryMachineSessions,
   signIn,
   stillSignedIn,
-  streamMachine,
   type Wait,
 } from "./manager-link.ts"
 import {
@@ -29,6 +28,7 @@ import {
   shouldStartAttempt,
   startMachineListener,
 } from "./manager-listen.ts"
+import { streamMachine } from "./manager-stream.ts"
 import { readMachines, type StoredMachine } from "./store.ts"
 
 export {

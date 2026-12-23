@@ -3,7 +3,7 @@ import { flattenItems } from "../core/items.ts"
 import { projectRuntimeDir } from "../core/paths.ts"
 import { answeredQuestions, openQuestion, projectedQuestion } from "../core/task/question.ts"
 import { homeQuestionDir } from "../core/task/question-app.ts"
-import { batchReceipts, readBatch } from "../core/task/question-batch.ts"
+import { batchAnswersToChange, batchReceipts, readBatch } from "../core/task/question-batch.ts"
 import { nativeQuestionPresentation } from "../core/task/question-presentation.ts"
 import type { Task } from "../core/task/store.ts"
 import { type Ctx, ok } from "../ctx.ts"
@@ -39,9 +39,15 @@ async function snapshot(
     ...(batch?.questions ?? []),
     ...(singleton && !batch?.questions.some((q) => q.id === singleton.id) ? [singleton] : []),
   ]
+  const { changeable, withdrawn } =
+    task && task.stage !== "plan"
+      ? { changeable: [], withdrawn: [] }
+      : await batchAnswersToChange(ctx, host)
   return {
     batch,
     questions: questions.map(projectedQuestion),
+    ...(changeable.length ? { changeable: changeable.map(projectedQuestion) } : {}),
+    ...(withdrawn.length ? { withdrawn } : {}),
     ...(task && questions.length
       ? { nativeQuestions: await nativeQuestionPresentation(ctx, task, questions) }
       : {}),

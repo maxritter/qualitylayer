@@ -7,7 +7,6 @@ const SEGMENT = /^[A-Za-z0-9._~-]{1,120}$/
 const ARITY = new Map<string, readonly [number, number]>([
   ["task", [1, 3]],
   ["ask", [2, 2]],
-  ["team", [1, 2]],
   ["artifact", [2, 3]],
   ["board", [0, 2]],
   ["product", [0, 3]],
@@ -67,8 +66,6 @@ function machineRoute(parts: string[]): string | null {
   return routeOf(inner) === inner ? parts.join("/") : null
 }
 
-const TASK_OR_TEAM = new Set(["task", "team"])
-
 function hasC1OrControlChar(text: string): boolean {
   for (const char of text) {
     const code = char.charCodeAt(0)
@@ -98,7 +95,7 @@ function isValidRoutePart(part: string, index: number, parts: readonly string[])
   if (part.length > 120 || part === "." || part === "..") return false
   if (index === 2 && parts[0] === "artifact") return artifactDocument(part, true)
   if (SEGMENT.test(part)) return true
-  return index === 2 && TASK_OR_TEAM.has(parts[0] ?? "") && artifactDocument(part, false)
+  return index === 2 && parts[0] === "task" && artifactDocument(part, false)
 }
 
 function routeWithQuery(route: string, mark: number): string | null {
@@ -120,7 +117,7 @@ function validateRouteArity(route: string, parts: readonly string[]): string | n
     !["prd", "brief", "personas", "research", "design", "makekit"].includes(parts[2])
   )
     return null
-  if (parts.length > 3 && TASK_OR_TEAM.has(parts[0] ?? "") && parts[2] === "artifacts") return null
+  if (parts.length > 3 && parts[0] === "task" && parts[2] === "artifacts") return null
   if (parts[0] === "step") {
     return parts.length === 3 && FLOW_STEPS.some((step) => step.id === parts[2]) ? route : null
   }
@@ -130,7 +127,7 @@ function validateRouteArity(route: string, parts: readonly string[]): string | n
 }
 
 /**
- * The link route for a task/document/heading, ask, team task, step or project artifact. Artifact
+ * The link route for a task/document/heading, ask, step or project artifact. Artifact
  * documents encode the slashes of their known folder; no other escape or free path is accepted.
  */
 export function routeOf(route: string): string | null {

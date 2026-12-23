@@ -7,110 +7,120 @@ mdx:
 
 import { Card, CardGroup, Steps, Step, NextSteps } from "@site/src/components/kit";
 
-A factory is a folder of YAML: stages, the agents that run them, the checks and reviews between them, and the gates where you approve. QualityLayer ships the **Standard factory** (`Plan → Implement → Verify`), which needs no setup file. When your team needs more stages, stricter checks or parallel reviews, start from a blueprint and commit it to Git.
-
-![Six-layer local-first factory stack from open-source files up to triggers](pathname:///img/diagrams/factory-stack-light.svg)
-![Six-layer local-first factory stack from open-source files up to triggers](pathname:///img/diagrams/factory-stack-dark.svg)
+A factory is a folder of YAML: stages, the agents that run them, the checks and reviews between them, and the gates where you approve. QualityLayer ships the **Standard factory** (`Plan → Implement → Verify`), which needs no setup file. For more stages, stricter checks or parallel reviews, start from a blueprint and commit it to Git.
 
 ## Standard vs custom factories {#standard-vs-custom}
 
-| Feature | Standard factory (`ql/standard`) | Custom factory (`.qualitylayer/factories/*.yaml`) |
+| Feature | Standard factory (`ql/standard`) | Custom factory (`.qualitylayer/factories/<name>/factory.yaml`) |
 | --- | --- | --- |
 | Setup | Works out of the box | YAML file committed in Git |
 | Stages | Plan, Implement, Verify | Any ordered or branching graph |
-| Checks & reviews | Project checks, security scans, auto reviews | Custom suites, `whileBuilding` checks, parallel reviews |
+| Checks & reviews | Project checks, security scans, auto reviews | Custom suites, parallel reviews |
 | Sharing | Local defaults per computer | Shared automatically on `git pull` |
-| Agent roles | Defaults from **Settings › Models** | Teammates bind their own CLIs locally |
+| Agent roles | Defaults from **Settings › Models** | Each person binds their own CLIs locally |
+
+Coming from version 15? Nothing changes: every project runs on Standard with the workflow settings you had, until you choose another factory.
 
 ## Blueprint flow {#blueprint}
 
-Every factory compiles into a visual Blueprint. Stages run with your local coding agents, and amber gates pause for your approval.
+Every factory has a Blueprint: your agent does each stage, and the amber points wait for you. QualityLayer runs a stage's checks itself: a red required check sends the change back, and one that cannot run reads **Not run**, never passed. Each review goes to a fresh agent; after a fix, only the reviews that failed run again.
 
-![Editorial Blueprint flow showing triggers, stage cards, checks, and amber human gates](pathname:///img/diagrams/factory-blueprint-light.svg)
-![Editorial Blueprint flow showing triggers, stage cards, checks, and amber human gates](pathname:///img/diagrams/factory-blueprint-dark.svg)
+![A Blueprint: Start, Plan with your approval, Implement, Checks and reviews with a way back for fixes, Verify with your approval, then the pull request](pathname:///img/diagrams/factory-blueprint-light.svg)
+![A Blueprint: Start, Plan with your approval, Implement, Checks and reviews with a way back for fixes, Verify with your approval, then the pull request](pathname:///img/diagrams/factory-blueprint-dark.svg)
 
 ## 11 blueprints {#blueprints}
 
-Start from one, then extend it. All are open source (Apache-2.0) in [`factory/blueprints/`](https://github.com/maxritter/qualitylayer/tree/dev/factory/blueprints).
+Start from one, then extend it. **Preview** in Factories marks a blueprint still being tested, and says what is missing. All are open source (Apache-2.0) in [`factory/blueprints/`](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints). Writing, checking and previewing a factory needs no licence; running one needs a trial or a [licence](../reference/settings.mdx#licence).
 
-| Blueprint | What it runs | Kind |
+| Blueprint | What it is for | Kind |
 | --- | --- | --- |
-| `standard` | Plan → Implement → Verify, with your two approvals | task |
-| `delivery` | Plan, build, simplify, pre-PR checks, parallel reviews, Verify, pull request | task |
-| `bugfix` | Reproduce → root cause → fix → Verify; no code changes before you confirm the reproduction | task |
-| `hotfix` | Urgent fix: reproduce, fix, checks and required reviews, Verify, pull request | task |
-| `security-hardening` | Threat Plan, build, security suite, cross-family audit, human sign-off | task |
-| `migration-zero-downtime` | Schema and rollback Plan, dual-write and backfill, dry run, staged pull request | task |
-| `ci-flake-healer` | Reproduce a flaky test, fix the root cause, prove it with five green runs | task |
-| `docs-and-release` | Audit affected docs, update them, check copy, links and media, sign off | task |
-| `pr-review-triage` | Review someone else's pull request and draft inline findings for you | review |
-| `continuous-pr-maintainer` | Hourly across repositories: fix and answer your PRs, draft teammate reviews, runs without Tasks | automation |
-| `watcher` | Triage open pull requests, prepare replies, clean up merged worktrees | automation |
+| `standard` | For everyday features and bug fixes. You approve the Plan before any code, and the checked change before it ships. | task |
+| `delivery` | For a feature that also gets a clean-up, checks and reviews before Verify. You approve the Plan and the finished change. | task |
+| `bugfix` | For a bug you want to see proven first. No code changes until you confirm the reproduction; the fix comes with a test that failed before it. | task |
+| `hotfix` | For an urgent fix in few steps. The problem is reproduced, fixed, checked and reviewed before you approve it. | task |
+| `security-hardening` | For a change that touches access, secrets or untrusted input. You get a threat Plan, security scans and a separate audit before you sign off. | task |
+| `migration-zero-downtime` | For a database change without downtime. You sign off the schema and rollback Plan, and the migration runs on a scratch database first. | task |
+| `ci-flake-healer` | For a test that fails now and then. Your agent finds the cause, fixes it and proves it with five green runs in a row. | task |
+| `docs-and-release` | For docs and a changelog that match a change. Copy, links and pictures are checked before you sign off. | task |
+| `pr-review-triage` | For a pull request someone else wrote. You get draft comments on its lines, ready to copy. None of its code runs, and nothing is posted. | review |
+| `continuous-pr-maintainer` | Every hour, a report on all open pull requests in this repository or the ones you list: what changed and what needs you. It only reads. | automation |
+| `watcher` | Every five minutes, a report when one of your own open pull requests changed: what is new and what needs you. It only reads. | automation |
+
+To review someone's pull request, choose **+ New › Review**, name the pull request and pick **Pull request review** under **Factory**. By command: `qualitylayer task start "<pull request link>" --factory ql/pr-review-triage`. Approve the drafts together or ask for changes. Nothing is posted. Copy the comments you want to use.
 
 ## One factory for features and bug fixes {#one-factory}
 
-Most repositories need one factory. `when:` rules on stages, check steps and reviews decide per change what runs, so the same file handles a feature and a bug fix. A rule that does not hold records the step as **not needed**, never as passed.
+Most repositories need one factory. `when:` rules on stages, check steps and reviews decide per change what runs, so the same file handles a feature and a bug fix. A rule that does not hold records the step as **not needed**, never as passed. In a copy of **Feature delivery** (`delivery`), these lists replace the existing checks and parallel reviews. Keep the entries you still need.
 
 ```yaml
-checks:
-  suites:
-    pre-pr:
-      parallel: true                       # independent steps run at once
-      steps:
-        - id: regression-test              # bug fixes must add a test
-          run: "git diff --name-only {base} | grep -qE '^tests/'"
-          when:
-            all:
-              - { param: changeKind, is: bugfix }
-              - { changed: ["src/**/*.py"] }
-        - use: osv-scanner                 # only when a lockfile changed
-          when: { changed: ["**/uv.lock", "**/package-lock.json"] }
-reviews:
-  sql:
-    component: ql/review/sql-query-plan
-    when: { changed: ["**/migrations/**", "**/*.sql"] }
+x-qualitylayer:
+  parameters:
+    changeKind:            # picked in New task, or --param changeKind=bugfix
+      type: enum
+      label: Kind of change
+      choices: [{ value: feature, label: Feature }, { value: bugfix, label: Bug fix }]
+      default: feature
+      scope: task
+  checks:
+    suites:
+      pre-pr:
+        parallel: true     # independent steps run at once
+        steps:
+          - use: regression-test   # bug fixes must add a test
+            when:
+              all:
+                - { param: changeKind, is: bugfix }
+                - { changed: ["src/**/*.py"] }
+          - use: osv-scanner       # only when a lockfile changed
+            when: { changed: ["**/uv.lock", "**/package-lock.json"] }
+  reviews:
+    sql:
+      component: ql/review/sql-query-plan
+      when: { changed: ["**/migrations/**", "**/*.sql"] }
+blueprint:
+  stages:
+    reviews:
+      x-qualitylayer: { parallel: [code, security, sql] }   # runs the review
 ```
 
 | Key | Where | What it does |
 | --- | --- | --- |
 | `when` | stage, check step, review | `changed`, `notChanged`, `{ param, is }`, nested `all` / `any`; checked by the CLI, no model call |
-| `guardrails` | stage | `maxAttempts`, `maxMinutes`, `onExceed: pause-human \| fail \| skip`, so a stage cannot circle |
-| `parallel`, `concurrency` | check suite, stage | Run independent checks or review lanes at once, up to `concurrency.max` |
+| `guardrails` | stage | `maxAttempts`, `maxMinutes`, `onExceed: pause-human \| fail \| skip`, so a stage cannot circle. `pause-human` applies to stages without a gate of their own; Plan, build and Verify stages already wait for you |
+| `parallel`, `concurrency` | check suite | Run independent checks at once, up to `concurrency.max` |
 
-Reach for a specialised blueprint when the shape of the work differs, not only its checks: `bugfix` when a confirmed reproduction must come before any code, `hotfix` for an urgent production fix, `migration-zero-downtime` for schema changes, and `continuous-pr-maintainer` for work that runs on a schedule.
+Use a specialised blueprint when the work has a different shape: `bugfix` when a confirmed reproduction must come before any code, `hotfix` for an urgent production fix, `migration-zero-downtime` for schema changes, and `continuous-pr-maintainer` for a report on a schedule.
 
 ## Building blocks {#building-blocks}
 
-Snap blocks into any stage like Lego, without rewriting prompts.
+Add blocks to any stage without rewriting prompts.
 
 | Family | Built-in IDs | Where they run |
 | --- | --- | --- |
-| [Checks](https://github.com/maxritter/qualitylayer/tree/dev/factory/checks) (0 tokens) | `ql/check/openapi-breaking-diff`, `license-compliance`, `i18n-key-parity`, `dead-code-check`, `qlty`, `betterleaks`, `osv-scanner`, `zizmor`, `opengrep`, `sonar`, `tla-ts`, `project-checks` … | While building (`onSlice`) and at Verify |
-| [Reviews](https://github.com/maxritter/qualitylayer/tree/dev/factory/reviews) | `ql/review/concurrency-and-races`, `sql-query-plan`, `prompt-injection-audit`, `accessibility-audit`, `security`, `independent`, `api-breaking`, `second-opinion` … | Parallel read-only review lanes |
-| [Plan blocks](https://github.com/maxritter/qualitylayer/tree/dev/factory/blocks/plan) | `ql/plan/blast-radius-map`, `backward-compat-matrix`, `observability-plan`, `threat-matrix`, `api-contract`, `migration-rollback`, `performance-budget` … | Plan sections |
-| [Build blocks](https://github.com/maxritter/qualitylayer/tree/dev/factory/blocks/build) | `ql/build/slices`, `tdd`, `simplify`, `local-proof`, `visual-capture` | Implement |
-| [Verify blocks](https://github.com/maxritter/qualitylayer/tree/dev/factory/blocks/verify) | `ql/verify/code-diff`, `acceptance-proof`, `visual-compare`, `memory-maintain`, `pr-draft`, `pr-watch`, `jira-sync` | Verify and pull request |
+| [Checks](https://github.com/maxritter/qualitylayer/tree/main/factory/checks) (0 tokens) | `ql/check/openapi-breaking-diff`, `license-compliance`, `i18n-key-parity`, `dead-code-check`, `qlty`, `betterleaks`, `osv-scanner`, `zizmor`, `opengrep`, `sonar`, `tla-ts`, `regression-test`, `project-checks` … | In a checks stage and at Verify |
+| [Reviews](https://github.com/maxritter/qualitylayer/tree/main/factory/reviews) | `ql/review/concurrency-and-races`, `sql-query-plan`, `prompt-injection-audit`, `accessibility-audit`, `security`, `independent`, `api-breaking`, `second-opinion` … | Parallel read-only review lanes |
+| [Plan blocks](https://github.com/maxritter/qualitylayer/tree/main/factory/blocks/plan) | `ql/plan/blast-radius-map`, `backward-compat-matrix`, `observability-plan`, `threat-matrix`, `migration-rollback`, `performance-budget`, `release-notes-preview` | Plan sections |
 
-[Stages](https://github.com/maxritter/qualitylayer/tree/dev/factory/stages) and skills are reusable too. To write your own block, see [Building blocks](/docs/factories/components).
+[Stages](https://github.com/maxritter/qualitylayer/tree/main/factory/stages) and skills are reusable too. To write your own block, see [Building blocks](/docs/factories/components).
 
 ## Quick start in 3 steps {#quick-start}
 
 <Steps>
-  <Step title="Ask your agent to scaffold one">Run `qualitylayer factory init delivery --mode overlay` or ask your agent to generate a factory from your repo.</Step>
-  <Step title="Validate and inspect visually">Run `qualitylayer factory validate delivery` and open **Factories** in the App to inspect the Blueprint and split YAML.</Step>
+  <Step title="Ask your agent to scaffold one">Run `qualitylayer factory init delivery --mode overlay --template delivery`, or ask your agent to write a factory for your repository. In the App, **Adapt with agent** copies a built-in one and changes it as you ask.</Step>
+  <Step title="Validate and inspect visually">Run `qualitylayer factory validate delivery`, then open your repository’s **Delivery** in **Factories**. Choose **Split** to see its Blueprint beside the YAML, or **Refine with agent** to change it by asking. Choose **New task** to try it.</Step>
   <Step title="Commit and share">Commit `.qualitylayer/factories/delivery/` to Git. Run `qualitylayer factory check-ignore` if `.gitignore` hides it.</Step>
 </Steps>
 
 ## How factories run locally {#how-it-runs}
 
-Your coding agents execute on your machine with your own CLI subscriptions. There is no hosted runner fee.
+QualityLayer moves the work from stage to stage without model tokens; your own agents do each stage. Nothing runs on a hosted service.
 
-![System overview showing work sources, zero-token engine, local agents, human handoff, and memory feedback](pathname:///img/diagrams/factory-system-light.svg)
-![System overview showing work sources, zero-token engine, local agents, human handoff, and memory feedback](pathname:///img/diagrams/factory-system-dark.svg)
+![Work sources feed Plan, Implement, Checks and reviews, and Verify; a failed check goes back for a fix. You approve, create the pull request and merge](pathname:///img/diagrams/factory-system-light.svg)
+![Work sources feed Plan, Implement, Checks and reviews, and Verify; a failed check goes back for a fix. You approve, create the pull request and merge](pathname:///img/diagrams/factory-system-dark.svg)
 
 <NextSteps items={[
   { title: "Building blocks", href: "/docs/factories/components", text: "Create and share Plan blocks, checks and reviews." },
-  { title: "Authoring & Git sharing", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind teammate agent roles." },
-  { title: "Scheduled & event triggers", href: "/docs/factories/triggers", text: "Continuous PR automation across repositories, without Tasks." },
+  { title: "Authoring and Git sharing", href: "/docs/factories/authoring", text: "Validate, share in Git, and bind agent roles." },
+  { title: "Scheduled and event triggers", href: "/docs/factories/triggers", text: "Reports on your open pull requests, on a schedule." },
   { title: "Factory schema reference", href: "/docs/reference/factory-schema", text: "OFS v0.2.0 and QualityLayer Profile v1 keys." },
 ]} />

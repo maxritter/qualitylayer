@@ -2,14 +2,15 @@
 // (the verdicts, the briefs, the App's pages, the export) gets the same points and steps from here.
 //
 //   `Runs as: <how the test runs>` and the setup the steps share; then `### 1. <the outcome>`, one
-//   sentence on how it shows, and a `| Step | Action | Expected |` table whose ids A1, A2 … run
-//   across the section; a step that proves a second point is named under it (`also A2`). A bug's
+//   sentence on how it shows (opening with what proves it, proof-kind.ts), and a
+//   `| Step | Action | Expected |` table whose ids A1, A2 … run across the section; a step that proves a second point is named under it (`also A2`). A bug's
 //   table has a fourth column, `| Step | Action | Before the fix | After the fix |`: what shows the
 //   bug, and what shows it gone (read as `expected`).
 //
 // Pure text in, a list out, with no file or Node import, so the App's pages read it too. The
 // file-reading entry points are in `acceptance.ts`.
 
+import { type ProofKind, promisedKinds } from "./proof-kind.ts"
 import {
   addAlso,
   addRow,
@@ -46,6 +47,8 @@ export type ProofPoint = {
   text: string
   /** How it shows: the prose under the heading, before its table, in one line. "" when none. */
   how: string
+  /** What will prove it, as that sentence opens (`By a test: …`); none when it does not say. */
+  promised: ProofKind[]
   /** The steps written under the heading. */
   steps: ProofStep[]
   /** Ids named with `also`, written or not. */
@@ -161,6 +164,7 @@ function pointsList(lines: string[]): ProofList {
         n: Number(heading[1]),
         text: plainText(heading[2] ?? "").replace(/[.:]$/, ""),
         how: "",
+        promised: [],
         steps: [],
         also: [],
       }
@@ -173,6 +177,7 @@ function pointsList(lines: string[]): ProofList {
     handlePointBody(text, state)
   }
   linkAlsoSteps(state.points, state.byId)
+  for (const point of state.points) point.promised = promisedKinds(point.how)
   return {
     points: state.points,
     steps: state.steps,

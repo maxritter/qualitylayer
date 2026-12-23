@@ -2,7 +2,7 @@
 
 Implement, Verify, standalone reviews and follow-up fixes leave changes in the working tree. A request to fix a problem gives no permission to commit. The person decides when to commit. Agent instructions preserve staged work regardless of size, origin or overlap with a task. They never prescribe a commit to record a baseline, prove a fix, answer review feedback or resolve a refusal.
 
-Verify checks the existing branch difference, staged and unstaged edits and untracked files. A separate, explicitly requested GitHub Plan review publishes only the Plan and its assets on its review branch.
+Verify checks the existing branch difference, staged and unstaged edits and untracked files.
 
 ## Rewritten build history
 

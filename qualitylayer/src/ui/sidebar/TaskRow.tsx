@@ -5,7 +5,6 @@
 // a project it is indented to the project's tile; under status grouping it ends with the project's tile.
 
 import { cn } from "cn"
-import { FactoryIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { flowStepOf } from "../../core/flow.ts"
@@ -41,9 +40,16 @@ function stripOf(task: TaskSummary, look: RowLook): RowStrip | undefined {
   if (task.type === "chat" && task.stage !== "shipped") return undefined
   // A review has one step: its row says "Review" as a chat's says "Chat", without the three-step ring.
   if (task.type === "review") return undefined
-  if (task.stage === "shipped") return { step: null, tone: "done", label: "Shipped" }
+  if (task.stage === "shipped")
+    return task.factory?.kind === "review"
+      ? undefined
+      : { step: null, tone: "done", label: "Shipped" }
   const step = flowStepOf(task.stage)
-  return step === null ? undefined : { step, tone: STRIP_TONE[look.mark], label: stepLabel(step) }
+  if (step === null) return undefined
+  // Another factory's stage goes by its name, as on the task's track: Root cause, not Plan.
+  const custom = task.factory !== undefined && task.factory.id !== STANDARD_FACTORY_ID
+  const label = (custom ? task.factory?.stageLabel : undefined) ?? stepLabel(step)
+  return { step, tone: STRIP_TONE[look.mark], label }
 }
 
 /** The row's mark for each state the status gives it: the same marks the pill and the tabs use. */
@@ -262,17 +268,8 @@ export function TaskRow({
                 facts={facts}
                 stage={strip === undefined && bare ? stage : undefined}
                 strip={strip}
+                factory={customFactory?.name}
               />
-            ) : null}
-            {detailed && !oneLine && customFactory !== null ? (
-              <span
-                className="tm-fac-chip inline-flex max-w-full items-center gap-1 truncate rounded-full border border-line bg-sunken px-1.5 py-0 text-[11px] text-muted-foreground"
-                title={`Factory: ${customFactory.name}`}
-                data-testid="task-item-factory"
-              >
-                <FactoryIcon className="size-2.5 shrink-0" aria-hidden="true" />
-                <span className="truncate">{customFactory.name}</span>
-              </span>
             ) : null}
           </button>
         }

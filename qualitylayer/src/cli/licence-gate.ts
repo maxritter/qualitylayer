@@ -1,0 +1,125 @@
+// Which commands need a licence: one decision for every command, and a command without one is
+// refused. Running work needs a licence. Reading, repairing, exporting, writing factories and
+// components, and everything about the licence itself never do. The App always starts: its server
+// answers 402 for new work, so the page can say why and where to go.
+
+import { admit } from "../core/licensing-client/admission.ts"
+import type { Ctx, Result } from "../ctx.ts"
+
+/** `work` needs a licence; `open` never does; a function looks at what the command was asked to do. */
+type Decision = "work" | "open" | ((rest: string[]) => boolean)
+
+/** Work, except for these subcommands, which only read. */
+const workUnless =
+  (...reads: string[]): Decision =>
+  ([sub]) =>
+    !reads.includes(sub ?? "")
+/** Whether one of `works` is the subcommand. Behind options (`--priority high start`) any mention counts. */
+const names = (rest: string[], works: string[]): boolean =>
+  (rest[0]?.startsWith("-") ? rest : rest.slice(0, 1)).some((arg) => works.includes(arg))
+/** Open, except for these subcommands, which start agents or decide for the person. */
+const openUnless =
+  (...works: string[]): Decision =>
+  (rest) =>
+    names(rest, works)
+
+const ARTIFACT_READS = new Set(["list", "inspect", "open", "pull", "export", "history", "context"])
+
+function artifactWorks(rest: string[]): boolean {
+  const [sub = "", target] = rest
+  if (ARTIFACT_READS.has(sub)) return false
+  if (sub === "comments") return target !== "list"
+  if (sub === "library") return target !== "inspect"
+  if (sub === "canvas") return rest.some((arg) => arg.startsWith("--operation"))
+  if (sub === "tokens") return rest.includes("--refresh")
+  return true
+}
+
+export const DECISIONS: Record<string, Decision> = {
+  // The workflow: its steps, their records and what the person decides in them.
+  next: "work",
+  brief: "work",
+  build: "work",
+  ship: "work",
+  gate: "work",
+  task: "work",
+  chat: "work",
+  show: "work",
+  check: "work",
+  evidence: "work",
+  verdict: "work",
+  verify: "work",
+  attest: "work",
+  branch: "work",
+  plan: workUnless("export"),
+  comments: workUnless("list"),
+  instructions: (rest) => rest.length > 0 && rest[0] !== "list",
+  limit: workUnless("list"),
+  need: workUnless("list"),
+  pr: workUnless("read"),
+  review: workUnless("threads"),
+  artifact: artifactWorks,
+  // Ideas, product pages and designs are read and collected freely; starting agents on them is work.
+  inbox: openUnless("comment", "resolve", "approve", "changes"),
+  board: openUnless("ask", "start", "resume", "retry"),
+  design: openUnless("init", "apply"),
+  product: ([sub, ...rest]) => sub === "ask" || (sub === "story" && names(rest, ["start"])),
+  // Writing a factory or a component is open; running one is not.
+  factory: openUnless("complete"),
+  component: "open",
+  // What a running agent leaves behind stays possible when its licence ends in the middle of work.
+  question: "open",
+  progress: "open",
+  helper: "open",
+  heavy: "open",
+  // Reading and local tools.
+  read: "open",
+  find: "open",
+  card: "open",
+  tasks: "open",
+  status: "open",
+  validate: "open",
+  memory: "open",
+  quality: "open",
+  usage: "open",
+  // Settings, this computer and other computers, the App and the installation.
+  settings: "open",
+  automations: "open",
+  agents: "open",
+  machines: "open",
+  serve: "open",
+  app: "open",
+  "agent-host": "open",
+  "agent-runs": "open",
+  doctor: "open",
+  retention: "open",
+  reset: "open",
+  feedback: "open",
+  licence: "open",
+  license: "open",
+  install: "open",
+  update: "open",
+  uninstall: "open",
+  // Answered before the command table (main-dispatch.ts). A hook never refuses and never asks the
+  // network.
+  hook: "open",
+  guide: "open",
+  statusline: "open",
+  "native-helper": "open",
+}
+
+export function needsLicence(command: string, rest: string[]): boolean {
+  const decision = Object.hasOwn(DECISIONS, command) ? DECISIONS[command] : "work"
+  return typeof decision === "function" ? decision(rest) : decision !== "open"
+}
+
+/** The refusal for a command that needs a licence this machine does not have; null lets it run. */
+export async function checkCommandAccess(
+  ctx: Ctx,
+  command: string,
+  rest: string[],
+): Promise<Extract<Result<unknown>, { ok: false }> | null> {
+  if (!needsLicence(command, rest)) return null
+  const admitted = await admit(ctx)
+  return admitted.ok ? null : admitted
+}

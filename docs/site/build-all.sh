@@ -56,10 +56,10 @@ if [ -d "$BUILD/img" ]; then
 fi
 
 echo "=== Adding Web Analytics to Docusaurus pages ==="
-node "$SITE_DIR/scripts/inject-docusaurus-analytics.mjs" "$DIST"
+node "$SITE_DIR/tools/inject-docusaurus-analytics.mjs" "$DIST"
 
 # Generate the docs/blog sitemap from final canonical HTML; preserve the marketing index.
-node "$SITE_DIR/scripts/generate-docs-sitemap.mjs" "$DIST"
+node "$SITE_DIR/tools/generate-docs-sitemap.mjs" "$DIST"
 # Copy any other Docusaurus xml files (rss, atom, etc.) to /docs/
 for f in "$BUILD"/*.xml; do
   if [ -f "$f" ] && [ "$(basename "$f")" != "sitemap.xml" ]; then

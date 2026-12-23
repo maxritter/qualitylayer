@@ -18,6 +18,7 @@ import {
   WORKFLOW_BYTE_BUDGET,
 } from "./workflow-saved.ts"
 import { addUnattributed, markCurrent } from "./workflow-unattributed.ts"
+import { untracedFiles } from "./workflow-untraced.ts"
 import { groupFiles } from "./workflow-view.ts"
 import { WORKING_CLOSED_KEEP_MS, WORKING_VIEW_DIFFS_MAX } from "./working-limits.ts"
 import { forgetWorkingPatches } from "./working-patch-cache.ts"
@@ -49,6 +50,8 @@ type WorkflowOptions = {
   browse?: boolean
   page?: PageRequest
   current?: boolean
+  /** Also the checkout's changed files no record ties to a task, marked `untraced` (the code review). */
+  untraced?: boolean
   /** Committed sources an earlier pass of this same request read; set by a page's own recheck. */
   reads?: SourceReads
   range?: VerifyRange
@@ -151,11 +154,26 @@ async function readRequestedPage(
     metadata: true,
     current: false,
     browse: options.browse === true,
+    untraced: options.untraced === true,
     reads,
   })
   if (current.files.find((file) => file.path === options.page?.path)?.stamp !== page.revision)
     throw new Error("The file revision changed while reading. Refresh Review.")
   return page
+}
+
+/** The traced files, then the checkout's changed files no record ties to a task. */
+async function withUntraced(
+  ctx: Ctx,
+  task: Task,
+  traced: WalkFile[],
+  state: { parts: Map<string, OwnedPart>; pending: Map<string, string> },
+  options: WorkflowOptions,
+): Promise<WalkFile[]> {
+  const patches = !options.metadata && !options.page
+  const untraced = await untracedFiles(ctx, task, traced, state.pending, { patches })
+  for (const part of untraced.parts) state.parts.set(part.view.stamp, part)
+  return [...traced, ...untraced.files]
 }
 
 /** One authoritative inventory for Files, the global entry and workflow Code Review. */
@@ -195,7 +213,7 @@ export async function workflowChanges(
     options.metadata || options.page || remaining.length > WORKING_VIEW_DIFFS_MAX
       ? remaining
       : await materializeWorkingParts(ctx, task, remaining, parts, pending)
-  const files = groupFiles(
+  const traced = groupFiles(
     [
       ...committed.parts.filter((part) => !relation.withheld.has(part.view.stamp)),
       ...native,
@@ -203,6 +221,10 @@ export async function workflowChanges(
     ],
     history,
   )
+  const files =
+    options.untraced && !history
+      ? await withUntraced(ctx, task, traced, { parts, pending }, options)
+      : traced
   if (options.current !== false) await markCurrent(ctx, task, files, parts)
   const page = await readRequestedPage(ctx, task, { files, parts, options, reads })
   return {
@@ -214,7 +236,7 @@ export async function workflowChanges(
     ...(page ? { page } : {}),
     pending: [...pending].slice(0, 200).map(([path, reason]) => ({ path, reason })),
     workingFiles: files
-      .filter((file) => file.parts?.some((part) => part.kind === "working"))
+      .filter((file) => !file.untraced && file.parts?.some((part) => part.kind === "working"))
       .map((file) => file.path),
     localOnlyFiles: files
       .filter((file) =>

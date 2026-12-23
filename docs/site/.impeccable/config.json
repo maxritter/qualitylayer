@@ -8,6 +8,12 @@
         "value": "geist mono",
         "createdAt": "2026-10-26T18:46:30.475Z",
         "reason": "qualitylayer/DESIGN.md:40,66 names Geist Mono as the production mono font to preserve; site styles already use it"
+      },
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "createdAt": "2026-12-21T18:44:13.161Z",
+        "reason": "Agent triage: Geist is QualityLayer's design-system face (qualitylayer/DESIGN.md, bundled OFL Geist fonts in qualitylayer/src/ui/fonts); intentional brand choice predating this session"
       }
     ]
   }

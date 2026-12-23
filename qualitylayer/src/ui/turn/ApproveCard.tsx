@@ -1,3 +1,4 @@
+import { PenLineIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import {
@@ -10,9 +11,12 @@ import {
 } from "@/components/ui/dialog"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import type { Item } from "../../core/items.ts"
+import { WATCH_ONLY } from "../../core/watch-only.ts"
+import { useNow } from "../hooks.ts"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
 import { jumpToItem } from "../jump.ts"
 import { useMainShortcut } from "../kit/StepLine.tsx"
+import { useWatchOnly } from "../kit/WatchOnly.tsx"
 import { WhoMark } from "../kit/WhoMark.tsx"
 import { jumpId } from "../step-page/state.ts"
 import { ApprovePrimaryControl, ApproveStatusNotice } from "./ApproveCardMenus.tsx"
@@ -261,6 +265,25 @@ function ApproveAnywayDialog({
   )
 }
 
+/** What the agent hears when the person sends back a Plan nobody wrote. */
+const ASK_FOR_PLAN = "The Plan is not written yet. Write it, then open its approval again."
+
+/** The main move on an approval without a Plan: the agent gets it back and writes it. */
+function AskForPlan({ disabled, onAsk }: { disabled: boolean; onAsk: () => void }) {
+  return (
+    <Button
+      variant="default"
+      disabled={disabled}
+      data-testid="ask-for-plan"
+      title="Your agent writes the Plan, then asks for your approval again"
+      onClick={onAsk}
+    >
+      <PenLineIcon size={14} aria-hidden="true" />
+      Ask for the Plan
+    </Button>
+  )
+}
+
 /** The single Plan action bar. Feedback remains a draft until the guarded decision is saved. */
 export function ApproveCard({
   items,
@@ -272,7 +295,14 @@ export function ApproveCard({
   surface: TaskSurfaceProps
 }) {
   const turn = useTurnSnapshot(surface.task.id)
-  const state = computeApproveCardState(items, turn, busy, surface)
+  // A clock between polls, so a planner that went quiet stops reading as incorporating.
+  const now = useNow(Boolean(surface.task.live?.signals), 5000)
+  const watchOnly = useWatchOnly()
+  const found = computeApproveCardState(items, turn, busy, surface, now)
+  // A browser that may only watch reads that first, whatever else holds the Plan.
+  const state = watchOnly
+    ? { ...found, disabled: true, waiting: undefined, explanation: WATCH_ONLY }
+    : found
   const { saving, error, decide, defaultRoute } = usePlanDecider(
     surface,
     state.here,
@@ -284,16 +314,22 @@ export function ApproveCard({
   const autonomousWaiting =
     state.skipsPlan && state.reviewPending && state.changes === 0 && !state.callsLeft
 
+  const askForPlan = () => void decide("changes", ASK_FOR_PLAN)
   useMainShortcut({
-    label: state.approveLabel,
+    label: state.unwritten ? "Ask for the Plan" : state.approveLabel,
     disabled: autonomousWaiting || state.disabled || saving,
-    onClick: () => confirm.handleDecision(state.changes ? "changes" : "approved"),
+    onClick: state.unwritten
+      ? askForPlan
+      : () => confirm.handleDecision(state.changes ? "changes" : "approved"),
   })
 
   if (autonomousWaiting) {
-    const label = state.review?.state === "running" ? "Reviewing Plan" : state.reviewLabel
-    const tip =
-      "Autonomous approval cadence is active — the Plan auto-approves into Implement once review findings are folded in."
+    const reviewing = state.review?.state === "running"
+    const label = reviewing ? "Reviewing Plan" : state.reviewLabel
+    const moving = reviewing || state.working
+    const tip = moving
+      ? "The Plan approves itself into Implement once the planner has folded in the review's findings."
+      : "The Plan approves itself when the planner opens its gate again. To approve it yourself, run qualitylayer task set gates=two-gates."
     return (
       <fieldset
         className="ir-plan-approval"
@@ -303,7 +339,7 @@ export function ApproveCard({
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger className="ir-plan-autonomous-status" type="button">
-              <WhoMark who="agent" running />
+              <WhoMark who="agent" running={moving} />
               <span role="status">{label}</span>
             </TooltipTrigger>
             <TooltipContent>{tip}</TooltipContent>
@@ -324,6 +360,9 @@ export function ApproveCard({
         {state.callsLeft ? (
           <CallsLeftChip taskId={surface.task.id} calls={state.calls} reason={state.reason} />
         ) : null}
+        {state.unwritten ? (
+          <AskForPlan disabled={busy || saving || watchOnly} onAsk={askForPlan} />
+        ) : null}
         <span className="ir-plan-approve-group">
           <ApproveStatusNotice
             taskId={surface.task.id}
@@ -341,6 +380,7 @@ export function ApproveCard({
             disabled={state.disabled}
             saving={saving}
             notReady={state.notReady}
+            second={state.unwritten}
             changes={state.changes}
             reviewPending={state.reviewPending}
             reviewRunning={state.review?.state === "running"}

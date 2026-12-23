@@ -7,7 +7,7 @@ mdx:
 
 import { Card, CardGroup, Steps, Step, Tip, Note, Screenshot, Flow, NextSteps } from "@site/src/components/kit";
 
-An artifact is a mockup, a diagram or a clickable set of pages you work on with your agent. A **draft** belongs to one task; a **lasting artifact** is kept for the project.
+An artifact is a mockup, a diagram or a clickable set of pages you work on with your agent. A **draft** belongs to a task or lives in your project. A **lasting artifact** stays in the Library for future tasks.
 
 <Screenshot name="artifacts-open" alt="An open artifact: a clickable page of the example project, with its pages and view controls" />
 
@@ -19,19 +19,27 @@ Ask "Using QL, show two layouts for the settings page." No workflow starts. A ta
 
 ### Ask about a spot {#full-size}
 
-In the full-size viewer, **Feedback** selects the element you click and shows its path; click a part of the path to widen the selection, or Shift-click (or **+**) to add another place. Type what should change in the field beside it, and it goes to the artifact's agent. When no agent works on the artifact yet, pick one in the field (agent, model, effort), and Send starts it with your words. Selecting alone sends nothing. On a Plan preview, step through the screens with the pager or the arrow keys; **Annotate** points the same way, and your words go to the planner.
+In the full-size viewer, **Feedback** selects the element you click and shows its path. Click a part of the path to widen the selection, or Shift-click (or **+**) to add another place. Type the change in the field beside it and send it to the artifact's agent. With no agent on the artifact yet, pick one in the field (agent, model, effort); Send starts it with your words. On a Plan preview, the pager or arrow keys step through the screens, and **Annotate** sends your words to the planner.
 
-When the agent's edit lands, the changed parts glow and a chip names the change, with **Show** and, on a draft, **Undo**. A page with several states (`data-ql-state`) shows them in one strip above it; **+** asks the agent for another.
+When the agent's edit lands, the changed parts glow and a chip names the change, with **Show** and **Undo**. A page with several states (`data-ql-state`) shows them in one strip above it; **+** asks the agent for another.
 
 ### Preview it {#preview}
 
-Switch between **Light** and **Dark**, **Desktop** and **Phone**; **F** goes full screen. Buttons and links work and pages may run their own scripts, but nothing loads from the network. **Export** saves this page or all pages as HTML, PDF or PNG images. Your agent checks each page in both themes and widths before you see it.
+Switch between **Light** and **Dark**, **Desktop** and **Phone**; **F** goes full screen. Buttons, links and page scripts work; nothing loads from the network. **Export** saves the page you see, or all pages, as HTML, PDF or PNG images; the HTML file works like the page in the App, buttons included. Your agent checks each page in both themes and widths before you see it.
+
+**Canvas** in the viewer's toolbar lays screens side by side: add a linked view, or create a variation you edit on its own. You can also ask the artifact's agent for one: it lands beside the original and is restyled as you asked. Select a view, heading or text to ask your agent about it or adjust it. Its **Screen map** shows the whole page beside its sections, states and variations; open one to preview it.
+
+A design made of screens opens with a list of them. **Flow** shows the screens as a storyboard, and **Play** lets you click from one to the next.
 
 ## The Library {#artifacts-place}
 
-<Screenshot name="artifacts" alt="The Artifacts Library: artifacts by project, with search, filters and favorites" />
+<Screenshot name="artifacts" alt="The Artifacts Library: artifacts by project, with search, a project picker and favorites" />
 
-**Artifacts** in the sidebar opens the **Library**. Search by project, artifact or page, narrow with **Filters**, and switch between **List** and **Gallery**. Starred **Favorites** sit on top. A row's menu renames, copies, archives or deletes; **Archived › Recently deleted** restores.
+**Artifacts** in the sidebar opens the **Library**. Search by name, page or project, pick a project beside the title, sort the list, and switch between **List** and **Gallery**. Starred **Favorites** sit on top. Open **…** on a row, a card or in the viewer to **Rename**, **Duplicate** or **Delete** the artifact. For a folder draft, Delete moves every page and asset together. To delete just one page, open it and choose **Source and history**.
+
+Choose **Archived › Recently deleted › Restore** to bring an artifact back. If a new file or folder has taken the draft's name, move it first. To hide a lasting artifact and keep it available to existing tasks, choose **Archive**. You can restore it from **Archived**.
+
+With MakeKit installed, choose a copy in the **Product** library and select **Link to project**. Its stories, research and designs stay read-only and refresh from that copy; for an editable import, compare and apply the changes you want. Your agent looks up the active Product's rules, stories and components with the [Product commands](reference/commands.mdx#artifacts). A prototype can reuse a project component and change its instance without changing the original.
 
 <Note>Artifacts and their source stay on machines you control. A copy is independent, and showing an artifact in another local project uploads nothing.</Note>
 
@@ -49,7 +57,7 @@ Switch between **Light** and **Dark**, **Desktop** and **Phone**; **F** goes ful
 
 ### Keep a draft {#keep}
 
-**Save to library…** in a draft's menu stores it **In the repository**, in `.qualitylayer/artifacts/<name>/`, where it travels with your commits, or **Only on this computer**, outside Git. **Files** keeps its source, metadata and revisions together. Restoring a revision keeps the artifact's identity, and removing an artifact that points to application source never deletes that source.
+**Save to library…** in a draft's menu stores it **In the repository**, in `.qualitylayer/artifacts/<name>/`, where it travels with your commits, or **Only on this computer**, outside Git. **Source and history** keeps each change you or your agent make: open an earlier version beside the page, or restore it. For an archived artifact, and for one whose pages are your application's own source, it is read-only. Deleting its Library entry leaves its files and any linked application source in place.
 
 ### Change it in a task {#fold-in}
 
@@ -57,7 +65,7 @@ Ask your agent to draft on the lasting artifact. **Compare with …** in the dra
 
 ## Existing artifacts {#existing-artifacts}
 
-Artifacts from earlier versions keep working. Their old share-link details, notes and attachments stay on your computer as read-only history.
+Artifacts from earlier versions keep working. Their old share-link details, notes and attachments stay on your computer, read-only.
 
 <NextSteps items={[
   { title: "Artifact commands", href: "/docs/reference/commands#artifacts", text: "Create, open and copy artifacts by command." },

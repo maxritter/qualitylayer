@@ -1,41 +1,28 @@
-// The pull request's body in a task: everything of 03-verify.md above *Ship*, exported as written
-// (Why, Code, Diagrams, Interface, Done means, Checks, Changed from the Plan). The people's file is the pull
-// request description: the prose goes out as it stands, and the pictures stay local unless they are
-// published, so the Screens and Acceptance test sections name them. *Ship* stays in the file: it is
-// for the person approving, not for the pull request's reader.
+// The pull request's description of a task on disk: exported from its Verify file (pr-text.ts), with the
+// approved Plan's summary where nobody wrote a reason, and the file `gh --body-file` reads.
 
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { RECORDS_DIR } from "../docs/names.ts"
-import { proseLines } from "../docs/rules/types.ts"
-import { forReaders } from "../integrations/for-readers.ts"
-import type { Task } from "../task/store.ts"
+import { sectionRanges } from "../docs/rules/types.ts"
+import { withDataAsText } from "../factory-runtime/data-text.ts"
+import { readmePath, type Task } from "../task/store.ts"
 import { descriptionPath } from "./closing-record.ts"
+import { planSummary, pullRequestBody, section } from "./pr-text.ts"
 
-/** The headings after which the Verify file is no longer the pull request's body. */
-const AFTER_BODY: ReadonlySet<string> = new Set(["Ship"])
+export { planSummary, pullRequestBody } from "./pr-text.ts"
 
-/** The body of a task's Verify file: everything between its title and the first section that stays out. */
-export function pullRequestBody(review: string): string {
-  const lines = review.replace(/\r\n?/g, "\n").split("\n")
-  const prose = new Set(proseLines(review).map((l) => l.line))
-  let start = 0
-  let end = lines.length
-  let titled = false
-  for (const [index, line] of lines.entries()) {
-    if (!prose.has(index + 1)) continue
-    if (!titled && /^# /.test(line)) {
-      titled = true
-      start = index + 1
-      continue
-    }
-    if (line.startsWith("## ") && AFTER_BODY.has(line.slice(3).trimEnd())) {
-      end = index
-      break
-    }
-  }
-  // As the request's readers see it: no front matter and no section that is only its heading.
-  return `${forReaders(lines.slice(start, end).join("\n")).text.trim()}\n`
+/** The description as it goes out: where Verify has no Why written, the approved Plan's summary says it. */
+export async function describeChange(ctx: Ctx, task: Task): Promise<string> {
+  const path = descriptionPath(task)
+  const fs = ctx.fs.forPublication?.(task.repoRoot, task.dir) ?? ctx.fs
+  const body = (await fs.exists(path))
+    ? pullRequestBody(await withDataAsText(ctx, task, await fs.readFile(path)))
+    : ""
+  if (sectionRanges(body).some(({ heading }) => heading === "Why")) return body
+  const plan = await fs.readFile(readmePath(task)).catch(() => "")
+  const parts = [section("Why", planSummary(plan)), body.trim()].filter(Boolean)
+  return parts.length === 0 ? "" : `${parts.join("\n\n")}\n`
 }
 
 /** Where a task's pull request body is written for `gh --body-file`. */
@@ -62,6 +49,6 @@ export async function pullRequestBodyFile(ctx: Ctx, task: Task): Promise<string>
   const path = descriptionPath(task)
   if (!(await ctx.fs.exists(path))) return path
   const file = bodyFilePath(task)
-  await writeBodyFile(ctx, task, pullRequestBody(await ctx.fs.readFile(path)))
+  await writeBodyFile(ctx, task, await describeChange(ctx, task))
   return file
 }

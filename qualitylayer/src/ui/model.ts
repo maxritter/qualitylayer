@@ -15,6 +15,7 @@ export {
   inReview,
   isClosed,
   isEarlier,
+  PULL_REQUEST_VIEW,
   pendingGate,
   personVerify,
   resumeCommand,

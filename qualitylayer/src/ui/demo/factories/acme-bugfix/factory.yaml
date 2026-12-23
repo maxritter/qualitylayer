@@ -1,0 +1,79 @@
+schemaVersion: "0.2.0"
+name: acme-bugfix
+description: For a bug in this repository. A failing test shows it first, then comes the smallest fix.
+repositories: []
+workerDefaults:
+  model: ql/role
+
+x-qualitylayer:
+  profile: 1
+  kind: task
+  taskTypes: [bugfix]
+  checks:
+    suites:
+      pre-pr:
+        label: Pre-PR checks
+        steps:
+          - { use: project-checks, required: true, onFail: loop-to-implement }
+          - { use: betterleaks, required: true, onFail: loop-to-implement, onUnavailable: warn }
+  pr:
+    forge: github
+    create: { gate: publish, confirm: per-run }
+    merge: never
+  triggers:
+    from: [new-task, board]
+    localActivation: required
+
+blueprint:
+  worker: builder
+  start:
+    to: reproduce
+  stages:
+    reproduce:
+      displayName: Reproduce
+      worker: builder
+      prompt: { file: stages/reproduce.md }
+      outputs: A test that fails because of the bug.
+      gates:
+        repro:
+          prompt: Review the failing test. No code has changed yet.
+          outputs: Confirm it, or correct it.
+          x-qualitylayer: { kind: approve }
+      to:
+        - stage: reproduce
+          when: You corrected the reproduction.
+          x-qualitylayer: { fact: gate.changes-requested, gate: repro }
+        - stage: fix
+          when: You confirmed the reproduction.
+          x-qualitylayer: { fact: gate.approved, gate: repro }
+      x-qualitylayer: { surface: stage, icon: bug-play, memory: auto }
+    fix:
+      displayName: Fix
+      worker: builder
+      prompt: { file: stages/fix.md }
+      outputs: The smallest fix, with the test green.
+      to: verify
+      x-qualitylayer: { surface: build, memory: auto }
+    verify:
+      displayName: Verify & PR
+      worker: builder
+      prompt: { file: stages/verify.md }
+      outputs: The test red before and green after, and the drafted pull request.
+      gates:
+        final:
+          prompt: Review the fix and its proof.
+          outputs: Approve, or give feedback for a fix.
+          x-qualitylayer: { kind: approve, final: true }
+        publish:
+          when: You chose to open a pull request.
+          prompt: Show the repository, branch, commits, title and description.
+          outputs: Commit, push and create the pull request, or leave it.
+          x-qualitylayer: { kind: publish, action: pr.create }
+      to:
+        - stage: fix
+          when: You asked for a fix.
+          x-qualitylayer: { fact: gate.changes-requested, gate: final }
+        - stage: end
+          when: You approved the change.
+          x-qualitylayer: { fact: gate.approved, gate: final }
+      x-qualitylayer: { surface: verify, suite: pre-pr, memory: auto }

@@ -1,7 +1,6 @@
 // What every step page receives, the same for each step, so a slice that owns one step's
 // folder (`steps/<step>/Page.tsx`) changes that folder and nothing else.
 
-import type { StageAttemptRecord } from "../../factory-contracts.ts"
 import type { Api, DocSections, TaskDetail } from "../api.ts"
 import type { StepDocument } from "../step-page/document.ts"
 import type { StepLive } from "../step-page/live.ts"
@@ -30,9 +29,4 @@ export type StepPageProps = {
   approvalActive?: boolean
   onSelectAttempt?: (attemptId: string) => void
   onOpenMemory?: () => void
-  onInspectSession?: (sessionId: string) => void
-  onRecoverCheck?: (
-    action: NonNullable<StageAttemptRecord["recoveryAction"]>["action"],
-    stepId?: string,
-  ) => void
 }

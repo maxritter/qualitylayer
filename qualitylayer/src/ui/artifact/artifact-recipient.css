@@ -1,0 +1,19 @@
+.dg-recipient {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 0;
+  gap: 2px;
+}
+.dg-recipient .dg-chip {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding-inline: 8px;
+}
+.dg-recipient .dg-chip b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dg-recipient .dg-chip svg {
+  flex: none;
+}

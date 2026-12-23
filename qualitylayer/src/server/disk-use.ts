@@ -16,7 +16,7 @@ export async function diskUseRoute(
   ctx: Ctx,
   guard: GuardConfig,
   request: Request,
-  opener: Opener = systemOpener(),
+  opener: Opener = systemOpener(ctx.env),
 ): Promise<Response | null> {
   const { pathname } = new URL(request.url)
   const measure = pathname === "/api/disk-use" && request.method === "GET"

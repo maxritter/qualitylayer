@@ -71,6 +71,8 @@ function FactBar({ bar }: { bar: NonNullable<Fact["bar"]> }) {
 }
 
 function FactTicks({ ticks }: { ticks: NonNullable<Fact["ticks"]> }) {
+  // One tick says nothing "1 of 1" does not, and stands there like a stray mark.
+  if (ticks.length < 2) return null
   return (
     <i className="bd-ticks" role="img" aria-label={ticksWords(ticks)} data-testid="fact-ticks">
       {ticks.map((tick, index) => (

@@ -82,10 +82,6 @@ const STEP: Record<ConnectionState, (now: Connection, event: ConnectionEvent) =>
 export const next = (now: Connection, event: ConnectionEvent): Connection =>
   STEP[now.state](now, event)
 
-/** True when nothing happens until the person acts. */
-export const waitsForYou = (now: Connection): boolean =>
-  now.state === "needs-you" || now.state === "unknown-host"
-
 /** How long an offline or reconnecting machine waits before its next attempt; null otherwise. */
 export const retryAfterSeconds = (now: Connection): number | null =>
   now.state === "offline" || now.state === "reconnecting"

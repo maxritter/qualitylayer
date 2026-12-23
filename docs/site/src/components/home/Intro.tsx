@@ -1,9 +1,8 @@
 /** After the hero: the agents QualityLayer works with, the models you already pay for, the skills it adds and where it runs. */
 import type { LucideIcon } from "lucide-react";
-import { ArrowLeft, ArrowRight, BadgeCheck, FileText, KeyRound, Laptop, MessageCircle, Palette, ShieldCheck, SquareTerminal, Workflow } from "lucide-react";
+import { ArrowLeft, ArrowRight, FileText, KeyRound, Laptop, MessageCircle, Palette, ShieldCheck, SquareTerminal, Workflow } from "lucide-react";
 import type { NativeAgent } from "@ql/core/agents/ids";
 import { AGENT_LOGOS } from "@ql/ui/kit/marks/agent-logos";
-import { CHAT_GUIDANCE } from "@/lib/product";
 import { SHOWN_AGENTS } from "@/lib/shown-agents";
 
 type Chip = [label: string, icon: string];
@@ -22,36 +21,21 @@ const Logo = ({ agent }: { agent: NativeAgent }) => {
 };
 
 const MODELS: Chip[] = [
-  ["Opus 5.5", "cpu"],
-  ["Sonnet 5.5", "cpu"],
+  ["Opus 5.6", "cpu"],
+  ["Sonnet 5.6", "cpu"],
   ["Fable 5.2", "cpu"],
   ["Haiku 5.5", "cpu"],
-  ["GPT-6.1 Sol", "cpu"],
+  ["GPT-6.3 Astra", "cpu"],
   ["Grok 4.7", "cpu"],
   ["Gemini 4 Neon", "cpu"],
-];
-
-const SETUPS: Chip[] = [
-  ["Opus 5.5 builds it", "term"],
-  ["Subagents when useful", "file"],
-  ["Codex reads the plan", "braces"],
-  ["Claude Code reads the plan", "ast"],
-  ["Or one agent does every step", "term"],
-];
-
-/** Each card in the App's colours: blue for the agent's work, amber for your decision, violet for what agents checked. */
-const PRINCIPLES: { who: "agent" | "you" | "check"; icon: LucideIcon; title: string; lead: string; text: string }[] = [
-  { who: "agent", icon: SquareTerminal, title: "Your agent", lead: "The tools you already use", text: "Claude Code, Codex, Cursor and more." },
-  { who: "you", icon: Workflow, title: "One plan", lead: "Approved by you before any code", text: "Ask about diagrams and clickable mockups." },
-  { who: "check", icon: BadgeCheck, title: "Proof", lead: "Independent review", text: "A separate agent checks the result against your plan." },
 ];
 
 /** From where you work to the files you keep: what QualityLayer connects, all inside one dashed frame, your computer. */
 const CHAIN: { icon: LucideIcon | "mark"; title: string; text: string; chips: string[]; ql?: true }[] = [
   { icon: Laptop, title: "Where you work", text: "Your task on the left, your agent on the right.", chips: ["QualityLayer App", "Browser"] },
-  { icon: KeyRound, title: "Your agent", text: "Each runs as its own program in its own terminal.", chips: [] },
-  { icon: "mark", title: "QualityLayer", text: "Plan, answer and review beside your agent. The CLI connects any other agent.", chips: ["Visual plans", "Conversation"], ql: true },
-  { icon: FileText, title: "Your repository", text: "Every step is a Markdown file you can read, diff and commit.", chips: ["Plan", "Decisions", "Test runs"] },
+  { icon: KeyRound, title: "Your agent", text: "It runs as its own program in its own terminal.", chips: ["Your login", "Your models"] },
+  { icon: "mark", title: "QualityLayer", text: "Plan, answer and review beside your agent.", chips: ["Visual plans", "Conversation"], ql: true },
+  { icon: FileText, title: "Your repository", text: "Every step is a Markdown file you can read, diff and commit.", chips: ["Plan", "Test runs"] },
 ];
 
 /** The other skills, each with something a person would say to their agent (Max approved the section, 2 November 2026). */
@@ -60,7 +44,7 @@ const SKILLS: { icon: LucideIcon; title: string; ask: string }[] = [
   { icon: MessageCircle, title: "Chat", ask: "Using QualityLayer, chat about the billing refactor." },
   { icon: Palette, title: "Designs", ask: "Open the settings design in my browser." },
   { icon: ShieldCheck, title: "Security", ask: "Scan this repository for leaked secrets." },
-  { icon: Laptop, title: "Tasks and settings", ask: "Show my open tasks."},
+  { icon: Laptop, title: "Tasks", ask: "Show my open tasks." },
 ];
 
 type Line = { kind: "you" | "did"; text: string } | { kind: "msg"; from: NativeAgent; label: string; verdict?: string; text: string };
@@ -73,17 +57,17 @@ const EXCHANGE: { agent: NativeAgent; name: string; lines: Line[] }[] = [
     lines: [
       { kind: "you", text: "Using QualityLayer, add rate limits to the export API." },
       { kind: "did", text: "Built the change and ran ql verify." },
-      { kind: "msg", from: "codex", label: "Second opinion · Codex", verdict: "REVISE: 2 items", text: "The limit resets per process, not per account." },
-      { kind: "did", text: "Fixed both items and re-ran checks." },
+      { kind: "msg", from: "codex", label: "Second opinion · Codex", verdict: "1 finding", text: "The limit resets per process, not per account." },
+      { kind: "did", text: "Fixed it and ran the checks again." },
     ],
   },
   {
     agent: "codex",
     name: "Codex",
     lines: [
-      { kind: "msg", from: "claude-code", label: "Verify review", text: "Independent review of feat/export-limits diff." },
+      { kind: "msg", from: "claude-code", label: "Second opinion", text: "Review the diff on feat/export-limits." },
       { kind: "did", text: "Read the diff and ran its tests." },
-      { kind: "msg", from: "codex", label: "Review findings", verdict: "REVISE: 2 items", text: "The limit resets per process, not per account." },
+      { kind: "msg", from: "codex", label: "Reply to Claude Code", verdict: "1 finding", text: "The limit resets per process, not per account." },
     ],
   },
 ];
@@ -115,31 +99,6 @@ const Chips = ({ chips, label }: { chips: Chip[]; label: string }) => (
   </ul>
 );
 
-/** The plan cards follow the tour. */
-export function Principles() {
-  return (
-    <section className="mx-sec" aria-labelledby="pr-h">
-      <div className="mx-wrap">
-        <div className="mx-head">
-          <h2 id="pr-h" className="mx-h2">Plan before you build</h2>
-          <p className="mx-lead">Agree on the plan, then review the tested change.</p>
-          <p className="mx-lead">{CHAT_GUIDANCE} <a href="/docs/chat">Explore Chat</a></p>
-        </div>
-        <div className="mx-pr3">
-          {PRINCIPLES.map(({ who, icon: Glyph, title, lead, text }) => (
-            <div key={title} className="mx-pr" data-who={who}>
-              <span className="mx-tile" aria-hidden="true"><Glyph size={20} strokeWidth={1.75} /></span>
-              <h3>{title}</h3>
-              <b>{lead}</b>
-              <p>{text}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
 export default function Intro() {
   return (
     <>
@@ -153,22 +112,23 @@ export default function Intro() {
             <li key={label} className="mx-wi" data-agent={agent}><Logo agent={agent} /><b>{label}</b></li>
           ))}
         </ul>
-      </section>
-
-      {/* Right after the agents: the models those agents run, on the plan you already pay for. */}
-      <section className="mx-wrap mx-sec" aria-labelledby="mod-h">
-        <div className="mx-mq">
-          <div className="mx-mqt">
-            <h2 id="mod-h" className="mx-h2">Use the models you already pay for</h2>
-            <p className="mx-lead">Sign in with the subscription you have or use an API key. Choose models for building and independent review.</p>
+        <div className="mx-own">
+          <div>
+            <h3>With the models you already pay for</h3>
+            <p>Use your subscription or an API key, and pick a model for each job.</p>
           </div>
-          <div className="mx-mqr">
-            <div className="mx-mqm">
-              <Chips chips={MODELS} label="Models" />
-              <Chips chips={SETUPS} label="Ways to set it up" />
-            </div>
-            <p className="mx-mqn">+ any model your coding agent offers</p>
+          <Chips chips={MODELS} label="Models" />
+        </div>
+        <div className="mx-own mx-own-ask">
+          <div>
+            <h3>Ask in plain words</h3>
+            <p>Your agent gets these five skills. Any language works. <a href="/docs/agents/native#the-six-skills">More about the skills</a></p>
           </div>
+          <ul className="sk-more" aria-label="Skills, with what you say">
+            {SKILLS.map(({ icon: Glyph, title, ask }) => (
+              <li key={title}><span className="mx-tile" aria-hidden="true"><Glyph size={20} strokeWidth={1.75} /></span><b>{title}</b><q>{ask}</q></li>
+            ))}
+          </ul>
         </div>
       </section>
 
@@ -176,7 +136,7 @@ export default function Intro() {
       <section id="skills" data-screen-label="Skills" className="mx-wrap mx-sec" aria-labelledby="skills-h">
         <div className="mx-head">
           <h2 id="skills-h" className="mx-h2">Independent review across models</h2>
-          <p className="mx-lead">Connected agents get five skills to plan, design and check work. In Verify, a second model reviews the diff before you approve.</p>
+          <p className="mx-lead">Turn on a second opinion, and another model reviews the change before you approve it.</p>
         </div>
         <figure className="sk-stage" aria-label="Example: Codex reviews a change built by Claude Code">
           <span className="sk-tag">Example</span>
@@ -187,34 +147,27 @@ export default function Intro() {
           </div>
           <Session {...EXCHANGE[1]} />
         </figure>
-        <ul className="sk-more" aria-label="More skills, with what you say">
-          {SKILLS.map(({ icon: Glyph, title, ask }) => (
-            <li key={title}><span className="mx-tile" aria-hidden="true"><Glyph size={20} strokeWidth={1.75} /></span><b>{title}</b><q>{ask}</q></li>
-          ))}
-        </ul>
-        <p className="sk-foot">Ask in plain words, in any language. <a href="/docs/agents/native">More about the skills</a></p>
-      </section>
-
-      <section id="local" className="mx-wrap mx-sec" aria-labelledby="local-h">
-        <div className="mx-head">
-          <h2 id="local-h" className="mx-h2">Open at every layer, runs on your computer</h2>
-          <p className="mx-lead">No hosted runner fee. Bring any local CLI, keep your code in Git, and fork any of the 11 blueprints and building blocks in factory/, all open source.</p>
-        </div>
-        <div className="mx-local">
-          <span className="mx-local-tag"><Laptop size={15} strokeWidth={1.75} aria-hidden="true" />Your computer</span>
-          <ol className="mx-chain">
-            {CHAIN.map(({ icon: Glyph, title, text, chips, ql }, i) => (
-              <li key={title} className={ql ? "ql" : undefined}>
-                <span className="mx-tile" aria-hidden="true">{Glyph === "mark" ? <span className="mx-tile-mark" /> : <Glyph size={20} strokeWidth={1.75} />}</span>
-                <b>{title}</b>
-                <span className="mx-chain-text">{text}</span>
-                {chips.length ? <span className="mx-chain-chips">{chips.map((chip) => <span key={chip}>{chip}</span>)}</span> : null}
-                {i < CHAIN.length - 1 ? <span className="mx-chain-arrow" aria-hidden="true"><ArrowRight size={14} strokeWidth={2} /></span> : null}
-              </li>
-            ))}
-          </ol>
-        </div>
       </section>
     </>
+  );
+}
+
+/** From where you work to the files you keep, all inside one dashed frame, your computer. */
+export function LocalChain() {
+  return (
+    <div className="mx-local">
+      <span className="mx-local-tag"><Laptop size={15} strokeWidth={1.75} aria-hidden="true" />Your computer</span>
+      <ol className="mx-chain">
+        {CHAIN.map(({ icon: Glyph, title, text, chips, ql }, i) => (
+          <li key={title} className={ql ? "ql" : undefined}>
+            <span className="mx-tile" aria-hidden="true">{Glyph === "mark" ? <span className="mx-tile-mark" /> : <Glyph size={20} strokeWidth={1.75} />}</span>
+            <b>{title}</b>
+            <span className="mx-chain-text">{text}</span>
+            {chips.length ? <span className="mx-chain-chips">{chips.map((chip) => <span key={chip}>{chip}</span>)}</span> : null}
+            {i < CHAIN.length - 1 ? <span className="mx-chain-arrow" aria-hidden="true"><ArrowRight size={14} strokeWidth={2} /></span> : null}
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }

@@ -1,6 +1,0 @@
-import { initialsOf } from "../model.ts"
-
-/** A person's initials in a round mark. */
-export function Avatar({ name, small = false }: { name: string; small?: boolean }) {
-  return <span className={small ? "q-av sm" : "q-av"}>{initialsOf(name)}</span>
-}

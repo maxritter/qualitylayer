@@ -171,7 +171,8 @@ class GitCacheStore {
   }
 
   run: Git["run"] = async (cwd, args, options) => {
-    if (options?.fresh) return this.spawn(cwd, args, options)
+    if (options?.fresh || options?.onStdout || options?.timeoutMs !== undefined)
+      return this.spawn(cwd, args, options)
     const bounded = options?.maxOutputBytes === undefined ? null : boundedBlobRead(args)
     if (options?.maxOutputBytes !== undefined && bounded === null)
       return this.spawn(cwd, args, options)

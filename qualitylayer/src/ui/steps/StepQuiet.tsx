@@ -43,6 +43,12 @@ export function stepBefore(step: FlowStepId): { id: FlowStepId; label: string } 
   return before === undefined ? null : { id: before.id, label: before.label }
 }
 
+/** A step whose agent stopped before anything was written: the bar above says why and what to do. */
+export const stoppedWords = (task: { stopped?: string }) =>
+  task.stopped === undefined
+    ? {}
+    : { heading: "The build stopped", line: "The build board opens here once it goes on." }
+
 type Props = {
   step: FlowStepId
   kind: QuietKind

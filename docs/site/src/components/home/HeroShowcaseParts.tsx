@@ -28,12 +28,12 @@ function paint(cam: HTMLDivElement, p: Parts, f: Frame, theme: Theme, cursor: bo
   p.b.style.opacity = f.fade.toFixed(3);
   p.moving.hidden = p.origin.hidden = !f.drag;
   if (f.drag) {
-    const { card: { x, y, w, h }, dx } = f.drag;
+    const { card: { x, y, w, h }, dx, dy } = f.drag;
     const image = p.moving.firstElementChild as HTMLImageElement;
     if (image.getAttribute("src") !== to) image.src = to;
     const mask = `inset(${y}% ${100 - x - w}% ${100 - y - h}% ${x}% round 8px)`;
     p.origin.style.clipPath = p.moving.style.clipPath = mask;
-    p.moving.style.transform = `translateX(${dx}%)`;
+    p.moving.style.transform = `translate(${dx}%, ${dy}%)`;
   }
   p.hl.style.boxShadow = f.drag ? "0 6px 18px #0005" : "";
   const cu = p.cursor.style;
@@ -144,7 +144,7 @@ export function ShowcaseCard({ player, theme, step, open, onOpenChange, opener }
             );
           })}
         </ol>
-        <DialogDescription className="hs-card-note">The fictional usage-based billing example, from Board to the pull request. In the demo you click through it yourself. <a href="https://qualitylayer-media.max-ritter.workers.dev/hero-walkthrough-v2026111301.mp4" target="_blank" rel="noopener noreferrer">Watch as video</a>.</DialogDescription>
+        <DialogDescription className="hs-card-note">The fictional usage-based billing example, from Board to the pull request. In the demo you click through it yourself. <a href="https://qualitylayer-media.max-ritter.workers.dev/hero-walkthrough-v2026122301.mp4" target="_blank" rel="noopener noreferrer">Watch as video</a>.</DialogDescription>
       </DialogContent>
     </Dialog>
   );

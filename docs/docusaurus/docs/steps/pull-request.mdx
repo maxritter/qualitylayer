@@ -7,19 +7,23 @@ mdx:
 
 import { Card, CardGroup, Steps, Step, Note, Screenshot, NextSteps } from "@site/src/components/kit";
 
-On [Verify](verify.mdx#approve), **Create pull request** is a separate action from approving the change. It opens a **Push and create PR** sheet showing the branch, commits, title, and body before pushing. You create and merge the pull request.
+A pull request is optional. Once you approve the change on [Verify](verify.mdx#approve), **Create pull request…** opens a sheet with the files it will commit, the commit message, the branches, the title and the description. Review the files and destination. The confirmation button names the actions, for example **Commit, push and create PR**. Nothing is committed or pushed until you confirm. You merge it.
 
-To triage open pull requests, failing checks, and review threads on a schedule, enable the built-in [`pr-watcher` trigger](../factories/triggers.mdx).
+For a report on your open pull requests, their checks and comments on a schedule, use the built-in [`watcher` blueprint](../factories/triggers.mdx).
 
 <Screenshot name="pull-request" alt="The merged pull request: its checks, its reviewers and the time from the first question to the approval" caption="An example task in a fictional project." />
 
-| Your repository | What **Pull request** does |
+| Your repository | What **Create pull request** does |
 | --- | --- |
-| GitHub.com | Pushes the branch with your `gh` and opens GitHub's prefilled page |
-| GitLab, Bitbucket, GitHub Enterprise or another host | Opens an editable title and description. Push the branch, then **Copy draft** and paste it on your host; **Open** goes to the repository |
-| A local repository | **Copy draft** only |
+| GitHub.com | Commits the change, pushes the branch and creates the pull request with your `gh`. Without a signed-in `gh` it says so, commits and pushes, and offers **Copy draft** |
+| GitLab, Bitbucket, GitHub Enterprise or another host | Commits the change and pushes the branch. **Copy draft** gives you the title and description to paste on your host; **Open** goes to the repository |
+| A local repository | Commits the change. **Copy draft** gives you the text |
 
-A copied draft leaves the approval in QualityLayer.
+It commits only the files you approved, with your own Git hooks, signing and author; the sheet names other changed files, and they stay as they are. A change built on the base branch gets a new branch first, with a name you can edit. If a hook, a push or GitHub refuses, you see its output, and trying again continues from there. If an approved file changed since, press **Back to review** and approve the change first.
+
+**Pull request** on Verify and in **Files** opens it as the reviewer reads it: why, what changed and how it was proven, with the diagrams, then its checks and comments. Before you send it, the page shows what will go out; afterwards it shows the text on GitHub, edits included. The screens and the evidence behind each point show on your computer only. A copied draft leaves the approval in QualityLayer.
+
+**Someone else approves?** Before you approve, **Request review on GitHub…** on Verify pushes the branch and opens GitHub's prefilled page, where you create the pull request. It needs the change committed: while files are not, it names them and pushes nothing. An approving review there, by someone with write access, approves the change; comments stay on the pull request.
 
 ## How Verify follows it {#following}
 
@@ -40,20 +44,20 @@ Your agent runs `qualitylayer pr watch` until the checks pass:
 
 ## When something waits for you {#waits}
 
-![Review threads and failing checks come back to you; you push the fix for review threads; you merge](pathname:///img/diagrams/pull-request-light.svg)
-![Review threads and failing checks come back to you; you push the fix for review threads; you merge](pathname:///img/diagrams/pull-request-dark.svg)
+![Review the files, confirm the pull request, push fixes for review comments and merge on GitHub](pathname:///img/diagrams/pull-request-light.svg)
+![Review the files, confirm the pull request, push fixes for review comments and merge on GitHub](pathname:///img/diagrams/pull-request-dark.svg)
 
-Failing checks, review threads and conflicts appear in **Needs you** while the App is open. A thread from someone who cannot write to the repository stays under **Reviews** until you press **Hand to agent** (or run `qualitylayer pr hand <thread>`). With [Watch pull requests](../reference/settings.mdx#git-and-editor) on, new comments can also wake your agent.
+Failing checks, review threads and conflicts appear in **Needs you** while the App is open. A thread or comment from someone who cannot write to the repository stays under **Reviews** until you press **Hand to agent** (or run `qualitylayer pr hand <id>`). With [Watch pull requests](../reference/settings.mdx#git-and-editor) on, a failing check, a conflict or new comments can also wake your agent while you are away. It commits its fix, and the push is yours.
 
 <Steps>
   <Step title="Ask your agent">"Using QualityLayer, review task retry-webhooks", with your task's name.</Step>
   <Step title="It fixes the routine requests">Test first, against the code and the approved Plan. Scope or design changes, and replies ready to post, come to you.</Step>
-  <Step title="Push the fix">For review threads, the push is yours: press **Push the fix**. Your replies post on GitHub in your name.</Step>
+  <Step title="Push the fix">For review threads, and when your agent was woken, the push is yours: press **Push the fix**. Your replies post on GitHub in your name.</Step>
 </Steps>
 
 ## When you merge {#merged}
 
-The task moves to **Shipped** with what it cost. Squash and rebase merges count too; while no pull request is open, **Mark as merged** covers any other case. Its documents stay in `docs/plans/`. Further work starts with **Start a follow-up**.
+The task moves to **Recently finished** on Home, with what it cost. Squash and rebase merges count too; while no pull request is open, **Mark as merged** covers any other case. Its documents stay in `docs/plans/`. Further work starts with **Start a follow-up**.
 
 <NextSteps items={[
   { title: "Verify", href: "/docs/steps/verify", text: "The checks and your review before the pull request." },

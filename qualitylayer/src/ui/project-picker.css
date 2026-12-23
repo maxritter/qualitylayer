@@ -4,7 +4,7 @@
   gap: 8px;
   margin: 8px 16px;
 }
-.q-nt-app .q-project-picker {
+.q-nt-v > .q-project-picker {
   margin: 0;
 }
 .q-project-trigger b {
@@ -51,9 +51,16 @@
   text-align: left;
   cursor: pointer;
 }
-/* The picker is one line at the control height: the name, then the path, which gives way first. */
-.q-project-trigger > span {
+.q-project-trigger > svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--ql-text-muted);
+}
+/* The picker is one line at the control height: the name, then the path. */
+.q-project-trigger > span:not(.pj-tile) {
   display: flex;
+  flex: 1;
   align-items: baseline;
   min-width: 0;
   gap: 8px;
@@ -77,14 +84,31 @@
   color: var(--ql-text-muted);
   font-size: 11px;
 }
+/* The name shows whole (a very long one keeps most of the row); the path has what is left. */
 .q-project-trigger > span > b {
+  flex: none;
+  max-width: 70%;
+}
+.q-project-trigger > span > small {
   flex: 0 1 auto;
   min-width: 0;
 }
-/* The path gives way before the name does. */
-.q-project-trigger > span > small {
-  flex: 0 100 auto;
+.q-project-trigger > span > small:not(.q-project-path-line) {
+  flex: none;
+}
+.q-project-path-line {
+  display: flex;
+}
+.q-project-path-line span:first-child {
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.q-project-path-line span:last-child {
+  flex: none;
+  max-width: 80%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .q-project-menu {
   width: var(--anchor-width);
@@ -151,12 +175,10 @@
   font-size: 12px;
   color: var(--ql-text-muted);
 }
-.q-project-picker .q-select,
 .q-project-actions .q-input {
   width: 100%;
   min-width: 0;
 }
-.q-project-picker .q-select,
 .q-project-actions .q-input {
   min-height: 32px;
   padding: 6px 8px;
@@ -193,7 +215,6 @@
 }
 @media (max-width: 680px) {
   .q-project-picker .q-btn,
-  .q-project-picker .q-select,
   .q-project-actions .q-input {
     min-height: 44px;
   }

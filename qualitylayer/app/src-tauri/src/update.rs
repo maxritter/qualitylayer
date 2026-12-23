@@ -129,6 +129,10 @@ impl Backend for TauriBackend {
         Ok(checked.map(|update| Found {
             version: update.version,
             notes: update.body.filter(|notes| !notes.trim().is_empty()),
+            released: update
+                .date
+                .and_then(|date| u64::try_from(date.unix_timestamp()).ok())
+                .map(|seconds| seconds * 1000),
         }))
     }
 

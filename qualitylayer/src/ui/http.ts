@@ -10,6 +10,32 @@ export class ApiError extends Error {
   }
 }
 
+const licenceListeners = new Set<(refusal: ApiError) => void>()
+
+/** Work was refused for want of a licence (402), wherever it was asked for. */
+export function onLicenceRefused(listener: (refusal: ApiError) => void): () => void {
+  licenceListeners.add(listener)
+  return () => {
+    licenceListeners.delete(listener)
+  }
+}
+
+/** A 402's error as the App knows it: its reason and dates stay in `detail`, and the page is told. */
+export function licenceRefusal(error: { code?: string; message?: string; url?: string }): ApiError {
+  const refusal = new ApiError(
+    error.message ?? "A licence is required.",
+    402,
+    error.code ?? "licence_required",
+    error.url,
+    error,
+  )
+  for (const listener of licenceListeners) listener(refusal)
+  return refusal
+}
+
+/** Asking for the licence itself: its page says what came back. */
+const asksLicence = (path: string) => /^\/api\/(?:setup\/)?licence\b/.test(path)
+
 export async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {
     ...init,
@@ -32,7 +58,14 @@ export async function call<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok || payload.ok !== true) {
     const error = (payload.error ?? {}) as { code?: string; message?: string; url?: string }
     const preserveError = path.includes("/interaction/docs/") || path.endsWith("/public-link")
-    const detail = response.status === 409 ? payload : preserveError ? error : undefined
+    const reads = init?.method === undefined || init.method === "GET"
+    if (response.status === 402 && !reads && !asksLicence(path)) throw licenceRefusal(error)
+    const detail =
+      response.status === 409
+        ? payload
+        : preserveError || response.status === 402
+          ? error
+          : undefined
     throw new ApiError(
       error.message ?? "The App did not accept that. Try again.",
       response.status,

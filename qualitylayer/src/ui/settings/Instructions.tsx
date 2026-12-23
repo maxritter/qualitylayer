@@ -242,9 +242,7 @@ function Body({
   const [base, setBase] = useState(opened)
   const [draft, setDraft] = useState(text)
   const [started, setStarted] = useState(text !== "")
-  const [view, setView] = useState<View>(() =>
-    requiredLines(null, text).length > 0 ? "steps" : "write",
-  )
+  const [view, setView] = useState<View>(() => (requiredLines(text).length > 0 ? "steps" : "write"))
   const [saving, setSaving] = useState(false)
   const [savedNow, setSavedNow] = useState(false)
   const [problem, setProblem] = useState<Problem | null>(null)

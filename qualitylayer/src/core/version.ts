@@ -1,4 +1,4 @@
-// Set by scripts/build.ts with --define; a source run is a dev version.
+// Set by scripts/build/build.ts with --define; a source run is a dev version.
 declare const QUALITYLAYER_VERSION: string | undefined
 
 export const VERSION: string =

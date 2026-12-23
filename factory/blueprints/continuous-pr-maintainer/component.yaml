@@ -2,9 +2,10 @@ protocol: 1
 kind: blueprint
 name: continuous-pr-maintainer
 version: 1.0.0
-title: Continuous PR maintainer
-description: "Hourly automation across repositories: 0-token PR deltas, fixes and replies on my pull requests, drafted reviews for teammates, logged as runs with no Tasks."
+title: Pull request report
+description: "Every hour, a report on all open pull requests in this repository or the ones you list: what changed and what needs you. It only reads."
 icon: git-pull-request-arrow
+preview: Its real rounds so far read a stand-in for GitHub; it has not run against a real repository yet.
 license: Apache-2.0
 compat:
   ofs: "0.2.0"

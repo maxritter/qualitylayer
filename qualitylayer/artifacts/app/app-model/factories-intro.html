@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Factories introduction</title>
+<meta name="ql:changed" content="22 December 2026 (asked for by Max): someone who comes from version 15 meets factories once, on Home">
+  <meta name="ql:group" content="First start">
+  <meta name="description" content="Shown once on Home to someone who comes from a version before 16: their work goes on as before, on Standard, with the settings they had; three factories made for one kind of work and their own. Not now and the close mark put it away for good; See the factories opens Factories; a link opens the announcement on the website. New people do not see it: first-run Home names Standard. Illustrative.">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="model.css">
+  <link rel="stylesheet" href="onboarding.css">
+  <link rel="stylesheet" href="attention.css">
+  <link rel="stylesheet" href="agent.css">
+  <link rel="stylesheet" href="agent-conversation.css">
+  <link rel="stylesheet" href="artifact-agent.css">
+  <link rel="stylesheet" href="page-frame.css">
+  <link rel="stylesheet" href="question-choices.css">
+  <link rel="stylesheet" href="handoff-request.css">
+  <link rel="stylesheet" href="review-workspace.css">
+  <link rel="stylesheet" href="marks.css">
+  <link rel="stylesheet" href="settings-review.css">
+  <link rel="stylesheet" href="usage.css">
+<style>
+.fin-scrim{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgb(0 0 0/.12);backdrop-filter:blur(3px)}
+.fin{position:relative;display:grid;gap:18px;width:580px;padding:24px;border:1px solid var(--ql-border);border-radius:12px;background:var(--ql-bg);color:var(--ql-text)}
+  .fin-head {
+    display: grid;
+    gap: 5px;
+    padding-right: 28px;
+  }
+  .fin-head h2 {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .fin-head p {
+    margin: 0;
+    color: var(--ql-text-muted);
+    font-size: 14px;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  .fin-std {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 14px 16px;
+    border: 1px solid var(--ql-border);
+    border-radius: 12px;
+    background: var(--ql-bg-sunken);
+  }
+  .fin-std > div {
+    display: grid;
+    flex: 1;
+    gap: 5px;
+    min-width: 0;
+  }
+  .fin-std b {
+    font-size: 14.5px;
+    font-weight: 600;
+  }
+  .fin-ic {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border: 1px solid var(--ql-border);
+    border-radius: 10px;
+    background: var(--ql-bg);
+  }
+  .fin-steps,
+  .fin-steps > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--ql-text-muted);
+    font-size: 12.5px;
+  }
+  .fin-steps > span {
+    gap: 5px;
+  }
+  .fin-steps > i {
+    width: 14px;
+    height: 1px;
+    background: var(--ql-border-strong);
+  }
+  .fin-tag {
+    flex: none;
+    padding: 2px 9px;
+    border: 1px solid var(--ql-accent-line);
+    border-radius: 999px;
+    background: var(--ql-accent-soft);
+    color: var(--ql-accent);
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .fin h3 {
+    margin: 0 0 8px;
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+  .fin-list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .fin-list li {
+    display: grid;
+    grid-template-columns: 16px 150px 1fr;
+    align-items: center;
+    gap: 11px;
+    padding: 9px 2px;
+    border-top: 1px solid var(--ql-line);
+    font-size: 13.5px;
+  }
+  .fin-list svg {
+    color: var(--ql-text-dim);
+  }
+  .fin-list b {
+    font-weight: 500;
+  }
+  .fin-list span {
+    color: var(--ql-text-muted);
+  }
+  .fin-foot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .fin-foot a {
+    margin-right: auto;
+    color: var(--ql-accent);
+    font-size: 13.5px;
+  }
+
+</style>
+</head>
+<body style="margin:0">
+  <div id="root"></div>
+  <script>window.QL_PAGE_PRESET={route:{view:'home'}};window.module={exports:{}};</script>
+  <script type="text/babel" src="icons.jsx"></script>
+  <script type="text/babel" src="data.jsx"></script>
+  <script type="text/babel" src="artifact-documents.jsx"></script>
+  <script type="text/babel" src="task-details.jsx"></script>
+  <script type="text/babel" src="parts.jsx"></script>
+  <script type="text/babel" src="marks.jsx"></script>
+  <script type="text/babel" src="usage.jsx"></script>
+  <script type="text/babel" src="settings.jsx"></script>
+  <script type="text/babel" src="shell.jsx"></script>
+  <script type="text/babel" src="task.jsx"></script>
+  <script type="text/babel" src="page-frame.jsx"></script>
+  <script type="text/babel" src="pages.jsx"></script>
+  <script type="text/babel" src="onboarding.jsx"></script>
+  <script type="text/babel" src="attention.jsx"></script>
+  <script type="text/babel" src="agent.jsx"></script>
+  <script src="current-agent.js"></script>
+  <script type="text/babel" src="agent-conversation.jsx"></script>
+  <script type="text/babel" src="review-workspace.jsx"></script>
+  <script type="text/babel" src="App.jsx"></script>
+  <script type="text/babel">ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(module.exports.QLApp));</script>
+  <div class="fin-scrim" data-testid="factories-intro"><div class="fin" role="dialog" aria-labelledby="fin-t">
+    <header class="fin-head"><h2 id="fin-t">New: software factories</h2><p>Your work goes on as before, on Standard, with the settings you had.</p></header>
+    <div class="fin-std"><span class="fin-ic" aria-hidden="true">&#9635;</span><div><b>Standard</b><span class="fin-steps"><span>Plan</span><i></i><span>Implement</span><i></i><span>Verify</span></span></div><span class="fin-tag">Your default</span></div>
+    <section><h3>When a task needs another path, pick a factory made for it</h3><ul class="fin-list">
+      <li><i></i><b>Bugfix</b><span>Proves the bug before anything changes</span></li>
+      <li><i></i><b>Security hardening</b><span>Threat plan, scans, a separate audit</span></li>
+      <li><i></i><b>Pull request review</b><span>Draft comments, nothing posted</span></li>
+      <li><i></i><b>Your own</b><span>Your stages, checks, reviews and approvals</span></li></ul></section>
+    <footer class="fin-foot"><a class="q-link" href="https://qualitylayer.dev/blog/software-factories-as-code">The story of version 16 &#8599;</a><button type="button" class="q-btn quiet">Not now</button><button type="button" class="q-btn primary">See the factories</button></footer>
+  </div></div>
+  <script>document.querySelectorAll(".fin button").forEach((b)=>b.addEventListener("click",()=>document.querySelector(".fin-scrim").remove()))</script>
+</body>
+</html>

@@ -75,19 +75,19 @@
     "Focused wrapper: 65 tests passed across engine/stdio/reindex/ranking/payload qualification/worker-packaging; full TypeScript check passed. Original job records final formatter-only failure, fixed without behavior changes; focused Biome then passed.",
     "The production source memoryEngineArtifact API validated all five current payloads and pin/shim/module/checksum hashes; native Darwin initialization reported version 3.6.2-ql.1 and exactly the seven allowed tools."
   ],
-  "evidence": "/Users/max/QualityLayer-feedback/releases/12.10/engram362-review/build-receipt.json",
+  "evidence": "12.10 release records (kept outside the repository): engram362-review/build-receipt.json",
   "releaseQualified": false,
   "remaining": "Five-platform native execution, signed-payload staging and distribution qualification remain required by the candidate release stage. Local Darwin checks do not substitute for those receipts.",
   "previousEvidence": {
     "version": "3.6.1-ql.1",
-    "qualification": "/Users/max/QualityLayer-feedback/releases/12.10/engram362-review/previous361-qualification.json",
-    "build": "/Users/max/QualityLayer-feedback/releases/12.9/integration/engram361-proof/payload-audit.json"
+    "qualification": "12.10 release records (kept outside the repository): engram362-review/previous361-qualification.json",
+    "build": "12.9 release records (kept outside the repository): engram361-proof/payload-audit.json"
   },
   "verificationEvidence": {
-    "nativeUpgrade": "/Users/max/QualityLayer-feedback/releases/12.10/engram362-review/native-upgrade-receipt.json",
-    "payloadApi": "/Users/max/QualityLayer-feedback/releases/12.10/engram362-review/payload-api-audit.json",
-    "focusedVerification": "/Users/max/QualityLayer-feedback/releases/12.10/manager-status/engram362-verify-r1.log",
-    "resources": "/Users/max/QualityLayer-feedback/releases/12.10/manager-status/engram362-verify-r1-resources.json",
-    "nativeInventory": "/Users/max/QualityLayer-feedback/releases/12.10/engram362-review/native-inventory-receipt.json"
+    "nativeUpgrade": "12.10 release records (kept outside the repository): engram362-review/native-upgrade-receipt.json",
+    "payloadApi": "12.10 release records (kept outside the repository): engram362-review/payload-api-audit.json",
+    "focusedVerification": "12.10 release records (kept outside the repository): engram362-verify-r1.log",
+    "resources": "12.10 release records (kept outside the repository): engram362-verify-r1-resources.json",
+    "nativeInventory": "12.10 release records (kept outside the repository): engram362-review/native-inventory-receipt.json"
   }
 }

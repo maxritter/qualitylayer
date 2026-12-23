@@ -11,7 +11,7 @@ import type {
   FactoryBrowserApi,
   MigrationStatusView,
 } from "../factory-contracts.ts"
-import type { Api, Config, Licence, SubagentModels } from "./api.ts"
+import type { Api, Config, Identity, Licence, SubagentModels } from "./api.ts"
 import { pageOf } from "./Handover.tsx"
 import { routeHash } from "./hooks.ts"
 import { MachinesTab } from "./machines/MachinesPage.tsx"
@@ -19,7 +19,11 @@ import { type RunAdapter, useOptionalRuns } from "./run-context.tsx"
 import { About } from "./settings/About.tsx"
 import { AgentsTab } from "./settings/Agents.tsx"
 import { AppearanceTab } from "./settings/Appearance.tsx"
-import { ComponentTrustTab, type TrustScopeOption } from "./settings/ComponentTrust.tsx"
+import {
+  ComponentTrustTab,
+  PermissionsBack,
+  type TrustScopeOption,
+} from "./settings/ComponentTrust.tsx"
 import { GitTab } from "./settings/Git.tsx"
 import { InteractionTab, type LocalAdvisoryStatus } from "./settings/Interaction.tsx"
 import { LicenceTab } from "./settings/Licence.tsx"
@@ -36,20 +40,25 @@ import type { Updates } from "./Updates.tsx"
 
 type Props = {
   config: Config
-  licence: Licence | null
-  /** The section on show; legacy aliases resolve cleanly, unknown names open Interaction. */
+  /** The running version, for Machines before the update check has answered. */
+  identity: Identity | null
+  /** What Settings › Licence shows; null while it is read. */
+  licence?: Licence | null
+  /** Takes a new licence key the way setup does; rejects with the refusal's own words. */
+  onLicenceKey?: (key: string) => Promise<void>
+  /** The section on show; legacy aliases resolve cleanly, unknown names open General. */
   tab?: string
   initialModelsAgent?: NativeAgent
   /** Saves a patch. A save that can be refused answers with why (null when kept), so a page can say it in place. */
   onChange: (patch: unknown) => unknown
   /** The installed agents, for Models availability; null while loading. */
   subagents?: SubagentModels[] | null
-  /** Takes a new licence key the way setup does; rejects with the refusal's own words. */
-  onLicenceKey?: (key: string) => Promise<void>
   api?: Api
   factoryApi?: FactoryBrowserApi
   componentApi?: ComponentBrowserApi
   trustScopes?: readonly TrustScopeOption[]
+  /** The checkout Permissions opens on (a Factory's Permissions action); the first one otherwise. */
+  trustScope?: { projectId: string; checkoutId?: string }
   migrationStatus?: MigrationStatusView | null
   localAdvisoryStatus?: LocalAdvisoryStatus
   onRetryLocalAdvisories?: () => Promise<void>
@@ -87,9 +96,12 @@ type Body = Required<Pick<Props, "inApp" | "updates" | "onCopy">> &
     onLead: (lead: string | null) => void
   }
 
+const installedOf = (subagents: Props["subagents"]) =>
+  subagents?.filter((entry) => entry.runnable).map((entry) => entry.agent)
+
 /** What each section shows: the groups of its page, from what the page was given. */
 const BODIES: Record<string, (body: Body) => ReactNode> = {
-  interaction: (body) => (
+  general: (body) => (
     <InteractionTab
       config={body.config}
       onChange={body.onChange}
@@ -112,7 +124,7 @@ const BODIES: Record<string, (body: Body) => ReactNode> = {
       onChange={body.onChange}
       initialAgent={body.initialModelsAgent}
       projectId={body.trustScopes?.[0]?.projectId}
-      available={body.subagents?.filter((entry) => entry.runnable).map((entry) => entry.agent)}
+      available={installedOf(body.subagents)}
       onAgent={(agent) => {
         window.location.hash = routeHash({ view: "settings", tab: "models", modelAgent: agent })
       }}
@@ -122,6 +134,7 @@ const BODIES: Record<string, (body: Body) => ReactNode> = {
     <UsageTab
       config={body.config}
       onChange={body.onChange}
+      installed={installedOf(body.subagents)}
       loadLimits={body.loadLimits}
       api={body.api}
       onLead={body.onLead}
@@ -138,17 +151,18 @@ const BODIES: Record<string, (body: Body) => ReactNode> = {
   machines: (body) => (
     <MachinesTab
       api={body.api}
-      version={releaseOf(body.updates.info?.current ?? body.licence?.version ?? "")}
+      version={releaseOf(body.updates.info?.current ?? body.identity?.version ?? "")}
     />
   ),
   notifications: (body) => (
     <NotificationsTab config={body.config} inApp={body.inApp} onChange={body.onChange} />
   ),
   source: (body) => <GitTab config={body.config} api={body.api} onChange={body.onChange} />,
-  trust: (body) => (
+  permissions: (body) => (
     <ComponentTrustTab
       componentApi={body.componentApi ?? body.factoryApi?.components}
       scopes={body.trustScopes}
+      requested={body.trustScope}
       onCopy={body.onCopy}
     />
   ),
@@ -170,11 +184,12 @@ const BODIES: Record<string, (body: Body) => ReactNode> = {
     />
   ),
   licence: (body) => (
-    <LicenceTab licence={body.licence} onCopy={body.onCopy} onKey={body.onLicenceKey} />
+    <LicenceTab licence={body.licence ?? null} onCopy={body.onCopy} onKey={body.onLicenceKey} />
   ),
   about: (body) => (
     <About
       api={body.api}
+      advisories={body.config.securityScans.advisories}
       updates={body.updates}
       channel={effectiveChannel(body.config.updates.channel, body.updates.info?.current ?? "")}
       onChannel={(channel) => body.onChange({ updates: { channel } })}
@@ -235,6 +250,7 @@ export function Settings({
       data-scroll-root
     >
       <div className="st-page">
+        {section.id === "permissions" ? <PermissionsBack /> : null}
         <h1 id="settings-title">{section.label}</h1>
         <p data-testid="settings-lead">{(section.id === "usage" ? lead : null) ?? section.lead}</p>
       </div>

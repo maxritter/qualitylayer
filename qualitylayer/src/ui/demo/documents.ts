@@ -132,7 +132,7 @@ ${slices
 export const DONE_LANES: LaneRow[] = [
   {
     id: "security",
-    who: "a fresh agent · Opus 5.5",
+    who: "a fresh agent · Opus 5.6",
     state: "skipped",
     result: laneResult("skipped", []),
     why: "Does not run because the change crosses no trust boundary.",
@@ -145,13 +145,13 @@ export const DONE_LANES: LaneRow[] = [
   },
   {
     id: "judge",
-    who: "a fresh agent · Opus 5.5",
+    who: "a fresh agent · Opus 5.6",
     state: "done",
     result: laneResult("done", ["every point proved", "2 tests added"]),
   },
   {
     id: "second",
-    who: "Codex · GPT-6.1 Sol",
+    who: "Codex · GPT-6.3 Astra",
     state: "done",
     result: laneResult("done", ["no findings"]),
   },
@@ -230,7 +230,7 @@ Not run: the change crosses no trust boundary.
 ## Second opinion
 
 <!-- ql:reviews -->
-**Second opinion · Codex, GPT-6.1 Sol** · nothing found.
+**Second opinion · Codex, GPT-6.3 Astra** · nothing found.
 <!-- /ql:reviews -->
 
 ## Fix rounds

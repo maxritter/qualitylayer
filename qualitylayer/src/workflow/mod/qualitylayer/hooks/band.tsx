@@ -22,6 +22,7 @@ const renderBandLineText = (
   tone: Tone,
   layout: ReturnType<typeof computeBandLayout>,
   barState: { bar: boolean; count: { done: number; total: number }; barCells: number; cue: boolean },
+  nearInk: string | undefined,
 ) => {
   const { Text } = ui
   return (
@@ -34,6 +35,7 @@ const renderBandLineText = (
       <Text>{' '.repeat(layout.gap)}</Text>
       {layout.message !== '' ? <Text><Text color={tone.ink}>{layout.message}</Text><Text>{'  '}</Text></Text> : null}
       {barState.bar ? <Text>{drawBar(ui, tone, barState.count, { cells: barState.barCells, tasks: true })}<Text color={tone.ink}>{barState.cue ? ' ↑' : '  '}</Text><Text>{'  '}</Text></Text> : null}
+      {layout.use ? <Text><Text dimColor={!layout.use.near} color={layout.use.near ? nearInk : undefined}>{layout.use.text}</Text><Text>{'  '}</Text></Text> : null}
     </Text>
   )
 }
@@ -55,7 +57,7 @@ export function drawBand(onOpen: () => void, args: BandArgs) {
   const layout = computeBandLayout(args, { bar, barCells, controlWidth, count })
   return (
     <Box key="ql-band" width={width} flexShrink={0} backgroundColor={turn === 'you' ? tone.tint : undefined}>
-      {renderBandLineText(ui, tone, layout, { bar, count, barCells, cue })}
+      {renderBandLineText(ui, tone, layout, { bar, count, barCells, cue }, palette.you.ink)}
       <Box flexShrink={0} width={controlWidth}>
         {details ? button : <Text>{control}</Text>}
       </Box>

@@ -1,6 +1,6 @@
-import { toast } from "sonner"
 import { FLOW_STEPS, flowStepOf } from "../../core/flow.ts"
 import { askedInAgent } from "../../core/task/sides.ts"
+import { STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
 import { type Api, api as liveApi } from "../api.ts"
 import { setDocumentFullSize, setDocumentReturn } from "../docs/mode.ts"
 import { PLAN_TURN_READY } from "../docs/PlanTurn.tsx"
@@ -19,7 +19,7 @@ import { StepQuiet } from "../steps/StepQuiet.tsx"
 import { StepsAgentTurn } from "../steps/StepsAgentTurn.tsx"
 import { STEPS_TURN_READY, StepTurn } from "../steps/StepTurn.tsx"
 import { isFinalApprovalQuestion, isPlanApprovalQuestion } from "./ApproveCard.tsx"
-import { cancelBatchMore, reopenQuestion, useBatchActions, useTurnData } from "./actions.ts"
+import { cancelBatchMore, useBatchActions, useTurnData } from "./actions.ts"
 import { FocusTurn } from "./FocusTurn.tsx"
 import { GateTrack } from "./GateTrack.tsx"
 import { HandedBack } from "./HandedBack.tsx"
@@ -40,15 +40,22 @@ export function YourTurn(props: TaskSurfaceProps) {
   return <CurrentTurn {...props} />
 }
 
-function FutureStepQuiet({
+/** The page of a step, or a custom factory's stage, the task has not reached. */
+export function FutureStepQuiet({
   props,
   step,
 }: {
-  props: TaskSurfaceProps
+  props: Pick<TaskSurfaceProps, "task" | "onOpen">
   step: ReturnType<typeof viewedStep>
 }) {
   const currentStep = flowStepOf(props.task.stage)
-  const current = FLOW_STEPS.find((row) => row.id === currentStep)?.label ?? props.task.stage
+  // A custom factory's task stands on one of its own stages, named as its track names it.
+  const { factory } = props.task
+  const custom = factory && factory.id !== STANDARD_FACTORY_ID ? factory : undefined
+  const current =
+    custom?.stageLabel ??
+    FLOW_STEPS.find((row) => row.id === currentStep)?.label ??
+    props.task.stage
   const line =
     step === "plan"
       ? `We’re still in ${current}. The Plan will appear here once the open questions are settled.`
@@ -64,7 +71,13 @@ function FutureStepQuiet({
       back={{
         label: current,
         open: () =>
-          props.onOpen(currentStep ? stepView(props.task, currentStep) : defaultDoc(props.task)),
+          props.onOpen(
+            custom?.stageId
+              ? `stage:${custom.stageId}`
+              : currentStep
+                ? stepView(props.task, currentStep)
+                : defaultDoc(props.task),
+          ),
       }}
     />
   )
@@ -127,11 +140,6 @@ function ActiveStepTurn({
         resume={resumeCommand(props.task)}
         onCancelMore={(batch, id) => cancelBatchMore(props.task.id, batch, id)}
         onReadDocument={readDocument}
-        onChangeAnswer={(batch, answer) =>
-          reopenQuestion(props.task.id, batch, answer, true).then(props.reload, (error) =>
-            toast.error(error instanceof Error ? error.message : "Could not reopen the answer"),
-          )
-        }
       />
     )
   }

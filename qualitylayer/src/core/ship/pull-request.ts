@@ -3,18 +3,22 @@
 // or to look.
 
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { branchState } from "../git/branch.ts"
 import { currentBranch } from "../git/repo.ts"
 import type { PullRequestView } from "../review/summary.ts"
 import type { Task } from "../task/store.ts"
 import { ensureDraftDescription } from "./closing-record.ts"
+import { waitsForCommit } from "./landing-change.ts"
+import { readRecord } from "./landing-record.ts"
 // pr-notes posts and pr-threads reads through this module's `run`: they only call each other, never at load.
 import { accessFor } from "./pr-access.ts"
-import { bodyFilePath, pullRequestBody, writeBodyFile } from "./pr-body.ts"
+import { describeChange } from "./pr-body.ts"
 import { recordSeen } from "./pr-life.ts"
 import { postPullRequestNotes } from "./pr-notes.ts"
 import { checkOf, readPullRequestRecord, recordPath, writePullRequestRecord } from "./pr-record.ts"
 import { readConversation, remarkRowOf, rowOf } from "./pr-threads.ts"
-import { approvedPush, branchHolds, wrongBranch } from "./pull-request-commands.ts"
+import { publicTitle } from "./publish-text.ts"
+import { branchHolds, wrongBranch } from "./pull-request-commands.ts"
 import {
   beforeTask,
   changesReviewOf,
@@ -27,7 +31,9 @@ import {
   viewOf,
   withRunOutput,
 } from "./pull-request-gh.ts"
+import { nothingToPush, openRequest } from "./pull-request-open.ts"
 import { ghInstalled, run } from "./pull-request-run.ts"
+import { goesNow, type PushTarget, pushShown, pushTarget } from "./push-target.ts"
 
 export {
   branchPushed,
@@ -43,11 +49,15 @@ const LOOK_EVERY_MS = 30_000
 
 const bad = (message: string) => err({ code: "bad_args" as const, message })
 
+/** The way on when an approval could not open the request itself. */
+const IN_THE_APP = "Create pull request… in the App shows what goes where before it sends it."
+
 export async function storedUrl(ctx: Ctx, task: Pick<Task, "runtimeDir">): Promise<string | null> {
   return (await readPullRequestRecord(ctx, task))?.url ?? null
 }
 
-async function remember(ctx: Ctx, task: Task, url: string): Promise<void> {
+/** Keep the address of the request opened for this task; the next look reads it. */
+export async function remember(ctx: Ctx, task: Task, url: string): Promise<void> {
   await ctx.fs.mkdir(task.runtimeDir)
   await ctx.fs.atomicWrite(recordPath(task), `${JSON.stringify({ url })}\n`)
   looked.delete(task.dir)
@@ -65,18 +75,18 @@ async function keepRecord(ctx: Ctx, task: Task, pull: GhPull, branch: string): P
     const same = earlier?.url === pull.url ? earlier : null
     const read =
       state === "open" ? await readConversation(ctx, task, pull.url) : { threads: [], remarks: [] }
-    // Each new thread author is asked once whether they can write to the repository; the record keeps the answers.
+    // Each new commenter is asked once whether they can write to the repository; the record keeps the answers.
     const access =
-      read !== null
-        ? await accessFor(ctx, task, pull.url, read.threads, same?.access ?? {})
-        : same?.access
+      read !== null ? await accessFor(ctx, task, pull.url, read, same?.access ?? {}) : same?.access
     const threads =
       read !== null ? read.threads.map((t) => rowOf(t, access)) : (same?.threads ?? [])
-    const remarks = read !== null ? read.remarks.map(remarkRowOf) : (same?.remarks ?? [])
+    const remarks =
+      read !== null ? read.remarks.map((r) => remarkRowOf(r, access)) : (same?.remarks ?? [])
     const checks = (pull.statusCheckRollup ?? []).map(checkOf)
     await writePullRequestRecord(ctx, task, {
       url: pull.url,
       number: pull.number,
+      ...(typeof pull.body === "string" ? { text: { title: pull.title, body: pull.body } } : {}),
       state,
       head: pull.headRefOid ?? "",
       base: pull.baseRefName ?? "",
@@ -170,32 +180,34 @@ export async function pullRequestOf(
   return pr
 }
 
-/** The body of a task's pull request as it goes out: the Review document's export. */
-async function sevenBody(ctx: Ctx, task: Task): Promise<string> {
-  return pullRequestBody(await ensureDraftDescription(ctx, task))
+/** What the person's approval covered: the commit, and the destination and branch its choice named. */
+export type ApprovedPush = {
+  head: string | undefined
+  to: string | undefined
+  branch?: string | null | undefined
 }
 
 /**
- * Push the branch and open its pull request with the drafted description, on the author's click.
- * A branch that already has a pull request shows it instead.
+ * Push the approved commit and open its pull request with the drafted description, on the author's
+ * approval. A branch that already has a pull request shows it instead.
  */
 export async function createPullRequest(
   ctx: Ctx,
   task: Task,
-  /** The commit the person's approval covers, when it was applied later than it was given. */
-  approvedHead?: string,
+  approved: ApprovedPush,
 ): Promise<Result<PullRequestView>> {
   const where = await whereToOpen(ctx, task)
   if (!where.ok) return where
   if ("existing" in where.data) return ok(where.data.existing)
-  // The body is the records file: the Review document's export, which already holds the links line
-  // and the generated sections.
-  const body = await sevenBody(ctx, task)
-  const opened = await pushAndOpen(ctx, task, body, where.data.branch, approvedHead)
+  await ensureDraftDescription(ctx, task)
+  const body = await describeChange(ctx, task)
+  const opened = await pushAndOpen(ctx, task, body, where.data.branch, approved)
   if (!opened.ok) return opened
-  await remember(ctx, task, opened.data)
-  const pr = await pullRequestOf(ctx, task)
-  return pr === null ? bad("The pull request was opened but could not be read back.") : ok(pr)
+  if (opened.data !== null) await remember(ctx, task, opened.data)
+  const pr = await pullRequestOf(ctx, task, true, where.data.branch)
+  return pr === null
+    ? bad("The pull request was created, but GitHub did not say where. Look for it on GitHub.")
+    : ok(pr)
 }
 
 /**
@@ -238,52 +250,69 @@ async function verifyApprovedCommit(
   return ok(true)
 }
 
+const notNamed = (target: PushTarget) =>
+  `The place this goes to is not the one your approval named. ${goesNow(target)} Nothing was pushed. ${IN_THE_APP}`
+
 /**
- * Push what the person approved and open its pull request with this body: the address `gh` gives.
- * With the approved commit known, that commit goes out by its id, never whatever HEAD is at the
- * push: commits made after the approval stay local, where the task lists them as changes since the
- * approval. A branch that no longer holds the approved commit, or a git that cannot say, opens
- * nothing: HEAD is never pushed in its place, and the person decides. Nothing local is rewritten.
- * Without a recorded approved commit the checkout's HEAD goes out, as it always did.
+ * Push what the person approved and open its pull request with this body: the address `gh` gives, or
+ * null when it opened one without saying where.
+ * The approved commit goes out by its id, never whatever HEAD is at the push: commits made after the
+ * approval stay local, where the task lists them as changes since the approval. Nothing goes out when
+ * that commit is not on record, the branch no longer holds it, git cannot say, or the push would go
+ * somewhere else than the choice named: the person decides. Nothing local is rewritten.
  */
 async function pushAndOpen(
   ctx: Ctx,
   task: Task,
   body: string,
   branch: string,
-  approvedHead?: string,
-): Promise<Result<string>> {
-  const approved = approvedHead === undefined || approvedHead === "" ? null : approvedHead
-  if (approved !== null) {
-    const verified = await verifyApprovedCommit(ctx, task, branch, approved)
-    if (!verified.ok) return verified
-  }
-  const pushed = await ctx.git.run(
-    task.repoRoot,
-    approved === null ? ["push", "-u", "origin", "HEAD"] : approvedPush(approved, branch),
-  )
-  if (pushed.code !== 0)
-    return bad(`git push failed: ${pushed.stderr.trim() || pushed.stdout.trim()}`)
+  { head: approved, to, branch: named }: ApprovedPush,
+): Promise<Result<string | null>> {
+  if (!approved)
+    return bad(`The commit you approved is not on record. Nothing was pushed. ${IN_THE_APP}`)
+  if (named !== undefined && named !== branch)
+    return bad(
+      `The checkout is on ${branch}; your approval named ${named ?? "no branch"}. Nothing was pushed. ${IN_THE_APP}`,
+    )
+  const verified = await verifyApprovedCommit(ctx, task, branch, approved)
+  if (!verified.ok) return verified
+  const target = await pushTarget(ctx, task.repoRoot)
+  if (target.id !== to) return bad(notNamed(target))
+  const empty = await emptyPush(ctx, task, branch, approved)
+  if (empty !== null) return bad(empty)
+  const sent = await pushShown(ctx, task.repoRoot, { commit: approved, branch, to })
+  if (sent.moved !== null) return bad(notNamed(sent.moved))
+  if (sent.pushed.code !== 0) return bad(`git push failed: ${sent.pushed.said}`)
   // A commit is no branch to track: the branch follows its remote as `-u` sets it, so the local
   // commits after the approved one read as ahead of it. Never fails the opening.
-  if (approved !== null)
-    await ctx.git
-      .run(task.repoRoot, ["branch", `--set-upstream-to=origin/${branch}`, branch])
-      .catch(() => undefined)
-  await writeBodyFile(ctx, task, body)
-  const made = await run(ctx, task.repoRoot, [
-    "gh",
-    "pr",
-    "create",
-    "--title",
-    task.title,
-    "--body-file",
-    bodyFilePath(task),
-    // The pull request is of the branch as pushed, whatever the checkout holds beyond it.
-    ...(approved !== null ? ["--head", branch] : []),
-  ])
-  if (made === null || made.code !== 0)
-    return bad(`gh could not open the pull request: ${made?.stderr.trim() || "no answer"}`)
-  const url = made.stdout.match(/https:\/\/\S+\/pull\/\d+/)?.[0]
-  return url === undefined ? bad("gh opened the pull request but did not say where.") : ok(url)
+  await ctx.git
+    .run(task.repoRoot, ["branch", `--set-upstream-to=origin/${branch}`, branch])
+    .catch(() => undefined)
+  const { host, project } = target.request
+  const made = await openRequest(ctx, task, {
+    title: await publicTitle(ctx, task),
+    body,
+    branch: target.headOf(branch),
+    ...(host === "" ? {} : { repository: `${host}/${project}` }),
+  })
+  return made.ok
+    ? ok(made.data.url)
+    : bad(`gh could not open the pull request: ${made.error.message}`)
+}
+
+/** Why the branch would go out without the change: nothing of it is committed, or its base holds it. */
+async function emptyPush(
+  ctx: Ctx,
+  task: Task,
+  branch: string,
+  approved: string,
+): Promise<string | null> {
+  const record = await readRecord(ctx, task)
+  if (record !== null && waitsForCommit(record))
+    return "The change is not committed yet, so nothing was pushed. Create pull request… in the App commits, pushes and opens it."
+  const base = (await branchState(ctx, task)).base
+  if (base === null) return null
+  return (await nothingToPush(ctx, task, approved, base))
+    ? `${branch} holds no commit ${base} lacks, so nothing was pushed.`
+    : null
 }

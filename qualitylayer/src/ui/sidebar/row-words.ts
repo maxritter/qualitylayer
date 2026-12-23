@@ -4,6 +4,8 @@ import { rowEnd } from "./project-model.ts"
 import type { RowLook } from "./row-look.ts"
 
 export function rowStage(task: TaskSummary): string {
+  // A finished review factory shipped nothing: it goes by what it was, as a review task does.
+  if (task.factory?.kind === "review" && task.stage === "shipped" && !task.archived) return "Review"
   if (
     !task.archived &&
     task.stage !== "shipped" &&

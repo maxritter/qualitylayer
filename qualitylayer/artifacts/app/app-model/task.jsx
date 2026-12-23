@@ -66,6 +66,8 @@
       setPreviews(urls);
       return () => urls.forEach(url => URL.revokeObjectURL(url));
     }, [files]);
+    const conflict = new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("answer") === "conflict";
+    useEffect(() => { if (conflict) app.toast("This question was already answered. Your answer wasn’t saved."); }, [conflict]);
     const [problem, setProblem] = useState(window.QL_ATTACHMENT_FAILURE_PREVIEW ? SEND_FAILED : "");
     const [dragging, setDragging] = useState(false);
     const field = useRef(null);
@@ -238,13 +240,14 @@
    */
 
   /** A row that is the answer itself (grade 1, a choice without details, a toggle in a multi-select). */
-  function QxPick({ i, label, rec, onPick, on, extra }) {
+  function QxPick({ i, label, rec, onPick, on, extra, given }) {
     const multi = on !== undefined;
     return (
       <button type="button" aria-keyshortcuts={String(i + 1)} {...(multi ? { role: "checkbox", "aria-checked": on } : {})} className={"qx-row qx-pick" + (rec ? " rec" : "") + (multi && on ? " on" : "")} onClick={() => onPick(i)}>
         {multi ? <span className="qx-tick" aria-hidden="true">{on ? <Icon name="check" size={12} /> : null}</span> : null}
         <span className="qx-key">{i + 1}</span>
         <span className="qx-copy">{rec ? <span className="qx-rec">Recommended</span> : null}<span className="qx-lb">{label}</span>{extra}</span>
+        {given ? <Icon name="check" size={16} title="Your answer" /> : null}
       </button>
     );
   }
@@ -289,7 +292,7 @@
    * and closes, several may be open); every other row answers on a click. A choice that ends in an ellipsis needs words
    * (Change…, Not yet…): it moves focus to the field instead of answering. Keys 1 to 9 answer directly.
    */
-  function QxChoices({ app, q, grade, onPick, multi, onWords, uid }) {
+  function QxChoices({ app, q, grade, onPick, multi, onWords, uid, given }) {
     const [open, setOpen] = useState(() => [q.rec]);
     const go = (i) => (onWords && /…$/.test(q.choices[i]) ? onWords(i) : onPick(i));
     return (
@@ -301,7 +304,7 @@
           const art = q.arts ? q.arts[i] : null;
           const detailed = grade >= 2 && !multi && (facts.length || diagram || art);
           if (multi) return <QxPick key={c} i={i} label={c} rec={rec} on={multi.on.includes(i)} onPick={onPick} extra={facts.length ? <ul className="qx-facts qx-facts-in">{facts.map((x) => <li key={x}><FactMark kind={factKind(x)} /><span>{x}</span></li>)}</ul> : null} />;
-          if (!detailed) return <QxPick key={c} i={i} label={c} rec={rec} onPick={go} />;
+          if (!detailed) return <QxPick key={c} i={i} label={c} rec={rec} given={given === c} onPick={go} />;
           const on = open.includes(i);
           const id = "qx-" + uid + "-" + i;
           return (
@@ -309,7 +312,7 @@
               <button type="button" className="qx-rh" aria-expanded={on} aria-controls={id} aria-keyshortcuts={String(i + 1)} onClick={() => setOpen(on ? open.filter((x) => x !== i) : [...open, i])}>
                 <span className="qx-key">{i + 1}</span>
                 <span className="qx-copy">{rec ? <span className="qx-rec">Recommended</span> : null}<span className="qx-lb">{c}</span>{on || !facts.length ? null : <span className="qx-gist">{facts[0]}</span>}</span>
-                <span className="qx-chev"><Icon name="chevron-down" size={16} /></span>
+                {given === c ? <Icon name="check" size={16} title="Your answer" /> : null}<span className="qx-chev"><Icon name="chevron-down" size={16} /></span>
               </button>
               {on ? (
                 <div className="qx-body" id={id}>
@@ -343,7 +346,7 @@
             {asked.map((q, j) => {
               const done = !!s.answers[q.id];
               const here = cur && q.id === cur.id;
-              return <button key={q.id} type="button" className={"qx-si" + (done ? " done" : "") + (here ? " on" : "")} aria-current={here ? "step" : undefined} aria-label={"Question " + (j + 1) + (done ? ", answered" : "")} title={q.text + (done ? " · answered: " + s.answers[q.id] : "")} onClick={() => (done ? app.changeAnswer(q.id) : here ? null : app.set({ curQ: q.id }))}>{done ? <Icon name="check" size={12} /> : null}{j + 1}</button>;
+              return <button key={q.id} type="button" className={"qx-si" + (done ? " done" : "") + (here ? " on" : "")} aria-current={here ? "step" : undefined} aria-label={"Question " + (j + 1) + (done ? ", answered" : "")} title={q.text + (done ? " · answered: " + s.answers[q.id] : "")} onClick={() => (done ? app.changeAnswer(q.id) : here ? null : app.set({ curQ: q.id, changing: null }))}>{done ? <Icon name="check" size={12} /> : null}{j + 1}</button>;
             })}
           </span>
         ) : null}
@@ -472,7 +475,8 @@
     const asked = t.questions.filter((q) => q.step === step);
     const batch = t.batches.find((b) => b.step === step);
     const open = asked.filter((q) => !s.answers[q.id]);
-    const cur = open.find((q) => q.id === s.curQ) || open[0];
+    const back = asked.find((q) => q.id === s.changing && s.answers[q.id]);
+    const cur = back || open.find((q) => q.id === s.curQ) || open[0];
     const agent = app.v.agent.name;
     const takingAll = useRef(false);
     const openIds = open.map((q) => q.id).join(",");
@@ -517,7 +521,7 @@
     const outside = s.taskWhere === "terminal";
     const outsideAgent = QL.agentNameOf(s.externalAgent || (/codex/i.test(agent) ? "codex" : "claude"));
     const shownOutside = outside && s.nativeQuestion === cur.id;
-    // The answer just given, newest last in the answers (a Change deletes and re-adds it).
+    // The answer just given, newest last in the answers; hidden while the person looks at that one again.
     const last = asked.filter((q) => s.answers[q.id]).pop();
     // Tell me more and multi-select: the same question, asked again in plainer words, or with toggles.
     const more = s.more && s.more.q === cur.id ? s.more : null;
@@ -525,7 +529,8 @@
     const multi = s.multiOn === cur.id && cur.multi;
     const shown = plain ? Object.assign({}, cur, cur.plain) : multi ? Object.assign({}, cur, { text: multi.text, why: cur.why, choices: multi.choices, facts: multi.facts }) : cur;
     const grade = cur.grade || 1;
-    const pick = (k) => app.answerQuestion(cur.id, shown.choices[k]);
+    // The same answer again changes nothing.
+    const pick = (k) => (back && s.answers[cur.id] === shown.choices[k] ? app.keepAnswer() : app.answerQuestion(cur.id, shown.choices[k]));
     const on = multi ? s.multiPick[cur.id] || [] : null;
     const looking = more && more.phase !== "choose" && more.phase !== "updated";
     const stopped = app.v.agent.state === "stopped";
@@ -535,7 +540,7 @@
     const goSettles = () => app.openFile(t.files.docs.discuss[0]);
     return (
       <section className={"qx" + (s.flash ? " flash" : "")} id="your-turn" aria-label={"Question " + cur.n + ": " + shown.text} ref={app.turnRef}>
-        {last ? <QxReceipt n={asked.indexOf(last) + 1} text={s.answers[last.id]} onChange={() => app.changeAnswer(last.id)} pickedUp={(outside ? s.nativeReceivedQuestion === last.id : pickedKey === lastKey) ? "picked up by " + agent : null} /> : null}
+        {last && last !== back ? <QxReceipt n={asked.indexOf(last) + 1} text={s.answers[last.id]} onChange={() => app.changeAnswer(last.id)} pickedUp={(outside ? s.nativeReceivedQuestion === last.id : pickedKey === lastKey) ? "picked up by " + agent : null} /> : null}
         <QxTop app={app} asked={asked} cur={cur} title={batch.title} />
         {shownOutside ? <p className="qx-why">Shown in {outsideAgent}</p> : null}
         <QxHead id={"qt-" + cur.id} title={plain && more && more.fresh ? <span className="changed">{shown.text}</span> : shown.text} why={shown.why} settles={cur.settles} onSettles={goSettles} who={who} off={stopped} />
@@ -548,7 +553,7 @@
         {more && more.phase !== "choose" ? <MoreStatus app={app} more={more} agent={agent} /> : null}
         {cur.art || cur.artifact ? <QxArts app={app} arts={[cur.art || { id: cur.artifact, name: (D().plan.artifacts.find((x) => x.id === cur.artifact) || {}).title || cur.artifact, at: Date.now() - 3 * 60000 }]} /> : null}
         {s.explained[cur.id] && cur.explain ? <div className="explain"><b>What each choice means</b><ol>{cur.explain.map((x) => <li key={x}>{x}</li>)}</ol></div> : null}
-        <QxChoices key={"choices-" + cur.id + (multi ? "-multi" : "")} app={app} q={shown} grade={grade} uid={cur.id} onPick={multi ? (k) => app.multiToggle(cur.id, k) : pick} multi={multi ? { on, rec: multi.rec } : null} />
+        <QxChoices key={"choices-" + cur.id + (multi ? "-multi" : "")} app={app} q={shown} grade={grade} uid={cur.id} given={back ? s.answers[cur.id] : null} onPick={multi ? (k) => app.multiToggle(cur.id, k) : pick} multi={multi ? { on, rec: multi.rec } : null} />
         {multi ? (
           <div className="multi-ft">
             <span className="dim">Pick one or more{on.length ? " · " + on.length + " of " + multi.choices.length + " on" : ""}</span>
@@ -556,7 +561,7 @@
           </div>
         ) : null}
         <OwnAnswer key={"own-" + cur.id} app={app} id={cur.id} agent={agent} placeholder={hint || undefined} />
-        <QxActs app={app} cur={cur} open={open} batch={batch} choosing={choosing} takeRemaining={takeRemaining} />
+        <QxActs app={app} cur={cur} open={back ? null : open} batch={batch} choosing={choosing} takeRemaining={takeRemaining} extra={back ? <button type="button" className="lnk" onClick={app.keepAnswer}>Keep my answer</button> : null} />
       </section>
     );
   }
@@ -1158,9 +1163,9 @@
     }
     return (
       <>
-        <YourTurn app={app} k="then approve" title={left ? fmt.plural(left, "thing") + ", then approve" : "Everything is settled"} p={"Agents checked everything they can; " + (POINTS() - 1) + " of " + POINTS() + " points passed. Approve opens the pull request unless you pick otherwise." + (left > 0 && !blocked ? " Approving accepts what is still open." : "")} count={2 - left} of={2}
+        <YourTurn app={app} k="then approve" title={left ? fmt.plural(left, "thing") + ", then approve" : "Everything is settled"} p={"Agents checked everything they can; " + (POINTS() - 1) + " of " + POINTS() + " points passed. Approve pushes nothing; the pull request is a click of its own." + (left > 0 && !blocked ? " Approving accepts what is still open." : "")} count={2 - left} of={2}
           keys={[["Y", "confirm"], ["F", "the code"], ["↵", "approve"]]}
-          foot={<span className="split"><Btn pri disabled={blocked} icon="git-pull-request" onClick={() => app.set({ approved: true, moment: "pr-open" })}>Approve</Btn><Btn pri disabled={blocked} aria-label="More ways to approve" onClick={() => app.toast("Approve and open a pull request · Approve only · Copy the git commands")}><Icon name="chevron-down" size={14} /></Btn></span>}>
+          foot={<Btn pri disabled={blocked} onClick={() => app.set({ approved: true })}>Approve</Btn>}>
           <div className="rw-entry">
             <div><b>The code · 18 of {QL.data.pr.files} files read</b></div>
             <Btn sm pri icon="file-code" onClick={() => (QL.openWorkspace ? QL.openWorkspace(app) : app.toast("Opens the Review workspace."))}>Review the code</Btn>
@@ -1246,8 +1251,8 @@
     // The Running mark is the neutral hollow one: no agent is known to work before the list has arrived (as the App's LoadingState).
     return (
       <>
-      <header className="qh-heading"><h1>Home</h1></header>
-      <div className="stage-in wide qh ld-home" style={{ marginTop: 16 }} data-state={app.s.loading} aria-busy="true">
+      <header className="pg-head"><div className="pg-row"><h1 className="pg-title">Home</h1></div></header>
+      <div className="stage-in wide qh ld-home" data-state={app.s.loading} aria-busy="true">
         <LoadingSwitch app={app} kind="home" />
         <p className="sr" role="status">Opening Home</p>
         <section className="qh-sec" aria-labelledby="qh-needs"><header className="qh-h"><h2 id="qh-needs"><Mark state="you" />Needs you</h2></header>{rows([70, 55])}</section>
@@ -1649,7 +1654,7 @@
   }
 
   /* Artifact details: what the artifact is for, its source and its history; duplicate, rename or delete it. */
-  function ArtifactManage({ app, d, onClose }) {
+  function ArtifactManage({ app, d, onClose, lasting = false }) {
     const [tab, setTab] = useState(app.s.dm === "history" ? "history" : "details");
     const [title, setTitle] = useState(d.title);
     const [name, setName] = useState(d.id + "-alternative");
@@ -1659,21 +1664,22 @@
       <aside className="dw-manage" aria-label="Artifact details">
         <div className="dw-mh"><b>Artifact details</b><IconBtn icon="x" label="Close details" onClick={onClose} /></div>
         <Seg value={tab} options={[{ value: "details", label: "Details" }, { value: "source", label: "Source" }, { value: "history", label: "History" }]} onChange={setTab} />
+        {lasting && tab === "details" && <p>Rename, duplicate or delete it from the Library.</p>}
         {tab === "details" ? (
           <div className="dw-form">
-            <label>Title<input className="field" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-            <label>Purpose<textarea className="field" rows={3} defaultValue={d.what} /></label>
-            <Btn sm onClick={() => app.toast("Saved. The agent sees the new title and purpose.")}>Save details</Btn>
+            <label>Title<input readOnly={lasting} className="field" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+            <label>Purpose<textarea readOnly={lasting} className="field" rows={3} defaultValue={d.what} /></label>
+            {!lasting && <><Btn sm onClick={() => app.toast("Saved. The agent sees the new title and purpose.")}>Save details</Btn>
             <div className="menu-sep" />
             <label>New artifact name<input className="field mono" value={name} onChange={(e) => setName(e.target.value)} /></label>
             <div className="row"><Btn sm onClick={() => app.toast("Duplicated as " + name + ". The original stays as it is.")}>Duplicate</Btn><Btn sm quiet onClick={() => app.toast("Renamed to " + name + ". Feedback and links follow it.")}>Rename</Btn></div>
             <div className="menu-sep" />
-            {sure ? <div className="row"><span className="dim">Remove this artboard? Its source stays in version history.</span><Btn sm danger className="delete-confirm" onClick={() => { setSure(false); app.toast("In the App this deletes the artifact. The model keeps it."); }}>Delete</Btn><Btn sm quiet onClick={() => setSure(false)}>Keep it</Btn></div> : <Btn sm quiet icon="trash-2" onClick={() => setSure(true)}>Delete this artifact</Btn>}
+            {sure ? <div className="row"><span className="dim">Delete {d.file.split("/").at(-1)}? {Array.isArray(d.pages) ? "Only this page moves to version history." : "Restore this draft from Artifacts › Archived › Recently deleted."}</span><Btn sm danger className="delete-confirm" onClick={() => { setSure(false); app.toast("In the App this deletes the artifact. The model keeps it."); }}>Delete</Btn><Btn sm quiet onClick={() => setSure(false)}>Keep it</Btn></div> : <Btn sm quiet icon="trash-2" onClick={() => setSure(true)}>Delete…</Btn>}</>}
           </div>
         ) : tab === "source" ? (
-          <div className="dw-form"><textarea className="field mono" rows={12} aria-label="Artifact source" defaultValue={"<!doctype html>\n<html lang=\"en\">\n<!-- " + d.file + " -->\n…"} /><Btn sm onClick={() => app.toast("Saved. A wrong edit is one restore away in History.")}>Save source</Btn><span className="dim">Source is checked before saving. History keeps earlier versions for restoration.</span></div>
+          <div className="dw-form"><textarea className="field mono" rows={12} aria-label="HTML source" defaultValue={"<!doctype html>\n<html lang=\"en\">\n<!-- " + d.file + " -->\n…"} /><Btn sm onClick={() => app.toast("Saved. A wrong edit is one restore away in History.")}>Save source</Btn><span className="dim">Source is checked before saving. History keeps earlier versions for restoration.</span></div>
         ) : (
-          <ul className="dw-hist">{revs.map(([id, who, what]) => <li key={id}><span><b>{who}</b><br /><span className="dim">{what}</span></span>{id === "now" ? <span className="dim">current</span> : <Btn sm quiet onClick={() => app.toast("Restored. The current version is kept in History.")}>Restore</Btn>}</li>)}</ul>
+          <ul className="dw-hist">{revs.map(([id, who, what]) => <li key={id}><span><b>{who}</b><br /><span className="dim">{what}</span></span>{id === "now" ? <span className="dim">The page as it is now</span> : <span className="row"><Btn sm quiet onClick={() => app.toast("Opens beside the page as it is now: Before, Split, Side-by-Side or After.")}>Open and compare</Btn><Btn sm quiet onClick={() => app.toast("Restored. The current version is kept in History.")}>Restore</Btn></span>}</li>)}</ul>
         )}
       </aside>
     );
@@ -1812,6 +1818,10 @@
           <span className="tb-sep dv-vs" aria-hidden="true" />
           <span className="artifact-header-feedback-tools artifact-feedback-tools"><button ref={feedbackButton} type="button" className={"btn sm" + (s.artifactCommenting ? " on" : "")} aria-label="Feedback" aria-pressed={s.artifactCommenting} title="Mark a spot or area for feedback" onClick={() => { setSelectedWords(null); app.set({ artifactCommenting: !s.artifactCommenting }); }}><Icon name="message-square-plus" size={14}/><span>Feedback</span></button><ArtifactExportModel app={app} title={d.title} pages={Array.isArray(d.pages) ? d.pages.length : 1}/></span>
           <span className="dv-menu"><IconBtn icon="ellipsis" label="More artifact tools" aria-expanded={s.pop === "artifact-more"} onClick={() => app.togglePop("artifact-more")} />{s.pop === "artifact-more" ? <div className="pop menu" role="menu" aria-label="More artifact tools" style={{ right: 0, top: "calc(100% + 6px)" }}>
+            <QL.MenuItem icon="pencil" onClick={() => app.toast("Rename the draft without changing its links")}>Rename…</QL.MenuItem>
+            <QL.MenuItem icon="copy" onClick={() => app.toast("Copy the draft with every page and asset")}>Duplicate…</QL.MenuItem>
+            <QL.MenuItem icon="trash-2" onClick={() => app.toast("This moves the whole folder, including every page and asset, to Recently deleted. Restore it from Artifacts › Archived.")}>Delete…</QL.MenuItem>
+            <div className="menu-sep" />
             {baseRec ? <QL.MenuItem icon={QL.ICON.library} onClick={() => { app.set({ pop: null }); QL.openLibrary(app, baseRec, { page: base.pages[0] || null }); }}>Open {baseRec.title} in the Library</QL.MenuItem> : null}
             <QL.MenuItem icon={QL.ICON["library.save"]} onClick={saveToLibrary}>Save to library…</QL.MenuItem>
             <div className="menu-sep" />

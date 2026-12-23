@@ -19,7 +19,8 @@ export type Picture = {
   run: string
   /** The run's name for the index heading ("Second review"). */
   runLabel: string
-  mode: PictureMode
+  /** Absent for a picture nobody ran: one an agent put in a document. */
+  mode?: PictureMode
   /** The acceptance step it shows, when it shows one ("A2"). */
   step?: string
 }
@@ -29,6 +30,9 @@ export const PICTURE_MODE_LABEL: Record<PictureMode, string> = {
   scripted: "scripted run",
   "real-session": "real agent session",
 }
+
+const modeOf = (picture: Picture) =>
+  picture.mode === undefined ? "" : PICTURE_MODE_LABEL[picture.mode]
 
 /** Thumbnails drawn in the strip before "+N", and per run in the index before "Show more". */
 const STRIP_SHOWN = 8
@@ -160,6 +164,30 @@ function LargeStrip({
   )
 }
 
+function CaptionedGrid({
+  pictures,
+  onOpen,
+}: {
+  pictures: readonly Picture[]
+  onOpen: (index: number, from: HTMLElement | null) => void
+}) {
+  return (
+    <div className="pv-grid">
+      {pictures.map((picture, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a document's pictures in order
+        <figure key={`${index}:${picture.caption}`}>
+          <Thumb
+            picture={picture}
+            label={`Open picture: ${sizeOf(picture)}`}
+            onOpen={(button) => onOpen(index, button)}
+          />
+          <figcaption>{picture.caption}</figcaption>
+        </figure>
+      ))}
+    </div>
+  )
+}
+
 function ThumbStrip({
   pictures,
   shown,
@@ -214,7 +242,7 @@ function ViewerBar({
     return (
       <span className="pv-cap">
         <b>All pictures</b>
-        <span>{total}, latest run first</span>
+        <span>{picture.mode === undefined ? total : `${total}, latest run first`}</span>
       </span>
     )
   }
@@ -223,7 +251,8 @@ function ViewerBar({
       <b>{picture.caption}</b>
       <span>
         {picture.step ? `${picture.step} · ` : ""}
-        {PICTURE_MODE_LABEL[picture.mode]} · {at + 1} of {total}
+        {picture.mode === undefined ? "" : `${modeOf(picture)} · `}
+        {at + 1} of {total}
       </span>
     </span>
   )
@@ -339,7 +368,10 @@ function ViewerDialog({
       ) : (
         <div className="pv-view" data-actual={actual}>
           {/* biome-ignore lint/performance/noImgElement: raster capture served from task evidence */}
-          <img src={picture.src} alt={`${picture.caption}, ${PICTURE_MODE_LABEL[picture.mode]}`} />
+          <img
+            src={picture.src}
+            alt={[picture.caption, modeOf(picture)].filter(Boolean).join(", ")}
+          />
         </div>
       )}
     </FullscreenDialog>
@@ -350,6 +382,7 @@ export function PictureViewer({
   pictures,
   show,
   large = false,
+  captions = false,
   more = show === undefined,
   latestFirst = false,
 }: {
@@ -361,6 +394,8 @@ export function PictureViewer({
   show?: readonly number[]
   /** Draw each shown picture at its own width, as an acceptance step does, not as a thumbnail. */
   large?: boolean
+  /** Draw every picture with its caption, as a gallery in a document. */
+  captions?: boolean
   /** Draw the "+N" tile for the pictures not shown; on by default only when `show` is not given. */
   more?: boolean
 }) {
@@ -387,7 +422,9 @@ export function PictureViewer({
   if (pictures.length === 0) return null
   return (
     <div className="pv" data-testid="picture-viewer">
-      {large ? (
+      {captions ? (
+        <CaptionedGrid pictures={pictures} onOpen={open} />
+      ) : large ? (
         <LargeStrip pictures={pictures} shown={shown} onOpen={open} />
       ) : (
         <ThumbStrip pictures={pictures} shown={shown} rest={rest} onOpen={open} />

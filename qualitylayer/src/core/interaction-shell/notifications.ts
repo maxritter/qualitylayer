@@ -29,18 +29,3 @@ export function settleNotifications(
     .sort((a, b) => b.at - a.at)
     .slice(0, 200)
 }
-
-/** On first open learn existing batches; only a new batch warrants a system notice. */
-export function batchNotices(rows: Notification[], seen: Set<string> | null): Notification[] {
-  if (seen === null) return []
-  const batches = new Map<string, Notification>()
-  for (const row of rows)
-    if (
-      row.state === "open" &&
-      row.batch !== null &&
-      !row.target.itemId.startsWith("question:") &&
-      !seen.has(row.batch)
-    )
-      batches.set(row.batch, batches.get(row.batch) ?? row)
-  return [...batches.values()]
-}

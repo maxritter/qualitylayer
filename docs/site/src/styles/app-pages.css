@@ -33,7 +33,7 @@
 .ap-os b{display:block;font-size:15px;font-weight:500}
 .ap-os small{display:block;margin-top:2px;font-size:13px;color:var(--ql-text-dim)}
 .ap-os-other{padding:0 16px 14px 60px;font-size:13px}
-.ap-cli{display:flex;align-items:flex-start;gap:14px;max-width:760px;margin-top:12px;padding:16px;border:1px solid var(--mx-line2);border-radius:6px;background:var(--mx-panel)}
+.ap-cli{display:flex;align-items:flex-start;gap:14px;margin-top:12px;padding:16px;border:1px solid var(--mx-line2);border-radius:6px;background:var(--mx-panel)}
 .ap-cli svg{flex:none;width:30px;height:30px;color:var(--ql-accent)}
 .ap-cli b{display:block;font-size:15px;font-weight:500}
 .ap-cli small{display:block;margin-top:2px;font-size:13px;color:var(--ql-text-dim)}

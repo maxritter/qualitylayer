@@ -6,7 +6,7 @@
 // approve". It describes the document. The agent's own state lives in the header's chip and is
 // never repeated here. `metaLine` joins the parts and leaves out the ones a step has none of.
 
-import { ClockIcon, LockIcon } from "lucide-react"
+import { ClockIcon } from "lucide-react"
 import { isValidElement, type ReactNode } from "react"
 import { FLOW_STEPS } from "../../../core/flow.ts"
 import { StepGlyph } from "../../shell/StepTrack.tsx"
@@ -21,8 +21,6 @@ export type GistProps = {
   meta?: string | undefined
   /** How long the page takes to read ("4 min"): a clock chip after the meta line, the sentence in its tooltip. */
   read?: string | undefined
-  /** The As of line of a closed task or a share link. */
-  asOf?: ReactNode
   /** At most two sentences; a part QualityLayer draws (the Plan's summary) may stand here. */
   summary?: ReactNode
   bullets?: readonly ReactNode[] | undefined
@@ -66,7 +64,7 @@ const hasSummaryContent = (
 /** Whether the gist has anything to draw; a band with nothing in it is left out. */
 export const hasGist = (gist: GistProps | undefined): gist is GistProps => {
   if (gist === undefined) return false
-  const primary = [gist.title, gist.actions, gist.meta, gist.asOf, gist.summary, gist.body]
+  const primary = [gist.title, gist.actions, gist.meta, gist.summary, gist.body]
   if (primary.some(hasPart)) return true
   if (hasFacts(gist.facts, gist.now)) return true
   return (gist.bullets?.length ?? 0) > 0
@@ -104,7 +102,6 @@ export function Gist({
   actions,
   meta,
   read,
-  asOf,
   summary,
   bullets,
   facts,
@@ -129,7 +126,6 @@ export function Gist({
           ) : null}
         </div>
       ) : null}
-      {asOf !== undefined && asOf !== null ? <div className="bd-asof">{asOf}</div> : null}
       {/* The facts stand above the summary, as every step page of the Workflow model draws them. */}
       {body === undefined ? (factsView ?? <FactRow facts={facts} now={now} />) : null}
       {body !== undefined && body !== null ? body : null}
@@ -154,15 +150,5 @@ export function Gist({
         </p>
       ) : null}
     </header>
-  )
-}
-
-/** The As of line of a read-only page. */
-export function AsOf({ children }: { children: ReactNode }) {
-  return (
-    <span className="bd-snap" data-testid="as-of">
-      <LockIcon className="size-3" aria-hidden="true" />
-      {children}
-    </span>
   )
 }

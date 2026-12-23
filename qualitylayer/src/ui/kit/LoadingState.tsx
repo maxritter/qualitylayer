@@ -4,6 +4,7 @@
 // under one status line. After five seconds the line says it is still opening and for how long.
 
 import { type ReactNode, useEffect, useState } from "react"
+import { PageHead } from "./PageHead.tsx"
 import { WhoMark } from "./WhoMark.tsx"
 import "./loading-state.css"
 
@@ -233,9 +234,7 @@ export function HomeLoading() {
       aria-busy="true"
       data-testid="home-loading"
     >
-      <header className="hf-heading">
-        <h1>Home</h1>
-      </header>
+      <PageHead title="Home" />
       <p className="sr-only" role="status">
         Opening Home
       </p>

@@ -6,6 +6,7 @@
 
 import { AGENT_NAMES, isNativeAgent } from "../core/agents/ids.ts"
 import { readConfig } from "../core/config.ts"
+import { requireAdmission } from "../core/licensing-client/admission.ts"
 import { untouchedRun } from "../core/run/bind.ts"
 import type { RunRecord } from "../core/run/contracts.ts"
 import { nativeSessionFile } from "../core/run/control.ts"
@@ -173,6 +174,7 @@ export function wakeDeps(
     planLeft: async (run) => (run.agent === "other" ? null : tightestLeftFor(ctx, run.agent)),
     resume: async (run) => untilStarted(ctx, await resumeRun(run), readyMs),
     send: async (run, message) => {
+      await requireAdmission(ctx)
       if (typedRecently(ctx, run)) throw new Error("someone is typing in the session")
       await sendToRun(ctx, run, message)
     },

@@ -1,5 +1,5 @@
 import { PaperclipIcon } from "lucide-react"
-import { useId, useState } from "react"
+import { type ReactNode, useId, useState } from "react"
 import { ATTACHMENT_ACCEPT, pickProblem } from "../../core/interaction-docs/attachment-rules.ts"
 import { Attachments, usePendingFiles } from "../docs/Attachments.tsx"
 import { Hint } from "../sidebar/Hint.tsx"
@@ -14,11 +14,14 @@ export function LaunchAttachments({
   onChange,
   disabled = false,
   scope,
+  lead,
 }: {
   files: readonly File[]
   onChange: (files: File[]) => void
   disabled?: boolean
   scope: string
+  /** Choices that share the button's row, before it. */
+  lead?: ReactNode
 }) {
   const id = useId()
   const shown = usePendingFiles(files)
@@ -49,6 +52,7 @@ export function LaunchAttachments({
       }}
     >
       <div className="q-launch-file-actions">
+        {lead}
         <Hint label={LIMITS} side="bottom">
           <label className="q-btn sm" htmlFor={id} aria-disabled={disabled}>
             <PaperclipIcon size={13} aria-hidden="true" />

@@ -30,11 +30,6 @@ export function fragmentVocabulary(kind: FragmentKind): { tags: string[]; attrs:
   }
 }
 
-/** A fence with no error: what a team copy keeps (core/team/publication.ts). */
-export function fenceValid(kind: FragmentKind, text: string): boolean {
-  return !parseFence(kind, text).errors.some((error) => error.severity === "error")
-}
-
 function parseHeaderLines(
   kind: FragmentKind,
   headerLines: string[],

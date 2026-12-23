@@ -4,6 +4,7 @@
 
 import type { Marker } from "../docs/markers.ts"
 import type { DocRole } from "../docs/names.ts"
+import { isPlaceQuestion } from "../task/place-question.ts"
 import { codeEnds } from "../text-boundaries.ts"
 import { fallbackOf } from "./render-fallbacks.ts"
 import type { EvidenceRow, PageState, SectionWriters } from "./render-types.ts"
@@ -40,6 +41,7 @@ export const firstSentence = (text: string): string => {
 
 /** The shape of an answered question the decided record reads (task/question.ts). */
 type AnsweredLike = {
+  id?: string
   number: number
   question: string
   choice: string
@@ -60,14 +62,15 @@ function answerTextOf(q: AnsweredLike): string {
 
 /**
  * What was decided with the person in the Plan: each question asked and answered, in order, without
- * the questions of a gate's review and the last one that confirms the problem and Done means.
+ * the questions of a gate's review, the last one that confirms the problem and Done means, and
+ * QualityLayer's own about where to answer.
  */
 export function decidedRows(answered: readonly AnsweredLike[]): PageState["decided"] {
   // A question answered again (undone, then answered anew) keeps only its latest answer.
   const latest = new Map<number, AnsweredLike>()
   for (const q of answered) latest.set(q.number, q)
   return [...latest.values()]
-    .filter((q) => q.gate === undefined && (q.settles ?? []).length === 0)
+    .filter((q) => q.gate === undefined && (q.settles ?? []).length === 0 && !isPlaceQuestion(q))
     .map((q) => ({ n: q.number, what: q.question, answer: answerTextOf(q) }))
 }
 

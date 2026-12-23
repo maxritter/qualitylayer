@@ -16,8 +16,10 @@ import type { Api, TaskDetail } from "../api.ts"
 import { useQuery } from "../hooks.ts"
 import { FileIcon } from "../kit/marks/index.ts"
 import { offersHostActions } from "../machines/framed.ts"
+import { PULL_REQUEST_VIEW } from "../model-core.ts"
 import { openReviewWorkspace, publishCodeSummary } from "../review-workspace/open.ts"
 import { branchOf, type PrFacts, prFacts } from "../sidebar/row-facts.ts"
+import { hasPullRequestPage } from "../steps/verify/pull-request-view.ts"
 import { plural } from "../timeline/parts.tsx"
 import { type ChangeRow, type ChangeSummary, splitPath, summarizeChanges } from "./changes-card.ts"
 import { openInEditor, useEditor } from "./editor.ts"
@@ -27,9 +29,6 @@ import "./files.css"
 /** Files shown before "Show all". */
 const FIRST = 3
 
-type CardTask = Pick<TaskDetail, "id" | "branch" | "pullRequest"> &
-  Partial<Pick<TaskDetail, "stage" | "verifyMode">>
-
 type CardApi = Pick<Api, "changes" | "config" | "putConfig" | "openIn">
 
 /** Whether an `Api` can draw the card: a stub that serves no change has none. */
@@ -38,6 +37,12 @@ export const hasCardApi = <A extends Partial<CardApi>>(api: A | undefined): api 
   api.config !== undefined &&
   api.putConfig !== undefined &&
   api.openIn !== undefined
+
+function PrMark({ state }: { state: PrFacts["state"] }) {
+  if (state === "pass") return <CircleCheckIcon className="size-[11px]" aria-hidden="true" />
+  if (state === "fail") return <CircleXIcon className="size-[11px]" aria-hidden="true" />
+  return state === "run" ? <i className="chg-dot" aria-hidden="true" /> : null
+}
 
 function PullRequestNote({ url, pr }: { url: string; pr: PrFacts }) {
   const words = pr.title.replace(/^Pull request #\d+ · /, "")
@@ -52,22 +57,45 @@ function PullRequestNote({ url, pr }: { url: string; pr: PrFacts }) {
       ) : (
         <span>#{pr.number}</span>
       )}
-      {pr.state === "pass" ? <CircleCheckIcon className="size-[11px]" aria-hidden="true" /> : null}
-      {pr.state === "fail" ? <CircleXIcon className="size-[11px]" aria-hidden="true" /> : null}
-      {pr.state === "run" ? <i className="chg-dot" aria-hidden="true" /> : null}
+      <PrMark state={pr.state} />
       <span className="chg-dim">· {words}</span>
     </span>
   )
 }
 
+/** The pull request as a line of the card: where it stands, opening the page that reads it. */
+function PullRequestLine({ task, onOpen }: { task: TaskDetail; onOpen: () => void }) {
+  const pr = prFacts(task)
+  const words = pr?.title.replace(/^Pull request #\d+ · /, "")
+  return (
+    <button
+      type="button"
+      className="chg-changes chg-request"
+      data-testid="card-pull-request-page"
+      onClick={onOpen}
+    >
+      <GitPullRequestIcon size={13} aria-hidden="true" />
+      <span>Pull request{pr !== null ? ` #${pr.number}` : ""}</span>
+      <span className="chg-sp" />
+      <span className={`chg-pr ${pr?.state ?? ""}`}>
+        {pr !== null ? <PrMark state={pr.state} /> : null}
+        {words ?? (task.pullRequest !== undefined ? "opening" : "not sent yet")}
+      </span>
+    </button>
+  )
+}
+
 function BranchRow({
   task,
+  noted,
   editor,
   onView,
   onOpen,
   onChoose,
 }: {
   task: Pick<TaskDetail, "branch" | "pullRequest">
+  /** The pull request has a line of its own below. */
+  noted: boolean
   editor: Editor
   /** The code viewer at its first file; absent while there is nothing to view. */
   onView: (() => void) | undefined
@@ -86,7 +114,7 @@ function BranchRow({
       ) : (
         <span className="chg-dim">No branch yet</span>
       )}
-      {pr !== null ? (
+      {noted ? null : pr !== null ? (
         <PullRequestNote url={task.pullRequest?.url ?? ""} pr={pr} />
       ) : (
         <span className="chg-dim chg-nopr" title="No pull request yet">
@@ -247,13 +275,16 @@ export function ChangesCard({
   api,
   version,
   onReview = (file) => openReviewWorkspace(task.id, file),
+  onOpen,
 }: {
-  task: CardTask
+  task: TaskDetail
   api: CardApi
   /** Read again when this changes; the files on screen stay until the new answer comes. */
   version: number
   /** Review the code, at one file or at the first. */
   onReview?: (file: string | null) => void
+  /** Opens a view of the task; the pull request's line needs it. */
+  onOpen?: ((view: string) => void) | undefined
 }) {
   const card = useRef<HTMLElement>(null)
   // The version the card last saw while it was on screen: the read waits for the person to come back.
@@ -289,6 +320,7 @@ export function ChangesCard({
   const { editor, choose } = useEditor(api)
   const open = (place: Editor) => void openInEditor(api, task.id, place, ".")
   const summary = changes.data !== null ? summarizeChanges(changes.data) : null
+  const readsPullRequest = onOpen !== undefined && hasPullRequestPage(task)
   const unreadable = changes.error !== null || changes.data?.error !== undefined
   return (
     <section
@@ -299,6 +331,7 @@ export function ChangesCard({
     >
       <BranchRow
         task={task}
+        noted={readsPullRequest}
         editor={editor}
         onView={
           summary !== null && summary.rows.length > 0 && !unreadable
@@ -311,6 +344,9 @@ export function ChangesCard({
           open(place)
         }}
       />
+      {readsPullRequest ? (
+        <PullRequestLine task={task} onOpen={() => onOpen(PULL_REQUEST_VIEW)} />
+      ) : null}
       <ChangesBody
         summary={summary}
         unreadable={unreadable}
@@ -326,10 +362,14 @@ export function TaskChanges({
   task,
   api,
   version,
+  onOpen,
 }: {
-  task: CardTask
+  task: TaskDetail
   api: Partial<CardApi> | undefined
   version: number
+  onOpen: (view: string) => void
 }) {
-  return hasCardApi(api) ? <ChangesCard task={task} api={api} version={version} /> : null
+  return hasCardApi(api) ? (
+    <ChangesCard task={task} api={api} version={version} onOpen={onOpen} />
+  ) : null
 }

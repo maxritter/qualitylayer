@@ -1,6 +1,7 @@
+import { demoCanvas } from "./asset-canvas.ts"
 import { demoProductLibrary } from "./product-library.ts"
 // The few App requests that go to the server directly rather than through the `Api` the demo hands
-// in: the Pull request button's (`turn/GetApproval.tsx`) and the machine dialogs' (`machines/machines-api.ts`).
+// in: the review request's (`turn/RequestReviewParts.tsx`) and the machine dialogs' (`machines/machines-api.ts`).
 // The demo has no server, so they are answered here, in the page; every other request goes on as it
 // would. Nothing leaves the browser.
 
@@ -63,54 +64,68 @@ async function requestBody(input: RequestInfo | URL, init?: RequestInit) {
   return {}
 }
 
+type FactoryRequest = {
+  url: URL
+  method: string
+  body: Record<string, unknown>
+  param: (name: string) => string
+  ref: { projectId: string; checkoutId: string; factoryId: string }
+}
+
+/** Standard's defaults for one scope: read, saved or reset. */
+async function demoOverlayAnswer({ method, body, param, ref }: FactoryRequest) {
+  const { demoStandardDefaultsApi } = await import("./factory-api.ts")
+  const scope = param("scope") || (ref.projectId ? "project" : "personal")
+  if (scope !== "personal" && scope !== "project")
+    return json({ ok: false, error: { message: "Choose personal or project defaults." } }, 400)
+  const target: StandardDefaultsTarget =
+    scope === "project"
+      ? { scope, projectId: ref.projectId, checkoutId: ref.checkoutId }
+      : { scope }
+  const expected = param("expectedRevision")
+  if (method === "GET") return json({ ok: true, ...(await demoStandardDefaultsApi.read(target)) })
+  if (method === "PUT") {
+    const parameters = (body.parameters ?? {}) as Record<string, string | boolean | number>
+    const saved = await demoStandardDefaultsApi.write(target, parameters, expected)
+    return json({ ok: true, ...saved, saved: true })
+  }
+  return method === "DELETE"
+    ? json({ ok: true, ...(await demoStandardDefaultsApi.reset(target, expected)), saved: true })
+    : null
+}
+
+/** The factory listings, one factory and one of its files. */
+async function demoFactoryRead({ url, method, param, ref }: FactoryRequest) {
+  const { demoFactoryApi } = await import("./factory-api.ts")
+  if (method !== "GET") return null
+  if (url.pathname === "/api/factories") {
+    const scope = url.searchParams.get("scope") ?? (ref.projectId || "all")
+    return json({ ok: true, ...(await demoFactoryApi.list(scope, ref.checkoutId || undefined)) })
+  }
+  if (url.pathname === "/api/factories/get")
+    return json({ ok: true, ...(await demoFactoryApi.get(ref)) })
+  return url.pathname === "/api/factories/file"
+    ? json({ ok: true, ...(await demoFactoryApi.readFile(ref, param("relPath"))) })
+    : null
+}
+
 /** `/api/factories*`: listings by scope, a factory and its files, and Standard's defaults. */
 async function demoFactoryAnswer(
   url: URL,
   method: string,
   body: Record<string, unknown>,
 ): Promise<Response | null> {
-  const { demoFactoryApi, demoStandardDefaultsApi } = await import("./factory-api.ts")
   const param = (name: string) => String(body[name] ?? url.searchParams.get(name) ?? "")
   const ref = {
     projectId: param("projectId"),
     checkoutId: param("checkoutId"),
     factoryId: param("factoryId"),
   }
+  const request = { url, method, body, param, ref }
   try {
-    if (url.pathname === "/api/factories/standard-overlay") {
-      const scope = param("scope") || (ref.projectId ? "project" : "personal")
-      if (scope !== "personal" && scope !== "project")
-        return json({ ok: false, error: { message: "Choose personal or project defaults." } }, 400)
-      const target: StandardDefaultsTarget =
-        scope === "project"
-          ? { scope, projectId: ref.projectId, checkoutId: ref.checkoutId }
-          : { scope }
-      const expected = param("expectedRevision")
-      if (method === "GET")
-        return json({ ok: true, ...(await demoStandardDefaultsApi.read(target)) })
-      if (method === "PUT") {
-        const parameters = (body.parameters ?? {}) as Record<string, string | boolean | number>
-        const saved = await demoStandardDefaultsApi.write(target, parameters, expected)
-        return json({ ok: true, ...saved, saved: true })
-      }
-      if (method === "DELETE")
-        return json({
-          ok: true,
-          ...(await demoStandardDefaultsApi.reset(target, expected)),
-          saved: true,
-        })
-      return null
-    }
-    if (method !== "GET") return null
-    if (url.pathname === "/api/factories") {
-      const scope = url.searchParams.get("scope") ?? (ref.projectId || "all")
-      return json({ ok: true, ...(await demoFactoryApi.list(scope, ref.checkoutId || undefined)) })
-    }
-    if (url.pathname === "/api/factories/get")
-      return json({ ok: true, ...(await demoFactoryApi.get(ref)) })
-    if (url.pathname === "/api/factories/file")
-      return json({ ok: true, ...(await demoFactoryApi.readFile(ref, param("relPath"))) })
-    return null
+    return url.pathname === "/api/factories/standard-overlay"
+      ? await demoOverlayAnswer(request)
+      : await demoFactoryRead(request)
   } catch (reason) {
     const status = (reason as { status?: number }).status ?? 500
     const code = (reason as { code?: string }).code ?? "error"
@@ -125,13 +140,35 @@ export function demoAnswers(
   board?: ReturnType<typeof createDemoBoard>,
   options: { product?: boolean; base?: string } = {},
 ) {
-  const approval = createDemoOutsideApproval(search)
+  const canvas = demoCanvas()
+  const approval = createDemoOutsideApproval()
   const product = options.product ? demoProductLibrary(board) : null
   return async (input: RequestInfo | URL, init?: RequestInit): Promise<Response | null> => {
     const local = new URL(options.base ?? window.location.href)
     const url = new URL(requestHref(input), local)
     if (url.protocol !== local.protocol || url.origin !== local.origin) return null
     const method = requestMethod(input, init)
+    if (
+      /\/artifacts\/[^/]+\/(canvas|canvas-picture|selection|product-context|plan-still)$/.test(
+        url.pathname,
+      )
+    ) {
+      if (url.pathname.endsWith("/plan-still")) return new Response(null, { status: 404 })
+      try {
+        return json({ ok: true, ...(await canvas(url, await requestBody(input, init))) })
+      } catch (e) {
+        return json(
+          {
+            ok: false,
+            error: {
+              code: "bad_args",
+              message: e instanceof Error ? e.message : "Open a project to use this action.",
+            },
+          },
+          400,
+        )
+      }
+    }
     if (url.pathname === "/api/makekit-availability" && method === "GET")
       return json({ ok: true, installed: options.product === true })
     if (

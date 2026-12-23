@@ -112,8 +112,8 @@ export function stripCells(limits: readonly AgentLimits[], now: number): StripCe
   return limits.flatMap((agent): StripCell[] => {
     const face = faces.get(agent.agent)
     if (face !== undefined) return [{ face }]
-    if (agent.state !== "unavailable" || agent.cause === null || agent.cause === "unreported")
-      return []
+    if (agent.state !== "unavailable" || agent.cause === null) return []
+    if (agent.cause === "unreported" || agent.cause === "not-installed") return []
     const why = UNKNOWN_WHY[agent.cause]
     return [
       {

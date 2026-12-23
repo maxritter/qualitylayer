@@ -1,4 +1,5 @@
 import { XIcon } from "lucide-react"
+import { ownStageName } from "../../core/factory-runtime/stage-hold.ts"
 import { agentName, agoShort, livenessOf } from "../../core/live/liveness.ts"
 import { runPermissionWaiting } from "../../core/run/contracts.ts"
 import type { AgentStatus, ShellSnapshot } from "../../interaction/contracts.ts"
@@ -176,10 +177,13 @@ export function StatusPanel({
   onCopy,
   onClose,
   observedRun,
+  nobody = false,
 }: {
   task: TaskDetail
   shell: ShellSnapshot
   now: number
+  /** No agent works on the task: the panel says so and where to start one. */
+  nobody?: boolean
   onCopy: (text: string, note: string) => void
   /** Cost is the header's own button; the panel carries no link to it (callers may still pass one). */
   onClose?: () => void
@@ -202,16 +206,23 @@ export function StatusPanel({
       <div className="ir-status-scroll" data-testid="status-panel-scroll">
         <header className="sc-head">
           <WhoMark
-            who={leadMarkWho({
-              stopped: view.stopped,
-              waits: view.waits,
-              stepDone: view.s.state === "step-done",
-              paused: view.pause !== null,
-            })}
+            who={
+              nobody
+                ? "todo"
+                : leadMarkWho({
+                    stopped: view.stopped,
+                    waits: view.waits,
+                    stepDone: view.s.state === "step-done",
+                    paused: view.pause !== null,
+                  })
+            }
             running={view.isRunning}
           />
-          <b>{view.name}</b>
-          <span className="sc-role">Lead · {stepLabelOf(task.stage, task.type)}</span>
+          <b>{nobody ? "No agent" : view.name}</b>
+          <span className="sc-role">
+            {nobody ? null : "Lead · "}
+            {ownStageName(task.factory) ?? stepLabelOf(task.stage, task.type)}
+          </span>
           {onClose ? (
             <button
               type="button"
@@ -226,6 +237,9 @@ export function StatusPanel({
         <div className="sc-now" id="agent-now" data-testid="agent-now">
           <p className="sc-line">{view.headline}</p>
           {view.detail !== null ? <p className="sc-detail">{view.detail}</p> : null}
+          {nobody ? (
+            <p className="sc-detail">Start one beside this page, or run it in your own agent.</p>
+          ) : null}
           {view.meta.length > 0 ? <p className="sc-meta">{view.meta.join(" · ")}</p> : null}
           <RunningChecks checks={view.runningChecks} now={now} />
           {view.s.openItems > 0 ? (

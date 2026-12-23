@@ -4,9 +4,9 @@
 
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type { UpdateChannel } from "../config-values.ts"
-import { addressOverride } from "../licence/address-policy.ts"
 import { RELEASE_REPO as REPO } from "../update/notes.ts"
 import { compareVersions } from "../update/versions.ts"
+import { addressOverride } from "./address-policy.ts"
 
 export { compareVersions } from "../update/versions.ts"
 
@@ -24,7 +24,7 @@ export function releaseBase(ctx: Ctx): string {
  * pointer: that pointer may name a bridge release that old clients follow (12.x accepted only
  * v12 tags, so v12.99.0 carried 13.0.0 to them).
  */
-function releaseApi(ctx: Ctx): string {
+export function releaseApi(ctx: Ctx): string {
   return (
     addressOverride(ctx.env, "QUALITYLAYER_RELEASE_API") ??
     `https://api.github.com/repos/${REPO}/releases?per_page=100`
@@ -54,6 +54,7 @@ type ListedRelease = {
   draft?: unknown
   prerelease?: unknown
   assets?: { name?: unknown }[]
+  published_at?: unknown
 }
 
 /** The release list; a mirror may answer one release instead. */
@@ -84,25 +85,46 @@ function onChannel(release: ListedRelease, channel: UpdateChannel): boolean {
   return channel === "beta" || (release.prerelease !== true && !release.tag_name.includes("-"))
 }
 
-/** The newest QualityLayer release carrying this platform's binary; Stable never takes a prerelease. */
-export async function latestVersion(
+/** Which versions a licence bought once may install, by when they came out; null: every version. */
+export type Covers = ((version: string, published: number | null) => boolean) | null
+
+type Listed = { version: string; published: number | null }
+
+/**
+ * The newest QualityLayer release carrying this platform's binary, and the newest one among those
+ * covered (null: none is). Stable never takes a prerelease.
+ */
+export async function newestRelease(
   ctx: Ctx,
   asset: string,
   channel: UpdateChannel,
-): Promise<Result<string>> {
+  covers: Covers,
+): Promise<Result<{ newest: string; covered: Listed | null }>> {
   const listed = await listedReleases(ctx)
   if (!listed.ok) return listed
-  const versions = listed.data
+  const releases = listed.data
     .filter((r) => onChannel(r, channel))
     .filter((r) => (r.assets ?? []).some((a) => a.name === asset))
-    .map((r) => (r.tag_name as string).slice(1))
-    .sort(compareVersions)
-  const newest = versions[versions.length - 1]
+    .map((r): Listed => ({ version: (r.tag_name as string).slice(1), published: dateOf(r) }))
+    .sort((a, b) => compareVersions(a.version, b.version))
+  const newest = releases.at(-1)?.version
   if (newest === undefined) {
     const where = channel === "stable" ? "no stable release" : "no release"
     return err({ code: "bad_args", message: `${where} carries ${asset}` })
   }
-  return ok(newest)
+  const covered = releases.filter((r) => covers === null || covers(r.version, r.published)).at(-1)
+  return ok({ newest, covered: covered ?? null })
+}
+
+function dateOf(release: ListedRelease | undefined): number | null {
+  const at = Date.parse(String(release?.published_at))
+  return Number.isNaN(at) ? null : at
+}
+
+/** When GitHub published this version; null when the list does not say. */
+export async function publishedAt(ctx: Ctx, version: string): Promise<number | null> {
+  const listed = await listedReleases(ctx)
+  return listed.ok ? dateOf(listed.data.find((r) => r.tag_name === `v${version}`)) : null
 }
 
 /**

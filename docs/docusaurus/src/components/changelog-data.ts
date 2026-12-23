@@ -28,7 +28,8 @@ function readPage(value: unknown, page: number): ReleasePage {
 }
 
 async function fetchPage(page: number): Promise<ReleasePage> {
-  const response = await fetch(`/app/releases.json?page=${page}`, { signal: AbortSignal.timeout(8000) });
+  // Static pages written by .github/scripts/write-app-feeds.py.
+  const response = await fetch(page === 1 ? '/app/releases.json' : `/app/releases-${page}.json`, { signal: AbortSignal.timeout(8000) });
   if (!response.ok) throw new Error('Release notes unavailable');
   const text = await response.text();
   if (new TextEncoder().encode(text).byteLength > MAX_BYTES) throw new Error('Release list exceeds its byte limit');

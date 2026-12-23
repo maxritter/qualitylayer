@@ -3,7 +3,8 @@
 
 import { createHash } from "node:crypto"
 import { join } from "node:path"
-import { headingSlug } from "../../core/docs/anchor.ts"
+import { documentHeadings, headingSlug } from "../../core/docs/anchor.ts"
+import { NAMES } from "../../core/docs/names.ts"
 import { loginPath, mergedPath } from "../../core/login-path.ts"
 import { resolveRepo } from "../../core/paths.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
@@ -16,25 +17,18 @@ import {
   stopCockpit,
 } from "../../server/lock.ts"
 import { appLinkOpensHere } from "../../server/machines/served.ts"
-import type { Gatekeeper } from "../../server/serve.ts"
 import { openInBrowser } from "../browser.ts"
 import { requireTask } from "./shared.ts"
 
-export function serveCmd(gatekeeper?: Gatekeeper) {
-  return async (ctx: Ctx, args: string[]): Promise<Result<unknown>> => {
-    const portFlag = args.indexOf("--port")
-    const port = portFlag !== -1 ? Number(args[portFlag + 1]) : undefined
-    // Started from the Dock the server has a bare PATH: git needs the user's tools for its filters.
-    const login = await loginPath(ctx)
-    if (login !== null) process.env.PATH = mergedPath(process.env.PATH, login)
-    // Loaded on demand: only the server needs the embedded SPA.
-    const { serve } = await import("../../server/serve.ts")
-    return serve(ctx, {
-      port: Number.isFinite(port) ? port : undefined,
-      gatekeeper,
-      foreground: true,
-    })
-  }
+export async function serveCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
+  const portFlag = args.indexOf("--port")
+  const port = portFlag !== -1 ? Number(args[portFlag + 1]) : undefined
+  // Started from the Dock the server has a bare PATH: git needs the user's tools for its filters.
+  const login = await loginPath(ctx)
+  if (login !== null) process.env.PATH = mergedPath(process.env.PATH, login)
+  // Loaded on demand: only the server needs the embedded SPA.
+  const { serve } = await import("../../server/serve.ts")
+  return serve(ctx, { port: Number.isFinite(port) ? port : undefined, foreground: true })
 }
 
 async function stopApp(ctx: Ctx): Promise<Result<unknown>> {
@@ -71,7 +65,13 @@ async function cockpitLink(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
     .join(" ")
     .replace(/^#+\s*/, "")
     .trim()
-  const at = words !== "" ? `/${encodeURIComponent(headingSlug(words))}` : ""
+  let slug = headingSlug(words)
+  if (words && Object.values(NAMES).includes(doc)) {
+    const fs = ctx.fs.forPublication?.(task.data.repoRoot, task.data.dir) ?? ctx.fs
+    const markdown = await fs.readFile(join(task.data.dir, doc)).catch(() => "")
+    slug = documentHeadings(markdown).find((each) => each.text === words)?.slug ?? slug
+  }
+  const at = words !== "" ? `/${encodeURIComponent(slug)}` : ""
   return ok({ url: `${base}/${encodeURIComponent(doc)}${at}` })
 }
 

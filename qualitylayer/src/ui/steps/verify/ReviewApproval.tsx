@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import type { TaskSurfaceProps } from "../../interaction/props.ts"
 import { useMainShortcut } from "../../kit/StepLine.tsx"
+import { useWatchOnly, WatchOnlyHint } from "../../kit/WatchOnly.tsx"
 import { useFeedbackGuard } from "./FeedbackGuard.tsx"
 import { RequestReview } from "./RequestReview.tsx"
 
@@ -111,7 +112,8 @@ export function ReviewApproval({
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // Approve works even if the agent is stopped and NEVER pushes or opens a pull request.
-  const disabled = saving || surface.live.busy || saved
+  const watchOnly = useWatchOnly()
+  const disabled = saving || surface.live.busy || saved || watchOnly
   const feedback = useFeedbackGuard(surface.task, surface.api, surface.reload, () =>
     surface.onReviewDecision
       ? surface.onReviewDecision("changes")
@@ -153,19 +155,23 @@ export function ReviewApproval({
       aria-label="Review actions"
       data-testid="review-approval-actions"
     >
-      <RequestReview
-        key={surface.task.id}
-        task={surface.task}
-        disabled={disabled}
-        reload={surface.reload}
-      />
+      <WatchOnlyHint on={watchOnly}>
+        <RequestReview
+          key={surface.task.id}
+          task={surface.task}
+          disabled={disabled}
+          reload={surface.reload}
+        />
+      </WatchOnlyHint>
       {feedback.dialog(() => approve(true))}
       <ApprovalStatus saving={saving} saved={saved} error={error} />
       {/* A plain Approve that never pushes (Max, 11 Nov): the Pull request button beside it does that. */}
-      <Button disabled={disabled} onClick={() => void approve()}>
-        <CheckIcon size={14} aria-hidden="true" />
-        {approvalLabel(saving, saved, error)}
-      </Button>
+      <WatchOnlyHint on={watchOnly}>
+        <Button disabled={disabled} onClick={() => void approve()}>
+          <CheckIcon size={14} aria-hidden="true" />
+          {approvalLabel(saving, saved, error)}
+        </Button>
+      </WatchOnlyHint>
     </fieldset>
   )
 }

@@ -1,5 +1,6 @@
 import type { NativeAgent } from "../../../core/agents/ids.ts"
 import { modelName } from "../../../core/agents/model-values.ts"
+import { modelLabel } from "../../../core/cost/labels.ts"
 import type { RunSettings } from "../../../core/run/contracts.ts"
 import type { NativeSettingField } from "../../native-settings-error.ts"
 import { OWN_MODE } from "./permission-values.ts"
@@ -7,13 +8,24 @@ import { OWN_MODE } from "./permission-values.ts"
 /** Match only aliases whose currently catalogued version is the observed native version. */
 export function sessionModelId(agent: NativeAgent | undefined, value: string | undefined) {
   if (agent === "claude-code") {
-    if (value === "claude-opus-5-5" && modelName(agent, "opus") === "Opus 5.5") return "opus"
-    if (value === "claude-sonnet-5-5" && modelName(agent, "sonnet") === "Sonnet 5.5")
+    if (value === "claude-opus-5-6" && modelName(agent, "opus") === "Opus 5.6") return "opus"
+    if (value === "claude-sonnet-5-6" && modelName(agent, "sonnet") === "Sonnet 5.6")
       return "sonnet"
     if (value === "claude-haiku-5-5" && modelName(agent, "haiku") === "Haiku 5.5") return "haiku"
   }
   return value
 }
+
+/**
+ * The name of the model a session runs on. An alias is named by the catalog; an earlier Claude version,
+ * which the catalog no longer lists, by its own id: `claude-opus-5-5` stays Opus 5.5.
+ */
+export function sessionModelName(agent: NativeAgent, value: string): string {
+  const id = sessionModelId(agent, value) ?? value
+  const name = modelName(agent, id)
+  return agent === "claude-code" && name === id && id.startsWith("claude-") ? modelLabel(id) : name
+}
+
 export type SessionEffortInput = {
   agent: NativeAgent | undefined
   observedModel: string | undefined

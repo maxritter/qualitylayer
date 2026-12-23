@@ -11,7 +11,7 @@
   const QL = (window.QL = window.QL || {});
   const { useState } = React;
   const { Icon, Btn, IconBtn, Seg } = QL;
-  Object.assign(QL.ICON, { "machine.this": "laptop", "machine.remote": "server", "machine.licence": "key-round", "machine.container": "container" });
+  Object.assign(QL.ICON, { "machine.this": "laptop", "machine.remote": "server", "machine.licence": "key-round","machine.container": "container" });
   // Lucide icons the model's icon file lacks (ISC).
   Object.assign(QL.icons, {
     container: [["path", { d: "M22 7.7c0-.6-.4-1.2-.8-1.5l-6.3-3.9a1.72 1.72 0 0 0-1.7 0l-10.3 6c-.5.2-.9.8-.9 1.4v6.6c0 .5.4 1.2.8 1.5l6.3 3.9a1.72 1.72 0 0 0 1.7 0l10.3-6c.5-.3.9-1 .9-1.5Z" }], ["path", { d: "M10 21.9V14L2.1 9.1" }], ["path", { d: "m10 14 11.9-6.9" }], ["path", { d: "M14 19.8v-8.1" }], ["path", { d: "M18 17.5V9.4" }]],
@@ -20,7 +20,6 @@
     "log-in": [["path", { d: "m10 17 5-5-5-5" }], ["path", { d: "M15 12H3" }], ["path", { d: "M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" }]],
   });
   const VERSION = "14.2.0";
-  const SEATS = 5;
   /** What waits on this computer, as Home's Needs you counts it in the sample data. */
   const LOCAL_WAITING = 3;
   /** The machines added on this computer. `state`: on (connected), off (no answer), closed (ssh port closed), need (key refused), unknown (host key changed). */
@@ -52,8 +51,6 @@
     { id: "web", folder: "~/code/web", ssh: false },
   ];
   const ENGINE = "OrbStack";
-  /** Computers on the licence once the new machine is paired: this computer, gpu-box, build-vm and the new one. */
-  const IN_USE = 4;
   const NEW_KEY = "~/.ssh/qualitylayer_ed25519";
   const query = () => new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search);
   const listOf = (s) => (s.machines === "none" || !s.machines ? [] : s.machines === "more" ? ALL : s.machines === "paired" ? PAIRED : MACHINES);
@@ -131,11 +128,12 @@
   }
 
   /* ── Settings › Machines ── */
+  /** How many computers one licence key covers. */
+  const SEATS = 5;
   function MachinesPage({ app }) {
     const { s } = app;
     const machines = listOf(s);
     const [menu, setMenu] = useState(null);
-    const used = 1 + machines.length;
     const act = (text) => { setMenu(null); app.toast(text); };
     const add = () => app.set({ machineSheet: "add", machineStep: "pick", machineStepTouched: true });
     return (
@@ -180,7 +178,7 @@
         </section>
         <section className="st-g">
           <h2>Licence</h2>
-          <div className="st-r"><div className="st-l"><b><Icon name={QL.ICON["machine.licence"]} size={15} className="st-ic" />Computers on your licence</b><span>Each machine uses one of {SEATS}.</span></div><span className="mc-acts"><span className="st-v">{Math.min(used, SEATS)} of {SEATS} in use</span><Btn onClick={() => app.go({ view: "settings", tab: "licence" })}>Open Licence</Btn></span></div>
+          <div className="st-r"><div className="st-l"><b><Icon name={QL.ICON["machine.licence"]} size={15} className="st-ic" />Computers on your licence</b><span>Each machine uses one of {SEATS}.</span></div><span className="mc-acts"><span className="mc-state">{Math.min(1 + machines.length, SEATS)} of {SEATS} in use</span><Btn sm onClick={() => app.go({ view: "settings", tab: "licence" })}>Open Licence</Btn></span></div>
         </section>
       </div>
     );
@@ -191,7 +189,7 @@
     ["pick", "Add"], ["container", "Add · dev container"], ["container-snippet", "Dev container · no ssh"], ["container-none", "Dev container · no Docker"], ["container-empty", "Dev container · none running"],
     ["key", "Missing key"], ["password", "Password sheet"], ["password-wrong", "Password · not accepted"], ["password-off", "Password · keys only"],
     ["progress", "Progress"], ["progress-container", "Progress · container"], ["done", "Paired"],
-    ["fail-closed", "Fail · Remote Login off"], ["fail-asleep", "Fail · no answer"], ["fail-disk", "Fail · disk full"], ["fail-windows", "Fail · Windows"], ["full", "Licence full · trial"],
+    ["fail-closed", "Fail · Remote Login off"], ["fail-asleep", "Fail · no answer"], ["fail-disk", "Fail · disk full"], ["fail-windows", "Fail · Windows"],
   ];
   function StepSwitch({ value, onChange }) {
     const [target, setTarget] = useState(null);
@@ -277,16 +275,16 @@
         </>;
       }
       acts = null;
-    } else if (step === "key" || step.startsWith("password") || step.startsWith("progress") || step === "done" || step.startsWith("fail") || step === "full") {
-      const done = step === "done" || step === "full";
+    } else if (step === "key" || step.startsWith("password") || step.startsWith("progress") || step === "done" || step.startsWith("fail")) {
+      const done = step === "done";
       const fail = step.startsWith("fail") ? step.slice(5) : null;
       const keying = step === "key" || step.startsWith("password");
       // The order work happens in. A failed step stops the rest; Try again resumes at that step (each step can be repeated).
       // Windows shows in ssh's own greeting (OpenSSH_for_Windows), so it stops at Reachable, before any key or config is written.
       const keyDetail = keying ? (step === "key" ? "Making qualitylayer_ed25519" : "Waiting for the password") : s.machineOwnKey ? "your key works" : "qualitylayer_ed25519 copied";
       const order = container
-        ? [["find", "container", "Container", "api · " + ENGINE], ["key", "key-round", "Key", "put in with docker exec"], ["config", "file-text", "ssh config", "Host api · port 2223"], ["system", "cpu", "System", "Ubuntu 24.04 · arm64"], ["install", "download", "QualityLayer", VERSION], ["licence", QL.ICON["machine.licence"], "Licence", IN_USE + " of " + SEATS], ["connect", "link", "Connect", ""]]
-        : [["reach", "wifi", "Reachable", windows ? "OpenSSH for Windows" : "OpenSSH 9.8 · port 22"], ["key", "key-round", "Key", keyDetail], ["config", "file-text", "ssh config", "Host " + name], ["system", "cpu", "System", "macOS 15.6 · arm64"], ["install", "download", "QualityLayer", VERSION], ["licence", QL.ICON["machine.licence"], "Licence", step === "full" ? SEATS + " of " + SEATS + " in use · own 7-day trial" : IN_USE + " of " + SEATS], ["connect", "link", "Connect", ""]];
+        ? [["find", "container", "Container", "api · " + ENGINE], ["key", "key-round", "Key", "put in with docker exec"], ["config", "file-text", "ssh config", "Host api · port 2223"], ["system", "cpu", "System", "Ubuntu 24.04 · arm64"], ["install", "download", "QualityLayer", VERSION], ["licence", QL.ICON["machine.licence"], "Licence", "4 of " + SEATS], ["connect", "link", "Connect", ""]]
+        : [["reach", "wifi", "Reachable", windows ? "OpenSSH for Windows" : "OpenSSH 9.8 · port 22"], ["key", "key-round", "Key", keyDetail], ["config", "file-text", "ssh config", "Host " + name], ["system", "cpu", "System", "macOS 15.6 · arm64"], ["install", "download", "QualityLayer", VERSION], ["licence", QL.ICON["machine.licence"], "Licence", "4 of " + SEATS], ["connect", "link", "Connect", ""]];
       const failAt = { closed: "reach", asleep: "reach", disk: "install", windows: "reach" }[fail];
       const FAILS = {
         closed: { cause: "Port 22 is closed", fix: "On the Mac: System Settings › Sharing › Remote Login" },
@@ -302,7 +300,7 @@
         <ul className="mp" aria-label={"Pairing " + name}>
           {order.map(([k, icon, label, detail], at) => {
             const state = at < nowAt ? "done" : at === nowAt ? (failAt ? "fail" : "now") : "wait";
-            return <ProgRow key={k} icon={icon} label={label} detail={state === "now" ? (k === "install" ? "Installing " + VERSION + "…" : detail) : state === "wait" ? "" : detail} state={state} warn={k === "licence" && step === "full"} fail={state === "fail" ? FAILS[fail] : null}>
+            return <ProgRow key={k} icon={icon} label={label} detail={state === "now" ? (k === "install" ? "Installing " + VERSION + "…" : detail) : state === "wait" ? "" : detail} state={state} fail={state === "fail" ? FAILS[fail] : null}>
               {state === "fail" && fail !== "windows" ? <Btn sm icon="rotate-cw" onClick={() => go("progress")}>Try again</Btn> : null}
               {state === "fail" && fail === "disk" ? <details className="st-more mp-said"><summary><Icon name="chevron-right" size={14} />What the machine said</summary><code className="mc-code mc-lines">{"Downloading QualityLayer " + VERSION + "\ntar: Error is not recoverable: exiting now\nNo space left on device"}</code></details> : null}
             </ProgRow>;
@@ -421,7 +419,6 @@
           <div className="onb-card msu-card">
             <h2 id="msu-h"><Icon name={kindIcon(m)} size={20} />{m.name}</h2>
             <div className="onb-steps">
-              <div className="onb-done"><span><Icon name="check" size={13} /><b>Licence</b> Solo · you@example.test</span></div>
               {/* Each row leads with a mark, as on Setup: a check when done, an amber ring when it needs the person. */}
               <div className="onb-st">
                 <span className={"n " + (ready ? "ok" : "you")}>{ready ? <Icon name="check" size={13} /> : null}<span className="sr">{ready ? "Done" : "Needs you"}</span></span>
@@ -470,19 +467,18 @@
   function RemoveMachine({ app }) {
     const { s } = app;
     const m = ALL.find((x) => x.id === (s.machineTarget || query().get("machine"))) || MACHINES[0];
-    const reachable = m.state === "on";
-    const [release, setRelease] = useState(query().get("release") === "on");
-    const running = m.waiting ? 2 : 0;
     const close = () => app.set({ machineSheet: null });
+    const [release, setRelease] = useState(query().get("release") === "on");
+    const reachable = m.state === "on", releasing = reachable && release;
     return (
       <div className="scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
         <section className="dialog ma" id="remove-machine" data-screen-label="Remove a machine" role="alertdialog" aria-modal="true" aria-label={"Remove " + m.name + "?"} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}>
           <header className="ma-h"><h3>Remove {m.name}?</h3></header>
           <p className="ma-lead">Its tasks keep running there. Add it again any time.</p>
-          <label className="ma-check"><input type="checkbox" checked={reachable && release} disabled={!reachable} onChange={(e) => setRelease(e.target.checked)} /><span>Also release its licence<small>{reachable ? "Frees one of " + SEATS + " computers" : m.name + " is offline · release it later under Licence"}</small></span></label>
+          <label className="ma-check"><input type="checkbox" checked={releasing} disabled={!reachable} onChange={(e) => setRelease(e.target.checked)} /><span>Also release its licence<small>{reachable ? "Frees one of " + SEATS + " computers" : m.name + " is offline · release it later under Licence"}</small></span></label>
           <label className="ma-check"><input type="checkbox" defaultChecked /><span>Remove QualityLayer’s key from it<small>And its ssh config entry here</small></span></label>
-          {reachable && release ? <p className="ma-bad" role="alert"><Icon name={QL.ICON["status.warn"]} size={14} /><span>{running ? running + " tasks running there stop at their next step" : "Tasks there stop at their next step"}</span></p> : null}
-          <div className="acts"><Btn onClick={close}>Cancel</Btn><Btn danger onClick={() => { close(); app.toast(m.name + " removed" + (reachable && release ? "; its activation is released" : "")); }}>{reachable && release ? "Remove and release" : "Remove"}</Btn></div>
+          {releasing ? <p className="ma-bad" role="alert"><Icon name={QL.ICON["status.warn"]} size={14} /><span>2 tasks running there stop at their next step</span></p> : null}
+          <div className="acts"><Btn onClick={close}>Cancel</Btn><Btn danger onClick={() => { close(); app.toast(m.name + (releasing ? " removed; its activation is released" : " removed")); }}>{releasing ? "Remove and release" : "Remove"}</Btn></div>
         </section>
       </div>
     );

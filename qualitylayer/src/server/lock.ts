@@ -10,7 +10,7 @@ import { compareVersions } from "../core/install/download.ts"
 import { VERSION } from "../core/version.ts"
 import type { Ctx } from "../ctx.ts"
 import { clearLock, type Lock, liveLock, startServer } from "./lock-file.ts"
-import { commandOf, endServer, isInside, isServerCommand, leftoverServers } from "./processes.ts"
+import { endServer, isInside, isServerProcess, leftoverServers } from "./processes.ts"
 
 export {
   clearLock,
@@ -113,8 +113,7 @@ export async function stopCockpit(
   lock: Lock,
   options: { graceMs?: number } = {},
 ): Promise<boolean> {
-  const command = commandOf(lock.pid)
-  if (command !== null && !isServerCommand(command, lock.exe)) {
+  if (isServerProcess(lock.pid, lock.exe) === false) {
     await clearLock(ctx, lock.pid)
     return true
   }

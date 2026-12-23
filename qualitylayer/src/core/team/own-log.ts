@@ -69,12 +69,3 @@ export async function appendOwnWith<E extends { id: string }>(
     return ok(made.data)
   })
 }
-
-export async function appendOwn<E extends { id: string }>(
-  ctx: Ctx,
-  task: Where,
-  log: OwnLog,
-  events: E[],
-): Promise<void> {
-  await appendOwnWith<E>(ctx, task, log, () => ok(events))
-}

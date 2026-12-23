@@ -6,6 +6,7 @@ import type { ViewerState } from "../../src/core/run/protocol.ts"
 import type { TerminalOptions } from "../../src/ui/agent-window/view.ts"
 import type { RunAdapter, RunStart, RunWindow } from "../../src/ui/run-context.tsx"
 import type { SetupPageApi } from "../../src/ui/Setup.tsx"
+import { LICENSED } from "../helpers/admission.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
 
 const rtl = await mountDom()
@@ -108,7 +109,7 @@ test("install, native sign-in, cancellation and one-ready-agent continue through
   }))
   const api: SetupPageApi = {
     state: async () => ({
-      licence: {
+      identity: {
         state: "active",
         tier: "team",
         email: "person@example.test",
@@ -118,7 +119,8 @@ test("install, native sign-in, cancellation and one-ready-agent continue through
         buy: "",
       },
       agents: [],
-      app: { folder: null, installed: false, cliOnly: true },
+      app: { folder: null, installed: false, cliOnly: true, placed: true },
+      licence: LICENSED,
       entry: "/target/qualitylayer",
     }),
     licence: async () => {},
@@ -281,4 +283,57 @@ test("a watching setup terminal cannot type or Stop, and control is taken only b
   await rtl.waitFor(() => expect(focus).toHaveBeenCalledTimes(1))
   rtl.fireEvent.click(view.getByRole("button", { name: "Cancel sign-in" }))
   await rtl.waitFor(() => expect(stop).toHaveBeenCalledTimes(1))
+})
+
+test("Open QualityLayer registers the typed folder too, and a wrong one stays with its reason", async () => {
+  const calls: string[] = []
+  const api: SetupPageApi = {
+    state: async () => ({
+      agents: [],
+      app: { folder: null, installed: false, cliOnly: true, placed: true },
+      licence: LICENSED,
+      entry: "/target/qualitylayer",
+    }),
+    licence: async () => {},
+    finish: async () => {
+      calls.push("finish")
+    },
+    agentSetup: async () => ({
+      machine: "target-server",
+      platform: "linux",
+      agents: agentSetupCapabilities("linux", (agent) => agent === "claude-code"),
+    }),
+    agentHealth: async () => [nativeHealth(false, false)],
+    checkAgents: async () => [nativeHealth(false, false)],
+    foundProjects: async () => [],
+    projectFolder: async (path) => ({
+      path: path ?? "",
+      checkout: path === "/srv/billing" ? path : null,
+      parent: "/srv",
+      directories: [],
+      truncated: false,
+      canInitialize: false,
+    }),
+    chooseProjectFolder: async (path) => {
+      calls.push(`project:${path}`)
+      return { project: { id: "p", name: "billing", paths: [path], lastSeen: 1 }, path }
+    },
+  }
+  const done = mock(() => {
+    calls.push("done")
+  })
+  const view = rtl.render(<Setup api={api} onDone={done} onStartTask={() => {}} />)
+  const field = await view.findByLabelText("Project folder on this computer")
+  const open = () => view.getByRole("button", { name: "Open QualityLayer" })
+  // Typed and clicked at once: the field was not checked yet.
+  rtl.fireEvent.change(field, { target: { value: "/srv/missing" } })
+  rtl.fireEvent.click(open())
+  expect((await view.findByRole("alert")).textContent).toContain("isn’t a Git repository")
+  expect((field as HTMLInputElement).value).toBe("/srv/missing")
+  expect(calls).toEqual([])
+  rtl.fireEvent.change(field, { target: { value: "/srv/billing" } })
+  await rtl.waitFor(() => expect((open() as HTMLButtonElement).disabled).toBe(false))
+  rtl.fireEvent.click(open())
+  await rtl.waitFor(() => expect(done).toHaveBeenCalledTimes(1))
+  expect(calls).toEqual(["finish", "project:/srv/billing", "done"])
 })

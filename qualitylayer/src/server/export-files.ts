@@ -2,12 +2,8 @@ import { hasExistingThemeToggle } from "../core/export/theme-toggle.ts"
 import type { ExportFile, ExportInput } from "../core/export/types.ts"
 import { zip } from "../core/export/zip.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
-import {
-  documentBody,
-  htmlDocument,
-  renderHtmlToPdf,
-  renderPagePictures,
-} from "./export-files-html.ts"
+import { designBodies } from "./export-design.ts"
+import { htmlDocument, renderHtmlToPdf, renderPagePictures } from "./export-files-html.ts"
 import {
   MAX_BYTES,
   parseExportInput,
@@ -15,6 +11,7 @@ import {
   suppliedAssets,
   utf8Bytes,
 } from "./export-files-validate.ts"
+import { leavesWhole, liveDocument, runsScripts } from "./export-live.ts"
 
 let exporting = false
 
@@ -27,7 +24,7 @@ function exportStem(name: string): string {
   return safe.slice(start, end).slice(0, 100) || "export"
 }
 
-type BuiltExport = { file: Uint8Array; extension: string; type: string }
+type BuiltExport = { file: Uint8Array; extension: string; type: string; warning?: string }
 
 function buildMarkdownArchive(
   input: ExportInput,
@@ -81,13 +78,17 @@ async function buildRenderedExport(
     const pictures = await renderPagePictures(ctx, input, assets)
     return packPngExport(pictures)
   }
+  if (input.format === "html" && input.pages.some(runsScripts) && input.pages.every(leavesWhole))
+    return {
+      file: utf8Bytes(liveDocument(input.title, input.pages)),
+      extension: "html",
+      type: "text/html;charset=utf-8",
+    }
   const hasOwnToggle = input.pages.some((page) => hasExistingThemeToggle(page.html))
-  const html = htmlDocument(
-    input.title,
-    input.pages.map((page, index) => documentBody(page, assets, index)).join(""),
-    "",
-    { themeToggle: input.format === "html" && !hasOwnToggle },
-  )
+  const { bodies, warning } = await designBodies(ctx, input, assets)
+  const html = htmlDocument(input.title, bodies, "", {
+    themeToggle: input.format === "html" && !hasOwnToggle,
+  })
   if (input.format === "html") {
     return { file: utf8Bytes(html), extension: "html", type: "text/html;charset=utf-8" }
   }
@@ -96,6 +97,7 @@ async function buildRenderedExport(
     file: await renderHtmlToPdf(ctx, html, maxWidth),
     extension: "pdf",
     type: "application/pdf",
+    ...(warning ? { warning } : {}),
   }
 }
 
@@ -121,6 +123,7 @@ export async function exportFile(ctx: Ctx, value: unknown): Promise<Result<Expor
       name: `${stem}.${built.extension}`,
       type: built.type,
       base64: Buffer.from(built.file).toString("base64"),
+      ...(built.warning ? { warning: built.warning } : {}),
     })
   } catch (cause) {
     return err({

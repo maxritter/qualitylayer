@@ -1,5 +1,5 @@
-// The guided web demo: plays the presenter's storyboard (scripts/demo/story.mjs) in the visitor's browser,
-// one beat per Next, with the drawn cursor and ring of scripts/demo/overlay.js. Short shows about a third
+// The guided web demo: plays the presenter's storyboard (tools/demo/story.mjs) in the visitor's browser,
+// one beat per Next, with the drawn cursor and ring of tools/demo/overlay.js. Short shows about a third
 // of the beats, Full all of them, as on stage. The beats in between run without motion behind a veil, so
 // every shown beat finds the page it expects.
 //
@@ -7,13 +7,13 @@
 // sessionStorage first (`demo-guide-run`) and picked up after the reload, skipping the part of the beat
 // that already happened.
 
-import "../../scripts/demo/overlay.js"
-import { CHAPTERS } from "../../scripts/demo/story.mjs"
+import "../../tools/demo/overlay.js"
+import { CHAPTERS } from "../../tools/demo/story.mjs"
 import "./guide.css"
 import { page, replay, sleep } from "./locator.ts"
 import { createDirector, overlay, type Director } from "./director.ts"
 import { createPanel, type GuideState } from "./panel.ts"
-import { isBefore, isDarkTheme, readStorage, resolveMove, shownBeats, writeStorage, type Run } from "./navigation.ts"
+import { isBefore, isDarkTheme, readStorage, resolveMove, runTo, shownBeats, writeStorage, type Run } from "./navigation.ts"
 
 type Beat = { note: string; webNote?: string; short?: boolean; act: (d: Director) => Promise<unknown> | unknown; web?: (d: Director) => Promise<unknown> | unknown }
 type Chapter = { id: string; title: string; line: string; url: string; beats: Beat[] }
@@ -73,7 +73,11 @@ async function runBeat(chapter: Chapter, index: number, fast: boolean): Promise<
     await (beat.web ?? beat.act)(makeDirector(fast))
     return {}
   } catch (error) {
-    if (run && !run.retried) return { retry: true }
+    // Both lines are read by demo:check, which fails on them: a visitor waits through a second try too.
+    if (run && !run.retried) {
+      console.warn(`[guide] ${chapter.id} beat ${index + 1} starts its chapter again:`, error)
+      return { retry: true }
+    }
     console.warn(`[guide] ${chapter.id} beat ${index + 1} did not play:`, error)
     return fast ? {} : { problem: error instanceof Error ? error.message : String(error) }
   } finally {
@@ -180,8 +184,9 @@ export async function startGuide() {
   await page.locator("#root > *").first().waitFor({ timeout: 15000 }).catch(() => {})
   await document.fonts?.ready
   if (pending) return drive(pending)
+  // A visitor who comes back gets a fresh App, so the step they left plays again before it shows.
+  if (state.at !== null && !state.closed) return drive(runTo(state.at, null, false))
   showPage()
-  if (state.at === null) panel.welcome()
-  else panel.beat(state.at.chapter, state.at.beat)
+  panel.welcome()
   panel.busy(false)
 }

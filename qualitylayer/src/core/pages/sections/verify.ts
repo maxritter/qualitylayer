@@ -18,9 +18,10 @@ const KIND_WORDS: Record<string, string> = {
 }
 
 /** What the last judgement left failing: one line per point, scenario or task, with what it needs. */
-export function fixRoundText(needs: PageState["fixNeeds"]): string {
+export function fixRoundText(needs: PageState["fixNeeds"], points = 1): string {
   if (needs === undefined) return "Not judged yet."
-  if (needs.length === 0) return "Nothing to fix: every point passes."
+  if (needs.length === 0)
+    return points > 0 ? "Nothing to fix: every point passes." : "Nothing to fix."
   return needs
     .map((need) => {
       const word = KIND_WORDS[need.kind] ?? need.kind
@@ -48,7 +49,7 @@ export const verifySections: SectionWriters = {
   /** One line per stage: checks and security, independent review, fix round, recheck. */
   stages: (state) => (state.records === undefined ? null : stagesText(state.records.stages)),
   /** What the fix round works from. */
-  "fix-round": (state) => fixRoundText(state.fixNeeds),
+  "fix-round": (state) => fixRoundText(state.fixNeeds, state.done.length),
   /** The open review lines and the security result. */
   findings: (state) => findingsText(state),
   /** The recorded project checks, one line each. */

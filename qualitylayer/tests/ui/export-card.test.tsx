@@ -2,7 +2,7 @@ import { afterAll, afterEach, expect, mock, spyOn, test } from "bun:test"
 import type { ExportFile, ExportFormat, ExportInput } from "../../src/core/export/types.ts"
 import type { ExportScope } from "../../src/ui/export/ExportCard.tsx"
 import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
-import { PNG } from "../helpers/feedbackBackend.ts"
+import { PNG } from "../helpers/images.ts"
 
 const rtl: Rtl = await mountDom()
 const { ExportCard, downloadExport } = await import("../../src/ui/export/ExportCard.tsx")
@@ -107,6 +107,54 @@ test("artifact opens only three formats and retains the selected page scope", as
   expect(prepare.mock.calls[0]?.slice(0, 2)).toEqual(["png", "current"])
   expect(click).toHaveBeenCalledTimes(1)
   expect(view.queryByText("Saved to Downloads")).toBeNull()
+})
+
+test("a single artifact page exports the shown section and state in every format", async () => {
+  const { ArtifactExport } = await import("../../src/ui/export/ArtifactExport.tsx")
+  const exportFile = mock(async (_input: ExportInput) => file)
+  const view = rtl.render(
+    <ArtifactExport
+      api={{ exportFile }}
+      artifact={null}
+      title="Route"
+      html="<main data-ql-state='Ready'>Ready</main><main data-ql-state='Failed' hidden>Failed</main>"
+      pages={[{ file: "route.html", page: "route.html", title: "Route", thumb: null }]}
+      currentFile="route.html"
+      section="status"
+      state="Failed"
+    />,
+  )
+  rtl.fireEvent.click(view.getByRole("button", { name: "Export" }))
+  for (const [radio, action] of [
+    ["HTML Opens offline", "Export HTML"],
+    ["PDF Document", "Export PDF"],
+    ["Images PNG per page", "Export images"],
+  ] as const) {
+    rtl.fireEvent.click(await view.findByRole("radio", { name: radio }))
+    rtl.fireEvent.click(view.getByRole("button", { name: action }))
+    rtl.fireEvent.click(await view.findByRole("button", { name: "Export again" }))
+  }
+  expect(view.queryByRole("group", { name: "Pages" })).toBeNull()
+  expect(exportFile.mock.calls.map(([input]) => input.format)).toEqual(["html", "pdf", "png"])
+  for (const [input] of exportFile.mock.calls) {
+    expect(input.pages).toHaveLength(1)
+    expect(input.pages[0]).toMatchObject({ section: "status", state: "Failed" })
+  }
+})
+
+test("a written export that warns shows the warning beside the result until the next export", async () => {
+  const warning =
+    "“Workspace” draws on a canvas, so this PDF holds a picture of it with no selectable text."
+  const write = mock(async () => ({ ...file, warning }))
+  const view = rtl.render(
+    <ExportCard title="Workspace" kind="artifact" write={write} prepare={prepare} />,
+  )
+  rtl.fireEvent.click(view.getByRole("button", { name: "Export" }))
+  rtl.fireEvent.click(await view.findByRole("button", { name: "Export HTML" }))
+  await view.findByText("Download started")
+  expect(view.getByTestId("export-warning").textContent).toBe(warning)
+  rtl.fireEvent.click(view.getByRole("button", { name: "Export again" }))
+  expect(view.queryByTestId("export-warning")).toBeNull()
 })
 
 test("a failed export preserves choices and can be retried", async () => {

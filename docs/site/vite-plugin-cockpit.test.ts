@@ -1,7 +1,7 @@
 import path from "node:path";
 import { expect, it } from "vitest";
 import { createServer } from "vite";
-import cockpitDemo, { COCKPIT_DEDUPE } from "./vite-plugin-cockpit";
+import cockpitDemo, { COCKPIT_DEDUPE, globalsFirst } from "./vite-plugin-cockpit";
 
 it("intercepts only the shared App dialog import without recursively replacing the production primitive", async () => {
   const root = import.meta.dirname;
@@ -52,4 +52,13 @@ it("resolves the App's own @/ imports for an importer Vite names with forward sl
   } finally {
     await server.close();
   }
+});
+
+it("loads the App's globals.css before every other stylesheet of the demo page", () => {
+  const link = (name: string) => `    <link rel="stylesheet" crossorigin href="/assets/${name}.css">\n`;
+  const page = (names: string[]) => `<head>\n${names.map(link).join("")}  </head>`;
+  const ordered = page(["app-globals-b", "ArtifactStates-a", "app-c"]);
+  expect(globalsFirst(page(["ArtifactStates-a", "app-c", "app-globals-b"]))).toBe(ordered);
+  expect(globalsFirst(ordered)).toBe(ordered);
+  expect(() => globalsFirst(page(["app-c"]))).toThrow("globals.css");
 });

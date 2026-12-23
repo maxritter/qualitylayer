@@ -5,8 +5,8 @@
 #   CVE-2024-12345                     # Suppress a specific CVE
 #   generic-api-key:path/to/file.txt   # Suppress a secret finding in a specific file
 #
-# Note: qualitylayer/ and docs/site/api/ are git-crypt encrypted.
-# In CI, the security-scan job decrypts them before scanning.
+# Note: the folders in .github/private-folders.txt are git-crypt encrypted. The release's
+# security scan unlocks them first.
 #
 # See: https://aquasecurity.github.io/trivy/latest/docs/configuration/filtering/
 

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="ql:group" content="Home and shell">
+  <meta name="ql:changed" content="22 December 2026 (asked for by Max): change a factory by asking, one line on every stage, stages on the cards, time and tokens per stage on Runs">
+  <title>Factory Studio</title>
+  <meta name="description" content="One factory as the App draws it. Saving or removing a page reports a conflict if the file changed on disk. Let Git see it refreshes the ignore rule when the file changes. Refine with agent starts the person's agent beside the drawing on a draft; New, Changed and Removed mark its stages until Save or Discard. Runs opens with the usual time and tokens of every stage. Back to Factories shows each card's stages as icons.">
+  <link rel="stylesheet" href="current-demo.css">
+  <style>
+    body { margin: 0; overflow: hidden }
+    #current-factory, #current-demo-root { height: 100dvh }
+  </style>
+</head>
+<body class="source-preview">
+  <div id="current-factory" data-screen-label="Factory Studio">
+    <div id="current-demo-root"></div>
+  </div>
+  <script>window.fetch = async () => new Response(null, {status: 503})</script>
+  <script src="current-demo.bundle.js"></script>
+</body>
+</html>

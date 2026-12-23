@@ -1,5 +1,6 @@
 // `pr watch`: the agent stays with the task's pull request until its checks pass. Thin parsing over
 // core/ship/pr-watch.ts, which waits, reads the checks and counts the fix attempts.
+// `pr read`: what people wrote on the task's pull request outside its review threads, for the agent.
 // `pr read --stale`: the Claude Code mod's background read of every open pull request whose record
 // is older than the server's poll, so the board stays current while the App is closed.
 // `pr hand <thread-id>`: the person hands a held review thread (a comment in it by someone who cannot write to the
@@ -11,8 +12,10 @@ import { WorkflowStateBusy } from "../../core/lock-busy.ts"
 import { handThread } from "../../core/ship/pr-hand.ts"
 import { followPullRequest } from "../../core/ship/pr-life.ts"
 import { readPullRequestRecord } from "../../core/ship/pr-record.ts"
+import { readableConversation } from "../../core/ship/pr-threads.ts"
 import { type WatchAnswer, type WatchOptions, watchPullRequest } from "../../core/ship/pr-watch.ts"
-import { ghInstalled } from "../../core/ship/pull-request.ts"
+import { quotedRemarks } from "../../core/ship/pr-watch-github.ts"
+import { ghInstalled, pullRequestOf } from "../../core/ship/pull-request.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { withFileLock } from "../../file-lock.ts"
@@ -22,8 +25,9 @@ import { parseArgs, requireTask } from "./shared.ts"
 
 const USAGE =
   "usage: qualitylayer pr watch [--wait <seconds>] [--limit <seconds>] [--again]   (--wait: the time before the first read, 300 by default; --limit: how long one call waits for running checks, 540 by default)\n" +
+  "       qualitylayer pr read   (the comments outside the review threads, quoted; the ones held for the person are only counted)\n" +
   "       qualitylayer pr read --stale   (read again every open pull request whose record is older than two minutes)\n" +
-  "       qualitylayer pr hand <thread-id>   (the person's call only: hand the agent a review thread held because someone in it cannot write to the repository; the person names the thread, as Hand to agent in the App does)"
+  "       qualitylayer pr hand <thread-id>   (the person's call only: hand the agent a review thread or comment held because its writer cannot write to the repository; the person names it, as Hand to agent in the App does)"
 
 /** `pr hand`: the person's hand-over of a held thread, by the id they name. */
 async function handCmd(ctx: Ctx, thread: string | undefined): Promise<Result<unknown>> {
@@ -35,7 +39,7 @@ async function handCmd(ctx: Ctx, thread: string | undefined): Promise<Result<unk
   return ok({
     handed: handed.data.thread,
     by: handed.data.by,
-    instructions: `Handed over on the person's word. The thread waits in Your turn like any other; run \`qualitylayer next --task ${task.data.slug}\` for its triage. Hand over only a thread the person names to you.`,
+    instructions: `Handed over on the person's word. Run \`qualitylayer next --task ${task.data.slug}\` for a thread's triage, or \`qualitylayer pr read --task ${task.data.slug}\` for a comment outside the threads. Hand over only what the person names to you.`,
   })
 }
 
@@ -106,10 +110,25 @@ export async function readStale(ctx: Ctx): Promise<StaleRead> {
   return done
 }
 
+/** `pr read`: the comments outside the review threads that the agent may read, newest last. */
+async function readCmd(ctx: Ctx): Promise<Result<unknown>> {
+  const task = await requireTask(ctx)
+  if (!task.ok) return task
+  const url = (await pullRequestOf(ctx, task.data))?.url
+  if (url === undefined) return err({ code: "bad_args", message: "This task has no pull request." })
+  const read = await readableConversation(ctx, task.data, url)
+  if (read === null)
+    return err({ code: "bad_args", message: "gh could not read the pull request." })
+  const record = await readPullRequestRecord(ctx, task.data)
+  const held = (record?.remarks ?? []).filter((remark) => remark.outside === true).length
+  return ok({ url, remarks: quotedRemarks(read.remarks), held_for_the_person: held })
+}
+
 export async function prCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const { positional, flags } = parseArgs(args, ["wait", "limit"])
   if (positional[0] === "read" && positional.length === 1 && flags.stale === true)
     return ok(await readStale(ctx))
+  if (positional[0] === "read" && positional.length === 1) return readCmd(ctx)
   if (positional[0] === "hand" && positional.length <= 2) return handCmd(ctx, positional[1])
   if (positional[0] !== "watch" || positional.length > 1)
     return err({ code: "bad_args", message: USAGE })

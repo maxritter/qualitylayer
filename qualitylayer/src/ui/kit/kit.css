@@ -1,50 +1,9 @@
 /* The App's one component vocabulary: the marks of who acts, the step line, the Needs you card
-   and its items, the violet line, folds, the live list, the command box and the Comments panel.
+   and its items, the violet line, folds and the command box.
    Ported from the approved Claude Design (assets/app.css, classes q-…); the artifact's colours are
    the --ql-* tokens, so both themes follow. Blue = action or an agent, amber = your turn,
    violet = what the agents checked, red = a failure only. */
 
-/* A people list of a large team (PeopleWindow.tsx): the find field above it, and the list scrolls
-   inside its own box, never past the dialog or the screen. */
-.q-people-find {
-  margin-bottom: 8px;
-}
-.q-people-window {
-  max-height: min(240px, 40dvh);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  align-content: flex-start;
-}
-.q-people-more {
-  flex-basis: 100%;
-  padding: 4px 2px;
-  font-size: 12.5px;
-  color: var(--ql-text-dim);
-}
-
-/* A teammate's task draws the shared header (TaskTopBar mode="teammate"). Its owner chip, follow
-   switch and verdict buttons do not fit beside the title on a phone: the title takes its own line,
-   the tools wrap under it and the steps scroll sideways. */
-.ir-step-state {
-  margin-left: 4px;
-  font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
-  color: var(--ql-text-dim);
-}
-@media (max-width: 899.98px) {
-  /* The shell's top bar does not name a teammate's task, so the title stays in view. */
-  .ir-topbar[data-mode="teammate"][data-unified="true"] .q-title {
-    position: static;
-    width: auto;
-    height: auto;
-    overflow: visible;
-    clip-path: none;
-    white-space: normal;
-  }
-  .ir-topbar[data-mode="teammate"][data-unified="true"] .q-title .truncate {
-    white-space: normal;
-  }
-}
 /* A phone's shell bar names the task beside its tools. The agent chip keeps its status dot there,
    without its pill and chevron (its name and state stay in its label and its panel), so the title
    keeps its first words: on a 390 px bar the task's name wins over the agent's. */
@@ -234,11 +193,6 @@
     border-color: transparent;
     text-decoration: underline;
     text-underline-offset: 4px;
-  }
-  /* A switch that reads its state: Follow is quiet, Following carries the accent. */
-  .q-btn.q-follow[aria-checked="true"] {
-    border-color: var(--ql-accent);
-    color: var(--ql-accent);
   }
   .q-split {
     display: inline-flex;
@@ -483,32 +437,6 @@
     color: var(--ql-text-muted);
     font-size: 12.5px;
   }
-  .q-comment {
-    /* Beside the buttons, not among them: the answers stay flush with the card's edge. */
-    position: absolute;
-    top: 0;
-    right: 100%;
-    margin-right: 6px;
-    display: inline-grid;
-    place-items: center;
-    width: 26px;
-    height: 26px;
-    border: 0;
-    border-radius: 7px;
-    background: none;
-    color: var(--ql-text-dim);
-    cursor: pointer;
-    opacity: 0;
-    transition: opacity 120ms var(--ql-ease);
-  }
-  .q-item:hover .q-comment,
-  .q-item:focus-within .q-comment,
-  .q-comment:focus-visible {
-    opacity: 1;
-  }
-  .q-comment:hover {
-    color: var(--ql-accent);
-  }
   .q-chosen {
     display: inline-flex;
     align-items: center;
@@ -572,64 +500,6 @@
     padding: 14px 16px;
     color: var(--ql-text-muted);
     font-size: 13.5px;
-  }
-
-  /* ── Checked by agents: one line of proof ─────────────── */
-  .q-proof {
-    border: 1px solid var(--ql-check-line);
-    background: var(--ql-check-soft);
-    border-radius: 10px;
-    font-size: 13px;
-  }
-  .q-proof > button {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    padding: 10px 14px;
-    border: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-    border-radius: 10px;
-  }
-  .q-proof > button:focus-visible {
-    outline: 2px solid var(--ql-accent);
-    outline-offset: 2px;
-  }
-  .q-proof .lbl {
-    color: var(--ql-check);
-    font-weight: 600;
-    white-space: nowrap;
-  }
-  .q-proof .facts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px 14px;
-    min-width: 0;
-    color: var(--ql-text-muted);
-  }
-  .q-proof .q-chev {
-    margin-left: auto;
-  }
-  .q-proof .details {
-    padding: 4px 14px 12px 35px;
-    border-top: 1px solid var(--ql-check-line);
-    color: var(--ql-text);
-  }
-  .q-proof[data-tone="neutral"] {
-    border-color: var(--ql-line);
-    background: transparent;
-  }
-  .q-proof[data-tone="neutral"] .lbl {
-    color: var(--ql-text-muted);
-    font-weight: 500;
-  }
-  .q-proof[data-tone="neutral"] .details {
-    border-color: var(--ql-line);
-    padding-left: 14px;
   }
 
   /* ── Folds ────────────────────────────────────────────── */
@@ -717,28 +587,6 @@
     line-height: 1;
   }
 
-  /* ── The live list (Verify, Implement) ────────────────── */
-  .q-live {
-    overflow: hidden;
-    border: 1px solid var(--ql-border);
-    border-radius: 12px;
-  }
-  .q-live-h {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 12px;
-    padding: 12px 16px;
-    border-bottom: 1px solid var(--ql-line);
-  }
-  .q-live-h b {
-    font-weight: 600;
-  }
-  .q-live-h .minutes {
-    margin-left: auto;
-    color: var(--ql-text-dim);
-    font-size: 12.5px;
-  }
   .q-bar {
     display: flex;
     flex: 1;
@@ -755,96 +603,6 @@
   }
   .q-bar i.run {
     background: var(--ql-accent);
-  }
-  .q-grp {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 10px 16px 12px;
-    border-top: 1px solid var(--ql-line);
-  }
-  .q-grp:first-of-type,
-  .q-live-h + .q-grp {
-    border-top: 0;
-  }
-  .q-grp-h {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--ql-text-dim);
-    font-size: 12px;
-  }
-  .q-grp-h b {
-    color: var(--ql-text-muted);
-    font-weight: 500;
-  }
-  .q-cells {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: 2px 18px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .q-cells.wide {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
-  }
-  .q-cells.single {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .q-cell {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    min-width: 0;
-    padding: 3px 0;
-    font-size: 13px;
-  }
-  .q-cell .label {
-    flex: 1 1 0;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .q-cell .detail {
-    color: var(--ql-text-muted);
-  }
-  .q-cell {
-    flex-wrap: wrap;
-  }
-  .q-cell .extra {
-    flex-basis: 100%;
-    padding-left: 19px;
-  }
-  .q-cell .by {
-    margin-left: auto;
-    color: var(--ql-accent);
-    font-family: var(--font-mono);
-    font-size: 12px;
-    white-space: nowrap;
-  }
-  .q-cell.waiting,
-  .q-cell.user,
-  .q-cell.off {
-    color: var(--ql-text-dim);
-  }
-  .q-cell.failed .label {
-    color: var(--ql-danger);
-  }
-  .q-now {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 10px 16px;
-    border-top: 1px solid var(--ql-accent-line);
-    background: var(--ql-accent-soft);
-    font-size: 13px;
-  }
-  .q-now .lbl {
-    color: var(--ql-accent);
-    font-weight: 500;
-    white-space: nowrap;
   }
 
   /* ── The sidebar ──────────────────────────────────────── */
@@ -867,33 +625,6 @@
     font-size: 14.5px;
     font-weight: 600;
     letter-spacing: -0.02em;
-  }
-  .q-ws {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 2px;
-    padding: 2px;
-    border: 1px solid var(--ql-border);
-    border-radius: 8px;
-    font-size: 12.5px;
-  }
-  .q-ws > button {
-    padding: 4px 0;
-    border: 0;
-    border-radius: 6px;
-    background: none;
-    color: var(--ql-text-muted);
-    font: inherit;
-    text-align: center;
-    cursor: pointer;
-  }
-  .q-ws > button[aria-checked="true"] {
-    background: var(--ql-surface-2);
-    color: var(--ql-text);
-  }
-  .q-ws > button:focus-visible {
-    outline: 2px solid var(--ql-accent);
-    outline-offset: -2px;
   }
   .q-search {
     display: flex;
@@ -922,19 +653,6 @@
     color: var(--ql-text-dim);
     font-family: var(--font-mono);
     font-size: 11px;
-  }
-  .q-proj {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    padding: 0 6px;
-    border: 0;
-    background: none;
-    color: var(--ql-text-muted);
-    font: inherit;
-    font-size: 12.5px;
-    cursor: pointer;
   }
   .q-sgroup {
     display: flex;
@@ -1126,8 +844,8 @@
     background: var(--ql-accent-soft);
     font-size: 12.5px;
   }
-  /* The sidebar's Update ready line is a button: the same pill, opening the sheet. */
-  button.q-update {
+  /* The sidebar's Update ready line is a button and the trial's last days a link: the same pill. */
+  .q-update {
     width: 100%;
     margin-bottom: 8px;
     color: var(--ql-text);
@@ -1137,15 +855,22 @@
     cursor: pointer;
     transition: border-color 120ms var(--ql-ease);
   }
-  button.q-update:hover {
+  .q-update:hover {
     border-color: var(--ql-accent);
   }
-  button.q-update:focus-visible {
+  .q-update:focus-visible {
     outline: 2px solid var(--ql-accent);
     outline-offset: 2px;
   }
   .q-update b {
     font-weight: 500;
+  }
+  a.q-update {
+    text-decoration: none;
+  }
+  .q-update-go {
+    margin-left: auto;
+    color: var(--ql-accent);
   }
   .q-update-dot {
     flex: none;
@@ -1460,48 +1185,6 @@
     font-size: 13px;
   }
 
-  /* ── The Comments panel ───────────────────────────────── */
-  .q-comments {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-    border-left: 1px solid var(--ql-line);
-    background: var(--ql-bg);
-  }
-  .q-comments-h {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 12px 14px;
-    border-bottom: 1px solid var(--ql-line);
-  }
-  .q-comments-h b {
-    font-weight: 600;
-  }
-  .q-comments-body {
-    flex: 1;
-    min-height: 0;
-    overflow: auto;
-  }
-  .q-comments .q-shead {
-    padding: 10px 14px 0;
-  }
-  .q-cmt {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 10px 14px;
-    border-top: 1px solid var(--ql-line);
-    font-size: 13px;
-  }
-  .q-cmt .place {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--ql-text-dim);
-    font-size: 12px;
-  }
   .q-row-btn {
     padding: 0;
     border: 0;
@@ -1511,50 +1194,10 @@
     text-align: left;
     cursor: pointer;
   }
-  .q-cmt .place .q-row-btn {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .q-cmt .place .state {
-    margin-left: auto;
-    white-space: nowrap;
-  }
-  .q-cmt p {
-    margin: 0;
-    color: var(--ql-text);
-  }
-  .q-cmt .by {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: 6px;
-    color: var(--ql-text-dim);
-    font-size: 12px;
-  }
   button.q-row-btn:hover {
     color: var(--ql-accent);
     text-decoration: underline;
     text-underline-offset: 3px;
-  }
-  .q-composer {
-    display: grid;
-    gap: 8px;
-    margin: 12px 14px 0;
-    padding: 10px;
-    border: 1px solid var(--ql-border-strong);
-    border-radius: 10px;
-    background: var(--ql-bg-sunken);
-  }
-  .q-quote {
-    overflow: hidden;
-    padding-left: 8px;
-    border-left: 2px solid var(--ql-amber);
-    color: var(--ql-text-muted);
-    font-size: 12px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   /* ── Trouble ──────────────────────────────────────────── */
@@ -1685,24 +1328,12 @@
       grid-column: 2;
       order: 3;
     }
-    .q-comment {
-      position: static;
-      margin-right: 0;
-      opacity: 1;
-    }
-    .q-live-h .minutes {
-      margin-left: 0;
-    }
   }
   @media (max-width: 680px) {
     .q-btn,
     .q-tab,
-    .q-sitem,
-    .q-comment {
+    .q-sitem {
       min-height: 44px;
-    }
-    .q-comment {
-      min-width: 44px;
     }
     .q-link {
       min-height: 44px;
@@ -1739,7 +1370,6 @@
   padding-left: 0;
 }
 .q-model-side .ir-home-nav,
-.q-model-side .ir-team-nav,
 .q-model-side .ir-product-nav,
 .q-model-side .ir-artifacts-nav {
   display: grid;
@@ -1748,15 +1378,13 @@
   padding: 7px 10px;
   border-radius: 8px;
 }
-.q-model-side .ir-home-nav small,
-.q-model-side .ir-team-nav small {
+.q-model-side .ir-home-nav small {
   grid-column: 2;
   grid-row: 2;
   font-size: 12px;
   line-height: 1.3;
 }
 .q-model-side .ir-home-nav > svg,
-.q-model-side .ir-team-nav > svg,
 .q-model-side .ir-product-nav > svg,
 .q-model-side .ir-artifacts-nav > svg {
   grid-column: 1;
@@ -1768,7 +1396,6 @@
   grid-row: 1;
 }
 .q-model-side .ir-home-nav[aria-current="page"],
-.q-model-side .ir-team-nav[aria-current="page"],
 .q-model-side .ir-product-nav[aria-current="page"],
 .q-model-side .ir-artifacts-nav[aria-current="page"] {
   background: var(--ql-surface-3);
@@ -1776,7 +1403,6 @@
 /* The amber count on the row you are on sits on the grey surface-3: pull it toward the text
    colour so it keeps 4.5:1 there (amber ink alone is 4.06:1 on #ebebeb). */
 .q-model-side .ir-home-nav[aria-current="page"] .ir-place-count,
-.q-model-side .ir-team-nav[aria-current="page"] .ir-place-count,
 .q-model-side .ir-artifacts-nav[aria-current="page"] .ir-place-count {
   color: color-mix(in srgb, var(--ql-amber-ink) 70%, var(--ql-text));
 }
@@ -1786,23 +1412,6 @@
   gap: 2px;
   min-width: 0;
   margin-top: 12px;
-}
-.q-list-header .q-proj {
-  min-width: 0;
-  flex: 1;
-  gap: 6px;
-  height: 28px;
-  padding: 0 6px 0 10px;
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-.q-list-header .q-proj small {
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
 }
 .q-list-header .q-ic {
   width: 26px;
@@ -1847,23 +1456,14 @@
   font-size: 12.5px;
 }
 /* Container queries measure content: 20px padding and the border make 203px a 224px pane. */
-@container side (max-width: 202px) {
-  .q-model-side .q-footrow .q-feedback-label {
-    display: none;
-  }
-}
 @container side (min-width: 203px) {
   .q-model-side .q-footrow .q-fbtn {
     width: auto;
     padding-inline: 8px;
   }
-  .q-model-side .q-footrow .q-feedback-label {
-    display: block;
-  }
 }
 @container side (min-width: 179px) {
-  .q-model-side.q-side .ir-home-nav small,
-  .q-model-side.q-side .ir-team-nav small {
+  .q-model-side.q-side .ir-home-nav small {
     display: block;
   }
 }

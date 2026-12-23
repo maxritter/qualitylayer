@@ -40,6 +40,19 @@ jobs:
             [ "$code" = "200" ] || { echo "::error::$SITE$path answered $code, expected 200"; exit 1; }
             echo "$path: 200"
           done
+      # Requests the backend refuses before it reads or writes anything. A website deployed without its
+      # backend answers 404 here, and paid access would end within a week.
+      - name: Licence, trial and billing routes
+        run: |
+          expect() { # expect <status> <method> <path>
+            code="$(curl -s -o /dev/null -w '%{http_code}' --retry 2 --retry-all-errors --max-time 20 -X "$2" -H 'content-type: application/json' ${4:+--data "$4"} "$SITE$3")"
+            [ "$code" = "$1" ] || { echo "::error::$2 $SITE$3 answered $code, expected $1"; exit 1; }
+            echo "$2 $3: $1"
+          }
+          expect 400 POST /api/licence/entitlement '{}'
+          expect 400 POST /api/trial/start '{}'
+          expect 401 GET /api/billing
+          expect 405 GET /api/billing/webhook
       - name: Release feed
         run: |
           body="$(curl -sf --retry 2 --retry-all-errors --max-time 20 "$SITE/app/latest.json")" || { echo "::error::$SITE/app/latest.json did not answer 200"; exit 1; }

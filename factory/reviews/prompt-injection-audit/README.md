@@ -19,9 +19,14 @@ flowchart LR
 It asks a model from another family by default (`familyConstraint: different-family`) and blocks on **critical** and **high**.
 
 ```yaml
-reviews:
-  injection:
-    component: ql/review/prompt-injection-audit
-    when: { changed: ["**/prompts/**", "**/agents/**", "**/tools/**", "**/*prompt*"] }
-    required: true
+x-qualitylayer:
+  reviews:
+    injection:
+      component: ql/review/prompt-injection-audit
+      when: { changed: ["**/prompts/**", "**/agents/**", "**/tools/**", "**/*prompt*"] }
+      required: true
+blueprint:
+  stages:
+    reviews:
+      x-qualitylayer: { parallel: [code, security, injection] }   # the stage that runs it
 ```

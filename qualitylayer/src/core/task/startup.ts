@@ -9,7 +9,7 @@ import type { Answers } from "../config-values.ts"
 import { projectRuntimeDir, type RepoRef } from "../paths.ts"
 import { placeFor } from "./answers.ts"
 import { sessionKey } from "./binding.ts"
-import { resolveTaskLaunch } from "./factory-start.ts"
+import { factoryTaskType, resolveTaskLaunch } from "./factory-start.ts"
 import { isOneStepType } from "./kinds.ts"
 import { askPlace } from "./question-app.ts"
 import {
@@ -216,10 +216,11 @@ export async function startTask(
   } = {},
 ): Promise<Result<{ task: Task; created: boolean }>> {
   const key = sessionKey(ctx.env)
-  const type = options.type ?? "feature"
+  let type = options.type ?? "feature"
   if (!isOneStepType(type)) {
     try {
       options = { ...options, ...(await resolveTaskLaunch(ctx, repo, options)) }
+      type = factoryTaskType(options.factoryRun, type)
     } catch (cause) {
       return bad(cause instanceof Error ? cause.message : String(cause))
     }

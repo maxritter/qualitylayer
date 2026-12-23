@@ -403,6 +403,8 @@ button.t:hover{background:var(--ql-surface-2);color:var(--ql-text)}
 .state{border:1px solid var(--ql-border);border-radius:10px;background:var(--ql-surface);padding:12px 14px}
 .state>small{display:block;margin-bottom:8px;font-size:12px;color:var(--ql-text-dim);font-weight:500}
 .state .row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.warning{display:flex;align-items:flex-start;gap:7px;margin-top:8px;font-size:12px;overflow-wrap:anywhere}
+.warning>svg.i{width:15px;height:15px;margin-top:2px;flex:none;color:var(--ql-amber-ink)}
 
 @container (max-width:640px){
   .grp.zoom,.grp.device{display:none}
@@ -432,6 +434,7 @@ button.t:hover{background:var(--ql-surface-2);color:var(--ql-text)}
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
   <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-triangle-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
   <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
@@ -560,6 +563,7 @@ button.t:hover{background:var(--ql-surface-2);color:var(--ql-text)}
   <div class="states" aria-label="Before and after">
     <div class="state"><small>Closed</small><div class="row" id="rest"></div></div>
     <div class="state"><small>After native Save</small><div class="done"><svg class="i"><use href="#i-check-circle"/></svg><div class="txt"><b>Saved</b><span id="rest-file">checkout-redesign.pdf · simulated</span></div><span class="q-btn sm" aria-hidden="true">Export again</span></div></div>
+    <div class="state" id="empty-without-scripts"><small>PDF of a page that draws on a canvas</small><p class="warning" role="status"><svg class="i" aria-hidden="true"><use href="#i-triangle-alert"/></svg><span>“Workspace” draws on a canvas, so this PDF holds a picture of it with no selectable text.</span></p><div class="done"><svg class="i"><use href="#i-check-circle"/></svg><div class="txt"><b>Download started</b><span>workspace.pdf · simulated</span></div><span class="q-btn sm" aria-hidden="true">Export again</span></div></div>
   </div>
 </section>
 </main>

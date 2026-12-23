@@ -26,7 +26,6 @@ export {
   evidenceFolder,
   evidenceRevision,
   fileRevision,
-  uncommittedBuild,
   within,
 } from "./build-paths.ts"
 export { buildRevision } from "./build-revision.ts"

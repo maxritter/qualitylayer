@@ -9,8 +9,8 @@ import { openLinks } from "@/lib/open-link";
 import Open, { OpenView } from "./Open";
 
 /**
- * The page a Slack DM opens: it tries the reader's QualityLayer App, then offers the three ways
- * on. It only reads the link: no request, no key, and it never trusts what the address says
+ * The page a link in an older message opens: it tries the reader's QualityLayer App, then offers the
+ * other ways on. It only reads the link: no request, no key, and it never trusts what the address says
  * beyond the two id shapes the CLI itself accepts.
  */
 
@@ -35,23 +35,18 @@ vi.mock("@vercel/speed-insights/react", () => ({ SpeedInsights: () => <i>speed-i
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the link a DM carries", () => {
-  it("maps an ask and a team link to the same place in the App, in the browser page and in the App link", () => {
-    expect(openLinks("/open/ask/t_9c2/7f3a")).toEqual({
-      path: "ask/t_9c2/7f3a",
-      app: "qualitylayer://ask/t_9c2/7f3a",
-      browser: "http://127.0.0.1:41888/#/ask/t_9c2/7f3a",
-    });
-    expect(openLinks("/open/team/t_9c2")).toMatchObject({ path: "team/t_9c2", app: "qualitylayer://team/t_9c2" });
+  it("opens the App for a question and offers no browser page, which could not show it", () => {
+    expect(openLinks("/open/ask/t_9c2/7f3a")).toEqual({ kind: "question", app: "qualitylayer://ask/t_9c2/7f3a", browser: null });
   });
 
-  it("maps a step link to the step of the task, in the App, the browser page and the App link, for the seven step names only", () => {
+  it("maps a step link to the step of the task in the App and the browser page, and a step the workflow no longer has to the task", () => {
     expect(openLinks("/open/step/abc/verify")).toEqual({
-      path: "step/abc/verify",
+      kind: "task",
       app: "qualitylayer://step/abc/verify",
       browser: "http://127.0.0.1:41888/#/step/abc/verify",
     });
-    for (const step of ["discuss", "research", "plan", "outline", "implement", "verify", "review"]) {
-      expect(openLinks(`/open/step/abc/${step}`), step).toMatchObject({ app: `qualitylayer://step/abc/${step}` });
+    for (const step of ["discuss", "research", "outline", "review"]) {
+      expect(openLinks(`/open/step/abc/${step}`), step).toEqual({ kind: "task", app: "qualitylayer://task/abc", browser: "http://127.0.0.1:41888/#/task/abc" });
     }
     for (const bad of ["/open/step/abc/deploy", "/open/step/abc/Verify", "/open/step/abc", "/open/step/abc/verify/x", "/open/step/..%2f/verify", "/open/step/../verify", "/open/step/abc/%2e%2e"]) {
       expect(openLinks(bad), bad).toBeNull();
@@ -63,11 +58,11 @@ describe("the link a DM carries", () => {
       "/open/ask/..%2f/x",
       "/open/ask/../x",
       "/open/ask/t_9c2",
-      "/open/team/t_9c2/extra",
+      "/open/team/t_9c2",
       "/open/task/t_9c2/7f3a",
       "/open/ask/t_9c2/7f3a?token=x",
       "/open/ask/%E0%A4%A/x",
-      `/open/team/${"a".repeat(81)}`,
+      `/open/ask/${"a".repeat(81)}/x`,
       "/open/ask/t_9c2/a b",
       "/open",
     ]) {
@@ -77,14 +72,14 @@ describe("the link a DM carries", () => {
 });
 
 describe("the landing page on a computer", () => {
-  it("offers three ways on once the attempt is over: the App, the browser page on the default port, the download", async () => {
+  it("offers three ways on to a task once the attempt is over: the App, the browser page on the default port, the download", async () => {
     const fetchFn = vi.fn();
     vi.stubGlobal("fetch", fetchFn);
-    const links = openLinks("/open/ask/t_9c2/7f3a");
+    const links = openLinks("/open/step/abc/verify");
     const shown = await html(<OpenView links={links!} device="computer" phase="offer" />);
 
-    expect(shown).toContain('href="qualitylayer://ask/t_9c2/7f3a"');
-    expect(shown).toContain('href="http://127.0.0.1:41888/#/ask/t_9c2/7f3a"');
+    expect(shown).toContain('href="qualitylayer://step/abc/verify"');
+    expect(shown).toContain('href="http://127.0.0.1:41888/#/step/abc/verify"');
     expect(shown).toContain('href="/download"');
     expect(shown).toContain("Open in the App");
     expect(shown).toContain("Open in this browser");
@@ -94,15 +89,23 @@ describe("the landing page on a computer", () => {
   });
 
   it("makes Open in the App the one filled button, the browser a plain one and the download a link", async () => {
-    const shown = await html(<OpenView links={openLinks("/open/ask/t_9c2/7f3a")!} device="computer" phase="offer" />);
+    const shown = await html(<OpenView links={openLinks("/open/step/abc/verify")!} device="computer" phase="offer" />);
     expect(shown).toMatch(/<a [^>]*data-slot="button" data-variant="default"[^>]*>Open in the App<\/a>/);
     expect(shown).toMatch(/<a [^>]*data-slot="button" data-variant="outline"[^>]*>Open in this browser<\/a>/);
     expect(shown).toMatch(/<a class="ap-link" href="\/download">Get the QualityLayer App<\/a>/);
   });
 
+  it("says where a question waits, and offers the App but no browser page", async () => {
+    const shown = await html(<OpenView links={openLinks("/open/ask/t_9c2/7f3a")!} device="computer" phase="offer" />);
+    expect(shown).toContain("The question waits on Home, under Needs you.");
+    expect(shown).toContain('href="qualitylayer://ask/t_9c2/7f3a"');
+    expect(shown).not.toContain("Open in this browser");
+    expect(shown).not.toContain("127.0.0.1");
+  });
+
   it("says it is trying the App while the attempt runs, and shows no buttons yet", async () => {
     const shown = await html(<OpenView links={openLinks("/open/ask/t_9c2/7f3a")!} device="computer" phase="trying" />);
-    expect(shown).toContain("Opening the question in the QualityLayer App");
+    expect(shown).toContain("Opening the QualityLayer App…");
     expect(shown).not.toContain("Open in this browser");
     expect(shown).not.toContain("Nothing happened?");
   });
@@ -116,10 +119,17 @@ describe("the landing page on a computer", () => {
     expect(shown).not.toContain("Open in this browser");
   });
 
-  it("names an ask link a question and a team link a task", async () => {
-    const shown = await html(<OpenView links={openLinks("/open/team/t_9c2")!} device="computer" phase="trying" />);
+  it("names a step link a task", async () => {
+    const shown = await html(<OpenView links={openLinks("/open/step/abc/plan")!} device="computer" phase="trying" />);
     expect(shown).toContain("Opening the task in the QualityLayer App");
     expect(shown).not.toContain("question");
+  });
+
+  it("says plainly that team links no longer work, and opens nothing", async () => {
+    const shown = await at("/open/team/t_9c2");
+    expect(shown).toContain("Team links no longer work");
+    expect(shown).not.toContain("qualitylayer://");
+    expect(shown).not.toContain("127.0.0.1");
   });
 
   it("says a link that is not one of ours is not valid, and offers no way on", async () => {
@@ -133,7 +143,7 @@ describe("the landing page on a computer", () => {
     const fetchFn = vi.fn();
     vi.stubGlobal("fetch", fetchFn);
     const shown = await at("/open/ask/t_9c2/7f3a");
-    expect(shown).toContain("Opening the question in the QualityLayer App");
+    expect(shown).toContain("Opening the QualityLayer App…");
     expect(shown).toMatch(/<iframe hidden="" title="" src="qualitylayer:\/\/ask\/t_9c2\/7f3a">/);
     expect(fetchFn).not.toHaveBeenCalled();
   });
@@ -148,7 +158,7 @@ describe("page statistics", () => {
     );
 
   it("run on the site's pages and not on the landing page, which sends nothing", async () => {
-    expect(await measured("/pricing")).toContain("analytics");
+    expect(await measured("/inside")).toContain("analytics");
     expect(await measured("/download")).toContain("speed-insights");
     expect(await measured("/open/ask/t_9c2/7f3a")).toBe("");
   });
@@ -172,8 +182,8 @@ describe("the landing page on a phone", () => {
     expect(isPhone("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130 Safari/537.36")).toBe(false);
   });
 
-  it("says tasks open in the App for a team link", async () => {
-    const shown = await html(<OpenView links={openLinks("/open/team/t_9c2")!} device="phone" phase="offer" />);
+  it("says tasks open in the App for a step link", async () => {
+    const shown = await html(<OpenView links={openLinks("/open/step/abc/plan")!} device="phone" phase="offer" />);
     expect(shown).toContain("Tasks open in the QualityLayer App, where the Plan and your agent are.");
   });
 });

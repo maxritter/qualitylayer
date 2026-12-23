@@ -1,11 +1,1 @@
-import { verify } from "../core/licence/verify.ts"
-import { type Ctx, type HarnessError, ok, type Result } from "../ctx.ts"
-import type { WorkflowAdmission } from "./asset-contract.ts"
-
 export * from "./assets.ts"
-
-/** Source execution uses the same private admission policy as an official client. */
-export async function loadWorkflow(ctx: Ctx): Promise<Result<void>> {
-  const checked: WorkflowAdmission<HarnessError> = await verify(ctx)
-  return checked.ok ? ok(undefined) : checked
-}

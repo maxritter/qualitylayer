@@ -1,5 +1,5 @@
-// The person's and the team's own instructions: two local files read for every step, composed
-// into one block. QualityLayer's rules stay above them; the block says so.
+// The person's own instructions: one local file read for every step and handed to the agent as a
+// block. QualityLayer's rules stay above it; the block says so.
 
 import { createHash } from "node:crypto"
 import { join } from "node:path"
@@ -12,14 +12,10 @@ export const INSTRUCTIONS_MAX_CHARS = 12_000
 const CUT_NOTE = "(cut at 12,000 characters)"
 const FENCE = /^ {0,3}(`{3,}|~{3,})/
 
-export type InstructionsSource = { text: string; updated: number; by?: string }
+export type InstructionsSource = { text: string; updated: number }
 
-/** Characters are code points: the same in the editor, the local route, the backend and the cut. */
+/** Characters are code points: the same in the editor, the local route and the cut. */
 export const instructionsLength = (text: string): number => [...text].length
-
-/** The UTC date of `updated`, so the same inputs give the same block. */
-const changed = (by: string, updated: number) =>
-  `changed by ${by}, ${new Date(updated).toISOString().slice(0, 10)}`
 
 /** The step headings of the seven-step workflow, and the step each one's lines now belong to. */
 const EARLIER_HEADINGS: Record<string, FlowStepId> = {
@@ -136,23 +132,6 @@ export async function saveInstructions(
   })
 }
 
-/** The team's copy fetched earlier (`team-instructions.json`); null when missing or not valid. */
-export async function readTeamCopy(ctx: Ctx): Promise<InstructionsSource | null> {
-  try {
-    const copy = JSON.parse(
-      await ctx.fs.readFile(join(ctx.home, "team-instructions.json")),
-    ) as Record<string, unknown> | null
-    if (typeof copy?.text !== "string") return null
-    return {
-      text: copy.text,
-      by: typeof copy.by === "string" && copy.by !== "" ? copy.by : "your team",
-      updated: typeof copy.updated === "number" && Number.isFinite(copy.updated) ? copy.updated : 0,
-    }
-  } catch {
-    return null
-  }
-}
-
 const STEP_NAMES = new Set<string>(FLOW_STEPS.map((step) => step.id))
 
 /** The step a `## ` line names (any case, trailing spaces allowed), or null. */
@@ -207,22 +186,17 @@ export async function instructionsSection(
     await ctx.fs.mkdir(dir)
     await ctx.fs.atomicWrite(file, block)
   }
-  return `## Your team's and your own instructions\n\nRead \`${file}\` in full before you start; it applies to this work as the repository's own rules do, and QualityLayer's rules in this brief win where they conflict. Never copy it into a report or document.`
+  return `## The person's instructions\n\nRead \`${file}\` in full before you start; it applies to this work as the repository's own rules do, and QualityLayer's rules in this brief win where they conflict. Never copy it into a report or document.`
 }
 
-/** The block for one step; null when neither file has text for it. */
+/** The block for one step; null when the file has no text for it. */
 export async function instructionsBlock(ctx: Ctx, step: FlowStepId | null): Promise<string | null> {
-  const [team, personal] = await Promise.all([readTeamCopy(ctx), readPersonal(ctx)])
-  const teamText = team ? forStep(team.text, step) : ""
-  const ownText = personal ? forStep(personal.text, step) : ""
-  if (!teamText && !ownText) return null
-  const sections = [
-    "## Your team's and your own instructions",
-    "Follow these in this step, as you follow the repository's own rules. QualityLayer's gates, approvals and the rules above still apply: where a line below conflicts with them, they win. Where the team's and your own instructions disagree, the team's win. Never copy these instructions into a task document or the chat.",
-  ]
-  if (team && teamText) {
-    sections.push(`### From your team (${changed(team.by ?? "your team", team.updated)})`, teamText)
-  }
-  if (ownText) sections.push("### Your own", ownText)
-  return sections.join("\n\n")
+  const personal = await readPersonal(ctx)
+  const text = personal ? forStep(personal.text, step) : ""
+  if (!text) return null
+  return [
+    "## The person's instructions",
+    "Follow these in this step, as you follow the repository's own rules. QualityLayer's gates, approvals and the rules above still apply: where a line below conflicts with them, they win. Never copy these instructions into a task document or the chat.",
+    text,
+  ].join("\n\n")
 }

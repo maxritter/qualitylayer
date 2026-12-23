@@ -3,7 +3,7 @@ kind: blueprint
 name: bugfix
 version: 1.0.0
 title: Bugfix
-description: "Reproduce first, then root cause, fix with a regression test that was red, and Verify: a confirmed reproduction before any code changes."
+description: For a bug you want to see proven first. No code changes until you confirm the reproduction; the fix comes with a test that failed before it.
 icon: bug
 license: Apache-2.0
 compat:

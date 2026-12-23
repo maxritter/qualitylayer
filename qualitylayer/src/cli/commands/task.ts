@@ -17,12 +17,12 @@ import { extractTaskFlag, parseArgs, requireTask, withTask } from "./shared.ts"
 import { commentsCmd } from "./task-comments.ts"
 import { frictionCmd, lifecycleCmd } from "./task-lifecycle.ts"
 import { startTaskCmd } from "./task-start.ts"
+import { START_USAGE } from "./task-start-args.ts"
 import { takeoverCmd } from "./task-takeover.ts"
 
 export { commentsCmd }
 
-const TASK_USAGE =
-  'usage: qualitylayer task start "<request>" [--type feature|bug|chat|review] [--title <words>] [--factory <ref>] [--gates two-gates|verify-only|autonomous] [--from <ticket link> | --from-plan <file|->] [--plan [--agent <id>]] · task handback "<reason>" --prompt "<prompt>" · task abandon · task set gates=two-gates|verify-only|autonomous answers=app|terminal approvals=app|terminal type=feature|bug|bugfix ui=true|false profile=small|full title=<short name> [--task <slug>] · task override <+name|-name>… · task archive <task> [--asked "<their words>"] · task restore <task> · task takeover [<task>] [--force] · task friction "<what happened>" [--kind environment|harness]'
+const TASK_USAGE = `${START_USAGE} · task handback "<reason>" --prompt "<prompt>" · task abandon · task set gates=two-gates|verify-only|autonomous answers=app|terminal approvals=app|terminal type=feature|bug|bugfix ui=true|false profile=small|full title=<short name> [--task <slug>] · task override <+name|-name>… · task archive <task> [--asked "<their words>"] · task restore <task> · task takeover [<task>] [--force] · task friction "<what happened>" [--kind environment|harness]`
 
 /** `task handback "<reason>" --prompt "<prompt>"`: close the Plan task and keep the plain prompt. */
 async function handbackCmd(ctx: Ctx, words: string[]): Promise<Result<unknown>> {
@@ -65,18 +65,23 @@ const ENUM_SETTERS: Record<string, readonly string[]> = {
   approvals: ["app", "terminal"],
 }
 
+/** What one `key=value` pair sets, or null when the key or its value is unknown. */
+function settingOf(key: string, value: string): Record<string, string | boolean> | null {
+  const normalizedType = key === "type" ? TYPE_ALIASES[value] : undefined
+  if (normalizedType !== undefined) return { type: normalizedType }
+  if (Object.hasOwn(ENUM_SETTERS, key) && ENUM_SETTERS[key]?.includes(value))
+    return { [key === "gates" ? "gate_mode" : key]: value }
+  if (key === "ui" && (value === "true" || value === "false")) return { ui: value === "true" }
+  return key === "title" && value.trim() !== "" ? { title: taskTitle("", value) } : null
+}
+
 function parseSetPairs(pairs: string[]): Result<Record<string, string | boolean>> {
   const patch: Record<string, string | boolean> = {}
   for (const pair of pairs) {
     const split = pair.indexOf("=")
-    const key = split === -1 ? pair : pair.slice(0, split)
-    const value = split === -1 ? "" : pair.slice(split + 1)
-    const normalizedType = key === "type" ? TYPE_ALIASES[value] : undefined
-    if (normalizedType !== undefined) patch.type = normalizedType
-    else if (Object.hasOwn(ENUM_SETTERS, key) && ENUM_SETTERS[key]?.includes(value))
-      patch[key === "gates" ? "gate_mode" : key] = value
-    else if (key === "ui" && (value === "true" || value === "false")) patch.ui = value === "true"
-    else if (key === "title" && value.trim() !== "") patch.title = taskTitle("", value)
+    const setting =
+      split === -1 ? settingOf(pair, "") : settingOf(pair.slice(0, split), pair.slice(split + 1))
+    if (setting !== null) Object.assign(patch, setting)
     else
       return err({
         code: "bad_args",

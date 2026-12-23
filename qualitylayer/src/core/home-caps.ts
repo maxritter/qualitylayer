@@ -23,11 +23,6 @@ export const CHECK_LOG_MAX_BYTES = 1024 * 1024
 /** Files kept in the folders of small records: cost timelines, bridge messages and requests. */
 export const COST_SESSIONS_KEPT = 300
 export const COST_SESSION_LINES_KEPT = 200
-/** Reviewed public reports retain consent and sanitized PNGs; pending delivery is never evicted for admission. */
-export const PUBLIC_FEEDBACK_ENTRIES_MAX = 20
-export const PUBLIC_FEEDBACK_BYTES_MAX = 64 * 1024 * 1024
-export const PUBLIC_FEEDBACK_ENTRY_MAX_BYTES = 6 * 1024 * 1024
-export const PUBLIC_FEEDBACK_MAX_AGE_MS = 30 * 24 * 3600_000
 export const NATIVE_PEERS_MAX = 512
 /** Session-owned quality edit queues stay local and never expand to all checkout changes. */
 export const QUALITY_HOOK_SESSIONS_KEPT = 64
@@ -46,9 +41,6 @@ export const ARTIFACT_HISTORY_MAX_BYTES = 128 * 1024 * 1024
  */
 export const ARTIFACT_SOURCE_MAX_BYTES = 10 * 1024 * 1024
 export const ARTIFACT_SOURCE_TOO_LARGE = "An artifact page may hold at most 10 MiB of HTML"
-/** Sharing capabilities are never evicted: refuse another share before losing an owner token. */
-export const ARTIFACT_SHARES_MAX = 500
-export const ARTIFACT_SHARES_MAX_BYTES = 512 * 1024
 /** Standalone draft-to-implementation receipts retain their revisions without altering either source. */
 export const ARTIFACT_ADOPTIONS_MAX = 512
 export const ARTIFACT_ADOPTIONS_MAX_BYTES = 512 * 1024
@@ -243,3 +235,5 @@ export {
 /** Published GitHub notes: one replaceable offline copy, read only when About opens. */
 export const RELEASE_NOTES_MAX_BYTES = 2 * 1024 * 1024
 export const RELEASE_NOTES_KEPT = 100
+/** GitHub's raw release list carries every asset of each release: 100 releases were 4.7 MB in Dec 2026. */
+export const RELEASE_LIST_MAX_BYTES = 32 * 1024 * 1024

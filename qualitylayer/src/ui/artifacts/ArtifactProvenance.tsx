@@ -55,11 +55,13 @@ export function Recorder({
   )
 }
 
-const actionWord = (action: string) =>
+export const actionWord = (action: string) =>
   ({
     saved: "Saved",
     restored: "Restored",
     shown: "Shown",
+    changed: "Changed",
+    save: "Saved",
     write: "Source before edit",
     metadata: "Source before details change",
     copy: "Source before copy",

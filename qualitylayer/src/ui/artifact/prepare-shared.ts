@@ -1,1 +1,0 @@
-export { localArtifactCss, prepareSharedArtifact } from "../../core/artifact/inert.ts"

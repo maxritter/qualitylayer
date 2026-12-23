@@ -3,7 +3,7 @@ kind: blueprint
 name: pr-review-triage
 version: 1.0.0
 title: Pull request review
-description: Reads someone else's pull request, runs deterministic checks and a cross-family review, then drafts inline findings for the person to confirm. Never posts or merges on its own.
+description: For a pull request someone else wrote. You get draft comments on its lines, ready to copy. None of its code runs, and nothing is posted.
 icon: message-square-code
 license: Apache-2.0
 compat:

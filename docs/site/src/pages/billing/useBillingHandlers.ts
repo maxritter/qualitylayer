@@ -160,7 +160,7 @@ export function performRelease(ctx: BillingMutationContext) {
     if (!release) return;
     await billingRequest("release-machine", { licenceId: release.licenceId, activationId: release.activationId });
     ctx.setRelease(null);
-    ctx.setNotice("Machine released. Its place on the key is free.");
+    ctx.setNotice("Machine released. Another computer can use its place.");
     await ctx.reload();
   });
 }

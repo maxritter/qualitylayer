@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
 import { join } from "node:path"
+import { fillTexts, reportingTo } from "#engine"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { type FiledHelper, type Helper, withBriefFiles } from "../briefs.ts"
 import { flowStepOf } from "../flow.ts"
@@ -21,7 +22,6 @@ import {
 import { loadTask, type Task } from "../task/store.ts"
 import { agentActionable } from "../team/comments.ts"
 import { updateNotice } from "../update/notice.ts"
-import { fillTexts, markedFor, reportingTo } from "./reply-texts.ts"
 import type { NextPayload } from "./shared.ts"
 
 /** The task a reply is about, loaded once for every step of the reply below. */
@@ -66,12 +66,7 @@ async function withFiles({ ctx, task }: About, payload: NextPayload): Promise<Ne
     if (typeof helper.brief_file === "string") {
       await checkGeneratedBrief(ctx, helper.brief_file)
       const body = await ctx.fs.readFile(helper.brief_file)
-      const marked = await markedFor(
-        ctx,
-        reportingTo(ctx.home, {
-          instructions: body,
-        }),
-      )
+      const marked = reportingTo(ctx.home, { instructions: body })
       await writeGeneratedBrief(ctx, helper.brief_file, String(marked.instructions))
     }
     return helper
@@ -98,13 +93,9 @@ function withFileNames(_about: About, payload: NextPayload): NextPayload {
 export const INLINE_REPLY_LIMIT = 8_000
 
 /**
- * The step's text with the person's and the team's instructions for the step. A reply too long for
- * the agent's tool output leaves the text in a file the reply names.
- */
-/**
- * A step's text as the agent gets it: the task's required lines first (what the person's and the
- * team's instructions require here), then the text, then the person's own block for the step. A
- * reply of a step's sub-phase belongs to the task's own step.
+ * A step's text as the agent gets it: the task's required lines first (what the person's
+ * instructions require here), then the text, then the person's own block for the step. A reply of a
+ * step's sub-phase belongs to the task's own step.
  */
 export async function stepTextAsServed(
   ctx: Ctx,
@@ -144,12 +135,7 @@ async function withStepText({ ctx, task }: About, payload: NextPayload): Promise
   const file = join(briefDir, `phase-${digest}.md`)
   await ctx.fs.mkdir(briefDir)
   await checkGeneratedBrief(ctx, file)
-  const marked = await markedFor(
-    ctx,
-    reportingTo(ctx.home, {
-      instructions: out.instructions,
-    }),
-  )
+  const marked = reportingTo(ctx.home, { instructions: out.instructions })
   await writeGeneratedBrief(ctx, file, String(marked.instructions))
   out.instructions = `**Read \`${file}\` in full now:** it is this step's text, too long to show in this reply.`
   out.instructions_ref = file
@@ -158,7 +144,7 @@ async function withStepText({ ctx, task }: About, payload: NextPayload): Promise
 
 /**
  * A reply as it leaves: what the person said meanwhile (comments, App answers), the step's text with
- * the task's file names, helper briefs as files, and every text marked for the licence. `task`
+ * the task's file names and helper briefs as files. `task`
  * extras are left out for a reply that is not about a task's step (a teammate's ask).
  */
 export async function served(
@@ -176,7 +162,7 @@ export async function served(
   if (extras)
     for (const step of [withAppAnswers, withUpdateNotice]) reply = await step(about, reply)
   const named = await withStepText(about, withFileNames(about, reply))
-  const final = await markedFor(ctx, reportingTo(ctx.home, named))
+  const final = reportingTo(ctx.home, named)
   const marked = await withFiles(about, final)
   const meanwhile = await meanwhileFor(about)
   const clarification = (meanwhile as Record<string, unknown>).clarification_then

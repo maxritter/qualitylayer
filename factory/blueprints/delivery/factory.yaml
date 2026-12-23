@@ -1,7 +1,7 @@
 # ql/blueprint/delivery: structured team delivery pipeline built into QualityLayer.
 schemaVersion: "0.2.0"
 name: Feature delivery
-description: Plan, build, simplify, run deterministic pre-PR checks, parallel read-only reviews, then Verify and explicit pull request creation.
+description: For a feature that also gets a clean-up, checks and reviews before Verify. You approve the Plan and the finished change.
 repositories: []
 workerDefaults:
   model: ql/role
@@ -12,12 +12,6 @@ x-qualitylayer:
   category: Delivery
   icon: rocket
   taskTypes: [feature, bugfix]
-  workspace:
-    mode: worktree
-    locked: false
-    branch: "{type}/{slug}"
-    worktree:
-      cleanup: { when: merged, requireClean: true, requireOwned: true, requireInactive: true }
   permissions:
     unattendedMax: fewer
   parameters:
@@ -212,7 +206,7 @@ blueprint:
           x-qualitylayer: { fact: reviews.clear }
       x-qualitylayer:
         surface: reviews
-        parallel: [code, security, adversarial, second-opinion]
+        parallel: [code, security, adversarial]
         concurrency: { max: 3 }
         loop: { maxRounds: 3, onBlocked: ask }
         memory: read-only
@@ -241,6 +235,7 @@ blueprint:
       x-qualitylayer:
         surface: verify
         suite: pre-pr
+        parallel: [second-opinion]
         memory: { read: true, capture: true, maintain: true }
         artifacts:
           compare: { baseline: approved-design, modes: [before, split, side-by-side, after] }

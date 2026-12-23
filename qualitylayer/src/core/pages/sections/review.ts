@@ -5,6 +5,7 @@
 // written (core/ship/pr-body.ts): names only, no pictures. Review opens when every point passes, so no
 // section lists what is left.
 
+import { judgedOnWords, type PassJudgedOn } from "../../proof-words.ts"
 import type { RiskAtMerge, Walkthrough } from "../../review/walkthrough.ts"
 import { countedFacts } from "../lanes.ts"
 import type { PageState, SectionWriters } from "../render.ts"
@@ -45,20 +46,6 @@ export function riskMarkdown(risk: RiskAtMerge, pending = false): string {
   return pending ? "" : "As planned."
 }
 
-/**
- * The judge's passes were given on an earlier commit than the code the person approved: its short
- * id (null when none is recorded), and whether the code moved since or the Plan and its review did.
- */
-export type PassJudgedOn = { commit: string | null; code: boolean }
-
-/** How the points line ends when the passes were judged on other code than the approved one. */
-function judgedOnWords(judged: PassJudgedOn): string {
-  const moved = judged.code ? "the code" : "the Plan or its review"
-  return judged.commit === null
-    ? `passed before ${moved} changed`
-    : `passed on commit ${judged.commit}; ${moved} changed since`
-}
-
 /** The points line as `codeMarkdown` writes it while the pass stands, at the start of the Code line. */
 const POINTS_PASS = /^(All \d+ points?|\d+ of \d+ points?) pass(?= · |$)/
 
@@ -74,6 +61,20 @@ export function codeLineJudgedOn(written: string, judged: PassJudgedOn): string 
   ].join("\n")
 }
 
+/** The points that pass, or that nobody judged them, where no fresh reviewer was due. */
+function pointsWords(view: Walkthrough, judged: PassJudgedOn | undefined): string {
+  const total = plural(view.points.length, "point")
+  const passing = view.points.filter(
+    (point) => point.status === "passed" || point.status === "confirmed by you",
+  ).length
+  if (passing === 0 && view.acceptance.moved === true)
+    return `${total} not proven since the last change`
+  if (passing === 0 && view.acceptance.unjudged !== undefined)
+    return `${total} not judged by a fresh reviewer`
+  const counted = passing === view.points.length ? `All ${total}` : `${passing} of ${total}`
+  return `${counted} ${judged === undefined ? "pass" : judgedOnWords(judged)}`
+}
+
 /**
  * *Code*: the points that pass, the task's own commits and the security counts, in one line, for
  * the pull request description. With `judged`, the passes are named with the commit
@@ -84,18 +85,9 @@ export function codeMarkdown(
   security: PageState["checks"][number] | undefined,
   judged?: PassJudgedOn,
 ): string {
-  const passing = view.points.filter(
-    (point) => point.status === "passed" || point.status === "confirmed by you",
-  ).length
   const facts = security === undefined ? [] : countedFacts(security.result)
-  const counted =
-    passing === view.points.length
-      ? `All ${plural(view.points.length, "point")}`
-      : `${passing} of ${plural(view.points.length, "point")}`
   return [
-    ...(view.points.length > 0
-      ? [`${counted} ${judged === undefined ? "pass" : judgedOnWords(judged)}`]
-      : []),
+    ...(view.points.length > 0 ? [pointsWords(view, judged)] : []),
     ...(view.totals.commits > 0 ? [plural(view.totals.commits, "commit")] : []),
     ...(security === undefined
       ? []
@@ -119,6 +111,7 @@ export const reviewSections: SectionWriters = {
       : codeMarkdown(
           state.walkthrough,
           state.checks.find((check) => check.label === "Security review"),
+          state.passedOn,
         ),
   /** The Plan's screens, designed beside built. */
   screens: (state) => (state.walkthrough === undefined ? null : screensMarkdown(state.walkthrough)),

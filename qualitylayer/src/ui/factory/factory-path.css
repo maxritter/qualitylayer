@@ -1,0 +1,37 @@
+/* A factory's stages as one quiet line; a long path wraps between stages, never inside a name. */
+.q-fpath {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--ql-text-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.q-fpath ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.q-fpath li,
+.q-fpath p {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.q-fpath li {
+  white-space: nowrap;
+}
+.q-fpath li[data-stops] {
+  color: var(--ql-text);
+}
+.q-fpath svg {
+  flex: none;
+}
+.q-fpath .next {
+  color: var(--ql-text-muted);
+  opacity: 0.6;
+}

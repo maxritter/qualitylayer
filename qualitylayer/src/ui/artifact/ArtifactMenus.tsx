@@ -3,6 +3,7 @@
 // the dialogs its choices ask for (Keep, Add as a page, Compare, Rename, Delete).
 
 import {
+  ArchiveIcon,
   ArrowUpRightIcon,
   ColumnsIcon,
   CopyIcon,
@@ -26,10 +27,12 @@ import type {
   LastingArtifact,
   TaskDetail,
 } from "../api.ts"
+import { DraftMenuItems, useDraftActions } from "../artifacts/DraftActions.tsx"
+import { LibraryActiveDialog, runFlipAction } from "../artifacts/LibraryActions.tsx"
 import { noteOrigin } from "../artifacts/origin.ts"
 import { copyText, type PointItem, usePointMenu } from "../kit/PointMenu.tsx"
 import { AddPageDialog } from "./AddPageDialog.tsx"
-import { DeleteArtifactDialog, RenameArtifactDialog } from "./ArtifactDialogs.tsx"
+import { RenameArtifactDialog } from "./ArtifactDialogs.tsx"
 import { CompareDialog, type CompareSides } from "./CompareArtifacts.tsx"
 import { KeepDialog } from "./KeepDialog.tsx"
 import { type DraftLine, draftedOn, draftLine, type TaskLasting } from "./task-lasting.ts"
@@ -98,6 +101,7 @@ function buildDraftMenuItems(args: {
   onAddPage: (draft: Artifact, artifact: LastingArtifact) => void
   onCompare: (draft: Artifact, artifact: LastingArtifact, owner: string) => void
   onRename: (draft: Artifact) => void
+  onDuplicate: (draft: Artifact) => void
   onDelete: (draft: Artifact) => void
 }): PointItem[] {
   const {
@@ -114,6 +118,7 @@ function buildDraftMenuItems(args: {
     onAddPage,
     onCompare,
     onRename,
+    onDuplicate,
     onDelete,
   } = args
   const on = draft.draftOn
@@ -160,20 +165,26 @@ function buildDraftMenuItems(args: {
     })
   }
   items.push("separator")
-  const canEditSingle = !readOnly && draft.pages === undefined
-  if (canEditSingle) {
-    items.push({
-      label: "Rename…",
-      icon: <PencilIcon aria-hidden="true" />,
-      onSelect: () => onRename(draft),
-    })
+  if (!readOnly) {
+    items.push(
+      {
+        label: "Rename…",
+        icon: <PencilIcon aria-hidden="true" />,
+        onSelect: () => onRename(draft),
+      },
+      {
+        label: "Duplicate…",
+        icon: <CopyIcon aria-hidden="true" />,
+        onSelect: () => onDuplicate(draft),
+      },
+    )
   }
   items.push({
     label: "Copy path",
     icon: <CopyIcon aria-hidden="true" />,
     onSelect: () => copyText(`${trimEndCharacters(task.dir, "\\/")}/${draft.file}`),
   })
-  if (canEditSingle) {
+  if (!readOnly) {
     items.push("separator", {
       label: "Delete…",
       icon: <Trash2Icon aria-hidden="true" />,
@@ -249,6 +260,7 @@ export function useArtifactMenus({
   reload: () => void
 }): {
   enabled: boolean
+  viewerItems?: ReactNode
   draftMenu: (event: Pointer, draft: Artifact) => void
   lastingMenu: (event: Pointer, artifact: LastingArtifact, owner?: string) => void
   openInLibrary: (owner: string, artifact: LastingArtifact, page?: string) => void
@@ -260,7 +272,12 @@ export function useArtifactMenus({
   const [adding, setAdding] = useState<{ draft: Artifact; artifact: LastingArtifact } | null>(null)
   const [comparing, setComparing] = useState<CompareSides | null>(null)
   const [renaming, setRenaming] = useState<Artifact | null>(null)
-  const [deleting, setDeleting] = useState<Artifact | null>(null)
+  const [managing, setManaging] = useState<{
+    artifact: LastingArtifact
+    owner: string
+    open: "rename" | "duplicate" | "delete"
+  } | null>(null)
+  const actions = useDraftActions()
   if (api === undefined || task === undefined)
     return {
       enabled: false,
@@ -308,6 +325,22 @@ export function useArtifactMenus({
       toast.error(cause instanceof Error ? cause.message : String(cause))
     }
   }
+  const shown = drafts.find(
+    (d) => d.file === current || d.pages?.some((page) => page.file === current),
+  )
+  const choose = (draft: Artifact, action: "rename" | "duplicate" | "delete") => {
+    if (action === "rename" && !draft.pages) return setRenaming(draft)
+    void actions.begin(
+      {
+        api,
+        artifact: draft,
+        owner: where.id,
+        reload: refresh,
+        onCopy: (file) => onOpen(where, { ...draft, file }),
+      },
+      action,
+    )
+  }
   const draftMenu = (event: Pointer, draft: Artifact) =>
     open(
       event,
@@ -325,24 +358,76 @@ export function useArtifactMenus({
         onAddPage: (d, artifact) => setAdding({ draft: d, artifact }),
         onCompare: (d, artifact, owner) =>
           setComparing(compareSidesOf({ api, task, draft: d, artifact, owner })),
-        onRename: setRenaming,
-        onDelete: setDeleting,
+        onRename: (d) => choose(d, "rename"),
+        onDuplicate: (d) => choose(d, "duplicate"),
+        onDelete: (d) => choose(d, "delete"),
       }),
     )
-  const lastingMenu = (event: Pointer, artifact: LastingArtifact, owner = task.project) =>
-    open(
-      event,
-      buildLastingMenuItems({
-        artifact,
-        owner,
-        readOnly,
-        openInLibrary,
-        onDraftFrom: (a, o) => void draftFrom(a, o),
-      }),
-    )
+  const projects = lasting.query.data?.projects.map((p) => ({ id: p.id, label: p.name })) ?? []
+  const ownerLabel = (owner: string) => projects.find((p) => p.id === owner)?.label ?? owner
+  const flip = (
+    artifact: LastingArtifact,
+    owner: string,
+    action: "archive" | "restore" = "archive",
+    revision = artifact.managerRevision,
+  ) => {
+    if (!revision) return
+    void runFlipAction({
+      api,
+      artifact,
+      owner,
+      ownerLabel: ownerLabel(owner),
+      action,
+      revision,
+      reload: refresh,
+      onUndo: (next) => flip(artifact, owner, action === "archive" ? "restore" : "archive", next),
+    }).catch((cause: Error) => {
+      toast.error(cause.message)
+      refresh()
+    })
+  }
+  const lastingMenu = (event: Pointer, artifact: LastingArtifact, owner = task.project) => {
+    const items = buildLastingMenuItems({
+      artifact,
+      owner,
+      readOnly,
+      openInLibrary,
+      onDraftFrom: (a, o) => void draftFrom(a, o),
+    })
+    if (!readOnly && artifact.managerRevision) {
+      items.push(
+        "separator",
+        {
+          label: "Rename…",
+          icon: <PencilIcon aria-hidden="true" />,
+          onSelect: () => setManaging({ artifact, owner, open: "rename" }),
+        },
+        {
+          label: "Duplicate…",
+          icon: <CopyIcon aria-hidden="true" />,
+          onSelect: () => setManaging({ artifact, owner, open: "duplicate" }),
+        },
+        "separator",
+        {
+          label: "Archive",
+          icon: <ArchiveIcon aria-hidden="true" />,
+          onSelect: () => flip(artifact, owner),
+        },
+        {
+          label: "Delete…",
+          icon: <Trash2Icon aria-hidden="true" />,
+          danger: true,
+          onSelect: () => setManaging({ artifact, owner, open: "delete" }),
+        },
+      )
+    }
+    open(event, items)
+  }
 
   return {
     enabled: true,
+    viewerItems:
+      shown && !readOnly ? <DraftMenuItems choose={(action) => choose(shown, action)} /> : null,
     draftMenu,
     lastingMenu,
     openInLibrary,
@@ -390,16 +475,25 @@ export function useArtifactMenus({
             reload()
           }}
         />
-        <DeleteArtifactDialog
-          api={api}
-          where={where}
-          draft={deleting}
-          onClose={() => setDeleting(null)}
-          onDone={() => {
-            toast.success("Deleted")
-            reload()
-          }}
-        />
+        {actions.dialog}
+        {managing && (
+          <LibraryActiveDialog
+            {...managing}
+            api={api}
+            ownerLabel={ownerLabel(managing.owner)}
+            projects={projects}
+            reload={refresh}
+            go={(route) => {
+              if (route.view === "artifact")
+                onOpen(
+                  { scope: "project", id: route.project },
+                  { ...lastingAsArtifact(managing.artifact), file: route.file },
+                )
+            }}
+            onClose={() => setManaging(null)}
+            onFlipArchive={() => flip(managing.artifact, managing.owner)}
+          />
+        )}
       </>
     ),
   }

@@ -5,9 +5,18 @@ import { readTaskMemoryPolicy } from "./core/factory-runtime/memory-policy.ts"
 import { cutChars } from "./core/memory/ranking.ts"
 import { hash } from "./core/memory/validation.ts"
 import { projectRuntimeDir, resolveRepo } from "./core/paths.ts"
+import { productTaskGuidance } from "./core/product/knowledge-prompt.ts"
+import { PRODUCT_FILE } from "./core/product/library-files.ts"
 import { inPersonReview } from "./core/review/in-review.ts"
-import { isTerminal, loadTask, resolveTask, type Task } from "./core/task/store.ts"
+import {
+  isTerminal,
+  loadTask,
+  readmeFrontmatter,
+  resolveTask,
+  type Task,
+} from "./core/task/store.ts"
 import { type Ctx, ok, type Result } from "./ctx.ts"
+import type { EffectiveMemoryPolicy } from "./factory-contracts.ts"
 import { type MemoryPreview, PERSONAL_PROJECT } from "./memory-contracts.ts"
 import { projectMemory } from "./memory-runtime.ts"
 import { captureTaskLessons } from "./task-capture.ts"
@@ -189,40 +198,62 @@ async function personalLessons(service: Awaited<ReturnType<typeof projectMemory>
   )
 }
 
+/** The reply with the Product guidance after its instructions, when the task has any. */
+function withGuidance(reply: Result<unknown>, product: string | null): Result<unknown> {
+  if (!product || !reply.ok || !reply.data || typeof reply.data !== "object") return reply
+  const body = reply.data as Record<string, unknown>
+  return { ...reply, data: { ...body, instructions: `${body.instructions}\n\n${product}` } }
+}
+
+/** Whether the task gets no memory text at all, before its service opens. */
+async function withoutMemory(
+  ctx: Ctx,
+  policy: EffectiveMemoryPolicy | null,
+  reads: boolean,
+): Promise<boolean> {
+  if (policy && !policy.canReadProject && !policy.canReadPersonal && !policy.canCapture) return true
+  // Plan and Implement only read lessons: a computer that never saved one gets no memory text,
+  // and a reply does not create the catalog. Verify still captures and asks for lessons.
+  return reads && !(await ctx.fs.exists(join(ctx.home, "memory", "catalog.sqlite")))
+}
+
 async function tryEnrichReply(
   ctx: Ctx,
   result: Result<unknown>,
   data: Record<string, unknown>,
 ): Promise<Result<unknown>> {
   let service: Awaited<ReturnType<typeof projectMemory>> | null = null
+  let product: string | null = null
+  const withProduct = (reply: Result<unknown>) => withGuidance(reply, product)
   try {
     const repo = await resolveRepo(ctx)
     if (!repo.ok) return result
     const task = await resolveTask(ctx, repo.data)
     if (!task || task.slug !== data.task || isTerminal(task.stage)) return result
+    if (await ctx.fs.exists(join(repo.data.root, PRODUCT_FILE))) {
+      const request = String((await readmeFrontmatter(ctx, task)).request ?? task.title)
+      product = await productTaskGuidance(ctx, repo.data, { task, query: request })
+    }
     const activePolicy = (await readTaskMemoryPolicy(ctx, task.runtimeDir))?.policy ?? null
-    if (
-      activePolicy &&
-      !activePolicy.canReadProject &&
-      !activePolicy.canReadPersonal &&
-      !activePolicy.canCapture
-    )
-      return result
-    // Plan and Implement only read lessons: a computer that never saved one gets no memory text,
-    // and a reply does not create the catalog. Verify still captures and asks for lessons.
     const reads = activePolicy ? !activePolicy.canCapture : task.stage !== "verify"
-    if (reads && !(await ctx.fs.exists(join(ctx.home, "memory", "catalog.sqlite")))) return result
+    if (await withoutMemory(ctx, activePolicy, reads)) return withProduct(result)
     service = await projectMemory(ctx, repo.data)
     const overview = await service.overview(repo.data.id)
-    if (!overview.enabled) return result
-    if (reads && overview.total === 0 && (await personalLessons(service)) === 0) return result
-    return ok(await enrichActiveTaskReply(ctx, task, service, data))
+    const nothingToRead =
+      reads && overview.enabled && overview.total === 0 && (await personalLessons(service)) === 0
+    return withProduct(
+      !overview.enabled || nothingToRead
+        ? result
+        : ok(await enrichActiveTaskReply(ctx, task, service, data)),
+    )
   } catch {
-    return ok({
-      ...data,
-      memory_issue:
-        "Project memory is unavailable. The task can continue; check Settings → Memory.",
-    })
+    return withProduct(
+      ok({
+        ...data,
+        memory_issue:
+          "Project memory is unavailable. The task can continue; check Settings → Memory.",
+      }),
+    )
   } finally {
     await service?.close()
   }

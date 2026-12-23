@@ -34,14 +34,32 @@ fn is_hook_call() -> bool {
     }
 }
 
-/// A hook that cannot reach the App stands in nobody's way: the agent shows a "hook error" for a
-/// nonzero exit or any text on stderr, once per tool call. So nothing is printed and the exit code
-/// is 0; the agent's input is read first, so it never meets a closed pipe, and the problem goes
-/// into a small file (once a day) for `qualitylayer doctor` and the App to show.
-fn hook_stays_silent(home: Option<&Path>, reason: &str, at: &Path) -> ! {
+/// How long this call may wait for an update to finish. An agent kills most hooks after 5 or 10
+/// seconds and holds its turn until then, so a hook gives up well before that; the two that wait
+/// for a person's answer (`hook ask`, `hook approve`) have minutes, like a command a person types.
+fn update_wait() -> Duration {
+    let waits_for_a_person = env::args_os()
+        .nth(2)
+        .is_some_and(|verb| verb == "ask" || verb == "approve");
+    if is_hook_call() && !waits_for_a_person {
+        return Duration::from_secs(4);
+    }
+    update_lock::MAX_AGE
+}
+
+/// Read the agent's input to its end, so the agent never meets a closed pipe.
+fn drain_input() {
     if !std::io::stdin().is_terminal() {
         let _ = std::io::copy(&mut std::io::stdin().lock(), &mut std::io::sink());
     }
+}
+
+/// A hook that cannot reach the App stands in nobody's way: the agent shows a "hook error" for a
+/// nonzero exit or any text on stderr, once per tool call. So nothing is printed and the exit code
+/// is 0; the problem goes into a small file (once a day) for `qualitylayer doctor` and the App to
+/// show.
+fn hook_stays_silent(home: Option<&Path>, reason: &str, at: &Path) -> ! {
+    drain_input();
     if let Some(home) = home {
         let call: Vec<String> = env::args_os()
             .skip(1)
@@ -149,24 +167,34 @@ fn main() {
         exit(127)
     };
     // The CLI may be mid-replacement: while the App updates, a call starts only afterwards.
-    wait_while_updating(&update_lock::path(&home));
+    let updated = wait_while_updating(&update_lock::path(&home), update_wait());
+    if !updated && is_hook_call() {
+        // An update is no problem to report: this one event goes unrecorded.
+        drain_input();
+        exit(0)
+    }
     match find_cli(&home.join("app.json")) {
         Ok(cli) => forward(&home, &cli),
         Err(missing) => not_found(Some(&home), &missing),
     }
 }
 
-/// Hold the call back while the updater's lock is live, for at most the lock's own lifetime.
-fn wait_while_updating(lock: &Path) {
+/// Hold the call back while the updater's lock is live, for at most `limit`. Whether the lock is
+/// gone. A person reads why the call waits; a hook says nothing.
+fn wait_while_updating(lock: &Path, limit: Duration) -> bool {
     let started = Instant::now();
-    let mut told = false;
-    while update_lock::is_live_file(lock) && started.elapsed() < update_lock::MAX_AGE {
+    let mut told = is_hook_call();
+    while update_lock::is_live_file(lock) {
+        if started.elapsed() >= limit {
+            return false;
+        }
         if !told {
             say_err!("QualityLayer is updating, continuing in a moment");
             told = true;
         }
         thread::sleep(Duration::from_millis(250));
     }
+    true
 }
 
 #[cfg(test)]

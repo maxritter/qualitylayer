@@ -33,6 +33,7 @@ import review from "./phases/review.md" with { type: "text" }
 import reviewTriage from "./phases/review-triage.md" with { type: "text" }
 import ship from "./phases/ship.md" with { type: "text" }
 import showMe from "./phases/show-me.md" with { type: "text" }
+import stageReview from "./phases/stage-review.md" with { type: "text" }
 import verify from "./phases/verify.md" with { type: "text" }
 import verifyBugfix from "./phases/verify-bugfix.md" with { type: "text" }
 import verifyJudge from "./phases/verify-judge.md" with { type: "text" }
@@ -84,6 +85,8 @@ const phases: Record<string, string> = {
   "judge-rerun": join(judgeRerun),
   "verify-judge": join(verifyJudge),
   "judge-bugfix": join(judgeBugfix),
+  // One review a factory's stage asks for (core/factory-runtime/stage-reviews.ts).
+  "stage-review": join(stageReview),
   final: join(final),
   "review-triage": join(reviewTriage),
   // A review-only task: Verify's checks and fresh reviewer on a change that already exists.

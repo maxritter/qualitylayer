@@ -3,7 +3,7 @@ kind: blueprint
 name: delivery
 version: 1.0.0
 title: Feature delivery
-description: Plan, build, simplify, deterministic pre-PR checks, parallel independent reviews, then Verify and explicit PR creation.
+description: For a feature that also gets a clean-up, checks and reviews before Verify. You approve the Plan and the finished change.
 icon: rocket
 license: Apache-2.0
 compat:

@@ -92,6 +92,10 @@ export type FolderArtifactRoot =
   | typeof STORED_PROJECT_DESIGNS
   | typeof STORED_LASTING_DESIGNS
 
+/** A copy the canvas froze for a Plan ("Use in Plan"): never edited, and no artifact of its own. */
+export const isFrozenSelection = (file: string): boolean =>
+  /(?:^|\/)selection-[a-f0-9]{20}\.html$/.test(file)
+
 /** A page of a folder artifact, as `artifacts/<name>/<page>.html` names it; null for anything else. */
 export function folderArtifactOf(
   doc: string,
@@ -359,7 +363,17 @@ export type DraftEntry = {
   draftOn?: DraftOn
 }
 
+export type DeletedDraft = {
+  name: string
+  title: string
+  file: string
+  deletedAt: number
+  managerRevision: string
+  task?: string
+}
+
 export type ProjectArtifacts = {
+  deletedDrafts?: DeletedDraft[]
   id: string
   name: string
   lasting: (LastingArtifact | BrokenArtifact)[]

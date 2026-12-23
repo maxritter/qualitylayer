@@ -2,9 +2,10 @@ protocol: 1
 kind: blueprint
 name: watcher
 version: 1.0.0
-title: PR watcher
-description: Automation factory that triages open pull requests, prepares fixes or replies for confirmation, and cleans up merged worktrees.
+title: Pull request watcher
+description: "Every five minutes, a report when one of your own open pull requests changed: what is new and what needs you. It only reads."
 icon: eye
+preview: Its real rounds so far read a stand-in for GitHub; it has not run against a real repository yet.
 license: Apache-2.0
 compat:
   ofs: "0.2.0"

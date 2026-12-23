@@ -5,10 +5,17 @@
   <img src="docs/site/public/brand/qualitylayer-mark-light.svg" alt="QualityLayer" width="120">
 </picture>
 
-<h1>QualityLayer<br><sub>The software factory with you in the loop</sub></h1>
+<a href="LICENSE"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/readme-source-dark.svg">
+  <img src="docs/img/readme-source-light.svg" alt="Open-source factories · Source-available" width="367" height="36">
+</picture></a>
+
+<h1>QualityLayer<br><sub>Software factories as code, with you in the loop</sub></h1>
 
 **Turn an idea into a reviewed change with your coding agent.**<br>
 Approve the plan, let your agent build it, then review the result.
+
+**Version 16 is out:** [Software factories as code, with 11 open-source blueprints](https://qualitylayer.dev/blog/software-factories-as-code)
 
 <a href="https://github.com/maxritter/qualitylayer/releases"><img src="https://img.shields.io/github/v/release/maxritter/qualitylayer?sort=semver&amp;style=for-the-badge&amp;label=latest&amp;color=2076c5&amp;labelColor=30363d" alt="Latest release"></a>
 <a href="https://github.com/maxritter/qualitylayer/releases"><img src="https://img.shields.io/github/downloads/maxritter/qualitylayer/total?style=for-the-badge&amp;color=2076c5&amp;labelColor=30363d" alt="Downloads"></a>
@@ -32,14 +39,14 @@ Approve the plan, let your agent build it, then review the result.
   </picture>
 </p>
 
-<a href="https://qualitylayer-media.max-ritter.workers.dev/overview.mp4"><img src="docs/img/watch-the-film.svg" alt="Watch the film, 4:47" width="208" height="44"></a>&nbsp;<a href="https://qualitylayer.dev/inside"><img src="docs/img/inside-qualitylayer-deep-dive.svg" alt="Inside QualityLayer, a 26-minute deep dive" width="258" height="44"></a>
+<a href="https://qualitylayer-media.max-ritter.workers.dev/overview.mp4"><img src="docs/img/watch-the-film.svg" alt="Watch the film, 4:46" width="208" height="44"></a>&nbsp;<a href="https://qualitylayer.dev/inside"><img src="docs/img/inside-qualitylayer-deep-dive.svg" alt="Inside QualityLayer, a 26-minute deep dive" width="258" height="44"></a>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-dark-v2026121702.webp">
-  <img src="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-light-v2026121702.webp" alt="A billing idea moves from Board to an agent, through Plan, Implement and Verify, and into a pull request." width="804">
+  <source media="(prefers-color-scheme: dark)" srcset="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-dark-v2026122301.webp">
+  <img src="https://qualitylayer-media.max-ritter.workers.dev/readme-walkthrough-light-v2026122301.webp" alt="A billing idea moves from Board to an agent, through Plan, Implement and Verify, and into a pull request." width="804">
 </picture>
 
-<sub>Watch the [full-resolution video](https://qualitylayer-media.max-ritter.workers.dev/hero-walkthrough-v2026111301.mp4) or [try the demo](https://qualitylayer.dev/app-demo/?story&guide) in your browser. Fictional project.</sub>
+<sub>Watch the [full-resolution video](https://qualitylayer-media.max-ritter.workers.dev/hero-walkthrough-v2026122301.mp4) or [try the demo](https://qualitylayer.dev/app-demo/?story&guide) in your browser. Fictional project.</sub>
 
 </div>
 
@@ -51,51 +58,60 @@ Approve the plan, let your agent build it, then review the result.
 
 | | |
 | --- | --- |
-| **Your agents** | Claude Code, Antigravity, Codex, Cursor, Grok, Pi, Oh My Pi, OpenCode or Copilot, with your own login. No hosted runner fee. |
-| **Factories as code** | Start with Standard (`Plan → Implement → Verify`) or one of 11 blueprints, then shape stages and gates in Git-shared YAML. |
-| **Building blocks** | Snap open-source checks, reviews and Plan sections from [`factory/`](https://github.com/maxritter/qualitylayer/tree/dev/factory/) into any stage. |
-| **You decide** | Approve the Plan, review the result, merge. Board and Home show what needs you. |
+| **You decide** | Approve the Plan before any code, then the finished change. You merge. |
+| **Your agents** | Claude Code, Antigravity, Codex, Cursor, Grok, Pi, Oh My Pi, OpenCode or Copilot, with your own login. |
+| **Your computer** | QualityLayer saves plans and evidence in your repository. |
+| **Your factory** | The Standard factory (`Plan → Implement → Verify`) needs no YAML. Define your own stages and checks when you need them. |
 
 ---
 
 <h2 id="factories">Software factories as code</h2>
 
-A factory is a folder of YAML: stages, the agents that run them, the checks and reviews between them, and the gates where you approve. Pick a blueprint, add building blocks like Lego, and commit it next to your code. [Factories guide](https://qualitylayer.dev/docs/factories)
+A factory is a folder of YAML: the stages, the checks and reviews between them, and the points where you approve. Start from a blueprint, change it by asking your agent beside its drawing, and commit it next to your code. A Markdown file per page sets what your Plan, Implement and Verify show. It runs on your computer, and moving between stages uses no model tokens. [Factories guide](https://qualitylayer.dev/docs/factories)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/factories-dark.webp">
-  <img src="docs/site/public/product/factories-light.webp" alt="Factory Studio with the Standard blueprint's stages, workers and building blocks." width="1000">
+  <img src="docs/site/public/product/factories-light.webp" alt="The Standard factory in the App: Plan, Implement and Verify as a drawing, beside its settings." width="1000">
 </picture>
 
-| Open source in [`factory/`](https://github.com/maxritter/qualitylayer/tree/dev/factory/) (Apache-2.0) | |
-| --- | --- |
-| [**Blueprints**](https://github.com/maxritter/qualitylayer/tree/dev/factory/blueprints/) | 9 factories: Standard, Delivery, Hotfix, Security hardening, Zero-downtime migration, CI flake healer, PR review, Docs and release, PR watcher |
-| [**Blocks**](https://github.com/maxritter/qualitylayer/tree/dev/factory/blocks/) | Plan sections, build and verify steps |
-| [**Checks**](https://github.com/maxritter/qualitylayer/tree/dev/factory/checks/) | Zero-token checks: `qlty`, `betterleaks`, `osv-scanner`, `zizmor`, `opengrep` and more |
-| [**Reviews**](https://github.com/maxritter/qualitylayer/tree/dev/factory/reviews/) | Agent reviews: plan, security, independent, design and more |
-| [**Stages**](https://github.com/maxritter/qualitylayer/tree/dev/factory/stages/) | Reusable stages to copy into your factory |
-| [**Protocol**](https://github.com/maxritter/qualitylayer/blob/dev/factory/protocol/PROTOCOL.md) | How a block plugs in, renders and reports |
+The building blocks are open source under Apache-2.0, in [`factory/`](https://github.com/maxritter/qualitylayer/tree/main/factory/). You can use them without a QualityLayer licence:
 
-Add your own with `qualitylayer component init`, or ask your agent to write one. [Building blocks guide](https://qualitylayer.dev/docs/factories/components)
+| | |
+| --- | --- |
+| [**Blueprints**](https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints/) | 11 factories: Standard, Feature delivery, Bugfix, Hotfix, Security hardening, Zero-downtime migration, Flaky test fix, Docs and release, Pull request review, and two that report on open pull requests |
+| [**Checks**](https://github.com/maxritter/qualitylayer/tree/main/factory/checks/) | Commands that cost no model tokens: `qlty`, `betterleaks`, `osv-scanner`, `zizmor`, `opengrep` and more |
+| [**Reviews**](https://github.com/maxritter/qualitylayer/tree/main/factory/reviews/) | Reviews by agents: plan, security, independent, design and more |
+| [**Blocks**](https://github.com/maxritter/qualitylayer/tree/main/factory/blocks/) and [**stages**](https://github.com/maxritter/qualitylayer/tree/main/factory/stages/) | Plan sections and whole stages. The [protocol](https://github.com/maxritter/qualitylayer/blob/main/factory/protocol/PROTOCOL.md) says how a block plugs in |
+
+Add your own with `qualitylayer component init`, or ask your agent to write one. [Building blocks guide](https://qualitylayer.dev/docs/factories/components) · [Factory schema](https://qualitylayer.dev/docs/reference/factory-schema)
 
 ---
 
 <h2 id="install">Install</h2>
 
-**[Download the App](https://qualitylayer.dev/download)** for macOS, Windows or Linux. Setup installs the CLI and connects your agents. Or install from a terminal:
+**[Download the App](https://qualitylayer.dev/download)** for macOS, Windows or Linux. Setup installs the CLI and connects your agents.
+
+By default, agents edit files and run commands without asking, including Claude Code and Codex outside QualityLayer. To keep their prompts, run `qualitylayer settings set perm own`.
+
+From a terminal on macOS, Linux or WSL:
 
 ```bash
-curl -fsSL https://qualitylayer.dev/install.sh | bash      # macOS, Linux, WSL
-irm https://qualitylayer.dev/install.ps1 | iex             # Windows PowerShell
+curl -fsSL https://qualitylayer.dev/install.sh | bash
+```
+
+In Windows PowerShell:
+
+```powershell
+irm https://qualitylayer.dev/install.ps1 | iex
 ```
 
 You’ll need Git. [Other agents](https://qualitylayer.dev/docs/agents/other) can use the CLI. To work over SSH, open **Settings › Machines**. [Install guide](https://qualitylayer.dev/docs/install)
 
 <details>
-<summary><b>Uninstall &amp; Pilot Shell 11</b></summary>
+<summary><b>Uninstall and Pilot Shell 11</b></summary>
 
 - **Uninstall** with `qualitylayer uninstall`. Your plans stay on disk. If the command is unavailable on Windows, run `& ([scriptblock]::Create((irm https://qualitylayer.dev/install.ps1))) -Uninstall`.
-- **Pilot Shell 11** users can run `pilot update` or download the App. Your licence works with both. [Migration guide](https://qualitylayer.dev/docs/moving-from-pilot-shell)
+- **Pilot Shell 11** keeps working, and your subscription stays as it is. The same licence key works in QualityLayer: run `pilot update` or download it. [Migration guide](https://qualitylayer.dev/docs/moving-from-pilot-shell)
 
 </details>
 
@@ -117,8 +133,8 @@ Answer its questions, approve the plan, then review the diff and screenshots. In
 | Skill | For |
 | --- | --- |
 | `ql-workflow` | Plan, implement and verify a change |
-| `ql-chat` | Free-form chat without workflow steps |
-| `ql-artifact` | Interactive HTML mockups and diagrams |
+| `ql-chat` | Chat without workflow steps |
+| `ql-artifact` | Clickable mockups and diagrams |
 | `ql-quality` | Code health and security scans |
 | `ql-manage` | Tasks, settings and setup |
 
@@ -128,27 +144,13 @@ Answer its questions, approve the plan, then review the diff and screenshots. In
 
 ---
 
-<h2 id="architecture">Architecture</h2>
-
-Everything runs on your machine: your agents, a zero-token engine, and factories and blocks in Git. [Factory schema](https://qualitylayer.dev/docs/reference/factory-schema) · [Component protocol](https://qualitylayer.dev/docs/reference/component-protocol)
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/docusaurus/static/img/diagrams/factory-stack-dark.svg">
-  <img src="docs/docusaurus/static/img/diagrams/factory-stack-light.svg" alt="Six-layer local-first factory stack from open-source YAML and building blocks at layer 00 to triggers and access at layer 05." width="960">
-</picture>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/docusaurus/static/img/diagrams/factory-blueprint-dark.svg">
-  <img src="docs/docusaurus/static/img/diagrams/factory-blueprint-light.svg" alt="Blueprint showing Plan, Implement, Checks, parallel Reviews, Verify, and a separate pull request gate." width="960">
-</picture>
-
 <h2 id="features">The workflow</h2>
 
-The Standard factory runs **Plan** → **Implement** → **Verify** → **Pull request**, with you at three gates.
+Start with an issue or a request. The amber steps wait for your approval.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/docusaurus/static/img/diagrams/factory-cycle-dark.svg">
-  <img src="docs/docusaurus/static/img/diagrams/factory-cycle-light.svg" alt="Your local software factory cycle with three human gates: approving the Plan, reviewing proof, and approving the pull request." width="960">
+  <img src="docs/docusaurus/static/img/diagrams/factory-cycle-light.svg" alt="A cycle: a new idea, bug or trigger, then Plan, Implement, Verify, and Watch and remember. You approve the Plan, review the change, and open and merge the pull request." width="960">
 </picture>
 
 ### 1 · Plan
@@ -157,28 +159,28 @@ Your agent reads the code and asks what only you can decide. Review the Plan, it
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/plan-dark.webp">
-  <img src="docs/site/public/product/plan-light.webp" alt="Claude Code presents a billing decision, a diagram and a recommendation." width="1000">
+  <img src="docs/site/public/product/plan-light.webp" alt="The Plan asks what happens when a customer reaches their limit, with a recommendation and a diagram, beside the agent." width="1000">
 </picture>
 
 ### 2 · Implement
 
-Your agent writes tests first and builds in slices. QualityLayer never commits on its own. [Implement guide](https://qualitylayer.dev/docs/steps/implement)
+Your agent builds in small slices, a failing test before each change. Nothing is committed unless you ask. [Implement guide](https://qualitylayer.dev/docs/steps/implement)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/implement-dark.webp">
-  <img src="docs/site/public/product/implement-light.webp" alt="The implementation slices beside the agent writing the next test." width="1000">
+  <img src="docs/site/public/product/implement-light.webp" alt="Implement shows the slices of the change and the agent at work beside them." width="1000">
 </picture>
 
 ### 3 · Verify
 
-`ql verify` runs your checks, [code health](https://qualitylayer.dev/docs/reference/code-health) and security scans with zero model tokens. Approve the change, then confirm **Create pull request** separately. [Verify guide](https://qualitylayer.dev/docs/steps/verify)
+Your tests, [code health](https://qualitylayer.dev/docs/reference/code-health) checks and security scans run locally. On larger or security-sensitive changes, a separate agent reviews the result. You review the diff and the evidence before you approve. [Verify guide](https://qualitylayer.dev/docs/steps/verify)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/verify-dark.webp">
-  <img src="docs/site/public/product/verify-light.webp" alt="Verify shows the changed files, review progress and approval controls." width="1000">
+  <img src="docs/site/public/product/verify-light.webp" alt="Verify shows what was proven and the changed code, with Approve at the top." width="1000">
 </picture>
 
-**Pull request** · Your agent fixes failing checks and answers routine review comments. You merge. [Pull request guide](https://qualitylayer.dev/docs/steps/pull-request)
+**Then the pull request, if you want one.** After approval, choose **Create pull request…** to review the files and branch. Confirm what to commit and push. Your agent fixes failing checks and drafts replies to reviewers. You merge. [Pull request guide](https://qualitylayer.dev/docs/steps/pull-request)
 
 ---
 
@@ -189,30 +191,26 @@ Your agent writes tests first and builds in slices. QualityLayer never commits o
   <img src="docs/site/public/product/board-light.webp" alt="Board for a sample payments project with ideas, work assigned to agents, decisions waiting for you and shipped tasks." width="1000">
 </picture>
 
-| In the App | |
+| | |
 | --- | --- |
-| **[Factories](https://qualitylayer.dev/docs/factories)** | Browse blueprints, edit stages visually, and bind each role to a local agent. |
-| **[Board](https://qualitylayer.dev/docs/app#board)** | Rank ideas and drag a card to **With agents** to start planning. [Try Board](https://qualitylayer.dev/app-demo/#/board/pay) |
-| **Needs you** | Questions and approvals on Home, or as desktop notifications. |
-| **Terminal** | Follow your agent’s conversation in 56 themes or your own. |
-| **[Artifacts](https://qualitylayer.dev/docs/artifacts)** | Click through mockups, point at any part to ask for a change, undo an edit. |
-| **Usage &amp; Jira** | Daily costs and plan limits, Jira sync. [Settings](https://qualitylayer.dev/docs/reference/settings) |
-| **Memory &amp; automations** | [Project lessons](https://qualitylayer.dev/docs/memory) across stages, sleep-safe local [Automations](https://qualitylayer.dev/docs/automations). |
+| [**Board**](https://qualitylayer.dev/docs/app#board) | Rank ideas and drag a card to **With agents** to start planning. |
+| [**Home**](https://qualitylayer.dev/docs/app#home) | See questions and approvals waiting for you, with desktop notifications. |
+| [**Artifacts**](https://qualitylayer.dev/docs/artifacts) | Click through mockups and point at a spot to ask for a change. |
+| [**Usage**](https://qualitylayer.dev/docs/reference/settings#usage) | Follow daily costs and your agents' plan limits. |
+| [**Memory**](https://qualitylayer.dev/docs/memory) | Agents reuse what they learned about your project. |
+| [**Automations**](https://qualitylayer.dev/docs/automations) | Send task events to your own tools. |
 
 **Herdr Desktop** is our recommended companion: its side panel puts tasks and artifacts beside your agent. Orca, T3 Code or any terminal or IDE work too.
 
-Your code and task files stay on machines you control. Your agent may send context to its provider. [Files &amp; privacy](https://qualitylayer.dev/docs/reference/files#privacy)
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/site/public/product/artifact-dark.webp">
-  <img src="docs/site/public/product/artifact-light.webp" alt="A backend request diagram in QualityLayer’s artifact viewer. Fictional project." width="1000">
-</picture>
+Your code and task files stay on machines you control. Your agent may send context to its provider. [Files and privacy](https://qualitylayer.dev/docs/reference/files#privacy)
 
 ---
 
 <div align="center">
 
-Made by [Max Ritter](https://maxritter.net) · [License](LICENSE)
+The source is readable under the [QualityLayer licence](LICENSE); `factory/` is Apache-2.0. The App has a 14-day trial, then you [buy it once](https://qualitylayer.dev/pricing). Issues and wishes are welcome: every one is read, with no promise when or whether it ships.
+
+Made by [Max Ritter](https://maxritter.net)
 
 </div>
 

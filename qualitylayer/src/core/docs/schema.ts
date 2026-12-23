@@ -201,8 +201,11 @@ export { GUIDANCE_PREFIX, templateFrom }
  * Verify's people's file as QualityLayer creates it: *Changed from the Plan* is in every new one
  * (QualityLayer fills its marker), and *Interface* in every one whose change shows a screen.
  */
-export function verifyTemplate(task: DocFacts & { ui?: boolean }, title: string): string {
-  const schema = schemaForDoc(NAMES.verify, task)
+export function verifyTemplate(
+  task: DocFacts & { ui?: boolean },
+  title: string,
+  schema = schemaForDoc(NAMES.verify, task),
+): string {
   if (schema === undefined) throw new Error("verify schema missing from the build")
   return templateFrom(
     {

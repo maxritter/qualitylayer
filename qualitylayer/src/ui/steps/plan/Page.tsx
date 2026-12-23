@@ -11,6 +11,7 @@
 import { LayersIcon, ListIcon } from "lucide-react"
 import { useMemo, useState } from "react"
 import { headingSlug } from "../../../core/docs/anchor.ts"
+import { stagePage } from "../../../core/factory/page-schema.ts"
 import { resolvePlanLayout } from "../../../core/factory/plan-sections.ts"
 import { livenessOf } from "../../../core/live/liveness.ts"
 import type { ComponentIntent } from "../../../factory-contracts.ts"
@@ -18,17 +19,28 @@ import type { TaskDetail } from "../../api.ts"
 import { LiveComponent } from "../../components-protocol/index.ts"
 import { approvesOutside } from "../../outside.ts"
 import { metaLine } from "../../step-page/bands/Gist.tsx"
-import { jumpTo, StepPage } from "../../step-page/StepPage.tsx"
-import { bodyOf } from "../../step-page/sections.ts"
+import { besideData, OutlineSections } from "../../step-page/page/OutlinePage.tsx"
+import { jumpTo, type OutlinedPage, StepPage } from "../../step-page/StepPage.tsx"
+import { bodyOf, writtenSection } from "../../step-page/sections.ts"
 import type { ItemCard } from "../../step-page/state.ts"
 import { StageMemoryPill } from "../factory/StageMemoryPill.tsx"
+import { ownPageProps, SkippedPageNote, useChange } from "../own-page.tsx"
 import type { StepPageProps } from "../page-props.ts"
 import { IntakeRow } from "../small-change-parts.tsx"
+import { stageTitle } from "../stage-title.tsx"
+import { planParts, standardPlanSection } from "./outline.tsx"
 import { PlanPart } from "./Pictures.tsx"
 import { PlainFolderVisuals } from "./PlainFolderVisuals.tsx"
 import { PlanRevisionPanel, PlanRevisionToggle, usePlanRevisions } from "./PlanRevisionDiff.tsx"
 import { acceptanceOf, interfaceOf, planMeta, reviewMeta, reviewOf } from "./plan-model.ts"
-import { applyFactoryPlanOrder, PlanBelow, planGist, planViews } from "./views.tsx"
+import {
+  applyFactoryPlanOrder,
+  BESIDE_PAGE,
+  NoDoneMeansPart,
+  PlanBelow,
+  planGist,
+  planViews,
+} from "./views.tsx"
 
 /** The header's meta line: bug fix, where the Plan stands (or a handback), the review. */
 function planMetaLine(
@@ -65,19 +77,9 @@ function planMetaLine(
   )
 }
 
-export function PlanStepPage({
-  task,
-  document,
-  sections,
-  state,
-  mode,
-  live,
-  api,
-  reload,
-  viewedStageId,
-  approvalActive,
-  onOpenMemory,
-}: StepPageProps) {
+export function PlanStepPage(props: StepPageProps) {
+  const { task, document, sections, state, mode, live, api, reload } = props
+  const { viewedStageId, approvalActive, onOpenMemory } = props
   const planStage = useMemo(() => {
     const run = task.factoryRun
     if (!run) return undefined
@@ -86,7 +88,10 @@ export function PlanStepPage({
     return Object.values(stages).find((s) => s.surface === "plan")
   }, [task.factoryRun, viewedStageId])
 
-  const planEdits = planStage?.planSections
+  const page = useMemo(() => (planStage ? stagePage(planStage) : null), [planStage])
+  const change = useChange(props, page)
+  // A page already holds the sections a factory adds without one (page-schema.ts).
+  const planEdits = page === null ? planStage?.planSections : undefined
   const resolvedLayout = useMemo(() => {
     if (!planEdits || planEdits.length === 0) return null
     return resolvePlanLayout({
@@ -96,6 +101,20 @@ export function PlanStepPage({
     })
   }, [planEdits, task.type])
 
+  // Render any attached component sections whose title didn't appear as a Markdown heading directly
+  // so no component output is ever dropped.
+  const renderedSlugs = new Set(sections?.sections.map((s) => headingSlug(s.title)))
+  const onPage = new Set(task.pageBlocks?.map(({ view }) => view.component))
+  const standaloneComponents = (task.componentSections ?? []).filter(
+    (comp) => !renderedSlugs.has(headingSlug(comp.title)) && !onPage.has(comp.component),
+  )
+
+  // Its data under a heading of the agent's own: drawn once, as the block, never as code in a fold too.
+  const onlyData = ({ markdown }: { markdown: string }) =>
+    standaloneComponents.some(({ component }) =>
+      new RegExp(`^\`\`\`ql-data (component=)?${component}\\s*$`, "m").test(markdown),
+    ) && besideData(bodyOf(markdown)).trim() === ""
+
   // Run browser-safe resolvePlanLayout BEFORE prioritizePlanSections so ql/standard stays 100% unchanged
   // while x-qualitylayer.sections (add / component / move / omit) apply cleanly.
   const orderedSections =
@@ -103,7 +122,11 @@ export function PlanStepPage({
       ? null
       : {
           ...sections,
-          sections: applyFactoryPlanOrder(sections.sections, resolvedLayout, planEdits),
+          sections: applyFactoryPlanOrder(
+            sections.sections.filter((section) => !onlyData(section)),
+            resolvedLayout,
+            planEdits,
+          ),
         }
   const all = orderedSections?.sections ?? []
   const sectionOf = (title: string) => all.find((s) => s.title === title)
@@ -125,7 +148,7 @@ export function PlanStepPage({
   const [comparingRev, setComparingRev] = useState(false)
   const revisions = usePlanRevisions(api, task.id, document.markdown, mode === "live")
 
-  const interfaceItems = interfaceOf(sectionOf("Interface")?.markdown ?? "", (name) => {
+  const titleOfArtifact = (name: string) => {
     const map = state.plan?.artifacts
     if (!map) return undefined
     const file = name.split("#")[0] ?? name
@@ -138,12 +161,23 @@ export function PlanStepPage({
       Object.values(map).find((entry) => entry.file === file || entry.file?.endsWith(`/${base}`))
         ?.title
     )
-  })
+  }
+  const interfaceItems = interfaceOf(sectionOf("Interface")?.markdown ?? "", titleOfArtifact)
+  // A page may keep its screens under any heading; Done means names them from there.
+  const shownItems =
+    page === null
+      ? interfaceItems
+      : all.flatMap(({ markdown }) =>
+          /<!--\s*ql:artifact\b/.test(markdown) ? interfaceOf(markdown, titleOfArtifact) : [],
+        )
   const baseGist = planGist(
     planMetaLine(task, state, sectionOf("Reviews")?.markdown),
-    sectionOf,
+    page === null
+      ? sectionOf
+      : (title) => (title === "Success measure" ? undefined : sectionOf(title)),
     task.required,
-    acceptanceOf(sectionOf("Done means")?.markdown ?? "", interfaceItems).points.length,
+    state,
+    acceptanceOf(sectionOf("Done means")?.markdown ?? "", shownItems).points.length,
   )
   const memoryPill =
     mode === "live" ? (
@@ -203,7 +237,8 @@ export function PlanStepPage({
   const views = planViews({
     taskId: task.id,
     bug: task.type === "bugfix",
-    sectionOf,
+    // On a page First release stands where the outline puts it, never beside Scope.
+    sectionOf: page === null ? sectionOf : () => undefined,
     where,
     commenting: open ? live : undefined,
     interfaceItems,
@@ -217,13 +252,6 @@ export function PlanStepPage({
     onComponentIntent: handleComponentIntent,
   })
 
-  // Render any attached component sections whose title didn't appear as a Markdown heading directly
-  // so no component output is ever dropped.
-  const renderedSlugs = new Set(all.map((s) => headingSlug(s.title)))
-  const standaloneComponents = (task.componentSections ?? []).filter(
-    (comp) => !renderedSlugs.has(headingSlug(comp.title)),
-  )
-
   // An answered Plan call reopens as the question layout asks it again (Undo), while the Plan is open.
   const reopen =
     acts !== undefined && approve?.phase === "open"
@@ -234,7 +262,7 @@ export function PlanStepPage({
     (approve?.locked ?? null) !== null
 
   const siblingVisuals =
-    api !== undefined ? (
+    api !== undefined && page === null ? (
       <PlainFolderVisuals
         api={api}
         taskId={task.id}
@@ -243,10 +271,53 @@ export function PlanStepPage({
         hasDiagramsSection={sectionOf("Diagrams") !== undefined}
       />
     ) : null
+  const plannerWorking =
+    open && !!task.live?.signals && livenessOf(task.live.signals, Date.now()).state === "working"
+
+  const held = new Set(page?.entries.map(({ part, title }) => part?.title ?? title))
+  const outline: OutlinedPage | null =
+    page === null
+      ? null
+      : {
+          wide: page.wide,
+          compact: page.compact,
+          holds: (title) => held.has(title),
+          draw: (ctxOf) => (
+            <OutlineSections
+              {...ownPageProps(props, page, change, handleComponentIntent)}
+              part={planParts({
+                sectionOf,
+                state,
+                taskId: task.id,
+                summaryAfter: gist.summaryAfter,
+                bug: task.type === "bugfix",
+                interfaceItems: shownItems,
+                intakeRow,
+                commenting: open ? live : undefined,
+                reopen,
+                reviewsOpen,
+                plannerWorking,
+                writing: approve?.phase === "writing",
+              })}
+              standard={(title) => {
+                const ctx = ctxOf(title)
+                return ctx && standardPlanSection(views, ctx, { mode, live: acts, taskId: task.id })
+              }}
+              writing={approve?.phase === "writing"}
+              markdownOf={(title) => writtenSection(ctxOf(title)?.doc.markdown)}
+              {...where}
+            />
+          ),
+        }
+  const besidePage = (title: string) => (held.has(title) ? undefined : sectionOf(title))
   const beforeCore = (
     <>
+      <SkippedPageNote task={task} surface="plan" />
       {revPanel}
       {siblingVisuals}
+      {page === null && all.length > 0 && sectionOf("Done means") === undefined ? (
+        <NoDoneMeansPart />
+      ) : null}
     </>
   )
 
@@ -258,10 +329,15 @@ export function PlanStepPage({
       state={state}
       mode={mode}
       live={live}
-      gist={gist}
+      gist={{
+        ...gist,
+        title: stageTitle(task, "plan"),
+        ...(outline === null ? {} : { bullets: undefined, summaryAfter: undefined }),
+      }}
       beforeCore={beforeCore}
       summaryIcon={ListIcon}
-      sections={sections === null ? undefined : views}
+      sections={sections === null ? undefined : outline === null ? views : BESIDE_PAGE}
+      outline={sections === null ? null : outline}
       more={
         sections === null ? null : (
           <>
@@ -285,17 +361,13 @@ export function PlanStepPage({
               </div>
             ))}
             <PlanBelow
-              sections={all}
-              sectionOf={sectionOf}
+              sections={all.filter(({ title }) => !held.has(title))}
+              sectionOf={besidePage}
               taskId={task.id}
               file={document.file}
               reopen={reopen}
               reviewsOpen={reviewsOpen}
-              plannerWorking={
-                open &&
-                !!task.live?.signals &&
-                livenessOf(task.live.signals, Date.now()).state === "working"
-              }
+              plannerWorking={plannerWorking}
               where={where}
             />
           </>

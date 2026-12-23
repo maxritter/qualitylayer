@@ -1,14 +1,15 @@
 import type { ReactNode } from "react"
 import { lastingDocOf } from "../../core/artifact/format.ts"
-import type { ArtifactFidelity } from "../../core/config-values.ts"
 import type { ProjectLooks } from "../../core/project-look.ts"
 import type { Api, Project, TaskSummary } from "../api.ts"
 import { type Route, useQuery } from "../hooks.ts"
+import { linkedDesignAddress } from "../product/linked-design.ts"
 import type { StoredWidth } from "../Resizer.tsx"
 import { useOptionalRuns } from "../run-context.tsx"
 import { buildRunForTask } from "../runs-api.ts"
 import { artifactViewing, ViewingProvider } from "../viewing.tsx"
 import { LastingArtifactView } from "./LastingArtifactView.tsx"
+import { LinkedProductDesignView } from "./LinkedProductDesignView.tsx"
 import { originOf } from "./origin.ts"
 import { PersonalArtifactView } from "./PersonalArtifactView.tsx"
 import type { ArtifactsOverviewQuery } from "./useArtifacts.ts"
@@ -21,7 +22,6 @@ export type ArtifactRouteProps = {
   tasks: TaskSummary[]
   looks: ProjectLooks
   version: number
-  defaultFidelity?: ArtifactFidelity
   go: (route: Route) => void
   width: number
   compact: boolean
@@ -53,7 +53,17 @@ export function ArtifactRoute(props: ArtifactRouteProps) {
   const eligible =
     !!owner.data?.viewingEligible ||
     (taskId !== null && (windows?.runs.some((run) => buildRunForTask(run, taskId)) ?? false))
-  const content = lasting ? (
+  const linked = linkedDesignAddress(props.route.file)
+  const content = linked ? (
+    <LinkedProductDesignView
+      key={JSON.stringify([props.route.project, props.route.file])}
+      route={props.route}
+      go={props.go}
+      api={props.api}
+      menu={props.menu}
+      address={linked}
+    />
+  ) : lasting ? (
     <LastingArtifactView {...props} name={lasting.name} page={lasting.page} />
   ) : (
     <PersonalArtifactView {...props} />

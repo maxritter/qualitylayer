@@ -1,9 +1,9 @@
 # Triage
 
-You receive only pull requests whose head, comments, build or approvals changed since the last cursor. For each, write one line: repository, PR, what changed, and the stage that handles it.
+You get only pull requests whose head, comments, build or approvals changed since the last check. For each, write one line: repository, number, what changed, and what it needs from the person.
 
-- My PR with a red build, a merge conflict, or an unanswered comment → My pull requests.
-- A teammate's PR that requests my review, or changed since my last review → Teammates' pull requests.
-- Anything else (an approval on a green PR that still waits for another reviewer, a bot comment) → end.
+- **Theirs** (`own` is true): a red build, a merge conflict, requested changes, a comment without an answer, or an approval that makes it ready to merge.
+- **A teammate's:** whether it is ready for the person to review, or changed since they last did.
+- **Anything else**, such as a bot comment or an approval that still waits for another reviewer: say so in a few words.
 
-Read only. Do not open a Task.
+Put what needs the person first. Read only: push, post and merge nothing, and open no task.

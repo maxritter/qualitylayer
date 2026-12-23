@@ -1,3 +1,7 @@
 # Draft Inline Findings
 
-Verify each surviving finding yourself in the code, then draft it as one inline comment anchored to its exact file and line: lead with the problem, give the concrete failing example, end with a question or a suggested fix. Add at most one short summary comment: thanks, checks run, which points block the merge. Show the drafts to the person. Nothing is posted until they confirm, and the factory never approves or merges the pull request.
+Check each finding of the reviewers and the scans yourself in the code. Drop what you cannot show with a concrete failing example.
+
+Draft each one that stands as an inline comment with its exact file and line: lead with the problem, give the failing example, end with a question or a suggested fix. Add one short summary comment: what was read and scanned, and which points block the merge. Write in the person's voice ("I"), ready to paste.
+
+Then put the checkout back on the branch it was on, and complete the stage with the drafts. The person reads them and posts what they want: nothing is posted for them.

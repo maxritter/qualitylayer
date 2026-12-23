@@ -222,10 +222,10 @@ mod tests {
     }
 
     #[test]
-    fn add_to_slack_and_other_web_links_open_in_the_system_browser() {
+    fn web_links_open_in_the_system_browser() {
         for link in [
-            "https://qualitylayer.dev/api/team/slack/start",
-            "https://docs.qualitylayer.dev/team",
+            "https://github.com/maxritter/qualitylayer/issues/new?title=Wish",
+            "https://qualitylayer.dev/docs/first-task",
             "https://github.com/maxritter/pilot-shell/pull/412",
             "mailto:help@qualitylayer.dev",
             "mailto:help@qualitylayer.dev?subject=Hello&body=Text",

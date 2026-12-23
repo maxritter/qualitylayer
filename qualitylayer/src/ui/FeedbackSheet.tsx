@@ -1,29 +1,26 @@
-// Private support: what the sheet's Private support button opens, and what "Report this" on an error
-// can open. One text field, screenshots, the system details it always includes (folded, readable
-// before sending), who the report is from, and what happened to it (sent with a reference, or saved
-// to send later). It has the public sheet's shell: an icon in the title, the same icon-led choice and a
-// folded System details row; there is no diagnostics switch (Max, 31 October 2026). The server owns the sending.
+// Bugs and ideas: the person writes a title and what happened, sees the App and system details that
+// go with it, and opens a prefilled GitHub issue in their browser. They submit it there; QualityLayer
+// sends nothing itself. Screenshots are added on GitHub.
 
-import { cn } from "cn"
-import { BugIcon, SparklesIcon } from "lucide-react"
-import { type ReactNode, useCallback, useRef } from "react"
-import { type CloseDetails, Dialog, DialogContent, keepWhile } from "@/components/ui/dialog"
-import { MAX_TEXT } from "../core/feedback/report.ts"
-import type { Api } from "./api.ts"
 import {
-  copyText,
-  FeedbackDetailsFold,
-  FeedbackHead,
-  FeedbackLicenceFrom,
-  FeedbackQueuedView,
-  FeedbackSentView,
-  FeedbackShotsSection,
-  FeedbackTrialFields,
-} from "./feedback-sheet-parts.tsx"
-import { type FeedbackKind, usePrivateFeedbackForm } from "./feedback-sheet-state.ts"
-import { PublicFeedbackSheet } from "./PublicFeedbackSheet.tsx"
+  ArrowUpRightIcon,
+  BugIcon,
+  ChevronDownIcon,
+  CpuIcon,
+  EyeIcon,
+  SparklesIcon,
+} from "lucide-react"
+import { useRef, useState } from "react"
+import { Button, ButtonLink } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogTitle, keepWhile } from "@/components/ui/dialog"
+import { issueUrl } from "../core/feedback/issue.ts"
+import { diagnosticRows } from "../core/feedback/words.ts"
+import type { Api } from "./api.ts"
+import { useQuery } from "./hooks.ts"
+import { recentErrors } from "./report.ts"
 import { Segmented } from "./Segmented.tsx"
-import type { ReportUpdate } from "./Updates.tsx"
+import { type ReportUpdate, ReportUpdateNote } from "./Updates.tsx"
+import "./public-feedback.css"
 
 export type FeedbackStart = {
   kind: "bug" | "idea"
@@ -33,200 +30,162 @@ export type FeedbackStart = {
   page?: string
 }
 
-/** The same choice, with the same marks, as the public sheet. */
-const KINDS: { id: FeedbackKind; label: string; icon: ReactNode }[] = [
-  { id: "bug", label: "Report a bug", icon: <BugIcon /> },
-  { id: "idea", label: "Suggest an improvement", icon: <SparklesIcon /> },
-]
-
-function feedbackFooterNote(
-  signedOut: boolean,
-  trial: boolean,
-  senderOk: boolean,
-  email: string,
-): string {
-  if (signedOut) return "Start the trial or activate a licence in Settings to send a report."
-  if (!trial) return "Sent privately to Max with your licence e-mail."
-  return senderOk
-    ? `Sent privately to Max from ${email.trim()}.`
-    : "Name and e-mail are needed to send."
-}
+const MAX_TITLE = 120
+const MAX_DESCRIPTION = 5000
 
 function Body({
   api,
   start,
+  update,
   onClose,
   onDraft,
 }: {
   api: Api
   start: FeedbackStart
+  update: ReportUpdate | null
   onClose: () => void
-  /** Whether there is a draft worth keeping from a stray click or Escape. */
   onDraft: (has: boolean) => void
 }) {
-  const form = usePrivateFeedbackForm(api, start, onDraft)
-
-  if (form.view.name === "sent") {
-    return (
-      <FeedbackSentView
-        reference={form.view.reference}
-        onAnother={form.another}
-        onClose={onClose}
-      />
-    )
-  }
-  if (form.view.name === "queued") {
-    const queued = form.view
-    return (
-      <FeedbackQueuedView
-        view={queued}
-        copied={form.copied}
-        onCopy={() => void copyText(queued.copy).then(form.setCopied)}
-        onClose={onClose}
-      />
-    )
-  }
-
-  const note = feedbackFooterNote(form.signedOut, form.trial, form.senderOk, form.email)
+  const [kind, setKind] = useState(start.kind)
+  const [title, setTitle] = useState("")
+  const [description, setDescription] = useState(start.error ? `${start.error}\n\n` : "")
+  const titleField = useRef<HTMLInputElement | null>(null)
+  const details = useQuery(
+    () =>
+      api.feedbackPreview({
+        ...(start.page !== undefined ? { page: start.page } : {}),
+        errors: recentErrors(),
+      }),
+    [api, start.page],
+  )
+  const ready = title.trim() !== "" && description.trim() !== ""
+  onDraft(title.trim() !== "" || description.trim() !== (start.error ?? ""))
+  const url = issueUrl({
+    kind,
+    title,
+    description,
+    ...(details.data ? { diagnostics: details.data } : {}),
+  })
   return (
     <>
-      <FeedbackHead
-        title="Contact Max privately"
-        line="For account details, private screenshots or a security concern."
-      />
-      <div className="grid max-h-[min(66vh,560px)] gap-4 overflow-y-auto px-5 py-4">
-        <div className="q-private-kind">
-          <Segmented
-            label="Kind of report"
-            value={form.kind}
-            options={KINDS}
-            onChange={(next) => form.setKind(next)}
-          />
+      <header className="q-report-head">
+        <div className="q-report-heading">
+          <span className="q-report-heading-icon">
+            {kind === "idea" ? <SparklesIcon size={18} /> : <BugIcon size={18} />}
+          </span>
+          <DialogTitle>Bugs and ideas</DialogTitle>
         </div>
-        <div className="grid gap-1.5">
-          <label className="sr-only" htmlFor="feedback-text">
-            Your report
-          </label>
-          <textarea
-            id="feedback-text"
-            ref={form.field}
-            value={form.text}
-            maxLength={MAX_TEXT}
-            onChange={(event) => form.setText(event.target.value)}
-            onPaste={form.paste}
+        <p>
+          Opens a public issue in{" "}
+          <a
+            href="https://github.com/maxritter/qualitylayer/issues"
+            target="_blank"
+            rel="noreferrer"
+          >
+            maxritter/qualitylayer
+          </a>
+          . Every issue is read; there is no promise when or whether it ships.
+        </p>
+      </header>
+      <div className="q-report-body">
+        {kind === "bug" && update !== null ? <ReportUpdateNote update={update} /> : null}
+        <Segmented
+          label="Kind of report"
+          value={kind}
+          onChange={setKind}
+          options={[
+            { id: "bug", label: "Report a bug", icon: <BugIcon /> },
+            { id: "idea", label: "Suggest an improvement", icon: <SparklesIcon /> },
+          ]}
+        />
+        <label className="q-report-field">
+          Title
+          <input
+            ref={titleField}
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            maxLength={MAX_TITLE}
             placeholder={
-              form.kind === "bug"
-                ? "What did you do, and what happened instead?"
-                : "What would help you?"
+              kind === "bug" ? "A short description of the problem" : "A short name for the idea"
             }
-            className="min-h-[130px] w-full resize-y rounded-lg border border-border bg-background px-3 py-2.5 text-[14px] leading-relaxed text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring"
+            data-testid="feedback-title"
+          />
+        </label>
+        <label className="q-report-field">
+          {kind === "bug" ? "What happened?" : "What would you like to improve?"}
+          <textarea
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            rows={5}
+            maxLength={MAX_DESCRIPTION}
+            placeholder={
+              kind === "bug"
+                ? "What you did, what happened and what you expected."
+                : "What you want to do and how this would help."
+            }
             data-testid="feedback-text"
           />
-          {form.text.length > MAX_TEXT - 500 ? (
-            <span className="q-dim justify-self-end text-[12px]" data-testid="feedback-count">
-              {form.text.length.toLocaleString("en-US")} / {MAX_TEXT.toLocaleString("en-US")}
-            </span>
-          ) : null}
+        </label>
+        <div className="q-report-utilities">
+          <p>
+            <EyeIcon size={14} />
+            Keep private information out. Add screenshots on GitHub.
+          </p>
+          <details>
+            <summary>
+              <CpuIcon size={14} />
+              System details · included
+              <ChevronDownIcon size={12} />
+            </summary>
+            {details.data ? (
+              <dl data-testid="feedback-details">
+                {diagnosticRows(details.data).map((row) => (
+                  <div key={`${row.label}:${row.value}`} className="contents">
+                    <dt>{row.label}</dt>
+                    <dd>{row.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p>{details.error !== null ? "The details could not be read." : "Reading…"}</p>
+            )}
+          </details>
         </div>
-        {form.trial ? (
-          <FeedbackTrialFields
-            name={form.name}
-            email={form.email}
-            onName={form.setName}
-            onEmail={form.setEmail}
-          />
-        ) : null}
-        <FeedbackShotsSection
-          shots={form.shots}
-          dragging={form.dragging}
-          filesRef={form.files}
-          onDragging={form.setDragging}
-          onDrop={form.drop}
-          onAddFiles={(list) => void form.add(list)}
-          onRemoveShot={form.removeShot}
-        />
-        <FeedbackDetailsFold details={form.details} onOpen={() => void form.readDetails()} />
-        {form.who?.kind === "licence" ? <FeedbackLicenceFrom who={form.who} /> : null}
       </div>
-      <p className="m-0 px-5 pb-4 text-[13px] text-muted-foreground">
-        You can also email me at{" "}
-        <a className="q-link" href="mailto:hello@qualitylayer.dev">
-          hello@qualitylayer.dev
-        </a>
-        .
-      </p>
-      <footer className="flex items-center justify-between gap-3 border-t border-line bg-sunken px-5 py-3">
-        <p
-          className={cn("m-0 text-[12.5px]", form.problem !== null ? "text-danger" : "q-dim")}
-          role={form.problem !== null ? "alert" : undefined}
-          data-testid="feedback-note"
-        >
-          {form.problem ?? note}
-        </p>
-        <div className="flex flex-none gap-2">
-          <button type="button" className="q-btn quiet" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="q-btn primary"
-            disabled={!form.ready || form.sending || form.adding}
-            onClick={() => void form.send()}
-            data-testid="feedback-send"
+      <footer className="q-report-foot">
+        <span />
+        <Button variant="outline" onClick={onClose}>
+          Cancel
+        </Button>
+        {ready ? (
+          <ButtonLink
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={onClose}
+            data-testid="feedback-open-issue"
           >
-            {form.sending ? "Sending…" : "Send report"}
-          </button>
-        </div>
+            <ArrowUpRightIcon size={14} />
+            Open issue on GitHub
+          </ButtonLink>
+        ) : (
+          <Button disabled data-testid="feedback-open-issue">
+            <ArrowUpRightIcon size={14} />
+            Open issue on GitHub
+          </Button>
+        )}
       </footer>
     </>
   )
 }
 
-/**
- * Closing the sheet puts the focus back on Report in the sidebar, where it opens from. A click on a
- * button does not focus it in every browser, so the page's own memory of the focus can point at
- * something else; with no Report button on screen the page decides.
- */
-const focusReport = () =>
-  document.querySelector<HTMLElement>('[data-testid="feedback-button"]') ?? true
-
-export function PrivateFeedbackSheet({
+export function FeedbackSheet({
   api,
   open,
   onOpenChange,
   start = { kind: "bug" },
+  update = null,
 }: {
-  api: Api
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  start?: FeedbackStart
-}) {
-  // Up to 5,000 characters and screenshots must not go with a stray click or Escape; Cancel still closes.
-  const draft = useRef(false)
-  const change = useCallback(
-    (next: boolean, details: CloseDetails) => keepWhile(draft.current, next, details, onOpenChange),
-    [onOpenChange],
-  )
-  const onDraft = useCallback((has: boolean) => {
-    draft.current = has
-  }, [])
-  return (
-    <Dialog open={open} onOpenChange={change}>
-      <DialogContent
-        className="top-[max(24px,8vh)] translate-y-0 gap-0 overflow-hidden rounded-xl p-0 sm:max-w-[600px]"
-        showCloseButton={false}
-        finalFocus={focusReport}
-        // The sent and saved views say all they have in the title and two lines.
-        aria-describedby={undefined}
-        data-testid="feedback-sheet"
-      >
-        <Body api={api} start={start} onClose={() => onOpenChange(false)} onDraft={onDraft} />
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-export function FeedbackSheet(props: {
   api: Api
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -234,18 +193,34 @@ export function FeedbackSheet(props: {
   /** A newer version is ready: a bug report says so before its form. */
   update?: ReportUpdate | null
 }) {
+  // What the person wrote must not go with a stray click or Escape; Cancel still closes.
+  const draft = useRef(false)
   return (
-    <PublicFeedbackSheet
-      {...props}
-      start={props.start ?? { kind: "bug" }}
-      privateSupport={(back) => (
-        <PrivateFeedbackSheet
-          {...props}
-          onOpenChange={(open) => {
-            if (!open) back()
-          }}
-        />
-      )}
-    />
+    <Dialog
+      open={open}
+      onOpenChange={(next, details) => keepWhile(draft.current, next, details, onOpenChange)}
+    >
+      <DialogContent
+        className="q-public-feedback"
+        showCloseButton={false}
+        aria-describedby={undefined}
+        finalFocus={() =>
+          document.querySelector<HTMLElement>('[data-testid="feedback-button"]') ?? true
+        }
+        data-testid="feedback-sheet"
+      >
+        {open ? (
+          <Body
+            api={api}
+            start={start}
+            update={update}
+            onClose={() => onOpenChange(false)}
+            onDraft={(has) => {
+              draft.current = has
+            }}
+          />
+        ) : null}
+      </DialogContent>
+    </Dialog>
   )
 }

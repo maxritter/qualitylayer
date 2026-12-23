@@ -7,12 +7,11 @@ import type { Ctx, ValidationError } from "../../../ctx.ts"
 import { assignedPlan } from "../../judge-records.ts"
 import { isRecheck, type Recheck, recheckOf, roundAssignment } from "../../recheck.ts"
 import { proofList } from "../acceptance.ts"
-import { type Iteration, parseIterations } from "../build-log.ts"
+import type { Iteration } from "../build-log.ts"
 import { parseDoc } from "../frontmatter.ts"
 import { folderDoc } from "../names.ts"
 import { emptyOutline, evidenceIn, type Outline } from "../outline.ts"
-import { readCards } from "../outline-files.ts"
-import { type Rule, verr } from "./types.ts"
+import { verr } from "./types.ts"
 import { type PartsCheckResult, partsComplete } from "./verify-parts.ts"
 
 /**
@@ -171,18 +170,6 @@ export function verdictsComplete(
   checkAcceptanceVerdicts(iteration, acceptance, recheck, split, errors)
   checkIterationMeta(iteration, split, errors)
   return errors
-}
-
-/** The Verify file's iterations, each held to the cards; without cards, to empty ones. */
-export const verifyVerdicts: Rule = async ({ ctx, taskDir, markdown, runtimeDir }) => {
-  const outline = await readCards(ctx, taskDir)
-  return recordVerdictErrors(
-    ctx,
-    runtimeDir,
-    outline,
-    parseIterations(markdown),
-    await acceptanceBasis(ctx, taskDir),
-  )
 }
 
 /** The same historical scope rules apply when `next` reads records and when `validate` checks them. */

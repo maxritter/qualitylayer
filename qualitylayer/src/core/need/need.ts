@@ -10,12 +10,13 @@
 
 import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { dropWakes } from "../run/pending-wake.ts"
 import type { Task } from "../task/store.ts"
 import { KEY_REFUSED, looksLikeKey } from "./key.ts"
 import { defaultSteps, secretPlace, validateNeedInput } from "./need-input.ts"
 
 export { needQuestionText, recordPickedNeed, terminalNeed } from "./need-terminal.ts"
-export { needSlackDue, waitForNeed } from "./need-wait.ts"
+export { waitForNeed } from "./need-wait.ts"
 export { KEY_REFUSED, looksLikeKey, secretPlace }
 
 export const NEED_KINDS = ["secret", "login", "account", "service", "permission"] as const
@@ -77,7 +78,19 @@ export async function writeNeeds(
 ): Promise<void> {
   await ctx.fs.mkdir(task.runtimeDir)
   await ctx.fs.atomicWrite(path(task), `${JSON.stringify({ needs }, null, 2)}\n`)
+  // The agent was told, or has settled the need: the wake for it has nothing left to say.
+  await dropWakes(
+    ctx,
+    task,
+    "need-told",
+    (trigger) =>
+      trigger.kind === "need-resolved" &&
+      !needs.some((need) => need.for === trigger.needFor && untold(need)),
+  )
 }
+
+/** The person set it, and the agent does not know yet. */
+export const untold = (need: Need): boolean => need.state === "set" && !need.told
 
 /** The needs a task still waits for: open, or set and not checked yet. */
 export const openNeeds = (needs: readonly Need[]): Need[] =>
@@ -218,7 +231,7 @@ export const checkThen = (need: Need): string =>
 /** The needs the person set that the agent has not been told about yet; they are marked told. */
 export async function takeSetNeeds(ctx: Ctx, task: Pick<Task, "runtimeDir">): Promise<Need[]> {
   const needs = await readNeeds(ctx, task)
-  const fresh = needs.filter((n) => n.state === "set" && !n.told)
+  const fresh = needs.filter(untold)
   if (fresh.length === 0) return []
   await writeNeeds(
     ctx,

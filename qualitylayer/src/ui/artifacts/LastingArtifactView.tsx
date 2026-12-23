@@ -1,19 +1,25 @@
 import { InfoIcon } from "lucide-react"
-import { lazy, Suspense, useCallback, useRef, useState } from "react"
+import { lazy, type ReactNode, Suspense, useCallback, useRef, useState } from "react"
 import { toast } from "sonner"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
-import { type LastingArtifact, lastingDoc, lastingDocOf } from "../../core/artifact/format.ts"
+import {
+  LASTING_ARTIFACTS,
+  type LastingArtifact,
+  lastingDoc,
+  lastingDocOf,
+} from "../../core/artifact/format.ts"
 
 const LazyDesignArtifactView = lazy(() =>
   import("../design/DesignArtifactView.tsx").then((m) => ({ default: m.DesignArtifactView })),
 )
 
 import { useTerminalLayout } from "../agent-window/layout.tsx"
-import { ArtifactAgentChip } from "../artifact/ArtifactAgentChip.tsx"
+import { ArtifactAgentChip, useArtifactRecipient } from "../artifact/ArtifactAgentChip.tsx"
 import type { ArtifactManager } from "../artifact/ArtifactManage.tsx"
 import { ArtifactPage } from "../artifact/ArtifactPage.tsx"
 import { BoardLinks } from "../board/BoardLinks.tsx"
 import { useMissingRestoredFallback } from "../hooks.ts"
+import { LoadingState } from "../kit/LoadingState.tsx"
 import { forgetProductDesignOrigin, productDesignOrigin } from "../product/design-origin.ts"
 import { readInstalledAgentsWith } from "../quick-ask/agent-start.ts"
 import { QuickAskHost } from "../quick-ask/QuickAsk.tsx"
@@ -146,7 +152,15 @@ export function LastingArtifactView(props: LastingViewerProps) {
     layout?.setPanel("files")
     side.show(true)
   }
+  const shownFile = entry?.pages.some((value) => value.file === selectedPage)
+    ? (selectedPage as string)
+    : lastingDoc(name, props.page)
+  const recipient = useArtifactRecipient({ ...where, file: shownFile }, props.artifactAgentId)
   const openAgent = () => {
+    if (recipient.sibling?.purpose.kind === "artifact") {
+      go({ view: "artifact", project: route.project, file: recipient.sibling.purpose.file })
+      return
+    }
     layout?.setPanel("terminal")
     side.show(true)
   }
@@ -170,14 +184,12 @@ export function LastingArtifactView(props: LastingViewerProps) {
         />
       </ArtifactViewerShell>
     )
-  const shownFile = entry.pages.some((value) => value.file === selectedPage)
-    ? (selectedPage as string)
-    : lastingDoc(name, props.page)
   const manager: ArtifactManager = {
     api,
     where,
     file: shownFile,
     readOnly: false,
+    fixed: entry.archivedAt !== undefined || entry.folder !== `${LASTING_ARTIFACTS}/${entry.name}`,
     onOpenTask: (id) => go({ view: "task", id, doc: null }),
     onChanged: () => {
       overview.reload()
@@ -185,6 +197,49 @@ export function LastingArtifactView(props: LastingViewerProps) {
       history.reload()
     },
   }
+  const agent = props.artifactAgent ? (
+    <ArtifactAgentChip recipient={recipient} title={entry.title} onOpen={openAgent} />
+  ) : undefined
+  const notice = (
+    <>
+      <FavoriteFeedback />
+      <ArchivedArtifactNotice entry={entry} state={restore} />
+    </>
+  )
+  const header = <ArtifactLibraryIdentity title={entry.title} facts={facts} back={back} />
+  const moreItems = (
+    <>
+      <FavoriteMenuItem id={favoriteKey(route.project, entry.name)} title={entry.title} />
+      <DropdownMenuItem onClick={openFiles}>
+        <InfoIcon aria-hidden="true" />
+        Artifact information and history
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+    </>
+  )
+  const actions = (tools: ReactNode) => (
+    <LibraryActions
+      api={api}
+      artifact={entry}
+      owner={route.project}
+      projects={data.choices}
+      reload={overview.reload}
+      go={go}
+      inViewer
+    >
+      {tools}
+    </LibraryActions>
+  )
+  const viewerBack = { label: from?.title ?? "Artifacts", onClick: from ? backToTask : back }
+  const designBack = productOrigin
+    ? {
+        label: "Product",
+        onClick: () => {
+          forgetProductDesignOrigin()
+          go(productOrigin)
+        },
+      }
+    : viewerBack
   const askTarget = artifactContextTarget(window.location.href, route.project, shownFile)
   const sidebar = (
     <LastingSidebar
@@ -207,15 +262,24 @@ export function LastingArtifactView(props: LastingViewerProps) {
       {entry.kind === "design" ? (
         <Suspense
           fallback={
-            <div className="p-5 text-sm text-muted-foreground">Loading design artifact…</div>
+            <LoadingState kind="artifact" what={`Opening ${entry.title}`} back={designBack} />
           }
         >
           <LazyDesignArtifactView
             projectId={route.project}
             artifactName={entry.name}
             title={entry.title}
-            defaultFidelity={props.defaultFidelity}
+            revision={`${entry.revision ?? ""}:${entry.updated}`}
             section={route.at}
+            agent={agent}
+            toolbarHost={toolbar}
+            header={header}
+            actions={actions(moreItems)}
+            notice={notice}
+            menu={props.menu}
+            compact={props.compact}
+            exportFile={api.exportFile}
+            back={designBack}
             relation={(section) => (
               <BoardLinks
                 project={route.project}
@@ -224,17 +288,6 @@ export function LastingArtifactView(props: LastingViewerProps) {
                 target={{ file: shownFile, section }}
               />
             )}
-            backLabel={productOrigin ? "Back to Product" : undefined}
-            onBack={
-              productOrigin
-                ? () => {
-                    forgetProductDesignOrigin()
-                    go(productOrigin)
-                  }
-                : from
-                  ? backToTask
-                  : back
-            }
             rail={{ open: side.open, onToggle: () => side.show(!side.open) }}
             onAskAgent={(prompt) =>
               askArtifactAgentAt({
@@ -285,24 +338,9 @@ export function LastingArtifactView(props: LastingViewerProps) {
             openQuickAsk(libraryArtifactMark({ api, target: askTarget, title: entry.title, mark }))
           }
           onUnmark={() => closeQuickAsk()}
-          agent={
-            props.artifactAgent ? (
-              <ArtifactAgentChip
-                agent={props.artifactAgentId}
-                name={props.artifactAgentName ?? "The agent"}
-                running={props.artifactAgentRunning === true}
-                title={entry.title}
-                onOpen={openAgent}
-              />
-            ) : undefined
-          }
-          notice={
-            <>
-              <FavoriteFeedback />
-              <ArchivedArtifactNotice entry={entry} state={restore} />
-            </>
-          }
-          back={{ label: from?.title ?? "Artifacts", onClick: from ? backToTask : back }}
+          agent={agent}
+          notice={notice}
+          back={viewerBack}
           loadPage={data.loadPage}
           onRetry={page.reload}
           onPageChange={setSelectedPage}
@@ -327,39 +365,20 @@ export function LastingArtifactView(props: LastingViewerProps) {
           onFullScreen={props.onFullScreen}
           menu={props.menu}
           compact={props.compact}
-          moreItems={
-            <>
-              <FavoriteMenuItem id={favoriteKey(route.project, entry.name)} title={entry.title} />
-              <DropdownMenuItem onClick={openFiles}>
-                <InfoIcon aria-hidden="true" />
-                Artifact information and history
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-            </>
-          }
-          actions={(tools) => (
-            <LibraryActions
-              api={api}
-              artifact={entry}
-              owner={route.project}
-              projects={data.choices}
-              reload={overview.reload}
-              go={go}
-              inViewer
-            >
-              {tools}
-            </LibraryActions>
-          )}
-          header={<ArtifactLibraryIdentity title={entry.title} facts={facts} back={back} />}
+          moreItems={moreItems}
+          actions={actions}
+          header={header}
         />
       )}
       <QuickAskHost
         task={libraryAskKey(askTarget, shownFile)}
-        agentName={props.artifactAgentName ?? "the agent"}
+        agentName={recipient.name}
         show={openAgent}
         deliver={libraryArtifactDelivery({
           target: askTarget,
-          running: props.artifactAgentRunning === true,
+          running: recipient.running,
+          validate: recipient.confirmedOwner,
+          blocked: Boolean(recipient.sibling),
           open: openAgent,
         })}
       />

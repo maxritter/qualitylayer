@@ -1,17 +1,25 @@
 // The Review page of a shipped task whose change has not reached its base branch (landing), and
-// of one that has (landed). It reads only Git: "Not merged yet" with Mark as merged, the commits made
-// after the approval, or the one line that says where it landed. It asks nothing in the chat (Max,
-// 11 Nov 2026: merging is the person's, the header's Pull request button opens a request). With the
+// of one that has (landed). It reads only Git: what the approved change still lacks (a commit, a push,
+// the merge) with Mark as merged, the commits made after the approval, or the one line that says
+// where it landed. It asks nothing in the chat (Max, 11 Nov 2026: merging is the person's, the
+// header's Create pull request… commits, pushes and opens the request). With the
 // pull request open, the pull request's own card holds the story and says when it merged: this one
 // lists the commits after the approval, quiet, without Mark as merged.
 
-import { FileTextIcon, FlagIcon, GitCommitHorizontalIcon, GitMergeIcon } from "lucide-react"
+import {
+  FileDiffIcon,
+  FileTextIcon,
+  FlagIcon,
+  GitCommitHorizontalIcon,
+  GitMergeIcon,
+  UploadIcon,
+} from "lucide-react"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import type { LandingCommit, LandingState } from "../../../core/ship/landing.ts"
 import type { Api, TaskDetail } from "../../api.ts"
 import { WhoMark } from "../../kit/WhoMark.tsx"
-import { landingOf, landingWaits, prOpen } from "../../shell/lines.ts"
+import { landedWords, landingOf, landingWaits, prOpen } from "../../shell/lines.ts"
 import { LandingDiffDialog } from "./LandingDiffDialog.tsx"
 
 const short = (sha: string) => sha.slice(0, 7)
@@ -95,7 +103,8 @@ function Changes({
 }) {
   const waits = landingWaits(task)
   const [viewing, setViewing] = useState(false)
-  const n = landing.since.length
+  const files = landing.uncommitted?.changed ?? []
+  const n = landing.since.length + files.length
   const rewritten = landing.rewritten === true
   return (
     <section
@@ -125,7 +134,10 @@ function Changes({
             approved ({(landing.approvedHead ?? "").slice(0, 7)}).
           </p>
         ) : (
-          <Since commits={landing.since} quiet={!waits} />
+          <>
+            <OpenFiles files={files} />
+            {landing.since.length > 0 ? <Since commits={landing.since} quiet={!waits} /> : null}
+          </>
         )}
       </div>
       {marking ? (
@@ -135,6 +147,72 @@ function Changes({
       ) : null}
     </section>
   )
+}
+
+const FILES_SHOWN = 8
+
+/** Approved files no commit holds, as a short list. */
+function OpenFiles({ files }: { files: string[] }) {
+  if (files.length === 0) return null
+  return (
+    <ul className="pr-list ld-open" data-testid="landing-files">
+      {files.slice(0, FILES_SHOWN).map((path) => (
+        <li key={path}>
+          <FileDiffIcon size={12} aria-hidden="true" />
+          <code>{path}</code>
+        </li>
+      ))}
+      {files.length > FILES_SHOWN ? <li>and {files.length - FILES_SHOWN} more</li> : null}
+    </ul>
+  )
+}
+
+type Standing = {
+  title: string
+  icon: typeof GitMergeIcon
+  /** What ends it, beside the title. */
+  ends?: string
+  hint?: string
+  files?: string[]
+}
+
+/** What the approved change still lacks: a commit, a push, the merge, or any change at all. */
+function standing(landing: LandingState): Standing {
+  const { base, uncommitted, approvedHead } = landing
+  if (uncommitted?.gone === true)
+    return {
+      title: "The approved files are gone",
+      icon: FileDiffIcon,
+      hint: "This checkout no longer changes them, and no commit holds them.",
+      files: uncommitted.files,
+    }
+  if (uncommitted !== undefined)
+    return {
+      title: "Not committed yet",
+      icon: GitCommitHorizontalIcon,
+      hint: "Create pull request… commits these files. A commit of your own counts too.",
+      files: uncommitted.files,
+    }
+  if (landing.unchanged === true)
+    return {
+      title: "Nothing to merge",
+      icon: GitMergeIcon,
+      hint: "This task changed no file here.",
+    }
+  const sha = approvedHead === null ? null : short(approvedHead)
+  if (landing.pushTo !== undefined)
+    return {
+      title: "Not pushed yet",
+      icon: UploadIcon,
+      ...(sha === null ? {} : { ends: `Ends when ${landing.pushTo} contains ${sha}` }),
+    }
+  return {
+    title: "Not merged yet",
+    icon: GitMergeIcon,
+    ...(base !== null && sha !== null ? { ends: `Ends when ${base} contains ${sha}` } : {}),
+    // Git here is read, never fetched: a merge made on the web shows once the base is pulled.
+    ...(base !== null ? { hint: `Merged on the web? Pull ${base} first.` } : {}),
+  }
 }
 
 function NotMerged({
@@ -150,28 +228,29 @@ function NotMerged({
 }) {
   // A branch that is its own base names itself once: "main", not "main → main".
   const route = [...new Set([landing.branch, landing.base].filter((part) => part !== null))]
+  const { title, icon: Icon, ends, hint, files = [] } = standing(landing)
   return (
     <section
       className="pr-card ld-card"
-      aria-label="Not merged yet"
+      aria-label={title}
       data-testid="landing-card"
       data-state="landing"
     >
       <header className="pr-h ld-h">
-        <GitMergeIcon className="pr-icon" size={15} aria-hidden="true" />
-        <h2>Not merged yet</h2>
+        <Icon className="pr-icon" size={15} aria-hidden="true" />
+        <h2>{title}</h2>
         {route.length > 0 ? <code className="ld-route">{route.join(" → ")}</code> : null}
-        {landing.base !== null && landing.approvedHead !== null ? (
-          <span className="pr-n ld-end">
-            Ends when {landing.base} contains {short(landing.approvedHead)}
-          </span>
-        ) : null}
+        {ends ? <span className="pr-n ld-end">{ends}</span> : null}
       </header>
+      {files.length > 0 ? (
+        <div className="ld-b">
+          <OpenFiles files={files} />
+        </div>
+      ) : null}
       <footer className="ld-foot">
-        {/* Git here is read, never fetched: a merge made on the web shows once the base is pulled. */}
-        {landing.base !== null ? (
-          <span className="pr-n" data-testid="landing-pull-hint">
-            Merged on the web? Pull {landing.base} first.
+        {hint ? (
+          <span className="pr-n" data-testid="landing-hint">
+            {hint}
           </span>
         ) : null}
         <MarkMerged task={task} api={api} reload={reload} />
@@ -190,13 +269,13 @@ function Landed({ landing }: { landing: LandingState }) {
   return (
     <section
       className="pr-card ld-card"
-      aria-label="Merged"
+      aria-label={landedWords(landing)}
       data-testid="landing-card"
       data-state="landed"
     >
       <header className="pr-h ld-h">
         <WhoMark who="check" />
-        <h2>Merged into {landing.base ?? "the base branch"}</h2>
+        <h2>{landedWords(landing)}</h2>
         {seen !== null ? <span className="pr-n ld-end">{seen}</span> : null}
       </header>
     </section>
@@ -229,7 +308,7 @@ export function LandingCard({
   const open = prOpen(task)
   return (
     <div className="pr-top" data-testid="landing-top">
-      {live.since.length > 0 || live.rewritten === true ? (
+      {live.since.length > 0 || live.rewritten === true || live.uncommitted?.changed ? (
         <Changes task={task} landing={live} api={api} reload={reload} marking={!open} />
       ) : open ? // The pull request's own card says the rest, its merge included.
       null : (

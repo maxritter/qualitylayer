@@ -7,6 +7,10 @@
 .ir-files .ir-draft-row > svg {
   margin-top: 3px;
 }
+.ir-files .ir-draft-row:has(> .ir-thumb) {
+  align-items: center;
+  padding-block: 4px;
+}
 .ir-files .ir-draft-row > small {
   margin-top: 2px;
 }
@@ -196,51 +200,12 @@ span.dg-on {
   color: var(--ql-text);
   font-weight: 400;
 }
-.kd-opt {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--ql-line);
-  border-radius: 10px;
-  color: var(--ql-text);
-  font-weight: 400;
-  cursor: pointer;
-}
-.kd-opt[data-on="true"] {
-  border-color: var(--ql-accent);
-  background: var(--ql-surface-2);
-}
-.kd-opt input {
-  margin-top: 3px;
-}
-.kd-opt b {
-  display: block;
-  font-size: 13px;
-  font-weight: 600;
-}
-.kd-od {
-  display: block;
-  margin-top: 2px;
-  color: var(--ql-text-muted);
-  font-size: 12px;
-  line-height: 1.45;
-}
-.kd-od code {
-  color: var(--ql-text);
-  font-family: var(--font-mono, monospace);
-  font-size: 11.5px;
-  overflow-wrap: anywhere;
-}
 .kd-note {
   margin: 0;
   color: var(--ql-text-muted);
   font-size: 12px;
   font-weight: 400;
   line-height: 1.45;
-}
-.kd-opt-note {
-  font-weight: 400;
 }
 .kd-bad {
   margin: 0;
@@ -257,9 +222,6 @@ span.dg-on {
   .kd-actions .q-btn,
   .kd-chips .q-btn {
     min-height: 44px;
-  }
-  .kd-opt {
-    padding: 12px;
   }
 }
 
@@ -659,4 +621,23 @@ span.dg-on {
 }
 .ap-warn {
   color: var(--ql-amber-ink);
+}
+/* A draft's small picture, or the icon in its frame until one is drawn. */
+.ir-files .ir-draft-row > .ir-thumb {
+  display: grid;
+  flex: none;
+  width: 48px;
+  height: 30px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--ql-line);
+  border-radius: 4px;
+  background: var(--ql-bg-sunken);
+  color: var(--ql-text-dim);
+}
+.ir-thumb > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top left;
 }

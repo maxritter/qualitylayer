@@ -28,12 +28,13 @@ name: Release
         description: Root's actual installed-release-candidate JSON receipt
         type: string
       backend_source_sha:
-        description: Explicit qualified backend source SHA; no implicit legacy fallback
+        description: Qualified backend source SHA; a beta names the one the live website
+          runs on
         type: string
         required: false
       backend_compatibility:
-        description: Complete current-release reviewed compatibility JSON; protected
-          Production checksum must match
+        description: Complete reviewed compatibility JSON for that backend; its checksum
+          must match the protected Production variable
         type: string
         required: false
 env:
@@ -214,17 +215,15 @@ jobs:
         QL_CANARY_TRACE_PATH: ''
       run: python3 "${{ github.workspace }}/.github/scripts/canary-private-command.py"
         "${{ github.workspace }}/.github/scripts/release-private-command.py"
-    - name: Install git-crypt
-      run: bash .github/workflows/scripts/install-git-crypt.sh
     - name: Install the existing pinned Trivy before private source
       uses: aquasecurity/setup-trivy@e6c2c5e321ed9123bda567646e2f96565e34abe1
       with:
         version: v0.72.0
         cache: 'false'
-    - name: Unlock repository
-      env:
-        GIT_CRYPT_KEY: "${{ secrets.GIT_CRYPT_KEY }}"
-      run: bash .github/workflows/scripts/setup-git-crypt.sh
+    - name: Unlock the private folders
+      uses: ./.github/actions/unlock
+      with:
+        key: ${{ secrets.GIT_CRYPT_KEY }}
     - name: Scan private source with sealed diagnostics
       shell: bash
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
@@ -338,14 +337,8 @@ jobs:
         QL_CANARY_TRACE_PATH: ''
       run: python3 "${{ github.workspace }}/.github/scripts/canary-private-command.py"
         "${{ github.workspace }}/.github/scripts/release-private-command.py"
-    - name: Install git-crypt
-      run: bash .github/workflows/scripts/install-git-crypt.sh
-    - name: Check the encrypted paths are encrypted in the public tree
-      run: bash .github/scripts/check_qualitylayer_encrypted.sh
-    - name: Unlock repository
-      env:
-        GIT_CRYPT_KEY: "${{ secrets.GIT_CRYPT_KEY }}"
-      run: bash .github/workflows/scripts/setup-git-crypt.sh
+    - name: No private path is in the tree
+      run: python3 .github/scripts/check_source_policy.py --tree HEAD
     - name: Setup Bun
       uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
       with:
@@ -353,24 +346,16 @@ jobs:
         no-cache: true
     - name: Install dependencies
       working-directory: qualitylayer
-      run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/51e9c97aeb5bc217cf374406fbfdcc8d8bc7bdb703e9d245c3759db25be6381c.sh"
-      env:
-        QL_RELEASE_EXPORTS: "{}"
-      shell: bash
+      run: bun install --frozen-lockfile
     - name: Install the site's dependencies
       working-directory: docs/site
-      run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/2edd201f34d97547f62ce2c6226040600ef0ee2cb3a1eb256131eb8f28fb2dc3.sh"
-      env:
-        QL_RELEASE_EXPORTS: "{}"
-      shell: bash
+      run: npm ci --ignore-scripts
     - name: Install the pinned native Claude Code for mod tests
-      run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/f67a67a6bf8edbd5419b05b8690dc45ff39fde0951bee14af83e1951ef2f5141.sh"
-      env:
-        QL_RELEASE_EXPORTS: "{}"
-      shell: bash
+      run: bash .github/workflows/scripts/setup-claude-code.sh "${RUNNER_TEMP:?}/ql-native-claude"
+    - name: Unlock the private folders
+      uses: ./.github/actions/unlock
+      with:
+        key: ${{ secrets.GIT_CRYPT_KEY }}
     - name: Typecheck, lint, test
       working-directory: qualitylayer
       env:
@@ -449,14 +434,14 @@ jobs:
         QL_CANARY_TRACE_PATH: ''
       run: python3 "${{ github.workspace }}/.github/scripts/canary-private-command.py"
         "${{ github.workspace }}/.github/scripts/release-private-command.py"
-    - run: bash .github/workflows/scripts/install-git-crypt.sh
-    - env:
-        GIT_CRYPT_KEY: "${{ secrets.GIT_CRYPT_KEY }}"
-      run: bash .github/workflows/scripts/setup-git-crypt.sh
     - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
       with:
         bun-version: 1.4.5
         no-cache: true
+    - name: Unlock the private folders
+      uses: ./.github/actions/unlock
+      with:
+        key: ${{ secrets.GIT_CRYPT_KEY }}
     - name: Select an unpublished stage or exact promotion version
       id: check
       env:
@@ -465,7 +450,7 @@ jobs:
         CANDIDATE_SOURCE: "${{ inputs.candidate_source_sha }}"
         QL_RELEASE_EXPORTS: '{"GITHUB_OUTPUT":{"version":"version","should_release":"boolean"}}'
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/b127ba9af2512cf56957f5b13e262a4f839a8c8d6fb85b2bff5bae4baae4f30e.sh"
+        bash "${{ github.workspace }}/.github/private-workflows/release-commands/1c0a580ce263fb8d597780d13c86ec50dcac15dd671b5d9cc72681daa23f3f9c.sh"
       shell: bash
     - name: The GitHub release draft has notes
       if: steps.check.outputs.should_release == 'true'
@@ -481,7 +466,7 @@ jobs:
       if: inputs.operation != 'promote' && steps.check.outputs.should_release == 'true'
         && needs.check-trigger.outputs.reduced != 'true'
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/b65deb5adc159aaf9ff58fa13c54e5cdf352fcb416ae93703478244900dd3a33.sh"
+        bash "${{ github.workspace }}/.github/private-workflows/release-commands/8387b7dbcf9d2025a3bef566db73c2b36327e9bd414602bfd3461d1cb8ed6caf.sh"
       env:
         QL_RELEASE_EXPORTS: "{}"
       shell: bash
@@ -508,10 +493,10 @@ jobs:
         QL_CANARY_TRACE_PATH: ''
       run: python3 "${{ github.workspace }}/.github/scripts/canary-private-command.py"
         "${{ github.workspace }}/.github/scripts/release-private-command.py"
-    - run: bash .github/workflows/scripts/install-git-crypt.sh
-    - env:
-        GIT_CRYPT_KEY: "${{ secrets.GIT_CRYPT_KEY }}"
-      run: bash .github/workflows/scripts/setup-git-crypt.sh
+    - name: Unlock the private folders
+      uses: ./.github/actions/unlock
+      with:
+        key: ${{ secrets.GIT_CRYPT_KEY }}
     - name: The Linux and macOS regression shards passed together
       env:
         GH_TOKEN: "${{ github.token }}"
@@ -551,12 +536,10 @@ jobs:
         QL_CANARY_TRACE_PATH: ''
       run: python3 "${{ github.workspace }}/.github/scripts/canary-private-command.py"
         "${{ github.workspace }}/.github/scripts/release-private-command.py"
-    - name: Install git-crypt
-      run: bash .github/workflows/scripts/install-git-crypt.sh
-    - name: Unlock repository
-      env:
-        GIT_CRYPT_KEY: "${{ secrets.GIT_CRYPT_KEY }}"
-      run: bash .github/workflows/scripts/setup-git-crypt.sh
+    - name: Unlock the private folders
+      uses: ./.github/actions/unlock
+      with:
+        key: ${{ secrets.GIT_CRYPT_KEY }}
     - name: Require the complete protected backend compatibility record
       shell: bash
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
@@ -598,7 +581,6 @@ jobs:
     outputs:
       assets_id: "${{ steps.identity.outputs.assets_id }}"
       catalog_id: "${{ steps.identity.outputs.catalog_id }}"
-      bundle_digest: "${{ steps.identity.outputs.bundle_digest }}"
       manifest_sha256: "${{ steps.identity.outputs.manifest_sha256 }}"
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -618,14 +600,14 @@ jobs:
         QL_CANARY_TRACE_PATH: ''
       run: python3 "${{ github.workspace }}/.github/scripts/canary-private-command.py"
         "${{ github.workspace }}/.github/scripts/release-private-command.py"
-    - run: bash .github/workflows/scripts/install-git-crypt.sh
-    - env:
-        GIT_CRYPT_KEY: "${{ secrets.GIT_CRYPT_KEY }}"
-      run: bash .github/workflows/scripts/setup-git-crypt.sh
     - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
       with:
         bun-version: 1.4.5
         no-cache: true
+    - name: Unlock the private folders
+      uses: ./.github/actions/unlock
+      with:
+        key: ${{ secrets.GIT_CRYPT_KEY }}
     - name: Read the bounded exact run and artifact identities
       env:
         GH_TOKEN: "${{ github.token }}"
@@ -648,9 +630,9 @@ jobs:
       id: identity
       env:
         VERSION: "${{ needs.prepare-release.outputs.version }}"
-        QL_RELEASE_EXPORTS: '{"GITHUB_OUTPUT":{"sha256":"sha256","digest":"sha256","assets_id":"id","catalog_id":"id","bundle_digest":"sha256","manifest_sha256":"sha256","version":"version"}}'
+        QL_RELEASE_EXPORTS: '{"GITHUB_OUTPUT":{"sha256":"sha256","digest":"sha256","assets_id":"id","catalog_id":"id","manifest_sha256":"sha256","version":"version"}}'
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/1568e3e002bd3f6b045460378430746ecb5d7ec54f93cb7b194aa006af1035d3.sh"
+        bash "${{ github.workspace }}/.github/private-workflows/release-commands/1ca7cba38197cb01045be1d7c526e72c356324ce66cb76cdb467a852784ecd22.sh"
       shell: bash
     - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
       with:
@@ -663,7 +645,7 @@ jobs:
     - name: Verify all exact files and the existing production signature
       shell: bash
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/20b447b5175a158eadeaa6dd1f0058b811b88908ca77575bdb4393f464ca0ea3.sh"
+        bash "${{ github.workspace }}/.github/private-workflows/release-commands/2864a82591ab0edb0830a833cd0fbbfb4e8ff52b9c9507f1aa8459a8779098b4.sh"
       env:
         INPUT_VERSION: "${{ inputs.version }}"
         INSTALLED_RECEIPT: "${{ inputs.installed_receipt }}"
@@ -721,14 +703,13 @@ jobs:
     env:
       VERSION: "${{ needs.prepare-release.outputs.version }}"
       VERCEL_TOKEN: "${{ secrets.VERCEL_TOKEN }}"
-      VERCEL_ORG_ID: team_jAsHrk71vRyWK6bCTYGJyp0q
-      VERCEL_PROJECT_ID: prj_SbOGJL2YBjvq9P5MSjxcrj87IGbi
-      PRODUCTION_BRANCH: "${{ !contains(needs.prepare-release.outputs.version, '-')
-        && 'main' || vars.SITE_PRODUCTION_BRANCH || 'main' }}"
+      VERCEL_ORG_ID: "${{ vars.VERCEL_ORG_ID }}"
+      VERCEL_PROJECT_ID: "${{ vars.VERCEL_PROJECT_ID }}"
       BACKEND_SOURCE_SHA: "${{ inputs.backend_source_sha }}"
       BACKEND_COMPATIBILITY: "${{ inputs.backend_compatibility }}"
-      QUALIFIED_BACKEND_COMPATIBILITY_SHA256: "${{ vars.QUALIFIED_BACKEND_COMPATIBILITY_SHA256
-        }}"
+      QUALIFIED_BACKEND_COMPATIBILITY_SHA256: "${{ vars.QUALIFIED_BACKEND_COMPATIBILITY_SHA256 }}"
+      PRODUCTION_BRANCH: "${{ !contains(needs.prepare-release.outputs.version, '-')
+        && 'main' || vars.SITE_PRODUCTION_BRANCH || 'main' }}"
       CANDIDATE_RUN_ID: "${{ inputs.candidate_run_id }}"
       CANDIDATE_RUN_ATTEMPT: "${{ inputs.candidate_run_attempt }}"
       CANDIDATE_MANIFEST_SHA256: "${{ needs.verify-candidate.outputs.manifest_sha256
@@ -761,12 +742,6 @@ jobs:
       uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
       with:
         node-version: 24.20.0
-    - name: Install git-crypt
-      run: bash .github/workflows/scripts/install-git-crypt.sh
-    - name: Unlock repository
-      env:
-        GIT_CRYPT_KEY: "${{ secrets.GIT_CRYPT_KEY }}"
-      run: bash .github/workflows/scripts/setup-git-crypt.sh
     - name: Setup Bun
       uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
       with:
@@ -774,11 +749,13 @@ jobs:
         no-cache: true
     - name: Install dependencies
       working-directory: qualitylayer
-      run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/51e9c97aeb5bc217cf374406fbfdcc8d8bc7bdb703e9d245c3759db25be6381c.sh"
-      env:
-        QL_RELEASE_EXPORTS: "{}"
-      shell: bash
+      run: bun install --frozen-lockfile
+    - name: Install Vercel CLI
+      run: npm install -g vercel@59.1.3
+    - name: Unlock the private folders
+      uses: ./.github/actions/unlock
+      with:
+        key: ${{ secrets.GIT_CRYPT_KEY }}
     - name: Download the same immutable assets, never rebuild them
       uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
       with:
@@ -799,21 +776,7 @@ jobs:
         MANIFEST_SHA256: "${{ needs.verify-candidate.outputs.manifest_sha256 }}"
         QL_RELEASE_EXPORTS: "{}"
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/040faa4039a38fb054782b9c602b322c51b5e490f13b2523948309ffc2b9571d.sh"
-      shell: bash
-    - name: Rebuild the workflow texts
-      working-directory: qualitylayer
-      env:
-        EXPECTED_DIGEST: "${{ needs.verify-candidate.outputs.bundle_digest }}"
-        QL_RELEASE_EXPORTS: '{"GITHUB_ENV":{"DIGEST":"sha256","BUNDLE":"temp-path"}}'
-      run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/602825d14de9d7018316c1c1c59d2e6d673f89f990e4b483f25e1d97e5ba36fb.sh"
-      shell: bash
-    - name: Install Vercel CLI
-      run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/2e56da45276b271f93b945c658fe90078e36ae034353221178b81bf369c9cdff.sh"
-      env:
-        QL_RELEASE_EXPORTS: "{}"
+        bash "${{ github.workspace }}/.github/private-workflows/release-commands/0ffa9c9c5affc77aa3fbf1c78adac0883b78281f85cc740aede0328b1f63f240.sh"
       shell: bash
     - name: Require the same protected backend compatibility selection
       shell: bash
@@ -822,6 +785,28 @@ jobs:
       env:
         QL_RELEASE_EXPORTS: '{"GITHUB_ENV":{"COMPATIBILITY_FILE":"temp-path","COMPATIBILITY_SHA256":"sha256"}}'
       if: "${{ !contains(env.VERSION, '-') && github.ref_name == 'main' }}"
+    # A beta's update feeds are static files of main's website, which is deployed again for them. That
+    # deployment carries the backend, so the beta is refused here, before anything is published, unless
+    # it names the backend the live website runs on.
+    - name: The website that serves this beta's update feeds
+      id: site
+      if: "${{ contains(env.VERSION, '-') }}"
+      shell: bash
+      run: |
+        git fetch --quiet origin main
+        if git cat-file -e origin/main:.github/scripts/write-app-feeds.py 2>/dev/null; then
+          echo "source=$(git rev-parse origin/main)" >> "$GITHUB_OUTPUT"
+        else
+          echo "::notice::main's website still serves its feeds from the backend; nothing to refresh"
+        fi
+    - name: Require that website's protected backend selection
+      if: "${{ steps.site.outputs.source != '' }}"
+      shell: bash
+      run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
+        bash "${{ github.workspace }}/.github/private-workflows/release-commands/dd4d9b1c6d3c3711e9fd3b5d1ec5579b7cb6c82e28ec11b7ceebf2c027ad16b7.sh"
+      env:
+        RELEASE_SOURCE_SHA: "${{ steps.site.outputs.source }}"
+        QL_RELEASE_EXPORTS: '{"GITHUB_ENV":{"COMPATIBILITY_FILE":"temp-path","COMPATIBILITY_SHA256":"sha256"}}'
     - name: Read immutable same-run site artifact provenance
       env:
         GH_TOKEN: "${{ github.token }}"
@@ -857,7 +842,7 @@ jobs:
     - name: Verify the exact qualified site before binary publication
       shell: bash
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/4c43aa3d5d42778eb6b2e72c208c1ea46a48350109f4840cb826eceb3fa9d65f.sh"
+        bash "${{ github.workspace }}/.github/private-workflows/release-commands/e56ad30ad0b93b15a2e8d81ee815654c8020d4e9e9ab30b2f9cbb90ff22bb38f.sh"
       env:
         QL_SITE_PHASE: identity
         SITE_CANDIDATE: "${{ runner.temp }}/ql-site-candidate/candidate-site.json"
@@ -919,17 +904,29 @@ jobs:
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
         bash "${{ github.workspace }}/.github/private-workflows/release-commands/1e9f2b317cc6c9d3ecfe6900811e436fe1c32f00b7c3ee46a036dbbd2947ed9a.sh"
       shell: bash
+    # The update feeds are static files: a beta reaches /app/latest.json?channel=beta when main's
+    # website is deployed again with feeds read from GitHub Releases, which now list this beta.
+    - name: Refresh the website's static update feeds for this beta
+      if: "${{ steps.site.outputs.source != '' }}"
+      shell: bash
+      run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
+        bash "${{ github.workspace }}/.github/private-workflows/release-commands/98d3914d42a25b08c158f2d6b96d60b12ed6f89b55b0c93813858f641d6e6df3.sh"
+      env:
+        GH_TOKEN: "${{ github.token }}"
+        SITE_SOURCE: "${{ steps.site.outputs.source }}"
+        QL_RELEASE_EXPORTS: "{}"
+        QL_RELEASE_METADATA_CONTROL: 'true'
     - name: Promote only the exact previously qualified staged site
       shell: bash
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/dd92a01c9a9091cf1a12e5fb016a67921c4f9d1dd82285abd0221e86b1b10b28.sh"
+        bash "${{ github.workspace }}/.github/private-workflows/release-commands/7ab0f9296ff36fc3280ca7e1e98883f4d898c35a80fd88112241330606c1e326.sh"
       env:
         QL_RELEASE_EXPORTS: "{}"
       if: "${{ !contains(env.VERSION, '-') && github.ref_name == 'main' }}"
     - name: Verify public alias critical bytes and exact release before completion
       shell: bash
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/4c43aa3d5d42778eb6b2e72c208c1ea46a48350109f4840cb826eceb3fa9d65f.sh"
+        bash "${{ github.workspace }}/.github/private-workflows/release-commands/e56ad30ad0b93b15a2e8d81ee815654c8020d4e9e9ab30b2f9cbb90ff22bb38f.sh"
       env:
         QL_SITE_PHASE: public
         SITE_CANDIDATE: "${{ runner.temp }}/ql-site-candidate/candidate-site.json"
@@ -964,11 +961,10 @@ jobs:
     environment: production
     env:
       VERSION: "${{ needs.prepare-release.outputs.version }}"
+      VERCEL_TOKEN: "${{ secrets.VERCEL_TOKEN }}"
       BACKEND_SOURCE_SHA: "${{ inputs.backend_source_sha }}"
       BACKEND_COMPATIBILITY: "${{ inputs.backend_compatibility }}"
-      QUALIFIED_BACKEND_COMPATIBILITY_SHA256: "${{ vars.QUALIFIED_BACKEND_COMPATIBILITY_SHA256
-        }}"
-      VERCEL_TOKEN: "${{ secrets.VERCEL_TOKEN }}"
+      QUALIFIED_BACKEND_COMPATIBILITY_SHA256: "${{ vars.QUALIFIED_BACKEND_COMPATIBILITY_SHA256 }}"
       CANDIDATE_MANIFEST_SHA256: "${{ needs.candidate.outputs.candidate_manifest_sha256
         }}"
     steps:
@@ -999,12 +995,6 @@ jobs:
       uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
       with:
         node-version: 24.20.0
-    - name: Install git-crypt
-      run: bash .github/workflows/scripts/install-git-crypt.sh
-    - name: Unlock repository
-      env:
-        GIT_CRYPT_KEY: "${{ secrets.GIT_CRYPT_KEY }}"
-      run: bash .github/workflows/scripts/setup-git-crypt.sh
     - name: Setup Bun
       uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
       with:
@@ -1012,40 +1002,47 @@ jobs:
         no-cache: true
     - name: Install dependencies
       working-directory: qualitylayer
-      run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/51e9c97aeb5bc217cf374406fbfdcc8d8bc7bdb703e9d245c3759db25be6381c.sh"
+      run: bun install --frozen-lockfile
+    - name: Install Vercel CLI
+      run: npm install -g vercel@59.1.3
+    - name: Install the browser that checks the staged site
+      working-directory: qualitylayer
       env:
-        QL_RELEASE_EXPORTS: "{}"
-      shell: bash
+        PLAYWRIGHT_BROWSERS_PATH: "${{ runner.temp }}/ql-site-browsers"
+      run: bunx playwright install --with-deps chromium
+    - name: Unlock the private folders
+      uses: ./.github/actions/unlock
+      with:
+        key: ${{ secrets.GIT_CRYPT_KEY }}
     - name: Require the complete protected backend compatibility record
       shell: bash
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
         bash "${{ github.workspace }}/.github/private-workflows/release-commands/dd4d9b1c6d3c3711e9fd3b5d1ec5579b7cb6c82e28ec11b7ceebf2c027ad16b7.sh"
       env:
         QL_RELEASE_EXPORTS: '{"GITHUB_ENV":{"COMPATIBILITY_FILE":"temp-path","COMPATIBILITY_SHA256":"sha256"}}'
-    - name: Install Vercel CLI
-      run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/2e56da45276b271f93b945c658fe90078e36ae034353221178b81bf369c9cdff.sh"
-      env:
-        QL_RELEASE_EXPORTS: "{}"
+    - name: Download the staged candidate's packages and latest.json
+      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      with:
+        name: qualitylayer-candidate-assets-${{ github.run_attempt }}
+        path: "${{ runner.temp }}/ql-candidate-assets"
+    # Static files the website serves; the updater, the download page and the changelog read them.
+    - name: Write the App update feeds with this candidate
       shell: bash
+      env:
+        GH_TOKEN: "${{ github.token }}"
+        ASSETS: "${{ runner.temp }}/ql-candidate-assets"
+      run: python3 .github/scripts/write-app-feeds.py --out docs/site/public/app --candidate-dir "$ASSETS"
+        --candidate-version "$VERSION"
     - name: Stage the selected website without moving domains
       shell: bash
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/f21a674b0ad4c1eded4a7c1da1fd9f16ac0566e4c898f6a2dc0f99bc83e46669.sh"
+        bash "${{ github.workspace }}/.github/private-workflows/release-commands/3a25414d9513295c70208cdddb33d92d0dbb083222fd9f41dcc8afbb2ff8cb0d.sh"
       env:
         QL_RELEASE_EXPORTS: '{"GITHUB_ENV":{"SITE_RECEIPT":"temp-path"}}'
-    - name: Install the existing browser driver without shared cache
-      shell: bash
-      run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/92b6d99bab59b64a584e931a181b71f4b96be8e69e0da44636f45faeeef25bbf.sh"
-      env:
-        QL_RELEASE_EXPORTS: "{}"
-      working-directory: qualitylayer
     - name: Qualify the actual staged site and export only immutable public identity
       shell: bash
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/4c43aa3d5d42778eb6b2e72c208c1ea46a48350109f4840cb826eceb3fa9d65f.sh"
+        bash "${{ github.workspace }}/.github/private-workflows/release-commands/e56ad30ad0b93b15a2e8d81ee815654c8020d4e9e9ab30b2f9cbb90ff22bb38f.sh"
       env:
         QL_SITE_PHASE: qualify
         SITE_EXPORT_DIR: "${{ runner.temp }}/ql-site-export"

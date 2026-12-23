@@ -8,7 +8,7 @@ import { resolveTask } from "../../src/core/task/store.ts"
 import { config, page, world } from "../helpers/lastingWorld.ts"
 
 async function fixture() {
-  const w = await world({ offlineTrial: true })
+  const w = await world({ offline: true })
   const repo = await w.repo("standalone-adoption")
   const html = page(
     "Website",

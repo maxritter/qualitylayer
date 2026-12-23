@@ -24,6 +24,8 @@ const entry = (ctx: Ctx, path: string) =>
 
 type Stored = Indexed & { path: string; schema?: number; grokPricing?: number }
 const GROK_PRICING_REVISION = 1
+/** Raised when the reading or the price table changes, so a kept transcript is priced again. */
+const USAGE_SCHEMA = 5
 
 const USAGE_INDEX_CAPS = { files: USAGE_INDEX_FILES_KEPT, bytes: USAGE_INDEX_MAX_BYTES }
 
@@ -44,7 +46,7 @@ export async function loadStored(
     if (!madeFor(stored, file) || !Array.isArray(stored.calls) || !Array.isArray(stored.models))
       return null
     // Re-read older rows whose Copilot calls without native ids collapsed to one packed identity.
-    if (stored.stride !== STRIDE || stored.schema !== 4) return null
+    if (stored.stride !== STRIDE || stored.schema !== USAGE_SCHEMA) return null
     if (agent === "grok" && stored.grokPricing !== GROK_PRICING_REVISION) return null
     return {
       mtimeMs: file.mtimeMs,
@@ -67,7 +69,7 @@ export async function saveStored(
   agent?: NativeAgent,
 ): Promise<boolean> {
   const text = JSON.stringify({
-    schema: 4,
+    schema: USAGE_SCHEMA,
     path: file.path,
     ...indexed,
     ...(agent === "grok" ? { grokPricing: GROK_PRICING_REVISION } : {}),

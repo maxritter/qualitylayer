@@ -64,11 +64,6 @@
     margin: 0 0 6px;
     text-wrap: balance;
   }
-  .page-meta {
-    color: var(--ql-text-muted);
-    font-size: 13px;
-    margin-bottom: 24px;
-  }
   .page h2 {
     font-size: 18px;
     font-weight: 600;

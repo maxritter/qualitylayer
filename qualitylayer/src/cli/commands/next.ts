@@ -1,11 +1,12 @@
 // `next`: the read-only compass (core/next/compass.ts). It never writes: no App is started, no
-// session is touched, no decision applied. A word or an old flag after it changes nothing; the
+// decision applied, and no session touched but one: the session the person asked to build an approved
+// Plan joins it (run/build-pickup.ts). A word or an old flag after it changes nothing; the
 // reply says which verb was meant. Also the extras every verb's reply about a task carries.
 
-import { readTaskFactoryRun } from "../../core/factory-runtime/pin-store.ts"
 import { readComments } from "../../core/gate/comments.ts"
 import { FINAL, readGate } from "../../core/gate/gate.ts"
 import { type Compass, compass, type NextPayload } from "../../core/next.ts"
+import { joinAskedBuild } from "../../core/run/build-pickup.ts"
 import { ORIGINAL_MAX_BYTES } from "../../core/task/adoption.ts"
 import { reconcilePickerCompletions } from "../../core/task/picker-completion.ts"
 import { agentActionable } from "../../core/team/comments.ts"
@@ -40,31 +41,13 @@ export async function nextCmd(ctx: Ctx, args: string[]): Promise<Result<Compass>
     words.push(arg)
   }
   const current = await requireTask(ctx)
-  if (current.ok) await reconcilePickerCompletions(ctx, current.data).catch(() => {})
+  if (current.ok) {
+    await reconcilePickerCompletions(ctx, current.data).catch(() => {})
+    await joinAskedBuild(ctx, current.data).catch(() => {})
+  }
+  // A factory's own stage (its work, or the person's decision at its gate) answers inside compass().
   const read = await compass(ctx, words.join(" "))
   if (!read.ok) return read
-  if (current.ok && current.data.layout === "factory-v1" && current.data.slug === read.data.task) {
-    const run = await readTaskFactoryRun(ctx, current.data.runtimeDir)
-    const active = run?.attempts.find((a) => a.attemptId === run.executingAttemptId)
-    if (
-      active &&
-      active.status === "running" &&
-      ["stage", "checks", "reviews"].includes(active.surface)
-    ) {
-      const evidence = active.surface === "stage" ? "" : " --evidence <records.json>"
-      return ok({
-        ...read.data,
-        message: active.stageLabel,
-        moves: [
-          {
-            command: `qualitylayer factory complete --attempt ${active.attemptId}${evidence}`,
-            does: `Complete ${active.stageLabel}`,
-            by: "agent" as const,
-          },
-        ],
-      })
-    }
-  }
   return ok(meant !== null ? { ...read.data, meant } : read.data)
 }
 

@@ -1,3 +1,4 @@
+import type { CanvasRequest } from "../../core/artifact/canvas-assignment-types.ts"
 // A session shown as a terminal takes a quick message the way its Conversation would send it: the
 // files are saved first, pictures pasted into the agent's input, then the words with the context
 // block are typed and submitted. The agent's own terminal queues input it gets mid-turn.
@@ -22,6 +23,7 @@ export function deliveryWords(item: MessageDraft, attached: readonly Attachment[
 export type TerminalInput = {
   attach?: (draft: string, files: readonly File[]) => Promise<Attachment[]>
   paste(paths: readonly string[]): Promise<boolean>
+  prepareCanvas?(request: CanvasRequest, words: string): Promise<void>
   type(text: string): boolean
 }
 
@@ -37,7 +39,9 @@ export async function typeQuickAsk(
   const images = (attached ?? []).filter(nativeImageAttachment)
   if (images.length && !(await io.paste(images.map((file) => file.path))))
     throw new Error("The agent did not take the pictures. Your words and files are kept.")
-  if (!io.type(deliveryWords(item, attached ?? [])))
+  const words = deliveryWords(item, attached ?? [])
+  if (item.context?.canvas) await io.prepareCanvas?.(item.context.canvas, words)
+  if (!io.type(words))
     throw new Error("The terminal did not take the message. Your words and files are kept.")
   const place = item.context?.place ?? item.context?.page
   return place

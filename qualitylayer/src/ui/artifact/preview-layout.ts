@@ -9,29 +9,6 @@ export const SECTION_CAP = 320
 const FOCUS_INSET = 12
 const FOCUS_TAG = 24
 
-type Input = {
-  pageWidth: number
-  pageHeight: number | undefined
-  room: number
-  cap: number
-  unavailable: boolean
-}
-
-/** A whole page: fitted to the column's width, as tall as the page up to the cap, then it scrolls. */
-export function previewSize({ pageWidth, pageHeight, room, cap, unavailable }: Input) {
-  const scale = room > 0 ? Math.min(1, room / pageWidth) : 0.5
-  const natural = pageHeight ?? 210 / scale
-  const pictureHeight = unavailable ? 120 : Math.max(96, Math.ceil(natural * scale))
-  const shownHeight = Math.min(pictureHeight, cap)
-  return {
-    scale,
-    pictureHeight,
-    pictureWidth: room,
-    shownHeight,
-    vertical: pictureHeight > shownHeight + 1,
-  }
-}
-
 export type SectionMode = "whole" | "focus" | "top" | "unknown"
 
 type SectionInput = {

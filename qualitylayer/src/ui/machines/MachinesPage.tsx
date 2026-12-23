@@ -11,11 +11,12 @@ import {
   TriangleAlertIcon,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { COMPUTERS_PER_KEY } from "../../core/licensing-client/links.ts"
 import { routeHash } from "../hooks.ts"
 import { SettingRow, SettingsGroup } from "../settings/Rows.tsx"
 import { AddMachine } from "./AddMachine.tsx"
 import { MachineRow, PairingRow } from "./MachineRow.tsx"
-import { COMPUTERS_PER_KEY, type Machine } from "./machines-api.ts"
+import type { Machine } from "./machines-api.ts"
 import { RemoveMachine } from "./RemoveMachine.tsx"
 import {
   type MachinesReader,

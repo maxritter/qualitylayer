@@ -2,13 +2,11 @@ import { createHash } from "node:crypto"
 import { lstat, readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { repoIdFrom } from "../paths.ts"
 import {
   type KeepResult,
   LASTING_ARTIFACTS,
   LASTING_CONFIG,
   LASTING_CONFIG_MAX_BYTES,
-  lastingDocOf,
 } from "./format.ts"
 import {
   adoptStored,
@@ -19,8 +17,6 @@ import {
 } from "./lasting.ts"
 import { keepArtifact } from "./lasting-write.ts"
 import { stampFolder } from "./pack.ts"
-import { readArtifactShares } from "./share-state.ts"
-import { projectArtifactsRuntime } from "./store.ts"
 
 export type LibraryMutation =
   | { action: "rename"; expected: string; title: string; purpose: string }
@@ -53,23 +49,6 @@ async function titleTaken(root: string, title: string, except?: string): Promise
       entry.ok &&
       entry.name !== except &&
       comparable(entry.read.config.title) === comparable(title),
-  )
-}
-
-/** Whether this computer shares the artifact with the team: the owner's registry holds a share of it. */
-async function sharedLive(ctx: Ctx, root: string, name: string): Promise<boolean> {
-  const common = await ctx.git.commonDir(root)
-  if (common === null) return false
-  const id = repoIdFrom(common)
-  const shares = await readArtifactShares(ctx, {
-    runtimeDir: projectArtifactsRuntime(ctx, id),
-  }).catch(() => [])
-  return shares.some(
-    (share) =>
-      share.ownerToken !== undefined &&
-      share.address.scope === "project" &&
-      share.address.id === id &&
-      lastingDocOf(share.address.file)?.name === name,
   )
 }
 
@@ -211,11 +190,6 @@ async function executeLockedMutation(
   const { found, config } = loaded.data
   if (config.deletedAt !== undefined && change.action !== "restore")
     return bad("This artifact was deleted. Restore it before changing it.")
-  if (
-    (change.action === "delete" || change.action === "archive") &&
-    (await sharedLive(ctx, root, name))
-  )
-    return bad("Stop sharing first: teammates can still open and edit it.")
   if (change.action === "copy")
     return copyLibraryArtifact(ctx, found.dir, change, options.destination)
   const mutated = await applyMetadataChange({

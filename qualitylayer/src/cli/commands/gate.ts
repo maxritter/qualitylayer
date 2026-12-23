@@ -7,10 +7,10 @@
 
 import { chatWorkflowRefusal } from "../../core/chat/task.ts"
 import { isOneStepType } from "../../core/task/kinds.ts"
-import { type Ctx, err, type Result } from "../../ctx.ts"
+import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { decideGateCmd } from "./gate-decide.ts"
 import { openGateCmd } from "./gate-open.ts"
-import { waitGateCmd } from "./gate-wait.ts"
+import { closedWait, waitGateCmd } from "./gate-wait.ts"
 import { requireTask } from "./shared.ts"
 
 export async function gateCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
@@ -19,7 +19,11 @@ export async function gateCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>
   if (task.ok && isOneStepType(task.data.type)) return chatWorkflowRefusal(task.data.type)
   if (sub === "open") return openGateCmd(ctx, task, rest)
   if (sub === "decide") return task.ok ? decideGateCmd(ctx, task.data, rest) : task
-  if (sub === "wait") return task.ok ? waitGateCmd(ctx, task.data, rest) : task
+  if (sub === "wait") {
+    if (task.ok) return waitGateCmd(ctx, task.data, rest)
+    const closed = task.error.code === "no_task" ? await closedWait(ctx) : null
+    return closed === null ? task : ok(closed)
+  }
   return err({
     code: "bad_args",
     message:

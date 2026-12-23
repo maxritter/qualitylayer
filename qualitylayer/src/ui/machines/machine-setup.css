@@ -140,7 +140,7 @@
 }
 .q-machine-more > summary {
   cursor: pointer;
-  padding: 7px 0;
+  padding: 7px 0 0;
   color: var(--ql-text-dim);
   font-size: 12.5px;
 }

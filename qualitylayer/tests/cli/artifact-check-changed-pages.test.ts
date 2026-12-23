@@ -12,7 +12,7 @@ const MODEL = ".qualitylayer/artifacts/app-model"
 const valid = (title: string) => page(title).replace("<html>", '<html lang="en">')
 
 test("a draft's check covers each page it changed, and --page narrows it", async () => {
-  const w = await world({ offlineTrial: true })
+  const w = await world({ offline: true })
   try {
     const repo = await w.repo("changed-pages")
     await repo.write({

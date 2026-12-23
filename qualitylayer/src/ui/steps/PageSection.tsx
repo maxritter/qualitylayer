@@ -3,6 +3,7 @@
 
 import type { ReactNode } from "react"
 import { headingSlug } from "../../core/docs/anchor.ts"
+import { usePassageSection } from "../step-page/bands/part-head.ts"
 
 export function PageSection({
   title,
@@ -16,10 +17,15 @@ export function PageSection({
   action?: ReactNode
   children: ReactNode
 }) {
-  const slug = headingSlug(title)
+  const passage = usePassageSection(title)
   return (
-    <section className="bd-part" aria-label={title} id={`sp-${slug}`} data-testid="step-part">
-      <h2 className="vp-h" tabIndex={-1} data-passage-section={slug}>
+    <section
+      className="bd-part"
+      aria-label={title}
+      id={`sp-${headingSlug(title)}`}
+      data-testid="step-part"
+    >
+      <h2 className="vp-h" tabIndex={-1} data-passage-section={passage}>
         {icon}
         {title}
         {action !== undefined ? <span className="pl-part-action">{action}</span> : null}

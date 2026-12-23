@@ -81,8 +81,8 @@
     "modelOrder": ["opus", "sonnet", "fable", "haiku"],
     "modelCost": { "haiku": 0, "sonnet": 1, "opus": 2, "fable": 3 },
     "helperModels": {
-      "sonnet": "Sonnet 5.5",
-      "opus": "Opus 5.5",
+      "sonnet": "Sonnet 5.6",
+      "opus": "Opus 5.6",
       "fable": "Fable 5.2",
       "haiku": "Haiku 5.5"
     },
@@ -90,9 +90,9 @@
     "plan": {
       "model": "opus",
       "models": [
-        { "id": "opus", "name": "Opus 5.5" },
+        { "id": "opus", "name": "Opus 5.6" },
         { "id": "fable", "name": "Fable 5.2" },
-        { "id": "sonnet", "name": "Sonnet 5.5" },
+        { "id": "sonnet", "name": "Sonnet 5.6" },
         { "id": "haiku", "name": "Haiku 5.5" }
       ]
     },
@@ -100,12 +100,12 @@
       "models": [
         {
           "id": "opus",
-          "name": "Opus 5.5",
+          "name": "Opus 5.6",
           "why": "Builds a full task: it writes the code, fixes what fails and integrates what its subagents return. Costs several times more than Sonnet."
         },
         {
           "id": "sonnet",
-          "name": "Sonnet 5.5",
+          "name": "Sonnet 5.6",
           "why": "The pick for a small change and for the subagents the session starts: the Plan did the hard thinking, so Sonnet builds from it well, faster and for much less."
         },
         {
@@ -116,15 +116,15 @@
       ],
       "orchestrator": {
         "id": "opus",
-        "name": "Opus 5.5",
+        "name": "Opus 5.6",
         "why": "It cuts the Plan into cards, builds them test first, and fixes what fails. It may delegate independent slices to its own subagents."
       },
       "small": "sonnet",
       "subagentModel": true,
       "orchestrators": [
         { "id": "fable", "name": "Fable 5.2" },
-        { "id": "opus", "name": "Opus 5.5" },
-        { "id": "sonnet", "name": "Sonnet 5.5" }
+        { "id": "opus", "name": "Opus 5.6" },
+        { "id": "sonnet", "name": "Sonnet 5.6" }
       ]
     }
   },
@@ -470,7 +470,7 @@
         }
       ],
       "permissionSource": "Oh My Pi’s settings",
-      "turnEndHooks": ["agent_settled"],
+      "turnEndHooks": ["session_stop"],
       "promptDelivery": "argument",
       "promptFlag": null,
       "managedArgs": [],
@@ -629,7 +629,11 @@
         }
       ],
       "permissionSource": "OpenCode’s settings",
-      "turnEndHooks": ["session.status"],
+      "turnEndHooks": [
+        "session.execution.succeeded",
+        "session.execution.failed",
+        "session.execution.interrupted"
+      ],
       "promptDelivery": "argument",
       "promptFlag": "--prompt",
       "managedArgs": ["--standalone"],
@@ -929,7 +933,7 @@
         }
       ],
       "permissionSource": "Grok’s settings",
-      "turnEndHooks": ["Stop"],
+      "turnEndHooks": ["Stop", "StopFailure", "StopCancelled"],
       "promptDelivery": "argument",
       "promptFlag": null,
       "managedArgs": [],
@@ -1249,7 +1253,7 @@
       "startSession": { "flag": "--session-id", "id": "uuid" },
       "sessionEnv": "QUALITYLAYER_SESSION",
       "identityEnv": ["COPILOT_CLI"],
-      "sessionIdEnv": [],
+      "sessionIdEnv": ["COPILOT_AGENT_SESSION_ID"],
       "turnRecord": null,
       "review": {
         "args": [

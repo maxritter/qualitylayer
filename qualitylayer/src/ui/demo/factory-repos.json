@@ -1,0 +1,1485 @@
+{
+  "entries": [
+    {
+      "id": "acme-delivery",
+      "name": "acme-delivery",
+      "description": "For features in this repository. The Plan shows every API change, and the code gets a clean-up, checks and two reviews before Verify.",
+      "builtIn": false,
+      "kind": "task",
+      "taskTypes": ["feature", "bugfix"],
+      "relDir": ".qualitylayer/factories/acme-delivery",
+      "valid": true,
+      "errorCount": 0,
+      "warningCount": 0,
+      "stageCount": 6,
+      "stages": [
+        {
+          "id": "plan",
+          "displayName": "Plan",
+          "surface": "plan"
+        },
+        {
+          "id": "implement",
+          "displayName": "Implement",
+          "surface": "build"
+        },
+        {
+          "id": "simplify",
+          "displayName": "Simplify",
+          "icon": "sparkles",
+          "surface": "stage"
+        },
+        {
+          "id": "checks",
+          "displayName": "Pre-PR Checks",
+          "surface": "checks"
+        },
+        {
+          "id": "reviews",
+          "displayName": "Parallel Reviews",
+          "surface": "reviews"
+        },
+        {
+          "id": "verify",
+          "displayName": "Verify & PR",
+          "surface": "verify"
+        }
+      ],
+      "triggerSummary": "Manual · Board · Issue",
+      "gitShareState": "committed"
+    },
+    {
+      "id": "acme-bugfix",
+      "name": "acme-bugfix",
+      "description": "For a bug in this repository. A failing test shows it first, then comes the smallest fix.",
+      "builtIn": false,
+      "kind": "task",
+      "taskTypes": ["bugfix"],
+      "relDir": ".qualitylayer/factories/acme-bugfix",
+      "valid": true,
+      "errorCount": 0,
+      "warningCount": 0,
+      "stageCount": 3,
+      "stages": [
+        {
+          "id": "reproduce",
+          "displayName": "Reproduce",
+          "icon": "bug-play",
+          "surface": "stage"
+        },
+        {
+          "id": "fix",
+          "displayName": "Fix",
+          "surface": "build"
+        },
+        {
+          "id": "verify",
+          "displayName": "Verify & PR",
+          "surface": "verify"
+        }
+      ],
+      "triggerSummary": "Manual · Board · Issue",
+      "gitShareState": "committed"
+    },
+    {
+      "id": "api-review",
+      "name": "API review",
+      "description": "For a pull request that changes the public API. You get draft comments on every change that breaks a client.",
+      "builtIn": false,
+      "kind": "review",
+      "taskTypes": ["feature", "bugfix"],
+      "relDir": ".qualitylayer/factories/api-review",
+      "valid": true,
+      "errorCount": 0,
+      "warningCount": 0,
+      "stageCount": 2,
+      "stages": [
+        {
+          "id": "reviews",
+          "displayName": "API Review",
+          "surface": "reviews"
+        },
+        {
+          "id": "findings",
+          "displayName": "Draft Comments",
+          "icon": "message-square-code",
+          "surface": "stage"
+        }
+      ],
+      "triggerSummary": "Branch or PR review",
+      "gitShareState": "committed"
+    },
+    {
+      "id": "pr-watcher",
+      "name": "Pull request watcher",
+      "description": "Every hour, a report when one of your own open pull requests changed: what is new and what needs you. It only reads.",
+      "builtIn": false,
+      "kind": "automation",
+      "taskTypes": ["feature", "bugfix"],
+      "relDir": ".qualitylayer/factories/pr-watcher",
+      "valid": true,
+      "errorCount": 0,
+      "warningCount": 0,
+      "stageCount": 1,
+      "stages": [
+        {
+          "id": "triage",
+          "displayName": "Triage",
+          "icon": "git-pull-request",
+          "surface": "stage"
+        }
+      ],
+      "triggerSummary": "Automation (13 * * * *)",
+      "gitShareState": "committed"
+    }
+  ],
+  "factories": {
+    "acme-delivery": {
+      "spec": {
+        "id": "acme-delivery",
+        "schemaVersion": "0.2.0",
+        "profile": 1,
+        "name": "acme-delivery",
+        "description": "For features in this repository. The Plan shows every API change, and the code gets a clean-up, checks and two reviews before Verify.",
+        "builtIn": false,
+        "relDir": ".qualitylayer/factories/acme-delivery",
+        "kind": "task",
+        "taskTypes": ["feature", "bugfix"],
+        "workspace": {
+          "mode": "launch-choice",
+          "locked": false,
+          "branchTemplate": "{type}/{slug}"
+        },
+        "repositories": [],
+        "parameters": {
+          "runSecurity": {
+            "id": "runSecurity",
+            "label": "Security review",
+            "description": "A separate agent also reviews inputs, access and secrets.",
+            "scope": "task",
+            "locked": false,
+            "advanced": false,
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "suites": {
+          "pre-pr": {
+            "id": "pre-pr",
+            "label": "Pre-PR checks",
+            "steps": [
+              {
+                "id": "project-checks",
+                "required": true,
+                "timeoutSeconds": 120,
+                "onUnavailable": "warn",
+                "onFail": "loop-to-implement",
+                "span": {
+                  "file": "factory.yaml",
+                  "startLine": 23,
+                  "endLine": 23
+                },
+                "kind": "builtin",
+                "use": "project-checks"
+              },
+              {
+                "id": "qlty",
+                "required": true,
+                "timeoutSeconds": 120,
+                "onUnavailable": "warn",
+                "onFail": "loop-to-implement",
+                "span": {
+                  "file": "factory.yaml",
+                  "startLine": 24,
+                  "endLine": 24
+                },
+                "kind": "builtin",
+                "use": "qlty",
+                "with": {
+                  "failOnNew": true
+                }
+              },
+              {
+                "id": "betterleaks",
+                "required": true,
+                "timeoutSeconds": 120,
+                "onUnavailable": "warn",
+                "onFail": "loop-to-implement",
+                "span": {
+                  "file": "factory.yaml",
+                  "startLine": 25,
+                  "endLine": 25
+                },
+                "kind": "builtin",
+                "use": "betterleaks"
+              }
+            ]
+          }
+        },
+        "reviews": {
+          "code": {
+            "id": "code",
+            "kind": "command",
+            "component": "ql/review/independent",
+            "label": "Code review",
+            "mode": "always",
+            "worker": "reviewer",
+            "isolation": "auto",
+            "familyConstraint": "any",
+            "fallbackOtherwise": "fresh-session",
+            "required": true,
+            "writes": "none",
+            "blockingSeverities": ["critical", "high"],
+            "recheck": "failed-only"
+          },
+          "security": {
+            "id": "security",
+            "kind": "command",
+            "component": "ql/review/security",
+            "label": "Security review",
+            "mode": "always",
+            "when": {
+              "param": "runSecurity",
+              "is": true
+            },
+            "worker": "reviewer",
+            "isolation": "auto",
+            "familyConstraint": "any",
+            "fallbackOtherwise": "fresh-session",
+            "required": true,
+            "writes": "none",
+            "blockingSeverities": ["critical", "high"],
+            "recheck": "failed-only"
+          }
+        },
+        "pr": {
+          "forge": "github",
+          "create": {
+            "gate": "publish",
+            "confirm": "per-run"
+          },
+          "merge": "never"
+        },
+        "blueprint": {
+          "foreman": "builder",
+          "start": [
+            {
+              "stage": "plan"
+            }
+          ],
+          "stages": {
+            "plan": {
+              "id": "plan",
+              "displayName": "Plan",
+              "worker": "planner",
+              "outputs": "The Plan with diagrams, mockups, the API changes and Done means.",
+              "promptFile": "stages/plan.md",
+              "gates": {
+                "plan": {
+                  "id": "plan",
+                  "prompt": "Review the Plan before code starts.",
+                  "outputs": "Approve, or request changes.",
+                  "kind": "approve",
+                  "final": false,
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 62,
+                    "endLine": 64
+                  }
+                }
+              },
+              "gateOrder": ["plan"],
+              "to": [
+                {
+                  "stage": "plan",
+                  "when": "You requested changes to the Plan.",
+                  "fact": "gate.changes-requested",
+                  "gate": "plan",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 66,
+                    "endLine": 68
+                  }
+                },
+                {
+                  "stage": "implement",
+                  "when": "You approved the Plan.",
+                  "fact": "gate.approved",
+                  "gate": "plan",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 69,
+                    "endLine": 71
+                  }
+                }
+              ],
+              "surface": "plan",
+              "stepProjection": "plan",
+              "runner": "ql/local-cli",
+              "questions": "ask",
+              "session": {
+                "start": "inherit",
+                "writes": "none"
+              },
+              "loop": {
+                "maxRounds": null,
+                "onBlocked": "handback"
+              },
+              "memory": "auto",
+              "page": {
+                "file": "pages/plan.md",
+                "from": "factory",
+                "text": "# Plan\n\nShort enough to read in two minutes.\n\n## Summary\n\nWhat the user gets, in one or two lines.\n\n## Scope (columns: In, Out)\n\nAt most six words an item.\n\n## API changes (block: local/api-diff-card, only if an endpoint changes)\n\n## Screens (artifact, only if the UI changes)\n\n## Risks (table: Risk, What we do, only if needed)\n\nOnly risks that change the design.\n\n## How we prove it (done means)\n\n# Operations (icon: terminal)\n\nFor an engineer on call who has never seen this.\n\n## Rollback (steps, half)\n\n## Rollout (timeline, half, only if it needs more than a deploy)\n"
+              },
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 56,
+                "endLine": 75
+              }
+            },
+            "implement": {
+              "id": "implement",
+              "displayName": "Implement",
+              "worker": "builder",
+              "outputs": "The built change, with its tests.",
+              "promptFile": "stages/implement.md",
+              "gates": {},
+              "gateOrder": [],
+              "to": [
+                {
+                  "stage": "simplify"
+                }
+              ],
+              "surface": "build",
+              "stepProjection": "implement",
+              "runner": "ql/local-cli",
+              "questions": "off",
+              "session": {
+                "start": "inherit",
+                "writes": "workspace"
+              },
+              "loop": {
+                "maxRounds": null,
+                "onBlocked": "handback"
+              },
+              "memory": "auto",
+              "page": {
+                "file": "pages/implement.md",
+                "from": "factory",
+                "text": "# Implement\n\n## Slices\n\n## How to try it (steps)\n\nCommands from a clean checkout.\n\n## Where to look first (files)\n\nAt most five, the ones that carry the change.\n\n## Decided while building\n"
+              },
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 77,
+                "endLine": 82
+              }
+            },
+            "simplify": {
+              "id": "simplify",
+              "displayName": "Simplify",
+              "worker": "builder",
+              "outputs": "The same behavior in less code.",
+              "promptFile": "stages/simplify.md",
+              "gates": {},
+              "gateOrder": [],
+              "to": [
+                {
+                  "stage": "checks"
+                }
+              ],
+              "surface": "stage",
+              "stepProjection": "implement",
+              "icon": "sparkles",
+              "runner": "ql/local-cli",
+              "questions": "off",
+              "session": {
+                "start": "inherit",
+                "writes": "none"
+              },
+              "loop": {
+                "maxRounds": null,
+                "onBlocked": "handback"
+              },
+              "memory": "read-only",
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 84,
+                "endLine": 89
+              }
+            },
+            "checks": {
+              "id": "checks",
+              "displayName": "Pre-PR Checks",
+              "worker": "builder",
+              "outputs": "A recorded result for every check.",
+              "promptFile": "stages/checks.md",
+              "gates": {},
+              "gateOrder": [],
+              "to": [
+                {
+                  "stage": "implement",
+                  "when": "A required check failed.",
+                  "fact": "suite.failed",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 96,
+                    "endLine": 98
+                  }
+                },
+                {
+                  "stage": "reviews",
+                  "when": "Every required check passed.",
+                  "fact": "suite.passed",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 99,
+                    "endLine": 101
+                  }
+                }
+              ],
+              "surface": "checks",
+              "stepProjection": "verify",
+              "runner": "ql/local-shell",
+              "questions": "off",
+              "session": {
+                "start": "inherit",
+                "writes": "none"
+              },
+              "loop": {
+                "maxRounds": 5,
+                "onBlocked": "ask"
+              },
+              "memory": "off",
+              "suite": "pre-pr",
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 91,
+                "endLine": 107
+              }
+            },
+            "reviews": {
+              "id": "reviews",
+              "displayName": "Parallel Reviews",
+              "worker": "builder",
+              "outputs": "Findings with file and line, each fixed or answered.",
+              "promptFile": "stages/reviews.md",
+              "gates": {},
+              "gateOrder": [],
+              "to": [
+                {
+                  "stage": "implement",
+                  "when": "A blocking finding needs a fix.",
+                  "fact": "reviews.blocking",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 114,
+                    "endLine": 116
+                  }
+                },
+                {
+                  "stage": "verify",
+                  "when": "No blocking finding is left.",
+                  "fact": "reviews.clear",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 117,
+                    "endLine": 119
+                  }
+                }
+              ],
+              "surface": "reviews",
+              "stepProjection": "verify",
+              "runner": "ql/local-cli",
+              "questions": "off",
+              "session": {
+                "start": "inherit",
+                "writes": "none"
+              },
+              "loop": {
+                "maxRounds": 3,
+                "onBlocked": "ask"
+              },
+              "memory": "read-only",
+              "parallel": ["code", "security"],
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 109,
+                "endLine": 124
+              }
+            },
+            "verify": {
+              "id": "verify",
+              "displayName": "Verify & PR",
+              "worker": "builder",
+              "outputs": "Proof of each Done means point, and the drafted pull request.",
+              "promptFile": "stages/verify.md",
+              "gates": {
+                "final": {
+                  "id": "final",
+                  "prompt": "Review the change and the proof of each Done means point.",
+                  "outputs": "Approve, or give feedback for a fix.",
+                  "kind": "approve",
+                  "final": true,
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 132,
+                    "endLine": 134
+                  }
+                },
+                "publish": {
+                  "id": "publish",
+                  "when": "You chose to open a pull request.",
+                  "prompt": "Show the repository, branch, commits, title and description.",
+                  "outputs": "Commit, push and create the pull request, or leave it.",
+                  "kind": "publish",
+                  "final": false,
+                  "action": "pr.create",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 136,
+                    "endLine": 139
+                  }
+                }
+              },
+              "gateOrder": ["final", "publish"],
+              "to": [
+                {
+                  "stage": "implement",
+                  "when": "You asked for a fix.",
+                  "fact": "gate.changes-requested",
+                  "gate": "final",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 141,
+                    "endLine": 143
+                  }
+                },
+                {
+                  "stage": "end",
+                  "when": "You approved the change.",
+                  "fact": "gate.approved",
+                  "gate": "final",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 144,
+                    "endLine": 146
+                  }
+                }
+              ],
+              "surface": "verify",
+              "stepProjection": "verify",
+              "runner": "ql/local-cli",
+              "questions": "off",
+              "session": {
+                "start": "inherit",
+                "writes": "none"
+              },
+              "loop": {
+                "maxRounds": null,
+                "onBlocked": "handback"
+              },
+              "memory": "auto",
+              "page": {
+                "file": "pages/verify.md",
+                "from": "factory",
+                "text": "# Verify\n\n## Why\n\n## Done means\n\n## Screens (interface)\n\n## Release note\n\nTwo sentences a customer understands.\n\n## For the engineer on call (steps, only if something new can break)\n\n## Code\n\n## Checks\n"
+              },
+              "suite": "pre-pr",
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 126,
+                "endLine": 147
+              }
+            }
+          },
+          "stageOrder": ["plan", "implement", "simplify", "checks", "reviews", "verify"]
+        },
+        "workers": {
+          "builder": {
+            "id": "builder",
+            "workerRole": "foreman",
+            "uses": "ql/builder",
+            "allowOverride": true,
+            "readOnly": false,
+            "instructionsFile": "workers/builder/worker.md"
+          },
+          "planner": {
+            "id": "planner",
+            "workerRole": "spec",
+            "uses": "ql/planner",
+            "allowOverride": true,
+            "readOnly": false,
+            "instructionsFile": "workers/planner/worker.md"
+          },
+          "reviewer": {
+            "id": "reviewer",
+            "workerRole": "review",
+            "uses": "ql/reviewer",
+            "allowOverride": true,
+            "readOnly": true,
+            "instructionsFile": "workers/reviewer/worker.md"
+          }
+        },
+        "dispatchMode": "task",
+        "automations": {},
+        "components": {
+          "ql/review/independent": {
+            "origin": "builtin",
+            "kind": "review",
+            "version": "1.0.0",
+            "digest": "cda8e9bfd483a75ae09389857cb0951fa960898aec8888288f2b1638399c6485"
+          },
+          "ql/review/security": {
+            "origin": "builtin",
+            "kind": "review",
+            "version": "1.0.0",
+            "digest": "6048c33ae5c279f46879a9e788ded60bb776d7fddf5bc36e030cf9f12f8b3d56"
+          },
+          "local/api-diff-card": {
+            "origin": "local",
+            "kind": "plan-block",
+            "version": "1.0.0",
+            "digest": "4c45c52a9b37521992257716ed4684dd71baafb39f62ea35a0ef34014c0cd01e"
+          }
+        },
+        "preservedFiles": [],
+        "diagnostics": [],
+        "valid": true
+      },
+      "treeDigest": "03286208944cb9f14b7cc80c111e061e96fad026978817a76c931593733139a0",
+      "files": {
+        "factory.yaml": {
+          "content": "schemaVersion: \"0.2.0\"\nname: acme-delivery\ndescription: For features in this repository. The Plan shows every API change, and the code gets a clean-up, checks and two reviews before Verify.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  parameters:\n    runSecurity:\n      type: boolean\n      label: Security review\n      description: A separate agent also reviews inputs, access and secrets.\n      default: true\n      scope: task\n  checks:\n    suites:\n      pre-pr:\n        label: Pre-PR checks\n        steps:\n          - { use: project-checks, required: true, onFail: loop-to-implement }\n          - { use: qlty, required: true, onFail: loop-to-implement, onUnavailable: warn, with: { failOnNew: true } }\n          - { use: betterleaks, required: true, onFail: loop-to-implement, onUnavailable: warn }\n  reviews:\n    code:\n      component: ql/review/independent\n      label: Code review\n      mode: always\n      worker: reviewer\n      required: true\n      blocking: { severities: [critical, high] }\n    security:\n      component: ql/review/security\n      label: Security review\n      mode: always\n      when: { param: runSecurity, is: true }\n      worker: reviewer\n      required: true\n      blocking: { severities: [critical, high] }\n  pr:\n    forge: github\n    create: { gate: publish, confirm: per-run }\n    merge: never\n  triggers:\n    from: [new-task, board]\n    localActivation: required\n\nblueprint:\n  worker: builder\n  start:\n    to: plan\n  stages:\n    plan:\n      displayName: Plan\n      worker: planner\n      prompt: { file: stages/plan.md }\n      outputs: The Plan with diagrams, mockups, the API changes and Done means.\n      gates:\n        plan:\n          prompt: Review the Plan before code starts.\n          outputs: Approve, or request changes.\n          x-qualitylayer: { kind: approve }\n      to:\n        - stage: plan\n          when: You requested changes to the Plan.\n          x-qualitylayer: { fact: gate.changes-requested, gate: plan }\n        - stage: implement\n          when: You approved the Plan.\n          x-qualitylayer: { fact: gate.approved, gate: plan }\n      x-qualitylayer:\n        surface: plan\n        page: pages/plan.md\n        memory: auto\n    implement:\n      displayName: Implement\n      worker: builder\n      prompt: { file: stages/implement.md }\n      outputs: The built change, with its tests.\n      to: simplify\n      x-qualitylayer: { surface: build, page: pages/implement.md, memory: auto }\n    simplify:\n      displayName: Simplify\n      worker: builder\n      prompt: { file: stages/simplify.md }\n      outputs: The same behavior in less code.\n      to: checks\n      x-qualitylayer: { surface: stage, icon: sparkles, memory: read-only }\n    checks:\n      displayName: Pre-PR Checks\n      worker: builder\n      prompt: { file: stages/checks.md }\n      outputs: A recorded result for every check.\n      to:\n        - stage: implement\n          when: A required check failed.\n          x-qualitylayer: { fact: suite.failed }\n        - stage: reviews\n          when: Every required check passed.\n          x-qualitylayer: { fact: suite.passed }\n      x-qualitylayer:\n        surface: checks\n        runner: ql/local-shell\n        suite: pre-pr\n        loop: { maxRounds: 5, onBlocked: ask }\n        memory: \"off\"\n    reviews:\n      displayName: Parallel Reviews\n      worker: builder\n      prompt: { file: stages/reviews.md }\n      outputs: Findings with file and line, each fixed or answered.\n      to:\n        - stage: implement\n          when: A blocking finding needs a fix.\n          x-qualitylayer: { fact: reviews.blocking }\n        - stage: verify\n          when: No blocking finding is left.\n          x-qualitylayer: { fact: reviews.clear }\n      x-qualitylayer:\n        surface: reviews\n        parallel: [code, security]\n        loop: { maxRounds: 3, onBlocked: ask }\n        memory: read-only\n    verify:\n      displayName: Verify & PR\n      worker: builder\n      prompt: { file: stages/verify.md }\n      outputs: Proof of each Done means point, and the drafted pull request.\n      gates:\n        final:\n          prompt: Review the change and the proof of each Done means point.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: You chose to open a pull request.\n          prompt: Show the repository, branch, commits, title and description.\n          outputs: Commit, push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: implement\n          when: You asked for a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: You approved the change.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer: { surface: verify, page: pages/verify.md, suite: pre-pr, memory: auto }\n",
+          "sha256": "bffe26fb01b46b6f166ef02fac1a713712438329b2d779f1c5955898dc8f6133"
+        },
+        "pages/implement.md": {
+          "content": "# Implement\n\n## Slices\n\n## How to try it (steps)\n\nCommands from a clean checkout.\n\n## Where to look first (files)\n\nAt most five, the ones that carry the change.\n\n## Decided while building\n",
+          "sha256": "0f48b234e7931853d300c054f505b7ca7ddd4e0cf81fa607f42937be2fa63739"
+        },
+        "pages/plan.md": {
+          "content": "# Plan\n\nShort enough to read in two minutes.\n\n## Summary\n\nWhat the user gets, in one or two lines.\n\n## Scope (columns: In, Out)\n\nAt most six words an item.\n\n## API changes (block: local/api-diff-card, only if an endpoint changes)\n\n## Screens (artifact, only if the UI changes)\n\n## Risks (table: Risk, What we do, only if needed)\n\nOnly risks that change the design.\n\n## How we prove it (done means)\n\n# Operations (icon: terminal)\n\nFor an engineer on call who has never seen this.\n\n## Rollback (steps, half)\n\n## Rollout (timeline, half, only if it needs more than a deploy)\n",
+          "sha256": "ab0fe162bf08282a5ebcd74bf8e5e8ca6ad40e354a9593063c713e0278829955"
+        },
+        "pages/verify.md": {
+          "content": "# Verify\n\n## Why\n\n## Done means\n\n## Screens (interface)\n\n## Release note\n\nTwo sentences a customer understands.\n\n## For the engineer on call (steps, only if something new can break)\n\n## Code\n\n## Checks\n",
+          "sha256": "4cc315e11f3870be96928d8f3e177eceab50087c7e2eba8551c03c21c539469a"
+        },
+        "stages/checks.md": {
+          "content": "# Checks\n\nComplete this stage to run the `pre-pr` checks. Fix the cause of a red check; never weaken or skip it.\n",
+          "sha256": "11a0927f8d93cf41b037d07a1333896e6dccf7c77394fc9a7ecdbf9b88817d8d"
+        },
+        "stages/implement.md": {
+          "content": "# Implement\n\nBuild the approved Plan slice by slice, with a failing test before each change.\n",
+          "sha256": "a3ae4c1761401385f5944479afca6d4d039cbe7f496327248b41a798942a027d"
+        },
+        "stages/plan.md": {
+          "content": "# Plan\n\nRead the code, ask what only the person can answer, then write the Plan. List every API endpoint the change adds, modifies or breaks in the API diff card.\n",
+          "sha256": "1b8ff3b38280ca868e588080ab5ef39e9082bfde26ed94afd5a0a5c5b417d498"
+        },
+        "stages/reviews.md": {
+          "content": "# Reviews\n\nHand each review to a fresh agent. Check every finding against the code before you fix or answer it.\n",
+          "sha256": "3702a7d60b6d542f4f40cf8023ba032d0dc86199dfc8289855ecbd6c2ba86bac"
+        },
+        "stages/simplify.md": {
+          "content": "# Simplify\n\nRead the diff. Remove what the change does not need and reuse what the repository already has. Keep the behavior.\n",
+          "sha256": "1fbc37c0e85d465b1b2d881bbcf27a6d5cbcd09f1ec14d7dadc2e41e6655a009"
+        },
+        "stages/verify.md": {
+          "content": "# Verify\n\nProve each Done means point on the final code, then draft the pull request. The person approves the change and creates the pull request.\n",
+          "sha256": "5ec931ac80929dd0217808a6a871f2ebef1e518edaa5b8bb8672c1f816d79db0"
+        },
+        "workers/builder/worker.md": {
+          "content": "---\nworkerRole: foreman\ndescription: Builds the approved Plan and fixes what checks and reviews find.\nx-qualitylayer:\n  uses: ql/builder\n  allowOverride: true\n---\n\nYou build the approved Plan and fix every blocking finding in code.\n",
+          "sha256": "a9e012f22173daeacd72fbcd40b8f51aebddf17beaf8c3a95cde38ae83672c15"
+        },
+        "workers/planner/worker.md": {
+          "content": "---\nworkerRole: spec\ndescription: Reads the code, asks the open questions and writes the Plan.\nx-qualitylayer:\n  uses: ql/planner\n  allowOverride: true\n---\n\nYou write the Plan. Settle every open question with the person before they approve it.\n",
+          "sha256": "348739f7542199e9b7a0ee3c527c737ab3af789a4bc80319d4a3951ebacd5b5a"
+        },
+        "workers/reviewer/worker.md": {
+          "content": "---\nworkerRole: review\ndescription: Reviews the change without editing it.\nx-qualitylayer:\n  uses: ql/reviewer\n  allowOverride: true\n  readOnly: true\n---\n\nYou review the change and edit nothing. Name the file and line of each finding, and what goes wrong there.\n",
+          "sha256": "5f24841806599f584f296ba91b283fa771da11b97498f6f31e20f9c00ccde0ef"
+        }
+      }
+    },
+    "acme-bugfix": {
+      "spec": {
+        "id": "acme-bugfix",
+        "schemaVersion": "0.2.0",
+        "profile": 1,
+        "name": "acme-bugfix",
+        "description": "For a bug in this repository. A failing test shows it first, then comes the smallest fix.",
+        "builtIn": false,
+        "relDir": ".qualitylayer/factories/acme-bugfix",
+        "kind": "task",
+        "taskTypes": ["bugfix"],
+        "workspace": {
+          "mode": "launch-choice",
+          "locked": false,
+          "branchTemplate": "{type}/{slug}"
+        },
+        "repositories": [],
+        "parameters": {},
+        "suites": {
+          "pre-pr": {
+            "id": "pre-pr",
+            "label": "Pre-PR checks",
+            "steps": [
+              {
+                "id": "project-checks",
+                "required": true,
+                "timeoutSeconds": 120,
+                "onUnavailable": "warn",
+                "onFail": "loop-to-implement",
+                "span": {
+                  "file": "factory.yaml",
+                  "startLine": 17,
+                  "endLine": 17
+                },
+                "kind": "builtin",
+                "use": "project-checks"
+              },
+              {
+                "id": "betterleaks",
+                "required": true,
+                "timeoutSeconds": 120,
+                "onUnavailable": "warn",
+                "onFail": "loop-to-implement",
+                "span": {
+                  "file": "factory.yaml",
+                  "startLine": 18,
+                  "endLine": 18
+                },
+                "kind": "builtin",
+                "use": "betterleaks"
+              }
+            ]
+          }
+        },
+        "reviews": {},
+        "pr": {
+          "forge": "github",
+          "create": {
+            "gate": "publish",
+            "confirm": "per-run"
+          },
+          "merge": "never"
+        },
+        "blueprint": {
+          "foreman": "builder",
+          "start": [
+            {
+              "stage": "reproduce"
+            }
+          ],
+          "stages": {
+            "reproduce": {
+              "id": "reproduce",
+              "displayName": "Reproduce",
+              "worker": "builder",
+              "outputs": "A test that fails because of the bug.",
+              "promptFile": "stages/reproduce.md",
+              "gates": {
+                "repro": {
+                  "id": "repro",
+                  "prompt": "Review the failing test. No code has changed yet.",
+                  "outputs": "Confirm it, or correct it.",
+                  "kind": "approve",
+                  "final": false,
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 39,
+                    "endLine": 41
+                  }
+                }
+              },
+              "gateOrder": ["repro"],
+              "to": [
+                {
+                  "stage": "reproduce",
+                  "when": "You corrected the reproduction.",
+                  "fact": "gate.changes-requested",
+                  "gate": "repro",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 43,
+                    "endLine": 45
+                  }
+                },
+                {
+                  "stage": "fix",
+                  "when": "You confirmed the reproduction.",
+                  "fact": "gate.approved",
+                  "gate": "repro",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 46,
+                    "endLine": 48
+                  }
+                }
+              ],
+              "surface": "stage",
+              "stepProjection": "implement",
+              "icon": "bug-play",
+              "runner": "ql/local-cli",
+              "questions": "off",
+              "session": {
+                "start": "inherit",
+                "writes": "none"
+              },
+              "loop": {
+                "maxRounds": null,
+                "onBlocked": "handback"
+              },
+              "memory": "auto",
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 33,
+                "endLine": 49
+              }
+            },
+            "fix": {
+              "id": "fix",
+              "displayName": "Fix",
+              "worker": "builder",
+              "outputs": "The smallest fix, with the test green.",
+              "promptFile": "stages/fix.md",
+              "gates": {},
+              "gateOrder": [],
+              "to": [
+                {
+                  "stage": "verify"
+                }
+              ],
+              "surface": "build",
+              "stepProjection": "implement",
+              "runner": "ql/local-cli",
+              "questions": "off",
+              "session": {
+                "start": "inherit",
+                "writes": "workspace"
+              },
+              "loop": {
+                "maxRounds": null,
+                "onBlocked": "handback"
+              },
+              "memory": "auto",
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 51,
+                "endLine": 56
+              }
+            },
+            "verify": {
+              "id": "verify",
+              "displayName": "Verify & PR",
+              "worker": "builder",
+              "outputs": "The test red before and green after, and the drafted pull request.",
+              "promptFile": "stages/verify.md",
+              "gates": {
+                "final": {
+                  "id": "final",
+                  "prompt": "Review the fix and its proof.",
+                  "outputs": "Approve, or give feedback for a fix.",
+                  "kind": "approve",
+                  "final": true,
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 64,
+                    "endLine": 66
+                  }
+                },
+                "publish": {
+                  "id": "publish",
+                  "when": "You chose to open a pull request.",
+                  "prompt": "Show the repository, branch, commits, title and description.",
+                  "outputs": "Commit, push and create the pull request, or leave it.",
+                  "kind": "publish",
+                  "final": false,
+                  "action": "pr.create",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 68,
+                    "endLine": 71
+                  }
+                }
+              },
+              "gateOrder": ["final", "publish"],
+              "to": [
+                {
+                  "stage": "fix",
+                  "when": "You asked for a fix.",
+                  "fact": "gate.changes-requested",
+                  "gate": "final",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 73,
+                    "endLine": 75
+                  }
+                },
+                {
+                  "stage": "end",
+                  "when": "You approved the change.",
+                  "fact": "gate.approved",
+                  "gate": "final",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 76,
+                    "endLine": 78
+                  }
+                }
+              ],
+              "surface": "verify",
+              "stepProjection": "verify",
+              "runner": "ql/local-cli",
+              "questions": "off",
+              "session": {
+                "start": "inherit",
+                "writes": "none"
+              },
+              "loop": {
+                "maxRounds": null,
+                "onBlocked": "handback"
+              },
+              "memory": "auto",
+              "suite": "pre-pr",
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 58,
+                "endLine": 79
+              }
+            }
+          },
+          "stageOrder": ["reproduce", "fix", "verify"]
+        },
+        "workers": {
+          "builder": {
+            "id": "builder",
+            "workerRole": "foreman",
+            "uses": "ql/builder",
+            "allowOverride": true,
+            "readOnly": false,
+            "instructionsFile": "workers/builder/worker.md"
+          }
+        },
+        "dispatchMode": "task",
+        "automations": {},
+        "components": {},
+        "preservedFiles": [],
+        "diagnostics": [],
+        "valid": true
+      },
+      "treeDigest": "df69dfc65410021d3476aade88addbbc7151624f504077836374babc21b06159",
+      "files": {
+        "factory.yaml": {
+          "content": "schemaVersion: \"0.2.0\"\nname: acme-bugfix\ndescription: For a bug in this repository. A failing test shows it first, then comes the smallest fix.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: task\n  taskTypes: [bugfix]\n  checks:\n    suites:\n      pre-pr:\n        label: Pre-PR checks\n        steps:\n          - { use: project-checks, required: true, onFail: loop-to-implement }\n          - { use: betterleaks, required: true, onFail: loop-to-implement, onUnavailable: warn }\n  pr:\n    forge: github\n    create: { gate: publish, confirm: per-run }\n    merge: never\n  triggers:\n    from: [new-task, board]\n    localActivation: required\n\nblueprint:\n  worker: builder\n  start:\n    to: reproduce\n  stages:\n    reproduce:\n      displayName: Reproduce\n      worker: builder\n      prompt: { file: stages/reproduce.md }\n      outputs: A test that fails because of the bug.\n      gates:\n        repro:\n          prompt: Review the failing test. No code has changed yet.\n          outputs: Confirm it, or correct it.\n          x-qualitylayer: { kind: approve }\n      to:\n        - stage: reproduce\n          when: You corrected the reproduction.\n          x-qualitylayer: { fact: gate.changes-requested, gate: repro }\n        - stage: fix\n          when: You confirmed the reproduction.\n          x-qualitylayer: { fact: gate.approved, gate: repro }\n      x-qualitylayer: { surface: stage, icon: bug-play, memory: auto }\n    fix:\n      displayName: Fix\n      worker: builder\n      prompt: { file: stages/fix.md }\n      outputs: The smallest fix, with the test green.\n      to: verify\n      x-qualitylayer: { surface: build, memory: auto }\n    verify:\n      displayName: Verify & PR\n      worker: builder\n      prompt: { file: stages/verify.md }\n      outputs: The test red before and green after, and the drafted pull request.\n      gates:\n        final:\n          prompt: Review the fix and its proof.\n          outputs: Approve, or give feedback for a fix.\n          x-qualitylayer: { kind: approve, final: true }\n        publish:\n          when: You chose to open a pull request.\n          prompt: Show the repository, branch, commits, title and description.\n          outputs: Commit, push and create the pull request, or leave it.\n          x-qualitylayer: { kind: publish, action: pr.create }\n      to:\n        - stage: fix\n          when: You asked for a fix.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: You approved the change.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer: { surface: verify, suite: pre-pr, memory: auto }\n",
+          "sha256": "42efaf5a6be086d460e78c738fa33be531093ccf1ac245105d6faba116d5b5ba"
+        },
+        "stages/fix.md": {
+          "content": "# Fix\n\nFind the root cause and make the smallest fix that turns the test green.\n",
+          "sha256": "6d7eb458a0fe7bbd860d2fa4df79e10e7aa77747791a6c6d40b97b51dd0ebe78"
+        },
+        "stages/reproduce.md": {
+          "content": "# Reproduce\n\nWrite a test that fails because of the bug, and show its output. Change no other code yet.\n",
+          "sha256": "bd28e49a87d65e08312de9a7aadd82adbe899c680a423cbc21c3bc0a12b7daea"
+        },
+        "stages/verify.md": {
+          "content": "# Verify\n\nRun every check on the final code, then draft the pull request. The person approves the change and creates the pull request.\n",
+          "sha256": "94851159a4aa3397235729fc6b895c76e5b9f1a4ddcf53610e82aeefcb431f7e"
+        },
+        "workers/builder/worker.md": {
+          "content": "---\nworkerRole: foreman\ndescription: Reproduces the bug, fixes it and proves the fix.\nx-qualitylayer:\n  uses: ql/builder\n  allowOverride: true\n---\n\nYou prove the bug with a failing test before you change any code.\n",
+          "sha256": "eb132bf4384e5318bb8dcaae0221b378dcaff4e1b356451056efafa063292b3c"
+        }
+      }
+    },
+    "api-review": {
+      "spec": {
+        "id": "api-review",
+        "schemaVersion": "0.2.0",
+        "profile": 1,
+        "name": "API review",
+        "description": "For a pull request that changes the public API. You get draft comments on every change that breaks a client.",
+        "builtIn": false,
+        "relDir": ".qualitylayer/factories/api-review",
+        "kind": "review",
+        "taskTypes": ["feature", "bugfix"],
+        "workspace": {
+          "mode": "launch-choice",
+          "locked": false,
+          "branchTemplate": "{type}/{slug}"
+        },
+        "repositories": [],
+        "parameters": {},
+        "suites": {},
+        "reviews": {
+          "api": {
+            "id": "api",
+            "kind": "command",
+            "component": "ql/review/api-breaking",
+            "label": "Breaking changes",
+            "mode": "always",
+            "worker": "reviewer",
+            "isolation": "auto",
+            "familyConstraint": "any",
+            "fallbackOtherwise": "fresh-session",
+            "required": true,
+            "writes": "none",
+            "recheck": "failed-only"
+          }
+        },
+        "pr": {
+          "forge": "github",
+          "merge": "never"
+        },
+        "blueprint": {
+          "foreman": "lead",
+          "start": [
+            {
+              "stage": "reviews"
+            }
+          ],
+          "stages": {
+            "reviews": {
+              "id": "reviews",
+              "displayName": "API Review",
+              "worker": "lead",
+              "outputs": "Every breaking change with its file and line.",
+              "promptFile": "stages/reviews.md",
+              "gates": {},
+              "gateOrder": [],
+              "to": [
+                {
+                  "stage": "findings",
+                  "when": "The review ran.",
+                  "fact": "always",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 36,
+                    "endLine": 38
+                  }
+                }
+              ],
+              "surface": "reviews",
+              "stepProjection": "verify",
+              "runner": "ql/local-cli",
+              "questions": "off",
+              "session": {
+                "start": "inherit",
+                "writes": "none"
+              },
+              "loop": {
+                "maxRounds": null,
+                "onBlocked": "handback"
+              },
+              "memory": "read-only",
+              "parallel": ["api"],
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 31,
+                "endLine": 42
+              }
+            },
+            "findings": {
+              "id": "findings",
+              "displayName": "Draft Comments",
+              "worker": "lead",
+              "outputs": "Inline comments on the changed lines, all as drafts.",
+              "promptFile": "stages/findings.md",
+              "gates": {
+                "final": {
+                  "id": "final",
+                  "prompt": "Review the drafts together.",
+                  "outputs": "Confirm the drafts, or ask for changes.",
+                  "kind": "approve",
+                  "final": true,
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 50,
+                    "endLine": 52
+                  }
+                }
+              },
+              "gateOrder": ["final"],
+              "to": [
+                {
+                  "stage": "findings",
+                  "when": "You asked for changes to the drafts.",
+                  "fact": "gate.changes-requested",
+                  "gate": "final",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 54,
+                    "endLine": 56
+                  }
+                },
+                {
+                  "stage": "end",
+                  "when": "You confirmed the drafts.",
+                  "fact": "gate.approved",
+                  "gate": "final",
+                  "span": {
+                    "file": "factory.yaml",
+                    "startLine": 57,
+                    "endLine": 59
+                  }
+                }
+              ],
+              "surface": "stage",
+              "stepProjection": "verify",
+              "icon": "message-square-code",
+              "runner": "ql/local-cli",
+              "questions": "off",
+              "session": {
+                "start": "inherit",
+                "writes": "none"
+              },
+              "loop": {
+                "maxRounds": null,
+                "onBlocked": "handback"
+              },
+              "memory": "read-only",
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 44,
+                "endLine": 60
+              }
+            }
+          },
+          "stageOrder": ["reviews", "findings"]
+        },
+        "workers": {
+          "lead": {
+            "id": "lead",
+            "workerRole": "foreman",
+            "uses": "ql/builder",
+            "allowOverride": true,
+            "readOnly": false,
+            "instructionsFile": "workers/lead/worker.md"
+          },
+          "reviewer": {
+            "id": "reviewer",
+            "workerRole": "review",
+            "uses": "ql/reviewer",
+            "allowOverride": true,
+            "readOnly": true,
+            "instructionsFile": "workers/reviewer/worker.md"
+          }
+        },
+        "dispatchMode": "task",
+        "automations": {},
+        "components": {
+          "ql/review/api-breaking": {
+            "origin": "builtin",
+            "kind": "review",
+            "version": "1.0.0",
+            "digest": "1249ad15177e7efcec41f12de5bd9f2df8a7e493a12cb135b5eee2fc8e2352b2"
+          }
+        },
+        "preservedFiles": [],
+        "diagnostics": [],
+        "valid": true
+      },
+      "treeDigest": "de256b792beec2f58e269f65566a28b8c046e9f7cf026cdfee1fcdda4c1478f3",
+      "files": {
+        "factory.yaml": {
+          "content": "schemaVersion: \"0.2.0\"\nname: API review\ndescription: For a pull request that changes the public API. You get draft comments on every change that breaks a client.\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: review\n  reviews:\n    api:\n      component: ql/review/api-breaking\n      label: Breaking changes\n      mode: always\n      worker: reviewer\n      required: true\n  pr:\n    forge: github\n    merge: never\n  triggers:\n    from: [new-task, board]\n    localActivation: required\n\nblueprint:\n  worker: lead\n  start:\n    to: reviews\n  stages:\n    reviews:\n      displayName: API Review\n      worker: lead\n      prompt: { file: stages/reviews.md }\n      outputs: Every breaking change with its file and line.\n      to:\n        - stage: findings\n          when: The review ran.\n          x-qualitylayer: { fact: always }\n      x-qualitylayer:\n        surface: reviews\n        parallel: [api]\n        memory: read-only\n    findings:\n      displayName: Draft Comments\n      worker: lead\n      prompt: { file: stages/findings.md }\n      outputs: Inline comments on the changed lines, all as drafts.\n      gates:\n        final:\n          prompt: Review the drafts together.\n          outputs: Confirm the drafts, or ask for changes.\n          x-qualitylayer: { kind: approve, final: true }\n      to:\n        - stage: findings\n          when: You asked for changes to the drafts.\n          x-qualitylayer: { fact: gate.changes-requested, gate: final }\n        - stage: end\n          when: You confirmed the drafts.\n          x-qualitylayer: { fact: gate.approved, gate: final }\n      x-qualitylayer: { surface: stage, icon: message-square-code, questions: \"off\", memory: read-only }\n",
+          "sha256": "fc30bc85a936067bb30896dba751a68168c8effbd95816519fda65fa302da4cf"
+        },
+        "stages/findings.md": {
+          "content": "# Draft Comments\n\nCheck each finding in the code and draft it as an inline comment on its line. Nothing is posted.\n",
+          "sha256": "d846bd3e67da60e2789bd7730be7231ce3b654df24e0d5cf8c1b34459d70116c"
+        },
+        "stages/reviews.md": {
+          "content": "# API Review\n\nHand the changed endpoints and schemas to a fresh reviewer. Run nothing of the pull request.\n",
+          "sha256": "5b5b6fc57ffe977bd01aae70fa82d2b246708fbe7638bfbe503c115ed81b9b0c"
+        },
+        "workers/lead/worker.md": {
+          "content": "---\nworkerRole: foreman\ndescription: Checks the findings and drafts the comments.\nx-qualitylayer:\n  uses: ql/builder\n  allowOverride: true\n---\n\nYou draft comments on the pull request and change none of its code.\n",
+          "sha256": "d8a116a6d6f377e201bce463bd9f178933cd04302657bd9b2735cc40cdcfc3c5"
+        },
+        "workers/reviewer/worker.md": {
+          "content": "---\nworkerRole: review\ndescription: Finds what breaks a client of the API.\nx-qualitylayer:\n  uses: ql/reviewer\n  allowOverride: true\n  readOnly: true\n---\n\nYou review the API and edit nothing. Name the file and line of each finding, and the client it breaks.\n",
+          "sha256": "22b35c5a0a0d511e1607cfc6fa59f3d7048758cbf0e2cf826ebe258ece89dd26"
+        }
+      }
+    },
+    "pr-watcher": {
+      "spec": {
+        "id": "pr-watcher",
+        "schemaVersion": "0.2.0",
+        "profile": 1,
+        "name": "Pull request watcher",
+        "description": "Every hour, a report when one of your own open pull requests changed: what is new and what needs you. It only reads.",
+        "builtIn": false,
+        "relDir": ".qualitylayer/factories/pr-watcher",
+        "kind": "automation",
+        "taskTypes": ["feature", "bugfix"],
+        "workspace": {
+          "mode": "launch-choice",
+          "locked": false,
+          "branchTemplate": "{type}/{slug}"
+        },
+        "repositories": [],
+        "parameters": {},
+        "suites": {},
+        "reviews": {},
+        "blueprint": {
+          "foreman": "reader",
+          "start": [
+            {
+              "stage": "triage"
+            }
+          ],
+          "stages": {
+            "triage": {
+              "id": "triage",
+              "displayName": "Triage",
+              "worker": "reader",
+              "inputs": "Your open pull requests that changed since the last check.",
+              "outputs": "One line per pull request with what changed and what needs you.",
+              "promptFile": "stages/triage.md",
+              "gates": {},
+              "gateOrder": [],
+              "to": [
+                {
+                  "stage": "end"
+                }
+              ],
+              "surface": "stage",
+              "stepProjection": "implement",
+              "icon": "git-pull-request",
+              "runner": "ql/local-cli",
+              "questions": "off",
+              "session": {
+                "start": "inherit",
+                "writes": "none"
+              },
+              "loop": {
+                "maxRounds": null,
+                "onBlocked": "handback"
+              },
+              "memory": "read-only",
+              "span": {
+                "file": "factory.yaml",
+                "startLine": 25,
+                "endLine": 31
+              }
+            }
+          },
+          "stageOrder": ["triage"]
+        },
+        "workers": {
+          "reader": {
+            "id": "reader",
+            "workerRole": "foreman",
+            "uses": "ql/planner",
+            "allowOverride": true,
+            "readOnly": false,
+            "instructionsFile": "workers/reader/worker.md"
+          }
+        },
+        "dispatchMode": "run-log",
+        "automations": {
+          "open-pull-requests": {
+            "id": "open-pull-requests",
+            "dispatchMode": "run-log",
+            "minPlanLeftPercent": 10,
+            "delta": {
+              "heads": true,
+              "comments": true,
+              "builds": true,
+              "approvals": true
+            },
+            "enabledInDefinition": true,
+            "target": {
+              "kind": "stage",
+              "stage": "triage"
+            },
+            "triggers": [
+              {
+                "provider": "schedule",
+                "event": "cron_fired",
+                "schedule": {
+                  "name": "hourly",
+                  "cronUtc": "13 * * * *"
+                }
+              }
+            ],
+            "eventsVia": {
+              "via": "polling",
+              "intervalSeconds": 300
+            },
+            "missed": "coalesce",
+            "overlap": "skip",
+            "pullRequests": "authored-by-me",
+            "taskMode": "none",
+            "grants": [],
+            "automationFile": "automations/open-pull-requests/automation.md"
+          }
+        },
+        "components": {},
+        "preservedFiles": [],
+        "diagnostics": [],
+        "valid": true
+      },
+      "treeDigest": "480e49f0c66145d9a6982902d6ce9722ee84bf80491aeb19928a3edcc83bf1ac",
+      "files": {
+        "automations/open-pull-requests/automation.md": {
+          "content": "---\ndisplayName: Report on my pull requests\nenabled: true\nstage: triage\ntriggers:\n  - provider: schedule\n    event: cron_fired\n    schedule:\n      name: hourly\n      cron: \"13 * * * *\"\nx-qualitylayer:\n  enabledLocally: false\n  events: { via: polling, interval: 5m }\n  missed: coalesce\n  overlap: skip\n  pullRequests: authored-by-me\n  task: none\n  dispatchMode: run-log\n  delta: { heads: true, comments: true, builds: true, approvals: true }\n---\n\nAt minute 13 of every hour (UTC), compare your open pull requests with the last check. When nothing changed, no agent starts.\n",
+          "sha256": "23517136815b2e7418f3107ed098278dacf38d6d4ee4709297db1fd797a7fc53"
+        },
+        "factory.yaml": {
+          "content": "schemaVersion: \"0.2.0\"\nname: Pull request watcher\ndescription: \"Every hour, a report when one of your own open pull requests changed: what is new and what needs you. It only reads.\"\nrepositories: []\nworkerDefaults:\n  model: ql/role\n\nx-qualitylayer:\n  profile: 1\n  kind: automation\n  triggers:\n    from: []\n    localActivation: required\n    missed: coalesce\n    overlap: skip\n    minPlanLeftPercent: 10\n    dispatchMode: run-log\n\nblueprint:\n  worker: reader\n  start:\n    to: triage\n  stages:\n    triage:\n      displayName: Triage\n      worker: reader\n      prompt: { file: stages/triage.md }\n      inputs: Your open pull requests that changed since the last check.\n      outputs: One line per pull request with what changed and what needs you.\n      to: end\n      x-qualitylayer: { surface: stage, icon: git-pull-request, questions: \"off\", memory: read-only }\n",
+          "sha256": "89d226f56a4a4c18776d13a8ff99082c8d13d0ebde429035dd21430fd167fa96"
+        },
+        "stages/triage.md": {
+          "content": "# Triage\n\nFor each pull request that changed, say in one line what changed and what it needs from the person: a red build, requested changes, a comment without an answer, or an approval that makes it ready to merge.\n\nRead only. Push, post and merge nothing.\n",
+          "sha256": "9842d1e2d17517135c6ef2179d2f080c8d2e9e20aef3e61172e687f7a8a7cea5"
+        },
+        "workers/reader/worker.md": {
+          "content": "---\nworkerRole: foreman\ndescription: Reads the changed pull requests and says what needs you.\nx-qualitylayer:\n  uses: ql/planner\n  allowOverride: true\n---\n\nYou read pull requests and say plainly what changed. You never push, post, merge or write a file.\n",
+          "sha256": "ad3dbd1f5a9490ca876e02930d4ccac2af91225d70af50926ee9df539f6acc36"
+        }
+      }
+    }
+  },
+  "components": {
+    "local/api-diff-card": {
+      "descriptor": {
+        "ref": "local/api-diff-card",
+        "origin": "local",
+        "kind": "plan-block",
+        "name": "api-diff-card",
+        "version": "1.0.0",
+        "title": "API diff card",
+        "description": "Tier 2 interactive endpoint diff explorer with a complete Tier 1 static fallback table.",
+        "icon": "git-compare",
+        "license": "Apache-2.0",
+        "relDir": ".qualitylayer/components/api-diff-card",
+        "digest": "4c45c52a9b37521992257716ed4684dd71baafb39f62ea35a0ef34014c0cd01e",
+        "capabilities": ["view", "prompt"],
+        "trust": "needs-consent",
+        "render": {
+          "tier": 2,
+          "primitives": ["metrics-strip", "table"],
+          "intents": ["open-file", "select-item"]
+        },
+        "dataSource": "fence",
+        "params": {},
+        "usedBy": ["acme-delivery"],
+        "gitShareState": "committed",
+        "valid": true,
+        "diagnostics": []
+      },
+      "files": ["component.yaml", "data.schema.json", "example.json", "prompt.md", "view.html"],
+      "example": {
+        "summary": {
+          "total": 2,
+          "breaking": 0
+        },
+        "endpoints": [
+          {
+            "id": "ep-list",
+            "method": "GET",
+            "path": "/api/factories",
+            "change": "added",
+            "file": "src/server/factory-routes.ts"
+          },
+          {
+            "id": "ep-preview",
+            "method": "POST",
+            "path": "/api/components/preview",
+            "change": "added",
+            "file": "src/server/component-routes.ts"
+          }
+        ]
+      },
+      "view": {
+        "component": "local/api-diff-card",
+        "componentDigest": "4c45c52a9b37521992257716ed4684dd71baafb39f62ea35a0ef34014c0cd01e",
+        "title": "API diff card",
+        "render": {
+          "tier": 2,
+          "fallback": [
+            {
+              "as": "metrics-strip",
+              "from": "/summary",
+              "metrics": [
+                {
+                  "label": "Endpoints",
+                  "field": "total",
+                  "format": "number",
+                  "icon": "globe"
+                },
+                {
+                  "label": "Breaking",
+                  "field": "breaking",
+                  "format": "number",
+                  "icon": "alert-triangle"
+                }
+              ]
+            },
+            {
+              "as": "table",
+              "from": "/endpoints",
+              "rowId": "id",
+              "columns": [
+                {
+                  "label": "Method",
+                  "field": "method",
+                  "format": "code"
+                },
+                {
+                  "label": "Path",
+                  "field": "path",
+                  "format": "code"
+                },
+                {
+                  "label": "Change",
+                  "field": "change",
+                  "format": "state"
+                },
+                {
+                  "label": "Defined in",
+                  "field": "file",
+                  "format": "file"
+                }
+              ]
+            }
+          ],
+          "height": {
+            "initial": 260,
+            "max": 1200
+          },
+          "intents": ["open-file", "select-item"],
+          "viewDigest": "a963a3a646776c039ae63c10be1fdac11fdca96574692c0a7df5f70999f2605d"
+        },
+        "data": {
+          "summary": {
+            "total": 2,
+            "breaking": 0
+          },
+          "endpoints": [
+            {
+              "id": "ep-list",
+              "method": "GET",
+              "path": "/api/factories",
+              "change": "added",
+              "file": "src/server/factory-routes.ts"
+            },
+            {
+              "id": "ep-preview",
+              "method": "POST",
+              "path": "/api/components/preview",
+              "change": "added",
+              "file": "src/server/component-routes.ts"
+            }
+          ]
+        },
+        "fallbackMarkdown": "| Endpoints | Breaking |\n| --- | --- |\n| 2 | 0 |\n\n| Method | Path | Change | Defined in |\n| --- | --- | --- | --- |\n| `GET` | `/api/factories` | added | `src/server/factory-routes.ts` |\n| `POST` | `/api/components/preview` | added | `src/server/component-routes.ts` |",
+        "readOnly": true
+      }
+    }
+  }
+}

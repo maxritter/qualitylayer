@@ -16,9 +16,10 @@ on:
       - .github/workflows/qualitylayer-ci.yml
       - .github/workflows/release.yml
       - .github/workflows/scripts/**
-      - .github/scripts/check_qualitylayer_encrypted.sh
+      - .github/actions/unlock/**
       - .github/scripts/check_source_policy.py
-      - .github/scripts/public-source-policy.json
+      - .github/private-paths.txt
+      - .github/private-folders.txt
       - .github/private-workflows/ci-commands/**
       - .github/scripts/release-private-command.py
       - .github/scripts/canary-private-command.py
@@ -30,15 +31,16 @@ on:
       - qualitylayer/**
       - factory/**
       - docs/site/**
+      - docs/docusaurus/**
       - LICENSE
       - CONTRIBUTING.md
       - .gitattributes
       - install.sh
       - install.ps1
       - .github/workflows/qualitylayer-ci.yml
-      - .github/scripts/check_qualitylayer_encrypted.sh
       - .github/scripts/check_source_policy.py
-      - .github/scripts/public-source-policy.json
+      - .github/private-paths.txt
+      - .github/private-folders.txt
   workflow_dispatch:
     inputs:
       full_regression:
@@ -72,41 +74,83 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - name: Install git-crypt
-        run: bash .github/workflows/scripts/install-git-crypt.sh
-      - name: Check the encrypted paths are encrypted
-        run: bash .github/scripts/check_qualitylayer_encrypted.sh
+      - name: No private path is in the tree
+        run: python3 .github/scripts/check_source_policy.py --tree HEAD
       - name: Set up Bun for public component checks
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version: 1.4.5
-      - name: Check the public workflow component
+      - name: Release script tests (update feeds, promotion source, release history)
+        run: |
+          (cd qualitylayer && bun install --frozen-lockfile --ignore-scripts > /dev/null)
+          python3 -m unittest discover -s qualitylayer/tests/scripts -p 'test_*.py'
+      - name: The guard refuses what it must
+        run: python3 .github/scripts/check_source_policy.py --self-test
+  # What somebody without the key can run, on every pull request and on every push, so that it keeps
+  # working. The checkout stays encrypted and the job knows no secret.
+  public-checks:
+    name: ${{ inputs.full_regression && inputs.diagnostic && 'Diagnostic · ' || '' }}Public checks (${{ matrix.part }})
+    if: "!(inputs.full_regression && inputs.diagnostic)"
+    needs: plaintext-guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [source, website, tests 1/8, tests 2/8, tests 3/8, tests 4/8, tests 5/8, tests 6/8, tests 7/8, tests 8/8]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.5
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24.20.0
+      - name: Install dependencies
+        if: matrix.part != 'website'
+        working-directory: qualitylayer
+        run: bun install --frozen-lockfile
+      - name: Typecheck and lint
+        if: matrix.part == 'source'
         working-directory: qualitylayer
         run: |
-          if bun scripts/public/check-workflow.ts > /dev/null 2>&1; then
-            echo "Public workflow checks passed."
-          else
-            echo "Public workflow checks failed."
-            exit 1
-          fi
-      - name: Check the public licensing component
-        working-directory: qualitylayer
+          bun run typecheck
+          bun run lint
+      - name: Factory components, their checks and the workflow texts
+        if: matrix.part == 'source'
         run: |
-          if bun scripts/public/check-licensing.ts > /dev/null 2>&1; then
-            echo "Public licensing checks passed."
-          else
-            echo "Public licensing checks failed."
-            exit 1
-          fi
-      - name: Check the public factory components
-        working-directory: qualitylayer
+          (cd qualitylayer && bun run check:components && bun run check:workflow-assets)
+          for test in factory/checks/*/test_*.py; do python3 "$test"; done
+      - name: Install what the tests start
+        if: startsWith(matrix.part, 'tests')
         run: |
-          if bun scripts/public/check-components.ts > /dev/null 2>&1; then
-            echo "Public factory component checks passed."
-          else
-            echo "Public factory component checks failed."
-            exit 1
-          fi
+          (cd docs/site && npm ci --ignore-scripts)
+          command -v pdftotext || bash .github/workflows/scripts/install-ubuntu-packages.sh poppler-utils
+          bash .github/workflows/scripts/setup-claude-code.sh "${RUNNER_TEMP:?}/ql-native-claude"
+      - name: Tests that need no complete binary
+        if: startsWith(matrix.part, 'tests')
+        working-directory: qualitylayer
+        env:
+          PART: ${{ matrix.part }}
+          QUALITYLAYER_NO_BROWSER: "1"
+          QUALITYLAYER_TEST_WORKERS: "2"
+        run: bun run test --all --shard "${PART#tests }"
+      - name: Website checks and build
+        if: matrix.part == 'website'
+        working-directory: docs/site
+        env:
+          INDEXNOW_DISABLE: "1"
+        run: |
+          npm ci --ignore-scripts
+          npm run typecheck
+          npm run lint
+          npm test
+          bash build-all.sh
   reuse-check:
     name: ${{ inputs.full_regression && inputs.diagnostic && 'Diagnostic · ' || '' }}Reuse passing CI checks on main push
     if: github.repository == 'maxritter/qualitylayer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')
@@ -206,10 +250,6 @@ jobs:
           PYTHONPATH: ""
           QL_CANARY_TRACE_PATH: ""
         run: python "$env:GITHUB_WORKSPACE/.github/scripts/canary-private-command.py" "$env:GITHUB_WORKSPACE/.github/scripts/release-private-command.py"
-      - run: bash .github/workflows/scripts/install-git-crypt.sh
-      - env:
-          GIT_CRYPT_KEY: ${{ secrets.GIT_CRYPT_KEY }}
-        run: bash .github/workflows/scripts/setup-git-crypt.sh
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version: 1.4.5
@@ -223,6 +263,10 @@ jobs:
           brew install bash coreutils
           echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
           echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
+      - name: Unlock the private folders
+        uses: ./.github/actions/unlock
+        with:
+          key: ${{ secrets.GIT_CRYPT_KEY }}
       - name: Typecheck, lint and finite beta smoke
         working-directory: qualitylayer
         env:
@@ -263,16 +307,10 @@ jobs:
           PYTHONPATH: ""
           QL_CANARY_TRACE_PATH: ""
         run: python "$env:GITHUB_WORKSPACE/.github/scripts/canary-private-command.py" "$env:GITHUB_WORKSPACE/.github/scripts/release-private-command.py"
-      - name: Install git-crypt
-        run: bash .github/workflows/scripts/install-git-crypt.sh
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version: 1.4.5
-      - name: Unlock repository
-        env:
-          GIT_CRYPT_KEY: ${{ secrets.GIT_CRYPT_KEY }}
-        run: bash .github/workflows/scripts/setup-git-crypt.sh --fast-full-checkout
       - name: Install macOS test tools
         if: runner.os == 'macOS'
         run: |
@@ -293,15 +331,16 @@ jobs:
       - name: Install managed Mac test browsers
         if: runner.os == 'macOS'
         working-directory: qualitylayer
-        run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/473fa6fea87bda43d24f8402a812b7a50020c1f96394de6bb5e4e4cc35cdf163.sh"
-        env:
-          QL_RELEASE_EXPORTS: "{}"
-        shell: bash
+        run: bun x playwright install chromium
       - name: Install the site's dependencies
         working-directory: docs/site
         run: npm ci --ignore-scripts
       - name: Install the pinned native Claude Code for mod tests
         run: bash .github/workflows/scripts/setup-claude-code.sh "${RUNNER_TEMP:?}/ql-native-claude"
+      - name: Unlock the private folders
+        uses: ./.github/actions/unlock
+        with:
+          key: ${{ secrets.GIT_CRYPT_KEY }}
       - name: Typecheck
         if: matrix.shard == 1
         working-directory: qualitylayer
@@ -359,16 +398,10 @@ jobs:
           PYTHONPATH: ""
           QL_CANARY_TRACE_PATH: ""
         run: python "$env:GITHUB_WORKSPACE/.github/scripts/canary-private-command.py" "$env:GITHUB_WORKSPACE/.github/scripts/release-private-command.py"
-      - name: Install git-crypt
-        run: bash .github/workflows/scripts/install-git-crypt.sh
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version: 1.4.5
-      - name: Unlock repository
-        env:
-          GIT_CRYPT_KEY: ${{ secrets.GIT_CRYPT_KEY }}
-        run: bash .github/workflows/scripts/setup-git-crypt.sh --fast-full-checkout
       - name: Install macOS test tools
         if: runner.os == 'macOS'
         run: |
@@ -389,15 +422,16 @@ jobs:
       - name: Install managed Mac test browsers
         if: runner.os == 'macOS'
         working-directory: qualitylayer
-        run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/473fa6fea87bda43d24f8402a812b7a50020c1f96394de6bb5e4e4cc35cdf163.sh"
-        env:
-          QL_RELEASE_EXPORTS: "{}"
-        shell: bash
+        run: bun x playwright install chromium
       - name: Install the site's dependencies
         working-directory: docs/site
         run: npm ci --ignore-scripts
       - name: Install the pinned native Claude Code for mod tests
         run: bash .github/workflows/scripts/setup-claude-code.sh "${RUNNER_TEMP:?}/ql-native-claude"
+      - name: Unlock the private folders
+        uses: ./.github/actions/unlock
+        with:
+          key: ${{ secrets.GIT_CRYPT_KEY }}
       - name: Typecheck
         if: matrix.shard == 1
         working-directory: qualitylayer
@@ -457,12 +491,6 @@ jobs:
           PYTHONPATH: ""
           QL_CANARY_TRACE_PATH: ""
         run: python "$env:GITHUB_WORKSPACE/.github/scripts/canary-private-command.py" "$env:GITHUB_WORKSPACE/.github/scripts/release-private-command.py"
-      - name: Install git-crypt
-        run: bash .github/workflows/scripts/install-git-crypt.sh
-      - name: Unlock repository
-        env:
-          GIT_CRYPT_KEY: ${{ secrets.GIT_CRYPT_KEY }}
-        run: bash .github/workflows/scripts/setup-git-crypt.sh
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
@@ -474,6 +502,10 @@ jobs:
         if: runner.os == 'macOS'
         working-directory: qualitylayer
         run: ./node_modules/.bin/playwright install chromium-headless-shell
+      - name: Unlock the private folders
+        uses: ./.github/actions/unlock
+        with:
+          key: ${{ secrets.GIT_CRYPT_KEY }}
       - name: No text overflows a control
         working-directory: qualitylayer
         env:
@@ -510,12 +542,6 @@ jobs:
           PYTHONPATH: ""
           QL_CANARY_TRACE_PATH: ""
         run: python "$env:GITHUB_WORKSPACE/.github/scripts/canary-private-command.py" "$env:GITHUB_WORKSPACE/.github/scripts/release-private-command.py"
-      - name: Install git-crypt
-        run: bash .github/workflows/scripts/install-git-crypt.sh
-      - name: Unlock repository
-        env:
-          GIT_CRYPT_KEY: ${{ secrets.GIT_CRYPT_KEY }}
-        run: bash .github/workflows/scripts/setup-git-crypt.sh
       - name: Setup Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
@@ -523,12 +549,6 @@ jobs:
       - name: Install dependencies
         working-directory: docs/site
         run: npm ci
-      - name: Typecheck the app, the build config and the API
-        working-directory: docs/site
-        run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/b6b89339da9820a8a9941b6edc62a190bab6988091d64c792e0e2442dae37c05.sh"
-        env:
-          QL_RELEASE_EXPORTS: "{}"
-        shell: bash
       - name: Setup Bun for the isolated billing service
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
@@ -538,6 +558,16 @@ jobs:
         run: |
           bash "$GITHUB_WORKSPACE/.github/workflows/scripts/install-chromium-deps.sh" ./node_modules/.bin/playwright
           ./node_modules/.bin/playwright install chromium
+      - name: Unlock the private folders
+        uses: ./.github/actions/unlock
+        with:
+          key: ${{ secrets.GIT_CRYPT_KEY }}
+      - name: Typecheck the app, the build config and the API
+        working-directory: docs/site
+        run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/b6b89339da9820a8a9941b6edc62a190bab6988091d64c792e0e2442dae37c05.sh"
+        env:
+          QL_RELEASE_EXPORTS: "{}"
+        shell: bash
       - name: Test
         working-directory: docs/site
         run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/360d1e597726e4c2c20e907360649892014679ad150efefafdb3a6256d8049fa.sh"
@@ -555,7 +585,7 @@ jobs:
         env:
           INDEXNOW_DISABLE: "1"
           QL_RELEASE_EXPORTS: "{}"
-        run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/d1970621026f26e8128720ba4398c546260000acede7bbc9224f807a92fdf93f.sh"
+        run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/2355439a1fea99e9475580dac68fd799ee5f4e6eb7dfa6672bb358f311c9d383.sh"
         shell: bash
     if: github.repository == 'maxritter/qualitylayer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') && needs.reuse-check.outputs.reuse != 'true' && !(inputs.full_regression && inputs.diagnostic)
   windows:
@@ -581,7 +611,7 @@ jobs:
           - shard: 2
             files: tests/windows/native.test.ts tests/e2e/sessions.test.ts tests/e2e/statusline.test.ts tests/core/check-process-options.test.ts tests/core/live-signals.test.ts tests/core/interaction-shell-process.test.ts tests/windows/setup-recovery.test.ts tests/windows/fixture-cleanup.test.ts tests/core/scanner-setup.test.ts
           - shard: 3
-            files: tests/windows/install-ps1.test.ts
+            files: tests/windows/install-ps1.test.ts tests/windows/install-ps1-updates.test.ts
           - shard: 4
             files: tests/scripts/chrome-shutdown.test.ts tests/windows/repair-defender.test.ts tests/windows/process-output.test.ts tests/windows/uninstall-ps1.test.ts
           - shard: 5
@@ -618,16 +648,6 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version: 1.4.5
-      - name: Unlock repository
-        env:
-          GIT_CRYPT_KEY: ${{ secrets.GIT_CRYPT_KEY }}
-        run: |
-          $env:BUN_RUNTIME_TRANSPILER_CACHE_PATH = Join-Path $env:RUNNER_TEMP 'ql-git-crypt-transpiler-cache'
-          "BUN_RUNTIME_TRANSPILER_CACHE_PATH=$env:BUN_RUNTIME_TRANSPILER_CACHE_PATH" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          $key = Join-Path $env:RUNNER_TEMP 'git-crypt.key'
-          [IO.File]::WriteAllBytes($key, [Convert]::FromBase64String($env:GIT_CRYPT_KEY))
-          try { bun .github/workflows/scripts/git-crypt-unlock.ts $key } finally { Remove-Item -LiteralPath $key -Force }
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Install dependencies
         working-directory: qualitylayer
         run: bun install --frozen-lockfile
@@ -635,6 +655,10 @@ jobs:
         if: matrix.shard == 4 || matrix.shard == 6
         working-directory: docs/site
         run: npm ci --ignore-scripts --omit=dev --no-audit --no-fund
+      - name: Unlock the private folders
+        uses: ./.github/actions/unlock
+        with:
+          key: ${{ secrets.GIT_CRYPT_KEY }}
       - name: Windows suites and end-to-end smoke
         working-directory: qualitylayer
         env:
@@ -695,18 +719,11 @@ jobs:
         with:
           bun-version: 1.4.5
           bun-download-url: https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-windows-x64.zip
-      - name: Unlock repository
-        working-directory: .
-        env:
-          GIT_CRYPT_KEY: ${{ secrets.GIT_CRYPT_KEY }}
-        run: |
-          $env:BUN_RUNTIME_TRANSPILER_CACHE_PATH = Join-Path $env:RUNNER_TEMP 'ql-git-crypt-transpiler-cache'
-          "BUN_RUNTIME_TRANSPILER_CACHE_PATH=$env:BUN_RUNTIME_TRANSPILER_CACHE_PATH" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          $key = Join-Path $env:RUNNER_TEMP 'git-crypt.key'
-          [IO.File]::WriteAllBytes($key, [Convert]::FromBase64String($env:GIT_CRYPT_KEY))
-          try { bun .github/workflows/scripts/git-crypt-unlock.ts $key } finally { Remove-Item -LiteralPath $key -Force }
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - run: bun install --frozen-lockfile
+      - name: Unlock the private folders
+        uses: ./.github/actions/unlock
+        with:
+          key: ${{ secrets.GIT_CRYPT_KEY }}
       - name: Verify OS and Bun run natively
         run: python "${{ github.workspace }}/.github/scripts/release-private-command.py" pwsh "${{ github.workspace }}/.github/private-workflows/ci-commands/421f8f8d573af09ea2d601821ddfe270b6dc2fb68ceca83b2d9bc9fa1dc9ccf6.ps1"
         env:

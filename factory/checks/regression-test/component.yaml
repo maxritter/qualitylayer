@@ -1,0 +1,12 @@
+protocol: 1
+kind: check
+name: regression-test
+version: 1.0.0
+title: Regression test
+description: The change adds or edits a test. A deleted test does not count.
+icon: flask-conical
+license: Apache-2.0
+compat:
+  ofs: "0.2.0"
+  qlProfile: 1
+engine: ql/check/regression-test

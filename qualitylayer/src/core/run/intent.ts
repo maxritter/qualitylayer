@@ -10,7 +10,7 @@ import { openQuestion } from "../task/question.ts"
 import { readBatch } from "../task/question-batch.ts"
 import type { Task } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
-import { INTENT_NO_PROGRESS, type RunIntent, type RunRecord } from "./contracts.ts"
+import { type RunIntent, type RunRecord, stoppedSentence } from "./contracts.ts"
 import { helperRunning, taskHelperWait } from "./helper-wait.ts"
 import {
   INTENT_HELPER_STALE,
@@ -81,7 +81,14 @@ export function decideIntent(
       action: "allow",
     }
   if (!facts.progress || intent.attemptedProgress === facts.progress)
-    return { intent: { ...intent, state: "blocked", reason: INTENT_NO_PROGRESS }, action: "allow" }
+    return {
+      intent: {
+        ...intent,
+        state: "blocked",
+        reason: stoppedSentence(null, { kind: "unfinished" }),
+      },
+      action: "allow",
+    }
   return {
     intent: { ...intent, state: "active", reason: undefined, attemptedProgress: facts.progress },
     action: "continue",
@@ -114,6 +121,7 @@ export async function intentProgress(ctx: Ctx, task: Task): Promise<string> {
 type HumanBoundaryInput = {
   task: Task
   autonomous: boolean
+  verifyMode: Awaited<ReturnType<typeof readVerifyMode>>
   gate: Awaited<ReturnType<typeof readGate>>
   question: Awaited<ReturnType<typeof openQuestion>>
   batch: Awaited<ReturnType<typeof readBatch>>
@@ -123,12 +131,14 @@ type HumanBoundaryInput = {
 function resolveHumanBoundary(
   input: HumanBoundaryInput,
 ): { kind: IntentFacts["boundary"]; reason: string } | null {
-  const { task, autonomous, gate, question, batch, needs } = input
-  if (task.stage === "verify" && gate?.target === FINAL && gate.decision === "pending")
+  const { task, autonomous, verifyMode, gate, question, batch, needs } = input
+  // The final gate stays open while the agents recheck, so it is the person's turn only in `yours`.
+  const review = task.stage === "verify" && gate?.target === FINAL
+  if (review && gate.decision === "pending" && verifyMode === "yours")
     return { kind: "review", reason: "The change is ready for your review." }
   if (!autonomous && (question || batch?.questions.length))
     return { kind: "human", reason: "Waiting for your answer in QualityLayer." }
-  if (gate?.decision === "pending")
+  if (!review && gate?.decision === "pending")
     return { kind: "human", reason: "Waiting for your approval in QualityLayer." }
   if (
     !autonomous &&
@@ -160,7 +170,7 @@ export async function intentFacts(
     reason,
   })
   const autonomous = isAutonomousBuildStage(task.stage, verifyMode ?? undefined)
-  const human = resolveHumanBoundary({ task, autonomous, gate, question, batch, needs })
+  const human = resolveHumanBoundary({ task, autonomous, verifyMode, gate, question, batch, needs })
   if (human) return base(human.kind, human.reason)
   if (run.intent?.state === "waiting" && run.intent.reason === "Permission required in the agent.")
     return base("permission", "Permission required in the agent.")

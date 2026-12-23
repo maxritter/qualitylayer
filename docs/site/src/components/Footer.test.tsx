@@ -11,7 +11,7 @@ async function html(path: string): Promise<string> {
 
 describe("the footer", () => {
   it("carries the links and the copyright, no fine print", async () => {
-    for (const path of ["/", "/pricing", `/s/${"A".repeat(22)}`]) {
+    for (const path of ["/", "/download"]) {
       const rendered = await html(path);
       expect(rendered).toContain("© 2026 QualityLayer");
       expect(rendered).toMatch(/href="\/docs\/">Docs<\/a>\s*<a href="\/blog">Blog<\/a>/);
@@ -25,6 +25,7 @@ describe("the footer", () => {
         expect(rendered).toMatch(new RegExp(`href="${path}"[^>]*>${label}</a>`));
       }
       expect(rendered).not.toMatch(/fictional|illustration|billed monthly/);
+      expect(rendered).toContain('<a href="/pricing" data-discover="true">Pricing</a>');
     }
   });
 });

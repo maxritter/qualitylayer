@@ -13,7 +13,7 @@ import re
 import subprocess
 import sys
 import time
-from typing import NoReturn
+from typing import NamedTuple, NoReturn
 
 START = time.monotonic()
 METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
@@ -50,38 +50,47 @@ def git(worktree, *args):
 
 # --- YAML subset reader (block mappings, block sequences, flow [] / {}, quoted scalars) ---
 
+CONSTANTS = {
+    "": None, "~": None, "null": None, "Null": None, "NULL": None,
+    "true": True, "True": True, "TRUE": True, "false": False, "False": False, "FALSE": False,
+}
+
+
+def _quoted(text):
+    quote = text[0]
+    end = text.rfind(quote)
+    body = text[1:end] if end > 0 else text[1:]
+    if quote == "'":
+        return body.replace("''", "'")
+    try:
+        return json.loads(f'"{body}"')
+    except json.JSONDecodeError:
+        return body
+
+
+def _flow_mapping(inner):
+    out = {}
+    for part in _split_flow(inner):
+        key, _, value = part.partition(":")
+        out[str(_scalar(key))] = _scalar(value)
+    return out
+
+
 def _scalar(text):
     t = text.strip()
-    if t == "" or t in ("~", "null", "Null", "NULL"):
-        return None
+    if t in CONSTANTS:
+        return CONSTANTS[t]
     if t[0] in "\"'":
-        q = t[0]
-        end = t.rfind(q)
-        body = t[1:end] if end > 0 else t[1:]
-        if q == "'":
-            return body.replace("''", "'")
-        try:
-            return json.loads(f'"{body}"')
-        except json.JSONDecodeError:
-            return body
-    if t in ("true", "True", "TRUE"):
-        return True
-    if t in ("false", "False", "FALSE"):
-        return False
+        return _quoted(t)
     if re.fullmatch(r"-?\d+", t):
         return int(t)
     if re.fullmatch(r"-?\d+\.\d*([eE][-+]?\d+)?", t):
         return float(t)
+    inner = t[1:-1].strip()
     if t.startswith("[") and t.endswith("]"):
-        inner = t[1:-1].strip()
-        return [] if not inner else [_scalar(p) for p in _split_flow(inner)]
+        return [_scalar(p) for p in _split_flow(inner)]
     if t.startswith("{") and t.endswith("}"):
-        inner = t[1:-1].strip()
-        out = {}
-        for part in _split_flow(inner) if inner else []:
-            k, _, v = part.partition(":")
-            out[str(_scalar(k))] = _scalar(v)
-        return out
+        return _flow_mapping(inner)
     return t
 
 
@@ -130,6 +139,76 @@ def _split_key(text):
     return str(_scalar(m.group(1))), m.group(2)
 
 
+def _is_item(text):
+    return text == "-" or text.startswith("- ")
+
+
+class _BlockReader:
+    """Reads (indent, text) lines from `pos` on."""
+
+    def __init__(self, lines):
+        self.lines = lines
+        self.pos = 0
+
+    def at_end(self):
+        return self.pos >= len(self.lines)
+
+    def is_at(self, indent):
+        return not self.at_end() and self.lines[self.pos][0] == indent
+
+    def is_deeper(self, indent):
+        return not self.at_end() and self.lines[self.pos][0] > indent
+
+    def block(self):
+        indent, text = self.lines[self.pos]
+        return self.sequence(indent) if _is_item(text) else self.mapping(indent)
+
+    def sequence(self, indent):
+        seq = []
+        while self.is_at(indent) and _is_item(self.lines[self.pos][1]):
+            after_dash = self.lines[self.pos][1][1:]
+            rest = after_dash.strip()
+            if rest == "":
+                self.pos += 1
+                seq.append(self.block() if self.is_deeper(indent) else None)
+            elif _split_key(rest) and not rest.startswith(("[", "{", "\"", "'")):
+                # The mapping that starts on the dash line continues at its first key's column.
+                self.lines[self.pos] = (indent + 1 + len(after_dash) - len(after_dash.lstrip(" ")), rest)
+                seq.append(self.block())
+            else:
+                seq.append(_scalar(rest))
+                self.pos += 1
+        return seq
+
+    def mapping(self, indent):
+        mapping = {}
+        while self.is_at(indent):
+            text = self.lines[self.pos][1]
+            entry = _split_key(text)
+            if entry is None:
+                raise ValueError(f"unsupported YAML line: {text[:60]}")
+            self.pos += 1
+            key, value = entry
+            mapping[key] = self.value(indent, value)
+        return mapping
+
+    def value(self, indent, inline):
+        if inline in ("|", "|-", ">", ">-", "|+", ">+"):
+            return self.literal(indent)
+        if inline != "":
+            return _scalar(inline)
+        # A sequence may stand at its key's own indent.
+        nested = self.is_deeper(indent) or (self.is_at(indent) and self.lines[self.pos][1].startswith("- "))
+        return self.block() if nested else None
+
+    def literal(self, indent):
+        chunk = []
+        while self.is_deeper(indent):
+            chunk.append(self.lines[self.pos][1])
+            self.pos += 1
+        return "\n".join(chunk)
+
+
 def parse_yaml(text):
     lines = []
     for raw in text.splitlines():
@@ -138,53 +217,10 @@ def parse_yaml(text):
         line = _strip_comment(raw.replace("\t", "  "))
         if line.strip():
             lines.append((len(line) - len(line.lstrip(" ")), line.strip()))
-    pos = 0
-
-    def block(indent):
-        nonlocal pos
-        if pos >= len(lines):
-            return None
-        if lines[pos][1].startswith("- ") or lines[pos][1] == "-":
-            seq = []
-            while pos < len(lines) and lines[pos][0] == indent and (lines[pos][1].startswith("- ") or lines[pos][1] == "-"):
-                after_dash = lines[pos][1][1:]
-                rest = after_dash.strip()
-                item_indent = indent + 1 + len(after_dash) - len(after_dash.lstrip(" "))
-                if rest == "":
-                    pos += 1
-                    seq.append(block(lines[pos][0]) if pos < len(lines) and lines[pos][0] > indent else None)
-                elif _split_key(rest) and not rest.startswith(("[", "{", "\"", "'")):
-                    lines[pos] = (item_indent, rest)
-                    seq.append(block(item_indent))
-                else:
-                    seq.append(_scalar(rest))
-                    pos += 1
-            return seq
-        mapping = {}
-        while pos < len(lines) and lines[pos][0] == indent:
-            entry = _split_key(lines[pos][1])
-            if entry is None:
-                raise ValueError(f"unsupported YAML line: {lines[pos][1][:60]}")
-            key, value = entry
-            pos += 1
-            if value in ("|", "|-", ">", ">-", "|+", ">+"):
-                chunk = []
-                while pos < len(lines) and lines[pos][0] > indent:
-                    chunk.append(lines[pos][1])
-                    pos += 1
-                mapping[key] = "\n".join(chunk)
-            elif value == "":
-                if pos < len(lines) and (lines[pos][0] > indent or (lines[pos][0] == indent and lines[pos][1].startswith("- "))):
-                    mapping[key] = block(lines[pos][0])
-                else:
-                    mapping[key] = None
-            else:
-                mapping[key] = _scalar(value)
-        return mapping
-
-    result = block(lines[0][0]) if lines else None
-    if pos != len(lines):
-        raise ValueError(f"unsupported YAML near: {lines[pos][1][:60]}")
+    reader = _BlockReader(lines)
+    result = reader.block() if lines else None
+    if not reader.at_end():
+        raise ValueError(f"unsupported YAML near: {lines[reader.pos][1][:60]}")
     return result
 
 
@@ -217,25 +253,18 @@ def resolve(spec, node, depth=0):
 def fields(spec, schema, prefix="", depth=0, required_only=False):
     """Dotted property paths of a schema; arrays use []. Composition merges allOf/oneOf/anyOf."""
     schema = resolve(spec, schema)
-    out = set()
     if depth > 8 or not schema:
-        return out
-    for key in ("allOf", "oneOf", "anyOf"):
-        for sub in schema.get(key) or []:
-            out |= fields(spec, sub, prefix, depth + 1, required_only)
+        return set()
+    nested = [(sub, prefix) for key in ("allOf", "oneOf", "anyOf") for sub in schema.get(key) or []]
     if schema.get("type") == "array" or "items" in schema:
-        out |= fields(spec, schema.get("items") or {}, prefix + "[]", depth + 1, required_only)
+        nested.append((schema.get("items") or {}, prefix + "[]"))
     props = schema.get("properties") or {}
-    required = set(schema.get("required") or [])
-    for name, sub in props.items():
-        if required_only and name not in required:
-            continue
-        path = f"{prefix}.{name}" if prefix else name
-        out.add(path)
+    names = set(schema.get("required") or []) if required_only else set(props)
+    paths = {name: f"{prefix}.{name}" if prefix else name for name in names}
+    nested += [(props[name], paths[name]) for name in names if name in props]
+    out = set(paths.values())
+    for sub, path in nested:
         out |= fields(spec, sub, path, depth + 1, required_only)
-    if required_only:
-        for name in required - set(props):
-            out.add(f"{prefix}.{name}" if prefix else name)
     return out
 
 
@@ -266,30 +295,72 @@ def line_of(text, needle):
     return None
 
 
+class Operation(NamedTuple):
+    """One method of a route, with the document its $refs resolve in."""
+    spec: dict
+    path_item: dict
+    node: dict
+
+    def body(self):
+        return self.node.get("requestBody") or {}
+
+    def requires_body(self):
+        return bool(resolve(self.spec, self.body()).get("required"))
+
+
+def leaf(field):
+    return field.split(".")[-1]
+
+
+# Each comparison yields (rule, message, text to find the line by, suggestion).
+
+def response_breaks(where, route, old, new):
+    for status, old_response in (old.node.get("responses") or {}).items():
+        if not str(status).startswith("2"):
+            continue
+        new_response = (new.node.get("responses") or {}).get(status)
+        if new_response is None:
+            yield "response-removed", f"{where} no longer returns {status}.", route, "Keep the status code or add it back."
+            continue
+        gone = fields(old.spec, json_schema_of(old.spec, old_response)) - fields(new.spec, json_schema_of(new.spec, new_response))
+        for field in sorted(gone):
+            yield ("response-field-removed", f"{where} {status} response lost field `{field}`.", leaf(field).rstrip("[]") + ":",
+                   "Keep the field (deprecated) until every client stopped reading it.")
+
+
+def body_breaks(where, route, old, new):
+    if new.requires_body() and not old.requires_body():
+        yield "request-body-required", f"{where} now requires a request body.", route, "Accept a missing body with the old default."
+    was_required, is_required = (
+        fields(op.spec, json_schema_of(op.spec, op.body()), required_only=True) for op in (old, new))
+    for field in sorted(is_required - was_required):
+        yield ("request-field-required", f"{where} request body now requires `{field}`.", leaf(field) + ":",
+               "Make the field optional with a server-side default.")
+
+
+def parameter_breaks(where, old, new):
+    old_params = params(old.spec, old.path_item, old.node)
+    for (place, name), required in sorted(params(new.spec, new.path_item, new.node).items()):
+        if required and not old_params.get((place, name), False):
+            kind = "is now required" if (place, name) in old_params else "is new and required"
+            yield ("parameter-required", f"{where} {place} parameter `{name}` {kind}.", name,
+                   "Make the parameter optional with a default.")
+
+
+def operation_breaks(where, route, old, new):
+    yield from response_breaks(where, route, old, new)
+    yield from body_breaks(where, route, old, new)
+    yield from parameter_breaks(where, old, new)
+
+
 def compare(base, head, head_text, spec_path):
-    findings = []
-
-    def add(rule, severity, message, needle, suggestion):
-        line = line_of(head_text, needle) if needle else None
-        findings.append({
-            "id": f"openapi-breaking-diff/{rule}/{len(findings) + 1}",
-            "file": spec_path,
-            "startLine": line,
-            "endLine": line,
-            "severity": severity,
-            "classification": "unambiguous",
-            "message": message,
-            "suggestion": suggestion,
-            "ruleId": f"openapi-breaking-diff/{rule}",
-        })
-
-    base_paths = base.get("paths") or {}
+    breaks, checked = [], 0
     head_paths = head.get("paths") or {}
-    checked = 0
-    for route, base_item in base_paths.items():
+    for route, base_item in (base.get("paths") or {}).items():
         base_item = resolve(base, base_item)
         if route not in head_paths:
-            add("path-removed", "high", f"Path {route} was removed.", None, "Keep the route, return 410 with a sunset date, or version the API.")
+            breaks.append(("path-removed", f"Path {route} was removed.", None,
+                           "Keep the route, return 410 with a sunset date, or version the API."))
             continue
         head_item = resolve(head, head_paths[route])
         for method in METHODS:
@@ -298,32 +369,28 @@ def compare(base, head, head_text, spec_path):
             checked += 1
             where = f"{method.upper()} {route}"
             if method not in head_item:
-                add("method-removed", "high", f"{where} was removed.", route, "Keep the method or ship it under a new API version.")
+                breaks.append(("method-removed", f"{where} was removed.", route, "Keep the method or ship it under a new API version."))
                 continue
-            bop, hop = resolve(base, base_item[method]), resolve(head, head_item[method])
-            for status, bresp in (bop.get("responses") or {}).items():
-                if not str(status).startswith("2"):
-                    continue
-                hresp = (hop.get("responses") or {}).get(status)
-                if hresp is None:
-                    add("response-removed", "high", f"{where} no longer returns {status}.", route, "Keep the status code or add it back.")
-                    continue
-                gone = fields(base, json_schema_of(base, bresp)) - fields(head, json_schema_of(head, hresp))
-                for field in sorted(gone):
-                    add("response-field-removed", "high", f"{where} {status} response lost field `{field}`.", field.split(".")[-1].rstrip("[]") + ":", "Keep the field (deprecated) until every client stopped reading it.")
-            bbody = json_schema_of(base, bop.get("requestBody") or {})
-            hbody = json_schema_of(head, hop.get("requestBody") or {})
-            if hop.get("requestBody") and resolve(head, hop["requestBody"]).get("required") and not (bop.get("requestBody") and resolve(base, bop["requestBody"]).get("required")):
-                add("request-body-required", "high", f"{where} now requires a request body.", route, "Accept a missing body with the old default.")
-            new_required = fields(head, hbody, required_only=True) - fields(base, bbody, required_only=True)
-            for field in sorted(new_required):
-                add("request-field-required", "high", f"{where} request body now requires `{field}`.", field.split(".")[-1] + ":", "Make the field optional with a server-side default.")
-            bparams, hparams = params(base, base_item, bop), params(head, head_item, hop)
-            for key, required in sorted(hparams.items()):
-                if required and not bparams.get(key, False):
-                    kind = "is now required" if key in bparams else "is new and required"
-                    add("parameter-required", "high", f"{where} {key[0]} parameter `{key[1]}` {kind}.", key[1], "Make the parameter optional with a default.")
-    return findings, checked
+            old = Operation(base, base_item, resolve(base, base_item[method]))
+            new = Operation(head, head_item, resolve(head, head_item[method]))
+            breaks.extend(operation_breaks(where, route, old, new))
+    return [finding(number, spec_path, head_text, *found) for number, found in enumerate(breaks, 1)], checked
+
+
+def finding(number, spec_path, head_text, *found):
+    rule, message, needle, suggestion = found
+    line = line_of(head_text, needle) if needle else None
+    return {
+        "id": f"openapi-breaking-diff/{rule}/{number}",
+        "file": spec_path,
+        "startLine": line,
+        "endLine": line,
+        "severity": "high",
+        "classification": "unambiguous",
+        "message": message,
+        "suggestion": suggestion,
+        "ruleId": f"openapi-breaking-diff/{rule}",
+    }
 
 
 def find_spec(worktree, explicit):

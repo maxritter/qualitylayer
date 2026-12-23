@@ -1,8 +1,11 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import { RELEASE_NOTES_KEPT, RELEASE_NOTES_MAX_BYTES } from "../home-caps.ts"
-import { siteUrl } from "../licensing-client/endpoints.ts"
-import { VERSION } from "../version.ts"
+import {
+  RELEASE_LIST_MAX_BYTES,
+  RELEASE_NOTES_KEPT,
+  RELEASE_NOTES_MAX_BYTES,
+} from "../home-caps.ts"
+import { releaseApi } from "../install/download.ts"
 import type { Release } from "./notes.ts"
 
 const FRESH_MS = 5 * 60_000
@@ -14,8 +17,35 @@ const isoTime = (value: unknown): string | null =>
     ? value
     : null
 
-/** `dates` is the site's version-to-publication-time map; a row may also carry its own `published`. */
-function releaseList(value: unknown, dates: Record<string, unknown> = {}): Release[] {
+const VERSION_TAG = /^v?(\d+\.\d+\.\d+(?:-[\w.-]+)?)$/
+
+/** GitHub's release list as notes: drafts and tags that are no version stay out. A list with no
+ *  usable release is malformed, so it never replaces a good offline copy. */
+function githubReleases(value: unknown): Release[] {
+  if (!Array.isArray(value)) throw new Error("Invalid releases")
+  const notes = value
+    .flatMap((row: unknown) => {
+      if (row === null || typeof row !== "object") return []
+      const r = row as Record<string, unknown>
+      const version = VERSION_TAG.exec(typeof r.tag_name === "string" ? r.tag_name : "")?.[1]
+      if (version === undefined || r.draft === true) return []
+      const published = isoTime(r.published_at)
+      return [
+        {
+          version,
+          label: typeof r.name === "string" && r.name.trim() !== "" ? r.name.trim() : version,
+          notes: typeof r.body === "string" ? r.body : "",
+          ...(published !== null ? { published } : {}),
+        },
+      ]
+    })
+    .slice(0, RELEASE_NOTES_KEPT)
+  if (notes.length === 0) throw new Error("No valid releases")
+  return notes
+}
+
+/** The offline copy, as it was written: every row whole, or none of it. */
+function storedReleases(value: unknown): Release[] {
   if (!Array.isArray(value) || value.length > RELEASE_NOTES_KEPT)
     throw new Error("Invalid releases")
   return value.map((row: unknown) => {
@@ -23,12 +53,12 @@ function releaseList(value: unknown, dates: Record<string, unknown> = {}): Relea
     const r = row as Record<string, unknown>
     if (
       typeof r.version !== "string" ||
-      !/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(r.version) ||
+      !VERSION_TAG.test(r.version) ||
       typeof r.label !== "string" ||
       typeof r.notes !== "string"
     )
       throw new Error("Invalid release")
-    const published = isoTime(r.published) ?? isoTime(dates[r.version])
+    const published = isoTime(r.published)
     return {
       version: r.version,
       label: r.label,
@@ -37,11 +67,6 @@ function releaseList(value: unknown, dates: Record<string, unknown> = {}): Relea
     }
   })
 }
-
-const plainRecord = (value: unknown): Record<string, unknown> =>
-  value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {}
 
 /** Read only when About opens. A bounded GitHub snapshot survives offline use; no timer polls. */
 export async function publishedReleases(ctx: Ctx): Promise<Release[]> {
@@ -53,23 +78,22 @@ export async function publishedReleases(ctx: Ctx): Promise<Release[]> {
       throw new Error("Release cache too large")
     const stored = JSON.parse(text) as { at?: unknown; notes?: unknown }
     if (typeof stored.at === "number" && Number.isFinite(stored.at))
-      cached = { at: stored.at, notes: releaseList(stored.notes) }
+      cached = { at: stored.at, notes: storedReleases(stored.notes) }
   } catch {
     /* no usable offline copy */
   }
   const age = cached === null ? Infinity : ctx.clock.now() - cached.at
   if (cached !== null && age >= 0 && age < FRESH_MS) return cached.notes
   try {
-    const response = await ctx.http.fetch(
-      siteUrl(ctx.env, `/app/releases.json?version=${encodeURIComponent(VERSION)}`),
-      { signal: AbortSignal.timeout(8_000) },
-    )
+    const response = await ctx.http.fetch(releaseApi(ctx), {
+      headers: { accept: "application/vnd.github+json" },
+      signal: AbortSignal.timeout(8_000),
+    })
     if (!response.ok) throw new Error("Releases unavailable")
     const text = await response.text()
-    if (Buffer.byteLength(text) > RELEASE_NOTES_MAX_BYTES)
+    if (Buffer.byteLength(text) > RELEASE_LIST_MAX_BYTES)
       throw new Error("Release response too large")
-    const body = JSON.parse(text) as { notes?: unknown; releases?: unknown }
-    const notes = releaseList(body.notes, plainRecord(body.releases))
+    const notes = githubReleases(JSON.parse(text))
     try {
       const copy = JSON.stringify({ at: ctx.clock.now(), notes })
       if (Buffer.byteLength(copy) <= RELEASE_NOTES_MAX_BYTES) await ctx.fs.atomicWrite(path, copy)

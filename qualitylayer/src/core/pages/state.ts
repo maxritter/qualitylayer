@@ -10,14 +10,17 @@ import { doneMeansOf } from "../done-means.ts"
 import { readComments } from "../gate/comments.ts"
 import { readDecided } from "../gate/decided.ts"
 import { readLimits } from "../limits.ts"
+import type { PassJudgedOn } from "../proof-words.ts"
 import { requiredLimits } from "../required-lines.ts"
 import { isPersonMode } from "../review/in-review.ts"
+import { passOf } from "../ship/closing-pass.ts"
 import { storedUrl } from "../ship/pull-request.ts"
+import { proofByChecks } from "../step-proof.ts"
 import { planningQuestionAnswers } from "../task/planning-answers.ts"
+import type { VerifyMode } from "../task/stages.ts"
 import { readmeFrontmatter, type Task, taskDocPath } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
 import { taskFlow } from "../task-flow.ts"
-import { checkedWithoutIndependentJudge } from "../verification.ts"
 import { planReviews } from "./plan-reviews.ts"
 import { decidedByYou } from "./plan-state.ts"
 import { stepRecords } from "./records.ts"
@@ -38,6 +41,17 @@ import {
   securityChecks,
 } from "./state-verify.ts"
 import { yourCallsOf } from "./your-calls.ts"
+
+/** What the pass was given on while `next` asks for a recheck: the code or the Plan moved since. */
+async function passedEarlier(
+  ctx: Ctx,
+  task: Task,
+  mode: VerifyMode | null,
+): Promise<{ passedOn?: PassJudgedOn }> {
+  if (mode !== "rechecking") return {}
+  const pass = await passOf(ctx, task)
+  return pass.stands ? {} : { passedOn: { commit: pass.commit, code: pass.code } }
+}
 
 /**
  * Everything the sections of a task's documents draw from. `review`: the person's review is being
@@ -74,7 +88,8 @@ export async function pageState(
   const last = record.verification.at(-1)
   const findings = await collectFindings(ctx, task, last)
   const fixNeeds = collectFixNeeds(last)
-  const proof = await collectProofRows(ctx, task, done, last, attestations)
+  const byChecks = await proofByChecks(ctx, task)
+  const proof = await collectProofRows(ctx, task, done, last, attestations, byChecks)
   const checks = await securityChecks(ctx, task)
 
   const finalDecision = [...decided].reverse().find((d) => d.target === "final")
@@ -112,7 +127,7 @@ export async function pageState(
 
   return {
     title: task.title,
-    checkedWithoutJudge: await checkedWithoutIndependentJudge(ctx, task),
+    checkedWithoutJudge: byChecks !== null,
     done,
     ...(doneAnswer !== undefined ? { doneAnswer } : {}),
     decided: asked,
@@ -127,6 +142,7 @@ export async function pageState(
     findings,
     ...(fixNeeds !== undefined ? { fixNeeds } : {}),
     proof,
+    ...(await passedEarlier(ctx, task, verifyMode)),
     checks,
     records,
     // Required lines skipped, not done or failed are limits the person accepts with the change.

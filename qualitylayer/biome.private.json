@@ -1,0 +1,15 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.5.14/schema.json",
+  "extends": [
+    "./biome.base.json"
+  ],
+  "files": {
+    "includes": [
+      "src/core/licence/**",
+      "src/core/engine/**",
+      "scripts/build/**",
+      "scripts/backend-preparation/**",
+      "tests/private/**"
+    ]
+  }
+}

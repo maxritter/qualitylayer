@@ -3,19 +3,16 @@
 // licence gate, because the licence step is part of setup; the key is still required.
 
 import { dirname, join } from "node:path"
+import { activate, status, uncheckedMessage, verify } from "#licence"
+import { type SetupSize, setupSize } from "../core/code-quality/setup-size.ts"
+import { readConfig } from "../core/config.ts"
 import { type FoundAgent, findAgents } from "../core/install/agents-found.ts"
 import { install } from "../core/install/install.ts"
 import { canonical, validateInstallHome } from "../core/install/install-common.ts"
-import { userHome } from "../core/install/manifest.ts"
+import { readManifest, userHome } from "../core/install/manifest.ts"
 import { detectAgents } from "../core/install/skills.ts"
 import { agentEntry, appInstall, appPointer, installKind } from "../core/install/where.ts"
-import {
-  activate,
-  type LicenceStatus,
-  status,
-  uncheckedMessage,
-  verify,
-} from "../core/licence/verify.ts"
+import type { LicenceStatus } from "../core/licensing-client/contract.ts"
 import { BUY_URL, PORTAL_URL } from "../core/licensing-client/links.ts"
 import { type Ctx, err, type HarnessError, ok, type Result } from "../ctx.ts"
 import { crashLine } from "./crash.ts"
@@ -41,7 +38,6 @@ const COMMAND_LINE_STEPS = new Set([
   "Registering the memory tools",
   "Preparing lesson search",
   "Checking your licence",
-  "Fetching the workflow",
 ])
 
 /** The milestone an install step belongs to; project memory and the scanners come first. */
@@ -55,6 +51,59 @@ export const setupMilestone = (step: string): SetupMilestone =>
 export type SetupProblem = { title: string; move: string; detail: string }
 
 const KEPT = "Your projects and settings are kept."
+
+/** The refusals whose words never vary, tried in this order. */
+const FIXED_PROBLEMS: readonly (readonly [RegExp, Omit<SetupProblem, "detail">])[] = [
+  [
+    /^Refusing changes: .+ configuration resolves outside isolated HOME/,
+    {
+      title: "An agent keeps its settings outside your home folder",
+      move: "QualityLayer only changes files inside `~`. Move that agent’s settings folder inside it, then check again.",
+    },
+  ],
+  [
+    /^Cannot verify native configuration/,
+    {
+      title: "QualityLayer couldn’t check where your agents keep their settings",
+      move: "Make sure `HOME` is your home folder, then check again.",
+    },
+  ],
+  [
+    /^no usable HOME$/,
+    {
+      title: "QualityLayer can’t find your home folder",
+      move: "Set `HOME` to your home folder, then open QualityLayer again.",
+    },
+  ],
+  [
+    /installation manifest|the manifest is unsafe/,
+    {
+      title: "QualityLayer’s install record can’t be used",
+      move: "Setup left it as it is. Copy the details below and send them to support.",
+    },
+  ],
+  [
+    /holds no QualityLayer App/,
+    {
+      title: "The QualityLayer App looks incomplete",
+      move: "Download it again from qualitylayer.dev, then open it.",
+    },
+  ],
+  [
+    /^Setup runs from the QualityLayer App/,
+    {
+      title: "Setup has to run from the QualityLayer App",
+      move: "Open the QualityLayer App, then try again.",
+    },
+  ],
+  [
+    /QualityLayer installation|qualitylayer-install\.lock/,
+    {
+      title: "Another QualityLayer setup is still running",
+      move: "Wait for it to finish, then try again.",
+    },
+  ],
+]
 
 /** One known install refusal or failure, said in plain words. */
 function knownProblem(ctx: Ctx, raw: string): Omit<SetupProblem, "detail"> | null {
@@ -75,41 +124,8 @@ function knownProblem(ctx: Ctx, raw: string): Omit<SetupProblem, "detail"> | nul
       title: "QualityLayer can’t be installed with this setting",
       move: `\`${variable[1]}\` points outside your home folder. Unset it or point it inside \`~\`, then check again.`,
     }
-  if (/^Refusing changes: .+ configuration resolves outside isolated HOME/.test(raw))
-    return {
-      title: "An agent keeps its settings outside your home folder",
-      move: "QualityLayer only changes files inside `~`. Move that agent’s settings folder inside it, then check again.",
-    }
-  if (raw.startsWith("Cannot verify native configuration"))
-    return {
-      title: "QualityLayer couldn’t check where your agents keep their settings",
-      move: "Make sure `HOME` is your home folder, then check again.",
-    }
-  if (raw === "no usable HOME")
-    return {
-      title: "QualityLayer can’t find your home folder",
-      move: "Set `HOME` to your home folder, then open QualityLayer again.",
-    }
-  if (/installation manifest|the manifest is unsafe/.test(raw))
-    return {
-      title: "QualityLayer’s install record can’t be used",
-      move: "Setup left it as it is. Copy the details below and send them to support.",
-    }
-  if (raw.includes("holds no QualityLayer App"))
-    return {
-      title: "The QualityLayer App looks incomplete",
-      move: "Download it again from qualitylayer.dev, then open it.",
-    }
-  if (raw.startsWith("Setup runs from the QualityLayer App"))
-    return {
-      title: "Setup has to run from the QualityLayer App",
-      move: "Open the QualityLayer App, then try again.",
-    }
-  if (/QualityLayer installation|qualitylayer-install\.lock/.test(raw))
-    return {
-      title: "Another QualityLayer setup is still running",
-      move: "Wait for it to finish, then try again.",
-    }
+  const fixed = FIXED_PROBLEMS.find(([pattern]) => pattern.test(raw))
+  if (fixed) return fixed[1]
   const denied = /^(?:EACCES|EPERM): [^,]+, \w+ '(.+)'/.exec(raw)?.[1]
   if (denied !== undefined) {
     const home = ctx.env.get("HOME") ?? ""
@@ -188,8 +204,9 @@ export type SetupState = {
   /**
    * The App this command line belongs to (null: not an App's own CLI), and whether it is installed.
    * `cliOnly`: there is no App folder, and Setup can still finish by installing the command line alone.
+   * `placed`: that command line is already installed, so a first task needs no install before it.
    */
-  app: { folder: string | null; installed: boolean; cliOnly?: true }
+  app: { folder: string | null; installed: boolean; cliOnly?: true; placed?: true }
   /** The agent search threw: the agents are not known, so they never block opening the App. */
   agentsUnread?: boolean
   /** Where agents call QualityLayer once it is set up. */
@@ -198,6 +215,10 @@ export type SetupState = {
   blocked?: SetupProblem
   /** A Pilot Shell install sits beside this one: its licence and memory can come along. */
   pilotShell?: true
+  /** Nobody chose yet whether agents run without permission prompts: Setup asks once. */
+  asksPermissions?: true
+  /** What finishing Setup downloads and keeps on disk; absent when nothing is left to fetch. */
+  download?: SetupSize
 }
 
 /** The licence when its check threw: still to be checked, so the page takes a key. */
@@ -236,13 +257,15 @@ export async function setupState(
     () => new Set(home.ok ? detectAgents(ctx.env, home.home).map((t) => t.agent) : []),
     new Set<string>(),
   )
-  const [licence, agents, kind, pointer, pilot] = await Promise.all([
+  const [licence, agents, kind, pointer, pilot, asks, record] = await Promise.all([
     part("licence", () => status(ctx), UNCHECKED),
     part("agents", () => findAgents(ctx), null),
     part("install", () => installKind(ctx), "standalone" as const),
     part("app pointer", () => ctx.fs.exists(appPointer(ctx)), false),
     // Next to the state folder, as the v11 licence is read: a test's own home never sees a real one.
     part("pilot shell", () => ctx.fs.exists(join(dirname(ctx.home), ".pilot")), false),
+    part("permission choice", async () => !(await readConfig(ctx)).permChosen, false),
+    part("install record", () => readManifest(ctx), null),
   ])
   const installed = kind === "app" && pointer
   const cliOnly = appFolder === null && program !== null && kind !== "app"
@@ -251,6 +274,7 @@ export async function setupState(
     installed || (appFolder === null && !cliOnly)
       ? null
       : await part("install home", () => installHomeProblem(ctx), null)
+  const download = installed ? null : await part("download size", () => setupSize(ctx), null)
   return {
     licence,
     agents: (agents ?? []).map((found) => ({ ...found, ready: ready.has(found.agent) })),
@@ -258,10 +282,17 @@ export async function setupState(
     ...(agents === null ? { agentsUnread: true } : {}),
     // The manifest alone is not the install: without the pointer the launcher (and so every hook
     // and the mod) cannot find the App, and the install step writes it again.
-    app: { folder: appFolder, installed, ...(cliOnly ? { cliOnly: true as const } : {}) },
+    app: {
+      folder: appFolder,
+      installed,
+      ...(cliOnly ? { cliOnly: true as const } : {}),
+      ...(record === null ? {} : { placed: true as const }),
+    },
     entry: agentEntry(ctx),
     ...(blocked === null ? {} : { blocked }),
     ...(pilot ? { pilotShell: true as const } : {}),
+    ...(asks ? { asksPermissions: true as const } : {}),
+    ...(download === null ? {} : { download }),
   }
 }
 
@@ -319,7 +350,7 @@ export const OFFLINE_LICENCE =
   "Can’t reach qualitylayer.dev. Check your connection, then try again."
 
 const offline = (message: string): boolean =>
-  /Cannot reach the licence server|Network error|ECONNREFUSED|ENOTFOUND|fetch failed|Unable to connect/i.test(
+  /Cannot reach the licence server|a trial could not be started|Network error|ECONNREFUSED|ENOTFOUND|fetch failed|Unable to connect/i.test(
     message,
   )
 
@@ -328,16 +359,21 @@ export async function setupLicence(
   ctx: Ctx,
   key: string,
 ): Promise<Result<{ licence: LicenceStatus }>> {
+  // The person asked: qualitylayer.dev is asked at once, whatever failed a moment ago.
   const failed = (cause: unknown) => crashLine(ctx.home, "licence", cause)
-  let taken: Result<unknown>
+  let taken: Result<unknown> & { inApp?: string }
   try {
-    taken = key.trim() === "" ? await verify(ctx, { onFailure: failed }) : await activate(ctx, key)
+    taken =
+      key.trim() === ""
+        ? await verify(ctx, { onFailure: failed, now: true })
+        : await activate(ctx, key)
   } catch (cause) {
     // Activation writes the same files the check reads: one it cannot change gets the same answer.
     failed(cause)
     return err({ code: "licence_unchecked", message: uncheckedMessage(ctx, cause) })
   }
   if (taken.ok) return ok({ licence: await status(ctx) })
+  if (taken.inApp !== undefined) return err({ code: "bad_args", message: taken.inApp })
   if (!offline(taken.error.message)) return taken
   failed(new Error(taken.error.message))
   return err({ code: "bad_args", message: OFFLINE_LICENCE })

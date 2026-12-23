@@ -13,6 +13,7 @@ import { applyQueuedSettings } from "../core/run/settings-intent.ts"
 import type { Ctx } from "../ctx.ts"
 import type { GuardConfig } from "./guard.ts"
 import { processRunTurnBoundary } from "./plan-handover-drain.ts"
+import { ReviewWatch } from "./review-watch.ts"
 import { settingsOf } from "./run-launch-settings.ts"
 import { parseRunStart } from "./run-start-request.ts"
 import { runFreshConversation } from "./runs-fresh.ts"
@@ -52,11 +53,14 @@ export class RunAttachments {
   // Per run, the browsers that may answer and read its Conversation view, and when each last did.
   private leases = new Map<string, Map<string, number>>()
   private startupRecovery?: Promise<void>
+  readonly reviews: ReviewWatch
 
   constructor(
     private ctx: Ctx,
     private guard: GuardConfig,
-  ) {}
+  ) {
+    this.reviews = new ReviewWatch(ctx)
+  }
 
   get size() {
     return this.attachments.size
@@ -95,6 +99,7 @@ export class RunAttachments {
     const task = (async () => {
       while (this.turnBoundaryDirty.delete(id)) {
         await processRunTurnBoundary(this.ctx, id, (req) => this.startScheduled(req))
+        await this.reviews.look(id)
       }
     })().finally(() => {
       this.turnBoundaryHandling.delete(id)
@@ -393,6 +398,7 @@ export class RunAttachments {
   }
 
   dispose() {
+    this.reviews.stop()
     this.claudePickers.clear()
     for (const run of this.controllers.keys()) this.pickerAdapter.forget(run)
     for (const id of this.leases.keys()) void this.endViewing(id)

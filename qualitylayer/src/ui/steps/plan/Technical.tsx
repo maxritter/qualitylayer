@@ -19,12 +19,12 @@ import {
   WrenchIcon,
 } from "lucide-react"
 import { type ReactNode, useEffect, useRef, useState } from "react"
-import { headingSlug } from "../../../core/docs/anchor.ts"
 import type { DocSection } from "../../api.ts"
 import { usePlanNow } from "../../docs/context.ts"
 import { Disclosure } from "../../kit/Fold.tsx"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
 import { Quiet } from "../../step-page/bands/Fold.tsx"
+import { usePassageSection } from "../../step-page/bands/part-head.ts"
 import { DocMarkdown } from "../../step-page/DocMarkdown.tsx"
 import { DecidedBullets } from "../../step-page/kit/DecidedBullets.tsx"
 import type { StepLive } from "../../step-page/live.ts"
@@ -72,13 +72,14 @@ function TechFold({
   open?: boolean | undefined
   children: ReactNode
 }) {
+  const passage = usePassageSection(title)
   return (
     <Disclosure
       className="pl-tf"
       summaryProps={{
         id: sectionId(title),
         tabIndex: -1,
-        "data-passage-section": headingSlug(title),
+        "data-passage-section": passage,
       }}
       data-fold={title}
       data-testid="step-fold"
@@ -269,13 +270,14 @@ function DecidedFold({
   count: number
   children: ReactNode
 }) {
+  const passage = usePassageSection(title)
   return (
     <Disclosure
       className="pl-tf pl-decided"
       summaryProps={{
         id: sectionId(title),
         tabIndex: -1,
-        "data-passage-section": headingSlug(title),
+        "data-passage-section": passage,
       }}
       data-fold={title}
       data-testid={testId}
@@ -326,10 +328,13 @@ function callFor(row: { step: string; what: string }, state: StepState): ItemCar
 
 /** Decided with you: every answer the Plan rests on, with its step; a Plan call can be reopened. */
 export function DecidedWithYou({
+  title = "Decided with you",
   section,
   state,
   reopen,
 }: {
+  /** A factory's page may give the part its own title. */
+  title?: string
   section: DocSection
   state: StepState
   /** Reopens an answered call (Undo); absent when the page cannot (read-only, in the terminal, decided). */
@@ -338,12 +343,7 @@ export function DecidedWithYou({
   const rows = byYouRows(bodyOf(section.markdown))
   if (rows === null) return null
   return (
-    <DecidedFold
-      title="Decided with you"
-      testId="decided-with-you"
-      icon={UserCheckIcon}
-      count={rows.length}
-    >
+    <DecidedFold title={title} testId="decided-with-you" icon={UserCheckIcon} count={rows.length}>
       <DecidedBullets
         testId="decided-rows"
         rows={rows.map((row, at) => {
@@ -385,11 +385,14 @@ export function DecidedWithYou({
 
 /** Reviews: who read the Plan and what the planner did with each finding; open while it waits on the review. */
 export function Reviews({
+  title = "Reviews",
   working,
   section,
   taskId,
   open,
 }: {
+  /** A factory's page may give the part its own title. */
+  title?: string
   section: DocSection
   taskId?: string
   open: boolean
@@ -402,7 +405,7 @@ export function Reviews({
   return (
     <TechFold
       icon={ScanSearchIcon}
-      title="Reviews"
+      title={title}
       count={reviewTotal(review)}
       gist={gist}
       open={open}

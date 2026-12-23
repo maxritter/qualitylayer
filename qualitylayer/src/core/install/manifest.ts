@@ -25,6 +25,10 @@ export type Manifest = {
   kind?: "app" | "standalone"
   /** The App bundle and the CLI inside it, for an App install. */
   app?: { path: string; cli: string }
+  /** The version before 16 this install came from, kept over later installs: its person meets factories for the first time. */
+  from?: string
+  /** Set from 16.0.0 on: Setup asks this install whether agents run without permission prompts. */
+  asksPermissions?: true
   memory?: {
     name: string
     version: string
@@ -39,6 +43,13 @@ export type Manifest = {
   entries: Entry[]
   /** Directories install created, parents first; removed only when empty again. */
   dirs: string[]
+}
+
+/** The version before 16 an install came from: its own, while 16 has not installed over it, or the kept one. */
+export function cameFrom(manifest: Manifest | null): string | undefined {
+  return [manifest?.from, manifest?.version].find(
+    (version) => version !== undefined && Number(version.split(".")[0]) < 16,
+  )
 }
 
 export const manifestPath = (ctx: Ctx) => join(ctx.home, "manifest.json")

@@ -6,7 +6,7 @@
 
 import { GitPullRequestIcon } from "lucide-react"
 import { useState } from "react"
-import type { PrCheck, PrThreadRow } from "../../../core/ship/pr-record.ts"
+import type { PrCheck, PrRemarkRow, PrThreadRow } from "../../../core/ship/pr-record.ts"
 import {
   isWaiting,
   outcomeWords,
@@ -138,14 +138,34 @@ function ThreadRow({ thread, settled }: { thread: PrThreadRow; settled: boolean 
   )
 }
 
-/** The App's way to hand a held thread to the agent; absent where the card only shows. */
-export type HandThread = (thread: string) => Promise<void>
+/** The App's way to hand a held thread or comment to the agent; absent where the card only shows. */
+export type HandThread = (id: string) => Promise<void>
+
+/** A held thread, or a held comment outside the threads, as its row shows it. */
+type Held = { id: string; by: string; heldBy: string; text: string; url: string; where?: string }
+
+const heldThread = (thread: PrThreadRow): Held => ({
+  id: thread.id,
+  by: thread.by,
+  heldBy: thread.heldBy ?? thread.by,
+  text: thread.text,
+  url: thread.url,
+  where: `${tail(thread.path)}${thread.line !== null ? `:${thread.line}` : ""}`,
+})
+
+const heldRemark = ({ id, by, text = "", url = "" }: PrRemarkRow): Held => ({
+  id,
+  by,
+  heldBy: by,
+  text,
+  url,
+})
 
 /**
- * A thread from someone who cannot write to the repository is held: the agent is not woken about it and
- * does not read it until the person hands it over. The person reads it here and decides.
+ * Words from someone who cannot write to the repository are held: the agent is not woken about them and
+ * does not read them until the person hands them over. The person reads them here and decides.
  */
-function HeldThreadRow({ thread, hand }: { thread: PrThreadRow; hand: HandThread | undefined }) {
+function HeldRow({ held, hand }: { held: Held; hand: HandThread | undefined }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const handOver = async () => {
@@ -153,7 +173,7 @@ function HeldThreadRow({ thread, hand }: { thread: PrThreadRow; hand: HandThread
     setBusy(true)
     setError(null)
     try {
-      await hand(thread.id)
+      await hand(held.id)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "That did not go through. Try again.")
     } finally {
@@ -161,23 +181,28 @@ function HeldThreadRow({ thread, hand }: { thread: PrThreadRow; hand: HandThread
     }
   }
   return (
-    <li className="pr-row" data-kind="thread" data-held="held">
+    <li
+      className="pr-row"
+      data-kind={held.where === undefined ? "remark" : "thread"}
+      data-held="held"
+    >
       <WhoMark who="quiet" />
       <span className="pr-what">
-        <b>{thread.by}</b> on{" "}
-        <code>
-          {tail(thread.path)}
-          {thread.line !== null ? `:${thread.line}` : ""}
-        </code>
-        <span className="pr-words"> · {thread.text}</span>
+        <b>{held.by}</b>
+        {held.where !== undefined ? (
+          <>
+            {" "}
+            on <code>{held.where}</code>
+          </>
+        ) : null}
+        <span className="pr-words"> · {held.text}</span>
         <span className="pr-held">
-          {thread.heldBy ?? thread.by} cannot write to this repository, so your agent has not read
-          this.
-          {thread.url !== "" ? (
+          {held.heldBy} cannot write to this repository, so your agent has not read this.
+          {held.url !== "" ? (
             <>
               {" "}
-              <a href={thread.url} target="_blank" rel="noreferrer">
-                Open the line
+              <a href={held.url} target="_blank" rel="noreferrer">
+                {held.where === undefined ? "Open the comment" : "Open the line"}
               </a>
             </>
           ) : null}
@@ -281,10 +306,11 @@ function ReviewsSection({
   const reviews = life.threads.filter(
     (thread) => !(yourTurn && life.waiting.threadIds.includes(thread.id)),
   )
+  const remarks = (life.remarks ?? []).filter((remark) => remark.outside === true)
   const people = reviewerLines(life.reviewers)
   // A reviewer who asked for changes has a line of their own: the general one would say it twice.
   const unnamedChanges = life.changesRequested && !people.some((p) => p.kind === "changes")
-  if (reviews.length === 0 && people.length === 0 && !unnamedChanges) return null
+  if (reviews.length + remarks.length + people.length === 0 && !unnamedChanges) return null
   return (
     <>
       <h3 className="pr-k">Reviews</h3>
@@ -298,7 +324,7 @@ function ReviewsSection({
         ))}
         {reviews.map((thread) =>
           thread.outside === true ? (
-            <HeldThreadRow key={thread.id} thread={thread} hand={hand} />
+            <HeldRow key={thread.id} held={heldThread(thread)} hand={hand} />
           ) : (
             <ThreadRow
               key={thread.id}
@@ -307,6 +333,9 @@ function ReviewsSection({
             />
           ),
         )}
+        {remarks.map((remark) => (
+          <HeldRow key={remark.id} held={heldRemark(remark)} hand={hand} />
+        ))}
         {unnamedChanges ? (
           <li className="pr-row" data-kind="changes">
             <WhoMark who="stop" />
@@ -319,22 +348,20 @@ function ReviewsSection({
   )
 }
 
-export function PullRequestCard({
-  life,
-  taskId,
-  api,
-  reload,
-  forge,
-}: {
+type ActivityProps = {
   life: PullRequestLife
-  /** With the task and the App's api, a held thread offers Hand to agent. */
+  /** With the task and the App's api, a held thread or comment offers Hand to agent. */
   taskId?: string
   api?: Pick<Api, "handPullRequestThread">
   reload?: () => void
-  forge?: "github" | "bitbucket"
-}) {
-  const inferredForge = forge ?? (/bitbucket/i.test(life.url) ? "bitbucket" : "github")
-  const forgeName = inferredForge === "bitbucket" ? "Bitbucket" : "GitHub"
+}
+
+/** Where the pull request is read on the web, as its links name it. */
+export const forgeNameOf = (url: string): string =>
+  /bitbucket/i.test(url) ? "Bitbucket" : "GitHub"
+
+/** What happens on the pull request: the agent's watch, its checks, its reviews and comments. */
+export function PullRequestActivity({ life, taskId, api, reload }: ActivityProps) {
   const hand: HandThread | undefined =
     taskId !== undefined && api !== undefined
       ? async (thread) => {
@@ -345,8 +372,29 @@ export function PullRequestCard({
   const open = life.state === "open"
   // What waits on the person stands in the Your turn card above: its threads are not listed twice.
   const yourTurn = open && isWaiting(life.waiting)
-  const stats = statsWords(life.stats)
   const foot = footer(life)
+  return (
+    <>
+      <div className="pr-b">
+        {open ? <AgentBlock life={life} /> : null}
+        <h3 className="pr-k">{life.state === "merged" ? "Merged" : "Checks"}</h3>
+        <div>
+          {life.state === "merged" ? (
+            <MergedChecks life={life} />
+          ) : (
+            <ChecksList checks={life.checks} yourTurn={yourTurn} />
+          )}
+        </div>
+        <ReviewsSection life={life} yourTurn={yourTurn} hand={hand} />
+      </div>
+      {foot !== null ? <p className="pr-foot">{foot}</p> : null}
+    </>
+  )
+}
+
+export function PullRequestCard(props: ActivityProps) {
+  const { life } = props
+  const stats = statsWords(life.stats)
   const branchText =
     life.branch !== "" && life.base !== "" ? `${life.branch} → ${life.base}` : life.state
   return (
@@ -374,23 +422,11 @@ export function PullRequestCard({
         </span>
         {life.url !== "" ? (
           <a className="pr-link" href={life.url} target="_blank" rel="noreferrer">
-            Open on {forgeName}
+            Open on {forgeNameOf(life.url)}
           </a>
         ) : null}
       </header>
-      <div className="pr-b">
-        {open ? <AgentBlock life={life} /> : null}
-        <h3 className="pr-k">{life.state === "merged" ? "Merged" : "Checks"}</h3>
-        <div>
-          {life.state === "merged" ? (
-            <MergedChecks life={life} />
-          ) : (
-            <ChecksList checks={life.checks} yourTurn={yourTurn} />
-          )}
-        </div>
-        <ReviewsSection life={life} yourTurn={yourTurn} hand={hand} />
-      </div>
-      {foot !== null ? <p className="pr-foot">{foot}</p> : null}
+      <PullRequestActivity {...props} />
     </section>
   )
 }

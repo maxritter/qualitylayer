@@ -115,6 +115,81 @@ def line_of(path, key):
     return None
 
 
+def finding(worktree, rule, path, key, message):
+    rel = os.path.relpath(path, worktree)
+    line = line_of(path, key) if os.path.exists(path) else None
+    return {
+        "id": f"i18n-key-parity/{rule}/{rel}/{key}", "file": rel, "startLine": line, "endLine": line,
+        "severity": "low" if rule == "orphan" else "medium", "classification": "unambiguous", "message": message,
+        "ruleId": f"i18n-key-parity/{rule}"}
+
+
+def parse_locales(worktree, locales):
+    """({(locale, namespace): flat keys}, unreadable files)"""
+    parsed, not_checked = {}, []
+    for loc, namespaces in locales.items():
+        for ns, path in namespaces.items():
+            try:
+                with open(path, encoding="utf-8") as fh:
+                    parsed[(loc, ns)] = flatten(json.load(fh))
+            except (OSError, ValueError) as err:
+                not_checked.append({"path": os.path.relpath(path, worktree), "reason": f"invalid JSON: {str(err)[:120]}"})
+    return parsed, not_checked
+
+
+def key_gaps(label, base_locale, base_keys, keys):
+    """(rule, key, message) for every key that differs from the base locale."""
+    for key in sorted(set(base_keys) - set(keys)):
+        yield "missing", key, f"{label}: missing key `{key}`."
+    for key in sorted(set(keys) - set(base_keys)):
+        yield "orphan", key, f"{label}: key `{key}` is not in {base_locale}."
+    for key in sorted(set(keys) & set(base_keys)):
+        want, got = placeholders(base_keys[key]), placeholders(keys[key])
+        if want != got:
+            yield "placeholder", key, (f"{label}: `{key}` placeholders {sorted(got) or 'none'} "
+                                       f"differ from {base_locale} {sorted(want) or 'none'}.")
+
+
+def compare_folder(worktree, folder, base_locale):
+    """(findings, unreadable files, number of compared files) of one locale folder."""
+    root = os.path.join(worktree, folder)
+    locales = load_locales(root)
+    if base_locale not in locales:
+        return [], [{"path": folder, "reason": f"base locale {base_locale} missing"}], 0
+    parsed, not_checked = parse_locales(worktree, locales)
+    findings, checked = [], 0
+    others = sorted(set(locales) - {base_locale})
+    pairs = [(ns, loc) for ns in locales[base_locale] if (base_locale, ns) in parsed for loc in others]
+    for ns, loc in pairs:
+        base_keys = parsed[(base_locale, ns)]
+        label = f"{loc}/{ns}" if ns else loc
+        if ns not in locales[loc]:
+            expected = os.path.join(root, loc, f"{ns}.json") if ns else os.path.join(root, f"{loc}.json")
+            findings.append(finding(worktree, "missing-file", expected, "",
+                                    f"{label}: namespace file is missing ({len(base_keys)} keys)."))
+        elif (loc, ns) in parsed:
+            checked += 1
+            for rule, key, message in key_gaps(label, base_locale, base_keys, parsed[(loc, ns)]):
+                findings.append(finding(worktree, rule, locales[loc][ns], key, message))
+    return findings, not_checked, checked
+
+
+def translation_folders(worktree, explicit, since):
+    dirs = find_dirs(worktree, explicit)
+    dirs = [d for d in dirs if os.path.isdir(os.path.join(worktree, d)) and load_locales(os.path.join(worktree, d))]
+    if not dirs:
+        emit("not-needed", "No locale folder with JSON translations in this repository.")
+    if not since:
+        return dirs
+    changed = changed_files(worktree, since)
+    if changed is None:
+        emit("unavailable", f"git could not diff against {since}: fetch the base, then retry.")
+    dirs = [d for d in dirs if any(c == d or c.startswith(d.rstrip("/") + "/") for c in changed)]
+    if not dirs:
+        emit("not-needed", "No translation file changed.")
+    return dirs
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--worktree", required=True)
@@ -124,67 +199,12 @@ def main():
     ap.add_argument("--orphans", choices=("report", "ignore"), default="report")
     a = ap.parse_args()
     worktree = os.path.realpath(a.worktree)
-    dirs = find_dirs(worktree, a.dir.strip())
-    dirs = [d for d in dirs if os.path.isdir(os.path.join(worktree, d)) and load_locales(os.path.join(worktree, d))]
-    if not dirs:
-        emit("not-needed", "No locale folder with JSON translations in this repository.")
-    if a.since:
-        changed = changed_files(worktree, a.since)
-        if changed is None:
-            emit("unavailable", f"git could not diff against {a.since}: fetch the base, then retry.")
-        dirs = [d for d in dirs if any(c == d or c.startswith(d.rstrip("/") + "/") for c in changed)]
-        if not dirs:
-            emit("not-needed", "No translation file changed.")
-    findings, not_checked = [], []
-    checked = 0
-
-    def add(rule, severity, path, key, message):
-        rel = os.path.relpath(path, worktree)
-        line = line_of(path, key) if os.path.exists(path) else None
-        findings.append({
-            "id": f"i18n-key-parity/{rule}/{rel}/{key}", "file": rel, "startLine": line, "endLine": line,
-            "severity": severity, "classification": "unambiguous", "message": message, "ruleId": f"i18n-key-parity/{rule}"})
-
-    for d in dirs:
-        root = os.path.join(worktree, d)
-        locales = load_locales(root)
-        if a.base_locale not in locales:
-            not_checked.append({"path": d, "reason": f"base locale {a.base_locale} missing"})
-            continue
-        parsed = {}
-        for loc, namespaces in locales.items():
-            for ns, path in namespaces.items():
-                try:
-                    with open(path, encoding="utf-8") as fh:
-                        parsed[(loc, ns)] = (path, flatten(json.load(fh)))
-                except (OSError, ValueError) as err:
-                    not_checked.append({"path": os.path.relpath(path, worktree), "reason": f"invalid JSON: {str(err)[:120]}"})
-        for ns, base_path in locales[a.base_locale].items():
-            if (a.base_locale, ns) not in parsed:
-                continue
-            _, base_keys = parsed[(a.base_locale, ns)]
-            for loc in sorted(locales):
-                if loc == a.base_locale:
-                    continue
-                label = f"{loc}/{ns}" if ns else loc
-                if ns not in locales[loc]:
-                    expected = os.path.join(root, loc, f"{ns}.json") if ns else os.path.join(root, f"{loc}.json")
-                    add("missing-file", "medium", expected, "", f"{label}: namespace file is missing ({len(base_keys)} keys).")
-                    continue
-                if (loc, ns) not in parsed:
-                    continue
-                path, keys = parsed[(loc, ns)]
-                checked += 1
-                for key in sorted(set(base_keys) - set(keys)):
-                    add("missing", "medium", path, key, f"{label}: missing key `{key}`.")
-                if a.orphans == "report":
-                    for key in sorted(set(keys) - set(base_keys)):
-                        add("orphan", "low", path, key, f"{label}: key `{key}` is not in {a.base_locale}.")
-                for key in sorted(set(keys) & set(base_keys)):
-                    want, got = placeholders(base_keys[key]), placeholders(keys[key])
-                    if want != got:
-                        add("placeholder", "medium", path, key,
-                            f"{label}: `{key}` placeholders {sorted(got) or 'none'} differ from {a.base_locale} {sorted(want) or 'none'}.")
+    findings, not_checked, checked = [], [], 0
+    for folder in translation_folders(worktree, a.dir.strip(), a.since):
+        found, unread, compared = compare_folder(worktree, folder, a.base_locale)
+        findings += [f for f in found if a.orphans == "report" or f["ruleId"] != "i18n-key-parity/orphan"]
+        not_checked += unread
+        checked += compared
     if checked == 0 and not findings:
         emit("unavailable", "No locale file could be compared.", not_checked=not_checked)
     blocking = [f for f in findings if f["severity"] != "low"]

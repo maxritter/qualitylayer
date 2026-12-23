@@ -2,6 +2,7 @@
 // build reaching its first finished slices, starts it by itself, in the background; `wait --for
 // review` blocks until it is back. Thin parsing over core/review/cross.
 
+import { QUOTED } from "../../core/quoted.ts"
 import { runAnotherReview } from "../../core/review/another.ts"
 import { runAnswers } from "../../core/review/answers.ts"
 import { decidedStepOf, type ReviewPoint, runCrossReview } from "../../core/review/cross.ts"
@@ -20,7 +21,7 @@ async function threadsCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const task = await requireTask(ctx)
   if (!task.ok) return task
   if (args[0] === "threads") {
-    return ok({ threads: await openThreads(ctx, task.data) })
+    return ok({ about: QUOTED, threads: await openThreads(ctx, task.data) })
   }
   const { positional, flags } = parseArgs(args.slice(1), ["as", "note"])
   const thread = positional[0]

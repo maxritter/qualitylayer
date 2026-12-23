@@ -22,10 +22,11 @@ import type { Api } from "../api.ts"
 import { agoPhrase, useQuery } from "../hooks.ts"
 import { useActionSlot } from "../kit/action-slot.ts"
 import type { ArtifactLayout } from "./ArtifactPageFrame.tsx"
-import { ArtifactPreviewBody } from "./ArtifactPreviewBody.tsx"
+import { ArtifactPreviewBody, PlanPinnedEvidence } from "./ArtifactPreviewBody.tsx"
 import { ArtifactPreviewDialog, type PreviewScreenEntry } from "./ArtifactPreviewDialog.tsx"
 import { useNearViewport, usePreviewPageLoad, useViewportRoom } from "./artifact-preview-hooks.ts"
 import { fitToInk, resolvePreviewMetrics } from "./artifact-preview-metrics.ts"
+import { frozenPlanReference, usePlanStill } from "./artifact-preview-still.ts"
 import { PreviewActions, PreviewHeader, UpdatedAgo } from "./PreviewControls.tsx"
 import type { PreviewCache } from "./preview-cache.ts"
 import type { PreviewAsk } from "./use-preview-ask.ts"
@@ -44,7 +45,8 @@ export type ArtifactHostValue = {
   cache?: PreviewCache
   theme?: "light" | "dark"
   /** The visible Plan gallery can ask for its choice images through the existing thumbnail reader. */
-  galleryThumbnails?: () => Promise<ReadonlyMap<string, string>>
+  galleryThumbnails?: (references?: readonly string[]) => Promise<ReadonlyMap<string, string>>
+  planStill?: (reference: string) => string
   /** Annotate in the preview: point at places and ask the task's planner at them. */
   ask?: PreviewAsk
 }
@@ -87,13 +89,20 @@ export function useArtifactTitleLookup(): (key: string) => string | undefined {
 export const artifactFileOf = (path: string): string =>
   parseArtifactReference(path)?.file ?? (path.startsWith("artifacts/") ? path : `artifacts/${path}`)
 
-export function useGalleryThumbnails(ref: RefObject<HTMLElement | null>, enabled: boolean) {
+export function useGalleryThumbnails(
+  ref: RefObject<HTMLElement | null>,
+  enabled: boolean,
+  references?: readonly string[],
+) {
   const host = useContext(ArtifactHost)
   const near = useNearViewport(ref)
+  const key = references?.join("\n")
   return useQuery(
     () =>
-      enabled && near && host?.galleryThumbnails ? host.galleryThumbnails() : Promise.resolve(null),
-    [enabled, near, host?.identity, host?.version],
+      enabled && near && host?.galleryThumbnails
+        ? host.galleryThumbnails(references)
+        : Promise.resolve(null),
+    [enabled, near, host?.identity, host?.version, key],
   ).data
 }
 
@@ -116,6 +125,8 @@ export type ArtifactPreviewProps = {
   artifact?: Artifact | null
   /** Optional sibling Plan Interface screens for `< k / N >` dialog paging. */
   screens?: readonly PreviewScreenEntry[]
+  /** The exact Plan reference whose idle preview can use its retained picture. */
+  planReference?: string
 }
 
 function previewLoaderOf(
@@ -237,7 +248,7 @@ function previewCardAction(
   return open === null ? null : () => open()
 }
 
-function usePreviewDialogControls(error: string | null, canAsk: boolean) {
+function usePreviewDialogControls(canAsk: boolean) {
   const returnFocus = useRef<HTMLElement | null>(null)
   const [expanded, setExpanded] = useState(false)
   const [openAnnotating, setOpenAnnotating] = useState(false)
@@ -246,14 +257,13 @@ function usePreviewDialogControls(error: string | null, canAsk: boolean) {
     setOpenAnnotating(false)
     setExpanded(true)
   }
-  const startAnnotate =
-    canAsk && error === null
-      ? (event: MouseEvent<HTMLButtonElement>) => {
-          returnFocus.current = event.currentTarget
-          setOpenAnnotating(true)
-          setExpanded(true)
-        }
-      : null
+  const startAnnotate = canAsk
+    ? (event: MouseEvent<HTMLButtonElement>) => {
+        returnFocus.current = event.currentTarget
+        setOpenAnnotating(true)
+        setExpanded(true)
+      }
+    : null
   const close = () => {
     setExpanded(false)
     setOpenAnnotating(false)
@@ -275,10 +285,24 @@ export function ArtifactPreview(props: ArtifactPreviewProps) {
   const near = useNearViewport(root)
   const viewport = useRef<HTMLDivElement | null>(null)
   const room = useViewportRoom(viewport)
-
-  const { currentHtml, error, warmLayout } = usePreviewPageLoad({
+  const planRef = props.planReference
+  const stillUrl = planRef && host?.planStill ? host.planStill(planRef) : null
+  const frozen = stillUrl !== null && planRef !== undefined && frozenPlanReference(planRef)
+  const picture = usePlanStill(
+    stillUrl && !frozen ? stillUrl + "&draw=1&theme=" + (host?.theme ?? "light") : stillUrl,
     near,
-    expanded: false,
+  )
+  const stillFailed = frozen && !picture.available
+  const dialog = usePreviewDialogControls(Boolean(host?.ask))
+  const { returnFocus, expanded, openAnnotating, enlarge, startAnnotate } = dialog
+
+  const {
+    currentHtml,
+    error: loadError,
+    warmLayout,
+  } = usePreviewPageLoad({
+    near: !stillFailed && (expanded || (near && !picture.available)),
+    expanded,
     file,
     identity,
     scope,
@@ -288,8 +312,11 @@ export function ArtifactPreview(props: ArtifactPreviewProps) {
     loader: previewLoaderOf(host, task, load),
     onLeaveViewport: () => setReportedFor(null),
   })
-  const dialog = usePreviewDialogControls(error, Boolean(host?.ask))
-  const { returnFocus, expanded, openAnnotating, enlarge, startAnnotate } = dialog
+  const error = stillFailed
+    ? "The saved design is unavailable. Reopen the artifact to review it."
+    : picture.available
+      ? null
+      : loadError
   const [layout, setLayout] = useState<ArtifactLayout | null>(
     () => warmLayout ?? host?.cache?.shape(file) ?? null,
   )
@@ -300,7 +327,13 @@ export function ArtifactPreview(props: ArtifactPreviewProps) {
   )
 
   const reported = currentHtml !== null && reportedFor === currentHtml.text
-  const { focused, sectionProblem, name, width, sized } = resolvePreviewMetrics({
+  const {
+    focused,
+    sectionProblem,
+    name,
+    width,
+    sized: liveSize,
+  } = resolvePreviewMetrics({
     section,
     layout,
     reported,
@@ -310,8 +343,27 @@ export function ArtifactPreview(props: ArtifactPreviewProps) {
     path,
     room,
   })
-  const scrolls = !section && sized.pictureHeight > sized.shownHeight + 1
-  const drawn = near && currentHtml !== null && (!section || reported)
+  const pictureWidth = picture.dimensions
+    ? Math.min(room || width, picture.dimensions.width)
+    : room || width
+  const pictureHeight = picture.dimensions
+    ? Math.ceil((picture.dimensions.height * pictureWidth) / picture.dimensions.width)
+    : liveSize.shownHeight
+  const sized = picture.available
+    ? {
+        ...liveSize,
+        mode: "whole" as const,
+        pictureWidth,
+        pictureHeight,
+        shownHeight: Math.min(640, pictureHeight),
+      }
+    : liveSize
+  const scrolls = (!section || picture.available) && sized.pictureHeight > sized.shownHeight + 1
+  const drawn =
+    near &&
+    (picture.available
+      ? picture.still !== undefined && picture.dimensions !== undefined
+      : currentHtml !== null && (!section || reported))
   const open = previewOpenAction({
     onOpen,
     host,
@@ -320,7 +372,9 @@ export function ArtifactPreview(props: ArtifactPreviewProps) {
     file,
     section,
   })
-  const canEnlarge = error === null && currentHtml !== null && (!section || focused !== null)
+  const canEnlarge =
+    error === null &&
+    (picture.available || (currentHtml !== null && (!section || focused !== null)))
   const handleLayout = (next: ArtifactLayout) => {
     if (root.current?.closest("[hidden]")) return
     setLayout(next)
@@ -328,7 +382,8 @@ export function ArtifactPreview(props: ArtifactPreviewProps) {
     setReportedFor(currentHtml.text)
     host?.cache?.layout(file, currentHtml.text, next)
   }
-  const focusResolved = focused ? "true" : section ? "false" : undefined
+  const focusResolved =
+    focused || (section && picture.dimensions) ? "true" : section ? "false" : undefined
 
   return (
     <div
@@ -346,7 +401,7 @@ export function ArtifactPreview(props: ArtifactPreviewProps) {
         title={title}
         meta={previewMetaItems(reference?.scope, artifact)}
         toCard={previewCardAction(error, enlarge, open)}
-        toAnnotate={startAnnotate}
+        toAnnotate={error === null ? startAnnotate : null}
         cardDisabled={error === null && !canEnlarge}
       />
       {error !== null ? (
@@ -365,20 +420,23 @@ export function ArtifactPreview(props: ArtifactPreviewProps) {
           canEnlarge={canEnlarge}
           onEnlarge={enlarge}
           near={near}
-          htmlText={currentHtml?.text ?? null}
+          htmlText={picture.available ? null : (currentHtml?.text ?? null)}
           drawn={drawn}
-          sectionProblem={sectionProblem}
+          sectionProblem={picture.available ? null : sectionProblem}
           theme={host?.theme}
           onLayout={handleLayout}
+          still={picture.still}
         />
       )}
-      {canEnlarge && currentHtml ? (
+      {frozen && near && picture.available ? <PlanPinnedEvidence url={stillUrl} /> : null}
+      {expanded && (!loadError || picture.available) ? (
         <ArtifactPreviewDialog
           open={expanded}
           close={dialog.close}
           name={name}
           file={file}
-          html={currentHtml.text}
+          html={loadError ? "" : (currentHtml?.text ?? "")}
+          error={loadError}
           width={width}
           layout={layout}
           section={section}

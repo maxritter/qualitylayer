@@ -3,6 +3,7 @@
 // only, and makes one git call.
 
 import { realpathSync } from "node:fs"
+import { factoryStageCompass } from "../../core/factory-runtime/stage-compass.ts"
 import { moveStateOf } from "../../core/next/compass.ts"
 import { movesOf } from "../../core/next/moves.ts"
 import { hasBriefBeenSeen } from "../../core/next-once.ts"
@@ -67,7 +68,8 @@ async function readCheckoutStatus(ctx: Ctx, session: string): Promise<Result<unk
       ? []
       : task.type === "review"
         ? (await reviewCompass(ctx, task)).moves
-        : movesOf((await moveStateOf(ctx, task)).state)
+        : ((await factoryStageCompass(ctx, task))?.moves ??
+          movesOf((await moveStateOf(ctx, task)).state))
   const step =
     task !== null &&
     (task.stage === "plan" || task.stage === "implement" || task.stage === "verify")

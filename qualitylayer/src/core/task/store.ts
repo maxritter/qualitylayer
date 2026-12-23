@@ -23,19 +23,22 @@ import {
   IDENTITY_FILE,
   LAYOUT,
 } from "../docs/names.ts"
-import { agentsTemplateFor, docTypeOf, schemaForDoc, templateFrom } from "../docs/schema.ts"
+import { agentsTemplateFor, docTypeOf, templateFrom } from "../docs/schema.ts"
+import { withFactorySections } from "../factory/plan-template.ts"
 import {
   bindStagedFactoryPin,
   readTaskFactoryRun,
   stageFactoryPin,
 } from "../factory-runtime/pin-store.ts"
 import { advanceFactoryRun } from "../factory-runtime/reducer.ts"
+import { standardDecides } from "../factory-runtime/stage-hold.ts"
+// Type-only import: store must not import machine values (machine imports store).
+import { schemaOfRun } from "../factory-runtime/task-schema.ts"
 import { readGate } from "../gate/gate-types.ts"
 import { projectRuntimeDir, type RepoRef, taskDir, taskRuntimeDir } from "../paths.ts"
 import { answerModeStamp, approvalModeStamp } from "./answer-mode.ts"
 import { placeFor } from "./answers.ts"
-// Type-only import: store must not import machine values (machine imports store).
-import { resolveTaskLaunch } from "./factory-start.ts"
+import { factoryTaskType, resolveTaskLaunch } from "./factory-start.ts"
 import { isOneStepType } from "./kinds.ts"
 import type { Stage } from "./machine.ts"
 import { TERMINAL_STAGES } from "./stages.ts"
@@ -60,7 +63,7 @@ export {
   setCheckout,
   touchSession,
 } from "./store-session.ts"
-export { slugify, taskTitle, withoutBareSlots } from "./store-title.ts"
+export { slugify, taskTitle, titleInFull, withoutBareSlots } from "./store-title.ts"
 
 export type TaskType = "feature" | "bugfix" | "chat" | "review"
 /** How the task runs: a small change (one page, one build step, one review) or the full workflow. */
@@ -251,6 +254,7 @@ async function writeNewTaskFiles(
   frontmatter: Frontmatter,
   request: string,
   plain: boolean,
+  run: ResolvedFactoryRun | undefined,
 ): Promise<void> {
   const quoted = quoteRequest(request)
   const withRequest = (text: string): string =>
@@ -258,11 +262,15 @@ async function writeNewTaskFiles(
       /(## Your request\n)(?:\n<!-- fill: [\s\S]*? -->)?/,
       (_match, heading: string) => `${heading}\n${quoted}\n`,
     )
-  const schema = plain ? undefined : schemaForDoc(folderDoc("plan"), { type: task.type })
-  const body =
+  const schema = plain ? undefined : schemaOfRun(folderDoc("plan"), { type: task.type }, run)
+  const skeleton =
     schema === undefined
       ? `# ${task.title}\n\n## Your request\n`
       : withoutBareSlots(templateFrom(schema, task.title))
+  const body =
+    schema === undefined || run === undefined
+      ? skeleton
+      : withFactorySections(skeleton, run, task.type === "bugfix" ? "bugfix" : "feature")
   await ctx.fs.writeFile(readmePath(task), withFrontmatter(frontmatter, withRequest(body)))
   const agents = plain ? undefined : agentsTemplateFor(folderDoc("plan"), task, task.title)
   if (agents !== undefined) {
@@ -285,9 +293,9 @@ export async function createTask(
     const existing = await claimTaskReservation(ctx, repo, reserved, request)
     if (existing !== null) return existing
   }
-  const type = options.type ?? "feature"
-  const oneStep = isOneStepType(type)
+  const oneStep = isOneStepType(options.type ?? "feature")
   const run = oneStep ? undefined : (await resolveTaskLaunch(ctx, repo, options)).factoryRun
+  const type = factoryTaskType(run, options.type ?? "feature")
   const slug = reserved?.slug ?? (await reserveTaskSlug(ctx, repo, title))
   const runtimeDir = taskRuntimeDir(ctx, repo.id, slug)
   const dir = taskDir(repo.root, slug)
@@ -351,7 +359,8 @@ export async function createTask(
     ...answerModeStamp(ctx, null, answers, "initial"),
     ...(split ? { approvals, ...approvalModeStamp(ctx, null, approvals, "initial") } : {}),
     title,
-    ...(request !== title ? { request } : {}),
+    // A Chat is renamed after its first reply; what the person wrote stays.
+    ...(request !== title || type === "chat" ? { request } : {}),
     type: task.type,
     ui: false,
     overrides: [],
@@ -378,7 +387,7 @@ export async function createTask(
       : {}),
   }
   const plain = oneStep || options.origin === "existing-plan"
-  await writeNewTaskFiles(ctx, task, frontmatter, request, plain)
+  await writeNewTaskFiles(ctx, task, frontmatter, request, plain, run)
   if (staged !== null) {
     const bound = await bindStagedFactoryPin(ctx, repo.id, staged.launchId, { taskSlug: slug })
     const started = await advanceFactoryRun(ctx, runtimeDir, {
@@ -452,7 +461,9 @@ async function syncFactoryGate(ctx: Ctx, runtimeDir: string, value: unknown) {
   const run = await readTaskFactoryRun(ctx, runtimeDir)
   const active = run?.attempts.find((a) => a.attemptId === run.executingAttemptId)
   const gate = active?.gates.find((g) => g.state === "pending")
-  if (!run || !active || gate?.kind !== "approve") return
+  const stage = active ? run?.pinnedSpec.blueprint.stages[active.stageId] : undefined
+  // The task's Plan or final gate maps onto the Plan's or Verify's gate, never a stage's own one.
+  if (!run || !active || !stage || gate?.kind !== "approve" || !standardDecides(stage, gate)) return
   const attemptId = active.attemptId
   if (typeof value === "string" && run.status === "running") {
     const waiting = await advanceFactoryRun(ctx, runtimeDir, {
@@ -464,9 +475,8 @@ async function syncFactoryGate(ctx: Ctx, runtimeDir: string, value: unknown) {
   } else if (value === null && run.status === "waiting-human") {
     const decision = await readGate(ctx, { runtimeDir })
     if (decision?.decision !== "changes") return
-    const stage = run.pinnedSpec.blueprint.stages[active.stageId]
     if (
-      !stage?.to.some(
+      !stage.to.some(
         (edge) => edge.stage === active.stageId && edge.fact === "gate.changes-requested",
       )
     )

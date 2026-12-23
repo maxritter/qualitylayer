@@ -5,20 +5,11 @@
 // recorded line; this is only how the page reads them.
 
 import { CopyIcon } from "lucide-react"
-import type { RequiredSource } from "../../core/required-parse.ts"
 import { Fold } from "../kit/Fold.tsx"
 import { WhoMark } from "../kit/WhoMark.tsx"
 import { InlineMarkdown } from "../reader/DocReader.tsx"
-import { SourceLabel } from "../steps/required/parts.tsx"
 import { Limited } from "./bands/Fold.tsx"
-import {
-  type CheckRow,
-  type ChecksModel,
-  checksBySlice,
-  checksSummary,
-  formatSecs,
-  redFirst,
-} from "./checks.ts"
+import { type CheckRow, type ChecksModel, checksSummary, formatSecs, redFirst } from "./checks.ts"
 import type { StepLive } from "./live.ts"
 
 const MARKS = {
@@ -36,15 +27,7 @@ function notes(row: CheckRow): string[] {
   return out
 }
 
-function Row({
-  row,
-  live,
-  source,
-}: {
-  row: CheckRow
-  live: StepLive | undefined
-  source?: RequiredSource | undefined
-}) {
+function Row({ row, live }: { row: CheckRow; live: StepLive | undefined }) {
   const mark = MARKS[row.state]
   const more = notes(row)
   const tree = row.rev.split(" (")[0] ?? row.rev
@@ -66,7 +49,6 @@ function Row({
         {row.command}
       </code>
       <span className="ck-meta">
-        {source !== undefined ? <SourceLabel source={source} /> : null}
         {more.map((word, index) => (
           <span
             key={word}
@@ -105,68 +87,19 @@ function Row({
 
 const rowKey = (row: CheckRow, index: number) => `${index}\n${row.command}`
 
-/** The rows of one group, as the fold draws them under its own group heading. */
-export function CheckRowList({
-  rows,
-  live,
-}: {
-  rows: readonly CheckRow[]
-  live: StepLive | undefined
-}) {
-  return (
-    <ul className="ck-rows" data-testid="check-group">
-      <Limited
-        as="li"
-        rows={rows.map((row, index) => <Row key={rowKey(row, index)} row={row} live={live} />)}
-      />
-    </ul>
-  )
-}
-
-/**
- * The rows under the fold. With `sliceOf` they are grouped by slice, a slice with a red check
- * first and the red rows first within it; without it, by the task or slice label the CLI wrote.
- */
-export function ChecksRows({
-  checks,
-  live,
-  sliceOf,
-  sources,
-}: {
-  checks: ChecksModel
-  live: StepLive | undefined
-  sliceOf?: ((label: string) => number | null) | undefined
-  /** The commands a required `run:` line names, with whose line it is (Verify's Project checks lane). */
-  sources?: ReadonlyMap<string, RequiredSource> | undefined
-}) {
-  const groups =
-    sliceOf !== undefined
-      ? checksBySlice(checks, sliceOf).map((group) => ({
-          key: group.slice === null ? "whole" : `slice-${group.slice}`,
-          label: group.slice === null ? "Whole change" : `Slice ${group.slice}`,
-          rows: group.rows,
-        }))
-      : checks.groups.map((group) => ({
-          key: group.label,
-          label: group.label,
-          rows: redFirst(group.rows),
-        }))
+/** The rows under the fold, by the task or slice label the CLI wrote, red rows first within each. */
+function ChecksRows({ checks, live }: { checks: ChecksModel; live: StepLive | undefined }) {
   return (
     <>
       <ul className="ck-groups">
-        {groups.map((group) => (
-          <li key={group.key} className="ck-group" data-testid="check-group">
+        {checks.groups.map((group) => (
+          <li key={group.label} className="ck-group" data-testid="check-group">
             <span className="ck-label">{group.label}</span>
             <ul className="ck-rows">
               <Limited
                 as="li"
-                rows={group.rows.map((row, index) => (
-                  <Row
-                    key={rowKey(row, index)}
-                    row={row}
-                    live={live}
-                    source={sources?.get(row.command)}
-                  />
+                rows={redFirst(group.rows).map((row, index) => (
+                  <Row key={rowKey(row, index)} row={row} live={live} />
                 ))}
               />
             </ul>

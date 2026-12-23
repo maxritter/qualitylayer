@@ -43,7 +43,7 @@ import {
 } from "./ReaderBlock.tsx"
 import { browserRasterise } from "./rasterise.ts"
 
-export { passageSection, selectedPassage } from "./selected-passage.ts"
+export { passageSection } from "./selected-passage.ts"
 export {
   type Block,
   leadFoldsOf,
@@ -115,7 +115,8 @@ function passageSectionsOf(plain: readonly PlainBlock[]): Map<string, string> {
   const sections = new Map<string, string>()
   let section = ""
   for (const block of plain) {
-    if (block.kind === "html" && block.heading !== undefined) section = headingSlug(block.heading)
+    if (block.kind === "html" && block.heading !== undefined)
+      section = block.slug ?? headingSlug(block.heading)
     if (section) sections.set(block.key, section)
   }
   return sections

@@ -21,7 +21,7 @@ import {
 import { parseArgs, requireTask } from "./shared.ts"
 
 const SHOT_USAGE =
-  "usage: qualitylayer evidence shot <key> --url <loopback URL> --run <id> --mode scripted|real-session [--step A<n>] [--width <px>] [--height <px>] [--theme light|dark] [--wait-for <selector>] [--click <selector>]... [--crop <selector>]\nkey: use the Plan's named surface; a single-file task artifact artifacts/page.html#section uses page#section, keeping the section"
+  "usage: qualitylayer evidence shot <key> --url <loopback URL> --run <id> --mode scripted|real-session [--step A<n>] [--width <px>] [--height <px>] [--theme light|dark] [--wait-for <selector>] [--click <selector>]... [--crop <selector>]\nkey: use the Plan's named surface; a single-file task artifact artifacts/page.html#section uses page#section, keeping the section\nsource: captures only committed source; before the commit, record a scripted picture with qualitylayer evidence add"
 
 const SHOT_OPTIONS = [
   "url",

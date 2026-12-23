@@ -7,6 +7,7 @@
 // names and fields become the ones the shell, edit and live code read. What a hook prints back is
 // in each agent's own shape too (`stopContinuation`, `toolRefusal`, `toolContext`).
 
+import { trimEndCharacters } from "../text-boundaries.ts"
 import { asObject, asText, normalizeHookTools } from "./hook-tools.ts"
 
 /** The spelling of each event once case, underscores and dashes are ignored. */
@@ -62,6 +63,22 @@ export function isCleanStopPayload(payload: Record<string, unknown>): boolean {
   return checks.every(Boolean)
 }
 
+/**
+ * What a stop on an error says, in one line ("" when it says nothing). Null for a clean stop, for the
+ * person's interrupt, and for Claude Code's plan limit, which limits/ reads from the session record.
+ */
+export function stopErrorWords(payload: Record<string, unknown>): string | null {
+  if (isCleanStopPayload(payload) || payload.reason === "interrupted") return null
+  if (payload.error === "rate_limit") return null
+  // StopFailure carries the error as shown there; a Stop's last message is the agent's own words.
+  const shown = /failure/i.test(asText(payload.raw_event)) ? payload.last_assistant_message : ""
+  const said = [shown, payload.error_details, payload.error, payload.stop_reason]
+    .map(asText)
+    .concat(asText(payload.termination_reason))
+    .find((words) => words !== "" && !/^error$/i.test(words))
+  return trimEndCharacters((said ?? "").replace(/\s+/g, " ").slice(0, 200), " .")
+}
+
 const snake = (key: string) => key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)
 const first = (value: unknown): unknown => (Array.isArray(value) ? value[0] : undefined)
 
@@ -107,7 +124,9 @@ export function normalizeHookPayload(raw: unknown, event?: string): Record<strin
   if (named && named !== "Stop") out.raw_event = named
   // Copilot runs agentStop inside a helper too, naming the helper's parent: that is a helper that
   // finished (Claude Code's SubagentStop), and the lead's turn goes on.
-  if (asText(out.parent_agent_id) !== "") {
+  // Claude Code names the helper whose own turn failed.
+  const failedHelper = /failure/i.test(named) && asText(out.agent_id) !== ""
+  if (asText(out.parent_agent_id) !== "" || failedHelper) {
     out.hook_event_name = "SubagentStop"
     return out
   }

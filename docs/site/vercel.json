@@ -1,7 +1,7 @@
 {
   "git": { "deploymentEnabled": false },
   "ignoreCommand": "bash vercel-build-check.sh",
-  "buildCommand": "bash scripts/build-deploy.sh",
+  "buildCommand": "bash tools/build-deploy.sh",
   "outputDirectory": "dist",
   "framework": null,
   "regions": ["fra1"],
@@ -18,6 +18,12 @@
     {
       "source": "/install.sh",
       "destination": "https://raw.githubusercontent.com/maxritter/qualitylayer/main/install.sh",
+      "permanent": false
+    },
+    {
+      "source": "/app/latest.json",
+      "has": [{ "type": "query", "key": "channel", "value": "beta" }],
+      "destination": "/app/latest-beta.json",
       "permanent": false
     },
     {
@@ -85,28 +91,9 @@
     { "source": "/docs/steps/research", "destination": "/docs/steps/plan", "permanent": true },
     { "source": "/docs/steps/outline", "destination": "/docs/steps/implement", "permanent": true },
     { "source": "/docs/steps/review", "destination": "/docs/steps/verify#items", "permanent": true },
-    { "source": "/blog/claude-code-hooks", "destination": "/blog/hooks-guide", "statusCode": 301 },
-    { "source": "/blog/claude-code-best-practices", "destination": "/blog/agentic-engineering-best-practices", "statusCode": 301 },
-    { "source": "/blog/claude-code-review", "destination": "/blog/code-review", "statusCode": 301 },
-    { "source": "/blog/claude-code-memory", "destination": "/blog/auto-memory", "statusCode": 301 }
+    { "source": "/blog/((?!(?:software-factories-as-code|archive|authors|page|tags|rss\\.xml|atom\\.xml)(?:/|$)).+)", "destination": "/blog", "permanent": true }
   ],
   "rewrites": [
-    {
-      "source": "/s/:id",
-      "destination": "/shared"
-    },
-    {
-      "source": "/app/latest.json",
-      "destination": "/api/app/latest"
-    },
-    {
-      "source": "/app/downloads.json",
-      "destination": "/api/app/downloads"
-    },
-    {
-      "source": "/app/releases.json",
-      "destination": "/api/app/releases"
-    },
     {
       "source": "/app-demo/:path*",
       "destination": "/app-demo/:path*"
@@ -114,10 +101,6 @@
     {
       "source": "/docs/:path*",
       "destination": "/docs/:path*"
-    },
-    {
-      "source": "/blog/:path*",
-      "destination": "/api/legacy-blog"
     },
     {
       "source": "/open/:path*",
@@ -137,20 +120,6 @@
       ]
     },
     {
-      "source": "/s/(.*)",
-      "headers": [
-        { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self' http://localhost:* https://localhost:*" }
-      ]
-    },
-    {
-      "source": "/s-frame.html",
-      "headers": [
-        { "key": "Content-Security-Policy", "value": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'" },
-        { "key": "Referrer-Policy", "value": "no-referrer" },
-        { "key": "Cache-Control", "value": "public, max-age=3600" }
-      ]
-    },
-    {
       "source": "/open/(.*)",
       "headers": [
         { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'none'; frame-src qualitylayer:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'" },
@@ -158,10 +127,16 @@
       ]
     },
     {
-      "source": "/notifications",
+      "source": "/(billing|checkout/success|notifications)",
       "headers": [
         { "key": "Referrer-Policy", "value": "no-referrer" },
         { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
+    {
+      "source": "/app/(.*).json",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=300" }
       ]
     },
     {

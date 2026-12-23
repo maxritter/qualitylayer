@@ -32,7 +32,7 @@ function planReview(moment: Moment, now: number): Activity | null {
 const REVIEW_FILES: Record<string, string> = {
   "reviews/plan.md": `# Second opinion on the Plan
 
-Codex, GPT-6.1 Sol · read the Plan and its agents' file.
+Codex, GPT-6.3 Astra · read the Plan and its agents' file.
 
 **Verdict:** REVISE · 18 items
 
@@ -42,7 +42,7 @@ Codex, GPT-6.1 Sol · read the Plan and its agents' file.
 `,
   "reviews/verify.md": `# Second opinion on the change
 
-Codex, GPT-6.1 Sol · another vendor · read the Plan, the task cards, the build log and the diff.
+Codex, GPT-6.3 Astra · another vendor · read the Plan, the task cards, the build log and the diff.
 
 **4 findings · 3 taken · 1 kept**
 

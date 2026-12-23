@@ -128,21 +128,95 @@
       </div>
     );
   }
+  // corner-left-up (Lucide): Follow default.
+  QL.icons["corner-left-up"] = QL.icons["corner-left-up"] || [["path", { d: "M14 9 9 4 4 9" }], ["path", { d: "M20 20h-7a4 4 0 0 1-4-4V4" }]];
+  /* General › New tasks: the computer's default offers built-in task factories only; a repository adds its own. Automations
+     and review factories are never offered. Values are illustrative. */
+  const FACTORIES = [{ value: "ql/standard", label: "Standard", icon: "package" }, { value: "ql/hotfix", label: "Hotfix", icon: "package" }, { value: "ql/delivery", label: "Feature delivery", icon: "package" }];
+  const OVERRIDE_REPOS = [
+    { id: "platform", name: "acme/platform", path: "/Users/sam/code/acme/platform", pin: "acme-delivery" },
+    { id: "pay", name: "acme/payments", path: "/Users/sam/code/acme/payments", pin: "ql/standard" },
+    { id: "monorepo", name: "enterprise-billing-and-invoicing-platform-monorepo", path: "/Users/sam/code/enterprise/billing-and-invoicing-platform-monorepo", pin: "retired-release" },
+  ].concat(["web", "cli", "docs-site", "mobile", "assistant", "billing", "dashboard", "preview", "reporting", "service-toolkit"].map((id) => ({ id, name: id, path: "/Users/sam/code/" + id })));
+  const repoFactories = (repo) => FACTORIES.concat(repo.id === "platform" ? [{ value: "acme-delivery", label: "acme-delivery", icon: "folder-git-2" }] : []);
+  const tileOf = (name) => name.replace(/^.*\//, "").slice(0, 2).toUpperCase();
+  /**
+   * Repository overrides (RepositoryOverrides.tsx, AddOverrideDialog.tsx): the repositories that follow the default as one
+   * count, then only the pinned ones, six a page with a filter past a page. A pin equal to the default stays pinned when the
+   * default changes; Follow default removes it. Add override is a two-step dialog whose top edge holds. ?overrides=none shows
+   * thirteen repositories all following; ?override=add opens the dialog on its search; ?override=pick on the factory step.
+   */
+  function RepositoryOverrides({ app, factory }) {
+    const RowI = ({ name }) => <Icon name={name} size={15} className="st-ic" />;
+    const query = new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search);
+    const [pins, setPins] = useState(() => (query.get("overrides") === "none" ? {} : Object.fromEntries(OVERRIDE_REPOS.filter((r) => r.pin).map((r) => [r.id, r.pin]))));
+    const step = query.get("override");
+    const [dialog, setDialog] = useState(step === "add" || step === "pick" ? { repo: step === "pick" ? OVERRIDE_REPOS[3] : null, factory: "" } : null);
+    const [find, setFind] = useState("");
+    const following = OVERRIDE_REPOS.filter((r) => !pins[r.id]);
+    const pinned = OVERRIDE_REPOS.filter((r) => pins[r.id]);
+    const nameOf = (v) => (FACTORIES.find((f) => f.value === v) || { label: v }).label;
+    const Repo = ({ r, path }) => <span className="dfo-who"><span className="dfo-repo" title={r.path}><span className="dfo-tile">{tileOf(r.name)}</span><span className="dfo-name">{r.name}</span></span>{path ? <small className="dfo-path"><bdi>{r.path}</bdi></small> : null}</span>;
+    const save = () => { setPins(Object.assign({}, pins, { [dialog.repo.id]: dialog.factory })); setDialog(null); app.toast("Saved: " + dialog.repo.name + " starts new tasks with " + nameOf(dialog.factory)); };
+    const matches = following.filter((r) => (r.name + " " + r.path).toLowerCase().includes(find.trim().toLowerCase()));
+    return (
+      <div data-testid="repository-overrides">
+        <div className="st-r">
+          <div className="st-l"><b><RowI name="folder-git-2" />Repository overrides</b><span data-testid="overrides-count">{following.length === 0 ? "Every repository has its own default." : following.length + (following.length === 1 ? " repository follows " : " repositories follow ") + nameOf(factory) + "."}</span></div>
+          <Btn sm icon="plus" disabled={following.length === 0} onClick={() => { setFind(""); setDialog({ repo: null, factory: "" }); }}>Add override</Btn>
+        </div>
+        {pinned.map((r) => {
+          const options = repoFactories(r).map((o) => Object.assign({}, o, o.value === factory ? { note: "Current default" } : {}));
+          const missing = !options.some((o) => o.value === pins[r.id]);
+          return (
+            <div className="dfo-item" key={r.id} data-testid={"default-factory-repo-" + r.id}>
+              <span className="dfo-who"><Repo r={r} />{missing ? <span className="dfo-note missing"><Icon name="triangle-alert" size={12} />Factory unavailable</span> : pins[r.id] === factory ? <span className="dfo-note">Same as the default, kept if it changes</span> : null}</span>
+              <Select label={"Default factory for " + r.name} width="100%" value={pins[r.id]} options={missing ? options.concat([{ value: pins[r.id], label: pins[r.id], icon: "triangle-alert", note: "Not available" }]) : options} onChange={(v) => setPins(Object.assign({}, pins, { [r.id]: v }))} />
+              <button type="button" className="dfo-follow" aria-label={"Follow default for " + r.name} onClick={() => { const next = Object.assign({}, pins); delete next[r.id]; setPins(next); }}><Icon name="corner-left-up" size={14} />Follow default</button>
+            </div>
+          );
+        })}
+        {dialog ? (
+          <div className="scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) setDialog(null); }}>
+            <div className="dialog dfo-dialog" role="dialog" aria-labelledby="dfo-h" data-testid="add-override-dialog" style={{ top: "max(16px, calc(50% - 230px))" }}>
+              <h3 id="dfo-h">Add repository override</h3>
+              {dialog.repo === null ? <>
+                <label className="dfo-label" htmlFor="dfo-find">Repository</label>
+                <label className="sx-find"><Icon name="search" size={13} /><input id="dfo-find" type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a repository" autoFocus autoComplete="off" /></label>
+                <div className="dfo-list" aria-label="Repositories following the default">
+                  {matches.map((r) => <button key={r.id} type="button" className="dfo-cand" onClick={() => setDialog({ repo: r, factory: "" })}><Repo r={r} path /><Icon name="chevron-right" size={14} /></button>)}
+                  {matches.length === 0 ? <p className="st-foot">No repository matches “{find.trim()}”.</p> : null}
+                </div>
+                <div className="dfo-foot"><Btn sm onClick={() => setDialog(null)}>Cancel</Btn></div>
+              </> : <>
+                <div className="dfo-chosen"><Repo r={dialog.repo} path /><button type="button" className="dfo-follow" onClick={() => setDialog({ repo: null, factory: "" })}>Change repository</button></div>
+                <div className="dfo-field"><span className="dfo-label" style={{ margin: "0 0 5px" }}>Factory</span><Select label="Factory" width="100%" value={dialog.factory} placeholder="Choose a factory" options={repoFactories(dialog.repo).map((o) => Object.assign({}, o, o.value === factory ? { note: "Current default" } : {}))} onChange={(v) => setDialog(Object.assign({}, dialog, { factory: v }))} /></div>
+                <p className="dfo-pin">This repository keeps this factory when the computer's default changes.</p>
+                <div className="dfo-foot"><Btn sm onClick={() => setDialog(null)}>Cancel</Btn><Btn sm pri disabled={!dialog.factory} onClick={save}>Save override</Btn></div>
+              </>}
+            </div>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
   function Settings({ app }) {
     const { s } = app;
     // Legacy tabs (workflow, automations, git, team…) land on their v16 section, as sections.ts sectionOf does.
-    const tab = QL.settingsSectionOf ? QL.settingsSectionOf(s.route.tab) : s.route.tab || "interaction";
+    const tab = QL.settingsSectionOf ? QL.settingsSectionOf(s.route.tab) : s.route.tab || "general";
     const c = s.config;
     const set = (patch) => app.set({ config: Object.assign({}, c, patch) });
     return (
       <div className="stage-in wide settings-page" data-settings-tab={tab}>
-        <div className="set" style={tab === "licence" ? { width: "100%", minWidth: 0 } : undefined}>
-          <div className="settings-page-head"><h1>{QL.settingsLabel ? QL.settingsLabel(tab) : "Settings"}</h1><p className="lead">{QL.settingsLead ? QL.settingsLead(tab) : ""}</p></div>
+        <div className="set">
+          <div className="settings-page-head">{tab === "permissions" && QL.PermissionsBack ? <QL.PermissionsBack app={app} /> : null}<h1>{QL.settingsLabel ? QL.settingsLabel(tab) : "Settings"}</h1><p className="lead">{QL.settingsLead ? QL.settingsLead(tab) : ""}</p></div>
           {/* The sections come from settings.jsx; the Settings sidebar replaces the left sidebar. */}
           <div className="sx solo settings-page-body"><div className="sx-body"><QL.SettingsPage app={app} tab={tab} />
-          {tab === "interaction" ? (() => {
-            // v16 Interaction (Interaction.tsx): only personal and machine preferences. Approval cadence, plan handover, reviews
-            // and scans moved into the Standard factory (ql/standard); a note at the top points there.
+          {tab === "general" ? (() => {
+            // v16 General (formerly Interaction; Interaction.tsx, DefaultFactories.tsx, RepositoryOverrides.tsx,
+            // AddOverrideDialog.tsx): New tasks (the computer's default, Customize Standard defaults, Repository overrides),
+            // then personal and machine preferences. Approval cadence, plan handover, reviews and scans live in ql/standard.
             const insQuery = new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("ins");
             const insOpen = c.insOpen ?? ["open","conflict","failed"].includes(insQuery);
             const instructionText=c.instructionsText ?? (insQuery === "none" ? "" : INS_TEXT);
@@ -161,24 +235,24 @@
             const localMissing = advisories === "local" && (c.advisoriesMissing ?? new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("advisories") === "missing");
             const RowI = ({ name }) => <Icon name={name} size={15} className="st-ic" />;
             return (
-              <div className="st" data-testid="interaction-settings">
-                <div className="st-moved" data-testid="interaction-standard-link"><Icon name="factory" size={15} /><span className="st-moved-text">Approval cadence, plan handover, reviews and scans live in Standard (<code>ql/standard</code>).</span><span className="st-moved-acts"><a className="btn" href="#/factories/ql/standard" onClick={(e) => { e.preventDefault(); app.toast("Opens Factories › ql/standard"); }}>Open ql/standard</a></span></div>
-
-                <section className="st-g" data-testid="interaction-new-tasks" data-screen-label="New tasks">
+              <div className="st" data-testid="general-settings">
+                <section className="st-g" data-testid="general-new-tasks" data-screen-label="New tasks">
                   <h2>New tasks</h2>
                   <div className="st-r" data-testid="default-factory-row">
-                    <div className="st-l"><b><RowI name="factory" />Default factory</b><span>Used when a repository has no factory of its own. A repo factory wins.</span></div>
-                    <Select label="Default factory" value={factory} options={[{ value: "ql/standard", label: "Standard", icon: "package", note: "Built in" }, { value: "ql/delivery", label: "Delivery", icon: "package" }]} onChange={(v) => set({ defaultFactory: v })} />
+                    <div className="st-l"><b><RowI name="package" />Default for new tasks</b><span>Starts each new task unless its repository has its own. Automations keep their own schedule.</span>
+                      <span className="st-acts" data-testid="standard-defaults-link"><a className="btn" href="#/factories/ql/standard" onClick={(e) => { e.preventDefault(); app.toast("Opens Factories › Standard"); }}><Icon name="sliders-horizontal" size={14} />Customize Standard defaults<Icon name="arrow-right" size={14} /></a></span></div>
+                    <Select label="Default factory" value={factory} options={FACTORIES} onChange={(v) => set({ defaultFactory: v })} />
                   </div>
-                  <div className="st-r">
-                    <div className="st-l"><b><RowI name="message-square-plus" />Offer QualityLayer</b><span>Your agent asks once when you ask it to plan without naming QualityLayer.</span></div>
-                    <Switch on={offer} onChange={(v) => set({ offerPlan: v })} label="Offer QualityLayer" />
-                  </div>
+                  <RepositoryOverrides app={app} factory={factory} />
                 </section>
 
                 {/* Your agent: your instructions, then where a task started in your own agent is answered and approved, and Herdr's panel. */}
                 <section className="st-g" id="in-your-agent" data-testid="in-your-agent" data-screen-label="Your agent">
                   <h2>Your agent</h2>
+                  <div className="st-r">
+                    <div className="st-l"><b><RowI name="message-square-plus" />Offer QualityLayer</b><span>Your agent asks once when you ask it to plan without naming QualityLayer.</span></div>
+                    <Switch on={offer} onChange={(v) => set({ offerPlan: v })} label="Offer QualityLayer" />
+                  </div>
                   {/* ?ins=none is the row with nothing required, as before the feature; ?ins=open opens the editor on its Steps view. */}
                   {!instructionText.trim()
                     ? <div className="st-r" data-testid="instructions-row"><div className="st-l"><b><RowI name="scroll-text" />Your instructions</b><span>None yet. Personal coding rules followed in every task.</span></div><Btn onClick={() => set({ insOpen: true })}>Edit</Btn></div>
@@ -250,7 +324,7 @@
                   <tbody>
                     <tr><td><strong>Factories</strong></td><td><code>.qualitylayer/factories/&lt;name&gt;/</code></td><td>Shared process in Git. Sharing a factory never opts into lesson sharing.</td></tr>
                     <tr><td><strong>Project lessons</strong></td><td><code>docs/memories/&lt;author&gt;/</code></td><td>Shared lessons, controlled by its own per-project sharing switch.</td></tr>
-                    <tr><td><strong>Yours</strong></td><td><code>Only on this computer</code></td><td>Outside both. Never enters Git, team shares, webhooks, PR text, or factory exports.</td></tr>
+                    <tr><td><strong>Yours</strong></td><td><code>Only on this computer</code></td><td>Outside both. Never enters Git, webhooks, PR text or factory exports.</td></tr>
                   </tbody>
                 </table></div>
               </section>
@@ -362,24 +436,41 @@
             </div>
             );
           })() : null}
-          {/* Licence is drawn by settings.jsx; About stays here. */}
-          {tab === "licence" ? <QL.LicencePage app={app} /> : null}
           {tab === "about" ? (
             <div className="st">
               <section className="st-g">
-                <h2>QualityLayer {QL.settingsModelVersion}<span className="st-rec" data-testid="about-line">Up to date · checked today at {fmt.clock(Date.now() - 4 * 60000)}</span></h2>
+                <h2>QualityLayer {QL.licenceOf(app).version || QL.settingsModelVersion}<span className="st-rec" data-testid="about-line">{QL.licenceOf(app).withheld ? "Version " + QL.licenceOf(app).withheld.version + " is out" : "Up to date"} · checked today at {fmt.clock(Date.now() - 4 * 60000)}</span></h2>
                 <div className="st-r"><div className="st-l"><b><RowIcon m="data.updates" />Check for updates</b><span>QualityLayer checks every hour, downloads in the background and asks before it restarts.</span></div><Btn onClick={() => app.toast(c.channel === "beta" ? "Checked the beta channel: you are on the latest beta" : "Checked: you are on the latest version")}>Check now</Btn></div>
+                {QL.licenceOf(app).withheld ? <div className="st-r" data-testid="about-withheld"><div className="st-l"><b><RowIcon m="licence.updates" />Version {QL.licenceOf(app).withheld.version} is out</b><span>Your updates ended on {QL.licenceOf(app).withheld.until}.</span></div><QL.LicenceAct app={app} act={{ words: "Add a year of updates", to: "updates" }} /></div> : null}
                 {/* The update channel: Beta also offers prereleases; the newest release wins, so a newer stable replaces a beta. Switching back never downgrades. */}
                 <div className="st-r"><div className="st-l"><b><RowIcon m="channel" />Update channel</b><span>{c.channel === "beta" ? "You get betas first and move to each stable release when it is newer. If something breaks, report a problem below." : "Stable releases only. Choose Beta to try new features before they ship."}</span></div><Seg label="Update channel" value={c.channel || "stable"} options={[{ value: "stable", label: "Stable", icon: QL.ICON["channel.stable"] }, { value: "beta", label: "Beta", icon: QL.ICON["channel.beta"] }]} onChange={(v) => { set({ channel: v }); app.toast(v === "beta" ? "Beta channel: the next check offers the newest beta" : "Stable channel: you stay on this version until a newer stable release"); }} /></div>
                 <div className="st-r"><div className="st-l"><b><RowIcon m="about.disk" />Disk use</b><span>412 MB in <span className="mono">~/.qualitylayer</span>. Logs and run records are capped.</span></div><Btn onClick={() => app.toast("Shows what the QualityLayer home holds")}>Show in Finder</Btn></div>
+              </section>
+              {/* The one open-source part, and who built QualityLayer (About.tsx). */}
+              <section className="st-g" id="about-source" data-testid="about-source" data-screen-label="Source and author"><h2>Source and author<span className="st-rec"><a className="lnk" href="https://github.com/maxritter/qualitylayer" target="_blank" rel="noopener noreferrer" onClick={(event) => event.preventDefault()}>Source on GitHub</a></span></h2>
+                <div className="st-r"><div className="st-l"><b><RowIcon m="about.factories" />Open factories</b><span>The factory catalogue, open source under Apache-2.0.</span></div><Btn onClick={() => app.toast("Opens " + QL.LICENCE_WEB.catalogue.replace("https://", ""))}>Open catalogue</Btn></div>
+                <div className="st-r"><div className="st-l"><b><RowIcon m="about.author" />Built by Max Ritter</b><span>Independent engineer for AI-native products.</span></div><Btn onClick={() => app.toast("Opens maxritter.net in the browser")}>About Max</Btn></div>
               </section>
               <section className="st-g" data-screen-label="Release notes"><h2>Release notes<span className="st-rec"><a className="lnk" href="https://github.com/maxritter/qualitylayer/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a></span></h2><p className="st-foot" role="status">{new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("notes")==="unavailable" ? "Release notes could not be loaded. You can read them on GitHub." : "Read all published release notes on GitHub."}</p></section>
               <section className="st-g" data-screen-label="Help">
                 <h2>Help</h2>
                 <div className="st-r"><div className="st-l"><b><RowIcon m="docs" />Documentation</b><span>qualitylayer.dev/docs</span></div><Btn onClick={() => app.toast("Opens the docs in the browser")}>Open docs</Btn></div>
                 <div className="st-r"><div className="st-l"><b><RowIcon m="tour" />App tour</b><span>Explore the Board, planned changes, Chat, artifacts and Settings.</span></div><Btn onClick={() => { const stops = QL.ONB_STOPS.filter(stop => !stop.team); const stop = stops[app.s.onbPaused]?.id; location.href = "onboarding-tour.html?new-user=tour" + (stop ? "&stop=" + encodeURIComponent(stop) : ""); }}>{app.s.onbPaused ? "Continue tour" : "Replay tour"}</Btn></div>
-                <div className="st-r"><div className="st-l"><b><RowIcon m="support" />Something wrong?</b><span>Preview a public GitHub issue with basic App and OS details. You review text and screenshots before sending.</span></div><Btn onClick={() => app.set({ dialog: "feedback" })}>Report…</Btn></div>
-                <p className="st-foot"><a className="lnk" href="https://qualitylayer.dev/docs/reference/files#privacy" target="_blank" rel="noopener noreferrer" onClick={(event) => event.preventDefault()}>What is sent and what stays here</a></p>
+                <div className="st-r"><div className="st-l"><b><RowIcon m="support" />Something wrong or a wish?</b><span>Opens a prefilled GitHub issue in your browser; opening it sends GitHub your App, OS and agent versions, the page and the error count. Every issue is read; there is no promise when or whether it ships.</span></div><Btn onClick={() => app.toast("Opens a prefilled GitHub issue in the browser")}>Open issue</Btn></div>
+              </section>
+              {/* What leaves this computer (AboutLeaves.tsx): every connection, one line a row, with when. Dependency
+                  advisories follows Settings › General: with the local copy it reads "Nothing is sent." and "Download only". */}
+              <section className="st-g" data-testid="privacy-disclosure" data-screen-label="What leaves this computer"><h2>What leaves this computer<span className="st-rec"><a className="lnk" href="https://qualitylayer.dev/docs/reference/files#privacy" target="_blank" rel="noopener noreferrer" onClick={(event) => event.preventDefault()}>Privacy</a></span></h2>
+                <div className="st-r"><div className="st-l"><b><RowIcon m="data.agents" />Your agents</b><span>To each agent's own provider: your requests and what the agent reads. Its models and plan limits come from there.</span></div><span className="st-v">While you use them</span></div>
+                <div className="st-r"><div className="st-l"><b><RowIcon m="data.git" />Git and tickets</b><span>To GitHub, GitLab, Bitbucket or Jira, with your own sign-in: commits, pull requests and comments.</span></div><span className="st-v">When a task uses them</span></div>
+                <div className="st-r"><div className="st-l"><b><RowIcon m="data.advisories" />Dependency advisories</b><span>To osv.dev: the package names and versions of a changed lockfile.</span></div><span className="st-v">When a check reads a lockfile</span></div>
+                <div className="st-r"><div className="st-l"><b><RowIcon m="data.licence" />Licence check</b><span>To qualitylayer.dev and Polar: your licence key, a code for this computer and its name.</span></div><span className="st-v">Once a day</span></div>
+                <div className="st-r"><div className="st-l"><b><RowIcon m="data.updates" />Update checks</b><span>To qualitylayer.dev and GitHub: the App's version and update channel.</span></div><span className="st-v">Once an hour</span></div>
+                <div className="st-r"><div className="st-l"><b><RowIcon m="data.tools" />Tool downloads</b><span>The code scanners come from GitHub, your project's Qlty linters and the agents you install from their makers.</span></div><span className="st-v">In Setup and after updates</span></div>
+                <div className="st-r"><div className="st-l"><b><RowIcon m="data.webhooks" />Webhooks</b><span>To the addresses you add: task events with their titles and questions.</span></div><span className="st-v">Only if you add one</span></div>
+                <div className="st-r"><div className="st-l"><b><RowIcon m="data.machines" />Your machines</b><span>Over SSH: the tasks and sessions you run there.</span></div><span className="st-v">Only if you add one</span></div>
+                <div className="st-r"><div className="st-l"><b><RowIcon m="data.reports" />Issues you open</b><span>To GitHub, in the link: App, OS and agent versions, the page, the error count and what you write.</span></div><span className="st-v">When you open the link</span></div>
+                <div className="st-r"><div className="st-l"><b><RowIcon m="data.usage" />Usage events</b><span>QualityLayer sends none.</span></div><span className="st-v">None</span></div>
               </section>
               {QL.ServerGroup ? <QL.ServerGroup app={app} /> : null}
             </div>
@@ -619,7 +710,7 @@
               <div className="sidebar-view-content" id="artifact-sidebar-panel" role="tabpanel" aria-labelledby={"artifact-tab-"+(tab==="agent"?QL.chatViewOf(app):tab==="activity"?"files":"comments")}>
               {s.loading ? <QL.LoadingRail /> : tab === "agent" ? <div id="lasting-panel-agent" className="artifact-agent-content"><QL.ArtifactAgentPanel app={app} artifact={item} /></div> : <div id={"lasting-panel-" + tab} className="rs-b ds-side-body" role="tabpanel" aria-labelledby={"lasting-tab-" + tab}>
                 {tab === "activity" ? <div className="row" style={{margin:"12px 0"}}><Btn sm icon="history" onClick={() => setManageOpen(!manageOpen)}>Source and history</Btn></div> : null}
-                {tab === "activity" && manageOpen ? <QL.ArtifactManage app={app} d={{...item,file:page,what:item.purpose,at:Date.now()}} onClose={() => setManageOpen(false)}/> : null}
+                {tab === "activity" && manageOpen ? <QL.ArtifactManage app={app} lasting d={{...item,file:page,what:item.purpose,at:Date.now()}} onClose={() => setManageOpen(false)}/> : null}
                 {tab === "activity" && hasArchive ? <section className="ds-rsec" id="artifact-records" data-screen-label="Artifact annotation history" aria-label="Annotation history">
                   <h3 className="ds-rh"><span>Annotation history</span><span className="ds-rn">{snapshots.length > 1 ? snapshots.length + " versions" : recordCount ? recordCount + (recordCount === 1 ? " record" : " records") : "1 source"}</span></h3>
                   {archiveStatus.state === "preserved" ? <><p className="ds-quiet" role="status">{historyMessage}</p><Btn sm onClick={() => setHistoryRefreshed(true)}>{["unprepared","incomplete"].includes(preservedReason) ? "Save history" : preservedReason === "late-write" ? "Save new history" : "Load history again"}</Btn>{historyRefreshed ? <p className="ds-quiet" role="status">History reread. The original records are kept.</p> : null}</> : null}

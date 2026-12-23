@@ -42,7 +42,7 @@
       "required": true,
       "show": "lead",
       "writer": "agent",
-      "hint": "open with `Runs as: <a fixture, a script or a real agent session>`; then one `### <n>. <the outcome>` per observable outcome the original states, with one sentence on how it shows ending `Source: original-plan.md, lines 70–71.` (a point the original does not state says `Source: added, <why>`) and its steps in a `| Step | Action | Expected |` table, using the tests the original names; step ids run `A1`, `A2` … across the section and are never reused; every point has a step that can fail while every task passes; a step that proves two points sits under the first and is named under the second (`also A3`); a missing or contradictory business choice is a Your call, never a guess"
+      "hint": "open with `Runs as: <a fixture, a script or a real agent session>`; then one `### <n>. <the outcome>` per observable outcome the original states, with one sentence on how it shows that opens with what will prove it (`By a test:`, `By a screenshot:` or `By you:`) ending `Source: original-plan.md, lines 70–71.` (a point the original does not state says `Source: added, <why>`) and its steps in a `| Step | Action | Expected |` table, using the tests the original names; step ids run `A1`, `A2` … across the section and are never reused; every point has a step that can fail while every task passes; a step that proves two points sits under the first and is named under the second (`also A3`); a missing or contradictory business choice is a Your call, never a guess"
     },
     {
       "heading": "Scope",

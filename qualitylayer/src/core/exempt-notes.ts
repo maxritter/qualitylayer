@@ -5,7 +5,7 @@
 // asks the person to answer it.
 
 import type { Ctx } from "../ctx.ts"
-import type { BuildLog, Verdict } from "./docs/build-log.ts"
+import type { Verdict } from "./docs/build-log.ts"
 import { allTasks } from "./docs/outline.ts"
 import type { Task } from "./task/store.ts"
 import { readOutline } from "./task-flow.ts"
@@ -50,19 +50,4 @@ export async function withoutExemptNotes<V extends Noted>(
   return verdicts.filter(
     (v) => !aboutRedRun(v) || !(redRunNoteCards(v.text) ?? []).every((card) => exempt.has(card)),
   )
-}
-
-/** The build record with every round's verdicts cleared of those notes. */
-export async function withoutExemptNotesLog<L extends Pick<BuildLog, "verification">>(
-  ctx: Ctx,
-  task: Task,
-  log: L,
-): Promise<L> {
-  const verification = await Promise.all(
-    log.verification.map(async (round) => ({
-      ...round,
-      verdicts: await withoutExemptNotes(ctx, task, round.verdicts),
-    })),
-  )
-  return { ...log, verification }
 }

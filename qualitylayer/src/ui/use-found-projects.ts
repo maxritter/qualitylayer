@@ -71,7 +71,7 @@ async function typedRepository(
   }
 }
 
-/** The history, read once the licence is active. */
+/** The history, read once Setup has read its own state. */
 function useHistory(read: ProjectsApi["foundProjects"], ready: boolean) {
   const [projects, setProjects] = useState<FoundProject[] | null>(null)
   const [failed, setFailed] = useState(false)
@@ -82,7 +82,7 @@ function useHistory(read: ProjectsApi["foundProjects"], ready: boolean) {
     read().then(
       (found) => {
         if (!current) return
-        // A folder the person added before the history was read (no licence yet) stays, and stays chosen.
+        // A folder the person added before the history was read stays, and stays chosen.
         setProjects((held) => [
           ...(held ?? []).filter((own) => !found.some((one) => one.path === own.path)),
           ...found,
@@ -98,7 +98,7 @@ function useHistory(read: ProjectsApi["foundProjects"], ready: boolean) {
   return { projects, setProjects, failed, chosen, setChosen }
 }
 
-/** Read once the licence is active, checked as the plan says. */
+/** Read once Setup has read its own state, checked as the plan says. */
 export function useFoundProjects(api: ProjectsApi, ready: boolean): FoundProjects {
   const { projects, setProjects, failed, chosen, setChosen } = useHistory(api.foundProjects, ready)
   const [note, setNote] = useState<string | null>(null)

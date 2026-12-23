@@ -27,6 +27,15 @@ function appendDiffLine(
   line: string,
   state: { oldN: number; newN: number },
 ): void {
+  const mode = /^(?:new file|new) mode 100(755|644)$/.exec(line)?.[1]
+  if (mode === "755" || line === "new mode 100644") {
+    current.lines.push({
+      kind: "hunk",
+      text: mode === "755" ? "Can be run as a program" : "No longer runs as a program",
+      n: null,
+    })
+    return
+  }
   if (line === "" || DIFF_HEADER_RE.test(line)) return
   if (line === "\\ No newline at end of file") {
     current.lines.push({ kind: "ctx", text: line, n: null })

@@ -14,9 +14,6 @@ on:
   # Automatic: code review on PRs
   pull_request:
     types: [opened, synchronize, ready_for_review, reopened]
-    paths-ignore:
-      - 'qualitylayer/**'   # git-crypted - exclude from review
-      - 'docs/site/api/**'  # git-crypted - exclude from review
 
   # Manual trigger
   workflow_dispatch:
@@ -57,8 +54,9 @@ jobs:
             actions: read
 
   # Automatic code review on PRs (delta-aware: full review on open, incremental on push)
+  # A pull request from a fork gets no secrets, so this review cannot run there.
   claude-review:
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -92,11 +90,8 @@ jobs:
           prompt: |
             /code-review:code-review ${{ github.repository }}/pull/${{ github.event.pull_request.number || inputs.pr_number }}
 
-            IMPORTANT: The following paths are git-crypt encrypted and will appear as binary data.
-            Do NOT flag them as issues or claim you cannot verify their contents:
-            - qualitylayer/**
-            - docs/site/api/**
-            Skip these paths entirely in your review. Only review non-encrypted files.
+            The folders in .github/private-folders.txt are git-crypt encrypted and appear as binary data.
+            Do not flag them as issues and do not claim to have checked their contents.
 
       # Incremental review on push (synchronize) - only review the delta
       - name: Incremental code review
@@ -111,11 +106,8 @@ jobs:
           prompt: |
             /code-review:code-review ${{ github.repository }}/pull/${{ github.event.pull_request.number }}
 
-            IMPORTANT: The following paths are git-crypt encrypted and will appear as binary data.
-            Do NOT flag them as issues or claim you cannot verify their contents:
-            - qualitylayer/**
-            - docs/site/api/**
-            Skip these paths entirely in your review. Only review non-encrypted files.
+            The folders in .github/private-folders.txt are git-crypt encrypted and appear as binary data.
+            Do not flag them as issues and do not claim to have checked their contents.
 
             IMPORTANT - INCREMENTAL REVIEW MODE:
             This PR was already reviewed. A new push just landed with changes to: ${{ steps.changes.outputs.files }}

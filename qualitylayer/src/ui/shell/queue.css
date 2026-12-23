@@ -88,23 +88,13 @@
   max-width: 18ch;
 }
 /* Project · agent is one group: the project's name gives way (it already truncates) so the agent never
-   wraps alone onto a second line that starts with its separator dot. A row with an asker may wrap. */
-.hf-meta:not(:has(.hf-owner)) {
+   wraps alone onto a second line that starts with its separator dot. */
+.hf-meta {
   flex-wrap: nowrap;
 }
-.hf-meta:not(:has(.hf-owner)) > .pj-origin {
+.hf-meta > .pj-origin {
   flex: 0 1 auto;
   min-width: 0;
-}
-.hf-owner {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.hf-owner .q-av {
-  width: 18px;
-  height: 18px;
-  font-size: 9px;
 }
 .hf-agent {
   display: inline-flex;
@@ -238,35 +228,6 @@
   margin-top: 4px;
   color: var(--ql-text-dim);
 }
-/* A control that belongs to the row (Remind) sits above the row's own click target. */
-.hf-extra {
-  position: relative;
-  z-index: 1;
-  padding: 2px 0;
-  border: 0;
-  background: transparent;
-  color: var(--ql-accent);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-.hf-extra:hover {
-  color: var(--ql-accent-hover);
-  text-decoration: underline;
-}
-.hf-extra:focus-visible {
-  outline: 2px solid var(--ql-accent);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-.hf-extra[aria-disabled="true"] {
-  pointer-events: none;
-  color: var(--ql-text-dim);
-  cursor: default;
-}
-.hf-extra[aria-disabled="true"]:hover {
-  text-decoration: none;
-}
 /* A queue shows a first page; the rest wait behind this one quiet button. */
 .hf-more {
   display: block;
@@ -318,35 +279,6 @@
 }
 .hf-hold:hover {
   background: var(--ql-surface-2);
-}
-
-/* The saved-lessons chip beside the Home heading: the brain mark and the count */
-.hf-lessons {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 26px;
-  padding: 2px 9px 2px 8px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--ql-surface-2);
-  color: var(--ql-text-muted);
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-}
-.hf-lessons:hover {
-  color: var(--ql-text);
-}
-.hf-lessons:focus-visible {
-  outline: 2px solid var(--ql-accent);
-  outline-offset: 2px;
-}
-.hf-lessons span {
-  font-weight: 400;
-  color: var(--ql-text-dim);
 }
 
 /* Narrower: the Home pane between its sidebar and a wide Agent pane */

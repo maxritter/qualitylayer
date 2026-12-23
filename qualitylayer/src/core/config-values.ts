@@ -102,20 +102,6 @@ export function uiFontOf(value: unknown): UiFont {
   return UI_FONTS.includes(value as UiFont) ? (value as UiFont) : "geist"
 }
 
-/**
- * Settings › Workflow › Default artifact fidelity: how designs first open in the viewer, which
- * still switches per screen. Agents always draw product fidelity; they never read this.
- */
-export type ArtifactFidelity = "low" | "medium" | "high"
-export const ARTIFACT_FIDELITIES: ArtifactFidelity[] = ["low", "medium", "high"]
-
-/** A value that is not a fidelity level defaults to medium (structured). */
-export function artifactFidelityOf(value: unknown): ArtifactFidelity {
-  return ARTIFACT_FIDELITIES.includes(value as ArtifactFidelity)
-    ? (value as ArtifactFidelity)
-    : "medium"
-}
-
 /** Settings › Workflow › After Plan approval: continue in the live planning session or start fresh. */
 export type PlanHandover = "continue" | "fresh"
 export const PLAN_HANDOVERS: PlanHandover[] = ["continue", "fresh"]
@@ -332,6 +318,8 @@ export type Config = {
   /** How a new session is drawn; left unset it is the terminal. */
   agentView?: AgentView | undefined
   perm: RunPermission
+  /** Whether the person chose `perm` (Setup asks once), or it was kept from before the question. */
+  permChosen: boolean
   onQuit: OnQuit
   typeFrom: TypeFrom
   otherAgent: OtherAgent
@@ -354,11 +342,8 @@ export type Config = {
   sessions: { idleStop: IdleStop }
   /** `channel`: the person's choice, only theirs to make; left unset an installed prerelease follows Beta, any other install Stable. */
   updates: { channel?: UpdateChannel | undefined }
-  /**
-   * Plan limits: a build stopped by one continues when the window resets. `tokenWarning`: one quiet
-   * warning when a task's tokens run well above the person's usual task (cost/token-warning.ts).
-   */
-  limits: { resumeAfterReset: boolean; tokenWarning: boolean }
+  /** Plan limits: a build stopped by one continues when the window resets. */
+  limits: { resumeAfterReset: boolean }
   usage: UsageDisplay
   /** Watch the pull request of a task while it is open: failing checks, requested changes, conflicts. */
   pullRequests: { watch: boolean }
@@ -369,8 +354,7 @@ export type Config = {
   textSize: TextSize
   /** Settings › Appearance › Font. */
   uiFont: UiFont
-  /** How designs first open in the viewer: low wireframe, medium structured, or high product-fidelity. */
-  artifactFidelity: ArtifactFidelity
+  artifactAgent: NativeAgent | "planner"
   /** Settings › Workflow › Approval cadence: two-gates (default), verify-only, or autonomous. */
   gateMode: GateMode
   /** Settings › Workflow › After Plan approval: continue in the live planning session or start fresh. */
@@ -429,7 +413,7 @@ export type Config = {
      */
     reviewers: Record<ReviewerAgent, SecondOpinionReviewer>
   }
-  /** Who you are to your team: the name on your comments and in your avatar. Empty: Polar's name, then your email. */
+  /** Who you are to your team: the name on your comments and in your avatar. */
   profile: { name: string }
   /** Settings › Workflow › Planning defaults: what New task opens with, per agent, and its default agent. */
   planning: {
@@ -458,8 +442,15 @@ export type Config = {
   }
 }
 
-/** Who gives one agent's second opinion: `auto`, or another agent and its model ("" is its default). */
-export type SecondOpinionReviewer = { agent: ReviewerAgent | "auto"; model: string }
+/**
+ * Who gives one agent's second opinion: `auto`, or another agent and its model ("" is its default).
+ * No effort means the review's own.
+ */
+export type SecondOpinionReviewer = {
+  agent: ReviewerAgent | "auto"
+  model: string
+  effort?: DefaultsEffort
+}
 
 const AUTO_REVIEWER = (): SecondOpinionReviewer => ({ agent: "auto", model: "" })
 
@@ -515,6 +506,7 @@ export const DEFAULT_CONFIG: Config = {
   offerWorkflow: true,
   agentView: undefined,
   perm: "bypass",
+  permChosen: false,
   onQuit: "keep",
   typeFrom: "keyPaired",
   otherAgent: { program: "", args: [] },
@@ -536,14 +528,14 @@ export const DEFAULT_CONFIG: Config = {
   customEditor: { program: "", args: [] },
   sessions: { idleStop: "8h" },
   updates: { channel: undefined },
-  limits: { resumeAfterReset: true, tokenWarning: true },
+  limits: { resumeAfterReset: true },
   usage: DEFAULT_USAGE_DISPLAY,
   pullRequests: { watch: true },
   theme: "system",
   animations: "system",
   textSize: 100,
   uiFont: "geist",
-  artifactFidelity: "medium",
+  artifactAgent: "planner",
   gateMode: "two-gates",
   planHandover: "continue",
   herdr: "on",

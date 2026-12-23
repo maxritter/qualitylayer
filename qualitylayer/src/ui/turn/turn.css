@@ -1,27 +1,5 @@
 /* TURN: Your turn and Discuss, including phone width. The question cards themselves are drawn by
    question-batch.css, question-focus.css and choice-list.css. */
-.ir-question-context {
-  max-width: 960px;
-  width: calc(100% - 48px);
-  margin: 0 auto 24px;
-  border: 1px solid var(--ql-border);
-  border-radius: 10px;
-  padding: 12px 18px;
-  font-size: 13px;
-  color: var(--ql-text-muted);
-}
-.ir-question-context summary {
-  cursor: pointer;
-}
-.ir-question-context p {
-  line-height: 1.55;
-}
-@media (max-width: 820px) {
-  .ir-question-context {
-    width: calc(100% - 24px);
-    padding-inline: 14px;
-  }
-}
 .ir-gate-stage {
   width: 100%;
   min-width: 0;
@@ -92,9 +70,6 @@
 .ir-stage-tools {
   display: none;
 }
-body:has(.ir-stage) .ir-phone-tabs {
-  display: none;
-}
 @media (max-width: 820px) {
   .ir-stage {
     padding-bottom: 44px;
@@ -136,12 +111,6 @@ body:has(.ir-stage) .ir-phone-tabs {
     gap: 12px;
   }
 }
-/* The kind line of a decided row (BatchAnswers). */
-.ir-decided-k {
-  color: var(--ql-text-muted);
-  font-size: 12px;
-  line-height: 1.5;
-}
 .ir-handback-work {
   padding: 24px;
   overflow: auto;
@@ -172,81 +141,14 @@ body:has(.ir-stage) .ir-phone-tabs {
 .ir-handback-work > .page .block h1 {
   display: none;
 }
-.ir-question-tag {
-  display: inline-block;
-  font-size: 11px;
-  color: var(--ql-text-dim);
-  background: var(--ql-surface-2);
-  border-radius: 4px;
-  padding: 0 4px;
-  margin-left: 6px;
-}
-.ir-point-how,
-.ir-point-reply {
-  display: block;
-  color: var(--ql-text-muted);
-  font-size: 13px;
-  margin-top: 4px;
-}
 .ir-handback-work > h2 {
   font-size: 14px;
   margin: 24px 0 12px;
   font-weight: 650;
 }
-.ir-handback-work .ir-points,
-.ir-decided {
-  border: 1px solid var(--ql-line);
-  border-radius: 10px;
-  overflow: hidden;
-}
-.ir-point {
-  display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) minmax(100px, 28%);
-  gap: 8px;
-  padding: 12px;
-  font-size: 14px;
-  line-height: 1.55;
-  border-bottom: 1px solid var(--ql-line);
-}
-.ir-point:last-child,
-.ir-decided-row:last-child {
-  border-bottom: 0;
-}
-.ir-point-note {
-  color: var(--ql-text-muted);
-  font-size: 12px;
-}
-.ir-point-note .q-link {
-  margin-left: 4px;
-}
-.ir-decided-row {
-  display: grid;
-  grid-template-columns: 20px 1fr auto;
-  gap: 10px;
-  padding: 12px;
-  border-bottom: 1px solid var(--ql-line);
-  font-size: 13px;
-}
-.ir-decided-row > div {
-  display: grid;
-  gap: 4px;
-}
-.ir-decided-row .ir-reply {
-  color: var(--ql-text-muted);
-  font-weight: 400;
-}
-.ir-decided-row .q-link {
-  align-self: start;
-}
 @media (max-width: 820px) {
   .ir-handback-work {
     padding: 20px 16px;
-  }
-  .ir-point {
-    grid-template-columns: 20px minmax(0, 1fr);
-  }
-  .ir-point-note {
-    grid-column: 2;
   }
 }
 /* The open question arrives with a small rise. */

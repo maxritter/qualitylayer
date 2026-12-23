@@ -34,6 +34,8 @@ type ComposerActivityInput = {
   helpers?: number
   /** The agent's own start-up question waits in its terminal. */
   startup: boolean
+  /** A menu the person opened in the terminal is open: what they send waits for it. */
+  menu?: boolean
   started: boolean
   /** The record has been read once. */
   loaded: boolean
@@ -59,6 +61,13 @@ function waitingActivity(input: ComposerActivityInput): ComposerActivity | undef
       kind: "waiting",
       text: "Waiting in terminal",
       label: "Waiting for you in its terminal",
+    }
+  }
+  if (input.menu) {
+    return {
+      kind: "waiting",
+      text: "Menu open in Terminal",
+      label: "A menu is open in Terminal. Messages wait until it closes.",
     }
   }
   return undefined

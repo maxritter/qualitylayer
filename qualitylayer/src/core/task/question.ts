@@ -16,6 +16,7 @@ export {
   markFront,
   markStopped,
   openQuestion,
+  openQuestions,
   readHeartbeat,
   showQuestion,
   withQuestionLock,
@@ -36,4 +37,4 @@ export {
   questionRevision,
   replyOf,
 } from "./question-types.ts"
-export { waitForAnswer } from "./question-wait.ts"
+export { takeMoreRequest, waitForAnswer, waitingMore } from "./question-wait.ts"

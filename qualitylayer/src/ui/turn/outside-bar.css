@@ -1,5 +1,4 @@
-.ir-plan-approval.ir-plan-approval-outside,
-.ir-plan-approval.ir-plan-approval-owner-outside {
+.ir-plan-approval.ir-plan-approval-outside {
   justify-content: flex-start;
   margin-left: 0;
   max-width: 100%;

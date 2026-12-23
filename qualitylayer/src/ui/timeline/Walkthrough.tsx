@@ -14,10 +14,19 @@ import {
   leadScreens,
   type ReviewFileGroups,
   rowsOf,
+  UNTRACED_TITLE,
+  UNTRACED_WHY,
 } from "./walkthrough-model.ts"
 import "./walkthrough.css"
 
-export { artifactReferenceForScreen, leadScreens, type ReviewFileGroups, rowsOf }
+export {
+  artifactReferenceForScreen,
+  leadScreens,
+  type ReviewFileGroups,
+  rowsOf,
+  UNTRACED_TITLE,
+  UNTRACED_WHY,
+}
 
 // ------------------------------------------------------------------ the parts
 
@@ -140,7 +149,6 @@ function Shot({
   if (screen.built) return <ScreenImage src={screen.built} title={title} />
   if (screen.file && loadEvidence)
     return <BuiltScreen key={screen.file} screen={screen} load={loadEvidence} title={title} />
-  // A share link shows a picture as its name until the link carries pictures.
   return <p className="wt-screen-empty">{unavailable}</p>
 }
 

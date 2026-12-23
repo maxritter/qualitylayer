@@ -56,23 +56,25 @@ Your code, diff, documents, evidence, memories and costs stay on machines you co
 
 | Destination | What is sent |
 | --- | --- |
-| **Licence and trial service** | A licence check, activation or trial request, with the identifiers needed to confirm access. Existing trial dates and the offline allowance stay as they were |
-| **Downloads and updates** | Requests for the official App, CLI, update information and release notes |
+| **Downloads and updates** | Requests for the official App, CLI, update information, release notes and code scanners, and for your project's Qlty linters |
+| **Licence and trial service** | To qualitylayer.dev and Polar: your licence key, a code for this computer and its name, when you activate it, start the trial and once a day after that |
+| **osv.dev** | The package names and versions of a changed lockfile. **Local copy** in **Settings › General** sends nothing ([Dependency advisories](settings.mdx#security-scans)) |
 | **Your coding agent** | Your request, project instructions and relevant context, through the agent's own integration |
 | **Automations** | Task events, including titles and question text, to the URL or command you set up. Nothing passes through qualitylayer.dev |
 | **Your own Git remote** | Files you commit and push, including [memory exports](../memory.mdx) if you turn them on. Anyone who can read the repository can read them |
+| **GitHub, GitLab, Bitbucket or Jira** | Pull requests, their comments and the tickets a task links, through your own sign-in |
 | **Your own machines and paired browsers** | Your local work, over the authenticated connection you set up. No hosted workspace is created |
-| **Bug reports and support** | Only what you send: the report, diagnostics and screenshots, which you preview first ([below](#feedback)) |
+| **Bug reports** | Only what you send: the report text and diagnostics in a prefilled GitHub issue you review first ([below](#feedback)) |
 
-Official releases carry their workflow instructions, templates, schemas and skills; running a workflow downloads none of them. A licence is still required, even though the instruction text is readable.
+Official releases carry their workflow instructions, templates, schemas and skills; running a workflow downloads none of them. Running one needs a trial or a [licence](settings.mdx#licence).
 
 Personal lessons, private session attribution, credentials, transcripts and terminal streams never go into project memory exports. Tasks, answers, approval records, artifacts and sessions stay local. Retired annotations and attachments are read-only private records; they never approve anything or send a message to an agent.
 
-Older clients can still use retained services during migration; the [privacy policy](https://qualitylayer.dev/privacy) describes that processing. An upgrade does not by itself delete remote records or shorten existing retention obligations.
+QualityLayer’s own service handles licences, trials and billing; your work never passes through it. The [privacy policy](https://qualitylayer.dev/privacy) describes those records.
 
 ## Report a problem {#feedback}
 
-**Report bug / idea** in the sidebar foot (**Bug / idea** in a narrow sidebar) files a public issue on `maxritter/qualitylayer`. Add a title, description and screenshots, choose **Preview public issue**, then **Create public GitHub issue**. For confidential details, choose **Private support**. A report adds the QualityLayer version, operating system, architecture and agent version; never your account name, email, repository paths or terminal logs.
+**Report bug / idea** in the sidebar foot (**Bug / idea** in a narrow sidebar) opens a prefilled GitHub issue on `maxritter/qualitylayer` in your browser. Review it, add screenshots and submit it there. For confidential details, write to hello@qualitylayer.dev. A report adds the QualityLayer version, operating system, architecture, agent version, current page and error count; never your account name, email, repository paths or terminal logs.
 
 <NextSteps items={[
   { title: "Settings", href: "/docs/reference/settings", text: "Where each of these is configured." },

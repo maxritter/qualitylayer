@@ -34,7 +34,7 @@ import { commandRows } from "./command-entries.ts"
 import type { FileEntry } from "./command-files.ts"
 import { inDesktopApp, onMac } from "./command-keys.ts"
 import { openTaskId, parseQuery } from "./command-query.ts"
-import type { Act, CommandRow, Lead } from "./command-types.ts"
+import type { Act, CommandFactory, CommandRow, Lead } from "./command-types.ts"
 import { AgentMark, FileIcon } from "./marks/index.ts"
 import { WhoMark } from "./WhoMark.tsx"
 
@@ -211,6 +211,7 @@ export function CommandBox({
   onToggleTheme,
   onNewTask,
   loadFiles,
+  loadFactories,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -232,6 +233,8 @@ export function CommandBox({
   onNewTask?: (project: string) => void
   /** The open task's files, read when the box is asked for them. */
   loadFiles?: (taskId: string) => Promise<FileEntry[]>
+  /** The built-in blueprints, read when the box opens. */
+  loadFactories?: () => Promise<readonly CommandFactory[]>
 }) {
   const input = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState("")
@@ -247,6 +250,11 @@ export function CommandBox({
     openId,
     loadFiles,
   )
+
+  const [factories, setFactories] = useState<readonly CommandFactory[]>([])
+  useEffect(() => {
+    if (open) loadFactories?.().then(setFactories, () => {})
+  }, [open, loadFactories])
 
   // Each opening starts clean: what the caller asks for typed, the first entry chosen.
   useEffect(() => {
@@ -272,13 +280,14 @@ export function CommandBox({
         looks,
         found,
         files,
+        factories,
         filter,
         theme,
         report: onFeedback !== undefined,
         mac: onMac(),
         desktop: inDesktopApp(),
       }),
-    [query, route, tasks, projects, looks, found, files, filter, theme, onFeedback],
+    [query, route, tasks, projects, looks, found, files, factories, filter, theme, onFeedback],
   )
 
   const choose = (act: Act) => {

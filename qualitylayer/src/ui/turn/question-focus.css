@@ -64,6 +64,9 @@
   font: 500 14px / 1.35 var(--font-sans);
   overflow-wrap: anywhere;
 }
+.fq-kept .q-link {
+  margin-left: auto;
+}
 .fq-kept svg {
   flex: none;
   width: 16px;
@@ -99,38 +102,6 @@
   text-wrap: pretty;
 }
 
-/* Change on a receipt: the own answer is a field and one button. */
-.fq-own {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 6px 10px;
-  padding: 6px 8px 6px 12px;
-  border: 1px solid var(--ql-border-strong);
-  border-radius: 8px;
-  background: var(--ql-bg);
-}
-.fq-own:focus-within {
-  border-color: var(--ql-accent);
-  box-shadow: 0 0 0 1px var(--ql-accent);
-}
-.fq-own textarea {
-  min-width: 0;
-  min-height: 36px;
-  max-height: 160px;
-  padding: 6px 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--ql-text);
-  font: 14px / 1.4 var(--font-sans);
-  resize: none;
-  field-sizing: content;
-}
-.fq-own textarea::placeholder {
-  color: var(--ql-text-dim);
-}
-
 /* The Plan's decision card: the arrows that move between the decisions stand at the right of the
    header. The gate's stage holds the card, and below it the one row that stands for the Plan. */
 .ir-gate-stage > .qbc,
@@ -163,63 +134,6 @@
 }
 .fq-decision-facts dd {
   margin: 0;
-}
-
-/* Open decisions of the Plan: each one is a title, its reason and the same rows; a hairline between. */
-.fq-agreements > .qbc-why {
-  margin: 0;
-}
-.fq-item {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--ql-line);
-}
-.fq-item-k {
-  color: var(--ql-text-muted);
-  font-size: 12px;
-  line-height: 1.5;
-}
-.fq-item h3 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.4;
-}
-.fq-item .qbc-why {
-  margin: 0;
-}
-.fq-item-was {
-  display: grid;
-  gap: 6px;
-  margin-top: 8px;
-  color: var(--ql-text-muted);
-  font-size: 13px;
-}
-.fq-item-form {
-  display: grid;
-  gap: 8px;
-}
-.fq-item-form label {
-  color: var(--ql-text-muted);
-  font-size: 12.5px;
-}
-.fq-item-form input {
-  width: 100%;
-  min-width: 0;
-  padding: 8px 10px;
-  border: 1px solid var(--ql-border-strong);
-  border-radius: 8px;
-  background: var(--ql-bg);
-  color: var(--ql-text);
-  font: inherit;
-  caret-color: var(--ql-accent);
-}
-.fq-item-form > div {
-  display: flex;
-  gap: 12px;
-  align-items: center;
 }
 
 @media (max-width: 820px) {

@@ -1,0 +1,57 @@
+name: Unlock the private folders
+description: >
+  Decrypts the folders in .github/private-folders.txt with the repository's git-crypt key. Goes after
+  every step that installs something, so no package runs beside the private files, and never into a
+  job a pull request can start.
+
+inputs:
+  key: { description: The repository's git-crypt key in base64 (secret GIT_CRYPT_KEY), required: true }
+
+runs:
+  using: composite
+  steps:
+    # The job installed packages before this. Refuse a script that is no longer the reviewed one.
+    - name: The unlock scripts are unchanged
+      shell: bash
+      working-directory: ${{ github.workspace }}/.github/workflows/scripts
+      run: |
+        sums="$(cat <<'SUMS'
+        cb8682ae0f1fd4955e3340bbf5bbe13b6380d3f49c50d930021e4610b903417e  git-crypt-unlock.ts
+        57d7849b9881702881fcfb138eeeaa151f1de6f61defd321dad17a555d71c6dd  install-git-crypt.sh
+        7251b63bf9fc168702501889ad8597a3c799a6b4264634987686d2b5c611ddeb  install-ubuntu-packages.sh
+        b78b31c8b49f8030254423e09f73587bf421f16eb748cff2755eaaf0077edb49  setup-git-crypt.sh
+        SUMS
+        )"
+        if command -v sha256sum > /dev/null; then sha256sum -c <<< "$sums"; else shasum -a 256 -c <<< "$sums"; fi
+
+    # Ubuntu's archive key and Homebrew's bottle checksum verify the download.
+    - name: Install git-crypt
+      if: runner.os != 'Windows'
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      run: bash .github/workflows/scripts/install-git-crypt.sh
+
+    - name: Unlock
+      if: runner.os != 'Windows'
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      env:
+        GIT_CRYPT_KEY: ${{ inputs.key }}
+      run: bash .github/workflows/scripts/setup-git-crypt.sh
+
+    # git-crypt starts one process per file, minutes on Windows. This is one process for all of them.
+    - name: Unlock on Windows
+      if: runner.os == 'Windows'
+      shell: pwsh
+      working-directory: ${{ github.workspace }}
+      env:
+        GIT_CRYPT_KEY: ${{ inputs.key }}
+      run: |
+        $ErrorActionPreference = 'Stop'
+        # Compiled scripts are cached beside the runner's files, not in the checkout, which must stay clean.
+        $env:BUN_RUNTIME_TRANSPILER_CACHE_PATH = Join-Path $env:RUNNER_TEMP 'ql-git-crypt-transpiler-cache'
+        "BUN_RUNTIME_TRANSPILER_CACHE_PATH=$env:BUN_RUNTIME_TRANSPILER_CACHE_PATH" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+        $key = Join-Path $env:RUNNER_TEMP 'git-crypt.key'
+        [IO.File]::WriteAllBytes($key, [Convert]::FromBase64String($env:GIT_CRYPT_KEY))
+        try { bun .github/workflows/scripts/git-crypt-unlock.ts $key } finally { Remove-Item -LiteralPath $key -Force }
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

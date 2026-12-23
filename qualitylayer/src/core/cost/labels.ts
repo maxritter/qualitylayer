@@ -3,6 +3,7 @@
 // reads it as it is (the panel decides what is worth a look from the figures it was sent).
 
 import { FLOW_STEPS, type FlowStepId } from "../flow.ts"
+import { withoutBracketTail } from "../text-boundaries.ts"
 import type { Tokens } from "./prices.ts"
 import type { Call } from "./transcripts.ts"
 
@@ -59,8 +60,6 @@ export type TaskCost = {
   note: string
   /** The sessions whose transcript was not found on this machine. */
   missing: number
-  /** Set when the task's tokens run well above the person's usual task (token-warning.ts). */
-  tokenWarning?: { tokens: number; typical: number | null; text: string }
 }
 
 /** Tokens as a person reads them: 2.4M, 340K, 812. */
@@ -74,21 +73,36 @@ export function tokenWords(n: number): string {
 
 const cap = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
 
-/** "claude-sonnet-5-5" reads "Sonnet 5.5"; "gpt-6.1-sol" reads "GPT-6.1 Sol". */
+const EFFORT_SUFFIX = /-(none|minimal|low|medium|high|xhigh|max)$/
+const DATE_SUFFIX = /-(?:\d{8}|\d{4}-\d{2}-\d{2})$/
+
+/**
+ * "claude-sonnet-5-6" reads "Sonnet 5.6"; "gpt-6.1-sol" reads "GPT-6.1 Sol"; "gemini-4-neon-high" reads
+ * "Gemini 4 Neon (High)". A provider prefix, a date and a `[1m]` are left out. Any other id stays as it is.
+ */
 export function modelLabel(model: string): string {
   if (model === "" || model === "unknown") return "unknown model"
-  if (model.startsWith("gpt-")) {
-    const [version, ...rest] = model.slice(4).split("-")
-    return [`GPT-${version}`, ...rest.map(cap)].join(" ")
+  const leaf = withoutBracketTail(model.split("/").at(-1) ?? model)
+  const effort = EFFORT_SUFFIX.exec(leaf)?.[1]
+  const id = leaf.replace(EFFORT_SUFFIX, "").replace(DATE_SUFFIX, "")
+  const suffix = effort === undefined ? "" : ` (${effort === "xhigh" ? "XHigh" : cap(effort)})`
+  if (id.startsWith("gpt-")) {
+    const [version, ...rest] = id.slice(4).split("-")
+    return [`GPT-${version}`, ...rest.map(cap)].join(" ") + suffix
   }
-  if (!model.startsWith("claude-")) return model
-  const parts = model
-    .slice("claude-".length)
-    .replace(/-\d{8}$/, "")
-    .split("-")
-  const name = parts.filter((p) => !/^\d+$/.test(p)).map(cap)
-  const version = parts.filter((p) => /^\d+$/.test(p)).join(".")
-  return [...name, version].filter((p) => p !== "").join(" ")
+  if (id.startsWith("gemini-"))
+    return (
+      id
+        .split("-")
+        .map((p) => (p === "eu" ? "EU" : cap(p)))
+        .join(" ") + suffix
+    )
+  if (!id.startsWith("claude-")) return model
+  const parts = id.slice("claude-".length).split("-")
+  const isVersion = (p: string) => /^\d+(?:\.\d+)?$/.test(p)
+  const name = parts.filter((p) => !isVersion(p)).map(cap)
+  const version = parts.filter(isVersion).join(".")
+  return [...name, version].filter((p) => p !== "").join(" ") + suffix
 }
 
 // ---------------------------------------------------------------------------- helpers

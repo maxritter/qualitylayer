@@ -24,8 +24,6 @@ labels: enhancement, needs-triage
 
 - **OS**: <!-- e.g., macOS 15.3, Ubuntu 24.04 -->
 - **QualityLayer version**: <!-- qualitylayer --version -->
-- **Tier**: <!-- Trial / Solo / Team -->
-
 ## Checklist
 
 - [ ] I have searched existing issues to avoid duplicates

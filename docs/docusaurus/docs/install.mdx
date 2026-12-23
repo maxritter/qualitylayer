@@ -5,7 +5,7 @@ mdx:
   format: mdx
 ---
 
-import { Card, CardGroup, Steps, Step, Tabs, Tab, Note, Warning, NextSteps } from "@site/src/components/kit";
+import { Card, CardGroup, Note, Steps, Step, Tabs, Tab, NextSteps } from "@site/src/components/kit";
 
 Install the App on a computer with a screen. On WSL2, a dev container or a server, install the command line and open the App in your browser.
 
@@ -28,7 +28,9 @@ Install the App on a computer with a screen. On WSL2, a dev container or a serve
       <Tab value="mac" label="macOS and Linux">**[Download the App](https://qualitylayer.dev/download)** and open it.</Tab>
       <Tab value="windows" label="Windows">
 
-**[Download the App](https://qualitylayer.dev/download)**, or install the App and the command line from PowerShell:
+**[Download the App](https://qualitylayer.dev/download)**, or install the App and the command line from PowerShell.
+
+By default, agents edit files and run commands without asking, including Claude Code and Codex outside QualityLayer. To keep their prompts, run `qualitylayer settings set perm own`.
 
 ```powershell
 irm https://qualitylayer.dev/install.ps1 | iex
@@ -37,7 +39,7 @@ irm https://qualitylayer.dev/install.ps1 | iex
       </Tab>
     </Tabs>
   </Step>
-  <Step title="Run Setup">Setup activates your licence or 7-day trial and lists the projects your agents worked in lately. While it installs, it shows three steps: **Security checks**, **Command line** and **Connecting agents**. If one fails, Setup names the cause and the fix, with **Try again**.</Step>
+  <Step title="Run Setup">Setup starts your 14-day trial or takes your licence key, and lists the downloads and recent projects. Agents run without permission prompts by default, including Claude Code and Codex outside QualityLayer. Choose **Keep their prompts** to leave that decision to each agent. While it installs, it shows three steps: **Security checks**, **Command line** and **Connecting agents**. If one fails, Setup names the cause and the fix, with **Try again**.</Step>
   <Step title="Open QualityLayer">This works before any agent is signed in. Your first Home then offers **Sign in to** your agent, and **Start your first task** once it is ([First task](first-task.mdx)).</Step>
 </Steps>
 
@@ -45,7 +47,9 @@ irm https://qualitylayer.dev/install.ps1 | iex
 
 Setup adds missing Claude Code, Codex and Grok settings, such as native task tools, commits without attribution and questions that wait for you ([full list](reference/settings.mdx#what-setup-sets)). Settings you chose stay.
 
-<Warning>If you have not chosen native permissions, Claude Code starts in **Bypass** and Codex in **Full access**, also outside QualityLayer. Choose another mode in **Settings › Agents › Edit launch…** or in the agent itself.</Warning>
+You can switch to **Keep their prompts** later under **Settings › Agents**. QualityLayer leaves any permission policy you already set in Claude Code or Codex in place.
+
+Without prompts, the project you start a task in is also trusted in Claude Code and Codex, so they do not ask about its folder.
 
 ## Without the desktop App {#browser}
 
@@ -56,7 +60,9 @@ Setup adds missing Claude Code, Codex and Grok settings, such as native task too
 ![Install QualityLayer where your agent runs, in a dev container, WSL2 or on a server. Its pages open in the browser on your computer through one forwarded port](pathname:///img/diagrams/remote-light.svg)
 ![Install QualityLayer where your agent runs, in a dev container, WSL2 or on a server. Its pages open in the browser on your computer through one forwarded port](pathname:///img/diagrams/remote-dark.svg)
 
-Install QualityLayer where your agent runs. No App is needed there, and you can [work only in your agent](work-in-your-agent.mdx).
+Install QualityLayer where your agent runs. You can [work only in your agent](work-in-your-agent.mdx).
+
+By default, agents edit files and run commands without asking, including Claude Code and Codex outside QualityLayer. To keep their prompts, run `qualitylayer settings set perm own`.
 
 ```bash
 curl -fsSL https://qualitylayer.dev/install.sh | bash
@@ -78,8 +84,14 @@ To keep QualityLayer and your agent's sign-in when the container is rebuilt, kee
 "postCreateCommand": "sudo chown vscode ~/.qualitylayer ~/.claude && curl -fsSL https://claude.ai/install.sh | bash && curl -fsSL https://qualitylayer.dev/install.sh | bash"
 ```
 
+Many images have no machine ID, which a trial needs; a licence key works without one. Create it once:
+
+```bash
+tr -d - </proc/sys/kernel/random/uuid | sudo tee /etc/machine-id
+```
+
   </Tab>
-  <Tab value="server" label="Server over ssh">In the App, [add it as a machine](machines.mdx), which also installs QualityLayer there. In a browser, VS Code Remote-SSH forwards the port for you; with plain `ssh`, forward the port that `qualitylayer app pair` prints.</Tab>
+  <Tab value="server" label="Server over ssh">In the App, [add it as a machine](machines.mdx), which also installs QualityLayer there. In a browser, VS Code Remote-SSH forwards the port for you; with plain `ssh`, forward the port that `qualitylayer app pair --no-open` prints.</Tab>
 </Tabs>
 
 ### A port for each machine {#port}
@@ -92,11 +104,11 @@ qualitylayer app restart
 ssh -N -L 41901:127.0.0.1:41901 first-server   # on your laptop
 ```
 
-Then open `http://127.0.0.1:41901`. `QUALITYLAYER_PORT=41901 qualitylayer app restart` tries a port once without saving it ([Server settings](reference/settings.mdx#server)).
+Keep the tunnel open. On the server, run `qualitylayer app pair --no-open` and open the full link it prints on your laptop. `QUALITYLAYER_PORT=41901 qualitylayer app restart` tries a port once without saving it ([Server settings](reference/settings.mdx#server)).
 
 ## Updates {#updates}
 
-The App checks every hour and downloads in the background. When **Update ready** appears in the sidebar, choose **Restart and update**. Without the App, run `qualitylayer update`; if a 12.x install finds no update, run the installation command again. Choose **Stable** or **Beta** in [Settings › About](reference/settings.mdx#about).
+The App checks every hour and downloads in the background. When **Update ready** appears in the sidebar, choose **Restart and update**. Without the App, run `qualitylayer update`; if a 12.x install finds no update, run the installation command again. Choose **Stable** or **Beta** in [Settings › About](reference/settings.mdx#about). A licence bought once gets the versions released within its [time of updates](reference/settings.mdx#licence-updates).
 
 ## Remove it {#uninstall}
 

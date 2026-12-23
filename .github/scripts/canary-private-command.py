@@ -120,9 +120,6 @@ def init_path_workspace(root, encrypted):
     (source / "view.ts").write_text("// not a test file\n")
     for name in ("failed.test.ts", "passed.test.tsx", ESCAPED_TEST_NAME, "control\npath.test.ts"):
         (tests / name).write_text("// synthetic source must never become a public diagnostic\n")
-    policy = workspace / ".github/scripts/public-source-policy.json"
-    policy.parent.mkdir(parents=True)
-    policy.write_text(json.dumps({"publicFiles": {"qualitylayer/tests/failed.test.ts": hashlib.sha256((tests / "failed.test.ts").read_bytes()).hexdigest()}}))
     if encrypted:
         (tests / "encrypted.test.ts").write_text(ENCRYPTED_TEST_BODY)
         (workspace / ".gitattributes").write_text("qualitylayer/tests/encrypted.test.ts filter=git-crypt diff=git-crypt\n")

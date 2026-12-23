@@ -17,7 +17,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import type { FlowStepId } from "../../core/flow.ts"
 import type { StageTab } from "../model.ts"
 import { StepRing } from "../sidebar/StepMark.tsx"
-import { ApprovesIcon } from "./approves.tsx"
+import { APPROVES, ApprovesIcon } from "./approves.tsx"
 import "./step-track.css"
 
 const STEP_ICON = {
@@ -96,25 +96,18 @@ function StepTabButton({
   tab,
   current,
   approves,
-  progress,
   look,
   onOpen,
 }: {
   tab: StageTab
   current: boolean
   approves: boolean
-  progress: boolean
   look: "header" | "strip"
   onOpen: (key: string) => void
 }) {
   // A step's own ring: empty before it is reached, half filled while it runs, checked once done.
   const fill = TONE_FILL[tab.tone] ?? 0.5
-  const note =
-    tab.note !== undefined ? (
-      <small className="ir-step-note">{tab.note}</small>
-    ) : progress && tab.state !== "" ? (
-      <small className="ir-step-state">{tab.state}</small>
-    ) : null
+  const note = tab.note !== undefined ? <small className="ir-step-note">{tab.note}</small> : null
   const isCustomStrip = look === "strip" && tab.stageId !== undefined
   const ariaParts = [
     tab.label,
@@ -122,10 +115,15 @@ function StepTabButton({
     tab.skipped ? "skipped" : tab.state || null,
     tab.hasHumanGate ? "human approval gate" : null,
   ].filter(Boolean)
+  // The label replaces what the button holds, the person's mark too, so the mark is said here.
+  const marked = !isCustomStrip && approves && tab.approves !== false && tab.step in APPROVES
   return (
     <button
       type="button"
       className="q-tab"
+      aria-description={
+        marked ? ["You approve here", tab.title].filter(Boolean).join(". ") : undefined
+      }
       data-tone={tab.tone}
       data-step={tab.step}
       data-stage={tab.stageId}
@@ -134,7 +132,7 @@ function StepTabButton({
       data-gate={tab.hasHumanGate ? "true" : undefined}
       aria-current={current ? "step" : undefined}
       aria-label={ariaParts.join(", ")}
-      title={[tab.title, progress || isCustomStrip ? tab.state : null].filter(Boolean).join(" · ")}
+      title={[tab.title, isCustomStrip ? tab.state : null].filter(Boolean).join(" · ")}
       onClick={() => onOpen(tab.key)}
     >
       <span
@@ -160,7 +158,7 @@ function StepTabButton({
         <span className="ir-stage-gate-mark" title="Human approval gate" aria-hidden="true">
           <UserRoundIcon size={11} />
         </span>
-      ) : approves && tab.approves !== false ? (
+      ) : marked ? (
         <ApprovesIcon step={tab.step} />
       ) : null}
     </button>
@@ -233,7 +231,6 @@ export function StepTrack({
   activeKey,
   onOpen,
   approves = false,
-  progress = false,
   starting = false,
   look = "strip",
   livePill,
@@ -247,8 +244,6 @@ export function StepTrack({
   onOpen: (key: string) => void
   /** Mark the approval steps with a person; only a task does. */
   approves?: boolean
-  /** Say each step's progress beside its name ("6/11"): a teammate's header has no gate row to say it. */
-  progress?: boolean
   /** The Plan is approved and the build waits to be started: the handoff after Plan turns amber. */
   starting?: boolean
   /** In the task header after the title, or the strip under the shell's one-row bar. */
@@ -284,7 +279,6 @@ export function StepTrack({
           tab={tab}
           current={isTabCurrent(tab, step, activeKey)}
           approves={approves}
-          progress={progress}
           look={look}
           onOpen={onOpen}
         />

@@ -16,7 +16,6 @@ import type {
   FactoryLaunchSelection,
   FactoryRef,
   FactorySpec,
-  FactoryStructuralInsight,
   FactoryTeammateReadiness,
   FindingSeverity,
   MigrationResult,
@@ -68,7 +67,6 @@ export type FactoryEnginePort = {
       template?: "standard" | "delivery" | "hotfix" | "watcher"
     },
   ): Promise<FactoryDraftPayload>
-  detectInsights(runs: readonly ResolvedFactoryRun[]): FactoryStructuralInsight[]
 }
 
 export type ComponentEnginePort = {

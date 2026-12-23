@@ -66,7 +66,7 @@ def flow(c: Theme, pr: bool = False) -> str:
         b.append(T(c, (cx[i], 30), n, size=15, fill='text', weight=700, anchor='middle'))
         b.append(diamond(c, (cx[i], 62), 10) if n in GATES else f'<circle cx="{cx[i]}" cy="62" r="10" fill="{c[col]}"/>')
     you = ['Answer, approve the Plan', None, 'Approve the change'] + (['Merge it'] if pr else [])
-    agent = ['Writes the Plan', 'Builds test first', 'Agents check it'] + (['Answers reviews'] if pr else [])
+    agent = ['Writes the Plan', 'Builds test first', 'Agents check it'] + (['Drafts replies'] if pr else [])
     b.extend(_flow_cells(c, cx, bw, (0, 'You', 'amber', 100, you)))
     b.extend(_flow_cells(c, cx, bw, (1, 'Your agent', 'blue', 166, agent)))
     ly = H - 8
@@ -157,11 +157,11 @@ def comments_ill(c: Theme) -> str:
 
 
 def pull_request_ill(c: Theme) -> str:
-    """After Verify: you press Pull request and create it on GitHub; QualityLayer follows it and brings back what waits; you merge."""
+    """After Verify: you confirm the files and branch to publish on GitHub. QualityLayer follows it and brings back what waits; you merge."""
     W, H = 1000, 316
     b = []
-    top = [(0, 'You approve', ['Approve, then press', 'Pull request'], 'amber', 'amberf'),
-           (207, 'It opens on GitHub', ['From your branch, with', 'the change as its text'], 'blue', 'bluef'),
+    top = [(0, 'After approval', ['Choose Create pull', 'request… on Verify'], 'amber', 'amberf'),
+           (207, 'Confirm the PR', ['Check the files and', 'branch before you push'], 'blue', 'bluef'),
            (414, 'QualityLayer follows it', ['Checks and reviewers,', 'every two minutes'], 'cardline', 'card'),
            (621, 'You merge it', ['On GitHub, your own way.', 'QualityLayer never merges'], 'amber', 'amberf'),
            (828, 'The task closes', ['Its documents and its', 'cost stay in your repo'], 'violet', 'card')]
@@ -173,9 +173,9 @@ def pull_request_ill(c: Theme) -> str:
             b.append(T(c, (x + 14, 68 + i * 17), line, size=12, fill='muted'))
     for x in (172, 379, 586, 793):
         b.append(arrow(c, (x + 2, 62), (x + 33, 62)))
-    loop = [(207, 'Your turn', ['The thread or the failing', 'check, with a command'], 'amber', 'amberf'),
+    loop = [(207, 'Review comments', ['A reviewer asks for', 'a change'], 'amber', 'amberf'),
             (414, 'Open the task', ['Review the feedback', 'beside your agent'], 'blue', 'bluef'),
-            (621, 'Push the fix', ['One click from you.', 'It pushes nothing by itself'], 'amber', 'amberf')]
+            (621, 'Push the fix', ['Review the fix, then', 'push it to the branch'], 'amber', 'amberf')]
     for x, title, sub, col, fill in loop:
         b.append(f'<rect x="{x}" y="166" width="172" height="84" rx="12" fill="{c[fill]}" stroke="{c[col]}" stroke-width="1.8"/>')
         b.append(T(c, (x + 14, 192), title, size=14, fill='text', weight=650, mono=title.startswith('/')))
@@ -188,7 +188,7 @@ def pull_request_ill(c: Theme) -> str:
         f'<path d="M288 157 l5 7 l5 -7" fill="none" stroke="{c["muted"]}" stroke-width="1.8"/>',
         f'<path d="M707 166 V140 H560 V108" fill="none" stroke="{c["muted"]}" stroke-width="1.8" stroke-dasharray="4 4"/>',
         f'<path d="M555 115 l5 -7 l5 7" fill="none" stroke="{c["muted"]}" stroke-width="1.8"/>',
-        T(c, (207, 282), 'This loop runs each time a thread, a request for changes or a failing check arrives.', size=12, fill='dim'),
+        T(c, (207, 282), 'You push fixes for review comments. Your agent can fix a failing check and push the change.', size=12, fill='dim'),
         T(c, (207, 300), 'GitHub then runs the checks again, and QualityLayer keeps following.', size=12, fill='dim'),
     ])
-    return svg((W, H), ''.join(b), 'The pull request step: you approve, press Pull request and create it on GitHub; QualityLayer follows its checks and reviewers. When a thread, a request for changes or a failing check arrives, it waits in Your turn; your agent goes through it with you and you push the fix. You merge the pull request yourself, and the task closes')
+    return svg((W, H), ''.join(b), 'After approval, review the files and branch and confirm the pull request. QualityLayer follows the checks and reviews. You push fixes for review comments and merge on GitHub.')

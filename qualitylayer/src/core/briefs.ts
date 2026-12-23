@@ -29,6 +29,9 @@ import type { JudgeShare } from "./docs/rules/judge-shares.ts"
 import { templateFrom } from "./docs/schema.ts"
 import type { FlowStepId } from "./flow.ts"
 import { instructionsSection } from "./instructions.ts"
+import { PRODUCT_LOOKUP } from "./product/knowledge-prompt.ts"
+import { PRODUCT_FILE, readWorkspaceFile } from "./product/library-files.ts"
+import { quotedBlock } from "./quoted.ts"
 import {
   researchAreaGroups,
   researchPointers,
@@ -84,6 +87,7 @@ const ROLE_STEP: Partial<Record<HelperRole, FlowStepId>> = {
   "artifact-check": "plan",
   security: "verify",
   judge: "verify",
+  "stage-review": "verify",
 }
 
 /**
@@ -98,6 +102,7 @@ export async function withBriefFiles(
 ): Promise<FiledHelper[]> {
   const dir = ctx.managedBriefsDir ?? join(task.runtimeDir, "briefs")
   const command = commandSection(await briefInvocation(ctx))
+  const product = await readWorkspaceFile(task.repoRoot, PRODUCT_FILE).catch(() => null)
   return Promise.all(
     helpers.map(async (helper) => {
       await ctx.fs.mkdir(dir)
@@ -116,7 +121,7 @@ export async function withBriefFiles(
         ctx,
         file,
         fillNames(
-          `${command}\n\n${[helper.brief, ...parts, ...(instructions === null ? [] : [instructions])].join("\n\n")}`,
+          `${command}\n\n${[helper.brief, ...parts, ...(instructions === null ? [] : [instructions]), ...(product ? [PRODUCT_LOOKUP] : [])].join("\n\n")}`,
         ),
       )
       const { brief: _brief, gaps: _gaps, rechecks: _rechecks, ...reply } = helper
@@ -163,6 +168,7 @@ export const BUDGET_MINUTES = {
   fix: 30,
   judge: 10,
   security: 10,
+  "stage-review": 10,
 } as const
 
 /** The minutes a helper of this role is told it has: a judge of a share has its share's. */
@@ -356,7 +362,7 @@ const CARD_BREAK = "\n\n---\n\n"
 
 /** Captured proof keeps the path chosen by the evidence command. */
 export function saveProof(task: Task): string {
-  return `capture proof for \`${task.slug}\` with \`qualitylayer evidence add --task ${task.slug}\` or \`qualitylayer evidence shot --task ${task.slug}\`, and use the exact returned \`file\` path unchanged (text under \`records/\`, pictures under \`evidence/\`)`
+  return `capture proof for \`${task.slug}\` with \`qualitylayer evidence add --task ${task.slug} --run <run id> --mode scripted|real-session [--step A<n>] <file>\` or \`qualitylayer evidence shot --task ${task.slug} <key> --url <loopback-url> --run <run id> --mode scripted|real-session\`, and use the exact returned \`file\` path unchanged (text under \`records/\`, pictures under \`evidence/\`)`
 }
 
 /** What a Chat slice helper is given: its slice, the text of its cards and its validation. */
@@ -431,7 +437,9 @@ export function qualityHelper(
     when: "start",
     brief: [
       text(rechecking ? "quality-security-recheck" : "quality-security"),
-      ...(rechecking ? [`## Your findings\n\n${recheck.map((i) => `- ${i}`).join("\n")}`] : []),
+      ...(rechecking
+        ? [`## Your findings\n\n${quotedBlock(recheck.map((i) => `- ${i}`).join("\n"))}`]
+        : []),
       ...(inline !== "" ? [`## The Plan's trust boundary\n\n${inline}`] : []),
       ...documents(pkg),
       ...(recordSlot
@@ -452,7 +460,7 @@ export function qualityHelper(
       rules({ edit: true, next: true, restart: true }),
     ].join("\n\n"),
     fallback: rechecking
-      ? `Check ${recheck.join(", ")} again yourself under the brief's rules, and write ${NOT_HELPED} in the block.`
+      ? `Check your findings again yourself under the brief's rules, and write ${NOT_HELPED} in the block.`
       : `Review the change for severe security problems yourself under the brief's rules: one pass, read only. Write ${NOT_HELPED} in the block so a reviewer can tell.`,
   }
 }

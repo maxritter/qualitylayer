@@ -6,18 +6,21 @@
 import { existsSync } from "node:fs"
 import { release } from "node:os"
 import { join } from "node:path"
+import { restoreUpdatesHint } from "#licence"
 import { artifactAppRoute } from "../core/app-routes.ts"
 import { buildId } from "../core/build-id.ts"
 import { readConfig } from "../core/config.ts"
 import { DEFAULT_CONFIG } from "../core/config-values.ts"
 import { stopAllViewing } from "../core/conversation/approvals.ts"
 import { warmDiagnostics } from "../core/feedback/diagnostics.ts"
+import { addressOverride } from "../core/install/address-policy.ts"
 import { ownApp } from "../core/install/where.ts"
-import { addressOverride } from "../core/licence/address-policy.ts"
+import { admit } from "../core/licensing-client/admission.ts"
 import { installSpawnRecorder, isUnderTempDir, screenOf } from "../core/platform.ts"
 import { PORT_ENV } from "../core/server-port.ts"
 import { VERSION } from "../core/version.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
+import { createAdmission } from "./admission.ts"
 import { idleDeadline } from "./agent-sessions.ts"
 import * as api from "./api.ts"
 import { watchBoards } from "./board.ts"
@@ -29,6 +32,7 @@ import { type FolderPicker, systemFolderPicker } from "./folder-picker.ts"
 import { cachingGit } from "./git-cache.ts"
 import { type GuardConfig, hasKeyHeader, refuse, sessionAuthority, sessionOf } from "./guard.ts"
 import { json } from "./http-result.ts"
+import { requestNeedsLicence } from "./licence-gate.ts"
 import { limitResume } from "./limit-resume.ts"
 import { clearLock, clearLockSync, cockpitToken, cockpitUrl, liveLock, writeLock } from "./lock.ts"
 import { sshConnector } from "./machines/connect-ssh.ts"
@@ -39,6 +43,7 @@ import { type Opener, openFile, systemOpener } from "./open-file.ts"
 import { queuedHandoverPaths } from "./plan-handover-drain.ts"
 import { waitForPort } from "./port-wait.ts"
 import { findChrome, stopRenderBrowsers } from "./render.ts"
+import { withinBodyLimit } from "./request-body.ts"
 import { Pace } from "./resource-guard.ts"
 import { RunAttachments } from "./runs.ts"
 import {
@@ -46,12 +51,7 @@ import {
   handleAppSubsystemRoutes,
   handleGlobalApiRoute,
 } from "./serve-app-routes.ts"
-import {
-  createEntitlementCache,
-  type EntitlementCache,
-  handlePreEntitlementRoute,
-  type PreEntitlementDeps,
-} from "./serve-public.ts"
+import { handlePublicRoute, type PublicRouteDeps } from "./serve-public.ts"
 import {
   bindBunServer,
   createServerLifecycle,
@@ -68,6 +68,7 @@ import type { SetupEvent } from "./setup.ts"
 import { Thumbs } from "./thumbs.ts"
 import { markUsageDirty } from "./usage.ts"
 import { Hub, watchRuntime } from "./watch.ts"
+import { refuseWatcher } from "./watch-gate.ts"
 
 export { SSE_BUFFER_BYTES } from "./serve-stream.ts"
 
@@ -102,8 +103,6 @@ export function requestFailed(ctx: Ctx, error: unknown): Response {
   )
 }
 
-export type Gatekeeper = (ctx: Ctx) => Promise<Result<unknown>>
-
 export type HandlerOptions = {
   folderPicker?: FolderPicker
   appFolder?: string | null
@@ -129,6 +128,8 @@ async function openArtifactInBrowser(
   request: Request,
   target: { scope: "task" | "project"; id: string; file: string; section?: string },
 ) {
+  if (deps.opener.disabled)
+    return err({ code: "open_failed" as const, message: deps.opener.disabled })
   const route = artifactAppRoute(target.scope, target.id, target.file, target.section)
   if (!route)
     return err({
@@ -225,8 +226,7 @@ type RequestPipeline = {
   checked: GuardConfig
   hub: Hub
   sessions: Sessions
-  entitlement: EntitlementCache
-  preDeps: PreEntitlementDeps
+  publicDeps: PublicRouteDeps
   appDeps: AppRoutesDeps
   taskDeps: TaskRouteDeps
 }
@@ -242,8 +242,11 @@ async function handleApiOrShell(
   if (refusal !== null) return new Response(refusal.reason, { status: refusal.status })
   if (!isApi) return serveStaticShell(pipe.ctx, request, path, pipe.sessions, pipe.checked.token)
   if (path === "/api/viewers" && request.method === "GET") return json(ok({ tabs: pipe.hub.size }))
+  const watching = refuseWatcher(request, path, pipe.checked)
+  if (watching !== null) return watching
   pipe.hub.lastActivity = Date.now()
-  return handleAuthorizedApi(pipe, request, url)
+  const bounded = await withinBodyLimit(request, path)
+  return bounded instanceof Response ? bounded : handleAuthorizedApi(pipe, bounded, url)
 }
 
 async function handleAuthorizedApi(
@@ -251,10 +254,12 @@ async function handleAuthorizedApi(
   request: Request,
   url: URL,
 ): Promise<Response> {
-  const preReply = await handlePreEntitlementRoute(pipe.preDeps, request, url.pathname)
-  if (preReply !== null) return preReply
-  const ent = await pipe.entitlement.check()
-  if (ent !== null && !ent.ok) return json(ent)
+  const publicReply = await handlePublicRoute(pipe.publicDeps, request, url.pathname)
+  if (publicReply !== null) return publicReply
+  if (requestNeedsLicence(request.method, url.pathname)) {
+    const admitted = await admit(pipe.ctx)
+    if (!admitted.ok) return json(admitted)
+  }
   return dispatchApiRequest(pipe.appDeps, pipe.taskDeps, request, url)
 }
 
@@ -262,12 +267,10 @@ export function createHandler(
   ctx: Ctx,
   guard: GuardConfig,
   hub: Hub,
-  gatekeeper?: Gatekeeper,
   options: HandlerOptions = {},
 ) {
-  const entitlement = createEntitlementCache(ctx, gatekeeper)
   const appFolder = options.appFolder === undefined ? ownApp() : options.appFolder
-  const opener = options.opener ?? systemOpener()
+  const opener = options.opener ?? systemOpener(ctx.env)
   const folderPicker = options.folderPicker ?? systemFolderPicker()
   const setupEvents = new Hub<SetupEvent>()
   const sessions = guard.sessions ?? new Sessions(ctx)
@@ -324,8 +327,7 @@ export function createHandler(
     checked,
     hub,
     sessions,
-    entitlement,
-    preDeps: { ctx, checked, sessions, appFolder, setupEvents, entitlement, browserStreamSession },
+    publicDeps: { ctx, checked, hub, sessions, appFolder, setupEvents, browserStreamSession },
     appDeps: {
       ctx,
       checked,
@@ -390,7 +392,7 @@ export function createHandler(
   })
 }
 
-export type ServeOptions = { port?: number; gatekeeper?: Gatekeeper; foreground?: boolean }
+export type ServeOptions = { port?: number; foreground?: boolean }
 
 function registerProcessCrashHandlers(home: string) {
   const onRejection = (reason: unknown) => crashLine(home, "rejection", reason)
@@ -420,6 +422,9 @@ export async function serve(
     return ok({ url: cockpitUrl(running), already: true })
   const git = cachingGit(given)
   const ctx: Ctx = { ...given, git }
+  ctx.admission ??= createAdmission(ctx)
+  // A version 15 that ran here in between drops the hint the desktop updater reads.
+  await restoreUpdatesHint(ctx).catch((cause) => crashLine(ctx.home, "licence", cause))
   const tuning = tuningFor(ctx)
   const detachCrashHandlers = registerProcessCrashHandlers(ctx.home)
   const building = buildId(ctx.env)
@@ -441,12 +446,13 @@ export async function serve(
     exists: existsSync,
   })
   const wanted = wantedPort({
+    flag: options.port,
     setting: config.cockpit.port,
     env: ctx.env.get(PORT_ENV),
     screen,
     defaultPort: DEFAULT_CONFIG.cockpit.port,
   })
-  const first = options.port ?? wanted.port
+  const first = wanted.port
   const lifecycle = createServerLifecycle(ctx, guard, wanted, {
     getServer: () => server,
     endServing: () => endServing(),
@@ -465,7 +471,7 @@ export async function serve(
     () => hub.publish({ type: "machines-changed" }),
     fixtureConnector(ctx) ?? sshConnector(ssh),
   )
-  const handler = createHandler(ctx, guard, hub, options.gatekeeper, {
+  const handler = createHandler(ctx, guard, hub, {
     server: lifecycle,
     machines,
     ssh,
@@ -515,6 +521,7 @@ export async function serve(
   // Plan handovers queued while the server was down run at the boundary they missed.
   for (const path of queuedHandoverPaths(ctx.home))
     void handler.runs.processTurnBoundary(path).catch(() => {})
+  handler.runs.reviews.resume()
   api.warmTasks(ctx).catch(() => {})
   warmDiagnostics(ctx).catch(() => {})
   const url = cockpitUrl({ port: guard.port })

@@ -7,7 +7,7 @@ import { cn } from "cn"
 import { CoinsIcon, FileDiffIcon, GaugeIcon } from "lucide-react"
 import { useRef, useState } from "react"
 import { PopoverTrigger } from "@/components/ui/popover"
-import { automaticModel, modelName } from "../../../core/agents/model-values.ts"
+import { automaticModel } from "../../../core/agents/model-values.ts"
 import type { ConversationUsage } from "../../../core/conversation/types.ts"
 import type { Usage as UsageAnswer, UsagePeriod } from "../../../core/cost/usage.ts"
 import type { AgentLimits } from "../../../core/limits/index.ts"
@@ -17,6 +17,7 @@ import { useUsageDisplay } from "../../usage/display-context.tsx"
 import { type SessionChanges, type SessionUse, sessionUse } from "./footer-usage.ts"
 import { effortLabel, type FooterStatus, sessionSource } from "./footer-values.ts"
 import { SessionSettings, type SessionSettingsProps } from "./SessionSettings.tsx"
+import { sessionModelName } from "./session-values.ts"
 import { type ObservedModel, Usage, type UsageSection } from "./Usage.tsx"
 import { useAgentBilling } from "./use-agent-billing.ts"
 import { useChipFold } from "./use-chip-fold.ts"
@@ -91,7 +92,7 @@ function observedModelFor(
   const routed = automaticModel(agent, source.model)
   // The selection is what the footer names; a call's model is named apart, never as the person's choice.
   return routed || observedId !== source.model
-    ? { name: modelName(agent, observedId), selected: source.name, routed }
+    ? { name: sessionModelName(agent, observedId), selected: source.name, routed }
     : undefined
 }
 

@@ -1,13 +1,13 @@
-/* /inside: the video's page. The heading and chapters on the left, the sign-up card on the right; a phone stacks heading, card, chapters. */
+/* /inside: the video's page. The heading and chapters on the left, the film on the right; a phone stacks heading, film, chapters. */
 .dd-sec{padding:clamp(48px,7cqi,96px) 0 clamp(64px,9cqi,120px)}
 .dd-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,460px);grid-template-areas:"head card" "more card";column-gap:clamp(32px,6cqi,96px);row-gap:32px;align-items:start}
 .dd-head{grid-area:head}
 .dd-more{grid-area:more}
 .dd-card{grid-area:card;position:sticky;top:88px;overflow:hidden;border:1px solid var(--mx-line2);border-radius:6px;background:var(--mx-panel);box-shadow:var(--mx-shadow)}
 .dd-eyebrow{margin:0 0 14px;font:500 13px/1.4 "Geist Mono",ui-monospace,monospace;color:var(--mx-ink2)}
-.dd-head .w7-h2{margin:0;font-size:clamp(40px,5.4cqi,68px);line-height:1.02;font-weight:800;letter-spacing:-.045em;text-wrap:balance}
+.dd-head .w7-h2{margin:0;font-size:clamp(34px,3.2cqi,46px);line-height:1.05;font-weight:800;letter-spacing:-.04em;text-wrap:balance}
 .dd-head .w7-lead{max-width:56ch;margin:20px 0 0;font-size:17px;line-height:1.6}
-.dd-more h2{margin:0 0 16px;font-size:20px;font-weight:500;letter-spacing:-.02em}
+.dd-more h2{margin:0 0 16px;font-size:20px;font-weight:700;letter-spacing:-.02em}
 .dd-steps{display:block;margin:0;padding:0;list-style:none;border-top:1px solid var(--mx-line2)}
 .dd-steps li{display:grid;grid-template-columns:32px minmax(0,1fr);column-gap:12px;row-gap:3px;min-height:0;padding:14px 0;border:0;border-bottom:1px solid var(--mx-line2);border-radius:0;background:transparent}
 .dd-num{grid-row:span 2;margin:2px 0 0;font:500 14px/1.5 "Geist Mono",ui-monospace,monospace;letter-spacing:0;color:var(--mx-ink2);font-variant-numeric:tabular-nums}
@@ -17,7 +17,6 @@
   .dd-steps li{grid-template-columns:28px minmax(0,1fr);padding:14px 0}
   .dd-num{font-size:14px}
 }
-.dd-offer{margin:20px 0 0;font-size:14px;line-height:1.55;color:var(--mx-ink2)}
 .dd-poster{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-bottom:1px solid var(--mx-line2);background:#0a0a0a}
 .w7-root .dd-trailer{position:relative;display:block;width:100%;padding:0;border:0;background:none;cursor:pointer}
 .dd-play{position:absolute;left:76%;top:44%;display:grid;place-items:center;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgb(10 10 10 / 72%);color:#fff;box-shadow:0 0 0 2px rgb(255 255 255 / 90%);transition:transform .15s}
@@ -27,30 +26,8 @@
 .dd-play-label{position:absolute;right:12px;top:12px;padding:3px 8px;border-radius:4px;background:rgb(10 10 10 / 72%);font:500 12px/1.4 "Geist Mono",ui-monospace,monospace;color:#fff}
 @media (prefers-reduced-motion:reduce){.dd-play{transition:none}}
 .dd-body{padding:24px}
-.dd-body h2{margin:0;font-size:20px;font-weight:500;letter-spacing:-.02em}
-.dd-body h2:focus{outline:none}
-.dd-intro{margin:6px 0 20px;font-size:14px;line-height:1.55;color:var(--mx-ink2)}
-.dd-field{display:flex;flex-direction:column;gap:8px;font-size:14px;font-weight:500}
-/* The field's edge is the only sign of where to type, so it keeps 3:1 against the card in both themes. */
-.dd-field [data-slot="input"]{min-height:48px;padding:12px;border-color:var(--mx-ink3);border-radius:4px;background:var(--mx-panel);font-size:15px}
-.dd-consent{display:flex;align-items:flex-start;gap:10px;margin:16px 0 20px;font-size:13.5px;line-height:1.5;color:var(--mx-ink2);cursor:pointer}
-.dd-consent input{flex:none;width:18px;height:18px;margin:1px 0 0;accent-color:var(--ql-accent)}
-.dd-consent input:focus-visible{outline:2px solid var(--ql-accent);outline-offset:2px}
-.w7-root .dd-submit{width:100%;min-height:48px}
-.dd-small{margin:14px 0 0;font-size:13px;line-height:1.5;color:var(--mx-ink2)}
-.dd-notice{margin:0 0 16px;padding:10px 12px;border:1px solid var(--mx-line2);border-radius:4px;background:var(--mx-page);font-size:14px;line-height:1.5;color:var(--mx-ink)}
-.dd-error{margin:0 0 16px;padding:10px 12px;border:1px solid var(--ql-danger);border-radius:4px;font-size:14px;line-height:1.5;color:var(--ql-danger)}
-.dd-done > svg{color:var(--ql-accent);margin-bottom:10px}
-.dd-done p{margin:8px 0 0;font-size:15px;line-height:1.6;color:var(--mx-ink2)}
-.w7-root .dd-done .dd-submit{margin-top:20px}
-.dd-done .dd-error{margin:16px 0 0;color:var(--ql-danger)}
-.dd-done b{font-weight:500;color:var(--mx-ink);overflow-wrap:anywhere}
-.dd-done .dd-small{margin-top:16px;font-size:13px}
-.w7-root .dd-link{display:inline;padding:0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.dd-small{margin:0;font-size:13px;line-height:1.5;color:var(--mx-ink2)}
 @container (max-width: 860px){
   .dd-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "card" "more";row-gap:32px}
   .dd-card{position:static;max-width:560px}
 }
-.dd-solo{max-width:460px;margin:0 auto}
-.dd-solo .dd-card{position:static}
-.dd-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

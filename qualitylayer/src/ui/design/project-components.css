@@ -1,0 +1,522 @@
+.ql-project-components {
+  --pc-radius: 8px;
+  --pc-space: 4px;
+  --pc-surface: var(--pc-grey-paper, var(--ql-surface, #fff));
+  --pc-ink: var(--pc-grey-ink, var(--ql-text, #222));
+  --pc-line: var(--pc-grey-line, var(--pc-grey-200, var(--ql-border, #d6d6d6)));
+  --pc-subtle: var(--pc-grey-50, var(--ql-bg-sunken, #f3f3f3));
+  --pc-muted: var(--pc-grey-muted, var(--pc-grey-600, var(--ql-text-muted, #626262)));
+  --pc-accent: var(--ql-accent, #3263ac);
+  min-width: 0;
+  color: var(--pc-ink);
+  background: var(--pc-surface);
+  border-radius: var(--pc-radius);
+}
+[data-focused-instance] {
+  outline: 2px solid var(--pc-accent);
+  outline-offset: 3px;
+  border-radius: var(--pc-radius);
+}
+.ql-pc-part {
+  min-width: 0;
+}
+.ql-project-components :is(.ql-des-stack, .ql-des-row, .ql-des-grid) {
+  gap: calc(var(--pc-space) * 3);
+}
+.ql-project-components .ql-des-stack {
+  display: grid;
+}
+.ql-project-components .ql-des-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.ql-project-components .ql-des-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+}
+.ql-project-components :is(.ql-des-card, .ql-des-sheet-box) {
+  display: grid;
+  gap: calc(var(--pc-space) * 2);
+  padding: calc(var(--pc-space) * 3);
+  border: 1px solid var(--pc-line);
+  border-radius: var(--pc-radius);
+  background: var(--pc-surface);
+}
+.ql-pc-slot,
+.ql-pc-column,
+.ql-pc-fields,
+.ql-pc-menu-list {
+  display: grid;
+  gap: calc(var(--pc-space) * 2);
+}
+.ql-pc-row,
+.ql-pc-choice,
+.ql-pc-crumbs ol,
+.ql-pc-crumbs li,
+.ql-pc-chart-labels {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: calc(var(--pc-space) * 2);
+}
+.ql-pc-button,
+.ql-pc-part .q-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--pc-space) * 1.5);
+  border-radius: var(--pc-radius);
+  white-space: normal;
+}
+.ql-project-components .q-btn {
+  color: var(--pc-ink);
+  background: var(--pc-surface);
+  border: 1px solid var(--pc-line);
+}
+.ql-project-components .q-btn.primary {
+  color: var(--ql-text-on-accent, #fff);
+  background: var(--pc-accent);
+  border-color: var(--pc-accent);
+}
+.ql-project-components .q-btn.secondary {
+  color: var(--pc-ink);
+  background: var(--ql-surface-2, var(--pc-subtle));
+}
+.ql-project-components .q-btn.ghost,
+.ql-project-components .q-btn.link {
+  color: var(--pc-ink);
+  background: transparent;
+  border-color: transparent;
+}
+.ql-project-components .q-btn.link {
+  color: var(--pc-accent);
+  text-decoration: underline;
+}
+.ql-project-components .q-btn.danger {
+  color: var(--ql-danger, #b12223);
+  border-color: var(--ql-danger-line, var(--pc-line));
+}
+.ql-pc-part .ql-pc-sidebar .q-btn,
+.ql-pc-part .ql-pc-menu-list .q-btn {
+  justify-content: start;
+}
+.ql-pc-button:disabled {
+  opacity: 0.58;
+}
+.ql-pc-full {
+  width: 100%;
+}
+.ql-pc-part[data-state="hover"] .ql-pc-button {
+  filter: brightness(0.9);
+}
+.ql-project-components .ql-pc-part .ql-pc-field {
+  min-width: 0;
+  width: 100%;
+  min-height: 34px;
+  box-sizing: border-box;
+  padding: calc(var(--pc-space) * 1.5) calc(var(--pc-space) * 2);
+  border: 1px solid var(--pc-line);
+  border-radius: var(--pc-radius);
+  background: var(--pc-surface);
+  color: var(--pc-ink);
+  font: inherit;
+}
+.ql-pc-field:disabled,
+.ql-pc-fields:disabled {
+  opacity: 0.65;
+}
+.ql-pc-field[aria-invalid="true"],
+.ql-pc-part [aria-invalid="true"] {
+  border-color: var(--ql-red, #c2413b);
+}
+.ql-pc-part[data-state="focus"] .ql-pc-field,
+.ql-pc-part :is(button, input, textarea, select, summary):focus-visible {
+  outline: 2px solid var(--pc-accent);
+  outline-offset: 2px;
+}
+.ql-project-components .ql-pc-part .ql-pc-field::placeholder {
+  color: color-mix(in srgb, var(--pc-ink) 80%, var(--pc-muted));
+  opacity: 1;
+}
+.ql-pc-fields,
+.ql-pc-form {
+  margin: 0;
+  border: 0;
+  min-width: 0;
+  padding: 0;
+}
+.ql-pc-fields label,
+.ql-pc-fields legend,
+.ql-pc-form legend,
+.ql-pc-label {
+  font-weight: 500;
+}
+.ql-pc-form {
+  display: grid;
+  gap: calc(var(--pc-space) * 2);
+}
+.ql-pc-part[data-state="error"] .ql-pc-form {
+  border-inline-start: 2px solid var(--ql-red, #c2413b);
+  padding-inline-start: 8px;
+}
+.ql-pc-choice input,
+.ql-pc-fields input[type="range"],
+.ql-pc-fields progress {
+  accent-color: var(--pc-accent);
+}
+.ql-pc-fields progress {
+  width: 100%;
+}
+.ql-pc-options {
+  padding: calc(var(--pc-space) * 2);
+  margin: 0;
+  list-style: none;
+  background: var(--pc-subtle);
+}
+.ql-pc-otp {
+  position: relative;
+  width: fit-content;
+}
+.ql-pc-otp input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  height: 100%;
+}
+.ql-pc-otp-slots {
+  display: flex;
+  gap: calc(var(--pc-space) / 2);
+}
+.ql-pc-otp-slots span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 34px;
+  border: 1px solid var(--pc-line);
+  border-radius: calc(var(--pc-radius) / 2);
+}
+.ql-pc-otp:focus-within .ql-pc-otp-slots {
+  outline: 2px solid var(--pc-accent);
+  border-radius: var(--pc-radius);
+}
+.ql-pc-text {
+  font-size: var(--pc-font-base, 16px);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.ql-pc-text[data-size="xs"] {
+  font-size: var(--pc-font-xs, 12px);
+}
+.ql-pc-text[data-size="sm"] {
+  font-size: var(--pc-font-sm, 14px);
+}
+.ql-pc-text[data-size="lg"] {
+  font-size: var(--pc-font-lg, 18px);
+  font-weight: 600;
+}
+.ql-pc-text[data-size="xl"] {
+  font-size: var(--pc-font-xl, 20px);
+  font-weight: 600;
+}
+.ql-pc-text[data-size="2xl"] {
+  font-size: var(--pc-font-2xl, 24px);
+  font-weight: 600;
+}
+/* A heading's second line explains it, so it reads quieter than the heading. */
+header.ql-pc-text > .ql-pc-text {
+  color: var(--pc-muted);
+  font-weight: 400;
+}
+/* A list row: what it is on the left, its figure or state on the right. */
+.ql-project-components .ql-pc-listrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.ql-pc-listrow > div {
+  display: grid;
+  gap: var(--pc-space);
+  min-width: 0;
+}
+.ql-pc-listrow .ql-pc-text-button {
+  text-decoration: none;
+}
+.ql-pc-listrow .ql-pc-text-button:hover {
+  text-decoration: underline;
+}
+.ql-pc-part small,
+.ql-pc-muted {
+  color: var(--pc-muted);
+  font-size: var(--pc-font-sm, 14px);
+}
+.ql-pc-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--pc-subtle);
+  border: 1px solid var(--pc-line);
+}
+.ql-pc-avatar[data-size="sm"] {
+  width: 28px;
+  height: 28px;
+  font-size: 11px;
+}
+.ql-pc-avatar[data-size="lg"] {
+  width: 48px;
+  height: 48px;
+  font-size: 16px;
+}
+.ql-pc-image,
+.ql-pc-area,
+.ql-pc-carousel,
+.ql-pc-context {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: calc(var(--pc-space) * 2);
+  min-height: 70px;
+  max-height: 420px;
+  color: var(--pc-muted);
+  background: var(--pc-subtle);
+  border: 1px solid var(--pc-line);
+  border-radius: var(--pc-radius);
+}
+.ql-pc-alert,
+.ql-pc-unavailable,
+.ql-pc-details,
+.ql-pc-menu-list,
+.ql-pc-calendar,
+.ql-pc-chart,
+.ql-pc-sidebar {
+  margin: 0;
+  padding: calc(var(--pc-space) * 3);
+  border: 1px solid var(--pc-line);
+  border-radius: var(--pc-radius);
+}
+.ql-pc-alert {
+  display: flex;
+  gap: calc(var(--pc-space) * 2);
+}
+.ql-pc-alert[data-tone="destructive"] {
+  color: var(--ql-red, #c2413b);
+}
+.ql-pc-unavailable {
+  display: grid;
+  gap: 4px;
+  background: var(--pc-subtle);
+}
+.ql-pc-details summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+.ql-pc-pages > div + div {
+  margin-block-start: calc(var(--pc-space) * 2);
+}
+.ql-pc-details[open] > div {
+  margin-block-start: calc(var(--pc-space) * 2);
+}
+.ql-pc-crumbs ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.ql-pc-crumbs li span {
+  color: var(--pc-muted);
+}
+.ql-pc-sidebar {
+  display: grid;
+  gap: calc(var(--pc-space) * 2);
+}
+.ql-pc-menu-list {
+  width: fit-content;
+  margin-block-start: calc(var(--pc-space) * 2);
+  background: var(--pc-surface);
+}
+.ql-pc-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--pc-line);
+  border-radius: var(--pc-radius);
+}
+.ql-pc-table {
+  width: 100%;
+  text-align: left;
+  border-collapse: collapse;
+}
+.ql-pc-table th,
+.ql-pc-table td {
+  min-width: 48px;
+  padding: calc(var(--pc-space) * 2);
+  border-bottom: 1px solid var(--pc-line);
+}
+.ql-pc-table th {
+  color: var(--pc-ink);
+  background: var(--ql-surface-2, var(--pc-subtle));
+  font-weight: 600;
+}
+.ql-pc-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.ql-pc-text-button,
+.ql-pc-link-surface {
+  border: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ql-pc-text-button {
+  justify-self: start;
+  padding: 0;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ql-pc-separator {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--pc-muted);
+}
+.ql-pc-separator hr {
+  margin: 0;
+  flex: 1;
+  border-top: 1px solid var(--pc-line);
+}
+.ql-pc-separator[data-orientation="vertical"] hr {
+  flex: 0;
+  height: 24px;
+  border-top: 0;
+  border-inline-start: 1px solid var(--pc-line);
+}
+.ql-pc-skeleton {
+  display: grid;
+  gap: calc(var(--pc-space) * 2);
+}
+.ql-pc-skeleton[data-shape="card"] {
+  width: min(250px, 100%);
+  padding: 16px;
+  background: var(--pc-subtle);
+  border-radius: var(--pc-radius);
+}
+.ql-pc-skeleton[data-shape="avatar"] {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--pc-subtle);
+}
+.ql-pc-skeleton[data-shape="avatar"] span {
+  display: none;
+}
+.ql-project-components .ql-des-bar-line {
+  display: block;
+  min-height: 8px;
+  background: var(--pc-subtle);
+  border-radius: var(--pc-radius);
+}
+.ql-pc-spinner {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: ql-pc-spin 1.1s steps(8, end) infinite;
+}
+/* The App sets data-motion on the root (motion.ts); an exported design sets nothing and follows the
+   system. */
+:where(:root[data-motion="gentle"]) .ql-pc-spinner {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(:root:not([data-motion])) .ql-pc-spinner {
+    animation: none;
+  }
+}
+@keyframes ql-pc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.ql-pc-overlay {
+  display: flex;
+  flex-flow: column;
+  align-items: start;
+  gap: calc(var(--pc-space) * 2);
+  padding: calc(var(--pc-space) * 2);
+}
+.ql-pc-overlay[data-sheet-dim="true"] {
+  background: color-mix(in srgb, var(--pc-ink) 12%, transparent);
+}
+.ql-pc-overlay[data-overlay="Dialog"],
+.ql-pc-overlay[data-overlay="AlertDialog"],
+.ql-pc-overlay[data-overlay="Drawer"] {
+  align-items: center;
+}
+.ql-pc-overlay[data-overlay="Sheet"][data-side="right"] {
+  align-items: end;
+}
+.ql-pc-overlay[data-overlay="Sheet"][data-side="bottom"] {
+  align-items: stretch;
+}
+.ql-pc-overlay .ql-des-sheet-box {
+  max-width: 100%;
+}
+.ql-pc-overlay[data-overlay="Sheet"][data-side="bottom"] .ql-des-sheet-box {
+  width: auto;
+}
+.ql-pc-tooltip {
+  border-radius: var(--pc-radius);
+  padding: calc(var(--pc-space) * 2);
+  background: var(--pc-ink);
+  color: var(--pc-surface);
+}
+.ql-pc-calendar {
+  width: fit-content;
+  max-width: 100%;
+}
+.ql-pc-calendar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-end: 8px;
+}
+.ql-pc-calendar-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  text-align: center;
+}
+.ql-pc-calendar-days button[aria-pressed="true"],
+.ql-pc-part button[aria-pressed="true"] {
+  background: var(--pc-subtle);
+}
+.ql-pc-chart {
+  max-width: 100%;
+}
+.ql-pc-chart figcaption,
+.ql-pc-chart figcaption small {
+  display: grid;
+}
+.ql-pc-chart svg {
+  display: block;
+  width: 100%;
+  max-height: 210px;
+  color: var(--pc-accent);
+}
+.ql-pc-chart-labels {
+  justify-content: space-around;
+  color: var(--pc-muted);
+}
+.ql-pc-drawing svg {
+  max-width: 100%;
+  height: auto;
+}

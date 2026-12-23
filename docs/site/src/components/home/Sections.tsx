@@ -4,7 +4,7 @@ import Questions from "@/components/Questions";
 import { useDownload } from "@/hooks/useDownload";
 import { FAQS } from "@/lib/content";
 import { BRAND_LINE } from "@/lib/product";
-import Intro, { Principles } from "./Intro";
+import Intro from "./Intro";
 import Editorial from "./Editorial";
 import FactoryCodeExplorer from "./FactoryCodeExplorer";
 import { FactoryArchitecture, FactoryCycle } from "./FactoryDiagrams";
@@ -36,8 +36,8 @@ export default function Sections() {
     <>
       <FactoryCycle />
       <FactoryCodeExplorer />
-      {/* One change from request to pull request: the tour, the plan cards, the workflow graph, then Also in the App. */}
-      <Editorial between={<><Principles /><WorkflowGraph /></>} />
+      {/* One change from request to pull request: the tour, the workflow graph, then Also in the App. */}
+      <Editorial between={<WorkflowGraph />} />
       <FactoryArchitecture />
       <Intro />
       <Questions faqs={FAQS} />

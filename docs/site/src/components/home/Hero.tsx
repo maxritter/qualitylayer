@@ -9,11 +9,14 @@ export { LIVE_DEMO };
 import { useDownload } from "@/hooks/useDownload";
 import { FILMS } from "@/lib/films";
 import { OVERVIEW_VIDEO_URL } from "@/lib/videos";
-import { BRAND_LINE, DEEP_DIVE, DESCRIPTION, LEDE_LEAD, LEDE_REST, SLOGAN } from "@/lib/product";
+import { BRAND_LINE, DEEP_DIVE, DESCRIPTION, LEDE_LEAD, LEDE_REST, SLOGAN, STORY_URL } from "@/lib/product";
 import { AgentName, HeroGrid, OsMarks } from "./HeroTouches";
 import { DEEP_DIVE_MINUTES, DEEP_DIVE_VIDEO_URL } from "@/lib/deep-dive";
 import { FIRST_STEP, WORKFLOW_STEPS } from "@/lib/steps";
 
+
+/** The slogan's two lines, broken after its comma. */
+const SLOGAN_LINES = SLOGAN.split(/ (?=with\b)/);
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
@@ -44,7 +47,7 @@ function Stations({ active, onPick, line }: { active: number | null; onPick: (st
         })}
       </ol>
       <div className="mx-line-cap">
-        <p>Start with the Standard factory, or customize any stage in YAML. You approve the Plan and the finished change; creating a PR is a separate step.</p>
+        <p>A pull request is optional: you open it once you approve the change.</p>
         <Link className="mx-line-link" to={`#${FIRST_STEP}`}>See each step in the App<ArrowRight size={16} aria-hidden="true" /></Link>
       </div>
     </nav>
@@ -63,8 +66,14 @@ const Hero = () => {
       <HeroGrid />
       <div className="sx-hero-row">
         <div className="sx-hero-copy">
+          <div className="ql-news-row">
+            <a className="mx-chip ql-news" href={STORY_URL}>
+              <b>Version 16 is out</b>
+              <span>11 open-source factories<ArrowRight className="ql-ic" size={16} aria-hidden="true" /></span>
+            </a>
+          </div>
           <p className="mx-qbd"><span aria-hidden="true" className="w7-mark" />{BRAND_LINE}</p>
-          <h1 id="hero-h" className="sx-h1">{SLOGAN.split(/\b(you)\b/).map((part, i) => part === "you" ? <span className="sx-human" key={i}>{part}</span> : part)}</h1>
+          <h1 id="hero-h" className="sx-h1">{SLOGAN_LINES.map((words, line) => <span className="sx-h1-line" key={line}>{line ? " " : null}{words.split(/(factories as code,|\byou\b)/).map((part, i) => part === "you" ? <span className="sx-human" key={i}>{part}</span> : part.endsWith("code,") ? <span className="sx-keep" key={i}>{part}</span> : part)}</span>)}</h1>
           <p className="sx-lede"><span className="sr-only">{DESCRIPTION}</span><span aria-hidden="true"><span className="sx-lead">{LEDE_LEAD}<br /><AgentName />.</span><span className="sx-lede-rest">{LEDE_REST}</span></span></p>
           <div className="sx-ctas">
             <Button asChild size="xl">{download.direct ? <a href={download.href}><Download size={18} aria-hidden="true" />{download.label}</a> : <Link to={download.href}><Download size={18} aria-hidden="true" />{download.label}</Link>}</Button>

@@ -1,15 +1,8 @@
 // A task file as the people on GitHub or GitLab read it: no front matter (the task's identity stays in
-// the local file, where QualityLayer reads it) and no section that would show only its heading. The
-// line map keeps a comment on a line of the sent file pointing at the same line of the local one.
+// the local file, where QualityLayer reads it) and no section that would show only its heading.
 
 import { parseDoc } from "../docs/frontmatter.ts"
 import { proseLines } from "../docs/rules/types.ts"
-
-export type ForReaders = {
-  text: string
-  /** For each line of `text` (index = line - 1), its line number in the file it came from. */
-  lines: number[]
-}
 
 function consumeLineComments(
   line: string,
@@ -80,9 +73,8 @@ function compactKeptLines(
   lines: string[],
   dropped: Set<number>,
   prose: Set<number>,
-  offset: number,
-): { line: string; from: number; prose: boolean }[] {
-  const kept: { line: string; from: number; prose: boolean }[] = []
+): { line: string; prose: boolean }[] {
+  const kept: { line: string; prose: boolean }[] = []
   for (const [index, line] of lines.entries()) {
     if (dropped.has(index)) continue
     // No two blank lines where a section went, and none at the start (a code block keeps its own).
@@ -91,23 +83,19 @@ function compactKeptLines(
     const before = kept.at(-1)
     const duplicateBlank = before === undefined || (before.prose && before.line.trim() === "")
     if (blank && duplicateBlank) continue
-    kept.push({ line, from: index + 1 + offset, prose: isProse })
+    kept.push({ line, prose: isProse })
   }
   while (kept.length > 0 && (kept.at(-1)?.line.trim() ?? "") === "") kept.pop()
   return kept
 }
 
-export function forReaders(markdown: string): ForReaders {
+export function forReaders(markdown: string): string {
   const { bodyStart } = parseDoc(markdown)
   const all = markdown.replace(/\r\n?/g, "\n").split("\n")
-  const offset = bodyStart - 1
-  const lines = all.slice(offset)
+  const lines = all.slice(bodyStart - 1)
   const silent = silentLines(lines)
   const prose = new Set(proseLines(lines.join("\n")).map((l) => l.line - 1))
   const dropped = emptyHeadingIndices(lines, silent, prose)
-  const kept = compactKeptLines(lines, dropped, prose, offset)
-  return {
-    text: `${kept.map((k) => k.line).join("\n")}\n`,
-    lines: kept.map((k) => k.from),
-  }
+  const kept = compactKeptLines(lines, dropped, prose)
+  return `${kept.map((k) => k.line).join("\n")}\n`
 }

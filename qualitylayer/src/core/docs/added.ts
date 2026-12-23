@@ -25,10 +25,14 @@ type Located = AddedBlock & { first: number; end: number }
 
 function locate(lines: string[]): Located[] {
   const blocks: Located[] = []
-  for (let i = 0; i < lines.length; i++) {
+  let i = 0
+  while (i < lines.length) {
     const marker = (lines[i] ?? "").match(MARKER)
-    if (marker?.[1] === undefined) continue
     let end = i + 1
+    if (marker?.[1] === undefined) {
+      i = end
+      continue
+    }
     while (end < lines.length && (lines[end] ?? "").startsWith(">")) end++
     blocks.push({
       stage: stageWord(marker[1]),
@@ -37,7 +41,7 @@ function locate(lines: string[]): Located[] {
       first: i,
       end,
     })
-    i = end - 1
+    i = end
   }
   return blocks
 }

@@ -1,0 +1,22 @@
+/* One quiet line under the agent's picks: a mark, the words and where to change it. */
+.q-perm-off {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 7px;
+  min-width: 0;
+  color: var(--ql-text-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.q-perm-off > svg {
+  flex: none;
+}
+/* The task's agent card stacks its parts without a gap. */
+[data-testid="task-agent-launch"] > .q-perm-off {
+  margin-top: 10px;
+}
+.qa-pop .q-perm-off {
+  margin-top: 8px;
+  font-size: 12px;
+}

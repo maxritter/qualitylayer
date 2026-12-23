@@ -1,4 +1,4 @@
-//! Runtime switches are consumed by Bun before the embedded CLI and its licence checks start.
+//! Runtime switches are consumed by Bun before the embedded CLI starts.
 
 use std::process::Command;
 
@@ -53,7 +53,7 @@ const SWITCHES: &[&str] = &[
     "LD_PRELOAD",
 ];
 
-/// Keep the user's tool, proxy and licence environment; remove code injection into this child.
+/// Keep the user's tool and proxy environment; remove code injection into this child.
 pub fn protect(command: &mut Command) {
     if let Some(force) = std::env::var_os("FORCE_COLOR") {
         if std::env::var_os("NO_COLOR").is_some() {

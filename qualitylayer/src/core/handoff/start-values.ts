@@ -123,6 +123,7 @@ export function helperEffort(role: HelperRole, acceptanceShare = false): "high" 
   return role === "judge" ||
     role === "plan-review" ||
     role === "security" ||
+    role === "stage-review" ||
     role === "artifact-check"
     ? "high"
     : "medium"

@@ -100,6 +100,16 @@ describe("release page reader", () => {
     expect(fetcher).toHaveBeenCalledTimes(3);
   });
 
+  it("reads the static pages the feed writer publishes: releases.json, then releases-2.json and on", async () => {
+    vi.resetModules();
+    const { loadReleasePage: read } = await import("../../../docusaurus/src/components/changelog-data");
+    const fetcher = vi.fn(async (url: string) => Response.json({ notes: [], releases: {}, nextPage: url.endsWith("/releases.json") ? 2 : null }));
+    vi.stubGlobal("fetch", fetcher);
+    expect(await read(1)).toEqual({ notes: [], nextPage: 2 });
+    expect(await read(2)).toEqual({ notes: [], nextPage: null });
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(["/app/releases.json", "/app/releases-2.json"]);
+  });
+
   it("evicts older cached pages and refreshes success after five minutes", async () => {
     vi.resetModules();
     const { loadReleasePage: read } = await import("../../../docusaurus/src/components/changelog-data");

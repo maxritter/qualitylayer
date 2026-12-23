@@ -1,18 +1,17 @@
-// The name the person goes by on this machine: the one they set in Settings, else the licence's
-// email. The App's footer, the sender line of a feedback report and the initials on the person's
-// own comments show it.
+// The name the person goes by on this machine: the one they set in Settings. The App's footer and
+// the initials on the person's own comments show it.
 
 import type { Ctx } from "../../ctx.ts"
 import { readConfig } from "../config.ts"
-import { loadState } from "../licence/cache.ts"
 
-/** Who the person is, as their own comments show it: the name they set (maybe none) and the licence's email. */
+/**
+ * Who the person is, as their own comments show it: the name they set (maybe none). QualityLayer
+ * holds no account, so there is no email to add; the field keeps the shape comment authors share.
+ */
 export async function profileOf(ctx: Ctx): Promise<{ name: string; email: string }> {
-  const name = (await readConfig(ctx)).profile.name.trim()
-  return { name, email: (await loadState(ctx)).state?.email ?? "" }
+  return { name: (await readConfig(ctx)).profile.name.trim(), email: "" }
 }
 
 export async function personName(ctx: Ctx): Promise<string> {
-  const { name, email } = await profileOf(ctx)
-  return name !== "" ? name : email
+  return (await profileOf(ctx)).name
 }

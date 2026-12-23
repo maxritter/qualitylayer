@@ -3,7 +3,7 @@ import { toast } from "sonner"
 import { folderArtifactOf } from "../../core/artifact/format.ts"
 import { useTerminalLayout } from "../agent-window/layout.tsx"
 import type { Api, ArtifactWhere } from "../api.ts"
-import { ArtifactAgentChip } from "../artifact/ArtifactAgentChip.tsx"
+import { ArtifactAgentChip, useArtifactRecipient } from "../artifact/ArtifactAgentChip.tsx"
 import { ArtifactPage } from "../artifact/ArtifactPage.tsx"
 import { markSeen } from "../artifact/seen.ts"
 import { useMissingRestoredFallback, useQuery } from "../hooks.ts"
@@ -19,6 +19,7 @@ import {
   libraryArtifactMark,
   libraryAskKey,
 } from "./artifact-context.ts"
+import { DraftMenuItems, useDraftActions } from "./DraftActions.tsx"
 import { FavoriteFeedback, FavoriteMenuItem } from "./FavoriteButton.tsx"
 import {
   deleteFavorite,
@@ -39,7 +40,7 @@ function personalManagerApi(api: Api, project: string, selectedFile: string, tit
         const [address, file, change] = args
         const remove = () => mutate.apply(target, args)
         const own = address.scope === "project" && address.id === project && file === selectedFile
-        return change.action === "delete" && own
+        return (change.action === "delete" || change.action === "deleteDraft") && own
           ? deleteFavorite(personalFavoriteKey(project, file), title, remove)
           : remove()
       }
@@ -49,6 +50,7 @@ function personalManagerApi(api: Api, project: string, selectedFile: string, tit
 
 export function PersonalArtifactView(props: ArtifactRouteProps) {
   const { api, route, go } = props
+  const draft = useDraftActions()
   readInstalledAgentsWith(api.subagents)
   const goHome = useCallback(() => go({ view: "home" }), [go])
   const layout = useTerminalLayout()
@@ -64,9 +66,13 @@ export function PersonalArtifactView(props: ArtifactRouteProps) {
     [api, route.project, props.version],
   )
   const artifact = list.data?.artifacts.find((value) => value.file === route.file) ?? null
+  const entry =
+    artifact ??
+    list.data?.artifacts.find((item) => item.pages?.some((page) => page.file === route.file))
   const shownFile = artifact?.pages?.some((page) => page.file === selectedPage)
     ? (selectedPage as string)
     : route.file
+  const recipient = useArtifactRecipient({ ...where, file: shownFile }, props.artifactAgentId)
   const html = useQuery(
     () => api.artifactPage(where, route.file),
     [api, where, route.file, artifact?.updated, artifact?.revision],
@@ -94,6 +100,10 @@ export function PersonalArtifactView(props: ArtifactRouteProps) {
     go({ view: "artifacts" })
   }
   const openAgent = () => {
+    if (recipient.sibling?.purpose.kind === "artifact") {
+      go({ view: "artifact", project: route.project, file: recipient.sibling.purpose.file })
+      return
+    }
     layout?.setPanel("terminal")
     side.show(true)
   }
@@ -145,6 +155,7 @@ export function PersonalArtifactView(props: ArtifactRouteProps) {
       toolbar={setToolbar}
       sidebar={sidebar}
     >
+      {draft.dialog}
       <ArtifactPage
         title={title}
         artifact={artifact}
@@ -162,18 +173,34 @@ export function PersonalArtifactView(props: ArtifactRouteProps) {
         onPageChange={setSelectedPage}
         agent={
           props.artifactAgent ? (
-            <ArtifactAgentChip
-              agent={props.artifactAgentId}
-              name={props.artifactAgentName ?? "The agent"}
-              running={props.artifactAgentRunning === true}
-              title={title}
-              onOpen={openAgent}
-            />
+            <ArtifactAgentChip recipient={recipient} title={title} onOpen={openAgent} />
           ) : undefined
         }
         moreItems={
-          artifact ? (
-            <FavoriteMenuItem id={personalFavoriteKey(route.project, route.file)} title={title} />
+          entry ? (
+            <>
+              <FavoriteMenuItem
+                id={personalFavoriteKey(route.project, entry.file)}
+                title={entry.title}
+              />
+              {api.artifactMutate && (
+                <DraftMenuItems
+                  choose={(action) =>
+                    void draft.begin(
+                      {
+                        api,
+                        artifact: entry,
+                        owner: route.project,
+                        reload: list.reload,
+                        go,
+                        onDeleted: back,
+                      },
+                      action,
+                    )
+                  }
+                />
+              )}
+            </>
           ) : null
         }
         notice={<FavoriteFeedback />}
@@ -203,11 +230,13 @@ export function PersonalArtifactView(props: ArtifactRouteProps) {
       />
       <QuickAskHost
         task={libraryAskKey(askTarget, shownFile)}
-        agentName={props.artifactAgentName ?? "the agent"}
+        agentName={recipient.name}
         show={openAgent}
         deliver={libraryArtifactDelivery({
           target: askTarget,
-          running: props.artifactAgentRunning === true,
+          running: recipient.running,
+          validate: recipient.confirmedOwner,
+          blocked: Boolean(recipient.sibling),
           open: openAgent,
         })}
       />

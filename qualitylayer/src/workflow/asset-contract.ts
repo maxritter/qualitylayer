@@ -23,11 +23,6 @@ export type WorkflowBundle = {
   digest: string
 }
 
-/** Admission metadata only. Private enforcement cannot supply or rewrite instruction text. */
-export type WorkflowAdmission<Failure = { code: string; message: string; url?: string }> =
-  | { ok: true }
-  | { ok: false; error: Failure }
-
 export type AssetDefinition = {
   id: AssetId
   transform: AssetTransform

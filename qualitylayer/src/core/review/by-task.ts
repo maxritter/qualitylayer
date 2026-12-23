@@ -20,10 +20,6 @@ import type { ChangesByTask } from "./summary.ts"
 
 export { tagChanges } from "./by-task-tag.ts"
 
-/** The paths the pull request's description leaves out: "not this task". */
-export const keepOutOf = (byTask: Pick<ChangesByTask, "other">): string[] =>
-  byTask.other.map((f) => f.path)
-
 /** The files only other tasks' sessions edited in this repository (empty outside one). */
 async function othersOnlyOf(ctx: Ctx, task: Task): Promise<Set<string>> {
   const repo = await resolveRepo(ctx)

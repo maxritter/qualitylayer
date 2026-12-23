@@ -1,41 +1,6 @@
 .review-turn {
   min-width: 0;
 }
-.review-artifact-status > header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 16px 18px;
-  border-bottom: 1px solid var(--ql-line);
-}
-.review-artifact-status > header > b {
-  font-size: 14px;
-  flex: 1;
-}
-.review-artifact-status > header > span {
-  font-size: 12px;
-  color: var(--ql-text-muted);
-}
-.review-artifact-status > p {
-  padding: 0 18px;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--ql-text-muted);
-}
-.review-artifact-status > p > svg {
-  display: inline-block;
-  margin-right: 6px;
-  vertical-align: middle;
-}
-.review-artifact-status > .q-btn,
-.review-artifact-status > .q-link {
-  margin: 0 18px;
-}
-.review-artifact-status > .review-artifact-status-note {
-  font-size: 12px;
-  margin-top: 12px;
-}
 .review-queue.ir-step-turn {
   margin-top: 0;
   border-color: var(--ql-line);
@@ -210,12 +175,6 @@
 .review-queue .rp-shot img {
   max-height: 360px;
   object-position: center;
-}
-
-@container (max-width: 820px) {
-  .review-artifact-updates > summary {
-    margin-left: 34px;
-  }
 }
 .review-queue nav button {
   display: inline-flex;

@@ -3,41 +3,22 @@
   container-type: inline-size;
   container-name: focused-home;
 }
-.hf-heading {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  padding: 20px 28px 0;
-  max-width: 1280px;
-  margin: 0 auto;
-}
-.hf-heading h1 {
-  font-size: 20px;
-  line-height: 1.3;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  margin: 0;
-}
-.hf-heading small,
-.hf-heading p {
-  font-size: 12px;
-  color: var(--ql-text-dim);
-  margin: 0;
+/* The shared page header stays while the lists scroll under it. */
+.hf-home > .pg-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
 }
 /* One full-width column: Needs you (your move), then Running (your agents' work). */
 .hf-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 24px 28px 40px;
+  padding: 24px var(--pg-gutter) 40px;
 }
-.hf-main,
-.hf-side {
+.hf-main {
   display: grid;
-  gap: 40px;
+  gap: 32px;
   min-width: 0;
 }
 .hf-section {
@@ -62,199 +43,6 @@
   font-variant-numeric: tabular-nums;
 }
 /* The rows themselves (the three columns) are in queue.css. */
-/* The For you list: a quiet heading per kind of wait, then its rows. */
-.hf-group {
-  margin: 0;
-  padding: 8px 16px;
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 1.5;
-  color: var(--ql-text-dim);
-  background: var(--ql-bg-sunken);
-  border-bottom: 1px solid var(--ql-line);
-}
-.hf-group-rows + .hf-group-rows,
-.hf-error + .hf-group-rows,
-.hf-quiet + .hf-group-rows {
-  border-top: 1px solid var(--ql-line);
-}
-.hf-error {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  margin-bottom: 12px;
-  padding: 12px 16px;
-  font-size: 13px;
-  color: var(--ql-text-muted);
-  background: var(--ql-danger-soft);
-  border-bottom: 1px solid var(--ql-line);
-}
-/* The backend's hourly allowance is spent: a plain note, not an error. */
-.hf-quiet {
-  margin: 0;
-  padding: 10px 16px;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--ql-text-dim);
-}
-.hf-retry {
-  min-height: 30px;
-  padding: 0 12px;
-  border: 1px solid var(--ql-border);
-  border-radius: 8px;
-  background: var(--ql-bg);
-  color: var(--ql-text);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.hf-calm {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 18px;
-  border: 1px solid var(--ql-line);
-  border-radius: 12px;
-}
-.hf-calm > svg {
-  flex: none;
-  color: var(--ql-text-dim);
-  margin-top: 1px;
-}
-.hf-calm b {
-  font-size: 14px;
-  font-weight: 550;
-}
-.hf-calm p,
-.hf-empty {
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--ql-text-dim);
-  margin: 5px 0 0;
-}
-/* Nothing running is calm, not an error: the model's dashed line. */
-.hf-empty {
-  padding: 14px 16px;
-  margin: 0;
-  border: 1px dashed var(--ql-border);
-  border-radius: 12px;
-}
-.hf-spending-panel {
-  border: 1px solid var(--ql-line);
-  border-radius: 12px;
-  padding: 20px;
-  min-width: 0;
-  display: grid;
-  gap: 16px;
-}
-.hf-spending-panel > .hf-section-header {
-  margin-bottom: 0;
-}
-.hf-periods {
-  display: flex;
-  gap: 3px;
-  padding: 0;
-  margin: 0 0 0 auto;
-  border: 0;
-  min-width: 0;
-  flex-wrap: wrap;
-}
-.hf-periods button {
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--ql-text-dim);
-  padding: 6px 8px;
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-  min-height: 28px;
-}
-.hf-periods button[aria-pressed="true"] {
-  color: var(--ql-text);
-  background: var(--ql-surface-2);
-}
-.hf-spending-total {
-  font-size: 30px;
-  line-height: 1.15;
-  font-weight: 600;
-  letter-spacing: -0.025em;
-  font-variant-numeric: tabular-nums;
-}
-.hf-spending-rows {
-  display: grid;
-  gap: 2px;
-}
-.hf-spending-rows button {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-  text-align: left;
-  border: 0;
-  background: transparent;
-  color: var(--ql-text);
-  font: inherit;
-  padding: 8px 0;
-  cursor: pointer;
-  min-width: 0;
-}
-.hf-spending-rows button > span:first-child {
-  flex: 1;
-  min-width: 0;
-  font-size: 12.5px;
-  overflow-wrap: anywhere;
-}
-.hf-spending-rows button > span:last-child {
-  font-size: 12.5px;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-  color: var(--ql-text-dim);
-}
-.hf-estimate-label {
-  font-size: 12px;
-  color: var(--ql-text-dim);
-  line-height: 1.5;
-}
-.hf-estimate {
-  border-top: 1px solid var(--ql-line);
-  padding-top: 14px;
-  color: var(--ql-text-dim);
-  font-size: 12px;
-  line-height: 1.6;
-}
-.hf-estimate summary {
-  cursor: pointer;
-}
-.hf-estimate p {
-  margin: 10px 0 0;
-}
-.hf-shipped-summary {
-  font-size: 12px;
-  color: var(--ql-text-dim);
-  line-height: 1.5;
-  margin-bottom: 12px;
-}
-.hf-shipped-summary p {
-  margin: 0 0 5px;
-}
-.hf-shipped-summary p:first-child {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-}
-.hf-periods button:focus-visible,
-.hf-spending-rows button:focus-visible {
-  outline: 2px solid var(--ql-accent);
-  outline-offset: -3px;
-}
-.hf-side > .q-list,
-.hf-side > .q-fold {
-  min-width: 0;
-}
 .hf-home .q-ship {
   min-width: 0;
   grid-template-columns: 12px minmax(0, 1fr) fit-content(40%) auto;
@@ -285,24 +73,11 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 28px;
   }
-  .hf-main,
-  .hf-side {
+  .hf-main {
     gap: 28px;
   }
 }
 @container focused-home (max-width: 600px) {
-  .hf-heading {
-    padding: 20px 16px 0;
-  }
-  .hf-grid {
-    padding: 20px 16px 32px;
-  }
-  .hf-spending-panel {
-    padding: 16px;
-  }
-  .hf-periods button {
-    min-height: 44px;
-  }
   .hf-section-header {
     gap: 8px;
   }
@@ -322,8 +97,7 @@
   font-size: 16px;
   letter-spacing: -0.01em;
 }
-.hf-job .hf-count,
-.hq-counts .hf-count {
+.hf-job .hf-count {
   display: inline-grid;
   place-items: center;
   min-width: 22px;
@@ -339,51 +113,7 @@
   background: var(--ql-amber-soft);
   color: var(--ql-amber-ink);
 }
-.hf-job[data-job="you"][data-empty] .hf-calm {
-  border-style: dashed;
-  border-color: var(--ql-border);
-  padding: 14px 16px;
-}
-.hf-job[data-job="you"][data-empty] .hf-calm p {
-  margin: 0;
-}
 
-/* Team: My attention, Everyone, My questions. */
-.team-tabs {
-  display: flex;
-  gap: 24px;
-  margin: 16px 32px 0;
-  border-bottom: 1px solid var(--ql-line);
-  overflow-x: auto;
-}
-.team-tabs [role="tab"] {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  margin-bottom: -1px;
-  padding: 0;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
-  color: var(--ql-text-muted);
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.team-tabs [role="tab"]:hover {
-  color: var(--ql-text);
-}
-.team-tabs [role="tab"][aria-selected="true"] {
-  color: var(--ql-text);
-  border-bottom-color: var(--ql-text);
-}
-.team-tabs [role="tab"]:focus-visible {
-  outline: 2px solid var(--ql-accent);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
 .team-tab-n {
   color: var(--ql-text-dim);
   font-size: 12px;
@@ -392,22 +122,27 @@
 .team-tab-n.you {
   color: var(--ql-amber-ink);
 }
-@media (max-width: 600px) {
-  .team-tabs {
-    margin: 12px 16px 0;
-    gap: 18px;
-  }
-  .team-tabs [role="tab"] {
-    min-height: 44px;
-  }
-}
 /* Quiet Home (5 November 2026, App Model home-quiet.html): All clear in place of two empty boxes, the unfinished
-   New task request, and Shipped lately folding from its header. */
+   New task request, and Recently finished folding from its header. */
 .hq-top {
   display: grid;
-  gap: 10px;
+  gap: 16px;
 }
-.hq-clear,
+.hq-clear {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--ql-text-muted);
+  font-size: 13.5px;
+}
+.hq-clear > svg {
+  flex: none;
+}
+.hq-clear b {
+  color: var(--ql-text);
+  font-weight: 600;
+}
 .hq-draft {
   display: flex;
   align-items: center;
@@ -416,31 +151,6 @@
   min-height: 52px;
   padding: 10px 12px 10px 16px;
   border-radius: 12px;
-}
-.hq-clear {
-  border: 1px solid var(--ql-line);
-  background: var(--ql-bg);
-}
-.hq-say {
-  flex: 1 1 260px;
-  margin: 0;
-  font-size: 13.5px;
-  color: var(--ql-text-muted);
-}
-.hq-say b {
-  color: var(--ql-text);
-  font-weight: 600;
-}
-.hq-counts {
-  display: inline-flex;
-  gap: 14px;
-  font-size: 12.5px;
-  color: var(--ql-text-dim);
-}
-.hq-counts > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
 }
 .hq-draft {
   border: 1px dashed var(--ql-border);
@@ -534,6 +244,15 @@
   text-align: left;
   cursor: pointer;
 }
+.hq-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+}
+.hq-list .hf-more {
+  border-top: 0;
+}
 .hq-row:hover {
   background: var(--ql-bg-sunken);
 }
@@ -563,26 +282,7 @@
     flex-basis: 100%;
     padding-left: 24px;
   }
-  .hq-counts {
-    display: none;
-  }
   .hq-fold {
     margin-left: 0;
   }
-}
-.hf-guide {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  flex-basis: 100%;
-  color: var(--ql-text-muted);
-  font-size: 13px;
-}
-.hf-guide button {
-  color: var(--ql-accent);
-  font-weight: 500;
-}
-.hf-guide button:hover {
-  text-decoration: underline;
 }

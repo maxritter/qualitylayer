@@ -14,9 +14,14 @@ Antigravity can write its picker display and completion times twice before the a
 
 Plain and compressed Codex histories use the same proof window: at most 1 MiB of identity/header bytes and 7 MiB of recent bytes once the history exceeds 8 MiB. Incomplete boundary rows are discarded; omitted middle records cannot establish a missing picker call or approval. Session, checkout, call, answer and completion checks retain their existing authority. Compressed histories are read as a stream while retaining only those windows, without materializing the whole decompressed history.
 
+A Plan batch keeps each question's identity across overlapping batches. A correction cannot
+pick between two answers by number alone. Once the Plan is approved its batch answers stand.
+
 ## Idle planning answer delivery
 
 The last answer to a genuine App batch may continue only its original running, idle native planner at the existing accepted lead Stop. The Stop keeps its actual sequence and time through trailing SubagentStop and known idle_prompt notifications. Those informational records neither become a new Stop nor move its boundary. Unknown notifications, permissions, new work or prompts, real terminal input, interruption, explicit Stop/Pause, changed native session or generation and active workers still prevent delivery. A terminal focus report is protocol traffic, not the person's input or a reason to cancel a guarded handoff.
+
+The combined question strip can show several batches. Both answers and Tell me more wake the agent with the poll command for the batch that asked the question.
 
 Saving, sending and consuming answers remain separate facts. The existing batch continuation records one attempt for that answer revision; native pickup alone marks consumption. No timer, retry, synthetic native event, approval or model instruction supplies missing evidence. Question continuation does not approve the Plan or the finished change.
 
@@ -59,6 +64,10 @@ Questions, Plan approval, Verify approval, and Verify feedback are always action
 After writing the review summary, when the gate directs the person to the App, the agent announces the review and ends its turn without opening a second blocking picker. The same decision remains available in chat.
 
 Opening a gate or asking questions ends the agent's turn cleanly without requiring a blocking `qualitylayer wait` loop. App mutations (`POST /gate`, `POST /turn/answer`, `POST /verify-feedback`, `POST /needs`) invoke the server wake coordinator (`task-wake.ts`): live idle managed runs receive the structured update directly, stopped/idle-exited managed runs auto-resume on their recorded `nativeSession`, and external IDE/terminal sessions receive durable hook pickup (`pending-wake.json` on the next `UserPromptSubmit` / `PreToolUse` / `Stop` hook) alongside one-click **Continue in QualityLayer** session takeover.
+
+Everything an agent ends its turn for wakes it, however it settles: a second opinion or a panel on the Plan or the change that has findings, has none, could not run or ran out of time; the answer to a batch or to one question, Verify's exit question included; Tell me more; a need marked set. Each wake says what happened and names the next command. Reopening the Plan gate, or reading the answer, clears the wake it answers.
+
+A session outside the App has no such wake, so its reply names a wait: `question poll --wait` for answers, `gate wait` for a decision or a review. Where a background command that ends starts the agent's next turn (`core/agents/wakes.ts`: Claude Code, OpenCode, Grok, Antigravity, Copilot), the agent starts one wait in the background and ends its turn; the wait has no time limit. It ends when there is something to say, when the task is archived or gone, or with the agent that started it, and a wait that is stopped takes no answer. Any other agent repeats a wait of nine minutes inside its turn, and tells the person once that any message brings it back. An agent the person starts in one of the App's own terminals counts as outside the App.
 
 Tasks support three explicit gate modes (`two-gates` default, `verify-only` skipping Plan approval once `plan draft` passes with no open human questions, and `autonomous` running end-to-end through Verify without blocking gates).
 

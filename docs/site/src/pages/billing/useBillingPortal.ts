@@ -112,6 +112,7 @@ export function useBillingPortal({ setOpener, focusMessage, focusCodeField }: Bi
     selectSubscription: (id: string) => { setSelected(id); setSeatCount(null); setMemberSearch(""); setMemberPage(0); setDetailTab("invoices"); },
     show: (action: BillingAction) => { setOpener(document.activeElement instanceof HTMLElement ? document.activeElement : null); setError(""); setDialog(action); },
     copyKey: (key: string) => void run(async () => { await navigator.clipboard.writeText(key); setNotice("Licence key copied."); }),
+    showComputers: () => { setDetailTab("licences"); document.getElementById("records")?.scrollIntoView({ block: "start" }); },
     requestRelease: (target: ReleaseTarget, trigger: HTMLElement) => { setOpener(trigger); setError(""); setRelease(target); },
     paymentSuccess: () => { setBusy(false); setPaymentSession(null); setNotice("Your default payment method has been updated."); void reload().catch(() => setError("Refresh billing to see your updated payment method.")); },
     paymentError: () => { setBusy(false); setError("Polar could not update your payment method. Try again or contact support."); },

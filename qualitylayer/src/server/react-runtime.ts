@@ -1,7 +1,7 @@
 // React and ReactDOM for packed artifacts: one browser script that sets the `React` and `ReactDOM`
 // globals, the way the UMD builds a Babel-in-the-browser artifact loaded from a CDN did. The release
 // build makes it once (production, minified, IIFE) and the binary carries it as an embedded file next
-// to the other bundles (`scripts/build.ts`, `ui-assets.ts`); a source run that has no such file builds
+// to the other bundles (`scripts/build/build.ts`, `ui-assets.ts`); a source run that has no such file builds
 // it on first use and keeps it in memory.
 
 import { dirname } from "node:path"

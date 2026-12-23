@@ -1,3 +1,4 @@
+import type { CanvasRequest } from "../../core/artifact/canvas-assignment-types.ts"
 // The one open quick field: where the person marked and how to describe it to the agent. Plan text, an
 // artifact spot or region, and code lines all open it through `openQuickAsk`; the task's QuickAsk host
 // draws it.
@@ -24,6 +25,7 @@ export type QuickAskMark = {
   region?: boolean
   /** Builds the full context once the person sends (hashes the shown source, names the target). */
   context(): Promise<ContextualRequest>
+  canvas?: CanvasRequest
   /** Called when the field closes, sent or not (code lines drop their highlight). */
   onClose?(): void
   /** One selection on an artifact: the field keeps its words while the places change under it. */

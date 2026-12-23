@@ -4,7 +4,8 @@
 // 2 threads, 1 check failing"), and one that was merged says so. Everything else is the shared
 // status's own words (`shellStatus`).
 
-import { openNeeds } from "../../core/interaction-shell/status.ts"
+import { questionsBeforeApproval } from "../../core/interaction-shell/attention.ts"
+import { openNeeds, unattended } from "../../core/interaction-shell/status.ts"
 import type { LandingState } from "../../core/ship/landing.ts"
 import { isWaiting, lifeWords, waitingWords } from "../../core/ship/pr-words.ts"
 import type { AgentStatus } from "../../interaction/contracts.ts"
@@ -100,11 +101,13 @@ export const pushWaits = (task: Parameters<typeof landingWaits>[0]): boolean =>
   prOpen(task) && sinceOutsidePullRequest(task).length > 0
 
 /**
- * The head the person has not approved yet: the newest commit after the approval, or the head of a
- * branch rewritten since (amend, rebase, force-push), which lists no commits but is never hidden.
+ * What the person has not approved yet: approved files changed again before any commit took them, the
+ * newest commit after the approval, or the head of a branch rewritten since (amend, rebase,
+ * force-push), which lists no commits but is never hidden.
  */
 export function pendingHead(landing: LandingState | null): string | null {
   if (landing === null) return null
+  if (landing.uncommitted?.now !== undefined) return landing.uncommitted.now
   if (landing.rewritten === true) return landing.tip ?? null
   return landing.since[0]?.sha ?? null
 }
@@ -126,27 +129,43 @@ export const unlanded = (task: Pick<TaskSummary, "stage" | "pullRequest" | "land
 export const staysOpen = (task: Pick<TaskSummary, "stage" | "pullRequest" | "landing">): boolean =>
   openWaits(task)
 
+/** What an approved change without a merge still lacks: a commit, a push, the merge, or any change at all. */
+export function standingWords(landing: LandingState): string {
+  if (landing.uncommitted?.gone === true) return "its files are gone"
+  if (landing.uncommitted !== undefined) return "not committed yet"
+  if (landing.unchanged === true) return "nothing to merge"
+  if (landing.pushTo !== undefined) return "not pushed yet"
+  return "not merged yet"
+}
+
+/** Where a landed change went. Built on the base itself, nothing was merged: it was committed there. */
+export const landedWords = ({ how, branch, base }: LandingState): string =>
+  `${how !== "person" && branch !== null && branch === base ? "Committed to" : "Merged into"} ${base ?? "the base branch"}`
+
 /** "Approved · not merged yet", or what waits: "2 changes since your approval"; null once landed. */
 export function landingLine(task: Parameters<typeof landingWaits>[0]): string | null {
   const landing = landingOf(task)
   if (landing === null) return null
   if (!prOpen(task) && landing.rewritten === true) return "Rewritten since your approval"
-  const n = sinceOutsidePullRequest(task).length
+  const n = sinceOutsidePullRequest(task).length + (landing.uncommitted?.changed?.length ?? 0)
   return n > 0
     ? `${plural(n, "change", "changes")} since your approval`
-    : "Approved · not merged yet"
+    : `Approved · ${standingWords(landing)}`
 }
 
 /**
  * A shipped task that went out as a pull request reads Shipped. One approved without a pull request
  * reads Approved: QualityLayer's part ended at the approval, and the person's own route takes it on.
+ * A review factory ships nothing: its task reads Reviewed.
  */
 export function shippedWord(
   task: Pick<TaskSummary, "pullRequest" | "closing"> & {
+    factory?: { kind?: string }
     shipped?: { pr: unknown; choice: string | null } | null
     review?: { pr?: unknown } | null
   },
-): "Shipped" | "Approved" {
+): "Shipped" | "Approved" | "Reviewed" {
+  if (task.factory?.kind === "review") return "Reviewed"
   // The closing record's words: "approved" (or "approved, pushed by you") when no pull request was opened.
   const how = task.closing?.how
   const signs = [
@@ -185,13 +204,34 @@ export function openMove(task: Parameters<typeof landingWaits>[0]): string {
   return task.pullRequest !== undefined ? "Open the pull request" : "Open the task"
 }
 
+/**
+ * "2 questions" while the Plan's questions are open, else null. They come before what is known of
+ * the agent (quiet, stopped, not identified), because only the person can answer them.
+ */
+export function questionWords(task: TaskSummary, status: AgentStatus): string | null {
+  // Held by its plan limit: the agent asks and does nothing until it resets.
+  if (task.archived || status.signals?.limit != null) return null
+  // At an approval only a real question counts: the approval itself is one of the open items.
+  const atApproval =
+    task.action === "final" ||
+    (task.gate !== null && !task.gate.settled && task.gate.decision === "pending")
+  if (atApproval) {
+    const asked = questionsBeforeApproval(task)
+    return asked > 0 ? plural(asked, "question", "questions") : null
+  }
+  if (task.stage !== "plan") return null
+  // A stopped agent's count also holds the move it left behind, which is not a question.
+  const open = status.state === "stopped" ? (task.openItems ?? 0) : status.openItems
+  return open > 0 ? plural(open, "question", "questions") : null
+}
+
+/** A task nobody works on: no agent's session or sign ever reached it. */
+export const NO_AGENT_WORDS = "No agent is attached"
+
 function activeStatusWords(task: TaskSummary, status: AgentStatus): string {
-  const waitingPlanQuestions =
-    status.state !== "stopped" &&
-    status.openItems > 0 &&
-    task.stage === "plan" &&
-    (task.gate === null || task.gate.settled || task.gate.decision !== "pending")
-  if (waitingPlanQuestions) return plural(status.openItems, "question", "questions")
+  const questions = questionWords(task, status)
+  if (questions !== null) return questions
+  if (status.state === "working" && unattended(task)) return NO_AGENT_WORDS
   if (status.state === "working" && task.action === "implement") return "start the build"
   const needs = openNeeds(task)
   if (status.state === "working" && task.stage === "implement" && needs > 0) {

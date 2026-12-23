@@ -21,3 +21,9 @@ Opening, closing, outside click, Escape, arrow keys, focus return, disabled/busy
 Implementation: native Base UI Popover, existing Button and Lucide icons. PDF/PNG generation uses the existing bounded no-network Chrome renderer. Export generation is on-demand and reaps temporary processes/files; no new watchers or polls.
 
 The Workflow document grammar and phase texts are unchanged. The local step pages gain the shared export card beside existing Copy. Demo documents continue to use the same source components. No approval/control flow changes.
+
+## Selected designs
+
+A selected artifact section and script-only design use the bounded offline renderer. HTML and PDF carry the resulting still without running authored code. A missing target or empty render cannot be reported as a successful export. A Plan's immutable picture stays associated with the selected revision and state.
+
+The Plan's idle preview shows the captured PNG for its exact page and section when one is available. A frozen selection can show its retained image directly. Opening or annotating the preview loads the interactive page and returns focus to the same control on close. A Plan without a retained picture uses the existing preview, with the same section and theme controls.

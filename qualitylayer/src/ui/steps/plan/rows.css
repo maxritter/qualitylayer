@@ -107,6 +107,43 @@ h2[data-iconed] > svg {
   font-size: 12px;
   font-weight: 400;
 }
+/* What proves a point, at its row's right: an icon and a word. */
+.pl-proofs {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ql-text-dim);
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.pl-proofs > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.dsc-head > .pl-proofs {
+  margin-left: auto;
+}
+.dsc-tag.rvw-proof {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+/* Beside a wide agent pane the icons stand alone, so a row keeps its height; their words are still read out. */
+@container bands (max-width: 600px) {
+  .pl-proof-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .dsc-head:has(> .pl-proofs, > .rvw-proof) {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+  }
+}
 .dsc-pt .bd-right {
   padding-top: 4px;
 }
@@ -141,21 +178,8 @@ h2[data-iconed] > svg {
 }
 
 /* Scope: two short columns of the Summary's bullets, each led by its mark. */
-.dsc-scope {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px 24px;
-}
 .dsc-col {
   min-width: 0;
-}
-.dsc-sch {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 6px;
-  color: var(--ql-text-dim);
-  font-size: 12px;
 }
 /* Each column's list is the Summary's bullets (`LeadBullets`). */
 .dsc-col .bd-bul {
@@ -163,126 +187,4 @@ h2[data-iconed] > svg {
 }
 .dsc-col .bd-quiet {
   margin: 0;
-}
-
-/* A bug's table: the four things the person checks. */
-.dsc-bug {
-  display: grid;
-  grid-template-columns: minmax(96px, 150px) minmax(0, 1fr);
-  margin: 0;
-  overflow: hidden;
-  border: 1px solid var(--ql-border);
-  border-radius: 10px;
-  font-size: 13px;
-}
-.dsc-bug-row {
-  display: contents;
-}
-.dsc-bug dt,
-.dsc-bug dd {
-  margin: 0;
-  padding: 8px 12px;
-  border-top: 1px solid var(--ql-line);
-}
-.dsc-bug dt {
-  background: var(--ql-bg-sunken);
-  color: var(--ql-text-dim);
-  font-size: 12.5px;
-}
-.dsc-bug-row:first-child dt,
-.dsc-bug-row:first-child dd {
-  border-top: 0;
-}
-
-/* Decided with you is the Summary's bullets (`DecidedBullets`, step-page/kit); the row turns into the editor below. */
-
-/* The Change editor: choices, own words, Save. */
-.dsc-edit {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 8px 0;
-  padding: 12px;
-  border: 1px solid var(--ql-border-strong);
-  border-radius: 10px;
-  background: var(--ql-bg);
-}
-.dsc-edit-h {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
-  font-size: 13px;
-  line-height: 1.45;
-}
-.dsc-eq {
-  font-weight: 600;
-}
-.dsc-edit-h small {
-  color: var(--ql-text-dim);
-  font-size: 12px;
-}
-.dsc-opts {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.dsc-opt {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 4px 2px;
-  font-size: 13px;
-  line-height: 1.45;
-  cursor: pointer;
-}
-.dsc-opt input {
-  flex: none;
-  margin-top: 3px;
-  accent-color: var(--ql-accent);
-}
-.dsc-own {
-  width: 100%;
-  min-width: 0;
-  height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--ql-border);
-  border-radius: 7px;
-  background: var(--ql-bg);
-  color: var(--ql-text);
-  font: inherit;
-  font-size: 13px;
-}
-.dsc-own:focus-visible {
-  outline: 2px solid var(--ql-accent);
-  outline-offset: 1px;
-}
-.dsc-edit-f {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.dsc-note {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-right: auto;
-  color: var(--ql-text-dim);
-  font-size: 12px;
-}
-.dsc-nochange {
-  color: var(--ql-text-dim);
-  font-size: 12px;
-}
-
-/* The column beside an open Agent sidebar is about 560 px at 1024: one column under 600 px of the page. */
-@container bands (max-width: 600px) {
-  .dsc-scope {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }

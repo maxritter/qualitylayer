@@ -5,8 +5,8 @@
 
 import type { LucideIcon } from "lucide-react"
 import type { ReactNode } from "react"
-import { headingSlug } from "../../../core/docs/anchor.ts"
 import { Disclosure } from "../../kit/Fold.tsx"
+import { usePassageSection } from "../../step-page/bands/part-head.ts"
 import { FileRow } from "../../step-page/kit/FileRow.tsx"
 import { readWholeFile } from "../../step-page/kit/read-file.ts"
 
@@ -26,9 +26,10 @@ export function IconPart({
   action?: ReactNode
   children: ReactNode
 }) {
+  const passage = usePassageSection(title)
   return (
     <section className="bd-part" aria-label={title} data-testid="step-part">
-      <h2 id={id} tabIndex={-1} data-passage-section={headingSlug(title)} className="ol-ph">
+      <h2 id={id} tabIndex={-1} data-passage-section={passage} className="ol-ph">
         <Icon className="size-3.5" aria-hidden="true" />
         <span>{title}</span>
         {count !== undefined && count !== null && count !== "" ? (
@@ -59,13 +60,14 @@ export function IconFold({
   testId?: string
   children: ReactNode
 }) {
+  const passage = usePassageSection(title)
   return (
     <Disclosure
       className="bd-fold"
       data-testid={testId}
       data-fold={title}
       chevronClassName="bd-chev size-3.5"
-      summaryProps={{ id, tabIndex: -1, "data-passage-section": headingSlug(title) }}
+      summaryProps={{ id, tabIndex: -1, "data-passage-section": passage }}
       head={
         <>
           <Icon className="size-3.5 ol-fold-icon" aria-hidden="true" />

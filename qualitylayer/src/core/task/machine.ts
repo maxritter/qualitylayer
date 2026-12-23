@@ -11,11 +11,13 @@ import {
   type ReducerInput,
   type ReducerResult,
 } from "../factory-runtime/reducer.ts"
+import { standardDecides } from "../factory-runtime/stage-hold.ts"
 import { recordCards } from "../gate/baseline.ts"
 import { reopenWorkingRecords } from "../git/working-records.ts"
 import { originalIntact } from "./adoption.ts"
 import { clearTaskBindings } from "./binding.ts"
-import { nextStage, type Stage, type TaskEvent } from "./stages.ts"
+import { stageAfter } from "./stage-after.ts"
+import type { Stage, TaskEvent } from "./stages.ts"
 import {
   appendEvent,
   classifyTaskLayout,
@@ -51,14 +53,8 @@ async function validateAdvance(
       code: "bad_args",
       message: "Only a Chat starting the workflow may choose a Feature or Bugfix type",
     })
-  const to = nextStage(task, event)
-  if (to === null)
-    return err({
-      code: "illegal_transition",
-      message: `event "${event}" is not legal at stage "${task.stage}"`,
-      from: task.stage,
-      event,
-    })
+  const to = stageAfter(task, event)
+  if (!to.ok) return to
   // Entering the Plan from a plan the person handed over needs that original, intact, and its record.
   if (
     event === "plan_adopted" &&
@@ -69,7 +65,7 @@ async function validateAdvance(
       message:
         "Only a task started from an existing plan, with its original and record intact, enters the Plan this way.",
     })
-  return ok(to)
+  return to
 }
 
 async function applyAdvanceEffect(
@@ -103,6 +99,8 @@ async function applyAdvanceEffect(
 type AdvanceOptions = {
   type?: Exclude<TaskType, "chat">
   effect?: (updated: Task) => Promise<Result<unknown>>
+  /** Where the person decided a gate; without it, where this task takes its approvals. */
+  decidedBy?: "app" | "cli"
 }
 
 function projection(run: ResolvedFactoryRun, fallback: Stage): Stage {
@@ -160,7 +158,10 @@ export async function advance(
       (await ctx.fs.exists(join(task.runtimeDir, "closing-pending")))
     )
       return commit("shipped")
-    const input = run && run.runId === task.factory?.runId && transitionInput(task, run, event)
+    const input =
+      run &&
+      run.runId === task.factory?.runId &&
+      transitionInput(task, run, event, options.decidedBy)
     if (!input)
       return err({
         code: "illegal_transition",
@@ -189,6 +190,7 @@ function transitionInput(
   task: Task,
   run: ResolvedFactoryRun,
   event: TaskEvent,
+  decidedBy: "app" | "cli" = (task.approvals ?? task.answers) === "app" ? "app" : "cli",
 ): ReducerInput | null {
   const active = run.attempts.find((a) => a.attemptId === run.executingAttemptId)
   const input = (action: ReducerEvent) => ({
@@ -204,12 +206,13 @@ function transitionInput(
   const stage = run.pinnedSpec.blueprint.stages[active.stageId]
   if (!stage || (stage.stepProjection && stage.stepProjection !== task.stage)) return null
   const gate = active.gates.find((g) => g.state === "pending")
-  if (event === "gate_approved" && gate?.kind === "approve") {
+  // The Plan's and Verify's gates settle here; a stage's own gate only on its own page.
+  if (event === "gate_approved" && gate?.kind === "approve" && standardDecides(stage, gate)) {
     return input({
       type: "gate.decided",
       localOnly: true,
       decision: "approved",
-      decidedBy: (task.approvals ?? task.answers) === "app" ? "app" : "cli",
+      decidedBy,
       gateKey: {
         runId: run.runId,
         attemptId,

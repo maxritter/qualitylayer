@@ -175,22 +175,6 @@ export async function* compressedLines(
   if (carry.length > 0) yield carry.toString("utf8")
 }
 
-/** A whole compressed rollout; null when it cannot be read. */
-export async function readCompressed(path: string): Promise<Buffer | null> {
-  try {
-    const key = keyOf(path, await stat(path))
-    const entry = held(key)
-    if (entry?.whole) return entry.bytes
-    const pieces: Buffer[] = []
-    for await (const piece of decompressed(path)) pieces.push(piece)
-    const bytes = Buffer.concat(pieces)
-    keep(key, bytes, true)
-    return bytes
-  } catch {
-    return null
-  }
-}
-
 /**
  * A whole compressed rollout read at once, for a reader that polls and cannot wait. It is kept
  * (up to the whole cache) so a poll does not decompress it again; null for a rollout too big for that.

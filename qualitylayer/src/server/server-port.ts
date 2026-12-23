@@ -17,15 +17,18 @@ import { type GuardConfig, refuse } from "./guard.ts"
 export type WantedPort = { port: number; from: ServerPortView["from"]; ignored: string | null }
 
 /**
- * QUALITYLAYER_PORT for one process, else the setting (WSL starts past the Windows App's range
+ * `serve --port` or QUALITYLAYER_PORT for one process, else the setting (WSL starts past the Windows App's range
  * while the setting is the default). A value that is not a port is ignored and named.
  */
 export function wantedPort(input: {
+  /** The port `serve --port` named. */
+  flag?: number | undefined
   setting: number
   env: string | undefined
   screen: Screen
   defaultPort: number
 }): WantedPort {
+  if (input.flag !== undefined) return { port: input.flag, from: "flag", ignored: null }
   const text = input.env?.trim() ?? ""
   const fromEnv = parsePort(text)
   if (fromEnv !== null) return { port: fromEnv, from: "environment", ignored: null }

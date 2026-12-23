@@ -36,7 +36,7 @@ Run tasks on a Mac Mini, a Linux server or a dev container, and follow them from
 <Steps>
   <Step title="Turn on ssh">
     <Tabs groupId="os">
-      <Tab value="macos" label="macOS">**Remote Login** under System Settings › General › Sharing. It is the one switch you make by hand.</Tab>
+      <Tab value="macos" label="macOS">**Remote Login** under System Settings › General › Sharing, the one switch you make by hand.</Tab>
       <Tab value="linux" label="Linux">Install `openssh-server`.</Tab>
     </Tabs>
   </Step>
@@ -80,7 +80,7 @@ With the machine chosen, start a task with **+ New** as on your laptop. The agen
   </Tab>
   <Tab value="agent" label="In my own agent">
 
-Open a shell on the machine (`ssh mac-mini`), go to the project and ask your agent: "Using QualityLayer, plan …". The first time, it asks [where you answer and approve](work-in-your-agent.mdx#where). With **In the App**, questions and approvals come to the App on your laptop, under the machine. Change it later on the machine in **Settings › Workflow**.
+Open a shell on the machine (`ssh mac-mini`), go to the project and ask your agent: "Using QualityLayer, plan …". The first time, it asks [where you answer and approve](work-in-your-agent.mdx#where). With **In the App**, questions and approvals come to the App on your laptop, under the machine. Change it later on the machine in **Settings › General**.
 
 <Screenshot name="machines-question" alt="A question from an agent on mac-mini, answered in the App" />
 
@@ -101,7 +101,7 @@ A step that fails shows its cause and its fix in the progress view; **Try again*
 
 | What you see | What to do |
 | --- | --- |
-| **Reconnecting…** | A short network drop. Nothing to do: the page and the agent window stay open and reconnect on their own. |
+| **Reconnecting…** | A short network drop. The page and the agent window reconnect on their own. |
 | **No answer since 14:02 · Next try in 0:45** | Wait, or choose **Try now**. |
 | **Key refused** | **Pair again**. |
 | **Host key changed** | Compare the new fingerprint it shows, then **Trust new key**. |
@@ -113,5 +113,5 @@ By command, `qualitylayer machines add user@host` asks for the password hidden, 
 <NextSteps items={[
   { title: "Install without a screen", href: "/docs/install#without-a-screen", text: "The command line for servers, WSL2 and containers." },
   { title: "In your agent", href: "/docs/work-in-your-agent", text: "Answer and approve in your agent's chat." },
-  { title: "Settings", href: "/docs/reference/settings#machines", text: "Machines, updates and licence activations." },
+  { title: "Settings", href: "/docs/reference/settings#machines", text: "Machines and updates." },
 ]} />

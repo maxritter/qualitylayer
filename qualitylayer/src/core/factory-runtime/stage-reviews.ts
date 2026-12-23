@@ -1,0 +1,214 @@
+// The reviews a factory's stage asks for, and where each one stands: which apply to this change,
+// which have a verdict that still holds, and which need a reviewer. Handing one out is
+// stage-review-handout.ts; recording its verdict is stage-review-verdict.ts.
+
+import type { Ctx, Result } from "../../ctx.ts"
+import { err, ok } from "../../ctx.ts"
+import type {
+  ComponentCheckRecord,
+  FactoryReviewAssignment,
+  FactoryReviewDef,
+  FactoryStageDef,
+  ResolvedFactoryRun,
+  StageAttemptRecord,
+} from "../../factory-contracts.ts"
+import { chosenParameters } from "../factory/task-settings.ts"
+import { defaultVerifyBase, workingTreeDiffSummary } from "../git/verify-range.ts"
+import { independentReviewDue, type ReviewMode } from "../review-modes.ts"
+import { advance } from "../task/machine.ts"
+import type { Task } from "../task/store.ts"
+import { skipReason } from "./conditions.ts"
+import type { ReducerEvent } from "./reducer.ts"
+import { pinnedRunOf } from "./stage-text.ts"
+
+/** The change a stage's checks and reviews look at: where it starts, and the files it touches. */
+export type StageChange = { base: string; files: readonly string[] }
+
+export async function stageChange(ctx: Ctx, task: Task): Promise<StageChange> {
+  const base = (await defaultVerifyBase(ctx, task.repoRoot, task)) ?? "HEAD"
+  return { base, files: (await workingTreeDiffSummary(ctx, task.repoRoot, base)).allFiles }
+}
+
+export const reviewLabel = (review: FactoryReviewDef): string => review.label ?? review.id
+
+export function modeOf(run: ResolvedFactoryRun, review: FactoryReviewDef): ReviewMode {
+  const { mode } = review
+  const value = typeof mode === "object" && mode !== null ? run.parameters[mode.param]?.value : mode
+  return value === "off" || value === "auto" ? value : "always"
+}
+
+/** Why a review does not run on this change, or null when it does. */
+function whyIdle(
+  run: ResolvedFactoryRun,
+  task: Pick<Task, "profile">,
+  review: FactoryReviewDef,
+  files: readonly string[],
+): string | null {
+  const mode = modeOf(run, review)
+  if (mode === "off" || review.points?.change === "off") return "Turned off for this task."
+  if (review.point === "plan") return "Reads the Plan, not the change."
+  const unmet = skipReason(review.when, files, chosenParameters(run))
+  if (unmet !== null) return unmet
+  const due = independentReviewDue({ independentReview: { enabled: true, mode } }, task, {
+    changedFiles: files,
+  })
+  return due ? null : "Auto: a small change that touches nothing sensitive."
+}
+
+/**
+ * Where a review stands on the code as it is. `open` needs a reviewer; `at-work` has one that
+ * recorded nothing yet; `settled` has the record that counts, its own or one that says it is idle.
+ */
+export type ReviewStanding = {
+  review: FactoryReviewDef
+  state: "open" | "at-work" | "settled"
+  record?: ComponentCheckRecord
+  assignment?: FactoryReviewAssignment
+}
+
+function idleRecord(
+  review: FactoryReviewDef,
+  reason: string,
+  digest: string,
+): ComponentCheckRecord {
+  return {
+    ...reviewRecord(review, digest),
+    outcome: "not-needed",
+    status: "not-needed",
+    summary: "Not needed",
+    reason,
+  }
+}
+
+/** An empty record of one review, for its verdict to fill. */
+export function reviewRecord(review: FactoryReviewDef, digest: string): ComponentCheckRecord {
+  return {
+    stepId: review.id,
+    component: review.component ?? null,
+    componentDigest: null,
+    point: "review",
+    resultFormat: "ql-check-result/v1",
+    outcome: "unavailable",
+    exitCode: null,
+    summary: "Not run",
+    durationMs: 0,
+    findings: [],
+    findingsDropped: 0,
+    notChecked: [],
+    candidateDigest: digest,
+  }
+}
+
+/**
+ * A stage's reviewers are the working agent's own subagents, so none is from another model family.
+ * A review that insists on one is not run, and says so; it never passes and never holds the stage.
+ */
+function needsOtherFamily(review: FactoryReviewDef): boolean {
+  return (
+    review.familyConstraint === "different-family" && review.fallbackOtherwise !== "fresh-session"
+  )
+}
+
+/** This review's last record since the person last asked for changes, with the round it is from. */
+function lastRecord(run: ResolvedFactoryRun, reviewId: string) {
+  for (const attempt of [...run.attempts].reverse()) {
+    if (attempt.transitionTaken?.fact === "gate.changes-requested") return null
+    const record = attempt.checkRecords?.find((r) => r.point === "review" && r.stepId === reviewId)
+    if (record && record.outcome !== "not-needed") return { record, attempt }
+  }
+  return null
+}
+
+/**
+ * Whether a recorded fix round lies between a pass and the stage at work: only then does the pass
+ * stand on changed code, and what failed is reviewed again. In a Verify the rounds are its own, and
+ * its reviewer reads each fix, so a pass stands there too.
+ */
+function fixedSince(
+  run: ResolvedFactoryRun,
+  now: StageAttemptRecord,
+  passed: StageAttemptRecord,
+): boolean {
+  if (passed.attemptId === now.attemptId) return now.surface === "verify"
+  return run.attempts
+    .slice(run.attempts.indexOf(passed))
+    .some(
+      ({ transitionTaken }) =>
+        transitionTaken?.fact === "suite.failed" || transitionTaken?.fact === "reviews.blocking",
+    )
+}
+
+function standingOf(
+  run: ResolvedFactoryRun,
+  attempt: StageAttemptRecord,
+  review: FactoryReviewDef,
+  digest: string,
+): ReviewStanding {
+  const last = lastRecord(run, review.id)
+  const current = last?.record.candidateDigest === digest
+  const stands =
+    last?.record.outcome === "passed" &&
+    review.recheck !== "full" &&
+    fixedSince(run, attempt, last.attempt)
+  if (last && (current || stands)) {
+    const carried = last.attempt.attemptId !== attempt.attemptId && !current
+    return {
+      review,
+      state: "settled",
+      record: carried
+        ? {
+            ...last.record,
+            reason: "Passed in an earlier round; only what failed is reviewed again.",
+          }
+        : last.record,
+    }
+  }
+  const assignment = attempt.reviewAssignments?.findLast(
+    (each) => each.reviewId === review.id && each.candidateDigest === digest,
+  )
+  return assignment ? { review, state: "at-work", assignment } : { review, state: "open" }
+}
+
+/** Every review the stage names, with where it stands on the code `digest` names. */
+export function stageReviews(
+  run: ResolvedFactoryRun,
+  task: Pick<Task, "profile">,
+  stage: FactoryStageDef,
+  attempt: StageAttemptRecord,
+  change: { files: readonly string[]; digest: string },
+): ReviewStanding[] {
+  return (stage.parallel ?? []).flatMap((id): ReviewStanding[] => {
+    const review = run.pinnedSpec.reviews[id]
+    if (!review) return []
+    const idle = whyIdle(run, task, review, change.files)
+    if (idle !== null)
+      return [{ review, state: "settled", record: idleRecord(review, idle, change.digest) }]
+    if (needsOtherFamily(review)) {
+      const reason = "Needs a reviewer from another model family, and none was available here."
+      const record = { ...reviewRecord(review, change.digest), reason }
+      return [{ review, state: "settled", record }]
+    }
+    return [standingOf(run, attempt, review, change.digest)]
+  })
+}
+
+/** Keep results on the running attempt; a change saved by someone else meanwhile is read again. */
+export async function keepOnAttempt(
+  ctx: Ctx,
+  task: Task,
+  attemptId: string,
+  kept: Omit<Extract<ReducerEvent, { type: "attempt.recorded" }>, "type" | "attemptId">,
+): Promise<Result<ResolvedFactoryRun>> {
+  for (let tries = 0; ; tries++) {
+    const run = await pinnedRunOf(ctx, task)
+    if (run === null) return err({ code: "bad_args", message: "This task runs no factory." })
+    const saved = await advance(ctx, task, {
+      inputId: `keep:${attemptId}:${run.revision}:${ctx.clock.now()}:${tries}`,
+      expectedRevision: run.revision,
+      event: { type: "attempt.recorded", attemptId, ...kept },
+    })
+    if (saved.ok) return ok(saved.run)
+    if (saved.code !== "conflict" || tries >= 5)
+      return err({ code: "bad_args", message: saved.message })
+  }
+}

@@ -1,28 +1,4 @@
 /* SHELL: top bar, status, navigation, Home and notifications, including phone width. */
-/* Below the shell's compact breakpoint the tools (about 480 px) leave a teammate's title a few words wide,
-   so title and tools stack in one column instead of sharing the row. Kept first: the rules after it
-   win a tie, as they did when this block lived in kit.css. */
-@container (max-width: 900px) {
-  .ir-topbar[data-mode="teammate"][data-unified="true"][data-gate-row="false"] {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto auto;
-  }
-  .ir-topbar[data-mode="teammate"][data-unified="true"] > .q-head > :first-child {
-    grid-area: 1 / 1;
-    margin: 0;
-    padding: 10px 12px 0;
-  }
-  .ir-topbar[data-mode="teammate"][data-unified="true"] > .q-head > .q-tools {
-    grid-area: 2 / 1;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-start;
-    padding: 8px 12px 10px;
-  }
-  .ir-topbar[data-mode="teammate"][data-unified="true"] > .ir-workflow-row {
-    grid-area: 3 / 1;
-  }
-}
 /* The bar before it is unified draws no box of its own; its pieces join the shell's grid. */
 .ir-topbar {
   display: contents;
@@ -137,70 +113,8 @@
   white-space: nowrap;
   font-size: 12.5px;
 }
-/* Who Approve waits on: one pill in the gate row, Remind only beside the asks the owner made. */
-.ir-task-gate-row > .ir-waiting {
-  order: 2;
-  margin: auto 12px auto auto;
-}
-.ir-waiting {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 2px 8px;
-  min-width: 0;
-  min-height: 32px;
-  padding: 3px 12px 3px 14px;
-  border: 1px solid var(--ql-amber-line);
-  border-radius: 16px;
-  background: var(--ql-amber-soft);
-  color: var(--ql-text);
-  font-size: 12.5px;
-}
-.ir-waiting-who {
-  min-width: 0;
-  line-height: 24px;
-}
-.ir-waiting b {
-  font-weight: 600;
-}
-.ir-waiting-age {
-  color: var(--ql-amber-ink);
-  font-variant-numeric: tabular-nums;
-}
-.ir-waiting button {
-  min-height: 24px;
-  margin-inline: 6px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--ql-bg);
-  color: var(--ql-accent);
-  font: inherit;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.ir-waiting button:disabled {
-  color: var(--ql-text-dim);
-  cursor: not-allowed;
-}
-.ir-waiting button:focus-visible {
-  outline: 2px solid var(--ql-accent);
-  outline-offset: 2px;
-}
 .ir-task-gate-row > .ir-gate-track {
   order: 0;
-}
-.ir-gate-fallback {
-  display: flex;
-  gap: 24px;
-  align-items: center;
-  padding: 0 18px;
-  font-size: 13px;
-  color: var(--ql-text-dim);
-}
-.ir-task-gate-row:has(.ir-gate-track) .ir-gate-fallback {
-  display: none;
 }
 .ir-task-gate-row .ir-gate-track {
   flex-wrap: nowrap;
@@ -401,13 +315,6 @@
     flex-basis: auto;
   }
 }
-.ir-document .ir-document-bar {
-  border: 0;
-  padding: 18px 24px 8px;
-}
-.ir-phone-tabs {
-  display: none;
-}
 /* A narrow task list shows New as its plus only, so the wordmark keeps its room. */
 @container side (max-width: 260px) {
   .q-side .q-newbtn {
@@ -425,10 +332,6 @@
   padding: 0;
   justify-content: center;
 }
-#top-bar-tools .ir-topbar-status {
-  padding: 0;
-  border: 0;
-}
 .ir-pinned-status .ir-agent-chip {
   max-width: clamp(90px, 25vw, 200px);
 }
@@ -441,52 +344,18 @@
 #top-bar-tools .rs-vsep {
   order: 1;
 }
-[data-testid="interaction-topbar"] .ir-topbar-status {
-  padding: 0;
-  border: 0;
-  margin-left: auto;
-}
 [data-testid="interaction-topbar"] .q-head .q-title {
   font-size: 15px;
 }
 .ir-muted {
   color: var(--ql-text-dim);
 }
-.ir-turn-tag {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  font-weight: 500;
-  margin-bottom: 12px;
-}
-.ir-turn-tag i,
-.ir-turn-pill i,
-.ir-notifications button i {
+.ir-turn-pill i {
   width: 8px;
   height: 8px;
   flex: none;
   border-radius: 50%;
   background: var(--ql-amber);
-}
-.ir-spending {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  font-size: 12px;
-}
-.ir-spending-panel {
-  border: 1px solid var(--ql-line);
-  border-radius: 10px;
-  padding: 12px 14px;
-}
-.ir-spending-panel > small {
-  display: block;
-  margin-top: 8px;
-  line-height: 1.6;
-}
-.ir-spending b {
-  font-weight: 500;
 }
 .ir-agent-chip,
 .ir-turn-pill {
@@ -526,6 +395,11 @@
   border-color: var(--ql-text-dim);
   border-style: dotted;
   animation: none;
+}
+/* No agent: the same hollow ring as the No agent group on Home and in the sidebar. */
+.ir-agent-chip.nobody i {
+  background: transparent;
+  border: 1px solid var(--ql-text-muted);
 }
 .ir-agent-chip.working i {
   width: 12px;
@@ -576,13 +450,6 @@
   color: var(--ql-text-dim);
   cursor: default;
   border-style: dashed;
-}
-.ir-topbar-status {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  padding: 10px 24px;
-  border-bottom: 1px solid var(--ql-line);
 }
 .ir-status-popover {
   padding: 0;
@@ -738,36 +605,6 @@
   flex-wrap: wrap;
   overflow: visible;
 }
-.ir-plan-feedback {
-  max-width: 714px;
-  margin: 24px auto;
-  padding: 0 24px;
-  width: 100%;
-}
-.ir-plan-feedback label {
-  display: block;
-  font-size: 13px;
-  font-weight: 550;
-  margin-bottom: 8px;
-}
-.ir-plan-feedback textarea {
-  display: block;
-  width: 100%;
-  min-height: 100px;
-  resize: vertical;
-  border: 1px solid var(--ql-line);
-  border-radius: 8px;
-  background: var(--ql-surface);
-  color: var(--ql-text);
-  padding: 12px;
-  font-size: 14px;
-}
-.ir-plan-feedback > div {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 10px;
-}
 @media (max-width: 820px) {
   .ir-future-step {
     padding: 48px 24px;
@@ -812,14 +649,6 @@
   padding: 0 16px;
   margin: 8px 0;
 }
-.ir-status-signals {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  padding: 0 16px 14px;
-  font-size: 12px;
-  color: var(--ql-text-dim);
-}
 .ir-status-panel section,
 .ir-status-panel footer {
   padding: 12px 16px;
@@ -856,131 +685,6 @@
   font-size: 16px;
   font-weight: 600;
 }
-.ir-notifications {
-  width: 400px;
-  max-width: calc(100vw - 24px);
-  max-height: min(680px, calc(100dvh - 24px), calc(var(--available-height, 680px) - 1px));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  gap: 0;
-  padding: 16px;
-}
-.ir-notifications h2 {
-  font-size: 14px;
-  font-weight: 600;
-  margin: 0 0 8px;
-}
-.ir-notifications h3 {
-  font-size: 12px;
-  color: var(--ql-text-dim);
-  margin: 0 0 4px;
-}
-.ir-notifications > p {
-  margin: 8px 0;
-}
-.ir-notification-task {
-  margin: 4px 0;
-}
-.ir-notifications .ir-more {
-  width: 100%;
-  padding: 9px 0 10px;
-  border: 0;
-  border-top: 1px solid var(--ql-line);
-  background: transparent;
-  color: var(--ql-text-muted);
-  font: inherit;
-  font-size: 12.5px;
-  text-align: left;
-  cursor: pointer;
-}
-.ir-notifications .ir-more:hover {
-  color: var(--ql-text);
-}
-.ir-notifications-earlier {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 12px;
-}
-.ir-notifications-earlier .q-link {
-  font-size: 12px;
-}
-/* A task with two or more rows gets one heading; a task with one row is that row. */
-.ir-notification-task h4 {
-  margin: 8px 0 2px;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--ql-text-muted);
-  overflow-wrap: anywhere;
-}
-.ir-notification-task > small {
-  color: var(--ql-text-muted);
-}
-/* A row is three spans beside its dot: what it is about and where it stands share a column, the time sits at the end. */
-.ir-notifications button[data-settled] {
-  display: grid;
-  /* A button sizes to its words; the row takes the panel's width, so times line up on the right
-     and every divider reaches both edges. */
-  width: 100%;
-  grid-template-columns: 8px minmax(0, 1fr) auto;
-  align-items: start;
-  column-gap: 10px;
-  row-gap: 2px;
-  padding: 9px 0 10px;
-  border: 0;
-  border-top: 1px solid var(--ql-line);
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  font-size: 13px;
-  cursor: pointer;
-}
-.ir-notifications button[data-settled] small {
-  margin-left: auto;
-  white-space: nowrap;
-  color: var(--ql-text-dim);
-}
-.ir-notifications button[data-settled] i {
-  grid-row: 1 / span 2;
-  margin-top: 5px;
-}
-.ir-notifications .ir-row-title,
-.ir-notifications .ir-row-status {
-  grid-column: 2;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.ir-notifications .ir-row-title {
-  font-weight: 500;
-}
-.ir-notifications .ir-row-status,
-.ir-notifications time {
-  font-size: 12px;
-  color: var(--ql-text-dim);
-}
-.ir-notifications .ir-row-time {
-  grid-column: 3;
-  grid-row: 1;
-  white-space: nowrap;
-}
-.ir-notifications button[data-settled="true"] i {
-  background: var(--ql-text-dim);
-}
-/* The panel scrolls; its footer stays on its bottom edge, so Settings is in reach on a short window. */
-.ir-notifications footer {
-  position: sticky;
-  bottom: -16px;
-  margin: 0 -16px -16px;
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  border-top: 1px solid var(--ql-line);
-  padding: 12px 16px 16px;
-  background: var(--popover);
-  font-size: 12px;
-  color: var(--ql-text-dim);
-}
 .q-side[data-interaction="true"] .q-sitem .q-m-you {
   border: 0;
   background: var(--ql-amber);
@@ -999,7 +703,6 @@
   color: var(--ql-text-dim);
 }
 .ir-home-nav,
-.ir-team-nav,
 .ir-product-nav,
 .ir-artifacts-nav {
   display: grid;
@@ -1007,8 +710,7 @@
   gap: 2px 8px;
   text-align: left;
 }
-.ir-home-nav small,
-.ir-team-nav small {
+.ir-home-nav small {
   grid-row: 2;
   grid-column: 1 / -1;
   overflow: hidden;
@@ -1028,7 +730,6 @@
 @container side (max-width: 205px) {
   .q-side .q-brand > span,
   .q-side .ir-home-nav small,
-  .q-side .ir-team-nav small,
   .q-side:not(.q-model-side) .q-sitem.two .sub {
     display: none;
   }
@@ -1090,52 +791,27 @@ body:has([data-slot="dialog-content"][data-open])
   --y: translateY(-100%);
 }
 @media (max-width: 820px) {
-  body:has(.ir-phone-tabs, .ir-stage-tools) [data-sonner-toaster][data-y-position="bottom"] {
+  body:has(.ir-stage-tools) [data-sonner-toaster][data-y-position="bottom"] {
     bottom: calc(68px + env(safe-area-inset-bottom));
   }
   /* Fade above fixed navigation; Sonner's downward entry/exit crosses it. */
-  body:has(.ir-phone-tabs, .ir-stage-tools)
+  body:has(.ir-stage-tools)
     [data-sonner-toaster][data-y-position="bottom"]
     [data-sonner-toast][data-mounted="false"],
-  body:has(.ir-phone-tabs, .ir-stage-tools)
+  body:has(.ir-stage-tools)
     [data-sonner-toaster][data-y-position="bottom"]
     [data-sonner-toast][data-removed="true"][data-front="true"][data-swipe-out="false"] {
     --y: translateY(0);
   }
-  body:has(.ir-phone-tabs, .ir-stage-tools)
+  body:has(.ir-stage-tools)
     [data-sonner-toaster][data-y-position="bottom"]
     [data-sonner-toast][data-removed="true"][data-front="false"][data-expanded="true"][data-swipe-out="false"] {
     --y: translateY(calc(var(--lift) * var(--offset)));
   }
-  body:has(.ir-phone-tabs, .ir-stage-tools)
+  body:has(.ir-stage-tools)
     [data-sonner-toaster][data-y-position="bottom"]
     [data-sonner-toast][data-removed="true"][data-front="false"][data-expanded="false"][data-swipe-out="false"] {
     --y: translateY(calc(var(--lift-amount) * var(--toasts-before))) scale(calc(-1 * var(--scale)));
-  }
-  .ir-phone-tabs {
-    display: flex;
-    gap: 0;
-    border-bottom: 1px solid var(--ql-line);
-    border-top: 1px solid var(--ql-line);
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    z-index: var(--ql-z-card);
-  }
-  .ir-phone-tabs button {
-    flex: 1;
-    padding: 10px 4px;
-    border: 0;
-    background: var(--ql-surface);
-    color: var(--ql-text-muted);
-    font-size: 12px;
-    cursor: pointer;
-  }
-  .ir-phone-tabs button[aria-pressed="true"] {
-    color: var(--ql-text);
-    font-weight: 600;
-    box-shadow: inset 0 2px var(--ql-accent);
   }
   [data-testid="task-view"] > main {
     padding-bottom: 40px;
@@ -1149,7 +825,6 @@ body:has([data-slot="dialog-content"][data-open])
   [data-phone-panel="work"] .ir-workspace > .ir-now {
     display: none;
   }
-  [data-phone-panel="turn"] .ir-document-bar,
   [data-phone-panel="turn"] [data-testid="step-tabs-row"] {
     display: none;
   }
@@ -1166,10 +841,6 @@ body:has([data-slot="dialog-content"][data-open])
   }
   .ir-now > [role="separator"] {
     display: none;
-  }
-  .ir-topbar-status {
-    padding: 8px 12px;
-    gap: 8px;
   }
   .ir-agent-chip {
     flex: 1;
@@ -1528,7 +1199,9 @@ body:has([data-slot="dialog-content"][data-open])
   gap: 0;
 }
 .ir-header-decisions
-  :is(.ir-plan-approve-target, .review-approval-split):has(> button:not(:disabled)) {
+  :is(.ir-plan-approve-target, .review-approval-split):not([data-second]):has(
+    > button:not(:disabled)
+  ) {
   box-shadow:
     0 0 0 2px var(--ql-bg),
     0 0 0 3px var(--ql-accent-line),
@@ -1671,9 +1344,6 @@ body:has([data-slot="dialog-content"][data-open])
   margin-inline: 2px;
   background: var(--ql-line);
 }
-.ir-workflow-row .ir-inline-steps .q-tab:has(.ir-step-state) {
-  min-width: max-content;
-}
 .ir-task-frame .ir-task-group-divider {
   display: none;
 }
@@ -1807,12 +1477,6 @@ body:has([data-slot="dialog-content"][data-open])
     font-variant-numeric: tabular-nums;
   }
 }
-
-.ir-task-leading {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-}
 @media (min-width: 481px) {
   .ir-task-group-divider {
     display: block;
@@ -1851,18 +1515,9 @@ body:has([data-slot="dialog-content"][data-open])
   .ir-topbar[data-unified="true"] > .q-head > [data-origin="true"] {
     flex-wrap: nowrap;
   }
-  .ir-topbar[data-unified="true"] .q-branch {
-    flex-shrink: 0;
-    min-width: 0;
-  }
   /* The title gives way first (its full text is its tooltip); the project keeps its name up to 40 %. */
   .ir-topbar[data-unified="true"] > .q-head > [data-origin="true"] > [data-origin-host] {
     flex-shrink: 0;
-  }
-}
-@media (min-width: 481px) and (max-width: 1199px) {
-  .ir-topbar[data-unified="true"] .q-branch {
-    max-width: none;
   }
 }
 /* Up to 700 px the bar keeps the agent's mark and its accessible name; Cost stays in the task menu. */

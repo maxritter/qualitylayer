@@ -1,5 +1,5 @@
 // The answers of one card where the document states it: the buttons while it is open, the picked
-// answer with Undo until it is sent, the answer once given. On the share link only what was
+// answer with Undo until it is sent, the answer once given. In plain mode only what was
 // answered shows; nothing there acts.
 
 import { useBuildAutonomy } from "../interaction/build-autonomy.ts"

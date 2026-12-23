@@ -5,6 +5,7 @@
 // once, and a record they met before it was quiet has the pages read again when it is.
 
 import { readConfig } from "../core/config.ts"
+import { requireAdmission } from "../core/licensing-client/admission.ts"
 import { LimitResume, realTimers, type Timers } from "../core/limits/resume.ts"
 import { observeLimitRechecks, observeLimitStops } from "../core/live/read.ts"
 import { nativeSessionFile } from "../core/run/control.ts"
@@ -19,7 +20,10 @@ export function limitResume(ctx: Ctx, changed: () => void): LimitResume {
     readRun: (id) => readRun(ctx.home, id),
     listRuns: () => listRuns(ctx.home),
     transcript: (run) => nativeSessionFile(ctx, run),
-    send: (run, message) => sendToRun(ctx, run, message),
+    send: async (run, message) => {
+      await requireAdmission(ctx)
+      await sendToRun(ctx, run, message)
+    },
     enabled: async () => (await readConfig(ctx)).limits.resumeAfterReset,
     changed,
   })

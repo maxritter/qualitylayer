@@ -20,13 +20,14 @@
 `$ref`, `allOf`, `oneOf` and `anyOf` are followed. YAML specs use PyYAML when installed and a built-in block-YAML reader otherwise.
 
 ```yaml
-checks:
-  suites:
-    pre-pr:
-      steps:
-        - component: ql/check/openapi-breaking-diff
-          with: { spec: api/openapi.yaml }
-          onFail: loop-to-implement
+x-qualitylayer:
+  checks:
+    suites:
+      pre-pr:
+        steps:
+          - component: ql/check/openapi-breaking-diff
+            with: { spec: api/openapi.yaml }
+            onFail: loop-to-implement
 ```
 
 Self-test: `python3 test_openapi_diff.py` runs all four statuses against `fixtures/`.

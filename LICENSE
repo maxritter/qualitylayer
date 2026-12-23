@@ -7,14 +7,16 @@ All rights reserved except as expressly granted below.
 
 This licence governs QualityLayer and the source, workflow instructions,
 templates, schemas, documentation and assets distributed with it (the Software).
-Public Source means only the material Maximilian Ritter deliberately releases
-under this licence in the designated public source projection. Third-party
-components retain their own licences and notices.
+Public Source means every file in the public QualityLayer repository that is
+published in readable form. The parts named in section 4 are published only in
+encrypted form and are not Public Source. Third-party components retain their
+own licences and notices.
 
 Open Components. The directory `factory/` is licensed separately under the
 Apache License 2.0 (`factory/LICENSE`). This licence does not govern it, and
 sections 3 to 5 do not restrict what that licence permits. Official releases
-bundle those files unchanged; bundling does not relicense them.
+bundle those files unchanged; bundling does not relicense them. You may use
+Open Components without a QualityLayer licence, also with other tools.
 
 This licence applies prospectively to versions distributed with it. It does not
 revoke, narrow or replace rights already granted under an earlier licence or a
@@ -27,28 +29,43 @@ No automatic conversion to another licence or free product edition occurs.
 
 2. OFFICIAL PRODUCT USE
 
-An applicable seven-day trial, active subscription or previously granted right
-permits the assigned person to use the official QualityLayer App and CLI on
-machines they own or control for personal or internal commercial work. Each
-person using the product needs an assigned licence. The current activation limit
-and offline allowance continue unchanged: a key works on five computers; after
-a successful licence check, the offline allowance is up to seven days. This does
-not create a perpetual-use right after a trial or subscription expires.
+Using the official QualityLayer App and CLI to run agent work needs one of these:
+(a) a trial;
+(b) an Individual licence bought once;
+(c) an active subscription, including a Business seat; or
+(d) a previously granted right.
+There is no product use without one of them. Each permits the assigned person to
+use the product on machines they own or control, for personal or commercial
+work. A licence key works on five computers. Reading, creating, checking and
+editing Open Components needs none of them.
 
-The trial starts on first use, once per computer, and requires no payment.
-An upgrade or backend migration does not restart an existing trial. Continued
-use after the trial requires a subscription unless previously granted rights
-provide otherwise. Cancellation ends renewal; access continues through the paid
-period under the applicable terms.
+Trial. The trial lasts 14 days from first use, once per computer, with every
+feature and without payment. With version 16, every computer may start one new
+trial, even if it had an earlier one. Later upgrades do not start another.
 
-Individual licenses one person. Business provides the same complete local
-product per person, centralized seats and billing, licence assignment and
-reassignment, priority support and priority consideration of feature requests.
-Priority consideration promises no implementation or delivery date. Enterprise
-includes Business and the volume, onboarding, invoicing, purchasing and support
-terms separately agreed. The new offering includes no hosted collaboration
-workspace, self-hosted team backend, SSO, private-source access or complete-build
-grant. Previously granted rights remain protected by section 1.
+Individual licence. It is bought once and licenses one person, on up to five
+computers at a time. It includes 12 months of updates from the date of purchase
+(the update time). That person may
+use every version from version 16 on that was released within the update time,
+without a limit in time. This right does not end when the update time ends.
+Versions released later are not included. Another year of updates can be bought
+at any time: it starts when the running update time ends or, if that has already
+ended, on the day of purchase. It never renews by itself. Once activated, a
+covered version keeps working without a connection to the licence service.
+
+The trial is there to decide before buying; no further refund is offered.
+Statutory rights, including a consumer's right of withdrawal, are unaffected.
+
+Subscriptions. A subscription permits use, updates included, while it is active.
+After a successful licence check, the offline allowance is up to seven days.
+Cancellation ends renewal; access continues through the paid period. Existing
+subscriptions keep their price, access and terms. Business provides the same
+product per person, with centralized seats and billing, assignment and
+reassignment of licences, and priority support. Enterprise agreements already
+made continue as agreed.
+
+No plan includes a hosted collaboration workspace, a self-hosted team backend,
+SSO, access to the encrypted parts or permission for a complete build.
 
 Polar handles purchase, payment, invoices, tax and renewal as merchant of record
 under the terms shown at purchase. Prices for new purchases are shown at
@@ -56,25 +73,26 @@ https://qualitylayer.dev/pricing; they do not amend existing prices.
 
 3. PUBLIC INSPECTION AND CONTRIBUTIONS
 
-Whether or not you subscribe, you may:
+Whether or not you hold a licence for product use, you may:
 (a) read Public Source to understand, inspect, evaluate and audit QualityLayer;
 (b) retain copies and create and host contribution forks;
-(c) edit those copies and run the explicitly documented focused public-component
-    checks with synthetic data; and
+(c) edit those copies, install their dependencies, build the readable parts, and
+    run the documented type checks, linters, tests and interface preview; and
 (d) submit issues, patches and pull requests to improve QualityLayer itself.
 
 Keep this licence and original notices with permitted copies, forks and patches.
 Public contribution forks and patches are permitted for that contribution
 purpose. These express permissions override any general restriction on copying,
 modification, publication or derivative works in this licence to the extent
-necessary for these activities. They do not require a subscription and do not
-end merely because a subscription expires.
+necessary for these activities. They do not require a trial, licence or
+subscription and do not end when one expires. They do not permit using a build
+of those copies for your own work in place of the licensed product.
 
 Incorporating a contribution requires the Contribution Submission Agreement in
 CONTRIBUTING.md. Ordinary discussion, a bug report or material clearly marked
 for discussion alone is not acceptance for unrelated or unsubmitted code.
 
-4. PRIVATE COMPONENTS AND COMPLETE BUILDS
+4. ENCRYPTED PARTS AND COMPLETE BUILDS
 
 Public Source includes nonlicensing application behavior, agent execution,
 permissions, approvals, data handling, workflow instructions and composition.
@@ -82,12 +100,20 @@ Official releases bundle their matching workflow assets locally. Published
 instructions are not confidential. Permission to run the commercial product is
 separate from permission to inspect its instructions.
 
-Private licensing/trial enforcement, the commercial backend, internal CI/CD,
-operations and complete-build/protection/signing implementation are outside the
-public projection. No private source, credentials, decryption/signing keys,
-proprietary replacement package or complete-build permission is granted.
-Public checks exercise isolated components and contracts. The public checkout
-intentionally lacks inputs needed to build the complete application.
+The public repository contains these parts only in encrypted form:
+- licence and trial enforcement (qualitylayer/src/core/licence/);
+- the workflow engine, which decides where a task goes next and what each step
+  hands the agent (qualitylayer/src/core/engine/);
+- the complete build, protection, packaging and signing
+  (qualitylayer/scripts/build/);
+- tests that show enforcement, the engine, backend or build
+  (qualitylayer/tests/private/);
+- the commercial backend with its database, payment and deployment tooling
+  (docs/site/api/, docs/site/scripts/, docs/site/workers/ and
+  qualitylayer/scripts/backend-preparation/); and
+- internal release workflows (.github/private-workflows/).
+No key, credential, readable copy, replacement for these parts or permission for
+a complete build is granted. A copy without them does not run agent work.
 
 Only Maximilian Ritter produces complete official builds, directly or through
 automation under his control. This does not narrow section 1 or mandatory law.
@@ -100,11 +126,12 @@ rights or mandatory law, you may not:
     version or derivative product;
 (b) incorporate QualityLayer source, workflow instructions or assets into another
     product or service, or distribute them independently of a permitted
-    QualityLayer contribution fork or patch; This does not apply to Open
-    Components.
+    QualityLayer contribution fork or patch (this does not apply to Open
+    Components);
 (c) offer the Software as a hosted service to other people;
 (d) independently assemble, run or distribute a complete application outside the
-    official product-use permission;
+    official product-use permission; the builds and tests section 3 permits are
+    not such an application;
 (e) bypass entitlement, activation, subscription or copy-protection enforcement,
     or provide a replacement implementation to remove those controls;
 (f) remove proprietary notices or imply that a fork or contribution is an
@@ -122,14 +149,15 @@ under sections 69d, 69e and 69g UrhG.
 Each author retains ownership of their original material. This licence grants
 permissions, not ownership of QualityLayer or a contributor's work. Maximilian
 Ritter claims no ownership of code, documents, artifacts or other output you
-create with QualityLayer. Your rights in your own output survive subscription
-expiry. QualityLayer or third-party material included in output keeps its own
-applicable licence; generating output does not relicense that material.
+create with QualityLayer. Your rights in your own output survive subscription or
+trial expiry. QualityLayer or third-party material included in output keeps its
+own applicable licence; generating output does not relicense that material.
 
 7. EXPIRY, BREACH AND CHANGES
 
-Product-use permission ends with the applicable trial or subscription, subject
-to offline terms and previously granted rights. Expiry alone does not end
+Product-use permission under a trial or subscription ends with it, subject to
+offline terms and previously granted rights. The right to use covered versions
+under an Individual licence does not expire. Expiry alone does not end
 section 3, require deletion of permitted Public Source copies or submitted
 patches, or affect your own output.
 
@@ -151,8 +179,8 @@ remain unaffected. No term excludes liability that cannot lawfully be excluded.
 
 Public Source and voluntary contributions carry no separate promise of support,
 acceptance, fitness or a particular outcome, subject to mandatory law and any
-warranty or obligation separately agreed. A paid subscription retains its
-applicable statutory and agreed rights.
+warranty or obligation separately agreed. Paid licences and subscriptions
+retain their applicable statutory and agreed rights.
 
 9. GENERAL TERMS
 

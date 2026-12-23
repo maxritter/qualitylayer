@@ -22,11 +22,12 @@ export type PricingContext = {
 }
 
 export function recordedPricing(value: Record<string, unknown>): PricingContext {
+  // Claude records fast mode as the request's speed, beside a standard service tier.
+  const tier = value.speed === "fast" ? "fast" : value.service_tier
+  const regional = value.inference_geo === "us" ? true : value.regional_processing
   return {
-    ...(typeof value.service_tier === "string" ? { serviceTier: value.service_tier } : {}),
-    ...(typeof value.regional_processing === "boolean"
-      ? { regional: value.regional_processing }
-      : {}),
+    ...(typeof tier === "string" ? { serviceTier: tier } : {}),
+    ...(typeof regional === "boolean" ? { regional } : {}),
   }
 }
 
@@ -60,13 +61,15 @@ export type PriceParts = { input: number; output: number; cacheRead: number; cac
 
 /**
  * Whether a call was billed on the fast (priority) tier: its recorded tier says so, and the model
- * has a price with tiers. A tier on any other model changes no price, so it is no speed either.
+ * has a price for it. A tier that changes no price (Claude's priority capacity) is no speed either.
  */
 export function isFastTier(model: string, context: PricingContext = {}): boolean {
   const price = priceRowOf(model, context.at)
   const tier = context.serviceTier?.toLowerCase()
   if (tier === "ultrafast") return price?.ultrafast !== undefined
-  return price?.family !== undefined && (tier === "priority" || tier === "fast")
+  if (price === undefined || price.family === "composer") return false
+  if (price.family === "claude") return price.fast === true && tier === "fast"
+  return tier === "priority" || tier === "fast"
 }
 
 function validTokens(tokens: Tokens): boolean {

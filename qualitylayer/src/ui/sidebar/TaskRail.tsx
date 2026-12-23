@@ -256,6 +256,7 @@ function MachineTile({ view, onExpand }: { view: SwitchView; onExpand: () => voi
 export function TaskRail({
   you,
   running,
+  idle,
   open,
   route,
   go,
@@ -274,6 +275,8 @@ export function TaskRail({
 }: {
   you: readonly TaskSummary[]
   running: readonly TaskSummary[]
+  /** Open tasks nobody works on that ask nothing. */
+  idle: readonly TaskSummary[]
   /** The task on screen, when it is in neither group: it still shows, first. */
   open: TaskSummary | null
   route: Route
@@ -390,6 +393,8 @@ export function TaskRail({
           {group("Your turn", you, "you")}
           {you.length > 0 && running.length > 0 ? <div className="q-rail-sep thin" /> : null}
           {group("Running", running, "running")}
+          {idle.length > 0 ? <div className="q-rail-sep thin" /> : null}
+          {group("No agent", idle, "idle")}
         </div>
         <div className="q-rail-foot">
           <UsageFoot go={go} now={now} rail />

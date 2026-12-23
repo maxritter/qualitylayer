@@ -73,7 +73,9 @@ export default function qualitylayer(pi: any) {
   }
   async function hook(ctx: any, kind: string, event: string, extra: object = {}): Promise<string> {
     const payload = { ...identity(ctx), hook_event_name: event, ...extra }
-    return (await run(ctx, ["hook", kind], JSON.stringify(payload), 5000)).output.slice(0, 65536)
+    // The Stop hook may check the turn's code for some seconds; Oh My Pi ends a handler at 30 s.
+    const limit = kind === "stop" ? 15_000 : 5000
+    return (await run(ctx, ["hook", kind], JSON.stringify(payload), limit)).output.slice(0, 65536)
   }
   function context(output: string): string {
     return output.split("\n").flatMap((line) => {
@@ -307,27 +309,49 @@ export default function qualitylayer(pi: any) {
     }
     return { advisory: advisories.join("\n"), blockReason }
   }
-  pi.on("agent_end", (event: any) => { interrupted = event.messages?.some((m: any) => m.role === "assistant" && m.stopReason === "aborted") === true })
-  pi.on("agent_before_settle", async (_: any, ctx: any) => {
+  // Reports the end of a turn, and returns why the agent should go on (null: the turn ends here). A turn
+  // that goes on ends once more, and that end is reported too. `outcome` is how the agent says it ended.
+  async function endTurn(ctx: any, outcome?: string): Promise<string | null> {
     stopRecorded = true
-    const result = await hook(ctx, "stop", "Stop", interrupted ? { reason: "interrupted" } : {})
-    if (interrupted) return
-    const { advisory, blockReason } = parseStopResult(result)
+    const how = interrupted ? { reason: "interrupted" } : outcome === "error" ? { stop_reason: "error" } : {}
+    const { advisory, blockReason } = parseStopResult(await hook(ctx, "stop", "Stop", how))
+    if (interrupted) return null
+    stopRecorded = blockReason === null
     if (advisory) pi.sendMessage({ customType: "qualitylayer", content: advisory, display: false }, { triggerTurn: false })
-    if (blockReason !== null) {
-      return { continue: true, entries: [{ type: "custom_message", customType: "qualitylayer", content: blockReason, display: false }] }
-    }
-  })
-  pi.on("agent_settled", async (_: any, ctx: any) => {
+    return blockReason
+  }
+  // The turn is over without the agent's stop hook having reported it: Esc, or an end that skips the hook.
+  async function settled(ctx: any, outcome?: string) {
     if (stopRecorded) return
-    stopRecorded = true
-    const result = await hook(ctx, "stop", "Stop", interrupted ? { reason: "interrupted" } : {})
-    if (interrupted) return
-    const { advisory, blockReason } = parseStopResult(result)
-    if (advisory) pi.sendMessage({ customType: "qualitylayer", content: advisory, display: false }, { triggerTurn: false })
-    if (blockReason !== null) {
-      pi.sendMessage({ customType: "qualitylayer", content: blockReason, display: false }, { triggerTurn: true })
-    }
-  })
+    const reason = await endTurn(ctx, outcome)
+    if (reason !== null) pi.sendMessage({ customType: "qualitylayer", content: reason, display: false }, { triggerTurn: true })
+  }
+  const lastAnswer = (messages: any) => messages?.findLast?.((m: any) => m.role === "assistant")?.stopReason
+  if (AGENT === "oh-my-pi") {
+    pi.on("session_stop", async (event: any, ctx: any) => {
+      const reason = await endTurn(ctx, event.last_assistant_message?.stopReason)
+      if (reason === null) return
+      if (event.signal?.aborted) { interrupted = true; await endTurn(ctx); return }
+      return { decision: "block", reason }
+    })
+    // `agent_end` carries the whole session, comes after `session_stop`, and also ends each loop of a
+    // run that goes on and each subagent's run.
+    pi.on("agent_end", async (event: any, ctx: any) => {
+      if (event.willContinue || ctx.agent?.kind === "sub") return
+      const last = lastAnswer(event.messages)
+      interrupted = last === "aborted"
+      await settled(ctx, last === "stop" ? undefined : "error")
+    })
+  } else {
+    pi.on("agent_end", (event: any) => { interrupted = lastAnswer(event.messages) === "aborted" })
+    pi.on("agent_before_settle", async (event: any, ctx: any) => {
+      const reason = await endTurn(ctx, event.outcome)
+      if (reason !== null) return { continue: true, entries: [{ type: "custom_message", customType: "qualitylayer", content: reason, display: false }] }
+    })
+    pi.on("agent_settled", async (event: any, ctx: any) => {
+      if (event.aborted) interrupted = true
+      await settled(ctx)
+    })
+  }
   pi.on("session_shutdown", async (_: any, ctx: any) => { await Promise.allSettled([...pickerCompletions]); await hook(ctx, "live", "SessionEnd"); startedSession = null })
 }

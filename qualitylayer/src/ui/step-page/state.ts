@@ -1,7 +1,7 @@
 // The state a step page draws its live parts from, as plain data: what each marked section shows,
 // what needs the person and where it sits, worked out from the task the server sends. The App builds
-// it live; the share link builds the same from its copy of the task, in snapshot mode, which leaves
-// out everything the agent keeps for itself (task cards, records) and every artifact but its picture.
+// it live; plain mode leaves out everything the agent keeps for itself (task cards, records) and every
+// artifact but its picture.
 // Pure: no DOM, no fetch.
 
 import { pointProof } from "../../core/interaction-steps/proof.ts"
@@ -12,9 +12,10 @@ import { stepActivity, stepIsWorking } from "../steps/readiness.ts"
 import type { StepDocument } from "./document.ts"
 import { implementView } from "./state-implement.ts"
 import { headingsOf, needsOf } from "./state-index.ts"
-import { decidedView, planPreparation, planView } from "./state-plan.ts"
+import { artifactViews, decidedView, planPreparation, planView } from "./state-plan.ts"
 import {
   type ArtifactView,
+  artifactsOf,
   type BoardSlice,
   type CardsPlace,
   type Choice,
@@ -34,6 +35,7 @@ import { reviewView, verifyView } from "./state-verify.ts"
 
 export {
   type ArtifactView,
+  artifactsOf,
   type BoardSlice,
   type CardsPlace,
   type Choice,
@@ -77,8 +79,10 @@ export function stepState(
     ...(mode === "live" ? { preparing: planPreparation(task, doc) } : {}),
   }
   const implement = step === "implement" ? implementView(task, mode, now) : undefined
+  const artifacts = step === "plan" ? {} : artifactViews(task, doc, answers, mode)
   const parts = {
     ...base,
+    ...(Object.keys(artifacts).length > 0 ? { artifacts } : {}),
     ...(mode === "live" && step === "verify" ? { pointProof: pointProof(task) } : {}),
     ...(step === "plan"
       ? { decided: decidedView(task, answers), plan: planView(task, doc, answers, mode) }

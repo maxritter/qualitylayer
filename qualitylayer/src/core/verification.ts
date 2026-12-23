@@ -23,6 +23,7 @@ export {
   recordWithoutIndependentJudge,
   staleInputs,
   verificationContextRevision,
+  withoutIndependentJudge,
 } from "./verification-receipt.ts"
 export { assignmentCurrent, passStanding, verificationCurrent } from "./verification-standing.ts"
 export {

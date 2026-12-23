@@ -149,6 +149,20 @@
   color: var(--ql-danger);
   overflow-wrap: anywhere;
 }
+.q-export-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.q-export-warning > svg {
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  color: var(--ql-amber-ink);
+  flex: none;
+}
 .q-export-done {
   display: flex;
   align-items: center;

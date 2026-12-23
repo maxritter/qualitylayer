@@ -5,7 +5,7 @@
  * percentages of the App window (the capture without its 50 px frame); a camera is a centre and a zoom.
  *
  * Workflow positions come from tour-geometry.json, which the screenshot script measures on the page each
- * capture shows (scripts/website-screenshots.mjs), so a refreshed capture moves the cursor and the
+ * capture shows (tools/website-screenshots.mjs), so a refreshed capture moves the cursor and the
  * highlights with it. The camera has one close framing: the work area without the App's sidebar, the
  * step page and the conversation side by side, so its edge always falls between columns.
  */
@@ -65,7 +65,8 @@ const TOP = work();
 const idea = windowRect(BOARD.idea);
 const planning = windowRect(BOARD.planning);
 const picked = centre(idea);
-const dropped = { x: centre(planning).x, y: picked.y };
+// The card lands where the agents lane shows it, which can be higher than the idea stood.
+const dropped = { x: centre(planning).x, y: picked.y + planning.y - idea.y };
 const same = (a: Camera, b: Camera) => Math.abs(a.y - b.y) < 0.01;
 
 /**
@@ -131,7 +132,7 @@ export type Frame = {
   /** The chapter playing, and how far into it. */
   step: number;
   progress: number;
-  drag?: { card: Rect; dx: number };
+  drag?: { card: Rect; dx: number; dy: number };
   /** What the caption under the stage says. */
   caption: Caption;
   view: View;
@@ -217,8 +218,8 @@ export function frameAt(time: number): Frame {
     apply(f, beat, t - beat[0]);
   }
   if (i === 0 && t >= 1400 && t < 2500) {
-    f.drag = { card: idea, dx: f.cursor.x - picked.x };
-    f.mark = { ...idea, x: idea.x + f.drag.dx };
+    f.drag = { card: idea, dx: f.cursor.x - picked.x, dy: f.cursor.y - picked.y };
+    f.mark = { ...idea, x: idea.x + f.drag.dx, y: idea.y + f.drag.dy };
     f.markOn = 1;
     f.press = true;
   }

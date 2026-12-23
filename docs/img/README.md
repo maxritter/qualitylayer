@@ -47,7 +47,7 @@ pixel density. Names, numbers and companies in them are fictional.
 | <img src="screenshots/plan.webp" width="220" alt=""> | `plan.webp` | 2664 × 2024 | The whole window at the Plan: its open decision with both paths drawn, beside the agent's conversation |
 | <img src="screenshots/artifact.webp" width="220" alt=""> | `artifact.webp` | 1720 × 1164 | A design (artifact) beside the Plan: a queue migration console with its Default, Loading and Error states and numbered comment pins. Fades out at the bottom. |
 | <img src="screenshots/library.webp" width="220" alt=""> | `library.webp` | 1840 × 892 | The Library: one project's designs, one being changed by two tasks, with a page conflict |
-| <img src="screenshots/home.webp" width="220" alt=""> | `home.webp` | 2664 × 1496 | Home: Needs you, Running and Shipped lately, each task with its step and your next move |
+| <img src="screenshots/home.webp" width="220" alt=""> | `home.webp` | 2664 × 1496 | Home: Needs you, Running and Recently finished, each task with its step and your next move |
 | <img src="screenshots/implement.webp" width="220" alt=""> | `implement.webp` | 2664 × 1664 | The whole window at Implement: the slice board while the build runs, with its task cards and the session beside it |
 | <img src="screenshots/verify.webp" width="220" alt=""> | `verify.webp` | 2664 × 1664 | The whole window at Verify, ready for you: what was checked, the code to review and the one Approve |
 | <img src="screenshots/settings-reviews.webp" width="220" alt=""> | `settings-reviews.webp` | 1520 × 596 | Settings, Reviews: independent review, second opinion and design review |
@@ -76,7 +76,4 @@ both themes and phone views; use those when you need a light-theme or phone pict
 
 ## Kept out of this repository
 
-This repository is public, so pictures of other people stay out of it. The webinar deck in Claude
-Design (project "QualityLayer Live Session") holds the host's portrait and bird mark, both from
-Manuel Vogel-Johnson's website and the webinar announcement graphic. Ask him before using them
-anywhere else.
+This repository is public, so pictures of other people stay out of it.

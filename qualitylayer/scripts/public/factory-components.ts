@@ -14,10 +14,11 @@ import {
   realpathSync,
 } from "node:fs"
 import { lstat, open, readdir, readFile, realpath, writeFile } from "node:fs/promises"
-import { dirname, join, resolve } from "node:path"
-import { fileURLToPath } from "node:url"
+import { join, resolve } from "node:path"
 
-export const PACKAGE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
+// `import.meta.dir`, never `fileURLToPath(import.meta.url)`: a compiled CLI carries the build machine's
+// address here, and Windows throws on a Linux one while the CLI loads.
+export const PACKAGE_ROOT = resolve(import.meta.dir, "../..")
 // The catalog sits at the repository root, beside the package: `factory/`.
 export const COMPONENTS_ROOT = resolve(PACKAGE_ROOT, "..", "factory")
 export const INDEX_FILE = "index.json"

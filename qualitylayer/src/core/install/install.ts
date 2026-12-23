@@ -5,7 +5,7 @@
 import { existsSync } from "node:fs"
 import { chmod, copyFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
-import { loadWorkflow } from "#workflow"
+import { verify } from "#licence"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { memoryEmbedNotices } from "../../memory-embed/notices.ts"
 import {
@@ -30,7 +30,7 @@ import {
   type QualityToolSetupDeps,
 } from "../code-quality/setup.ts"
 import { logInstallerSetup } from "../code-quality/setup-log.ts"
-import { verify } from "../licence/verify.ts"
+import { readConfig, settlePermissionChoice } from "../config.ts"
 import { nativeCommand } from "../platform.ts"
 import { versionFromOutput, versionTextOfSync } from "../probe.ts"
 import { VERSION } from "../version.ts"
@@ -60,7 +60,7 @@ import { appBundlePath, buildInstallReport } from "./install-report.ts"
 import { qualityToolEntries } from "./install-tools.ts"
 import { type IntegrationHealth, integrationHealth } from "./integration.ts"
 import { clearLauncherProblem } from "./launcher-problem.ts"
-import { manifestPath } from "./manifest.ts"
+import { cameFrom, manifestPath } from "./manifest.ts"
 import { type MemoryMcpRow, registerMemoryMcp } from "./memory-mcp.ts"
 import { configurePiSkillDiscovery } from "./pi-skill-discovery.ts"
 import { renderSkills } from "./skills.ts"
@@ -85,6 +85,7 @@ export type InstallReport = {
   configured: string[]
   settings: { agent: string; label: string }[]
   declined: string[]
+  permissionNotice?: string
   codexHooks?: "ready" | "pending"
   memoryTools: MemoryMcpRow[]
   qualityTool?: QualityToolSetup
@@ -221,15 +222,11 @@ async function reindexLessonsIfPresent(ctx: Ctx, options: InstallOptions): Promi
   }
 }
 
-async function verifyLicenceAndWorkflow(ctx: Ctx, options: InstallOptions): Promise<string> {
+async function checkLicence(ctx: Ctx, options: InstallOptions): Promise<string> {
   options.progress?.("Checking your licence")
   const entitled = await verify(ctx, {
     passive: options.refresh === true || ctx.env.get(KEY_FOLLOWS) === "1",
   })
-  if (entitled.ok) {
-    options.progress?.("Fetching the workflow")
-    await loadWorkflow(ctx)
-  }
   if (options.refresh === true) return ""
   if (!entitled.ok) return `No licence yet: ${entitled.error.message}`
   return entitled.data.tier === "trial"
@@ -294,11 +291,17 @@ async function installLocked(
   await pruneRetiredEntries(ctx, plan, binary, home.data)
   options.progress?.("Registering the memory tools")
   const tools = await registerMemoryMcp(ctx, binary, previous?.mcp)
+  // Before the new record: it is the old one that says whether this install is from before the question.
+  await settlePermissionChoice(ctx)
+  const { perm, permChosen } = await readConfig(ctx)
+  const from = cameFrom(previous)
   await persistManifest(ctx, {
     schema: 2,
     version: VERSION,
     installed: ctx.clock.now(),
+    ...(from === undefined ? {} : { from }),
     kind: programs === null ? "standalone" : "app",
+    asksPermissions: true,
     memory,
     ...(tools.records.length > 0 ? { mcp: tools.records } : {}),
     ...(programs !== null && options.app !== undefined
@@ -308,7 +311,7 @@ async function installLocked(
     dirs: plan.dirs,
   })
   await reindexLessonsIfPresent(ctx, options)
-  const licence = await verifyLicenceAndWorkflow(ctx, options)
+  const licence = await checkLicence(ctx, options)
   await clearLauncherProblem(ctx)
   options.progress?.("Setting up your agents")
   const results = await configureAgents(ctx, { mod: modPlaced })
@@ -325,6 +328,7 @@ async function installLocked(
       scanners,
       licence,
       herdr,
+      promptFreeByDefault: perm === "bypass" && !permChosen,
     }),
   )
 }

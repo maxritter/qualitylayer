@@ -1,10 +1,11 @@
 import { join } from "node:path"
 import { agentFileOf, agentRoleOf, NAMES, roleOf, STEPS } from "../../core/docs/names.ts"
+import { schemaForTask } from "../../core/factory-runtime/task-schema.ts"
 import { renderTerminal, textFence } from "../../core/terminal/render.ts"
 import { sketch } from "../../core/terminal/sketch.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { readArtifactPage } from "./artifact.ts"
-import { factsOf, readStructure } from "./read-structure.ts"
+import { readStructure } from "./read-structure.ts"
 import { parseArgs, requireTask } from "./shared.ts"
 
 const USAGE =
@@ -81,7 +82,7 @@ async function readTaskDoc(
   const task = await requireTask(ctx)
   if (!task.ok) return task
   const { step, role, forAgents } = resolved.data
-  if (flags.structure !== undefined) return readStructure(ctx, task.data.dir, target, step, role)
+  if (flags.structure !== undefined) return readStructure(ctx, task.data, target, step, role)
   const path = join(task.data.dir, target)
   if (!(await ctx.fs.exists(path))) return badArgs(`The task has no ${target} yet`)
   const markdown = await ctx.fs.readFile(path)
@@ -92,8 +93,7 @@ async function readTaskDoc(
     printed: await renderTerminal(markdown, {
       width,
       lead: flags.lead === true && !forAgents,
-      file: target,
-      facts: await factsOf(ctx, task.data.dir),
+      schema: await schemaForTask(ctx, task.data, target),
     }),
   })
 }

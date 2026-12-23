@@ -1,0 +1,56 @@
+// The words and the standing a publication starts from: the commit message drafted from the approved
+// Plan, and whether a factory's own stage waits for the person to publish.
+
+import type { Ctx } from "../../ctx.ts"
+import type { ResolvedFactoryRun } from "../../factory-contracts.ts"
+import { parseDoc } from "../docs/frontmatter.ts"
+import { readmePath, type Task, taskDocPath, titleInFull } from "../task/store.ts"
+import { planSummary } from "./pr-body.ts"
+
+const WIDTH = 72
+
+/** Lines of at most 72 characters, as `git log` shows a message best; a list keeps its points. */
+function wrapped(text: string): string {
+  const points: string[][] = [[]]
+  for (const line of text.trim().split("\n")) {
+    if (/^\s*[-*] /.test(line)) points.push([])
+    points.at(-1)?.push(line)
+  }
+  return points
+    .filter((lines) => lines.length > 0)
+    .map((lines) => wrappedPoint(lines.join(" ").trim()))
+    .join("\n")
+}
+
+function wrappedPoint(text: string): string {
+  const indent = /^[-*] /.test(text) ? "  " : ""
+  const lines: string[] = [""]
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const last = lines.at(-1) ?? ""
+    if (last !== "" && last.length + 1 + word.length > WIDTH) lines.push(`${indent}${word}`)
+    else lines[lines.length - 1] = last === "" ? word : `${last} ${word}`
+  }
+  return lines.join("\n")
+}
+
+/** The task's name as a commit and a pull request say it, never cut short. */
+export async function publicTitle(ctx: Ctx, task: Task): Promise<string> {
+  const request = parseDoc(await ctx.fs.readFile(readmePath(task)).catch(() => "")).frontmatter
+    ?.request
+  return typeof request === "string" ? titleInFull(task.title, request) : task.title
+}
+
+/** The commit message the sheet offers: the task's title, then what the approved Plan says it does. */
+export async function commitMessage(ctx: Ctx, task: Task): Promise<string> {
+  const plan = await ctx.fs.readFile(taskDocPath(task, "plan")).catch(() => "")
+  const summary = planSummary(plan)
+  const title = await publicTitle(ctx, task)
+  return summary === "" ? title : `${title}\n\n${wrapped(summary)}`
+}
+
+/** Whether the run waits on a publication the person decides next, everything before it settled. */
+export function stagePublication(run: ResolvedFactoryRun | null): boolean {
+  if (run?.status !== "waiting-human") return false
+  const attempt = run.attempts.find((entry) => entry.attemptId === run.executingAttemptId)
+  return attempt?.gates.find((gate) => gate.state === "pending")?.kind === "publish"
+}

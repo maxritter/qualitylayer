@@ -23,8 +23,6 @@ labels: bug, needs-triage
 - **OS**: <!-- e.g., macOS 15.3, Ubuntu 24.04 -->
 - **Coding agent and version**: <!-- Claude Code, Codex or another agent -->
 - **QualityLayer version**: <!-- qualitylayer --version -->
-- **Tier**: <!-- Trial / Solo / Team -->
-
 ## Error Output
 
 ```

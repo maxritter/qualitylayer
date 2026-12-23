@@ -6,9 +6,11 @@ import { failureWords } from "./check-failures.ts"
 import { latestRuns, readCheckRecords } from "./checks.ts"
 import { lastIteration, readBuildRecord } from "./docs/build-log.ts"
 import { allTasks, dependenciesOf } from "./docs/outline.ts"
+import { openFactoryItems } from "./factory-runtime/verify-stage.ts"
 import { buildRevision } from "./gate/revision.ts"
 import { openNeeds, readNeeds } from "./need/need.ts"
 import { blockingQualityLeft, passRoles } from "./polish.ts"
+import { quotedBlock } from "./quoted.ts"
 import { newFailures, projectRedState } from "./red-checks.ts"
 import { openQuestion } from "./task/question.ts"
 import { readBatch } from "./task/question-batch.ts"
@@ -19,10 +21,33 @@ export type OpenItem = {
   id: string
   source: "need" | "task" | "judge" | "quality" | "check" | "question"
   text: string
+  /** The part of `text` a command, the repository or another agent wrote, and what names it. */
+  said?: { lead: string; words: string }
   /** For a check: the scope it ran in (`all` for the project checks). */
   scope?: string
 }
 const hash = (value: string) => createHash("sha256").update(value).digest("hex")
+/** `<lead> <words>` for people and records; an agent gets the words as quoted data. */
+const saidItem = (item: Omit<OpenItem, "text">, lead: string, words: string): OpenItem => ({
+  ...item,
+  text: `${lead} ${words}`,
+  said: { lead, words },
+})
+
+/** The item in an agent's reply. */
+export const agentItem = ({ id, source, text, said }: OpenItem) => ({
+  id,
+  source,
+  text: said ? `${said.lead}\n${quotedBlock(said.words)}` : text,
+})
+
+/** `S1 high: <the reviewer's words>`; the pass's other lines are QualityLayer's own. */
+function qualityItem(text: string): OpenItem {
+  const item = { id: itemId(text), source: "quality" as const }
+  const finding = /^(\S+ (?:critical|high|medium|low):) ([\s\S]+)$/i.exec(text)
+  return finding ? saidItem(item, finding[1] ?? "", finding[2] ?? "") : { ...item, text }
+}
+
 const itemId = (text: string) => `verify:open:${hash(JSON.stringify(text)).slice(0, 8)}`
 
 /** Only explicit unmet needs and slices dependent on them can explain unfinished build cards. */
@@ -99,12 +124,14 @@ export async function openItemsOf(ctx: Ctx, task: Task): Promise<OpenItem[]> {
   for (const verdict of iteration?.verdicts.filter(
     (verdict) => verdict.verdict === "FAIL" || verdict.verdict === "MISSING",
   ) ?? [])
-    items.push({
-      id: itemId(`${verdict.kind} ${verdict.subject} ${verdict.text}`),
-      source: "judge",
-      text: `[${verdict.verdict}] ${verdict.kind} ${verdict.subject}: ${verdict.text}`,
-    })
-  for (const text of quality) items.push({ id: itemId(text), source: "quality", text })
+    items.push(
+      saidItem(
+        { id: itemId(`${verdict.kind} ${verdict.subject} ${verdict.text}`), source: "judge" },
+        `[${verdict.verdict}] ${verdict.kind} ${verdict.subject}:`,
+        verdict.text,
+      ),
+    )
+  items.push(...quality.map(qualityItem))
   // A red project check the gate counts as recorded stays listed although its inputs moved since.
   for (const check of checks.filter((check) => check.revision === revision || open.has(check))) {
     const fresh = newFailures(excused, check)
@@ -117,6 +144,7 @@ export async function openItemsOf(ctx: Ctx, task: Task): Promise<OpenItem[]> {
       }`,
     })
   }
+  items.push(...(await openFactoryItems(ctx, task, flow.flow.security)))
   for (const question of questions)
     items.push({ id: question.id, source: "question", text: question.question })
   return items

@@ -13,12 +13,15 @@ import {
 } from "@/components/ui/dialog"
 import { LASTING_NAME_MAX } from "../../core/artifact/format.ts"
 import { type Config, DEFAULT_CONFIG } from "../../core/config-values.ts"
+import { defaultPermissionChoice } from "../../core/run/launch-spec.ts"
 import type { KeepResult, NewArtifactRequest, Project, SubagentModels } from "../api.ts"
 import { type ArtifactFeedbackApi, artifactFeedbackApi } from "../artifact/feedback-api.ts"
+import { writeClipboardText } from "../clipboard.ts"
 import { type ProjectFolderApi, ProjectPicker, type ProjectTarget } from "../ProjectPicker.tsx"
 import { AgentLaunchFields, type AgentLaunchValue } from "../run/AgentLaunchFields.tsx"
 import { LaunchWhere } from "../run/LaunchChoice.tsx"
 import { TerminalHandoff } from "../run/LaunchPrompt.tsx"
+import { PermissionsOff } from "../run/PermissionsOff.tsx"
 import { useOptionalRuns } from "../run-context.tsx"
 import {
   type CreatedArtifact,
@@ -44,7 +47,8 @@ export function artifactSlug(name: string): string {
 }
 
 function initialTarget(projects: Project[], initialProject: string): ProjectTarget | null {
-  const project = projects.find((item) => item.id === initialProject)
+  const only = projects.length === 1 ? projects[0] : undefined
+  const project = projects.find((item) => item.id === initialProject) ?? only
   return project?.paths[0] ? { project, path: project.paths[0] } : null
 }
 
@@ -61,6 +65,7 @@ function NewArtifactLaunch({
   folder,
   onSelect,
   onCopy,
+  onClose,
 }: {
   inApp: boolean
   choice: AgentLaunchValue
@@ -74,21 +79,29 @@ function NewArtifactLaunch({
   folder?: string
   onSelect: (next: AgentLaunchValue) => void
   onCopy: () => void
+  onClose: () => void
 }) {
   if (inApp)
     return (
-      <AgentLaunchFields
-        scope="New artifact"
-        heading={{ label: "Agent", icon: <BotIcon size={13} aria-hidden="true" /> }}
-        nativeOnly
-        location={false}
-        value={choice}
-        installed={installed}
-        supported={supported}
-        disabled={busy}
-        canConfigure={canConfigure}
-        onChange={(patch) => onSelect(patchLaunchChoice(choice, patch, config))}
-      />
+      <>
+        <AgentLaunchFields
+          scope="New artifact"
+          heading={{ label: "Agent", icon: <BotIcon size={13} aria-hidden="true" /> }}
+          nativeOnly
+          location={false}
+          value={choice}
+          installed={installed}
+          supported={supported}
+          disabled={busy}
+          canConfigure={canConfigure}
+          onChange={(patch) => onSelect(patchLaunchChoice(choice, patch, config))}
+        />
+        <PermissionsOff
+          agent={choice.agent}
+          permission={defaultPermissionChoice(config, choice.agent)}
+          onLeave={onClose}
+        />
+      </>
     )
   if (!prompt) return null
   return (
@@ -376,11 +389,11 @@ export function NewArtifactDialog({
     setBusy,
     setProblem,
   })
-  const handleCopy = () =>
-    void navigator.clipboard.writeText(prompt).then(
-      () => setCopied(true),
-      () => setProblem("The prompt was not copied. Select it above and copy it."),
-    )
+  const handleCopy = async () => {
+    const success = await writeClipboardText(prompt)
+    setCopied(success)
+    setProblem(success ? null : "The prompt was not copied. Select it above and copy it.")
+  }
   const handleOpenChange = (next: boolean) => {
     if (!next && !busy) onClose()
   }
@@ -418,7 +431,7 @@ export function NewArtifactDialog({
               setPrompt("")
             }}
           />
-          <div className="q-nt-app">
+          <div className="q-nt-v">
             <ProjectPicker
               label="Project"
               projects={projects}
@@ -458,6 +471,7 @@ export function NewArtifactDialog({
             folder={target?.path}
             onSelect={setSelected}
             onCopy={handleCopy}
+            onClose={onClose}
           />
           <NewArtifactStatus made={made} problem={problem} problemId={ids.problem} />
           <NewArtifactFooter

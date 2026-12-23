@@ -1,19 +1,17 @@
+import { fixReply, pendingExit, runVerify } from "#engine"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { lastIteration, readBuildRecord } from "../docs/build-log.ts"
 import { reopenVerify, reviewStanding } from "../gate/gate.ts"
 import { hasReviewCandidate } from "../review-candidate.ts"
+import { openStepsMove, proofByChecks } from "../step-proof.ts"
 import { readEvents, type Task } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
 import { taskFlow } from "../task-flow.ts"
 import { lostEvidence } from "../verification.ts"
-import { fixReply } from "./implement.ts"
 import { refused } from "./refusal.ts"
 import { base, type NextPayload } from "./shared.ts"
-import { pendingExit } from "./verify-exit.ts"
-import { runVerify } from "./verify-run.ts"
 
-export { verifyRecordErrors } from "./verify-records.ts"
-export { checksFirst, finalPayload } from "./verify-shared.ts"
+export { checksFirst, finalPayload, verifyRecordErrors } from "#engine"
 
 /** Whether the last counted round passed and still stands on its proof and on the code it judged. */
 async function recordedPassStands(ctx: Ctx, task: Task): Promise<boolean> {
@@ -38,6 +36,13 @@ export async function verifyBrief(ctx: Ctx, task: Task): Promise<Result<NextPayl
   return runVerify(ctx, task, "")
 }
 
+/** The answer to `verify judge` where no judged round is on record. */
+async function standingWords(ctx: Ctx, task: Task): Promise<string> {
+  const proof = await proofByChecks(ctx, task)
+  if (proof === null) return "The recorded pass stands: the person reviews."
+  return `No fresh reviewer is due. ${openStepsMove(proof.open) ?? "Nothing is left to check: the person reviews."}`
+}
+
 async function verifyJudgeVerb(ctx: Ctx, task: Task, mode: string): Promise<Result<NextPayload>> {
   // A standing pass is not judged twice: the reply is the brief's (the person's review, or what
   // an agent settles before it). A pass whose proof is gone, or that no longer stands, is
@@ -48,7 +53,7 @@ async function verifyJudgeVerb(ctx: Ctx, task: Task, mode: string): Promise<Resu
       return ok(
         base(task, {
           already: true,
-          message: "The judgement passed and stands: the person reviews.",
+          message: await standingWords(ctx, task),
         }),
       )
     const standing = await runVerify(ctx, task, "")

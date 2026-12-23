@@ -22,7 +22,7 @@ import {
 } from "./app-shell-parts.tsx"
 import { deriveAppShellState, jumpToNeedsYouItem } from "./app-shell-state.ts"
 import { AppMainRoutes, AppQuitFailureAlert, AppTopChrome } from "./app-views.tsx"
-import { useArtifactBinding } from "./app-workspace.ts"
+import { pageProject, useArtifactBinding } from "./app-workspace.ts"
 import {
   type ArtifactFeedbackApi,
   artifactFeedbackApi as realArtifactFeedbackApi,
@@ -32,6 +32,7 @@ import { type OutsideConversationInterest, OutsideConversationInterestContext } 
 import { taskFileEntries } from "./kit/command-files.ts"
 import { useAppPointMenu } from "./kit/PointMenu.tsx"
 import { useCommandApp } from "./kit/use-command-app.ts"
+import { useLicenceGate } from "./licence-gate.tsx"
 import { MachineLayer, type MachinePage, type ReadMachines } from "./machines/MachineFrames.tsx"
 import type { Theme } from "./machines/relay.ts"
 import { useMakekitAvailabilityRefresh } from "./makekit-availability.ts"
@@ -176,6 +177,7 @@ function buildSidebarNode(opts: {
         if (layout.compact) layout.setNav("closed")
         commandApp.open()
       }}
+      identity={q.identity.data}
       licence={q.licence.data}
       onHide={() => layout.setNav("closed")}
       rail={layout.taskRail ? { onExpand: () => layout.setNav("open") } : undefined}
@@ -263,12 +265,27 @@ function AppPage({
     route,
     go,
     config: q.config.data,
-    licence: q.licence.data,
+    identity: q.identity.data,
     updates,
     compact: layout.compact,
     closeNav: () => layout.setNav("closed"),
   })
   const conversationActions = useAppConversationActions(go, route, q.open.data, q.tasks.data)
+  const licenceGate = useLicenceGate({
+    api,
+    licence: q.licence,
+    errors: [q.tasks.error, q.projects.error],
+    onHome: route.view === "home",
+    newTask: nt.newTask,
+    leaveNewTask: () => {
+      nt.closeNewTask()
+      go({ view: "home" })
+    },
+    reload: () => {
+      q.tasks.reload()
+      q.projects.reload()
+    },
+  })
   const gateScreen = renderAppGateScreen({
     route,
     tasksError: q.tasks.error,
@@ -276,8 +293,6 @@ function AppPage({
     setup,
     go,
     nt,
-    reloadLicence: q.licence.reload,
-    reloadTasks: q.tasks.reload,
     reloadProjects: q.projects.reload,
   })
   if (gateScreen !== null) return gateScreen
@@ -341,7 +356,7 @@ function AppPage({
               }
               data-terminal-shared={terminalLayout?.sidebarRect ? "true" : undefined}
             >
-              {serverDown ? <ServerDown retry={retry} /> : null}
+              {serverDown && !licenceGate.shut ? <ServerDown retry={retry} /> : null}
               <AppQuitFailureAlert runs={runs} />
               {route.view === "settings" ? null : updates.bar}
               <AppTopChrome
@@ -367,8 +382,9 @@ function AppPage({
                   firstRead: q.firstRead,
                   theme: c.theme,
                   config: q.config.data,
+                  identity: q.identity.data,
                   licence: q.licence.data,
-                  reloadLicence: q.licence.reload,
+                  licenceGate,
                   subagents: c.subagents.data,
                   allProjects,
                   allTasks: q.allTasks,
@@ -385,6 +401,7 @@ function AppPage({
                   newTaskTargetName: nt.newTaskTarget?.project.name,
                   openNewTask: nt.openNewTask,
                   openNewTaskOn: nt.openNewTaskOn,
+                  openNewTaskWith: nt.openNewTaskWith,
                   setNewTaskAgent: nt.setNewTaskAgent,
                   discardUnfinished: () => {
                     nt.setNewTaskDraft("")
@@ -472,6 +489,7 @@ function AppPage({
               />
             </div>
           </div>
+          {licenceGate.dialog}
           <AppOverlays
             api={api}
             compact={layout.compact}
@@ -496,6 +514,7 @@ function AppPage({
             newTaskAfterNav={nt.newTaskAfterNav}
             setNewTaskAfterNav={nt.setNewTaskAfterNav}
             newTaskProject={nt.newTaskProject}
+            pageProject={pageProject(route, q.allTasks, c.project)}
             config={q.config.data}
             reloadConfig={q.config.reload}
             reloadTasks={q.tasks.reload}
@@ -504,6 +523,7 @@ function AppPage({
             setNewTaskLaunchDraft={nt.setNewTaskLaunchDraft}
             newTaskAgent={nt.newTaskAgent}
             newTaskKind={nt.newTaskKind}
+            newTaskFactory={nt.newTaskFactory}
             newTaskTarget={nt.newTaskTarget}
             setNewTaskTarget={nt.setNewTaskTarget}
             newTaskDraft={nt.newTaskDraft}

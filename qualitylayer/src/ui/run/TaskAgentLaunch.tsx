@@ -1,5 +1,6 @@
 import { type Config, DEFAULT_CONFIG } from "../../core/config-values.ts"
-import { taskLaunchPrompt } from "../../core/run/launch-spec.ts"
+import { promptStageOf } from "../../core/factory-runtime/stage-hold.ts"
+import { defaultPermissionChoice, taskLaunchPrompt } from "../../core/run/launch-spec.ts"
 import { ContextDraftHandoff } from "../agent-window/conversation/ContextDraftAttachment.tsx"
 import type { ContextDraftTarget } from "../agent-window/conversation/context-draft.ts"
 import type { SubagentModels, TaskDetail } from "../api.ts"
@@ -15,6 +16,7 @@ import {
 import { AgentTabLinks, type AgentTabTerminal, OutsideDialog } from "./AgentTab.tsx"
 import { taskApprovalReady } from "./approval-ready.ts"
 import { ExistingPlanContext } from "./ExistingPlanContext.tsx"
+import { PermissionsOff } from "./PermissionsOff.tsx"
 import {
   launchHeadingText,
   TaskApprovalReadyCard,
@@ -114,6 +116,7 @@ function TaskLaunchControls({
   command,
   terminal,
   actions,
+  startPermission,
   onPatch,
   onOutside,
   onCopy,
@@ -134,6 +137,7 @@ function TaskLaunchControls({
   command: string
   terminal?: AgentTabTerminal
   actions: ReturnType<typeof useTaskLaunchActions>
+  startPermission: ReturnType<typeof defaultPermissionChoice>
   onPatch: (patch: Partial<AgentLaunchValue>) => void
   onOutside?: (open: boolean) => void
   onCopy:
@@ -162,6 +166,13 @@ function TaskLaunchControls({
         nativeOnly
         location={false}
       />
+      {inApp && ready ? (
+        <PermissionsOff
+          agent={choice.agent}
+          permission={startPermission}
+          approvals={task.stage !== "chat"}
+        />
+      ) : null}
       <TaskCheckoutFolder checkout={task.checkout} />
       <button
         type="button"
@@ -248,7 +259,8 @@ export function TaskAgentLaunch({
   const ended = task.archived || task.stage === "abandoned" || earlier
   const ready =
     config !== null && installed != null && launchAgentAvailable(agent, installed) && !ended
-  const promptStage = !planning && task.stage === "plan" ? "implement" : task.stage
+  const recorded = promptStageOf(task)
+  const promptStage = !planning && recorded === "plan" ? "implement" : recorded
   const command = taskLaunchPrompt(agent, task.id, promptStage, "terminal")
   const actions = useTaskLaunchActions({
     runs,
@@ -304,6 +316,12 @@ export function TaskAgentLaunch({
           command={command}
           terminal={terminal}
           actions={actions}
+          // As the server decides it: a build keeps its planner's permissions, a planner takes the default.
+          startPermission={defaultPermissionChoice(
+            saved,
+            agent,
+            planning ? null : task.planningStart,
+          )}
           onPatch={(patch) => {
             onChange({
               ...choice,

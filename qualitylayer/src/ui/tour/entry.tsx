@@ -3,11 +3,10 @@
 // Nothing reaches this machine's tasks: the App reads the demo's API. The viewer's own preferences
 // (the last page, the panels) are put back when the tour ends, so Home opens as it was left.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { type Animations, animationsOf } from "../../core/config-values.ts"
 import { App } from "../App.tsx"
-import { type Licence, api as liveApi } from "../api.ts"
 import { createDemoApi } from "../demo/api.ts"
 import { createDemoArtifactFeedback } from "../demo/artifact-feedback.ts"
 import { demoArtifactSource } from "../demo/artifact-source.ts"
@@ -18,7 +17,7 @@ import { asNativeShell } from "../native-shell.ts"
 import { PREF, stored } from "../prefs.ts"
 import { createMemoryLookApi } from "../sidebar/look-api.ts"
 import { createTourBoard } from "./board.ts"
-import { connectedTourCatalog, type TourTier, tourExampleApi, tourTier } from "./example.ts"
+import { connectedTourCatalog, tourExampleApi } from "./example.ts"
 import { tourLocation, tourStopAsked } from "./location.ts"
 import { beginTourPreferences, type TourPreferences } from "./preferences.ts"
 import {
@@ -56,33 +55,6 @@ class TourEvents {
   }
 }
 
-function useTourEntitlement(licence: Licence | undefined) {
-  const [tier, setTier] = useState<TourTier>(() => tourTier(licence))
-  const entitlement = useRef<Promise<Licence | null> | undefined>(undefined)
-  const readEntitlement = useCallback(() => {
-    entitlement.current ??=
-      licence === undefined ? liveApi.licence().catch(() => null) : Promise.resolve(licence)
-    return entitlement.current
-  }, [licence])
-  useEffect(() => {
-    let current = true
-    // /api/licence reads local cached entitlement; it does not validate with a provider.
-    void readEntitlement().then(
-      (value) => {
-        if (current) setTier(tourTier(value))
-      },
-      () => {},
-    )
-    return () => {
-      current = false
-    }
-  }, [readEntitlement])
-  useEffect(() => {
-    if (tier !== null) TourEvents.changed()
-  }, [tier])
-  return { tier, readEntitlement }
-}
-
 function useTourReturnEffect(
   mode: TourMode,
   preferences: React.RefObject<TourPreferences | null>,
@@ -118,11 +90,9 @@ function useTourDemoWorld(args: {
   chatScene: boolean
   /** Questions, Plan and Start the build: the example's build has not started yet. */
   beforeBuild: boolean
-  tier: TourTier
-  readEntitlement: () => Promise<Licence | null>
   animations: Animations
 }) {
-  const { moment, chatScene, beforeBuild, tier, readEntitlement, animations } = args
+  const { moment, chatScene, beforeBuild, animations } = args
   const keptRuns = useRef<ReturnType<typeof createDemoApi>["runs"] | undefined>(undefined)
   const demo = useMemo(() => {
     const world = createDemoApi(
@@ -155,21 +125,11 @@ function useTourDemoWorld(args: {
   const api = useMemo(
     () =>
       asNativeShell({
-        ...connectedTourCatalog(tourExampleApi(demo.api, tier)),
+        ...connectedTourCatalog(tourExampleApi(demo.api)),
         // The person's own choice, not the example's: the tour keeps their animations.
         config: async () => ({ ...(await demo.api.config()), animations }),
-        licence: async () => {
-          const known = tourTier(await readEntitlement())
-          return {
-            version: (await demo.api.licence()).version,
-            state: "active",
-            tier: known ?? undefined,
-            name: "Sam Rivera",
-            daysLeft: known === "trial" ? 7 : null,
-          }
-        },
       }),
-    [demo, tier, readEntitlement, animations],
+    [demo, animations],
   )
   const look = useMemo(() => createMemoryLookApi({ seed: WEBSITE_LOOKS }), [])
   const runs = useMemo(
@@ -184,13 +144,11 @@ function useTourDemoWorld(args: {
 
 function ConnectedTour({
   preferences: initial,
-  licence,
   returnTo,
   animations,
   start,
 }: {
   preferences: TourPreferences | null
-  licence?: Licence
   returnTo?: string
   /** The person's Animations choice, read before the tour set the App's preferences aside. */
   animations: Animations
@@ -201,7 +159,6 @@ function ConnectedTour({
   const [mode, setMode] = useState<TourMode>(initial ? "tour" : "blocked")
   const [at, setAt] = useState(start)
   const ended = useRef<TourEnd>({ how: "skip", at: 0 })
-  const { tier, readEntitlement } = useTourEntitlement(licence)
   // Short by default; a paused tour continues at the length it had.
   const [length, setLength] = useState<TourLength>(() => (start > 0 ? pausedTourLength() : "short"))
   const stops = useMemo(() => tourStops(length), [length])
@@ -216,8 +173,6 @@ function ConnectedTour({
     moment,
     chatScene: place === "chat",
     beforeBuild: place === "questions" || place === "plan" || place === "build",
-    tier,
-    readEntitlement,
     animations,
   })
   const end = (how?: TourEnd) => {
@@ -287,10 +242,7 @@ function ConnectedTour({
   )
 }
 
-export function mount(
-  root: HTMLElement,
-  example: { licence?: Licence; returnTo?: string } = {},
-): void {
+export function mount(root: HTMLElement, example: { returnTo?: string } = {}): void {
   // The person's animations are read before the tour sets the App's preferences aside.
   const animations = animationsOf(stored(PREF.animations, "system"))
   applyMotion(animations)
@@ -301,7 +253,6 @@ export function mount(
   createRoot(root).render(
     <ConnectedTour
       preferences={preferences}
-      licence={example.licence}
       returnTo={example.returnTo}
       animations={animations}
       start={tourStopAsked(window.location.search)}

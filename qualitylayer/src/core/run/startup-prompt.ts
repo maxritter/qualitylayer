@@ -5,7 +5,7 @@
 
 import type { NativeAgent } from "../agents/ids.ts"
 
-export type StartupPrompt = "trust" | "theme" | "setup" | "notes" | "bypass" | "login"
+export type StartupPrompt = "trust" | "theme" | "setup" | "notes" | "bypass" | "login" | "hooks"
 
 /** How the card's title finishes: "<Agent> <asks you to trust this folder>". */
 export const STARTUP_PROMPT_LINES: Record<StartupPrompt, string> = {
@@ -15,6 +15,7 @@ export const STARTUP_PROMPT_LINES: Record<StartupPrompt, string> = {
   notes: "shows its first-run notes and waits for Enter",
   bypass: "asks you to accept Bypass Permissions mode",
   login: "asks you to sign in",
+  hooks: "asks you to review and trust its hooks",
 }
 
 /** The sentence a one-line status says: the same, as what the person has to do. */
@@ -25,14 +26,17 @@ export const STARTUP_PROMPT_STATUS: Record<StartupPrompt, string> = {
   notes: "Shows its first-run notes · press Enter in its terminal",
   bypass: "Asks you to accept Bypass Permissions · answer in its terminal",
   login: "Asks you to sign in · answer in its terminal",
+  hooks: "Asks you to review and trust its hooks · answer in its terminal",
 }
 
 // What the agents print. Claude Code: "Quick safety check: Is this a project you created or one you trust?"
 // with "Yes, I trust this folder" (older: "Do you trust the files in this folder?"), "Choose the text style
 // that looks best with your terminal", "Security notes:", "WARNING: Claude Code running in Bypass Permissions
-// mode", "Select login method". Codex: "Do you trust the contents of this directory?". The trust question of
+// mode", "Select login method". Codex: "Do you trust the contents of this directory?" and, once QualityLayer's
+// hooks are new to it, "Hooks need review" with "Trust all and continue". The trust question of
 // any other agent is read by its words, not its layout.
 const PATTERNS: readonly (readonly [StartupPrompt, RegExp])[] = [
+  ["hooks", /hooks need review[\s\S]{0,400}trust all/],
   [
     "login",
     /select login method|paste code here if prompted|browser didn.?t open|sign in with chatgpt/,

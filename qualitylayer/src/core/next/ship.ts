@@ -12,14 +12,14 @@ import { currentBranch } from "../git/repo.ts"
 import { projectRuntimeDir, type RepoRef } from "../paths.ts"
 import { readShipRecord } from "../ship/choice.ts"
 import { shipStatePath } from "../ship/closing-record.ts"
+import { landingView } from "../ship/landing.ts"
 import { pullRequestBodyFile } from "../ship/pr-body.ts"
 import { commandsFor, storedUrl } from "../ship/pull-request.ts"
 import { appendEvent, loadTask, type Task } from "../task/store.ts"
 import { codeDiff } from "../verification.ts"
 import type { NextPayload } from "./shared.ts"
 
-export { adoptPlan } from "./plan-handoff.ts"
-export { shippedPayload } from "./ship-triage.ts"
+export { adoptPlan, shippedPayload } from "#engine"
 
 export async function showMePayload(
   ctx: Ctx,
@@ -45,6 +45,8 @@ export async function showMePayload(
     done: true,
   }
 }
+
+export const shipCommand = (slug: string) => `qualitylayer ship --task ${slug}`
 
 /** Shipped tasks whose ship step was not announced yet, newest first. */
 export async function waitingShips(
@@ -156,7 +158,14 @@ async function shipPayload(
     description_file: descriptionFile,
     ...(since !== null ? { diff: codeDiff(`${since}..HEAD`) } : {}),
     ...(shipped !== null ? await shipChoiceFields(ctx, shipped) : {}),
+    ...(shipped !== null ? await uncommittedFields(ctx, shipped) : {}),
   }
+}
+
+/** The approved files no commit holds: the person's click in the App commits them, or their word here. */
+async function uncommittedFields(ctx: Ctx, task: Task): Promise<Record<string, unknown>> {
+  const files = (await landingView(ctx, task).catch(() => null))?.uncommitted?.files ?? []
+  return files.length > 0 ? { uncommitted_files: files } : {}
 }
 
 /** How long the ship step waits for the App to finish opening the pull request it was asked for. */

@@ -2,8 +2,8 @@
 // wrote it, or in words when no card did) and its tags (new, risky with its slice). Read from the
 // walkthrough the App already has; nothing here is written by an agent.
 
-import type { WalkFile } from "../../core/review/walkthrough.ts"
-import type { ReviewFileGroups } from "../timeline/Walkthrough.tsx"
+import type { ChangePart, WalkFile } from "../../core/review/walkthrough.ts"
+import { type ReviewFileGroups, UNTRACED_WHY } from "../timeline/walkthrough-model.ts"
 
 /** Where a file stands in the change. */
 export type FileRole = "slice" | "decided" | "fix" | "document"
@@ -58,6 +58,7 @@ export function whyOf(
   titles: ReadonlyMap<string, string>,
 ): Why {
   const tasks = file.tasks.map((id) => ({ id, title: titles.get(id) ?? "" }))
+  if (file.untraced) return { tasks: [], note: UNTRACED_WHY }
   const role = facts?.role ?? "slice"
   const treeNote = file.note?.trim() ?? ""
   if (role === "document") return { tasks: [], note: "The task's own document" }
@@ -69,4 +70,14 @@ export function whyOf(
     }
   if (treeNote !== "") return { tasks, note: treeNote }
   return { tasks, note: tasks.length === 0 ? "No card names it" : "" }
+}
+
+/** Where a version of a file stands says nothing of why it changed; only a commit or a saved edit is named. */
+const WORKING_TREE = "Working tree"
+
+/** Why one version of a file changed: the file's own reason, then the commit or edit it is. */
+export function whyOfPart(why: Why, part: Pick<ChangePart, "kind" | "label">): Why {
+  if (part.label === WORKING_TREE) return why
+  const version = part.kind === "commit" ? `commit ${part.label}` : part.label.toLowerCase()
+  return { ...why, note: why.note === "" ? version : `${why.note} · ${version}` }
 }

@@ -1,11 +1,43 @@
-// A heading's anchor: the same words make the same slug in the CLI, which
-// hands out links, and in the Cockpit, which scrolls to them.
+import { marked, type Token } from "marked"
+import { parseDoc } from "./frontmatter.ts"
 
 export function headingSlug(text: string): string {
   return text
     .toLowerCase()
     .replace(/[`*_]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 80)
+    .replace(/[\uD800-\uDBFF]$/, "")
+}
+
+export function headingSlugger() {
+  const seen = new Map<string, number>()
+  return (title: string) => {
+    const base = headingSlug(title) || "section"
+    const count = (seen.get(base) ?? 0) + 1
+    seen.set(base, count)
+    return count === 1 ? base : `${base}~${count}`
+  }
+}
+
+/** Section headings keep the same anchors on the step page, which omits the other levels. */
+export function headingAnchors(tokens: readonly Token[]) {
+  const next = headingSlugger()
+  const anchors = new Map<Token, string>()
+  for (const section of [true, false]) {
+    for (const token of tokens) {
+      if (token.type === "heading" && (token.depth === 2) === section)
+        anchors.set(token, next(token.text))
+    }
+  }
+  return anchors
+}
+
+export function documentHeadings(markdown: string) {
+  const tokens = marked.lexer(parseDoc(markdown).body)
+  const anchors = headingAnchors(tokens)
+  return tokens.flatMap((token) =>
+    token.type === "heading" ? [{ text: token.text, slug: anchors.get(token) }] : [],
+  )
 }

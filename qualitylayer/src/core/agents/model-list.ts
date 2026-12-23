@@ -38,17 +38,6 @@ const MAX_OUTPUT = 512 * 1024
 /** How long the output of a command that has exited may still drain. */
 const DRAIN_MS = 250
 
-/**
- * The ids in one output, read as the agent's `modelList.format` says: a `provider/model` per line
- * (OpenCode), the first two columns of a table (Pi), the `[model.<id>]` blocks of a file (Grok) or the
- * quoted ids under the `model` key of `copilot help config`.
- * Whatever else is printed is dropped, each id only in the characters a model id may hold, once, in
- * the order printed, at most `MODEL_LIST_IDS_MAX`.
- */
-export function parseModelList(agent: NativeAgent, output: string, format?: string): string[] {
-  return readIds(format ?? spec(agent)?.format ?? "lines", agent, output)
-}
-
 const reading = new WeakMap<Ctx["env"], Map<NativeAgent, Promise<StoredModelList | null>>>()
 /** When a read failed for an agent that has no earlier answer, so nothing is stored for it. */
 const failed = new WeakMap<Ctx["env"], Map<NativeAgent, number>>()

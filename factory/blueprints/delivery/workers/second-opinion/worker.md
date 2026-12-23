@@ -1,6 +1,6 @@
 ---
 workerRole: review
-description: Cross-family second opinion reviewer.
+description: Another model family reads the finished change in Verify.
 x-qualitylayer:
   uses: ql/reviewer
   allowOverride: true

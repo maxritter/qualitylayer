@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
 } from "react"
+import { askedWords } from "./asked-words.ts"
 import { Divider, latestTurn, TurnView } from "./Blocks.tsx"
 import { type ChangedFiles, isFinished } from "./fold.ts"
 import { JumpMarks, MARK_PITCH, type Mark } from "./JumpMarks.tsx"
@@ -43,7 +44,7 @@ function marksOf(blocks: readonly Block[]): Mark[] {
   return blocks.flatMap((block, index) => {
     if (block.kind !== "turn" || !block.user) return []
     const at = clock(block.user.at)
-    const words = block.user.text.replace(/\s+/g, " ").trim().slice(0, MARK_WORDS)
+    const words = askedWords(block.user.text).words.replace(/\s+/g, " ").trim().slice(0, MARK_WORDS)
     return [{ index, id: block.id, label: `${at ? `${at} · ` : ""}${words}` }]
   })
 }

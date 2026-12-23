@@ -15,8 +15,9 @@ an automatic lesson hook uses this same CLI fallback.
 
 For a new Chat (the prompt may say "start chat: <request>"), run
 `{{QUALITYLAYER_BIN}} task start --type chat --json "<the person's request>"`.
-For an existing Chat, select its exact task with `--task <slug>` on each command.
-Read the result, then work with the person in the conversation. A Chat has no workflow
+For an existing Chat, run `{{QUALITYLAYER_BIN}} next --json --task <slug>` first: `request` is the
+person's own first message in full. Answer it unless this conversation already has. Select the
+exact task with `--task <slug>` on each command. Read the result, then work with the person in the conversation. A Chat has no workflow
 steps or approval gates. Keep the agent's native task list current and use its native
 picker when a choice needs the person's answer. After your first reply, give the Chat
 a short title with `{{QUALITYLAYER_BIN}} chat rename "<title>" --json`.

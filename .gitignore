@@ -22,10 +22,10 @@ scripts/blog-dates.json
 build/
 !qualitylayer/scripts/build/
 !qualitylayer/scripts/build/*.ts
+!qualitylayer/scripts/build/*.md
+!qualitylayer/tests/private/build/
 # The docs' Build chapter, not a build output
 !docs/docusaurus/docs/workflow/build/
-# Open build-block components, not a build output
-!factory/blocks/build/
 develop-eggs/
 dist/
 downloads/
@@ -263,11 +263,13 @@ demo
 !/qualitylayer/src/ui/demo/*.ts
 !/qualitylayer/src/ui/demo/*.tsx
 # Guided browser demo and presenter share these source files.
-!/docs/site/scripts/demo/
-/docs/site/scripts/demo/*
-!/docs/site/scripts/demo/overlay.js
-!/docs/site/scripts/demo/story.mjs
-!/docs/site/scripts/demo/present.mjs
+!/docs/site/tools/demo/
+/docs/site/tools/demo/*
+!/docs/site/tools/demo/overlay.js
+!/docs/site/tools/demo/story.mjs
+!/docs/site/tools/demo/present.mjs
+!/docs/site/tools/demo/check.mjs
+!/docs/site/tools/demo/check-tour.mjs
 skills-lock.json
 sx.json
 context-hud
@@ -287,19 +289,17 @@ scrollcraft/
 
 # Public documentation is opt-in. Keep plans, reviews, research, buildouts,
 # recordings, and other working documents local unless deliberately published
-# inside one of these public trees. docs/video/ (the film's sources) is tracked
-# but git-crypt encrypted; its renders and node_modules stay out (docs/video/.gitignore).
+# inside one of these public trees. docs/video/ (the film's sources) stays local:
+# it is on .github/private-paths.txt.
 /docs/*
 !/docs/docusaurus/
 !/docs/site/
 !/docs/img/
-!/docs/video/
 !/docs/artifacts/
 /docs/artifacts/*
 !/docs/artifacts/README.md
 !/docs/artifacts/demo-story.md
 !/docs/artifacts/workflow-bench.md
-!/docs/artifacts/workflow-bench-log.md
 
 # Local design settings, critique reports, and iteration state.
 /.impeccable/
@@ -315,8 +315,7 @@ docs/prd
 docs/posts
 .install-version
 bun.lock
-# The qualitylayer lockfile is committed (CI installs with --frozen-lockfile)
-# and stays plaintext for supply-chain scanners (.gitattributes exemption).
+# The qualitylayer lockfile is committed (CI installs with --frozen-lockfile).
 !qualitylayer/bun.lock
 
 # Cursor (created by sx install for Cursor client)
@@ -337,10 +336,24 @@ bun.lock
 .pilot/
 
 # Local QualityLayer workspace, registrations, and comparison artifacts.
-/.qualitylayer/
+/.qualitylayer/*
+!/.qualitylayer/quality-baseline.json
 
 # Wrangler state from deploying the feedback Worker
 .wrangler/
 
 # Local Memory spike and implementation evidence; product screenshots live under docs/.
 qualitylayer/spikes/engram-2026-10-13/
+
+.warp-ui-screenshots/
+
+# Private material that never enters the public repository (.github/private-paths.txt).
+qualitylayer/artifacts/collaboration-data-model/
+qualitylayer/scripts/backend-preparation/redis-migration-operator.md
+qualitylayer/tests/fixtures/real-tasks/
+qualitylayer/artifacts/app/workflow/generator/inputs/plan/04-outline.md
+qualitylayer/artifacts/app/workflow/generator/inputs/plan/05-implement.checks.txt
+qualitylayer/artifacts/app/workflow/generator/inputs/verify/01-discuss.md
+qualitylayer/artifacts/app/workflow/generator/inputs/verify/04-outline.md
+qualitylayer/artifacts/app/workflow/generator/inputs/verify/06-verify.md
+qualitylayer/artifacts/app/app-model/task-attribution-parity.json

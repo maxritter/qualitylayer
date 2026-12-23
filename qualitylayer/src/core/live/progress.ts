@@ -112,11 +112,6 @@ export async function buildActivity(ctx: Ctx, task: Task, slices: ProgressSlice[
   return { rows, underWay }
 }
 
-/** The slices whose open tasks the build session reported on lately. */
-export async function activeBuildSlices(ctx: Ctx, task: Task, slices: ProgressSlice[]) {
-  return (await buildActivity(ctx, task, slices)).rows
-}
-
 export function buildProgressOf(input: {
   slices: ProgressSlice[]
   /** The task the builder last said it works on. */

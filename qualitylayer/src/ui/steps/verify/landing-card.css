@@ -22,9 +22,6 @@
   .ld-b {
     padding: 10px 16px 4px;
   }
-  .ld-b-ask {
-    padding-bottom: 12px;
-  }
   .ld-foot {
     display: flex;
     flex-wrap: wrap;
@@ -34,26 +31,34 @@
     padding: 10px 16px;
     border-top: 1px solid var(--ql-line);
   }
-  .ld-ask {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    min-width: 0;
-  }
-  .ld-ask .pr-k {
-    flex: 0 0 100%;
-    padding: 0;
-  }
   .ld-since .pr-row {
     grid-template-columns: 12px minmax(0, 1fr) auto;
   }
   .ld-since .pr-row > svg {
     color: var(--ql-text-dim);
     transform: translateY(2px);
+  }
+  .ld-open {
+    display: grid;
+    gap: 4px;
+    padding-bottom: 8px;
+    color: var(--ql-text-muted);
+    font-size: 13px;
+  }
+  .ld-open li {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+  }
+  .ld-open svg {
+    flex: none;
+    color: var(--ql-text-dim);
+    transform: translateY(2px);
+  }
+  .ld-open code {
+    color: var(--ql-text);
+    overflow-wrap: anywhere;
   }
   .ld-files {
     font-variant-numeric: tabular-nums;

@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { Link, MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it } from "vitest";
 import Editorial from "./Editorial";
+import FactoryCodeExplorer from "./FactoryCodeExplorer";
 
 afterEach(cleanup);
 
@@ -70,11 +71,12 @@ it("opens Also in the App on Board, with a crop of the capture that Enlarge stil
   const tabs = screen.getByRole("tablist", { name: "Also in the App" });
   expect(feature(tabs, "Board").getAttribute("aria-selected")).toBe("true");
   expect(screen.getByRole("link", { name: "Try Board in the demo" }).getAttribute("href")).toBe("/app-demo/#/board/pay");
-  expect(screen.getByText("Prioritize ideas, review work and try designs.")).toBeTruthy();
+  expect(screen.getByText(/^Prioritize ideas, review work and try designs\./)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "How Chat works" }).getAttribute("href")).toBe("/docs/chat");
   const frame = screen.getByRole("button", { name: "Enlarge Board" });
   expect(frame.style.getPropertyValue("--crop-w")).toBe("130.95%");
   expect(frame.style.getPropertyValue("--crop-x")).toBe("-20.53%");
-  expect(frame.style.getPropertyValue("--crop-y")).toBe("-24.32%");
+  expect(frame.style.getPropertyValue("--crop-y")).toBe("-3.2%");
   expect(frame.querySelector("img")?.getAttribute("src")).toMatch(/board-(light|dark)\.webp$/);
 });
 
@@ -127,4 +129,16 @@ it("marks the image preview as modal and returns focus after Escape", async () =
   fireEvent.keyDown(close, { key: "Escape" });
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await waitFor(() => expect(document.activeElement).toBe(open));
+});
+
+it("shows the read-only watcher instead of the delivery approvals on Automations", () => {
+  render(<FactoryCodeExplorer />);
+  const preview = within(screen.getByRole("figure", { name: "Factory blueprint preview" }));
+  expect(screen.getByText(/replaces Feature delivery’s seven pre-PR checks/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("tab", { name: "Automations" }));
+  expect(preview.getByText("Read the report in Runs")).toBeTruthy();
+  expect(preview.queryByRole("img")).toBeNull();
+  expect(preview.getByRole("link").getAttribute("href")).toBe("/docs/factories/triggers");
+  fireEvent.click(screen.getByRole("tab", { name: "Factory" }));
+  expect(preview.getByRole("img").getAttribute("alt")).toContain("Plan with your approval");
 });

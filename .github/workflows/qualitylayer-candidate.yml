@@ -87,26 +87,10 @@ jobs:
         bun-download-url: "${{ runner.os == 'Windows' && 'https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-windows-x64.zip'
           || '' }}"
         no-cache: true
-    - name: Install git-crypt
-      if: runner.os != 'Windows'
-      run: bash .github/workflows/scripts/install-git-crypt.sh
-    - name: Unlock repository
-      if: runner.os != 'Windows'
-      env:
-        GIT_CRYPT_KEY: "${{ secrets.GIT_CRYPT_KEY }}"
-      run: bash .github/workflows/scripts/setup-git-crypt.sh
-    - name: Unlock repository on Windows
-      if: runner.os == 'Windows'
-      shell: pwsh
-      env:
-        GIT_CRYPT_KEY: "${{ secrets.GIT_CRYPT_KEY }}"
-      run: |
-        $env:BUN_RUNTIME_TRANSPILER_CACHE_PATH = Join-Path $env:RUNNER_TEMP 'ql-git-crypt-transpiler-cache'
-        "BUN_RUNTIME_TRANSPILER_CACHE_PATH=$env:BUN_RUNTIME_TRANSPILER_CACHE_PATH" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-        $key = Join-Path $env:RUNNER_TEMP 'git-crypt.key'
-        [IO.File]::WriteAllBytes($key, [Convert]::FromBase64String($env:GIT_CRYPT_KEY))
-        try { bun .github/workflows/scripts/git-crypt-unlock.ts $key } finally { Remove-Item -LiteralPath $key -Force }
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    - name: Unlock the private folders
+      uses: ./.github/actions/unlock
+      with:
+        key: ${{ secrets.GIT_CRYPT_KEY }}
     - name: Read pinned current and approved previous bytes without rebuilding Go
       env:
         TARGET: "${{ matrix.target }}"
@@ -121,7 +105,7 @@ jobs:
         APPLE_CERTIFICATE_PASSWORD: "${{ secrets.APPLE_CERTIFICATE_PASSWORD }}"
         QL_RELEASE_EXPORTS: "{}"
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/8b2f2b646a95c6e6ba5612520950da7a860a60bb472c7ba921c8a126fab28a54.sh"
+        bash "${{ github.workspace }}/.github/private-workflows/release-commands/3c43b9e66613fcd2c1148de29c7465ca973dac50621639ce0766988814db48d2.sh"
       shell: bash
     - name: Sign and notarize the actual Darwin engine before compression
       if: runner.os == 'macOS'
@@ -159,7 +143,7 @@ jobs:
         TARGET: "${{ matrix.target }}"
         QL_RELEASE_EXPORTS: "{}"
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/2cc529131179271a57954657009dccc9251b9c4f92a461cb89be65c86c70dade.sh"
+        bash "${{ github.workspace }}/.github/private-workflows/release-commands/2183188c2d3ccec07b2c583bbd8bdc8a8a0528d2d5d7c2ee843482ddcc4652bf.sh"
       shell: bash
     - name: 'Stage only reviewed export members: payload'
       if: success()
@@ -193,20 +177,17 @@ jobs:
       with:
         ref: "${{ github.sha }}"
         persist-credentials: false
-    - run: bash .github/workflows/scripts/install-git-crypt.sh
-    - env:
-        GIT_CRYPT_KEY: "${{ secrets.GIT_CRYPT_KEY }}"
-      run: bash .github/workflows/scripts/setup-git-crypt.sh
     - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
       with:
         bun-version: 1.4.5
         no-cache: true
-    - run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/51e9c97aeb5bc217cf374406fbfdcc8d8bc7bdb703e9d245c3759db25be6381c.sh"
+    - name: Install dependencies
       working-directory: qualitylayer
-      env:
-        QL_RELEASE_EXPORTS: "{}"
-      shell: bash
+      run: bun install --frozen-lockfile
+    - name: Unlock the private folders
+      uses: ./.github/actions/unlock
+      with:
+        key: ${{ secrets.GIT_CRYPT_KEY }}
     - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
       with:
         pattern: memory-payload-*-${{ github.run_attempt }}
@@ -214,7 +195,7 @@ jobs:
     - name: Validate five native cells and bind their exact receipts
       id: provenance
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/ffc1555f8f07cdd28b23b4dcdc6a64823fcad6822408f5fd7e13362d7f0b85d4.sh"
+        bash "${{ github.workspace }}/.github/private-workflows/release-commands/9f9d67ced0cbbc621e37f56b131d200a55a2b1c6224fd7ea6231123b3edf13e0.sh"
       env:
         QL_RELEASE_EXPORTS: '{"GITHUB_OUTPUT":{"sha256":"sha256"}}'
       shell: bash
@@ -304,20 +285,12 @@ jobs:
     - private-command-preflight
     if: "${{ (needs.payload-authorization.result == 'success') && needs.private-command-preflight.result
       == 'success' }}"
-    outputs:
-      bundle_digest: "${{ steps.bundle.outputs.digest }}"
     steps:
     - name: Checkout
       uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
         ref: "${{ github.sha }}"
         persist-credentials: false
-    - name: Install git-crypt
-      run: bash .github/workflows/scripts/install-git-crypt.sh
-    - name: Unlock repository
-      env:
-        GIT_CRYPT_KEY: "${{ secrets.GIT_CRYPT_KEY }}"
-      run: bash .github/workflows/scripts/setup-git-crypt.sh
     - name: Setup Bun
       uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
       with:
@@ -325,11 +298,16 @@ jobs:
         no-cache: true
     - name: Install dependencies
       working-directory: qualitylayer
-      run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/51e9c97aeb5bc217cf374406fbfdcc8d8bc7bdb703e9d245c3759db25be6381c.sh"
-      env:
-        QL_RELEASE_EXPORTS: "{}"
+      run: bun install --frozen-lockfile
+    - name: Unlock the private folders
+      uses: ./.github/actions/unlock
+      with:
+        key: ${{ secrets.GIT_CRYPT_KEY }}
+    # One date for the binary, the update feed and releases.json: this commit's time. It decides which
+    # bought licences cover the version.
+    - name: The release date is the commit's time
       shell: bash
+      run: echo "QUALITYLAYER_RELEASED_AT=$(TZ=UTC git show -s --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd HEAD)" >> "$GITHUB_ENV"
     - name: Download qualified payload bytes
       uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
       with:
@@ -355,14 +333,6 @@ jobs:
         bash "${{ github.workspace }}/.github/private-workflows/release-commands/fc16efea0720bae8dbe5725c535d5b1729d4541764904ba850d141c6456cfa69.sh"
       env:
         QL_RELEASE_EXPORTS: "{}"
-      shell: bash
-    - name: Digest of the workflow texts
-      id: bundle
-      working-directory: qualitylayer
-      run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/dd340f259a19d8e915e40dab07ca87c0d5ae6b140bb4a306b9fc04af46774f33.sh"
-      env:
-        QL_RELEASE_EXPORTS: '{"GITHUB_OUTPUT":{"digest":"sha256"}}'
       shell: bash
     - name: Smoke-test the Linux x64 binary
       env:
@@ -443,28 +413,6 @@ jobs:
           qualitylayer/app
           qualitylayer/scripts
         persist-credentials: false
-    - name: Install git-crypt
-      if: runner.os != 'Windows'
-      run: bash .github/workflows/scripts/install-git-crypt.sh
-    - name: Setup git-crypt
-      if: runner.os == 'Windows'
-      uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e
-      with:
-        msystem: MSYS
-        install: git git-crypt
-        update: true
-        path-type: inherit
-    - name: Unlock repository
-      if: runner.os != 'Windows'
-      env:
-        GIT_CRYPT_KEY: "${{ secrets.GIT_CRYPT_KEY }}"
-      run: bash .github/workflows/scripts/setup-git-crypt.sh
-    - name: Unlock repository (Windows)
-      if: runner.os == 'Windows'
-      shell: msys2 {0}
-      env:
-        GIT_CRYPT_KEY: "${{ secrets.GIT_CRYPT_KEY }}"
-      run: bash .github/workflows/scripts/setup-git-crypt.sh
     - name: Setup Bun
       uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
       with:
@@ -472,6 +420,15 @@ jobs:
         no-cache: true
     - name: Toolchain for the App (Rust, Tauri, the system libraries)
       uses: "./.github/actions/app-toolchain"
+    - name: Unlock the private folders
+      uses: ./.github/actions/unlock
+      with:
+        key: ${{ secrets.GIT_CRYPT_KEY }}
+    # One date for the binary, the update feed and releases.json: this commit's time. It decides which
+    # bought licences cover the version.
+    - name: The release date is the commit's time
+      shell: bash
+      run: echo "QUALITYLAYER_RELEASED_AT=$(TZ=UTC git show -s --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd HEAD)" >> "$GITHUB_ENV"
     - name: Import the Developer ID certificate
       if: runner.os == 'macOS'
       env:
@@ -479,7 +436,7 @@ jobs:
         APPLE_CERTIFICATE_PASSWORD: "${{ secrets.APPLE_CERTIFICATE_PASSWORD }}"
         QL_RELEASE_EXPORTS: "{}"
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/66d570eae7529a12b65fceeec39c0f697d2dbe6eb5f48a4d5ecc0664b80fded7.sh"
+        bash "${{ github.workspace }}/.github/private-workflows/release-commands/db6b267b06edad143f476787465c5d21f08510b1cdca605f00fc540eb17d7eef.sh"
       shell: bash
     - name: Download the command line this run built
       uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
@@ -503,13 +460,26 @@ jobs:
       shell: pwsh
       env:
         VERSION: "${{ inputs.version }}"
-        QL_RELEASE_EXPORTS: "{}"
-      run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        pwsh "${{ github.workspace }}/.github/private-workflows/release-commands/636df6b6965729f6fb4bf372c6e787892df4acaf1fd195b31d371d84112a44f3.ps1"
+      # Runs in the open so a failure names its step (signing, signature check or first start).
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $name = 'qualitylayer-windows-x64.exe'
+        $cli = Join-Path $PWD "release/$name"
+        $expected = ((Get-Content "$cli.sha256" -Raw).Trim() -split '\s+')[0]
+        if ((Get-FileHash -LiteralPath $cli -Algorithm SHA256).Hash -ne $expected) { throw 'The CLI is not the one this run built' }
+        Write-Output 'Signing the CLI'
+        & ./.github/workflows/scripts/windows-sign.ps1 -Path $cli
+        Write-Output 'Checking its signature'
+        & ./.github/workflows/scripts/verify-authenticode.ps1 -Path $cli
+        Write-Output 'Starting the signed CLI'
+        $actual = & $cli --version 2>&1
+        if ($LASTEXITCODE -ne 0 -or "$actual".Trim() -ne $env:VERSION) { throw "The signed CLI does not run (exit $LASTEXITCODE): $actual" }
+        $hash = (Get-FileHash -LiteralPath $cli -Algorithm SHA256).Hash.ToLowerInvariant()
+        [IO.File]::WriteAllText("$cli.sha256", "$hash  $name`n")
     - name: Use TCP for Apple ticket delivery on Intel runners
       if: matrix.os == 'macos-15-intel'
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/7918bc33694a00afca67093b047addfee61c9eb8e98a14c8f250e4cc3e2641f0.sh"
+        bash "${{ github.workspace }}/.github/private-workflows/release-commands/c8b8321ec699a26d83445284fa8a84a4a5fa38bb300b7c334763d832c3abff58.sh"
       env:
         QL_RELEASE_EXPORTS: "{}"
       shell: bash
@@ -537,7 +507,7 @@ jobs:
         ASC_PRIVATE_KEY: "${{ secrets.ASC_PRIVATE_KEY }}"
         QL_RELEASE_EXPORTS: "{}"
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/661d5e618d28072e5671e3e17e7400436515eefc0878e7c504925dbcd05c4a22.sh"
+        bash "${{ github.workspace }}/.github/private-workflows/release-commands/4d0b140200b9a75ae589c9a610433c7ad7f5e474729b30ad1cf8b9504c2f4256.sh"
       shell: bash
     - name: A Mac package is accepted by Gatekeeper
       if: runner.os == 'macOS'
@@ -608,17 +578,20 @@ jobs:
       with:
         ref: "${{ github.sha }}"
         persist-credentials: false
-    - name: Install git-crypt
-      run: bash .github/workflows/scripts/install-git-crypt.sh
-    - name: Unlock repository
-      env:
-        GIT_CRYPT_KEY: "${{ secrets.GIT_CRYPT_KEY }}"
-      run: bash .github/workflows/scripts/setup-git-crypt.sh
     - name: Setup Bun
       uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
       with:
         bun-version: 1.4.5
         no-cache: true
+    - name: Unlock the private folders
+      uses: ./.github/actions/unlock
+      with:
+        key: ${{ secrets.GIT_CRYPT_KEY }}
+    # One date for the binary, the update feed and releases.json: this commit's time. It decides which
+    # bought licences cover the version.
+    - name: The release date is the commit's time
+      shell: bash
+      run: echo "QUALITYLAYER_RELEASED_AT=$(TZ=UTC git show -s --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd HEAD)" >> "$GITHUB_ENV"
     - name: Download the compiled command lines
       uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
       with:
@@ -642,7 +615,7 @@ jobs:
     - name: Checksums and the updater's manifest
       shell: bash
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/029012c945aecba6ddf2d05ef29b48f7b0ecb8232660f091442574287754f2da.sh"
+        bash "${{ github.workspace }}/.github/private-workflows/release-commands/e71991208ca3edeb204960520469de6aed5d33db52f423508728e560da362974.sh"
       env:
         VERSION: "${{ inputs.version }}"
         INSTALLED_RECEIPT: "${{ inputs.release_authorization }}"
@@ -705,23 +678,15 @@ jobs:
           qualitylayer/src/core
           qualitylayer/src/server
         persist-credentials: false
-    - name: Setup git-crypt
-      uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e
-      with:
-        msystem: MSYS
-        install: git git-crypt
-        update: true
-        path-type: inherit
-    - name: Unlock repository
-      shell: msys2 {0}
-      env:
-        GIT_CRYPT_KEY: "${{ secrets.GIT_CRYPT_KEY }}"
-      run: bash .github/workflows/scripts/setup-git-crypt.sh
     - name: Setup Bun
       uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
       with:
         bun-version: 1.4.5
         no-cache: true
+    - name: Unlock the private folders
+      uses: ./.github/actions/unlock
+      with:
+        key: ${{ secrets.GIT_CRYPT_KEY }}
     - name: Download exact release artifacts
       uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
       with:
@@ -739,7 +704,7 @@ jobs:
         QL_VERSION: "${{ inputs.version }}"
         QL_RELEASE_EXPORTS: "{}"
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        pwsh "${{ github.workspace }}/.github/private-workflows/release-commands/4d7c408a0a43da21dcf902365124538393b5efd82ba53484b86fdcfb7c16b78e.ps1"
+        pwsh "${{ github.workspace }}/.github/private-workflows/release-commands/4687dcaea7744ae51cb72cc32eb91494928f6710bf933617fc8e1957260a6b8b.ps1"
       shell: pwsh
     - name: 'Stage only reviewed export members: account-acl'
       if: success()
@@ -903,24 +868,10 @@ jobs:
         bun-download-url: "${{ runner.os == 'Windows' && 'https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-windows-x64.zip'
           || '' }}"
         no-cache: true
-    - if: runner.os != 'Windows'
-      run: bash .github/workflows/scripts/install-git-crypt.sh
-    - if: runner.os != 'Windows'
-      env:
-        GIT_CRYPT_KEY: "${{ secrets.GIT_CRYPT_KEY }}"
-      run: bash .github/workflows/scripts/setup-git-crypt.sh
-    - name: Unlock repository on Windows
-      if: runner.os == 'Windows'
-      shell: pwsh
-      env:
-        GIT_CRYPT_KEY: "${{ secrets.GIT_CRYPT_KEY }}"
-      run: |
-        $env:BUN_RUNTIME_TRANSPILER_CACHE_PATH = Join-Path $env:RUNNER_TEMP 'ql-git-crypt-transpiler-cache'
-        "BUN_RUNTIME_TRANSPILER_CACHE_PATH=$env:BUN_RUNTIME_TRANSPILER_CACHE_PATH" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-        $key = Join-Path $env:RUNNER_TEMP 'git-crypt.key'
-        [IO.File]::WriteAllBytes($key, [Convert]::FromBase64String($env:GIT_CRYPT_KEY))
-        try { bun .github/workflows/scripts/git-crypt-unlock.ts $key } finally { Remove-Item -LiteralPath $key -Force }
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    - name: Unlock the private folders
+      uses: ./.github/actions/unlock
+      with:
+        key: ${{ secrets.GIT_CRYPT_KEY }}
     - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
       with:
         name: qualitylayer-candidate-assets-${{ github.run_attempt }}
@@ -952,7 +903,7 @@ jobs:
         VERSION: "${{ inputs.version }}"
         QL_RELEASE_EXPORTS: "{}"
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/c723bc325a8f9c521a8660c4e0c303afe896898f91291aff6aabcf29b92661fd.sh"
+        bash "${{ github.workspace }}/.github/private-workflows/release-commands/7913f448907fe1610991b95911a0ba2305ddd047fc0aff69e36d2c26fed84e65.sh"
       shell: bash
     - name: 'Stage only reviewed export members: distribution'
       if: success()
@@ -991,20 +942,17 @@ jobs:
       with:
         ref: "${{ github.sha }}"
         persist-credentials: false
-    - run: bash .github/workflows/scripts/install-git-crypt.sh
-    - env:
-        GIT_CRYPT_KEY: "${{ secrets.GIT_CRYPT_KEY }}"
-      run: bash .github/workflows/scripts/setup-git-crypt.sh
     - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
       with:
         bun-version: 1.4.5
         no-cache: true
-    - run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/51e9c97aeb5bc217cf374406fbfdcc8d8bc7bdb703e9d245c3759db25be6381c.sh"
+    - name: Install dependencies
       working-directory: qualitylayer
-      env:
-        QL_RELEASE_EXPORTS: "{}"
-      shell: bash
+      run: bun install --frozen-lockfile
+    - name: Unlock the private folders
+      uses: ./.github/actions/unlock
+      with:
+        key: ${{ secrets.GIT_CRYPT_KEY }}
     - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
       with:
         name: qualitylayer-candidate-assets-${{ github.run_attempt }}
@@ -1028,7 +976,7 @@ jobs:
         merge-multiple: true
     - name: Validate all five final native receipts without touching public assets
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/0b633415bc73cf9ae673ba229c564d980ca3c94eacdc51ff62f3507df82cc929.sh"
+        bash "${{ github.workspace }}/.github/private-workflows/release-commands/f75ff71bcfd079f3d95b32e96a38442edfcd8917b862e973f7e38d74f77dbdac.sh"
       env:
         QL_RELEASE_EXPORTS: "{}"
       shell: bash
@@ -1040,10 +988,9 @@ jobs:
         ASSETS_DIGEST: "${{ needs.assemble-release.outputs.artifact_digest }}"
         CATALOG_ID: "${{ needs.catalog-signing.outputs.artifact_id }}"
         CATALOG_DIGEST: "${{ needs.catalog-signing.outputs.artifact_digest }}"
-        BUNDLE_DIGEST: "${{ needs.build.outputs.bundle_digest }}"
         QL_RELEASE_EXPORTS: '{"GITHUB_OUTPUT":{"sha256":"sha256"}}'
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/c51ea24c4ffb07c8aada7ca5f5339e0e1edcb8c9f01666b6551382b6e30752f3.sh"
+        bash "${{ github.workspace }}/.github/private-workflows/release-commands/298bbb9ca10e9bbd2f08cc8954ddd1ed52a928d97e0ced155ef940a4a01ba56d.sh"
       shell: bash
     - name: 'Stage only reviewed export members: manifest'
       if: success()
@@ -1136,7 +1083,7 @@ jobs:
       uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e
       with:
         msystem: MSYS
-        install: git git-crypt
+        install: git
         update: true
         path-type: inherit
     - name: Qualify actual Windows MSYS2 channels and native failures
@@ -1187,7 +1134,5 @@ jobs:
       AZURE_SUBSCRIPTION_ID:
         required: false
     outputs:
-      bundle_digest:
-        value: "${{ jobs.build.outputs.bundle_digest }}"
       candidate_manifest_sha256:
         value: "${{ jobs.distribution-readiness.outputs.manifest_sha256 }}"

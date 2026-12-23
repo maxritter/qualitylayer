@@ -9,22 +9,28 @@ import { Steps, Step, Tabs, Tab, Tip, Note, Screenshot, NextSteps } from "@site/
 
 Pick a small change in a repository you know. You describe it, answer a few questions and approve twice; your agent does the rest.
 
-On your first Home, **Start your first task** opens New task. Until an agent is signed in, the same button reads **Sign in to** and your agent's name. **Show me around** tours the App first, from Home and Board to a task's three steps. The tour starts only when you ask.
-
 ![Your first task: describe the change, answer the questions, approve the Plan, agents build and check, you review and approve, then merge](pathname:///img/diagrams/firsttask-light.svg)
 ![Your first task: describe the change, answer the questions, approve the Plan, agents build and check, you review and approve, then merge](pathname:///img/diagrams/firsttask-dark.svg)
 
 ## Plan, build and review {#steps}
 
-<Screenshot name="new-task" alt="New task in the App: Feature or Bugfix, the request, where the agent runs, and the planner as agent, model and effort" />
+<Screenshot name="new-task" alt="New task in the App: the request as Feature or Bugfix, then a row each for the project, where it runs, the factory, the planner, the branch and permissions" />
 
 <Steps>
-  <Step title="Describe the change">Choose **+ New › Task**, then **Feature** or **Bugfix**. Describe the change, attach files if needed, then pick your agent and where it runs.</Step>
+  <Step title="Describe the change">
+
+On your first Home, press **Start your first task**; later, choose **+ New › Task**. If the button reads **Sign in to** and your agent's name, sign in first. Pick **Feature** or **Bugfix**, describe the change, then choose your project and agent and press **Start planning**. Under **Factory** you see its stages and where it stops for you. For example:
+
+```text
+Retry failed webhooks up to three times.
+```
+
+  </Step>
   <Step title="Answer the questions">They come one at a time in **Your turn**. Each answer reaches your agent at once.</Step>
-  <Step title="Approve the Plan">Read it, then choose **Approve Plan**. To ask for a change, select a passage, write your feedback and press **Enter**; the button becomes **Send changes**. The arrow beside it picks the session that builds, schedules the build, or opens **Choose where to build** for another agent.</Step>
+  <Step title="Approve the Plan">Read it, then choose **Approve Plan**; the build starts. To ask for a change first, select a passage, write your feedback and press **Enter**. The arrow beside the button offers [other ways to build](steps/plan.mdx#answering).</Step>
   <Step title="Let it build">Follow Implement and Verify, or do something else. Anything only you can do reaches you as one question.</Step>
   <Step title="Review and approve">On Verify, **Review the code**, see what changed and how **Done means** ran, then approve.</Step>
-  <Step title="Merge">**Pull request** on Verify opens GitHub.com or gives you a draft to copy to your host. Create and merge the request there.</Step>
+  <Step title="Merge">After approval, choose **Create pull request…** on Verify. Review the files and destination, then confirm the [actions for your host](steps/pull-request.mdx). You merge the pull request. You can also commit and merge as usual.</Step>
 </Steps>
 
 <Screenshot name="plan" alt="A Plan in the App: Your turn with the last question on top, the Plan below, and Approve Plan with its arrow at the top right" />
@@ -33,7 +39,7 @@ On your first Home, **Start your first task** opens New task. Until an agent is 
 
 ## Where your agent runs
 
-**New task** and **Start the build** both ask.
+Choose where your agent runs in **New task**. By default the same session builds the change. To switch, open **▾** beside **Approve Plan** and select **Choose where to build**. This opens **Start the build**.
 
 <Tabs groupId="where">
   <Tab value="app" label="In the App">Recommended. Pick the agent, model, effort, project and branch. Questions and requests to your agent happen in the App.</Tab>
@@ -42,8 +48,9 @@ On your first Home, **Start your first task** opens New task. Until an agent is 
 
 ## Good to know {#good-to-know}
 
-- Say QualityLayer or QL when you ask your agent to start work. Follow-up answers continue the task; no slash command is needed.
-- You can stop or pause the run. Your agent's own permission and sign-in prompts still need you.
+- **Show me around** on your first Home gives you a short tour of the App.
+- Say QualityLayer or QL when you ask your agent to start work. Follow-up answers continue the task.
+- You can stop or pause the run. A sign-in, or a permission prompt you kept, still needs you.
 - To continue elsewhere, stop the run and ask: "Using QL, continue task retry-webhooks." The Plan and evidence stay with the task.
 - With several approved Plans waiting, "Implement this using QualityLayer" lists their commands.
 

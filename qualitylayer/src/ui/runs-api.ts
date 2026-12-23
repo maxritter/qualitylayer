@@ -1,5 +1,6 @@
 import { intentReasonText, runPermissionWaiting } from "../core/run/contracts.ts"
 import { STARTUP_PROMPT_STATUS } from "../core/run/startup-prompt.ts"
+import type { TaskSummary } from "./api.ts"
 import type { RunWindow } from "./run-context.tsx"
 
 export { createRunAdapter, runsApi } from "./runs-api-adapter.ts"
@@ -55,6 +56,37 @@ export function startupRunFor(runs: readonly RunWindow[], task: string): RunWind
       !["stopped", "failed"].includes(run.status) &&
       runTaskId(run) === task,
   )
+}
+
+/** The task's live agent that waits for a permission answer. */
+export function permissionRunFor(runs: readonly RunWindow[], task: string): RunWindow | undefined {
+  return runs.find((run) => runTaskId(run) === task && runPermissionWaiting(run))
+}
+
+/**
+ * A menu holds the task's terminal and the App's message waits behind it. Agents open menus on their
+ * own (Codex near its plan limit), so the person may not know of it.
+ */
+function menuRunFor(runs: readonly RunWindow[], task: WaitingTask): RunWindow | undefined {
+  if (task.pendingWake === undefined) return undefined
+  return runs.find(
+    (run) =>
+      run.terminalPrompt === "menu" && run.status === "running" && runTaskId(run) === task.id,
+  )
+}
+
+type WaitingTask = Pick<TaskSummary, "id" | "pendingWake">
+
+/**
+ * The task's live agent that can only go on once the person answers it: a permission request, its
+ * own start-up question or a menu that holds a message back. Home, its count and the sidebar row all
+ * read this one.
+ */
+export function waitingRunFor(
+  runs: readonly RunWindow[],
+  task: WaitingTask,
+): RunWindow | undefined {
+  return permissionRunFor(runs, task.id) ?? startupRunFor(runs, task.id) ?? menuRunFor(runs, task)
 }
 
 export function buildRunForTask(run: RunWindow, task: string): boolean {
@@ -113,7 +145,8 @@ function terminalOrPermissionStatus(run: RunWindow): string | null {
   const simple = SIMPLE_RUN_STATUS[run.status]
   if (simple) return simple
   if (run.terminalPrompt === "permission") return "Waiting for permission · open Terminal"
-  return runPermissionWaiting(run) ? "Waiting for permission · answer in Conversation" : null
+  if (runPermissionWaiting(run)) return "Waiting for permission · answer in Conversation"
+  return run.terminalPrompt === "menu" ? "Menu open in Terminal · messages wait" : null
 }
 
 function activeRunStatusText(run: RunWindow): string {

@@ -42,17 +42,6 @@ async function baseOf(ctx: Ctx, task: Pick<Task, "repoRoot" | "dir">) {
     : await mainLine(ctx, task.repoRoot)
 }
 
-/**
- * Whether the task's work is on the branch a pull request goes into: the task's recorded branch,
- * else the one checked out. A pull request cannot be opened from there, and Approve would push it.
- */
-export async function onBaseBranch(
-  ctx: Ctx,
-  task: Pick<Task, "repoRoot" | "dir" | "branch">,
-): Promise<boolean> {
-  return (await baseWhenOn(ctx, task)) !== null
-}
-
 /** The base branch's name when the task's work is on it, else null: what a refusal names. */
 export async function baseWhenOn(
   ctx: Ctx,

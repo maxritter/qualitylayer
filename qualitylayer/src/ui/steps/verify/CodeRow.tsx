@@ -2,14 +2,15 @@
 // button (Approve stays the sole primary CTA), and the deterministic ordered Change Stack of slices
 // jumping straight into ReviewWorkspace scoped to that slice.
 
-import { CheckIcon, ChevronDownIcon, FileDiffIcon } from "lucide-react"
-import { useState } from "react"
+import { CheckIcon, ChevronDownIcon, FileDiffIcon, FileQuestionMarkIcon } from "lucide-react"
+import { type ReactNode, useState } from "react"
 import { isGeneratedPath } from "../../../core/review/generated.ts"
 import type { WalkFile, WalkSlice, Walkthrough } from "../../../core/review/walkthrough.ts"
 import type { Query } from "../../hooks.ts"
+import { InlineMarkdown } from "../../reader/DocReader.tsx"
 import { openReviewWorkspace, useCodeSummary } from "../../review-workspace/open.ts"
 import { stripInlineCode } from "../../step-page/graph-edges.tsx"
-import { rowsOf } from "../../timeline/Walkthrough.tsx"
+import { rowsOf, UNTRACED_TITLE, UNTRACED_WHY } from "../../timeline/Walkthrough.tsx"
 
 const SHOW_SLICES = 6
 
@@ -62,6 +63,55 @@ function comparisonText(text: string) {
   return value.slice(0, end)
 }
 
+/** One group of changed files: its number or mark, what it is and how much it holds. */
+function StackRow({
+  testId,
+  name,
+  mark,
+  done,
+  title,
+  summary,
+  meta,
+  onOpen,
+}: {
+  testId: string
+  name: string
+  mark: ReactNode
+  done: boolean
+  title: string
+  summary: string
+  meta: ReactNode
+  onOpen: () => void
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        className={`rvw-stack-row${done ? " viewed" : ""}`}
+        data-testid={testId}
+        onClick={onOpen}
+      >
+        <span className={`rvw-stack-num${done ? " done" : ""}`} aria-hidden="true">
+          {done ? <CheckIcon className="size-3" strokeWidth={2.5} /> : mark}
+        </span>
+        <span className="sr-only">
+          {name}
+          {done ? ", viewed" : ""}:{" "}
+        </span>
+        <span className="rvw-stack-body">
+          <span className="rvw-stack-title">
+            <b>
+              <InlineMarkdown text={title} />
+            </b>
+          </span>
+          {summary !== "" ? <span className="rvw-stack-sum">{summary}</span> : null}
+        </span>
+        {meta}
+      </button>
+    </li>
+  )
+}
+
 function ChangeStackRow({
   taskId,
   slice,
@@ -78,35 +128,52 @@ function ChangeStackRow({
   const summary = stripInlineCode(slice.summary).trim()
   const showSummary = summary !== "" && comparisonText(summary) !== comparisonText(slice.title)
   return (
-    <li>
-      <button
-        type="button"
-        className={`rvw-stack-row${done ? " viewed" : ""}`}
-        data-testid={`review-stack-slice-${slice.n}`}
-        onClick={() =>
-          openReviewWorkspace(taskId, {
-            walkthrough,
-            slice: slice.n,
-            file: readable[0]?.path ?? null,
-          })
-        }
-      >
-        <span className={`rvw-stack-num${done ? " done" : ""}`} aria-hidden="true">
-          {done ? <CheckIcon className="size-3" strokeWidth={2.5} /> : slice.n}
+    <StackRow
+      testId={`review-stack-slice-${slice.n}`}
+      name={`Group ${slice.n}`}
+      mark={slice.n}
+      done={done}
+      title={slice.title}
+      summary={showSummary ? summary : ""}
+      meta={<SliceMeta slice={slice} readable={readable} />}
+      onOpen={() =>
+        openReviewWorkspace(taskId, {
+          walkthrough,
+          slice: slice.n,
+          file: readable[0]?.path ?? null,
+        })
+      }
+    />
+  )
+}
+
+/** The checkout's changed files no record names, after the slices: shown, and never called the task's. */
+function UntracedRow({
+  taskId,
+  walkthrough,
+  isFileViewed,
+}: {
+  taskId: string
+  walkthrough: Walkthrough
+  isFileViewed: (file: WalkFile) => boolean
+}) {
+  const readable = (walkthrough.untraced ?? []).filter((f) => !isGeneratedPath(f.path))
+  if (readable.length === 0) return null
+  return (
+    <StackRow
+      testId="review-stack-untraced"
+      name="Other files"
+      mark={<FileQuestionMarkIcon className="size-3" />}
+      done={readable.every(isFileViewed)}
+      title={UNTRACED_TITLE}
+      summary={UNTRACED_WHY}
+      meta={
+        <span className="rvw-stack-meta">
+          <span>{readable.length === 1 ? "1 file" : `${readable.length} files`}</span>
         </span>
-        <span className="sr-only">
-          Group {slice.n}
-          {done ? ", viewed" : ""}:{" "}
-        </span>
-        <span className="rvw-stack-body">
-          <span className="rvw-stack-title">
-            <b>{slice.title}</b>
-          </span>
-          {showSummary ? <span className="rvw-stack-sum">{summary}</span> : null}
-        </span>
-        <SliceMeta slice={slice} readable={readable} />
-      </button>
-    </li>
+      }
+      onOpen={() => openReviewWorkspace(taskId, { walkthrough, file: readable[0]?.path ?? null })}
+    />
   )
 }
 
@@ -159,8 +226,14 @@ function CodeSummaryBar({
     summary.comments > 0
       ? ` · ${summary.comments === 1 ? "1 comment" : `${summary.comments} comments`}`
       : ""
-  const progressPct =
-    summary.files > 0 ? `${Math.min(100, (summary.read / summary.files) * 100)}%` : "0%"
+  if (summary.files === 0 && generated === 0 && !walkthrough?.changeScope?.pending.length)
+    return (
+      <div className="review-code-entry" data-testid="review-code-row">
+        <FileDiffIcon className="review-code-icon" aria-hidden="true" />
+        <b>No changed files{commentLabel}</b>
+      </div>
+    )
+  const progressPct = `${Math.min(100, (summary.read / Math.max(1, summary.files)) * 100)}%`
   return (
     <div className="review-code-entry" data-testid="review-code-row">
       <FileDiffIcon className="review-code-icon" aria-hidden="true" />
@@ -212,7 +285,7 @@ export function CodeRow({ taskId, view }: { taskId: string; view: Query<Walkthro
           generated={generated}
         />
       ) : null}
-      {shownSlices.length > 0 ? (
+      {shownSlices.length > 0 || walk?.untraced?.length ? (
         <ol className="rvw-stack" aria-label="Changed files" data-testid="review-change-stack">
           {shownSlices.map((slice) => (
             <ChangeStackRow
@@ -223,6 +296,9 @@ export function CodeRow({ taskId, view }: { taskId: string; view: Query<Walkthro
               isFileViewed={isFileViewed}
             />
           ))}
+          {walk ? (
+            <UntracedRow taskId={taskId} walkthrough={walk} isFileViewed={isFileViewed} />
+          ) : null}
         </ol>
       ) : null}
       {slices.length > SHOW_SLICES ? (

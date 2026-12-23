@@ -7,6 +7,8 @@ QualityLayer is commercial software. These workflow instructions are covered by 
 
 # Code health
 
+When checking a Product decision, verify the rule and source revision the Plan approved. A newer source may inform a finding or amendment. It does not change the acceptance result.
+
 The binary: `{{QUALITYLAYER_BIN}}`. Run these commands inside the repository.
 
 1. Run `{{QUALITYLAYER_BIN}} quality status --json`. Installation and updates
@@ -14,15 +16,17 @@ The binary: `{{QUALITYLAYER_BIN}}`. Run these commands inside the repository.
    `{{QUALITYLAYER_BIN}} quality setup --json`; a hook never downloads tools.
 2. Check the files changed for this task with
    `{{QUALITYLAYER_BIN}} quality check <paths...> --json`. With no paths, the
-   command checks changed and untracked source files. Hooks collect the current
-   session's edits and check a bounded batch when the turn ends. Findings reach
-   the agent with its next prompt or tool result; the check does not start another turn.
-3. Read each finding against its source and consequence. Fix relevant problems
-   and run the affected tests. For an intentional pattern or deferred improvement,
-   use `{{QUALITYLAYER_BIN}} quality acknowledge <id> --reason "<specific evidence and repair boundary>"`.
-   This retains a reviewed reason; it does not repair the code. Changed source,
-   duplication counterparts, analyzer configuration or a higher metric require
-   review again. `known` means seen before, not reviewed.
+   command checks changed and untracked source files. When a turn ends, a hook
+   compares the files it edited with the code before the turn and continues the
+   turn once when it added or worsened a finding. Older findings say nothing.
+3. Fix what the change added or worsened, then run the affected tests. Verify
+   fails while any is left; where Qlty cannot run, it says so and goes on. Do not
+   defer a finding or call it debt: only the person can keep new debt, in their
+   own terminal. When Qlty misreads the code, use
+   `{{QUALITYLAYER_BIN}} quality acknowledge <id> --false-positive --reason "<how it misreads this code>"`;
+   the independent reviewer checks the reason. Changed source, duplication
+   counterparts, analyzer configuration or a higher metric end it.
+   `known` means seen before, not reviewed.
 
 An analysis that failed, timed out or had no admitted source is not a clean
 check. Inspect its status and reason. Keep repository tests, typechecks, security
@@ -33,6 +37,9 @@ checks and required commit/release gates.
 - At a stable join, `quality check --all --duplication --json` checks the
   admitted project scope for duplication. A focused scan compares only its
   selected files; it cannot establish repository-wide duplication coverage.
+- `quality check --ratchet` fails when a rule has more findings in the repository
+  than `.qualitylayer/quality-baseline.json`. `--update` creates that file and
+  only lowers it; never edit it to make a check pass.
 - `quality metrics <paths...> --json` returns Qlty's function metrics as native
   text with capture metadata. Use `--all` for a deliberate project review.
   Metrics identify hotspots; a high count is not proof of a defect. Avoid adding
@@ -58,14 +65,13 @@ scan on edited files; Verify's `check all` runs all four on the task's changes.
 - A finding is a candidate, not a verdict: read its source, fix a real problem, and say why in one
   line when it is not one. Rotate a real secret; moving it is not enough.
 - `not checked` (a missing tool, a timeout, a file the tool could not parse) is never clean; name it.
-- Dependency advisories go to osv.dev unless Settings › Security scans uses the local copy
+- Dependency advisories go to osv.dev unless Settings › General › Dependency advisories uses the local copy
   (`--local`). Never turn on a scanner's live secret validation; it sends the secret out.
 - Project allowlists stay the project's: `.betterleaks.toml`/`.gitleaks.toml`, `osv-scanner.toml`,
   `zizmor.yml`.
 
-Checks are advisory by default. `quality check --fail-on-new` explicitly fails
-while findings remain unreviewed, including previously seen findings. Never
-bulk-acknowledge output merely to satisfy that option.
+`quality check --fail-on-new` fails while any finding is left in the checked
+files, older ones included.
 
 `quality off` pauses checks for this project; `quality on` resumes them.
 Reports and reasons stay local. Use the existing native client hooks and plugins;

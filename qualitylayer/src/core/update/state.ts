@@ -24,6 +24,8 @@ export type UpdateInfo = {
   available: string | null
   /** The GitHub release body as Markdown: `### New`, `### Fixed`, `### Good to know`. */
   notes: string | null
+  /** A newer version that came out after this licence's updates ended; `available` is null then. */
+  withheld?: { version: string; until: number }
   downloaded: boolean
   /** When the shell last checked (epoch ms), or null before the first check. */
   checkedAt: number | null
@@ -55,23 +57,39 @@ const laterPath = (ctx: Ctx) => join(ctx.home, "update-later.json")
 const text = (value: unknown): string | null =>
   typeof value === "string" && value !== "" ? value : null
 
-/** The version Later put off, while its day lasts. A file without an end time (an older App wrote it) has lapsed. */
-async function laterVersion(ctx: Ctx): Promise<string | null> {
+/**
+ * What Later put off, while its day lasts: a version that can be installed, or one the licence does
+ * not cover. A file without an end time (an older App wrote it) has lapsed.
+ */
+async function postponed(ctx: Ctx): Promise<Pick<UpdateInfo, "available" | "withheld"> | null> {
   try {
     const file = JSON.parse(await ctx.fs.readFile(laterPath(ctx))) as {
       version?: unknown
       until?: unknown
+      withheld?: unknown
     }
     const until = typeof file.until === "number" && Number.isFinite(file.until) ? file.until : 0
-    return until > ctx.clock.now() ? text(file.version) : null
+    const version = text(file.version)
+    if (until <= ctx.clock.now() || version === null) return null
+    return file.withheld === true
+      ? { available: null, withheld: { version, until } }
+      : { available: version }
   } catch {
     return null
   }
 }
 
+function withheldIn(value: unknown): UpdateInfo["withheld"] {
+  if (typeof value !== "object" || value === null) return undefined
+  const { version, until } = value as { version?: unknown; until?: unknown }
+  return text(version) !== null && typeof until === "number" && Number.isFinite(until)
+    ? { version: version as string, until }
+    : undefined
+}
+
 /** What update.json says, or the plain "this version, nothing newer known" without it. */
 export async function readUpdate(ctx: Ctx): Promise<UpdateInfo> {
-  const later = await laterVersion(ctx)
+  const later = await postponed(ctx)
   let file: Record<string, unknown> | null = null
   try {
     const parsed = JSON.parse(await ctx.fs.readFile(updatePath(ctx))) as unknown
@@ -92,6 +110,7 @@ export async function readUpdate(ctx: Ctx): Promise<UpdateInfo> {
     }
   }
   const available = text(file.available)
+  const withheld = available === null ? withheldIn(file.withheld) : undefined
   const state = UPDATE_STATES.find((s) => s === file.state) ?? "idle"
   const waitingFor =
     typeof file.waitingFor === "number" && Number.isInteger(file.waitingFor) && file.waitingFor >= 0
@@ -101,6 +120,7 @@ export async function readUpdate(ctx: Ctx): Promise<UpdateInfo> {
     current: text(file.current) ?? VERSION,
     available,
     notes: text(file.notes),
+    ...(withheld === undefined ? {} : { withheld }),
     downloaded: file.downloaded === true,
     checkedAt:
       typeof file.checkedAt === "number" && Number.isFinite(file.checkedAt) ? file.checkedAt : null,
@@ -108,7 +128,11 @@ export async function readUpdate(ctx: Ctx): Promise<UpdateInfo> {
     ...(waitingFor !== undefined ? { waitingFor } : {}),
     ...(text(file.error) !== null ? { error: text(file.error) as string } : {}),
     ...(text(file.updated) !== null ? { updated: text(file.updated) as string } : {}),
-    later: available !== null && later === available,
+    // Put off as out of the licence's reach, a version shows again once another year covers it.
+    later:
+      later !== null &&
+      later.available === available &&
+      later.withheld?.version === withheld?.version,
     managed: true,
   }
 }
@@ -123,9 +147,11 @@ export async function requestUpdate(ctx: Ctx, request: UpdateRequest): Promise<v
 
 /** Later: hide the line and the bar for a day. A newer version than this one shows at once. */
 export async function postponeUpdate(ctx: Ctx): Promise<boolean> {
-  const { available } = await readUpdate(ctx)
-  if (available === null) return false
+  const { available, withheld } = await readUpdate(ctx)
+  const version = available ?? withheld?.version
+  if (version === undefined) return false
   const until = ctx.clock.now() + LATER_FOR_MS
-  await ctx.fs.atomicWrite(laterPath(ctx), `${JSON.stringify({ version: available, until })}\n`)
+  const put = { version, until, ...(available === null ? { withheld: true } : {}) }
+  await ctx.fs.atomicWrite(laterPath(ctx), `${JSON.stringify(put)}\n`)
   return true
 }

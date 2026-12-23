@@ -4,12 +4,18 @@
 
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import {
+  type ResolvedFactoryRun,
+  STANDARD_FACTORY_ID,
+  type StageSurface,
+} from "../../factory-contracts.ts"
 import { taskSummary } from "../../server/api.ts"
 import { cockpitUrl, liveLock } from "../../server/lock.ts"
 import { appLinkOpensHere } from "../../server/machines/served.ts"
 import { statusOf } from "../../ui/live-status.ts"
 import { homeNeedsYou } from "../../ui/model.ts"
 import type { Answers } from "../config-values.ts"
+import { readTaskFactoryRun } from "../factory-runtime/pin-store.ts"
 import { FLOW_STEPS, flowStepOf, isAutonomousBuildStage } from "../flow.ts"
 import { type GateFile, readGate } from "../gate/gate.ts"
 import { type Activity, activity } from "../helpers.ts"
@@ -51,7 +57,7 @@ const GROUPS: Record<string, TrackStage["group"]> = {
   verify: "Check",
 }
 
-/** The task's three steps with where it stands; a shipped task has every step done. */
+/** The Standard three steps with where the task stands; a shipped task has every step done. */
 export function trackOf(stage: Stage): TrackStage[] {
   if (stage === "chat") return []
   const steps = FLOW_STEPS
@@ -62,6 +68,37 @@ export function trackOf(stage: Stage): TrackStage[] {
     group: GROUPS[step.id] ?? "Plan",
     state: stage === "shipped" || i < at ? "done" : i === at ? "now" : "todo",
   }))
+}
+
+const SURFACE_GROUPS: Partial<Record<StageSurface, TrackStage["group"]>> = {
+  plan: "Plan",
+  build: "Build",
+  checks: "Check",
+  reviews: "Check",
+  verify: "Check",
+}
+
+/** A custom factory's own stages with where its run stands, as the App's stage track shows them. */
+export function factoryTrackOf(run: ResolvedFactoryRun): TrackStage[] {
+  const { stages, stageOrder } = run.pinnedSpec.blueprint
+  let group: TrackStage["group"] = "Plan"
+  return stageOrder.flatMap((id) => {
+    const stage = stages[id]
+    if (!stage) return []
+    // A stage of the factory's own stands with the step before it; first of all, with the Plan.
+    group = SURFACE_GROUPS[stage.surface] ?? group
+    const last = run.attempts.findLast((attempt) => attempt.stageId === id)
+    const over = ["passed", "skipped", "not-needed"].includes(last?.status ?? "")
+    const now = run.executingStageId === id && run.status !== "completed"
+    return [{ id, label: stage.displayName, group, state: now ? "now" : over ? "done" : "todo" }]
+  })
+}
+
+async function taskTrack(ctx: Ctx, task: Task): Promise<TrackStage[]> {
+  if (task.layout !== "factory-v1" || task.factory?.id === STANDARD_FACTORY_ID)
+    return trackOf(task.stage)
+  const run = await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null)
+  return run === null ? trackOf(task.stage) : factoryTrackOf(run)
 }
 
 /** A helper that has not reported for longer than this is no longer shown. */
@@ -84,7 +121,7 @@ export type StatusReport = {
     answers: Answers
     approvals: Answers
   }
-  /** The three steps grouped Plan, Build and Check, with where the task stands. */
+  /** The steps (a custom factory's stages) grouped Plan, Build and Check, with where the task stands. */
   track: TrackStage[]
   /** The gate waiting for the user, null once decided. */
   gate: { target: string; minutes: number; cockpit: string | null } | null
@@ -247,7 +284,7 @@ export async function statusFor(
   const running = activities.filter((row) => row.kind === "helper")
   return {
     task: taskSummaryHeader(task, task.type === "bugfix" ? "Bug fix" : "Feature"),
-    track: trackOf(task.stage),
+    track: await taskTrack(ctx, task),
     gate: await pendingGateReport(ctx, task, gateFile, now),
     build,
     quality: await qualityRowsFor(

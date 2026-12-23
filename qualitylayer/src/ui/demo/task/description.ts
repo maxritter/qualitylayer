@@ -5,6 +5,7 @@
 // request's body tell one story.
 
 import { acceptanceMarkdown, screensMarkdown } from "../../../core/pages/sections/review.ts"
+import { pullRequestBody } from "../../../core/ship/pr-text.ts"
 import { finalStages } from "./verify.ts"
 import { DEMO_SECURITY, DEMO_WHY, demoWalkthrough } from "./walkthrough.ts"
 
@@ -16,6 +17,11 @@ export function demoDescription(checks: string): string {
 ## Why
 
 ${DEMO_WHY}
+
+- Each API request is metered once, at the gateway.
+- Invoices show usage lines beside the seats, priced at the account's tiers.
+- Finance moves an account to usage billing at its renewal and sees both invoices first.
+- Customers see their use against their limit and get an alert at 80 %.
 
 ## Code
 
@@ -57,9 +63,5 @@ Not shipped yet. Branch \`feat/usage-billing\`.
 `
 }
 
-/** The pull request's body as GitHub gets it: the sections above *Ship*, as written. */
-export function demoPullRequestBody(): string {
-  const text = demoDescription(finalStages())
-  const start = text.indexOf("\n", text.indexOf("# ")) + 1
-  return `${text.slice(start, text.indexOf("## Ship")).trim()}\n`
-}
+/** The pull request's body as GitHub gets it, by the exporter itself. */
+export const demoPullRequestBody = (): string => pullRequestBody(demoDescription(finalStages()))

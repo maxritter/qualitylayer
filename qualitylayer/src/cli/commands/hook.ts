@@ -11,6 +11,7 @@ import {
   asAdditionalContext,
   asAntigravityInjectSteps,
   memoryCompact,
+  productSessionHook,
   promptHook,
 } from "./hook-prompt.ts"
 import { pickedAnswers } from "./hook-shared.ts"
@@ -56,6 +57,13 @@ const SUBCOMMANDS = new Map<string, (ctx: Ctx, args: string[]) => Promise<number
   ["live", (ctx, args) => liveCmd(ctx, false, args[1])],
   ["stop", (ctx) => liveCmd(ctx, true)],
   ["own-command", (ctx, args) => ownCommandHook(ctx, args[1])],
+  [
+    "product-session",
+    async (ctx, args) => {
+      await productSessionHook(ctx, args[1])
+      return 0
+    },
+  ],
   [
     "memory-compact",
     async (ctx, args) => {

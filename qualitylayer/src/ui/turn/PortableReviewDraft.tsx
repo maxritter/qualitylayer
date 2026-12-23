@@ -21,13 +21,11 @@ export function PortableReviewDraft({
   initialTitle,
   initialBody,
   onClose,
-  plan,
 }: {
   destination: ReviewDestination
   initialTitle: string
   initialBody: string
   onClose: () => void
-  plan: boolean
 }) {
   const [title, setTitle] = useState(initialTitle)
   const [body, setBody] = useState(initialBody)
@@ -53,9 +51,7 @@ export function PortableReviewDraft({
     >
       <DialogContent className="q-portable-pr w-[min(760px,calc(100vw-24px))] max-w-none sm:max-w-none">
         <DialogHeader>
-          <DialogTitle>
-            {plan ? `Plan ${label}` : label === "merge request" ? "Merge request" : "Pull request"}
-          </DialogTitle>
+          <DialogTitle>Request review</DialogTitle>
           <DialogDescription className="q-pr-origin">
             <ReviewProviderIcon provider={destination.provider} />
             {destination.host

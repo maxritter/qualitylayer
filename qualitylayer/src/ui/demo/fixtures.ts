@@ -13,6 +13,7 @@ import {
   storyDocuments,
   writtenSteps,
 } from "./documents.ts"
+import { NO_FACTORY, ON_STANDARD } from "./identity.ts"
 import { BUG_TASK, type DemoVariant, SMALL_TASK } from "./items.ts"
 import { exportReview, ME } from "./person.ts"
 import { demoTask, taskSections } from "./task/index.ts"
@@ -113,6 +114,7 @@ function task(id: string, title: string, patch: Partial<TaskDetail>): TaskDetail
   const total = slices.reduce((n, s) => n + s.tasks.length, 0)
   const checked = slices.reduce((n, s) => n + s.tasks.filter((t) => t.checked).length, 0)
   return {
+    ...ON_STANDARD,
     id,
     title,
     project,
@@ -340,7 +342,7 @@ const waitingSession = (agent: NativeAgent, phase: string, checkout: string, min
 
 /**
  * The demo's tasks other than Usage-based billing, which is the task of `task/` in every mode.
- * Each has the three-step layout and its documents written up to the step it has reached.
+ * Each runs on Standard and has its documents written up to the step it has reached.
  */
 export function makeTasks(variant: DemoVariant = {}): TaskDetail[] {
   return [
@@ -631,6 +633,7 @@ export function makeTasks(variant: DemoVariant = {}): TaskDetail[] {
     }),
     task(EARLIER_TASK, "Ledger export to S3", {
       branch: null,
+      ...NO_FACTORY,
       stage: "shipped",
       earlier: true,
       session: null,

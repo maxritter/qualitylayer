@@ -182,6 +182,34 @@
     display: none;
   }
 }
+/* Then the factory keeps its icon, and Needs you its bell and count, so every step stays in reach
+   (their names stay their accessible names). */
+@container task-head (max-width: 1040px) {
+  [data-origin="true"]:has(> [data-steps-host]) > .ir-factory-chip {
+    gap: 0;
+    font-size: 0;
+  }
+  .ql-beacon-btn > .ql-beacon-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .ql-beacon-btn > .ql-beacon-dot {
+    display: none;
+  }
+}
+/* Last, the agent keeps its mark and state, and the title a shorter start. */
+@container task-head (max-width: 920px) {
+  .ir-topbar[data-unified="true"] .ir-agent-chip:not(.nobody) > b {
+    display: none;
+  }
+  [data-origin="true"]:has(> [data-steps-host]) > .q-title {
+    min-width: 72px;
+  }
+}
 [data-steps-host] {
   display: flex;
   flex: none;
@@ -313,9 +341,7 @@
   }
 }
 /* The person icon and a step's note are for screen readers here, as in the strip. */
-[data-steps-host]
-  > .ir-inline-steps[data-look="header"]
-  :is(.approves, .ir-step-note, .ir-step-state) {
+[data-steps-host] > .ir-inline-steps[data-look="header"] :is(.approves, .ir-step-note) {
   position: absolute;
   width: 1px;
   height: 1px;

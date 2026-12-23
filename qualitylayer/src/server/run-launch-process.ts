@@ -1,12 +1,15 @@
 import { dirname, isAbsolute } from "node:path"
 import { checkedAgentBinary, runnableFile } from "../core/agents/binary.ts"
+import { canvasMessageHash } from "../core/artifact/canvas-authority.ts"
 import type { Config } from "../core/config-values.ts"
+import { launchStageOf } from "../core/factory-runtime/stage-compass.ts"
 import { agentEntry } from "../core/install/where.ts"
 import { agentEnvironment } from "../core/run/agent-env.ts"
 import { runBriefsDirectory, taskBriefsDirectory } from "../core/run/bind.ts"
 import type { RunRecord, RunSettings, StartRequest } from "../core/run/contracts.ts"
 import { assertNativeAvailable } from "../core/run/control.ts"
 import { createNativeSession } from "../core/run/create-session.ts"
+import { trustedFolders } from "../core/run/folder-trust.ts"
 import { grantedFolders } from "../core/run/launch-args.ts"
 import type { launchDiagnostic } from "../core/run/launch-diagnostics.ts"
 import { createLaunchOverlays, launchHooks, launchHooksFolder } from "../core/run/launch-hooks.ts"
@@ -159,7 +162,7 @@ export async function prepareStartProcess(
     deadline,
     diagnostic,
   })
-  const current = await ensureNativeSession(ctx, preparation.run, binary.path, context.cwd, {
+  let current = await ensureNativeSession(ctx, preparation.run, binary.path, context.cwd, {
     env,
     deadline,
   })
@@ -173,8 +176,12 @@ export async function prepareStartProcess(
     toolsFolder: dirname(agentEntry(ctx)),
     answers: context.task?.answers ?? current.settings?.answers,
     artifactPrompt: await resolveArtifactPrompt(ctx, current, context),
+    factoryDraftDir: context.factoryDraftDir,
     // A review shares the Chat's stage; its prompt names it a review.
-    stage: context.task?.type === "review" ? "review" : context.task?.stage,
+    stage:
+      context.task?.type === "review"
+        ? "review"
+        : context.task && (await launchStageOf(ctx, context.task)),
     purpose: context.task ? { kind: "task", task: context.task.slug } : current.purpose,
     managed: true,
     session: current.nativeSession,
@@ -195,12 +202,32 @@ export async function prepareStartProcess(
   }
   const additionalDirectories =
     current.agent === "claude-code" ? grantedFolders(specInput) : undefined
-  const trustedWorkspaces =
-    current.agent === "antigravity" ? [context.cwd, ...grantedFolders(specInput)] : undefined
+  const trustedWorkspaces = await trustedFolders(
+    ctx,
+    specInput,
+    { cwd: context.cwd, sourceCheckout: current.sourceCheckout },
+    env,
+  )
   const hooks = launchHooksFor(ctx, current, binary.version, current.settings, {
     resume: input.resumeNative !== undefined,
     additionalDirectories,
   })
   const spec = launchSpec({ ...specInput, hooks, trustedWorkspaces })
+  if (
+    current.generation === 1 &&
+    current.purpose.kind === "artifact" &&
+    current.purpose.canvas &&
+    spec.prompt
+  ) {
+    const request = current.purpose.canvas
+    current = updateRun(ctx.home, current.id, current.generation, (run) => ({
+      canvasPending: {
+        request,
+        hash: canvasMessageHash(spec.prompt),
+        after: run.eventSequence ?? 0,
+        at: ctx.clock.now(),
+      },
+    }))
+  }
   return { run: current, env, binary, hooks, spec }
 }

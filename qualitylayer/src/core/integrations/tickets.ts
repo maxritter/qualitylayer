@@ -8,7 +8,6 @@ import { tmpdir } from "node:os"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { type Missing, refused } from "../next/refusal.ts"
 import { run } from "../ship/pull-request.ts"
-import { readJiraIssue } from "./jira-sync.ts"
 import { KIND_LABEL, type LinkKind, parseTicketLink, shortRef, type TicketLink } from "./links.ts"
 
 export type Ticket = {
@@ -53,7 +52,7 @@ const NOT_A_TICKET =
   "QualityLayer starts tasks from GitHub issues and pull requests, GitLab issues and merge requests, Jira issues and Confluence pages, from an https link."
 
 /** Read the ticket a link names. Every refusal names the move that settles it. */
-export async function readTicket(ctx: Ctx, text: string, repoId?: string): Promise<Result<Ticket>> {
+export async function readTicket(ctx: Ctx, text: string): Promise<Result<Ticket>> {
   const link = parseTicketLink(text)
   if (link === null)
     return refused(`${NOT_A_TICKET} This link is not one of them.`, [
@@ -64,11 +63,7 @@ export async function readTicket(ctx: Ctx, text: string, repoId?: string): Promi
     ])
   if (link.kind === "github-issue" || link.kind === "github-pr") return readGitHub(ctx, link)
   if (link.kind === "gitlab-issue" || link.kind === "gitlab-mr") return readGitLab(ctx, link)
-  if (link.kind === "jira") {
-    const direct = await readJiraIssue(ctx, repoId, link)
-    if (direct !== null) return ok(direct)
-  }
-  // Jira (without local PAT/CLI) and Confluence: the link only; the agent reads it with its own tools.
+  // Jira and Confluence: the link only; the agent reads it with its own tools.
   const label = `${KIND_LABEL[link.kind]} ${link.ref}`
   return ok({
     kind: link.kind,
@@ -98,6 +93,16 @@ const GLAB: Cli = {
   login: "glab auth login",
 }
 
+const SIGNED_OUT =
+  /auth login|not logged in|no token|bad credentials|401 unauthorized|HTTP 401|authentication (failed|required)/i
+
+/** What a signed-out gh or glab means for the person, in place of its own help; null for any other failure. */
+export function signedOutWords(program: "gh" | "glab", said: string, what: string): string | null {
+  if (!SIGNED_OUT.test(said)) return null
+  const name = program === "gh" ? "GitHub" : "GitLab"
+  return `${name} CLI is not signed in. Run ${program} auth login to read the ${what}.`
+}
+
 const ownWords = (link: TicketLink): Missing => ({
   what: "the request in your own words",
   move: `qualitylayer task start "<request>" --from ${link.url}: the task keeps the link and your words`,
@@ -122,8 +127,13 @@ async function cliJson(
     )
   if (done.code !== 0) {
     const said = done.stderr.trim().split("\n").slice(0, 3).join(" ").slice(0, 300)
-    const signedOut = /auth login|not logged|authenticat|no token|401/i.test(said)
-    return refused(`${cli.program} could not read ${link.url}${said ? `: ${said}` : ""}`, [
+    const signedOut = signedOutWords(
+      cli.program,
+      said,
+      KIND_LABEL[link.kind].replace(/^Git(Hub|Lab) /, ""),
+    )
+    const raw = `${cli.program} could not read ${link.url}${said ? `: ${said}` : ""}`
+    return refused(signedOut ?? raw, [
       signedOut
         ? { what: `a ${cli.program} login for ${link.host}`, move: cli.login }
         : { what: "access to the ticket", move: `check the link opens for you, and ${cli.login}` },

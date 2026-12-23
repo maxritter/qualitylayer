@@ -35,15 +35,15 @@ async function show(path: string) {
 
 describe("actual React SDK registrations", () => {
   it("registers the privacy callback with BOTH installed SDKs before their scripts load", async () => {
-    await show("/pricing?FAKE-QUERY#FAKE-FRAGMENT");
+    await show("/inside?FAKE-QUERY#FAKE-FRAGMENT");
     for (const [sdk, type] of [["va", "pageview"], ["si", "vital"]]) {
       const registration = calls[sdk].find(([action]) => action === "beforeSend");
       expect(registration, sdk).toBeDefined();
       const callback = registration![1] as (event: { type: string; url: string }) => { url: string } | null;
-      expect(callback({ type, url: location.href })).toMatchObject({ url: `${location.origin}/pricing` });
+      expect(callback({ type, url: location.href })).toMatchObject({ url: `${location.origin}/inside` });
       history.replaceState({}, "", "/s/FAKE-SHARE#FAKE-KEY");
-      expect(callback({ type, url: `${location.origin}/pricing` })).toBeNull();
-      history.replaceState({}, "", "/pricing");
+      expect(callback({ type, url: `${location.origin}/inside` })).toBeNull();
+      history.replaceState({}, "", "/inside");
     }
     expect(document.head.appendChild).toHaveBeenCalledTimes(2);
     for (const [script] of vi.mocked(document.head.appendChild).mock.calls) {
@@ -59,12 +59,12 @@ describe("actual React SDK registrations", () => {
   });
 
   it("keeps the registered callbacks private after the SDK components unmount on navigation", async () => {
-    await show("/pricing");
+    await show("/inside");
     const callbacks = [calls.va, calls.si].map((items) => items.find(([action]) => action === "beforeSend")![1] as (event: { type: string; url: string }) => unknown);
     await act(async () => {
       history.pushState({}, "", "/billing?code=FAKE");
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
-    for (const callback of callbacks) expect(callback({ type: "pageview", url: `${location.origin}/pricing` })).toBeNull();
+    for (const callback of callbacks) expect(callback({ type: "pageview", url: `${location.origin}/inside` })).toBeNull();
   });
 });

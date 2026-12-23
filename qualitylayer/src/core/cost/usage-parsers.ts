@@ -43,7 +43,7 @@ export function codexParser(): ChunkParser {
   const state = { model: "unknown", before: zeroTokens(), turn: 0 }
   return {
     chunk(text) {
-      const kept = linesWith(text, ['"token_count"', '"turn_context"'])
+      const kept = linesWith(text, ['"token_count"', '"turn_context"', '"thread_settings_applied"'])
       calls.push(...codexCalls(kept, state).calls)
     },
     finish: () => calls,

@@ -11,6 +11,7 @@ import type { ShippedFacts } from "../../../core/ship/shipped.ts"
 import type { TaskDetail } from "../../api.ts"
 import { flagshipTask } from "../flagship.ts"
 import type { Area } from "./area.ts"
+import { demoPullRequestBody } from "./description.ts"
 import type { Moment } from "./moments.ts"
 
 const MIN = 60_000
@@ -100,6 +101,17 @@ function lifeAt(moment: Moment, now: number): PullRequestLife | null {
           heldBy: "0xmallory",
         },
       ],
+      // A comment outside the threads, held the same way.
+      remarks: [
+        {
+          id: "c-outside",
+          by: "kit-lowe",
+          at: now - 9 * MIN,
+          outside: true,
+          text: "Could invoices also show the usage per API key?",
+          url: `${URL}#issuecomment-61`,
+        },
+      ],
       changesRequested: false,
       reviewers: [],
       stats: STATS,
@@ -170,7 +182,7 @@ function approvedAt(task: TaskDetail, moment: Moment, now: number): TaskDetail |
     buildLog: built.buildLog,
     quality: built.quality,
     verification: built.verification,
-    prDescription: built.prDescription,
+    prDescription: demoPullRequestBody(),
     closing: {
       shipped: "2026-10-09",
       slices: 11,
@@ -222,6 +234,10 @@ function approvedAt(task: TaskDetail, moment: Moment, now: number): TaskDetail |
   }
 }
 
+/** The pull request as it stands right after Create pull request: its checks run. */
+export const openedPullRequest = (now: number): PullRequestLife =>
+  lifeAt("pr-open", now) as PullRequestLife
+
 export const pullRequest: Area = {
   patch: (task: TaskDetail, moment: Moment): TaskDetail => {
     const now = Date.now()
@@ -241,7 +257,7 @@ export const pullRequest: Area = {
       buildLog: built.buildLog,
       quality: built.quality,
       verification: built.verification,
-      prDescription: built.prDescription,
+      prDescription: demoPullRequestBody(),
       closing: {
         shipped: "2026-10-09",
         slices: 11,

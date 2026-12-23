@@ -37,6 +37,8 @@ export type NewTaskChoice = {
    * prompt asks the agent to start the task with them.
    */
   planners?: readonly string[]
+  /** The factory a task runs on, when one was chosen for it. */
+  factory?: string
 }
 
 export type NewTaskCommand = {
@@ -89,6 +91,12 @@ function plannersLine(choice: NewTaskChoice, type: TaskKind): string {
     : ""
 }
 
+function factoryLine(choice: NewTaskChoice, type: TaskKind): string {
+  return choice.factory && (type === "feature" || type === "bugfix")
+    ? `\nStart this task with --factory ${choice.factory}.`
+    : ""
+}
+
 /** The command for a prompt and the planning picks. */
 export function newTaskCommand(choice: NewTaskChoice, typed: string): NewTaskCommand {
   // Throws for a permission override the agent does not support.
@@ -103,7 +111,10 @@ export function newTaskCommand(choice: NewTaskChoice, typed: string): NewTaskCom
     choice.answers === "app" ? "\nAnswer in QualityLayer; start this task with --app." : ""
   const workspace = workspaceLine(choice, typed, type)
   const planners = plannersLine(choice, type)
-  return { first: [], command: `${prompt}${files}${answers}${planners}${workspace}` }
+  return {
+    first: [],
+    command: `${prompt}${files}${answers}${planners}${factoryLine(choice, type)}${workspace}`,
+  }
 }
 
 /** A long command drawn short: its first line, and how many lines follow. */

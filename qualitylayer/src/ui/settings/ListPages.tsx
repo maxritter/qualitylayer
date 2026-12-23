@@ -1,9 +1,9 @@
-// The pager under a Settings list that outgrew one page of 10 (DESIGN.md › Settings and Team):
+// The pager under a Settings list that outgrew one page of 10 (DESIGN.md › Settings):
 // "1–10 of 25", Previous and Next. It exists only while the list has more than one page; the
 // caller decides that. Focus stays on the button pressed and moves only when that button turns off.
 
 import { useRef } from "react"
-import "./member-directory.css"
+import "./list-pages.css"
 
 /** A short page: the newest few, 10 at a time. */
 export const PAGE_SIZE = 10

@@ -13,4 +13,4 @@
 @import "../steps/verify/walkthrough.css";
 @import "../steps/verify/pull-request.css";
 @import "../steps/verify/landing-card.css";
-@import "../steps/verify/fold.css";
+@import "./page/page.css";

@@ -68,9 +68,11 @@ export async function linkedRequest(
       ...(options.title !== undefined ? { title: options.title } : {}),
       unread: [
         read.error.message,
+        // The first move, unless the message already says it.
         ...missingOf(read.error)
           .slice(0, 1)
-          .map((m) => m.move),
+          .map((m) => m.move)
+          .filter((move) => !read.error.message.includes(move)),
       ].join(" "),
     })
   }

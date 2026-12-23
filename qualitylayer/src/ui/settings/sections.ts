@@ -1,6 +1,8 @@
 // The sections of Settings, in the order the sidebar lists them: each with its icon, its one lead
 // line, the words a search for it answers to, and the rows it holds (what a search for a single
 // setting finds). Opening a section is `#/settings/<id>`; legacy aliases keep old links working.
+// A section marked `unlisted` (Permissions) is found by the search and opened by links, never
+// listed in the sidebar while the search is empty.
 
 import {
   BellIcon,
@@ -13,15 +15,16 @@ import {
   InfoIcon,
   KeyRoundIcon,
   type LucideIcon,
-  MousePointerClickIcon,
   PaletteIcon,
   ServerIcon,
   ShieldCheckIcon,
+  SlidersHorizontalIcon,
   WebhookIcon,
 } from "lucide-react"
 import { AGENT_NAMES, NATIVE_AGENTS } from "../../core/agents/ids.ts"
+import { PLAN_LABELS } from "../licence-words.ts"
 import { machineFrame } from "../machines/framed.ts"
-import { LEAVES_LABELS, PLAN_LABELS } from "./Licence.tsx"
+import { LEAVES_LABELS } from "./AboutLeaves.tsx"
 
 export type SettingsSection = {
   id: string
@@ -35,18 +38,21 @@ export type SettingsSection = {
   rows: readonly string[]
   /** Group names that a search can find. */
   groups?: readonly string[]
+  /** Found by the search and opened by links, never listed while the search is empty. */
+  unlisted?: boolean
 }
 
 const ENTRIES: readonly SettingsSection[] = [
   {
-    id: "interaction",
-    label: "Interaction",
-    icon: MousePointerClickIcon,
-    lead: "How QualityLayer and your agent reach you on this computer.",
+    id: "general",
+    label: "General",
+    icon: SlidersHorizontalIcon,
+    lead: "New tasks, your agent and security data on this computer.",
     words:
-      "workflow default factory standard instructions answer questions approve approval handover after plan continue session fresh build cadence where terminal ide own agent app claude code codex t3 code orca chat offer independent review design review security scans secrets osv advisories vulnerable packages local copy herdr default artifact fidelity",
+      "interaction workflow defaults default factory standard override overrides pin pinned repository repositories follow instructions answer questions approve approval handover after plan continue session fresh build cadence where terminal ide own agent app claude code codex t3 code orca chat offer independent review design review security scans secrets osv advisories vulnerable packages local copy herdr",
     rows: [
-      "Default on this computer",
+      "Default for new tasks",
+      "Repository overrides",
       "Offer QualityLayer",
       "Your instructions",
       "Answer questions in",
@@ -62,7 +68,7 @@ const ENTRIES: readonly SettingsSection[] = [
     icon: BotIcon,
     lead: "The coding agents QualityLayer starts on this computer.",
     words:
-      "claude code codex pi opencode cursor grok antigravity github copilot sign in account version launch edit launch command extra arguments config folder default permission permission mode integration install repair another agent program terminal shell",
+      "claude code codex pi opencode cursor grok antigravity github copilot sign in account version launch edit launch command extra arguments config folder default permission prompts permission mode bypass integration install repair another agent program terminal shell",
     rows: ["Program", "Arguments", "Shell"],
   },
   {
@@ -114,14 +120,15 @@ const ENTRIES: readonly SettingsSection[] = [
     groups: ["Tools"],
   },
   {
-    id: "trust",
-    label: "Component trust",
+    id: "permissions",
+    label: "Permissions",
     icon: ShieldCheckIcon,
-    lead: "Manage what can run in each checkout.",
+    lead: "What local components, commands and automations may run in each checkout.",
     words:
-      "trust grant grants consent component components factories.local.json sha digest revoke tier 2 sandbox view command review automation inbound checkout epoch",
+      "component trust trust grant grants granted consent component components factories.local.json sha digest revoke tier 2 sandbox view command review automation inbound checkout epoch",
     rows: [],
     groups: ["Granted permissions"],
+    unlisted: true,
   },
   {
     id: "webhooks",
@@ -167,22 +174,23 @@ const ENTRIES: readonly SettingsSection[] = [
     groups: ["Theme", "Text", "Agent sessions", "Agent terminal"],
   },
   {
-    id: "licence",
-    label: "Licence",
-    icon: KeyRoundIcon,
-    lead: "Your plan, your key, and what leaves this computer.",
-    words:
-      "key billing plan subscription invoice payment activate activation command seats privacy",
-    rows: ["Your licence", "On another computer", ...LEAVES_LABELS],
-  },
-  {
     id: "usage",
     label: "Usage",
     icon: GaugeIcon,
-    lead: "Plan limits now, and what your agents used. No hosted runner fee.",
+    lead: "Plan limits now, and what your agents used.",
     words:
       "plan limits left resets tokens cost estimated week hours days month model agent price sessions cache fast speed billed api key gateway breakdown chart",
     rows: ["Resume when a limit resets"],
+  },
+  {
+    id: "licence",
+    label: "Licence",
+    icon: KeyRoundIcon,
+    lead: "Your plan, your updates and your key.",
+    words:
+      "license key billing plan trial buy price subscription invoice payment seats renew year updates activate activation command computers individual business",
+    rows: ["Updates until", "Licence key", "On another computer"],
+    groups: ["Your licence"],
   },
   {
     id: "about",
@@ -190,33 +198,36 @@ const ENTRIES: readonly SettingsSection[] = [
     icon: InfoIcon,
     lead: "This version, its updates, help and what changed.",
     words:
-      "version update channel stable beta release notes help report docs documentation server port localhost 41888 forward tunnel ssh restart",
+      "version update channel stable beta release notes help report issue wish github docs documentation server port localhost 41888 forward tunnel ssh restart open factories catalogue apache source privacy sent leaves max ritter",
     rows: [
       "Check for updates",
       "Update channel",
+      "Open factories",
+      "Built by Max Ritter",
       "Server port",
       "In use now",
       "Documentation",
-      "Something wrong?",
+      "Something wrong or a wish?",
+      ...LEAVES_LABELS,
     ],
-    groups: ["Server"],
+    groups: ["Source and author", "What leaves this computer", "Server"],
   },
 ]
 
 /**
- * The sidebar's order in three runs (Max, 5 November 2026): how the work runs (plus machine trust),
- * how the App behaves for you, then your account. A thin rule follows the last section of a run
- * while the search is empty.
+ * The sidebar's order in three runs (Max, 5 November 2026): how the work runs, how the App behaves
+ * for you, then usage and About. A thin rule follows the last listed section of a run while the
+ * search is empty. Permissions keeps its place for the search's order but is never listed.
  */
 const ORDER = [
-  "interaction",
+  "general",
   "agents",
   "models",
   "sessions",
   "machines",
   "memory",
   "source",
-  "trust",
+  "permissions",
   "webhooks",
   "notifications",
   "appearance",
@@ -224,27 +235,37 @@ const ORDER = [
   "licence",
   "about",
 ] as const
-export const RUN_ENDS: readonly string[] = ["trust", "appearance"]
+export const RUN_ENDS: readonly string[] = ["source", "appearance"]
 
 export const SECTIONS: readonly SettingsSection[] = ORDER.map(
   (id) => ENTRIES.find((entry) => entry.id === id) as SettingsSection,
 )
 
-const DEFAULT_SECTION = "interaction"
+const DEFAULT_SECTION = "general"
 
 /** Legacy route aliases kept so bookmarks and older links land cleanly on their v16 destination. */
 export const SECTION_ALIASES: Readonly<Record<string, string>> = Object.freeze({
-  workflow: "interaction",
+  interaction: "general",
+  workflow: "general",
+  defaults: "general",
+  reviews: "general",
   automations: "webhooks",
+  billing: "licence",
   git: "source",
-  "component-trust": "trust",
+  trust: "permissions",
+  "component-trust": "permissions",
   "second-opinion": "models",
-  reviews: "interaction",
 })
 
+/** Former section names typed into the search: each finds its section first. */
 export const SECTION_LEGACY_LABELS: Readonly<Record<string, string>> = Object.freeze({
-  workflow: "interaction",
+  interaction: "general",
+  workflow: "general",
+  defaults: "general",
+  "component trust": "permissions",
+  trust: "permissions",
   automations: "webhooks",
+  billing: "licence",
   "second opinion": "models",
 })
 
@@ -257,14 +278,16 @@ const offered = (): readonly SettingsSection[] =>
     ? SECTIONS
     : SECTIONS.filter((section) => section.id !== "machines")
 
-/** What a row is also called: legacy names, browser notifications, licence tiers, updates. */
+/** What a row is also called: legacy names, browser notifications, updates. */
 export const ROW_ALIASES: Record<string, readonly string[]> = {
-  "Default on this computer": [
+  "Default for new tasks": [
     "Default factory",
+    "Default on this computer",
     "Workflow",
     "Approval cadence",
     "After Plan approval",
   ],
+  "Repository overrides": ["Add override", "Follow default", "Repository default"],
   "Model list": NATIVE_AGENTS.map((agent) => `${AGENT_NAMES[agent]} models`),
   "ql/planner": ["Plan"],
   "ql/builder": ["Implement", "Build lead"],
@@ -273,9 +296,10 @@ export const ROW_ALIASES: Record<string, readonly string[]> = {
   "Tell me when a task needs me": ["Browser notifications"],
   "Check for updates": ["Updates"],
   "Your licence": PLAN_LABELS,
+  "Updates until": ["Updates ended", "Add a year of updates"],
 }
 
-/** The section a route names (resolving legacy aliases); Interaction when unknown. */
+/** The section a route names (resolving legacy aliases); General when unknown. */
 export function sectionOf(tab: string | undefined): SettingsSection {
   const normalized = tab !== undefined ? (SECTION_ALIASES[tab] ?? tab) : undefined
   const found = offered().find((section) => section.id === normalized)
@@ -324,7 +348,10 @@ const best = (scores: (number | null)[]): number | null => {
 export function findSettings(query: string): SettingsHit[] {
   const typed = wordsOf(query)
   const sections = offered()
-  if (typed.length === 0) return sections.map((section) => ({ section, rows: [] }))
+  if (typed.length === 0)
+    return sections
+      .filter((section) => section.unlisted !== true)
+      .map((section) => ({ section, rows: [] }))
   const trimmed = query.trim().toLowerCase()
   const legacyTarget = SECTION_LEGACY_LABELS[trimmed]
   const hits = sections.flatMap((section, order) => {

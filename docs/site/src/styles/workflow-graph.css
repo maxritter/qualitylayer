@@ -1,4 +1,4 @@
-/* One change as a graph (#checks), in the .mx-pr card shape. The hues are editorial.css's: amber marks what you decide, blue what agents do,
+/* One change as a graph (#checks). The hues are editorial.css's: amber marks what you decide, blue what agents do,
    violet what agents check. Wide: nine columns left to right with the way back for a fix below them. Narrow: the same nodes top to bottom
    with the way back on the right. Before a run plays and after it ends every node rests in its colour; while it plays, a node is open, at work, done or sent back. */
 #checks .wg{--wg-tile:48px;--wg-on:color-mix(in srgb,var(--mx-ink3) 72%,var(--mx-panel));--wg-off:var(--mx-line2);--wg-line:var(--wg-on);padding:22px 28px 22px;border:1px solid var(--mx-line2);border-radius:20px;background:var(--mx-panel)}

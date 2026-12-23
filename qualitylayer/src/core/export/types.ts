@@ -5,6 +5,9 @@ export type ExportPage = {
   width: number
   kind?: "document"
   section?: string
+  state?: string
+  /** The page's file name in its artifact folder, so links between exported pages keep working. */
+  file?: string
 }
 export type ExportAsset = { name: string; type: string; base64: string }
 export type ExportInput = {
@@ -16,4 +19,10 @@ export type ExportInput = {
   assets?: ExportAsset[]
   revision?: string
 }
-export type ExportFile = { name: string; type: string; base64: string }
+export type ExportFile = {
+  name: string
+  type: string
+  base64: string
+  /** What the person should know about a file that was still written (a page that is only a picture). */
+  warning?: string
+}

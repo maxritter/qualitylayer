@@ -9,6 +9,10 @@ Read this once per artifact assignment; it applies to project artifacts and task
 commands start no workflow. Accessibility and safe interaction come first, then the approved behaviour and
 the product's system.
 
+For a project with Product knowledge, run `qualitylayer product context "<request>" --json` before drawing or revising. Look up the selected story, design rules and component definition, including properties, slots and states. Use the actual component and preserve overrides during an update. Record the source references that shaped the result.
+
+For a prototype with project components, read the current design with `qualitylayer design inspect <name>`. Use `qualitylayer design init <name>` only for a new name: it is a lasting artifact, in the Library at once and visible to Git. Search Product with `--kind component`. Read the chosen reference. Its `designOps` array contains the supported definition and nested dependencies when they fit in one response. Review the definitions, keep missing ones and add screens with instances such as `{"id":"ins_summary","componentId":"<id>","props":{}}`. Use the component’s declared props for local values. Apply the array with `qualitylayer design apply <name> --ops <file.json> --if-match <revision>`. `qualitylayer design apply --help` lists every operation with an example. Run `qualitylayer artifact check <name>` across the flow and look at `qualitylayer artifact shot <name>`. Preserve local changes on resume.
+
 **Product first.** Start from the person's request or the approved task. Read the design file, tokens, real
 components, nearby screens and their states; keep unknown product facts as labelled gaps, never invented
 claims. State the purpose in two lines beside the preview: what the person needs to do, what stays, what
@@ -27,6 +31,14 @@ only for an unresolved spatial arrangement, settled into the product artifact. M
 tables, Mermaid flows and relationships, and actual terminal output a plain-text fence (selectable,
 horizontally scrollable). Record purpose, source components and assumptions under *What this shows*.
 
+## Design for the work
+
+For alternatives, hold the content and constraints constant. Give each direction a stable ID, explain what it makes easier and recommend one. For a flow, show a start, a forward action, a way back and recovery from failure. Give each reachable state a named target so Screen map can open it directly. For a long page, mark sections at meaningful headings and retain the whole page.
+
+For a deck, preserve the native slide size, reading order and presenter notes. For data, preserve the units, source and time range. Check a representative large value and the empty case. On a focused revision, preserve the current component, token overrides and unrelated layout.
+
+A variation the person asks for goes on the artifact's own canvas, draft or lasting, never into a second draft. Read the canvas with `qualitylayer artifact canvas <name> --json`, fork the view, edit the page file the reply names, then run the `save` operation it gives; `artifact canvas --help` shows each operation. The original stays as it is. A linked view edits the same design. A stale selection needs a fresh read before writing. Include only explicitly selected evidence in the Plan.
+
 ## Commands
 
 `qualitylayer --help` lists the artifact commands. Draft on a lasting artifact with `artifact new <name>
@@ -38,8 +50,7 @@ every change: `artifact show <name> --changed "<one line>"`. A question about wh
 screens, and the card shows the picture where the person answers. For a workflow task artifact, answer
 each point comment from `artifact comments <name>` after correcting its part (standalone project artifact
 feedback is retired). `artifact check <name> --render` once a page is drawn, and
-after a batch of changes, loads every page the draft changed (`--page <page>` for one) at its width and
-390, light and dark; `runtime-error`,
+after a batch of changes, loads every changed page (`--page <page>` for one) at its authored and compact widths in both themes. The 390 px phone check is for products people open on a phone; for a desktop-only product (its PRODUCT.md or DESIGN.md says so) declare `<meta name="ql:surface" content="desktop">` so the second width is a real desktop one (1024 or 1440 px). `runtime-error`,
 `blocked-request`, `render-failed` and `unresponsive-page` are defects. `artifact shot <name> --matrix`
 takes the four pictures (`--page`, `--width`, `--theme`, `--section`); open them and reject a blank, stale
 or clipped render. If a picture reaches the 16,000 px height limit, capture the remaining sections with `--section`.
@@ -55,7 +66,8 @@ dynamically should read `.src` from a hidden static `<img>` or inline `data:` UR
 Draw the initial screen
 in literal HTML and say what is simulated. States of one screen (Default, Empty, Error) go on sibling
 parts with `data-ql-state="<name>"`: the viewer shows one at a time on a States strip, the first by default. A website draft (`--on website[/<page>]`) leaves generated
-JavaScript alone: copy goes in `window.QL_DRAFT_CHANGES.text`, styles in `ql-draft.css`.
+JavaScript alone: copy goes in `window.QL_DRAFT_CHANGES.text`, styles in `ql-draft.css`. A change inside
+closed content (an accordion answer, a tab) applies when that content opens.
 Source-preview pages that ship a local offline fixture adapter must carry
 `<meta name="ql:source-digest" content="<64-hex>">`, a `class="source-preview"` element, and a
 `window.fetch` override so `artifact check` allows their offline fixture calls.
@@ -87,10 +99,10 @@ collapse cleanly without clipping; taller beats clipped.
 `document.documentElement.dataset.theme` for the initial theme, listen for `ql:artifact-mode` on `window`
 and apply `event.detail.theme`, then synchronize once more after mounting; keep scene, input and scroll
 when the theme changes. When `window.parent !== window`, a viewport-height tour uses a bounded inner scroll
-viewport, and fragment links are handled locally. Standalone HTML exports automatically include a
-light/dark switch outside the App; add `data-ql-theme-toggle` on your own switch to keep it instead.
+viewport, and fragment links are handled locally. Standalone HTML exports keep your scripts
+and get a light/dark switch when the page has both looks; add `data-ql-theme-toggle` on your own switch to keep it instead.
 
-Draw each state the flow reaches at a wide width and at 390, in each theme, and record any width, theme or
+Draw each reachable state at both supported widths in each theme and record any width, theme or
 path you did not check. Open every picture; fix concrete visual defects directly. Inside a workflow task,
 `plan draft` hands out the design check when one is due. Outside one, run `qualitylayer artifact review <name>`:
 its reply says when no review is due, and `--done --report <file>` records one. Answer findings

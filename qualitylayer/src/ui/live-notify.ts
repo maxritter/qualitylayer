@@ -73,8 +73,9 @@ function isChatHandledByHooks(run: RunNoticeInput): boolean {
 function isRunNoticeEligible(run: RunNoticeInput, now: number): boolean {
   if (isChatHandledByHooks(run) || run.taskLifecycle?.archived || run.agent === "other")
     return false
-  const confirmedWait = runPermissionWaiting(run) || Boolean(run.terminalPrompt)
-  if (!confirmedWait || (!run.terminalPrompt && run.settings?.answers === "terminal")) return false
+  const inTerminal = run.terminalPrompt === "permission"
+  if (!runPermissionWaiting(run) || (!inTerminal && run.settings?.answers === "terminal"))
+    return false
   const heldLongEnough =
     Boolean(run.waitSince) && now - Date.parse(run.waitSince ?? "") >= NOTICE_HOLD_MS
   return heldLongEnough && (run.status === "running" || run.status === "starting")
@@ -170,8 +171,18 @@ export function staleToasts(
   current: ReadonlySet<string>,
   currentId: string | null,
 ): string[] {
-  const open = currentId === null ? null : `#/task/${encodeURIComponent(currentId)}`
-  return [...shown].filter(([key, route]) => !current.has(key) || route === open).map(([k]) => k)
+  return [...shown]
+    .filter(([key, route]) => !current.has(key) || shownOnOpenTask(route, currentId))
+    .map(([k]) => k)
+}
+
+/**
+ * Whether a notice leads to a place the open task shows by itself, on whichever of its pages. What waits
+ * in the agent's own window still gets its message: that window may be folded away.
+ */
+export function shownOnOpenTask(route: string, currentId: string | null): boolean {
+  if (currentId === null || route.endsWith("?focus=terminal")) return false
+  return route.split(/[?/]/).slice(0, 3).join("/") === `#/task/${encodeURIComponent(currentId)}`
 }
 
 /** The title names only the task on screen; elsewhere it gives the overall open-question count. */

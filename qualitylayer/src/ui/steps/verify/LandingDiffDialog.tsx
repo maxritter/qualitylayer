@@ -11,7 +11,8 @@ import { parseDiff } from "../../parse-diff.ts"
 type Diff = Awaited<ReturnType<Api["landingDiff"]>>
 type Loaded = { diff: Diff } | { error: string } | null
 
-const short = (sha: string) => sha.slice(0, 7)
+/** A commit, or the checkout itself for files no commit holds yet. */
+const short = (id: string) => (id.startsWith("files:") ? "not committed" : id.slice(0, 7))
 
 function Patch({ patch }: { patch: string }) {
   return (

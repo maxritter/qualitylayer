@@ -15,6 +15,7 @@ export const QL_CHECK_RESULT_FORMAT = "ql-check-result/v1" as const
 export const STANDARD_FACTORY_ID = "ql/standard" as const
 export const FACTORIES_REPO_DIR = ".qualitylayer/factories" as const
 export const COMPONENTS_REPO_DIR = ".qualitylayer/components" as const
+export const PAGES_REPO_DIR = ".qualitylayer/pages" as const
 export const RESERVED_FACTORY_NAMES: readonly string[] = ["ql", "standard"] as const
 
 // ---------------------------------------------------------------------------
@@ -72,27 +73,13 @@ export type PlanBuiltinSlotId =
   | "read-the-plan"
 
 export type PlanOptionalBlockId =
-  | "ql/plan/current-state"
-  | "ql/plan/desired-end-state"
-  | "ql/plan/phases"
-  | "ql/plan/automated-vs-manual-proof"
-  | "ql/plan/api-contract"
-  | "ql/plan/data-privacy"
   | "ql/plan/migration-rollback"
-  | "ql/plan/references"
   | "ql/plan/threat-matrix"
   | "ql/plan/performance-budget"
   | "ql/plan/release-notes-preview"
   | "ql/plan/backward-compat-matrix"
   | "ql/plan/blast-radius-map"
   | "ql/plan/observability-plan"
-
-export type BuildBlockId =
-  | "ql/build/slices"
-  | "ql/build/tdd"
-  | "ql/build/local-proof"
-  | "ql/build/visual-capture"
-  | "ql/build/simplify"
 
 export type CheckBlockId =
   | "ql/check/project-checks"
@@ -104,6 +91,7 @@ export type CheckBlockId =
   | "ql/check/opengrep"
   | "ql/check/sonar"
   | "ql/check/tla-ts"
+  | "ql/check/regression-test"
   | "ql/check/flake-soak"
   | "ql/check/bundle-budget"
   | "ql/check/migration-dry-run"
@@ -127,15 +115,6 @@ export type ReviewBlockId =
   | "ql/review/concurrency-and-races"
   | "ql/review/prompt-injection-audit"
   | "ql/review/sql-query-plan"
-
-export type VerifyBlockId =
-  | "ql/verify/code-diff"
-  | "ql/verify/visual-compare"
-  | "ql/verify/acceptance-proof"
-  | "ql/verify/memory-maintain"
-  | "ql/verify/pr-draft"
-  | "ql/verify/jira-sync"
-  | "ql/verify/pr-watch"
 
 /** Single source of truth shared by validator (WS1) and PlanStepPage renderer (WS4). */
 export const IMMOVABLE_PLAN_SLOTS: readonly PlanBuiltinSlotId[] = [
@@ -232,20 +211,12 @@ export type MemoryStagePolicyObject = {
 
 export type MemoryStagePolicy = "auto" | "read-only" | "off" | MemoryStagePolicyObject
 
-/** Authenticated policy derived BEFORE process spawn and enforced on hooks, MCP, CLI & egress. */
+/** What the stage at work may do with lessons (core/factory-runtime/memory-policy.ts). */
 export type EffectiveMemoryPolicy = {
-  declared: MemoryStagePolicy
-  policyEpoch: number
   canReadProject: boolean
   canReadPersonal: boolean
-  canInjectSessionPrompt: boolean
   canCapture: boolean
   canMaintain: boolean
-  tags: readonly string[]
-  /** True when a session that previously saw personal lessons MUST NOT be reused/resumed here. */
-  requiresIsolatedContext: boolean
-  summary: string
-  localRestriction?: string
 }
 
 /** Attempt-aware bounded activity record (replaces unbounded legacy flat step buckets). */
@@ -320,12 +291,16 @@ export type LocalRoleBinding = {
   permissionCeiling: PermissionCeiling
   requiresPerRunBypassConfirm: boolean
   status: RoleBindingStatus
+  /** The chosen agent that is missing here, when `resolvedAgent` takes its place. */
+  standsInFor?: NativeAgent
   reason?: string
   remediation?: {
     label: string
     action: "map-role" | "setup-agent" | "choose-factory" | "approve-fallback"
     targetRole?: FactoryRoleId
     targetAgent?: NativeAgent
+    /** An agent on this computer that can take the role instead. */
+    switchTo?: NativeAgent
   }
   source: "settings" | "pin" | "fallback" | "local-override" | "launch"
 }
@@ -349,6 +324,7 @@ export type FactoryGitVisibility = {
     ignorePattern?: string
   }>
   runtimeFilesStillIgnored: boolean
+  gitignoreDigest?: string | null
   suggestedGitignorePatch?: string
 }
 
@@ -513,6 +489,7 @@ export type FactoryBuiltinCheckUse =
   | "opengrep"
   | "sonar"
   | "tla-ts"
+  | "regression-test"
 
 export type FactoryCheckCommon = {
   id: string
@@ -609,6 +586,35 @@ export type FactoryEdgeDef = {
   span?: SourceSpan
 }
 
+/** A stage's page as its author wrote it: a Markdown outline and the place it was found in. */
+export type StagePage = {
+  /** `pages/plan.md` in the factory, `.qualitylayer/pages/plan.md`, or `~/.qualitylayer/pages/plan.md`. */
+  file: string
+  from: "factory" | "repository" | "person"
+  text: string
+}
+
+/** Where a page lies that applies to every factory without one of its own. */
+export type SharedPlace = Exclude<StagePage["from"], "factory">
+export type SharedPageView = {
+  surface: "plan" | "build" | "verify"
+  place: SharedPlace
+  file: string
+  /** The page on disk and its digest; null while there is none. */
+  text: string | null
+  digest: string | null
+}
+export type SharedPageWrite = {
+  surface: SharedPageView["surface"]
+  place: SharedPlace
+  /** Null removes the file. */
+  text: string | null
+  expectedDigest: string | null
+}
+
+/** A shared page a task did not take, because of the error in this line. */
+export type SkippedPage = { file: string; line: number; message: string }
+
 export type FactoryStageDef = {
   when?: WhenCondition
   guardrails?: StageGuardrails
@@ -644,14 +650,17 @@ export type FactoryStageDef = {
   }
   memory: MemoryStagePolicy
   planSections?: readonly PlanSectionEdit[]
-  buildBlocks?: readonly BuildBlockId[]
+  /** The stage's own page, for a plan, build or verify stage; without one the page is Standard's. */
+  page?: StagePage
+  /** The person's own build blocks this stage lists; QualityLayer ships none. */
+  buildBlocks?: readonly ComponentRef[]
   whileBuilding?: {
     onSlice?: readonly (CheckBlockId | ComponentRef)[]
     onTurnEnd?: readonly (CheckBlockId | ComponentRef)[]
     /** The checks above run only while this condition holds. */
     when?: ParamCondition
   }
-  verifyBlocks?: readonly VerifyBlockId[]
+  verifyBlocks?: readonly ComponentRef[]
   /** Stage component this stage instantiates (data schema + Tier 1/2 renderer resolve through it). */
   component?: ComponentRef
   suite?: string
@@ -741,10 +750,8 @@ export type FactoryPrPolicy = {
     visuals?: "required-when-visible" | "optional" | "none"
   }
   media?: {
-    mode: "none" | "forge-upload" | "asset-branch"
-    branch?: string
+    mode: "none" | "forge-upload"
     scale?: 1 | 2
-    cleanupLocal: true
   }
   reviewers?: { assign: readonly string[]; excludeAuthor: true; min: number }
   requires?: { suites?: readonly string[]; reviews?: readonly string[]; finalTree: true }
@@ -820,8 +827,6 @@ export type FactorySpec = AutomationPolicy & {
   }
   workers: Readonly<Record<string, FactoryWorkerDef>>
   automations: Readonly<Record<string, FactoryAutomationDef>>
-  scorers: readonly { slug: string; name: string; file: string; samplingRate: number }[]
-  benchmarks: readonly { slug: string; name: string; file: string; taskCount: number }[]
   /** Every component resolved by this factory, keyed by ComponentRef with pinned content digest. */
   components: Readonly<
     Record<string, { origin: ComponentOrigin; kind: CatalogKind; version: string; digest: string }>
@@ -832,7 +837,7 @@ export type FactorySpec = AutomationPolicy & {
 }
 
 // ---------------------------------------------------------------------------
-// 6. Immutable Pin, Execution Journal, Telemetry & Insights (OFS §3)
+// 6. Immutable Pin, Execution Journal & Telemetry (OFS §3)
 // ---------------------------------------------------------------------------
 
 export type CandidateProofDigest = {
@@ -892,6 +897,8 @@ export type StageAttemptRecord = {
     revisionDigest: string
     decidedAt?: number
     decidedBy?: "app" | "cli" | "parameter"
+    /** The person's words when they sent the stage back. */
+    remark?: string
   }>
   telemetry: {
     inputTokens: number
@@ -903,14 +910,28 @@ export type StageAttemptRecord = {
     ambiguousFindings: number
   }
   evidenceRefs: readonly string[]
+  /** What a stage of the factory's own produced, in Markdown, as its page shows it. */
+  output?: string
   /** Structured check & command-review records executed in this attempt. */
   checkRecords?: readonly ComponentCheckRecord[]
+  /** Reviews handed to a fresh reviewer in this attempt; each verdict lands in `checkRecords`. */
+  reviewAssignments?: readonly FactoryReviewAssignment[]
   transitionTaken?: { to: string; fact?: DeterministicEdgeFact; reason: string }
   recoveryAction?: {
     label: string
     action: "retry-check" | "reconnect-tool" | "resume-worker" | "resolve-role"
   }
   error?: string
+}
+
+/** One review of a stage in a fresh reviewer's hands: `qualitylayer verdict <id> …` records under `id`. */
+export type FactoryReviewAssignment = {
+  id: string
+  reviewId: string
+  briefFile: string
+  /** The code the reviewer was handed; a verdict on other code asks for a new review. */
+  candidateDigest: string
+  at: number
 }
 
 export type AutomationRun = FactoryRef & {
@@ -958,7 +979,11 @@ export type FactoryRunRow = Pick<
     title?: string
     stage?: string
     waitingOnHuman?: boolean
+    /** What each finished stage took: the agents' working time and every token they used. */
+    stageUsage?: Readonly<Record<string, FactoryStageUsage>>
   }
+
+export type FactoryStageUsage = { ms: number; tokens: number }
 
 export type ResolvedFactoryRun = {
   reducerVersion: 1
@@ -992,6 +1017,15 @@ export type ResolvedFactoryRun = {
   >
   bindings: Readonly<Record<string, LocalRoleBinding>>
   pinnedSpec: FactorySpec
+  /**
+   * The factory's own words as they were at the start: stage, worker and review texts by file path,
+   * and the prompts of the components it names by ref. Briefs read these, never the live files.
+   */
+  pinnedTexts?: Readonly<Record<string, string>>
+  /** The shared pages with an error, left aside when the task started. */
+  skippedPages?: readonly SkippedPage[]
+  /** What a person allows once for a repository factory's own commands; absent when it has none. */
+  commandSetDigest?: string
   scopeStack: ReadonlyArray<{ frameId: string; scopeStageId: string | null; workerId: string }>
   revision: number
   executingStageId: string | null
@@ -1010,23 +1044,6 @@ export type ResolvedFactoryRun = {
   attempts: readonly StageAttemptRecord[]
   createdAt: number
   updatedAt: number
-}
-
-export type FactoryStructuralInsight = {
-  id: string
-  kind:
-    | "check-after-expensive-stage"
-    | "recurring-memory-lesson"
-    | "high-fix-rounds"
-    | "repeated-tool-unavailable"
-  factoryId: string
-  title: string
-  evidenceSummary: string
-  runIds: readonly string[]
-  targetFile?: string
-  lessonId?: string
-  dismissed: boolean
-  detectedAt: number
 }
 
 // ---------------------------------------------------------------------------
@@ -1100,13 +1117,19 @@ export type FactoryDiscoveryEntry = {
   name: string
   description?: string
   builtIn: boolean
+  /** A built-in that is a preview: what is not proven yet, in one sentence. */
+  preview?: string
   extendsRef?: string
   kind: FactorySpec["kind"]
+  /** The kinds of work it takes; one alone decides what a task on it is. */
+  taskTypes?: FactorySpec["taskTypes"]
   relDir: string | null
   valid: boolean
   errorCount: number
   warningCount: number
   stageCount: number
+  /** Its stages in order, as a card draws them. */
+  stages: ReadonlyArray<Pick<FactoryStageDef, "id" | "displayName" | "icon" | "surface">>
   triggerSummary: string
   gitShareState: FactoryGitVisibility["overall"]
 }
@@ -1154,6 +1177,24 @@ export type FactoryDraftPayload = {
   baseTreeDigest: string
   files: ReadonlyArray<{ relPath: string; expectedDigest: string | null; content: string }>
 }
+
+/** One file a draft changes: `before` is null for a new file, `after` for a removed one. */
+export type FactoryDraftFile = { relPath: string; before: string | null; after: string | null }
+
+/** The draft an agent changes when the person asks for something; the live files stay as they are. */
+export type FactoryDraftState = {
+  files: readonly FactoryDraftFile[]
+  valid: boolean
+  problems: readonly FactoryDiagnostic[]
+  /** The factory as the draft draws it; absent while it has problems. */
+  spec?: FactorySpec
+}
+
+export type FactoryDraftSaved =
+  | { saved: true }
+  /** Files the repository changed since the draft began. */
+  | { moved: readonly string[] }
+  | { problems: readonly FactoryDiagnostic[] }
 
 // ---------------------------------------------------------------------------
 // 10. QL Component Protocol v1.0.0 — Render Tree, Bridge, Check Wire & Trust
@@ -1367,6 +1408,10 @@ export type ComponentCheckRecord = {
   findingsDropped: number
   notChecked: ReadonlyArray<{ path?: string; reason: string }>
   candidateDigest: string
+  /** What the suite ran with beside the code; a result counts again only for the same (stage-suite.ts). */
+  inputsDigest?: string
+  /** Content digests of untracked files created by the suite. */
+  outputs?: Readonly<Record<string, string>>
 }
 
 export type ComponentCapability = "commands" | "view" | "prompt"
@@ -1397,6 +1442,8 @@ export type ComponentDescriptor = {
   title: string
   description?: string
   icon?: string
+  /** What is not proven yet, in one sentence; set while it is a preview. */
+  preview?: string
   license: string
   relDir: string | null
   digest: string
@@ -1518,6 +1565,13 @@ export interface FactoryBrowserApi {
     checkoutId?: string
     expectedRevision?: string
   }): Promise<{ revision: string; spec: FactorySpec }>
+  /** The page files of a repository and of this person, there or not. */
+  sharedPages(scope: ComponentScope): Promise<readonly SharedPageView[]>
+  /** Writes one, or removes it with a null text, unless it changed since `expectedDigest`. */
+  writeSharedPage(
+    scope: ComponentScope,
+    write: SharedPageWrite,
+  ): Promise<{ saved: true } | { conflict: true; page: SharedPageView }>
   copyOrEjectToProject(
     ref: FactoryRef,
     targetName: string,
@@ -1525,10 +1579,7 @@ export interface FactoryBrowserApi {
     overwrite?: boolean,
   ): Promise<{ factoryId: string; files: readonly string[]; gitVisibility: FactoryGitVisibility }>
   components: ComponentBrowserApi
-  runs(
-    ref: FactoryRef,
-  ): Promise<{ runs: readonly FactoryRunRow[]; insights: readonly FactoryStructuralInsight[] }>
-  dismissInsight(ref: FactoryRef, insightId: string): Promise<{ dismissed: true }>
+  runs(ref: FactoryRef): Promise<{ runs: readonly FactoryRunRow[] }>
   automations(ref: FactoryRef): Promise<{ items: readonly LocalAutomationRuntimeState[] }>
   setAutomationEnabled(
     ref: FactoryRef,

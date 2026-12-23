@@ -114,7 +114,7 @@ test("artifact HTML exports native inert HTML with real text, tables and SVG, ne
     pages: [
       {
         ...page,
-        html: '<html><head><style>.k{color:red}</style></head><body><h1>Findings</h1><table><tr><th>Id</th></tr><tr><td>A12</td></tr></table><svg viewBox="0 0 10 10"><rect width="5" height="5"/><text>Chart label</text></svg><script>steal()</script><a href="https://example.com">Link</a></body></html>',
+        html: '<html><head><style>.k{color:red}</style></head><body><h1>Findings</h1><table><tr><th>Id</th></tr><tr><td>A12</td></tr></table><svg viewBox="0 0 10 10"><rect width="5" height="5"/><text>Chart label</text></svg><a onclick="steal()" href="https://example.com">Link</a></body></html>',
       },
       {
         ...page,

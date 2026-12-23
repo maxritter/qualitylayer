@@ -147,6 +147,13 @@ export function placeCard(
   const gap = 14
   const clampX = (x: number) => Math.max(12, Math.min(x, width - card.w - 12))
   const clampY = (y: number) => Math.max(12, Math.min(y, height - card.h - 12))
+  // A page that keeps its right side free has none in a small window: the unit's lower right corner then,
+  // which hides its last rows and never what they are called.
+  if (first === "right")
+    return {
+      left: clampX(ring.x + ring.w - card.w - 12),
+      top: clampY(ring.y + ring.h - card.h - 12),
+    }
   const below = height - (ring.y + ring.h)
   const right = width - (ring.x + ring.w)
   if (below >= right && below >= ring.x)

@@ -1,0 +1,317 @@
+// The factories on the Factories page: Standard first and marked as the one to start with, then a
+// card per factory, a repository's own or a built-in one made for one kind of work. A card opens its
+// factory and starts work with it; everything else waits in its menu.
+import {
+  BugIcon,
+  CalendarClockIcon,
+  DatabaseIcon,
+  EllipsisIcon,
+  FileTextIcon,
+  FlameIcon,
+  FolderGit2Icon,
+  GitPullRequestIcon,
+  HistoryIcon,
+  ListChecksIcon,
+  type LucideIcon,
+  PackageIcon,
+  PlusIcon,
+  RefreshCwIcon,
+  ScanEyeIcon,
+  ShieldCheckIcon,
+  SlidersHorizontalIcon,
+  ThumbsUpIcon,
+} from "lucide-react"
+import { Fragment } from "react"
+import { FLOW_STEPS } from "../../core/flow.ts"
+import { type FactoryDiscoveryEntry, STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
+import type { FactoryStart } from "../app-workspace.ts"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../components/ui/dropdown-menu.tsx"
+import { StepGlyph } from "../shell/StepTrack.tsx"
+import { RepoTile } from "./FactoryScopeMenu.tsx"
+import { plural } from "./factory-helpers.ts"
+import { iconByName, surfaceIcon, surfaceTone } from "./factory-icons.ts"
+
+const BLUEPRINT_ICONS: Readonly<Record<string, LucideIcon>> = {
+  standard: PackageIcon,
+  bugfix: BugIcon,
+  hotfix: FlameIcon,
+  delivery: ListChecksIcon,
+  "security-hardening": ShieldCheckIcon,
+  "migration-zero-downtime": DatabaseIcon,
+  "pr-review-triage": GitPullRequestIcon,
+  "ci-flake-healer": RefreshCwIcon,
+  "docs-and-release": FileTextIcon,
+  "continuous-pr-maintainer": CalendarClockIcon,
+  watcher: CalendarClockIcon,
+}
+
+export function blueprintName(id: string): string {
+  return id.startsWith("ql/") ? id.slice(3) : id
+}
+
+export function blueprintIcon(id: string): LucideIcon {
+  return BLUEPRINT_ICONS[blueprintName(id)] ?? PackageIcon
+}
+
+/** A repository's own factory, by what starts it. */
+const OWN_ICONS: Readonly<Record<string, LucideIcon>> = {
+  review: GitPullRequestIcon,
+  automation: CalendarClockIcon,
+}
+
+/** What starts it, for the factories that are not started as a task. */
+const KIND: Readonly<Record<string, { label: string; Icon: LucideIcon }>> = {
+  review: { label: "Review", Icon: ScanEyeIcon },
+  automation: { label: "Automation", Icon: CalendarClockIcon },
+}
+
+/** A built-in that no real run has proven yet, in the directory and on its own page. */
+export function PreviewChip({ title }: { title: string }) {
+  return (
+    <span className="fac-kind" data-testid="factory-preview" title={title}>
+      Preview
+    </span>
+  )
+}
+
+export type StartFactory = (factory: FactoryStart, button: HTMLElement) => void
+
+/** Starts work with this factory: a task, or a review of a pull request. An automation starts itself. */
+export function StartButton({
+  factory,
+  projectId,
+  label,
+  className,
+  onNewTask,
+}: {
+  factory: Pick<FactoryDiscoveryEntry, "id" | "name" | "kind" | "taskTypes">
+  projectId?: string
+  /** How a screen reader names the factory; its name when absent. */
+  label?: string
+  className: string
+  onNewTask: StartFactory
+}) {
+  const { id, name, kind, taskTypes } = factory
+  if (kind === "automation") return null
+  const words = kind === "review" ? "New review" : "New task"
+  return (
+    <button
+      type="button"
+      className={`q-btn sm ${className}`}
+      aria-label={`${words} with ${label ?? name}`}
+      data-testid="factory-start"
+      onClick={(event) =>
+        onNewTask(
+          { id, name, kind, taskTypes, ...(projectId ? { projectId } : {}) },
+          event.currentTarget,
+        )
+      }
+    >
+      <PlusIcon size={14} aria-hidden="true" />
+      {words}
+    </button>
+  )
+}
+
+type Start = { onNewTask?: StartFactory; projectId?: string }
+
+export type CardAction = { label: string; Icon: LucideIcon; onSelect: () => void }
+
+function CardMenu({ label, actions }: { label: string; actions: readonly CardAction[] }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        className="q-btn sm quiet icon fac-bpc-more"
+        aria-label={`Actions for ${label}`}
+        title="More actions"
+      >
+        <EllipsisIcon size={15} aria-hidden="true" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" aria-label={`Actions for ${label}`}>
+        {actions.map((action) => (
+          <DropdownMenuItem key={action.label} onClick={action.onSelect}>
+            <action.Icon size={14} aria-hidden="true" />
+            {action.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+type Repository = { id: string; name: string }
+
+/** The stages a task goes through, as the drawing marks them. */
+function StageStrip({ stages }: Pick<FactoryDiscoveryEntry, "stages">) {
+  return (
+    <ol className="fac-strip" aria-label="Stages">
+      {stages.map((stage) => {
+        const Icon = iconByName(stage.icon, surfaceIcon(stage.surface))
+        return (
+          <li key={stage.id}>
+            <span className="fac-bp-ic" data-tone={surfaceTone(stage.surface)}>
+              <Icon size={13} aria-hidden="true" />
+            </span>
+            <span className="sr-only">{stage.displayName}</span>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+/** The repository a factory lives in and where it is the default: the start of a card's last line. */
+function CardPlace({ repository, usedBy }: { repository?: Repository; usedBy: string }) {
+  if (!repository && !usedBy) return null
+  return (
+    <span className="fac-bpc-at">
+      {repository ? <RepoTile {...repository} /> : null}
+      <span>{usedBy || repository?.name}</span>
+    </span>
+  )
+}
+
+/** One factory. A repository's own names that repository, also to a screen reader. */
+export function FactoryCard({
+  entry,
+  repository,
+  usedBy,
+  actions,
+  onOpen,
+  onNewTask,
+  projectId,
+}: Start & {
+  entry: FactoryDiscoveryEntry
+  /** The repository it lives in; absent for a built-in one. */
+  repository?: Repository
+  /** "Default in acme/web"; empty where nothing uses it. */
+  usedBy: string
+  actions: readonly CardAction[]
+  onOpen: () => void
+}) {
+  const own = repository !== undefined
+  const Icon = own ? (OWN_ICONS[entry.kind] ?? FolderGit2Icon) : blueprintIcon(entry.id)
+  const label = own ? `${entry.name} in ${repository.name}` : entry.name
+  // The card is one button, so its tooltip names the stages the strip draws.
+  const path = entry.stages.map((stage) => stage.displayName).join(" · ")
+  const starts = onNewTask !== undefined && entry.valid
+  // "New review" already says that a review starts it.
+  const kind = starts && entry.kind === "review" ? undefined : KIND[entry.kind]
+  return (
+    <article
+      className="fac-bpc"
+      data-testid={
+        own
+          ? `own-card-${entry.projectId}-${entry.id}`
+          : `blueprint-card-${blueprintName(entry.id)}`
+      }
+    >
+      <header>
+        <span className="fac-bpc-ic" aria-hidden="true">
+          <Icon size={16} />
+        </span>
+        <button
+          type="button"
+          className="fac-bpc-name"
+          aria-label={label}
+          title={[own ? label : "", path].filter(Boolean).join("\n")}
+          onClick={onOpen}
+        >
+          <span>{entry.name}</span>
+        </button>
+        <CardMenu label={label} actions={actions} />
+      </header>
+      {entry.description ? <p>{entry.description}</p> : null}
+      <StageStrip stages={entry.stages} />
+      <footer>
+        <CardPlace usedBy={usedBy} {...(own ? { repository } : {})} />
+        {kind ? (
+          <span>
+            <kind.Icon size={13} aria-hidden="true" />
+            {kind.label}
+          </span>
+        ) : null}
+        {entry.valid ? null : (
+          <span className="fac-kind" data-kind="invalid">
+            {plural(entry.errorCount, "error")}
+          </span>
+        )}
+        {entry.preview ? <PreviewChip title={entry.preview} /> : null}
+        {starts ? (
+          <StartButton
+            factory={entry}
+            label={label}
+            {...(projectId ? { projectId } : {})}
+            className="quiet fac-bpc-start"
+            onNewTask={onNewTask}
+          />
+        ) : null}
+      </footer>
+    </article>
+  )
+}
+
+/** Standard: the default everywhere until a repository chooses another, and the one to start with. */
+export function StandardCard({
+  usedBy,
+  onOpen,
+  onRuns,
+  onNewTask,
+  projectId,
+}: Start & {
+  /** "Default in 3 repositories"; empty where nothing uses it. */
+  usedBy: string
+  onOpen: () => void
+  onRuns: () => void
+}) {
+  return (
+    <div className="fac-std" data-testid="directory-standard">
+      <span className="fac-bpc-ic" aria-hidden="true">
+        <PackageIcon size={18} />
+      </span>
+      <div className="fac-std-main">
+        <h2>
+          Standard
+          <span className="fac-rec">
+            <ThumbsUpIcon size={12} aria-hidden="true" />
+            Recommended
+          </span>
+        </h2>
+        <p>For every feature and bug. You approve the plan and the finished change.</p>
+        <div className="fac-std-steps">
+          {FLOW_STEPS.map((step, index) => (
+            <Fragment key={step.id}>
+              {index > 0 ? <i aria-hidden="true" /> : null}
+              <span>
+                <StepGlyph step={step.id} className="size-3.5" />
+                {step.label}
+              </span>
+            </Fragment>
+          ))}
+          {usedBy ? <span className="fac-std-use">{usedBy}</span> : null}
+        </div>
+      </div>
+      <button type="button" className="q-btn sm quiet" onClick={onRuns}>
+        <HistoryIcon size={14} aria-hidden="true" />
+        Runs
+      </button>
+      {onNewTask ? (
+        <StartButton
+          factory={{ id: STANDARD_FACTORY_ID, name: "Standard", kind: "task" }}
+          {...(projectId ? { projectId } : {})}
+          className="quiet"
+          onNewTask={onNewTask}
+        />
+      ) : null}
+      <button type="button" className="q-btn sm" onClick={onOpen}>
+        <SlidersHorizontalIcon size={14} aria-hidden="true" />
+        Configure
+      </button>
+    </div>
+  )
+}

@@ -14,6 +14,7 @@ import {
   usableDefault,
   usableLaunchModel,
 } from "./agents/model-values.ts"
+import { askedNothing, permissionDefault, withPermissionChoice } from "./config-permission.ts"
 import { planningAfterSettings } from "./config-planning.ts"
 import { refuseSettingsPatch } from "./config-refuse.ts"
 import { AGENTS, isRecord } from "./config-rules.ts"
@@ -93,7 +94,6 @@ function migrateV14ToV15(config: Config): Config {
     independentReview: { enabled: true, mode: "auto" },
     designReview: "off",
     secondOpinion: { ...config.secondOpinion, enabled: false },
-    artifactFidelity: "medium",
     implement: { ...config.implement, defaults: implementDefaults },
   }
 }
@@ -211,15 +211,24 @@ function needsAntigravityMigration(parsed: Record<string, unknown>, settled: Con
   return hasDeprecatedAntigravityModels(settled)
 }
 
+/** Whether this install is from before the permission question; its record is read only when no choice is saved. */
+async function fromBeforeQuestion(ctx: Ctx): Promise<boolean> {
+  const record = join(ctx.home, "manifest.json")
+  return askedNothing((await ctx.fs.exists(record)) ? await ctx.fs.readFile(record) : null)
+}
+
 /** The settings as the file holds them, with the defaults under what it does not name. */
 async function readStoredConfig(ctx: Ctx): Promise<Config> {
   const path = configPath(ctx)
   const base: Config = { ...DEFAULT_CONFIG }
-  if (!(await ctx.fs.exists(path))) return base
+  if (!(await ctx.fs.exists(path)))
+    return { ...base, ...permissionDefault(await fromBeforeQuestion(ctx)) }
   try {
     const parsed: unknown = JSON.parse(await ctx.fs.readFile(path))
-    if (!isRecord(parsed) || Object.keys(parsed).length === 0) return base
-    let settled = settleConfig(base, migrateStoredPatch(parsed))
+    if (!isRecord(parsed)) return base
+    const older = !("perm" in parsed) && (await fromBeforeQuestion(ctx))
+    if (Object.keys(parsed).length === 0) return { ...base, ...permissionDefault(older) }
+    let settled = settleConfig(base, migrateStoredPatch(withPermissionChoice(parsed, older)))
     const runV15 = needsV15Migration(parsed)
     const runV16 = runV15 || needsAntigravityMigration(parsed, settled)
     if (runV15) settled = migrateV14ToV15(settled)
@@ -318,14 +327,34 @@ export async function readConfig(ctx: Ctx): Promise<Config> {
   }, config)
 }
 
+/** Whether the settings file names a permission level; one that cannot be read is left alone, as if it did. */
+async function savesPermission(ctx: Ctx): Promise<boolean> {
+  if (!(await ctx.fs.exists(configPath(ctx)))) return false
+  try {
+    const saved: unknown = JSON.parse(await ctx.fs.readFile(configPath(ctx)))
+    return !isRecord(saved) || "perm" in saved
+  } catch {
+    return true
+  }
+}
+
+/** Save the level an install from before the question ran with: its new record no longer tells its age. */
+export async function settlePermissionChoice(ctx: Ctx): Promise<void> {
+  if ((await fromBeforeQuestion(ctx)) && !(await savesPermission(ctx))) await writeConfig(ctx, {})
+}
+
+/** Choosing either answer place, or the permission level, anywhere, answers its question for good. */
+function withAnsweredQuestions(patch: unknown): unknown {
+  if (!isRecord(patch)) return patch
+  return {
+    ...("answers" in patch || "approvals" in patch ? { answerPlaceChosen: true } : {}),
+    ...("perm" in patch ? { permChosen: true } : {}),
+    ...patch,
+  }
+}
+
 export async function writeConfig(ctx: Ctx, patch: unknown): Promise<Config> {
-  // Choosing either place, anywhere, answers the place question for good.
-  const chosen =
-    isRecord(patch) &&
-    ("answers" in patch || "approvals" in patch) &&
-    !("answerPlaceChosen" in patch)
-      ? { ...patch, answerPlaceChosen: true }
-      : patch
+  const chosen = withAnsweredQuestions(patch)
   await ctx.fs.mkdir(ctx.home)
   // One writer at a time, and a rename, so no reader or writer ever sees a half-written file
   // and saves the defaults over the person's choices.

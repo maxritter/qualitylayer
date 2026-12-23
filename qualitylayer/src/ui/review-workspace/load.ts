@@ -16,6 +16,22 @@ export function loadDiffsFrom(load: () => Promise<DiffsModule>, worker: string |
   workerUrl = worker
 }
 
+export type CodeToken = { content: string; htmlStyle?: string | Record<string, string> }
+
+/** A snippet's lines in the viewer's own colours, as `--light` and `--dark` on every token. */
+export async function colouredLines(text: string, lang: string): Promise<CodeToken[][]> {
+  const { getSharedHighlighter } = await loadDiffs()
+  const highlighter = await getSharedHighlighter({
+    themes: ["pierre-light", "pierre-dark"],
+    langs: [lang as never],
+  })
+  return highlighter.codeToTokens(text, {
+    lang: lang as never,
+    themes: { light: "pierre-light", dark: "pierre-dark" },
+    defaultColor: false,
+  }).tokens
+}
+
 /** The viewer and, where a worker is served, the one colouring pool of the page. */
 export async function diffsViewer(): Promise<{ lib: DiffsModule; pool: Pool | undefined }> {
   const lib = await loadDiffs()

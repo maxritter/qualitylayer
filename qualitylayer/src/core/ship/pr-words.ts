@@ -61,10 +61,32 @@ export type PrWake = {
   reason?: string
 }
 
-export type PullRequestLife = PullRequestRecord & {
+/** What Push the fix sends, as the card names it: the click is bound to this commit and place. */
+export type PrFix = {
+  head: string
+  /** The commits the remote branch lacks, newest first. */
+  commits: { sha: string; subject: string }[]
+  /** Each place they go, and all of it as one value. */
+  places: string[]
+  to: string
+}
+
+/** The fix in one line: "Sends 3f2a1b0 fix: read the version once to github.com/acme/web". */
+export function fixWords({ commits, places }: PrFix): string {
+  const ids = commits.map(({ sha }) => sha.slice(0, 7))
+  const rest = ids.length - 3
+  const named = `${ids.slice(0, 3).join(", ")}${rest > 0 ? ` and ${rest} more` : ""}`
+  const what =
+    ids.length === 1 ? `${named} ${commits[0]?.subject}` : `${ids.length} commits (${named})`
+  return `Sends ${what} to ${places.join(" and ")}`
+}
+
+export type PullRequestLife = Omit<PullRequestRecord, "text"> & {
   /** `gh` is there to read it: false says the pull request is not followed here. */
   followed: boolean
   waiting: PrWaiting
+  /** The fix that waits for the push; absent while none does. */
+  fix?: PrFix
   /** How many of the pull request's threads were settled with the person's agent; absent for a record read before it was kept. */
   settled?: number
   /** The agent's watch while it is current; null or absent when nobody watches. */

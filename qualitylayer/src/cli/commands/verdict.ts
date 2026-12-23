@@ -4,6 +4,11 @@
 // confirmed (an "Answer in words" answer), outside the build log.
 
 import { recordAttestation } from "../../core/attestations.ts"
+import {
+  assignedReview,
+  finishReview,
+  recordReviewLine,
+} from "../../core/factory-runtime/stage-review-verdict.ts"
 import { judgeRun } from "../../core/judge-run.ts"
 import { resolveBoundRepo } from "../../core/paths.ts"
 import { isTerminal, listTasks, loadTask, type Task } from "../../core/task/store.ts"
@@ -27,7 +32,8 @@ async function requireTaskForAssignment(ctx: Ctx, assignment: string): Promise<R
         const candidate = await loadTask(ctx, repo.data, row.slug)
         if (candidate === null) continue
         const current = await readAssignment(ctx, candidate)
-        if (current?.id === assignment) return ok(candidate)
+        if (current?.id === assignment || (await assignedReview(ctx, candidate, assignment)))
+          return ok(candidate)
       }
     }
   }
@@ -50,6 +56,14 @@ async function finishCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
     return err({ code: "bad_args", message: FINISH_USAGE })
   const task = await requireTaskForAssignment(ctx, assignment)
   if (!task.ok) return task
+  const stageReview = await assignedReview(ctx, task.data, assignment)
+  if (stageReview !== null)
+    return finishReview(
+      ctx,
+      task.data,
+      stageReview,
+      typeof flags.judge === "string" ? flags.judge : undefined,
+    )
   return finishVerdicts(ctx, task.data, {
     assignment,
     ...(typeof flags.judge === "string" ? { judge: flags.judge } : {}),
@@ -94,6 +108,14 @@ export async function verdictCmd(ctx: Ctx, args: string[]): Promise<Result<unkno
     .trim()
   const task = await requireTaskForAssignment(ctx, assignment)
   if (!task.ok) return task
+  // A review a factory's stage handed out records its lines on that stage.
+  const stageReview = await assignedReview(ctx, task.data, assignment)
+  if (stageReview !== null)
+    return recordReviewLine(ctx, task.data, stageReview, {
+      item: rest.slice(0, at).join(" "),
+      verdict: rest[at] ?? "",
+      text,
+    })
   const recorded = await recordVerdict(ctx, task.data, {
     assignment,
     item: rest.slice(0, at).join(" "),

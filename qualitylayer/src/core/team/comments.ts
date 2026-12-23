@@ -10,10 +10,8 @@ import type { Task } from "../task/store.ts"
 import {
   agentActionable,
   applyThreadChange,
-  type Incoming,
   isStructured,
   type TeamComment,
-  type TeamFile,
   type ThreadChange,
 } from "./comment-rules.ts"
 import { personNote } from "./thread-publication.ts"
@@ -49,57 +47,6 @@ async function write(ctx: Ctx, task: Where, comments: TeamComment[]): Promise<vo
   await refuseLegacyAnnotationWrite(ctx, task)
   await ctx.fs.mkdir(task.runtimeDir)
   await ctx.fs.atomicWrite(filePath(task), `${JSON.stringify(comments, null, 2)}\n`)
-}
-
-/** Keep new comments; one already known (same source and backend id) is not added twice. */
-export async function addTeamComments(
-  ctx: Ctx,
-  task: Where,
-  incoming: Incoming[],
-): Promise<number> {
-  if (incoming.length === 0) return 0
-  return ctx.fs.withLock(lockPath(task), async () => {
-    const current = await readTeamComments(ctx, task)
-    // A backend id says which comment it is only within one sharing of the task: sharing
-    // it again starts the numbers over, so when it was said belongs to the identity.
-    const same = (a: Incoming, b: Incoming) =>
-      a.source === b.source && a.remote_id === b.remote_id && a.created === b.created
-    const fresh = incoming.filter((c) => !current.some((known) => same(known, c)))
-    if (fresh.length > 0) {
-      const used = new Set(current.map((c) => c.id))
-      const added: TeamComment[] = []
-      for (const c of fresh) {
-        let id = `${c.source}-${c.remote_id}`
-        if (used.has(id)) id = `${id}-${c.created}`
-        used.add(id)
-        added.push({ ...c, id })
-      }
-      await write(ctx, task, [...current, ...added])
-    }
-    return fresh.length
-  })
-}
-
-/** Replaces the entries of a team comment's files that carry these names (a fetched file for its missing entry). */
-export async function setTeamFiles(
-  ctx: Ctx,
-  task: Where,
-  id: string,
-  changed: TeamFile[],
-): Promise<void> {
-  await ctx.fs.withLock(lockPath(task), async () => {
-    const current = await readTeamComments(ctx, task)
-    const target = current.find((c) => c.id === id)
-    if (target?.files === undefined) return
-    const by = new Map(changed.map((f) => [f.name, f]))
-    await write(
-      ctx,
-      task,
-      current.map((c) =>
-        c.id === id ? { ...c, files: (c.files ?? []).map((f) => by.get(f.name) ?? f) } : c,
-      ),
-    )
-  })
 }
 
 /** Hand over the comments not yet taken (of these documents, when named) and mark them taken. */

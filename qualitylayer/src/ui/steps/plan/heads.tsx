@@ -3,13 +3,13 @@
 
 import type { LucideIcon } from "lucide-react"
 import type { ReactNode } from "react"
-import { headingSlug } from "../../../core/docs/anchor.ts"
+import { usePartIcon, usePassageSection } from "../../step-page/bands/part-head.ts"
 
 /** A titled part of the core with its icon; the count and an aside (a control) follow the title. */
 export function IconPart({
   id,
   title,
-  icon: Icon,
+  icon,
   count,
   aside,
   children,
@@ -21,9 +21,11 @@ export function IconPart({
   aside?: ReactNode
   children: ReactNode
 }) {
+  const passage = usePassageSection(title)
+  const Icon = usePartIcon(icon)
   return (
     <section className="bd-part" aria-label={title} data-testid="step-part">
-      <h2 id={id} tabIndex={-1} data-passage-section={headingSlug(title)} data-iconed="">
+      <h2 id={id} tabIndex={-1} data-passage-section={passage} data-iconed="">
         <Icon className="size-3.5" aria-hidden="true" />
         {title}
         {count !== undefined && count !== null && count !== "" ? (

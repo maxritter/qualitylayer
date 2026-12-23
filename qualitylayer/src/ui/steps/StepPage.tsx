@@ -4,7 +4,6 @@
 import type { FlowStepId } from "../../core/flow.ts"
 import { OriginalPlan } from "../adoption/AdoptedPages.tsx"
 import { LazyFactoryStageRouter } from "./factory/LazyFactoryStageRouter.tsx"
-import { OnSliceReceipts } from "./factory/OnSliceReceipts.tsx"
 import { ImplementStepPage } from "./implement/Page.tsx"
 import type { StepPageProps } from "./page-props.ts"
 import { PlanStepPage } from "./plan/Page.tsx"
@@ -35,9 +34,8 @@ export function StepPage(props: StepPageProps) {
           theme={props.live?.theme === "dark" ? "dark" : "light"}
           approvalActive={props.approvalActive}
           onSelectAttempt={props.onSelectAttempt}
-          onInspectSession={props.onInspectSession}
-          onRecover={props.onRecoverCheck}
           api={props.api}
+          reload={props.reload}
           onOpenMemory={props.onOpenMemory}
         />
       )
@@ -55,19 +53,5 @@ export function StepPage(props: StepPageProps) {
         <OriginalPlan task={props.task} api={props.api} agreement={props.document.markdown} />
       </>
     )
-  if (step === "implement" && factoryRun) {
-    const sliceRecords = factoryRun.attempts
-      .filter((attempt) => attempt.surface === "build")
-      .flatMap((attempt) => attempt.checkRecords ?? [])
-      .filter((record) => record.point === "slice")
-    if (sliceRecords.length > 0) {
-      return (
-        <>
-          <Page {...props} />
-          <OnSliceReceipts records={sliceRecords} />
-        </>
-      )
-    }
-  }
   return <Page {...props} />
 }

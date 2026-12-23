@@ -1,12 +1,13 @@
 import { SHARE_DESCRIPTION, SITE_URL } from "./product.ts";
 import { DEEP_DIVE_PATH, DEEP_DIVE_POSTER, DEEP_DIVE_TITLE } from "./deep-dive.ts";
 import { FILMS } from "./films.ts";
+import { BUSINESS, formatPrice, INDIVIDUAL, TRIAL_DAYS } from "./pricing.ts";
 
 export const PUBLIC_PAGES = {
-  "/": { title: "QualityLayer | Plan, implement and verify with coding agents", description: SHARE_DESCRIPTION },
+  "/": { title: "QualityLayer | Source-available software factory", description: SHARE_DESCRIPTION },
   "/pricing": {
-    title: "Pricing | QualityLayer",
-    description: "QualityLayer Individual, Business and Enterprise plans, with unlimited tasks, repositories and agents.",
+    title: "QualityLayer pricing: buy it once, or pay per seat",
+    description: `QualityLayer costs ${formatPrice(INDIVIDUAL.once)} once for one person, with a year of updates. Companies pay ${formatPrice(BUSINESS.monthly)} a seat a month. Try everything for ${TRIAL_DAYS} days first.`,
   },
   "/inside": {
     title: "Inside QualityLayer: an AI software factory with humans in the loop",
@@ -14,11 +15,11 @@ export const PUBLIC_PAGES = {
   },
   "/download": {
     title: "Download QualityLayer for macOS, Windows and Linux",
-    description: "Download QualityLayer for macOS, Windows and Linux. Plan and review changes with your supported coding agents on your own machines.",
+    description: "Try the QualityLayer App for 14 days on macOS, Windows or Linux, without a card. Or install the command line on a server, in WSL or in a container.",
   },
   "/compare": {
     title: "Compare QualityLayer with spec tools and coding agents",
-    description: "Compare QualityLayer with Spec Kit, OpenSpec, Task Master, the plan modes of Claude Code, Cursor and Codex, and agents like Cline, Devin and Conductor.",
+    description: "Compare QualityLayer with Spec Kit, OpenSpec, Claude Code, Cursor and Codex plan modes, and agents like Devin: planning, review, price and licence.",
   },
   "/compare/superpowers": {
     title: "QualityLayer vs Superpowers: skills, approvals and evidence",
@@ -42,7 +43,7 @@ export const PUBLIC_PAGES = {
   },
   "/compare/claude-code-plan-mode": {
     title: "QualityLayer vs Claude Code plan mode: plan, build, verify",
-    description: "Compare Claude Code's built-in plan mode with QualityLayer's full plan, build, verify and review flow inside Claude Code.",
+    description: "Compare Claude Code's built-in plan mode with QualityLayer's plan, build, verify and review flow inside Claude Code, with your own Claude plan.",
   },
   "/compare/cursor-plan-mode": {
     title: "QualityLayer vs Cursor plan mode: planning and verification",
@@ -50,7 +51,7 @@ export const PUBLIC_PAGES = {
   },
   "/compare/codex-plan-mode": {
     title: "QualityLayer vs Codex plan mode: approve the plan and result",
-    description: "Compare Codex's built-in plan mode with QualityLayer inside Codex. You approve a visual Plan, and an agent that did not write the code checks the result.",
+    description: "Compare Codex's plan mode with QualityLayer inside Codex: approve a visual Plan, have another agent check the result, with your own Codex plan.",
   },
   "/compare/humanlayer": {
     title: "QualityLayer vs HumanLayer: planning, proof and review",
@@ -62,7 +63,7 @@ export const PUBLIC_PAGES = {
   },
   "/compare/openspec": {
     title: "QualityLayer vs OpenSpec: change proposals and verification",
-    description: "Compare OpenSpec's flexible change proposals, spec updates and verification with QualityLayer's visual planning, recorded evidence and human review process.",
+    description: "Compare OpenSpec's flexible change proposals, spec updates and verification with QualityLayer's visual planning, recorded evidence and human review.",
   },
   "/compare/kiro": {
     title: "QualityLayer vs Kiro: spec workflows and code verification",
@@ -81,12 +82,12 @@ export const PUBLIC_PAGES = {
     description: "Compare Aider's ask and architect modes, auto commits and test runs with QualityLayer's approved Plan, test-first build and recorded verification.",
   },
   "/compare/github-copilot-coding-agent": {
-    title: "QualityLayer vs GitHub Copilot coding agent: plan and proof",
-    description: "Compare GitHub Copilot's cloud coding agent with QualityLayer: who approves the plan, how the result is checked and how the pull request is opened.",
+    title: "QualityLayer vs Copilot cloud agent: a local alternative",
+    description: "Compare GitHub Copilot's paid cloud agent with QualityLayer on your computer: who approves the plan, how the result is checked and how the PR opens.",
   },
   "/compare/devin": {
-    title: "QualityLayer vs Devin: autonomous agent or approved Plan",
-    description: "Compare Devin's autonomous cloud sessions, test recordings and Devin Review with QualityLayer's approved Plan and evidence for each agreed outcome.",
+    title: "QualityLayer vs Devin: an approved-Plan alternative",
+    description: "Compare Devin's paid cloud sessions, test recordings and Devin Review with QualityLayer: an approved Plan and evidence for each agreed outcome.",
   },
   "/compare/claude-squad": {
     title: "QualityLayer vs Claude Squad: parallel sessions and review",
@@ -110,7 +111,7 @@ export const PUBLIC_PAGES = {
   },
   "/terms": {
     title: "Terms of service | QualityLayer",
-    description: "The terms for qualitylayer.dev, the QualityLayer App and its ancillary services.",
+    description: "The terms for qualitylayer.dev and the QualityLayer App and CLI.",
   },
 } as const;
 
@@ -123,7 +124,7 @@ export const DEEP_DIVE_STRUCTURED_DATA = [
     name: PUBLIC_PAGES[DEEP_DIVE_PATH].title,
     description: PUBLIC_PAGES[DEEP_DIVE_PATH].description,
     breadcrumb: { "@id": `${SITE_URL}${DEEP_DIVE_PATH}#breadcrumbs` },
-    mainEntity: { "@id": `${SITE_URL}${DEEP_DIVE_PATH}#trailer` },
+    mainEntity: { "@id": `${SITE_URL}${DEEP_DIVE_PATH}#film` },
   },
   {
     "@context": "https://schema.org",
@@ -137,38 +138,33 @@ export const DEEP_DIVE_STRUCTURED_DATA = [
   {
     "@context": "https://schema.org",
     "@type": "VideoObject",
-    "@id": `${SITE_URL}${DEEP_DIVE_PATH}#trailer`,
-    name: `${DEEP_DIVE_TITLE} trailer`,
-    description: "Watch the trailer for Inside QualityLayer, a deep dive into building software with coding agents.",
+    "@id": `${SITE_URL}${DEEP_DIVE_PATH}#film`,
+    name: DEEP_DIVE_TITLE,
+    description: "Watch Inside QualityLayer, a deep dive into building software with coding agents.",
     thumbnailUrl: `${SITE_URL}${DEEP_DIVE_POSTER}`,
     uploadDate: "2026-10-29",
-    duration: `PT${FILMS.insideTrailer.duration}S`,
-    contentUrl: FILMS.insideTrailer.src,
+    duration: `PT${FILMS.inside.duration}S`,
+    contentUrl: FILMS.inside.src,
   },
 ];
 
 export const INDEXABLE_ROBOTS = "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1";
 
 const PRIVATE_PAGES = {
-  "/billing": {
-    title: "Subscription & billing | QualityLayer",
-    description: "Manage invoices, seats and payment in your billing account.",
-    robots: "noindex,nofollow",
-  },
-  "/checkout/success": {
-    title: "Purchase confirmation | QualityLayer",
-    description: "Check your subscription and activate QualityLayer with your licence key.",
-    robots: "noindex,nofollow",
-  },
-  "/notifications": {
-    title: "Turn off QualityLayer emails",
-    description: "Turn off the QualityLayer team emails sent to your address.",
-    robots: "noindex,nofollow",
-  },
   "/open": {
     title: "Open in the QualityLayer App",
     description: "Open the question or the task from the message in the QualityLayer App.",
     robots: "noindex",
+  },
+  "/billing": {
+    title: "Billing | QualityLayer",
+    description: "Your QualityLayer licence, updates, invoices and seats.",
+    robots: "noindex, nofollow",
+  },
+  "/checkout/success": {
+    title: "Your purchase | QualityLayer",
+    description: "Check your payment and activate QualityLayer with your licence key.",
+    robots: "noindex, nofollow",
   },
 } as const;
 

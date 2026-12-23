@@ -1,0 +1,31 @@
+schemaVersion: "0.2.0"
+name: Pull request watcher
+description: "Every hour, a report when one of your own open pull requests changed: what is new and what needs you. It only reads."
+repositories: []
+workerDefaults:
+  model: ql/role
+
+x-qualitylayer:
+  profile: 1
+  kind: automation
+  triggers:
+    from: []
+    localActivation: required
+    missed: coalesce
+    overlap: skip
+    minPlanLeftPercent: 10
+    dispatchMode: run-log
+
+blueprint:
+  worker: reader
+  start:
+    to: triage
+  stages:
+    triage:
+      displayName: Triage
+      worker: reader
+      prompt: { file: stages/triage.md }
+      inputs: Your open pull requests that changed since the last check.
+      outputs: One line per pull request with what changed and what needs you.
+      to: end
+      x-qualitylayer: { surface: stage, icon: git-pull-request, questions: "off", memory: read-only }

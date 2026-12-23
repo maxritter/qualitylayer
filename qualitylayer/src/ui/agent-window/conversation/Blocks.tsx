@@ -10,7 +10,9 @@ import {
   type SentMessage as SentMessageText,
 } from "../../quick-ask/sent.ts"
 import "../../quick-ask/quick-ask.css"
+import { Disclosure } from "../../kit/Fold.tsx"
 import { AgentMark } from "../../kit/marks/index.ts"
+import { askedWords } from "./asked-words.ts"
 import { type ChangedFiles, type Folded, foldTurn, isFinished } from "./fold.ts"
 import { Entry, type LogContext } from "./Log.tsx"
 import { type Block, clock, type Turn, tokens } from "./model.ts"
@@ -41,7 +43,15 @@ const MARK_ICON = { passage: FileTextIcon, artifact: Columns2Icon, code: CodeXml
  * A message sent from a mark: the compact chip (place and a short quote; it goes back to the
  * passage), the words, then the pictures and files. One sent just now has an accent edge for a while.
  */
-function SentMessage({ sent, images }: { sent: SentMessageText; images: React.ReactNode }) {
+function SentMessage({
+  sent,
+  images,
+  more,
+}: {
+  sent: SentMessageText
+  images: React.ReactNode
+  more: React.ReactNode
+}) {
   const { context } = sent
   const Mark = MARK_ICON[context.mark]
   const quote = context.quote.split("\n")[0]?.replace(/\s+/g, " ").trim() ?? ""
@@ -70,14 +80,27 @@ function SentMessage({ sent, images }: { sent: SentMessageText; images: React.Re
           ))}
         </ul>
       ) : null}
+      {more}
     </div>
+  )
+}
+
+/** What QualityLayer told the agent beside the person's words stays folded. */
+function Instructions({ text }: { text: string | undefined }) {
+  if (!text) return null
+  return (
+    <Disclosure className="cv-you-more" head="Instructions">
+      <div className="cv-you-text">{text}</div>
+    </Disclosure>
   )
 }
 
 function Asked({ turn, ctx }: { turn: Turn; ctx: LogContext }) {
   const at = clock(turn.user?.at)
   const you = ctx.userName ?? "You"
-  const sent = turn.user?.text ? readSentMessage(turn.user.text) : undefined
+  const asked = askedWords(turn.user?.text ?? "")
+  const sent = readSentMessage(asked.words)
+  const more = <Instructions text={asked.instructions} />
   const images = turn.user ? (
     <Attachments
       files={(turn.user.attachments ?? []).map((image) => ({
@@ -92,11 +115,12 @@ function Asked({ turn, ctx }: { turn: Turn; ctx: LogContext }) {
         <>
           <div className="cv-meta">{at ? `${you} · ${at}` : you}</div>
           {sent ? (
-            <SentMessage sent={sent} images={images} />
+            <SentMessage sent={sent} images={images} more={more} />
           ) : (
             <div className="cv-you">
               {images}
-              {turn.user.text ? <div className="cv-you-text">{turn.user.text}</div> : null}
+              {asked.words ? <div className="cv-you-text">{asked.words}</div> : null}
+              {more}
             </div>
           )}
         </>

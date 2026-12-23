@@ -19,7 +19,7 @@ import {
   phaseOf,
   SLICES,
 } from "./flagship-slices.ts"
-import { DEMO_TASK_ID } from "./identity.ts"
+import { DEMO_TASK_ID, ON_STANDARD } from "./identity.ts"
 import { ME } from "./person.ts"
 import { SECURITY_FINDINGS, SECURITY_RESULT } from "./story.ts"
 import type { Moment } from "./task/moments.ts"
@@ -219,6 +219,7 @@ export function flagshipTask(stage: FlagshipStage, now = Date.now()): TaskDetail
   const verifyMode = stage === "verify-checking" ? "checking" : stage === "verify" ? "yours" : null
 
   return {
+    ...ON_STANDARD,
     id: DEMO_TASK_ID,
     answers: "app",
     title: "Usage-based billing",

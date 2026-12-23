@@ -95,13 +95,13 @@ it("loops: the time wraps around the whole walkthrough", () => {
 it("plays on the captures its positions were set against", () => {
   // The positions come from tour-geometry.json, measured with these captures. When one changes (a
   // screenshot refresh), play the hero and its card in both themes, then re-record the README
-  // animation with `node scripts/record-showcase.mjs`, which records the new hashes.
+  // animation with `node tools/record-showcase.mjs`, which records the new hashes.
   const site = join(__dirname, "../..");
   const now = Object.fromEntries(SHOTS.flatMap((s) => (["light", "dark"] as const).map((t) => {
     const file = `public${shotSrc(s, t)}`;
     return [file, createHash("sha256").update(readFileSync(join(site, file))).digest("hex")];
   })));
-  expect(now, "A walkthrough capture changed: check src/lib/showcase.ts against it and run scripts/record-showcase.mjs").toEqual(RECORDED);
+  expect(now, "A walkthrough capture changed: check src/lib/showcase.ts against it and run tools/record-showcase.mjs").toEqual(RECORDED);
 });
 
 it("takes the billing idea from Board into Plan without changing step navigation", () => {
@@ -110,6 +110,10 @@ it("takes the billing idea from Board into Plan without changing step navigation
   const moving = frameAt(1950);
   expect(moving.drag?.dx).toBeGreaterThan(0);
   expect(moving.press).toBe(true);
+  // The card is let go where the next picture shows it.
+  const landing = frameAt(2499).mark!, landed = frameAt(3000).mark!;
+  expect(Math.abs(landing.x - landed.x)).toBeLessThan(1);
+  expect(Math.abs(landing.y - landed.y)).toBeLessThan(1);
   expect(frameAt(3000).to).toBe("board-planning");
   expect(frameAt(3000).drag).toBeUndefined();
   expect(frameAt(seekTime(0)).to).toBe("plan");

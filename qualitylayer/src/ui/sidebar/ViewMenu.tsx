@@ -27,6 +27,7 @@ import { ModelPick } from "../ModelPick.tsx"
 import type { Need } from "../model.ts"
 import { Segmented } from "../Segmented.tsx"
 import { ACTIVITY_CHOICES, type ActivityWindow } from "./activity.ts"
+import { viewFiltered } from "./project-view.ts"
 
 export type GroupBy = "project" | "status"
 /** How tall the task rows are: detailed (the default), two lines or one. */
@@ -87,12 +88,7 @@ export function ViewMenu(props: ViewMenuProps) {
     },
   })
   const factory = props.factory ?? ""
-  const filtered =
-    props.query.trim() !== "" ||
-    props.need !== "" ||
-    props.agent !== "" ||
-    factory !== "" ||
-    props.activity !== "any"
+  const filtered = viewFiltered(props)
   const byStatus = props.groupBy === "status"
   return (
     <Popover open={open} onOpenChange={setOpen}>

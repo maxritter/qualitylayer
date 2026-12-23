@@ -66,11 +66,11 @@ export default function WorkflowGraph() {
     <section id="checks" className="ed-section mx-wrap" aria-labelledby="wg-h">
       <div className="ed-head">
         <h2 id="wg-h">One change, from request to merge</h2>
-        <p>Agents build and check. A point that fails goes back for a fix before the change reaches you.</p>
+        <p>What fails goes back for a fix before the change reaches you.</p>
       </div>
       <div className="wg" ref={root} data-run={run.beat !== null ? "" : undefined} data-rail={run.rail ?? undefined}>
         <div className="wg-bar">
-          <p className="wg-tag">Example run · fictional billing change</p>
+          <p className="wg-tag">Fictional billing change{run.mode === "standard" && " · Design review and Second opinion enabled"}</p>
           <RunControls run={run} />
         </div>
         <ol className="wg-flow" aria-label="The steps of one change, in order">
@@ -85,7 +85,7 @@ export default function WorkflowGraph() {
         <p className="wg-sr">A point that fails in a review, or a failing check on the pull request, goes back to Implement for a fix and is checked again.</p>
         <NowLine line={run.line} />
       </div>
-      <div className="ed-outcome"><p>Verify turns to you once every point passes, with the evidence.</p><div><a className="ed-link" href="/docs/steps/verify">How Verify works</a></div></div>
+      <div className="ed-outcome"><p>You get the change back with the evidence for each point.</p><div><a className="ed-link" href="/docs/steps/verify">How Verify works</a></div></div>
     </section>
   );
 }

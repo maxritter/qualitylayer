@@ -59,8 +59,8 @@ export default Plugin.define({
     const pending = new Map<string, string>()
     const pickerCompletions = new Set<Promise<void>>()
     const compacting = new Map<string, Promise<string>>()
+    // The sessions whose model answered since their last turn end.
     const active = new Set<string>()
-    const interrupted = new Set<string>()
     const configured = new Set<string>()
     const helperSessions = new Set<string>()
     const childSessions = new Set<string>()
@@ -157,7 +157,9 @@ export default Plugin.define({
     }
     async function hook(session: string, kind: string, event: string, extra: object = {}): Promise<string> {
       const payload = { session_id: session, cwd: ctx.location.directory, agent_pid: process.pid, hook_event_name: event, ...extra }
-      return (await run(session, ["hook", kind], JSON.stringify(payload), 5000)).output.slice(0, 65536)
+      // The Stop hook may check the turn's code for some seconds.
+      const limit = kind === "stop" ? 15_000 : 5000
+      return (await run(session, ["hook", kind], JSON.stringify(payload), limit)).output.slice(0, 65536)
     }
     // A permission OpenCode asks about may be answered in QualityLayer's Conversation view while the person
     // looks at the session. The binary prints nothing unless the view shows it, and OpenCode's own prompt
@@ -280,24 +282,28 @@ export default Plugin.define({
           if (event.type === "session.deleted") {
             const id = event.data.sessionID
             for (const waiting of asking.values()) if (waiting.sessionID === id) waiting.controller.abort()
-            helperSessions.delete(id); childSessions.delete(id); runningHelpers.delete(id); knownSessions.delete(id); pending.delete(id); compacting.delete(id); active.delete(id); interrupted.delete(id); configured.delete(id)
+            helperSessions.delete(id); childSessions.delete(id); runningHelpers.delete(id); knownSessions.delete(id); pending.delete(id); compacting.delete(id); active.delete(id); configured.delete(id)
             continue
           }
           if (event.type === "permission.asked") { if (!readOnly) void askView(event.data); continue }
           if (event.type === "permission.replied") { asking.get(event.data.requestID)?.controller.abort(); continue }
           // A question OpenCode asks is the person's turn, like a permission.
-          if (event.type === "question.asked") {
-            if (!readOnly && typeof event.data?.sessionID === "string") void hook(event.data.sessionID, "live", "Notification", { notification_type: "permission_prompt", message: "OpenCode asks a question" }).catch(() => {})
+          // The form of an MCP server that belongs to no session names "global".
+          if (event.type === "form.created") {
+            const asker = event.data?.form?.sessionID
+            if (!readOnly && typeof asker === "string" && asker !== "global") void hook(asker, "live", "Notification", { notification_type: "permission_prompt", message: "OpenCode asks a question" }).catch(() => {})
             continue
           }
-          if (event.type === "session.compacted") { compacting.set(event.data.sessionID, hook(event.data.sessionID, "memory-compact", "PreCompact")); continue }
-          if (event.type === "session.execution.interrupted") { remember(interrupted, event.data.sessionID); continue }
-          if (event.type !== "session.status") continue
-          const { sessionID, status } = event.data
-          if (status.type === "busy") { active.add(sessionID); interrupted.delete(sessionID); continue }
-          if (status.type !== "idle" || !active.delete(sessionID)) continue
-          const aborted = interrupted.delete(sessionID)
-          const output = await hook(sessionID, "stop", "Stop", aborted ? { reason: "interrupted" } : {})
+          if (event.type === "session.compaction.ended") { compacting.set(event.data.sessionID, hook(event.data.sessionID, "memory-compact", "PreCompact")); continue }
+          if (event.type === "session.step.started") { remember(active, event.data.sessionID); continue }
+          const ended = /^session\.execution\.(succeeded|failed|interrupted)$/.exec(event.type)?.[1]
+          if (!ended) continue
+          const { sessionID, reason } = event.data
+          // A closing server ends no turn, and a run without a model step (a compaction) was none.
+          if (ended === "interrupted" && reason === "shutdown") continue
+          if (!active.delete(sessionID) && ended === "succeeded") continue
+          const aborted = ended === "interrupted"
+          const output = await hook(sessionID, "stop", "Stop", aborted ? { reason: "interrupted" } : ended === "failed" ? { stop_reason: "error" } : {})
           if (!aborted) {
             const advisory = output.split("\n").flatMap((line) => {
               try { const row = JSON.parse(line); return typeof row.hookSpecificOutput?.additionalContext === "string" ? [row.hookSpecificOutput.additionalContext] : [] }
@@ -318,6 +324,6 @@ export default Plugin.define({
         }
       } catch { /* Closing the private native server also closes this subscription. */ }
     })()
-    return async () => { await Promise.allSettled([...pickerCompletions]); controller.abort(); for (const waiting of asking.values()) waiting.controller.abort(); asking.clear(); await Promise.allSettled([...runningHelpers].map((sessionID) => ctx.session.interrupt({ sessionID }))); helperSessions.clear(); childSessions.clear(); runningHelpers.clear(); knownSessions.clear(); pending.clear(); compacting.clear(); active.clear(); interrupted.clear(); configured.clear() }
+    return async () => { await Promise.allSettled([...pickerCompletions]); controller.abort(); for (const waiting of asking.values()) waiting.controller.abort(); asking.clear(); await Promise.allSettled([...runningHelpers].map((sessionID) => ctx.session.interrupt({ sessionID }))); helperSessions.clear(); childSessions.clear(); runningHelpers.clear(); knownSessions.clear(); pending.clear(); compacting.clear(); active.clear(); configured.clear() }
   },
 })

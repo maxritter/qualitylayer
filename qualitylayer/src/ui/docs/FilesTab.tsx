@@ -17,6 +17,7 @@ import {
   SelectedFilePath,
 } from "./FilesTabSections.tsx"
 import { FilesFeedbackHistory } from "./files/FeedbackHistory.tsx"
+import { FilesDiagrams, FilesScreenshots } from "./files/Pictures.tsx"
 import { FilesRecords } from "./files/Records.tsx"
 import { FilesReviews } from "./files/Reviews.tsx"
 import {
@@ -153,7 +154,7 @@ export function FilesTab({
           </button>
         ) : null}
       </div>
-      <TaskChanges task={task} api={api} version={version} />
+      <TaskChanges task={task} api={api} version={version} onOpen={onOpen} />
       <FilesDocumentsSection
         task={task}
         earlierDocs={earlierDocs}
@@ -207,11 +208,13 @@ function FilesSupport({
   task: TaskDetail
   view: string
   onOpen: (view: string) => void
-  api?: Pick<Api, "openFile" | "taskArtifacts" | "taskRecords">
+  api?: FilesTabApi
   recordPath: string | null
 }) {
   return (
     <>
+      <FilesDiagrams task={task} onOpen={onOpen} />
+      {api?.evidence !== undefined ? <FilesScreenshots task={task} api={api as Api} /> : null}
       <FilesReviews
         task={task}
         view={view}

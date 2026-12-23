@@ -11,7 +11,7 @@ live demo, the guided web demo and the presenter show. The demo's data in
 `qualitylayer/src/ui/demo/` (`story-world.ts`, `seven/`, `artifacts.ts`,
 `backend-artifact.ts`, `memory.ts`) supplies questions, documents, artifacts and
 checks; production components supply the interface. Each scene names its story
-moment and address in `docs/site/scripts/website-screenshots.mjs`. The screenshot
+moment and address in `docs/site/tools/website-screenshots.mjs`. The screenshot
 command uses a temporary browser profile and in-memory data.
 
 From `docs/site/`, run `npm run screenshots`. It starts and closes its own

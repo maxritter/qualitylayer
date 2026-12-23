@@ -7,6 +7,8 @@ QualityLayer is commercial software. These workflow instructions are covered by 
 
 # QualityLayer artifacts
 
+When the project has a Product, use `qualitylayer product context "<request>" --json` to find relevant stories, rules and project components before creating or revising an artifact. Read the actual component and preserve its overrides. For a structured prototype, use the component read’s `designOps` with `qualitylayer design apply` and place instances by `componentId`. Read the existing revision with `qualitylayer design inspect` before an edit. Use `design init` only for a new name; it makes a lasting Library artifact that Git sees. `qualitylayer design apply --help` lists every operation with an example.
+
 The binary: `{{QUALITYLAYER_BIN}}`. Use this path for `qualitylayer` commands.
 
 Read `qualitylayer artifact guide` once before authoring or editing an artifact; for an audit, read `qualitylayer artifact guide review`.
@@ -14,9 +16,9 @@ Read `qualitylayer artifact guide` once before authoring or editing an artifact;
 ## Managing drafts and Library artifacts
 
 - **List & inspect:** `qualitylayer artifact list` finds task drafts (`artifacts/`), project drafts (`docs/artifacts/`), and lasting Library artifacts (`.qualitylayer/artifacts/`). `qualitylayer artifact inspect <name> [--project]` reads source, metadata, and revision.
-- **Create & open:** `qualitylayer artifact new <name> [--purpose "<line>"] [--project] [--wire] [--folder] [--on <artifact>[/<page>]]` (writes to the active task's `artifacts/` when a task is open, or to project drafts in `docs/artifacts/` when no task is open or `--project` is passed). Open the exact page and section with `qualitylayer artifact open <name> [--project] [--page <page>] [--section <id-or-label>] [--browser]`. In Terminal mode, use `qualitylayer artifact show <name> --terminal`.
+- **Create & open:** `qualitylayer artifact new <name> [--purpose "<line>"] [--task <slug>] [--project] [--wire] [--folder] [--on <artifact>[/<page>]]` (writes to the `artifacts/` of the task this session is bound to or `--task` names, or to project drafts in `docs/artifacts/` when the session has no task or `--project` is passed; a task open in the App does not bind a script's session). Open the exact page and section with `qualitylayer artifact open <name> [--project] [--page <page>] [--section <id-or-label>] [--browser]`. In Terminal mode, use `qualitylayer artifact show <name> --terminal`.
 - **Delete:** remove any task or `--project` draft cleanly with `qualitylayer artifact delete <name> [--project]` (no `--if-match` required unless guarding concurrent writes; deletes whole folder drafts unless `--page` is passed). For lasting Library artifacts, use `qualitylayer artifact library <inspect|rename|copy|archive|restore|delete> <name> --if-match <revision>`. Deleting an artifact never touches application source.
-- **Check & screenshot:** verify with `qualitylayer artifact check <name> --render` and `qualitylayer artifact shot <name> --matrix`. Refresh drifted tokens with `qualitylayer artifact tokens <name> --refresh --if-match <revision>`.
+- **Check & screenshot:** verify with `qualitylayer artifact check <name> --render` and `qualitylayer artifact shot <name> --matrix`. A structured prototype takes the same two commands; `--section <screen-id>` draws one screen, `screen:<id>:<variant>` one of its states. Refresh drifted tokens with `qualitylayer artifact tokens <name> --refresh --if-match <revision>`.
 - **Review:** before presenting a finished design, run `qualitylayer artifact review <name> [--page <page>] [--request "<what was asked for>"]`, hand the brief to a fresh subagent if requested, record with `--done --report <file>`, and fix findings in one batch.
 
 ## Models & workflow parity

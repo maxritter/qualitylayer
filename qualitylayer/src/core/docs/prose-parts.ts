@@ -65,25 +65,3 @@ export function beforeAfterParts(text: string): { before: string; after: string 
   }
   return null
 }
-
-/** Remove bullet prefixes, including the blank whitespace the existing record grammar consumes. */
-export function withoutBulletPrefixes(text: string): string {
-  const chunks: string[] = []
-  let kept = 0
-  let at = 0
-  while (at < text.length) {
-    if (at === 0 || BREAK.test(text[at - 1] ?? "")) {
-      const marker = afterSpace(text, at)
-      if (/[-*+]/.test(text[marker] ?? "") && SPACE.test(text[marker + 1] ?? "")) {
-        chunks.push(text.slice(kept, at))
-        at = afterSpace(text, marker + 1)
-        kept = at
-        continue
-      }
-      at = marker
-    }
-    at++
-  }
-  chunks.push(text.slice(kept))
-  return chunks.join("")
-}

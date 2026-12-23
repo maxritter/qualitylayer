@@ -78,7 +78,7 @@
   color: var(--ql-text-dim);
 }
 /* A planner row: the agent row with a remove button at its end. */
-.q-agent-launch-fields.q-xp-row {
+.q-agent-launch-fields.q-xp-row[data-inline] {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 0.8fr) 28px;
   margin: 0;
   padding: 0;
@@ -116,27 +116,60 @@
   .q-xp-body {
     padding-left: 0;
   }
-  .q-agent-launch-fields.q-xp-row {
+  .q-agent-launch-fields.q-xp-row[data-inline] {
     grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 28px;
   }
-  .q-agent-launch-fields.q-xp-row > .q-pick-agent {
+  .q-agent-launch-fields.q-xp-row[data-inline] > .q-pick-agent {
     grid-column: 1 / 3;
     grid-row: 1;
   }
-  .q-agent-launch-fields.q-xp-row > .q-pick-model {
+  .q-agent-launch-fields.q-xp-row[data-inline] > .q-pick-model {
     grid-column: 1;
     grid-row: 2;
   }
-  .q-agent-launch-fields.q-xp-row > .q-pick-effort {
+  .q-agent-launch-fields.q-xp-row[data-inline] > .q-pick-effort {
     grid-column: 2 / -1;
     grid-row: 2;
   }
-  .q-agent-launch-fields.q-xp-row[data-effort="in-model"]:not(:has(> .q-pick-effort))
+  .q-agent-launch-fields.q-xp-row[data-inline][data-effort="in-model"]:not(:has(> .q-pick-effort))
     > .q-pick-model {
     grid-column: 1 / -1;
   }
-  .q-agent-launch-fields.q-xp-row > .q-xp-remove {
+  .q-agent-launch-fields.q-xp-row[data-inline] > .q-xp-remove {
     grid-column: 3;
     grid-row: 1;
   }
+}
+/* In New task the row shares the card's label column: mark and name, then who, then the chevron. */
+.q-nt .q-xp {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.q-nt .q-xp-toggle {
+  gap: 8px;
+  min-height: var(--ql-control-h);
+  font-size: 13px;
+}
+.q-nt .q-xp-toggle > svg {
+  color: var(--ql-text-muted);
+}
+.q-nt .q-xp-toggle > svg:not(.q-xp-chev) {
+  width: 14px;
+  height: 14px;
+}
+.q-nt .q-xp-chev {
+  order: 1;
+}
+.q-nt .q-xp-title {
+  width: calc(var(--nt-label) - 30px);
+}
+.q-nt .q-xp-state {
+  color: var(--ql-text);
+}
+.q-nt .q-xp-state::before {
+  content: none;
+}
+.q-nt .q-xp-body {
+  padding-left: var(--nt-label);
 }

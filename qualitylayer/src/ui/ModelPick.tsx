@@ -22,6 +22,8 @@ export type PickOption = {
   name: string
   /** Exact native model ID when its display name differs. */
   technicalId?: string
+  /** More about the option, as its tooltip. */
+  title?: string
   /** A short note beside the name: "Default", "costs more". */
   note?: string
   /** Set apart from the options above it by a line. */
@@ -54,7 +56,7 @@ function PickItem({ option, lead }: { option: PickOption; lead: boolean }) {
     <Select.Item
       value={option.id}
       className="q-start-mi"
-      title={option.technicalId}
+      title={option.title ?? option.technicalId}
       aria-labelledby={text}
       aria-describedby={option.hint !== undefined ? hint : undefined}
       data-hinted={option.hint !== undefined || undefined}

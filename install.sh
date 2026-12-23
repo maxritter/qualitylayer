@@ -191,7 +191,7 @@ sha256_of() {
 # The highest of the versions on stdin: numeric parts first, then a release above its prereleases,
 # then the prerelease number (beta.10 above beta.9).
 highest_version() {
-	awk '{
+	awk 'NF {
 		core = $0; pre = ""; dash = index($0, "-")
 		if (dash) { core = substr($0, 1, dash - 1); pre = substr($0, dash + 1) }
 		split(core, part, "."); num = pre; sub(/^.*[^0-9]/, "", num)
@@ -207,12 +207,94 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# A licence bought once covers the versions that came out before its updates ended. QualityLayer keeps
+# that moment beside the licence (`updatesUntil`, in milliseconds); nobody else has one, and gets every
+# version. Only files are read: an installed program that is old, broken or gone is never in the way.
+state_dir="${QUALITYLAYER_HOME:-$HOME/.qualitylayer}"
+ADD_UPDATES="https://qualitylayer.dev/billing?add=updates"
+# utc <milliseconds> <date format>: macOS takes the seconds with -r, Linux with -d. `env` sets the
+# locale: bash setting it for itself in a subshell crashes now and then on macOS (Homebrew's bash 5.3).
+utc() {
+	env LC_ALL=C date -u -r "$(($1 / 1000))" "$2" 2>/dev/null || env LC_ALL=C date -u -d "@$(($1 / 1000))" "$2" 2>/dev/null
+}
+updates_until="" updates_day="" withheld=""
+if [ -r "$state_dir/licence.json" ]; then
+	until_ms="$(grep -Eo '"updatesUntil": *[0-9]{12,14}' "$state_dir/licence.json" | grep -Eo '[0-9]+$' || true)"
+	case "$until_ms" in
+	'' | *[!0-9]*) ;;
+	*)
+		updates_until="$(utc "$until_ms" '+%Y-%m-%dT%H:%M:%S' || true)"
+		updates_day="$(utc "$until_ms" '+%d %B %Y' || true)"
+		updates_day="${updates_day#0}"
+		;;
+	esac
+fi
+
+# The version installed here now; nothing on a fresh computer.
+installed="$(grep -Eo '"version": *"[0-9]+\.[0-9]+\.[0-9]+[^"]*"' "$state_dir/manifest.json" 2>/dev/null | head -n 1 | cut -d '"' -f 4 || true)"
+
+# read_releases: the release list as lines of "<version> <when it came out> <yes|no>"; "yes" is a
+# release this channel offers: never a draft, and a prerelease only on beta. An answer that is no
+# release list (GitHub refusing after too many questions) leaves no lines.
+read_releases() {
+	grep -Eo '"(tag_name|draft|prerelease|published_at)": *("[^"]*"|true|false|null)' "$work/releases.json" 2>/dev/null |
+		awk -F'"' -v channel="$CHANNEL" '
+			function put() { if (tag != "") print tag, (at == "" ? "-" : at), (draft || (channel != "beta" && (pre || tag ~ /-/)) ? "no" : "yes") }
+			$2 == "tag_name" { put(); tag = $4; sub(/^v/, "", tag); at = ""; draft = 0; pre = 0; next }
+			$2 == "draft" { draft = ($3 ~ /true/); next }
+			$2 == "prerelease" { pre = ($3 ~ /true/); next }
+			{ at = $4 }
+			END { put() }' >"$work/listed" || true
+}
+
+# When a version came out (UTC, to the second): the date QualityLayer kept from its site, which counts
+# for the licence, else the one in the release list. Nothing when neither names a date.
+came_out() {
+	{
+		grep -Eo '"[0-9]+\.[0-9]+\.[0-9]+[^"]*": *"[^"]+"' "$state_dir/release-dates.json" 2>/dev/null | awk -F'"' '{ print $2, $4 }' || true
+		cat "$work/listed"
+	} | awk -v version="$1" '
+		$1 == version && at == "" && $2 ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]/ { at = substr($2, 1, 19) }
+		END { print at }'
+}
+
+# covered <version>: whether the licence on this computer allows it. One whose date nobody knows is
+# allowed while it is no newer than what is installed, and on a fresh computer.
+covered() {
+	[ -n "$updates_until" ] || return 0
+	local at
+	at="$(came_out "$1")"
+	if [ -n "$at" ]; then
+		[[ ! "$at" > "$updates_until" ]]
+	else
+		[ -z "$installed" ] || [ "$(printf '%s\n%s\n' "$1" "$installed" | highest_version)" = "$installed" ]
+	fi
+}
+
+not_covered() {
+	[ -n "$(came_out "$1")" ] || fail "When version $1 came out could not be looked up, so your version ${installed} was kept. Try again later."
+	fail "Version $1 came out after your updates ended on ${updates_day}, so nothing was changed. Add a year of updates: ${ADD_UPDATES} (already added one? Run qualitylayer licence refresh, then try again)"
+}
+
 if [ -z "$VERSION" ]; then
 	fetch "$RELEASE_API" "$work/releases.json" || fail "cannot reach the release list at $RELEASE_API"
-	pattern='"tag_name": *"v(1[2-9]|[2-9][0-9]|[1-9][0-9]{2,})\.[0-9]+\.[0-9]+"'
-	[ "$CHANNEL" != beta ] || pattern='"tag_name": *"v(1[2-9]|[2-9][0-9]|[1-9][0-9]{2,})\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?"'
-	VERSION="$(grep -Eo "$pattern" "$work/releases.json" | sed 's/.*"v\(.*\)"/\1/' | highest_version || true)"
-	[ -n "$VERSION" ] || fail "no QualityLayer release was found"
+	read_releases
+	versions="$(awk '$3 == "yes" && $1 ~ /^(1[2-9]|[2-9][0-9]|[1-9][0-9][0-9]+)\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$/ { print $1 }' "$work/listed")"
+	[ -n "$versions" ] || fail "no QualityLayer release was found"
+	VERSION="$(printf '%s\n' "$versions" | highest_version)"
+	if ! covered "$VERSION"; then
+		newest="$VERSION"
+		VERSION="$(for one in $versions; do
+			# The licence bought once starts with version 16.
+			if [ "${one%%.*}" -ge 16 ] && covered "$one"; then printf '%s\n' "$one"; fi
+		done | highest_version)"
+		[ -n "$VERSION" ] || not_covered "$newest"
+		withheld=yes
+	fi
+elif [ -n "$updates_until" ]; then
+	fetch "$RELEASE_API" "$work/releases.json" 2>/dev/null || true
+	read_releases
+	covered "$VERSION" || not_covered "$VERSION"
 fi
 
 # The first line says what was found, as the install screen after it says what was done.
@@ -235,9 +317,12 @@ container)
 *) where=", no screen" ;;
 esac
 say "QualityLayer ${VERSION} · ${system}${where}"
+[ -z "$withheld" ] || say "Your updates ended on ${updates_day}, so this installs the newest version your licence covers."
 if [ -n "$from_pilot" ]; then
 	say "Pilot Shell is now QualityLayer. It installs next to Pilot Shell, which keeps working as before."
 fi
+
+say "By default, agents edit files and run commands without asking, including Claude Code and Codex outside QualityLayer. To keep their prompts, run qualitylayer settings set perm own"
 
 base="${RELEASE_BASE}/download/v${VERSION}"
 
@@ -307,7 +392,7 @@ update_pilot() {
 		warn "Pilot Shell's update did not finish. $by_hand"
 		return 0
 	fi
-	say "Pilot Shell ${PILOT_VERSION} is installed and keeps working next to QualityLayer"
+	say "Pilot Shell ${PILOT_VERSION} is installed next to QualityLayer and no longer offers this update"
 }
 
 if [ -z "$use_app" ]; then

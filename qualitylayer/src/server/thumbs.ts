@@ -23,7 +23,7 @@ import {
 export { oldThumbnails } from "./thumbs-io.ts"
 
 /** Bumped when the pictures are drawn differently, so the old ones are not used again. */
-const DRAWING = "1"
+const DRAWING = "2"
 /** How many artifacts one browser draws before it ends. */
 const BATCH = 8
 

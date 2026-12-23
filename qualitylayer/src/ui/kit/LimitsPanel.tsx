@@ -173,7 +173,7 @@ function AgentLimitsBlock({
 
 /** An agent with a row in the panel: one that reports, or one that has something to say in place of windows. */
 const hasRow = (agent: AgentLimits): boolean =>
-  agent.state === "reported" || agent.cause !== "unreported"
+  agent.state === "reported" || (agent.cause !== "unreported" && agent.cause !== "not-installed")
 
 /**
  * Whether an agent's read failed or never happened. The time of the readings is then not said once for

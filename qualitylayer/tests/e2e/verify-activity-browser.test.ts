@@ -106,11 +106,15 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
           await webExpect(page.getByTestId("fact-row")).toContainText(/0 of \d+/)
           await webExpect(page.getByTestId("fact-row").locator(".bd-fbar")).toBeVisible()
           const evidence = page.getByTestId("verify-check-evidence")
-          await webExpect(evidence).toContainText("Current checkout develop")
-          await webExpect(evidence).toContainText(checked.slice(0, 7))
+          // While the agents work, a run on an older commit is theirs to refresh: the row does not
+          // say so, and the fold keeps both revisions.
+          await webExpect(evidence.locator(".vb-revision")).toHaveCount(0)
           await evidence.locator("summary").focus()
           await page.keyboard.press("Enter")
           await webExpect(evidence.getByText("Failed (exit 1)")).toBeVisible()
+          await webExpect(evidence.locator("dl")).toContainText("Current checkout")
+          await webExpect(evidence.locator("dl")).toContainText("develop")
+          await webExpect(evidence.locator("dl")).toContainText(checked.slice(0, 7))
           await webExpect(page.getByTestId("verify-board")).toContainText(
             "1 of 1 project check failed",
           )

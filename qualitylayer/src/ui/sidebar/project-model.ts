@@ -12,7 +12,7 @@ import { type ActivityWindow, activityWord } from "./activity.ts"
 export { projectView } from "./project-view.ts"
 
 /** The row's list in the sidebar's own words: the group the task sorts into. */
-export type RowGroup = "you" | "running" | "shipped"
+export type RowGroup = "you" | "running" | "idle" | "shipped"
 
 /** A project's id with the name it shows and the folder it lives in. */
 export type ProjectRef = Pick<Project, "id" | "name"> & Partial<Pick<Project, "lastSeen" | "paths">>

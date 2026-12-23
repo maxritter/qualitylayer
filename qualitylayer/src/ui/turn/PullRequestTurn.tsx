@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { toast } from "sonner"
 import { launchAgent, stagePrompt } from "../../core/run/launch-spec.ts"
-import { isWaiting, type PullRequestLife } from "../../core/ship/pr-words.ts"
+import { fixWords, isWaiting, type PrFix, type PullRequestLife } from "../../core/ship/pr-words.ts"
 import type { Api, TaskDetail } from "../api.ts"
 import { ContinueCommand } from "./ContinueCommand.tsx"
 import { buildWaitingEntries, PullRequestCalm } from "./PullRequestTurnParts.tsx"
@@ -68,19 +68,19 @@ function WaitingBody({
 }
 
 function WaitingFooter({
-  fixReady,
+  fix,
   asking,
   busy,
   onAct,
 }: {
-  fixReady: boolean
+  fix: PrFix | undefined
   asking: boolean
   busy: "push" | "leave" | null
   onAct: (what: "push" | "leave") => void
 }) {
   return (
     <footer className="pr-turn-f">
-      {fixReady ? (
+      {fix ? (
         <button
           type="button"
           className="q-btn primary"
@@ -105,6 +105,15 @@ function WaitingFooter({
       {asking ? (
         <span className="pr-hint">Settled answers are posted on GitHub in your name.</span>
       ) : null}
+      {fix ? (
+        <span
+          className="pr-hint"
+          data-testid="push-fix-sends"
+          title={fix.commits.map(({ sha, subject }) => `${sha.slice(0, 7)} ${subject}`).join("\n")}
+        >
+          {fixWords(fix)}
+        </span>
+      ) : null}
     </footer>
   )
 }
@@ -112,12 +121,13 @@ function WaitingFooter({
 async function performPullRequestAction(
   api: Api,
   taskId: string,
-  what: "push" | "leave",
+  /** The fix to push as the card names it; none leaves what waits for now. */
+  fix: PrFix | undefined,
   reload: (() => void) | undefined,
 ): Promise<string | null> {
   try {
-    if (what === "push") {
-      await api.pushFix(taskId)
+    if (fix !== undefined) {
+      await api.pushFix(taskId, { head: fix.head, to: fix.to })
       toast.success("Pushed. GitHub runs the checks again.")
     } else {
       await api.leavePullRequest(taskId)
@@ -125,6 +135,8 @@ async function performPullRequestAction(
     reload?.()
     return null
   } catch (cause) {
+    // What the push would send may be another commit or place now: the card names it again.
+    if (fix !== undefined) reload?.()
     return cause instanceof Error ? cause.message : "That did not go through. Try again."
   }
 }
@@ -153,7 +165,12 @@ function Waiting({
   const act = async (what: "push" | "leave") => {
     setBusy(what)
     setError(null)
-    const err = await performPullRequestAction(api, task.id, what, reload)
+    const err = await performPullRequestAction(
+      api,
+      task.id,
+      what === "push" ? life.fix : undefined,
+      reload,
+    )
     if (err !== null) setError(err)
     setBusy(null)
   }
@@ -181,19 +198,14 @@ function Waiting({
           {error}
         </p>
       ) : null}
-      <WaitingFooter
-        fixReady={w.fixReady}
-        asking={asking}
-        busy={busy}
-        onAct={(what) => void act(what)}
-      />
+      <WaitingFooter fix={life.fix} asking={asking} busy={busy} onAct={(what) => void act(what)} />
     </section>
   )
 }
 
 /**
  * The card at the top of a shipped task's Review page. Nothing is drawn for a task with no pull
- * request, or one this page cannot act on (the share link and plain file have no `api`).
+ * request, or one this page cannot act on (a page without `api`).
  */
 export function PullRequestTurn({
   task,

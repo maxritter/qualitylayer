@@ -27,7 +27,7 @@ declare module "*.yml" {
   const text: string
   export default text
 }
-// The Cockpit bundle inlines its images as data: URLs (scripts/build.ts loader).
+// The Cockpit bundle inlines its images as data: URLs (scripts/build/build.ts loader).
 declare module "*.png" {
   const url: string
   export default url

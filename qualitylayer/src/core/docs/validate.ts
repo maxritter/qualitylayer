@@ -4,18 +4,8 @@
 import { join, relative, resolve, sep } from "node:path"
 import { type Ctx, err, ok, type Result, type ValidationError } from "../../ctx.ts"
 import { agentRoleOf, roleOf } from "./names.ts"
-import type { DocSchema } from "./schema.ts"
 
 export type ValidationReport = { valid: boolean; doc: string; errors: ValidationError[] }
-
-/** Thin non-refusing compatibility shim: plain Markdown content is accepted as written. */
-export function validateContent(
-  _markdown: string,
-  _schema?: DocSchema,
-  _other?: unknown,
-): ValidationError[] {
-  return []
-}
 
 function resolveDocName(ctx: Ctx, taskDir: string, docName: string): string {
   return (

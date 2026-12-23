@@ -1,4 +1,4 @@
-import { DownloadIcon, GitBranchIcon } from "lucide-react"
+import { Columns2Icon, DownloadIcon, GitBranchIcon } from "lucide-react"
 import { type ReactNode, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent } from "@/components/ui/dialog"
@@ -74,8 +74,8 @@ export function MemoryRepository({
           </Button>
         </SettingRow>
         <p className="q-memory-note">
-          Anyone with repository access can read exported project lessons. Personal lessons, private
-          answers, native session details and Pilot imports stay on this computer.
+          Anyone with repository access can read exported lessons. Personal lessons stay on this
+          computer.
         </p>
       </SettingsGroup>
       {removed}
@@ -99,6 +99,7 @@ export function MemoryRepository({
         </SettingRow>
         {conflicts.data?.next ? (
           <SettingRow
+            icon={<Columns2Icon className="size-[15px]" />}
             label={`${lessonCount(conflicts.data.total)} ${conflicts.data.total === 1 ? "needs" : "need"} a version choice`}
             hint="Both versions are available for comparison."
           >

@@ -16,7 +16,7 @@ These coding agents run natively: QualityLayer adds its skills and hooks to each
   <Step title="Start a task">**+ New › Task** in the App, or tell your agent "Using QualityLayer, plan a CSV export" (**QL** works too, in any language).</Step>
 </Steps>
 
-<Screenshot name="new-task" alt="New task in the App: the planner shows agent, model and effort in one row" />
+<Screenshot name="new-task" alt="New task in the App: the Planner row holds the agent, its model and the effort" />
 
 | Agent | Checked with | What QualityLayer adds |
 | --- | --- | --- |
@@ -50,7 +50,7 @@ Pick the agent, model and effort for each task. Plans start on High effort, buil
 
 | Agent | Model choices |
 | --- | --- |
-| Claude Code | Opus, Sonnet, Fable and Haiku. **Helpers**, **Independent review** and **Design review** list only these, because its subagents take no other ID |
+| Claude Code | Opus, Sonnet, Fable and Haiku. **Reviewer** lists only these, because its subagents take no other ID |
 | Codex | The models your Codex account offers, as Codex lists them; a default your plan lacks moves to Codex's own model |
 | Pi / Oh My Pi / OpenCode | Provider-qualified IDs, such as `openai/gpt-6.3-astra`; subscription providers such as `github-copilot` or `openai-codex` work too |
 | Antigravity | A model, then one of the effort levels it offers; it launches with the exact ID, such as `gemini-4-neon-high` |
@@ -79,7 +79,11 @@ After a crash, stop the old run and ask "Using QL, continue verification of task
 
 ### Permission modes {#permission-modes}
 
-New managed sessions start in Bypass unless you saved a global or per-agent mode; **Agent settings** keeps the agent's own policy. A new task opens with the agent and choices you last planned with. A build that continues the planning session keeps its choices, including permission changes you accepted; a fresh build session starts on your Build defaults.
+On a new install, agents run without permission prompts: each starts in the last mode listed below, and edits files and runs commands without asking. An existing install keeps its choice.
+
+Change it for all agents under **Settings › Agents › Permission prompts**. With **Keep their prompts**, each agent asks as its own settings say: Claude Code rarely, Codex when it leaves its sandbox. A mode saved for one agent wins. Hook review, sign-in and another agent's folder trust can still ask when it starts.
+
+A new task opens with the agent and choices you last planned with. A build that continues the planning session keeps its choices, including permission changes you accepted; a fresh build session starts on your Build defaults.
 
 | Agent | Modes |
 | --- | --- |
@@ -114,7 +118,7 @@ When one of them stops at its limit, the task shows **Limit · resets 17:23**. W
 4. npm's global folder.
 5. For Codex, the command inside the ChatGPT or Codex desktop app.
 
-`--version` must name the agent, such as `codex-cli 0.163.0`.
+`--version` must name the agent, such as `codex-cli 0.167.1`.
 
 </details>
 

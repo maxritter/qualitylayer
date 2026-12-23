@@ -1,5 +1,5 @@
 ---
-title: Factory schema & building blocks
+title: Factory schema and building blocks
 description: "Reference for Open Factory Spec v0.2.0 and QualityLayer Factory Profile v1 (x-qualitylayer.profile: 1)."
 mdx:
   format: mdx
@@ -16,9 +16,10 @@ Run `qualitylayer factory schema --list` to inspect the pinned JSON Schemas bund
 | Key | Required | Description |
 | --- | --- | --- |
 | `schemaVersion` | Yes | Always `"0.2.0"` |
-| `name` / `description` | Yes | Display title and summary shown in Factories Studio |
+| `name` | Yes | Title shown in **Factories** |
+| `description` | No | Summary shown below the title |
 | `repositories` | Yes | Empty `[]` to bind the active checkout at launch |
-| `workerDefaults.model` | Yes | Use `ql/role` so teammates bind their own local CLIs |
+| `workerDefaults.model` | Yes | Use `ql/role` so each person binds their own local CLI |
 | `x-qualitylayer` | Yes | QualityLayer Factory Profile v1 block (`profile: 1`) |
 | `blueprint` | Yes | `start`, `worker`, `stages`, or `extends` overlay |
 
@@ -27,39 +28,40 @@ Run `qualitylayer factory schema --list` to inspect the pinned JSON Schemas bund
 | Key | Values / shape | Purpose |
 | --- | --- | --- |
 | `profile` | `1` | Pins QualityLayer Factory Profile v1 |
-| `kind` | `task` \| `automation` | Task workflow or trigger-driven automation |
-| `workspace` | `{ mode: worktree \| branch \| checkout \| launch-choice }` | Where the build runs |
+| `kind` | `task` \| `review` \| `automation` | A task, a review of an existing change or an automation |
+| `workspace` | `{ mode: worktree \| branch \| checkout \| launch-choice }` | Describes where the factory expects to build; you choose it in New task or when the build starts |
 | `parameters` | Map of `enum` / `boolean` task parameters | Exposed on the New task card (e.g. `approvalCadence`, `securityScans`) |
-| `checks.suites.<id>` | `{ label, steps[] }` | Named 0-token check suite referenced by `stage.x-qualitylayer.suite` |
+| `checks.suites.<id>` | `{ label, steps[], parallel?, concurrency? }` | Named 0-token check suite referenced by `stage.x-qualitylayer.suite`. With `parallel: true`, up to `concurrency.max` checks (default 3) run at once |
 | `reviews.<id>` | `{ kind, mode, worker, blocking?, familyConstraint? }` | Review lane referenced by `stage.x-qualitylayer.parallel` |
 | `pr` | `{ forge, create: { gate, confirm }, merge, watch }` | Separate PR creation (`publish` gate); `merge: never` by default |
 | `triggers` | `{ from, localActivation, missed, overlap, minPlanLeftPercent }` | Trigger policy and sleep coalescing |
-| `plan.sections` | `key-rows`, `bullets`, `numbered`, `prose`, `gallery`, or `op: component` | Native Plan section shapes and custom Plan blocks |
 
 ## Stage `x-qualitylayer` keys {#stage-keys}
 
 | Key | Purpose |
 | --- | --- |
 | `surface` | `plan` \| `build` \| `checks` \| `reviews` \| `verify` \| `stage` |
-| `suite` | Check suite ID to run during this stage |
-| `whileBuilding.onSlice` | Checks to run after each slice (`ql/check/qlty`, custom checks with `onSlice: true`) |
-| `parallel` | Review IDs to run in parallel during this stage |
-| `concurrency.max` | Maximum concurrent parallel reviews |
+| `page` | On a `plan`, `build` or `verify` stage: the Markdown outline of its page, for example `pages/plan.md`. It takes the place of `sections` and the Plan's `blocks`. [Formats and options](../factories/authoring.mdx#pages) |
+| `suite` | Check suite QualityLayer runs itself when the agent completes this stage. A red required check sends the change back; a required check that cannot run is recorded as not run |
+| `sections` | Under `blueprint.stages.plan.x-qualitylayer.sections`, add a block with `- { component: ql/plan/blast-radius-map, after: approach }`. For a text section use `- { add: risks, title: Risks, as: text, after: approach }`; `as` also takes `key-rows`, `bullets`, `numbered`, `table`, `gallery` and `fold` |
+| `parallel` | Reviews handed to fresh reviewers in this stage; the verdict each one records is its result. A review whose `mode` or `when` does not hold is not needed |
 | `loop` | `{ maxRounds: number \| null, onBlocked: "ask" \| "handback" \| "stop" }` |
-| `memory` | `"off"` \| `"read-only"` \| `"auto"` \| `{ read, capture, maintain }` |
-| `questions` | `"ask"` \| `"non-blocking"` \| `"off"` |
+| `memory` | `"off"` \| `"read-only"` \| `"auto"` \| `{ read, capture, maintain }`: what the agent may do with lessons while this stage is at work. `"auto"` leaves it to Settings; no value allows more than Settings do |
+| `blocks` | [Building blocks](../factories/components.mdx) whose words your agent gets in this stage. A `build-block` or `verify-block` is always your own: a `component.yaml`, and a `prompt.md` when its `description` is not enough |
+
+Some keys only describe the factory; QualityLayer does not act on them: `workspace`, `permissions.unattendedMax`, a stage's `concurrency`, `questions`, `session`, `uses` and `artifacts`, a review's `isolation`, and `whileBuilding`, which older files may still hold. It checks `benchmarks/` and `scorers/` folders against their schema and does not run them.
+
+`taskTypes` with one entry decides the kind of task. A stage's and a worker's text, and the Plan sections and blocks, reach the agent in the brief of the stage they belong to, read from the version pinned to the task.
 
 ## Built-in building blocks {#blocks-catalog}
 
 | Family | Component IDs |
 | --- | --- |
-| Checks (`ql/check/*`) | `project-checks`, `qlty`, `betterleaks`, `osv-scanner`, `zizmor`, `opengrep`, `sonar`, `tla-ts`, `shell` |
-| Reviews (`ql/review/*`) | `plan`, `security`, `independent`, `design`, `second-opinion` |
-| Plan (`ql/plan/*`) | `current-state`, `desired-end-state`, `phases`, `api-contract`, `data-privacy`, `migration-rollback`, `automated-vs-manual-proof`, `references` |
-| Build (`ql/build/*`) | `slices`, `tdd`, `simplify`, `local-proof`, `visual-capture` |
-| Verify (`ql/verify/*`) | `code-diff`, `acceptance-proof`, `visual-compare`, `memory-maintain`, `pr-draft`, `pr-watch`, `jira-sync` |
-| Stages (`ql/stage/*`) | `plan`, `implement`, `simplify`, `checks`, `reviews`, `verify` |
-| Blueprints (`ql/blueprint/*`) | `standard`, `hotfix`, `delivery`, `security-hardening`, `migration-zero-downtime`, `pr-review-triage`, `ci-flake-healer`, `docs-and-release`, `watcher` |
+| Checks (`ql/check/*`) | `project-checks`, `qlty`, `betterleaks`, `osv-scanner`, `zizmor`, `opengrep`, `sonar`, `tla-ts`, `regression-test`, `shell`, `a11y-contrast`, `bundle-budget`, `dead-code-check`, `docs-links`, `flake-soak`, `i18n-key-parity`, `license-compliance`, `migration-dry-run`, `openapi-breaking-diff` |
+| Reviews (`ql/review/*`) | `plan`, `security`, `independent`, `design`, `second-opinion`, `accessibility-audit`, `api-breaking`, `concurrency-and-races`, `deslop-copy`, `performance`, `prompt-injection-audit`, `sql-query-plan` |
+| Plan (`ql/plan/*`) | `backward-compat-matrix`, `blast-radius-map`, `migration-rollback`, `observability-plan`, `performance-budget`, `release-notes-preview`, `threat-matrix` |
+| Stages (`ql/stage/*`) | `plan`, `implement`, `simplify`, `checks`, `reviews`, `verify`, `docs-sync`, `triage` |
+| Blueprints (`ql/blueprint/*`) | `standard`, `delivery`, `bugfix`, `hotfix`, `security-hardening`, `migration-zero-downtime`, `ci-flake-healer`, `docs-and-release`, `pr-review-triage`, `continuous-pr-maintainer`, `watcher` |
 
 ## Example: thin overlay extending `ql/standard` {#example-overlay}
 
@@ -82,6 +84,13 @@ x-qualitylayer:
         - { value: always, label: Always }
       default: always
       scope: task
+    secondOpinion:
+      type: enum
+      label: Second opinion
+      choices:
+        - { value: always, label: Always }
+      default: always
+      scope: task
 
 blueprint:
   extends: ql/standard
@@ -89,38 +98,29 @@ blueprint:
     requires: "^1"
 ```
 
-## Example: multi-stage check & review loop {#example-multi-stage}
+## Example: multi-stage check and review loop {#example-multi-stage}
 
 ```yaml
-checks:
-  displayName: Pre-PR Checks
-  worker: lead
-  prompt: { file: stages/checks.md }
-  to:
-    - stage: implement
-      when: A required check failed.
-      x-qualitylayer: { fact: suite.failed }
-    - stage: reviews
-      when: Every required check passed on this tree.
-      x-qualitylayer: { fact: suite.passed }
-  x-qualitylayer:
-    surface: checks
-    runner: ql/local-shell
-    suite: pre-pr
-    loop: { maxRounds: 5, onBlocked: ask }
-    memory: "off"
+blueprint:
+  stages:
+    checks:
+      displayName: Pre-PR Checks
+      worker: lead
+      prompt: { file: stages/checks.md }
+      to:
+        - stage: implement
+          when: A required check failed.
+          x-qualitylayer: { fact: suite.failed }
+        - stage: reviews
+          when: Every required check passed on this tree.
+          x-qualitylayer: { fact: suite.passed }
+      x-qualitylayer:
+        surface: checks
+        runner: ql/local-shell
+        suite: pre-pr
+        loop: { maxRounds: 5, onBlocked: ask }
+        memory: "off"
 ```
-
-## Benchmarks & structural insights (OFS §3) {#benchmarks}
-
-QualityLayer validates OFS v0.2.0 `scorers/` and `benchmarks/` folders locally and tracks zero-token structural signals:
-
-```sh
-qualitylayer factory bench delivery --dry-run --json
-qualitylayer factory bench delivery --suite core --task retry-backoff
-```
-
-Benchmark runs never auto-edit your factory YAML. Review any suggested refinement as a diff before committing it.
 
 <NextSteps items={[
   { title: "Component Protocol v1", href: "/docs/reference/component-protocol", text: "Tier 1 primitives, Tier 2 sandbox bridge, and check output format." },

@@ -1,30 +1,133 @@
 ---
-title: Authoring & Git sharing
-description: Create factory files with your agent, validate YAML locally, avoid the .gitignore trap, and bind teammate agent roles.
+title: Authoring and Git sharing
+description: Create factory files with your agent, give Plan, Implement and Verify your own page, validate locally, share through Git and bind agent roles.
 mdx:
   format: mdx
 ---
 
 import { Steps, Step, Warning, Tip, NextSteps } from "@site/src/components/kit";
 
-A **factory file** lives at `.qualitylayer/factories/<name>/factory.yaml` inside your repository. Commit it once, and every teammate gets the same workflow on `git pull`.
+A **factory file** lives at `.qualitylayer/factories/<name>/factory.yaml` inside your repository. Commit it once, and everyone who pulls the repository gets the same workflow.
 
 ## Agent-first authoring {#authoring}
 
 Ask your agent to inspect the repository and draft a factory, or scaffold one with the CLI:
 
 ```sh
-# Thin overlay extending ql/standard
-qualitylayer factory init delivery --mode overlay
+# Extend Feature delivery (omit --template delivery for Standard)
+qualitylayer factory init delivery --mode overlay --template delivery
 
 # Full standalone copy of a built-in blueprint
-qualitylayer factory init delivery --mode custom --template delivery
+qualitylayer factory init team-delivery --mode custom --template delivery
 
 # Inspect a built-in blueprint before extending it
 qualitylayer factory inspect ql/blueprint/delivery
 ```
 
-The built-in `factory-authoring` skill teaches your agent to read the pinned schemas first via `qualitylayer factory schema --list`.
+The built-in `factory-authoring` skill has your agent read the pinned schemas first, with `qualitylayer factory schema --list`.
+
+## Your own Plan, Implement and Verify pages {#pages}
+
+A page is one Markdown file. Each `##` heading is a section, in your order, at most 24 of them. The parentheses behind it say how it looks and when it may be left out; the words under it tell your agent what to write.
+
+```md
+# Plan
+
+Short enough to read in two minutes.
+
+## Goal (summary)
+
+## Scope (columns: In, Out)
+
+At most six words an item.
+
+## Screens (artifact, only if the UI changes)
+
+## Risks (table: Risk, What we do, only if needed)
+
+## How we prove it (done means)
+
+# Operations (icon: terminal)
+
+## Rollback (steps, half)
+
+## Rollout (timeline, half)
+```
+
+Ask your agent (“Using QualityLayer, put Rollback before Scope on our Plan page”), edit the file, or open a stage in **Factories** and choose **Edit page**: the outline stands beside the page it draws, and **Add section** shows every format as a picture. The three [example pages](https://github.com/maxritter/qualitylayer/tree/main/factory/examples/pages/) are ready to copy.
+
+### Where a page lives {#page-places}
+
+The first file found counts, for each page on its own:
+
+1. The factory's file, named by its stage: `x-qualitylayer: { surface: plan, page: pages/plan.md }`. Implement's surface is `build`.
+2. `.qualitylayer/pages/plan.md`, `implement.md` or `verify.md`: every factory in this repository without a page of its own, Standard included.
+3. The same names in `~/.qualitylayer/pages/`: you, in every repository.
+4. Standard's page.
+
+A task keeps the page it started with; the next one takes your change.
+
+### Formats {#page-formats}
+
+A section without a format is plain text. A diagram or an artifact works in any section.
+
+| Format | What it looks like |
+| --- | --- |
+| `text` | Paragraphs |
+| `note`, `warning` | A quiet box; `warning` has an amber triangle |
+| `tabs: A, B` | One tab a part |
+| `bullets` | A list, each item opening in bold |
+| `steps` | Numbered rows that open |
+| `checklist` | Boxes, ticked or not. A tick is not proof |
+| `columns: In, Out` | Lists side by side |
+| `cards: A, B` | Small cards with a line or a picture |
+| `options` | Choices side by side, the chosen one marked |
+| `timeline` | Points on a line |
+| `numbers: A, B` | Large figures with a label |
+| `facts: A, B` | Label and value rows |
+| `table: A, B` | A table with your columns |
+| `diagram` | A diagram you can open full size |
+| `pictures` | A gallery |
+| `artifact` | A live [artifact](../artifacts.mdx), such as a screen |
+| `compare` | Two pictures, before and after |
+| `snippet` | Coloured code with its file |
+| `diff` | Changed lines |
+| `files` | Paths; one the build changed opens in the review |
+| `block: ql/plan/threat-matrix` | A [building block](components.mdx), built in or your own |
+
+### Options {#page-options}
+
+| Write | Effect |
+| --- | --- |
+| `only if needed`, `only if the UI changes` | The agent may leave the section out and notes why in its own file |
+| `folded` | Closed until you open it. Also on a group |
+| `half` | Beside the next `half` section on a wide page |
+| `icon: shield` | Another icon. Also on a group |
+| `# Operations` | A second `#` heading groups the sections after it |
+| `# Plan (wide)`, `# Plan (compact)` | A wider page, or sections closer together |
+
+<details>
+<summary>Icon names</summary>
+
+`accessibility`, `activity`, `alert-circle`, `alert-triangle`, `arrow-right`, `badge-check`, `blocks`, `book-open`, `book-open-check`, `bot`, `brain`, `bug`, `bug-play`, `build`, `calendar-clock`, `check`, `check-check`, `check-circle-2`, `circle-check`, `circle-dashed`, `circle-off`, `circle-x`, `clipboard-check`, `clipboard-list`, `clock`, `code-xml`, `contrast`, `cpu`, `database`, `database-backup`, `database-zap`, `eraser`, `eye`, `eye-off`, `factory`, `fast-forward`, `file-code`, `file-diff`, `file-json`, `file-search`, `file-text`, `flag`, `flame`, `flask-conical`, `folder`, `gauge`, `git-branch`, `git-commit`, `git-compare`, `git-compare-arrows`, `git-fork`, `git-merge`, `git-pull-request`, `git-pull-request-arrow`, `git-pull-request-draft`, `globe`, `grid-3x3`, `hammer`, `hand`, `image`, `info`, `key-round`, `languages`, `layers`, `link-2`, `list-checks`, `list-tree`, `lock`, `megaphone`, `message-square-code`, `message-square-reply`, `network`, `newspaper`, `package`, `package-search`, `palette`, `pen-line`, `plan`, `play`, `puzzle`, `radar`, `refresh-cw`, `repeat`, `review`, `rocket`, `scale`, `scan-eye`, `scan-search`, `scissors`, `shield`, `shield-alert`, `shield-check`, `shield-half`, `sliders-horizontal`, `sparkles`, `split`, `square-pen`, `square-terminal`, `table-2`, `target`, `terminal`, `terminal-square`, `trash-2`, `triangle-alert`, `undo-2`, `users`, `verify`, `workflow`, `wrench`, `zap`
+
+</details>
+
+### What always stays {#page-parts}
+
+You can move and rename QualityLayer's own parts, as in `## How we prove it (done means)`. One you leave out comes back, so you never approve without it.
+
+| Page | Always there |
+| --- | --- |
+| Plan | Summary, Done means, Decided with you, Reviews when one ran |
+| Implement | Slices; Known limits and Decided while building when there are any |
+| Verify | Code, Done means, Checks; Interface when a screen changed |
+
+Verify's Why and Diagrams are optional. Your own Verify sections also go into the pull request description.
+
+### When something is wrong {#page-errors}
+
+`qualitylayer factory validate` names the file, the line and the fix, and so does the editor. A shared page with a mistake is skipped for the next one in the order; the task's page and its start say so. A section your agent did not write shows as **not written** and never blocks an approval.
 
 ## Validate before committing {#validate}
 
@@ -38,43 +141,45 @@ qualitylayer factory validate delivery
 Pass `--json` for structured line-level errors and fix hints.
 
   </Step>
-  <Step title="Open in Factories Studio">Open **Factories** in the App to inspect the visual Blueprint, edit YAML side by side, and test any stage with **Preview stage**.</Step>
+  <Step title="Open in Factories">Open the factory and choose **Split** to edit the YAML beside its Blueprint. In **Visual**, select a stage and open **Stage details**. Stages that use a component offer **Preview stage** instead.</Step>
+  <Step title="Change it by asking">Choose **Refine with agent**, or **Refine this stage** on a selected one. Your agent works beside the drawing on a draft: stages read New, Changed or Removed, and **Show changes** lists the lines. **Save** writes the files, **Discard** leaves them as they were, and running tasks keep the version they started with.</Step>
   <Step title="Eject when you want full control">`qualitylayer factory eject ql/blueprint/standard --as team-standard` copies the built-in blueprint into `.qualitylayer/factories/team-standard/`.</Step>
 </Steps>
 
 ## Share through Git (watch `.gitignore`) {#git-sharing}
 
-<Warning>Many repositories ignore `.qualitylayer/` to keep local task state out of Git. If `.qualitylayer/*` is ignored, teammates will never receive your factory file.</Warning>
+<Warning>Many repositories ignore `.qualitylayer/` to keep local task state out of Git. If `.qualitylayer/*` is ignored, your factory file never reaches the repository.</Warning>
 
-Check and fix visibility before committing:
+Check and fix this before committing:
 
 ```sh
 qualitylayer factory check-ignore delivery
 qualitylayer factory check-ignore delivery --apply
 ```
 
-`--apply` updates `.gitignore` so `.qualitylayer/factories/` and `.qualitylayer/components/` are tracked while local runtime state stays ignored.
+`--apply` updates `.gitignore` so `.qualitylayer/factories/`, `.qualitylayer/components/` and `.qualitylayer/pages/` are tracked while local runtime state stays ignored.
 
 | Path | Commit to Git? | Contains |
 | --- | --- | --- |
 | `.qualitylayer/factories/<name>/` | Yes | `factory.yaml`, stage prompts, worker briefs |
 | `.qualitylayer/components/<name>/` | Yes | Shared custom building blocks |
+| `.qualitylayer/pages/` | Yes | Plan, Implement and Verify pages for every factory in this repository |
 | `~/.qualitylayer/projects/<id>/factories.local.json` | No (local) | Your agent roles and command/Tier 2 trust consent |
 
 ## Teammate agent roles {#agent-roles}
 
-Factory YAML never hardcodes a single vendor or model ID. Workers reference an abstract alias:
+Factory YAML names no vendor or model ID. Workers reference a role:
 
 ```yaml
 workerDefaults:
   model: ql/role
 ```
 
-Each teammate binds `ql/role` (and review roles) to their own installed CLI in **Settings › Models**. One developer can run Claude Code while another runs Codex on the exact same factory file.
+Each role runs on an agent you have installed. To choose another one, open **Settings › Models**, pick the agent and press its button, for example **Use Codex for this role**. So one person runs Claude Code and another Codex on the same factory file.
 
-<Tip>No personal memory records, credentials, or approval bypass flags belong in committed factory files.</Tip>
+<Tip>Keep personal memory records, credentials and approval bypass flags out of committed factory files.</Tip>
 
 <NextSteps items={[
   { title: "Factory schema reference", href: "/docs/reference/factory-schema", text: "Complete OFS v0.2.0 and Profile v1 key reference." },
-  { title: "Scheduled & event triggers", href: "/docs/factories/triggers", text: "Add PR watchers and sleep-safe schedules." },
+  { title: "Scheduled and event triggers", href: "/docs/factories/triggers", text: "Get reports on your open pull requests." },
 ]} />

@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { COMPARE } from "./pricing";
 
 const repo = fileURLToPath(new URL("../../../../", import.meta.url));
 const diagrams = join(repo, "docs/docusaurus/static/img/diagrams");
@@ -41,17 +40,7 @@ describe("current public illustrations and guides", () => {
     const implement = read("docs/docusaurus/docs/steps/implement.mdx");
     expect(implement).toContain("The session decides when the build is ready");
     expect(implement).toContain("never counts as passed");
-    expect(implement).toContain("Its own permission and sign-in prompts still need you");
+    expect(implement).toContain("Sign-ins and any permission prompts you kept still need you");
     expect(implement).toContain("a stop or pause stays in force");
-  });
-
-  it("leads the pricing comparison with the whole workflow and both approvals", () => {
-    const rows = COMPARE.flatMap((group) => group.rows);
-    const workflow = rows[0];
-    expect(workflow.feature).toBe("Plan, build, verify and review");
-    expect(workflow.note).toMatch(/approval of the Plan and of the finished change/);
-    expect(workflow.solo).toBe(true);
-    expect(workflow.team).toBe(true);
-    expect(rows.some((row) => /Done means point separately/.test(row.feature))).toBe(false);
   });
 });

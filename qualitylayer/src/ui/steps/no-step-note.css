@@ -1,0 +1,16 @@
+/* A Plan without a Done means step: a plain line with its mark, as quiet as the text around it. */
+.no-step-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ql-text-dim);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.no-step-note svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}

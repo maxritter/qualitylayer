@@ -121,6 +121,17 @@ test("Claude Code and Codex come first, and a ready agent is never folded away",
   const cursor = setupAgentRows(all, (agent) => agent === "cursor")
   expect(cursor.visible).toEqual(["claude-code", "codex", "cursor"])
   expect(cursor.folded).not.toContain("cursor")
+  // With every agent signed in only four rows stand; one being set up is always among them.
+  const every = setupAgentRows(all, () => true)
+  expect(every.visible).toHaveLength(4)
+  const last = every.folded.at(-1) as (typeof all)[number]
+  expect(
+    setupAgentRows(
+      all,
+      () => true,
+      (agent) => agent === last,
+    ).visible,
+  ).toContain(last)
   expect(setupAgentRows(["pi", "codex"], () => false)).toEqual({
     visible: ["codex"],
     folded: ["pi"],

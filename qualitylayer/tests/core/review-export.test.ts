@@ -4,7 +4,7 @@
 // start line; everything above Ship is the pull request's body, exported as written. The agents' file
 // (agents/03-verify.md) is theirs: what they fix, ship and follow up from.
 
-import { describe, test } from "bun:test"
+import { describe, expect, test } from "bun:test"
 import { join } from "node:path"
 import { fillMarkers, parseMarkers } from "../../src/core/docs/markers.ts"
 import { agentsTemplateFor, schemas, templateFrom } from "../../src/core/docs/schema.ts"
@@ -14,10 +14,9 @@ import { reviewSections, riskMarkdown } from "../../src/core/pages/sections/revi
 import { pageState } from "../../src/core/pages/state.ts"
 import { tagChanges } from "../../src/core/review/by-task.ts"
 import { readWalkthrough } from "../../src/core/review/walkthrough.ts"
-import { DRAFT_MARKER, ensureDraftDescription } from "../../src/core/ship/closing-record.ts"
+import { ensureDraftDescription } from "../../src/core/ship/closing-record.ts"
 import { bodyFilePath, pullRequestBody, pullRequestBodyFile } from "../../src/core/ship/pr-body.ts"
 import { parseCards, writeCardsTo } from "../helpers/cardFiles.ts"
-import { licensedExpect as expect } from "../helpers/licensedExpect.ts"
 import { taskWorld } from "../helpers/taskRecords.ts"
 import {
   WALK_AGENT,
@@ -41,7 +40,7 @@ describe("03-verify.md as QualityLayer creates it", () => {
   test("is the Verify schema's template, not a draft of the pull request, with the sections of the model in order", async () => {
     const w = await taskWorld({ at: "yours" })
     const created = await ensureDraftDescription(w.ctx, w.task)
-    expect(created).not.toContain(DRAFT_MARKER)
+    expect(created).not.toContain("<!-- draft:")
     // Changed from the Plan is in every new document, while the schema keeps it optional.
     const schema = schemas.verify as NonNullable<(typeof schemas)[string]>
     expect(untitled(created)).toBe(
@@ -122,8 +121,11 @@ describe("the sections QualityLayer writes in 03-verify.md", () => {
     // Every point passed or was confirmed: the line says so, in the words of the model.
     expect(marker(text, "code")).toStartWith("All 3 points pass")
     expect(text.indexOf("<!-- /ql:code -->")).toBeLessThan(text.indexOf(WALK_START))
-    // The Plan's deciding test with no run recorded yet.
-    expect(marker(text, "acceptance")).toContain("No run has passed yet.")
+    // The reviewer's passes and the person's own confirmation prove the same three points.
+    expect(marker(text, "acceptance")).toStartWith("Passed the independent review")
+    expect(marker(text, "acceptance")).toContain(
+      "the wording is clear to a user · confirmed by you",
+    )
     expect(marker(text, "ship")).toContain("Not shipped yet")
     // The agent's own sections stand as written.
     expect(text).toContain(WALK_AGENT.Why as string)
@@ -293,32 +295,16 @@ describe("the sections QualityLayer writes in 03-verify.md", () => {
 })
 
 describe("the pull request body", () => {
-  test("is the document above Ship as written, less empty sections, and nothing that follows it", async () => {
+  test("holds the reason as the agent wrote it, and none of the sections that are QualityLayer's", async () => {
     const w = await walkWorld()
-    const text = await writeAgentVerify(w)
+    await writeAgentVerify(w)
     await w.refresh()
     const written = await w.read(REVIEW)
-    expect(written).toContain(text.slice(0, 20))
+    const internal = ["## Code", "## Checks", "## Changed from the Plan", "## Ship", "<!-- ql:"]
+    for (const part of internal) expect(written).toContain(part)
     const body = pullRequestBody(written)
-    const start = written.indexOf("\n", written.indexOf("# ")) + 1
-    // As written, less a section that would show only its heading (no change from the Plan yet).
-    const above = written.slice(start, written.indexOf("## Ship"))
-    expect(above).toContain("## Changed from the Plan\n\n<!-- ql:risk -->\n<!-- /ql:risk -->")
-    expect(body).toBe(
-      `${above.replace(/## Changed from the Plan\n\n<!-- ql:risk -->\n<!-- \/ql:risk -->/, "").trim()}\n`,
-    )
-    for (const expected of [
-      "## Why",
-      WALK_AGENT.Why as string,
-      "## Code",
-      WALK_START,
-      "## Done means",
-      "<!-- ql:acceptance -->",
-      "## Checks",
-    ])
-      expect(body).toContain(expected)
-    for (const left of ["Decided while building", "Settled with you", "## Ship", "ql:ship"])
-      expect(body).not.toContain(left)
+    expect(body).toStartWith(`## Why\n\n${WALK_AGENT.Why}\n\n## How it was proven\n\n- **`)
+    for (const part of internal) expect(body).not.toContain(part)
   })
 
   test("the file `gh pr create --body-file` reads holds the body, beside the records", async () => {

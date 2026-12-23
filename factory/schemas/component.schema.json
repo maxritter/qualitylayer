@@ -25,7 +25,7 @@
         "build-block",
         "verify-block"
       ],
-      "description": "build-block and verify-block are native built-in capabilities under ql/build/* and ql/verify/*."
+      "description": "build-block and verify-block are your own instructions for a stage that lists them under `blocks`: the prompt.md, or the description without one."
     },
     "name": {
       "$ref": "#/$defs/name"
@@ -48,6 +48,13 @@
     },
     "icon": {
       "$ref": "x-qualitylayer.schema.json#/$defs/icon"
+    },
+    "preview": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "\\S",
+      "description": "One sentence on what is not proven yet. Shows the word Preview wherever a person chooses it; remove the line once it is proven."
     },
     "license": {
       "type": "string",
@@ -348,7 +355,7 @@
         "required": ["kind"]
       },
       "then": {
-        "required": ["engine"],
+        "required": ["description"],
         "properties": {
           "render": false,
           "data": false,
@@ -496,7 +503,7 @@
         "onSlice": {
           "type": "boolean",
           "default": false,
-          "description": "true: fast diff-scoped check eligible for whileBuilding.onSlice."
+          "description": "Not run by QualityLayer; kept so that older files load."
         },
         "result": {
           "type": "object",

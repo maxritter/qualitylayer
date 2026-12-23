@@ -1,0 +1,352 @@
+{
+  "defaultsVersion": 16,
+  "answers": "app",
+  "answerPlaceChosen": false,
+  "offerWorkflow": true,
+  "perm": "bypass",
+  "onQuit": "keep",
+  "typeFrom": "keyPaired",
+  "otherAgent": {
+    "program": "",
+    "args": []
+  },
+  "terminal": {
+    "shell": {
+      "program": "",
+      "args": []
+    }
+  },
+  "agents": {
+    "claude-code": {
+      "enabled": true,
+      "command": "",
+      "args": [],
+      "permMode": "",
+      "configDir": ""
+    },
+    "antigravity": {
+      "enabled": true,
+      "command": "",
+      "args": [],
+      "permMode": "",
+      "configDir": ""
+    },
+    "codex": {
+      "enabled": true,
+      "command": "",
+      "args": [],
+      "permMode": "",
+      "configDir": ""
+    },
+    "pi": {
+      "enabled": true,
+      "command": "",
+      "args": [],
+      "permMode": "",
+      "configDir": ""
+    },
+    "oh-my-pi": {
+      "enabled": true,
+      "command": "",
+      "args": [],
+      "permMode": "",
+      "configDir": ""
+    },
+    "opencode": {
+      "enabled": true,
+      "command": "",
+      "args": [],
+      "permMode": "",
+      "configDir": ""
+    },
+    "cursor": {
+      "enabled": true,
+      "command": "",
+      "args": [],
+      "permMode": "",
+      "configDir": ""
+    },
+    "grok": {
+      "enabled": true,
+      "command": "",
+      "args": [],
+      "permMode": "",
+      "configDir": ""
+    },
+    "copilot": {
+      "enabled": true,
+      "command": "",
+      "args": [],
+      "permMode": "",
+      "configDir": ""
+    }
+  },
+  "cockpit": {
+    "port": 41888,
+    "idleMinutes": 30
+  },
+  "notifications": {
+    "gateOpened": true,
+    "taskFinished": true,
+    "sound": true
+  },
+  "editor": "vscode",
+  "customEditor": {
+    "program": "",
+    "args": []
+  },
+  "sessions": {
+    "idleStop": "8h"
+  },
+  "updates": {},
+  "limits": {
+    "resumeAfterReset": true,
+    "tokenWarning": true
+  },
+  "usage": {
+    "percent": "used",
+    "menuBar": true,
+    "total": false,
+    "money": "spend",
+    "readings": ["auto"]
+  },
+  "pullRequests": {
+    "watch": true
+  },
+  "theme": "dark",
+  "animations": "system",
+  "textSize": 100,
+  "uiFont": "geist",
+  "artifactFidelity": "medium",
+  "gateMode": "two-gates",
+  "planHandover": "continue",
+  "herdr": "on",
+  "addedModels": {
+    "claude-code": [],
+    "antigravity": [],
+    "codex": [],
+    "pi": [],
+    "oh-my-pi": [],
+    "opencode": [],
+    "cursor": [],
+    "grok": [],
+    "copilot": []
+  },
+  "models": {
+    "claude-code": {
+      "helpers": "sonnet",
+      "judge": "opus",
+      "design": "opus"
+    },
+    "antigravity": {
+      "helpers": "gemini-4-neon-medium",
+      "judge": "claude-opus-5-5-high",
+      "design": "claude-opus-5-5-high"
+    },
+    "codex": {
+      "helpers": "gpt-6.2-sol",
+      "judge": "gpt-6.3-astra",
+      "design": "gpt-6.3-astra"
+    },
+    "pi": {
+      "helpers": "openai/gpt-6.2-sol",
+      "judge": "openai/gpt-6.3-astra",
+      "design": "openai/gpt-6.3-astra"
+    },
+    "oh-my-pi": {
+      "helpers": "openai/gpt-6.2-sol",
+      "judge": "openai/gpt-6.3-astra",
+      "design": "openai/gpt-6.3-astra"
+    },
+    "opencode": {
+      "helpers": "openai/gpt-6.2-sol",
+      "judge": "openai/gpt-6.3-astra",
+      "design": "openai/gpt-6.3-astra"
+    },
+    "cursor": {
+      "helpers": "auto",
+      "judge": "claude-opus-5-5-high",
+      "design": "claude-opus-5-5-high"
+    },
+    "grok": {
+      "helpers": "grok-4.7",
+      "judge": "grok-4.7",
+      "design": "grok-4.7"
+    },
+    "copilot": {
+      "helpers": "auto",
+      "judge": "auto",
+      "design": "auto"
+    }
+  },
+  "secondOpinion": {
+    "enabled": false,
+    "plan": "risky",
+    "change": "risky",
+    "models": {
+      "claude-code": "opus",
+      "antigravity": "gemini-4-neon-high",
+      "codex": "gpt-6.3-astra",
+      "pi": "openai/gpt-6.3-astra",
+      "oh-my-pi": "openai/gpt-6.3-astra",
+      "opencode": "openai/gpt-6.3-astra",
+      "cursor": "auto",
+      "grok": "grok-4.7",
+      "copilot": "auto"
+    },
+    "agent": "auto",
+    "reviewers": {
+      "claude-code": {
+        "agent": "auto",
+        "model": ""
+      },
+      "antigravity": {
+        "agent": "auto",
+        "model": ""
+      },
+      "codex": {
+        "agent": "auto",
+        "model": ""
+      },
+      "pi": {
+        "agent": "auto",
+        "model": ""
+      },
+      "oh-my-pi": {
+        "agent": "auto",
+        "model": ""
+      },
+      "opencode": {
+        "agent": "auto",
+        "model": ""
+      },
+      "cursor": {
+        "agent": "auto",
+        "model": ""
+      },
+      "grok": {
+        "agent": "auto",
+        "model": ""
+      },
+      "copilot": {
+        "agent": "auto",
+        "model": ""
+      }
+    }
+  },
+  "independentReview": {
+    "enabled": true,
+    "mode": "auto"
+  },
+  "securityScans": {
+    "enabled": true,
+    "mode": "auto",
+    "advisories": "online"
+  },
+  "designReview": "off",
+  "profile": {
+    "name": ""
+  },
+  "planning": {
+    "lastStart": null,
+    "defaults": {
+      "agent": "claude-code",
+      "claude-code": {
+        "model": "opus",
+        "effort": "high"
+      },
+      "antigravity": {
+        "model": "gemini-4-neon-high",
+        "effort": "high"
+      },
+      "codex": {
+        "model": "gpt-6.3-astra",
+        "effort": "high"
+      },
+      "pi": {
+        "model": "openai/gpt-6.3-astra",
+        "effort": "high"
+      },
+      "oh-my-pi": {
+        "model": "openai/gpt-6.3-astra",
+        "effort": "high"
+      },
+      "opencode": {
+        "model": "",
+        "effort": "high"
+      },
+      "cursor": {
+        "model": "",
+        "effort": "high"
+      },
+      "grok": {
+        "model": "",
+        "effort": "high"
+      },
+      "copilot": {
+        "model": "",
+        "effort": "high"
+      }
+    }
+  },
+  "implement": {
+    "lastAgent": "",
+    "defaults": {
+      "agent": "claude-code",
+      "claude-code": {
+        "orchestrator": "opus",
+        "builder": "sonnet",
+        "subagents": "sonnet",
+        "effort": "medium"
+      },
+      "antigravity": {
+        "orchestrator": "gemini-4-neon-high",
+        "builder": "gemini-4-neon-medium",
+        "subagents": "",
+        "effort": "medium"
+      },
+      "codex": {
+        "orchestrator": "gpt-6.3-astra",
+        "builder": "gpt-6.2-sol",
+        "subagents": "gpt-6.2-sol",
+        "effort": "medium"
+      },
+      "pi": {
+        "orchestrator": "openai/gpt-6.3-astra",
+        "builder": "openai/gpt-6.2-sol",
+        "subagents": "",
+        "effort": "medium"
+      },
+      "oh-my-pi": {
+        "orchestrator": "openai/gpt-6.3-astra",
+        "builder": "openai/gpt-6.2-sol",
+        "subagents": "",
+        "effort": "medium"
+      },
+      "opencode": {
+        "orchestrator": "",
+        "builder": "",
+        "subagents": "",
+        "effort": "medium"
+      },
+      "cursor": {
+        "orchestrator": "",
+        "builder": "",
+        "subagents": "",
+        "effort": "medium"
+      },
+      "grok": {
+        "orchestrator": "",
+        "builder": "",
+        "subagents": "",
+        "effort": "medium"
+      },
+      "copilot": {
+        "orchestrator": "",
+        "builder": "",
+        "subagents": "",
+        "effort": "medium"
+      }
+    }
+  }
+}

@@ -424,9 +424,6 @@
 .q-set-field[aria-invalid="true"] {
   border-color: var(--ql-danger);
 }
-.q-set-problem {
-  color: var(--ql-danger);
-}
 .q-set-step {
   display: inline-flex;
   align-items: center;

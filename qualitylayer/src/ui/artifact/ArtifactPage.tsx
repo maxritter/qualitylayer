@@ -31,12 +31,14 @@ import { ArtifactPageToolbar } from "./ArtifactPageToolbar.tsx"
 import { useFolderPageState } from "./artifact-folder-page.ts"
 import {
   artifactSectionTargets,
+  useArtifactTheme,
   useCanvasMeasurements,
   useFocusedSectionJump,
   useScaleScrollSync,
   useToolbarFold,
 } from "./artifact-page-hooks.ts"
 import { nextZoomStep, useArtifactPageKeys } from "./artifact-page-keys.ts"
+import { type CanvasMode, DesignCanvas } from "./canvas/DesignCanvas.tsx"
 import { type ArtifactMarkControls, useArtifactSelection } from "./use-artifact-selection.ts"
 import { useShowAdding } from "./use-show-adding.ts"
 
@@ -119,12 +121,6 @@ type Props = {
   onPageChange?: (file: string) => void
 }
 
-function initialThemeMode(): "light" | "dark" {
-  return typeof document !== "undefined" && document.documentElement.classList.contains("dark")
-    ? "dark"
-    : "light"
-}
-
 function computeCanvasMetrics(args: {
   viewport: "desktop" | "phone"
   declaredWidth: number | null
@@ -197,6 +193,11 @@ function makeMarkHandler(args: {
     })
 }
 
+/** A lasting artifact that is the project's own source, or archived: its canvas and map are to look at. */
+function canvasManagerOf(manager: ArtifactManager | undefined) {
+  return manager?.fixed ? { ...manager, readOnly: true } : manager
+}
+
 export function ArtifactPage({
   title,
   artifact,
@@ -233,6 +234,13 @@ export function ArtifactPage({
   const [route] = useRoute()
   const viewQuery = route.view === "artifact" || route.view === "task" ? route.query : undefined
   const [overview, setOverview] = useState(false)
+  const [canvasMode, setCanvasMode] = useState<CanvasMode | null>(null)
+  const [target, setTarget] = useState<{
+    html: string
+    section?: string
+    state?: string
+    width: number
+  }>()
   const [managing, setManaging] = useState(false)
   const canvas = useRef<HTMLElement | null>(null)
   const toolbar = useRef<HTMLDivElement | null>(null)
@@ -242,7 +250,7 @@ export function ArtifactPage({
   const requestFullScreen = useFullScreenSync(fullScreen, toolbar, onFullScreen, () =>
     setZoom("fit"),
   )
-  const [theme, setTheme] = useState<"light" | "dark">(initialThemeMode)
+  const [theme, setTheme] = useArtifactTheme()
   const [viewport, setViewport] = useState<"desktop" | "phone">("desktop")
   const [runtimeError, setRuntimeError] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
@@ -274,6 +282,7 @@ export function ArtifactPage({
   useEffect(() => {
     setRuntimeError(null)
   }, [folder.pageHtml])
+  const canvasManager = canvasManagerOf(folder.pageManager)
   const selection = useArtifactSelection({
     tell,
     revision: folder.pageHtml,
@@ -331,6 +340,7 @@ export function ArtifactPage({
     canvas,
     toolbar,
     overview,
+    inCanvas: canvasMode !== null,
     toolbarHost,
     fullScreen,
   })
@@ -350,6 +360,15 @@ export function ArtifactPage({
 
   const focusedSection =
     folder.linkedSection?.file === folder.shownFile ? folder.linkedSection.section : section
+  const targets = focusedSection && layout ? artifactSectionTargets(layout, focusedSection) : []
+  const focusedPart = targets.length === 1 ? targets[0] : undefined
+  const requestedState = focusedPart?.state
+  const activeState = shownState ?? requestedState ?? layout?.state
+  const firstState = layout?.states?.[0]
+  const canvasView = useMemo(
+    () => ({ state: activeState, first: firstState, theme }),
+    [activeState, firstState, theme],
+  )
   const sectionProblem = useFocusedSectionJump({
     canvas,
     fragment,
@@ -533,21 +552,40 @@ export function ArtifactPage({
         feedbackButton={feedbackButton}
         armed={armed}
         onToggleFeedback={() => {
+          setCanvasMode(null)
           setSelection(null)
           changes.dismiss()
           setArmed((was) => !was)
         }}
         manager={manager}
         artifact={artifact}
-        pageHtml={folder.pageHtml}
+        inCanvas={canvasMode !== null}
+        onCanvas={
+          folder.pageManager && !readOnly && !folder.pageManager.readOnly
+            ? () => setCanvasMode("design")
+            : undefined
+        }
+        pageHtml={canvasMode && target ? target.html : folder.pageHtml}
+        exportWidth={canvasMode ? target?.width : undefined}
         shownFile={folder.shownFile}
+        exportSection={
+          canvasMode
+            ? target?.section || undefined
+            : focusedPart && (!requestedState || activeState === requestedState)
+              ? focusedPart.id
+              : undefined
+        }
+        exportState={canvasMode ? target?.state : activeState}
         loadPage={loadPage}
         actions={actions}
         moreItems={moreItems}
         pageManager={folder.pageManager}
         hasCollection={Boolean(collection)}
         status={status}
-        onToggleManage={() => setManaging((was) => !was)}
+        onToggleManage={() => {
+          setCanvasMode(null)
+          setManaging((was) => !was)
+        }}
         onOpenOverview={() => setOverview(true)}
         onOpenBrowser={openInBrowser}
         onLeaveFullScreen={() => requestFullScreen(false)}
@@ -558,53 +596,93 @@ export function ArtifactPage({
           {sectionProblem}
         </p>
       ) : null}
-      <ArtifactPageCanvas
-        canvas={canvas}
-        fragment={fragment}
-        armed={armed}
-        mark={choose}
-        selection={selectedWords}
-        onSelection={setSelection}
-        disarm={disarm}
-        places={selection.places.length}
-        adding={selection.adding}
-        pins={pins}
-        tellRef={tellRef}
-        onSnapshot={changes.onSnapshot}
-        changes={changes}
-        states={layout?.states}
-        shownState={shownState ?? layout?.state}
-        onState={setShownState}
-        onAddState={mark ? askForState : undefined}
-        title={title}
-        current={folder.current}
-        scale={scale}
-        width={width}
-        height={height}
-        theme={theme}
-        viewQuery={viewQuery}
-        reload={reload}
-        pageHtml={folder.pageHtml}
-        pageError={folder.pageError}
-        runtimeError={runtimeError}
-        retryPage={folder.retryPage}
-        back={back}
-        onClearRuntimeError={() => {
-          setRuntimeError(null)
-          setReload((value) => value + 1)
-        }}
-        onLayout={setLayout}
-        onRuntimeError={setRuntimeError}
-        paged={folder.paged}
-        pages={folder.pages}
-        entryPage={folder.entryPage}
-        onSwitchPage={folder.switchPage}
-        onLinkedSection={folder.setLinkedSection}
-        onKey={key}
-        pageManager={folder.pageManager}
-        managing={managing}
-        onCloseManage={() => setManaging(false)}
-      />
+      {canvasMode && canvasManager && folder.pageHtml ? (
+        <DesignCanvas
+          key={folder.shownFile}
+          manager={canvasManager}
+          html={folder.pageHtml}
+          layout={layout}
+          view={canvasView}
+          pages={folder.pages}
+          openSourcePage={(file) => {
+            folder.switchPage(file)
+            setCanvasMode("map")
+          }}
+          mode={canvasMode}
+          change={setCanvasMode}
+          onTarget={setTarget}
+          onPage={(file, section) => {
+            folder.switchPage(file)
+            if (section) folder.setLinkedSection({ file, section })
+            setCanvasMode(null)
+          }}
+          ask={
+            mark
+              ? (text, anchor, canvas) => {
+                  const said: ArtifactMark = {
+                    mark: "spot",
+                    quote: text,
+                    canvas,
+                    x: 0,
+                    y: 0,
+                    boxes: [
+                      { x: anchor.left, y: anchor.top, width: anchor.width, height: anchor.height },
+                    ],
+                  }
+                  mark(said, withControls([said], `canvas-${Date.now()}`, ""))
+                }
+              : undefined
+          }
+        />
+      ) : (
+        <ArtifactPageCanvas
+          canvas={canvas}
+          fragment={fragment}
+          armed={armed}
+          mark={choose}
+          selection={selectedWords}
+          onSelection={setSelection}
+          disarm={disarm}
+          places={selection.places.length}
+          adding={selection.adding}
+          pins={pins}
+          tellRef={tellRef}
+          onSnapshot={changes.onSnapshot}
+          changes={changes}
+          states={layout?.states}
+          shownState={activeState}
+          onState={setShownState}
+          onAddState={mark ? askForState : undefined}
+          title={title}
+          current={folder.current}
+          scale={scale}
+          width={width}
+          height={height}
+          theme={theme}
+          viewQuery={viewQuery}
+          reload={reload}
+          pageHtml={folder.pageHtml}
+          pageError={folder.pageError}
+          runtimeError={runtimeError}
+          retryPage={folder.retryPage}
+          back={back}
+          onClearRuntimeError={() => {
+            setRuntimeError(null)
+            setReload((value) => value + 1)
+          }}
+          onLayout={setLayout}
+          onRuntimeError={setRuntimeError}
+          paged={folder.paged}
+          pages={folder.pages}
+          entryPage={folder.entryPage}
+          onSwitchPage={folder.switchPage}
+          onLinkedSection={folder.setLinkedSection}
+          onKey={key}
+          pageManager={folder.pageManager}
+          managing={managing}
+          onCloseManage={() => setManaging(false)}
+        />
+      )}
     </div>
   )
 }

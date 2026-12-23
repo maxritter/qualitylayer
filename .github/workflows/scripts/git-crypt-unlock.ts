@@ -215,8 +215,12 @@ function git(args: string[], input?: string): string {
   return run.stdout.toString()
 }
 
+/** The encrypted files this checkout holds; a sparse checkout marks the ones it left out with "S". */
 function listEncryptedFiles(): string[] {
-  const files = git(["ls-files", "-z"]).split("\0").filter(Boolean)
+  const files = git(["ls-files", "-z", "-t"])
+    .split("\0")
+    .filter((entry) => entry !== "" && !entry.startsWith("S "))
+    .map((entry) => entry.slice(2))
   const attributes = git(["check-attr", "-z", "--stdin", "filter"], `${files.join("\0")}\0`).split("\0")
   const encrypted: string[] = []
   for (let i = 0; i + 2 < attributes.length; i += 3)
@@ -235,6 +239,7 @@ async function unlock(keyPath: string): Promise<void> {
   git(["config", "filter.git-crypt.process", `"${bun}" "${script}" filter "${stored.replaceAll("\\", "/")}"`])
   git(["config", "filter.git-crypt.required", "true"])
   const encrypted = listEncryptedFiles()
+  ensure(encrypted.length > 0, "this checkout names no encrypted file")
   encrypted.forEach((file) => rmSync(file, { force: true }))
   const list = join(gitDir, "git-crypt", "unlock-paths")
   writeFileSync(list, `${encrypted.join("\0")}\0`)

@@ -3,12 +3,12 @@ import { extractFences } from "../docs/fence-scanner.ts"
 import { parseFence } from "../docs/fragments.ts"
 import { withoutMarks } from "../docs/mermaid-style.ts"
 import { sectionRanges } from "../docs/rules/types.ts"
-import { type DocFacts, schemaForDoc, sectionMatches, sectionShow } from "../docs/schema.ts"
+import { type DocSchema, sectionMatches, sectionShow } from "../docs/schema.ts"
 import { renderMindmap } from "./mindmap.ts"
 import { sketch } from "./sketch.ts"
 
-/** `lead` filters the sections of the document `file` names, as its `facts` resolve its schema. */
-export type TerminalOptions = { width: number; lead: boolean; file?: string; facts?: DocFacts }
+/** `lead` keeps the sections the step page leads with, as the document's schema says. */
+export type TerminalOptions = { width: number; lead: boolean; schema?: DocSchema }
 
 function visibleControls(source: string): string {
   return Array.from(source, (char) => {
@@ -49,13 +49,7 @@ function diagram(source: string, width: number): string {
   return sourceBox(source, width)
 }
 
-function leadSections(
-  markdown: string,
-  file: string | undefined,
-  facts: DocFacts | undefined,
-): string {
-  if (file === undefined || facts === undefined) return markdown
-  const schema = schemaForDoc(file, facts)
+function leadSections(markdown: string, schema: DocSchema | undefined): string {
   if (!schema) return markdown
   const ranges = sectionRanges(markdown)
   const lines = markdown.split("\n")
@@ -68,7 +62,7 @@ function leadSections(
 }
 
 export async function renderTerminal(markdown: string, options: TerminalOptions): Promise<string> {
-  if (options.lead) markdown = leadSections(markdown, options.file, options.facts)
+  if (options.lead) markdown = leadSections(markdown, options.schema)
   const lines = markdown.split("\n")
   for (const fence of extractFences(markdown).reverse()) {
     if (fence.kind !== "mermaid" && fence.kind !== "wireframe") continue

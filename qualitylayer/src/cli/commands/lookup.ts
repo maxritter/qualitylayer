@@ -5,7 +5,6 @@ import { isDevBuild, PHASES, phaseText } from "#workflow"
 import { AGENT_NAMES } from "../../core/agents/ids.ts"
 import { taskCost } from "../../core/cost/index.ts"
 import type { TaskCost } from "../../core/cost/labels.ts"
-import { taskTokenWarning } from "../../core/cost/token-warning.ts"
 import { type Entry, parseDuration, scan } from "../../core/find/scan.ts"
 import { launcherProblemText, readLauncherProblem } from "../../core/install/launcher-problem.ts"
 import { type QuestionPicker, questionPickers } from "../../core/install/question-pickers.ts"
@@ -36,8 +35,6 @@ export type CostFigures = {
   usd: number | null
   active_ms: number
   tokens: number
-  /** The App's token warning, while the task is at work and its tokens run well above the usual. */
-  token_warning?: string
 }
 
 export type CostRow = Entry & { cost: CostFigures | null }
@@ -59,15 +56,11 @@ async function readEntryCost(
     const { total } = await read(ctx, task)
     // A model without a price makes the figure unknown, as the App's shipped summary does.
     const unpriced = total.usd === null || (total.unpriced ?? []).some((row) => row.tokens > 0)
-    const cost: CostFigures = {
+    return {
       usd: unpriced ? null : total.usd,
       active_ms: total.ms,
       tokens: total.all,
     }
-    // The one quiet token warning (`limits.tokenWarning`), for a task still at work.
-    const warning = await taskTokenWarning(ctx, task, { total }).catch(() => null)
-    if (warning !== null) cost.token_warning = warning.text
-    return cost
   } catch {
     // records that cannot be read leave this task without a cost; the others go on
     return null

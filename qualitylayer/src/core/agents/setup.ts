@@ -127,15 +127,22 @@ export function setupReadyAgent(
   return setupOrder(agents).find(usable) ?? null
 }
 
+/** The rows Setup shows before it folds the rest, so its questions stay in view with many agents. */
+const SETUP_ROWS = 4
+
 /**
- * Setup's agent rows: Claude Code and Codex, and any other agent that is ready or being set up, so a
- * ready agent is never folded away; the others fold under one line.
+ * Setup's agent rows: Claude Code and Codex, any agent being set up, and the ready ones up to four
+ * rows; the others fold under one line, which says how many of them are signed in.
  */
 export function setupAgentRows(
   agents: readonly NativeAgent[],
-  shown: (agent: NativeAgent) => boolean,
+  ready: (agent: NativeAgent) => boolean,
+  busy: (agent: NativeAgent) => boolean = () => false,
 ): { visible: NativeAgent[]; folded: NativeAgent[] } {
   const ordered = setupOrder(agents)
-  const visible = ordered.filter((agent) => SETUP_FIRST_AGENTS.includes(agent) || shown(agent))
+  const kept = ordered.filter((agent) => SETUP_FIRST_AGENTS.includes(agent) || busy(agent))
+  const more = ordered.filter((agent) => !kept.includes(agent) && ready(agent))
+  const extra = more.slice(0, Math.max(0, SETUP_ROWS - kept.length))
+  const visible = ordered.filter((agent) => kept.includes(agent) || extra.includes(agent))
   return { visible, folded: ordered.filter((agent) => !visible.includes(agent)) }
 }

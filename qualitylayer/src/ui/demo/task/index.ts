@@ -19,6 +19,7 @@ import type { Area } from "./area.ts"
 import { batch } from "./batch.ts"
 import { budget as budgetArea } from "./budget.ts"
 import { cards as cardsArea } from "./cards.ts"
+import { demoPullRequestBody } from "./description.ts"
 import {
   TASK_AGENT_DOCUMENTS,
   TASK_AGENT_FILES,
@@ -213,7 +214,7 @@ export function demoTask(moment: Moment, now = Date.now()): TaskDetail {
     buildLog: built ? base.buildLog : null,
     quality: built ? base.quality : [],
     verification: built ? base.verification : [],
-    prDescription: inReview ? base.prDescription : null,
+    prDescription: inReview ? demoPullRequestBody() : null,
     pages: STEPS.map((step) =>
       stepPage(step, written.has(step) ? (taskDocument(TASK_FILES[step]) ?? null) : null),
     ),

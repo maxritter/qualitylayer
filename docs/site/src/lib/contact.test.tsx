@@ -15,9 +15,6 @@ describe("public contact destinations", () => {
       const destinations = [...body.matchAll(/href="mailto:([^"?]+)(?:\?[^"]*)?"/g)].map((match) => match[1]);
       expect(destinations.length).toBeGreaterThan(0);
       expect(new Set(destinations)).toEqual(new Set(["hello@qualitylayer.dev"]));
-      if (path === "/pricing") {
-        expect(body).toMatch(/href="mailto:hello@qualitylayer\.dev\?subject=QualityLayer%20Enterprise"[^>]*>Contact us<\/a>/);
-      }
     },
   );
 });

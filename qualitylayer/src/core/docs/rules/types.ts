@@ -1,36 +1,5 @@
-import type { Ctx, ValidationError } from "../../../ctx.ts"
-import { extractFences, type Fence } from "../fence-scanner.ts"
-import type { Outline } from "../outline.ts"
-import type { DocSchema, DocType } from "../schema.ts"
-
-export type RuleInput = {
-  ctx: Ctx
-  taskDir: string
-  /** Working tree root the task folder lives in, or null when it has none. */
-  repoRoot: string | null
-  docName: string
-  markdown: string
-  schema: DocSchema
-  task: {
-    type: DocType
-    ui: boolean
-    /** The way the task runs, as its Plan records it; absent means the full workflow. */
-    profile?: "small" | "full"
-    /** The task's stage as its Plan records it; unset when the folder has none yet. */
-    stage?: string
-    /** Set when the task started from an existing plan. */
-    origin?: "existing-plan"
-  }
-  /** The task's runtime folder, where QualityLayer records what it wrote; null when unknown. */
-  runtimeDir: string | null
-  /** The document's slices and cards, parsed lazily, once per validation run. */
-  outline(): Outline
-  fences(): Fence[]
-  /** The repository's files, listed once per validation; null when git cannot list them. */
-  repoFiles?(): Promise<string[] | null>
-}
-
-export type Rule = (input: RuleInput) => Promise<ValidationError[]> | ValidationError[]
+import type { ValidationError } from "../../../ctx.ts"
+import { extractFences } from "../fence-scanner.ts"
 
 export const verr = (
   line: number,

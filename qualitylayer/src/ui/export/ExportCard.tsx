@@ -6,6 +6,7 @@ import {
   HashIcon,
   ImageIcon,
   ShareIcon,
+  TriangleAlertIcon,
   XIcon,
 } from "lucide-react"
 import { useEffect, useId, useRef, useState } from "react"
@@ -23,6 +24,8 @@ type Props = {
   title: string
   kind: "artifact" | "plan" | "review"
   pages?: number
+  /** What one of `pages` is called: a design's are screens. */
+  unit?: "page" | "screen"
   disabled?: boolean
   write?: ExportWriter
   prepare: (format: ExportFormat, scope: ExportScope, signal: AbortSignal) => Promise<ExportInput>
@@ -47,11 +50,11 @@ function exportSummaryLabel(
   scope: ExportScope,
   format: ExportFormat,
   pages: number,
+  unit: NonNullable<Props["unit"]>,
 ) {
   if (kind !== "artifact") return kindLabels[kind]
   const count = scope === "all" ? pages : 1
-  const unit = format === "png" ? "image" : "page"
-  return `${count} ${unit}${count > 1 ? "s" : ""}`
+  return `${count} ${format === "png" ? "image" : unit}${count > 1 ? "s" : ""}`
 }
 
 function FormatOptions({
@@ -94,23 +97,25 @@ function FormatOptions({
 function ScopeOptions({
   id,
   pages,
+  unit,
   scope,
   busy,
   onChange,
 }: {
   id: string
   pages: number
+  unit: NonNullable<Props["unit"]>
   scope: ExportScope
   busy: boolean
   onChange: (value: ExportScope) => void
 }) {
   return (
     <fieldset className="q-export-scope" disabled={busy}>
-      <legend>Pages</legend>
+      <legend>{unit === "screen" ? "Screens" : "Pages"}</legend>
       <div>
         {(
           [
-            ["current", "This page"],
+            ["current", `This ${unit}`],
             ["all", `All ${pages}`],
           ] as const
         ).map(([value, label]) => (
@@ -172,7 +177,7 @@ function ExportAction({
 type ExportAttempt =
   | { status: "aborted" }
   | { status: "error"; message: string }
-  | { status: "done"; filename: string; outcome: DownloadOutcome }
+  | { status: "done"; filename: string; outcome: DownloadOutcome; warning?: string }
 
 async function runExportSteps(
   prepare: Props["prepare"],
@@ -188,7 +193,7 @@ async function runExportSteps(
   if (signal.aborted) throw abortError()
   const outcome = await downloadExport(file, signal)
   if (signal.aborted) throw abortError()
-  return { filename: file.name, outcome }
+  return { filename: file.name, outcome, warning: file.warning }
 }
 
 async function performExport(
@@ -225,12 +230,14 @@ function useExportRunner({
   const [error, setError] = useState("")
   const [done, setDone] = useState("")
   const [result, setResult] = useState<DownloadOutcome | "">("")
+  const [warning, setWarning] = useState("")
   const pending = useRef<AbortController | null>(null)
   useEffect(() => () => pending.current?.abort(), [])
   const reset = () => {
     setError("")
     setDone("")
     setResult("")
+    setWarning("")
   }
   const cancel = () => {
     pending.current?.abort()
@@ -251,17 +258,30 @@ function useExportRunner({
     if (attempt.status === "error") setError(attempt.message)
     if (attempt.status === "done") {
       setResult(attempt.outcome)
-      if (attempt.outcome !== "cancelled") setDone(attempt.filename)
+      if (attempt.outcome !== "cancelled") {
+        setDone(attempt.filename)
+        setWarning(attempt.warning ?? "")
+      }
     }
   }
-  return { busy, error, done, result, reset, cancel, run }
+  return { busy, error, done, result, warning, reset, cancel, run }
 }
 
-export function ExportCard({ title, kind, pages = 1, disabled, write, prepare }: Props) {
+export function ExportCard({
+  title,
+  kind,
+  pages = 1,
+  unit = "page",
+  disabled,
+  write,
+  prepare,
+}: Props) {
   const id = useId()
   const [open, setOpen] = useState(false)
   const [format, setFormat] = useState<ExportFormat>("html")
-  const [scope, setScope] = useState<ExportScope>("all")
+  const [chosenScope, setScope] = useState<ExportScope>("all")
+  // A single page has no "all": it exports the view as shown, with its section and state.
+  const scope: ExportScope = pages > 1 ? chosenScope : "current"
   const again = useRef<HTMLButtonElement | null>(null)
   const runner = useExportRunner({ write, prepare, format, scope })
   useEffect(() => {
@@ -323,6 +343,7 @@ export function ExportCard({ title, kind, pages = 1, disabled, write, prepare }:
           <ScopeOptions
             id={id}
             pages={pages}
+            unit={unit}
             scope={scope}
             busy={runner.busy}
             onChange={(value) => {
@@ -334,7 +355,7 @@ export function ExportCard({ title, kind, pages = 1, disabled, write, prepare }:
         <div className="q-export-file">
           <selected.Icon aria-hidden="true" />
           <span title={runner.done || filename}>{runner.done || filename}</span>
-          <small>{exportSummaryLabel(kind, scope, format, pages)}</small>
+          <small>{exportSummaryLabel(kind, scope, format, pages, unit)}</small>
         </div>
         {runner.error ? (
           <p className="q-export-error" role="alert">
@@ -342,6 +363,12 @@ export function ExportCard({ title, kind, pages = 1, disabled, write, prepare }:
           </p>
         ) : null}
         {runner.result === "cancelled" ? <p role="status">Save cancelled</p> : null}
+        {runner.warning ? (
+          <p className="q-export-warning" role="status" data-testid="export-warning">
+            <TriangleAlertIcon aria-hidden="true" />
+            <span>{runner.warning}</span>
+          </p>
+        ) : null}
         <ExportAction
           done={runner.done}
           result={runner.result}

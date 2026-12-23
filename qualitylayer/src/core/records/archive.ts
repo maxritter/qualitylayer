@@ -1,4 +1,3 @@
-import { resolve } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import {
   ANNOTATION_ARCHIVE,
@@ -23,7 +22,7 @@ import {
   token,
   validSource,
 } from "./contract.ts"
-import { readOptionalRecordBytes, readRecordBytes, recordFileIO } from "./files.ts"
+import { readRecordBytes } from "./files.ts"
 import { currentRecordState } from "./owner.ts"
 import { artifactRecordDocs } from "./record-aliases.ts"
 
@@ -141,30 +140,4 @@ export async function readArchiveAsset(ctx: Ctx, owner: RecordOwner, record: str
   if (bytes.length !== found.bytes || recordHash(bytes) !== found.sha256)
     throw new Error("Private attachment changed")
   return { name: found.name, type: "application/octet-stream", bytes }
-}
-
-/** Immutable migration outputs accept identical retries and preserve conflicting destinations. */
-export async function writeArchiveSnapshot(
-  ctx: Ctx,
-  owner: RecordOwner,
-  file: string,
-  bytes: Uint8Array,
-) {
-  if (owner.home !== resolve(ctx.home))
-    throw new Error("Record owner is outside this QualityLayer home")
-  if (
-    !/^(?:item-answers\.json|records\/annotations-v1\/(?:manifest\.json|sources\/(?:comments|team-comments|designs-comments|designs-team-comments)\.json|entries\/[A-Za-z0-9][A-Za-z0-9._-]*\.json|assets\/[A-Za-z0-9][A-Za-z0-9._-]*))$/.test(
-      file,
-    )
-  )
-    throw new Error("Unknown archive output")
-  const existing = await readOptionalRecordBytes(ctx, owner, file, Math.max(bytes.length, 1))
-  if (existing) {
-    if (recordHash(existing) !== recordHash(bytes))
-      throw new Error("Conflicting partial archive; originals were kept")
-    return
-  }
-  await (await recordFileIO(ctx, owner)).write(file, bytes, false)
-  if (recordHash(await readRecordBytes(ctx, owner, file, bytes.length)) !== recordHash(bytes))
-    throw new Error("Archive readback failed; originals were kept")
 }

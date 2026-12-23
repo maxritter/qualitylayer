@@ -4,7 +4,8 @@ import Page from "@/components/Page";
 import SEO from "@/components/SEO";
 import { useCopy } from "@/hooks/useCopy";
 import { type Card, changelogOf, loadPackages, type Packages, releasedOn, sizeLabel, systemOf } from "@/lib/downloads";
-import { CHANGELOG_URL, INSTALL_COMMAND, RELEASES_URL, SITE_URL } from "@/lib/product";
+import { TRIAL_DAYS } from "@/lib/pricing";
+import { CHANGELOG_URL, INSTALL_COMMAND, INSTALL_COMMAND_WINDOWS, RELEASES_URL, SITE_URL } from "@/lib/product";
 import "@/styles/app-pages.css";
 
 const Icon = ({ path, stroke = false }: { path: string; stroke?: boolean }) => (
@@ -78,7 +79,8 @@ export function DownloadView({
   loading?: boolean;
   windowsStarted?: boolean;
 }) {
-  const { copy, state } = useCopy(INSTALL_COMMAND);
+  const command = system === "windows" ? INSTALL_COMMAND_WINDOWS : INSTALL_COMMAND;
+  const { copy, state } = useCopy(command);
   const [windows, setWindows] = useState(windowsStarted);
   const started = (id: Card) => (id === "windows" ? () => setWindows(true) : undefined);
   const find = (id: string) => data?.packages.find((p) => p.id === id);
@@ -87,7 +89,7 @@ export function DownloadView({
     <section className="w7-sec w7-nf" aria-labelledby="dl-h">
       <div className="w7-wrap">
         <h1 id="dl-h" className="w7-h2">Get the QualityLayer App</h1>
-        <p className="w7-lead">Use the App on your computer or open it in your browser. Restart the App to install updates.</p>
+        <p className="w7-lead">Try everything for {TRIAL_DAYS} days, no card needed. Updates download on their own.</p>
         <ReleaseLine data={data} loading={loading} />
         <div className="ap-dl">
           {cards.map((card) => {
@@ -115,10 +117,15 @@ export function DownloadView({
         <div className="ap-cli">
           <Icon path={TERMINAL} stroke />
           <span>
-            <b>Browser setup and CLI</b>
-            <small>Install beside your agent, then run qualitylayer app, or say “Using QualityLayer, plan …” in your agent. Works in WSL, dev containers and servers; the App can also add a server under Settings › Machines.</small>
+            <b>Command line</b>
+            <small>
+              {system === "windows"
+                ? <>For PowerShell. <a className="ed-link" href="/docs/install#without-a-screen">WSL and servers</a> have their own command.</>
+                : "For servers, WSL and dev containers."}{" "}
+              Agents run without permission prompts, <a className="ed-link" href={system === "windows" ? "/docs/install#agent-setup" : "/docs/install#without-a-screen"}>unless you keep them</a>.
+            </small>
             <span className="w7-cmd">
-              <code>{INSTALL_COMMAND}</code>
+              <code>{command}</code>
               <Button type="button" onClick={() => void copy()} aria-label="Copy install command">
                 {state === "done" ? "Copied" : state === "error" ? "Select the text" : "Copy"}
               </Button>

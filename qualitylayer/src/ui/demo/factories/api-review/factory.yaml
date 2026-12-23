@@ -1,0 +1,60 @@
+schemaVersion: "0.2.0"
+name: API review
+description: For a pull request that changes the public API. You get draft comments on every change that breaks a client.
+repositories: []
+workerDefaults:
+  model: ql/role
+
+x-qualitylayer:
+  profile: 1
+  kind: review
+  reviews:
+    api:
+      component: ql/review/api-breaking
+      label: Breaking changes
+      mode: always
+      worker: reviewer
+      required: true
+  pr:
+    forge: github
+    merge: never
+  triggers:
+    from: [new-task, board]
+    localActivation: required
+
+blueprint:
+  worker: lead
+  start:
+    to: reviews
+  stages:
+    reviews:
+      displayName: API Review
+      worker: lead
+      prompt: { file: stages/reviews.md }
+      outputs: Every breaking change with its file and line.
+      to:
+        - stage: findings
+          when: The review ran.
+          x-qualitylayer: { fact: always }
+      x-qualitylayer:
+        surface: reviews
+        parallel: [api]
+        memory: read-only
+    findings:
+      displayName: Draft Comments
+      worker: lead
+      prompt: { file: stages/findings.md }
+      outputs: Inline comments on the changed lines, all as drafts.
+      gates:
+        final:
+          prompt: Review the drafts together.
+          outputs: Confirm the drafts, or ask for changes.
+          x-qualitylayer: { kind: approve, final: true }
+      to:
+        - stage: findings
+          when: You asked for changes to the drafts.
+          x-qualitylayer: { fact: gate.changes-requested, gate: final }
+        - stage: end
+          when: You confirmed the drafts.
+          x-qualitylayer: { fact: gate.approved, gate: final }
+      x-qualitylayer: { surface: stage, icon: message-square-code, questions: "off", memory: read-only }

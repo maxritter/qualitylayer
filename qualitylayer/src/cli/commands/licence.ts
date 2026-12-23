@@ -1,27 +1,12 @@
-// licence status | activate <key> | activate --key-env ENV | activate --key-stdin | deactivate | portal
+// licence status | activate <key> | activate --key-env ENV | activate --key-stdin | refresh | deactivate | portal
 // None of these is gated: a machine without a licence must be able to get one.
 
-import { activate, deactivate, status } from "../../core/licence/verify.ts"
-import { PORTAL_URL } from "../../core/licensing-client/links.ts"
+import { activate, deactivate, status, verify } from "#licence"
+import type { LicenceStatus } from "../../core/licensing-client/contract.ts"
+import { ADD_UPDATES_URL, PORTAL_URL, TRIAL_DAYS } from "../../core/licensing-client/links.ts"
+import { dayOf } from "../../core/update/release-dates.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-
-function open(url: string): void {
-  const command =
-    process.platform === "darwin"
-      ? ["open"]
-      : process.platform === "win32"
-        ? ["rundll32.exe", "url.dll,FileProtocolHandler"]
-        : ["xdg-open"]
-  try {
-    // The browser shows its own window: on Windows it must not start hidden.
-    Bun.spawn([...command, url], {
-      stdio: ["ignore", "ignore", "ignore"],
-      windowsHide: false,
-    }).unref()
-  } catch {
-    // no launcher: the printed URL is enough
-  }
-}
+import { openInBrowser } from "../browser.ts"
 
 const badArgs = (message: string) => err({ code: "bad_args", message })
 
@@ -63,15 +48,34 @@ async function activateTyped(ctx: Ctx, rest: string[]): Promise<Result<unknown>>
   return ok({ ...activated.data, message: `Activated: ${activated.data.tier}.` })
 }
 
+/** What a licence bought once says about its updates; empty for every other one. */
+function updatesLine({ updates }: LicenceStatus): string {
+  if (!updates) return ""
+  const day = dayOf(updates.until)
+  if (!updates.covered)
+    return ` This version came out after your updates ended on ${day}. Add a year of updates: ${ADD_UPDATES_URL}`
+  return updates.until < Date.now()
+    ? ` Your updates ended on ${day}; this version keeps working.`
+    : ` Updates until ${day}.`
+}
+
+/** Asks qualitylayer.dev now: after another year of updates was bought, or a plan renewed. */
+async function licenceRefresh(ctx: Ctx): Promise<Result<unknown>> {
+  const checked = await verify(ctx, { now: true })
+  return checked.ok ? licenceStatus(ctx) : checked
+}
+
 async function licenceStatus(ctx: Ctx): Promise<Result<unknown>> {
   const info = await status(ctx)
   let message: string
-  if (info.state !== "active") {
+  if (info.newTrial) {
+    message = `Your new ${TRIAL_DAYS}-day trial is ready; it starts when you open the App or run qualitylayer licence refresh.`
+  } else if (info.state !== "active") {
     message = `Not licensed (${info.state.replaceAll("_", " ")}). Licences: ${info.buy}`
   } else if (info.tier === "trial") {
     message = `Trial: ${info.daysLeft} day(s) left. Licences: ${info.buy}`
   } else {
-    message = `Licensed (${info.tier})${info.email !== "" ? ` to ${info.email}` : ""}.`
+    message = `Licensed (${info.tier})${info.email !== "" ? ` to ${info.email}` : ""}.${updatesLine(info)}`
   }
   return ok({ ...info, message })
 }
@@ -82,9 +86,10 @@ async function licenceDeactivate(ctx: Ctx): Promise<Result<unknown>> {
   return ok({ ...done.data, message: "This machine's activation was released." })
 }
 
-function licencePortal(rest: string[]): Result<unknown> {
-  if (!rest.includes("--no-open")) open(PORTAL_URL)
-  return ok({ url: PORTAL_URL, message: `Manage the subscription at ${PORTAL_URL}` })
+async function licencePortal(ctx: Ctx, rest: string[]): Promise<Result<unknown>> {
+  // Without a browser to open, the address below is enough.
+  if (!rest.includes("--no-open")) await openInBrowser(ctx.env, PORTAL_URL)
+  return ok({ url: PORTAL_URL, message: `Your billing account: ${PORTAL_URL}` })
 }
 
 export async function licenceCmd(
@@ -100,10 +105,11 @@ export async function licenceCmd(
       : activateTyped(ctx, rest)
   }
   if (sub === "deactivate") return licenceDeactivate(ctx)
-  if (sub === "portal") return licencePortal(rest)
+  if (sub === "refresh") return licenceRefresh(ctx)
+  if (sub === "portal") return licencePortal(ctx, rest)
   return err({
     code: "bad_args",
     message:
-      "usage: qualitylayer licence status | activate <key> | activate --key-env ENV_NAME | activate --key-stdin | deactivate | portal",
+      "usage: qualitylayer licence status | activate <key> | activate --key-env ENV_NAME | activate --key-stdin | refresh | deactivate | portal",
   })
 }

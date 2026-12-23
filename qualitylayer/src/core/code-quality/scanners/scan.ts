@@ -31,7 +31,8 @@ export type ScanFinding = Pick<
   "id" | "rule" | "message" | "path" | "line" | "endLine"
 >
 
-export type Missed = { path?: string; reason: string }
+/** `unrun`: the scanner itself did not run on this file (it did not start, or time ran out). */
+export type Missed = { path?: string; reason: string; unrun?: true }
 
 /** One scanner's record: what it read, what it found, and what it could not read. */
 export type ScanResult = {
@@ -44,7 +45,7 @@ export type ScanResult = {
   scanned: number
   findings: ScanFinding[]
   /** Files (or the whole scan, without a path) it could not read, with why. */
-  notChecked: { path?: string; reason: string }[]
+  notChecked: Missed[]
   elapsedMs: number
 }
 
@@ -275,7 +276,7 @@ async function runBatches(
   const findings: ScanFinding[] = []
   const notChecked: Missed[] = []
   const missed = (batch: string[], reason: string) =>
-    notChecked.push(...batch.map((path) => ({ path, reason })))
+    notChecked.push(...batch.map((path) => ({ path, reason, unrun: true as const })))
   const deadline = Date.now() + BUDGET_MS[kind]
   for (const batch of chunks(files)) {
     const left = deadline - Date.now()

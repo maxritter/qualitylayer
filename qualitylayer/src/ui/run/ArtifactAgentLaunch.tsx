@@ -1,10 +1,18 @@
 import { PlayIcon, SquarePenIcon } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef } from "react"
 import { planModel } from "../../core/agents/model-values.ts"
+import { artifactDefault } from "../../core/artifact/recipient.ts"
 import type { Config } from "../../core/config-values.ts"
+import { defaultPermissionChoice } from "../../core/run/launch-spec.ts"
 import { ContextDraftHandoff } from "../agent-window/conversation/ContextDraftAttachment.tsx"
-import type { ContextDraftTarget } from "../agent-window/conversation/context-draft.ts"
-import { usePendingContextDraft } from "../agent-window/conversation/context-draft-store.ts"
+import {
+  type ContextDraftTarget,
+  serializeMessageDraft,
+} from "../agent-window/conversation/context-draft.ts"
+import {
+  editPendingContextDraft,
+  usePendingContextDraft,
+} from "../agent-window/conversation/context-draft-store.ts"
 import type { SubagentModels } from "../api.ts"
 import {
   type ArtifactContextAddress,
@@ -12,6 +20,7 @@ import {
   artifactSourceContext,
 } from "../artifacts/artifact-context.ts"
 import {
+  patchArtifactChoice,
   rememberArtifactChoice,
   shareInstalledAgents,
   takeAskedStart,
@@ -23,14 +32,15 @@ import { recommendedModel } from "../settings/Defaults.tsx"
 import {
   AgentLaunchFields,
   type AgentLaunchValue,
+  availableLaunchAgents,
   launchAgentAvailable,
   preferredLaunchAgent,
 } from "./AgentLaunchFields.tsx"
 import { AgentTabLinks, type AgentTabTerminal, OutsideDialog } from "./AgentTab.tsx"
+import { PermissionsOff } from "./PermissionsOff.tsx"
+import { useRequestDraft } from "./request-draft.ts"
 import { useArtifactNativeLaunch, useArtifactOutsideCopy } from "./useArtifactAgentLaunch.ts"
 import "./task-agent-launch.css"
-
-const drafts = new Map<string, string>()
 
 type ArtifactAgentLaunchProps = {
   contextTarget?: ContextDraftTarget
@@ -52,7 +62,7 @@ function exactTarget(target: ContextDraftTarget | undefined, address: ArtifactCo
   return target
 }
 
-function RequestField({
+export function RequestField({
   value,
   onChange,
   disabled,
@@ -115,13 +125,26 @@ function StartAction({
   )
 }
 
-/** The agent chosen for this artifact, or the preferred installed one at its plan model. */
-function launchChoice(
+/** The agent chosen here, or the preferred installed one at its plan model. */
+export function launchChoice(
   selected: AgentLaunchValue | null | undefined,
   installed: readonly SubagentModels[] | null | undefined,
   config: Config | null | undefined,
 ): AgentLaunchValue {
-  const agent = preferredLaunchAgent(installed)
+  const agent = artifactDefault(
+    config,
+    preferredLaunchAgent(installed),
+    availableLaunchAgents(installed),
+  )
+  if (config && agent !== "other")
+    return (
+      selected ?? {
+        agent,
+        model: config.planning.defaults[agent].model,
+        effort: config.planning.defaults[agent].effort,
+        runWhere: "app",
+      }
+    )
   const model =
     agent === "pi" ? (config?.planning.defaults.pi.model ?? recommendedModel(agent)) : null
   return {
@@ -132,17 +155,6 @@ function launchChoice(
       runWhere: "app",
     }),
   }
-}
-
-/** The request typed for one artifact, kept for the last 32 while the card remounts. */
-function useRequestDraft(scope: string) {
-  const [request, setRequest] = useState(() => drafts.get(scope) ?? "")
-  useEffect(() => {
-    drafts.delete(scope)
-    drafts.set(scope, request)
-    while (drafts.size > 32) drafts.delete(drafts.keys().next().value as string)
-  }, [scope, request])
-  return [request, setRequest] as const
 }
 
 type NativeLaunch = ReturnType<typeof useArtifactNativeLaunch>
@@ -156,6 +168,7 @@ function useAskedStartRun({
   target,
   pending,
   unavailable,
+  choice,
   request,
   started,
   following,
@@ -165,6 +178,7 @@ function useAskedStartRun({
   target: ContextDraftTarget | undefined
   pending: PendingDraft
   unavailable: boolean
+  choice: AgentLaunchValue
   request: string
   started: { current: boolean }
   following: { current: boolean }
@@ -175,7 +189,13 @@ function useAskedStartRun({
     if (!asked || native.busy || !target || !pending) return
     const ask = takeAskedStart(address)
     if (!ask) return
-    if (unavailable) {
+    if (
+      unavailable ||
+      ask.choice.agent !== choice.agent ||
+      ask.choice.model !== choice.model ||
+      ask.choice.effort !== choice.effort ||
+      ask.choice.runWhere !== choice.runWhere
+    ) {
       ask.done(false)
       return
     }
@@ -247,7 +267,17 @@ function ArtifactAgentLaunchForm({
   const unavailable =
     !inApp || !launchAgentAvailable(choice.agent, installed) || runs?.support?.canStart === false
   useEffect(() => shareInstalledAgents(installed), [installed])
-  useAskedStartRun({ address, native, target, pending, unavailable, request, started, following })
+  useAskedStartRun({
+    address,
+    native,
+    target,
+    pending,
+    unavailable,
+    choice,
+    request,
+    started,
+    following,
+  })
   const changeRequest = (value: string) => {
     setRequest(value)
     copy.clear()
@@ -255,6 +285,13 @@ function ArtifactAgentLaunchForm({
   const contextual = pending !== undefined
   const activeDraft = pending?.current ?? { text: request, context: undefined, files: [] }
   const ready = Boolean(activeDraft.text.trim() || activeDraft.context || activeDraft.files.length)
+  const outsideWords = pending ? serializeMessageDraft(pending.current) : request
+  const changeOutside = (value: string) => {
+    if (pending && target) {
+      editPendingContextDraft(target, { ...pending, current: { ...pending.current, text: value } })
+      copy.clear()
+    } else changeRequest(value)
+  }
   return (
     <section className="q-agent-ready" aria-label={`Agent for ${title}`}>
       <div className="q-agent-ready-card" data-testid="artifact-agent-card">
@@ -281,7 +318,7 @@ function ArtifactAgentLaunchForm({
         )}
         <AgentLaunchFields
           value={choice}
-          onChange={(patch) => setChoice({ ...choice, ...patch })}
+          onChange={(patch) => setChoice(patchArtifactChoice(choice, patch, config))}
           installed={installed}
           supported={runs?.support?.supported === true}
           disabled={busy}
@@ -290,6 +327,12 @@ function ArtifactAgentLaunchForm({
           nativeOnly
           location={false}
         />
+        {unavailable ? null : (
+          <PermissionsOff
+            agent={choice.agent}
+            permission={config ? defaultPermissionChoice(config, choice.agent) : null}
+          />
+        )}
         <div className="q-agent-ready-actions">
           <StartAction
             contextual={contextual}
@@ -320,23 +363,23 @@ function ArtifactAgentLaunchForm({
         onClose={() => onOutside?.(false)}
         request={
           copy.command ??
-          `Using QualityLayer, update this artifact: ${request.trim() || "…"}\n\nIts current source is added when you copy.`
+          `Using QualityLayer, update this artifact: ${outsideWords.trim() || "…"}\n\nIts current source is added when you copy.`
         }
         copyLabel="Copy request"
         busy={busy}
-        disabled={!request.trim()}
+        disabled={!outsideWords.trim()}
         copied={copy.copied}
         error={copy.problem}
         context={{
           label: copy.folder ? "Artifact folder" : "Artifact source",
           path: copy.folder || address.file,
         }}
-        onCopy={() => void copy.copy(request)}
+        onCopy={() => void copy.copy(outsideWords, pending?.current.context?.revision)}
       >
         <RequestField
           className="q-outside-field"
-          value={request}
-          onChange={changeRequest}
+          value={activeDraft.text}
+          onChange={changeOutside}
           disabled={busy}
           labelled
         />

@@ -5,21 +5,19 @@
  * trial sends nothing, and a key whose computers are all in use lets the machine start its own trial.
  */
 
-import { loadIdentity as loadState } from "../../core/licence/identity-access.ts"
+import { heldIdentity } from "#licence"
+import { COMPUTERS_PER_KEY } from "../../core/licensing-client/links.ts"
 import type { Ctx } from "../../ctx.ts"
 import type { MachineLicence } from "./check.ts"
 import { qualitylayer, type Ssh } from "./ssh.ts"
 import type { StoredMachine } from "./store.ts"
-
-/** How many computers one key covers. */
-export const COMPUTERS_PER_KEY = 5
 
 export type ThisLicence = { kind: "paid"; key: string } | { kind: "trial" } | { kind: "none" }
 
 /** What this computer holds: a paid key (with the key itself), a trial, or nothing. */
 export async function thisLicence(ctx: Ctx): Promise<ThisLicence> {
   try {
-    const { state, pending } = await loadState(ctx)
+    const { state, pending } = await heldIdentity(ctx)
     if (state !== null)
       return state.tier === "trial" ? { kind: "trial" } : { kind: "paid", key: state.key }
     // A paid key that waits for the licence service to answer is still this computer's key.
@@ -65,7 +63,8 @@ export type Activation =
   | { ok: false; reason: "full" }
   | { ok: false; reason: "failed"; message: string }
 
-const FULL = /all activation slots are used/i
+/** The machine's own words when no computer is free, of this version and of the ones before 16. */
+const FULL = /all (?:activation slots are used|\d+ computers of this licence are in use)/i
 
 /**
  * The words of the machine's refusal as plain text, with the key cut out should it ever appear

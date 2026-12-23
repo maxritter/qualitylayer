@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto"
 import { open } from "node:fs/promises"
 import type { Env } from "../ctx.ts"
-import { addressOverride } from "./licence/address-policy.ts"
+import { addressOverride } from "./install/address-policy.ts"
 
 /** Read in blocks this big: a program is 170 MB, and its small stream chunks took 2.5 times as long. */
 const BLOCK = 4 * 1024 * 1024

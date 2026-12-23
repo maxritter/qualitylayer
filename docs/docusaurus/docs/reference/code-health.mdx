@@ -7,20 +7,20 @@ mdx:
 
 import { Note, Warning, Screenshot, NextSteps } from "@site/src/components/kit";
 
-QualityLayer checks your code on your computer and hands the findings to your agent and its reviewers. Code health covers complexity and duplication; security scans cover secrets, vulnerable or malicious packages, unsafe workflows and risky code. A finding never stops the work.
+QualityLayer checks your code on your computer and hands the findings to your agent and its reviewers. Code health covers complexity and duplication; security scans cover secrets, vulnerable or malicious packages, unsafe workflows and risky code. Your agent is asked to fix the complexity it adds; older findings stay quiet.
 
 <Screenshot name="code-health" alt="Verify's checks for the example task: project checks, security scans with two findings, the security review and the independent review" caption="An example task in a fictional project." />
 
 ## What happens as you work {#what-happens-as-you-work}
 
-![Edited code is checked locally. Your agent reads each finding, fixes a problem or records why the code should stay. Tests verify the change.](pathname:///img/diagrams/code-health-light.svg)
-![Edited code is checked locally. Your agent reads each finding, fixes a problem or records why the code should stay. Tests verify the change.](pathname:///img/diagrams/code-health-dark.svg)
+![Edited code is checked locally. Your agent fixes what the change added, or records why Qlty misreads the code. Tests verify the change.](pathname:///img/diagrams/code-health-light.svg)
+![Edited code is checked locally. Your agent fixes what the change added, or records why Qlty misreads the code. Tests verify the change.](pathname:///img/diagrams/code-health-dark.svg)
 
-At the end of each turn, the files your agent edited get a structure check; with **Scan each change** on **Always**, a secrets scan too. The findings reach your agent when the conversation continues; a check never starts a turn by itself.
+When your agent ends a turn, the files it edited are compared with the code before that turn; with **Security scans** on **Always**, for secrets too. If the turn made something new or worse, your agent is asked once to fix it and goes on working. You get no message about it, and findings that were there before are not mentioned.
 
 ## Security scans {#security-scans}
 
-In [Verify](../steps/verify.mdx#lanes), `qualitylayer verify` runs your project checks and Qlty code health, then the security scans below. They read the whole change: `git diff <base>...HEAD`, your uncommitted edits and untracked files. They cost no model tokens, and run on **Auto** (default) or **Always** in [Settings](settings.mdx#security-scans), or when you pass `--security`.
+In [Verify](../steps/verify.mdx#lanes), `qualitylayer verify` runs your project checks and Qlty code health, then the security scans below. They read the whole change: `git diff <base>...HEAD`, your uncommitted edits and untracked files. Verify fails while the change adds a Qlty finding or makes one worse, and your agent fixes it like any failed check. Where Qlty cannot run, Verify goes on and says code health was **not checked**. The security scans cost no model tokens, and run on **Auto** (default) or **Always** in [Settings](settings.mdx#security-scans), or when you pass `--security`.
 
 | Scan | Reads | Tool |
 | --- | --- | --- |
@@ -42,16 +42,19 @@ The Security review starts from these findings, and the Independent review rules
 | Duplicated code | Copies that could drift apart; broader duplication checks run when you ask |
 | Possible secret | A key or password in a file; a real one is moved out and rotated |
 | Advisory | A package version with a known vulnerability or known malware |
-| Previously seen | A finding the tool already reported; it still needs review |
-| Acknowledged | A finding kept with a specific reason; the code is unchanged |
+| New or worse | A finding the change added, or a higher metric than before; it is fixed |
+| Known | A finding from before the change; it never stops the work |
+| Acknowledged | Code that Qlty misreads, with the reason; the independent review checks it |
 
-A kept finding needs a new review when its function, its duplicate or the analyzer's configuration changes, or when its metric goes up.
+An acknowledgment ends when its function, its duplicate or the analyzer's configuration changes, or when its metric goes up. Your agent cannot record debt as acceptable. To keep a new finding anyway, run `qualitylayer quality acknowledge <id> --accept-debt --reason "<why>"` in your own terminal.
 
 ## Ask for a broader check {#ask-for-a-broader-check}
 
 Try "Check this project's duplication", "Review the complexity of the files we changed" or "Scan this branch for secrets." Your agent can also run your project's enabled linters.
 
-<Warning>Code health and security scans are advisory: your tests and release requirements still apply. A failed, skipped or unavailable check never counts as passing.</Warning>
+To keep the total from growing in CI, run `qualitylayer quality check --ratchet`: it counts each rule in the whole repository against `.qualitylayer/quality-baseline.json` and fails when one grew. `--update` creates that file and later only lowers it.
+
+<Warning>Your tests and release requirements still apply. A failed or unavailable check never counts as passing.</Warning>
 
 <NextSteps items={[
   { title: "Commands", href: "/docs/reference/commands#code-health", text: "Code health commands and setup troubleshooting." },

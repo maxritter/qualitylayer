@@ -3,7 +3,6 @@
 
 export { readCheckRecords, recordsPath } from "./check-receipts.ts"
 export { commandsFor, startCheck } from "./checks-commands.ts"
-export { checkKey } from "./checks-keys.ts"
 export { notRunReason } from "./checks-messages.ts"
 export { runCheck } from "./checks-run.ts"
 export {

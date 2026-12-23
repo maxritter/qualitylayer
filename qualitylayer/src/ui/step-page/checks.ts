@@ -118,11 +118,6 @@ export function parseChecks(markdown: string): ChecksModel | null {
   }
 }
 
-/** What the Checks fold says of itself: `41 recorded · 2 red`, and the first red check as its takeaway. */
-export function checksCount(checks: ChecksModel): string {
-  return `${checks.runs} recorded${checks.failed > 0 ? ` · ${checks.failed} red` : ""}`
-}
-
 /** The rows of a group with the red ones first, then those not run, then the passed, in run order. */
 export const redFirst = (rows: readonly CheckRow[]): CheckRow[] => {
   const rank = (row: CheckRow) => (row.state === "failed" ? 0 : row.state === "not-run" ? 1 : 2)
@@ -130,41 +125,6 @@ export const redFirst = (rows: readonly CheckRow[]): CheckRow[] => {
     .map((row, index) => ({ row, index }))
     .sort((a, b) => rank(a.row) - rank(b.row) || a.index - b.index)
     .map(({ row }) => row)
-}
-
-/** The checks of one slice: the task labels (`T3`) and `slice 3` that belong to it. */
-export type SliceChecks = {
-  /** The slice number; null for the checks that belong to no slice (the whole change, a scenario). */
-  slice: number | null
-  rows: CheckRow[]
-  failed: number
-}
-
-/**
- * The checks grouped by the slice they ran for, the slices with a red check first, then by number,
- * the checks of the whole change last. `sliceOf` says which slice a label (`T3`, `slice 3`) is in.
- */
-export function checksBySlice(
-  checks: ChecksModel,
-  sliceOf: (label: string) => number | null,
-): SliceChecks[] {
-  const bySlice = new Map<number | null, CheckRow[]>()
-  for (const group of checks.groups) {
-    const slice = sliceOf(group.label)
-    bySlice.set(slice, [...(bySlice.get(slice) ?? []), ...group.rows])
-  }
-  return [...bySlice.entries()]
-    .map(([slice, rows]) => ({
-      slice,
-      rows: redFirst(rows),
-      failed: rows.filter((row) => row.state === "failed").length,
-    }))
-    .sort(
-      (a, b) =>
-        Number(b.failed > 0) - Number(a.failed > 0) ||
-        Number(a.slice === null) - Number(b.slice === null) ||
-        (a.slice ?? 0) - (b.slice ?? 0),
-    )
 }
 
 export type ChecksSummary = {

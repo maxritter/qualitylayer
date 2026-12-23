@@ -1,6 +1,6 @@
 import type { Item } from "../../core/items.ts"
 import type { AnsweredQuestion, Question } from "../../core/task/question.ts"
-import type { DeliveryReceipt, QuestionBatch } from "../../interaction/contracts.ts"
+import type { DeliveryReceipt, QuestionBatch, TurnSnapshot } from "../../interaction/contracts.ts"
 import { publishTurn, storedTurn } from "./projection.ts"
 
 type TurnAckReply = {
@@ -25,17 +25,37 @@ function replaceItemInTree(items: Item[], replacement: Item): Item[] {
 function nextQuestions(base: Question[], reply: TurnAckReply): Question[] {
   if (reply.batch) return reply.batch.questions
   if (reply.answer) return base.filter((q) => q.id !== reply.answer?.id)
-  if (reply.more) return base.map((q) => (q.id === reply.more?.id ? (reply.more as Question) : q))
+  const { more } = reply
+  if (more)
+    return base.some((q) => q.id === more.id)
+      ? base.map((q) => (q.id === more.id ? more : q))
+      : [...base, more].sort((a, b) => a.number - b.number)
   return base
 }
 
-function nextAnswered(base: AnsweredQuestion[], reply: TurnAckReply): AnsweredQuestion[] {
-  if (reply.answer) return [...base.filter((a) => a.id !== reply.answer?.id), reply.answer]
-  if (reply.batch) {
-    const reopenedIds = new Set(reply.batch.questions.map((q) => q.id))
-    return base.filter((a) => !a.id || !reopenedIds.has(a.id))
+/** The answers that stand, the answered questions going back shows, and the answers taken back. */
+function nextAnswers(base: TurnSnapshot, questions: Question[], reply: TurnAckReply) {
+  const { answer } = reply
+  const { answered, changeable = [], withdrawn = [] } = base
+  if (answer) {
+    const asked = [...base.questions, ...changeable]
+      .filter((q) => q.id === answer.id)
+      .slice(0, 1)
+      .map(({ more: _more, ...q }) => q)
+    return {
+      answered: [...answered.filter((a) => a.id !== answer.id), answer],
+      changeable: [...changeable.filter((q) => q.id !== answer.id), ...asked],
+      withdrawn: withdrawn.filter((a) => a.id !== answer.id),
+    }
   }
-  return base
+  if (!reply.batch && !reply.more) return { answered }
+  const open = new Set(questions.map((q) => q.id))
+  const waitsAgain = (a: AnsweredQuestion) => a.id !== undefined && open.has(a.id)
+  return {
+    answered: answered.filter((a) => !waitsAgain(a)),
+    changeable: changeable.filter((q) => !open.has(q.id)),
+    withdrawn: [...withdrawn, ...answered.filter(waitsAgain)],
+  }
 }
 
 // A write's canonical response is proof of saving even when the next read loses its connection.
@@ -48,7 +68,7 @@ export function acknowledgeTurn(id: string, result: unknown) {
     ...base,
     batch: reply.batch ?? (base.batch ? { ...base.batch, questions } : null),
     questions,
-    answered: nextAnswered(base.answered, reply),
+    ...nextAnswers(base, questions, reply),
     items: reply.item ? replaceItemInTree(base.items, reply.item) : base.items,
     receipts: reply.receipt
       ? [...base.receipts.filter((r) => r.id !== reply.receipt?.id), reply.receipt]

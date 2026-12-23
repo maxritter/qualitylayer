@@ -63,10 +63,6 @@ export function trackOpen(
   return next
 }
 
-/** Claude Code's background shell commands, read into the state. */
-export const backgroundShells = (text: string, state?: BackgroundState): BackgroundState =>
-  trackOpen("claude-transcript", text, state)
-
 /** At most this much of a transcript is read per call; a long one is caught up over a few polls. */
 const CHUNK_BYTES = 4 * 1024 * 1024
 
@@ -118,6 +114,17 @@ export function readOpen(record: LineRecord, path: string, missing: boolean): bo
   } finally {
     if (fd !== null) closeSync(fd)
   }
+}
+
+/** The same for a caller that lives for one question (a hook): the whole record, never "not read yet". */
+export function readOpenNow(record: LineRecord, path: string): boolean {
+  try {
+    for (let left = statSync(path).size; left > CHUNK_BYTES; left -= CHUNK_BYTES)
+      readOpen(record, path, false)
+  } catch {
+    return false
+  }
+  return readOpen(record, path, false)
 }
 
 /** Claude Code's background shells from its transcript; a transcript that is gone says none runs. */

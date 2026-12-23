@@ -7,6 +7,7 @@ import { useState } from "react"
 import { type LastingArtifact, lastingDoc } from "../../core/artifact/format.ts"
 import type { Api } from "../api.ts"
 import { agoPhrase, type Route } from "../hooks.ts"
+import { DraftActions } from "./DraftActions.tsx"
 import { FavoriteButton } from "./FavoriteButton.tsx"
 import { rowFavoriteKey } from "./favorites.ts"
 import { LibraryActions, type LibraryProject } from "./LibraryActions.tsx"
@@ -225,7 +226,16 @@ export function ArtifactCard(props: ArtifactCardProps) {
             {...listedIn}
             onRenamed={props.onRenamed}
           />
-        ) : null}
+        ) : (
+          <DraftActions
+            api={props.api}
+            artifact={row.artifact}
+            owner={row.owner}
+            reload={props.reload}
+            go={props.go}
+            onRenamed={props.onRenamed}
+          />
+        )}
       </span>
     </li>
   )

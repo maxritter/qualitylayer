@@ -6,12 +6,12 @@ import {
   opencodePermission,
   sessionArguments,
 } from "./launch-args.ts"
+import { codexFolderArgs } from "./launch-codex-folders.ts"
 import {
   AGENT_CAPABILITIES,
   type AgentCapabilities,
   bypassArgsIn,
   defaultPermissionChoice,
-  holdsSequence,
   ownPermissionNote,
   ownPermissionOnly,
   PERMISSION_MODE_ID,
@@ -119,10 +119,12 @@ export type LaunchSpecInput = {
   agentArgs?: string[]
   /** Exact context resolved from the registered artifact and its current source witness. */
   artifactPrompt?: string
+  /** The draft a factory's agent works in, outside the repository. Derived by the server. */
+  factoryDraftDir?: string
   /**
    * Managed folders already trusted by the person in QualityLayer (the chosen project checkout and
-   * its granted brief directories). Antigravity CLI accepts them via session-only `--settings` so
-   * managed starts never stall on its workspace-trust prompt.
+   * its granted brief directories). Antigravity CLI accepts them via session-only `--settings`, Codex
+   * via `-c`, so managed starts never stall on a workspace-trust prompt (`folder-trust.ts`).
    */
   trustedWorkspaces?: readonly string[]
   /**
@@ -180,6 +182,7 @@ function mergeClaudeAdditionalDirs(
   return out
 }
 
+/** Adds the granted folders as the agent takes them; Claude Code's come back, for its settings. */
 function appendGrantedDirArgs(
   input: LaunchSpecInput,
   agent: NativeAgent,
@@ -189,17 +192,12 @@ function appendGrantedDirArgs(
 ): string[] {
   const flag = AGENT_CAPABILITIES[agent].addDirFlag
   const folders = grantedFolders(input)
-  if (!flag || folders.length === 0) return []
+  if (!flag) return []
   // Claude Code 2.1.332+ blocks interactive launches with a trust prompt for every `--add-dir` path.
   // Passing `permissions.additionalDirectories` in `--settings` grants the same folders with no prompt.
   if (agent === "claude-code") return folders
-  const candidateArgs = mode?.args ?? input.agentArgs ?? []
-  const readOnlyCodex =
-    agent === "codex" &&
-    (holdsSequence(candidateArgs, ["-s", "read-only"]) ||
-      holdsSequence(candidateArgs, ["--sandbox", "read-only"]))
-  const inheritedCodex = agent === "codex" && perm === "own" && !mode
-  if (!readOnlyCodex && !inheritedCodex) for (const folder of folders) args.push(flag, folder)
+  if (agent === "codex") codexFolderArgs(input, perm, mode, args, { flag, folders })
+  else for (const folder of folders) args.push(flag, folder)
   return []
 }
 
@@ -231,6 +229,12 @@ function nativeArguments(
   if (agent === "antigravity" && input.managed && input.trustedWorkspaces?.length) {
     const trusted = [...new Set(input.trustedWorkspaces.filter((dir) => dir.trim() !== ""))]
     if (trusted.length > 0) args.push("--settings", JSON.stringify({ trustedWorkspaces: trusted }))
+  }
+  if (agent === "codex" && input.managed && input.trustedWorkspaces?.length) {
+    const entries = input.trustedWorkspaces.map(
+      (folder) => `${JSON.stringify(folder)}={trust_level="trusted"}`,
+    )
+    args.push("-c", `projects={${entries.join(",")}}`)
   }
   modelArguments(input, agent, capabilities, args, env)
   args.push(...worktreeArguments(input, capabilities))

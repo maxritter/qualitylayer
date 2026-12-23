@@ -26,8 +26,3 @@ export type AcceptanceStep = {
 export function proofList(plan: string): ProofList {
   return proofOfSection(sectionText(includingAdded(plan), DONE_MEANS))
 }
-
-/** The steps of a Plan's Done means, in the order written: the proof list without its points. */
-export function acceptanceSteps(plan: string): AcceptanceStep[] {
-  return proofList(plan).steps.map(({ id, n, text }) => ({ id, n, text }))
-}

@@ -111,16 +111,6 @@ function qualityOwedText(one: Owed): string[] {
   return one.ids.length > 0 ? [`${one.ids.join(", ")}: fixed, not checked again`] : []
 }
 
-/** Everything the quality pass has not done, in words; empty once it is done. */
-export async function qualityLeft(
-  ctx: Ctx,
-  task: Task,
-  roles: readonly QualityRole[],
-): Promise<string[]> {
-  const left = owed(roles, parseQualityPass(await readQualityLog(ctx, task)))
-  return left.flatMap(qualityOwedText)
-}
-
 /** Required quality work; unavailable advisory scanner coverage remains in the report. */
 export async function blockingQualityLeft(
   ctx: Ctx,

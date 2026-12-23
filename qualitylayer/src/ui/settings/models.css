@@ -1,9 +1,5 @@
 /* Settings › Models (Max, 5 November 2026): groups of rows like every Settings page (Rows.tsx), the agent
    picked by its mark, and the agent's model list with where each model is used. */
-.q-model-role-own {
-  color: var(--ql-text-muted);
-  font-size: 13px;
-}
 .q-model-agent-pick {
   display: flex;
   align-items: center;
@@ -27,6 +23,28 @@
   background: var(--ql-accent-soft);
   border-color: var(--ql-accent-line);
   box-shadow: none;
+}
+/* Lines up under the label, past the row's icon, as the hint does. */
+.q-role-owner {
+  display: grid;
+  grid-template-columns: 13px minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 6px;
+  margin: 4px 0 0 23px;
+  font-size: 12.5px;
+  color: var(--ql-text-muted);
+}
+.q-role-owner .q-link {
+  grid-column: 2;
+  justify-self: start;
+  font-size: 12.5px;
+}
+/* Long for a narrow row: it breaks between its words, never inside one. */
+.q-sgs .q-sr-value.q-mdl-command {
+  font-size: 12px;
+  white-space: normal;
+  text-align: right;
+  user-select: all;
 }
 .q-mdl-problem {
   display: flex;
@@ -150,15 +168,7 @@
   }
 }
 
-/* Reviews › Second opinion: the reading agent above its model, as wide as the other pickers. */
-.q-mdl-so {
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-}
-
-.q-sr-c > .q-variant-pick,
-.q-sr-c > .q-mdl-so:has(.q-variant-pick) {
+.q-sr-c > .q-variant-pick {
   width: 360px;
   max-width: 100%;
 }

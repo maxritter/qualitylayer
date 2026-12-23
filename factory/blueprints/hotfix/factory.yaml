@@ -1,7 +1,7 @@
 # ql/blueprint/hotfix: urgent bugfix path preserving full deterministic checks and independent review.
 schemaVersion: "0.2.0"
 name: Hotfix
-description: Reproduce, fix, run deterministic checks and required reviews, then Verify and explicit pull request creation.
+description: For an urgent fix in few steps. The problem is reproduced, fixed, checked and reviewed before you approve it.
 repositories: []
 workerDefaults:
   model: ql/role
@@ -12,12 +12,6 @@ x-qualitylayer:
   category: Delivery
   icon: flame
   taskTypes: [bugfix]
-  workspace:
-    mode: worktree
-    locked: false
-    branch: "fix/{slug}"
-    worktree:
-      cleanup: { when: merged, requireClean: true, requireOwned: true, requireInactive: true }
   parameters:
     approvalCadence:
       type: enum
@@ -157,9 +151,6 @@ blueprint:
           outputs: Push and create the pull request, or leave it.
           x-qualitylayer: { kind: publish, action: pr.create }
       to:
-        - stage: implement
-          when: A blocking review finding needs a fix.
-          x-qualitylayer: { fact: reviews.blocking }
         - stage: implement
           when: The person requested a fix.
           x-qualitylayer: { fact: gate.changes-requested, gate: final }

@@ -8,15 +8,15 @@
       Development fallback. The production build renders each public route and
       replaces this head with the metadata from the same React components.
     -->
-    <title>QualityLayer | Plan, implement and verify with coding agents</title>
-    <meta name="title" content="QualityLayer | Plan, implement and verify with coding agents" />
+    <title>QualityLayer | Source-available software factory</title>
+    <meta name="title" content="QualityLayer | Source-available software factory" />
     <meta
       name="description"
-      content="Plan, implement and verify software with your favorite coding agents. Use the App, browser, terminal or IDE, with questions and approvals in your agent's chat."
+      content="Plan, implement and verify software with Claude Code, Codex and other coding agents. Source-available, with open-source factories."
     />
     <meta
       name="keywords"
-      content="software factory, agentic software factory, human in the loop, agentic coding, visual planning, claude code, codex cli, ai coding agent, spec driven development, plan review, QualityLayer"
+      content="software factory, source-available, human in the loop, agentic coding, visual planning, claude code, codex cli, ai coding agent, spec driven development, spec-driven development tool, claude code workflow, ai coding workflow, plan review, QualityLayer"
     />
     <meta name="author" content="Max Ritter" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
@@ -41,27 +41,27 @@
 
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://qualitylayer.dev/" />
-    <meta property="og:title" content="QualityLayer | Plan, implement and verify with coding agents" />
+    <meta property="og:title" content="QualityLayer | Source-available software factory" />
     <meta
       property="og:description"
-      content="Plan, implement and verify software with your favorite coding agents. Use the App, browser, terminal or IDE, with questions and approvals in your agent's chat."
+      content="Plan, implement and verify software with Claude Code, Codex and other coding agents. Source-available, with open-source factories."
     />
     <meta property="og:image" content="https://qualitylayer.dev/og.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="QualityLayer, quality by design: the software factory with you in the loop. Three steps: Plan, Implement, Verify" />
+    <meta property="og:image:alt" content="QualityLayer, quality by design: software factories as code, with you in the loop. Three steps: Plan, Implement, Verify" />
     <meta property="og:site_name" content="QualityLayer" />
     <meta property="og:locale" content="en_US" />
 
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:url" content="https://qualitylayer.dev/" />
-    <meta name="twitter:title" content="QualityLayer | Plan, implement and verify with coding agents" />
+    <meta name="twitter:title" content="QualityLayer | Source-available software factory" />
     <meta
       name="twitter:description"
-      content="Plan, implement and verify software with your favorite coding agents. Use the App, browser, terminal or IDE, with questions and approvals in your agent's chat."
+      content="Plan, implement and verify software with Claude Code, Codex and other coding agents. Source-available, with open-source factories."
     />
     <meta name="twitter:image" content="https://qualitylayer.dev/og.png" />
-    <meta name="twitter:image:alt" content="QualityLayer, quality by design: the software factory with you in the loop. Three steps: Plan, Implement, Verify" />
+    <meta name="twitter:image:alt" content="QualityLayer, quality by design: software factories as code, with you in the loop. Three steps: Plan, Implement, Verify" />
 
     <script type="application/ld+json">
       {
@@ -83,12 +83,31 @@
       {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
+        "@id": "https://qualitylayer.dev/#software",
         "name": "QualityLayer",
-        "description": "Plan, implement and verify software with your favorite coding agents. Use the App, browser, terminal or IDE, with questions and approvals in your agent's chat.",
+        "description": "Plan, implement and verify software with Claude Code, Codex and other coding agents. Source-available, with open-source factories.",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "macOS, Linux, Windows",
         "url": "https://qualitylayer.dev/",
-        "author": { "@type": "Person", "name": "Max Ritter", "url": "https://maxritter.net/" }
+        "author": { "@type": "Person", "name": "Max Ritter", "url": "https://maxritter.net/" },
+        "offers": [
+          { "@type": "Offer", "name": "Individual", "description": "Bought once by one person, with a year of updates", "price": "149", "priceCurrency": "EUR", "url": "https://qualitylayer.dev/pricing#plans" },
+          { "@type": "Offer", "name": "Business, monthly", "price": "29", "priceCurrency": "EUR", "priceSpecification": { "@type": "UnitPriceSpecification", "price": "29", "priceCurrency": "EUR", "billingDuration": "P1M", "unitText": "seat" }, "url": "https://qualitylayer.dev/pricing#plans" },
+          { "@type": "Offer", "name": "Business, yearly", "price": "276", "priceCurrency": "EUR", "priceSpecification": { "@type": "UnitPriceSpecification", "price": "276", "priceCurrency": "EUR", "billingDuration": "P1Y", "unitText": "seat" }, "url": "https://qualitylayer.dev/pricing#plans" }
+        ],
+        "license": "https://github.com/maxritter/qualitylayer/blob/main/LICENSE",
+        "sameAs": ["https://github.com/maxritter/qualitylayer"]
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareSourceCode",
+        "name": "QualityLayer factories and building blocks",
+        "codeRepository": "https://github.com/maxritter/qualitylayer/tree/main/factory",
+        "license": "https://github.com/maxritter/qualitylayer/blob/main/factory/LICENSE",
+        "programmingLanguage": "YAML",
+        "targetProduct": { "@id": "https://qualitylayer.dev/#software" }
       }
     </script>
   </head>
@@ -107,7 +126,7 @@
       </style>
       <header>
         <p>Quality by design</p>
-        <h1>The software factory with you in the loop</h1>
+        <h1>Software factories as code, with you in the loop</h1>
         <p>
           Plan, implement and verify software with your favorite coding agents. Work side by side in the App or browser, or in your own agent (terminal, IDE or agent app), with questions and approvals right in its chat.
         </p>
@@ -122,7 +141,8 @@
             <li>Implement: Your agent cuts the Plan into slices and builds them test first, handing independent work to other agents when useful.</li>
             <li>Verify: Agents that did not write the code check every point and fix what fails. Then you review the code and approve.</li>
             <li>Artifacts: ask your agent to draw a page, open it full size in the App and comment on a spot. Artifacts stay on your own machines; use Ask agent to prepare a contextual request.</li>
-            <li>Local memory keeps project lessons, with optional Git export and explicit repository restore. Every plan includes the same complete local product.</li>
+            <li>Local memory keeps project lessons, with optional Git export and explicit repository restore.</li>
+            <li>Price: €149 once for one person, with a year of updates. Companies pay €29 a seat a month. <a href="https://qualitylayer.dev/pricing">Pricing</a></li>
           </ul>
           <picture>
             <source media="(max-width:640px) and (prefers-color-scheme:dark)" srcset="/product/plan-phone-dark.webp" width="680" height="282">

@@ -4,7 +4,7 @@ import { PUBLIC_PAGES } from "./src/lib/seo";
 import { render } from "./src/prerender";
 import { renderedHtml } from "./vite-plugin-prerender";
 import { FAQS, PRICING_FAQS } from "./src/lib/content";
-import { PLANS } from "./src/lib/pricing";
+import { BUSINESS, INDIVIDUAL } from "./src/lib/pricing";
 import { DESCRIPTION } from "./src/lib/product";
 import { DEEP_DIVE_PATH, DEEP_DIVE_POSTER, DEEP_DIVE_VIDEO_URL } from "./src/lib/deep-dive";
 import { FILMS } from "./src/lib/films";
@@ -47,7 +47,7 @@ describe("HTML available before JavaScript runs", () => {
     expect(body).not.toContain("hero-h");
   });
 
-  it("describes the inside page and only its public trailer in JSON-LD", async () => {
+  it("describes the inside page and its film in JSON-LD", async () => {
     const { head, body } = await render(DEEP_DIVE_PATH);
     expect(head).toContain(">Inside QualityLayer: an AI software factory with humans in the loop</title>");
     const data = schemas(head);
@@ -55,30 +55,29 @@ describe("HTML available before JavaScript runs", () => {
     expect(data[0]).toMatchObject({
       "@context": "https://schema.org", url: "https://qualitylayer.dev/inside",
       name: PUBLIC_PAGES[DEEP_DIVE_PATH].title, description: PUBLIC_PAGES[DEEP_DIVE_PATH].description,
-      mainEntity: { "@id": "https://qualitylayer.dev/inside#trailer" },
+      mainEntity: { "@id": "https://qualitylayer.dev/inside#film" },
     });
     expect(data[1].itemListElement).toEqual([
       { "@type": "ListItem", position: 1, name: "Home", item: "https://qualitylayer.dev/" },
       { "@type": "ListItem", position: 2, name: "Inside QualityLayer", item: "https://qualitylayer.dev/inside" },
     ]);
     expect(data[2]).toMatchObject({
-      "@context": "https://schema.org", name: "Inside QualityLayer trailer",
-      description: "Watch the trailer for Inside QualityLayer, a deep dive into building software with coding agents.",
+      "@context": "https://schema.org", name: "Inside QualityLayer",
+      description: "Watch Inside QualityLayer, a deep dive into building software with coding agents.",
       thumbnailUrl: `https://qualitylayer.dev${DEEP_DIVE_POSTER}`,
-      uploadDate: "2026-10-29", duration: "PT55S", contentUrl: FILMS.insideTrailer.src,
+      uploadDate: "2026-10-29", duration: `PT${FILMS.inside.duration}S`, contentUrl: DEEP_DIVE_VIDEO_URL,
     });
-    expect(JSON.stringify(data)).not.toContain(DEEP_DIVE_VIDEO_URL);
     expect(body).not.toContain("application/ld+json");
     expect(schemas(renderedHtml(template, head, body))).toEqual(data);
   });
 
-  it.each(["/billing", "/checkout/success", "/shared", "/open", "/notifications"])("keeps the %s shell out of search results", async (route) => {
+  it.each(["/open", "/billing", "/checkout/success"])("keeps the %s shell out of search results", async (route) => {
     const { head, body } = await render(route);
     expect(head).toContain("noindex");
     expect(body).not.toContain("hero-h");
   });
 
-  it.each([...Object.keys(PUBLIC_PAGES), "/404", "/billing", "/checkout/success", "/shared", "/open", "/notifications"])("gives %s a complete Open Graph head without executable inline scripts", async (route) => {
+  it.each([...Object.keys(PUBLIC_PAGES), "/404", "/open", "/billing", "/checkout/success"])("gives %s a complete Open Graph head without executable inline scripts", async (route) => {
     const { head, body } = await render(route);
     const html = renderedHtml(template, head, body);
     for (const key of ["og:title", "og:description", "og:image", "og:url", "og:type"]) {
@@ -118,24 +117,32 @@ describe("HTML available before JavaScript runs", () => {
     expect(schemas(renderedHtml(template, head, body))).toEqual(data);
   });
 
-  it("uses actual subscription prices and full annual charges, without inventing an Enterprise price", async () => {
-    const { head } = await render("/pricing");
-    const software = schemas(head).find((item) => item["@type"] === "SoftwareApplication")!;
-    const expected = PLANS.flatMap((plan) => plan.price === "Custom" ? [] : [
-      { name: `${plan.name} — monthly`, price: plan.price.monthly, duration: "P1M" },
-      { name: `${plan.name} — yearly`, price: plan.price.yearly, duration: "P1Y" },
-    ]);
-    expect(software.offers).toEqual(expected.map(({ name, price, duration }) => expect.objectContaining({
-      "@type": "Offer", name, price, priceCurrency: "EUR", url: "https://qualitylayer.dev/pricing#plans",
-      priceSpecification: { "@type": "UnitPriceSpecification", price, priceCurrency: "EUR", billingDuration: duration },
-    })));
+  it("offers the prices of the pricing page to search engines and calls only factory/ open", async () => {
+    for (const route of ["/", "/pricing"]) {
+      const items = schemas((await render(route)).head);
+      const software = items.find((item) => item["@type"] === "SoftwareApplication")!;
+      const offers = software.offers as { name: string; price: string; priceCurrency: string; url: string }[];
+      expect(offers.map(({ name, price }) => [name, price]), route).toEqual([
+        ["Individual", String(INDIVIDUAL.once)], ["Business, monthly", String(BUSINESS.monthly)], ["Business, yearly", String(BUSINESS.yearly)],
+      ]);
+      for (const offer of offers) expect(offer).toMatchObject({ priceCurrency: "EUR", url: "https://qualitylayer.dev/pricing#plans" });
+      expect(software).not.toHaveProperty("isAccessibleForFree");
+      expect(software.license).toBe("https://github.com/maxritter/qualitylayer/blob/main/LICENSE");
+    }
+    const source = schemas((await render("/")).head).find((item) => item["@type"] === "SoftwareSourceCode")!;
+    expect(source.license).toBe("https://github.com/maxritter/qualitylayer/blob/main/factory/LICENSE");
   });
 
-  it.each(["/download", "/404", "/billing", "/checkout/success", "/shared", "/open", "/notifications"])("does not invent a FAQ or product schema for %s", async (route) => {
+  it("keeps billing pages out of the public list, so no sitemap or measurement names them", () => {
+    expect(Object.keys(PUBLIC_PAGES)).toContain("/pricing");
+    for (const route of ["/billing", "/checkout/success"]) expect(Object.keys(PUBLIC_PAGES)).not.toContain(route);
+  });
+
+  it.each(["/download", "/404", "/open", "/billing", "/checkout/success"])("does not invent a FAQ or product schema for %s", async (route) => {
     expect(schemas((await render(route)).head)).toEqual([]);
   });
 
-  it.each(["app-demo/index.html", "public/slack/connected.html", "public/s-frame.html"])("includes Open Graph metadata on the standalone %s page", (file) => {
+  it.each(["app-demo/index.html"])("includes Open Graph metadata on the standalone %s page", (file) => {
     const html = readFileSync(new URL(file, import.meta.url), "utf8");
     const head = html.split("</head>")[0];
     for (const key of ["og:title", "og:description", "og:image", "og:url", "og:type"]) {

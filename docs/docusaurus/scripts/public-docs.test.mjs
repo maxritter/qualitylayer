@@ -152,12 +152,31 @@ test("Plan, Implement and Verify explain the current questions, approvals and re
   for (const phrase of ["Done means", "fills in with its evidence", "Review the code", "Pull request", "rechecking"]) assert.ok(verify.includes(phrase), `Verify: ${phrase}`);
 });
 
+test("no guide nests a link inside a link, which browsers split and React then fails to hydrate", () => {
+  const build = process.env.QUALITYLAYER_DOCS_BUILD_DIR ?? fileURLToPath(new URL("../build", import.meta.url));
+  const files = readdirSync(resolve(build, "docs"), { recursive: true }).filter((name) => name.endsWith(".html"));
+  assert.ok(files.length > 20, "run npm run build first");
+  for (const file of files) {
+    let open = 0;
+    for (const [tag] of readFileSync(resolve(build, "docs", file), "utf8").matchAll(/<a[\s>]|<\/a>/g)) {
+      open += tag === "</a>" ? -1 : 1;
+      assert.ok(open < 2, `${file}: a link sits inside another link`);
+    }
+  }
+});
+
+test("the settings reference keeps its old anchor and names the shipped controls", () => {
+  const settings = article("reference/settings/");
+  for (const id of ["workflow", "general", "standard-defaults", "permissions"]) assert.ok(settings.includes(`id="${id}"`), `#${id}`);
+  for (const route of ["", "work-in-your-agent/", "steps/plan/", "steps/implement/", "steps/verify/"]) assert.doesNotMatch(text(route), /Settings › (?:Workflow|Interaction)|Approval cadence/, route || "intro");
+});
+
 test("the App guide names its parts and keeps amounts and reading boundaries", () => {
   const app = text("app/");
   for (const phrase of ["Files", "Agent status", "Conversation", "Working artifacts are compact entries in", "Open full size", "Copy document", "Amounts stay hidden until you open it", "Usage history", "In my own agent"]) assert.ok(app.includes(phrase), `App: ${phrase}`);
   assert.match(page("artifacts/"), /compact entry in/);
   const files = text("reference/files/");
-  for (const phrase of ["Licence and trial service", "Nothing passes through qualitylayer.dev", "Report bug / idea", "Private support"]) assert.ok(files.includes(phrase), `Files and privacy: ${phrase}`);
+  for (const phrase of ["Licence and trial service", "your work never passes through it", "Nothing passes through qualitylayer.dev", "Report bug / idea", "For confidential details"]) assert.ok(files.includes(phrase), `Files and privacy: ${phrase}`);
 });
 
 test("Memory distinguishes local retrieval, agent context and opt-in Git exchange", () => {
@@ -189,7 +208,7 @@ test("anchors that the App, README and other pages link to still exist", () => {
     "app/": ["home", "questions", "agent-runs", "cost", "comments-and-artifacts"],
     "artifacts/": ["lasting", "keep", "fold-in"],
     "reference/files/": ["privacy", "documents"],
-    "reference/settings/": ["second-opinion", "step-checks", "machines", "defaults", "workflow", "git-and-editor"],
+    "reference/settings/": ["second-opinion", "step-checks", "machines", "defaults", "workflow", "git-and-editor", "licence", "licence-updates"],
     "reference/commands/": ["session-messaging", "artifacts", "code-health", "memory", "commands-by-group"],
     "reference/code-health/": ["security-scans"],
   };

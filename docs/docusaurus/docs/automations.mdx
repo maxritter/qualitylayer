@@ -9,7 +9,7 @@ import { Card, CardGroup, Steps, Step, Note, Screenshot, Flow, NextSteps } from 
 
 When a task starts, asks, waits for approval or ships, QualityLayer tells your own tools: a URL gets a signed webhook, a command gets the event as JSON. Scripts can also read and start tasks.
 
-For inbound pull request watchers and sleep-safe local schedules with **Test trigger** dry runs, see [Scheduled & event triggers](factories/triggers.mdx).
+To start work from pull request changes or a schedule, see [Scheduled and event triggers](factories/triggers.mdx).
 
 <Flow
   label="A task event goes from your computer straight to your URL or command"
@@ -53,9 +53,9 @@ createServer((req, res) => {
   <Step title="Send a test event">`qualitylayer automations test <id>`. The receiver prints `verified automation.test`.</Step>
 </Steps>
 
-From now on every task event reaches it. In the App, the same steps are **Settings › Webhooks › Add**, then the send button on its row. Your agent can set it up too: "Send QualityLayer events to https://example.com/hook."
+From now on every task event reaches it. In the App, the same steps are **Settings › Webhooks › Add**, then the send button on its row. Your agent can set it up too: "Send QualityLayer events to `https://example.com/hook`."
 
-<Screenshot name="automations" alt="Settings › Webhooks with one webhook, its events and its last delivery" />
+<Screenshot name="automations" alt="Settings › Webhooks with three webhooks, one of them failing, and their recent deliveries" />
 
 ## Manage automations {#manage-automations}
 
@@ -173,7 +173,7 @@ event=$(cat)
 | `task start "<request>" --json` | A new task that waits on Home, with its id |
 | `task start --from <link> --json` | The same, from a GitHub or GitLab issue or pull request, a Jira issue or a Confluence page |
 | `task start "<request>" --plan [--agent <id>]` | The same, and planning starts with your default agent, or the one `--agent` names |
-| `task start "<request>" --planners codex:gpt-6.3-astra:high` | The same for a feature, with up to two extra planners (`agent:model[:effort]`, comma-separated) that review its Plan instead of the second opinion, even with it Off; two answer each other in a second round. Each must be an installed agent other than the planner, and each review round is an extra paid planning run |
+| `task start "<request>" --planners codex:gpt-6.3-astra:high` | The same for a feature, with up to two extra planners (`agent:model[:effort]`, comma-separated) that review its Plan ([details](reference/settings.mdx#second-opinion)) |
 
 Run them in the project's folder. Every `--plan` call starts a planning agent on your own agent plan. `tasks --cost` answers within 20 seconds; when it says `"complete": false`, run it again for the rest.
 

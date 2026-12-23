@@ -15,6 +15,7 @@ export { answerMore, cancelBatch, cancelBatchMore } from "./question-batch-more.
 export { pickedBatchAnswer, recordPickedBatchAnswer } from "./question-batch-picked.ts"
 export {
   type BatchProgress,
+  batchAnswersToChange,
   batchLog,
   batchProgress,
   readBatch,

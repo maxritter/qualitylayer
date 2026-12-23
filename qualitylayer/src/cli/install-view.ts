@@ -6,6 +6,7 @@
 
 import { realpathSync } from "node:fs"
 import { intro, note, outro, spinner } from "@clack/prompts"
+import { SCANNERS } from "../core/code-quality/scanners/registry.ts"
 import type { InstallReport } from "../core/install/install.ts"
 import { VERSION } from "../core/version.ts"
 import type { Ctx } from "../ctx.ts"
@@ -82,6 +83,17 @@ function addSettingsItem(
 }
 
 function addTailItems(item: AddItem, report: InstallReport, home: string, style: ViewStyle): void {
+  if (report.permissionNotice) item("Permissions", [report.permissionNotice], true)
+  const missing = (report.scanners ?? [])
+    .filter((scanner) => scanner.status !== "ready")
+    .map((scanner) => SCANNERS[scanner.id].name)
+  if (report.qualityTool && report.qualityTool.status !== "ready") missing.unshift("Qlty")
+  if (missing.length)
+    item(
+      "Checks",
+      [`Not installed: ${missing.join(", ")}.`, "Retry with qualitylayer quality setup"],
+      true,
+    )
   for (const message of report.declined) item("Kept yours", [message])
   if (report.memoryTools.length > 0)
     item(
@@ -156,7 +168,6 @@ export function summaryLines(report: InstallReport, home: string, style: ViewSty
 const DONE: Record<string, string> = {
   "Placing the binary": "Binary in place",
   "Adding the skills": "Skills added",
-  "Checking your licence": "Licence checked",
   "Fetching the workflow": "Workflow fetched",
   "Setting up your agents": "Agents set up",
 }

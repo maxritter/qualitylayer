@@ -17,17 +17,27 @@ export {
   type ArtifactRevision,
   artifactHistory,
   keepArtifactRevision,
+  keepChangedRevisions,
+  resolveRestoredHtml,
 } from "./workspace-history.ts"
 export { mutateArtifact } from "./workspace-mutate.ts"
 
-export type ArtifactSource = { file: string; html: string; revision: string; meta: ArtifactMeta }
+export type ArtifactSource = {
+  folderRevision?: string
+  file: string
+  html: string
+  revision: string
+  meta: ArtifactMeta
+}
 /** Another file of the same folder artifact written with the page, guarded by the sha256 it was read with. */
 export type SiblingWrite = { path: string; expectedSha: string; content: string }
 export type ArtifactMutation =
+  | { action: "deleteDraft" | "restoreDraft"; expected: string }
+  | { action: "copyDraft"; expected: string; name: string }
   | { action: "write"; html: string; expected: string; siblings?: SiblingWrite[] }
   | { action: "metadata"; title?: string; purpose?: string; expected: string }
   | { action: "copy" | "rename"; name: string; expected: string }
-  | { action: "delete"; expected: string; folderDir?: string }
+  | { action: "delete"; expected: string }
   | { action: "restore"; id: string; expected: string }
 
 export const sourceRevision = (html: string): string =>

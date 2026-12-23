@@ -1,7 +1,8 @@
-# ql/blueprint/watcher: PR triage and maintenance automation factory (opt-in locally per machine).
+# ql/blueprint/watcher: reports on the person's own open pull requests as they change.
+# Open Factory Spec 0.2.0 + x-qualitylayer profile 1. It only reads: nothing is pushed, posted or merged.
 schemaVersion: "0.2.0"
-name: PR watcher
-description: Triage open pull requests, prepare replies and reviews for the person to send, and clean up merged worktrees.
+name: Pull request watcher
+description: "Every five minutes, a report when one of your own open pull requests changed: what is new and what needs you. It only reads."
 repositories: []
 workerDefaults:
   model: ql/role
@@ -11,33 +12,16 @@ x-qualitylayer:
   kind: automation
   category: Pull requests
   icon: eye
-  workspace:
-    mode: worktree
-    worktree:
-      cleanup: { when: merged, requireClean: true, requireOwned: true, requireInactive: true }
   permissions:
-    max: fewer
-    unattendedMax: fewer
-  reviews:
-    teammate:
-      kind: code
-      label: Teammate PR review
-      mode: always
-      worker: reviewer
-      isolation: auto
-      required: true
-      fallback: { otherwise: not-run }
-  pr:
-    forge: github
-    text:
-      voice: first-person-singular
-    merge: own-on-request
+    max: own
+    unattendedMax: own
   triggers:
     from: []
     localActivation: required
     missed: coalesce
     overlap: skip
     minPlanLeftPercent: 10
+    dispatchMode: run-log
 
 blueprint:
   worker: lead
@@ -48,96 +32,12 @@ blueprint:
       displayName: Triage
       worker: lead
       prompt: { file: stages/triage.md }
-      inputs: Event or poll tick and current open pull request state.
-      outputs: Classification of what changed and which stage should handle it.
-      to:
-        - stage: respond
-          when: One of my open pull requests has failing checks, requested changes, or unanswered review comments.
-        - stage: review
-          when: A teammate pull request awaits my review.
-        - stage: cleanup
-          when: A pull request I own has merged since the last tick.
-        - stage: end
-          when: Nothing requires action.
+      inputs: Your open pull requests that changed since the last check, with their build, approval and comments.
+      outputs: One line per pull request with what changed and what needs you, in this factory's Runs tab.
+      to: end
       x-qualitylayer:
         surface: stage
         icon: git-pull-request
         questions: "off"
+        session: { start: fresh, writes: none }
         memory: read-only
-    respond:
-      displayName: My pull requests
-      worker: lead
-      prompt: { file: stages/respond.md }
-      outputs: Verified fix or drafted first-person replies awaiting confirmation.
-      gates:
-        wake:
-          when: A fix is needed on a pull request with an active build task.
-          prompt: Show the pull request, failure detail, and task to wake.
-          outputs: Wake the build session, or leave it.
-          x-qualitylayer: { kind: publish, action: task.wake }
-        push:
-          when: A verified fix is ready to push.
-          prompt: Show commits, check outcomes, and target branch.
-          outputs: Push, or leave it.
-          x-qualitylayer: { kind: publish, action: pr.update }
-        reply:
-          when: A reviewer thread has no reply yet.
-          prompt: Show each drafted reply with its thread and recipient.
-          outputs: Send, or edit first.
-          x-qualitylayer: { kind: publish, action: pr.reply }
-        merge:
-          when: One of my own pull requests is approved and mergeable.
-          prompt: Show approvals, green checks, and merge target.
-          outputs: Merge, or leave it.
-          x-qualitylayer: { kind: publish, action: pr.merge-own }
-      to:
-        - stage: review
-          when: A teammate pull request also awaits review.
-        - stage: cleanup
-          when: A pull request merged.
-        - stage: end
-          when: Nothing else requires action.
-      x-qualitylayer:
-        surface: stage
-        icon: message-square-reply
-        questions: non-blocking
-        loop: { maxRounds: 2, onBlocked: stop }
-        memory: read-only
-    review:
-      displayName: Teammates' pull requests
-      worker: lead
-      prompt: { file: stages/review.md }
-      outputs: Inline verified review findings anchored to file and line plus one short summary.
-      gates:
-        send:
-          prompt: Show every inline comment, summary, and verdict before posting.
-          outputs: Send review, or edit first.
-          x-qualitylayer: { kind: publish, action: pr.review }
-      to:
-        - stage: cleanup
-          when: A pull request merged.
-        - stage: end
-          when: Nothing else requires action.
-      x-qualitylayer:
-        surface: reviews
-        parallel: [teammate]
-        concurrency: { max: 2 }
-        questions: "off"
-        memory: read-only
-    cleanup:
-      displayName: Clean up
-      worker: lead
-      prompt: { file: stages/cleanup.md }
-      outputs: Clean owned worktrees and merged local branches ready to remove.
-      gates:
-        remove:
-          when: Clean owned worktrees or merged local branches can be removed.
-          prompt: List each worktree and branch confirming it is clean and inactive.
-          outputs: Remove, or keep.
-          x-qualitylayer: { kind: publish, action: worktree.cleanup }
-      to: end
-      x-qualitylayer:
-        surface: stage
-        icon: trash-2
-        questions: "off"
-        memory: "off"

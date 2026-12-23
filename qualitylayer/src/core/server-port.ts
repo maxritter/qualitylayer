@@ -31,9 +31,9 @@ export function parsePort(text: string | undefined): number | null {
 export type ServerPortView = {
   /** The port it listens on now. */
   port: number
-  /** The first port it tried: QUALITYLAYER_PORT, else the setting (WSL starts elsewhere). */
+  /** The first port it tried: `serve --port`, else QUALITYLAYER_PORT, else the setting (WSL starts elsewhere). */
   wanted: number
-  from: "environment" | "setting"
+  from: "flag" | "environment" | "setting"
   /** The environment's value when it is not a port: it was ignored. */
   ignored: string | null
 }

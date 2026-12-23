@@ -37,7 +37,7 @@ export type ThreadReply = {
   author: { name: string; email: string }
   text: string
   at: number
-  via: "app" | "agent" | "slack"
+  via: "app" | "agent"
   agent?: string
   /** A fresh helper gave this answer: its model's name, "" when unknown. The agent did not. */
   helper?: string

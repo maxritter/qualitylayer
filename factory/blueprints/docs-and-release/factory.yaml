@@ -1,7 +1,7 @@
 # ql/blueprint/docs-and-release: keep README, guides, changelog and screenshots true to what shipped.
 schemaVersion: "0.2.0"
 name: Docs and release
-description: Audits every surface a change affects, updates docs and changelog, runs copy, link and build checks and a visual media check, then a human release sign-off.
+description: For docs and a changelog that match a change. Copy, links and pictures are checked before you sign off.
 repositories: []
 workerDefaults:
   model: ql/role
@@ -12,8 +12,6 @@ x-qualitylayer:
   category: Release
   icon: book-open-check
   taskTypes: [feature, bugfix]
-  workspace:
-    mode: launch-choice
   parameters:
     planApproval:
       type: enum
@@ -25,17 +23,6 @@ x-qualitylayer:
       default: ask
       scope: task
       stage: audit
-    contrastRatio:
-      type: enum
-      label: Contrast target
-      description: Minimum WCAG contrast for changed styles in the media check.
-      choices:
-        - { value: aa, label: AA 4.5, icon: contrast }
-        - { value: aaa, label: AAA 7, icon: eye }
-      default: aa
-      scope: preset
-      advanced: true
-      stage: media
     pullRequest:
       type: enum
       label: Pull request
@@ -130,8 +117,6 @@ blueprint:
         surface: build
         session: { start: continue, writes: workspace }
         memory: auto
-        whileBuilding:
-          onSlice: [ql/check/docs-links]
     copy-checks:
       displayName: Deslop & Link/Build Checks
       worker: lead
@@ -169,7 +154,6 @@ blueprint:
         surface: checks
         runner: ql/local-shell
         suite: media
-        blocks: [ql/build/visual-capture, ql/verify/visual-compare]
         loop: { maxRounds: 3, onBlocked: ask }
         memory: "off"
     signoff:

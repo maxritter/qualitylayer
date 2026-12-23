@@ -32,9 +32,11 @@ window.QL_DRAFT_CHANGES = { text: [] };
   let observer;
   const applied = new WeakSet();
   const words = function (text) { return text.replace(/\\s+/g, " ").trim(); };
-  function status(count) {
+  // A selector that matches nothing yet names content that mounts later (a closed accordion, a
+  // tab): the change waits and applies when it opens, so it is not a mismatch.
+  function status(count, waiting) {
     let note = document.querySelector("[data-ql-draft-status]");
-    if (!count) { if (note) note.remove(); return; }
+    if (!count && !waiting) { if (note) note.remove(); return; }
     if (!note) {
       note = document.createElement("span");
       note.dataset.qlDraftStatus = "";
@@ -44,19 +46,25 @@ window.QL_DRAFT_CHANGES = { text: [] };
       if (!host) return;
       host.appendChild(note);
     }
-    note.textContent = count + " draft text change(s) could not be matched. Check the selector and original text.";
+    const said = [];
+    if (count) said.push(count + " draft text change(s) could not be matched. Check the selector and original text.");
+    if (waiting) said.push(waiting + " draft text change(s) apply when their content is opened.");
+    note.dataset.qlDraftStatus = count ? "unmatched" : "waiting";
+    note.textContent = said.join(" ");
   }
   function apply() {
     scheduled = false;
     frame = 0;
-    if (!valid) { status(1); return; }
+    if (!valid) { status(1, 0); return; }
     let missed = 0;
+    let waiting = 0;
     for (const change of changes) {
       if (change.page !== route()) continue;
       if (words(change.expect) === words(change.text)) continue;
       let targets;
       try { targets = root.querySelectorAll(change.selector); }
       catch (_) { missed++; continue; }
+      if (targets.length === 0) { waiting++; continue; }
       if (targets.length !== 1) { missed++; continue; }
       const walker = document.createTreeWalker(targets[0], NodeFilter.SHOW_TEXT);
       const matches = [];
@@ -73,14 +81,14 @@ window.QL_DRAFT_CHANGES = { text: [] };
         applied.add(matches[0]);
       } else if (!already) missed++;
     }
-    status(missed);
+    status(missed, waiting);
   }
   function queue() {
     if (scheduled) return;
     scheduled = true;
     frame = requestAnimationFrame(apply);
   }
-  if (!valid) { status(1); return; }
+  if (!valid) { status(1, 0); return; }
   if (changes.every(function (change) { return words(change.expect) === words(change.text); })) return;
   observer = new MutationObserver(queue);
   observer.observe(root, { childList: true, subtree: true, characterData: true });

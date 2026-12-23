@@ -1,3 +1,3 @@
-# Cross-Family Security Audit
+# Security Audit
 
-Fan out the read-only security reviews. The audit runs on a model family other than the builder's; when none is available it blocks with a setup move rather than reviewing with the same family. Every blocking finding needs a verified fix or a grounded disposition before Verify.
+Hand the read-only security reviews to fresh reviewers that never wrote the code. The audit derives the trust boundaries again on its own. Fix every blocking finding in the code, or show why it does not hold, before Verify.

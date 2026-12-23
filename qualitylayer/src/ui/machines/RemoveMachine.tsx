@@ -16,7 +16,8 @@ import {
   DialogTitle,
   keepWhile,
 } from "@/components/ui/dialog"
-import { COMPUTERS_PER_KEY, type Machine, readRunning, removeMachine } from "./machines-api.ts"
+import { COMPUTERS_PER_KEY } from "../../core/licensing-client/links.ts"
+import { type Machine, readRunning, removeMachine } from "./machines-api.ts"
 import "./machines.css"
 
 const ICON = "size-[15px]"

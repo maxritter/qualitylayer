@@ -1,4 +1,5 @@
 import type { RefObject } from "react"
+import type { CanvasRequest } from "../../core/artifact/canvas-assignment-types.ts"
 import {
   type ContextDraftTarget,
   serializeMessageDraft,
@@ -51,12 +52,17 @@ export class ArtifactNativeLaunch {
             JSON.stringify([choice.agent, choice.model, choice.effort, choice.runWhere]),
           )
         : undefined
+    if (input.target && input.pending && !launch)
+      throw new Error(
+        "The selected request changed. Your draft is kept. Review it before starting.",
+      )
     try {
       const run = await this.open(
         source,
         choice,
         {
           message,
+          canvas: input.pending?.current.context?.canvas,
           files: input.pending?.current.files ?? [],
           launch: launch && input.target ? { identity: launch, target: input.target } : undefined,
         },
@@ -78,6 +84,7 @@ export class ArtifactNativeLaunch {
     choice: AgentLaunchValue,
     input: {
       message: string
+      canvas?: CanvasRequest
       files: readonly File[]
       launch?: { identity: ContextLaunch; target: ContextDraftTarget }
     },
@@ -92,6 +99,9 @@ export class ArtifactNativeLaunch {
       ...source.address,
       revision: input.launch?.identity.revision ?? context.revision,
       request: input.message,
+      ...(input.canvas && (input.canvas.targets.length || input.canvas.references?.length)
+        ? { canvas: input.canvas }
+        : {}),
     }
     const key = input.launch
       ? (input.launch.identity.idempotencyKey ?? crypto.randomUUID())

@@ -3,7 +3,7 @@ kind: blueprint
 name: docs-and-release
 version: 1.0.0
 title: Docs and release
-description: Audits every surface a change affects, updates docs and changelog, runs copy, link and build checks and a visual media check, then a human release sign-off.
+description: For docs and a changelog that match a change. Copy, links and pictures are checked before you sign off.
 icon: book-open-check
 license: Apache-2.0
 compat:

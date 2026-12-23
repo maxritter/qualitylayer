@@ -17,12 +17,11 @@ export function nativeAgentFrom(search: string) {
   return NATIVE_AGENTS.find((agent) => agent === asked)
 }
 
-export function demoTourLocation(href: string, tier: string, at = 0): string {
+export function demoTourLocation(href: string, at = 0): string {
   const address = new URL(href)
   const previous = `${address.pathname}${address.search}${address.hash}`
   address.search = ""
   address.searchParams.set("tour", at > 0 ? String(Math.floor(at)) : "")
-  address.searchParams.set("tier", tier)
   if (previous.length <= 8192) address.searchParams.set("return", previous)
   address.hash = ""
   return address.href
@@ -67,7 +66,6 @@ const ROUTE_CHECKERS: Record<string, (route: Record<string, unknown>) => boolean
   artifact: isValidArtifactRoute,
   settings: (route) => route.tab === undefined || typeof route.tab === "string",
   task: isValidTaskRoute,
-  "team-task": isValidTaskRoute,
 }
 
 export function validRoute(value: unknown): value is Route {

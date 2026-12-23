@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A page of your own</title>
+<meta name="ql:changed" content="22 Dec 2026: a factory, a repository or a person writes the Plan, Implement and Verify pages as a Markdown outline">
+<meta name="description" content="Plan, Implement and Verify drawn from a Markdown outline: a page with a group and halves, the smallest page with a section the agent did not write, and what always stays.">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="review.css">
+<style>
+.ro-wrap { max-width: 980px; margin: 0 auto; padding: 32px 28px 64px; }
+.ro-wrap h1 { margin: 0 0 6px; font-size: 22px; }
+.ro-wrap .lead { margin: 0 0 18px; color: var(--ql-text-muted); font-size: 14.5px; line-height: 1.55; }
+.ro-wrap h2 { margin: 32px 0 10px; font-size: 16px; }
+.ro-wrap p, .ro-wrap li { font-size: 14px; line-height: 1.55; }
+.ro-wrap code { font: 12.5px var(--font-mono); }
+.ro-pic { margin: 0 0 18px; }
+.ro-pic img { display: block; width: 100%; height: auto; border: 1px solid var(--ql-line); border-radius: 10px; }
+.ro-pic .dark { display: none; }
+:root[data-theme="dark"] .ro-pic .light { display: none; }
+:root[data-theme="dark"] .ro-pic .dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ro-pic .light { display: none; }
+  :root:not([data-theme="light"]) .ro-pic .dark { display: block; }
+}
+.ro-pic figcaption { margin-top: 6px; color: var(--ql-text-dim); font-size: 12.5px; }
+.ro-files { margin: 0 0 18px; padding: 12px 14px; border: 1px solid var(--ql-line); border-radius: 10px; background: var(--ql-bg-sunken); font: 12.5px/1.6 var(--font-mono); white-space: pre; overflow-x: auto; }
+.ro-wrap table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ro-wrap th, .ro-wrap td { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--ql-line); text-align: left; vertical-align: top; }
+</style>
+</head>
+<body>
+<main class="ro-wrap">
+  <section id="outline" data-screen-label="The outline">
+    <h1>A page of your own</h1>
+    <p class="lead">A factory writes its Plan, Implement and Verify pages as one Markdown file each. A <code>##</code> heading is a section, in the order written; the brackets behind it say how it looks and when it may be left out; the words under it tell the agent what to write. A second <code>#</code> heading starts a group.</p>
+    <pre class="ro-files"># Plan
+
+## Goal (summary)
+
+## Screens (artifact, only if the UI changes)
+
+## Scope (columns: In, Out)
+At most six words an item.
+
+## Risks (table: Risk, What we do, only if needed)
+
+## Threats (block: ql/plan/threat-matrix, only if access changes)
+
+## How we prove it (done means)
+
+# Operations (icon: terminal)
+
+## Rollback (steps, half)
+
+## Rollout (timeline, half)</pre>
+    <p>The first file found counts, page by page: the factory's own, <code>.qualitylayer/pages/</code> in the repository, <code>~/.qualitylayer/pages/</code> for one person, then Standard. A task keeps the page it started with. Without a file, <a href="plan.html">Plan</a>, <a href="implement.html">Implement</a> and <a href="verify.html">Verify</a> stay as they are.</p>
+  </section>
+
+  <section id="plan" data-screen-label="Plan">
+    <h2>Plan</h2>
+    <figure class="ro-pic">
+      <img class="light" src="own-page-plan-light.webp" width="980" alt="The Plan drawn from the outline: Goal, the live screen, Scope in two columns, the threat matrix, How we prove it, then the group Operations with Rollback and Rollout side by side.">
+      <img class="dark" src="own-page-plan-dark.webp" width="980" alt="The same Plan in the dark theme.">
+      <figcaption>Risks did not apply and is left out; its reason stands in the agents' file. For support is a section the agent added: it folds after the page's own.</figcaption>
+    </figure>
+  </section>
+
+  <section id="implement" data-screen-label="Implement">
+    <h2>Implement</h2>
+    <figure class="ro-pic">
+      <img class="light" src="own-page-implement-light.webp" width="980" alt="Implement with Slices, How to try it as steps and Where to look first as files.">
+      <img class="dark" src="own-page-implement-dark.webp" width="980" alt="The same Implement page in the dark theme.">
+      <figcaption>A section the agent has not reached is absent while it builds. A file the build changed opens in the review.</figcaption>
+    </figure>
+  </section>
+
+  <section id="verify" data-screen-label="Verify">
+    <h2>Verify</h2>
+    <figure class="ro-pic">
+      <img class="light" src="own-page-verify-light.webp" width="980" alt="Verify with Why, Proof, Release note, For the engineer on call and Changed code, then Checks.">
+      <img class="dark" src="own-page-verify-dark.webp" width="980" alt="The same Verify page in the dark theme.">
+      <figcaption>The outline applies to the review; while agents check, their board stays. Own sections go into the pull request's description.</figcaption>
+    </figure>
+  </section>
+
+  <section id="minimal" data-screen-label="Smallest page, missing section">
+    <h2>The smallest page, and a section that is missing</h2>
+    <pre class="ro-files"># Plan
+
+## Problem
+
+## Rollback (steps)</pre>
+    <figure class="ro-pic">
+      <img class="light" src="own-page-minimal-light.webp" width="980" alt="A Plan with Summary, Problem, the quiet row Rollback, not written, and Done means.">
+      <img class="dark" src="own-page-minimal-dark.webp" width="980" alt="The same page in the dark theme.">
+      <figcaption>Summary and Done means come back by themselves. A section the agent did not write is one quiet row; the approval opens all the same.</figcaption>
+    </figure>
+  </section>
+
+  <section id="stays" data-screen-label="What always stays">
+    <h2>What always stays</h2>
+    <table>
+      <thead><tr><th>Page</th><th>Always there</th></tr></thead>
+      <tbody>
+        <tr><td>All</td><td>The header with its state, questions and approval</td></tr>
+        <tr><td>Plan</td><td>Summary, Done means, Decided with you, Reviews when one ran</td></tr>
+        <tr><td>Implement</td><td>Slices; Known limits and Decided while building when there are any</td></tr>
+        <tr><td>Verify</td><td>Code, Done means, Checks; Interface when a screen changed</td></tr>
+      </tbody>
+    </table>
+    <p>Each can be moved and renamed. A new name or a group changes the page, not the file: <code>01-plan.md</code> keeps <code>## Done means</code>. The outline adds no gate and never shapes the <code>agents/</code> files.</p>
+  </section>
+</main>
+</body>
+</html>

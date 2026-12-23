@@ -1,4 +1,4 @@
-// A licence key as Settings shows it: enough to tell which key is in use, never the key. The first
+// A secret key as Settings shows it: enough to tell which key is in use, never the key. The first
 // group (the product's name) and the last four characters stay; everything between is dots.
 
 const DOT = "•"

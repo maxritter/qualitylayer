@@ -8,7 +8,6 @@ import { dirname, join } from "node:path"
 import { type RepoRef, resolveRepo } from "../../src/core/paths.ts"
 import { createTask, type Task } from "../../src/core/task/store.ts"
 import { type Ctx, realCtx } from "../../src/ctx.ts"
-import { devKeyPair, injectTrial } from "./licence.ts"
 
 export type World = {
   root: string
@@ -44,21 +43,14 @@ export function withWorkingCaptureClock(ctx: Ctx): Ctx {
 
 export function denyArtifactFixtureHttp(ctx: Ctx): void {
   ctx.http.fetch = async () => {
-    throw new Error("Artifact fixture HTTP is disabled; use its local signed trial")
+    throw new Error("Artifact fixture HTTP is disabled")
   }
 }
 
-export async function world(options: { offlineTrial?: boolean } = {}): Promise<World> {
+export async function world(options: { offline?: boolean } = {}): Promise<World> {
   const root = await realpath(await mkdtemp(join(tmpdir(), "ql-lasting-")))
   roots.push(root)
   const home = join(root, "home", ".qualitylayer")
-  const globals = globalThis as { QUALITYLAYER_DEV_PUBKEY?: string }
-  const hadPublicKey = Object.hasOwn(globals, "QUALITYLAYER_DEV_PUBKEY")
-  const previousPublicKey = globals.QUALITYLAYER_DEV_PUBKEY
-  if (options.offlineTrial) {
-    await injectTrial(join(root, "home"))
-    globals.QUALITYLAYER_DEV_PUBKEY = (await devKeyPair()).publicKey
-  }
   const env = (dir: string) => ({
     HOME: join(root, "home"),
     QUALITYLAYER_HOME: home,
@@ -69,7 +61,7 @@ export async function world(options: { offlineTrial?: boolean } = {}): Promise<W
   const ctxAt = (dir: string) => {
     const { cwd, ...vars } = env(dir)
     const ctx = realCtx({ cwd, env: vars })
-    if (options.offlineTrial) denyArtifactFixtureHttp(ctx)
+    if (options.offline) denyArtifactFixtureHttp(ctx)
     return ctx
   }
   return {
@@ -118,14 +110,7 @@ export async function world(options: { offlineTrial?: boolean } = {}): Promise<W
       }
     },
     async cleanup() {
-      try {
-        await rm(root, { recursive: true, force: true })
-      } finally {
-        if (options.offlineTrial) {
-          if (hadPublicKey) globals.QUALITYLAYER_DEV_PUBKEY = previousPublicKey
-          else delete globals.QUALITYLAYER_DEV_PUBKEY
-        }
-      }
+      await rm(root, { recursive: true, force: true })
     },
   }
 }

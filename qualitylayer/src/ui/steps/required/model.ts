@@ -1,24 +1,11 @@
 // What the step pages say of a task's required lines (core/required-lines.ts): the words for the Plan's
-// header line and its summary tail. Pure, so the wording reads as it is.
+// header line. Pure, so the wording reads as it is.
 
 import { FLOW_STEPS } from "../../../core/flow.ts"
-import type { RequiredStatus, RequiredView } from "../../../core/required-lines.ts"
+import type { RequiredStatus } from "../../../core/required-lines.ts"
 import { stepLabel } from "../../../core/required-parse.ts"
 
 export type RequiredLines = readonly RequiredStatus[]
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
-
-/** Who wrote the lines: "you", "your team" or "you and your team". */
-export function fromWords(lines: RequiredLines): string {
-  const you = lines.some((line) => line.source === "you")
-  const team = lines.some((line) => line.source === "team")
-  return you && team ? "you and your team" : team ? "your team" : "you"
-}
-
-/** "3 from you and your team", after the Plan's Step checks label. */
-export const countWords = (lines: RequiredLines): string =>
-  `${lines.length} from ${fromWords(lines)}`
 
 /** "Implement 1, Verify 2": the steps that hold lines, in the order of the three steps. */
 export function stepCounts(lines: RequiredLines): string {
@@ -33,35 +20,3 @@ export function stepCounts(lines: RequiredLines): string {
 /** The first Project-check command new or changed since the previous task on this computer. */
 export const firstChanged = (lines: RequiredLines): RequiredStatus | undefined =>
   lines.find((line) => line.changed === true && line.run !== undefined)
-
-/** The team's lines the agent skipped: the Plan shows them before the person approves. */
-export const teamSkips = (lines: RequiredLines): RequiredStatus[] =>
-  lines.filter((line) => line.source === "team" && line.state === "skipped")
-
-/** Whose command it is, as the Plan's note names it. */
-export const ownerWords = (line: Pick<RequiredStatus, "source">): string =>
-  line.source === "team" ? "the team's" : "your"
-
-/** "Skipped", "Not done" and "Failed" lines are the ones the Verify fold's summary counts. */
-const UNRESOLVED = new Set<RequiredStatus["state"]>(["skipped", "not-done", "failed"])
-
-/** "; 1 step check skipped" or "; 2 step checks skipped/not done"; empty when every line is settled. */
-export function summaryTail(lines: RequiredLines): string {
-  const open = lines.filter((line) => UNRESOLVED.has(line.state))
-  if (open.length === 0) return ""
-  const words = (["skipped", "not-done", "failed"] as const)
-    .filter((state) => open.some((line) => line.state === state))
-    .map((state) => (state === "not-done" ? "not done" : state))
-  return `; ${plural(open.length, "step check")} ${words.join("/")}`
-}
-
-/** The dim line under the table when the instructions changed after the task started; null when not. */
-export function changeLine(since: RequiredView["since"]): string | null {
-  const parts = [
-    since.removed.length > 0 ? `removed ${since.removed.join(", ")}` : null,
-    since.added.length > 0 ? `added ${since.added.join(", ")}` : null,
-  ].filter((part): part is string => part !== null)
-  return parts.length === 0
-    ? null
-    : `Changed during this task: ${parts.join("; ")}. This task kept the lines it started with.`
-}

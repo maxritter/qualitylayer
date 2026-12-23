@@ -85,40 +85,50 @@ function pointerValue(data: unknown, pointer: string): { found: boolean; value: 
   return { found: true, value: current }
 }
 
-function lintRenderTree(
-  tree: unknown,
-  where: string,
-  example: unknown,
-  hasExample: boolean,
-  errors: string[],
-): void {
+/** One component folder under lint: its files by catalog path, and where its errors go. */
+type Lint = { dir: string; byPath: ReadonlyMap<string, string>; errors: string[] }
+
+/** The parsed example.json, when the component has a readable one. */
+type Example = { data: unknown } | null
+
+function recordOf(value: unknown): Record<string, unknown> | null {
+  return isRecord(value) ? value : null
+}
+
+function lintNodePointers(node: Record<string, unknown>, loc: string, example: Example): string[] {
+  const errors: string[] = []
+  if (typeof node.from === "string") {
+    if (!POINTER.test(node.from)) errors.push(`${loc}: invalid JSON pointer ${node.from}`)
+    else if (example && !pointerValue(example.data, node.from).found)
+      errors.push(`${loc}: pointer ${node.from} not found in example.json`)
+  }
+  if (typeof node.when === "string" && !POINTER.test(node.when)) {
+    errors.push(`${loc}: invalid when JSON pointer ${node.when}`)
+  }
+  return errors
+}
+
+function lintRenderNode(node: unknown, loc: string, example: Example): string[] {
+  if (!isRecord(node) || typeof node.as !== "string" || !TIER1_PRIMITIVES.has(node.as)) {
+    return [`${loc}: invalid Tier 1 primitive`]
+  }
+  const errors = lintNodePointers(node, loc, example)
+  if (node.as === "fold") {
+    errors.push(...lintRenderTree(node.children, `${loc}.children`, example))
+  } else if (node.as === "tabs" && Array.isArray(node.tabs)) {
+    for (const [idx, tab] of node.tabs.entries()) {
+      if (isRecord(tab))
+        errors.push(...lintRenderTree(tab.children, `${loc}.tabs[${idx}].children`, example))
+    }
+  }
+  return errors
+}
+
+function lintRenderTree(tree: unknown, where: string, example: Example): string[] {
   if (!Array.isArray(tree) || tree.length === 0) {
-    errors.push(`${where}: render tree must be a non-empty array`)
-    return
+    return [`${where}: render tree must be a non-empty array`]
   }
-  for (const [idx, node] of tree.entries()) {
-    const loc = `${where}[${idx}]`
-    if (!isRecord(node) || typeof node.as !== "string" || !TIER1_PRIMITIVES.has(node.as)) {
-      errors.push(`${loc}: invalid Tier 1 primitive`)
-      continue
-    }
-    if (typeof node.from === "string") {
-      if (!POINTER.test(node.from)) errors.push(`${loc}: invalid JSON pointer ${node.from}`)
-      else if (hasExample && !pointerValue(example, node.from).found)
-        errors.push(`${loc}: pointer ${node.from} not found in example.json`)
-    }
-    if (typeof node.when === "string" && !POINTER.test(node.when)) {
-      errors.push(`${loc}: invalid when JSON pointer ${node.when}`)
-    }
-    if (node.as === "fold") {
-      lintRenderTree(node.children, `${loc}.children`, example, hasExample, errors)
-    } else if (node.as === "tabs" && Array.isArray(node.tabs)) {
-      for (const [tIdx, tab] of node.tabs.entries()) {
-        if (isRecord(tab))
-          lintRenderTree(tab.children, `${loc}.tabs[${tIdx}].children`, example, hasExample, errors)
-      }
-    }
-  }
+  return tree.flatMap((node, idx) => lintRenderNode(node, `${where}[${idx}]`, example))
 }
 
 function parseYamlSafe(text: string, path: string, errors: string[]): unknown {
@@ -132,7 +142,24 @@ function parseYamlSafe(text: string, path: string, errors: string[]): unknown {
   }
 }
 
-function lintBlueprint(dir: string, byPath: Map<string, string>, errors: string[]): void {
+/** The error for a `{ file: … }` reference whose file the component does not carry. */
+function missingFile({ dir, byPath }: Lint, reference: unknown, what: string): string[] {
+  const file = recordOf(reference)?.file
+  if (typeof file !== "string" || byPath.has(`${dir}/${file}`)) return []
+  return [`${dir}/factory.yaml: ${what} missing (${file})`]
+}
+
+function lintBlueprintStage(lint: Lint, key: string, stage: Record<string, unknown>): string[] {
+  const { dir, byPath } = lint
+  const errors = missingFile(lint, stage.prompt, `stage ${key} prompt file`)
+  if (typeof stage.worker === "string" && !byPath.has(`${dir}/workers/${stage.worker}/worker.md`)) {
+    errors.push(`${dir}/factory.yaml: stage ${key} worker missing (${stage.worker})`)
+  }
+  return errors
+}
+
+function lintBlueprint(lint: Lint): void {
+  const { dir, byPath, errors } = lint
   const factoryText = byPath.get(`${dir}/factory.yaml`)
   if (factoryText === undefined) {
     errors.push(`${dir}: blueprint missing factory.yaml`)
@@ -146,139 +173,122 @@ function lintBlueprint(dir: string, byPath: Map<string, string>, errors: string[
   if (parsed.schemaVersion !== "0.2.0") {
     errors.push(`${dir}/factory.yaml: schemaVersion must be "0.2.0"`)
   }
-  const xql = isRecord(parsed["x-qualitylayer"]) ? parsed["x-qualitylayer"] : null
-  if (!xql || xql.profile !== QL_FACTORY_PROFILE) {
+  const xql = recordOf(parsed["x-qualitylayer"])
+  if (xql?.profile !== QL_FACTORY_PROFILE) {
     errors.push(`${dir}/factory.yaml: x-qualitylayer.profile must be ${QL_FACTORY_PROFILE}`)
   }
-  const bp = isRecord(parsed.blueprint) ? parsed.blueprint : null
-  const stages = bp && isRecord(bp.stages) ? bp.stages : {}
+  const stages = recordOf(recordOf(parsed.blueprint)?.stages) ?? {}
   for (const [key, stage] of Object.entries(stages)) {
-    if (!isRecord(stage)) continue
-    const prompt = isRecord(stage.prompt) ? stage.prompt : null
-    if (prompt && typeof prompt.file === "string" && !byPath.has(`${dir}/${prompt.file}`)) {
-      errors.push(`${dir}/factory.yaml: stage ${key} prompt file missing (${prompt.file})`)
-    }
-    if (
-      typeof stage.worker === "string" &&
-      !byPath.has(`${dir}/workers/${stage.worker}/worker.md`)
-    ) {
-      errors.push(`${dir}/factory.yaml: stage ${key} worker missing (${stage.worker})`)
-    }
+    if (isRecord(stage)) errors.push(...lintBlueprintStage(lint, key, stage))
   }
-  const reviews = xql && isRecord(xql.reviews) ? xql.reviews : {}
-  for (const [id, review] of Object.entries(reviews)) {
-    if (!isRecord(review)) continue
-    const brief = isRecord(review.brief) ? review.brief : null
-    if (brief && typeof brief.file === "string" && !byPath.has(`${dir}/${brief.file}`)) {
-      errors.push(`${dir}/factory.yaml: review ${id} brief missing (${brief.file})`)
-    }
+  for (const [id, review] of Object.entries(recordOf(xql?.reviews) ?? {})) {
+    errors.push(...missingFile(lint, recordOf(review)?.brief, `review ${id} brief`))
   }
 }
 
-function lintManifestRender(
-  dir: string,
-  parsed: Record<string, unknown>,
-  byPath: Map<string, string>,
-  example: unknown,
-  hasExample: boolean,
-  errors: string[],
-): void {
-  const render = isRecord(parsed.render) ? parsed.render : null
+function lintView({ dir, byPath, errors }: Lint): void {
+  const view = byPath.get(`${dir}/view.html`)
+  if (view === undefined) {
+    errors.push(`${dir}: Tier 2 component missing view.html`)
+    return
+  }
+  if (Buffer.byteLength(view) > MAX_VIEW_BYTES)
+    errors.push(`${dir}/view.html: exceeds ${MAX_VIEW_BYTES} byte limit`)
+  if (EXTERNAL_VIEW_URL.test(view))
+    errors.push(`${dir}/view.html: external http/https resource references are forbidden`)
+}
+
+function lintManifestRender(lint: Lint, parsed: Record<string, unknown>, example: Example): void {
+  const { dir, errors } = lint
+  const render = recordOf(parsed.render)
   if (!render) return
-  if (!isRecord(parsed.data) || typeof parsed.data.source !== "string") {
+  if (typeof recordOf(parsed.data)?.source !== "string") {
     errors.push(`${dir}/component.yaml: render requires data.source`)
   }
   if (render.tier === 1) {
-    lintRenderTree(render.tree, `${dir}/component.yaml#render.tree`, example, hasExample, errors)
+    errors.push(...lintRenderTree(render.tree, `${dir}/component.yaml#render.tree`, example))
   } else if (render.tier === 2) {
-    lintRenderTree(
-      render.fallback,
-      `${dir}/component.yaml#render.fallback`,
-      example,
-      hasExample,
-      errors,
-    )
-    const view = byPath.get(`${dir}/view.html`)
-    if (view === undefined) {
-      errors.push(`${dir}: Tier 2 component missing view.html`)
-    } else {
-      if (Buffer.byteLength(view) > MAX_VIEW_BYTES)
-        errors.push(`${dir}/view.html: exceeds ${MAX_VIEW_BYTES} byte limit`)
-      if (EXTERNAL_VIEW_URL.test(view))
-        errors.push(`${dir}/view.html: external http/https resource references are forbidden`)
-    }
+    const where = `${dir}/component.yaml#render.fallback`
+    errors.push(...lintRenderTree(render.fallback, where, example))
+    lintView(lint)
   } else {
     errors.push(`${dir}/component.yaml: render.tier must be 1 or 2`)
   }
 }
 
-function lintManifestCommands(
-  dir: string,
-  parsed: Record<string, unknown>,
-  errors: string[],
-): void {
-  const check = isRecord(parsed.check) ? parsed.check : null
-  if (check && typeof check.run === "string" && FORBIDDEN_CMD.test(check.run)) {
-    errors.push(`${dir}/component.yaml: check.run contains forbidden bypass or git write command`)
+function lintManifestCommands({ dir, errors }: Lint, parsed: Record<string, unknown>): void {
+  const commands = {
+    "check.run": recordOf(parsed.check)?.run,
+    "review.command.run": recordOf(recordOf(parsed.review)?.command)?.run,
   }
-  const review = isRecord(parsed.review) ? parsed.review : null
-  const revCmd = review && isRecord(review.command) ? review.command : null
-  if (revCmd && typeof revCmd.run === "string" && FORBIDDEN_CMD.test(revCmd.run)) {
-    errors.push(
-      `${dir}/component.yaml: review.command.run contains forbidden bypass or git write command`,
-    )
+  for (const [name, run] of Object.entries(commands)) {
+    if (typeof run === "string" && FORBIDDEN_CMD.test(run))
+      errors.push(`${dir}/component.yaml: ${name} contains forbidden bypass or git write command`)
   }
 }
 
-function lintComponentSidecars(
-  dir: string,
-  parsed: Record<string, unknown>,
-  byPath: Map<string, string>,
-  errors: string[],
-): { example: unknown; hasExample: boolean } {
+/** The file's JSON, or null with an error when it does not parse. */
+function parseJsonSafe(text: string, path: string, errors: string[]): { data: unknown } | null {
+  try {
+    return { data: JSON.parse(text) as unknown }
+  } catch {
+    errors.push(`${path}: invalid JSON`)
+    return null
+  }
+}
+
+/** Checks data.schema.json and hands back the example it requires. */
+function lintDataSchema({ dir, byPath, errors }: Lint): Example {
   const schemaText = byPath.get(`${dir}/data.schema.json`)
-  let example: unknown = null
-  let hasExample = false
-  if (schemaText !== undefined) {
-    if (Buffer.byteLength(schemaText) > MAX_SCHEMA_BYTES)
-      errors.push(`${dir}/data.schema.json: exceeds ${MAX_SCHEMA_BYTES} byte limit`)
-    try {
-      const schemaObj: unknown = JSON.parse(schemaText)
-      if (hasRemoteRef(schemaObj)) errors.push(`${dir}/data.schema.json: remote $ref is forbidden`)
-    } catch {
-      errors.push(`${dir}/data.schema.json: invalid JSON`)
-    }
-    const exampleText = byPath.get(`${dir}/example.json`)
-    if (exampleText === undefined) {
-      errors.push(`${dir}: data.schema.json requires example.json`)
-    } else {
-      try {
-        example = JSON.parse(exampleText)
-        hasExample = true
-      } catch {
-        errors.push(`${dir}/example.json: invalid JSON`)
-      }
-    }
+  if (schemaText === undefined) return null
+  if (Buffer.byteLength(schemaText) > MAX_SCHEMA_BYTES)
+    errors.push(`${dir}/data.schema.json: exceeds ${MAX_SCHEMA_BYTES} byte limit`)
+  const schema = parseJsonSafe(schemaText, `${dir}/data.schema.json`, errors)
+  if (hasRemoteRef(schema?.data)) errors.push(`${dir}/data.schema.json: remote $ref is forbidden`)
+  const exampleText = byPath.get(`${dir}/example.json`)
+  if (exampleText === undefined) {
+    errors.push(`${dir}: data.schema.json requires example.json`)
+    return null
   }
-  const exampleResultText = byPath.get(`${dir}/example-result.json`)
-  if (exampleResultText !== undefined) {
-    try {
-      const res = JSON.parse(exampleResultText)
-      if (!isRecord(res) || res.format !== QL_CHECK_RESULT_FORMAT || !Array.isArray(res.findings))
-        errors.push(`${dir}/example-result.json: invalid ${QL_CHECK_RESULT_FORMAT} fixture`)
-    } catch {
-      errors.push(`${dir}/example-result.json: invalid JSON`)
-    }
+  return parseJsonSafe(exampleText, `${dir}/example.json`, errors)
+}
+
+function lintExampleResult({ dir, byPath, errors }: Lint): void {
+  const text = byPath.get(`${dir}/example-result.json`)
+  if (text === undefined) return
+  const parsed = parseJsonSafe(text, `${dir}/example-result.json`, errors)
+  if (parsed === null) return
+  const result = recordOf(parsed.data)
+  if (result?.format !== QL_CHECK_RESULT_FORMAT || !Array.isArray(result.findings))
+    errors.push(`${dir}/example-result.json: invalid ${QL_CHECK_RESULT_FORMAT} fixture`)
+}
+
+const REQUIRED_FILES: ReadonlyMap<string, readonly string[]> = new Map([
+  ["stage", ["stage.yaml", "prompt.md"]],
+  ["skill", ["SKILL.md"]],
+])
+
+function lintRequiredFiles({ dir, byPath, errors }: Lint, kind: string): void {
+  for (const file of REQUIRED_FILES.get(kind) ?? []) {
+    if (!byPath.has(`${dir}/${file}`)) errors.push(`${dir}: ${kind} component missing ${file}`)
   }
-  if (parsed.kind === "blueprint") lintBlueprint(dir, byPath, errors)
-  if (parsed.kind === "stage") {
-    if (!byPath.has(`${dir}/stage.yaml`)) errors.push(`${dir}: stage component missing stage.yaml`)
-    if (!byPath.has(`${dir}/prompt.md`)) errors.push(`${dir}: stage component missing prompt.md`)
-  }
-  if (parsed.kind === "skill" && !byPath.has(`${dir}/SKILL.md`)) {
-    errors.push(`${dir}: skill component missing SKILL.md`)
-  }
-  return { example, hasExample }
+}
+
+function lintManifestHeader(parsed: Record<string, unknown>, path: string, folder: string) {
+  const errors: string[] = []
+  if (parsed.protocol !== QL_COMPONENT_PROTOCOL)
+    errors.push(`${path}: protocol must be ${QL_COMPONENT_PROTOCOL}`)
+  if (typeof parsed.kind !== "string" || !ALLOWED_KINDS.has(parsed.kind))
+    errors.push(`${path}: invalid kind ${String(parsed.kind)}`)
+  if (parsed.name !== folder)
+    errors.push(`${path}: name (${String(parsed.name)}) must match folder (${folder})`)
+  if (typeof parsed.version !== "string" || !SEMVER.test(parsed.version))
+    errors.push(`${path}: invalid semver version`)
+  if (parsed.license !== "Apache-2.0") errors.push(`${path}: license must be Apache-2.0`)
+  const compat = recordOf(parsed.compat)
+  if (compat?.ofs !== "0.2.0" || compat.qlProfile !== QL_FACTORY_PROFILE)
+    errors.push(`${path}: compat must declare ofs "0.2.0" and qlProfile 1`)
+  return errors
 }
 
 /** Keyless semantic lint across all manifests, schemas, examples, and blueprints in the catalog. */
@@ -288,27 +298,19 @@ export function lintCatalogSemantics(catalog: ComponentCatalog): string[] {
   for (const file of catalog.files) {
     if (!file.path.endsWith("/component.yaml")) continue
     const dir = file.path.slice(0, -"/component.yaml".length)
-    const folder = dir.split("/").at(-1) ?? ""
     const parsed = parseYamlSafe(file.text, file.path, errors)
     if (!isRecord(parsed)) {
       errors.push(`${file.path}: must parse as a YAML mapping`)
       continue
     }
-    if (parsed.protocol !== QL_COMPONENT_PROTOCOL)
-      errors.push(`${file.path}: protocol must be ${QL_COMPONENT_PROTOCOL}`)
-    if (typeof parsed.kind !== "string" || !ALLOWED_KINDS.has(parsed.kind))
-      errors.push(`${file.path}: invalid kind ${String(parsed.kind)}`)
-    if (parsed.name !== folder)
-      errors.push(`${file.path}: name (${String(parsed.name)}) must match folder (${folder})`)
-    if (typeof parsed.version !== "string" || !SEMVER.test(parsed.version))
-      errors.push(`${file.path}: invalid semver version`)
-    if (parsed.license !== "Apache-2.0") errors.push(`${file.path}: license must be Apache-2.0`)
-    const compat = isRecord(parsed.compat) ? parsed.compat : null
-    if (compat?.ofs !== "0.2.0" || compat.qlProfile !== QL_FACTORY_PROFILE)
-      errors.push(`${file.path}: compat must declare ofs "0.2.0" and qlProfile 1`)
-    const { example, hasExample } = lintComponentSidecars(dir, parsed, byPath, errors)
-    lintManifestRender(dir, parsed, byPath, example, hasExample, errors)
-    lintManifestCommands(dir, parsed, errors)
+    const lint: Lint = { dir, byPath, errors }
+    errors.push(...lintManifestHeader(parsed, file.path, dir.split("/").at(-1) ?? ""))
+    const example = lintDataSchema(lint)
+    lintExampleResult(lint)
+    if (parsed.kind === "blueprint") lintBlueprint(lint)
+    lintRequiredFiles(lint, String(parsed.kind))
+    lintManifestRender(lint, parsed, example)
+    lintManifestCommands(lint, parsed)
   }
   return errors
 }

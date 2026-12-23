@@ -23,6 +23,10 @@ describe("installation and build instructions", () => {
     expect(headless).toContain('label="WSL2"');
     expect(headless).toContain("in your Windows browser");
     expect(headless).not.toContain("install.ps1");
+    for (const section of [desktop, headless]) {
+      expect(section).toContain("Claude Code and Codex outside QualityLayer");
+      expect(section).toContain("qualitylayer settings set perm own");
+    }
   });
 
   it("never counts human-only prerequisites as passed while available work continues", () => {
@@ -31,14 +35,14 @@ describe("installation and build instructions", () => {
     expect(implement).toMatch(/the build goes on while you answer/);
     expect(implement).toMatch(/at the end of \[Verify's checks\]\([^)]*\), it reaches you as one question/);
     expect(implement).toMatch(/the App never takes the secret/i);
-    expect(implement).toMatch(/permission and sign-in prompts still need you/);
+    expect(implement).toMatch(/Sign-ins and any permission prompts you kept still need you/);
     expect(implement).toMatch(/a stop or pause stays in force/);
     expect(implement).not.toMatch(/never stops to wait|Nothing waits for you/);
   });
 
   it("includes the document argument required to open an approval", () => {
-    expect(doc("reference/commands.mdx")).toContain("qualitylayer gate open plan");
-    expect(doc("reference/commands.mdx")).toContain("gate open final");
+    expect(doc("reference/commands.mdx")).toContain("qualitylayer gate open final");
+    expect(doc("reference/commands.mdx")).toContain("gate open plan");
   });
 
   it("explains explicit memory portability without implicit imports or Git writes", () => {

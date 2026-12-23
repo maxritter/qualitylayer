@@ -3,14 +3,14 @@ import { type ReactNode, useRef } from "react"
 import { createPortal } from "react-dom"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import type { TaskCost } from "../../core/cost/labels.ts"
-import { type FlowStepId, flowStepOf } from "../../core/flow.ts"
+import { flowStepOf } from "../../core/flow.ts"
 import { STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
 import { setDocumentFullSize, setDocumentRecord } from "../docs/mode.ts"
 import { parseRoute } from "../hooks-route.ts"
 import { routeHash } from "../hooks-route-hash.ts"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
-import { type StageTab, stepView } from "../model.ts"
-import { factoryStageViewKey } from "../model-tabs.ts"
+import { stepView } from "../model.ts"
+import { factoryStageDoc } from "../model-tabs.ts"
 import { ProjectOrigin, useProjectFacts } from "../sidebar/look-context.tsx"
 import { LandingActions, landingActionsShow } from "../steps/verify/LandingActions.tsx"
 import { ReviewApproval } from "../steps/verify/ReviewApproval.tsx"
@@ -28,54 +28,10 @@ type OwnerBarProps = TaskSurfaceProps & {
   actions?: boolean
   /** False while a task's artifact is open: the artifact's own bar stands under the header, with no step track. */
   track?: boolean
-  mode?: "owner"
   viewedStageId?: string
   viewedAttemptId?: string
   onJumpToExecutingStage?: (stageId: string, attemptId?: string) => void
   onOpenFactory?: (factoryId: string) => void
-}
-
-/** A teammate's task in the same header: the title, the owner's chip and tools, the three steps. */
-type TeammateBarProps = {
-  mode: "teammate"
-  title: string
-  /** The steps with the owner's progress; the gate row and the task menu stay out. */
-  tabs: StageTab[]
-  /** The step in view. */
-  step: FlowStepId | null
-  onOpen: (key: string) => void
-  /** Whether the person approves at Plan and Verify on this task's layout (a task). */
-  approves: boolean
-  /** The owner chip, the follow switch and the verdict buttons. */
-  children: ReactNode
-}
-
-function TeammateTopBar({ title, tabs, step, onOpen, approves, children }: TeammateBarProps) {
-  return (
-    <div
-      className="ir-topbar"
-      data-testid="teammate-topbar"
-      data-unified="true"
-      data-gate-row="false"
-      data-mode="teammate"
-    >
-      <div className="q-head" data-testid="task-head">
-        <div className="min-w-0">
-          <h1 className="q-title" title={title}>
-            <span className="truncate">{title}</span>
-          </h1>
-        </div>
-        <div className="q-tools">{children}</div>
-      </div>
-      <div className="ir-workflow-row">
-        <StepTrack tabs={tabs} step={step} onOpen={onOpen} approves={approves} progress />
-      </div>
-    </div>
-  )
-}
-
-export function TaskTopBar(props: OwnerBarProps | TeammateBarProps) {
-  return props.mode === "teammate" ? <TeammateTopBar {...props} /> : <OwnTaskTopBar {...props} />
 }
 
 function TopBarGateRow({
@@ -160,7 +116,7 @@ function resolveLiveStageJump(
         window.location.hash = routeHash({
           view: "task",
           id: props.task.id,
-          doc: factoryStageViewKey(props.task, execStage),
+          doc: factoryStageDoc(props.task, execStage),
           stageId: execStage.id,
           ...(run.executingAttemptId ? { attemptId: run.executingAttemptId } : {}),
         })
@@ -169,10 +125,12 @@ function resolveLiveStageJump(
   }
 }
 
+const CLASSIC = "Runs without a factory: made before version 16, or started as a chat or review."
+
 export function TaskFactoryBadge({ task }: Pick<OwnerBarProps, "task">) {
   const run = task.factoryRun
   const id = run?.factoryId ?? task.factoryId ?? task.factory?.id
-  const classic = task.isClassic ?? !id
+  const classic = task.isClassic || !id
   const name = classic
     ? "Classic"
     : id === STANDARD_FACTORY_ID
@@ -188,7 +146,12 @@ export function TaskFactoryBadge({ task }: Pick<OwnerBarProps, "task">) {
     <Popover>
       <PopoverTrigger
         render={
-          <button type="button" className="ir-factory-chip" data-testid="task-factory-chip" />
+          <button
+            type="button"
+            className="ir-factory-chip"
+            data-testid="task-factory-chip"
+            title={classic ? CLASSIC : undefined}
+          />
         }
       >
         <FactoryIcon size={13} />
@@ -203,11 +166,11 @@ export function TaskFactoryBadge({ task }: Pick<OwnerBarProps, "task">) {
         <strong>{name}</strong>
         <span>
           {classic
-            ? "Legacy workflow"
+            ? CLASSIC
             : task.source === "builtin" || run?.pinnedSpec.builtIn || id === STANDARD_FACTORY_ID
               ? "Built-in"
               : "Repository"}
-          {count ? ` · ${count} stages` : ""}
+          {!classic && count ? ` · ${count} stages` : ""}
         </span>
         {overrides.length > 0 ? (
           <dl className="grid max-h-48 grid-cols-[1fr_auto] gap-1 overflow-auto">
@@ -239,7 +202,7 @@ export function TaskFactoryBadge({ task }: Pick<OwnerBarProps, "task">) {
   )
 }
 
-function OwnTaskTopBar(props: OwnerBarProps) {
+export function TaskTopBar(props: OwnerBarProps) {
   const root = useRef<HTMLDivElement | null>(null)
   // 4+ custom factory stages automatically move to the full-width second row so Approve is never crowded.
   const forceSecondRow = props.tabs.length >= 4

@@ -308,11 +308,11 @@ const WINDOWS = {
 
 /** What each agent's session shows in the footer: its model as the agent reports it, and the context in use. */
 const SESSIONS = {
-  "claude-code": { model: "claude-opus-5-5", used: 180_000 },
-  codex: { model: "gpt-6.1-sol", used: 331_000 },
-  pi: { model: "openai-codex/gpt-6.1-sol", used: 61_000 },
-  "oh-my-pi": { model: "openai-codex/gpt-6.1-sol", used: 58_000 },
-  opencode: { model: "openai/gpt-6.1-sol", used: 94_000 },
+  "claude-code": { model: "claude-opus-5-6", used: 180_000 },
+  codex: { model: "gpt-6.3-astra", used: 331_000 },
+  pi: { model: "openai-codex/gpt-6.3-astra", used: 61_000 },
+  "oh-my-pi": { model: "openai-codex/gpt-6.3-astra", used: 58_000 },
+  opencode: { model: "openai/gpt-6.3-astra", used: 94_000 },
   cursor: { model: "auto", used: 64_000 },
   grok: { model: "grok-4.7", used: 90_000 },
   antigravity: { model: "gemini-4-neon-high", used: 120_000 },

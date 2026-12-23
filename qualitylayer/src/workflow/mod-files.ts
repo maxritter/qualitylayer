@@ -30,6 +30,8 @@ import registerTest from "./mod/qualitylayer/hooks/register.test.tsx" with { typ
 // @ts-expect-error a module without a default export, imported as text
 import register from "./mod/qualitylayer/hooks/register.tsx" with { type: "text" }
 // @ts-expect-error a module without a default export, imported as text
+import sessionUse from "./mod/qualitylayer/hooks/session-use.ts" with { type: "text" }
+// @ts-expect-error a module without a default export, imported as text
 import status from "./mod/qualitylayer/hooks/status.ts" with { type: "text" }
 // @ts-expect-error a declaration file, imported as text
 import types from "./mod/qualitylayer/types/index.d.ts" with { type: "text" }
@@ -54,6 +56,7 @@ export const MOD_FILES: readonly ModFile[] = [
   { path: "hooks/pane.tsx", text: pane },
   { path: "hooks/register.tsx", text: register },
   { path: "hooks/register.test.tsx", text: registerTest },
+  { path: "hooks/session-use.ts", text: sessionUse },
   { path: "hooks/status.ts", text: status },
   { path: "types/index.d.ts", text: types },
 ]

@@ -1,3 +1,4 @@
+import { Columns2Icon, GitBranchIcon } from "lucide-react"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogTitle } from "@/components/ui/dialog"
@@ -145,7 +146,12 @@ export function RepositoryOperation(props: OperationProps) {
         loadMore={loadMore}
       />
       {isExport && selected ? (
-        <SettingRow label="Store project lessons in Git" hint="Changes save immediately." stay>
+        <SettingRow
+          icon={<GitBranchIcon className="size-[15px]" />}
+          label="Store project lessons in Git"
+          hint="Changes save immediately."
+          stay
+        >
           <Switch
             checked={Boolean(consent)}
             aria-label={`Store lessons in Git for ${selected.name}`}
@@ -171,7 +177,10 @@ export function RepositoryOperation(props: OperationProps) {
       {result ? <p role="status">{result.message}</p> : null}
       {result?.problem || failure ? <p role="alert">{failure ?? result?.problem}</p> : null}
       {next ? (
-        <SettingRow label="A lesson needs a version choice">
+        <SettingRow
+          icon={<Columns2Icon className="size-[15px]" />}
+          label="A lesson needs a version choice"
+        >
           <Button type="button" variant="outline" onClick={() => compare(next)}>
             Compare versions
           </Button>

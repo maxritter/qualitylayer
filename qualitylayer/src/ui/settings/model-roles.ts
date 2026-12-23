@@ -7,17 +7,11 @@ import { modelKind, modelName } from "../../core/agents/model-values.ts"
 import {
   type Config,
   DEFAULT_CONFIG,
-  DEFAULTS_EFFORTS,
-  type DefaultsEffort,
   type EffortChoice,
   SESSION_MODEL,
 } from "../../core/config-values.ts"
-import {
-  FACTORY_ROLES,
-  type FactoryRoleId,
-  type WorkerBindingSpec,
-} from "../../factory-contracts.ts"
-import { secondOpinionOf } from "./second-opinion.ts"
+import { roleModel } from "../../core/factory/role-agent.ts"
+import type { FactoryRoleId } from "../../factory-contracts.ts"
 
 export const MODEL_ROLES = [
   { id: "planning", label: "Plan" },
@@ -105,8 +99,6 @@ export const MACHINE_ROLES: readonly MachineRoleMeta[] = [
   },
 ] as const
 
-export { FACTORY_ROLES }
-
 export type MachineRoleBinding = {
   model: string
   effort: EffortChoice
@@ -115,63 +107,25 @@ export type MachineRoleBinding = {
   changed: boolean
 }
 
-type RoleSlot = { model: string; effort: EffortChoice }
-
-const readSlot = (config: Config, agent: NativeAgent, roleId: FactoryRoleId): RoleSlot => {
-  switch (roleId) {
-    case "ql/planner":
-      return {
-        model: config.planning.defaults[agent].model,
-        effort: config.planning.defaults[agent].effort,
-      }
-    case "ql/builder":
-      return {
-        model: config.implement.defaults[agent].orchestrator,
-        effort: config.implement.defaults[agent].effort,
-      }
-    case "ql/reviewer":
-      return { model: config.models[agent].judge, effort: "" }
-    case "ql/fast":
-      return { model: config.implement.defaults[agent].builder, effort: "" }
-  }
-}
-
-const isDefaultsEffort = (value: string | undefined): value is DefaultsEffort =>
-  value !== undefined && (DEFAULTS_EFFORTS as readonly string[]).includes(value)
-
-function factoryRoleEntry(
-  agent: NativeAgent,
-  model: string,
-  effort: EffortChoice,
-): WorkerBindingSpec {
-  return {
-    agent,
-    model,
-    ...(isDefaultsEffort(effort) ? { effort } : {}),
-  }
-}
-
 export function machineRoleBinding(
   config: Config,
   agent: NativeAgent,
   roleId: FactoryRoleId,
 ): MachineRoleBinding {
-  const cur = readSlot(config, agent, roleId)
-  const def = readSlot(DEFAULT_CONFIG, agent, roleId)
-  const override = config.factoryRoles?.[roleId]
-  const useOverride = override?.agent === agent
-  const model = useOverride && override.model !== undefined ? override.model : cur.model
-  const effort = useOverride && override.effort !== undefined ? override.effort : cur.effort
+  const { model, effort } = roleModel(config, agent, roleId)
+  const def = roleModel(DEFAULT_CONFIG, agent, roleId)
+  const own = MACHINE_ROLES.some((role) => role.id === roleId && role.hasEffort)
   return {
     model,
     effort,
     recommendedModel: def.model,
     recommendedEffort: def.effort,
-    changed: model !== def.model || effort !== def.effort,
+    changed: model !== def.model || (own && effort !== def.effort),
   }
 }
 
-function legacyRolePatch(
+/** Saves a role's model or effort for one agent; which agent has the role stays as it is. */
+export function machineRolePatch(
   agent: NativeAgent,
   roleId: FactoryRoleId,
   patch: { model?: string; effort?: EffortChoice },
@@ -206,38 +160,12 @@ function legacyRolePatch(
   return { implement: { defaults: { [agent]: { builder: patch.model } } } }
 }
 
-/**
- * Writes edits to both the legacy slot AND `factoryRoles[roleId]` when that role currently binds
- * this agent, keeping reader and writer strictly synchronized so saved edits never snap back.
- */
-export function machineRolePatch(
-  config: Config,
-  agent: NativeAgent,
-  roleId: FactoryRoleId,
-  patch: { model?: string; effort?: EffortChoice },
-) {
-  const base = legacyRolePatch(agent, roleId, patch)
-  const override = config.factoryRoles?.[roleId]
-  if (override?.agent !== agent) return base
-  const cur = machineRoleBinding(config, agent, roleId)
-  const nextModel = patch.model ?? cur.model
-  const nextEffort = patch.effort ?? cur.effort
-  return {
-    ...base,
-    factoryRoles: {
-      [roleId]: factoryRoleEntry(agent, nextModel, nextEffort),
-    },
-  }
-}
+/** Gives a role to this agent; it runs on the model and effort the page shows for it. */
+export const agentForRolePatch = (agent: NativeAgent, roleId: FactoryRoleId) => ({
+  factoryRoles: { [roleId]: { agent } },
+})
 
-export function resetMachineRolesPatch(config: Config, agent: NativeAgent) {
-  const factoryRoles: Partial<Record<FactoryRoleId, WorkerBindingSpec>> = {}
-  for (const roleId of FACTORY_ROLES) {
-    if (config.factoryRoles?.[roleId]?.agent === agent) {
-      const def = readSlot(DEFAULT_CONFIG, agent, roleId)
-      factoryRoles[roleId] = factoryRoleEntry(agent, def.model, def.effort)
-    }
-  }
+export function resetMachineRolesPatch(agent: NativeAgent) {
   return {
     planning: {
       defaults: {
@@ -261,7 +189,6 @@ export function resetMachineRolesPatch(config: Config, agent: NativeAgent) {
         judge: DEFAULT_CONFIG.models[agent].judge,
       },
     },
-    ...(Object.keys(factoryRoles).length > 0 ? { factoryRoles } : {}),
   }
 }
 
@@ -270,34 +197,29 @@ export type CustomRoleException = {
   label: string
   detail: string
   where: string
+  /** `where` is a command: it puts the recommended value back, and takes any other in its place. */
+  command?: true
 }
+
+/** A field of the settings file with no picker in the App, as the command that changes it. */
+const byCommand = (key: string, recommended: string) => ({
+  where: `qualitylayer settings set ${key} ${recommended || '""'}`,
+  command: true as const,
+})
 
 /**
  * Surfaces legacy per-agent pairings and secondary overrides that cannot flatten into the 4
- * machine roles without losing user intent. Read-only here; move them into a factory when ready.
+ * machine roles without losing user intent. Read-only here: each names the command that changes it.
  */
-export function customPairingExceptions(
-  config: Config,
-  agent: NativeAgent,
-  here: readonly NativeAgent[],
-): CustomRoleException[] {
+export function customPairingExceptions(config: Config, agent: NativeAgent): CustomRoleException[] {
   const out: CustomRoleException[] = []
-  const second = secondOpinionOf(config, agent, here)
-  if (second?.changed) {
-    out.push({
-      id: `second-opinion:${agent}`,
-      label: "Second opinion pairing",
-      detail: `${AGENT_NAMES[agent]} → ${AGENT_NAMES[second.agent]} (${second.label})`,
-      where: "Factories › Standard",
-    })
-  }
   const design = config.models[agent].design
   if (design !== DEFAULT_CONFIG.models[agent].design) {
     out.push({
       id: `design:${agent}`,
       label: "Design review model",
       detail: `${AGENT_NAMES[agent]} · ${modelName(agent, design)}`,
-      where: "standard.override.yaml",
+      ...byCommand(`models.${agent}.design`, DEFAULT_CONFIG.models[agent].design),
     })
   }
   const helpers = config.models[agent].helpers
@@ -309,7 +231,7 @@ export function customPairingExceptions(
         helpers === SESSION_MODEL
           ? "This session (no subagents)"
           : `${AGENT_NAMES[agent]} · ${modelName(agent, helpers)}`,
-      where: "standard.override.yaml",
+      ...byCommand(`models.${agent}.helpers`, DEFAULT_CONFIG.models[agent].helpers),
     })
   }
   const subagents = config.implement.defaults[agent].subagents
@@ -318,7 +240,10 @@ export function customPairingExceptions(
       id: `subagents:${agent}`,
       label: "Build subagents model",
       detail: `${AGENT_NAMES[agent]} · ${modelName(agent, subagents)}`,
-      where: "standard.override.yaml",
+      ...byCommand(
+        `implement.defaults.${agent}.subagents`,
+        DEFAULT_CONFIG.implement.defaults[agent].subagents,
+      ),
     })
   }
   if (modelKind(agent, config.models[agent].judge) === "added") {

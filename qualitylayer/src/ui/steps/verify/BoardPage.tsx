@@ -14,12 +14,12 @@ import { readWholeFile } from "../../step-page/kit/read-file.ts"
 import { useSelectionMark } from "../../step-page/StepPage.tsx"
 import { StepTools } from "../../step-page/StepTools.tsx"
 import { useSteadyStep } from "../../step-page/steady.ts"
-import { STEP_TITLES } from "../../step-page/titles.ts"
 import { useStepSupporting } from "../context.ts"
 import { PageSection } from "../PageSection.tsx"
 import type { StepPageProps } from "../page-props.ts"
 import { stepIsWorking, verificationReady } from "../readiness.ts"
 import { StepQuiet } from "../StepQuiet.tsx"
+import { stageTitle } from "../stage-title.tsx"
 import { VerifyBoard } from "./Board.tsx"
 import { verifyBoardHeader, verifyBoardStages } from "./board-view.ts"
 import { CodeAccess } from "./CodeAccess.tsx"
@@ -59,7 +59,7 @@ export function VerifyBoardPage(props: StepPageProps) {
   const stages = verifyBoardStages(view, mode !== "live" || stepIsWorking(task, state.at))
   const runs = useRecordedScreens(props)
   const gist = {
-    title: STEP_TITLES.verify,
+    title: stageTitle(task, "verify"),
     actions: <StepTools doc={document} cut={sections} live={mode === "live" ? live : undefined} />,
     ...verifyBoardHeader(view),
   }

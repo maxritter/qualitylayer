@@ -7,6 +7,7 @@ import { createHash, randomUUID } from "node:crypto"
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type { Task } from "../task/store.ts"
+import { type ApprovedChange, changeOf } from "./approved-change.ts"
 
 /** `legacy`: a task shipped before this record, whose approved head cannot be read. */
 export type LandedHow = "pull-request" | "contains" | "same-tree" | "person" | "legacy"
@@ -20,6 +21,11 @@ export type LandingRecord = {
   branch: string | null
   approvals: { sha: string; at: number; scope?: { from: string; to: string } }[]
   markedFrom?: { from: string; to: string }
+  /**
+   * Whether the approved head holds the work, and the approved files no commit held then. A record an
+   * earlier version wrote has none: `corrected` (landing-state.ts) reads it once and adds it.
+   */
+  change?: ApprovedChange
   landed: null | { how: RecordedHow; at: number }
   /** The base tips and branch tip the last detection saw land nothing; detection skips while they hold. */
   checked?: string
@@ -59,6 +65,7 @@ export async function landingScope(
         record?.approvedHead ?? null,
         record?.base ?? null,
         record?.branch ?? null,
+        Object.entries(record?.change?.open ?? {}),
         unknown,
       ]),
     )
@@ -112,6 +119,7 @@ export async function readRecord(ctx: Ctx, task: Folder): Promise<LandingRecord 
   try {
     const parsed = JSON.parse(await ctx.fs.readFile(landingPath(task))) as Record<string, unknown>
     if (typeof parsed.approvedHead !== "string" || parsed.approvedHead === "") return null
+    const change = changeOf(parsed.change)
     return {
       ...(typeof parsed.cycle === "string" ? { cycle: parsed.cycle } : {}),
       ...(typeof (parsed.markedFrom as { from?: unknown })?.from === "string" &&
@@ -122,6 +130,7 @@ export async function readRecord(ctx: Ctx, task: Folder): Promise<LandingRecord 
       base: text(parsed.base),
       branch: text(parsed.branch),
       approvals: approvalsOf(parsed.approvals),
+      ...(change ? { change } : {}),
       landed: landedOf(parsed.landed),
       ...(typeof parsed.checked === "string" ? { checked: parsed.checked } : {}),
       ...(Array.isArray(parsed.own)
@@ -184,8 +193,8 @@ export function approvalOf(
 ): { next: LandingRecord | null; why: string | null } {
   if (fresh === null || fresh.landed !== null)
     return { next: null, why: "This change has landed. Further changes go in a follow-up task." }
-  if (full === fresh.approvedHead || fresh.approvals.some((a) => a.sha === full))
-    return { next: null, why: null }
+  const seen = full !== tip && fresh.approvals.some((a) => a.sha === full)
+  if (full === fresh.approvedHead || seen) return { next: null, why: null }
   const why = changeRefusal(fresh, full, tip)
   if (why !== null) return { next: null, why }
   return {
@@ -202,7 +211,7 @@ export function approvalOf(
 function changeRefusal(record: LandingRecord, full: string, tip: string | null): string | null {
   if (onBase(record) && tip === null)
     return `This task was built on ${record.base}: only its own fixes after the approval can be approved, and there are none. Other commits there are not its changes.`
-  if (record.branch === null || tip === null)
+  if (tip === null)
     return `The branch ${record.branch ?? "of this task"} is gone, so there is no head to approve.`
   // A rewritten branch is approved by its current head too: Review shows it as rewritten first.
   if (full !== tip)

@@ -1,99 +1,45 @@
-// The Pull request button in the demo (App Model: get-approval). The App asks its server at
+// Request review on GitHub in the demo (App Model: get-approval-final). The App asks its server at
 // `/api/tasks/<id>/outside-approval`; the demo has no server, so the demo's fetch answers it here, in
 // the shape of `core/integrations/approval-app.ts`. A push answers with GitHub's compare page; in the
-// demo the request is there at once, as #7, which then waits for a review. `?approval=waiting` opens
-// with #7 open; `?approval=approved` is the moment after the review: the Plan's gate approved on
-// GitHub by a fictional reviewer, and the meta line names them.
+// demo the request is there at once, as #7, which then waits for a review.
 
-import { NAMES } from "../../core/docs/names.ts"
 import type { OutsideState } from "../../core/integrations/approval-app.ts"
-import type { Api, TaskDetail } from "../api.ts"
-import { DEMO_TASK_ID } from "./task/index.ts"
 
-/** The fictional reviewer whose approving review settles the Plan on GitHub. */
-export const DEMO_REVIEWER = "jnakamura"
 const NUMBER = 7
 const REPOSITORY = "https://github.com/acme/platform"
-
-type Approval = "waiting" | "approved"
-export const approvalFrom = (search: string): Approval | null => {
-  const asked = new URLSearchParams(search).get("approval")
-  return asked === "waiting" || asked === "approved" ? asked : null
-}
 
 const sentNow = (at: number): NonNullable<OutsideState["sent"]> => ({
   url: `${REPOSITORY}/pull/${NUMBER}`,
   number: NUMBER,
-  compare: `${REPOSITORY}/compare/main...ql/plan/demo?expand=1`,
+  compare: `${REPOSITORY}/compare/main...demo?expand=1`,
   at,
 })
 
-/** Each task's request as this page has it: nothing pushed until Pull request is clicked. */
-export function createDemoOutsideApproval(search: string, now = () => Date.now()) {
-  const asked = approvalFrom(search)
+/** What a push for the final review sends, as its dialog names it. */
+const SEND: NonNullable<OutsideState["send"]> = {
+  head: "63bdc6e1f0a94c7d8b25e3a6c9d0f1427a8b5c3e",
+  commits: [
+    { sha: "63bdc6e1f0a94c7d8b25e3a6c9d0f1427a8b5c3e", subject: "Preview both invoices" },
+    {
+      sha: "2f81ac90d7b34e6581c2a9f0b3d4e5f607182934",
+      subject: "Keep the billing mode per account",
+    },
+  ],
+  places: ["github.com/acme/platform"],
+  to: "demo",
+}
+
+/** Each task's request as this page has it: nothing pushed until the review is requested. */
+export function createDemoOutsideApproval(now = () => Date.now()) {
   const states = new Map<string, OutsideState>()
-  const stateOf = (task: string): OutsideState => {
-    const known = states.get(task)
-    if (known !== undefined) return known
-    const first: OutsideState =
-      task === DEMO_TASK_ID && asked !== null
-        ? asked === "approved"
-          ? {
-              sent: sentNow(now() - 6 * 60_000),
-              state: "approved",
-              approvedBy: {
-                login: DEMO_REVIEWER,
-                url: `${REPOSITORY}/pull/${NUMBER}#pullrequestreview-1`,
-                via: "github",
-              },
-            }
-          : { sent: sentNow(now() - 2 * 60_000), state: "waiting" }
-        : { sent: null, state: "none" }
-    states.set(task, first)
-    return first
-  }
   return {
-    read: (task: string): OutsideState => stateOf(task),
+    read: (task: string): OutsideState =>
+      states.get(task) ?? { sent: null, state: "none", send: SEND },
     // No page opens from the demo: its repository is fictional.
     send: (task: string): OutsideState => {
-      const next: OutsideState = { sent: sentNow(now()), state: "waiting" }
+      const next: OutsideState = { sent: sentNow(now()), state: "waiting", send: SEND }
       states.set(task, next)
       return next
     },
-  }
-}
-
-/**
- * `?approval=approved`: the billing task's Plan approved by the review on GitHub, so its page and the
- * Plan's meta line say who approved it and where. Any other address leaves the API as it is.
- */
-export function withDemoApproval(api: Api, search: string, now = Date.now()): Api {
-  if (approvalFrom(search) !== "approved") return api
-  const approved = <T extends Pick<TaskDetail, "id" | "gate">>(task: T): T =>
-    task.id !== DEMO_TASK_ID
-      ? task
-      : {
-          ...task,
-          gate: {
-            id: "demo-plan",
-            target: NAMES.plan,
-            targets: [NAMES.plan],
-            opened: now - 40 * 60_000,
-            decision: "approved",
-            decided: now - 3 * 60_000,
-            by: "outside",
-            settled: true,
-            outside: {
-              via: "github",
-              url: `${REPOSITORY}/pull/${NUMBER}#pullrequestreview-1`,
-              login: DEMO_REVIEWER,
-              revision: "demo-plan-2",
-            },
-          } as unknown as TaskDetail["gate"],
-        }
-  return {
-    ...api,
-    tasks: async () => (await api.tasks()).map(approved),
-    task: async (id) => approved(await api.task(id)),
   }
 }

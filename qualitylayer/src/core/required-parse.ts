@@ -1,21 +1,18 @@
-// Required lines: a `- [ ]` line under a step's `## ` heading in the person's or the team's
+// Required lines: a `- [ ]` line under a step's `## ` heading in the person's
 // instructions. The agent does it or skips it with a reason, and Verify shows which. A line that starts
 // `run:` names a command; under Implement or Verify it joins the Plan's Project checks.
 // Pure text work, shared by the CLI, the server and the App's editor.
 
 import { FLOW_STEPS, type FlowStepId } from "./flow.ts"
 
-export type RequiredSource = "team" | "you"
-
 export type RequiredLine = {
   step: FlowStepId
-  /** 1-based within its step, team lines first: the number `instructions done <step> <n>` takes. */
+  /** 1-based within its step: the number `instructions done <step> <n>` takes. */
   n: number
   /** The line as written after the checkbox. */
   text: string
   /** The command of a `run:` line, without its backticks. */
   run?: string
-  source: RequiredSource
 }
 
 /** The steps whose `run:` lines run with the Project checks; the Plan's the agent runs itself. */
@@ -94,29 +91,12 @@ const found = (text: string): Found[] =>
     return [{ step: row.step, text: row.required, ...(run !== undefined ? { run } : {}) }]
   })
 
-/** A repeated line: the same command exactly, or the same words in any case and spacing. */
-const same = (a: Found, b: Found) =>
-  a.run !== undefined || b.run !== undefined
-    ? a.run === b.run
-    : a.text.replace(/\s+/g, " ").trim().toLowerCase() ===
-      b.text.replace(/\s+/g, " ").trim().toLowerCase()
-
-/**
- * The required lines of the team's and the person's text, numbered per step with the team's first.
- * A line of the person's that repeats a team line in the same step is the team's.
- */
-export function requiredLines(team: string | null, you: string | null): RequiredLine[] {
-  const teams = team === null ? [] : found(team)
-  const yours = you === null ? [] : found(you)
-  const out: RequiredLine[] = []
-  for (const { id } of FLOW_STEPS) {
-    const fromTeam = teams.filter((line) => line.step === id)
-    const fromYou = yours.filter((line) => line.step === id && !fromTeam.some((t) => same(t, line)))
-    let n = 0
-    for (const line of fromTeam) out.push({ ...line, n: ++n, source: "team" })
-    for (const line of fromYou) out.push({ ...line, n: ++n, source: "you" })
-  }
-  return out
+/** The required lines of the person's instructions in step order, numbered per step. */
+export function requiredLines(text: string | null): RequiredLine[] {
+  const lines = text === null ? [] : found(text)
+  return FLOW_STEPS.flatMap(({ id }) =>
+    lines.filter((line) => line.step === id).map((line, at) => ({ ...line, n: at + 1 })),
+  )
 }
 
 /** Whether a `run:` line of this step joins the Project checks. */

@@ -98,8 +98,24 @@ describe("the cards", () => {
 
   it("offers browser setup and CLI integration with the install command", async () => {
     const markup = await html(<DownloadView data={PACKAGES} system={null} />);
-    expect(markup).toContain("Browser setup and CLI");
+    expect(markup).toContain("Command line");
     expect(markup).toContain("curl -fsSL https://qualitylayer.dev/install.sh | bash");
+    expect(markup).not.toContain("install.ps1");
+  });
+
+  it("explains the permission default before either install command", async () => {
+    for (const system of [null, "windows"] as const) {
+      const markup = await html(<DownloadView data={PACKAGES} system={system} />);
+      const before = markup.split(system ? "irm https://" : "curl -fsSL")[0];
+      expect(before).toContain("Agents run without permission prompts");
+      expect(before).toContain('href="/docs/install#without-a-screen"');
+    }
+  });
+
+  it("gives a Windows visitor the PowerShell command", async () => {
+    const markup = await html(<DownloadView data={PACKAGES} system="windows" />);
+    expect(markup).toContain("irm https://qualitylayer.dev/install.ps1 | iex");
+    expect(markup).not.toContain("install.sh | bash");
   });
 
   it("says what Windows may show only once a Windows download has started", async () => {

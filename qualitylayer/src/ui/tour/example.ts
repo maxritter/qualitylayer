@@ -1,7 +1,5 @@
-import type { Api, Licence } from "../api.ts"
+import type { Api } from "../api.ts"
 import { DEMO_TASK_ID } from "../demo/identity.ts"
-
-export type TourTier = "trial" | "solo" | "team" | null
 
 const CONNECTED_TASKS = new Set([DEMO_TASK_ID, "product-brief"])
 
@@ -21,25 +19,10 @@ export function connectedTourCatalog(source: Api): Api {
   }
 }
 
-/** Only a locally verified active Team entitlement adds the collaboration chapter. */
-export function tourTier(licence: Licence | null | undefined): TourTier {
-  if (licence?.state !== "active") return null
-  return licence.tier === "team" || licence.tier === "solo" || licence.tier === "trial"
-    ? licence.tier
-    : null
-}
-
-/** Tier changes affect only the illustrative world, never the real account or task data. */
-export function tourExampleApi(source: Api, tier: TourTier): Api {
-  if (tier === "team") return source
+/** The example's person: the illustrative world names Sam Rivera, never the viewer. */
+export function tourExampleApi(source: Api): Api {
   return {
     ...source,
-    licence: async () => ({
-      version: (await source.licence()).version,
-      state: "active",
-      tier: tier ?? undefined,
-      name: "Sam Rivera",
-      daysLeft: tier === "trial" ? 7 : null,
-    }),
+    identity: async () => ({ version: (await source.identity()).version, name: "Sam Rivera" }),
   }
 }

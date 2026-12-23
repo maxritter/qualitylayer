@@ -5,7 +5,7 @@
 
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type { Task } from "../task/store.ts"
-import { accessFor, isHeld, outsideComments } from "./pr-access.ts"
+import { accessFor, isOutside, outsideComments, readable } from "./pr-access.ts"
 import { recordSeen } from "./pr-life.ts"
 import {
   type PrAccess,
@@ -258,30 +258,38 @@ export async function pullRequestThreads(
   known?: string,
 ): Promise<PrThread[]> {
   const url = known ?? (await pullRequestOf(ctx, task))?.url ?? null
-  if (url === null) return []
-  const threads = await readThreads(ctx, task, url)
-  if (threads === null) return []
+  return url === null ? [] : ((await readableConversation(ctx, task, url))?.threads ?? [])
+}
+
+/**
+ * What the agent may read of the pull request's conversation: a thread or a remark held for the person
+ * is left out until they hand it over. Null when `gh` cannot say.
+ */
+export async function readableConversation(
+  ctx: Ctx,
+  task: Task,
+  url: string,
+): Promise<PrConversation | null> {
+  const read = await readConversation(ctx, task, url)
+  if (read === null) return null
   const record = await readPullRequestRecord(ctx, task).catch(() => null)
   const access = await accessFor(
     ctx,
     task,
     url,
-    threads,
+    read,
     record?.url === url ? (record.access ?? {}) : {},
   )
-  await keepThreads(ctx, task, url, threads, access)
-  const handed = await readHanded(ctx, task, url)
-  return threads.filter(
-    (thread) => !isHeld(thread, access, new Set(handed.get(thread.id)?.comments ?? [])),
-  )
+  await keepConversation(ctx, task, url, read, access)
+  return readable(read, access, await readHanded(ctx, task, url))
 }
 
-/** The threads just read are the ones the task's `pull-request.json` holds for this open pull request. */
-async function keepThreads(
+/** What was just read is what the task's `pull-request.json` holds for this open pull request. */
+async function keepConversation(
   ctx: Ctx,
   task: Task,
   url: string,
-  threads: PrThread[],
+  { threads, remarks }: PrConversation,
   access: PrAccess,
 ): Promise<void> {
   try {
@@ -290,26 +298,13 @@ async function keepThreads(
     await writePullRequestRecord(ctx, task, {
       ...record,
       threads: threads.map((thread) => rowOf(thread, access)),
+      remarks: remarks.map((remark) => remarkRowOf(remark, access)),
       access,
     })
     await recordSeen(ctx, task)
   } catch {
     // The next read of the pull request writes it again.
   }
-}
-
-/** Every unresolved thread of a pull request; null when `gh` cannot say, so a caller keeps what it knew. */
-export async function readThreads(ctx: Ctx, task: Task, url: string): Promise<PrThread[] | null> {
-  return (await readConversation(ctx, task, url))?.threads ?? null
-}
-
-/** What others wrote outside the code threads (see `remarksOf`); null when `gh` cannot say. */
-export async function pullRequestRemarks(
-  ctx: Ctx,
-  task: Task,
-  url: string,
-): Promise<PrRemark[] | null> {
-  return (await readConversation(ctx, task, url))?.remarks ?? null
 }
 
 /**
@@ -383,12 +378,18 @@ function remarksOf(pull: GhPull): PrRemark[] {
     }))
 }
 
-/** The remarks as the task's `pull-request.json` keeps them: who, when, and whether a bot. */
-export const remarkRowOf = (remark: PrRemark): PrRemarkRow => ({
+/** How much of a held remark the card shows; its link opens the rest. */
+const HELD_WORDS = 280
+
+/** The remarks as the task's `pull-request.json` keeps them: who, when, whether a bot, and of a held one its first words. */
+export const remarkRowOf = (remark: PrRemark, access: PrAccess = {}): PrRemarkRow => ({
   id: remark.id,
   by: remark.by,
   at: remark.at,
   ...(remark.bot ? { bot: true as const } : {}),
+  ...(isOutside(remark, access)
+    ? { outside: true as const, text: remark.text.slice(0, HELD_WORDS), url: remark.url }
+    : {}),
 })
 
 /** Post the author's answer under a pull request thread; the id GitHub gave the comment, when it said. */

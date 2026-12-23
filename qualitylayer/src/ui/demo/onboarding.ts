@@ -1,43 +1,25 @@
 // The first-run screens in the demonstration: `?screen=setup` (agents signed in, projects found;
-// `&state=no-licence`, `signed-out` or `done`), `no-agent` (a new computer), `trial-ended`,
-// `licence-unchecked`, `first-run`, `handover` and `browser`.
+// `&state=no-licence`, `signed-out` or `done`), `no-agent` (a new computer), `first-run`, `handover` and `browser`.
 // Each one renders the real component on an in-memory API, so nothing leaves the page.
 
 import { type AgentHealth, accountShown } from "../../core/agents/health-types.ts"
 import type { FoundProject } from "../../core/agents/history.ts"
 import { AGENT_NAMES, BINARIES, NATIVE_AGENTS, type NativeAgent } from "../../core/agents/ids.ts"
 import type { SetupMilestone } from "../../server/setup.ts"
-import { type Api, ApiError, type SetupState } from "../api.ts"
+import type { Api, Licence, SetupState } from "../api.ts"
 import type { Page } from "../Handover.tsx"
 import type { SetupPageApi } from "../Setup.tsx"
 import { demoAgentSetup } from "./agent-setup.ts"
+import { demoKeyRefusal, demoLicenceNamed, TRIAL_DAYS } from "./licence.ts"
 import { DEMO_VERSION } from "./version.ts"
 
-export const SCREENS = [
-  "setup",
-  "no-agent",
-  "trial-ended",
-  "licence-unchecked",
-  "first-run",
-  "handover",
-  "browser",
-] as const
+export const SCREENS = ["setup", "no-agent", "first-run", "handover", "browser"] as const
 export type Screen = (typeof SCREENS)[number]
 
 export function screenFrom(search: string): Screen | undefined {
   const asked = new URLSearchParams(search).get("screen")
   return SCREENS.find((screen) => screen === asked)
 }
-
-const licence = (trial: boolean): SetupState["licence"] => ({
-  state: "active",
-  tier: trial ? "trial" : "team",
-  email: trial ? "" : "sam@example.com",
-  expires: null,
-  daysLeft: trial ? 7 : null,
-  portal: "",
-  buy: "",
-})
 
 const agent = (name: NativeAgent, version: string | null): SetupState["agents"][number] => ({
   agent: name,
@@ -118,12 +100,18 @@ function demoFoundProjects(now = Date.now()): FoundProject[] {
 }
 
 /**
- * The states of `?screen=setup` a new customer meets besides the default: no licence yet, agents
- * installed but none signed in, and every step done.
+ * The states of `?screen=setup` a new person meets besides the default: no licence yet, a trial that
+ * ended, no connection for the licence, agents installed but none signed in, and every step done.
  */
-export type SetupMoment = "no-licence" | "signed-out" | "done"
+export type SetupMoment = "no-licence" | "trial-ended" | "offline" | "signed-out" | "done"
 
-const SETUP_MOMENTS: readonly SetupMoment[] = ["no-licence", "signed-out", "done"]
+const SETUP_MOMENTS: readonly SetupMoment[] = [
+  "no-licence",
+  "trial-ended",
+  "offline",
+  "signed-out",
+  "done",
+]
 
 export function setupMomentFrom(search: string): SetupMoment | undefined {
   const asked = new URLSearchParams(search).get("state")
@@ -144,8 +132,8 @@ const INSTALL_STEPS: readonly (readonly [string, SetupMilestone])[] = [
   ["Placing the binary", "cli"],
   ["Adding the skills", "cli"],
   ["Registering the memory tools", "cli"],
+  ["Preparing lesson search", "cli"],
   ["Checking your licence", "cli"],
-  ["Fetching the workflow", "cli"],
   ["Setting up your agents", "agents"],
 ]
 
@@ -182,10 +170,32 @@ function setupAgents(found: boolean, moment: SetupMoment | undefined): SetupStat
   ]
 }
 
+const OFFLINE = "Your licence could not be checked. Check your connection, then try again."
+
+/** A whole licence reading, as Setup's state holds it. */
+const setupLicence = (licence: Licence): SetupState["licence"] => ({
+  tier: null,
+  email: "",
+  expires: null,
+  daysLeft: null,
+  portal: "",
+  buy: "",
+  ...licence,
+  state: (licence.state ?? "missing") as SetupState["licence"]["state"],
+})
+
+const NEW_TRIAL: Licence = { state: "active", tier: "trial", email: "", daysLeft: TRIAL_DAYS }
+
+function startingLicence(found: boolean, moment: SetupMoment | undefined): Licence {
+  if (moment === "no-licence") return demoLicenceNamed("missing")
+  if (moment === "trial-ended") return demoLicenceNamed("trial-ended")
+  if (moment === "offline") return { state: "validation_required" }
+  return found ? demoLicenceNamed("bought") : NEW_TRIAL
+}
+
 /**
- * Setup as the App Model draws it: a Team licence, the agents signed in with their plans and the
- * projects from their history; `no-agent` finds no agent at all. `?state=no-licence` leaves the
- * licence to start, `?state=signed-out` has Claude Code and Codex installed but signed out, and
+ * Setup as the App Model draws it: a bought licence, the agents signed in with their plans and the projects from their
+ * history; `no-agent` finds no agent at all. `?state=signed-out` has Claude Code and Codex installed but signed out, and
  * `?state=done` has Claude Code ready and no Codex. Open runs the installer's real steps, paced
  * `stepMs` apart, so the page shows its three milestones filling.
  */
@@ -196,30 +206,21 @@ export function demoSetup(
   putConfig: (patch: unknown) => Promise<unknown> = async () => undefined,
   source?: Pick<
     Api,
-    "licence" | "config" | "agentHealth" | "checkAgents" | "agentIntegration" | "repairAgent"
+    "identity" | "config" | "agentHealth" | "checkAgents" | "agentIntegration" | "repairAgent"
   >,
   { stepMs = 140 }: { stepMs?: number } = {},
 ): SetupPageApi {
   const found = screen !== "no-agent"
   const moment = screen === "setup" ? setupMomentFrom(search) : undefined
   const state: SetupState = {
-    licence:
-      moment === "no-licence"
-        ? {
-            state: "missing",
-            tier: null,
-            email: "",
-            expires: null,
-            daysLeft: null,
-            portal: "",
-            buy: "",
-          }
-        : licence(!found),
     agents: setupAgents(found, moment),
     app: { folder: "/Applications/QualityLayer.app", installed: false },
+    licence: setupLicence(startingLicence(found, moment)),
     entry: "/Users/you/.qualitylayer/bin/qualitylayer",
+    asksPermissions: true,
+    download: { mb: 133, diskMb: 483 },
   }
-  let pageTried = false
+  let asked = 0
   const health = async (check: boolean): Promise<AgentHealth[]> => {
     const observed = check ? await source?.checkAgents?.() : await source?.agentHealth?.()
     return NATIVE_AGENTS.map((id) => {
@@ -246,11 +247,8 @@ export function demoSetup(
   return {
     state: async () => state,
     identity: async () => {
-      const [config, who] = await Promise.all([source?.config(), source?.licence()])
-      return {
-        name: config?.profile?.name ?? who?.name ?? "",
-        email: who?.email ?? state.licence.email,
-      }
+      const [config, who] = await Promise.all([source?.config(), source?.identity()])
+      return { name: config?.profile?.name ?? who?.name ?? "" }
     },
     agentHealth: () => health(false),
     checkAgents: () => health(true),
@@ -271,13 +269,17 @@ export function demoSetup(
     }),
     putConfig: async (patch) => putConfig(patch),
     licence: async (key) => {
-      // The page's own first try at a trial, made once as it opens, keeps `no-licence` on screen;
-      // Start a trial (or a key) after it moves the demo on, as the App's own licence step does.
-      if (moment === "no-licence" && key === "" && !pageTried) {
-        pageTried = true
-        return
+      const refusal = demoKeyRefusal(key)
+      if (refusal !== null) throw new Error(refusal)
+      asked += 1
+      if (key === "") {
+        if (moment === "trial-ended") return
+        // The page asks once as it opens; the demo keeps these two on screen until the person asks.
+        if (moment === "no-licence" && asked === 1) return
+        if (moment === "offline" && asked === 1) throw new Error(OFFLINE)
       }
-      if (state.licence.state !== "active") state.licence = licence(key === "")
+      if (state.licence.state !== "active" || key !== "")
+        state.licence = setupLicence(key === "" ? NEW_TRIAL : demoLicenceNamed("bought"))
     },
     finish: async (onStep) => {
       for (const [step, milestone] of INSTALL_STEPS) {
@@ -317,39 +319,13 @@ export function afterSetup(api: Api, screen: Screen | undefined, search: string)
   }
 }
 
-/** The App's calls refused the way a finished trial is: the page shows what to do next. */
-export function trialEnded(api: Api): Api {
-  const refused = async (): Promise<never> => {
-    throw new ApiError(
-      "The 7-day trial has ended. Get a licence to continue.",
-      402,
-      "licence_required",
-      "https://qualitylayer.dev/pricing",
-    )
-  }
-  return { ...api, tasks: refused, projects: refused }
-}
-
-/** The App's calls refused the way a licence check that could not run is: why, and how to mend it. */
-export function licenceUnchecked(api: Api): Api {
-  const refused = async (): Promise<never> => {
-    throw new ApiError(
-      "QualityLayer cannot read or change its own files in ~/.qualitylayer: they belong to another " +
-        'account, most often after a command was run with sudo. Give them back in Terminal with: sudo chown -R "$USER" ~/.qualitylayer',
-      402,
-      "licence_unchecked",
-    )
-  }
-  return { ...api, tasks: refused, projects: refused }
-}
-
 /**
- * A new account: a trial on its own, with no project, no task and no team yet, so Home says how to
+ * A new computer: no project and no task yet, so Home says how to
  * start and nothing on screen belongs to the illustrative team.
  */
 export const firstRun = (api: Api, story = false): Api =>
   story
-    ? // The story (`?story`) comes from Setup: the Team licence and the three projects chosen there, no task yet.
+    ? // The story (`?story`) comes from Setup: the three projects chosen there, no task yet.
       {
         ...api,
         tasks: async () => [],
@@ -358,14 +334,8 @@ export const firstRun = (api: Api, story = false): Api =>
         ...api,
         tasks: async () => [],
         projects: async () => [],
-        licence: async () => ({
-          state: "active",
-          tier: "trial",
-          email: "",
-          name: "Sam Rivera",
-          daysLeft: 7,
-          version: DEMO_VERSION,
-        }),
+        identity: async () => ({ name: "Sam Rivera", version: DEMO_VERSION }),
+        licence: async () => NEW_TRIAL,
       }
 
 export const handoverPage = (screen: Screen): Page | undefined =>

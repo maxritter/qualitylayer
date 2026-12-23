@@ -3,7 +3,6 @@ import type { CommentThread } from "../../interaction/contracts.ts"
 import type { Incoming } from "../interaction-docs/attachments.ts"
 import { addThread, readThreads, resolveThread } from "../interaction-docs/threads.ts"
 import type { Task } from "../task/store.ts"
-import { agentActionable } from "../team/comments.ts"
 import type { ArtifactAnchor } from "./format.ts"
 
 export type ArtifactFeedbackHolder = Pick<Task, "runtimeDir"> & Partial<Pick<Task, "stage">>
@@ -23,16 +22,6 @@ export async function artifactThreads(
   file: string,
 ): Promise<CommentThread[]> {
   return (await readThreads(ctx, holder)).filter((thread) => thread.doc === file)
-}
-
-/** Person-only notes and all their replies stay outside every artifact-agent context. */
-export function agentArtifactThreads(threads: readonly CommentThread[]): CommentThread[] {
-  return threads.filter(
-    (thread) =>
-      thread.state === "open" &&
-      thread.comments.length > 0 &&
-      thread.comments.every((comment) => agentActionable(comment, "resolve")),
-  )
 }
 
 export async function addArtifactThread(

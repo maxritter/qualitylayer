@@ -3,12 +3,12 @@ import type { Ctx } from "../../ctx.ts"
 import type { DocEntry } from "../../server/api.ts"
 import { hasChecksRecord, materializeChecksRecord } from "../check-receipts.ts"
 import { CHECKS_RECORD, NAMES, RESEARCH_DIR } from "../docs/names.ts"
+import { prDescription } from "../factory-runtime/pull-request.ts"
 import {
   MEMORY_ACTIVITY_RECORD,
   memoryActivityText,
   readMemoryActivity,
 } from "../memory-activity.ts"
-import { pullRequestBody } from "../ship/pr-body.ts"
 import { currentTaskRecordOwner } from "../task/answer-migration.ts"
 import type { Task } from "../task/store.ts"
 
@@ -18,12 +18,13 @@ const guarded = (ctx: Ctx, task: Holder) =>
   ctx.fs.forPublication?.(task.repoRoot, task.dir) ?? ctx.fs
 /** A research helper's report as it wrote it (`research/r1.md`). Arbitrary files are not records. */
 const RESEARCH_REPORT = new RegExp(`^${RESEARCH_DIR}/[A-Za-z0-9][\\w-]{0,80}\\.md$`)
-/** A recorded terminal output of the acceptance test (core/review/screens.ts names it). */
-const OUTPUT_RECORD = /^(?:records\/output-[0-9a-f]{8,64}|evidence\/[A-Za-z0-9][\w.-]{0,120})\.txt$/
+/** A recorded terminal output: of the acceptance test (core/review/screens.ts names it), or of `check step`. */
+const OUTPUT_RECORD =
+  /^(?:records\/(?:output-[0-9a-f]{8,64}|step-A[1-9]\d{0,2}(?:-candidate-[0-9a-f]{12})?)|evidence\/[A-Za-z0-9][\w.-]{0,120})\.txt$/
 /** A task's pull request body: the one file of its records/ the Reader opens. */
 export const PULL_REQUEST_BODY_RECORD = "records/pull-request-body.md"
 
-export async function readRecord(ctx: Ctx, task: Holder, path: string): Promise<string> {
+export async function readRecord(ctx: Ctx, task: Task, path: string): Promise<string> {
   if (path === CHECKS_RECORD && task.runtimeDir) {
     const markdown = await materializeChecksRecord(ctx, { ...task, runtimeDir: task.runtimeDir })
     if (markdown !== null) return markdown.slice(0, 200000)
@@ -32,12 +33,12 @@ export async function readRecord(ctx: Ctx, task: Holder, path: string): Promise<
     return memoryActivityText(await readMemoryActivity(ctx, task.repoId, task.slug))
   }
   if (path === PULL_REQUEST_BODY_RECORD) {
-    // The file `gh` was handed once the pull request was opened; before that, the body as it will be
-    // sent, cut from the Verify file the same way (core/ship/pr-body.ts).
     const fs = guarded(ctx, task)
     const sent = join(task.dir, PULL_REQUEST_BODY_RECORD)
     if (await fs.exists(sent)) return (await fs.readFile(sent)).slice(0, 200000)
-    return pullRequestBody(await fs.readFile(join(task.dir, NAMES.verify))).slice(0, 200000)
+    if (!(await fs.exists(join(task.dir, NAMES.verify))))
+      throw new Error("Missing Verify document.")
+    return (await prDescription(ctx, task)).slice(0, 200000)
   }
   if (!RESEARCH_REPORT.test(path) && !OUTPUT_RECORD.test(path))
     throw new Error("Only this task's registered text records can be read.")

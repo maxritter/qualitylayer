@@ -21,13 +21,16 @@ function DropdownMenuContent({
   sideOffset = 4,
   collisionPadding = 0,
   anchor,
+  container,
   ...props
 }: Omit<MenuPrimitive.Popup.Props, "className"> & { className?: string } & Pick<
     MenuPrimitive.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset" | "collisionPadding" | "anchor"
-  >) {
+  > &
+  /** Where the menu is drawn: a native modal dialog covers everything outside itself. */
+  Pick<MenuPrimitive.Portal.Props, "container">) {
   return (
-    <MenuPrimitive.Portal>
+    <MenuPrimitive.Portal container={container}>
       <MenuPrimitive.Positioner
         data-slot="dropdown-menu-positioner"
         align={align}
@@ -96,6 +99,19 @@ function DropdownMenuGroup({ ...props }: MenuPrimitive.Group.Props) {
   return <MenuPrimitive.Group data-slot="dropdown-menu-group" {...props} />
 }
 
+function DropdownMenuLabel({
+  className,
+  ...props
+}: Omit<MenuPrimitive.GroupLabel.Props, "className"> & { className?: string }) {
+  return (
+    <MenuPrimitive.GroupLabel
+      data-slot="dropdown-menu-label"
+      className={cn("px-2 py-1 text-xs text-muted-foreground", className)}
+      {...props}
+    />
+  )
+}
+
 function DropdownMenuSub({ ...props }: MenuPrimitive.SubmenuRoot.Props) {
   return <MenuPrimitive.SubmenuRoot {...props} />
 }
@@ -159,6 +175,7 @@ export {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,

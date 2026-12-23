@@ -15,7 +15,8 @@ export type LandingCommit = {
 /** What the approval covered: the head, the branch it is on and the base it goes into. */
 export type ApprovedWork = { approvedHead: string; base: string | null; branch: string | null }
 
-const SINCE_LIMIT = 50
+/** How many commits after an approval are listed. */
+export const SINCE_LIMIT = 50
 
 async function out(ctx: Ctx, cwd: string, args: string[]): Promise<string | null> {
   const result = await ctx.git.run(cwd, args)
@@ -34,15 +35,36 @@ export async function isAncestor(
   return (await ctx.git.run(cwd, ["merge-base", "--is-ancestor", older, newer])).code === 0
 }
 
+/**
+ * Where work built on the base itself goes next: the base's upstream ("origin/main"), or null in a
+ * repository without a remote, where a commit on the base is the end of it.
+ */
+export async function pushTarget(ctx: Ctx, cwd: string, base: string): Promise<string | null> {
+  const upstream = await out(ctx, cwd, ["rev-parse", "--abbrev-ref", `${base}@{upstream}`])
+  if (upstream !== null) return upstream
+  const remotes = await out(ctx, cwd, ["remote"])
+  return remotes === null ? null : `${remotes.split("\n")[0]}/${base}`
+}
+
+async function baseRefs(ctx: Ctx, cwd: string, base: string, onIt: boolean): Promise<string[]> {
+  const local = `refs/heads/${base}`
+  if (onIt) {
+    // Its own tip always "contains" the work: with a remote, only what is pushed counts.
+    const pushed = await pushTarget(ctx, cwd, base)
+    return [pushed === null ? local : `refs/remotes/${pushed}`]
+  }
+  const upstream = await out(ctx, cwd, ["rev-parse", "--abbrev-ref", `${base}@{upstream}`])
+  return [
+    local,
+    `refs/remotes/origin/${base}`,
+    ...(upstream === null ? [] : [`refs/remotes/${upstream}`]),
+  ]
+}
+
 /** The refs that hold the work once it has landed, as commits: the base, and its upstream. */
 export async function baseTips(ctx: Ctx, cwd: string, work: ApprovedWork): Promise<string[]> {
-  const { base, branch } = work
-  if (base === null) return []
-  const upstream = await out(ctx, cwd, ["rev-parse", "--abbrev-ref", `${base}@{upstream}`])
-  const pushed = upstream ? [`refs/remotes/${upstream}`] : []
-  // Built on the base itself: its own tip always "contains" the work, only what is pushed counts.
-  const refs =
-    branch === base ? pushed : [`refs/heads/${base}`, `refs/remotes/origin/${base}`, ...pushed]
+  if (work.base === null) return []
+  const refs = await baseRefs(ctx, cwd, work.base, work.branch === work.base)
   const tips: string[] = []
   for (const ref of refs) {
     const tip = await commitOf(ctx, cwd, ref)

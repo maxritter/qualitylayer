@@ -123,15 +123,6 @@ function FinalGateTurn({
             onComment={() => props.onSidebar("comments")}
             onOpen={props.onOpen}
             onCopy={props.onCopy}
-            {...(task.review?.approve
-              ? {
-                  ship: {
-                    choices: task.review.approve,
-                    ready: !blocked && itemsReady,
-                    onShip: live.ship,
-                  },
-                }
-              : {})}
           />
         )}
       </ReviewDecisionQueue>
@@ -291,15 +282,6 @@ export function StepTurn(props: TaskSurfaceProps) {
           onComment={() => props.onSidebar("comments")}
           onOpen={props.onOpen}
           onCopy={props.onCopy}
-          {...(gate && task.review?.approve !== undefined
-            ? {
-                ship: {
-                  choices: task.review.approve,
-                  ready: !blocked,
-                  onShip: live.ship,
-                },
-              }
-            : {})}
         />
       </footer>
       <button

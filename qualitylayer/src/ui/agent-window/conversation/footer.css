@@ -354,11 +354,6 @@ svg.cv-mark-failed {
   border-top: 1px solid var(--ql-line);
   background: var(--ql-bg);
 }
-.cv-set-when {
-  min-width: 0;
-  color: var(--ql-text-muted);
-  font-size: 12.5px;
-}
 
 /* The section a trigger pointed at: the popover focuses it and marks it, so the ring and the pacing chip
    never open to the same-looking panel. Tokens only, so both themes hold. */
@@ -373,11 +368,6 @@ svg.cv-mark-failed {
 .cv-usage h3[data-target] {
   box-shadow: inset 2px 0 0 var(--ql-accent);
   padding-left: 6px;
-}
-.cv-pacing-note {
-  margin: 2px 0 4px;
-  color: var(--ql-text-muted);
-  font-size: 12px;
 }
 
 /* Status keeps its words; the existing action group wraps only when the row cannot hold both. */

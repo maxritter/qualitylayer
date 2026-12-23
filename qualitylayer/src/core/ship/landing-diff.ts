@@ -2,6 +2,8 @@
 // owns the landing itself). Whoever made the commits, from git alone: no `gh`, no network.
 
 import type { Ctx } from "../../ctx.ts"
+import { newFileDiff } from "../git/repo.ts"
+import { contentsNow, objectOf, sameContent } from "./approved-change.ts"
 
 export type LandingDiffFile = { path: string; added: number; removed: number }
 export type LandingDiff = { files: LandingDiffFile[]; patch: string; truncated: boolean }
@@ -15,6 +17,81 @@ function capPatch(text: string, capBytes: number): { patch: string; truncated: b
   // A cut inside a character leaves a replacement mark after the last newline, which is dropped.
   const cut = bytes.subarray(0, capBytes).toString("utf8")
   return { patch: cut.slice(0, cut.lastIndexOf("\n") + 1), truncated: true }
+}
+
+/** The lines that say a file's mode is another one than was approved; empty when it is the same. */
+function modeChange(approved: string, now: string): string {
+  const [was = "", is = ""] = [approved, now].map((held) => held.match(/^(\d+) /)?.[1])
+  if (was === "" || is === "" || was === is) return ""
+  return `old mode ${was}\nnew mode ${is}\n`
+}
+
+/** Git compares a stored object with a file by content alone: the mode's lines go under its first line. */
+function withMode(patch: string, path: string, mode: string): string {
+  if (mode === "") return patch
+  if (patch === "") return `diff --git a/${path} b/${path}\n${mode}`
+  const end = patch.indexOf("\n") + 1
+  return `${patch.slice(0, end)}${mode}${patch.slice(end)}`
+}
+
+const DIFF = ["diff", "--no-color", "--no-ext-diff"]
+const isLink = (content: string) => content.startsWith("120000 ")
+
+/** Where a link points, or pointed: git follows none here, so both sides are compared as they are stored. */
+async function linkPatch(ctx: Ctx, cwd: string, path: string, approved: string, now: string) {
+  await contentsNow(ctx, cwd, [path], true)
+  const objects = [objectOf(approved), objectOf(now)]
+  const run = await ctx.git.run(cwd, [...DIFF, ...objects], { fresh: true })
+  const at = run.stdout.indexOf("\n@@")
+  if (run.code !== 0 || at < 0) return null
+  const head = `diff --git a/${path} b/${path}\n${modeChange(approved, now)}`
+  return `${head}--- a/${path}\n+++ b/${path}${run.stdout.slice(at)}`
+}
+
+/** One approved file against the checkout: what each holds, null for no file. */
+async function patchOf(
+  ctx: Ctx,
+  cwd: string,
+  path: string,
+  approved: string | null,
+  now: string | null,
+): Promise<string> {
+  if (approved !== null && sameContent(approved, now)) return ""
+  if (now === null)
+    return approved === null
+      ? ""
+      : `diff --git a/${path} b/${path}\ndeleted file mode ${approved.match(/^(\d+) /)?.[1] ?? "100644"}\n`
+  if (!approved) return (await newFileDiff(ctx, cwd, path)).stdout
+  if (isLink(approved) || isLink(now)) {
+    const patch = await linkPatch(ctx, cwd, path, approved, now)
+    // An approval of an earlier version did not keep where the link pointed: it is shown as it is now.
+    return patch ?? (await newFileDiff(ctx, cwd, path)).stdout
+  }
+  const run = await ctx.git.run(cwd, [...DIFF, objectOf(approved), "--", path], { fresh: true })
+  if (run.code === 0) return withMode(run.stdout, path, modeChange(approved, now))
+  // The approved bytes are gone from the object store: what no commit holds yet is shown instead.
+  return (await ctx.git.run(cwd, [...DIFF, "HEAD", "--", path], { fresh: true })).stdout
+}
+
+/** What changed in approved files no commit holds, between what was approved and the checkout now. */
+export async function diffFromApproved(
+  ctx: Ctx,
+  cwd: string,
+  approved: Record<string, string | null>,
+  capBytes: number,
+): Promise<LandingDiff> {
+  const files: LandingDiffFile[] = []
+  let patch = ""
+  const now = await contentsNow(ctx, cwd, Object.keys(approved))
+  for (const [path, content] of Object.entries(approved)) {
+    const text = await patchOf(ctx, cwd, path, content, now[path] ?? null)
+    const lines = text.split("\n")
+    const count = (mark: string) =>
+      lines.filter((line) => line.startsWith(mark) && !line.startsWith(mark.repeat(3))).length
+    files.push({ path, added: count("+"), removed: count("-") })
+    patch += text
+  }
+  return { files, ...capPatch(patch, capBytes) }
 }
 
 /** The patch of `path` alone, whole files only, until the cap is used up. */

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "x-qualitylayer (profile 1) for Open Factory Spec 0.2.0",
-  "description": "Every QualityLayer extension block. Each $defs entry named in `x-ql-locations` validates the VALUE of an `x-qualitylayer` key at one Open Factory Spec location, or one whole local document. No tracked block can express Bypass permissions, an automatic commit, a push or merge on a teammate's pull request, or local activation of a trigger. An automation's prPolicy `auto` on the person's own pull requests takes effect only after its checks and reviews passed and that machine recorded a standing grant.",
+  "description": "Every QualityLayer extension block. Each $defs entry named in `x-ql-locations` validates the VALUE of an `x-qualitylayer` key at one Open Factory Spec location, or one whole local document. No tracked block can express Bypass permissions, an automatic commit, a push or merge on a teammate's pull request, or local activation of a trigger. An automation's prPolicy only decides which moves a run may suggest on the person's own pull requests; the person makes each one.",
   "x-ql-locations": {
     "factory.yaml#/x-qualitylayer": "#/$defs/factoryRoot",
     "factory.yaml#/blueprint/**/stages/*/x-qualitylayer": "#/$defs/stage",
@@ -16,7 +16,6 @@
     "~/.qualitylayer/projects/<repoId>/factories.local.json (whole document)": "#/$defs/localState",
     "factory.yaml#/blueprint/x-qualitylayer": "#/$defs/blueprintExt",
     "imports/*.yaml#/x-qualitylayer": "#/$defs/importExt",
-    "warp-factory-component-exports.yaml#/bundles/*/x-qualitylayer": "#/$defs/exportBundleExt",
     ".qualitylayer/components/*/stage.yaml#/x-qualitylayer": "#/$defs/stage"
   },
   "$defs": {
@@ -358,7 +357,7 @@
           "default": 3
         }
       },
-      "description": "How many parallel lanes run at the same time."
+      "description": "How many parallel lanes run at the same time. A suite keeps to it; for a stage's reviews it only describes the factory."
     },
     "dispatchMode": {
       "type": "string",
@@ -366,7 +365,7 @@
         "run-log",
         "task"
       ],
-      "description": "run-log: each tick is recorded under Factories › Runs and creates no Task (default for kind: automation). task: real work opens or joins a Task."
+      "description": "run-log: each tick is recorded in the factory's Runs tab and creates no Task (default for kind: automation). task: real work opens or joins a Task."
     },
     "repositoryList": {
       "type": "array",
@@ -440,7 +439,7 @@
               "default": "never"
             }
           },
-          "description": "The person's own pull requests. auto and when-approved take effect only after the required checks and reviews passed on that head, and only once this machine recorded a standing grant; until then they behave like confirm."
+          "description": "The person's own pull requests: which moves a run may suggest. `confirm`, `auto` and `when-approved` all let it suggest the move, and the person makes it. `never` leaves merging out."
         },
         "teammatePrs": {
           "type": "object",
@@ -480,7 +479,7 @@
             "task"
           ],
           "default": "runs-inbox",
-          "description": "runs-inbox: a matter for the person appears on the run in Factories › Runs. task: it opens a Task."
+          "description": "runs-inbox: a matter for the person appears on the run in the factory's Runs tab. task: it opens a Task."
         },
         "on": {
           "type": "array",
@@ -517,7 +516,7 @@
         "worktree.cleanup",
         "task.wake"
       ],
-      "description": "An action that leaves this computer or removes work. Each needs the person's confirmation for that run, or a standing grant recorded on that computer. `pr.merge-own` only ever merges the person's own pull request."
+      "description": "An action that leaves this computer or removes work. Each needs the person's confirmation for that run. `pr.merge-own` only ever merges the person's own pull request."
     },
     "factoryRoot": {
       "type": "object",
@@ -1089,9 +1088,10 @@
             "zizmor",
             "opengrep",
             "sonar",
-            "tla-ts"
+            "tla-ts",
+            "regression-test"
           ],
-          "description": "A check QualityLayer runs itself, with no model call. project-checks: the Plan's approved tests, lint, types and build commands."
+          "description": "A check QualityLayer runs itself, with no model call. project-checks: the Plan's approved tests, lint, types and build commands. regression-test: the change adds or edits a test."
         },
         "mode": {
           "$ref": "#/$defs/modeInput",
@@ -1249,7 +1249,7 @@
             "read-only-copy"
           ],
           "default": "auto",
-          "description": "auto: a CLI whose review mode refuses edits reads the working tree in place; any other CLI gets a disposable copy. read-only-worktree: a detached worktree at the candidate commit. read-only-copy: a disposable copy of exactly what is reviewed, uncommitted and untracked files included."
+          "description": "Describes the review; QualityLayer does not act on it: a stage's reviewers read the working tree and change nothing. auto: a CLI whose review mode refuses edits reads the working tree in place; any other CLI gets a disposable copy. read-only-worktree: a detached worktree at the candidate commit. read-only-copy: a disposable copy of exactly what is reviewed, uncommitted and untracked files included."
         },
         "familyConstraint": {
           "type": "string",
@@ -1544,13 +1544,8 @@
               "type": "string",
               "enum": [
                 "none",
-                "forge-upload",
-                "asset-branch"
+                "forge-upload"
               ]
-            },
-            "branch": {
-              "$ref": "#/$defs/template",
-              "default": "pr-assets/{slug}"
             },
             "scale": {
               "enum": [
@@ -1558,13 +1553,8 @@
                 2
               ],
               "default": 2
-            },
-            "cleanupLocal": {
-              "const": true,
-              "description": "The temporary worktree and the local branch are removed after the push."
             }
-          },
-          "description": "asset-branch: the pictures go from a temporary worktree to an orphan branch and the body links their raw URLs. The branch push is part of the same confirmed `pr.create`."
+          }
         },
         "reviewers": {
           "type": "object",
@@ -1775,7 +1765,7 @@
           }
         }
       },
-      "description": "No credential, URL token or account lives here: those stay in the machine's own jira.local.json."
+      "description": "No credential, URL token or account lives here: sign-ins stay with the person's own tools."
     },
     "artifactsRoot": {
       "type": "object",
@@ -1933,6 +1923,7 @@
               "type": "boolean"
             },
             "tags": {
+              "description": "Not applied by QualityLayer; kept so that older files load.",
               "type": "array",
               "uniqueItems": true,
               "maxItems": 8,
@@ -2374,6 +2365,11 @@
         "guardrails": {
           "$ref": "#/$defs/guardrails"
         },
+        "page": {
+          "type": "string",
+          "pattern": "^pages/[a-z0-9][a-z0-9-]{0,63}\\.md$",
+          "description": "The stage's page as a Markdown outline: one `## Title (format, options)` for each section. It takes the place of `sections` and of the Plan's `blocks`."
+        },
         "sections": {
           "$ref": "#/$defs/sectionEdits",
           "description": "Plan section edits, for a plan stage whose prompt is inline. A prompt file carries them in its frontmatter instead; both at once is an error."
@@ -2405,7 +2401,7 @@
               "items": {
                 "$ref": "#/$defs/componentRef"
               },
-              "description": "Fast checks run after each slice (only checks declaring onSlice: true)."
+              "description": "Not run by QualityLayer; kept so that older files load."
             },
             "onTurnEnd": {
               "type": "array",
@@ -2418,7 +2414,7 @@
             },
             "when": {
               "$ref": "#/$defs/condition",
-              "description": "The per-slice and turn-end checks run only while this holds (e.g. `{ param: qltyWhileBuilding, is: true }`)."
+              "description": "Not run by QualityLayer; kept so that older files load."
             }
           }
         }
@@ -2489,6 +2485,24 @@
                 "enum": [
                   "plan",
                   "reviews",
+                  "verify"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "page"
+            ]
+          },
+          "then": {
+            "properties": {
+              "surface": {
+                "enum": [
+                  "plan",
+                  "build",
                   "verify"
                 ]
               }
@@ -2885,7 +2899,7 @@
           "items": {
             "$ref": "#/$defs/outwardAction"
           },
-          "description": "The outward actions this automation may ASK for. Listing one grants nothing: each waits for the person, or for a standing grant that machine recorded."
+          "description": "The outward actions this automation may ASK for. Listing one grants nothing: each waits for the person."
         },
         "cleanup": {
           "type": "object",
@@ -2898,7 +2912,7 @@
         },
         "dispatchMode": {
           "$ref": "#/$defs/dispatchMode",
-          "description": "run-log: a tick is a run under Factories › Runs and opens no Task (default for kind: automation). task: work items such as a flaky test open or join a Task."
+          "description": "run-log: a tick is a run in the factory's Runs tab and opens no Task (default for kind: automation). task: work items such as a flaky test open or join a Task."
         },
         "repositories": {
           "$ref": "#/$defs/repositoryList"
@@ -3034,9 +3048,6 @@
                 "same"
               ]
             },
-            "qltyWhileBuilding": {
-              "type": "boolean"
-            },
             "finalApproval": {
               "type": "string",
               "enum": [
@@ -3161,7 +3172,7 @@
                       }
                     }
                   },
-                  "description": "Per CLI whose work is read: who reads it, and on which model (\"\" is that CLI's second-opinion model). An absent CLI is `auto`."
+                  "description": "Per CLI whose work is read: who reads it, and on which model (\"\" is that CLI's second-opinion model). An absent CLI is `auto`. Kept from the settings migration for a rollback; nothing reads a change made here: use `qualitylayer settings set secondOpinion.reviewers.<agent>.agent`."
                 }
               }
             }
@@ -3191,7 +3202,7 @@
               }
             }
           },
-          "description": "Per CLI, the model choices the four roles cannot hold."
+          "description": "Per CLI, the model choices the four roles cannot hold, kept from the settings migration for a rollback. Nothing reads a change made here: use `qualitylayer settings set models.<agent>.design`, `implement.defaults.<agent>.subagents`, `implement.defaults.<agent>.builder` or `secondOpinion.models.<agent>`."
         }
       },
       "description": "The person's own values for ql/standard. Never tracked, never shared."
@@ -3381,7 +3392,7 @@
         },
         "onSlice": {
           "type": "boolean",
-          "description": "Optional opt-in when the referenced check component declares onSlice: true."
+          "description": "Not run by QualityLayer; kept so that older files load."
         }
       }
     },
@@ -3416,20 +3427,6 @@
         }
       },
       "description": "Plan blocks, stages, checks and reviews selected from an OFS import."
-    },
-    "exportBundleExt": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "components": {
-          "type": "array",
-          "minItems": 1,
-          "uniqueItems": true,
-          "items": {
-            "$ref": "#/$defs/id"
-          }
-        }
-      }
     },
     "blueprintExt": {
       "type": "object",

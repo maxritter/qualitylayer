@@ -1,7 +1,7 @@
 // The Artifacts place is the Library: every project's reusable artifacts, grouped by project in the
-// sidebar's order, folded when there are many. Library and Archived are its two views. Search reads
-// names, folders, what an artifact shows, its pages and its project; a project filter and a sort sit
-// beside it. Rows are one line, a preview opens on demand, and each project shows 8 rows, then 25
+// sidebar's order, folded when there are many. Active and Archived are its two views. Search reads
+// names, folders, what an artifact shows, its pages and its project; the project picker sits beside
+// the title and the sort beside the views. Rows are one line, a preview opens on demand, and each project shows 8 rows, then 25
 // more at a time. A task's working drafts stay in that task's Files; a row only says which task is
 // changing the artifact and opens that draft. Folds, search, filter, sort, rows shown, the open
 // preview and the scroll position survive opening an artifact and coming back. Archived ends with a
@@ -21,6 +21,7 @@ import type {
 } from "../api.ts"
 import type { ArtifactFeedbackApi } from "../artifact/feedback-api.ts"
 import { type Query, type Route, useNow } from "../hooks.ts"
+import { Disclosure } from "../kit/Fold.tsx"
 import { LoadingState } from "../kit/LoadingState.tsx"
 import { useOptionalRuns } from "../run-context.tsx"
 import { FavoriteFeedback } from "./FavoriteButton.tsx"
@@ -28,6 +29,7 @@ import { favoriteRows, rowFavoriteKey, useArtifactFavorites } from "./favorites.
 import type { LibraryProject } from "./LibraryActions.tsx"
 import { RecentlyDeleted } from "./LibraryDeleted.tsx"
 import {
+  LibraryBlank,
   LibraryEmptyState,
   LibraryFavoritesSection,
   LibraryGroupSection,
@@ -178,10 +180,14 @@ function useLibraryFolds(
   return { isFolded, toggle, shown, showMore, setQuery }
 }
 
+/** Projects without artifacts listed on their own; more fold under one line. */
+const BARE_SHOWN = 3
+
 function LibraryContent({
   data,
   overview,
   groups,
+  blank,
   showEmpty,
   query,
   state,
@@ -201,6 +207,8 @@ function LibraryContent({
   data: ArtifactsOverview | null
   overview: Query<ArtifactsOverview | null>
   groups: LibraryGroup[]
+  /** No artifact is kept anywhere. */
+  blank: boolean
   showEmpty: boolean
   query: string
   state: LibraryState
@@ -236,30 +244,43 @@ function LibraryContent({
         }
       />
     )
+  if (blank) return <LibraryBlank onNew={() => setMaking(state.project)} />
   if (showEmpty)
     return <LibraryEmptyState query={query} view={state.view} onClearQuery={() => setQuery("")} />
+  const section = (g: LibraryGroup) => (
+    <LibraryGroupSection
+      key={g.facts.id}
+      group={g}
+      folded={isFolded(g)}
+      limit={shown(g)}
+      query={query}
+      state={state}
+      set={set}
+      now={now}
+      api={api}
+      choices={choices}
+      reload={overview.reload}
+      go={go}
+      open={open}
+      onToggle={() => toggle(g)}
+      onShowMore={() => showMore(g)}
+      onNew={() => setMaking(g.facts.id)}
+    />
+  )
+  const bare = groups.filter((g) => g.total === 0)
+  // Many projects without artifacts would push the ones that have some off the page.
+  if (bare.length <= BARE_SHOWN) return groups.map(section)
   return (
     <>
-      {groups.map((g) => (
-        <LibraryGroupSection
-          key={g.facts.id}
-          group={g}
-          folded={isFolded(g)}
-          limit={shown(g)}
-          query={query}
-          state={state}
-          set={set}
-          now={now}
-          api={api}
-          choices={choices}
-          reload={overview.reload}
-          go={go}
-          open={open}
-          onToggle={() => toggle(g)}
-          onShowMore={() => showMore(g)}
-          onNew={() => setMaking(g.facts.id)}
-        />
-      ))}
+      {groups.filter((g) => g.total > 0).map(section)}
+      <Disclosure
+        className="lib-bare"
+        head="Projects without artifacts"
+        count={bare.length}
+        countLabel={`${bare.length} projects`}
+      >
+        {bare.map(section)}
+      </Disclosure>
     </>
   )
 }
@@ -317,6 +338,7 @@ export function ArtifactsPage({
     openRowRoute(row, go)
   }
   const openDeleted = (row: DeletedRow) => {
+    if ("file" in row.artifact) return
     set({ focus: `deleted:${row.key}`, scroll: body.current?.scrollTop ?? 0 })
     go({
       view: "artifact",
@@ -338,14 +360,16 @@ export function ArtifactsPage({
       group.rows.map((row) => (row.kind === "broken" ? row.key : rowFavoriteKey(row))),
     ),
   ).size
-  const showEmpty = groups.length === 0 && !(query !== "" && deleted.length > 0)
+  const showEmpty = groups.length === 0 && deleted.length === 0
+  const blank = data !== null && state.view === "library" && counts.library === 0
   const showFavorites = data !== null && state.view === "library" && favorites.length > 0
 
   return (
     <main className="ds-page lib" data-testid="artifacts-page" aria-label="Artifacts">
       <LibraryHeader
         hasData={data !== null}
-        resultCount={resultCount}
+        blank={blank}
+        resultCount={resultCount + deleted.length}
         query={query}
         state={state}
         set={set}
@@ -377,6 +401,7 @@ export function ArtifactsPage({
           data={data}
           overview={overview}
           groups={groups}
+          blank={blank}
           showEmpty={showEmpty}
           query={query}
           state={state}

@@ -22,6 +22,16 @@
 .ses-card .tmeta > .tm-pr {
   flex: 0 0 auto;
 }
+/* A step's name with no room for a few letters wraps out of the line: the ring alone, never "I…". */
+.ses-card .tm-step > .ql-step-mark {
+  flex-wrap: wrap;
+  height: 1.3em;
+  overflow: hidden;
+}
+.ses-card .tm-step .ql-step-name {
+  flex: 1 1 34px;
+  max-width: max-content;
+}
 .ses-card .tmeta > .tm-agent {
   position: absolute;
   right: 10px;

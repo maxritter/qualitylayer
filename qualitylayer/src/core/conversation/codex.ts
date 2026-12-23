@@ -17,7 +17,7 @@ import {
   type ToolKind,
 } from "./types.ts"
 
-/** Input (cached included), cached input, cache writes and output tokens, as Codex counts them. */
+/** Input (cached and written included), cached input, cache writes and output tokens, as Codex counts them. */
 type Totals = { input: number; cached: number; written: number; output: number }
 
 type OpenCall = { name: string; tool: ToolKind; diffs?: DiffSummary[]; planStart?: number }
@@ -30,6 +30,8 @@ export type CodexState = {
   line: number
   model?: string
   effort?: string
+  /** The thread's service tier (`priority` is fast), from its settings. */
+  tier?: string | undefined
   contextWindow?: number
   contextUsed?: number
   total?: Totals
@@ -124,7 +126,7 @@ function usageOf(state: CodexState): ConversationUsage | undefined {
   const turns = Object.keys(state.prompts).length
   if (!state.total && turns === 0 && !state.model && !state.effort) return undefined
   const total = state.total ?? { input: 0, cached: 0, written: 0, output: 0 }
-  const input = Math.max(0, total.input - total.cached)
+  const input = Math.max(0, total.input - total.cached - total.written)
   return codexClean({
     model: state.model,
     effort: state.effort,
@@ -140,6 +142,7 @@ function usageOf(state: CodexState): ConversationUsage | undefined {
       output: total.output,
       cacheRead: total.cached,
       cacheWrite: total.written,
+      serviceTier: state.tier,
     }),
     turns,
   })

@@ -5,6 +5,8 @@ import { STEP_ICONS } from "@/lib/step-icons";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/hooks/useTheme";
+import { listTarget } from "@/lib/list-keys";
+import { CHAT_GUIDANCE } from "@/lib/product";
 import { OVERVIEW_VIDEO_URL } from "@/lib/videos";
 import { STEPS, WHO, type Who } from "@/lib/steps";
 import { scrollAndFocusSection } from "@/utils/navigateToSection";
@@ -17,11 +19,11 @@ type Extra = { id: string; name: string; icon: LucideIcon; who: Who; line: strin
 
 /** Board leads with all four columns. Other desktop pictures use a crop, so the interface text stays readable; Enlarge opens the whole capture. */
 const EXTRAS: Extra[] = [
-  { id: "board", who: "you", name: "Board", icon: Columns3, line: "Choose what agents plan next", text: "Group feedback into ideas and put them in order. Drag an idea to With agents to start planning with its notes and feedback.", shot: { id: "board", title: "Board", alt: "Board for a sample payments project with ideas, work assigned to agents, decisions waiting for you and shipped tasks. On phones, the invoice idea with feedback and its planning agent." }, crop: { w: "130.95%", x: "-20.53%", y: "-24.32%" }, link: { to: "/app-demo/#/board/pay", label: "Try Board in the demo" } },
-  { id: "cost", who: "you", name: "Home", icon: House, line: "See what needs your review", text: "Answer questions and review plans across projects. See which tasks your agents are working on.", shot: { id: "home", title: "Home", alt: "Home with two tasks that need you and two running tasks. Illustrative project data." }, crop: { w: "130.95%", x: "-20%", y: "-5.18%" }, link: { to: "/docs/app", label: "Explore the App" } },
-  { id: "artifacts", who: "agent", name: "Artifacts", icon: Shapes, line: "Try the screen before it is built", text: "Try diagrams and clickable mockups before building. Mark a spot and send quick feedback to your agent.", shot: { id: "artifact", title: "Artifact", alt: "QualityLayer artifact viewer: a backend request diagram on desktop. On phones, the artifact's Conversation with a change request for the billing page. Illustrative data." }, crop: { w: "130.95%", x: "-20.18%", y: "-8.72%" }, link: { to: "/docs/artifacts", label: "Read about artifacts" } },
-  { id: "memory", who: "agent", name: "Memory", icon: Brain, line: "Keep useful project lessons", text: "Reuse lessons about each project and how you work. Export project lessons to Git and restore them explicitly.", shot: { id: "memory", title: "Project memory", alt: "The Memory settings with local lessons, per-project sharing and saved lessons, the newest from the billing task: key each meter event by its request id; illustrative project data" }, crop: { w: "171.88%", x: "-21.09%", y: "-28.46%" }, link: { to: "/docs/memory", label: "Read about project memory" } },
-  { id: "setup", who: "you", name: "Settings", icon: Settings, line: "Approvals, agents and models", text: "Choose how often you approve, your instructions and each agent's models. Pick one of 56 themes or import your own.", shot: { id: "setup", title: "Settings", alt: "Settings with its sections in the sidebar's place, showing Workflow: approval cadence, what happens after Plan approval, your instructions and where you answer and approve" }, crop: { w: "160.58%", x: "-19.64%", y: "-16.19%" }, link: { to: "/docs/reference/settings", label: "Read about settings" } },
+  { id: "board", who: "you", name: "Board", icon: Columns3, line: "Choose what agents plan next", text: "Group feedback into ideas and rank them. Drag an idea to With agents to start planning from its notes and feedback.", shot: { id: "board", title: "Board", alt: "Board for a sample payments project with ideas, work assigned to agents, decisions waiting for you and shipped tasks. On phones, the invoice idea with feedback and its planning agent." }, crop: { w: "130.95%", x: "-20.53%", y: "-3.2%" }, link: { to: "/app-demo/#/board/pay", label: "Try Board in the demo" } },
+  { id: "home", who: "you", name: "Home", icon: House, line: "See what needs your review", text: "Answer questions and review plans across projects, and see what your agents are working on.", shot: { id: "home", title: "Home", alt: "Home with two tasks that need you and one running task. Illustrative project data." }, crop: { w: "127.5%", x: "-19.5%", y: "-3.5%" }, link: { to: "/docs/app", label: "Read about the App" } },
+  { id: "artifacts", who: "agent", name: "Artifacts", icon: Shapes, line: "Try the screen before it is built", text: "Click through a mockup, point at a spot and say what to change. The design you choose goes into your Plan.", shot: { id: "artifact", title: "Artifact", alt: "QualityLayer artifact viewer: a backend request diagram on desktop. On phones, the artifact's Conversation with a change request for the billing page. Illustrative data." }, crop: { w: "130.95%", x: "-20.18%", y: "-8.72%" }, link: { to: "/docs/artifacts", label: "Read about artifacts" } },
+  { id: "memory", who: "agent", name: "Memory", icon: Brain, line: "Keep useful project lessons", text: "Agents reuse lessons about each project and how you work. Export them to Git when you choose.", shot: { id: "memory", title: "Project memory", alt: "The Memory settings: agents save useful lessons and start with them, and each project chooses whether its lessons are stored in Git; illustrative project data" }, crop: { w: "172%", x: "-20.6%", y: "-2.7%" }, link: { to: "/docs/memory", label: "Read about project memory" } },
+  { id: "setup", who: "you", name: "Settings", icon: Settings, line: "Approvals, agents and models", text: "Set when you approve, your standing instructions and each agent's models.", shot: { id: "setup", title: "Settings", alt: "Settings with its sections in the sidebar's place, showing the factory for new tasks, your instructions and where you answer and approve" }, crop: { w: "160.58%", x: "-19.64%", y: "-13.6%" }, link: { to: "/docs/reference/settings", label: "Read about settings" } },
 ];
 
 const cropStyle = ({ w, x, y }: Crop) => ({ "--crop-w": w, "--crop-x": x, "--crop-y": y }) as CSSProperties;
@@ -111,15 +113,6 @@ function Tour({ theme, onOpen }: { theme: "light" | "dark"; onOpen: (shot: Shot,
   );
 }
 
-/** Arrow keys step through the list (down and right forward, up and left back, wrapping); Home and End jump to its ends. */
-const LIST_STEP: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
-function listTarget(key: string, i: number, count: number): number | undefined {
-  if (key in LIST_STEP) return (i + LIST_STEP[key] + count) % count;
-  if (key === "Home") return 0;
-  if (key === "End") return count - 1;
-  return undefined;
-}
-
 /** Also in the App: a vertical list of the local features beside one large screen (a swipeable row on phones).
     Each row names the feature and its one line; the open one adds its text and link. Arrow keys, Home and End move between rows. */
 function Extras({ active, onPick, theme, onOpen }: { active: string; onPick: (id: string) => void; theme: "light" | "dark"; onOpen: (shot: Shot, el: HTMLElement) => void }) {
@@ -192,11 +185,11 @@ export default function Editorial({ between }: { between?: ReactNode } = {}) {
           </ul>
         </div>
         <Tour theme={theme} onOpen={open} />
-        <div className="ed-outcome" id="films"><p>Every decision, document and test run stays with the change.</p><div><a href="/docs/">Read the workflow docs</a><a href={OVERVIEW_VIDEO_URL} target="_blank" rel="noopener noreferrer">Watch the walkthrough</a></div></div>
+        <div className="ed-outcome" id="films"><p>Every decision, document and test run stays with the change.</p><div><a className="ed-link" href="/docs/">Read the workflow docs</a><a className="ed-link" href={OVERVIEW_VIDEO_URL} target="_blank" rel="noopener noreferrer">Watch the film</a></div></div>
       </section>
       {between}
       <section id="extras" className="ed-section mx-wrap" aria-labelledby="ed-context-h" data-screen-label="Also in the App">
-        <div className="ed-head"><h2 id="ed-context-h">Also in the App</h2><p>Prioritize ideas, review work and try designs.</p></div>
+        <div className="ed-head"><h2 id="ed-context-h">Also in the App</h2><p>Prioritize ideas, review work and try designs. {CHAT_GUIDANCE} <a href="/docs/chat">How Chat works</a></p></div>
         <Extras active={extra} onPick={setExtra} theme={theme} onOpen={open} />
       </section>
       {shown ? <ImageDialog shot={shown.shot} theme={theme} opener={shown.opener} onClose={() => setShown(null)} /> : null}

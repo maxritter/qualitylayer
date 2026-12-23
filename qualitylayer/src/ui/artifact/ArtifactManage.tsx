@@ -1,11 +1,15 @@
+import { Columns2Icon, RotateCcwIcon } from "lucide-react"
 import { useEffect, useState } from "react"
+import { toast } from "sonner"
+import { folderArtifactOf, lastingDocOf } from "../../core/artifact/format.ts"
 import type {
   ArtifactHistory,
   ArtifactMutation,
   ArtifactSource,
 } from "../../core/artifact/workspace.ts"
 import type { Api, ArtifactWhere } from "../api.ts"
-import { ArtifactProvenance, Recorder } from "../artifacts/ArtifactProvenance.tsx"
+import { ArtifactProvenance, actionWord, Recorder } from "../artifacts/ArtifactProvenance.tsx"
+import { CompareDialog, type CompareSides } from "./CompareArtifacts.tsx"
 import "./manage.css"
 
 export type ArtifactManager = {
@@ -13,6 +17,8 @@ export type ArtifactManager = {
   where: ArtifactWhere
   file: string
   readOnly: boolean
+  /** A lasting artifact that is archived or whose pages are the project's own source: nothing here writes it. */
+  fixed?: boolean
   onChanged: (file: string, deleted?: boolean) => void
   onOpenTask?: (id: string) => void
 }
@@ -27,6 +33,7 @@ async function fetchProvenance(
 }
 
 function DetailsTab({
+  file,
   provenance,
   error,
   onOpenTask,
@@ -43,6 +50,7 @@ function DetailsTab({
   setConfirmDelete,
   onChange,
 }: {
+  file: string
   provenance: ArtifactHistory | null
   error: string | null
   onOpenTask?: (id: string) => void
@@ -88,19 +96,17 @@ function DetailsTab({
           readOnly={readOnly}
         />
       </label>
-      <button
-        type="button"
-        className="q-btn sm"
-        disabled={busy || readOnly}
-        onClick={() => onChange({ action: "metadata", expected, title, purpose })}
-        aria-label="Save artifact details"
-      >
-        Save details
-      </button>
-      {readOnly ? (
-        <p>This task's artifacts are read-only.</p>
-      ) : (
+      {!readOnly && (
         <>
+          <button
+            type="button"
+            className="q-btn sm"
+            disabled={busy}
+            onClick={() => onChange({ action: "metadata", expected, title, purpose })}
+            aria-label="Save artifact details"
+          >
+            Save details
+          </button>
           <label>
             New artifact name
             <input
@@ -128,13 +134,22 @@ function DetailsTab({
             </button>
           </div>
           {confirmDelete ? (
-            <fieldset aria-label="Delete this artifact">
-              <p>Remove this artboard? Its source stays in version history for recovery.</p>
+            <fieldset
+              aria-label={folderArtifactOf(file) ? "Delete this page" : "Delete this artifact"}
+            >
+              <p>
+                Delete {file.split("/").at(-1)}?{" "}
+                {folderArtifactOf(file)
+                  ? "Only this page moves to version history."
+                  : "Restore this draft from Artifacts › Archived › Recently deleted."}
+              </p>
               <button
                 type="button"
                 className="q-btn q-delete-confirm sm"
                 disabled={busy}
-                onClick={() => onChange({ action: "delete", expected })}
+                onClick={() =>
+                  onChange({ action: folderArtifactOf(file) ? "delete" : "deleteDraft", expected })
+                }
               >
                 Delete
               </button>
@@ -186,16 +201,17 @@ function SourceTab({
           readOnly={readOnly}
         />
       </label>
-      <button
-        type="button"
-        className="q-btn sm"
-        disabled={busy || readOnly || html === source.html}
-        onClick={() => onChange({ action: "write", html, expected })}
-        aria-label="Save artifact source"
-      >
-        Save source
-      </button>
-      <p>The preview runs in QL's sandbox. Shared copies disable scripts.</p>
+      {!readOnly && (
+        <button
+          type="button"
+          className="q-btn sm"
+          disabled={busy || html === source.html}
+          onClick={() => onChange({ action: "write", html, expected })}
+          aria-label="Save artifact source"
+        >
+          Save source
+        </button>
+      )}
     </>
   )
 }
@@ -208,6 +224,7 @@ function HistoryTab({
   expected,
   onOpenTask,
   onChange,
+  onCompare,
 }: {
   history: ArtifactHistory["revisions"]
   currentRevision: string | undefined
@@ -216,6 +233,7 @@ function HistoryTab({
   expected: string
   onOpenTask?: (id: string) => void
   onChange: (mutation: ArtifactMutation) => void
+  onCompare?: (revision: ArtifactHistory["revisions"][number]) => void
 }) {
   return (
     <>
@@ -225,29 +243,77 @@ function HistoryTab({
             <li key={revision.id}>
               <b>{revision.title}</b>
               <small>
-                {new Date(revision.at).toLocaleString()} · {revision.action}
+                {new Date(revision.at).toLocaleString()} · {actionWord(revision.action)}
               </small>
               <Recorder recordedBy={revision.recordedBy} onOpenTask={onOpenTask} />
-              <button
-                type="button"
-                className="q-btn quiet sm"
-                disabled={busy || readOnly || revision.revision === currentRevision}
-                onClick={() => onChange({ action: "restore", expected, id: revision.id })}
-              >
-                Restore revision
-              </button>
+              {revision.revision === currentRevision ? (
+                <small>The page as it is now</small>
+              ) : (
+                <div className="dm-actions">
+                  {onCompare ? (
+                    <button
+                      type="button"
+                      className="q-btn quiet sm"
+                      onClick={() => onCompare(revision)}
+                    >
+                      <Columns2Icon size={13} aria-hidden="true" />
+                      Open and compare
+                    </button>
+                  ) : null}
+                  {readOnly ? null : (
+                    <button
+                      type="button"
+                      className="q-btn quiet sm"
+                      data-testid="artifact-restore"
+                      disabled={busy}
+                      onClick={() => onChange({ action: "restore", expected, id: revision.id })}
+                    >
+                      <RotateCcwIcon size={13} aria-hidden="true" />
+                      Restore
+                    </button>
+                  )}
+                </div>
+              )}
             </li>
           ))}
         </ol>
       ) : (
-        <p>No saved revisions yet. Your next edit will keep this source.</p>
+        <p>No saved revisions yet.</p>
       )}
-      <p>
-        The newest 60 revisions per task or project are kept. Your current artifact is saved before
-        restoration.
-      </p>
+      {!readOnly && (
+        <p>
+          The newest 60 revisions per task or project are kept. Your current artifact is saved
+          before restoration.
+        </p>
+      )}
     </>
   )
+}
+
+/** An earlier revision beside the page as it is now, in the dialog that compares a draft. */
+function revisionSides(
+  { api, where, file }: ArtifactManager,
+  revision: ArtifactHistory["revisions"][number],
+): CompareSides {
+  const page = file.split("/").at(-1) ?? file
+  const side = (title: string, id: string) => ({
+    name: id,
+    title,
+    pages: [{ page, title: revision.title || page, file: id }],
+  })
+  return {
+    api: {
+      artifactPage: (_where, id) =>
+        id === file || !api.artifactRevision
+          ? api.artifactPage(where, file)
+          : api.artifactRevision(where, file, id),
+    },
+    task: { id: where.id },
+    project: where.id,
+    artifact: side(new Date(revision.at).toLocaleString(), revision.id),
+    draft: side("Now", file),
+    pinning: false,
+  }
 }
 
 const TAB_LABELS = { details: "Details", source: "Source", history: "History" } as const
@@ -295,6 +361,29 @@ async function applyArtifactMutation(args: {
   if (!api.artifactMutate) return
   const changed = await api.artifactMutate(where, file, mutation)
   onChanged(changed.file, changed.deleted)
+  if (changed.deleted && folderArtifactOf(file)) {
+    toast.success(`Deleted ${file.split("/").at(-1)}.`, {
+      action: {
+        label: "Undo",
+        onClick: async () => {
+          try {
+            const history = await api.artifactHistory?.(where, file)
+            const saved = history?.find((entry) => entry.revision === mutation.expected)
+            if (!saved || !api.artifactMutate)
+              throw new Error("The deleted page is no longer in history.")
+            await api.artifactMutate(where, file, {
+              action: "restore",
+              expected: "0",
+              id: saved.id,
+            })
+            onChanged(file)
+          } catch (cause) {
+            toast.error(cause instanceof Error ? cause.message : "Could not restore the page.")
+          }
+        },
+      },
+    })
+  }
   if (changed.deleted || changed.file !== file) {
     onClose()
     return
@@ -395,7 +484,10 @@ export function ArtifactManage({
   const [tab, setTab] = useState<"details" | "source" | "history">("details")
   const [name, setName] = useState("")
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const data = useArtifactManageData(manager, onClose)
+  const [compared, setCompared] = useState<CompareSides | null>(null)
+  const lasting = lastingDocOf(manager.file) !== null
+  const readOnly = manager.readOnly || manager.fixed === true
+  const data = useArtifactManageData({ ...manager, readOnly }, onClose)
   const expected = data.source?.revision ?? "0"
   const onChange = (m: ArtifactMutation) => void data.change(m)
 
@@ -421,6 +513,15 @@ export function ArtifactManage({
           </button>
         ))}
       </fieldset>
+      {readOnly ? (
+        <p>
+          {lasting
+            ? "Read-only: its pages are the project’s own source, or it is archived. Draft changes in a task."
+            : "This task’s artifacts are read-only."}
+        </p>
+      ) : lasting && tab === "details" ? (
+        <p>Rename, duplicate or delete it from the Library.</p>
+      ) : null}
       <ManageStatusBanners
         error={data.error}
         notice={data.notice}
@@ -429,6 +530,7 @@ export function ArtifactManage({
       />
       {data.source && tab === "details" ? (
         <DetailsTab
+          file={manager.file}
           provenance={data.provenance}
           error={data.error}
           onOpenTask={manager.onOpenTask}
@@ -439,7 +541,7 @@ export function ArtifactManage({
           name={name}
           setName={setName}
           busy={data.busy}
-          readOnly={manager.readOnly}
+          readOnly={readOnly || lasting}
           expected={expected}
           confirmDelete={confirmDelete}
           setConfirmDelete={setConfirmDelete}
@@ -452,7 +554,7 @@ export function ArtifactManage({
           html={data.html}
           setHtml={data.setHtml}
           busy={data.busy}
-          readOnly={manager.readOnly}
+          readOnly={readOnly}
           expected={expected}
           onChange={onChange}
         />
@@ -462,12 +564,18 @@ export function ArtifactManage({
           history={data.provenance?.revisions ?? []}
           currentRevision={data.source?.revision}
           busy={data.busy}
-          readOnly={manager.readOnly}
+          readOnly={readOnly}
           expected={expected}
           onOpenTask={manager.onOpenTask}
           onChange={onChange}
+          onCompare={
+            manager.api.artifactRevision
+              ? (revision) => setCompared(revisionSides(manager, revision))
+              : undefined
+          }
         />
       ) : null}
+      <CompareDialog sides={compared} onClose={() => setCompared(null)} />
     </aside>
   )
 }

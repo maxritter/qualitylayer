@@ -1,37 +1,12 @@
-// `qualitylayer memory mcp`: the four memory tools over standard input and output as newline-
+// `qualitylayer memory mcp`: Memory tools over standard input and output as newline-
 // delimited JSON-RPC (the Model Context Protocol's stdio transport). It answers initialize, ping,
 // tools/list and tools/call, and exits when its input closes. Nothing here polls or waits: an idle
 // server holds no timer, and its service opens on the first call.
 
 import type { Ctx } from "../../ctx.ts"
 import { memoryService } from "../../memory-runtime.ts"
-import { handleMcpLine, type MemoryMcpService, mcpFailure } from "./memory-mcp-protocol.ts"
-
-const LINE_MAX = 1024 * 1024
-
-type StreamState = { pending: string; skipping: boolean }
-
-function consumeChunk(
-  state: StreamState,
-  text: string,
-  enqueue: (task: () => Promise<void> | void) => void,
-  handle: (line: string) => Promise<void>,
-  reply: (message: object) => void,
-): void {
-  state.pending += text
-  for (let at = state.pending.indexOf("\n"); at !== -1; at = state.pending.indexOf("\n")) {
-    const line = state.pending.slice(0, at)
-    state.pending = state.pending.slice(at + 1)
-    if (state.skipping) state.skipping = false
-    else enqueue(() => handle(line))
-  }
-  if (state.pending.length > LINE_MAX) {
-    // A line this long is no request: say so once, then drop the rest of it.
-    state.pending = ""
-    if (!state.skipping) enqueue(() => reply(mcpFailure(null, -32600, "Line too long")))
-    state.skipping = true
-  }
-}
+import { consumeMcpChunk, finalMcpLine, newMcpLineState } from "./mcp-lines.ts"
+import { handleMcpLine, type MemoryMcpService } from "./memory-mcp-protocol.ts"
 
 /**
  * Serves lines from `input` until it ends, writing one JSON line per reply with `write`. Requests
@@ -54,16 +29,17 @@ export async function serveMemoryMcp(
   const handle = (line: string) => handleMcpLine(ctx, line, make, reply)
 
   const decoder = new TextDecoder()
-  const state: StreamState = { pending: "", skipping: false }
+  const state = newMcpLineState()
   let queue: Promise<void> = Promise.resolve()
   const enqueue = (task: () => Promise<void> | void) => {
     queue = queue.then(task)
   }
   for await (const chunk of input) {
     const text = typeof chunk === "string" ? chunk : decoder.decode(chunk, { stream: true })
-    consumeChunk(state, text, enqueue, handle, reply)
+    consumeMcpChunk(state, text, enqueue, handle, reply)
   }
-  if (state.pending.trim() && !state.skipping) enqueue(() => handle(state.pending))
+  const last = finalMcpLine(state)
+  if (last !== null) enqueue(() => handle(last))
   await queue
   await shared?.close()
 }

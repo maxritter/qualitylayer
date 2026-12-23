@@ -153,7 +153,7 @@ export function NextSteps({ items }: { items: Array<{ title: string; href: strin
   return (
     <nav className={styles.next} aria-label="Next steps">
       <p className={styles.nextLabel}>Next</p>
-      <CardGroup cols={items.length === 2 ? 2 : 3}>
+      <CardGroup cols={items.length % 2 === 0 ? 2 : 3}>
         {items.map((item) => <Card key={item.href} title={item.title} href={item.href}>{item.text}</Card>)}
       </CardGroup>
     </nav>

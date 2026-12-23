@@ -244,6 +244,10 @@ function byPoint(run: AcceptanceAsRun): AcceptanceAsRun {
       n: point.n,
       text: point.text,
       steps: stepsOfPoint(list, point.n).flatMap((s) => steps.find((r) => r.id === s.id) ?? []),
+      promised: point.promised,
+      ...(point.n === 10
+        ? { instead: "The number on the page and the one the API returns had to be compared." }
+        : {}),
     })),
   }
 }

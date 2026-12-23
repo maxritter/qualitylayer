@@ -1,9 +1,10 @@
 /* New task: a dialog over a dimmed page, as the App Model draws it (the shared Dialog places it and
-   closes it). Kind, request and files, where the agent runs, then the App's choices or the prompt to copy.
-   The body scrolls; the footer with the reason and the main button stays in view. */
+   closes it). The request card leads with its kind, start and files; labelled rows follow; the footer with
+   the reason and the main button stays in view. Its top edge stays put, so nothing jumps as it grows. */
 
 @layer components {
   .q-nt {
+    --nt-label: 128px;
     container-type: inline-size;
     background: var(--ql-bg);
     text-align: left;
@@ -14,98 +15,196 @@
     flex: none;
     align-items: center;
     gap: 10px;
-    padding: 16px 52px 2px 20px;
+    padding: 14px 52px 8px 20px;
   }
   .q-nt-body {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     flex: 1 1 auto;
+    align-content: start;
     gap: 12px;
     min-height: 0;
-    padding: 10px 20px 12px;
+    padding: 4px 20px 16px;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
-  /* Kind and how it starts share one row; a sentence about the choice takes its own line below. */
-  .q-nt-kind {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-  }
-  .q-nt-kind > .q-nt-hint {
-    flex-basis: 100%;
+  .q-nt .q-run-error {
+    margin: 0;
+    border-radius: 8px;
+    font-size: 13px;
   }
   .q-nt-hint {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
     margin: 0;
     color: var(--ql-text-muted);
     font-size: 12.5px;
     line-height: 1.5;
   }
-  .q-nt-f {
+  /* The request: one card that takes the field's focus ring, with its choices along the bottom. */
+  .q-nt-ask {
     display: grid;
-    gap: 6px;
+    grid-template-columns: minmax(0, 1fr);
+    border: 1px solid var(--ql-border-strong);
+    border-radius: 12px;
+    background: var(--ql-bg);
   }
-  .q-nt-f .lb {
-    color: var(--ql-text-muted);
-    font-size: 12.5px;
-    font-weight: 600;
+  .q-nt-ask:has(> .q-nt-in:focus-visible) {
+    border-color: var(--ql-accent);
+    box-shadow: 0 0 0 3px var(--ql-accent-soft);
+  }
+  .q-nt-ask > label {
+    padding: 12px 14px 0;
+    font-size: 13.5px;
+    font-weight: 550;
+    line-height: 1.4;
   }
   .q-nt-in {
     display: block;
     width: 100%;
-    min-height: 58px;
+    min-height: 74px;
     max-height: 186px;
-    padding: 8px 10px;
+    padding: 6px 14px 8px;
     overflow-y: auto;
     resize: none;
-    border: 1px solid var(--ql-border-strong);
-    border-radius: 8px;
-    background: var(--ql-bg);
+    border: 0;
+    border-radius: 12px;
+    background: none;
     color: var(--ql-text);
-    font: 13.5px / 1.5 var(--font-sans);
+    font: 13.5px / 1.55 var(--font-sans);
     outline: none;
   }
   .q-nt-in::placeholder {
-    color: var(--ql-text-dim);
-  }
-  .q-nt-in:focus-visible {
-    border-color: var(--ql-accent);
-    box-shadow: 0 0 0 3px var(--ql-accent-soft);
-  }
-  .q-nt-sec {
-    display: grid;
-    gap: 8px;
-  }
-  .q-nt-k {
     color: var(--ql-text-muted);
-    font-size: 12.5px;
-    font-weight: 600;
   }
-  /* The label and its two-way choice on one row. */
-  .q-nt-where {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px 12px;
+  /* A whole plan is read as it is pasted: more room, and the person can take more. */
+  [data-existing] > .q-nt-ask > .q-nt-in {
+    min-height: 26vh;
+    max-height: 52vh;
+    resize: vertical;
   }
-  .q-nt-app {
+  /* One label column for every row; the control starts on the same line. */
+  .q-nt-rows {
     display: grid;
-    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding-top: 2px;
+  }
+  .q-nt-row {
+    display: grid;
+    grid-template-columns: var(--nt-label) minmax(0, 1fr);
     min-width: 0;
   }
-  .q-nt-app .q-project-picker {
+  .q-nt-k,
+  .q-nt .q-xp-title {
+    color: var(--ql-text-muted);
+    font-size: 13px;
+    font-weight: 400;
+  }
+  .q-nt-k {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: var(--ql-control-h);
+  }
+  .q-nt-k > svg {
+    flex: none;
+  }
+  .q-nt-v {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: 6px;
+    min-width: 0;
+    min-height: var(--ql-control-h);
+  }
+  .q-nt-value {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 10px;
     margin: 0;
+    font-size: 13px;
+  }
+  /* A picker with the one thing beside it: every second button starts at the same edge. */
+  .q-nt-pair {
+    display: flex;
+    gap: 8px;
+    min-width: 0;
+  }
+  .q-nt-pair > .q-dpick,
+  .q-nt-pair > .q-agent-launch {
+    flex: 1;
+  }
+  .q-nt-pair > .q-btn,
+  .q-nt-v .q-project-choose {
+    flex: none;
+    height: var(--ql-control-h);
+    min-height: var(--ql-control-h);
+  }
+  .q-nt-pair > .q-btn:not(.icon),
+  .q-nt-v .q-project-choose {
+    justify-content: center;
+    width: 140px;
+    padding-inline: 8px;
+  }
+  .q-nt-pair > .q-btn.icon {
+    width: var(--ql-control-h);
+  }
+  .q-nt-factory-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px 12px;
+    color: var(--ql-text-muted);
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+  .q-nt-factory-line > .q-fpath {
+    flex: 1 1 240px;
+  }
+  .q-nt-factory-line > p {
+    flex-basis: 100%;
+    margin: 0;
+  }
+  .q-nt-fold {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border-radius: 6px;
+    color: var(--ql-text-muted);
+    cursor: pointer;
+  }
+  .q-nt-fold > span {
+    color: var(--ql-text);
+  }
+  .q-nt-fold:hover {
+    color: var(--ql-text);
+  }
+  .q-nt-fold:focus-visible {
+    outline: 2px solid var(--ql-accent);
+    outline-offset: 2px;
+  }
+  .q-nt-fold[aria-expanded="true"] > svg {
+    transform: rotate(90deg);
+  }
+  .q-nt-overrides {
+    order: 1;
+    flex: 1 0 100%;
+    min-width: 0;
+    margin-top: 6px;
+    padding: 12px;
+    border: 1px solid var(--ql-line);
+    border-radius: 8px;
+    color: var(--ql-text);
   }
   .q-nt-go {
     display: flex;
     flex: none;
     align-items: center;
     gap: 12px;
-    padding: 10px 20px 12px;
+    padding: 12px 20px;
     box-shadow: 0 -1px 0 var(--ql-line);
   }
   /* Outside the App with nothing to say, the prompt box's Copy is the one action: no empty bar. */
@@ -117,7 +216,7 @@
     min-width: 0;
     margin: 0;
     color: var(--ql-text-muted);
-    font-size: 11.5px;
+    font-size: 12.5px;
     line-height: 1.5;
     text-wrap: pretty;
   }
@@ -139,6 +238,11 @@
   .q-nt-go .q-btn.primary:disabled {
     opacity: 0.5;
     cursor: default;
+  }
+  @container (max-width: 520px) {
+    .q-nt-row {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
   @container (max-width: 440px) {
     .q-nt-go {

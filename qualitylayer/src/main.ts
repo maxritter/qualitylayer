@@ -2,7 +2,7 @@
 // lives in core/. Gated commands pass the licence check first.
 
 import "./cli/color-environment.ts"
-import { isDevBuild, loadWorkflow } from "#workflow"
+import { isDevBuild } from "#workflow"
 import { agentHostCmd } from "./cli/commands/agent-host.ts"
 import { agentRunsCmd } from "./cli/commands/agent-runs.ts"
 import { agentsCmd } from "./cli/commands/agents.ts"
@@ -48,27 +48,27 @@ import { settingsCmd } from "./cli/commands/settings.ts"
 import { shipCmd } from "./cli/commands/ship.ts"
 import { statusCmd } from "./cli/commands/status.ts"
 import { commentsCmd, taskCmd } from "./cli/commands/task.ts"
+import { START_USAGE } from "./cli/commands/task-start-args.ts"
 import { usageCmd } from "./cli/commands/usage.ts"
 import { validateCmd } from "./cli/commands/validate.ts"
 import { attestCmd, verdictCmd } from "./cli/commands/verdict.ts"
 import { verifyCmd } from "./cli/commands/verify.ts"
+import { checkCommandAccess } from "./cli/licence-gate.ts"
 import { emit } from "./cli/output.ts"
 import { wakeServerToSend } from "./core/automations/queue.ts"
 import { FLOW_STEPS } from "./core/flow.ts"
-import { verify } from "./core/licence/verify.ts"
 import { checkThen, takeSetNeeds } from "./core/need/need.ts"
 import { resolveRepo } from "./core/paths.ts"
 import { hideChildWindows } from "./core/platform.ts"
 import { keepAlive, resolveTask } from "./core/task/store.ts"
 import { VERSION } from "./core/version.ts"
-import { type Ctx, err, type Result, realCtx, withoutRepositoryGit } from "./ctx.ts"
+import { type Ctx, err, memoryFailure, type Result, realCtx, withoutRepositoryGit } from "./ctx.ts"
 import {
   applyPostCommandEffects,
   parseInvocation,
   resolveWorkflowEffects,
   runSpecialCommand,
 } from "./main-dispatch.ts"
-import { crashLine } from "./server/crash.ts"
 import { cachingGit } from "./server/git-cache.ts"
 import { leadInstructions } from "./workflow/notice.ts"
 
@@ -79,9 +79,9 @@ const USAGE = `qualitylayer — ${FLOW_STEPS.map((step) => step.label).join(" �
 workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\` reads, every change is a verb:
   qualitylayer next   (where the task is, what is open, who is waited for, and the moves open now; reads only, changes nothing)
   qualitylayer brief [plan | implement | verify]   (the step's text and payload, once per session; may start the step's helpers)
-  qualitylayer task start "<request>" [--type feature|bug|chat] [--title <words>] [--terminal | --app] [--gates two-gates|verify-only|autonomous] [--from <ticket link> | --from-plan <file | ->] [--plan [--agent <id>]]   (a task at Plan, or a Chat with --type chat; from a script with no agent session the reply is {task, id, title, step, planning} and the task waits on Home, --plan also asks the local server to start the planning agent; --from reads a GitHub or GitLab issue or pull request with your own gh or glab, its text becomes the request and the task keeps the link, and a Jira or Confluence link goes to the agent to read with its own tools; --from-plan keeps the person's own plan as given; --gates sets this task's approvals instead of Settings, and verify-only or autonomous skips the Plan approval)
+  ${START_USAGE.replace(/^usage: /, "")}   (a task at Plan, or a Chat with --type chat; from a script with no agent session the reply is {task, id, title, step, planning} and the task waits on Home, --plan also asks the local server to start the planning agent; --from reads a GitHub or GitLab issue or pull request with your own gh or glab, its text becomes the request and the task keeps the link, and a Jira or Confluence link goes to the agent to read with its own tools; --from-plan keeps the person's own plan as given; --gates sets this task's approvals instead of Settings, and verify-only or autonomous skips the Plan approval; --factory runs the task on another factory (qualitylayer factory list) and --param <key>=<value> sets one of its parameters for this task)
   qualitylayer plan draft   (validates the Plan and starts its review; every error names its fix)
-  qualitylayer gate open plan | final [--via github [--asked "<the person's words>"]] · gate wait [--wait-seconds <n>] · gate decide changes "<remark>"   (--via github also pushes the Plan on its own branch, or the task's branch for the final review, and opens GitHub's prefilled compare page, where the person creates the pull request; an approving review there by someone else with write access settles the gate when QualityLayer reads it, and every comment comes back as feedback; gate wait blocks event-driven in outside-App sessions until the person approves, requests changes, or comments)
+  qualitylayer gate open plan | final · gate open final --via github [--asked "<the person's words>"] · gate wait [--wait-seconds <n>] · gate decide changes "<remark>"   (--via github also pushes the task's branch for the final review and opens GitHub's prefilled compare page, where the person creates the pull request; an approving review there by someone else with write access settles the gate when QualityLayer reads it; comments stay on the pull request; gate wait blocks event-driven in outside-App sessions until the person approves, requests changes, or comments)
   qualitylayer gate decide approve --asked "<their exact words>"   (only when the person asked for the approval in this chat: their words from a message since the gate opened)
   qualitylayer comments list | take | resolve <id…> | all [--answer "<one line on what changed>"] [--changed]   (the person's comments on the task's pages: take hands over the new ones, resolve answers them)
   qualitylayer plan amend --by agent|user --note "<what changed and why>" [--for T<n>] [--because "<why it is needed>"]   (a visible change to the approved Plan; a card is the build's own and is edited, never amended)
@@ -92,9 +92,9 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer build done [--defer "<why>"]   (the build is ready: Verify starts; refused with each missing card or Done means step and its move; --defer takes what is open to Verify)
   qualitylayer verify [--base <rev>] [--security] [--no-security] [--no-qlty] [--no-formal] [--no-checks]   (deterministic 0-token verification over git diff <base>...HEAD + working tree + untracked files: checks, optional diff-scoped security, Qlty, optional tla-ts/Sonar)
   qualitylayer verify judge | recheck | fix | keep-red   (hand out the fresh reviewer and read its verdicts · a fresh reviewer rechecks what failed and the lines the fix changed · one more fix round on the person's answer · keep red checks red on the person's answer)
-  qualitylayer factory list [--scope all|builtin|repo] | show [ref] | defaults get|set <key>=<value>...|reset [--project <path>] | default-for <global|project> <ref> | runs [ref] [--all-repos] | init <name> --template <blueprint> [--extends|--mode custom|eject] [--force] | validate [id|path] | schema [name] | inspect <id> | eject <id> | complete --attempt <id> | bench [id] | check-ignore [id] [--apply] | migrate [--status|--rollback|--dry-run] | mcp   (factories: the App's controls, discovery, validation, scaffolding, migration and MCP tools)
-  qualitylayer component list [--kind <kind>] | schema [name] | init <name> --kind <kind> [--tier 1|2] | validate [path|ref] | preview <path|ref> | use <ref> --factory <id> | eject <ql-ref> | sync [--apply] | mcp   (QL Component Protocol v1.0.0 open components catalog, preview, CST wiring and MCP tools)
-  qualitylayer inbox [list | show [slug] | comment [slug] --text "<words>" | resolve [slug] <id…> --answer "<words>" | approve [slug] [--asked "<the person's words>"] | changes [slug] --remark "<words>" | mcp]   (plain git-folder inbox for 01-plan.md, .html mockups, .mmd diagrams, inline threads and stdio MCP server; approve and changes are gate decide's, so only a person approves)
+  qualitylayer factory list [--scope all|builtin|repo] | show [ref] | defaults get|set <key>=<value>...|reset [--project <path>] | default-for <global|project> <ref> | runs [ref] [--all-repos] | init <name> [--template <blueprint>] [--extends | --mode overlay|custom|eject] [--force] | validate [id|path] | schema [name] | inspect <id> | eject <id> | complete --attempt <id> | check-ignore [id] [--apply] | migrate [--status|--rollback|--dry-run]   (factories: the App's controls, discovery, validation, scaffolding and migration)
+  qualitylayer component list [--kind <kind>] | schema [name] | init <name> --kind <kind> [--tier 1|2] | validate [path|ref] | preview <path|ref> | use <ref> --factory <id> | eject <ql-ref> | sync [--apply]   (QL Component Protocol v1.0.0 open components catalog, preview and CST wiring)
+  qualitylayer inbox [list | show [slug] | comment [slug] --text "<words>" | resolve [slug] <id…> --answer "<words>" | approve [slug] [--asked "<the person's words>"] | changes [slug] --remark "<words>"]   (task files, comments and gate decisions. Only a person approves.)
   qualitylayer ship   (after the final approval: the landing steps; asked again while the pull request is open, its triage)
   qualitylayer task handback "<reason>" --prompt "<prompt>"   (for an active task, available during Plan)
   qualitylayer task abandon
@@ -105,10 +105,11 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer chat rename "<title>"   (gives the Chat a short title after the first reply)
   qualitylayer branch new [name]   (start the build on a new branch: creates it and switches to it, ql/<the task's name> or the name you give; only when you run it)
   qualitylayer pr watch [--wait <seconds>] [--limit <seconds>] [--again]   (after the pull request is open: wait for its checks and answer green, failing with the failed logs, conflict, no-checks, pending or gave-up after three fix attempts)
-  qualitylayer pr hand <thread-id>   (the person's call only: a review thread with any comment by someone who cannot write to the repository is held from the agent until the person hands it over by the id they name)
+  qualitylayer pr read   (the comments on the pull request outside its review threads, quoted; those by people who cannot write to the repository are held for the person and only counted)
+  qualitylayer pr hand <id>   (the person's call only: a review thread or comment by someone who cannot write to the repository is held from the agent until the person hands it over by the id they name)
   qualitylayer verdict <assignment> <item> pass|fail|missing|user|note "<text>" [--evidence <file>] [--run <id> --mode scripted|real-session] [--share <n>]   (an agent that checks records one result as it finishes it)
   qualitylayer verdict finish <assignment> [--judge "<label>"] [--share <n>]   (writes and validates the canonical Verify iteration or share block from recorded verdicts under a lock)
-  qualitylayer verdict run <assignment> [--name <file>] [--timeout <seconds>] -- <program> [args…]   (a judge runs one project command in its own tree with its environment and keeps the output under evidence/; one program, no shell script)
+  qualitylayer verdict run <assignment> [--name <file>] [--timeout <seconds>] -- <program> [args…]   (a judge runs one project command in its own tree with its environment and keeps the output under evidence/; one program, no shell script, started in the repository root, so a subfolder project names its folder: bun run --cwd <folder> test <file>)
   qualitylayer attest <item> "<what the person said>" [--evidence <file>]   (record what the person confirmed, outside the build log)
   qualitylayer card T<n>   (one task card and the contracts it names, read-only)
   qualitylayer helper result <helper-id> [--file <path>]   (keep a helper's report under the task, at once: a research helper's in research/; without --file it is read from standard input)
@@ -117,7 +118,7 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer question poll [--batch <id>] [--wait [--wait-seconds <n>]]   (read saved batch answers and clarifications; with --wait, blocks event-driven until the batch is answered or a clarification arrives)
   qualitylayer question link <id> --points 1,3   (set the Done means points an answer settles, once Done means are written)
   qualitylayer question progress "<line>" | question show '<json>' | question show <id> (the open question as stored: recommended, why, since) | question answered "<what the person said in this chat>"
-  qualitylayer need "<what. why>" --for T<n> [--kind secret|login|account|service|permission] [--check <ENV_VAR or file>] [--step "<text>"]   (the build needs something only the person can do; nothing stops)
+  qualitylayer need "<what. why>" --for T<n> [--kind secret|login|account|service|permission] [--check <ENV_VAR or file>] [--step "<text>"]   (the build needs something only the person can do; nothing stops; --kind defaults to secret, one active need per card)
   qualitylayer need resolved T<n> · need reopen T<n> "<why>"   (say whether you found what the person gave)
   qualitylayer limit add [--for T<n>] "<the limit>" · limit list   (a limit the build or its reviews could not remove: Implement records it as a known limit and follow-up; nothing stops)
   qualitylayer instructions [list] · instructions add <step> "<line>" · instructions done|skip <step> <n> --note|--reason "<sentence>"   (step checks: a "- [ ]" line under a step heading of your instructions; the agent does it or skips it with a reason, and Verify shows which)
@@ -129,19 +130,20 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer task friction "<what happened>" [--kind environment|harness]   (log a non-blocking environment or harness snag during unattended work without stopping the task)
   qualitylayer artifact guide [authoring|review]   (local artifact prompts; no task or repository needed)
   qualitylayer artifact adopt <draft> --into <lasting> --if-match <adoption_revision> --target-revision <library_revision> [--project]   (records the standalone draft revision implemented in the canonical artifact; preserves both sources)
-  qualitylayer artifact new <name> [--purpose "<one line>"] [--project] [--wire] [--folder] [--on <artifact>[/<page>[,<page>…]]]   (a page you draw for the person: the task's artifacts/, or docs/artifacts/ with no task; --wire writes a wireframe, two layouts side by side when the name ends in -options; --folder starts a multi-file artifact; --on drafts on a lasting artifact of the project)
+  qualitylayer artifact new <name> [--purpose "<one line>"] [--task <slug>] [--project] [--wire] [--folder] [--on <artifact>[/<page>[,<page>…]]]   (a page you draw for the person: the artifacts/ of the task this session is bound to or --task names, or docs/artifacts/ when the session has no task; --wire writes a wireframe, two layouts side by side when the name ends in -options; --folder starts a multi-file artifact; --on drafts on a lasting artifact of the project)
   qualitylayer artifact show <name> [--task <slug>] [--page <page>] [--changed "<what changed>"] [--open]   (mark the latest under Artifacts; --open brings its selected page to the front)
   qualitylayer artifact open <name> [--project] [--task <slug>] [--page <page>] [--query <parameters>] [--section <id-or-label>] [--browser] [--no-open]   (open the exact page in QualityLayer or the browser; report unresolved sections)
   qualitylayer artifact keep <name> [--only-here] [--title "<title>"] [--purpose "<one line>"]   (a draft becomes a lasting artifact of the project, or stays only on this computer)
   qualitylayer artifact library inspect|rename|copy|archive|restore|delete <name> [--title <title>] [--to <copy-name>] [--to-project <id>] [--if-match <revision>] [--confirm-in-use]   (guarded Library management; source files and identity are preserved)
   qualitylayer artifact list   (list also shows the project's lasting artifacts)
-  qualitylayer artifact list [--task <slug>] [--lasting] [--name <name or title>] [--compact]   (a focused list with consistent scope and file fields)
+  qualitylayer artifact list [--task <slug>] [--lasting] [--name <name or title>] [--compact]   (a focused list with consistent scope and file fields; a lasting artifact's marker is the path a Plan marker names)
+  qualitylayer artifact canvas <name> [--page <page>] [--project] [--operation <json>] [--json]   (read an artifact's canvas, make a variation, or apply one operation the person's request covers)
   qualitylayer artifact check <name> [--task <slug>] [--page <page>]
   qualitylayer artifact tokens <name> [--project] [--page <page>] [--refresh --if-match <revision>]   (design tokens that differ from the design file; --refresh rewrites exactly those values in a task or project draft)
-  qualitylayer artifact review <name> [--page <page>] [--request "<what was asked for>"] · artifact review <name> [--page <page>] --done --report <file>   (when Settings › Workflow › Reviews has Design review on: a fresh check of a finished design, for you to hand to a fresh subagent before you tell the person it is ready; --done records its report)
-  qualitylayer artifact shot <name> [--page <page>] [--query <parameters>] [--width <px>] [--theme light|dark] [--matrix] [--section <label>] [--out <file>]   (a picture of it, to look at your own work; --matrix draws its width and 390 px, light and dark)
-  qualitylayer evidence add --run <id> --mode scripted|real-session [--step A<n>] <file>   (keep a picture or a terminal output as proof of one run of the Done means steps; the run, step and mode are recorded with it)
-  qualitylayer evidence shot <key> --url <loopback-url> --run <id> --mode scripted|real-session [--step A<n>] [--width <px>] [--height <px>] [--theme light|dark] [--wait-for <selector>] [--click <selector>]... [--crop <selector>]   (record a built screen or why it could not be captured; --click opens a dialog or state first, in order; a single-file task artifact artifacts/page.html#section uses key page#section)
+  qualitylayer artifact review <name> [--page <page>] [--request "<what was asked for>"] · artifact review <name> [--page <page>] --done --report <file>   (when Factories › Standard › Design review is on: a fresh check of a finished design, for you to hand to a fresh subagent before you tell the person it is ready; --done records its report)
+  qualitylayer artifact shot <name> [--page <page>] [--query <parameters>] [--width <px>] [--theme light|dark] [--matrix] [--section <label>] [--frame <canvas view>] [--out <file>]   (a picture of it, to look at your own work; --matrix draws its width and 390 px, or a second desktop width on a ql:surface desktop page, light and dark)
+  qualitylayer evidence add --run <id> --mode scripted|real-session [--step A<n>] <file>   (keep a picture or a terminal output as proof of one run of the Done means steps; the run, step and mode are recorded with it; a task keeps its 3 latest runs and the run that passed, so keep one run's pictures under one --run name)
+  qualitylayer evidence shot <key> --url <loopback-url> --run <id> --mode scripted|real-session [--step A<n>] [--width <px>] [--height <px>] [--theme light|dark] [--wait-for <selector>] [--click <selector>]... [--crop <selector>]   (record a built screen or why it could not be captured; --click opens a dialog or state first, in order; a single-file task artifact artifacts/page.html#section uses key page#section; it captures only committed source, so before the commit record a scripted picture with evidence add)
   qualitylayer validate <document>${isDevBuild ? "\n  qualitylayer show <phase>   (a development build prints a phase's text)" : ""}
   qualitylayer guide   (the skill's rules as text, for a goal that names QualityLayer)
 
@@ -173,9 +175,11 @@ lookup and repair:
   qualitylayer memory share on|off | export | import | conflicts
   qualitylayer memory move --from <project> --to <project>   (moves every lesson of a project whose folder is gone, listed under removed by memory projects, to a current project; ids and history stay)
   qualitylayer memory reconcile <id> --revision <n> --candidate local|<fingerprint>
-  qualitylayer memory mcp   (the lesson tools memory_search, memory_read, memory_save and memory_keep as an MCP server on stdin and stdout)
+  qualitylayer memory mcp   (four Memory tools over MCP on stdin and stdout)
+  qualitylayer product context [query] [--json] · product search [query] [--kind <kind>] [--related <ref>] [--limit <count>] [--cursor <cursor>] [--json] · product read <ref> [--cursor <cursor>] [--json]
+  qualitylayer product library status|recent|preview <folder>|link <folder> --source-revision <rev> --if-match <rev>   (preview and link a specific MakeKit copy)
   qualitylayer find "<text>" · tasks [--status <s>] [--since 30d] · doctor [--repair]
-  qualitylayer tasks --cost [--since <period>]   (each task of the last 30 days, or of the period, newest first, with its step and cost: {usd, active_ms, tokens}, plus token_warning while a task at work runs well above your usual task; usd is null where QualityLayer cannot price the task. It reads for at most 20 seconds: tasks not reached have cost null, the reply says complete false and how many are pending, and asking again continues)
+  qualitylayer tasks --cost [--since <period>]   (each task of the last 30 days, or of the period, newest first, with its step and cost: {usd, active_ms, tokens}; usd is null where QualityLayer cannot price the task. It reads for at most 20 seconds: tasks not reached have cost null, the reply says complete false and how many are pending, and asking again continues)
   qualitylayer retention sweep [--json] [--now <ISO date>]   (keeps the home inside its limits: old cost months become totals, stale leftovers go; the server and the prompt hook run it by themselves)
   qualitylayer reset --first-start · reset --restore <folder>   (start the App as on its first day, keeping the licence; the moved files wait in a dated folder for the restore)
 
@@ -186,13 +190,11 @@ installation:
   qualitylayer hook approve --agent <agent>   (their PermissionRequest hook: while the Conversation view shows the session, the prompt is answered there; otherwise it prints nothing and the agent asks as usual; the installer sets it)
   qualitylayer hook live   (their other hooks: a tool call starts, an agent starts or stops, a turn or session ends, a permission prompt; for the App's live status)
   qualitylayer status --json   (the open task for the Claude Code mod: step, approval, build, quality check)
-licence and privacy:
-  qualitylayer licence status | activate <key> | deactivate | portal
+licence, machines, ideas and reports:
+  qualitylayer licence status | activate <key> | refresh | deactivate | portal
   qualitylayer machines list | add <user@host> [--password-stdin] | add --container <name> | containers | snippet | nearby | status | pair | retry | trust | rename | remove <name> [--release] [--keep-key]   (other computers and dev containers, paired over ssh as the App's Add machine does)
   qualitylayer board list | show <id> | capture --text <feedback> | create --title <idea> | start <id> | help  (project ideas, evidence and agent planning)
-  qualitylayer feedback preview "<description>" --title "<title>" [--idea]   (public text-only preview; screenshot reports use the App)
-  qualitylayer feedback submit <id> --confirm <preview-digest>   (publish the exact public issue reviewed)
-  qualitylayer feedback "<text>" --private [--idea] [--image <file>]…   (contact private support)
+  qualitylayer feedback "<description>" --title "<title>" [--idea]   (the address of a prefilled GitHub issue with this machine's App and system details; you submit it on GitHub)
 
 options: --json (machine-readable envelope) · --task <slug> (when several tasks are open)
 `
@@ -255,9 +257,7 @@ export const commands: Record<string, Handler> = {
   tasks: tasksCmd,
   doctor: doctorCmd,
   status: statusCmd,
-  serve: serveCmd((ctx) =>
-    verify(ctx, { startup: true, onFailure: (cause) => crashLine(ctx.home, "licence", cause) }),
-  ),
+  serve: serveCmd,
   app: appCmd,
   "agent-host": agentHostCmd,
   "agent-runs": agentRunsCmd,
@@ -272,32 +272,6 @@ export const commands: Record<string, Handler> = {
   uninstall: uninstallCmd,
 }
 
-// The workflow needs an entitlement. Looking things up, repairing, validating and
-// everything about the licence itself never do. The Cockpit always starts: its
-// guard refuses the API with 402, so the page can say why and where to go.
-const GATED = new Set([
-  "chat",
-  "evidence",
-  "next",
-  "brief",
-  "build",
-  "ship",
-  "gate",
-  "plan",
-  "comments",
-  "task",
-  "artifact",
-  "show",
-  "check",
-  "branch",
-  "pr",
-  "verdict",
-  "verify",
-  "attest",
-  "need",
-  "limit",
-  "instructions",
-])
 // A command that works on a task tells it that its session is alive; they keep the state they find.
 // `next` only reads: it is no sign of life and writes nothing.
 const KEEPS_ALIVE = new Set([
@@ -355,36 +329,6 @@ const REFRESHES = new Set([
   "need",
   "limit",
 ])
-// A release build holds no phase text; these commands read it, so it is fetched first.
-// `review` is not gated, and loading the texts checks its entitlement too.
-const READS_WORKFLOW = new Set([
-  "brief",
-  "build",
-  "ship",
-  "show",
-  "gate",
-  "plan",
-  "task",
-  "review",
-  "verify",
-  "read",
-])
-
-async function checkCommandAccess(ctx: Ctx, command: string): Promise<Result<unknown> | null> {
-  // A command that reads the texts loads them first: that asks qualitylayer.dev, the only one that
-  // can vouch for a machine whose clock mark was lost, and checks the entitlement as it goes. A
-  // development build has nothing to load, so its check below stays as strict as before.
-  if (READS_WORKFLOW.has(command)) {
-    const loaded = await loadWorkflow(ctx)
-    if (!loaded.ok) return loaded
-  }
-  if (GATED.has(command)) {
-    const entitled = await verify(ctx)
-    if (!entitled.ok) return entitled
-  }
-  return null
-}
-
 /** The needs the person set since the agent last heard, told once with what to do. */
 async function withSetNeeds(ctx: Ctx, result: Result<unknown>): Promise<Result<unknown>> {
   if (!result.ok || typeof result.data !== "object" || result.data === null) return result
@@ -424,7 +368,7 @@ async function runRegisteredCommand(
   if (handler === undefined) {
     return emit(err({ code: "bad_args", message: `unknown command "${command}"` }), json)
   }
-  const denied = await checkCommandAccess(ctx, command)
+  const denied = await checkCommandAccess(ctx, command, rest)
   if (denied !== null) return emit(denied, json)
   const resolved = await resolveWorkflowEffects(ctx, command, rest)
   // `next` reads only: none of the effects below (a sign of life, a saved reply, a refresh) run for it.
@@ -480,10 +424,12 @@ if (import.meta.main) {
     .catch((cause: unknown) => {
       // Bun's default rejection report prints source context from the protected bundle.
       process.exitCode = emit(
-        err({
-          code: "bad_args",
-          message: cause instanceof Error ? cause.message : "Command failed",
-        }),
+        err(
+          memoryFailure(cause) ?? {
+            code: "bad_args",
+            message: cause instanceof Error ? cause.message : "Command failed",
+          },
+        ),
         process.argv.includes("--json"),
       )
     })

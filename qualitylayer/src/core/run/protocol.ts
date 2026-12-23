@@ -194,12 +194,6 @@ export class FrameDecoder {
     return this.pending.length
   }
 }
-export function decodeFrames(bytes: Uint8Array, direction: Direction): Frame[] {
-  const decoder = new FrameDecoder(direction)
-  const frames = decoder.push(bytes)
-  if (decoder.bufferedBytes) throw new Error("incomplete frame")
-  return frames
-}
 export function isAgentRunsRoute(path: string) {
   return path === "/api/agent-runs" || path.startsWith("/api/agent-runs/")
 }

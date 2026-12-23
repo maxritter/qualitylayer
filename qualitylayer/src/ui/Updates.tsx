@@ -3,7 +3,8 @@
 // chooses Later, and the sheet says what is new and what will happen. Once the release is BAR_AFTER_DAYS
 // old, a bar opens above the page (the accent after OVERDUE_AFTER_DAYS), and a bug report says a newer
 // version is ready. Later hides the line and the bar for a day. Nothing here pops up or notifies: the
-// App installs only on Restart and update.
+// App installs only on Restart and update. A version that came out after the licence's updates ended is
+// only named, with the way to add a year of updates.
 
 import { DownloadIcon } from "lucide-react"
 import { type ReactNode, useCallback, useRef, useState } from "react"
@@ -13,8 +14,8 @@ import { releaseOf } from "../core/update/versions.ts"
 import { updateWait } from "../core/update/wait.ts"
 import type { Api, UpdateInfo } from "./api.ts"
 import { useQuery } from "./hooks.ts"
-import { useUpdatedToast, useUpdateStateTracking } from "./updates-effects.ts"
-import { releasesWord, UpdateBar, UpdateSheet } from "./updates-sheet.tsx"
+import { useAddedUpdates, useUpdatedToast, useUpdateStateTracking } from "./updates-effects.ts"
+import { releasesWord, UpdateBar, UpdateSheet, WithheldBar } from "./updates-sheet.tsx"
 
 export const RELEASES_URL = `https://github.com/${RELEASE_REPO}/releases/tag`
 export const DOWNLOAD_URL = "https://qualitylayer.dev/download"
@@ -151,6 +152,7 @@ export function useUpdates({
     setCheckStalled,
   })
   useUpdatedToast(info, openAbout)
+  useAddedUpdates(api)
 
   const reload = query.reload
   const act = useCallback(
@@ -207,8 +209,13 @@ export function useUpdates({
       </button>
     ) : null
 
-  const bar =
-    barOn && wait !== null ? (
+  let bar: ReactNode = null
+  if (info?.withheld !== undefined) {
+    // Never downloaded and never offered: the bar says it is out and how to get it.
+    if (!info.later)
+      bar = <WithheldBar withheld={info.withheld} onLater={() => void act("later")} />
+  } else if (barOn && wait !== null) {
+    bar = (
       <UpdateBar
         info={info}
         wait={wait}
@@ -216,7 +223,8 @@ export function useUpdates({
         onLater={() => void act("later")}
         onRestart={restart}
       />
-    ) : null
+    )
+  }
 
   const note: ReportUpdate | null = offered(info)
     ? {

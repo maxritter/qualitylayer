@@ -15,23 +15,21 @@ function CurrentPage() {
 }
 
 describe("the main navigation", () => {
-  it.each([false, true])("opens Pricing between How it works and Docs and closes the phone menu (narrow: %s)", async (narrow) => {
+  it.each([false, true])("puts Pricing between How it works and Docs, and a link closes the phone menu (narrow: %s)", async (narrow) => {
     viewport.narrow = narrow;
     render(<MemoryRouter><NavBar /><CurrentPage /></MemoryRouter>);
     if (narrow) fireEvent.click(screen.getByRole("button", { name: "Menu" }));
     const nav = await screen.findByRole("navigation", { name: narrow ? "Mobile" : "Main" });
     const links = within(nav).getAllByRole("link");
-    const pricing = within(nav).getByRole("link", { name: "Pricing" });
     const workflow = within(nav).getByRole("link", { name: "How it works" });
-    expect(within(nav).queryByRole("link", { name: "Teams" })).toBeNull();
+    const pricing = within(nav).getByRole("link", { name: "Pricing" });
     const docs = within(nav).getByRole("link", { name: "Docs" });
     expect(pricing.getAttribute("href")).toBe("/pricing");
     expect(links.indexOf(pricing)).toBe(links.indexOf(workflow) + 1);
     expect(links.indexOf(docs)).toBe(links.indexOf(pricing) + 1);
-    fireEvent.click(pricing);
-    await waitFor(() => expect(screen.getByLabelText("Current page").textContent).toBe("/pricing"));
+    fireEvent.click(workflow);
+    await waitFor(() => expect(screen.getByLabelText("Current page").textContent).toBe("/"));
     if (narrow) await waitFor(() => expect(screen.queryByRole("navigation", { name: "Mobile" })).toBeNull());
-    else expect(pricing.getAttribute("aria-current")).toBe("page");
   });
 
   it.each([false, true])("links to the Docusaurus blog beside Docs (narrow: %s)", async (narrow) => {

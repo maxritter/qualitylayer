@@ -3,6 +3,8 @@
 // Plan" in Cursor's chat as it does where a hook reads the message. The words are never replaced:
 // this only says which choice they point at, and refuses to guess between two.
 
+import { PLACE_QUESTION_ID } from "./place-question.ts"
+
 export { typedAnswer } from "./typed-answer.ts"
 
 export type TypedChoice =
@@ -130,7 +132,7 @@ function isFixedChoiceQuestion(question: { id: string; gate?: string; hold?: str
   return (
     question.gate !== undefined ||
     question.hold !== undefined ||
-    question.id === "answer-place" ||
+    question.id === PLACE_QUESTION_ID ||
     /^need-T\d+-/.test(question.id)
   )
 }

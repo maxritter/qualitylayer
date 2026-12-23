@@ -15,6 +15,12 @@ export function trimEdgeCharacters(text: string, characters: string): string {
   return trimEndCharacters(text.slice(start), characters)
 }
 
+/** A model id without the `[1m]` some agents end it with. */
+export function withoutBracketTail(text: string): string {
+  const at = text.endsWith("]") ? text.lastIndexOf("[") : -1
+  return at < 0 ? text : text.slice(0, at)
+}
+
 /** Normalize CR/LF and strip trailing spaces or tabs from each logical line used in a fingerprint. */
 export function normalizedLineEnds(text: string): string {
   return text

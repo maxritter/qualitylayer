@@ -1,0 +1,37 @@
+// What a factory's checks and reviewers report, in lines. It quotes the repository and whatever a
+// command printed, so it reaches an agent only as a quoted block.
+
+import type { ComponentCheckRecord } from "../../factory-contracts.ts"
+import { quotedBlock } from "../quoted.ts"
+
+/** At most this many findings of one record are written out; the rest is counted. */
+const MAX_FINDINGS = 50
+
+function findingLines({ findings, findingsDropped }: ComponentCheckRecord): string {
+  const lines = findings.slice(0, MAX_FINDINGS).map((f) => {
+    const at = f.file ? `${f.file}${f.startLine ? `:${f.startLine}` : ""} ` : ""
+    return `\n  - ${f.severity} · ${at}${f.message}`
+  })
+  const more = findings.length + findingsDropped - lines.length
+  return `${lines.join("")}${more > 0 ? `\n  - ${more} more, not listed here` : ""}`
+}
+
+/** One record in a line: the check or review, what came of it and why. */
+function recordLine(record: ComponentCheckRecord): string {
+  const reason = record.reason && record.reason !== record.summary ? ` (${record.reason})` : ""
+  return `- ${record.stepId}: ${record.summary}${reason}${findingLines(record)}`
+}
+
+/** The files that changed while the checks ran, as one line; empty without any. */
+export const changedLine = (files: readonly string[] = []): string =>
+  files.length > 0
+    ? `Changed meanwhile: ${files.slice(0, 20).join(", ")}${files.length > 20 ? `, ${files.length - 20} more` : ""}`
+    : ""
+
+/** The records as lines, for the person's records. */
+export const recordLines = (records: readonly ComponentCheckRecord[]): string =>
+  records.map(recordLine).join("\n")
+
+/** The records as quoted data, for an agent. */
+export const foundBlock = (records: readonly ComponentCheckRecord[]): string =>
+  quotedBlock(recordLines(records))

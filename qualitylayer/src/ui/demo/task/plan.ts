@@ -95,7 +95,7 @@ const DONE_MEANS = [
   point(
     1,
     "Every billable request counts exactly once.",
-    "A retry, a replay or a duplicate event never adds a second charge.",
+    "By a test: a retry, a replay or a duplicate event never adds a second charge.",
     [
       "| A1 | Send one request ten times with the same id | the ledger holds one entry and the invoice one line |",
     ],
@@ -104,7 +104,7 @@ const DONE_MEANS = [
   point(
     2,
     "Usage appears within five minutes.",
-    "A customer sees a request on the Plan and limits page within five minutes.",
+    "By a test: a customer sees a request on the Plan and limits page within five minutes.",
     [
       "| A2 | Send one request with a test key and read the usage API every 30 s | the Plan and limits page shows the request within five minutes |",
     ],
@@ -112,7 +112,7 @@ const DONE_MEANS = [
   point(
     3,
     "Tiered invoices prorate a mid-cycle change.",
-    "A plan change halfway through a cycle bills each part at its own tiers.",
+    "By a test: a plan change halfway through a cycle bills each part at its own tiers.",
     [
       "| A3 | Change the plan on day 12 of a 30-day cycle with a fixed clock, then build the invoice | each part is billed at its own tiers, to the cent |",
     ],
@@ -120,7 +120,7 @@ const DONE_MEANS = [
   point(
     4,
     "Seat invoices stay unchanged.",
-    "An account on seats gets the same invoice as before, byte for byte.",
+    "By a test: an account on seats gets the same invoice as before, byte for byte.",
     [
       "| A4 | Build last month's seat invoices again and compare them with the sent ones | no difference, byte for byte |",
     ],
@@ -128,7 +128,7 @@ const DONE_MEANS = [
   point(
     5,
     "A replay rebuilds ninety days of usage.",
-    "The backfill matches the access logs within 0.1 %.",
+    "By a test: the backfill matches the access logs within 0.1 %.",
     [
       "| A5 | Run the backfill over ninety days of access logs | the dark invoices come within 0.1 % of the real ones |",
     ],
@@ -136,7 +136,7 @@ const DONE_MEANS = [
   point(
     6,
     "Gateway overhead stays below two milliseconds.",
-    "Metering adds less than 2 ms at p99.",
+    "By a test: metering adds less than 2 ms at p99.",
     [
       "| A6 | Run the gateway benchmark at 2,000 requests a second | metering adds under 2 ms at p99 |",
     ],
@@ -144,7 +144,7 @@ const DONE_MEANS = [
   point(
     7,
     "Finance controls each account's billing mode.",
-    "Only Finance switches an account, and the switch takes effect at renewal.",
+    "By a screenshot: only Finance switches an account, and the switch takes effect at renewal.",
     [
       "| A7 | Open the billing mode page as support, then as Finance, and schedule a switch | the field is read-only for support; Finance sees both invoices before the switch |",
     ],
@@ -152,7 +152,7 @@ const DONE_MEANS = [
   point(
     8,
     "Every invoice line traces to its usage windows.",
-    "Each line links to the windows it bills.",
+    "By a test: each line links to the windows it bills.",
     [
       "| A8 | Open a usage line on a test invoice and add up its windows | the sum equals the line |",
     ],
@@ -160,7 +160,7 @@ const DONE_MEANS = [
   point(
     9,
     "A retry storm or a Kafka outage never changes the count.",
-    "A thousand retries of one request count once, and requests during a ten-minute broker outage are all counted after it.",
+    "By a test: a thousand retries of one request count once, and requests during a ten-minute broker outage are all counted after it.",
     [
       "| A9 | Send 1,000 retries of one request while Kafka is stopped for ten minutes | every request is answered and the count is unchanged |",
     ],
@@ -168,7 +168,7 @@ const DONE_MEANS = [
   point(
     10,
     "Customers see their use per meter against their plan limit.",
-    "The Plan and limits page shows each meter's use this cycle against its limit, and a saved limit applies within five minutes.",
+    "By a screenshot: the Plan and limits page shows each meter's use this cycle against its limit, and a saved limit applies within five minutes.",
     [
       "| A10 | Save a limit of 100 requests on the Plan and limits page | the page and the usage API show the same limit and use |",
     ],
@@ -176,13 +176,13 @@ const DONE_MEANS = [
   point(
     11,
     "Customers are alerted at 80 % of a limit.",
-    "Crossing 80 % of a limit sends one email to the billing contact and shows one alert on the page, once per cycle.",
+    "By a test: crossing 80 % of a limit sends one email to the billing contact and shows one alert on the page, once per cycle.",
     ["| A11 | Set a limit of 100 requests and send 86 | one alert on the page and one email |"],
   ),
   point(
     12,
     "Every billing-mode switch leaves an audit entry.",
-    "Each switch records the old mode, the new mode, who made it and when, and the audit log lists it.",
+    "By a test: each switch records the old mode, the new mode, who made it and when, and the audit log lists it.",
     [
       "| A12 | Read the audit log after the switch of A7 | one entry with the old mode, the new mode, who and when |",
     ],
@@ -321,10 +321,16 @@ The pricing sheet Finance approved on 2 October.
 ## Reviews
 
 <!-- ql:reviews -->
-**Second opinion · Codex, GPT-6.1 Sol** · REVISE: 9 items · 7 taken, 1 kept, 1 asked of you.
+**Second opinion · Codex, GPT-6.3 Astra** · REVISE: 9 items · 7 taken, 1 kept, 1 asked of you.
 - Two regions can write the same window · Taken: the window key includes the region.
 - A plan change mid-window prices the whole window at the new tier · Taken: the window splits at the change.
 - The gateway reads the plan on every request · Kept: it is cached for 60 seconds, and the benchmark covers it.
+- A late event could change an invoice already sent · Taken: it becomes a correction line on the next invoice.
+- A Kafka outage loses events while the gateway waits · Taken: events go to an on-disk buffer and are sent later.
+- The backfill can count a request twice · Taken: replayed events keep their request id.
+- Support could switch a billing mode · Taken: only Finance can, and every switch is audited.
+- Seat invoices have no regression proof · Taken: they are compared byte for byte with last month's.
+- A customer over the limit has no agreed outcome · Asked of you: keep serving, or block.
 <!-- /ql:reviews -->
 
 ## Data and interfaces

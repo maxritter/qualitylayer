@@ -1,3 +1,4 @@
+import { realpath } from "node:fs/promises"
 import { relative, resolve, sep } from "node:path"
 import { type AnchoredRoot, pinNativeRoot } from "../filesystem/anchored-root.ts"
 import { type RecordOwner, token } from "./contract.ts"
@@ -13,6 +14,15 @@ function projectBytes(home: AnchoredRoot, projectId: string) {
   return requiredRecordBytes(home.read(`projects/${projectId}/project.json`, 64 * 1024))
 }
 
+/** The home's own folder; a missing home keeps its path, and pinning it reports why. */
+async function canonicalHome(home: string) {
+  try {
+    return await realpath(home)
+  } catch {
+    return home
+  }
+}
+
 /** Each real Fs seals one home identity and closes every native directory after its operation. */
 export class NativeRecordDirectory {
   readonly home: string
@@ -23,7 +33,9 @@ export class NativeRecordDirectory {
   }
 
   private async withHome<T>(action: (root: AnchoredRoot) => Promise<T>) {
-    const root = await pinNativeRoot(this.home)
+    // The home as configured may pass through a system alias (macOS /var → /private/var); pin the
+    // folder it names. Everything below it is still opened without following links.
+    const root = await pinNativeRoot(await canonicalHome(this.home))
     try {
       this.identity ??= root.identity
       if (root.identity !== this.identity) throw new Error("QualityLayer home identity changed")

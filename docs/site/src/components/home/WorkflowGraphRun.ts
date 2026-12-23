@@ -13,23 +13,23 @@ export const NODES: Record<NodeId, Node> = {
   plan: { id: "plan", name: "Plan", who: "agent", icon: Network, about: "Your agent reads the code, asks what only you can answer and writes one Plan with diagrams and clickable screens." },
   approve: { id: "approve", name: "You approve", who: "you", icon: Check, about: "The one approval before any code." },
   implement: { id: "implement", name: "Implement", who: "agent", icon: CodeXml, about: "Slice by slice, a failing test before each change. Commits stay yours." },
-  checks: { id: "checks", name: "Checks", who: "check", icon: FlaskConical, about: "Zero-token engine runs tests, types, linters, qlty and security scans. Every result is recorded." },
+  checks: { id: "checks", name: "Checks", who: "check", icon: FlaskConical, about: "Tests, types, linters, qlty and security scans run without model tokens. Every result is recorded." },
   security: { id: "security", name: "Security review", who: "check", icon: ShieldCheck, about: "A separate agent checks inputs, access and secrets." },
   review: { id: "review", name: "Independent review", who: "check", icon: ScanEye, about: "An agent that did not write the code runs the change against every Done means point." },
   design: { id: "design", name: "Design review", who: "check", icon: Palette, about: "A separate agent checks each finished design." },
   second: { id: "second", name: "Second opinion", who: "check", icon: Users, about: "Another coding agent reads the change. Optional." },
-  look: { id: "look", name: "Approve", who: "you", icon: Eye, about: "Review diffs, Before/After screens and proof of each point. Approval is separate from creating a PR." },
-  pr: { id: "pr", name: "Create PR", who: "agent", icon: GitPullRequest, about: "You confirm pushing and opening the PR separately. Agents then handle failing checks and review threads." },
+  look: { id: "look", name: "Approve", who: "you", icon: Eye, about: "Review the diff, the screens Before and After, and the proof for each point." },
+  pr: { id: "pr", name: "Create PR", who: "agent", icon: GitPullRequest, about: "One confirmation commits, pushes and opens it. Your agent then fixes failing checks and drafts replies to reviewers." },
   merge: { id: "merge", name: "You merge", who: "you", icon: GitMerge, about: "Merging stays yours." },
 };
 
 const CUSTOM_LABELS: Partial<Record<NodeId, { name?: string; about?: string }>> = {
-  ask: { name: "Trigger / task", about: "Starts from the App, CLI, Board, Jira link, or a sleep-safe local schedule." },
-  checks: { name: "Pre-PR suite", about: "0-token suite: project-checks, qlty, betterleaks, osv-scanner, zizmor and opengrep." },
-  review: { name: "Code review", about: "Parallel cross-family review anchored to file and line." },
-  second: { name: "Adversarial", about: "Extra review stage enabled when riskyChange is true in factory.yaml." },
-  look: { name: "Approve", about: "Verify gate confirms proof on the final tree before publishing." },
-  pr: { name: "Create PR", about: "Separate publish confirmation: pushes, opens the PR and activates pr-watcher." },
+  ask: { name: "Task or trigger", about: "Starts from the App, Board, the CLI, an issue link or a schedule on your computer." },
+  checks: { name: "Your checks", about: "Your own list of checks, run without model tokens." },
+  review: { name: "Code review", about: "Findings name the file and line. It runs beside the other reviews." },
+  second: { name: "Extra review", about: "Runs when you mark the change as risky." },
+  look: { name: "Approve", about: "You see the proof for the final code before anything is published." },
+  pr: { name: "Create PR", about: "You confirm; it commits, pushes and opens the pull request." },
 };
 
 export function nodeForMode(id: NodeId, mode: FactoryMode): Node {
@@ -51,35 +51,35 @@ const STANDARD_RUN: Beat[] = [
   { now: ["plan"], who: "agent", say: "Your agent reads the code, asks four questions and writes the Plan." },
   { now: ["approve"], who: "you", say: "You approve the Plan." },
   { now: ["implement"], who: "agent", say: "Your agent works through the checklist, a failing test before each change." },
-  { now: ["checks"], who: "check", say: "Zero-token engine runs tests, types, linters, qlty and security scans." },
+  { now: ["checks"], who: "check", say: "Tests, types, linters, qlty and security scans run without model tokens." },
   { now: ["security", "review", "design", "second"], who: "check", say: "Agents that did not write the code run the change against twelve points." },
   { now: [], back: "review", rail: "review", who: "check", say: "Independent review sends it back: a retried request was metered twice." },
   { now: ["implement"], rail: "review", who: "agent", say: "The build agent fixes it and adds a regression test." },
   { now: ["checks"], who: "check", say: "The checks run again." },
   { now: ["review"], who: "check", say: "Only the failed point and the changed lines are reviewed again." },
   { now: ["look"], who: "you", say: "Twelve of twelve points proven. You approve the verified change." },
-  { now: ["pr"], who: "agent", say: "You confirm Create PR separately. Pull request #412 opens." },
+  { now: ["pr"], who: "agent", say: "You confirm the files and branch. Pull request #412 opens." },
   { now: ["merge"], who: "you", say: "You merge." },
 ];
 
 const CUSTOM_RUN: Beat[] = [
-  { now: ["ask"], who: "you", say: "Jira link starts .qualitylayer/factories/delivery.yaml in a local worktree." },
-  { now: ["plan"], who: "agent", say: "Planner drafts custom Plan sections and visual mockups." },
+  { now: ["ask"], who: "you", say: "A Jira link starts Feature delivery." },
+  { now: ["plan"], who: "agent", say: "Your agent writes the Plan with your factory's own sections and mockups." },
   { now: ["approve"], who: "you", say: "You approve the Plan." },
-  { now: ["implement"], who: "agent", say: "Fresh build session implements the change and runs Simplify." },
-  { now: ["checks"], who: "check", say: "0-token pre-PR suite runs project-checks, qlty, betterleaks, osv and opengrep." },
-  { now: ["security", "review", "design", "second"], who: "check", say: "Parallel reviews run with concurrency max 3." },
-  { now: [], back: "review", rail: "review", who: "check", say: "Blocking finding triggers fix round 1 of maxRounds: 3." },
-  { now: ["implement"], rail: "review", who: "agent", say: "Build session patches the finding and adds a regression test." },
-  { now: ["checks"], who: "check", say: "Pre-PR suite re-runs on the exact tree with zero model tokens." },
-  { now: ["review"], who: "check", say: "Code review confirms the fix. All blocking findings are clear." },
+  { now: ["implement"], who: "agent", say: "Your agent builds the change, then simplifies it." },
+  { now: ["checks"], who: "check", say: "Your own list of checks runs without model tokens." },
+  { now: ["security", "review", "design", "second"], who: "check", say: "The reviews run side by side." },
+  { now: [], back: "review", rail: "review", who: "check", say: "A review finds a blocking problem and sends the change back." },
+  { now: ["implement"], rail: "review", who: "agent", say: "Your agent fixes it and adds a regression test." },
+  { now: ["checks"], who: "check", say: "The checks run again." },
+  { now: ["review"], who: "check", say: "Only the review that failed reads it again." },
   { now: ["look"], who: "you", say: "You approve the verified change." },
-  { now: ["pr"], who: "agent", say: "You confirm Create PR separately. pr-watcher follows checks and threads." },
-  { now: ["merge"], who: "you", say: "You merge. Agents never push or merge without you." },
+  { now: ["pr"], who: "agent", say: "You confirm the pull request. Your agent watches its checks." },
+  { now: ["merge"], who: "you", say: "You merge. Agents never do." },
 ];
 
 const HINT = "Pick a step to see what happens there.";
-const ENDED = "Two rounds of checks before the change reached you.";
+const ENDED = "The checks ran twice before the change reached you.";
 const BEAT_MS = 2100;
 
 export type State = "rest" | "todo" | "now" | "done" | "back";

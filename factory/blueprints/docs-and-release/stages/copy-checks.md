@@ -1,3 +1,3 @@
 # Deslop & Link/Build Checks
 
-Run the link checker and the docs build with no model in the loop, and the read-only copy review in parallel. A broken link, a failing docs build or a blocking copy finding goes back to the update stage with its file and line.
+QualityLayer runs the link checker and the project's own checks; a fresh reviewer reads the copy. A broken link, a red check or a blocking copy finding goes back to the update stage with its file and line.

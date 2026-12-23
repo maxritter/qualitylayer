@@ -20,5 +20,12 @@
     "paths": { "@/*": ["./src/ui/*"] }
   },
   "include": ["src", "tests", "scripts"],
-  "exclude": ["tests/release/fixtures"]
+  "exclude": [
+    "tests/release/fixtures",
+    "src/core/licence",
+    "src/core/engine",
+    "scripts/build",
+    "scripts/backend-preparation",
+    "tests/private"
+  ]
 }

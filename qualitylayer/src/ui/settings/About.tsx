@@ -1,29 +1,37 @@
 // Settings › About: the version with whether an update is ready and when it was last looked for (the
-// header's status), the update channel, where to find help, then what is new in that version from its
-// release notes and the earlier releases. The App checks for updates every hour.
+// header's status), the update channel, the open factory catalogue and who built QualityLayer, what is new in
+// that version from its release notes, where to find help and open an issue, and what leaves this
+// computer. The App checks for updates every hour.
 
 import {
   BookOpenIcon,
+  FactoryIcon,
   FlaskConicalIcon,
   HardDriveIcon,
   LifeBuoyIcon,
   PackageCheckIcon,
+  PackageIcon,
   RadioTowerIcon,
   RefreshCwIcon,
   RouteIcon,
+  UserRoundIcon,
 } from "lucide-react"
 import { type ComponentProps, type ReactNode, useState } from "react"
-import type { UpdateChannel } from "../../core/config-values.ts"
+import type { Advisories, UpdateChannel } from "../../core/config-values.ts"
+import { issueUrl } from "../../core/feedback/issue.ts"
+import { ADD_UPDATES_URL } from "../../core/licensing-client/links.ts"
 import { sizeWords } from "../../core/size-words.ts"
 import { compareVersions } from "../../core/update/versions.ts"
 import type { Api, Release } from "../api.ts"
 import { showFileInFolderLabel } from "../file-action-labels.ts"
 import { useQuery } from "../hooks.ts"
+import { untilWords } from "../licence-words.ts"
 import { offersHostActions } from "../machines/framed.ts"
-import { requestFeedback } from "../report.ts"
+import { recentErrors } from "../report.ts"
 import { tourLocation } from "../tour/location.ts"
 import { pausedTour } from "../tour/session.ts"
 import type { Updates } from "../Updates.tsx"
+import { LeavesGroup } from "./AboutLeaves.tsx"
 import { AboutReleaseNotes, describeUpdateStatus } from "./AboutReleaseNotes.tsx"
 import { Choice, SettingRow, SettingsGroup } from "./Rows.tsx"
 import { ServerPortGroup } from "./ServerPort.tsx"
@@ -31,7 +39,9 @@ import { ServerPortGroup } from "./ServerPort.tsx"
 export { checkedWords, whenWords } from "./AboutReleaseNotes.tsx"
 
 export const DOCS_URL = "https://qualitylayer.dev/docs/"
-export const PRIVACY_URL = "https://qualitylayer.dev/docs/reference/files#privacy"
+const SOURCE_URL = "https://github.com/maxritter/qualitylayer"
+const FACTORIES_URL = `${SOURCE_URL}/tree/main/factory`
+const AUTHOR_URL = "https://maxritter.net"
 
 /** What the channel row says it does: Beta also offers prereleases, and a newer stable replaces a beta. */
 const CHANNEL_SAYS: Record<UpdateChannel, string> = {
@@ -87,9 +97,60 @@ function DiskUseRow({ api }: { api: Pick<Api, "diskUse" | "revealHome"> }) {
   )
 }
 
-/** Where to read the docs and how to report a problem, with what is sent. */
-function HelpGroup() {
+/** The one open-source part, and who built QualityLayer. */
+function SourceGroup() {
+  return (
+    <SettingsGroup
+      testId="about-source"
+      title="Source and author"
+      end={
+        <a className="q-link" href={SOURCE_URL} target="_blank" rel="noopener noreferrer">
+          Source on GitHub
+        </a>
+      }
+    >
+      <SettingRow
+        label="Open factories"
+        hint="The factory catalogue, open source under Apache-2.0."
+        icon={<FactoryIcon className={ICON} />}
+      >
+        <a className="q-btn" href={FACTORIES_URL} target="_blank" rel="noopener noreferrer">
+          Open catalogue
+        </a>
+      </SettingRow>
+      <SettingRow
+        label="Built by Max Ritter"
+        hint="Independent engineer for AI-native products."
+        icon={<UserRoundIcon className={ICON} />}
+      >
+        <a className="q-btn" href={AUTHOR_URL} target="_blank" rel="noopener noreferrer">
+          About Max
+        </a>
+      </SettingRow>
+    </SettingsGroup>
+  )
+}
+
+/** Where to read the docs, the tour, and a prefilled GitHub issue with basic App and OS details. */
+function HelpGroup({ api }: { api?: Pick<Api, "feedbackPreview"> }) {
   const paused = pausedTour()
+  const details = useQuery(
+    () =>
+      Promise.resolve()
+        .then(() =>
+          api === undefined
+            ? undefined
+            : api.feedbackPreview({ page: "Settings › About", errors: recentErrors() }),
+        )
+        .catch(() => undefined),
+    [],
+  )
+  const issue = issueUrl({
+    kind: "bug",
+    title: "",
+    description: "",
+    ...(details.data ? { diagnostics: details.data } : {}),
+  })
   return (
     <SettingsGroup testId="about-help" title="Help">
       <SettingRow
@@ -117,31 +178,35 @@ function HelpGroup() {
         </button>
       </SettingRow>
       <SettingRow
-        label="Something wrong?"
+        label="Something wrong or a wish?"
         icon={<LifeBuoyIcon className={ICON} />}
-        hint="Preview a public GitHub issue with basic App and OS details. You review text and screenshots before sending."
+        hint="Opens a prefilled GitHub issue in your browser; opening it sends GitHub your App, OS and agent versions, the page and the error count. Every issue is read; there is no promise when or whether it ships."
       >
-        <button type="button" className="q-btn" onClick={() => requestFeedback({ kind: "bug" })}>
-          Report…
-        </button>
-      </SettingRow>
-      <p className="q-sg-foot">
-        <a className="q-link" href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">
-          What is sent and what stays here
+        <a
+          className="q-btn"
+          href={issue}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid="about-open-issue"
+        >
+          Open issue
         </a>
-      </p>
+      </SettingRow>
     </SettingsGroup>
   )
 }
 
 export function About({
   api,
+  advisories,
   updates,
   channel,
   onChannel,
   server,
 }: {
   api?: Api
+  /** Where dependency checks look (Settings › General), which decides what they send. */
+  advisories: Advisories
   updates: Updates
   /** The channel updates are offered on: the person's choice, or the one the install belongs to. */
   channel: UpdateChannel
@@ -187,6 +252,18 @@ export function About({
             </button>
           ) : undefined}
         </SettingRow>
+        {info?.withheld !== undefined ? (
+          <SettingRow
+            testId="about-withheld"
+            label={`Version ${info.withheld.version} is out`}
+            hint={`Your updates ended on ${untilWords(info.withheld.until)}.`}
+            icon={<PackageIcon className={ICON} />}
+          >
+            <a className="q-btn" href={ADD_UPDATES_URL} target="_blank" rel="noopener noreferrer">
+              Add a year of updates
+            </a>
+          </SettingRow>
+        ) : null}
         <SettingRow
           label="Update channel"
           hint={<span data-testid="about-channel-says">{CHANNEL_SAYS[channel]}</span>}
@@ -206,6 +283,8 @@ export function About({
         {api?.diskUse !== undefined ? <DiskUseRow api={api} /> : null}
       </SettingsGroup>
 
+      <SourceGroup />
+
       <AboutReleaseNotes
         shown={shown}
         notes={notes}
@@ -214,7 +293,9 @@ export function About({
         earlier={earlier}
       />
 
-      <HelpGroup />
+      <HelpGroup api={api} />
+
+      <LeavesGroup advisories={advisories} />
 
       {api?.serverPort !== undefined && api.restartServer !== undefined && server !== undefined ? (
         <ServerPortGroup

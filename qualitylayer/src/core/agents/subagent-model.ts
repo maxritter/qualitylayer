@@ -46,7 +46,7 @@ async function updateClaudeSettings(
 
 /**
  * Write one agent's effort for the session and its subagents: Claude Code's
- * top-level effortLevel and Opus 5.5's own (subagents inherit the session);
+ * top-level effortLevel and Opus 5.6's own (subagents inherit the session);
  * Codex's model_reasoning_effort and [agents] default_subagent_reasoning_effort.
  */
 export async function setAgentEffort(

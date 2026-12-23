@@ -13,7 +13,7 @@ import { readTaskScans } from "../code-quality/scanners/task-scans.ts"
 import { reusedReceiptCount } from "../combined-review.ts"
 import { readConfig, securityScansModeOf } from "../config.ts"
 import { SESSION_MODEL } from "../config-values.ts"
-import { type BuildLog, lastIteration } from "../docs/build-log.ts"
+import { type BuildLog, hasUnreadIteration, readableIteration } from "../docs/build-log.ts"
 import { projectChecks as plannedProjectChecks } from "../docs/commands.ts"
 import { VERIFY_LANES } from "../flow.ts"
 import { runningNow } from "../helpers.ts"
@@ -24,7 +24,7 @@ import { otherVendorInstalled } from "../review/vendors.ts"
 import type { VerifyMode } from "../task/stages.ts"
 import { planDetailsText, readEvents, readSession, type Task } from "../task/store.ts"
 import type { TaskFlow } from "../task-flow.ts"
-import { checkedWithoutIndependentJudge } from "../verification.ts"
+import { withoutIndependentJudge } from "../verification.ts"
 import { type LaneRow, type StageRow, screenFacts, stageRows } from "./lanes.ts"
 import { checksLane, scansLane } from "./records-checks.ts"
 import { formatCheckLines, formatFixRounds } from "./records-format.ts"
@@ -87,7 +87,7 @@ export async function stepRecords(ctx: Ctx, task: Task, input: Inputs): Promise<
   const config = await readConfig(ctx)
   const agent = ((await readSession(ctx, task))?.agent ?? "claude-code") as StepAgent
   const events = await readEvents(ctx, task)
-  const withoutJudge = await checkedWithoutIndependentJudge(ctx, task)
+  const withoutJudge = await withoutIndependentJudge(ctx, task)
   const built = task.stage === "verify" || task.stage === "shipped"
   const reviewing = task.stage === "shipped" || input.reviewing
   const live = task.stage === "verify"
@@ -125,7 +125,14 @@ export async function stepRecords(ctx: Ctx, task: Task, input: Inputs): Promise<
     secondRun?.ended,
   )
 
-  const effective = lastIteration(record)
+  // While Verify runs, only a round QualityLayer counted is a result: a block a judge just wrote may
+  // still be refused or set aside, and until it is read the judge is still at work.
+  const effective = readableIteration(record, task, reviewing)
+  const judging =
+    live &&
+    !reviewing &&
+    (hasUnreadIteration(record, task.iterations) ||
+      runningHelperIds.some((id) => /^j(?:\d|s)/.test(id)))
   const judgeWho = `${isNativeAgent(agent) ? AGENT_NAMES[agent] : "A fresh agent"} · ${modelName(
     agent,
     config.models[agent]?.judge ?? "",
@@ -152,6 +159,7 @@ export async function stepRecords(ctx: Ctx, task: Task, input: Inputs): Promise<
       solo,
       judgeWho,
       effective,
+      judging,
       live,
       runningHelperIds,
       proof: input.proof,
@@ -176,11 +184,15 @@ export async function stepRecords(ctx: Ctx, task: Task, input: Inputs): Promise<
       built,
       reviewing,
       effective,
+      judging,
     }),
   ]
 
+  // A review that recorded what it could not reach is finished: that scope stays unverified.
   const qualityDone =
-    security === undefined || security.state === "done" || security.state === "off"
+    security === undefined ||
+    security.state === "off" ||
+    laneRows.some((row) => row.id === "security" && row.state === "done")
   const stages = stageRows(
     laneRows,
     recheckStage({

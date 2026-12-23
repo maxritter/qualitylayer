@@ -95,7 +95,7 @@ function paintJump(dom: PanelDom, cb: PanelCallbacks) {
   dom.jump.replaceChildren(
     ...cb.chapters.flatMap((chapter, c) => {
       if (!list.some((place) => place.chapter === c)) return []
-      const option = el("option", "", `${c + 1} · ${chapter.title}`)
+      const option = el("option", "", chapter.title)
       option.value = String(c)
       return [option]
     }),
@@ -157,7 +157,7 @@ export function createPanel(cb: PanelCallbacks) {
       cb.setState({ at: null })
       dom.title.innerHTML = "<b>Guided tour</b> <span>Usage-based billing, start to finish</span>"
       dom.note.textContent =
-        "One task from request to merged pull request in the QualityLayer App. It runs in your browser with example data: no account, no agent, nothing sent anywhere."
+        "One task from request to merged pull request in the QualityLayer App. It runs in your browser with example data; nothing is installed or sent."
       dom.problem.hidden = true
       dom.next.textContent = "Start"
       delete dom.next.dataset.again
@@ -169,7 +169,7 @@ export function createPanel(cb: PanelCallbacks) {
       const current = cb.chapters[chapter]
       const step = current.beats[beat]
       dom.title.innerHTML = ""
-      dom.title.append(el("b", "", `${chapter + 1} · ${current.title}`), " ", el("span", "", current.line))
+      dom.title.append(el("b", "", current.title), " ", el("span", "", current.line))
       dom.note.textContent = step.webNote ?? step.note
       dom.problem.hidden = trouble === undefined
       dom.problem.textContent = "This step did not play in your browser. Next goes on."

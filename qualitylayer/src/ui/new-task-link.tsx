@@ -42,18 +42,12 @@ async function answer<T>(response: Response): Promise<T> {
   return payload as T
 }
 
-/** The local API's ticket preview and the start from a link. */
+/** The local API's ticket preview. */
 export const ticketApi = {
   preview: (url: string, signal?: AbortSignal) =>
     fetch(`/api/integrations/ticket?url=${encodeURIComponent(url)}`, { signal })
       .then((response) => answer<{ ticket: TicketPreview }>(response))
       .then((body) => body.ticket),
-  start: (input: { cwd: string; from: string; request: string; type: "feature" | "bugfix" }) =>
-    fetch("/api/tasks", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(input),
-    }).then((response) => answer<{ id: string; task: string; created: boolean }>(response)),
 }
 
 export type TicketApi = typeof ticketApi
@@ -114,6 +108,16 @@ export function useTicket(text: string, api: TicketApi = ticketApi): TicketState
   return state
 }
 
+/** What work started from this text is called: the ticket the App read, else the words beside its link. */
+export function workName(text: string, ticket: TicketState): string {
+  if (ticket.state === "none") return text
+  if (ticket.state === "read" && !ticket.ticket.linkOnly) return ticket.ticket.title.slice(0, 200)
+  const words = ticketIn(text)?.words ?? ""
+  const { kind, ref } = ticket.link
+  const label = kind === "github-pr" ? `Pull request #${ref}` : `${KIND_LABEL[kind]} ${ref}`
+  return (words || label).slice(0, 200)
+}
+
 const ICON = "size-3.5 shrink-0"
 const markOf = (link: TicketLink) =>
   link.kind === "github-pr" || link.kind === "gitlab-mr" ? (
@@ -124,7 +128,7 @@ const markOf = (link: TicketLink) =>
     <CircleDotIcon className={ICON} aria-hidden="true" />
   )
 
-/** One quiet line without a link; the ticket's card with one; what to do when it cannot be read. */
+/** The ticket's card for a link in the request, and what to do when it cannot be read; nothing without one. */
 export function TicketCard({
   ticket,
   unread = "Describe the work beside the link to start anyway; the task keeps the link",
@@ -133,13 +137,7 @@ export function TicketCard({
   /** The line under a link the App could not read: what happens to it when the work starts. */
   unread?: string
 }) {
-  if (ticket.state === "none")
-    return (
-      <p className="q-nt-hint q-nt-tk-hint" data-testid="ticket-hint">
-        <LinkIcon className={ICON} aria-hidden="true" />
-        Paste a GitHub, GitLab, Jira or Confluence link to start from it
-      </p>
-    )
+  if (ticket.state === "none") return null
   const { link } = ticket
   if (ticket.state === "reading")
     return (

@@ -35,7 +35,8 @@ export type ReviewCost = {
   seat?: string
 }
 
-const path = (task: { runtimeDir: string }) => join(task.runtimeDir, "review-costs.ndjson")
+export const reviewCostPath = (task: { runtimeDir: string }) =>
+  join(task.runtimeDir, "review-costs.ndjson")
 const REVIEW_POINTS = new Set<string>(["plan", "build", "verify", "question", "another"])
 
 export const reviewCostId = (run: Pick<ReviewCost, "point" | "started" | "seat">) =>
@@ -65,7 +66,7 @@ export async function readReviewCosts(
   ctx: Ctx,
   task: { runtimeDir: string },
 ): Promise<ReviewCost[]> {
-  const text = await ctx.fs.readFile(path(task)).catch(() => "")
+  const text = await ctx.fs.readFile(reviewCostPath(task)).catch(() => "")
   const rows: ReviewCost[] = []
   for (const line of text.split("\n")) {
     try {
@@ -131,9 +132,9 @@ export async function recordReviewCost(
     ...(nativeSession ? { nativeSession } : {}),
     parent: ctx.env.get("CLAUDE_CODE_SESSION_ID") ?? ctx.env.get("CODEX_THREAD_ID") ?? null,
   }
-  await ctx.fs.withLock(`${path(task)}.lock`, async () => {
+  await ctx.fs.withLock(`${reviewCostPath(task)}.lock`, async () => {
     if ((await readReviewCosts(ctx, task)).some((old) => old.id === row.id)) return
     await ctx.fs.mkdir(task.runtimeDir)
-    await ctx.fs.append(path(task), `${JSON.stringify(row)}\n`)
+    await ctx.fs.append(reviewCostPath(task), `${JSON.stringify(row)}\n`)
   })
 }

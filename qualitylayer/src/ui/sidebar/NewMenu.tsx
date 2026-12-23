@@ -1,6 +1,6 @@
 // The one + that starts new work, in the sidebar's header and the compact top bar. It opens a small menu
 // that names each kind with an icon and a line: Task (Feature or bug fix, the workflow), Chat (Free-form,
-// no steps) and Review (A branch or pull request, checked without a Plan or a build). Each opens the same
+// no steps) and Review (Current branch or pull request, checked without a Plan or a build). Each opens the same
 // New task card with its kind. The menu is the library's, so the arrows, Enter and Esc work as in any menu
 // and Esc gives focus back to the +. No keyboard shortcut.
 
@@ -33,7 +33,7 @@ const KINDS: { kind: NewKind; label: string; hint: string; icon: ReactNode }[] =
   {
     kind: "review",
     label: "Review",
-    hint: "A branch or pull request",
+    hint: "Current branch or pull request",
     icon: <ScanEyeIcon aria-hidden="true" />,
   },
 ]

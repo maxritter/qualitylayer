@@ -4,6 +4,7 @@
 // one deterministic entry, has passed the full project checks on the source that would ship. A red
 // result withdraws the standing pass and sends Verify back to the failing check.
 
+import { fixReply } from "#engine"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { failureWords } from "../check-failures.ts"
 import {
@@ -19,9 +20,9 @@ import { projectRedState, type RedStanding } from "../red-checks.ts"
 import { fixRoundsOf } from "../task/stages.ts"
 import { appendEvent, readEvents, type Task } from "../task/store.ts"
 import { taskFlow } from "../task-flow.ts"
-import { fixReply } from "./implement.ts"
 import { base, flowFields, type NextPayload } from "./shared.ts"
 import { openExit } from "./verify-exit.ts"
+import { factoryGate } from "./verify-factory.ts"
 
 /** Whether a fix round is under way: a judgement failed and the reviewer has not passed since. */
 export async function inFixRound(ctx: Ctx, task: Task): Promise<boolean> {
@@ -60,7 +61,8 @@ export async function finalCheckGate(
 
 /**
  * With Independent review off nobody rules on a red project check, so a red latest result keeps the
- * page from the person: the same route as a red final check. Null when no project check is red.
+ * page from the person: the same route as a red final check. Null when no project check is red and
+ * nothing the task's factory adds is open.
  */
 /** `asRecorded`: the latest runs stand for the source though it moved since (checksRanSinceAsked). */
 export async function redCheckGate(
@@ -72,7 +74,7 @@ export async function redCheckGate(
   const { red, excused } = await projectRedState(ctx, task, undefined, asRecorded)
   const [first] = red
   return first === undefined
-    ? null
+    ? factoryGate(ctx, task)
     : withdraw(ctx, task, first, excused.standing.get(first), explicitJudge)
 }
 

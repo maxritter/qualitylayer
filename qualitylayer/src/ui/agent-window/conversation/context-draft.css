@@ -102,3 +102,13 @@
   gap: 8px;
   margin: 10px 0;
 }
+
+.cv-canvas-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+}

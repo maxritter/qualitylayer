@@ -8,7 +8,7 @@
 import { FolderPlusIcon } from "lucide-react"
 import { type ReactNode, useMemo, useState } from "react"
 import { type LookPatch, NO_LOOKS, type ProjectLooks } from "../core/project-look.ts"
-import type { HomeQuestion, Licence, Project, TaskSummary } from "./api.ts"
+import type { HomeQuestion, Identity, Licence, Project, TaskSummary } from "./api.ts"
 import { type Route, useNow } from "./hooks.ts"
 import { NavLoading } from "./kit/LoadingState.tsx"
 import { useSwitchView } from "./machines/MachineSwitch.tsx"
@@ -60,7 +60,8 @@ type Props = {
   onToggleTheme: () => void
   /** "Search everything" under a Find with no match opens the command box (⌘K does the same). */
   onOpenSearch: () => void
-  licence: Licence | null
+  identity: Identity | null
+  licence?: Licence | null
   onHide: () => void
   /** The "Update ready" line, above the name; the updates fill it. */
   update?: ReactNode
@@ -222,7 +223,6 @@ export function Sidebar(props: Props) {
   const looks = props.looks ?? NO_LOOKS
   const windows = useOptionalRuns()
   const prefs = useSidebarPrefs()
-  const makekitInstalled = useMakekitAvailability()
   const byProject = prefs.groupBy === "project"
   const oneLine = prefs.rows === "one"
   const detailed = prefs.rows === "detailed"
@@ -233,7 +233,7 @@ export function Sidebar(props: Props) {
     closeFind()
     go({ view: "board" })
   }
-  const openProduct = makekitInstalled
+  const openProduct = useMakekitAvailability()
     ? () => {
         closeFind()
         go({ view: "product" })
@@ -365,6 +365,7 @@ export function Sidebar(props: Props) {
       <TaskRail
         you={railGroups.you}
         running={railGroups.running}
+        idle={railGroups.idle}
         open={open}
         route={route}
         go={go}
@@ -540,8 +541,8 @@ export function Sidebar(props: Props) {
 
       <SidebarFoot
         update={props.update}
-        licence={props.licence}
-        planPrimary={!firstRun}
+        identity={props.identity}
+        licence={props.licence ?? null}
         route={route}
         go={go}
         now={now}

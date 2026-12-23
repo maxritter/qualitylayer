@@ -8,8 +8,9 @@ import { Button } from "@/components/ui/button"
 import type { TaskDetail } from "../../api.ts"
 import { startFollowUp } from "../../follow-up.ts"
 import type { TaskSurfaceProps } from "../../interaction/props.ts"
+import { useWatchOnly, WatchOnlyHint } from "../../kit/WatchOnly.tsx"
 import { finalApproved, landingOf, landingWaits, pendingHead, prOpen } from "../../shell/lines.ts"
-import { CreatePrSheet, factoryApproved, publication } from "./CreatePrSheet.tsx"
+import { CreatePrSheet, canCreatePullRequest, factoryApproved } from "./CreatePrSheet.tsx"
 
 /** Whether the header has something to offer for this task after its approval. */
 export const landingActionsShow = (task: TaskDetail): boolean =>
@@ -26,9 +27,9 @@ export function LandingActions({ surface }: { surface: TaskSurfaceProps }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [prSheetOpen, setPrSheetOpen] = useState(false)
+  const watchOnly = useWatchOnly()
   if (!landingActionsShow(task)) return null
-  const pr = publication(task, surface.api, surface.reload)
-  const canCreatePr = (finalApproved(task) || factoryApproved(task)) && pr.canCreate
+  const canCreatePr = (finalApproved(task) || factoryApproved(task)) && canCreatePullRequest(task)
   if (task.pullRequest?.state === "merged")
     return (
       <div className="flex items-center gap-2" data-testid="landing-actions">
@@ -54,14 +55,17 @@ export function LandingActions({ surface }: { surface: TaskSurfaceProps }) {
           data-testid="landing-actions"
         >
           {canCreatePr ? (
-            <Button
-              variant="default"
-              data-testid="open-create-pr-sheet"
-              onClick={() => setPrSheetOpen(true)}
-            >
-              <GitPullRequestIcon size={14} aria-hidden="true" />
-              Create pull request…
-            </Button>
+            <WatchOnlyHint on={watchOnly}>
+              <Button
+                variant="default"
+                disabled={watchOnly}
+                data-testid="open-create-pr-sheet"
+                onClick={() => setPrSheetOpen(true)}
+              >
+                <GitPullRequestIcon size={14} aria-hidden="true" />
+                Create pull request…
+              </Button>
+            </WatchOnlyHint>
           ) : null}
           {task.landing?.state === "landed" && task.landing.how !== "legacy" ? (
             <Button
@@ -79,8 +83,8 @@ export function LandingActions({ surface }: { surface: TaskSurfaceProps }) {
             open={prSheetOpen}
             onOpenChange={setPrSheetOpen}
             task={task}
-            copyOnly={pr.copyOnly}
-            onSubmit={pr.onSubmit}
+            api={surface.api}
+            reload={surface.reload}
           />
         ) : null}
       </>
@@ -112,10 +116,16 @@ export function LandingActions({ surface }: { surface: TaskSurfaceProps }) {
       >
         {saving ? "Saving approval…" : error}
       </span>
-      <Button disabled={saving} data-testid="approve-change" onClick={() => void approve()}>
-        <CheckIcon size={14} aria-hidden="true" />
-        {saving ? "Saving…" : "Approve change"}
-      </Button>
+      <WatchOnlyHint on={watchOnly}>
+        <Button
+          disabled={saving || watchOnly}
+          data-testid="approve-change"
+          onClick={() => void approve()}
+        >
+          <CheckIcon size={14} aria-hidden="true" />
+          {saving ? "Saving…" : "Approve change"}
+        </Button>
+      </WatchOnlyHint>
     </fieldset>
   )
 }

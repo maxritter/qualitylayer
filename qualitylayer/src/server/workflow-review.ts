@@ -90,7 +90,7 @@ export async function workflowReviewSource(
   request: SourceRequest,
   range?: VerifyRange,
 ): Promise<Result<ReviewFileSource>> {
-  const options = { metadata: true, browse: true, ...(range ? { range } : {}) }
+  const options = { metadata: true, browse: true, untraced: true, ...(range ? { range } : {}) }
   const read = await workflowProjection(ctx, task, options)
   if (!read.ok) return read
   const part = ownedPartOf(read.data, request.path, request.stamp)

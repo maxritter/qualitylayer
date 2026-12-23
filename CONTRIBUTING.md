@@ -1,19 +1,39 @@
 # Contributing to QualityLayer
 
-QualityLayer is paid commercial source-available software. You can inspect its public nonlicensing application and workflow source, report problems and propose improvements to QualityLayer itself. The licence permits contribution forks, copies, edits, focused checks, patches and pull requests without a subscription. It does not grant reuse in another product or standalone distribution.
+QualityLayer is a paid, source-available product. Almost all of its source is readable here: read it, report problems, change it in a fork and open a pull request. You need no QualityLayer licence for that. The `LICENSE` does not allow reuse in another product or a separate distribution.
+
+`factory/` is open source under Apache-2.0 and may be used anywhere.
 
 A contribution that touches only `factory/` is made under section 5 of the Apache License 2.0 (`factory/LICENSE`); the Contribution Submission Agreement below covers everything else.
 
 ## Prepare a contribution
 
-1. Read the applicable licence and this agreement. Fork the designated public source repository once it is available; keep its paths and notices.
-2. Change the public component involved. Use synthetic fixtures and its documented focused checks. Do not add credentials, private customer data, private dependencies or a complete-product replacement for a missing private component.
-3. Submit a patch or pull request explaining the problem, behavior change and checks you ran. Identify third-party material and its licence. State when you act for an employer or other rights holder.
-4. Explicitly accept the submission agreement below for your identified contribution. If you cannot grant the rights, mark the material **For discussion only; not submitted for incorporation**.
+1. Fork the repository and change what you need. Use synthetic fixtures; never add credentials or private data.
+2. Run the checks below for the part you changed.
+3. Open a pull request that explains the problem, the change and the checks you ran. Identify third-party material and its licence, and say when you act for an employer.
+4. Accept the submission agreement below for your contribution, or mark the material **For discussion only; not submitted for incorporation**.
 
-The public checkout intentionally lacks private licensing/trial enforcement, backend, internal CI/CD, operations and complete-build/protection/signing tooling. Focused public checks do not build or start the complete App or CLI. Only Max Ritter produces complete official builds using private inputs, directly or through automation he controls. There is no contributor key, proprietary replacement package, permissive complete-product shim or supported self-build route. Max reviews and integrates accepted changes and runs full-product verification under his control. A passing focused check is not complete-product verification.
+Every contribution is read; there is no promise when or whether it ships.
 
-From the projected `qualitylayer/` directory, run `bun scripts/public/check-workflow.ts` (or `bun run check:workflow-assets`). This verifies the isolated public workflow component. Its canonical generator is `bun scripts/public/workflow-assets.ts --version <exact-version> --out <file>`. These are focused workflow checks, not full-product tests or final whole-projection qualification. Source publication is qualified separately; this proposal does not claim a public repository already exists.
+### What works without a key
+
+You need Bun 1.4 and Node.js 24.
+
+| In | Command | What it does |
+| --- | --- | --- |
+| `qualitylayer/` | `bun install` | Installs the dependencies |
+| `docs/site/` | `npm ci --ignore-scripts` | Installs what the interface preview and the website need |
+| `qualitylayer/` | `bun run typecheck` · `bun run lint` | Checks the readable source |
+| `qualitylayer/` | `bun run test <files>` | Runs the readable tests that need neither a complete binary nor the workflow engine, and says how many it left out |
+| `qualitylayer/` | `bun run check:components` | Checks the building blocks in `factory/` |
+| `qualitylayer/` | `bun run dev:ui` | Opens the App's interface with example data |
+| `docs/site/` | `bash build-all.sh` | Installs what the website and the docs need, with install scripts, and builds both |
+
+A pull request from a fork runs the same checks without secrets.
+
+### What is encrypted
+
+The licence check, the workflow engine, the complete build, the backend, the internal release workflows and the tests that show them. `LICENSE` names the folders. A copy built from source has neither the licence check nor the engine, so it cannot start or run tasks; use the released App for that. What refuses and records approvals, and the check that the engine never gives one, is readable: `reducer.ts`, `decisions.ts` and `engine-check.ts` in `qualitylayer/src/core/factory-runtime/`. There is no contributor key, and pull requests that add a replacement for an encrypted part are not accepted. Max runs the full checks on accepted changes and makes every release.
 
 ## Contribution Submission Agreement
 

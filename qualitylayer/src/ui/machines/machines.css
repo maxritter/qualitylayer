@@ -51,13 +51,6 @@
   max-width: 260px;
   height: 28px;
 }
-.mc-fold-text {
-  margin: 0;
-  padding: 0 16px 6px 40px;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--ql-text-muted);
-}
 .mc-code {
   display: block;
   margin: 6px 16px 12px 40px;
@@ -122,32 +115,6 @@
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
 }
-.ma-card {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
-  gap: 4px 10px;
-  align-items: start;
-  padding: 12px;
-  border: 1px solid var(--ql-line);
-  border-radius: 10px;
-  background: var(--ql-head);
-}
-.ma-card > svg {
-  margin-top: 2px;
-  color: var(--ql-text-muted);
-}
-.ma-card > b {
-  font-size: 13.5px;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-.ma-card > p {
-  grid-column: 2;
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--ql-text-muted);
-}
 .ma-bad {
   display: grid;
   grid-template-columns: 16px minmax(0, 1fr);
@@ -161,36 +128,6 @@
 .ma-bad > svg {
   margin-top: 2px;
   color: var(--ql-amber-ink);
-}
-/* What adding does there, one line each; while it runs the first line turns and the rest wait. */
-.ma-does {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.ma-do {
-  display: grid;
-  grid-template-columns: 16px minmax(0, 1fr);
-  gap: 10px;
-  align-items: start;
-  font-size: 13px;
-  line-height: 1.45;
-}
-.ma-do > span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.ma-do > svg {
-  margin-top: 2px;
-  color: var(--ql-text-muted);
-}
-.ma-do > .ma-warn {
-  color: var(--ql-amber-ink);
-}
-.ma-do.wait {
-  color: var(--ql-text-dim);
 }
 /* What the machine's installer printed: lines, as they came. */
 .mc-lines {

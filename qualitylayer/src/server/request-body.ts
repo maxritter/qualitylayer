@@ -47,6 +47,35 @@ export async function readArtifactBody(
   return new Uint8Array(Buffer.concat(chunks, size))
 }
 
+/** The largest body with files: as many attachments as a message takes, and its words. */
+const UPLOAD_BYTES = MAX_ATTACHMENTS * MAX_ATTACHMENT_BYTES + 128 * 1024
+/** An export sends its pages with their pictures in the text. */
+export const EXPORT_BYTES = 28 * 1024 * 1024
+/** Any other body is text: a whole factory or a long document fits many times over. */
+const TEXT_BYTES = 8 * 1024 * 1024
+
+/**
+ * The request with its body read up to the limit of its kind, or the refusal. Every route of the
+ * server gets its request through here, so one that reads the body whole cannot be made to read
+ * more; routes that take less check that themselves.
+ */
+export async function withinBodyLimit(request: Request, path: string): Promise<Request | Response> {
+  if (request.body === null) return request
+  const upload = request.headers.get("content-type")?.startsWith("multipart/form-data") === true
+  const most = upload ? UPLOAD_BYTES : path === "/api/export" ? EXPORT_BYTES : TEXT_BYTES
+  try {
+    const body = await readArtifactBody(request, most)
+    const { method, headers, signal } = request
+    return new Request(request.url, { method, headers, signal, body })
+  } catch (cause) {
+    if (!(cause instanceof ArtifactBodyError)) throw cause
+    return Response.json(
+      { ok: false, error: { code: "too_large", message: "This is too large to send to the App." } },
+      { status: cause.status, headers: { "cache-control": "no-store" } },
+    )
+  }
+}
+
 export async function readArtifactInput(request: Request, field: "comment" | "action") {
   const multipart = request.headers.get("content-type")?.startsWith("multipart/form-data")
   const bytes = await readArtifactBody(

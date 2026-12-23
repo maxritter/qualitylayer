@@ -6,7 +6,7 @@ import { useFeedbackGuard } from "./steps/verify/FeedbackGuard.tsx"
 // opens the quick field, which sends to the task's session. In a narrow window the sidebar is a sheet.
 
 import { cn } from "cn"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import type { Item } from "../core/items.ts"
 import { artifactFileOfView, planningOver, TaskArtifactsTab } from "./artifact/TaskArtifact.tsx"
@@ -18,19 +18,24 @@ import { useDocumentRecord } from "./docs/mode.ts"
 import { ItemMedia } from "./ItemMedia.tsx"
 import { StepWork } from "./interaction/StepWork.tsx"
 import { TaskWorkspace } from "./interaction/TaskWorkspace.tsx"
+import { PageBoundary } from "./kit/PageBoundary.tsx"
 import { defaultDoc, fileOf, viewedStep } from "./model.ts"
+import { factoryStageDoc } from "./model-tabs.ts"
 import { QuickAskHost } from "./quick-ask/QuickAsk.tsx"
 import { openQuickAsk } from "./quick-ask/store.ts"
 import { codeMark } from "./quick-ask/task-marks.ts"
 import { ReviewWorkspaceHost } from "./review-workspace/Host.tsx"
+import { openReviewWorkspace } from "./review-workspace/open.ts"
 import type { CodeMark } from "./review-workspace/ReviewWorkspace.tsx"
-import { useOptionalRuns } from "./run-context.tsx"
-import { buildRunForTask } from "./runs-api.ts"
+import { explicitAttention, stoppedBuildReason } from "./run-attention.ts"
+import { type RunWindow, useOptionalRuns } from "./run-context.tsx"
+import { buildRunForTask, taskAgentRuns } from "./runs-api.ts"
 import {
   AttentionBanner,
   type BannerPendingApproval,
   useTaskAttentionAction,
 } from "./shell/AttentionBanner.tsx"
+import { focusAgentInput, revealStageDecision } from "./shell/reveal.ts"
 import { SidebarButton } from "./sidebar/HeaderButtons.tsx"
 import { RightSidebar } from "./sidebar/RightSidebar.tsx"
 import { StatusPill } from "./status/StatusPill.tsx"
@@ -89,6 +94,14 @@ function resolveChatSnapshot(
   return undefined
 }
 
+const NO_RUNS: readonly RunWindow[] = []
+
+/** The task as its page shows it: its build's agent stopped early while its session still runs. */
+function useStoppedTask(task: TaskViewProps["task"], runs: readonly RunWindow[]) {
+  const stopped = explicitAttention(task) ? null : stoppedBuildReason(runs, task.id)
+  return useMemo(() => (stopped === null ? task : { ...task, stopped }), [task, stopped])
+}
+
 export function TaskView(props: TaskViewProps) {
   const [handoffTask, setHandoffTask] = useState<string>()
   const chatSnapshot = useRef<TaskViewProps["task"] | undefined>(undefined)
@@ -103,6 +116,7 @@ export function TaskView(props: TaskViewProps) {
   )
   const chatTask = resolveChatSnapshot(props.task, handoffTask, chatSnapshot.current)
   const windows = useOptionalRuns()
+  const task = useStoppedTask(props.task, windows?.runs ?? NO_RUNS)
   const record = useDocumentRecord()
   const eligible =
     (props.task.viewingEligible ?? props.task.session !== null) ||
@@ -132,7 +146,7 @@ export function TaskView(props: TaskViewProps) {
     )
   return (
     <ViewingProvider api={props.api} task={props.task.id} location={location} eligible={eligible}>
-      <TaskViewContent {...props} doc={selectedDoc} />
+      <TaskViewContent {...props} task={task} doc={selectedDoc} />
     </ViewingProvider>
   )
 }
@@ -248,6 +262,25 @@ function TaskViewContent(props: TaskViewProps) {
           },
         }
       : null
+  const lastRun = taskAgentRuns(c.windows?.runs ?? NO_RUNS, c.task.id)[0]
+  const resumable =
+    lastRun?.nativeSession &&
+    lastRun.canResume &&
+    (lastRun.status === "stopped" || lastRun.status === "failed")
+      ? lastRun
+      : undefined
+  const resumeStopped = async (run: RunWindow) => {
+    try {
+      await c.windows?.control(run.id, {
+        action: "resume",
+        mode: "continue",
+        generation: run.generation,
+      })
+      reload()
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "The session could not resume.")
+    }
+  }
   const {
     attention: taskAttention,
     onAction: handleAttentionAction,
@@ -260,16 +293,26 @@ function TaskViewContent(props: TaskViewProps) {
     hasInlineApproval: bannerApproval !== null,
     setPanel: c.terminalLayout?.setPanel,
     onRail,
-    showConversation: c.sidebarState.showConversation,
+    showConversation: () => {
+      c.sidebarState.showConversation()
+      if (c.task.stopped !== undefined) focusAgentInput()
+    },
     openStep: c.open,
+    onReviewChange: () => {
+      if (viewedStep(c.view) !== "verify") c.open("verify")
+      openReviewWorkspace(c.task.id)
+    },
     onOpenFactoryStage: (stageId, attemptId) => {
+      const stage = c.task.factoryRun?.pinnedSpec.blueprint.stages[stageId]
       go({
         view: "task",
         id: c.task.id,
-        doc: c.view,
+        doc: stage ? factoryStageDoc(c.task, stage) : c.view,
         stageId,
-        ...(attemptId ? { attemptId } : {}),
+        // The live round needs no address: the page then follows it into the next round.
+        ...(attemptId && attemptId !== c.task.factoryRun?.executingAttemptId ? { attemptId } : {}),
       })
+      revealStageDecision()
     },
     onOpenFactoryReadiness: (projectId, factoryId) => {
       go({ view: "factories", project: projectId, factoryId })
@@ -278,6 +321,7 @@ function TaskViewContent(props: TaskViewProps) {
       c.turnFocusState.revealQuestion()
     },
     onStartBuild: startBuild,
+    ...(resumable ? { onResume: () => resumeStopped(resumable) } : {}),
     onWake: async () => {
       try {
         const res = await api.wakeTask(c.task.id)
@@ -544,6 +588,7 @@ function TaskViewContent(props: TaskViewProps) {
       >
         <TaskHeaderSection
           surfaceProps={surfaceProps}
+          viewedStageId={props.viewedStageId}
           costData={c.cost.data}
           task={c.task}
           visibleTask={c.visibleTask}
@@ -577,6 +622,7 @@ function TaskViewContent(props: TaskViewProps) {
             onAction={handleAttentionAction}
             waking={waking}
             pendingApproval={bannerApproval}
+            viewed={viewedStep(c.view)}
           />
           <TaskBanners
             task={c.task}
@@ -644,49 +690,51 @@ function TaskViewContent(props: TaskViewProps) {
                         railOpen={railOpen}
                         terminalLayout={c.terminalLayout}
                       />
-                      <TaskPrimaryBody
-                        task={c.task}
-                        visibleTask={c.visibleTask}
-                        view={c.view}
-                        managedRun={c.managedRun}
-                        buildsNext={c.buildsNext}
-                        steady={c.steady}
-                        artifacts={c.artifacts}
-                        answers={c.answers}
-                        stepLive={stepLive}
-                        api={api}
-                        reload={reload}
-                        derived={c.derived}
-                        open={c.open}
-                        openDoc={c.openDoc}
-                        onCopy={onCopy}
-                        onBuildHere={() => c.approval.openBuildChoice()}
-                        contentData={c.content.data}
-                        contentError={c.content.error}
-                        reloadContent={c.content.reload}
-                        outline={c.docState.outline}
-                        activeSection={c.docState.activeSection}
-                        jumpTo={c.docState.jumpTo}
-                        reader={reader}
-                        viewedStageId={props.viewedStageId}
-                        viewedAttemptId={props.viewedAttemptId}
-                        approvalActive={
-                          c.approval.implementationChoice === c.task.id || c.approval.busy
-                        }
-                        onSelectAttempt={(attemptId) =>
-                          go({
-                            view: "task",
-                            id: c.task.id,
-                            doc: c.view,
-                            ...(props.viewedStageId ? { stageId: props.viewedStageId } : {}),
-                            attemptId,
-                          })
-                        }
-                        onInspectSession={(sessionId) => {
-                          c.windows?.select(sessionId)
-                          c.sidebarState.showConversation()
-                        }}
-                      />
+                      <PageBoundary
+                        kind="task"
+                        title="This page could not be shown"
+                        page={`${c.task.id}:${c.view}:${props.viewedStageId ?? ""}`}
+                      >
+                        <TaskPrimaryBody
+                          task={c.task}
+                          visibleTask={c.visibleTask}
+                          view={c.view}
+                          managedRun={c.managedRun}
+                          buildsNext={c.buildsNext}
+                          steady={c.steady}
+                          artifacts={c.artifacts}
+                          answers={c.answers}
+                          stepLive={stepLive}
+                          api={api}
+                          reload={reload}
+                          derived={c.derived}
+                          open={c.open}
+                          openDoc={c.openDoc}
+                          onCopy={onCopy}
+                          onBuildHere={() => c.approval.openBuildChoice()}
+                          contentData={c.content.data}
+                          contentError={c.content.error}
+                          reloadContent={c.content.reload}
+                          outline={c.docState.outline}
+                          activeSection={c.docState.activeSection}
+                          jumpTo={c.docState.jumpTo}
+                          reader={reader}
+                          viewedStageId={props.viewedStageId}
+                          viewedAttemptId={props.viewedAttemptId}
+                          approvalActive={
+                            c.approval.implementationChoice === c.task.id || c.approval.busy
+                          }
+                          onSelectAttempt={(attemptId) =>
+                            go({
+                              view: "task",
+                              id: c.task.id,
+                              doc: c.view,
+                              ...(props.viewedStageId ? { stageId: props.viewedStageId } : {}),
+                              attemptId,
+                            })
+                          }
+                        />
+                      </PageBoundary>
                     </StepWork>
                   </div>
                 </div>

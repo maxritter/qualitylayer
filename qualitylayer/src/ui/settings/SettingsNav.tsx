@@ -12,7 +12,7 @@ import { findSettings, RUN_ENDS } from "./sections.ts"
 
 /**
  * The line at the foot of the sidebar: an update that is ready, else the release with its channel
- * (Beta) or that it is up to date. Before the version is known, the licence's version or nothing.
+ * (Beta) or that it is up to date. Before the version is known, the server's version or nothing.
  */
 export function versionLine(
   info: UpdateInfo | null,
@@ -22,6 +22,7 @@ export function versionLine(
   if (info === null) return fallback ?? ""
   if (info.available !== null) return `${info.available} is ready`
   const release = releaseOf(info.current)
+  if (info.withheld !== undefined) return `${release} · ${info.withheld.version} is out`
   return channel === "beta" ? `${release} · Beta` : `${release} · up to date`
 }
 

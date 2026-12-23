@@ -8,8 +8,11 @@ import { ChevronDownIcon } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import type { Artifact } from "../../core/artifact/format.ts"
 import type { ArtifactWhere } from "../api.ts"
+import { useSeenOnScreen } from "../files/seen-on-screen.ts"
+import { useQuery } from "../hooks.ts"
 import { useArtifactMenus } from "./ArtifactMenus.tsx"
 import type { TaskArtifactState } from "./TaskArtifact.tsx"
+import { galleryThumbnails } from "./TaskArtifactHeader.tsx"
 import { DraftArtifactRow, LastingArtifactsSection } from "./TaskFilesRows.tsx"
 import { draftedOn, draftLine, useTaskLasting } from "./task-lasting.ts"
 import "./task-lasting.css"
@@ -56,6 +59,22 @@ function LastingPanel({
   return null
 }
 
+const NO_THUMBS: ReadonlyMap<string, string> = new Map()
+
+/** The drafts' small pictures, read apart from the list so it never waits for them. */
+function useThumbnails(state: TaskArtifactState, seen: boolean): ReadonlyMap<string, string> {
+  const { api, task, where, host } = state
+  const any = state.groups.some((group) => group.artifacts.length > 0)
+  const thumbs = useQuery(
+    () =>
+      seen && any && api !== undefined && task !== undefined
+        ? api.taskArtifacts(task.id).then((list) => galleryThumbnails(list.task, where))
+        : Promise.resolve(NO_THUMBS),
+    [api, task?.id, host.version, seen, any],
+  )
+  return thumbs.data ?? NO_THUMBS
+}
+
 function isSameArtifactTarget(
   current: { where: ArtifactWhere; file: string } | null,
   where: ArtifactWhere,
@@ -82,6 +101,8 @@ export function TaskFilesArtifacts({
 }) {
   const [all, setAll] = useState(false)
   const [allLasting, setAllLasting] = useState(false)
+  const { ref, seen } = useSeenOnScreen()
+  const thumbs = useThumbnails(state, seen)
   const task = state.task
   const lasting = useTaskLasting(state.api, task?.project)
   const own = state.groups.flatMap((group) => group.artifacts)
@@ -112,7 +133,12 @@ export function TaskFilesArtifacts({
 
   return (
     <>
-      <section className="ir-compact-artifacts" data-testid="artifacts-tab" aria-label="Artifacts">
+      <section
+        ref={ref}
+        className="ir-compact-artifacts"
+        data-testid="artifacts-tab"
+        aria-label="Artifacts"
+      >
         <h3>
           <span>Artifacts</span>
           <span>{countLabel}</span>
@@ -122,6 +148,7 @@ export function TaskFilesArtifacts({
             key={`${where.scope}:${where.id}:${artifact.file}`}
             where={where}
             artifact={artifact}
+            thumb={thumbs.get(artifact.file)}
             line={
               lines && task !== undefined ? draftLine(artifact, listed, task.id, projectsCtx) : null
             }

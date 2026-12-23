@@ -7,7 +7,9 @@ import type { TaskCost } from "../../src/core/cost/labels.ts"
 import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 
 const rtl: Rtl = await mountDom()
-const { CostTable, costChip, STEP_COLOUR, tokenWords } = await import("../../src/ui/CostPanel.tsx")
+const { CostTable, costHeadline, STEP_COLOUR, tokenWords } = await import(
+  "../../src/ui/CostPanel.tsx"
+)
 
 afterEach(() => rtl.cleanup())
 afterAll(() => unmountDom(rtl))
@@ -31,16 +33,16 @@ test("mixed costs keep only known dollars in the headline and total cost cell", 
 
 test("cost summaries show only known dollars or a dash", () => {
   const priced = cost()
-  expect(costChip(priced)).toBe(`$${(priced.total.usd ?? 0).toFixed(2)}`)
+  expect(costHeadline(priced)).toBe(`$${(priced.total.usd ?? 0).toFixed(2)}`)
   const mixed = cost({
     total: { ms: 0, ...line(260_000_000, 4), unpriced: [{ model: "x", tokens: 260_000_000 }] },
   })
-  expect(costChip(mixed)).toBe("$4.00")
+  expect(costHeadline(mixed)).toBe("$4.00")
   const none = cost({
     steps: [],
     total: { ms: 0, ...line(4_200_000, 0), unpriced: [{ model: "x", tokens: 4_200_000 }] },
   })
-  expect(costChip(none)).toBe("—")
+  expect(costHeadline(none)).toBe("—")
   // A Codex run whose own session was not read: the review's $0.04 is known, the rest is not.
   const codex = cost({
     steps: [{ step: "plan", ms: MIN, session: null, ...line(57_451, 0.0357) }],
@@ -49,7 +51,7 @@ test("cost summaries show only known dollars or a dash", () => {
     total: { ms: MIN, ...line(57_451, null) },
     missing: 1,
   })
-  expect(costChip(codex)).toBe("$0.04")
+  expect(costHeadline(codex)).toBe("$0.04")
   const view = rtl.render(<CostTable cost={codex} />)
   expect(view.getByTestId("cost-headline").textContent).toContain("$0.04")
   expect(view.getByTestId("cost-headline").textContent).not.toContain("not priced")
@@ -512,15 +514,4 @@ test("native credit value is labelled separately from list estimates and billed 
   )
   expect(mixed.getByTestId("cost-headline").textContent).toContain("Usage value + list estimate")
   expect(mixed.getByTestId("cost-headline").textContent).not.toContain("partial")
-})
-
-test("explicit cost annotations do not add an unsolicited token warning", () => {
-  const text = "This task has used 41M tokens, about 4× your usual task."
-  const view = rtl.render(
-    <CostTable cost={cost({ tokenWarning: { tokens: 41e6, typical: 10e6, text } })} />,
-  )
-  expect(view.queryByTestId("cost-token-warning")).toBeNull()
-  expect(view.container.textContent).not.toContain(text)
-  expect(view.getByTestId("cost-headline").textContent).toContain("so far")
-  expect(view.getByTestId("cost-steps")).not.toBeNull()
 })

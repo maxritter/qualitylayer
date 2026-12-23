@@ -37,6 +37,7 @@ async function status(ctx: Ctx): Promise<Result<unknown>> {
   }
   const wanted = lock.wanted ?? lock.port
   const fell = fellBackWords(wanted, lock.port)
+  const why = fell ?? (wanted === planned.port ? null : "It was started on this port.")
   return ok({
     running: true,
     pid: lock.pid,
@@ -44,7 +45,7 @@ async function status(ctx: Ctx): Promise<Result<unknown>> {
     url: cockpitUrl(lock),
     setting: planned.setting,
     fellBack: fell !== null,
-    message: `The QualityLayer App's server listens on port ${lock.port} (${cockpitUrl(lock)}).${fell === null ? "" : ` ${fell} Your setting stays ${planned.setting}.`}`,
+    message: `The QualityLayer App's server listens on port ${lock.port} (${cockpitUrl(lock)}).${why === null ? "" : ` ${why} Your setting stays ${planned.setting}.`}`,
   })
 }
 
@@ -132,7 +133,7 @@ async function openAppRoute(ctx: Ctx, args: string[], browser: boolean): Promise
   if (route !== undefined && checked === null) {
     return err({
       code: "bad_args",
-      message: `"${route}" is not a place in the App: use task/<id>[/<doc>[/<heading>]], artifact/<project>/<file>, board/<project>[/<card>], product/<project>[/<section>], team/<task>[/<doc>], ask/<task>/<ask> or step/<task>/<step>`,
+      message: `"${route}" is not a place in the App: use task/<id>[/<doc>[/<heading>]], artifact/<project>/<file>, board/<project>[/<card>], product/<project>[/<section>], ask/<task>/<ask> or step/<task>/<step>`,
     })
   }
   const place = checked === null ? null : await withTaskId(ctx, checked)

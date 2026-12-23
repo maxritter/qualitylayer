@@ -1,10 +1,15 @@
 import { flowStepOf } from "../core/flow.ts"
 import { agentIdOf, shellStatus } from "../core/interaction-shell/status.ts"
-import { intentReasonText } from "../core/run/contracts.ts"
+import {
+  intentReasonText,
+  STOPPED_LABEL,
+  stoppedByPerson,
+  stoppedReason,
+} from "../core/run/contracts.ts"
 import type { TaskSummary } from "./api.ts"
 import { askingYou, autonomous, type ForYouItem, forYouIn } from "./model.ts"
 import type { RunWindow } from "./run-context.tsx"
-import { preferredBuildRun, runStatusText, runTaskId } from "./runs-api.ts"
+import { preferredBuildRun, runStatusText, runTaskId, waitingRunFor } from "./runs-api.ts"
 import type { ShellGroups } from "./shell/model.ts"
 
 export type ManagedRunGroups = {
@@ -20,7 +25,8 @@ function hasOpenTaskNeeds(task: TaskSummary): boolean {
   return task.live?.needs.some((need) => need.state === "open") ?? false
 }
 
-function explicitAttention(task: TaskSummary): boolean {
+/** The person's own decision or answer waits: it comes before what became of the agent. */
+export function explicitAttention(task: TaskSummary): boolean {
   if (autonomous(task)) return false
   if (hasOpenTaskNeeds(task)) return true
   return task.gate?.decision === "pending" && !task.gate.settled
@@ -70,7 +76,8 @@ export function blockedBuildRun(runs: readonly RunWindow[], task: string): RunWi
         b.generation - a.generation ||
         b.id.localeCompare(a.id),
     )[0]
-  return run?.intent?.state === "blocked" &&
+  return run?.intent !== undefined &&
+    (run.intent.state === "blocked" || stoppedReason(run.intent) !== null) &&
     run.intent.task === task &&
     run.nativeSession &&
     run.intent.nativeSession === run.nativeSession
@@ -105,13 +112,36 @@ export function projectBuildGroups(groups: ShellGroups, managed?: ManagedRunGrou
               (!managed.builds.has(task.id) && !managed.planners?.has(task.id)) ||
               managed.attention.has(task.id),
           ),
-          ...builds.filter((task) => managed.attention.has(task.id)),
+          ...[...builds, ...groups.idle, ...groups.running].filter((task) =>
+            managed.attention.has(task.id),
+          ),
         ].map((task) => [task.id, task]),
       ).values(),
     ],
     running,
     progress: running,
+    // An agent just started for it, or stopped on something the person has to see.
+    idle: groups.idle.filter(
+      (task) =>
+        !running.includes(task) &&
+        !managed.blocked?.has(task.id) &&
+        !managed.attention.has(task.id),
+    ),
   }
+}
+
+/** The build's agent stopped before its step was finished: lists say only that. */
+export const buildStopped = (run: RunWindow | undefined): boolean =>
+  stoppedReason(run?.intent) !== null
+
+/** The person's own message ended it: said in the neutral tone, not as an alarm. */
+export const buildStopAsked = (run: RunWindow): boolean =>
+  stoppedByPerson(stoppedReason(run.intent))
+
+/** The sentence the task's own page shows, while the agent's session still takes a message. */
+export function stoppedBuildReason(runs: readonly RunWindow[], task: string): string | null {
+  const run = blockedBuildRun(runs, task)
+  return run?.status === "running" ? stoppedReason(run.intent) : null
 }
 
 function isLiveTaskStage(task: TaskSummary): boolean {
@@ -131,8 +161,22 @@ function blockedRecoveryItem(task: TaskSummary, run: RunWindow): ForYouItem {
     agentIssue: {
       run: run.id,
       generation: run.generation,
-      reason: blockedRunReason(run),
+      reason: buildStopped(run) ? STOPPED_LABEL : blockedRunReason(run),
+      ...(buildStopped(run)
+        ? { stopped: buildStopAsked(run) ? ("asked" as const) : ("early" as const) }
+        : {}),
     },
+  }
+}
+
+/** A permission request or a start-up question, in the words the sidebar row says. */
+function waitingAgentItem(task: TaskSummary, run: RunWindow): ForYouItem {
+  const item = blockedRecoveryItem(task, run)
+  return {
+    ...item,
+    step: flowStepOf(task.stage) ?? "plan",
+    since: Date.parse(run.waitSince ?? run.updatedAt) || item.since,
+    agentIssue: { run: run.id, generation: run.generation, reason: runStatusText(run) },
   }
 }
 
@@ -143,6 +187,9 @@ function resolveAttentionItem(
   now: number | undefined,
 ): ForYouItem[] {
   const { task } = item.own
+  const asking = waitingRunFor(runs, task)
+  // What holds the agent comes before an approval's words, as on the sidebar row.
+  if (asking && isLiveTaskStage(task)) return [waitingAgentItem(task, asking)]
   if (startingPlanningRun(runs, task, now)) return []
   const issue = blocked.get(task.id)
   if (issue && !explicitAttention(task)) return [blockedRecoveryItem(task, issue)]
@@ -164,14 +211,18 @@ function collectBlockedMap(
 }
 
 export function runAttention(input: Parameters<typeof forYouIn>[0], runs: readonly RunWindow[]) {
-  const base = forYouIn(input)
+  const waiting = new Set(
+    runs.filter((run) => run.attention === "waiting").map((run) => runTaskId(run) ?? ""),
+  )
+  const base = forYouIn({ ...input, waiting })
   const blocked = collectBlockedMap(base.shell.open, runs)
   const items = base.items.flatMap((item) => resolveAttentionItem(item, blocked, runs, input.now))
   for (const task of base.shell.open) {
+    if (!isLiveTaskStage(task) || items.some((item) => item.own.task.id === task.id)) continue
+    const asking = waitingRunFor(runs, task)
     const issue = blocked.get(task.id)
-    if (issue && !items.some((item) => item.own.task.id === task.id)) {
-      items.push(blockedRecoveryItem(task, issue))
-    }
+    if (asking) items.push(waitingAgentItem(task, asking))
+    else if (issue) items.push(blockedRecoveryItem(task, issue))
   }
   items.sort((a, b) => a.since - b.since)
   const managed: ManagedRunGroups = {

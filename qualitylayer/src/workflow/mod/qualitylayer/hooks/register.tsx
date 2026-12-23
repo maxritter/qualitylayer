@@ -9,11 +9,12 @@
 
 import { atom, read, update } from 'claude-code'
 import type { Register, Timer } from 'claude-code'
-import type { BoardPartKey, Snapshot } from '../types'
+import type { BoardPartKey, SessionUse, Snapshot } from '../types'
 import { BOARD_TIMEOUT_MS, PANE, PR_READ_TIMEOUT_MS, PR_STALE_MS, STATUS_TIMEOUT_MS } from './atoms'
 import { drawBand } from './band'
 import { bandLine } from './band-line'
 import { boardFrom, hasStalePr, type BoardControl } from './board-model'
+import { modelName, useWords } from './session-use'
 import { paletteOf } from './palette'
 import { drawPaneContent } from './pane'
 import { parseStatusReport, progressCueAction, statusToastMessages, type CueControl } from './status'
@@ -22,6 +23,7 @@ export { boardFrom }
 
 const snapshot = atom({ plugin: 'qualitylayer', key: 'snapshot' } as const, null)
 const board = atom({ plugin: 'qualitylayer', key: 'board' } as const, null)
+const use = atom({ plugin: 'qualitylayer', key: 'use' } as const, null)
 const folds = atom({ plugin: 'qualitylayer', key: 'folds' } as const, [])
 const error = atom({ plugin: 'qualitylayer', key: 'error' } as const, null)
 const theme = atom({ plugin: 'qualitylayer', key: 'theme' } as const, null)
@@ -150,6 +152,18 @@ async function refresh($: any, cues: CueControl): Promise<void> {
   }
 }
 
+/** Both figures are Claude Code's own, already in memory: no process runs and nothing is counted. */
+async function readUse($: any): Promise<void> {
+  try {
+    const { context } = await $.session.usage()
+    const next: SessionUse = { model: modelName(String((await $.session.model()) ?? '')), percent: context.percent ?? null }
+    const was = await read($, use)
+    if (was?.model !== next.model || was?.percent !== next.percent) await update($, use, () => next)
+  } catch {
+    // An older Claude Code reports neither: the band goes without them.
+  }
+}
+
 async function refreshBoard($: any, control: BoardControl): Promise<void> {
   if (control.reading) return
   control.reading = true
@@ -193,11 +207,12 @@ async function toggleFold($: any, key: BoardPartKey): Promise<void> {
   )
 }
 
-async function renderAbovePrompt($: any, e: any, next: any) {
+async function renderAbovePrompt($: any, e: any, next: any, ownLine: boolean) {
   if (e.props.hasSurvey) return next(e)
   const now = await read($, snapshot)
   const failed = await read($, error)
   const cue = await read($, progressCue)
+  const session = await read($, use)
   const ui = $.ui.resolve(e) as any
   const palette = paletteOf(await read($, theme))
   const width = typeof e.props.bodyColumns === 'number' ? e.props.bodyColumns : 80
@@ -209,7 +224,7 @@ async function renderAbovePrompt($: any, e: any, next: any) {
     return withBelow(drawBand(() => openPane($), { ui, palette, line: { text: 'Status unavailable', extras: [], turn: 'failed' }, snap: null, width, cue: false, isWorking: false, failed: true }))
   }
   if (now === null || (now as Snapshot & { boundSession?: string }).boundSession !== (await sessionId($))) return next(e)
-  return withBelow(drawBand(() => openPane($), { ui, palette, line: bandLine(now), snap: now, width, cue: cue?.task === now.task.id, isWorking: e.props.isWorking }))
+  return withBelow(drawBand(() => openPane($), { ui, palette, line: bandLine(now), snap: now, width, cue: cue?.task === now.task.id, isWorking: e.props.isWorking, use: ownLine ? null : useWords(session) }))
 }
 
 async function renderPane($: any, e: any) {
@@ -239,8 +254,11 @@ export const register: Register = (on, options) => {
   const boards: BoardControl = { reading: false, prReading: false, prReadAt: 0 }
   // One timer each for the module's life: `session.start` fires again after /clear and on a resume.
   let timer = false
+  // A person's own status line says what they want to see; the band never says it a second time.
+  let ownLine = false
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'task-pane', description: 'Show the QualityLayer task beside the transcript' })
+    await readUse($)
     await refresh($, cues)
     // Nobody waits for the board: the session starts with its own task's band at once.
     void refreshBoard($, boards)
@@ -262,6 +280,12 @@ export const register: Register = (on, options) => {
     return result
   })
 
+  // Claude Code raises it after each turn, when the figures moved.
+  on('session.measure', async ($, e, next) => {
+    await readUse($)
+    return next(e)
+  })
+
   on('command.run', { command: 'task-pane' }, async $ => {
     await refresh($, cues)
     await openPane($)
@@ -269,7 +293,12 @@ export const register: Register = (on, options) => {
   })
 
   // The prompt belongs to this native session. Other tasks are available in /task-pane.
-  on('ui.render', { component: 'AbovePrompt' }, renderAbovePrompt)
+  on('ui.render', { component: 'AbovePrompt' }, ($, e, next) => renderAbovePrompt($, e, next, ownLine))
+
+  on('ui.render', { component: 'StatusLine' }, ($, e, next) => {
+    ownLine = e.props.isManaged || Boolean(e.props.text)
+    return next(e)
+  })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, renderPane)
 }

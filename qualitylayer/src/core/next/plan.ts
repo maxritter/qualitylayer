@@ -11,7 +11,10 @@ import { ciWorkflows } from "../ci-parity.ts"
 import { sectionText } from "../docs/build-log.ts"
 import { parseDoc, withFrontmatter } from "../docs/frontmatter.ts"
 import { agentFileOf, folderDoc, RESEARCH_QUESTIONS } from "../docs/names.ts"
-import { GUIDANCE_PREFIX, schemaForDoc, templateFrom } from "../docs/schema.ts"
+import { GUIDANCE_PREFIX, templateFrom } from "../docs/schema.ts"
+import { withFactorySections } from "../factory/plan-template.ts"
+import { pinnedRunOf } from "../factory-runtime/stage-text.ts"
+import { schemaOfRun } from "../factory-runtime/task-schema.ts"
 import { wasDrafted } from "../gate/draft.ts"
 import { outsideApp } from "../gate/outside-wait.ts"
 import { staff } from "../helper-staff.ts"
@@ -93,12 +96,19 @@ const writtenPlan = (text: string): boolean =>
   !text.includes(GUIDANCE_PREFIX) && /^## Done means\s*$/m.test(text)
 
 /** Plan template preserving the existing YAML front matter from `01-plan.md` so writing it never drops task identity. */
-function planTemplate(
-  schema: ReturnType<typeof schemaForDoc>,
+async function planTemplate(
+  ctx: Ctx,
+  task: Task,
   planContent: string,
-): string | undefined {
+): Promise<string | undefined> {
+  const run = await pinnedRunOf(ctx, task)
+  const schema = schemaOfRun(folderDoc("plan"), task, run)
   if (schema === undefined) return undefined
-  const body = withoutBareSlots(templateFrom(schema))
+  const skeleton = withoutBareSlots(templateFrom(schema))
+  const body =
+    run === null
+      ? skeleton
+      : withFactorySections(skeleton, run, task.type === "bugfix" ? "bugfix" : "feature")
   const { frontmatter } = parseDoc(planContent)
   return frontmatter !== null ? withFrontmatter(frontmatter, body) : body
 }
@@ -118,7 +128,6 @@ export async function planPayload(
   const planContent = exists ? await ctx.fs.readFile(plan) : ""
   const flow = await taskFlow(ctx, task)
   const adopted = isAdopted(task)
-  const schema = schemaForDoc(folderDoc("plan"), task)
   const drafted = await wasDrafted(ctx, task)
   const review = drafted ? await readRun(ctx, task, "plan") : null
   const research = await researchStart(ctx, task)
@@ -141,7 +150,7 @@ export async function planPayload(
     // (an adopted plan's file starts with the request alone, no section yet).
     ...(exists && writtenPlan(planContent)
       ? { existing: true }
-      : { template: planTemplate(schema, planContent) }),
+      : { template: await planTemplate(ctx, task, planContent) }),
     ...(await agentsFields(ctx, task, "plan", `Plan: ${task.title}`)),
     ci_workflows: await ciWorkflows(ctx, task.repoRoot),
     context: await contextOf(ctx, "plan", task, adopted ? [originalPath(task)] : []),

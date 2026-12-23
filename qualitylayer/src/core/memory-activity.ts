@@ -68,51 +68,49 @@ function readSteps(value: unknown): Record<string, MemoryStepActivity> {
   return steps
 }
 
+type KeptLessons = NonNullable<FactoryMemoryAttemptRecord["kept"]>
+type KeptLesson = { id: string; replacedBy?: string; reason?: string }
+
+const isKeptLesson = (entry: unknown): entry is KeptLesson => {
+  const id = (entry as Partial<KeptLesson> | null | undefined)?.id
+  return typeof id === "string" && segment(id)
+}
+
+function readKept(value: FactoryMemoryAttemptRecord["kept"]): KeptLessons | undefined {
+  if (!value || typeof value !== "object") return undefined
+  const kept: { -readonly [K in keyof KeptLessons]: KeptLessons[K] } = Object.create(null)
+  for (const list of KEPT_LISTS) {
+    const entries = value[list]
+    if (Array.isArray(entries) && entries.length > 0)
+      kept[list] = entries.filter(isKeptLesson).slice(-MEMORY_KEPT_IDS_MAX)
+  }
+  return Object.keys(kept).length > 0 ? kept : undefined
+}
+
+function readAttempt(raw: unknown): FactoryMemoryAttemptRecord | null {
+  if (!raw || typeof raw !== "object") return null
+  const item = raw as Partial<FactoryMemoryAttemptRecord>
+  const { attemptId, runId, stageId } = item
+  if (typeof attemptId !== "string" || typeof runId !== "string") return null
+  if (typeof stageId !== "string" || !isValidStepKey(stageId)) return null
+  const kept = readKept(item.kept)
+  return {
+    attemptId,
+    runId,
+    stageId,
+    stageLabel: typeof item.stageLabel === "string" ? item.stageLabel : stageId,
+    round: typeof item.round === "number" && Number.isSafeInteger(item.round) ? item.round : 1,
+    canMaintain: item.canMaintain === true,
+    recordedAt: typeof item.recordedAt === "number" ? item.recordedAt : 0,
+    used: idList(item.used),
+    saved: idList(item.saved),
+    ...(kept !== undefined ? { kept } : {}),
+  }
+}
+
 function readAttempts(value: unknown): FactoryMemoryAttemptRecord[] | undefined {
   if (!Array.isArray(value)) return undefined
-  const out: FactoryMemoryAttemptRecord[] = []
-  for (const raw of value) {
-    if (!raw || typeof raw !== "object") continue
-    const item = raw as Partial<FactoryMemoryAttemptRecord>
-    if (
-      typeof item.attemptId !== "string" ||
-      typeof item.runId !== "string" ||
-      typeof item.stageId !== "string" ||
-      !isValidStepKey(item.stageId)
-    )
-      continue
-    const kept: Partial<
-      Record<MemoryKeptList, Array<{ id: string; replacedBy?: string; reason?: string }>>
-    > = Object.create(null)
-    let hasKept = false
-    if (item.kept && typeof item.kept === "object") {
-      for (const list of KEPT_LISTS) {
-        const entries = item.kept[list]
-        if (Array.isArray(entries) && entries.length > 0) {
-          kept[list] = entries
-            .filter(
-              (e): e is { id: string; replacedBy?: string; reason?: string } =>
-                Boolean(e) && typeof e === "object" && typeof e.id === "string" && segment(e.id),
-            )
-            .slice(-MEMORY_KEPT_IDS_MAX)
-          hasKept = true
-        }
-      }
-    }
-    out.push({
-      attemptId: item.attemptId,
-      runId: item.runId,
-      stageId: item.stageId,
-      stageLabel: typeof item.stageLabel === "string" ? item.stageLabel : item.stageId,
-      round: typeof item.round === "number" && Number.isSafeInteger(item.round) ? item.round : 1,
-      canMaintain: item.canMaintain === true,
-      recordedAt: typeof item.recordedAt === "number" ? item.recordedAt : 0,
-      used: idList(item.used),
-      saved: idList(item.saved),
-      ...(hasKept ? { kept } : {}),
-    })
-  }
-  return out
+  return value.map(readAttempt).filter((attempt) => attempt !== null)
 }
 
 export async function readMemoryActivity(
@@ -181,6 +179,74 @@ export function withStepIds(
   return { ...current, steps }
 }
 
+/** What `memory-activity.json` will hold while it is cut to size, and the attempts moved out of it. */
+type Summary = {
+  activity: MemoryTaskActivity
+  steps: Record<string, MemoryStepActivity>
+  attempts: FactoryMemoryAttemptRecord[] | undefined
+  spilled: FactoryMemoryAttemptRecord[]
+}
+
+function serialize({ activity, steps, attempts }: Summary): string {
+  return JSON.stringify({
+    reads: activity.reads,
+    saves: activity.saves,
+    lastAt: activity.lastAt,
+    ...(activity.issue ? { issue: activity.issue } : {}),
+    steps,
+    ...(attempts !== undefined ? { attempts } : {}),
+  })
+}
+
+/** Drops a step's oldest ids: half of a long list, then one at a time; false once one of each is left. */
+function trimStepIds(entry: MemoryStepActivity): boolean {
+  for (const list of ["used", "saved"] as const) {
+    if (entry[list].length <= 4) continue
+    entry[list] = entry[list].slice(Math.ceil(entry[list].length / 2))
+    return true
+  }
+  for (const list of ["used", "saved"] as const) {
+    if (entry[list].length <= 1) continue
+    entry[list] = entry[list].slice(1)
+    return true
+  }
+  return false
+}
+
+/** One pass over the steps, ending as soon as the summary fits; false when none had ids to give. */
+function trimSteps(summary: Summary, fits: (json: string) => boolean): boolean {
+  let trimmed = false
+  for (const entry of Object.values(summary.steps)) {
+    if (trimStepIds(entry)) trimmed = true
+    if (fits(serialize(summary))) break
+  }
+  return trimmed
+}
+
+/** Last resort: drop the oldest stage key (beyond the newest 12), else cut or archive the attempts. */
+function dropOldest(summary: Summary): boolean {
+  const { steps, attempts } = summary
+  const [oldestKey, ...newerKeys] = Object.keys(steps)
+  if (oldestKey !== undefined && newerKeys.length >= 12) {
+    delete steps[oldestKey]
+    return true
+  }
+  const last = attempts?.at(-1)
+  if (!attempts || !last) return false
+  if (last.used.length > 2 || last.saved.length > 2) {
+    attempts[attempts.length - 1] = {
+      ...last,
+      used: last.used.slice(-2),
+      saved: last.saved.slice(-2),
+    }
+  } else {
+    // Nothing left to trim inside the summary: archive the remaining attempts.
+    summary.spilled.push(...attempts)
+    summary.attempts = []
+  }
+  return true
+}
+
 /**
  * Enforce the strict UTF-8 byte ceiling (`MEMORY_ACTIVITY_MAX_BYTES = 32,768`) BEFORE writing
  * `memory-activity.json`. Returns the serialized JSON guaranteed `<= maxBytes` and any older
@@ -190,78 +256,26 @@ export function fitMemoryActivityBytes(
   activity: MemoryTaskActivity,
   maxBytes = MEMORY_ACTIVITY_MAX_BYTES,
 ): { json: string; spilledAttempts: FactoryMemoryAttemptRecord[] } {
-  const steps = Object.assign(emptySteps(), activity.steps ?? emptySteps())
-  let attempts = activity.attempts ? [...activity.attempts] : undefined
-  const spilledAttempts: FactoryMemoryAttemptRecord[] = []
-
-  const build = (): string =>
-    JSON.stringify({
-      reads: activity.reads,
-      saves: activity.saves,
-      lastAt: activity.lastAt,
-      ...(activity.issue ? { issue: activity.issue } : {}),
-      steps,
-      ...(attempts !== undefined ? { attempts } : {}),
-    })
-
-  // First cap attempt count in summary to keep pages bounded.
-  if (attempts && attempts.length > MAX_ATTEMPTS_IN_SUMMARY) {
-    const spillCount = attempts.length - MAX_ATTEMPTS_IN_SUMMARY
-    spilledAttempts.push(...attempts.slice(0, spillCount))
-    attempts = attempts.slice(spillCount)
+  const fits = (json: string) => Buffer.byteLength(json, "utf8") <= maxBytes
+  const attempts = activity.attempts ? [...activity.attempts] : undefined
+  const summary: Summary = {
+    activity,
+    steps: Object.assign(emptySteps(), activity.steps ?? emptySteps()),
+    attempts,
+    // First cap attempt count in summary to keep pages bounded.
+    spilled: attempts?.splice(0, Math.max(0, attempts.length - MAX_ATTEMPTS_IN_SUMMARY)) ?? [],
   }
 
-  let json = build()
+  let json = serialize(summary)
   // Phase 1: spill oldest attempts until within byte cap.
-  while (Buffer.byteLength(json, "utf8") > maxBytes && attempts && attempts.length > 1) {
-    const oldest = attempts.shift()
-    if (oldest) spilledAttempts.push(oldest)
-    json = build()
+  while (!fits(json) && attempts && attempts.length > 1) {
+    summary.spilled.push(...attempts.splice(0, 1))
+    json = serialize(summary)
   }
-
   // Phase 2: trim oldest step id entries across stages if >10 stages still exceed 32 KiB.
-  while (Buffer.byteLength(json, "utf8") > maxBytes) {
-    let trimmed = false
-    const stageKeys = Object.keys(steps)
-    for (const key of stageKeys) {
-      const entry = steps[key]
-      if (!entry) continue
-      if (entry.used.length > 4) {
-        entry.used = entry.used.slice(Math.ceil(entry.used.length / 2))
-        trimmed = true
-      } else if (entry.saved.length > 4) {
-        entry.saved = entry.saved.slice(Math.ceil(entry.saved.length / 2))
-        trimmed = true
-      } else if (entry.used.length > 1) {
-        entry.used = entry.used.slice(1)
-        trimmed = true
-      } else if (entry.saved.length > 1) {
-        entry.saved = entry.saved.slice(1)
-        trimmed = true
-      }
-      if (Buffer.byteLength(build(), "utf8") <= maxBytes) break
-    }
-    if (!trimmed) {
-      // Last resort: drop oldest stage keys (beyond newest 12) or trim last attempt ids.
-      if (stageKeys.length > 12) {
-        const dropKey = stageKeys[0]
-        if (dropKey !== undefined) delete steps[dropKey]
-      } else if (attempts && attempts.length > 0) {
-        const last = attempts[attempts.length - 1]
-        if (last && (last.used.length > 0 || last.saved.length > 0)) {
-          last.used = last.used.slice(-2)
-          last.saved = last.saved.slice(-2)
-        } else {
-          attempts = []
-        }
-      } else {
-        break
-      }
-    }
-    json = build()
-  }
+  while (!fits(json) && (trimSteps(summary, fits) || dropOldest(summary))) json = serialize(summary)
 
-  return { json, spilledAttempts }
+  return { json, spilledAttempts: summary.spilled }
 }
 
 async function writeSpilledAttemptsPage(

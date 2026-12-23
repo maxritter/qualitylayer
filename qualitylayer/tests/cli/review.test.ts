@@ -1,4 +1,4 @@
-import { afterAll, test } from "bun:test"
+import { afterAll, expect, test } from "bun:test"
 import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -11,7 +11,6 @@ import { resolveRepo } from "../../src/core/paths.ts"
 import { handleOf, type ReviewRun } from "../../src/core/review/cross.ts"
 import { answerBatch, askBatch } from "../../src/core/task/question-batch.ts"
 import { createTask, readmePath } from "../../src/core/task/store.ts"
-import { licensedExpect as expect } from "../helpers/licensedExpect.ts"
 import { memCtx } from "../helpers/memCtx.ts"
 import { keepRequest, replaceBody, TASK_PLAN, TASK_PLAN_AGENTS } from "../helpers/taskDocs.ts"
 

@@ -1,6 +1,8 @@
 import { BotMessageSquareIcon, XIcon } from "lucide-react"
 import { useId, useRef, useState } from "react"
+import type { CanvasRequest } from "../../../core/artifact/canvas-assignment-types.ts"
 import { Disclosure } from "../../kit/Fold.tsx"
+import { CanvasDraftChips } from "./CanvasDraftChips.tsx"
 import type { ContextDraftTarget, ContextualRequest, MessageDraft } from "./context-draft.ts"
 import { removeDraftContext, serializeMessageDraft } from "./context-draft.ts"
 import { editPendingContextDraft, usePendingContextDraft } from "./context-draft-store.ts"
@@ -8,6 +10,7 @@ import type { RetainedDrafts } from "./draft-handoff.ts"
 import "./context-draft.css"
 
 export function contextPlace(request: ContextualRequest): string {
+  if (request.target.kind === "factory") return `Stage ${request.title}`
   const file = request.page.split(/[\\/]/).pop() ?? request.page
   // A place chosen with Feedback names itself ("Checkout › Button · Pay €29", "2 places").
   if (request.places && request.places.length > 1)
@@ -29,36 +32,43 @@ export function contextPlace(request: ContextualRequest): string {
 export function ContextDraftAttachment({
   context,
   onRemove,
+  onCanvas,
 }: {
   context: ContextualRequest
   onRemove?: () => void
+  onCanvas?: (canvas: CanvasRequest) => void
 }) {
   const metadata = useId()
   return (
-    <fieldset className="cv-context" aria-label="Context attachment">
-      <BotMessageSquareIcon size={15} aria-hidden="true" />
-      <Disclosure
-        summaryProps={{ "aria-controls": metadata }}
-        head={
-          <>
-            <span className="cv-context-place">{contextPlace(context)}</span>
-            <q>{context.quote}</q>
-          </>
-        }
-      >
-        <pre id={metadata}>{JSON.stringify(context, null, 2)}</pre>
-      </Disclosure>
-      {onRemove ? (
-        <button
-          type="button"
-          className="q-run-ib"
-          aria-label="Remove context attachment"
-          onClick={onRemove}
+    <>
+      <fieldset className="cv-context" aria-label="Context attachment">
+        <BotMessageSquareIcon size={15} aria-hidden="true" />
+        <Disclosure
+          summaryProps={{ "aria-controls": metadata }}
+          head={
+            <>
+              <span className="cv-context-place">{contextPlace(context)}</span>
+              <q>{context.quote}</q>
+            </>
+          }
         >
-          <XIcon size={13} aria-hidden="true" />
-        </button>
+          <pre id={metadata}>{JSON.stringify(context, null, 2)}</pre>
+        </Disclosure>
+        {onRemove ? (
+          <button
+            type="button"
+            className="q-run-ib"
+            aria-label="Remove context attachment"
+            onClick={onRemove}
+          >
+            <XIcon size={13} aria-hidden="true" />
+          </button>
+        ) : null}
+      </fieldset>
+      {context.canvas && onCanvas ? (
+        <CanvasDraftChips canvas={context.canvas} onChange={onCanvas} />
       ) : null}
-    </fieldset>
+    </>
   )
 }
 
@@ -146,6 +156,7 @@ function PendingContextEditor({
   onTerminal?: () => void
 }) {
   const draft = entry.current
+  const context = draft.context
   return (
     <section className="cv-context-handoff" aria-label="Request for the agent">
       <h2>{unsupported ? "Continue in your agent’s terminal" : "Your request is ready"}</h2>
@@ -154,9 +165,10 @@ function PendingContextEditor({
           ? "This agent does not accept messages from Conversation. Copy the request and paste it into its terminal."
           : "Your draft and attachments stay here while you start or reconnect an agent below."}
       </p>
-      {draft.context ? (
+      {context ? (
         <ContextDraftAttachment
-          context={draft.context}
+          context={context}
+          onCanvas={(canvas) => change({ ...draft, context: { ...context, canvas } })}
           onRemove={() => {
             change(removeDraftContext(draft))
             input.current?.focus()

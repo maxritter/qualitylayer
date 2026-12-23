@@ -10,7 +10,7 @@ A component is a directory containing `component.yaml` (`../schemas/component.sc
 | :--- | :--- | :--- |
 | `ql/<family>/<name>` | `factory/<dir>/<name>/` (bundled into the QualityLayer binary) | `builtin` |
 | `local/<name>` | `<checkout>/.qualitylayer/components/<name>/` (shared via Git) | `local` |
-| `<alias>/<name>` | `<checkout>/.qualitylayer/components/@<alias>/<name>/` (pinned by `imports.lock.json`, Beta 2) | `import` |
+| `<alias>/<name>` | `<checkout>/.qualitylayer/components/@<alias>/<name>/` (reserved; no command imports components yet) | `import` |
 
 Reserved namespaces: `ql`, `local`, `warp`, `team`. `name` in `component.yaml` MUST equal its containing directory name.
 
@@ -21,7 +21,7 @@ Fixed sidecar filenames (manifests never declare arbitrary file paths):
 | `data.schema.json` | Bounded JSON Schema Draft 2020-12 (`<= 64 KiB`, no remote `$ref`) for structured renderers |
 | `example.json` | Sample data validated against `data.schema.json` (powers Studio live preview) |
 | `example-result.json` | Sample check output validated against `check-result.schema.json` |
-| `prompt.md` | Agent instructions for `stage` components |
+| `prompt.md` | Agent instructions for `stage` components and for Plan, build and verify blocks |
 | `stage.yaml` | OFS leaf stage definition (without `worker`, `prompt`, `to`) for `stage` components |
 | `brief.md` | Review rubric for agent-mode `review` components |
 | `SKILL.md` | Agent Skill body for `skill` components |
@@ -31,10 +31,10 @@ Fixed sidecar filenames (manifests never declare arbitrary file paths):
 ## 2. Catalog kinds
 
 - `plan-block`: Composable Plan section (`op: "component"` in `x-qualitylayer.sections`).
-- `check`: Deterministic 0-token verification step usable in `suite.steps[]` and `whileBuilding.onSlice` (when `onSlice: true`).
+- `check`: Deterministic 0-token verification step usable in `suite.steps[]`.
 - `review`: Independent review block (`mode: "agent"` or `mode: "command"`).
 - `stage`: Reusable stage archetype (`stage.x-qualitylayer.component`), copied into a factory by `component use`.
-- `build-block`, `verify-block`: Native built-in engine bindings (`ql/build/*`, `ql/verify/*`).
+- `build-block`, `verify-block`: Your own instructions for a stage that lists the block under `x-qualitylayer.blocks`: its `prompt.md`, or its `description` without one. None are built in.
 - `skill`, `blueprint`: OFS-native skills and blueprints.
 
 ## 3. Document-first rendering (Tier 1 & Tier 2)
@@ -45,7 +45,7 @@ Documents stay plain, human-readable Markdown in Git, CLI, print, PDF, and share
 Declared under `render: { tier: 1, tree: RenderNode[] }` (`../schemas/render.schema.json`). Uses RFC 6901 JSON Pointers (`from`, `when`) across 14 native primitives: `text`, `key-rows`, `bullets`, `numbered`, `table`, `gallery`, `fold`, `cards`, `checklist`, `diff`, `metrics-strip`, `diagram`, `callout`, and `tabs`. Zero HTML, zero JavaScript, zero external URLs.
 
 ### Tier 2 (Sandboxed `view.html` + `ql:component-v1` bridge)
-Declared under `render: { tier: 2, fallback: RenderNode[], height?, intents? }`. Every Tier 2 component MUST declare a Tier 1 `fallback` tree used for print, PDF export, static Share, CLI, PR bodies, approval confirmation modals, and crash/flood recovery.
+Declared under `render: { tier: 2, fallback: RenderNode[], height?, intents? }`. Every Tier 2 component MUST declare a Tier 1 `fallback` tree used for print, PDF export, CLI, PR bodies, approval confirmation modals, and crash/flood recovery.
 
 Host isolation requirements:
 - `<iframe sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc={...} />` — never `allow-same-origin`, `allow-top-navigation`, `allow-popups`, or `allow-forms`.
@@ -69,5 +69,5 @@ Commands run with a scrubbed minimal environment (`PATH`, `HOME`, `LANG`, `TMPDI
 
 - Built-in `ql/*` components ship verified inside the signed QualityLayer binary (`factory/index.json`).
 - Local `.qualitylayer/components/<name>/` Tier 1 blocks render without prompts; local commands and Tier 2 views require checkout-scoped, digest-bound human confirmation in `~/.qualitylayer/projects/<repoId>/factories.local.json` (`../schemas/local-state.schema.json`).
-- No CLI flag or MCP tool can write consent. No component can declare a `final` gate, a `publish` gate, `skipWhen`, an outward action, or Bypass permissions.
+- No command can write consent. No component can declare a `final` gate, a `publish` gate, `skipWhen`, an outward action, or Bypass permissions.
 - Personal (`Yours`) memory records never enter component previews, Tier 2 messages, check environments, or Git-shared exports.

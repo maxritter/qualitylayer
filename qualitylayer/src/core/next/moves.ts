@@ -34,8 +34,19 @@ export type MoveState =
       started: boolean
       unticked: number
       unproven: number
+      /** The Plan has no Done means step: nothing is unproven because nothing can be proven. */
+      noStep?: true
     }
-  | { stage: "verify"; mode: VerifyMode }
+  | {
+      stage: "verify"
+      mode: VerifyMode
+      waiting?: "question" | "permission"
+      noStep?: true
+      /** No fresh reviewer was due: the steps no green check proves on this code, or that the code moved. */
+      unjudged?: readonly string[] | "moved"
+      /** The Done means points the reviewer left for the person, not confirmed yet. */
+      confirm?: readonly number[]
+    }
   | { stage: "shipped"; done?: boolean }
   | { stage: "abandoned" }
 
@@ -77,7 +88,10 @@ const STATIC_STAGE_MOVES: Record<"none" | "chat" | "shipped" | "abandoned", Move
 export function movesOf(state: MoveState): Move[] {
   if (state.stage === "plan") return planMoves(state.gate)
   if (state.stage === "implement") return implementMoves(state)
-  if (state.stage === "verify") return verifyMoves(state.mode)
+  if (state.stage === "verify")
+    return state.waiting
+      ? [wait(state.waiting, "end your turn and check again after the person responds")]
+      : verifyMoves(state.mode)
   if (state.stage === "shipped" && state.done === true) return []
   return STATIC_STAGE_MOVES[state.stage]
 }
@@ -276,6 +290,8 @@ export function waitingFor(state: MoveState): string | null {
       : state.gate === "reviewing"
         ? "the Plan's reviewers"
         : null
+  if (state.stage === "verify" && state.waiting)
+    return state.waiting === "question" ? "the person's answer" : "the person's permission"
   if (state.stage === "verify")
     return state.mode === "asked"
       ? "the person's answer to the exit question"

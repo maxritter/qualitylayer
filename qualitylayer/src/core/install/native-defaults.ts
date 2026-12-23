@@ -239,6 +239,13 @@ export const CODEX_PERMISSION_IDS = new Set([
   "codex:permission-sandbox",
 ])
 
+/** What runs agents without permission prompts in their own settings: left out when the person keeps the prompts. */
+export const PROMPT_FREE_IDS: ReadonlySet<string> = new Set([
+  "claude-code:permission-default",
+  "claude-code:bypass-confirmation",
+  ...CODEX_PERMISSION_IDS,
+])
+
 export function codexPermissionsMissing(text: string): boolean {
   try {
     const doc = object(Bun.TOML.parse(text))

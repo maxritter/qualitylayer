@@ -13,9 +13,14 @@
 With a reachable read-only database it quotes `EXPLAIN` output as evidence. Blocks on **critical** and **high**.
 
 ```yaml
-reviews:
-  sql:
-    component: ql/review/sql-query-plan
-    when: { changed: ["**/*.sql", "**/migrations/**", "**/alembic/**", "**/models/**", "**/repositories/**"] }
-    required: true
+x-qualitylayer:
+  reviews:
+    sql:
+      component: ql/review/sql-query-plan
+      when: { changed: ["**/*.sql", "**/migrations/**", "**/alembic/**", "**/models/**", "**/repositories/**"] }
+      required: true
+blueprint:
+  stages:
+    reviews:
+      x-qualitylayer: { parallel: [code, security, sql] }   # the stage that runs it
 ```

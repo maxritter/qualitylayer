@@ -6,6 +6,7 @@
 import { spawnSync } from "node:child_process"
 import { existsSync, realpathSync } from "node:fs"
 import { sep } from "node:path"
+import { nativeExecutable } from "../core/run/processes.ts"
 import { pidAlive } from "../core/self.ts"
 import { commandOf, windowsCommand, windowsProcessRows } from "./processes-inspect.ts"
 
@@ -68,6 +69,31 @@ export function isServerCommand(
   return false
 }
 
+/** `qualitylayer serve` or `bun src/main.ts serve`, as `ps` shows a program started by name or relative path. */
+const SERVE_BY_NAME = /^(?:.*\/)?[^\s/]+ (?:(?:run )?\S*main\.ts )?serve(?: |$)/
+
+function runsProgram(pid: number, program: string): boolean {
+  const running = nativeExecutable(pid)
+  if (running === null) return false
+  try {
+    return realpathSync(running) === realpathSync(program)
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Whether process `pid` is the server that `program` started; null when the system cannot say. A
+ * command line without a full path proves nothing by itself, so the kernel names the file it runs.
+ */
+export function isServerProcess(pid: number, program: string): boolean | null {
+  const command = commandOf(pid)
+  if (command === null) return null
+  return (
+    isServerCommand(command, program) || (SERVE_BY_NAME.test(command) && runsProgram(pid, program))
+  )
+}
+
 /** Every QualityLayer server running as this user: pid and the program it runs. Empty where it cannot be asked. */
 export function runningServers(): { pid: number; program: string }[] {
   if (process.platform === "win32") {
@@ -109,8 +135,7 @@ export async function endServer(
   for (let waited = 0; waited < grace && pidAlive(pid); waited += 100) await sleep(100)
   if (!pidAlive(pid)) return true
   // It ignored the request. Only a process that is still a QualityLayer server is forced.
-  const command = commandOf(pid)
-  if (command === null || !isServerCommand(command, options.program)) return false
+  if (isServerProcess(pid, options.program) !== true) return false
   try {
     process.kill(pid, "SIGKILL")
   } catch {

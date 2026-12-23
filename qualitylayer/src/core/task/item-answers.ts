@@ -11,7 +11,6 @@ import {
 
 export {
   type AnswerAuthority,
-  answerAuthorityHash,
   type CurrentAnswerItem,
   type ItemAnswerRecord,
   itemAnswerRecord,

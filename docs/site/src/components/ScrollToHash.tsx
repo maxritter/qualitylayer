@@ -39,8 +39,9 @@ const ScrollToHash = () => {
   useEffect(() => {
     if (!hash) return;
     const id = hash.slice(1);
-    if (id === 'pricing' && pathname !== '/pricing' && !document.querySelector('#pricing')) {
-      navigate('/pricing', { replace: true });
+    // Older links point at a pricing section of the home page.
+    if (id === 'pricing' && pathname === '/') {
+      void navigate('/pricing', { replace: true });
       return;
     }
     if (tryScrollToElement(id)) return;

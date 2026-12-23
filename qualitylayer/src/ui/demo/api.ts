@@ -34,6 +34,7 @@ import { FLAGSHIP_MOMENT, type FlagshipStage } from "./flagship.ts"
 import { CROWD_TASKS, type DemoVariant } from "./items.ts"
 import { createDemoMemory } from "./memory.ts"
 import { demoReviewCandidate } from "./review-candidate.ts"
+import { showTasksInRuns } from "./run-tasks.ts"
 import { createDemoSessions } from "./sessions.ts"
 import { focusMember } from "./task/batch.ts"
 import { demoBranch } from "./task/branch.ts"
@@ -110,6 +111,10 @@ function storyAgentChange(
   }
 }
 
+/** `?before`: the billing task does not exist yet, so the Board has no card of it (story-world.ts). */
+const boardTasks = (tasks: TaskDetail[], params: URLSearchParams) =>
+  params.has("before") ? tasks.filter((task) => task.id !== DEMO_TASK_ID) : tasks
+
 /**
  * The demo's world. Usage-based billing is the demo task of `task/` in every mode: `stage` (the
  * website's `?flagship=<stage>`) picks the moment it opens at, and `?moment=<id>` (`askedMoment`) picks
@@ -141,6 +146,7 @@ export function createDemoApi(...args: DemoApiArgs) {
   ).get("project-folders")
   const folderProjects = initFolderProjects(folderFixture, variant)
   addDemoBoardPlans(tasks, folderProjects)
+  showTasksInRuns(() => tasks)
 
   const demoSessions = createDemoSessions()
   const branch = demoBranch(moment, DEMO_TASK_ID, storyDemo)
@@ -167,7 +173,7 @@ export function createDemoApi(...args: DemoApiArgs) {
       }
       onChange()
     },
-    tasks: () => tasks,
+    tasks: () => boardTasks(tasks, params),
     location: (project) => folderProjects.find((item) => item.id === project)?.paths[0],
     start(project, card) {
       const location = folderProjects.find((item) => item.id === project)?.paths[0]

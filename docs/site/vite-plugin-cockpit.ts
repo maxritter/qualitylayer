@@ -32,6 +32,22 @@ export const Dialog = { ...ProductionDialog, Root, Popup };
 
 export const COCKPIT_DEDUPE = ["react", "react-dom", "cn", "lucide-react", "radix-ui", "@base-ui/react", "class-variance-authority", "clsx", "tailwind-merge", "dompurify", "css-tree", "parse5", "marked", "mermaid", "sonner", "tailwindcss", "tw-animate-css", "shadcn", "@pierre/diffs", "@tanstack/react-virtual"];
 
+/** The file the build gives the App's globals.css (vite.config.ts). */
+export const APP_GLOBALS = "app-globals";
+
+/**
+ * The App's globals.css first, as main.tsx imports it: it names the cascade layers. The build lists it after
+ * the shared chunks' stylesheets, whose `@layer components` then ranked below Tailwind's reset, and every
+ * card and button of the deployed demo lost its padding and border.
+ */
+export function globalsFirst(html: string): string {
+  const links: string[] = html.match(/[ \t]*<link rel="stylesheet"[^>]*>\n?/g) ?? [];
+  const first = links[0];
+  const globals = links.find((link) => link.includes(`/${APP_GLOBALS}-`));
+  if (first === undefined || globals === undefined) throw new Error("The demo page does not load the App's globals.css");
+  return globals === first ? html : html.replace(globals, "").replace(first, globals + first);
+}
+
 /** Both browser builds and prerendering resolve each app's shadcn imports from its own source. */
 export default function cockpitDemo(): Plugin {
   return {
@@ -49,6 +65,10 @@ export default function cockpitDemo(): Plugin {
     },
     load(id) {
       if (id === GUIDE_DIALOG) return guideDialog;
+    },
+    transformIndexHtml: {
+      order: "post",
+      handler: (html, { bundle, path: page }) => (bundle && page.startsWith("/app-demo/") ? globalsFirst(html) : html),
     },
   };
 }

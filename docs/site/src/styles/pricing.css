@@ -1,0 +1,55 @@
+/* The pricing page, on the website's own tokens. */
+.pc-top{padding:clamp(48px,6cqi,84px) 0 clamp(56px,7cqi,96px)}
+.pc-head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px 40px;flex-wrap:wrap}
+.pc-head .w7-lead{margin-top:14px}
+.pc-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:40px}
+.pc-card{display:flex;flex-direction:column;padding:clamp(22px,2.6cqi,34px);border:1px solid var(--mx-line2);border-radius:6px;background:var(--mx-panel)}
+.pc-main{border-color:var(--ql-accent)}
+.pc-card header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pc-card header svg{color:var(--ql-accent)}
+.pc-card h2{margin:0;font-size:21px;font-weight:600;letter-spacing:-.02em}
+.pc-card header span{margin-left:auto;font-size:14px;color:var(--mx-ink3)}
+.pc-price{display:flex;align-items:baseline;gap:10px;margin:26px 0 0;font-variant-numeric:tabular-nums}
+.pc-price b{font-size:60px;line-height:1;font-weight:600;letter-spacing:-.045em}
+.pc-price span{font-size:16px;color:var(--mx-ink2)}
+.pc-sub{display:flex;align-items:center;min-height:44px;margin:18px 0 0;font-size:15.5px;color:var(--mx-ink2)}
+.pc-set{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:18px}
+.pc-seg,.pc-seats{display:inline-flex;align-items:center;height:44px;padding:3px;border:1px solid var(--mx-line2);border-radius:5px}
+.pc-seg button,.pc-seats button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;border:0;border-radius:3px;background:none;color:var(--mx-ink2);font:500 14px/1 Geist,system-ui,sans-serif;cursor:pointer}
+.pc-seg button{padding:0 14px}
+.pc-seg button[aria-pressed="true"]{background:var(--mx-sunk);color:var(--mx-ink)}
+.pc-seg em{font-style:normal;color:var(--ql-accent-hover)}
+.pc-seats button{width:36px}
+.pc-seats button:hover:not(:disabled),.pc-seg button:hover{color:var(--mx-ink)}
+.pc-seats button:disabled{opacity:.4;cursor:default}
+.pc-seats output{min-width:64px;text-align:center;font-size:14px;font-weight:500;font-variant-numeric:tabular-nums}
+.w7-root .pc-buy{width:100%;margin-top:18px;font-variant-numeric:tabular-nums}
+.w7-root .pc-error{margin:12px 0 0;font-size:14px;line-height:1.5;color:var(--ql-danger)}
+.pc-card ul{display:flex;flex-direction:column;gap:13px;margin:26px 0 0;padding:0;list-style:none}
+.pc-card li{display:flex;align-items:flex-start;gap:11px;font-size:15.5px;line-height:1.4}
+.pc-card li svg{flex:none;margin-top:2px;color:var(--mx-ink3)}
+.pc-notes{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 32px;margin-top:22px;font-size:14px;color:var(--mx-ink3)}
+.pc-notes p{margin:0}
+.w7-root .pc-notes a{color:var(--mx-ink);text-decoration:underline;text-underline-offset:3px}
+
+.pc-year{display:grid;grid-template-columns:auto minmax(160px,1fr) 80px minmax(0,1.5fr);align-items:center;margin-top:44px}
+.pc-start{position:relative;display:grid;gap:2px;padding-right:18px;font-size:16px}
+.pc-start b,.pc-bar b,.pc-ways b{font-weight:600}
+.pc-start span{color:var(--mx-ink2);font-variant-numeric:tabular-nums}
+.pc-bar{position:relative;display:grid;place-items:center;height:52px;border-radius:5px 0 0 5px;background:var(--ql-accent);color:var(--ql-text-on-accent);font-size:15.5px}
+.pc-fork{display:block;width:80px;height:200px;fill:none;stroke:var(--ql-accent);stroke-width:2}
+.pc-fork path{vector-effect:non-scaling-stroke}
+.pc-ways{display:grid;gap:16px}
+.pc-ways>div{display:flex;align-items:center;gap:16px;height:92px;padding:0 22px;border:1px solid var(--mx-line2);border-radius:6px;background:var(--mx-panel)}
+.pc-ways svg{flex:none;color:var(--ql-accent)}
+.pc-ways p{display:grid;gap:3px;margin:0;font-size:16px}
+.pc-ways span{font-size:14.5px;color:var(--mx-ink2)}
+.pc-ways strong{margin-left:auto;font-size:26px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+@container page (max-width:860px){
+  .pc-cards{grid-template-columns:minmax(0,1fr)}
+  .pc-year{grid-template-columns:minmax(0,1fr);gap:14px}
+  .pc-start{display:flex;justify-content:space-between;padding:0}
+  .pc-bar{border-radius:5px}
+  .pc-fork{display:none}
+  .pc-ways>div{height:auto;min-height:92px;padding:16px 18px}
+}

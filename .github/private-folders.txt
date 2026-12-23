@@ -1,0 +1,25 @@
+# The only folders this public repository stores encrypted (git-crypt). Everything else is readable.
+# .github/scripts/check_source_policy.py refuses a commit or push in which a file here is not
+# ciphertext, or a file anywhere else is. It keeps its own copy of this list, so a line removed
+# here opens nothing. .gitattributes names the same folders.
+
+# Trial and licence enforcement.
+qualitylayer/src/core/licence/**
+
+# The workflow engine: where a task goes after each result, and what each step hands the agent.
+qualitylayer/src/core/engine/**
+
+# The complete build, its protection, packaging and release candidate.
+qualitylayer/scripts/build/**
+
+# Tests that show enforcement, the engine, the backend or the build.
+qualitylayer/tests/private/**
+
+# The paid backend, its database, deployment and payment scripts, and its worker.
+docs/site/api/**
+docs/site/scripts/**
+docs/site/workers/**
+qualitylayer/scripts/backend-preparation/**
+
+# Release automation.
+.github/private-workflows/**

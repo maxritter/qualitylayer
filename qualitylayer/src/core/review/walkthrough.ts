@@ -70,6 +70,8 @@ export type WalkFile = {
   tasks: string[]
   /** Written on the agent's own decision (a recorded deviation names it), not named by a card. */
   decided?: true
+  /** Changed in the checkout with no record of who changed it. */
+  untraced?: true
   /** One-line purpose from the slice's file tree, when recorded. */
   note?: string
 }
@@ -158,6 +160,8 @@ export type Walkthrough = {
   decided: WalkFile[]
   /** Files changed after the person asked for changes, to make them. */
   fixes: WalkFile[]
+  /** Files of the checkout QualityLayer cannot trace to this task or another; absent when none. */
+  untraced?: WalkFile[]
   /** The task's own plan folder in the diff, apart from the code and its totals; absent when none. */
   documents?: WalkFile[]
   notDoing: {

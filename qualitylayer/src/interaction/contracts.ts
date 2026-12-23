@@ -6,7 +6,6 @@ import type { Comment } from "../core/gate/comments.ts"
 import type { Item } from "../core/items.ts"
 import type { LiveSignals } from "../core/live/liveness.ts"
 import type { AnsweredQuestion, Question } from "../core/task/question.ts"
-import type { Person } from "../core/team/people.ts"
 import type { ThreadReply } from "../core/team/thread-publication.ts"
 import type { FactoryAttentionKind, FactoryAttentionTarget } from "../factory-contracts.ts"
 import type { DocEntry } from "../server/api.ts"
@@ -20,6 +19,7 @@ export type AttentionKind =
   | "questions"
   | "plan-calls"
   | "plan-approval"
+  | "plan-unwritten"
   | "build-start"
   | "verify-need"
   | "verify-approval"
@@ -32,6 +32,7 @@ export type AttentionTarget =
   | { surface: "conversation" }
   | { surface: "step"; step: FlowStepId }
   | { surface: "verify-review" }
+  | { surface: "change-review" }
   | { surface: "wake" }
   | FactoryAttentionTarget
 
@@ -41,7 +42,8 @@ export type TaskAttention = {
   summary: string
   actionLabel: string
   target: AttentionTarget
-  urgent?: "amber" | "danger"
+  /** `neutral`: the person asked for it, so it is no alarm. */
+  urgent?: "amber" | "danger" | "neutral"
   since: number
 }
 export type ItemTarget = {
@@ -106,14 +108,20 @@ export type AskedBatch = QuestionBatch & {
   /** A republish of answered members: their answers are kept as they were. */
   kept?: { id: string; answer: string }[]
 }
-export type BatchAnswer = { id: string; batch: string; revision?: string } & (
+export type AnswerValue =
   | { choice: number }
   /** A `multi` question: indices of the choices picked (at least one, each once). */
   | { choices: number[] }
   | { text: string }
   | { unsure: true }
   | { more: { request: string } }
-)
+export type BatchAnswer = {
+  id: string
+  batch: string
+  revision?: string
+  /** `at` of the answer this one changes; the old answer stands until this one is saved. */
+  replaces?: number
+} & AnswerValue
 export type DeliveryReceipt = {
   id: string
   kind: "question" | "agreement" | "comment" | "approval"
@@ -175,6 +183,10 @@ export type TurnSnapshot = {
   /** Native transcript presentation of the exact current question, by its id. */
   nativeQuestions?: Record<string, string>
   answered: AnsweredQuestion[]
+  /** The open batch's answered questions as they were asked: going back shows them again. */
+  changeable?: Question[]
+  /** The answers taken back from questions that wait again. */
+  withdrawn?: AnsweredQuestion[]
   links: QuestionPointLink[]
   items: Item[]
   agreements: PointAgreement[]
@@ -219,7 +231,6 @@ export type HomeFacts = {
   >
   steps: Record<FlowStepId, string[]>
 }
-export type TeamReply = ThreadReply
 export type CommentThread = {
   id: string
   doc: string
@@ -227,11 +238,10 @@ export type CommentThread = {
   quote: string
   state: "open" | "resolved"
   comments: Comment[]
-  replies: TeamReply[]
+  replies: ThreadReply[]
   delivery: "with-approval" | "immediate" | "saved"
   /** Where the person's newest comment stands (sent, queued, helper answering, answered…); planning documents. */
   handling?: import("../core/comment-handling.ts").CommentHandling
-  tally: { agree: number; change: number; waiting: Person[] } | null
 }
 export type DocsSnapshot = {
   documents: DocEntry[]

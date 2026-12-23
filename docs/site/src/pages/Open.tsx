@@ -6,11 +6,11 @@ import { useCopy } from "@/hooks/useCopy";
 import { useNarrow } from "@/hooks/useNarrow";
 import { isPhone } from "@/lib/device";
 import { type AttemptPhase, startAttempt } from "@/lib/open-attempt";
-import { type OpenLinks, openLinks } from "@/lib/open-link";
+import { isTeamLink, type OpenLinks, openLinks } from "@/lib/open-link";
 import "@/styles/app-pages.css";
 
 /**
- * Where a Slack message lands. It tries the reader's QualityLayer App, then offers the three ways on.
+ * Where a link in an older message lands. It tries the reader's QualityLayer App, then offers the other ways on.
  * It only reads its own address: no request, no analytics, and no key, which nothing in a message carries.
  */
 
@@ -22,8 +22,8 @@ const PHONE_WIDTH = 600;
 type Device = "computer" | "phone";
 type Phase = "trying" | AttemptPhase;
 
-/** What the link points at, in the App's words: a question, or a task. */
-const what = (links: OpenLinks) => (links.path.startsWith("ask/") ? "question" : "task");
+/** A question has no page of its own: the App lists it on Home. */
+const QUESTION_PLACE = "The question waits on Home, under Needs you.";
 
 function CopyLink() {
   const { copy, state } = useCopy(typeof window === "undefined" ? "" : window.location.href);
@@ -40,7 +40,7 @@ export function OpenView({ links, device, phase, onOptions }: { links: OpenLinks
     return (
       <>
         <h1>Open this on your computer</h1>
-        <p>{`${links.path.startsWith("ask/") ? "Questions are answered in" : "Tasks open in"} the QualityLayer App, where the Plan and your agent are.`}</p>
+        <p>{`${links.kind === "question" ? "Questions are answered in" : "Tasks open in"} the QualityLayer App, where the Plan and your agent are.`}</p>
         <div className="ap-row">
           <CopyLink />
         </div>
@@ -49,7 +49,8 @@ export function OpenView({ links, device, phase, onOptions }: { links: OpenLinks
   }
   return (
     <>
-      <h1>{phase === "opened" ? "Opened in the QualityLayer App" : `Opening the ${what(links)} in the QualityLayer App…`}</h1>
+      <h1>{phase === "opened" ? "Opened in the QualityLayer App" : links.kind === "question" ? "Opening the QualityLayer App…" : "Opening the task in the QualityLayer App…"}</h1>
+      {links.kind === "question" ? <p>{QUESTION_PLACE}</p> : null}
       <div aria-live="polite">
         {phase === "opened" && (
           <p>
@@ -61,10 +62,10 @@ export function OpenView({ links, device, phase, onOptions }: { links: OpenLinks
         )}
         {phase === "offer" && (
           <>
-            <p>Nothing happened? Pick one:</p>
+            <p>{links.browser ? "Nothing happened? Pick one:" : "Nothing happened?"}</p>
             <div className="ap-row">
               <Button asChild size="xl"><a href={links.app}>Open in the App</a></Button>
-              <Button asChild variant="outline" size="xl"><a href={links.browser}>Open in this browser</a></Button>
+              {links.browser ? <Button asChild variant="outline" size="xl"><a href={links.browser}>Open in this browser</a></Button> : null}
             </div>
             <a className="ap-link" href="/download">Get the QualityLayer App</a>
           </>
@@ -93,7 +94,12 @@ const Open = () => {
       <SEO />
       <main id="main" className="ap-center ap-open">
         <span className="w7-mark ap-mark" aria-hidden="true" />
-        {links === null ? (
+        {isTeamLink(pathname) ? (
+          <>
+            <h1>Team links no longer work</h1>
+            <p>QualityLayer has no teams any more, so nothing opens here. Your own tasks are in the App; for someone else's change, ask them for its pull request.</p>
+          </>
+        ) : links === null ? (
           <>
             <h1>This link is not valid</h1>
             <p>Open the question or the task from the message again, or from the QualityLayer App.</p>

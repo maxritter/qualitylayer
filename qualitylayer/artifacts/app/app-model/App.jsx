@@ -118,7 +118,7 @@
     const stepIdx = stage === "shipped" ? STEPS.length : STEPS.indexOf(stage);
     const past = (step) => stepIdx > STEPS.indexOf(step);
     p.route = Object.assign({}, s.route, { view: "task", step: baseOf(id) === "impl-start" ? "outline" : stage === "shipped" ? "review" : stage, file: null, artifactId: null });
-    p.reading = false; p.readFrom = null; p.pop = null; p.sliceOpen = null; p.needSet = null; p.resumed = false; p.waitingStart = false; p.buildWaiting = false; p.copied = null; p.approved = false; p.lastOutput = false; p.laneOpen = null;
+    p.reading = false; p.readFrom = null; p.pop = null; p.sliceOpen = null; p.needSet = null; p.resumed = false; p.waitingStart = false; p.buildWaiting = false; p.copied = null; p.approved = false; p.landing = null;p.lastOutput = false; p.laneOpen = null;
     const answered = (list) => Object.fromEntries(list.map((q) => [q.id, q.answer]));
     p.answers = id === "new" ? {} : baseOf(id) === "discuss-q" ? answered(askedIn("discuss").slice(0, 1)) : stage === "discuss" || id === "research-work" || baseOf(id) === "research-q" ? answered(askedIn("discuss")) : answered(T.questions);
     p.picked = {}; p.curQ = null; p.sent = {}; p.more = null; p.reworded = {}; p.explained = {}; p.multiOn = null; p.multiPick = {};
@@ -171,7 +171,6 @@
       if (window.QL_FOCUSED_PREVIEW) state.newTaskDraft = { text: "Add rate limits to the public API", project: QL.data.task.project };
       // Named launch states: ?kind=bugfix, ?where=terminal, ?files=1, ?dialog=build, and ?runs=terminal for a task whose agent runs outside the App.
       const launch = new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search);
-      state.licenceTier = ["solo", "trial"].includes(launch.get("tier")) ? launch.get("tier") : "team";
       if (view === "team") { state.route.view = "team"; state.railOpen = false; }
       if (launch.get("account") === "open") state.pop = "account";
       const launchFiles = launch.get("files") ? [new File(["Illustrative crash log"], "browser-session.log", { type: "text/plain" }), new File(["%PDF-1.4\nIllustrative brief"], "task-brief.pdf", { type: "application/pdf" })] : undefined;
@@ -275,24 +274,24 @@
         a.foot = "Implement so far · 3 h 10 min · 344 M tokens · GPT-6.1 Sol, high";
       } else if (stage === "verify" && s.light) {
         // A small change has no Security review and no Second opinion: the one fresh reviewer is the only agent.
-        a.helpers = [{ state: "work", what: "Checking · Claude Code, Sonnet 5.5", when: "point 2", sub: "runs each Done means point against the built change" }];
+        a.helpers = [{ state: "work", what: "Checking · Claude Code, Sonnet 5.6", when: "point 2", sub: "runs each Done means point against the built change" }];
         a.foot = "Verify so far · 9 min";
       } else if (stage === "verify") {
         // The Security review ran beside the project checks and the scans, so by the review's point 6 it is done.
-        a.helpers = [{ state: "work", what: "Checking · Claude Code, Opus 5.5", when: "point 6", sub: "runs each Done means point against the built change" }, { state: "work", what: "Second opinion · Codex, GPT-6.1 Sol", when: "beside the review", sub: "reads the diff for what would break" }];
+        a.helpers = [{ state: "work", what: "Checking · Claude Code, Opus 5.6", when: "point 6", sub: "runs each Done means point against the built change" }, { state: "work", what: "Second opinion · Codex, GPT-6.1 Sol", when: "beside the review", sub: "reads the diff for what would break" }];
         a.foot = "Verify so far · 48 min";
       } else if (stage === "discuss") {
         a.helpers = s.moment === "new" ? [] : [{ state: "work", what: "Reading the code · 3 helpers, started early", when: s.moment === "discuss-q" ? "2 min" : "5 min", sub: "They read only the research questions, never your request, so none of your answers holds them up." }, { state: "done", what: "Artifact · 1 mockup", when: "done " + fmt.at(257), sub: "plan-limits, for the question that asked for it" }];
-        a.foot = "Plan so far · 9 min · Opus 5.5, high";
+        a.foot = "Plan so far · 9 min · Opus 5.6, high";
       } else if (stage === "research") {
         a.helpers = s.moment === "research-work"
-          ? [{ state: "work", what: "Helper · the gateway and the event stream", when: "questions 1, 2, 7", sub: "Sonnet 5.5 · sees only its questions, never your request" }, { state: "work", what: "Helper · invoices and proration", when: "questions 3, 4" }, { state: "done", what: "Research · accounts and the access logs", when: "done · 5 min" }]
+          ? [{ state: "work", what: "Helper · the gateway and the event stream", when: "questions 1, 2, 7", sub: "Sonnet 5.6 · sees only its questions, never your request" }, { state: "work", what: "Helper · invoices and proration", when: "questions 3, 4" }, { state: "done", what: "Research · accounts and the access logs", when: "done · 5 min" }]
           : [{ state: "done", what: "Helpers · 3", when: "done · 9 min", sub: "7 questions answered; Claude Code reopened every citation itself" }];
-        a.foot = "Plan so far · 12 min · Opus 5.5 with Sonnet 5.5 helpers";
+        a.foot = "Plan so far · 12 min · Opus 5.6 with Sonnet 5.6 helpers";
       } else if (stage === "plan") {
         a.helpers = [{ state: "done", what: "Artifact · " + T.plan.artifacts.length + " mockups", when: "done " + fmt.at(214) }, { state: s.moment === "plan-work" ? "work" : "done", what: "Second opinion · Codex reviews the Plan", when: s.moment === "plan-work" ? "started with the first full draft" : T.plan.findings.length + " findings, all taken", sub: s.moment === "plan-work" || s.moment === "plan-findings" ? "Another vendor reads the Plan for a simpler shape, missed risks and decisions that do not follow. You are told once its findings are folded in." : "Another vendor read the Plan for a simpler shape, missed risks and decisions that do not follow" }]
           .concat(s.moment === "plan-approve" ? [{ state: "wait", what: "Claude Code · waits for your decision", when: "feedback saved for the agent", sub: "Your chosen build session continues after approval, starting with the task cards." }] : []);
-        a.foot = "Plan so far · 43 min · Opus 5.5, high";
+        a.foot = "Plan so far · 43 min · Opus 5.6, high";
       } else if (stage === "outline") {
         // After the approval the build session the person starts writes the task cards, then builds it.
         a.helpers = s.buildWaiting
@@ -381,7 +380,7 @@
       if (stage === "outline") return s.buildWaiting ? "Implement · Codex writes the cards, then builds" : "Implement · start the build";
       if (stage === "implement") return "Implement · " + (mm === "impl-checks" ? "running all checks" : mm === "impl-quiet" ? "quiet 7 min" : mm === "impl-stopped" && s.resumed ? "slice 6 of " + T.slices.length : "slice 6 of " + T.slices.length + (mm === "impl-stopped" ? " · T16" : " · 3 under way"));
       if (stage === "verify") return "Verify · " + (s.light ? "run 1 of 2 · checking 2 of 3" : "run 1 of 2 · checking 6 of " + POINTS);
-      if (stage === "review") return s.approved ? s.reviewShipChoice === "pr" || /^pr-/.test(mm) ? "Pull request · open · checks running" : "Approved" : "Verify · waits for your review";
+      if (stage === "review") return s.approved ? s.reviewShipChoice === "pr" || /^pr-/.test(mm) ? "Pull request · open · checks running" : QL.landingWords(s) : "Verify · waits for your review";
       return "shipped · merged";
     })();
     const sidebarLine = yourTurn ? yourTurn.words : agentLine;
@@ -517,10 +516,12 @@
       openSection: (step, id) => { app.openFile(T.files.docs[step][0]); after("jump", 90, () => app.jump("det-" + step + "-" + id)); },
       openArtifact: (id) => set((p) => ({ route: Object.assign({}, p.route, { view: "artifact", artifactId: id }), navOpen: false, railOpen: false, railTab: "files", readFrom: p.readFrom || { label: "Back to " + STEP_LABEL[p.route.step || "plan"], route: p.route }, reading: false, pop: null, artifactCommenting: false, artifactSpot: null })),
       openTask: (id, step) => { if (id === "billing") go({ view: "task", step: step || (yourTurn ? yourTurn.step : stage === "shipped" ? "review" : stage) }); else app.toast("Opens \"" + (D.otherTasks.concat(D.projectTasks).find((t) => t.id === id) || v.navTasks.find((t) => t.id === id)).title + "\". Only " + T.title + " is modelled here."); },
-      answerQuestion: (id, label) => { set((p) => ({ answers: Object.assign({}, p.answers, { [id]: label }), picked: Object.assign({}, p.picked, { [id]: null }), curQ: null })); app.toast("Question answered · sent to " + agent.name, () => set((p) => { const a = Object.assign({}, p.answers); delete a[id]; return { answers: a, curQ: id, toast: null }; })); },
+      answerQuestion: (id, label) => { set((p) => ({ answers: Object.assign({}, p.answers, { [id]: label }), picked: Object.assign({}, p.picked, { [id]: null }), curQ: null, changing: null })); app.toast("Question answered · sent to " + agent.name, () => set((p) => { const a = Object.assign({}, p.answers); delete a[id]; return { answers: a, curQ: id, toast: null }; })); },
       recommendation: (q) => { const multi = s.multiOn === q.id && q.multi; return (multi ? multi.rec : [q.rec]).map((i) => (multi ? multi.choices : q.choices)[i]).join(" + "); },
       answerRest: (ids) => { const qs = T.questions.filter((q) => ids.includes(q.id)); set((p) => ({ answers: Object.assign({}, p.answers, Object.fromEntries(qs.map((q) => [q.id, app.recommendation(q)]))), curQ: null })); app.toast(fmt.plural(qs.length, "recommendation") + " taken · sent to " + agent.name, () => set((p) => { const a = Object.assign({}, p.answers); ids.forEach((id) => delete a[id]); return { answers: a, toast: null }; })); },
-      changeAnswer: (id) => set((p) => { const a = Object.assign({}, p.answers); delete a[id]; return { answers: a, curQ: id }; }),
+      // The answer stands while the person looks at it again; only another answer takes its place.
+      changeAnswer: (id) => set({ changing: id }),
+      keepAnswer: () => set({ changing: null }),
       send: (id, text) => { set((p) => ({ sent: Object.assign({}, p.sent, { [id]: { text, state: "sent" } }) })); after("sent-" + id, 2200, () => set((p) => ({ sent: Object.assign({}, p.sent, { [id]: { text, state: "picked", after: "3 s" } }) }))); if (T.questions.some((q) => q.id === id)) after("ans-" + id, 2400, () => app.answerQuestion(id, text)); },
       unsend: (id) => set((p) => { const n = Object.assign({}, p.sent); delete n[id]; return { sent: n }; }),
       // Tell me more: choose what would help, see it received and picked up, see the question change in place.
@@ -579,7 +580,7 @@
       }),
       // Answer now with a helper (also Ask again): the helper takes the comment at once.
       helperNow: (id) => {
-        app.patchComment(id, ["queued", "no-answer", "sent"], (c) => ({ goes: "sent", handling: { phase: "helper", since: Date.now(), agent: c.handling.agent, helper: { name: c.handling.agent === "Codex" ? "GPT-6.1 Sol" : "Sonnet 5.5", line: "Reading " + (c.on || "the document") } } }));
+        app.patchComment(id, ["queued", "no-answer", "sent"], (c) => ({ goes: "sent", handling: { phase: "helper", since: Date.now(), agent: c.handling.agent, helper: { name: c.handling.agent === "Codex" ? "GPT-6.1 Sol" : "Sonnet 5.6", line: "Reading " + (c.on || "the document") } } }));
         after("comment-answer-" + id, 9000, () => app.patchComment(id, ["helper"], (c) => ({ goes: "answered", handling: { phase: "answered", since: Date.now(), agent: c.handling.agent, helper: c.handling.helper }, replies: [{ by: "Helper · " + c.handling.helper.name, av: "H", when: "now", text: "The passage says the Google Sign-In returns the email only; the name comes from the profile scope, which the plan does not request yet." }] })));
       },
       // Draft ask-agent-inline: the team ask is retired with the Feedback tab; any caller lands in the agent's Conversation.
@@ -783,7 +784,7 @@
         <select value="" onChange={(e) => { const v = e.target.value; if (v === "tour") app.startTour(); else if (v === "browser") app.set({ onb: "browser", pop: null }); else if (v === "first") app.set({ onb: "first", onbEntered: false, onbAgent: null, pop: null }); else if (v) app.startOnboarding(v === "pilot"); }} aria-label="First start">
           <option value="">First start…</option>
           <option value="new">New user: Setup, Home, tour</option>
-          <option value="pilot">From Pilot Shell: setup with an existing licence</option>
+          <option value="pilot">From Pilot Shell: setup with its memory to import</option>
           <option value="first">Home before the first task</option>
           <option value="tour">The tour only</option>
           <option value="browser">In a browser: dev container, WSL, server</option>
@@ -794,6 +795,7 @@
           <option value="on">Notifications · on</option>
           <option value="denied">Notifications · blocked by the system</option>
         </select>
+        <select value={QL.licenceOf(app).id} aria-label="Licence" onChange={(e) => app.set({ licence: e.target.value, withheldLater: false })}>{Object.entries(QL.LICENCES).map(([id, l]) => <option key={id} value={id}>Licence · {l.pick}</option>)}</select>
 </section>
             </div>
           </div>
@@ -890,8 +892,11 @@
     const showNav = s.navOpen && !s.full && !narrow;
     // Collapsed on a window 900 px and wider: the 52 px task rail keeps the list's place (task-rail.html).
     const showNavRail = !showNav && !s.full && QL.navRailShown(app);
+    // Work that needs a licence: the page takes the place of Home and the New cards; the sidebar and every reading page stay.
+    const licenceNeeded = QL.licenceBlocks(app);
     let main;
-    if (s.route.view === "artifact") main = <QL.ArtifactViewer key={s.route.artifactId + ":" + s.dm} app={app} />;
+    if (licenceNeeded) main = <div className="stage" key={"licence:" + QL.licenceOf(app).id}><QL.LicenceNeeded app={app} /></div>;
+    else if (s.route.view === "artifact") main = <QL.ArtifactViewer key={s.route.artifactId + ":" + s.dm} app={app} />;
     // The Artifacts place and a lasting artifact open carry their own header: the top bar is not drawn.
     else if (s.route.view === "artifacts") main = <QL.Artifacts app={app} />;
     else if (s.route.view === "lasting") main = <QL.LastingArtifact app={app} key={s.route.artifactName} />;
@@ -900,7 +905,7 @@
     else if (QL.docPage(app)) main = <QL.Reader app={app} page key={"doc:" + s.route.step} />;
     else main = (
       <div className="stage" key={s.route.view + ":" + s.route.step + ":" + s.route.tab} style={s.reading ? {display:"flex",flexDirection:"column",padding:0,overflow:"hidden"} : undefined}>
-        {s.route.view === "home" ? (s.loading ? <QL.HomeLoading app={app} /> : <QL.Home app={app} />) : s.route.view === "team" ? (s.licenceTier === "team" ? <QL.Team app={app} /> : <QL.TeamUpgrade/>) : s.route.view === "settings" ? <QL.Settings app={app} /> : <QL.Stage app={app} />}
+        {s.route.view === "home" ? (s.loading ? <QL.HomeLoading app={app} /> : <QL.Home app={app} />) : s.route.view === "team" ? <QL.Team app={app} /> : s.route.view === "settings" ? <QL.Settings app={app} /> : <QL.Stage app={app} />}
       </div>
     );
     return (
@@ -917,6 +922,7 @@
             {onTask && s.archived && !s.reading && !QL.CHAT_TASK ? <div className="topline"><Icon name="archive" size={14} /><span>Archived just now. The task stays readable.</span><span className="sp" /><button type="button" className="lnk" onClick={() => app.set({ archived: false })}>Restore</button><button type="button" className="lnk" style={{ color: "var(--danger)" }} onClick={() => app.set({ dialog: "delete" })}>Delete…</button></div> : null}
             {(onTask || onArtifact) && (!s.reading || s.route.step === "plan" || window.QL_REVIEW_SIMPLIFIED && s.route.step === "review" && v.stage === "review") && !(narrow && s.phoneTab !== "now") ? <QL.GateTrack app={app} /> : null}
             {window.QL_REVIEW_ACCEPTANCE_PREVIEW && new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("state") === "refreshed" ? <p className="review-refresh-error" role="alert">Review changed while it was open. It has been refreshed. Read the current Review, then approve again.</p> : null}
+            {QL.StoppedBar ? <QL.StoppedBar app={app} /> : null}
             <div className="body" style={{ gridTemplateColumns: showRail && !narrow ? "minmax(0,1fr) " + app.railWidth + "px" : "minmax(0,1fr)" }}>
               {narrow && hasSidebar && ["files", "comments", "agent"].includes(s.phoneTab) ? null : main}
               {showRail ? startingHome ? <aside className="rail"><div className="rs-tabs" role="tablist"><button role="tab" aria-selected="true">Agent</button></div><QL.AgentPanel app={app}/></aside> : <QL.Rail app={app} /> : null}
@@ -934,7 +940,7 @@
           {narrow ? <div style={{ position: "absolute", left: 8, right: 8, top: 54, zIndex: 35 }}><QL.NewTaskPop app={app} phone /></div> : null}
           {narrow && s.sheet ? <div className="sheet-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) app.set({ sheet: false, ctx: null }); }}><div className="sheet-nav"><QL.Nav app={app} sheet /></div></div> : null}
           <QL.CommandBox app={app} />
-          {s.pop === "new" || s.pop === "new-chat" || s.pop === "new-review" ? <QL.NewTaskPop app={app} page/> : null}
+          {!licenceNeeded && (s.pop === "new" || s.pop === "new-chat" || s.pop === "new-review") ? <QL.NewTaskPop app={app} page/> : null}
           <QL.Dialogs app={app} />
           <QL.AgentDialog app={app} />          <QL.LibDialogs app={app} />
           <QL.Onboarding app={app} />
@@ -1052,10 +1058,16 @@ window.QL_WNN_MODE ??= "proposed";
     })).map(utilityGroups);
     // Verify, once it is yours: the review's Approve stands in the header (ReviewApproval.tsx), a plain Approve
     // that never pushes (Max, 11 Nov: no Approve and create PR). The step page itself is the Workflow model's, so
-    // the model draws it here. The Pull request button stands beside it, as on the Plan (agent.jsx GetApproval;
-    // get-approval-final.html).
-    const reviewApprove = review && !window.QL_REVIEW_SIMPLIFIED ? <span key="review-approve" className="model-approve-wrap">{QL.GetApproval ? <QL.GetApproval ready target="final" /> : null}<span className="s3-approve" role="group" aria-label="Review actions"><QL.Btn sm pri icon="check">Approve</QL.Btn></span></span> : null;
-    const actions = <div key="workflow-actions" className="wnn-top-actions" id={review ? "review-header-approval" : "wnn-top-actions"}>{reviewApprove}{chatBar && QL.ChatStartWorkflow ? <QL.ChatStartWorkflow app={app} /> : null}</div>;
+    // the model draws it here. Request review on GitHub… stands beside it (agent.jsx GetApproval; get-approval-final.html).
+    // After the approval the header offers Create pull request… until a request is open or the change landed; its sheet
+    // commits, pushes and opens the request (Max, 21 Dec 2026; the Workflow model's verify.html#create-sheet).
+    const reviewApprove = review && !window.QL_REVIEW_SIMPLIFIED ? <span key="review-approve" className="model-approve-wrap">{QL.GetApproval ? <QL.GetApproval ready /> : null}<span className="s3-approve" role="group" aria-label="Review actions"><QL.Btn sm pri icon="check">Approve</QL.Btn></span></span> : null;
+    const { s } = app;
+    const settled = s.route.view === "task" && s.route.step === "review" && app.v.stage === "review" && s.approved && s.moment !== "approved-opening" && !/^pr-/.test(s.moment);
+    const createRequest = !settled || s.landing === "unpushed" ? null
+      : ["merged", "on-main"].includes(s.landing) ? <QL.Btn key="follow-up" sm icon="plus" onClick={() => app.toast("Opens New task with this task named")}>Start a follow-up</QL.Btn>
+      : <QL.Btn key="create-pr" className="create-pr-action" sm pri icon="git-pull-request" onClick={() => app.toast("Opens the sheet that commits, pushes and opens the pull request")}>Create pull request…</QL.Btn>;
+    const actions = <div key="workflow-actions" className="wnn-top-actions" id={review ? "review-header-approval" : "wnn-top-actions"}>{reviewApprove}{createRequest}{chatBar && QL.ChatStartWorkflow ? <QL.ChatStartWorkflow app={app} /> : null}</div>;
     const utility = children.findIndex(child => child.props?.className === "acts");
     let panel = null;
     let bell = null;
@@ -1224,13 +1236,8 @@ window.QL_WNN_MODE ??= "proposed";
       {button(rec.archived ? "archive-restore" : "archive", rec.archived ? "Restore" : "Archive", () => rec.archived ? QL.libActions.restore(app, rec) : QL.libActions.archive(app, rec))}
       {button("trash-2", "Delete", () => QL.libActions.ask(app, "delete", { id: rec.id }), true)}
     </span>;
-    const directTools = !compact && fold < ARTIFACT_FOLD.utilities;
     const directLifecycle = !compact && fold < ARTIFACT_FOLD.lifecycle;
-    return <span ref={ref} className="wnn-artifact-actions" data-actions-folded={fold}>{directTools ? <span className="wnn-tool-group">
-      {button("pencil", "Rename", () => QL.libActions.ask(app, "rename", { id: rec.id }))}
-      {button("copy", "Duplicate", () => QL.libActions.ask(app, "copy", { id: rec.id, to: rec.project }))}
-      {button("folder-plus", "Copy or show in another project", () => QL.libActions.ask(app, "copy", { id: rec.id, to: null }))}
-      </span> : null}<LibMenu {...props} viewerTools={viewerTools} hideCommon={directTools} hideLifecycle={directLifecycle}/>{directLifecycle ? lifecycle : null}</span>;
+    return <span ref={ref} className="wnn-artifact-actions" data-actions-folded={fold}><LibMenu {...props} viewerTools={viewerTools}/>{directLifecycle ? lifecycle : null}</span>;
   };
 })();
 

@@ -1,3 +1,3 @@
-# Cross-Family Review
+# Reviews
 
-Fan out the read-only reviews over the pull request: code, breaking changes, performance and a second opinion from another model family. Drop any finding you cannot show with a concrete failing example in the code.
+Hand the read-only reviews of the pull request to fresh reviewers: code, breaking changes, performance and one more look for what would break. They read; they run nothing of the pull request. What they find goes to the next stage, where you check it: nothing here is fixed.

@@ -18,10 +18,3 @@ export function parseStart(words: string): { type: TaskType; problem: string } |
     problem: (match[2] ?? "").trim(),
   }
 }
-
-/** `handback <reason>`: leave a ready prompt; null for any other words. */
-export function parseHandback(words: string): string | null {
-  const match = words.trim().match(/^hand\s*back\b[:\s]*([\s\S]*)$/i)
-  if (match === null) return null
-  return (match[1] ?? "").replace(/^["']|["']$/g, "").trim()
-}

@@ -10,33 +10,12 @@ import { type CommandRunner, checkTimeoutMs, shellRunner } from "../checks.ts"
 import { sectionText } from "../docs/build-log.ts"
 import { backticked } from "../docs/commands.ts"
 import { agentFileOf, RECORDS_DIR } from "../docs/names.ts"
+import type { ProofStep } from "../docs/proof-list.ts"
 import { buildRevision } from "../gate/revision.ts"
 import { selectedReviewCandidate } from "../review-candidate.ts"
 import { shellQuote } from "../shell.ts"
+import { readStepRuns, type StepRun, stepRunsPath } from "../step-proof.ts"
 import { appendEvent, type Task } from "../task/store.ts"
-
-/** One recorded run of a Done means step. */
-export type StepRun = {
-  step: string
-  command: string
-  exit: number | null
-  at: number
-  /** The build as it was when the step ran; null before a build base is recorded. */
-  revision: string | null
-  /** The output, from the task folder (`records/step-A1.txt`). */
-  log: string
-}
-
-const runsPath = (task: Pick<Task, "runtimeDir">) => join(task.runtimeDir, "step-runs.json")
-
-export async function readStepRuns(ctx: Ctx, task: Pick<Task, "runtimeDir">): Promise<StepRun[]> {
-  try {
-    const parsed = JSON.parse(await ctx.fs.readFile(runsPath(task))) as unknown
-    return Array.isArray(parsed) ? (parsed as StepRun[]) : []
-  } catch {
-    return []
-  }
-}
 
 /**
  * The commands the build named for a step on its *Proof order* line. The Plan's Action is prose
@@ -69,6 +48,8 @@ export type StepReply = {
   passed: boolean
   log: string
   timed_out?: true
+  /** The code changed while the command ran, so its result is about neither version. */
+  note?: string
 }
 
 /** One argument for the shell the runner starts, taken literally. */
@@ -88,6 +69,15 @@ const quoted = (word: string): string =>
 export function stepCommandLine(given: string | readonly string[]): string {
   if (typeof given === "string") return given.trim()
   return given.length === 1 ? (given[0] ?? "").trim() : given.map(quoted).join(" ")
+}
+
+/** Why no command ran: the Action names one that is never run on its own, or it holds only words. */
+function noCommandWords(step: Pick<ProofStep, "id" | "action">): string {
+  const [command, ...more] = backticked(step.action)
+  const only = command !== undefined && more.length === 0 && step.action.trim() === `\`${command}\``
+  return only
+    ? `Name the command after \`--\`: qualitylayer check step ${step.id} -- ${command}. The Plan's Action is not run on its own.`
+    : `Name the command that proves ${step.id} after \`--\`: qualitylayer check step ${step.id} -- <program> <args…> (each argument reaches it as given).`
 }
 
 /**
@@ -111,12 +101,10 @@ export async function runStep(
     })
   const commands = given !== null ? [stepCommandLine(given)] : await commandsOf(ctx, task, step.id)
   if (commands.length === 0 || commands.every((c) => c === ""))
-    return err({
-      code: "bad_args",
-      message: `The Plan's Action for ${step.id} is prose, not a command. Run the command that proves it: qualitylayer check step ${step.id} -- <program> <args…> (each argument reaches it as given).`,
-    })
+    return err({ code: "bad_args", message: noCommandWords(step) })
   const command = commands.join(" && ")
-  const revisionBefore = candidate ? await buildRevision(ctx, task) : null
+  const revisionNow = () => buildRevision(ctx, task).catch(() => null)
+  const before = await revisionNow()
   const ran = await runner(command, task.repoRoot, checkTimeoutMs(ctx))
   const log = candidate
     ? `${RECORDS_DIR}/step-${step.id}-candidate-${candidate.id.slice(0, 12)}.txt`
@@ -126,18 +114,19 @@ export async function runStep(
     join(task.dir, log),
     `$ ${command}\n${ran.output}${ran.output.endsWith("\n") ? "" : "\n"}exit ${ran.exit ?? "at the time limit"}\n`,
   )
-  const revision = revisionBefore ?? (await buildRevision(ctx, task).catch(() => null))
+  const moved = (await revisionNow()) !== before
   const run: StepRun = {
     step: step.id,
     command,
     exit: ran.exit,
     at: ctx.clock.now(),
-    revision,
+    revision: moved ? null : before,
     log,
+    asked: step.text,
   }
   await ctx.fs.mkdir(task.runtimeDir)
   await ctx.fs.atomicWrite(
-    runsPath(task),
+    stepRunsPath(task),
     `${JSON.stringify([...(await readStepRuns(ctx, task)), run])}\n`,
   )
   await appendEvent(ctx, task, { event: "step_checked", step: step.id, exit: ran.exit })
@@ -148,5 +137,10 @@ export async function runStep(
     passed: ran.exit === 0,
     log,
     ...(ran.timedOut === true ? { timed_out: true as const } : {}),
+    ...(moved
+      ? {
+          note: `The code changed while this ran, so it proves nothing about ${step.id} as the code is now. Run it again once the files stand still.`,
+        }
+      : {}),
   })
 }

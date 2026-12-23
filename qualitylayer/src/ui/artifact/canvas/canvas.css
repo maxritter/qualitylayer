@@ -1,0 +1,649 @@
+/* The design canvas, its inspector and the Screen map; the bar and its controls are bar.css. The
+   inspector groups its controls by what a person does. */
+.av-work,
+.av-body {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+}
+.av-work {
+  container: canvas / inline-size;
+  flex-direction: column;
+  color: var(--ql-text);
+  font-size: 13px;
+  background: var(--ql-bg);
+}
+.av-notice {
+  background: var(--ql-bg-sunken);
+}
+.av-notice input {
+  flex: 1;
+}
+.av-notice svg.warn {
+  color: var(--ql-amber-ink);
+}
+
+/* ── The stage ── */
+.av-stage {
+  flex: 1;
+  min-width: 0;
+  padding: 16px 24px 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background:
+    radial-gradient(var(--ql-border) 1px, transparent 1px) 0 0 / 16px 16px var(--ql-bg-sunken);
+  cursor: grab;
+}
+.av-stage:active {
+  cursor: grabbing;
+}
+.av-scene {
+  position: absolute;
+  pointer-events: auto;
+}
+.av-work button.av-grip {
+  width: 100%;
+  justify-content: flex-start;
+  padding-inline: 2px;
+  background: none;
+  color: var(--ql-text-muted);
+  font-weight: 500;
+  cursor: grab;
+  touch-action: none;
+}
+/* The name starts at the view's edge; the handle follows it on hover and selection. */
+.av-grip svg {
+  order: 1;
+  opacity: 0;
+  transition: opacity 120ms var(--ql-ease);
+}
+.av-scene:hover .av-grip svg,
+.av-grip:focus-visible svg,
+.av-scene[data-selected="true"] .av-grip svg {
+  opacity: 1;
+}
+.av-scene[data-selected="true"] .av-grip {
+  color: var(--ql-accent-hover);
+}
+.av-grip span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.av-window {
+  overflow: hidden;
+  background: var(--ql-surface);
+  outline: 1px solid var(--ql-border);
+  border-radius: 8px;
+  box-shadow: var(--ql-shadow-sm);
+}
+.av-scene[data-selected="true"] .av-window {
+  outline: 2px solid var(--ql-accent);
+}
+.av-work .av-window > button {
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 0;
+}
+/* In Preview the view is the page itself: no selection ring and no handle. */
+.av-work[data-mode="preview"] .av-window {
+  outline: 1px solid var(--ql-border);
+}
+.av-work[data-mode="preview"] .av-grip {
+  color: var(--ql-text-muted);
+  pointer-events: none;
+}
+.av-work[data-mode="preview"] .av-grip svg {
+  display: none;
+}
+.av-live {
+  height: 100%;
+  overflow: auto;
+}
+.av-live iframe {
+  display: block;
+  border: 0;
+  transform-origin: top left;
+}
+.av-picture {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: var(--ql-text-muted);
+  background: var(--ql-surface);
+}
+.av-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+.av-window .av-picture img {
+  height: auto;
+  align-self: flex-start;
+}
+.av-picture-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: auto;
+  color: var(--ql-text-muted);
+  font-size: 12.5px;
+}
+.av-note {
+  align-self: stretch;
+  width: 100%;
+  padding: 8px 10px;
+  background: var(--ql-amber-soft);
+  color: var(--ql-text);
+  font-size: 12.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  overflow: auto;
+}
+
+/* ── The inspector ── */
+.av-inspector {
+  width: 284px;
+  flex: none;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  border-left: 1px solid var(--ql-line);
+}
+.av-inspector fieldset:not([class]) {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.av-inspector-head,
+.av-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 14px 16px;
+}
+.av-group {
+  border-top: 1px solid var(--ql-line);
+}
+.av-inspector-head {
+  gap: 2px;
+}
+.av-inspector h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.av-inspector h3 span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.av-inspector h3 svg {
+  color: var(--ql-text-muted);
+}
+.av-inspector h4,
+.av-field {
+  color: var(--ql-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.av-inspector h4 {
+  color: var(--ql-text);
+  font-weight: 600;
+}
+.av-inspector p {
+  color: var(--ql-text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.av-inspector-head p {
+  padding-left: 23px;
+}
+.av-inspector-head p.av-note-text {
+  margin-top: 6px;
+  color: var(--ql-text);
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+.av-field {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.av-field :is(input, textarea, button) {
+  color: var(--ql-text);
+  font-size: 13px;
+  font-weight: 400;
+}
+.av-field textarea {
+  resize: vertical;
+}
+.av-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.av-pair datalist {
+  display: none;
+}
+/* Every row starts at the group's edge; the hover fill reaches past it. */
+.av-inspector .av-row,
+.av-inspector button.av-more {
+  display: flex;
+  width: calc(100% + 16px);
+  min-height: 28px;
+  margin-inline: -8px;
+  padding: 4px 8px;
+  justify-content: flex-start;
+  gap: 8px;
+  border-radius: 7px;
+  color: var(--ql-text);
+  text-align: left;
+}
+.av-row > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.av-row > svg {
+  color: var(--ql-text-muted);
+}
+.av-row > small {
+  flex: none;
+  color: var(--ql-text-muted);
+  font-size: 11.5px;
+}
+.av-row[aria-pressed="true"] > :is(svg, small) {
+  color: inherit;
+}
+.av-inspector .av-row[data-danger]:not(:disabled):hover {
+  background: var(--ql-danger-soft);
+  color: var(--ql-danger);
+}
+.av-row[data-danger]:not(:disabled):hover > svg {
+  color: inherit;
+}
+.av-group > .av-row + .av-row {
+  margin-top: -6px;
+}
+.av-inspector button.av-more {
+  padding-left: 31px;
+  color: var(--ql-accent-hover);
+}
+.av-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.av-inspector button.av-chip {
+  max-width: 100%;
+  min-height: 24px;
+  padding: 2px 6px 2px 9px;
+  border: 1px solid var(--ql-accent-line);
+  border-radius: 999px;
+  background: var(--ql-accent-soft);
+  color: var(--ql-accent-hover);
+  font-size: 12px;
+}
+.av-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.av-chip svg {
+  width: 12px;
+  height: 12px;
+}
+.av-choose,
+.av-product,
+.av-saved {
+  display: grid;
+  gap: 6px;
+}
+.av-saved {
+  padding: 10px;
+  border: 1px solid var(--ql-border);
+  border-radius: 9px;
+  background: var(--ql-bg-sunken);
+}
+.av-saved p {
+  display: flex;
+  gap: 7px;
+}
+.av-saved p svg {
+  margin-top: 2px;
+  color: var(--ql-pass);
+}
+.av-find {
+  display: flex;
+  gap: 6px;
+}
+.av-find input {
+  flex: 1;
+}
+.av-find .q-btn {
+  height: 30px;
+}
+.av-folds {
+  gap: 2px;
+}
+.av-fold > summary {
+  min-height: 30px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.av-fold[open] {
+  padding-bottom: 8px;
+}
+.av-fold[open]:not(:last-child) {
+  margin-bottom: 4px;
+}
+.av-result {
+  padding-block: 2px;
+}
+.av-result + .av-result {
+  border-top: 1px solid var(--ql-line);
+}
+.av-result > summary {
+  align-items: flex-start;
+  padding: 6px 0;
+  line-height: 1.45;
+}
+.av-result > summary svg {
+  margin-top: 2px;
+}
+.av-result > p {
+  padding: 0 0 8px 20px;
+  white-space: pre-wrap;
+}
+.av-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 0 10px 20px;
+}
+
+/* ── The Screen map ── */
+.av-map {
+  flex: 1;
+  padding: 16px var(--av-gutter-end, 20px) 28px var(--av-gutter, 20px);
+  overflow: auto;
+  background: var(--ql-bg-sunken);
+}
+.av-body[hidden] {
+  display: none;
+}
+.av-map header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.av-map h2 {
+  margin-right: 4px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.av-map h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.av-map h3 .av-count {
+  font-weight: 400;
+}
+.av-search {
+  position: relative;
+  display: flex;
+  width: 240px;
+  align-items: center;
+}
+.av-search svg {
+  position: absolute;
+  left: 9px;
+  color: var(--ql-text-muted);
+  pointer-events: none;
+}
+.av-work .av-search input {
+  width: 100%;
+  padding-left: 30px;
+}
+.av-pages {
+  margin-bottom: 20px;
+}
+.av-pages > summary {
+  width: fit-content;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.av-pages > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.av-pages button {
+  max-width: 260px;
+  border: 1px solid var(--ql-border);
+  background: var(--ql-bg);
+}
+.av-pages button[aria-pressed="true"] {
+  border-color: var(--ql-accent-line);
+}
+.av-pages button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.av-pages button img {
+  width: 34px;
+  height: 22px;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 3px;
+}
+/* The whole page stands beside its parts and stays in view while they scroll. */
+.av-mapped[data-whole] {
+  display: grid;
+  grid-template-columns: 272px minmax(0, 1fr);
+  align-items: start;
+  gap: 28px;
+}
+.av-mapped[data-whole] .av-whole {
+  position: sticky;
+  top: 0;
+}
+.av-mapped:not([data-whole]) .av-whole {
+  max-width: 420px;
+}
+.av-parts {
+  display: grid;
+  gap: 24px;
+}
+.av-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: 14px;
+}
+.av-map article {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--ql-border);
+  border-radius: 10px;
+  background: var(--ql-bg);
+  transition: border-color 120ms var(--ql-ease);
+}
+.av-map article:hover {
+  border-color: var(--ql-border-strong);
+}
+.av-map article:focus-within {
+  outline: 2px solid var(--ql-accent);
+}
+.av-map button.av-card {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ql-text);
+  overflow-wrap: anywhere;
+}
+.av-map .av-card b {
+  padding: 9px 12px 7px;
+  font-weight: 600;
+}
+.av-map .av-picture {
+  aspect-ratio: 16 / 9;
+  height: auto;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 14px;
+  border-bottom: 1px solid var(--ql-line);
+  background: var(--ground, var(--ql-surface));
+}
+.av-map .av-picture img {
+  object-fit: scale-down;
+  object-position: left top;
+}
+.av-map .av-picture[data-short] {
+  align-items: center;
+}
+.av-map .av-picture[data-short] img {
+  width: auto;
+  max-width: none;
+  height: auto;
+}
+/* A tall one shows its top at the card's width. */
+.av-map .av-picture[data-tall] {
+  padding: 0;
+}
+.av-map .av-picture[data-tall] img {
+  width: 100%;
+  height: auto;
+}
+.av-map .av-whole .av-picture {
+  aspect-ratio: auto;
+  min-height: 170px;
+  max-height: 440px;
+  padding: 0;
+}
+.av-map .av-whole .av-picture img {
+  width: 100%;
+  height: auto;
+}
+.av-map footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 0 6px 6px;
+}
+.av-map footer button {
+  min-height: 28px;
+  font-size: 12.5px;
+}
+.av-lead,
+.av-links > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 12px;
+}
+.av-lead {
+  color: var(--ql-text-muted);
+  font-size: 12.5px;
+}
+.av-lead span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.av-lead + footer {
+  margin-top: 6px;
+}
+.av-links {
+  margin-bottom: 24px;
+  border: 1px solid var(--ql-border);
+  border-radius: 10px;
+  background: var(--ql-bg);
+}
+.av-links > div {
+  min-height: 42px;
+}
+.av-links > div + div {
+  border-top: 1px solid var(--ql-line);
+}
+.av-links b {
+  font-weight: 600;
+}
+.av-links :is(svg, span) {
+  color: var(--ql-text-muted);
+}
+.av-empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  margin-bottom: 24px;
+  padding: 28px 16px;
+  border: 1px dashed var(--ql-border);
+  border-radius: 10px;
+  color: var(--ql-text-muted);
+  text-align: center;
+}
+.av-empty b {
+  color: var(--ql-text);
+  font-weight: 600;
+}
+
+/* With the agent dock open in a narrow window the views keep the width; the inspector goes below them. */
+@container canvas (max-width: 760px) {
+  .av-body {
+    flex-direction: column;
+  }
+  .av-inspector {
+    width: auto;
+    flex: 0 1 42%;
+    min-height: 0;
+    border-top: 1px solid var(--ql-line);
+    border-left: 0;
+  }
+  .av-inspector fieldset:not([class]) {
+    columns: 2;
+    column-gap: 0;
+    border-top: 1px solid var(--ql-line);
+  }
+  .av-group {
+    break-inside: avoid;
+    border-top: 0;
+  }
+  .av-mapped[data-whole] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .av-mapped[data-whole] .av-whole {
+    position: static;
+    max-width: 420px;
+  }
+}

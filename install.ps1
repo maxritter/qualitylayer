@@ -6,7 +6,7 @@
 # -CliOnly installs the command line alone, as before. WSL2 uses install.sh inside the distribution.
 # -Uninstall removes QualityLayer again without running any of its programs (see the section below):
 #   & ([scriptblock]::Create((irm https://qualitylayer.dev/install.ps1))) -Uninstall
-# It keeps ~/.qualitylayer (licence, tasks) unless -Purge is added.
+# It keeps ~/.qualitylayer (settings, tasks) unless -Purge is added.
 # The release's SHA256SUMS is signed (SHA256SUMS.sig, `ssh-keygen -Y sign`): the signature is checked
 # with `ssh-keygen -Y verify` against the key built into this script, then each download against its
 # signed line, both mandatory, before anything is installed. QUALITYLAYER_RELEASE_SIGNER names
@@ -62,7 +62,7 @@ $env:HOME = $qlHome
 #   - the QualityLayer App's own folder (LOCALAPPDATA\QualityLayer, LOCALAPPDATA\Programs\QualityLayer,
 #     or where the manifest says), its Start menu shortcuts and its entry in Apps and features.
 #   - the launcher's folder on your user PATH, when you added it.
-# Your tasks and licence in ~/.qualitylayer stay unless -Purge is given. Plans in your repositories
+# Your tasks and settings in ~/.qualitylayer stay unless -Purge is given. Plans in your repositories
 # are never touched. Everything it removes is named in its output.
 # ---------------------------------------------------------------------------------------------
 $qlWindows = ($env:OS -eq 'Windows_NT')
@@ -808,13 +808,13 @@ function Invoke-QlUninstall {
     # 5. Your data.
     if ($Purge) {
         if ((Test-Path -LiteralPath $stateHome) -and (Test-QlInside $qlHome $stateHome)) {
-            if (Remove-QlPath $stateHome -Folder) { Write-QlLine "  Removed $stateHome (licence, settings and every task's state)" }
+            if (Remove-QlPath $stateHome -Folder) { Write-QlLine "  Removed $stateHome (settings and every task's state)" }
         }
         foreach ($data in @((Join-Path $localData 'dev.qualitylayer.app'), $(if ($env:APPDATA) { Join-Path $env:APPDATA 'dev.qualitylayer.app' }))) {
             if ($data -and (Test-Path -LiteralPath $data -PathType Container)) { if (Remove-QlPath $data -Folder) { Write-QlLine "  Removed $data" } }
         }
     } elseif (Test-Path -LiteralPath $stateHome) {
-        Write-QlLine "  Kept $stateHome (licence, settings and task state). Remove it too with -Uninstall -Purge."
+        Write-QlLine "  Kept $stateHome (settings and task state). Remove it too with -Uninstall -Purge."
     }
     Write-QlLine "Removed $removed file(s) from the manifest. Plans in your repositories (docs/plans) are untouched."
     if ($script:qlBackupDir) { Write-QlLine "Copies of the agent files it changed: $($script:qlBackupDir)" }
@@ -1043,20 +1043,93 @@ function Start-QlSetup([string]$Setup, [string]$InstallDirectory, [bool]$Quiet) 
     }
 }
 
+# A licence bought once covers the versions that came out before its updates ended. QualityLayer keeps
+# that moment beside the licence (`updatesUntil`, in milliseconds); nobody else has one, and gets every
+# version. Only files are read: an installed program that is old, broken or gone is never in the way.
+$qlState = if ($env:QUALITYLAYER_HOME) { $env:QUALITYLAYER_HOME } else { Join-Path $qlHome '.qualitylayer' }
+$qlAddUpdates = 'https://qualitylayer.dev/billing?add=updates'
+
+function Read-QlState([string]$Name) {
+    try { return (Get-Content -LiteralPath (Join-Path $qlState $Name) -Raw -ErrorAction Stop | ConvertFrom-Json) } catch { return $null }
+}
+
+function Get-QlUpdatesUntil {
+    try {
+        $milliseconds = (Read-QlState 'licence.json').state.updatesUntil
+        if ($milliseconds) { return [DateTimeOffset]::FromUnixTimeMilliseconds([long]$milliseconds).UtcDateTime }
+    } catch { }
+    return $null
+}
+
+# When a version came out (UTC): the date QualityLayer kept from its site, which counts for the
+# licence, else the one in the release list. Nothing when neither names a date.
+function Get-QlCameOut([string]$Name) {
+    $kept = (Read-QlState 'release-dates.json').releases
+    $own = if ($kept -and $kept.PSObject.Properties[$Name]) { $kept.PSObject.Properties[$Name].Value }
+    $listed = ($qlReleases | Where-Object { $_.tag_name -eq "v$Name" } | Select-Object -First 1).published_at
+    foreach ($at in @($own, $listed)) {
+        # PowerShell 7 reads a date in JSON as a date, Windows PowerShell as text.
+        if ($at -is [datetime]) { return $at.ToUniversalTime() }
+        if ("$at" -notmatch '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d') { continue }
+        try { return [DateTimeOffset]::Parse($at, [Globalization.CultureInfo]::InvariantCulture).UtcDateTime } catch { }
+    }
+    return $null
+}
+
+# Whether version A is newer than version B: the numbers, then a release above its prereleases.
+function Test-QlNewer([string]$A, [string]$B) {
+    $keys = foreach ($one in @($A, $B)) {
+        $number = if ($one -match '-.*?(\d+)$') { [int]$Matches[1] } else { 0 }
+        $core = [version]($one -replace '-.*$', '')
+        '{0:d6}.{1:d6}.{2:d6}.{3}.{4:d6}' -f $core.Major, $core.Minor, $core.Build, [int]($one -notmatch '-'), $number
+    }
+    return ([string]::CompareOrdinal($keys[0], $keys[1]) -gt 0)
+}
+
+# Whether the licence on this computer allows a version. One whose date nobody knows is allowed while
+# it is no newer than what is installed, and on a fresh computer.
+function Test-QlCovered([string]$Name) {
+    if (-not $qlUntil) { return $true }
+    $at = Get-QlCameOut $Name
+    if ($at) { return ($at -le $qlUntil) }
+    try { return (-not $qlInstalled -or -not (Test-QlNewer $Name $qlInstalled)) } catch { return $true }
+}
+
+function Stop-QlNotCovered([string]$Name) {
+    if (-not (Get-QlCameOut $Name)) { throw "When version $Name came out could not be looked up, so your version $qlInstalled was kept. Try again later." }
+    throw "Version $Name came out after your updates ended on $qlUntilDay, so nothing was changed. Add a year of updates: $qlAddUpdates (already added one? Run qualitylayer licence refresh, then try again)"
+}
+
 try {
+    $qlReleases = @()
+    $qlUntil = Get-QlUpdatesUntil
+    # The version installed here now; nothing on a fresh computer.
+    $qlInstalled = "$((Read-QlState 'manifest.json').version)"
+    $qlUntilDay = if ($qlUntil) { $qlUntil.ToString('d MMMM yyyy', [Globalization.CultureInfo]::InvariantCulture) } else { '' }
     if (-not $Version) {
         $qlReleases = Invoke-RestMethod -Uri $qlReleaseApi
-        $qlRelease = $qlReleases | Where-Object {
+        $qlSorted = @($qlReleases | Where-Object {
             -not $_.draft -and $_.tag_name -match '^v(?:1[2-9]|[2-9]\d|[1-9]\d{2,})\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$' -and
             ($qlChannel -eq 'beta' -or (-not $_.prerelease -and $_.tag_name -notmatch '-')) -and
             ($_.assets.name -contains (& $qlWanted $_.tag_name))
         } | Sort-Object -Descending -Property `
             @{ Expression = { [version](($_.tag_name -replace '^v', '') -replace '-.*$', '') } },
             @{ Expression = { $_.tag_name -notmatch '-' } },
-            @{ Expression = { if ($_.tag_name -match '-.*?(\d+)$') { [int]$Matches[1] } else { 0 } } } |
-            Select-Object -First 1
+            @{ Expression = { if ($_.tag_name -match '-.*?(\d+)$') { [int]$Matches[1] } else { 0 } } })
+        $qlRelease = $qlSorted | Select-Object -First 1
         if (-not $qlRelease) { throw "No QualityLayer release carries a package for Windows $qlCpu." }
-        $Version = $qlRelease.tag_name
+        $Version = $qlRelease.tag_name -replace '^v', ''
+        if (-not (Test-QlCovered $Version)) {
+            # The licence bought once starts with version 16.
+            $qlCovered = $qlSorted | ForEach-Object { $_.tag_name -replace '^v', '' } |
+                Where-Object { [int]($_ -split '\.')[0] -ge 16 -and (Test-QlCovered $_) } | Select-Object -First 1
+            if (-not $qlCovered) { Stop-QlNotCovered $Version }
+            $Version = $qlCovered
+            Write-Host "Your updates ended on $qlUntilDay, so this installs the newest version your licence covers."
+        }
+    } elseif ($qlUntil) {
+        try { $qlReleases = Invoke-RestMethod -Uri $qlReleaseApi } catch { }
+        if (-not (Test-QlCovered ($Version -replace '^v', ''))) { Stop-QlNotCovered ($Version -replace '^v', '') }
     }
     $Version = $Version -replace '^v', ''
     if ($Version -notmatch '^(?:1[2-9]|[2-9]\d|[1-9]\d{2,})\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$') { throw "Invalid QualityLayer version: $Version" }

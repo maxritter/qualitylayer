@@ -7,6 +7,7 @@ import { lstatSync } from "node:fs"
 import { join } from "node:path"
 import { marked } from "marked"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import type { NativeAgent } from "../agents/ids.ts"
 import { parseMarkers } from "../docs/markers.ts"
 import { isArtifactDoc } from "../gate/comments.ts"
 import { projectRuntimeDir } from "../paths.ts"
@@ -14,6 +15,7 @@ import {
   ARTIFACT_NAME,
   fillArtifact,
   folderArtifactOf,
+  lastingDocOf,
   PROJECT_ARTIFACTS,
   STORED_PROJECT_DESIGNS,
   STORED_TASK_DESIGNS,
@@ -32,12 +34,24 @@ export { prepareArtifactStage } from "./store-stage.ts"
 /** Where an artifact belongs: a task (its folder and runtime folder) or a project's repository. */
 export type ArtifactHome =
   | { scope: "task"; dir: string; runtimeDir: string; root?: string; provenance?: ArtifactRecorder }
-  | { scope: "project"; root: string; repoId: string; provenance?: ArtifactRecorder }
+  | {
+      scope: "project"
+      root: string
+      repoId: string
+      provenance?: ArtifactRecorder
+      /** The lasting artifact this home was opened for: its pages are read and written here. */
+      lasting?: LastingHome
+    }
+
+/** `fixed`: its files are an application's own source, or it is archived; nothing here writes them. */
+export type LastingHome = { name: string; dir: string; fixed: boolean }
 
 export type ArtifactRecorder = {
   task?: { id: string; title: string }
   /** Only an agent CLI invocation supplies a native session; the App server does not. */
   captureSession?: true
+  /** The native session a run's own hook reported. */
+  session?: { id: string; agent: NativeAgent }
 }
 
 /** The folder whose `comments.json` holds the comments on a home's artifacts. */
@@ -72,6 +86,9 @@ export function artifactFolder(home: ArtifactHome): string {
 /** The path on disk of an artifact's file, or null for a name that is not one. */
 export function artifactPath(home: ArtifactHome, file: string): string | null {
   if (!isArtifactDoc(file)) return null
+  const registered = lastingDocOf(file)
+  if (registered !== null && home.scope === "project" && home.lasting?.name === registered.name)
+    return join(home.lasting.dir, registered.page)
   const inTask = file.startsWith(`${TASK_ARTIFACTS}/`) || file.startsWith(`${STORED_TASK_DESIGNS}/`)
   const inProject =
     file.startsWith(`${PROJECT_ARTIFACTS}/`) || file.startsWith(`${STORED_PROJECT_DESIGNS}/`)

@@ -1,4 +1,4 @@
-import { scrollSpotlight } from "../../scripts/demo/story.mjs"
+import { scrollSpotlight } from "../../tools/demo/story.mjs"
 import { type Locator, centerOf, page, replay, sleep } from "./locator.ts"
 
 export type DemoOverlay = {

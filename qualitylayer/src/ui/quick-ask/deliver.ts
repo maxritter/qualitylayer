@@ -4,6 +4,7 @@
 // the sender learns whether the words were delivered, queued behind the agent's turn, or failed.
 
 import { useEffect, useRef, useSyncExternalStore } from "react"
+import type { FactoryPurpose } from "../../core/run/contracts.ts"
 import type { MessageDraft } from "../agent-window/conversation/context-draft.ts"
 import type { RunWindow } from "../run-context.tsx"
 import { runTaskId } from "../runs-api.ts"
@@ -12,10 +13,16 @@ import { runTaskId } from "../runs-api.ts"
 export const artifactAskKey = (artifact: { scope: string; id: string; file: string }): string =>
   `artifact:${JSON.stringify([artifact.scope, artifact.id, artifact.file])}`
 
+/** The same for the agent that changes a factory's draft. */
+export const factoryAskKey = (
+  factory: Pick<FactoryPurpose, "project" | "checkout" | "factory">,
+): string => `factory:${JSON.stringify([factory.project, factory.checkout, factory.factory])}`
+
 /** The key a session takes quick messages under: its task's, or the artifact it works on. */
 export function runAskKey(run: RunWindow): string | undefined {
   const task = runTaskId(run)
   if (task !== undefined) return task
+  if (run.purpose.kind === "factory") return factoryAskKey(run.purpose)
   return run.purpose.kind === "artifact" ? artifactAskKey(run.purpose) : undefined
 }
 
@@ -102,10 +109,20 @@ function waitForReceiver(task: string, ms: number): Promise<Receive | undefined>
 export async function sendQuickAsk(
   task: string,
   draft: MessageDraft,
-  { show, wait = 4000 }: { show?: () => void; wait?: number } = {},
+  {
+    show,
+    wait = 4000,
+    validate,
+  }: { show?: () => void; wait?: number; validate?: () => boolean } = {},
 ): Promise<QuickAskResult> {
+  const changed: QuickAskResult = {
+    status: "failed",
+    reason: "The agent session changed. Your request is kept.",
+  }
+  if (validate && !validate()) return changed
   show?.()
   const receive = await waitForReceiver(task, wait)
+  if (validate && !validate()) return changed
   if (!receive)
     return {
       status: "failed",

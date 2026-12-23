@@ -1,5 +1,5 @@
-// `qualitylayer automations`: where a task's events go. Open to every licence and to the person's
-// agents alike: nothing here approves or answers anything, and every change shows in `list`.
+// `qualitylayer automations`: where a task's events go. Open to the person and
+// their agents alike: nothing here approves or answers anything, and every change shows in `list`.
 
 import { PUBLIC_EVENTS } from "../../core/automations/events.ts"
 import { type DeliveryLine, readDeliveries } from "../../core/automations/log.ts"

@@ -110,6 +110,9 @@ export function ProjectPicker({
   disabled,
   onBusy,
   label = "Project / folder",
+  heading = true,
+  knownOnly = false,
+  folderAction,
 }: {
   projects: Project[]
   value: ProjectTarget | null
@@ -119,6 +122,12 @@ export function ProjectPicker({
   disabled: boolean
   onBusy(busy: boolean): void
   label?: string
+  /** Off where the row already names the field. */
+  heading?: boolean
+  /** Only the projects the App knows, and none is needed: the prompt for the person's own agent. */
+  knownOnly?: boolean
+  /** What taking a typed folder is called here. */
+  folderAction?: string | undefined
 }) {
   const id = useId()
   const { availability, availabilityFailed } = useFolderAvailability(api, value, onChange)
@@ -168,7 +177,7 @@ export function ProjectPicker({
   }
   const choosing = loading || manual || folder !== null
   const onTypedPath =
-    api && canChoose && !disabled
+    api && canChoose && !disabled && !knownOnly
       ? (typed: string) => {
           setPath(typed)
           void inspectFolderPath(flow, loading, manual, typed)
@@ -176,7 +185,7 @@ export function ProjectPicker({
       : undefined
   return (
     <div className="q-project-picker" data-testid="project-picker">
-      <span className="q-project-heading">{label}</span>
+      {heading ? <span className="q-project-heading">{label}</span> : null}
       <div className="q-project-row">
         <div className="q-project-select">
           <ProjectFolderSelect
@@ -186,9 +195,11 @@ export function ProjectPicker({
             onChange={onChange}
             options={options}
             onPath={onTypedPath}
+            folderAction={folderAction}
+            placeholder={knownOnly ? "Any project folder" : undefined}
           />
         </div>
-        {typedOnly ? null : (
+        {typedOnly || knownOnly ? null : (
           <button
             type="button"
             className="q-btn q-project-choose"
@@ -203,10 +214,10 @@ export function ProjectPicker({
       <PickerNotices
         unavailable={value?.available === false}
         availabilityFailed={availabilityFailed}
-        canChoose={canChoose}
+        canChoose={canChoose || knownOnly}
         loading={loading}
       />
-      {manual || (typedOnly && api) ? (
+      {!knownOnly && (manual || (typedOnly && api)) ? (
         <ManualFolderEntry
           id={id}
           path={path}

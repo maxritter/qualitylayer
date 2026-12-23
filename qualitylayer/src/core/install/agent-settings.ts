@@ -11,8 +11,9 @@
 
 import type { Ctx } from "../../ctx.ts"
 import type { NativeAgent } from "../agents/ids.ts"
+import { readConfig } from "../config.ts"
 import { applySetting } from "./agent-settings-apply.ts"
-import { applyCodexPermissions, trustCodexHooks } from "./agent-settings-codex.ts"
+import { applyCodexPermissions, trustCodexHooks, trustedByPerson } from "./agent-settings-codex.ts"
 import { migrateCodexCompactReturn } from "./agent-settings-codex-migrate.ts"
 import {
   MOD_SETTING,
@@ -25,7 +26,8 @@ import {
   writeRecords,
 } from "./agent-settings-core.ts"
 import { plans } from "./agent-settings-plans.ts"
-import { CODEX_PERMISSION_IDS } from "./native-defaults.ts"
+import { revertAgentSettings } from "./agent-settings-revert.ts"
+import { CODEX_PERMISSION_IDS, PROMPT_FREE_IDS } from "./native-defaults.ts"
 
 export {
   EFFORT_OPUS_PATH,
@@ -36,8 +38,8 @@ export {
   type SettingResult,
 } from "./agent-settings-core.ts"
 export { launchHookGroups } from "./agent-settings-hooks.ts"
-export { revertAgentSettings } from "./agent-settings-revert.ts"
 export { jsonGet, jsonSet, tomlGet, tomlSet } from "./settings-document.ts"
+export { revertAgentSettings }
 
 export async function listAgentSettings(ctx: Ctx): Promise<SettingItem[]> {
   return (await plans(ctx)).map(({ key: _key, keptMessage: _k, ...item }) => item)
@@ -59,6 +61,10 @@ async function pruneDeletedSettingFiles(ctx: Ctx, records: Records): Promise<boo
 }
 
 function shouldApplyItem(item: Plan, records: Records, options: { repair?: NativeAgent }): boolean {
+  if (item.reshape === true && item.state === "applied") {
+    const ours = records.applied.some((set) => set.id === item.id && set.file === item.file)
+    return ours && !trustedByPerson(item, records)
+  }
   if (item.state !== "available") return false
   // The mod's setting follows the files the installer just placed, even after an uninstall. A
   // hook the person took out is put back only when they ask for the repair.
@@ -67,24 +73,41 @@ function shouldApplyItem(item: Plan, records: Records, options: { repair?: Nativ
   return !records.seen.includes(item.id)
 }
 
+type ConfigureOptions = { mod?: boolean; repair?: NativeAgent; only?: ReadonlySet<string> }
+
 /**
  * On install and update: set every setting that is missing and was never set
- * before (a key the user removed stays removed). A value of the user's own stays
+ * before (a key the user removed stays removed), and bring a hook of ours that is
+ * there in an earlier shape to today's; other hooks stay as they are. A value of the user's own stays
  * and is said in the result. Nothing is asked. One result per item set or
  * kept with something to say. The mod's setting names a folder, so it is set only when `mod` says
  * the installer placed one.
  */
 export async function configureAgents(
   ctx: Ctx,
-  options: { mod?: boolean; repair?: NativeAgent } = {},
+  options: ConfigureOptions = {},
 ): Promise<SettingResult[]> {
+  const { perm, agents } = await readConfig(ctx)
+  const restore = new Set(
+    [...PROMPT_FREE_IDS].filter((id) => {
+      if (options.only && !options.only.has(id)) return false
+      const agent = CODEX_PERMISSION_IDS.has(id) ? "codex" : "claude-code"
+      if (options.repair && options.repair !== agent) return false
+      return perm !== "bypass" || agents[agent].permMode === "own"
+    }),
+  )
+  // Older installs wrote these defaults even when the person kept prompts.
+  if (restore.size) await revertAgentSettings(ctx, restore)
   const results: SettingResult[] = []
   const records = await readRecords(ctx)
   const kept = new Map<string, string | null>()
   let changed = await pruneDeletedSettingFiles(ctx, records)
   changed = (await migrateCodexCompactReturn(ctx, records, kept)) || changed
   const items = (await plans(ctx)).filter(
-    (item) => options.repair === undefined || item.agent === options.repair,
+    (item) =>
+      (options.repair === undefined || item.agent === options.repair) &&
+      (options.only === undefined || options.only.has(item.id)) &&
+      !restore.has(item.id),
   )
   const permissions = await applyCodexPermissions(ctx, items, records, kept)
   changed ||= permissions.some((result) => result.done)

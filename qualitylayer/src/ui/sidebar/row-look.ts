@@ -7,25 +7,32 @@ import {
   doingWords,
   type LiveRow,
   shellStatus,
+  unattended,
 } from "../../core/interaction-shell/status.ts"
 import { agentName, agoShort } from "../../core/live/liveness.ts"
 import type { AgentState, AgentStatus } from "../../interaction/contracts.ts"
 import type { TaskSummary } from "../api.ts"
 import { type StatusRow, statusOf } from "../live-status.ts"
 import { runsOutside } from "../outside.ts"
-import { blockedRunReason } from "../run-attention.ts"
+import {
+  blockedRunReason,
+  buildStopAsked,
+  buildStopped,
+  explicitAttention,
+} from "../run-attention.ts"
 import type { RunWindow } from "../run-context.tsx"
 import { runStatusText } from "../runs-api.ts"
-import { openLine, statusWords, unlanded } from "../shell/lines.ts"
+import { openLine, questionWords, statusWords, unlanded } from "../shell/lines.ts"
 import type { RowGroup } from "./project-model.ts"
 import {
   buildOf,
+  buildStoppedLook,
   liveSession,
-  permissionWaitingLook,
   plannerStoppedLook,
   sessionRowLook,
   stoppedPlanner,
   takesBuild,
+  waitingRunLook,
 } from "./row-look-runs.ts"
 
 /** `open`: an empty ring, a Chat you stopped. */
@@ -58,6 +65,8 @@ type Context = {
   prWords: string | null
   managed: string | undefined
   session: LiveRow | null
+  /** "2 questions" while the Plan's questions are open: they come before the agent's own state. */
+  questions: string | null
 }
 
 export type RowLook = {
@@ -76,11 +85,14 @@ export type RowLook = {
   session: LiveRow | null
 }
 
+/** Nobody works on an idle task and it asks nothing: open, whatever its default state says. */
+const GROUP_MARK: Partial<Record<RowGroup, RowMark>> = { idle: "open" }
+
 /** The mark from the agent's own signs: yours under Your turn, else what it does, else how it stopped. */
-function signMark({ group, shell, atWork }: Context): RowMark {
-  if (group === "you" && shell.state !== "stopped") return "you"
+function signMark({ group, shell, atWork, questions }: Context): RowMark {
+  if (group === "you" && (questions !== null || shell.state !== "stopped")) return "you"
   if (atWork) return shell.state === "quiet" ? "quiet" : "agent"
-  return SHELL_MARK[shell.state] ?? "you"
+  return GROUP_MARK[group] ?? SHELL_MARK[shell.state] ?? "you"
 }
 
 /** The mark from the task's own status, before a build window says otherwise. */
@@ -122,6 +134,7 @@ function subWords(context: Context): string {
   if (fixed !== undefined) return fixed
   const { task, now, atWork, shell, interaction, status } = context
   if (!interaction) return status.row.words
+  if (context.questions !== null) return inTerminal(context.questions, context)
   if (shell.state === "quiet") return `Quiet ${agoShort(now - (shell.lastActivity ?? now))}`
   if (shell.state === "stopped") return `${agentName(shell.agent)} stopped · Continue`
   return atWork ? doingWords(task, now) : inTerminal(statusWords(task, shell), context)
@@ -134,8 +147,31 @@ function runMark(group: RowGroup, build: RunWindow): RowMark {
 
 function stateOf(context: Context, build: RunWindow | undefined): string {
   if (context.task.archived) return "archived"
-  if (build) return build.status
+  if (build && (context.group !== "you" || context.managed !== undefined)) return build.status
+  if (context.questions !== null) return "waits-for-you"
   return context.interaction ? context.shell.state : context.status.state
+}
+
+const hasStopped = (session: LiveRow): boolean =>
+  session.state === "stopped" || session.state === "stopped-early"
+
+/** The App's planner run that ended while the task still counts as worked on. */
+function endedPlanner(
+  task: TaskSummary,
+  shell: AgentStatus,
+  runs: readonly RunWindow[],
+): RunWindow | undefined {
+  const counts = shell.state === "working" || shell.state === "quiet"
+  return counts && takesBuild(task) ? stoppedPlanner(task, runs) : undefined
+}
+
+/**
+ * What the agent's window says of the task. Under Needs you the row says what waits on the person
+ * instead: the window is only still open there.
+ */
+function windowWords(build: RunWindow, blocked: boolean, group: RowGroup): string | undefined {
+  if (blocked) return blockedRunReason(build)
+  return group === "you" ? undefined : runStatusText(build)
 }
 
 export function rowLook(input: {
@@ -148,27 +184,24 @@ export function rowLook(input: {
   const { task, group, interaction, now, runs } = input
   const { build, blocked } = buildOf(task, runs, now)
   const prWords = task.archived ? null : openLine(task)
-  const waiting = permissionWaitingLook(task, runs, prWords)
+  const waiting = waitingRunLook(task, runs, prWords)
   if (waiting !== null) return waiting
   // A run held by its agent's plan limit says so, not what its window last showed.
-  const runWords =
-    build && prWords === null && task.live?.signals?.limit == null
-      ? blocked
-        ? blockedRunReason(build)
-        : runStatusText(build)
-      : undefined
+  const ownWindow = build && prWords === null && task.live?.signals?.limit == null
+  const runWords = ownWindow ? windowWords(build, blocked, group) : undefined
+  if (ownWindow && buildStopped(build) && !explicitAttention(task))
+    return buildStoppedLook(build, buildStopAsked(build))
   const status = statusOf(task, now)
   const shell = shellStatus(task, now)
   const session = liveSession({ task, group, interaction, blocked, prWords, now })
-  const planner =
-    interaction &&
-    prWords === null &&
-    takesBuild(task) &&
-    (shell.state === "working" || shell.state === "quiet")
-      ? stoppedPlanner(task, runs)
-      : undefined
-  if (planner) return plannerStoppedLook(planner)
-  if (session !== null) return sessionRowLook(task, build, session)
+  const questions = interaction && prWords === null ? questionWords(task, shell) : null
+  // An agent that ended leaves its questions open: they are shown, not that it stopped.
+  if (questions === null) {
+    const planner = interaction && prWords === null ? endedPlanner(task, shell, runs) : undefined
+    if (planner) return plannerStoppedLook(planner)
+  }
+  if (session !== null && !(questions !== null && hasStopped(session)))
+    return sessionRowLook(task, build, session)
   const context: Context = {
     task,
     group,
@@ -181,6 +214,7 @@ export function rowLook(input: {
     prWords,
     managed: runWords,
     session,
+    questions,
   }
   return {
     build,
@@ -188,8 +222,9 @@ export function rowLook(input: {
     title: titleWords(context),
     sub: subWords(context),
     state: stateOf(context, build),
-    tone: status.row.tone,
-    live: interaction && group === "you" ? (LIVE_MARK[shell.state] ?? null) : null,
+    tone: questions !== null ? "amb" : status.row.tone,
+    live:
+      interaction && group === "you" && !unattended(task) ? (LIVE_MARK[shell.state] ?? null) : null,
     session: null,
   }
 }

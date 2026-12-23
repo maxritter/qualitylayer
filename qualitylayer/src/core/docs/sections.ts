@@ -4,6 +4,7 @@
 // readings), the Reader every section in file order, the `detail` ones dimmed. Pure and free of the
 // server, so the demo uses it too.
 
+import { headingSlug, headingSlugger } from "./anchor.ts"
 import { parseDoc } from "./frontmatter.ts"
 
 /** The part of a schema's section the cut reads. */
@@ -17,6 +18,7 @@ export type SectionRule = {
 export type DocSection = {
   /** The second-level heading's words. */
   title: string
+  anchor?: string
   /** The section as written, its heading line first, up to the next second-level heading. */
   markdown: string
   show: NonNullable<SectionRule["show"]>
@@ -45,10 +47,11 @@ function headingTitle(line: string): string | null {
     if (start <= 3) return null
     start--
   }
-  let end = Math.max(start + 1, line.trimEnd().length)
+  const trimmed = Math.max(start + 1, line.trimEnd().length)
+  let end = trimmed
   while (end > start + 1 && line[end - 1] === "#") end--
-  while (end > start + 1 && /\s/.test(line[end - 1] ?? "")) end--
-  const title = line.slice(start, end)
+  if (!/\s/.test(line[end - 1] ?? "")) end = trimmed
+  const title = line.slice(start, end).trimEnd()
   return /[\r\n\u2028\u2029]/.test(title) ? null : title.trim()
 }
 
@@ -79,11 +82,14 @@ export function splitSections(
   })
   const piece = (from: number, to: number) => lines.slice(from, to).join("\n")
   const first = starts[0]?.at ?? lines.length
+  const next = headingSlugger()
   const sections = starts.map((start, index) => {
     const end = starts[index + 1]?.at ?? lines.length
     const rule = rules.find((r) => matches(r, start.title))
+    const anchor = next(start.title)
     return {
       title: start.title,
+      ...(anchor === headingSlug(start.title) ? {} : { anchor }),
       // Every piece but the last keeps the newline that joined it to the next, so the cut puts back together.
       markdown: piece(start.at, end) + (end < lines.length ? "\n" : ""),
       show: rule?.show ?? (rules.length === 0 ? "lead" : "lead-folded"),

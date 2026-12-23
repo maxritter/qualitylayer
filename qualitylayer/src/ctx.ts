@@ -3,7 +3,8 @@
 // process, the network or the real clock directly.
 
 import { homedir } from "node:os"
-import { isAbsolute, join } from "node:path"
+import { isAbsolute, join, resolve } from "node:path"
+import type { Admission, LicenceReason } from "./core/licensing-client/contract.ts"
 import type { Env } from "./core/platform/environment.ts"
 import { homeVariable } from "./core/platform.ts"
 import type { RecordOwner } from "./core/records/contract.ts"
@@ -81,13 +82,17 @@ export type Fs = {
 
 export type GitResult = { code: number; stdout: string; stderr: string }
 
+export type GitOptions = { childRepository?: true; fresh?: true } & (
+  | { maxOutputBytes?: number; onStdout?: never; timeoutMs?: never }
+  /** Stream decoded text to the caller. The returned stdout is empty, with no cache entry. */
+  | { onStdout: (text: string) => void; maxOutputBytes?: never; timeoutMs?: never }
+  /** A read the caller can do without: past this time git is stopped and the code is 124. */
+  | { timeoutMs: number; maxOutputBytes?: never; onStdout?: never }
+)
+
 export type Git = {
   /** Run git in a checkout; never throws, the exit code is data. */
-  run(
-    cwd: string,
-    args: string[],
-    options?: { childRepository?: true; maxOutputBytes?: number; fresh?: true },
-  ): Promise<GitResult>
+  run(cwd: string, args: string[], options?: GitOptions): Promise<GitResult>
   /** Absolute path of the repository's common git dir, or null outside a repository. */
   commonDir(cwd: string): Promise<string | null>
   /** Absolute path of the working tree's top level, or null outside a repository. */
@@ -130,6 +135,11 @@ export type Ctx = {
   managedBuildEntry?: boolean
   /** Generated inputs for this run, set only after its native lead and session are validated. */
   managedBriefsDir?: string
+  /**
+   * The server's kept answer to "may work run here?". Without it the licence part is asked
+   * (licensing-client/admission.ts); nothing reads a missing answer as a yes.
+   */
+  admission?: Admission
   /** Resolved ~/.qualitylayer root. */
   home: string
 }
@@ -142,15 +152,43 @@ export type ValidationError = {
   severity: "error" | "warning"
 }
 
+/** Allocation failures can surface at the Git boundary, in a judge, or at command dispatch. */
+export function memoryFailure(cause: unknown): HarnessError | null {
+  const message = cause instanceof Error ? cause.message : String(cause)
+  if (
+    !(cause instanceof Error && "code" in cause && cause.code === "ENOMEM") &&
+    !/^(?:(?:fatal|error|rangeerror): )?(?:out of memory|cannot allocate memory|ENOMEM)\b/i.test(
+      message.trim(),
+    )
+  )
+    return null
+  return {
+    code: "out_of_memory",
+    message:
+      "QualityLayer ran out of memory. Free memory and retry the same command in this checkout. Keep the recorded review base.",
+  }
+}
+
 export type HarnessError =
+  | { code: "out_of_memory"; message: string }
   | { code: "illegal_transition"; message: string; from: string; event: string }
   | { code: "state_mismatch"; message: string; stored: string; found: string; fix: string }
   | { code: "validation_failed"; message: string; errors: ValidationError[] }
-  | { code: "licence_required"; message: string; url: string }
+  | {
+      code: "licence_required"
+      message: string
+      url: string
+      reason?: LicenceReason
+      /** With `updates_ended`: when they ended (epoch ms), and the newest version still covered. */
+      until?: number
+      coveredVersion?: string
+    }
   /** The licence check itself failed on this machine (a file it cannot read): the message says how to mend it. */
   | { code: "licence_unchecked"; message: string }
   | { code: "workflow_unavailable"; message: string }
   | { code: "no_task"; message: string }
+  /** The project has no Product workspace: normal for most projects. */
+  | { code: "no_product"; message: string }
   | { code: "task_unreadable"; message: string }
   /** The task was made before the two-file layout: it opens read-only and cannot advance. */
   | { code: "earlier_layout"; message: string }
@@ -228,12 +266,15 @@ export function realCtx(options: RealCtxOptions = {}): Ctx {
     get: (name) => vars[name],
     cwd: () => options.cwd ?? process.cwd(),
   }
-  // QUALITYLAYER_HOME moves all runtime state (tasks, licence, config, the
-  // Cockpit lock) elsewhere, e.g. for a release-gate run next to a real agent.
+  // QUALITYLAYER_HOME moves all runtime state (tasks, licence, config,
+  // the Cockpit lock) elsewhere, e.g. for a release-gate run next to a real agent. Written with `..` or
+  // a trailing slash it still names one folder: every path below is compared with this one.
   const override = env.get("QUALITYLAYER_HOME")
   const userHome = homeVariable(env) ?? homedir()
   const home =
-    override !== undefined && isAbsolute(override) ? override : join(userHome, ".qualitylayer")
+    override !== undefined && isAbsolute(override)
+      ? resolve(override)
+      : join(userHome, ".qualitylayer")
   const ctx: Ctx = {
     fs: createRealFs(home),
     makekitApp: createMakekitFinder(userHome),

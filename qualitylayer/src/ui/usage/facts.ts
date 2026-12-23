@@ -3,7 +3,7 @@
 // agents billed by use only; an agent on a plan has limits and tokens, and an agent whose billing is
 // not known is treated as being on a plan. Pure, so the figures that must add up are checked without a page.
 
-import type { AgentUsage, DayUsage, Usage, UsageBilling } from "../../core/cost/usage.ts"
+import type { AgentUsage, Usage, UsageBilling } from "../../core/cost/usage.ts"
 
 /** Billed by use: an API key or a gateway. */
 export const isKeyed = (
@@ -40,24 +40,6 @@ export function billingWords(agent: { billing: UsageBilling; plan: string | null
   if (agent.billing === "gateway") return "Gateway"
   if (agent.billing === "unknown") return "Billing unknown"
   return agent.plan === null ? "Plan" : `${agent.plan} plan`
-}
-
-/** The last seven days of an agent, today last. */
-export const weekOf = (agent: AgentUsage, usage: Usage): DayUsage[] =>
-  agent.daily.slice(-Math.min(7, usage.days.length))
-
-/** The model with the most tokens today across the agents, with its agent; null when nothing was used today. */
-export function mostUsedModel(
-  agents: readonly AgentUsage[],
-): { agent: AgentUsage["agent"]; model: string; tokens: number } | null {
-  let top: { agent: AgentUsage["agent"]; model: string; tokens: number } | null = null
-  for (const agent of agents) {
-    const today = agent.daily.at(-1)
-    for (const model of today?.models ?? [])
-      if (model.tokens > 0 && (top === null || model.tokens > top.tokens))
-        top = { agent: agent.agent, model: model.model, tokens: model.tokens }
-  }
-  return top
 }
 
 /** The change from `before` to `now` in whole percent; null when there was nothing before to compare with. */

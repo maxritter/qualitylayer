@@ -1,5 +1,5 @@
 // reset --first-start: this computer starts QualityLayer again as on its first day (Setup, the
-// first-task page, the tour) while the licence, the installed CLI, skills and mod stay.
+// first-task page, the tour) while the installed CLI, skills and mod stay.
 // The App and its server stop, and the files that remember the setup move into a dated folder
 // under first-start/; `reset --restore <folder>` moves them back. Nothing is deleted: what a
 // restore would cover is moved aside into the folder's own replaced/ first.
@@ -16,7 +16,7 @@ const USAGE = "usage: qualitylayer reset --first-start · reset --restore <folde
 /**
  * What decides a first start, in the QualityLayer home: the App's own record, the settings Setup
  * writes, the projects and tasks Home lists, the cost, and what the App has already shown. The
- * licence files, team-*.json, bin, skill, mod, workflow, peers and runs are not in it.
+ * team-*.json, bin, skill, mod, workflow, peers and runs are not in it.
  */
 export const FIRST_START_FILES = [
   "app.json",
@@ -42,10 +42,14 @@ function standardHome(ctx: Ctx): boolean {
 /** Quit the macOS App and wait up to 20 s for it to go; true when it is not running. */
 function quitApp(): boolean {
   if (process.platform !== "darwin") return true
-  if (spawnSync("pgrep", ["-x", "QualityLayer"]).status !== 0) return true
-  spawnSync("osascript", ["-e", 'tell application "QualityLayer" to quit'], { stdio: "ignore" })
+  // The system's own copies by path: nothing earlier on PATH may answer for them.
+  const running = () => spawnSync("/usr/bin/pgrep", ["-x", "QualityLayer"]).status === 0
+  if (!running()) return true
+  spawnSync("/usr/bin/osascript", ["-e", 'tell application "QualityLayer" to quit'], {
+    stdio: "ignore",
+  })
   for (let waited = 0; waited < 20; waited++) {
-    if (spawnSync("pgrep", ["-x", "QualityLayer"]).status !== 0) return true
+    if (!running()) return true
     Bun.sleepSync(1000)
   }
   return false
@@ -106,7 +110,7 @@ async function firstStart(ctx: Ctx): Promise<Result<unknown>> {
     folder,
     moved: moved.map((item) => item.from),
     summary: [
-      `Moved ${moved.length} items to ${folder}; the licence and the installed CLI stay.`,
+      `Moved ${moved.length} items to ${folder}; the installed CLI stays.`,
       "Open the QualityLayer App for a first start.",
       `To undo: qualitylayer reset --restore ${folder}`,
     ],

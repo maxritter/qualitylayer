@@ -4,7 +4,7 @@
 
 import { createHash } from "node:crypto"
 import type { Ctx } from "../../ctx.ts"
-import { addressOverride } from "../licence/address-policy.ts"
+import { addressOverride } from "../install/address-policy.ts"
 
 export type PinnedFile = {
   /** The pinned release folder, e.g. `https://github.com/qltysh/qlty/releases/download/v0.657.0`. */

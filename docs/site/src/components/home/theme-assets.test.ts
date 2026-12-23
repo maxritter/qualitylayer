@@ -52,7 +52,7 @@ describe("illustrations in both themes", () => {
   });
 
   it("uses the stronger accent for text on tinted surfaces and themes the docs footer itself", () => {
-    for (const file of ["tour.css", "shared.css", "factory.css"]) {
+    for (const file of ["tour.css", "factory.css"]) {
       const css = read(`docs/site/src/styles/${file}`);
       for (const [rule] of css.matchAll(/[^{}]+\{[^{}]*\}/g)) {
         if (/background:var\(--ql-accent-soft\)|background:color-mix\(in srgb,var\(--ql-accent\)/.test(rule)) {

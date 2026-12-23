@@ -4,6 +4,9 @@
  * (when it shows one), whether it is a picture or an output, and how the run happened.
  */
 
+import type { ProofKind } from "../docs/proof-kind.ts"
+import type { ReviewSkip } from "../scaling-line.ts"
+
 /** How a run happened: the project's own scripted test, or an agent driving the real program. */
 export const EVIDENCE_MODES = ["scripted", "real-session"] as const
 export type EvidenceMode = (typeof EVIDENCE_MODES)[number]
@@ -247,6 +250,10 @@ export type AcceptanceRow = {
   mode?: EvidenceMode
   /** The original run of standing proof carried from an earlier review. */
   run?: string
+  /** The build's own green check of the step, its proof where no fresh reviewer was due. */
+  check?: { command: string; at: number; log: string }
+  /** Who passed the step in the counted round: the reviewer, or the person on a step only they can judge. */
+  by?: "review" | "person"
 }
 
 /** A Done means point of a points Plan with the steps that prove it, as the run recorded them. */
@@ -255,6 +262,10 @@ export type AcceptancePointRow = {
   /** The point as the Plan's heading says it. */
   text: string
   steps: AcceptanceRow[]
+  /** What the Plan said would prove it. Absent when it did not say. */
+  promised?: ProofKind[]
+  /** Why another kind proved it, as the reviewer or the build recorded it. */
+  instead?: string
 }
 
 /**
@@ -265,8 +276,12 @@ export type AcceptancePointRow = {
 export type AcceptanceAsRun = {
   run: string | null
   mode: EvidenceMode | null
-  /** Every step passed the independent review on its cited evidence, without an evidence run. */
+  /** Every step passed the counted round of the independent review, without an evidence run. */
   judged?: true
+  /** Why no fresh reviewer judged the steps, where none was due: no run is still to come. */
+  unjudged?: ReviewSkip
+  /** No fresh reviewer was due, and the code or the Plan moved since the checks passed. */
+  moved?: true
   steps: AcceptanceRow[]
   /** A points Plan's Done means points, each with its steps (a step that proves two shows under both). Absent for numbered steps. */
   points?: AcceptancePointRow[]

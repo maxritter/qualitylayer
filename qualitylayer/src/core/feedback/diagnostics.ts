@@ -1,6 +1,6 @@
 // What a report may carry as diagnostics, and nothing else: the App and command line version, the
-// system, the agents' versions, the page as a kind of page, the licence tier and how many errors the
-// page saw in the last hour. No code, plan or document text, task title, repository or branch name,
+// system, the agents' versions, the page as a kind of page and how many errors the page saw in the
+// last hour. No code, plan or document text, task title, repository or branch name,
 // or file path ever enters: every value here is built from a fixed word list or a version number,
 // and anything the page sends is checked against the same list before it is used.
 
@@ -8,7 +8,6 @@ import { arch, platform, release } from "node:os"
 import type { Ctx } from "../../ctx.ts"
 import { agentBinary, type Reviewer } from "../agents/binary.ts"
 import { NATIVE_AGENTS } from "../agents/ids.ts"
-import { loadIdentity as loadState } from "../licence/identity-access.ts"
 import { nativeCommand } from "../platform.ts"
 import { probe, versionFromOutput, versionTextOf } from "../probe.ts"
 import { cleanLaunchDiagnostic, type LaunchDiagnostic } from "../run/launch-diagnostics.ts"
@@ -105,7 +104,6 @@ export async function buildDiagnostics(
   const versions = await Promise.all(
     NATIVE_AGENTS.map(async (agent) => [agent, await facts.agentVersion(ctx, agent)] as const),
   )
-  const tier = (await loadState(ctx)).state?.tier
   const page = pageKindOf(input.page)
   const errors = recentErrorsOf(input.errors)
   const agentStarts = recentLaunchDiagnostics(ctx)
@@ -120,7 +118,6 @@ export async function buildDiagnostics(
     os: facts.os,
     arch: facts.arch,
     ...(page !== undefined ? { page } : {}),
-    ...(tier === "solo" || tier === "team" || tier === "trial" ? { tier } : {}),
     ...(errors !== undefined ? { errors } : {}),
     ...(agentStarts.length ? { agentStarts } : {}),
   }

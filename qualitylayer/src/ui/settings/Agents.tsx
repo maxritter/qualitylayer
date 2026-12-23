@@ -10,6 +10,7 @@ import { type AgentSettings, validAbsolutePath } from "../../core/config-values.
 import type { Api, Config } from "../api.ts"
 import { routeHash } from "../hooks.ts"
 import { useOptionalRuns } from "../run-context.tsx"
+import { PromptsChoice } from "../SetupPrompts.tsx"
 import { checkedWords } from "./About.tsx"
 import { useAgentHealth } from "./AgentHealth.tsx"
 import { AgentTable } from "./AgentTable.tsx"
@@ -29,7 +30,7 @@ type Copy = (text: string, note: string) => unknown
 /** What the page reads and does: the last checks, where QualityLayer's part of each agent stands, and Repair. */
 type AgentsApi = Pick<Api, "agentHealth" | "checkAgents" | "agentIntegration" | "repairAgent">
 
-/** The group's verdict: "6 ready · 1 out of date". Each exception is counted by its own words, what needs the person first. */
+/** The group's verdict: "6 connected · 1 out of date". Each exception is counted by its own words, what needs the person first. */
 function verdictWords(
   rows: {
     health: Parameters<typeof integrationState>[0]
@@ -49,7 +50,7 @@ function verdictWords(
   const exceptions = [...others]
     .sort(([, a], [, b]) => order.indexOf(a.kind) - order.indexOf(b.kind))
     .map(([words, { count }]) => `${count} ${words}`)
-  return [`${ready} ready`, ...exceptions].join(" · ")
+  return [`${ready} connected`, ...exceptions].join(" · ")
 }
 
 function AgentsGroup({
@@ -153,6 +154,34 @@ function AgentsGroup({
   )
 }
 
+/** Setup's choice, kept here for good. It reaches Claude Code's and Codex's own settings as well. */
+function PermissionPrompts({
+  config,
+  permitted,
+  onChange,
+}: {
+  config: Config
+  permitted: boolean
+  onChange: Change
+}) {
+  return (
+    <SettingsGroup title="Permission prompts" testId="permission-prompts">
+      <div className="q-sg-choice">
+        <PromptsChoice
+          value={config.perm === "fewer" ? null : config.perm}
+          disabled={!permitted}
+          onChange={(perm) => onChange({ perm })}
+        />
+        <p>
+          {permitted
+            ? "For every agent. A default permission mode saved in Edit launch… wins for that agent."
+            : NOT_PERMITTED}
+        </p>
+      </div>
+    </SettingsGroup>
+  )
+}
+
 function TerminalShell({
   config,
   permitted,
@@ -208,6 +237,7 @@ export function AgentsTab({
         onCopy={onCopy}
         onModels={openModels}
       />
+      <PermissionPrompts config={config} permitted={permitted} onChange={onChange} />
       <AnotherAgent config={config} permitted={permitted} onChange={onChange} />
       <TerminalShell config={config} permitted={permitted} onChange={onChange} />
     </div>

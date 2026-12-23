@@ -1,11 +1,11 @@
 // One step's page: its document drawn as a briefing in five bands, in this order, a band with nothing
 // in it left out (the rules are docs/artifacts/step-pages.md; the picture is the App Model's step
-// pages). StepPage(document, state, mode): live in the App, snapshot on the share link (no owner
-// controls, no artifacts: a still picture instead), plain as GitHub reads the file.
+// pages). StepPage(document, state, mode): live in the App, plain as GitHub reads
+// the file.
 
 import type { LucideIcon } from "lucide-react"
 import { Fragment, type ReactNode, useMemo, useRef, useState } from "react"
-import type { DocSections } from "../api.ts"
+import type { DocSection, DocSections } from "../api.ts"
 import { usePlanNow } from "../docs/context.ts"
 import { parseRoute } from "../hooks.ts"
 import { BuildAutonomyContext } from "../interaction/build-autonomy.ts"
@@ -31,6 +31,7 @@ import { type DrawEnv, drawStepDocument } from "./step-page-draw.tsx"
 import { buildStepGist, hasSummaryContent } from "./step-page-gist.tsx"
 import { usePlanShortcut, useSelectionMark } from "./step-page-hooks.ts"
 import {
+  makeSectionCtx,
   renderCoreSection,
   renderFoldedSection,
   type SectionRenderEnv,
@@ -44,6 +45,14 @@ import {
 } from "./step-page-segments.ts"
 
 export { jumpTo, type SectionCtx, type SectionRenderer, useSelectionMark }
+
+export type OutlinedPage = {
+  wide: boolean
+  compact: boolean
+  /** Whether the outline draws this section of the file; the others follow it. */
+  holds: (title: string) => boolean
+  draw: (ctxOf: (title: string) => SectionCtx | null) => ReactNode
+}
 
 type Props = {
   document: StepDocument
@@ -68,14 +77,23 @@ type Props = {
   beforeCore?: ReactNode
   /** Band 5: the working sections' strip. */
   more?: ReactNode
+  /** The page a factory wrote for this step: it takes the place of the Summary and of its own sections. */
+  outline?: OutlinedPage | null
   parts?: PartMap | undefined
   sections?: Record<string, SectionRenderer> | undefined
   /** A fold's grouping past about twelve lines, by section title. */
   foldGroups?: Record<string, (ctx: SectionCtx) => FoldGroup[] | undefined> | undefined
 }
 
+/** The approval is open while the file still holds only the template: the person is told which it is. */
+const UNWRITTEN_PLAN = {
+  heading: "The Plan is not written",
+  line: "The agent asked for your approval first. Nothing here could prove the change yet.",
+}
+
 function PreparingPlanView({
   request,
+  approving,
   working,
   activity,
   taskId,
@@ -83,6 +101,7 @@ function PreparingPlanView({
   supporting,
 }: {
   request: string
+  approving: boolean
   working: boolean | undefined
   activity: string | undefined
   taskId: string | undefined
@@ -90,7 +109,13 @@ function PreparingPlanView({
   supporting: ReactNode
 }) {
   const quiet = (
-    <StepQuiet step="plan" kind={working ? "writing" : "draft"} activity={activity} back={null} />
+    <StepQuiet
+      step="plan"
+      kind={working ? "writing" : "draft"}
+      {...(approving && !working ? UNWRITTEN_PLAN : {})}
+      activity={activity}
+      back={null}
+    />
   )
   return (
     <div data-testid="plan-preparing" data-step="plan">
@@ -154,6 +179,7 @@ function StepPageBands({
   gistShown,
   beforeCore,
   summarySection,
+  outline,
   more,
 }: {
   doc: StepDocument
@@ -165,6 +191,7 @@ function StepPageBands({
   gistShown: GistProps
   beforeCore: ReactNode
   summarySection: ReactNode
+  outline: OutlinedPage | null
   more: ReactNode
 }) {
   if (bands === null) {
@@ -182,6 +209,12 @@ function StepPageBands({
     )
   }
   const preface = resolvePrefaceNode(doc, cut, drawEnv)
+  const ctxOf = (title: string) => {
+    const section = cut?.sections.find((each) => each.title === title)
+    return section === undefined ? null : makeSectionCtx(sectionEnv, section, false)
+  }
+  const beside = (sections: readonly DocSection[]) =>
+    outline === null ? sections : sections.filter(({ title }) => !outline.holds(title))
   return (
     <Bands
       yourMove={yourMove}
@@ -190,9 +223,12 @@ function StepPageBands({
         beforeCore ? <Fragment key="before-core">{beforeCore}</Fragment> : null,
         preface ? <Fragment key="preface">{preface}</Fragment> : null,
         summarySection ? <Fragment key="summary-section">{summarySection}</Fragment> : null,
-        ...bands.core.map((section) => renderCoreSection(sectionEnv, section)),
+        outline === null ? null : <Fragment key="outline">{outline.draw(ctxOf)}</Fragment>,
+        ...beside(bands.core).map((section) => renderCoreSection(sectionEnv, section)),
       ]}
-      folds={foldGroupOf(bands.folded.map((section) => renderFoldedSection(sectionEnv, section)))}
+      folds={foldGroupOf(
+        beside(bands.folded).map((section) => renderFoldedSection(sectionEnv, section)),
+      )}
       more={more}
     />
   )
@@ -210,6 +246,7 @@ export function StepPage({
   beforeCore,
   summaryIcon,
   more,
+  outline = null,
   parts,
   sections: sectionViews,
   foldGroups: groupsOf,
@@ -229,6 +266,7 @@ export function StepPage({
     return (
       <PreparingPlanView
         request={state.preparing.request}
+        approving={state.plan?.approve.phase === "open"}
         working={state.working}
         activity={state.activity}
         taskId={taskId}
@@ -304,6 +342,8 @@ export function StepPage({
           data-testid="step-page"
           data-mode={mode}
           data-step={doc.step}
+          data-wide={outline?.wide || undefined}
+          data-compact={outline?.compact || undefined}
         >
           <StepPageBands
             doc={doc}
@@ -315,6 +355,7 @@ export function StepPage({
             gistShown={gistShown}
             beforeCore={beforeCore}
             summarySection={summarySection}
+            outline={outline}
             more={more}
           />
           {acts !== undefined ? (

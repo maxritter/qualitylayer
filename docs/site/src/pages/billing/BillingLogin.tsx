@@ -5,6 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 
 interface BillingLoginProps {
+  /** The person came to add a year of updates. */
+  adding: boolean;
   email: string;
   code: string;
   challenge: string | null;
@@ -17,13 +19,13 @@ interface BillingLoginProps {
 }
 
 export function BillingLogin(props: BillingLoginProps) {
-  const { email, code, challenge, busy, codeField, onEmailChange, onCodeChange, onSubmit, onResetChallenge } = props;
+  const { adding, email, code, challenge, busy, codeField, onEmailChange, onCodeChange, onSubmit, onResetChallenge } = props;
   const submitLabel = busy ? "Please wait…" : challenge ? "Sign in" : "Send sign-in code";
 
   return (
     <section className="bl-login" aria-labelledby="billing-title">
-      <h1 id="billing-title">Your subscription</h1>
-      <p>Sign in with the email you used at checkout to manage billing and your licence.</p>
+      <h1 id="billing-title">{adding ? "Add a year of updates" : "Your billing account"}</h1>
+      <p>{adding ? "First, sign in with the email you used at checkout." : "Sign in with the email you used at checkout to see your licence, invoices and seats."}</p>
       <form onSubmit={onSubmit}>
         <FieldGroup>
           <Field className="bl-field">

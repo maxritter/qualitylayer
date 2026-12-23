@@ -1,3 +1,4 @@
+import type { CanvasRequest } from "../../core/artifact/canvas-assignment-types.ts"
 // An artifact in its sandbox: an iframe with allow-scripts and no allow-same-origin, its page given as
 // srcdoc with the no-network policy first, so it cannot reach the App, its token or the network. The
 // bridge the server put into the page is its only voice: layout, deliberate feedback, selected words
@@ -13,6 +14,7 @@ export { onScreen, readBridge }
 export type ArtifactPart = {
   id: string
   label: string
+  state?: string
   top: number
   left: number
   width: number
@@ -44,6 +46,8 @@ export type ArtifactSnapshotItem = {
 }
 /** What the person marked on the page: a spot, an element, a dragged region or selected words. */
 export type ArtifactMark = {
+  canvasElement?: string
+  canvas?: CanvasRequest
   mark: "spot" | "element" | "region" | "text"
   /** In page pixels: the spot, or the element's, region's or passage's top left. */
   x: number

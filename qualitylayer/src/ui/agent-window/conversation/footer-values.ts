@@ -1,7 +1,6 @@
 // What the footer row names, worked out from the run and the agent's own catalog: its permission
 // modes (agents.json), whether it has an effort of its own, and the plan window to warn about.
 
-import { modelName } from "../../../core/agents/model-values.ts"
 import type { SettingsWait } from "../../../core/run/contracts.ts"
 import { AGENT_CAPABILITIES } from "../../../core/run/launch-spec.ts"
 import { antigravityModel } from "../../antigravity-variants.ts"
@@ -15,7 +14,12 @@ import {
   permissionLabel,
   sessionPermissionLabel,
 } from "./permission-values.ts"
-import { type DraftField, sessionEffort, sessionModelId } from "./session-values.ts"
+import {
+  type DraftField,
+  sessionEffort,
+  sessionModelId,
+  sessionModelName,
+} from "./session-values.ts"
 
 export { type PermissionChoice, permissionChoices, permissionLabel, sessionPermissionLabel }
 
@@ -62,10 +66,9 @@ export function sessionSource(
     launchEffort: run.settings?.effort,
     unknown,
   })
-  const id = sessionModelId(agent, model)
   return {
     model,
-    name: model && agent ? modelName(agent, id ?? model) : model,
+    name: model && agent ? sessionModelName(agent, model) : model,
     effort,
     perm,
   }
@@ -140,9 +143,7 @@ export function pendingChange(run: RunWindow, source: SessionSource): PendingCha
   if (variant) Object.assign(shown, variant)
   else if (fields.has("model") && asked.model !== undefined) {
     shown.model = asked.model
-    shown.name = agent
-      ? modelName(agent, sessionModelId(agent, asked.model) ?? asked.model)
-      : asked.model
+    shown.name = agent ? sessionModelName(agent, asked.model) : asked.model
   }
   if (!variant && fields.has("effort")) shown.effort = asked.effort
   if (fields.has("perm") && perm !== undefined) shown.perm = perm

@@ -5,6 +5,7 @@ import type { AnsweredQuestion, Question } from "../../core/task/question.ts"
 import { askedInAgent } from "../../core/task/sides.ts"
 import type { BatchAnswer, DeliveryReceipt, TurnSnapshot } from "../../interaction/contracts.ts"
 import { type Api, interactionApi, api as liveApi, type TaskDetail } from "../api.ts"
+import { ApiError } from "../http.ts"
 import { jumpToItem } from "../jump.ts"
 import { acknowledgeTurn } from "./acknowledge.ts"
 import { answerBody } from "./answer-body.ts"
@@ -64,7 +65,12 @@ export async function mutateTurn<T>(
   }
 }
 
-type AnswerRouteResult = { answer?: AnsweredQuestion; receipt?: DeliveryReceipt }
+type AnswerRouteResult = {
+  answer?: AnsweredQuestion
+  more?: Question
+  receipt?: DeliveryReceipt
+  reused?: true
+}
 
 function sendBatchAnswer(
   task: Pick<TaskDetail, "id" | "answers" | "approvals">,
@@ -83,7 +89,7 @@ function sendBatchAnswer(
     return mutateTurn<AnswerRouteResult>(task.id, "answer", answer, (was) => was, post).then(
       (result) => {
         reload()
-        return result.answer !== undefined
+        return result.answer !== undefined || result.more !== undefined
       },
     )
   }
@@ -100,13 +106,13 @@ function sendBatchAnswer(
   ).then((result) => {
     reload()
     const saved = result.answer
-    if (saved) {
+    if (saved && !result.reused) {
       toast("Answer sent", {
         duration: 5000,
         action: {
           label: "Undo",
           onClick: () => {
-            void reopenQuestion(task.id, answer.batch, saved, false).then(reload, (error) =>
+            void undoAnswer(task.id, answer.batch, saved).then(reload, (error) =>
               toast.error(error.message),
             )
           },
@@ -125,7 +131,15 @@ export function useBatchActions(task: TaskDetail, reload: () => void) {
         reload,
         answer,
         files,
-      ),
+      ).catch((error) => {
+        if (error instanceof ApiError && error.code === "held") {
+          // A refresh can remove the question before its inline error is visible.
+          toast.error(error.message)
+          reload()
+          void refreshTurn(task.id).catch(() => {})
+        }
+        throw error
+      }),
     [task.id, task.answers, task.approvals, reload],
   )
 }
@@ -161,17 +175,12 @@ export async function cancelBatchMore(taskId: string, batch: string, id: string)
   }
 }
 
-export async function reopenQuestion(
-  id: string,
-  batch: string,
-  answer: AnsweredQuestion,
-  change: boolean,
-) {
+export async function undoAnswer(id: string, batch: string, answer: AnsweredQuestion) {
   // A reopened member needs the original full choices. Refresh it from the guarded route.
   const result = await interactionApi.taskRoute<{ batch: NonNullable<TurnSnapshot["batch"]> }>(
     id,
     "turn",
-    change ? "change" : "undo",
+    "undo",
     { method: "POST", body: JSON.stringify({ batch, id: answer.id, answerAt: answer.at }) },
   )
   acknowledgeTurn(id, result)

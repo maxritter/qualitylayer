@@ -5,20 +5,28 @@ const isObj = (value: unknown): value is ObjectValue =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
 export type InstalledCodexHook = { event: string; group: unknown }
-export type CodexHookTrust = { key: string; hash: string; trusted: boolean; event: string }
-
-function isCleanList(value: unknown, mustBeEmpty: boolean): boolean {
-  return Array.isArray(value) && (!mustBeEmpty || value.length === 0)
+export type CodexHookTrust = {
+  key: string
+  hash: string
+  trusted: boolean
+  /** Trusted once, in another shape. */
+  modified?: true
+  event: string
 }
 
-function validHookPage(listed: unknown, cwd: string, doc: unknown): unknown[] | null {
+/** Codex runs an async SessionEnd hook, ours included, to its end and says so: a note, not a problem. */
+const sessionEndNote = (file: string) => `running async SessionEnd hook synchronously in ${file}`
+
+function validHookPage(listed: unknown, cwd: string, file: string, doc: unknown): unknown[] | null {
   if (!isObj(listed) || !Array.isArray(listed.data) || listed.data.length !== 1) return null
   const page = listed.data[0]
   if (!isObj(page) || page.cwd !== cwd || !isObj(doc)) return null
   const ok =
-    isCleanList(page.hooks, false) &&
-    isCleanList(page.errors, true) &&
-    isCleanList(page.warnings, true)
+    Array.isArray(page.hooks) &&
+    Array.isArray(page.errors) &&
+    page.errors.length === 0 &&
+    Array.isArray(page.warnings) &&
+    page.warnings.every((warning) => warning === sessionEndNote(file))
   return ok ? (page.hooks as unknown[]) : null
 }
 
@@ -50,7 +58,8 @@ function rowMatchesHandler(
   definition: ObjectValue,
   handler: ObjectValue,
 ): boolean {
-  if (row.command !== handler.command || row.async !== (handler.async ?? false)) return false
+  const runsAsync = row.eventName !== "sessionEnd" && (handler.async ?? false)
+  if (row.command !== handler.command || row.async !== runsAsync) return false
   if (row.matcher !== (definition.matcher ?? null) || row.timeoutSec !== handler.timeout)
     return false
   return (
@@ -70,7 +79,8 @@ function isValidTrustRow(
 ): boolean {
   if (!rowMatchesSource(row, file, expectedEvent)) return false
   if (!rowMatchesHandler(row, definition, handler)) return false
-  const validStatus = row.trustStatus === "untrusted" || row.trustStatus === "trusted"
+  // `modified`: trusted in an earlier shape; whether that trust was ours is the caller's to settle.
+  const validStatus = ["untrusted", "trusted", "modified"].includes(String(row.trustStatus))
   return (
     validStatus &&
     typeof row.currentHash === "string" &&
@@ -106,6 +116,7 @@ function matchInstalledHook(
       key,
       hash: row.currentHash as string,
       trusted: row.trustStatus === "trusted",
+      ...(row.trustStatus === "modified" ? { modified: true } : {}),
       event: expected.event,
     })
   }
@@ -120,7 +131,7 @@ export function codexHookTrust(
   doc: unknown,
   installed: InstalledCodexHook[],
 ): CodexHookTrust[] {
-  const hooks = validHookPage(listed, cwd, doc)
+  const hooks = validHookPage(listed, cwd, file, doc)
   if (hooks === null) return []
   const docObj = doc as ObjectValue
   const events = isObj(docObj.hooks) ? docObj.hooks : docObj

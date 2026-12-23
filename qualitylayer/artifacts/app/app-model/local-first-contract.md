@@ -156,9 +156,7 @@ native history or silently changes permissions. Same-agent native resume remains
 a distinct existing capability. Automatic Lean thresholds and build-session
 recommendations are studies, not current defaults.
 
-The unsolicited heavy-task token warning is retired. The App shows actual usage,
-cost and context-window readings without a threshold toast, warning line or
-warning setting. Actionable provider and quota errors remain visible. Explicit
-CLI/API token annotations retain their existing reporting contract.
+The App shows actual usage, cost and context-window readings. Actionable
+provider and quota errors remain visible.
 
 Home and the task sidebar follow the recorded build lead after a fresh handover. The stopped planner no longer supplies the activity for that build.

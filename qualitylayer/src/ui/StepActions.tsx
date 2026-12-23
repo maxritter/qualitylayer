@@ -1,21 +1,16 @@
 // The step's actions, where its status line used to be. The status lives in one place, the pill
-// in the header, so this row holds only what the person can do on the step: Approve (with the
-// final review's menu of ways to ship), Request changes, the Plan's diff, taking Verify's build as
-// it stands, Open Review; the one short fact beside them ("Codex read the Plan"); what teammates
+// in the header, so this row holds only what the person can do on the step: Approve,
+// Request changes, the Plan's diff, taking Verify's build as it stands, Open Review; the one short fact beside them ("Codex read the Plan"); what teammates
 // advised; and a decision made in the agent's window. A step with none of these draws nothing.
 
 import { ArrowLeftIcon } from "lucide-react"
 import type { DecidedElsewhere, Item, ItemAnswer } from "../core/items.ts"
 import { useNow } from "./hooks.ts"
 import { StepButtons } from "./kit/StepLine.tsx"
+import { useWatchOnly, WatchOnlyHint } from "./kit/WatchOnly.tsx"
 import { WhoMark } from "./kit/WhoMark.tsx"
 import type { NextStep } from "./model.ts"
-import {
-  HelperRunsList,
-  resolveStepButtons,
-  type ShipConfig,
-  StepActionNotes,
-} from "./step-actions-helpers.tsx"
+import { HelperRunsList, resolveStepButtons, StepActionNotes } from "./step-actions-helpers.tsx"
 
 type Props = {
   backToPlan?: () => void
@@ -34,8 +29,6 @@ type Props = {
   elsewhere?: DecidedElsewhere
   /** Show what the agent changed in the Plan since the last review. */
   onDiff?: () => void
-  /** The final review's Approve: one button with a menu of the ways to ship. QualityLayer never merges. */
-  ship?: ShipConfig
   onCopy: (text: string, note: string) => void
 }
 
@@ -89,16 +82,15 @@ export function StepActions({
   onComment,
   elsewhere,
   onDiff,
-  ship,
   onCopy,
   backToPlan,
 }: Props) {
+  const watchOnly = useWatchOnly()
   const { main, secondary, primary } = resolveStepButtons({
     step,
-    busy,
+    busy: busy || watchOnly,
     items,
     answers,
-    ship,
     onApprove,
     onChanges,
     onOpen,
@@ -122,7 +114,9 @@ export function StepActions({
       {hasButtons ? (
         <div className="q-acts">
           <StepLeadingLabel backToPlan={backToPlan} note={note} fact={step.fact} />
-          <StepButtons main={main} secondary={secondary} />
+          <WatchOnlyHint on={watchOnly && primary?.kind === "approve"}>
+            <StepButtons main={main} secondary={secondary} />
+          </WatchOnlyHint>
         </div>
       ) : null}
       <HelperRunsList runs={runs} now={now} />

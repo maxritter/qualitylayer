@@ -13,9 +13,14 @@
 Blocks the stage on **critical** and **high** findings. `example-result.json` shows the shape of its findings.
 
 ```yaml
-reviews:
-  races:
-    component: ql/review/concurrency-and-races
-    when: { changed: ["**/*.py", "**/*.ts"] }
-    required: true
+x-qualitylayer:
+  reviews:
+    races:
+      component: ql/review/concurrency-and-races
+      when: { changed: ["**/*.py", "**/*.ts"] }
+      required: true
+blueprint:
+  stages:
+    reviews:
+      x-qualitylayer: { parallel: [code, security, races] }   # the stage that runs it
 ```

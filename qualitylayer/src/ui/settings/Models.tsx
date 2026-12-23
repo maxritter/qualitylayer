@@ -1,9 +1,9 @@
 // Settings › Models: slimmed to Machine Role Defaults (`ql/planner`, `ql/builder`, `ql/reviewer`,
 // `ql/fast`) per installed CLI with vendor marks, model, supported effort, Agent decides, and reset.
-// Global Second Opinion pairing matrix removed; review pairings live in each factory. Any custom
-// migrated pairings or secondary model overrides stay visible and read-only below.
+// Standard holds when reviews and second opinions run; who gives one is `secondOpinion.reviewers`, picked
+// here per agent. A secondary model someone chose stays visible, with the command that changes it.
 
-import { CircleAlertIcon, UserCheckIcon } from "lucide-react"
+import { CircleAlertIcon, CircleDashedIcon, ShapesIcon, UserCheckIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 import { AGENT_DISPLAY_ORDER, AGENT_NAMES, type NativeAgent } from "../../core/agents/ids.ts"
 import {
@@ -16,6 +16,7 @@ import {
   removeAddedModel,
 } from "../../core/agents/model-values.ts"
 import type { Config, EffortChoice } from "../../core/config-values.ts"
+import { roleAgent } from "../../core/factory/role-agent.ts"
 import { AGENT_CAPABILITIES } from "../../core/run/launch-spec.ts"
 import { STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
 import type { Api } from "../api.ts"
@@ -31,6 +32,7 @@ import type { SaveResult } from "./CommitField.tsx"
 import { fromPick, launchEfforts, launchModelOptions, modelOptions, toPick } from "./Defaults.tsx"
 import { ModelList } from "./ModelsList.tsx"
 import {
+  agentForRolePatch,
   customPairingExceptions,
   MACHINE_ROLES,
   type MachineRoleMeta,
@@ -39,22 +41,67 @@ import {
   resetMachineRolesPatch,
 } from "./model-roles.ts"
 import { accountOf, agentModels, removedPatch, saveModelPatch, usesOf } from "./models-data.tsx"
-import { SettingRow, SettingsGroup, SettingsMore } from "./Rows.tsx"
+import { Pick, SettingRow, SettingsGroup, SettingsMore } from "./Rows.tsx"
+import { SecondOpinionRow } from "./SecondOpinionRow.tsx"
 import "./models.css"
+
+/** Which agent takes the role, and the one move that gives it to the agent the page is about. */
+function RoleOwner({
+  role,
+  agent,
+  config,
+  installed,
+  disabled,
+  onUse,
+}: {
+  role: MachineRoleMeta
+  agent: NativeAgent
+  config: Config
+  /** The agents on this computer; undefined until they are known. */
+  installed: readonly NativeAgent[] | undefined
+  disabled: boolean
+  onUse: () => void
+}) {
+  if (installed === undefined) return null
+  const owner = roleAgent(config, role.id, installed)
+  const offer = owner.agent !== agent && installed.includes(agent) && config.agents[agent].enabled
+  return (
+    <span className="q-role-owner" data-testid="role-owner">
+      {owner.agent ? (
+        <AgentMark agent={owner.agent} size={13} />
+      ) : (
+        <CircleDashedIcon size={13} aria-hidden="true" />
+      )}
+      <span>
+        {owner.agent ? `Runs on ${AGENT_NAMES[owner.agent]}` : "No agent on this computer"}
+        {owner.missing ? " · not installed or turned off" : ""}
+      </span>
+      {offer ? (
+        <button type="button" className="q-link" disabled={disabled} onClick={onUse}>
+          Use {AGENT_NAMES[agent]} for this role
+        </button>
+      ) : null}
+    </span>
+  )
+}
 
 function MachineRoleRow({
   role,
   agent,
   config,
+  installed,
   disabled,
   error,
+  onUse,
   onSave,
 }: {
   role: MachineRoleMeta
   agent: NativeAgent
   config: Config
+  installed: readonly NativeAgent[] | undefined
   disabled: boolean
   error: string | undefined
+  onUse: () => void
   onSave: (patch: { model?: string; effort?: EffortChoice }) => void
 }) {
   const binding = machineRoleBinding(config, agent, role.id)
@@ -105,12 +152,15 @@ function MachineRoleRow({
         </>
       }
       below={
-        error ? (
-          <p className="q-mdl-problem" role="alert">
-            <CircleAlertIcon className="size-[13px]" aria-hidden="true" />
-            {error} The model in use stays.
-          </p>
-        ) : undefined
+        <>
+          <RoleOwner {...{ role, agent, config, installed, disabled, onUse }} />
+          {error ? (
+            <p className="q-mdl-problem" role="alert">
+              <CircleAlertIcon className="size-[13px]" aria-hidden="true" />
+              {error} The model in use stays.
+            </p>
+          ) : null}
+        </>
       }
     >
       <div className="q-role-picks">
@@ -162,10 +212,12 @@ export function ModelsTab({
   const support = useOptionalRuns()?.support?.canConfigure === true
   const permitted = allowed ?? support
   const { agents } = useAgentHealth(api)
-  const [agent, setAgent] = useState<NativeAgent>(initialAgent ?? "claude-code")
+  const [picked, setPicked] = useState(initialAgent)
   useEffect(() => {
-    if (initialAgent !== undefined) setAgent(initialAgent)
+    if (initialAgent !== undefined) setPicked(initialAgent)
   }, [initialAgent])
+  // Until the person picks one, the page is about an agent they have.
+  const agent = picked ?? AGENT_DISPLAY_ORDER.find((id) => available?.includes(id)) ?? "claude-code"
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<{ role: string; why: string } | null>(null)
 
@@ -175,7 +227,7 @@ export function ModelsTab({
   const changedCount = MACHINE_ROLES.filter(
     (role) => machineRoleBinding(config, agent, role.id).changed,
   ).length
-  const exceptions = customPairingExceptions(config, agent, here)
+  const exceptions = customPairingExceptions(config, agent)
 
   const save = async (roleKey: string, patch: unknown) => {
     if (busy || !permitted) return
@@ -186,7 +238,7 @@ export function ModelsTab({
     setBusy(false)
   }
 
-  const resetRoles = () => void save("reset", resetMachineRolesPatch(config, agent))
+  const resetRoles = () => void save("reset", resetMachineRolesPatch(agent))
   const uses = (id: string) => usesOf(models, agent, id)
   const removed = (id: string) => {
     removeAddedModel(agent, id)
@@ -210,7 +262,7 @@ export function ModelsTab({
               icon: <AgentMark agent={id} size={14} />,
             }))}
             onChange={(next) => {
-              setAgent(next)
+              setPicked(next)
               setProblem(null)
               onAgent?.(next)
             }}
@@ -240,20 +292,58 @@ export function ModelsTab({
             role={role}
             agent={agent}
             config={config}
+            installed={available}
             disabled={disabled}
+            onUse={() => void save(role.id, agentForRolePatch(agent, role.id))}
             error={problem?.role === role.id ? problem.why : undefined}
-            onSave={(patch) => void save(role.id, machineRolePatch(config, agent, role.id, patch))}
+            onSave={(patch) => void save(role.id, machineRolePatch(agent, role.id, patch))}
           />
         ))}
         <SettingsMore summary="How factories use roles">
           <p className="q-sg-foot">
             Stages ask for <code>ql/planner</code>, <code>ql/builder</code>,{" "}
-            <code>ql/reviewer</code>, or <code>ql/fast</code>. Each teammate maps roles to their own
-            installed CLIs without changing Git.
+            <code>ql/reviewer</code>, or <code>ql/fast</code>. Everyone maps roles to their own
+            installed agents without changing Git.
           </p>
         </SettingsMore>
       </SettingsGroup>
 
+      <SettingsGroup title="Second opinion" testId="models-second-opinion">
+        <SecondOpinionRow
+          agent={agent}
+          config={config}
+          here={here}
+          disabled={disabled}
+          error={problem?.role === "second" ? problem.why : undefined}
+          onSave={(patch) => void save("second", patch)}
+        />
+      </SettingsGroup>
+
+      <SettingsGroup title="New standalone artifacts" testId="models-artifact">
+        <SettingRow
+          icon={<ShapesIcon className="size-[15px]" />}
+          label="Agent"
+          hint="Uses this agent’s planning model and effort."
+        >
+          <Pick
+            label="Agent for new standalone artifacts"
+            disabled={disabled}
+            value={config.artifactAgent ?? "planner"}
+            options={[
+              { id: "planner", name: "Follow Planner" },
+              ...AGENT_DISPLAY_ORDER.filter(
+                (a) => here.includes(a) || a === config.artifactAgent,
+              ).map((id) => ({
+                id,
+                name: AGENT_NAMES[id],
+                icon: <AgentMark agent={id} size={14} />,
+              })),
+            ]}
+            onChange={(artifactAgent) => void save("artifact", { artifactAgent })}
+          />
+        </SettingRow>
+        {problem?.role === "artifact" ? <p role="alert">{problem.why}</p> : null}
+      </SettingsGroup>
       {exceptions.length > 0 ? (
         <SettingsGroup
           title="Custom migrated exceptions"
@@ -267,7 +357,16 @@ export function ModelsTab({
               label={item.label}
               hint={item.detail}
             >
-              <span className="q-sr-value">{item.where}</span>
+              {item.command ? (
+                <code
+                  className="q-sr-value q-mdl-command"
+                  title="Saved in QualityLayer’s config.json"
+                >
+                  {item.where}
+                </code>
+              ) : (
+                <span className="q-sr-value">{item.where}</span>
+              )}
             </SettingRow>
           ))}
         </SettingsGroup>
@@ -275,10 +374,7 @@ export function ModelsTab({
 
       <div className="q-moved" data-testid="models-pairings-note">
         <UserCheckIcon className="size-[15px] shrink-0" aria-hidden="true" />
-        <span className="q-moved-text">
-          Second opinion and review pairings live in each factory. Custom migrated pairings stay
-          intact in <code>standard.override.yaml</code>.
-        </span>
+        <span className="q-moved-text">Standard decides when reviews and second opinions run.</span>
         <span className="q-moved-actions">
           <a
             className="q-btn"

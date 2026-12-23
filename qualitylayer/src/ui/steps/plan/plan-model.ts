@@ -11,6 +11,7 @@ export {
   runKindsOf,
 } from "./plan-acceptance.ts"
 export {
+  cutItems,
   type DiagramItem,
   diagramsOf,
   type InterfaceItem,

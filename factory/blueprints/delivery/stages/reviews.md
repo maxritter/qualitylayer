@@ -1,3 +1,3 @@
 # Parallel Reviews
 
-Fan out independent read-only reviews over the candidate tree. Every blocking finding must receive a verified code fix or grounded disposition before entering Verify.
+Hand the read-only reviews to fresh reviewers at the same time. A blocking finding goes back to Implement: fix it in the code. What you do not agree with is answered with evidence from the code, never ignored.

@@ -6,11 +6,11 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
-    padding: 22px 32px 0;
+    padding: 18px 24px 0;
   }
   .st-page h1 {
     margin: 0;
-    font-size: 22px;
+    font-size: 19px;
     font-weight: 600;
     letter-spacing: -0.02em;
   }
@@ -24,29 +24,9 @@
     flex-direction: column;
     gap: 22px;
     max-width: 1012px;
-    padding: 22px 32px 40px;
+    padding: 22px 24px 40px;
     /* The rows below stack by the room the page has, not by the window (marks.css, 520 px). */
     container: sbody / inline-size;
-  }
-  /* The models by agent: the role, then one picker for each agent. */
-  .q-set.cols {
-    grid-template-columns: minmax(0, 1fr) 180px 180px;
-  }
-  .q-set.cols .d {
-    grid-column: 1;
-  }
-  .q-set .c.wide {
-    gap: 10px;
-  }
-  .q-note {
-    padding: 10px 16px;
-    border-top: 1px solid var(--ql-line);
-    background: var(--ql-bg-sunken);
-    color: var(--ql-text-muted);
-    font-size: 12.5px;
-  }
-  .q-note.warn {
-    color: var(--ql-amber-ink);
   }
   /* A row's picker: the value, "recommended" while it is the recommended one, the chevron */
   .q-dpick {
@@ -96,12 +76,6 @@
     .q-sbody {
       padding-left: 16px;
       padding-right: 16px;
-    }
-    .q-set.cols {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    }
-    .q-set.cols > :first-child {
-      grid-column: 1 / -1;
     }
   }
   /* A phone: the model's 12 px page edge, so a group header keeps its title on one line. */
@@ -202,16 +176,6 @@
     text-wrap: pretty;
   }
   /* Workflow › Reviews: step pills before the row's one line, then who runs it as chips. */
-  .q-rv-cost {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 12px;
-    color: var(--ql-text-dim);
-  }
-  .q-rv-cost svg {
-    flex-shrink: 0;
-  }
   .q-rv-where {
     display: inline-flex;
     gap: 4px;
@@ -235,78 +199,6 @@
   .q-rv-step svg {
     color: var(--ql-text-dim);
   }
-  /* Max, 11 November 2026: room between the model entries so each reads on its own. */
-  .q-rv-chips {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 10px;
-    margin: 8px 0 0;
-    padding: 0;
-    list-style: none;
-  }
-  .q-rv-chips li {
-    display: flex;
-    min-width: 0;
-    max-width: 100%;
-  }
-  .q-rv-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 26px;
-    max-width: 100%;
-    padding: 0 9px;
-    border: 1px solid var(--ql-line);
-    border-radius: 6px;
-    background: transparent;
-    color: var(--ql-text-muted);
-    font: inherit;
-    font-size: 12px;
-    cursor: pointer;
-  }
-  .q-rv-chip > span:last-child {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .q-rv-chip:hover {
-    border-color: var(--ql-border-strong);
-    color: var(--ql-text);
-  }
-  .q-rv-chip:focus-visible {
-    outline: 2px solid var(--ql-accent);
-    outline-offset: 1px;
-  }
-  .q-rv-pair b {
-    font-weight: 500;
-    color: var(--ql-text);
-  }
-  .q-rv-pair .q-rv-dim {
-    color: var(--ql-text-dim);
-  }
-  .q-rv-of {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
-  .q-rv-go {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    font-size: 12px;
-  }
-  /* A row switched off: the marks fade, the text keeps the dim colour, the chips stay usable. */
-  .q-rv-row.off .q-rv-chip,
-  .q-rv-row.off .q-rv-pair b {
-    color: var(--ql-text-dim);
-  }
-  .q-rv-row.off .q-rv-of,
-  .q-rv-row.off .q-rv-pair > svg,
-  .q-rv-row.off .q-rv-pair > .q-am {
-    opacity: 0.5;
-  }
   .q-sr-err {
     display: block;
     color: var(--ql-danger);
@@ -316,28 +208,20 @@
     justify-content: flex-end;
     min-width: 0;
   }
-  .q-sr-c > .q-dpick,
-  .q-sr-c > .q-mdl-so {
+  .q-sr-c > .q-dpick {
     width: 240px;
     max-width: 100%;
   }
-  .q-mdl-so > .q-dpick {
-    width: 100%;
-  }
-  /* What leaves this computer, one line a row in the fold. */
-  .q-sg-sent {
+  .q-sg-choice {
     display: grid;
-    gap: 6px;
-    margin: 0;
-    padding: 8px 16px 0;
-    list-style: none;
-    font-size: 12.5px;
-    line-height: 1.45;
-    color: var(--ql-text-muted);
+    gap: 8px;
+    padding: 12px 16px;
   }
-  .q-sg-sent b {
-    font-weight: 500;
-    color: var(--ql-text);
+  .q-sg-choice p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--ql-text-dim);
   }
   .q-sg-foot {
     margin: 0;
@@ -502,8 +386,7 @@
     .q-sr-c {
       justify-content: flex-start;
     }
-    .q-sr-c > .q-dpick,
-    .q-sr-c > .q-mdl-so {
+    .q-sr-c > .q-dpick {
       width: 100%;
     }
     .q-sr-c > .q-choice,
@@ -535,8 +418,7 @@
     margin-right: 6px;
     color: var(--ql-text-dim);
   }
-  .q-sr-l:has(.q-sr-i) .q-sr-d,
-  .q-sr-l:has(.q-sr-i) .q-rv-chips {
+  .q-sr-l:has(.q-sr-i) .q-sr-d {
     padding-left: 23px;
   }
   .q-choice > button:has(.q-choice-i) {
@@ -554,121 +436,6 @@
   }
   .q-missing {
     color: var(--ql-amber-ink);
-  }
-  /* Team › Email: how each teammate is reached, one line each with the icon of its channel. */
-  .q-em-who > summary {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    list-style: none;
-    cursor: pointer;
-    font-size: 13.5px;
-    font-weight: 500;
-  }
-  .q-em-who > summary::-webkit-details-marker {
-    display: none;
-  }
-  .q-em-who > summary .q-sr-i {
-    margin-right: 0;
-  }
-  .q-em-who > summary .q-em-sum {
-    font-size: 12.5px;
-    font-weight: 400;
-    color: var(--ql-text-dim);
-  }
-  .q-em-who > summary .q-em-chev {
-    flex: none;
-    margin-left: auto;
-    color: var(--ql-text-dim);
-    transition: transform 0.15s var(--ql-ease);
-  }
-  .q-em-who[open] > summary .q-em-chev {
-    transform: rotate(90deg);
-  }
-  /* The fold takes the whole row: no control column beside it. */
-  .q-sr:has(> .q-em-who) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .q-em-who > ul {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    margin: 8px 0 0;
-    padding: 0;
-    list-style: none;
-    font-size: 12.5px;
-    color: var(--ql-text-muted);
-  }
-  .q-em-who li {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    min-height: 28px;
-    margin-top: 4px;
-  }
-  .q-em-who .q-em-you {
-    color: var(--ql-text-dim);
-  }
-  .q-em-via {
-    display: inline-flex;
-    align-items: center;
-    flex: none;
-    gap: 5px;
-    color: var(--ql-text-muted);
-  }
-  .q-em-via.bad {
-    color: var(--ql-danger);
-  }
-  /* A team of more than one page: a search above the list and the pager under it, inside the fold. */
-  .q-em-find {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: 32px;
-    margin-top: 8px;
-    padding: 0 10px;
-    border: 1px solid var(--ql-border-strong);
-    border-radius: 8px;
-    color: var(--ql-text-muted);
-  }
-  .q-em-find:focus-within {
-    outline: 2px solid var(--ql-accent);
-    outline-offset: 2px;
-  }
-  .q-em-find input {
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--ql-text);
-    font-size: 12.5px;
-    outline: none;
-  }
-  .q-em-none {
-    display: block;
-    margin-top: 8px;
-    color: var(--ql-text-dim);
-    font-size: 12.5px;
-  }
-  .q-em-who .q-md-pages {
-    margin-top: 8px;
-    padding: 8px 0 0;
-    background: transparent;
-  }
-  .q-em-err {
-    display: block;
-    margin: 6px 0 0 23px;
-    font-size: 12.5px;
-    line-height: 1.45;
-    color: var(--ql-danger);
-  }
-  @container sbody (max-width: 480px) {
-    .q-em-who > summary .q-em-sum {
-      display: none;
-    }
   }
   .q-field {
     display: flex;
@@ -731,14 +498,6 @@
   .q-ag-install > button {
     justify-self: start;
   }
-  .q-rm-ctl {
-    display: grid;
-    gap: 6px;
-    width: 240px;
-  }
-  .q-rm-ctl > .q-dpick {
-    width: 100%;
-  }
   .q-pick-icon,
   .q-start-mi-icon {
     display: inline-flex;
@@ -771,52 +530,39 @@
     white-space: normal;
   }
   /* The tables: a header row of small dim words, one row per agent. */
-  .q-ag-table,
-  .q-rv-table {
+  .q-ag-table {
     width: 100%;
     table-layout: fixed;
     border-collapse: collapse;
     font-size: 13px;
   }
   .q-ag-table th,
-  .q-ag-table td,
-  .q-rv-table th,
-  .q-rv-table td {
+  .q-ag-table td {
     padding: 0 8px;
     text-align: left;
     font-weight: 400;
     vertical-align: middle;
   }
   .q-ag-table th:first-child,
-  .q-ag-table td:first-child,
-  .q-rv-table th:first-child,
-  .q-rv-table td:first-child {
+  .q-ag-table td:first-child {
     padding-left: 16px;
   }
   .q-ag-table th:last-child,
-  .q-ag-table td:last-child,
-  .q-rv-table th:last-child,
-  .q-rv-table td:last-child {
+  .q-ag-table td:last-child {
     padding-right: 16px;
   }
-  .q-ag-table thead th,
-  .q-rv-table thead th {
+  .q-ag-table thead th {
     height: 34px;
     font-size: 12px;
     font-weight: 500;
     color: var(--ql-text-dim);
   }
-  .q-ag-table tbody tr,
-  .q-rv-table tbody tr {
+  .q-ag-table tbody tr {
     border-top: 1px solid var(--ql-line);
   }
   .q-ag-table tbody th,
   .q-ag-table tbody td {
     height: 46px;
-  }
-  .q-rv-table tbody th,
-  .q-rv-table tbody td {
-    height: 48px;
   }
   .q-ag-c-who {
     width: 19%;
@@ -833,8 +579,7 @@
   .q-ag-c-more {
     width: 127px;
   }
-  .q-ag-who,
-  .q-rv-who {
+  .q-ag-who {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -918,12 +663,6 @@
   .q-ag-more-btn:focus-visible {
     outline: 2px solid var(--ql-accent);
     outline-offset: 1px;
-  }
-  .q-rv-table .q-dpick {
-    width: 100%;
-  }
-  .q-rv-none {
-    color: var(--ql-text-dim);
   }
   .q-ag-sheet {
     gap: 12px;
@@ -1062,10 +801,6 @@
   .q-ins-prev a {
     color: var(--ql-accent);
     text-decoration: underline;
-  }
-  .q-ins-who {
-    font-size: 12.5px;
-    color: var(--ql-muted);
   }
   .q-ins-err {
     margin: 0;
@@ -1345,7 +1080,7 @@
     outline: 2px solid var(--ql-accent);
     outline-offset: 2px;
   }
-  /* A value a row states instead of changes: Licence › What leaves this computer. */
+  /* A value a row states instead of changes: About › What leaves this computer. */
   .q-sr-value {
     color: var(--ql-text-muted);
     font-size: 13px;
@@ -1381,27 +1116,6 @@
 
 /* Settings › Agents › Models: one list, each row marked by where the model comes from. */
 @layer components {
-  .q-am-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    border: 1px solid var(--ql-line);
-    border-radius: 10px;
-    overflow-x: hidden;
-    overflow-y: auto;
-    max-height: min(46vh, 340px);
-  }
-  .q-am-row {
-    display: grid;
-    grid-template-columns: 18px minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 10px;
-    min-height: 38px;
-    padding: 3px 6px 3px 10px;
-  }
-  .q-am-row + .q-am-row {
-    border-top: 1px solid var(--ql-line);
-  }
   .q-am-kind {
     display: inline-grid;
     place-items: center;
@@ -1413,15 +1127,6 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: 13px;
-  }
-  .q-am-end {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12.5px;
-  }
-  .q-am-default {
-    color: var(--ql-text-dim);
   }
   .q-am-remove,
   .q-am-gap {
@@ -1511,13 +1216,6 @@
     gap: 6px;
   }
   /* Settings › Models: v16 machine role rows. */
-  .q-role-label {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-  }
   .q-role-id {
     padding: 1px 6px;
     border: 1px solid var(--ql-line);
@@ -1541,13 +1239,27 @@
     width: 100%;
     max-width: 100%;
   }
+  .q-second-picks {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+    min-width: 0;
+  }
+  .q-second-picks .q-dpick {
+    width: 164px;
+    max-width: 100%;
+  }
+  .q-second-picks .q-pick-effort .q-dpick {
+    width: 104px;
+  }
   @container sbody (max-width: 680px) {
     .q-role-picks {
       grid-template-columns: minmax(0, 1fr);
       width: 100%;
     }
   }
-  /* Settings › Component trust: grants list, origin pill, SHA copy chip. */
+  /* Settings › Permissions (formerly Component trust): grants list, origin pill, SHA copy chip. */
   .q-trust-title {
     display: inline-flex;
     flex-wrap: wrap;
@@ -1634,5 +1346,20 @@
     padding: 12px 16px;
     color: var(--ql-danger);
     font-size: 13px;
+  }
+  /* Permissions: the chosen checkout's path under its row, lined up with the hint. */
+  .q-trust-where {
+    margin-top: 3px;
+    padding-left: 23px;
+    color: var(--ql-text-dim);
+  }
+  /* Permissions has no sidebar row: its own way back sits above its name. */
+  .q-perm-back {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 5px;
+    margin-bottom: 6px;
+    font-size: 12.5px;
   }
 }

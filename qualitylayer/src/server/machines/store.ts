@@ -3,6 +3,7 @@
 
 import { join } from "node:path"
 
+import { trimEdgeCharacters } from "../../core/text-boundaries.ts"
 import type { Ctx } from "../../ctx.ts"
 
 export type StoredMachine = {
@@ -97,13 +98,11 @@ async function change<T>(ctx: Ctx, action: (machines: StoredMachine[]) => T): Pr
 
 /** A machine's id from its name: what a route and a `qualitylayer://` link can carry. */
 export function machineId(name: string, taken: ReadonlySet<string>): string {
-  const base =
-    name
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9._~-]+/g, "-")
-      .replace(/^[-.]+|[-.]+$/g, "")
-      .slice(0, 40) || "machine"
+  const plain = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9._~-]+/g, "-")
+  const base = trimEdgeCharacters(plain, "-.").slice(0, 40) || "machine"
   // `this` names this computer in the page's switcher.
   let id = base === "this" ? "machine" : base
   for (let n = 2; taken.has(id); n++) id = `${base}-${n}`

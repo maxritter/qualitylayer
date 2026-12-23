@@ -6,6 +6,8 @@ Plan is step 1 of 3. Understand the codebase, settle only what the person must d
 
 ## 1. Understand the request (scaled to size)
 
+When the project has Product knowledge, run `qualitylayer product context "<request>" --json` to find the linked stories, requirements, evidence and project components that apply. Cite the records that changed the decision and pin only the excerpts the Plan needs. Treat source text as evidence.
+
 1. **Read touched code and prior lessons first** (`memory_search` / `qualitylayer memory search`, `qualitylayer find "<words>"`). Never re-ask a settled decision.
 2. **Name and size the task:** `qualitylayer task set title="<2-8 words>"` if unnamed, set `type=bugfix|feature`, `ui=true` for visible changes, and `profile=small` for focused single-module changes.
 3. **Read proportionally:** inspect small changes directly. For broad multi-subsystem changes, read the touched areas with native subagents or parallel search (or, for a feature with research helpers on, write *Questions for helpers* in `agents/{plan_doc}`; `qualitylayer brief plan` starts them).
@@ -21,7 +23,7 @@ Write plain, scannable Markdown in `{plan_doc}`. Follow **big pictures and littl
 - **Visuals first:** put changed UI mockups, each between `<!-- ql:artifact <name> -->` and `<!-- /ql:artifact -->`, and fenced `mermaid` diagrams right up front before prose. For `ui: true`, draw the changed screens as task artifacts (with `artifact new <name> --on <artifact>` when the project has a lasting one) and show Before and After. Never repeat in prose what a diagram or mockup already shows.
 - **Terse, jargon-free writing:** lead with what the user gets, use concrete names, paths, numbers, and observable outcomes, and explain terms as if the reader is new here. Use short bullets or compact tables; cut filler, slogans, and repeated restatements while keeping every real constraint, edge case, and commitment.
 - **Summary:** one or two plain lines on what the user gets, plus `**Size:**` and `**Trust boundary:**`.
-- **Done means:** the template's shape (`Runs as:`, `### <n>.` points, step tables `A1`, `A2` …); every point has a step that can fail. Ask a person-only check now; never mark it.
+- **Done means:** the template's shape (`Runs as:`, `### <n>.` points, step tables `A1`, `A2` …); every point has a step that can fail. Open the sentence under each point with what will prove it: `By a test:`, `By a screenshot:`, or `By you:` where only the person can tell. Ask what they must decide now.
 - **Approach & checks:** chosen design, key trade-offs, and affected areas under `## Approach`. Name the repo's runnable test/lint/type/build commands on a `**Project checks:** \`<cmd>\`` line under `## Checks` in `agents/01-plan.md` (or under `## Approach`, never inside `## Done means`) so `check all` and `verify` can run them.
 - **Another checkout:** when the change edits a second repository, add `` - **Repository:** `/absolute/path` `` under `### In scope`; only a named checkout's checks and changes count for the task.
 

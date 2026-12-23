@@ -68,8 +68,9 @@ export function StepMark({
   /** Said to a screen reader and shown as the tooltip; without it the mark is decoration beside its words. */
   label?: string
   size?: "sm" | "md"
-  /** The step's name beside the ring (the sidebar's row, which has no other word for it). */
-  named?: boolean
+  /** The step's name beside the ring (the sidebar's row, which has no other word for it), or the
+   *  name of the factory's own stage that stands there. */
+  named?: boolean | string
 }) {
   const who = WHO[tone]
   // One ring for the whole task: a quarter more per step, full and checked once Verify is done.
@@ -87,7 +88,7 @@ export function StepMark({
       <StepRing fill={fill} size={size === "sm" ? 13 : 14} />
       {named ? (
         <span className="ql-step-name" aria-hidden="true">
-          {NAME[step]}
+          {typeof named === "string" ? named : NAME[step]}
         </span>
       ) : null}
     </span>

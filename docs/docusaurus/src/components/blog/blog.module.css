@@ -1,0 +1,49 @@
+/* Blog pictures: drawn with the product's own colours, so both themes work without a second file. */
+.shot { display: block; cursor: zoom-in; }
+.shot img { display: block; width: 100%; height: auto; border-radius: 12px; }
+[data-theme="light"] .shot[data-theme-only="dark"],
+[data-theme="dark"] .shot[data-theme-only="light"] { display: none; }
+
+[data-tone="plan"] { --tone: var(--ql-step-plan); --tone-soft: var(--ql-step-plan-soft); --tone-edge: var(--ql-step-plan-edge); }
+[data-tone="implement"] { --tone: var(--ql-step-implement); --tone-soft: var(--ql-step-implement-soft); --tone-edge: var(--ql-step-implement-edge); }
+[data-tone="verify"] { --tone: var(--ql-step-verify); --tone-soft: var(--ql-step-verify-soft); --tone-edge: var(--ql-step-verify-edge); }
+
+.factory { --code: minmax(0, 1.08fr); --gap: 72px; padding: 24px 28px 28px; border: 1px solid var(--ql-border); border-radius: 16px; background: var(--ql-bg-sunken); }
+.factoryHead { display: grid; grid-template-columns: var(--code) minmax(0, 1fr); column-gap: var(--gap); padding: 0 0 14px 20px; color: var(--ql-text-dim); font-size: 14px; }
+.factoryHead span:first-child { font-family: var(--ifm-font-family-monospace); }
+.factory ol { list-style: none; margin: 0; padding: 0; }
+.factory li { position: relative; display: grid; grid-template-columns: var(--code) minmax(0, 1fr); column-gap: var(--gap); align-items: center; margin: 0; }
+.factory li + li { margin-top: 28px; }
+
+.factory pre { position: relative; margin: 0; padding: 12px 18px; overflow: visible; background: var(--tone-soft); border: 0; border-radius: 10px; color: var(--ql-text-muted); font-size: 13.5px; line-height: 1.65; }
+.factory pre code { padding: 0; border: 0; background: none; font-size: inherit; white-space: pre; }
+.yamlLine b { color: var(--ql-text); font-weight: 500; }
+.yamlLine:first-child b { color: var(--tone); font-weight: 600; }
+/* The wire from the lines to their stage */
+.factory pre::after { content: ""; position: absolute; left: 100%; top: 50%; width: var(--gap); border-top: 1.5px dashed var(--tone-edge); }
+
+.stage { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; padding: 14px 18px; border: 1.5px solid var(--tone-edge); border-radius: 12px; background: var(--ql-surface); }
+.stage strong { color: var(--ql-text); font-size: 17px; font-weight: 600; line-height: 1.4; }
+.stage span { grid-column: 1; color: var(--ql-text-muted); font-size: 14px; line-height: 1.45; }
+.stage em { grid-column: 2; grid-row: 1 / span 2; padding: 4px 11px; border-radius: 999px; background: var(--ql-amber); color: #1f1503; font-size: 13px; font-style: normal; font-weight: 600; white-space: nowrap; }
+/* From one stage down to the next, across the uneven row heights */
+.factory li:not(:last-child) .stage::after { content: ""; position: absolute; left: 50%; top: 100%; height: 84px; border-left: 1.5px solid var(--ql-border-strong); z-index: 0; }
+.factory li .stage { z-index: 1; }
+.factory li + li .stage { z-index: 2; }
+
+.run { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.run.run li { flex: 0 1 var(--share); margin: 0; padding: 0; color: var(--ql-text-muted); font-size: 14px; line-height: 1.45; white-space: nowrap; }
+.run li::before { content: ""; display: block; height: 36px; margin-bottom: 12px; border-radius: 6px; background: var(--tone); }
+.run li[data-tone="plan"]::before { background: var(--ql-amber); }
+.run strong { display: block; color: var(--ql-text); font-weight: 600; }
+
+@media (max-width: 860px) {
+  .factory { padding: 18px; }
+  .factoryHead { display: none; }
+  .factory li { grid-template-columns: minmax(0, 1fr); row-gap: 10px; }
+  .factory pre { overflow-x: auto; font-size: 12.5px; }
+  .factory pre::after, .factory li:not(:last-child) .stage::after { display: none; }
+  .run { flex-direction: column; gap: 14px; }
+  .run.run li { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 12px; }
+  .run li::before { flex: 0 0 100%; width: var(--share); max-width: var(--share); height: 14px; margin: 0 max(0px, 100% - var(--share)) 6px 0; }
+}

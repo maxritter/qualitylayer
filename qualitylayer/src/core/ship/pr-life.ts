@@ -6,8 +6,9 @@
 
 import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { currentBranch } from "../git/repo.ts"
+import { currentBranch, headSha } from "../git/repo.ts"
 import { appendEvent, readEvents, type Task } from "../task/store.ts"
+import { askingGit, forgetGit } from "./person-git.ts"
 import {
   askedPath,
   askingOf,
@@ -16,13 +17,14 @@ import {
   keptTime,
   leftPath,
   settledThreads,
-  unpushedTimes,
+  unpushedCommits,
 } from "./pr-life-state.ts"
 import { type PullRequestRecord, readPullRequestRecord } from "./pr-record.ts"
 import { wakeField } from "./pr-wake.ts"
 import { watchOf } from "./pr-watch-record.ts"
-import { type PrWaiting, type PullRequestLife, waitingWords } from "./pr-words.ts"
+import { type PrFix, type PrWaiting, type PullRequestLife, waitingWords } from "./pr-words.ts"
 import { ghInstalled, pullRequestOf, wrongBranch } from "./pull-request.ts"
+import { goesNow, pushShown, pushTarget } from "./push-target.ts"
 
 export { commitsAhead } from "./pr-life-state.ts"
 export type { PullRequestLife, PullRequestRecord }
@@ -40,10 +42,21 @@ const NONE: PrWaiting = {
 
 const bad = (message: string) => ({ code: "bad_args" as const, message })
 
+/** What a push would send now: every commit the remote branch lacks, up to the checkout's own. */
+async function fixOf(ctx: Ctx, task: Task, record: PullRequestRecord): Promise<PrFix | null> {
+  const commits = await unpushedCommits(ctx, task, record.head)
+  const head = commits?.[0]?.sha
+  if (!commits || !head) return null
+  const { to: places, id } = await pushTarget(ctx, task.repoRoot)
+  return { head, commits: commits.map(({ sha, subject }) => ({ sha, subject })), places, to: id }
+}
+
 /** The pull request as last read, with what waits on the person; null for a task that has none. */
 export async function pullRequestLife(ctx: Ctx, task: Task): Promise<PullRequestLife | null> {
-  const record = await readPullRequestRecord(ctx, task)
-  if (record === null) return null
+  const read = await readPullRequestRecord(ctx, task)
+  if (read === null) return null
+  // Every list of tasks carries this: only the task's own page reads the text.
+  const { text: _text, ...record } = read
   const followed = ghInstalled(ctx)
   const settled = (await settledThreads(ctx, task)).size
   if (record.state !== "open") return { ...record, followed, waiting: NONE, settled }
@@ -53,12 +66,15 @@ export async function pullRequestLife(ctx: Ctx, task: Task): Promise<PullRequest
   const watch = await watchOf(ctx, task, record.url)
   // The failing check or the conflict the agent is fixing is its work for now, not the person's.
   const agentFixing = watch?.state === "fixing" || watch?.state === "resolving"
+  const ready = followed && (await commitsAhead(ctx, task, record.head)) > 0
+  const fix = ready ? await fixOf(ctx, task, record) : null
   return {
     ...record,
     followed,
     settled,
     ...(watch !== null ? { watch } : {}),
     ...(await wakeField(ctx, task, record)),
+    ...(fix !== null ? { fix } : {}),
     waiting: {
       threads: left ? 0 : asking.threads.length,
       threadIds: left ? [] : asking.threads.map((t) => t.id),
@@ -66,7 +82,7 @@ export async function pullRequestLife(ctx: Ctx, task: Task): Promise<PullRequest
       changes: left ? false : asking.changes,
       // A conflict the agent is resolving is its work for now, as a failing check it is fixing is.
       ...(!left && !agentFixing && asking.conflict ? { conflict: true } : {}),
-      fixReady: followed && (await commitsAhead(ctx, task, record.head)) > 0,
+      fixReady: fix !== null,
       left,
       since: left ? null : await keptTime(ctx, askedPath(task), asking.signature),
     },
@@ -151,28 +167,47 @@ async function checkPushTarget(
   const branch = await currentBranch(ctx, task.repoRoot)
   const wrong = wrongBranch(task, branch)
   if (wrong !== null) return err(bad(`${wrong}. Check ${task.branch} out first.`))
+  if (task.branch === undefined && record.branch !== "" && branch !== record.branch)
+    return err(
+      bad(`The pull request comes from ${record.branch}. Nothing was pushed: check it out first.`),
+    )
   if (branch === null) return err(bad("The checkout is on no branch; check one out first."))
   return ok({ record, branch })
 }
 
 /**
- * Push the task's branch to its remote on the person's click, after a fix: the commits made since
- * the pull request was last pushed. The checkout must be on the task's branch, and the pull request
- * must still be open. The pull request is read again afterwards, so its checks start showing.
+ * Push the task's branch to its remote on the person's click, after a fix: exactly the commits the card
+ * named, to the place it named (`shown`). The checkout must be on the task's branch, and the pull
+ * request must still be open. It is read again afterwards, so its checks start showing.
  */
 export async function pushFix(
-  ctx: Ctx,
+  served: Ctx,
   task: Task,
+  shown: { head?: unknown; to?: unknown },
 ): Promise<Result<{ branch: string; pr: PullRequestRecord | null }>> {
+  const ctx = askingGit(served)
   const target = await checkPushTarget(ctx, task)
   if (!target.ok) return target
   const { record, branch } = target.data
-  const unpushed = await unpushedTimes(ctx, task, record.head)
+  const unpushed = await unpushedCommits(ctx, task, record.head)
   if (unpushed !== null && unpushed.length === 0)
     return err(bad(`Nothing to push: ${branch} has no commit that its remote branch lacks.`))
-  const pushed = await ctx.git.run(task.repoRoot, ["push", "origin", "HEAD"])
-  if (pushed.code !== 0)
-    return err(bad(`git push failed: ${pushed.stderr.trim() || pushed.stdout.trim()}`))
+  const head = await headSha(ctx, task.repoRoot)
+  if (head === null || head !== shown.head)
+    return err(
+      bad(
+        `${branch} moved since this card was read. Nothing was pushed: look at the commits again.`,
+      ),
+    )
+  const sent = await pushShown(ctx, task.repoRoot, { commit: head, branch, to: shown.to })
+  forgetGit(served)
+  if (sent.moved !== null)
+    return err(
+      bad(
+        `The place this goes to changed since this card was read. Nothing was pushed. ${goesNow(sent.moved)}`,
+      ),
+    )
+  if (sent.pushed.code !== 0) return err(bad(`git push failed: ${sent.pushed.said}`))
   await appendEvent(ctx, task, { event: "fix_pushed", branch, url: record.url })
   return ok({ branch, pr: await followPullRequest(ctx, task) })
 }

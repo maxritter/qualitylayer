@@ -23,8 +23,8 @@ const words = (slug: string) => {
 /** "03-plan.md" → "Plan"; any other file keeps its name. */
 export function pageName(page: string): string {
   const name = page.replace(/^.*\//, "")
-  // A step page without its file ("verify") reads like the file's step: "Verify".
-  const step = /^\d+-([a-z]+)\.md$/i.exec(name)?.[1] ?? /^[a-z]+$/.exec(name)?.[0]
+  // A page without a file ("verify", "pull-request") reads like its name: "Verify".
+  const step = /^\d+-([a-z]+)\.md$/i.exec(name)?.[1] ?? /^[a-z-]+$/.exec(name)?.[0]
   return step ? words(step) : name
 }
 
@@ -136,6 +136,7 @@ export function artifactMark(
     ...(mark.mark === "spot" && mark.point ? { pin: mark.point } : {}),
     ...(isBox ? { region: true } : {}),
     ...selectionFields(mark),
+    ...(mark.canvas ? { canvas: mark.canvas } : {}),
     context: async (): Promise<ContextualRequest> => ({
       target,
       title: task.title,
@@ -158,6 +159,7 @@ export function artifactMark(
       place,
       mark: "artifact",
       ...placesContext(mark),
+      ...(mark.canvas ? { canvas: mark.canvas } : {}),
     }),
   }
 }

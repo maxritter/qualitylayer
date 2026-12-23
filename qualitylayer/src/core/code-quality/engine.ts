@@ -124,12 +124,24 @@ function interpretQualityOutput(
       ? { ...base, status: "failed", reason: "Qlty metrics did not complete" }
       : { ...base, status: "complete", metrics: output.stdout }
   }
+  if (!output.stdout.trim())
+    return {
+      ...base,
+      status: "failed",
+      reason: `Qlty gave no report (exit code ${output.exitCode})`,
+    }
   const parsed = parseSarif(output.stdout, root, findings, input.mode === "lint")
   base.version = parsed.version ?? base.version
   const badExit = output.exitCode !== 0 && !(output.exitCode === 1 && findings.length)
   return parsed.failed || badExit
     ? { ...base, ...evidence(), status: "failed", reason: "Qlty reported an analysis failure" }
     : { ...base, ...evidence(), status: "complete" }
+}
+
+/** Qlty compares whole repositories for duplicates only under `--all`: a `.` path finds none. */
+function scopeArguments(mode: QualityMode, files: string[]): string[] {
+  const whole = files.length === 1 && files[0] === "."
+  return whole && mode === "duplication" ? ["--all"] : ["--", ...files]
 }
 
 export async function runQuality(
@@ -143,7 +155,12 @@ export async function runQuality(
   try {
     const { root, timeoutMs, files } = validateQualityInput(input)
     output = await run(
-      [input.binary, "--no-upgrade-check", ...commands[input.mode], "--", ...files],
+      [
+        input.binary,
+        "--no-upgrade-check",
+        ...commands[input.mode],
+        ...scopeArguments(input.mode, files),
+      ],
       {
         cwd: root,
         timeoutMs,

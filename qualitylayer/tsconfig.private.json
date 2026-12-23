@@ -1,0 +1,15 @@
+{
+  // The encrypted folders (.github/private-folders.txt), checked where they are unlocked:
+  // `bun run typecheck` adds this to tsconfig.json there. `#licence` and `#engine` are the real ones here.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "customConditions": ["licensed", "engine"] },
+  "include": [
+    "src/**/*.d.ts",
+    "src/core/licence",
+    "src/core/engine",
+    "scripts/build",
+    "scripts/backend-preparation",
+    "tests/private"
+  ],
+  "exclude": []
+}

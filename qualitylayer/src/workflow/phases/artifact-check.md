@@ -10,6 +10,7 @@ and the only other file you write is your report (one report for a draft with se
    shot <name> --matrix`, with `--page <page>` for a folder), and `artifact check <name> --render`. A
    `runtime-error`, `blocked-request`, `unresponsive-page` or an `errors`/`blocked` entry is a defect,
    reported with width and theme; a blank, stale, clipped or broken picture is a finding by itself.
+   Follow a representative action and a recovery. Give the starting screen, action and observed result. Check that the selected state, project rules and existing export options survive the change.
    Capture each Plan-referenced section with `--section <id>` in both themes before judging content
    missing. Without Chrome, say so and mark every visual point not checked.
 3. **Hold the pictures against the acceptance points**: a point the artifact does not show is the most

@@ -1,0 +1,125 @@
+// `/api/factories/automations*`: a factory's triggers on this machine, their switch and a dry run.
+
+import { canonicalFactoryId } from "../core/factory/discovery.ts"
+import { factoryEngine } from "../core/factory/index.ts"
+import {
+  listAutomationRuntimeStates,
+  setAutomationLocallyEnabled,
+  simulateAutomationTrigger,
+} from "../core/factory-runtime/inbound-scheduler.ts"
+import type { FactoryRef } from "../factory-contracts.ts"
+import {
+  errJson,
+  forbiddenWatchOnly,
+  okJson,
+  parseFactoryRefFromParams,
+  resolveCheckout,
+} from "./factory-helpers.ts"
+import type { FactoryRouteDeps } from "./factory-routes.ts"
+import { body } from "./http-result.ts"
+
+export async function handleAutomationsList(deps: FactoryRouteDeps, url: URL): Promise<Response> {
+  const rawRef = parseFactoryRefFromParams(url)
+  if (!rawRef) return errJson(400, "bad_args", "projectId and factoryId are required.")
+  const checkout = await resolveCheckout(deps.ctx, rawRef.projectId, rawRef.checkoutId)
+  if (!checkout) return errJson(404, "not_found", "Project or checkout not found.")
+  const ref: FactoryRef = {
+    projectId: checkout.projectId,
+    checkoutId: checkout.checkoutId,
+    factoryId: rawRef.factoryId,
+  }
+  const engine = deps.engine ?? factoryEngine
+  const loaded = await engine.loadFactory(deps.ctx, ref)
+  const items = await listAutomationRuntimeStates(
+    deps.ctx,
+    ref,
+    checkout.root,
+    loaded.spec,
+    loaded.treeDigest,
+  )
+  return okJson({ items })
+}
+
+export async function handleAutomationToggle(
+  deps: FactoryRouteDeps,
+  request: Request,
+): Promise<Response> {
+  if (!deps.mayChange) return forbiddenWatchOnly()
+  const raw = await body(request)
+  const projectId = typeof raw.projectId === "string" ? raw.projectId : ""
+  const checkoutId = typeof raw.checkoutId === "string" ? raw.checkoutId : ""
+  const factoryId = typeof raw.factoryId === "string" ? raw.factoryId : ""
+  const automationId = typeof raw.automationId === "string" ? raw.automationId : ""
+  const enabled = typeof raw.enabled === "boolean" ? raw.enabled : null
+  const definitionDigest = typeof raw.definitionDigest === "string" ? raw.definitionDigest : ""
+  const named = [projectId, factoryId, automationId, definitionDigest].every(Boolean)
+  // It then works on this computer by itself, so switching it on is the person's own act, as allowing
+  // a component's commands is. Anyone who may change things may switch it off.
+  if (enabled === true && deps.humanSessionId === null)
+    return errJson(403, "forbidden", "Only the person switches an automation on, in the App.")
+  if (!named || enabled === null) {
+    return errJson(
+      400,
+      "bad_args",
+      "projectId, factoryId, automationId, enabled, and definitionDigest are required.",
+    )
+  }
+  const checkout = await resolveCheckout(deps.ctx, projectId, checkoutId)
+  if (!checkout) return errJson(404, "not_found", "Project or checkout not found.")
+  const ref: FactoryRef = {
+    projectId: checkout.projectId,
+    checkoutId: checkout.checkoutId,
+    factoryId,
+  }
+  const engine = deps.engine ?? factoryEngine
+  const loaded = await engine.loadFactory(deps.ctx, ref)
+  if (enabled && definitionDigest !== loaded.treeDigest)
+    return errJson(
+      409,
+      "conflict",
+      "This factory changed since the page showed it. Read it again, then switch the automation on.",
+    )
+  const item = await setAutomationLocallyEnabled(
+    deps.ctx,
+    ref,
+    checkout.root,
+    loaded.spec,
+    automationId,
+    enabled,
+    definitionDigest,
+  )
+  if (!item) return errJson(404, "not_found", `Automation "${automationId}" not found.`)
+  deps.onMutated?.()
+  return okJson({ item })
+}
+
+export async function handleAutomationTest(
+  deps: FactoryRouteDeps,
+  request: Request,
+): Promise<Response> {
+  const raw = await body(request)
+  const projectId = typeof raw.projectId === "string" ? raw.projectId : ""
+  const checkoutId = typeof raw.checkoutId === "string" ? raw.checkoutId : ""
+  const factoryId = typeof raw.factoryId === "string" ? raw.factoryId : ""
+  const automationId = typeof raw.automationId === "string" ? raw.automationId : ""
+  const sampleEvent =
+    raw.sampleEvent && typeof raw.sampleEvent === "object" && !Array.isArray(raw.sampleEvent)
+      ? (raw.sampleEvent as Record<string, unknown>)
+      : undefined
+  // A dry run reads only the definition, so a built-in needs no repository: the shipped one is used.
+  const builtIn = canonicalFactoryId(factoryId).startsWith("ql/")
+  if (!factoryId || !automationId || (!projectId && !builtIn)) {
+    return errJson(400, "bad_args", "projectId, factoryId, and automationId are required.")
+  }
+  const checkout = projectId
+    ? await resolveCheckout(deps.ctx, projectId, checkoutId)
+    : { projectId: "", checkoutId: "", root: deps.ctx.home }
+  if (!checkout) return errJson(404, "not_found", "Project or checkout not found.")
+  const engine = deps.engine ?? factoryEngine
+  const loaded = await engine.loadFactory(deps.ctx, {
+    projectId: checkout.projectId,
+    checkoutId: checkout.checkoutId,
+    factoryId,
+  })
+  return okJson(simulateAutomationTrigger(loaded.spec, automationId, sampleEvent))
+}

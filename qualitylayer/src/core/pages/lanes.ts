@@ -6,14 +6,7 @@
 
 import { VERIFY_LANES, type VerifyLaneId } from "../flow.ts"
 import type { ScreenPair } from "../review/screens.ts"
-import {
-  LANE_FACTS_MAX,
-  LANE_NO_RESULT,
-  LANE_RESULT_MAX,
-  type LaneRow,
-  type LaneState,
-  STATE_WORD,
-} from "./lane-defs.ts"
+import { LANE_FACTS_MAX, LANE_RESULT_MAX, type LaneState, STATE_WORD } from "./lane-defs.ts"
 
 export {
   LANE_STAGES,
@@ -22,9 +15,8 @@ export {
   type LaneState,
   withoutStateWord,
 } from "./lane-defs.ts"
-export { parseLanes } from "./lane-parse.ts"
 export { plainReason } from "./lane-reason.ts"
-export { parseStages, type StageRow, stageRows, stagesText } from "./lane-stages.ts"
+export { type StageRow, stageRows, stagesText } from "./lane-stages.ts"
 
 /** What the independent review's screen comparison adds to its result: the problems when there are some, else the count. */
 export function screenFacts(pairs: readonly Pick<ScreenPair, "outcome" | "stale">[]): string[] {
@@ -91,19 +83,3 @@ export function summaryText(counts: readonly string[], state: string): string {
 
 export const laneNameOf = (id: VerifyLaneId): string =>
   VERIFY_LANES.find((lane) => lane.id === id)?.name ?? id
-
-/** The lanes as the document writes them, in run order. Nothing for no lanes. */
-export function lanesText(rows: readonly LaneRow[]): string {
-  const byId = new Map(rows.map((row) => [row.id, row]))
-  return VERIFY_LANES.flatMap((lane) => {
-    const row = byId.get(lane.id)
-    if (row === undefined) return []
-    return [
-      `- **${lane.name}** · ${row.who}`,
-      `  - State: ${row.state}`,
-      `  - Result: ${row.result !== "" ? row.result : LANE_NO_RESULT}`,
-      ...(row.needsRefresh ? ["  - Freshness: needs refresh"] : []),
-      ...(row.why !== undefined && row.why !== "" ? [`  - Why it runs here: ${row.why}`] : []),
-    ]
-  }).join("\n")
-}

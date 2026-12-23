@@ -118,10 +118,10 @@ export function questionActionsFor(delivery: QuestionDelivery): QuestionActions 
         await api.cancelMore(task.id)
         reload()
       }),
-    change: (number, answer) =>
+    change: (number, answer, files) =>
       runToastAction(
         async () => {
-          await api.changeAnswer(task.id, { number, ...answer })
+          await api.changeAnswer(task.id, { number, ...answer }, files)
           reload()
         },
         () => toast.success("Changed. The agent hears of it with its next step"),

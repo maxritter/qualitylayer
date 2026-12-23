@@ -233,7 +233,7 @@
     background: var(--ql-pass);
     color: var(--ql-bg);
   }
-  .vb-tm:has(.who-mark, [data-who]) {
+  .vb-tm:has([data-who]) {
     border: 0;
   }
   .vb-now {

@@ -63,9 +63,6 @@ export const agentFileOf = (role: DocRole): string => `${AGENTS_DIR}/${NAMES[rol
  */
 export const LOGS = { implement: NAMES.implement, verify: agentFileOf("verify") }
 
-/** The note the App shows at the final approval, from the task folder. */
-export const FINAL_CHECKS = `${RECORDS_DIR}/final-checks.md`
-
 /**
  * Whether a path from the task folder names proof a check may cite: a picture or a recording under
  * `evidence/`, or raw output under `records/`.

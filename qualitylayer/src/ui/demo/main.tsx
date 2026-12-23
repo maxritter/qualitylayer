@@ -10,7 +10,7 @@ import { loadMermaidFrom } from "../reader/MermaidBlock.tsx"
 import { loadDiffsFrom } from "../review-workspace/load.ts"
 import { createMemoryLookApi } from "../sidebar/look-api.ts"
 import { mount as mountTour } from "../tour/entry.tsx"
-import { tourExampleApi, tourTier } from "../tour/example.ts"
+import { tourExampleApi } from "../tour/example.ts"
 import { createDemoApi } from "./api.ts"
 import { createDemoArtifactFeedback } from "./artifact-feedback.ts"
 import { demoArtifactSource } from "./artifact-source.ts"
@@ -24,7 +24,6 @@ import {
   installDemoEvents,
   installDemoWindowListeners,
   resolveGalleryRun,
-  resolveTourLicence,
   seedStoryFavorites,
 } from "./main-setup.ts"
 import { demoSetup, handoverPage, screenFrom } from "./onboarding.ts"
@@ -46,7 +45,7 @@ if (
 ) {
   const defaultHash =
     window.location.hash === "" || window.location.hash === "#/"
-      ? "#/factories/omaai-delivery?project=platform"
+      ? "#/factories/acme-delivery?project=platform"
       : window.location.hash
   window.history.replaceState(null, "", `?story${defaultHash}`)
 }
@@ -119,14 +118,12 @@ const look =
       : demo.look
 
 const screen = screenFrom(window.location.search)
-const tourLicence = resolveTourLicence(window.location.search, screen)
-const tier = tourTier(tourLicence)
 const artifactFeedback = createDemoArtifactFeedback({
   localSource: (address) => demoArtifactSource(demo.api, address),
   agentChanges: (address) => demo.artifactAgentChange(address.file),
 })
 const openTour = (at = 0) => {
-  window.location.assign(demoTourLocation(window.location.href, tourLicence.tier ?? "unknown", at))
+  window.location.assign(demoTourLocation(window.location.href, at))
 }
 if (screen === "setup" || screen === "no-agent") window.history.replaceState(null, "", "#/setup")
 
@@ -135,7 +132,7 @@ function Demo() {
     window.parent.postMessage({ type: "qualitylayer-demo-ready" }, window.location.origin)
     void openFromAddress(window.location.search)
   }, [])
-  const api = buildDemoApi(tourExampleApi(demo.api, tier), {
+  const api = buildDemoApi(tourExampleApi(demo.api), {
     screen,
     story,
     machineWorld,
@@ -171,7 +168,6 @@ const root = document.getElementById("root")
 if (root === null) throw new Error("The App demo root is missing")
 if (mounted.__qualitylayerDemoMounted !== true) {
   mounted.__qualitylayerDemoMounted = true
-  if (touring)
-    mountTour(root, { licence: tourLicence, returnTo: demoTourReturn(window.location.href) })
+  if (touring) mountTour(root, { returnTo: demoTourReturn(window.location.href) })
   else createRoot(root).render(<Demo />)
 }

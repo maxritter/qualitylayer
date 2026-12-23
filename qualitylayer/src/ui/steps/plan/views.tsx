@@ -36,8 +36,9 @@ import { FileRow } from "../../step-page/kit/FileRow.tsx"
 import { readWholeFile } from "../../step-page/kit/read-file.ts"
 import type { StepLive } from "../../step-page/live.ts"
 import type { SectionCtx, SectionRenderer } from "../../step-page/StepPage.tsx"
-import { bodyOf } from "../../step-page/sections.ts"
+import { bodyOf, wordsAndFences } from "../../step-page/sections.ts"
 import type { ItemCard, Mode, StepState } from "../../step-page/state.ts"
+import { NoStepNote } from "../NoStepNote.tsx"
 import { PlanRequired } from "../required/parts.tsx"
 import { ApproachPart, approachOf, KeyRows, keyRowsOf } from "./Approach.tsx"
 import { PlanFacts, planFactsOf } from "./Facts.tsx"
@@ -83,6 +84,7 @@ export function planGist(
   meta: string,
   sectionOf: (title: string) => DocSection | undefined,
   required: Required | undefined,
+  state: StepState,
   points = 0,
 ): GistProps {
   const summary = sectionOf("Summary")
@@ -90,6 +92,7 @@ export function planGist(
     .replace(/\s+/g, " ")
     .trim()
   const bullets = summary !== undefined ? summaryBullets(summary.markdown) : []
+  const code = summary !== undefined ? wordsAndFences(summary.markdown).fences : ""
   const facts = planFactsOf(summary?.markdown ?? "", points)
   return {
     meta,
@@ -99,8 +102,21 @@ export function planGist(
     ...(required !== undefined && required.lines.length > 0
       ? { required: <PlanRequired view={required} /> }
       : {}),
-    // The Success measure is one line under the Summary (Workflow model: Plan, Optional parts).
-    ...(measure !== "" ? { summaryAfter: <MeasureLine text={measure} /> } : {}),
+    // An example in code, then the Success measure's one line (Workflow model: Plan, Optional parts).
+    ...(code !== "" || measure !== ""
+      ? {
+          summaryAfter: (
+            <>
+              {code !== "" ? (
+                <div className="pl-plain">
+                  <DocMarkdown markdown={code} state={state} first={false} live={undefined} bare />
+                </div>
+              ) : null}
+              {measure !== "" ? <MeasureLine text={measure} /> : null}
+            </>
+          ),
+        }
+      : {}),
   }
 }
 
@@ -134,13 +150,20 @@ export type ViewsInput = {
   onComponentIntent?: (intent: ComponentIntent) => void
 }
 
+type PartCtx = Pick<SectionCtx, "section" | "state" | "draw">
+
 /** A known part whose text has another shape still stands as that part, with its icon: never as bare text. */
-function asPart(ctx: SectionCtx, node: ReactNode, commenting: StepLive | undefined): ReactNode {
+function asPart(
+  ctx: PartCtx,
+  node: ReactNode,
+  commenting: StepLive | undefined,
+  title = ctx.section.title,
+): ReactNode {
   if (node !== null) return node
   const own = PARTS[ctx.section.title]
   if (own === undefined) return ctx.draw()
   return (
-    <PlanPart title={ctx.section.title} icon={own}>
+    <PlanPart title={title} icon={own}>
       <div className="pl-plain">
         <DocMarkdown
           markdown={bodyOf(ctx.section.markdown)}
@@ -188,12 +211,55 @@ function interfaceView(ctx: SectionCtx, input: ViewsInput): ReactNode {
   return asPart(ctx, node, input.commenting)
 }
 
-function doneMeansView(ctx: SectionCtx, input: ViewsInput): ReactNode {
+const NO_STEP_WRITTEN = "No step is written here, so Verify has nothing that proves this change."
+
+/** Done means where the Plan writes no step: what it does say, and that nothing will prove it. */
+export function NoDoneMeansPart({
+  title = "Done means",
+  children,
+}: {
+  title?: string
+  children?: ReactNode
+}) {
+  return (
+    <PlanPart title={title} icon={BadgeCheckIcon}>
+      {children}
+      <NoStepNote>{NO_STEP_WRITTEN}</NoStepNote>
+    </PlanPart>
+  )
+}
+
+/** Done means, under the title a factory's page may give it. */
+export function doneMeansView(
+  ctx: PartCtx,
+  input: Pick<ViewsInput, "bug" | "commenting" | "interfaceItems" | "intakeRow">,
+  title = "Done means",
+): ReactNode {
   const view = acceptanceOf(ctx.section.markdown, input.interfaceItems)
+  const unproven = view.tabs.length === 0
+  if (unproven && view.points.length === 0)
+    return (
+      <>
+        {input.intakeRow}
+        <NoDoneMeansPart title={title}>
+          {bodyOf(ctx.section.markdown) === "" ? null : (
+            <div className="pl-plain">
+              <DocMarkdown
+                markdown={bodyOf(ctx.section.markdown)}
+                state={ctx.state}
+                first={false}
+                live={input.commenting}
+                bare
+              />
+            </div>
+          )}
+        </NoDoneMeansPart>
+      </>
+    )
   const node =
     view.points.length === 0 ? null : (
       <PlanPart
-        title="Done means"
+        title={title}
         icon={BadgeCheckIcon}
         action={
           <span className="pl-part-acts">
@@ -203,12 +269,13 @@ function doneMeansView(ctx: SectionCtx, input: ViewsInput): ReactNode {
         }
       >
         <AcceptanceList view={view} bug={input.bug} />
+        {unproven ? <NoStepNote>{NO_STEP_WRITTEN}</NoStepNote> : null}
       </PlanPart>
     )
   return (
     <>
       {input.intakeRow}
-      {asPart(ctx, node, input.commenting)}
+      {asPart(ctx, node, input.commenting, title)}
     </>
   )
 }
@@ -415,6 +482,11 @@ export function prioritizePlanSections<T extends { title: string }>(sections: re
   }
   return inserted ? out : [...visuals, ...out]
 }
+
+/** Beside a factory's page: the Summary stands on it, and the folds below the core follow it. */
+export const BESIDE_PAGE: Record<string, SectionRenderer> = Object.fromEntries(
+  ["Summary", ...BELOW].map((title) => [title, () => null]),
+)
 
 /** The view of each section the Plan page draws itself; the others are the document's own drawing. */
 export function planViews(input: ViewsInput): Record<string, SectionRenderer> {

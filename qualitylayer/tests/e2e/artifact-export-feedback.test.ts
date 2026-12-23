@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { chromium, type Page, expect as webExpect } from "@playwright/test"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
-import { PNG } from "../helpers/feedbackBackend.ts"
+import { PNG } from "../helpers/images.ts"
 import { seedPlanWithArtifact, walkTaskTo } from "../helpers/taskWalk.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
 
@@ -226,7 +227,16 @@ test.skipIf(!chrome)(
           expect(html).toContain("Returning customers can edit their saved delivery address.")
           expect(html).not.toContain("data:image/png;base64,")
           expect(html).not.toContain("Static page image")
-          expect(html).not.toMatch(/<script[\s>]/i)
+          // Outside the App the page still answers, and keeps nothing the App had added to it.
+          expect(html).not.toContain('ql:artifact"')
+          const saved = join(repo.root, "exported.html")
+          await download.saveAs(saved)
+          const alone = await context.newPage()
+          await alone.goto(pathToFileURL(saved).href)
+          await alone.locator("#normal").click()
+          await webExpect(alone.locator("#normal")).toHaveText("Native control 1")
+          expect(await alone.evaluate(() => window.localStorage instanceof Storage)).toBe(true)
+          await alone.close()
         }
         if (proof) await download.saveAs(join(proof, download.suggestedFilename()))
         await webExpect(page.getByText("Download started", { exact: true })).toBeVisible()

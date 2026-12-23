@@ -124,14 +124,7 @@ function useChosenFirst(found: FoundProjects): FoundProject[] {
   )
 }
 
-export function ProjectsStep({
-  found,
-  waiting = false,
-}: {
-  found: FoundProjects
-  /** No active licence yet: the history is read only once there is one; a folder can still be added. */
-  waiting?: boolean
-}) {
+export function ProjectsStep({ found }: { found: FoundProjects }) {
   const [now] = useState(() => Date.now())
   // A machine's page has no folder dialog to show anyone: its folders are typed.
   const typed = !offersHostActions()
@@ -144,21 +137,14 @@ export function ProjectsStep({
   const chosen = found.chosen.size > 0
   const none = found.loaded && (found.failed || total === 0)
   // Before the history is read: the folders the person added themselves, if any.
-  const listed = total > 0 && (found.loaded || waiting)
+  const listed = total > 0 && found.loaded
   return (
-    <div className="q-onb-st" data-testid="projects-step" aria-busy={!found.loaded && !waiting}>
+    <div className="q-onb-st" data-testid="projects-step" aria-busy={!found.loaded}>
       <Mark state={chosen ? "ok" : "opt"} />
       <span className="t">Your projects</span>
       <span className="r">{listed ? `${found.chosen.size} of ${total} chosen` : "Optional"}</span>
       <div className="d">
-        {!found.loaded && waiting && !listed ? (
-          typing ? null : (
-            <AddFirstFolder
-              said="Projects from your agents’ history show once your licence is active."
-              onAdd={offer}
-            />
-          )
-        ) : !found.loaded && !listed ? (
+        {!found.loaded && !listed ? (
           <p className="q-onb-small" role="status">
             Looking through your agents’ history…
           </p>
@@ -174,25 +160,18 @@ export function ProjectsStep({
             />
           )
         ) : (
-          <>
-            {found.loaded ? (
-              <p className="q-onb-small">
-                From your agents’ history. Projects used in the last 14 days start checked.
-              </p>
-            ) : null}
-            <ul className="q-onb-proj-list" aria-label="Projects found">
-              {shown.map((project) => (
-                <li key={project.path}>
-                  <ProjectRow
-                    project={project}
-                    on={found.chosen.has(project.path)}
-                    now={now}
-                    onToggle={() => found.toggle(project.path)}
-                  />
-                </li>
-              ))}
-            </ul>
-          </>
+          <ul className="q-onb-proj-list" aria-label="Projects found">
+            {shown.map((project) => (
+              <li key={project.path}>
+                <ProjectRow
+                  project={project}
+                  on={found.chosen.has(project.path)}
+                  now={now}
+                  onToggle={() => found.toggle(project.path)}
+                />
+              </li>
+            ))}
+          </ul>
         )}
         {typing ? (
           <form

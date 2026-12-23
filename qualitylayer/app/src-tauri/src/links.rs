@@ -1,5 +1,5 @@
 //! App links only navigate, and only to places the CLI would name. A link is
-//! `qualitylayer://task/<id>[/<doc>[/<heading>]]`, `ask/<task>/<ask>`, `team/<task>[/<doc>]`,
+//! `qualitylayer://task/<id>[/<doc>[/<heading>]]`, `ask/<task>/<ask>`,
 //! `step/<task>/<step>`, `artifacts/<project>/<file>`, `machine/<id>[/<place>]` (a place on one of this
 //! computer's machines: any of these but another machine) or `update`. Artifact documents have a known encoded
 //! folder prefix; other segments are plain (letters, digits and `._~-`, up to 120).
@@ -40,7 +40,6 @@ fn arity(area: &str) -> Option<(usize, usize)> {
     match area {
         "task" => Some((1, 3)),
         "ask" => Some((2, 2)),
-        "team" => Some((1, 2)),
         "step" => Some((2, 2)),
         "artifact" => Some((2, 3)),
         "board" => Some((0, 2)),
@@ -83,7 +82,7 @@ fn valid_segment(area: &str, parts: &[&str], index: usize, part: &str) -> bool {
     if index == 2 && area == "artifact" {
         return artifact_document(part, true);
     }
-    plain(part) || (index == 2 && matches!(area, "task" | "team") && artifact_document(part, false))
+    plain(part) || (index == 2 && area == "task" && artifact_document(part, false))
 }
 
 fn parse_area(path: &str, area: &str, rest: &[&str], parts: &[&str]) -> Link {
@@ -95,8 +94,7 @@ fn parse_area(path: &str, area: &str, rest: &[&str], parts: &[&str]) -> Link {
         .iter()
         .enumerate()
         .all(|(index, part)| valid_segment(area, parts, index, part));
-    let literal_artifact_folder =
-        matches!(area, "task" | "team") && rest.len() > 2 && rest[1] == "artifacts";
+    let literal_artifact_folder = area == "task" && rest.len() > 2 && rest[1] == "artifacts";
     // The three steps; a link to a step that is gone (Discuss, Research, Outline, Review) opens Home.
     let known_step = area != "step"
         || rest
@@ -141,14 +139,12 @@ mod tests {
     }
 
     #[test]
-    fn a_task_an_ask_and_a_team_task_map_to_their_hash_routes() {
+    fn a_task_an_ask_and_a_step_map_to_their_hash_routes() {
         for link in [
             "qualitylayer://task/pilot-shell~2026-10-03-app",
             "qualitylayer://task/pilot-shell~2026-10-03-app/02-design.md",
             "qualitylayer://task/pilot-shell~2026-10-03-app/02-design.md/the-launcher",
             "qualitylayer://ask/t_9c2/7f3a",
-            "qualitylayer://team/t_9c2",
-            "qualitylayer://team/t_9c2/02-design.md",
             "qualitylayer://step/t_9c2/verify",
             "qualitylayer://board",
             "qualitylayer://board/repo/B-1",
@@ -266,7 +262,6 @@ mod tests {
         for link in [
             "qualitylayer://task/repo~task/artifacts%2Fwelcome.html",
             "qualitylayer://task/repo~task/artifacts%2fwelcome.html/heading",
-            "qualitylayer://team/t_9c2/artifacts%2Fwelcome.html",
             "qualitylayer://artifact/repo/docs%2Fartifacts%2Fwelcome.html",
             "qualitylayer://task/repo/artifacts%2Fwelcome%2Fsecret.html",
             "qualitylayer://task/repo/artifacts%2Fflow%2FStep_2.html",
@@ -362,6 +357,9 @@ mod tests {
             "qualitylayer://step/only-one",
             "qualitylayer://step/t/verify/extra",
             "qualitylayer://team",
+            // Links to a shared task from an older App: there is no such page now.
+            "qualitylayer://team/t_9c2",
+            "qualitylayer://team/t_9c2/02-design.md",
             "qualitylayer://run/anything",
             "qualitylayer://",
             "qualitylayer://update/now",

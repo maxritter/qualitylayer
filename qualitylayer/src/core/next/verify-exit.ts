@@ -12,19 +12,20 @@
 // record in the task's runtime folder (`verify-exit.json`); it ends with one of those three.
 
 import { join } from "node:path"
-import { type Ctx, ok, type Result } from "../../ctx.ts"
-import { agentFileOf } from "../docs/names.ts"
-import { openNeeds, readNeeds } from "../need/need.ts"
-import { openItemsOf } from "../open-items.ts"
-import { projectRedState } from "../red-checks.ts"
-import { type AnsweredQuestion, answeredQuestions } from "../task/question.ts"
-import { fixRoundsOf } from "../task/stages.ts"
-import { appendEvent, readEvents, type Task } from "../task/store.ts"
-import { refused } from "./refusal.ts"
-import { base, type NextPayload } from "./shared.ts"
 import {
   answerMove,
   currentFacts,
+  exitPick,
+  exitQuestion,
+  exitQuestionNow,
+  explicitKeep,
+  keepHolds,
+  pendingExit,
+  pickOf,
+} from "#engine"
+import { type Ctx, ok, type Result } from "../../ctx.ts"
+import { agentFileOf } from "../docs/names.ts"
+import {
   EXIT_AMEND,
   EXIT_KEEP,
   EXIT_ROUND,
@@ -32,18 +33,23 @@ import {
   type ExitAnswer,
   type ExitPick,
   type ExitReason,
-  exitPath,
-  exitPick,
-  exitQuestionNow,
-  explicitKeep,
-  keepHolds,
-  openExitQuestion,
-  pendingExit,
-  pickOf,
+  type KeepFacts,
   SAYS,
   type VerifyExit,
-} from "./verify-exit-state.ts"
+} from "../engine-client/contract.ts"
+import { ANSWER_WAIT, outsideApp, waitWords } from "../gate/outside-wait.ts"
+import { openNeeds, readNeeds } from "../need/need.ts"
+import { agentItem, openItemsOf } from "../open-items.ts"
+import { projectRedState } from "../red-checks.ts"
+import { type AnsweredQuestion, answeredQuestions } from "../task/question.ts"
+import { askedInAgent } from "../task/sides.ts"
+import { fixRoundsOf } from "../task/stages.ts"
+import { appendEvent, readEvents, type Task } from "../task/store.ts"
+import { refused } from "./refusal.ts"
+import { base, type NextPayload } from "./shared.ts"
+import { exitPath, openExitQuestion } from "./verify-exit-file.ts"
 
+export { openExitQuestion, readVerifyExit } from "./verify-exit-file.ts"
 export {
   EXIT_AMEND,
   EXIT_KEEP,
@@ -53,11 +59,8 @@ export {
   exitQuestion,
   exitQuestionNow,
   type KeepFacts,
-  openExitQuestion,
-  pendingExit,
-  readVerifyExit,
   type VerifyExit,
-} from "./verify-exit-state.ts"
+}
 
 const SHOWN = 12
 
@@ -97,7 +100,12 @@ export async function openExit(
     ...(reason === "environment"
       ? { needs: openNeeds(await readNeeds(ctx, task)).map((need) => need.for) }
       : {}),
-    items: all.slice(0, SHOWN).map(({ id, source, text }) => ({ id, source, text })),
+    items: all.slice(0, SHOWN).map(({ id, source, text, said }) => ({
+      id,
+      source,
+      text,
+      ...(said ? { said } : {}),
+    })),
     total: all.length,
   }
   await appendEvent(ctx, task, {
@@ -124,6 +132,10 @@ function renewalReason(answer: ExitAnswer | undefined, pick: ExitPick | undefine
     return `The person's answer ("${answer.choice.trim().slice(0, 120)}") names none of the choices, so nothing is decided and Done means stays as approved. Ask the question again, in the person's language, with the choices by number; to change what Done means they answer its number followed by their words. `
   return null
 }
+
+/** An open need is often met already (the person answered, or it is no longer needed): closing it lifts the exit. */
+const NEEDS_FIRST =
+  "First run `qualitylayer need list` and `qualitylayer need resolved T<n>` for each need that is met (set up, answered, or no longer needed); with none open, this exit lifts. "
 
 const ANSWER_INSTRUCTIONS: Record<string, string> = {
   [EXIT_ROUND]: "The person asked for one more fix round: run it.",
@@ -158,16 +170,18 @@ export async function exitReply(
       reason: exit.reason,
       says: SAYS[exit.reason],
       rounds: exit.rounds,
-      open: exit.items,
+      open: exit.items.map(agentItem),
       open_total: exit.total,
     },
     agents_document: join(task.dir, agentFileOf("verify")),
   }
   if (!pick) {
+    const lead = exit.reason === "person_needed" ? `${note}${NEEDS_FIRST}` : note
     // The question is with the person already: nothing to ask again, and a move the agent can take.
     const waiting = await openExitQuestion(ctx, task, exit.id)
     if (waiting !== null) {
       const since = new Date(waiting.asked).toISOString()
+      const waits = outsideApp(ctx, task) && !askedInAgent(task, [waiting])
       return base(task, {
         ...shared,
         asked: {
@@ -177,14 +191,14 @@ export async function exitReply(
           recommended: waiting.choices[waiting.recommended]?.label ?? null,
           ...(waiting.why !== undefined ? { why: waiting.why } : {}),
         },
-        instructions: `${note}${SAYS[exit.reason]} The question is with the person since ${since}: it is asked once, so do not send it again. Go on with what does not depend on the answer, or end your turn cleanly until they reply; \`qualitylayer next\` checks their answer.`,
-        then: "qualitylayer next",
+        instructions: `${lead}${SAYS[exit.reason]} The question is with the person since ${since}: it is asked once, so do not send it again. Go on with what does not depend on the answer, or ${waits ? waitWords(ctx, ANSWER_WAIT, "the person answers") : "end your turn cleanly until they reply."} \`qualitylayer next\` checks their answer.`,
+        then: waits ? ANSWER_WAIT : "qualitylayer next",
       })
     }
     return base(task, {
       ...shared,
       question: await exitQuestionNow(ctx, task, exit),
-      instructions: `${note}${SAYS[exit.reason]} Verify ends here: record what lies outside the task as follow-ups in agents/03-verify.md, then ask this reply's \`question\` once, exactly as given.`,
+      instructions: `${lead}${SAYS[exit.reason]} Verify ends here: record what lies outside the task as follow-ups in agents/03-verify.md, then ask this reply's \`question\` once, exactly as given.`,
       then: "qualitylayer question ask '<question as JSON>'",
     })
   }

@@ -3,7 +3,6 @@
 // in the person's terminal, app or IDE the card shows the one prompt to copy, which works in the
 // planning session or a fresh one.
 import { CodeXmlIcon, WalletIcon } from "lucide-react"
-import { permissionDescription } from "../core/run/launch-spec.ts"
 import { BuildScheduleControl } from "./BuildScheduleControl.tsx"
 import { type BuildLaunchSelection, updateBuildPicks } from "./implement-start-actions.ts"
 import { type ImplementStartProps, useImplementStartModel } from "./implement-start-model.ts"
@@ -18,6 +17,7 @@ import { LaunchAttachments } from "./run/LaunchAttachments.tsx"
 import { LaunchBranch } from "./run/LaunchBranch.tsx"
 import { LaunchWhere } from "./run/LaunchChoice.tsx"
 import { TerminalHandoff } from "./run/LaunchPrompt.tsx"
+import { PermissionsOff } from "./run/PermissionsOff.tsx"
 import { runStatusText } from "./runs-api.ts"
 import "./implement-start.css"
 import "./start-model.css"
@@ -66,16 +66,7 @@ function ImplementStartAppPanel({ m }: { m: ReturnType<typeof useImplementStartM
           )
         }
       />
-      <p className="q-nt-hint">
-        Permissions · {permissionDescription(m.agent, m.permission.perm, m.permission.permMode)} ·{" "}
-        <a
-          className="q-link"
-          href="#/settings/agents"
-          aria-label="Change permissions in Agent settings"
-        >
-          Change
-        </a>
-      </p>
+      <PermissionsOff agent={m.agent} permission={m.permission} approvals always />
     </div>
   )
 }

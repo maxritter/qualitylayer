@@ -1,7 +1,7 @@
-import { type RefObject, useEffect, useRef, useState } from "react"
+import { type RefObject, useEffect, useRef } from "react"
 import { FLOW_STEPS } from "../../core/flow.ts"
 import type { LiveSignals } from "../../core/live/liveness.ts"
-import type { AnsweredQuestion, Question } from "../../core/task/question.ts"
+import type { Question } from "../../core/task/question.ts"
 import type {
   QuestionBatch as Batch,
   BatchAnswer,
@@ -16,7 +16,8 @@ import { BatchReceipt } from "./BatchReceipt.tsx"
 import { BatchStrip } from "./BatchStrip.tsx"
 import { ChoiceList } from "./ChoiceList.tsx"
 import { DocumentRow } from "./DocumentRow.tsx"
-import { useQuestionDraft, writeDraft } from "./drafts.ts"
+import { type QuestionDraft, toggleDraftPick, writeDraft } from "./drafts.ts"
+import { composedAnswer, useAnswerDraft } from "./given-answer.ts"
 import {
   EarlierWording,
   goneOf,
@@ -41,7 +42,7 @@ import {
   buildBatchKeyHandler,
   matchingConfirmedIndex,
   useBatchDispatch,
-  useBatchPicks,
+  useBatchQuestion,
   useBatchWindowKeys,
 } from "./use-question-batch.ts"
 import "./question-batch.css"
@@ -101,9 +102,8 @@ function BatchCardHeader({
   question,
   members,
   presented,
+  canShow,
   onFocusQuestion,
-  onChangeAnswer,
-  onChangeMember,
 }: {
   batch: Batch
   turn: TurnSnapshot
@@ -111,28 +111,25 @@ function BatchCardHeader({
   question: Question
   members: ReturnType<typeof batchMembers>
   presented: unknown
+  /** Whether a member can come back on the card: open, or answered and still changeable. */
+  canShow: (id: string) => boolean
   onFocusQuestion: (id: string) => void
-  onChangeAnswer?: (batch: string, answer: AnsweredQuestion) => unknown
-  onChangeMember: (id: string) => void
 }) {
   const rest = turn.questions.filter((q) => q.id !== question.id)
   const lastAnswer = turn.answered
     .filter((a) => batch.links.some((l) => l.questionId === a.id))
     .at(-1)
+  const lastId = lastAnswer?.id ?? ""
   return (
     <>
       <BatchJumpAnchors rest={rest} onSelect={onFocusQuestion} />
-      {lastAnswer ? (
+      {lastAnswer && lastId !== question.id ? (
         <BatchReceipt
           answer={lastAnswer}
-          number={members.find((m) => m.id === (lastAnswer.id ?? ""))?.number ?? 0}
+          number={members.find((m) => m.id === lastId)?.number ?? 0}
           turn={turn}
           taskId={taskId}
-          onChange={
-            lastAnswer.id !== undefined && onChangeAnswer !== undefined
-              ? () => onChangeMember(lastAnswer.id as string)
-              : undefined
-          }
+          onChange={canShow(lastId) ? () => onFocusQuestion(lastId) : undefined}
         />
       ) : null}
       <header className="qbc-top">
@@ -149,7 +146,7 @@ function BatchCardHeader({
           currentId={question.id}
           showPosition
           onFocus={onFocusQuestion}
-          onChange={onChangeAnswer ? onChangeMember : undefined}
+          onChange={turn.changeable?.length ? onFocusQuestion : undefined}
         />
       </header>
     </>
@@ -224,6 +221,8 @@ function QuestionBatchActionsSection({
   toggle,
   draftKey,
   draft,
+  loading,
+  changing,
   field,
   trigger,
   requestOpen,
@@ -245,7 +244,9 @@ function QuestionBatchActionsSection({
   picked: number[]
   toggle: (index: number) => void
   draftKey: string
-  draft: ReturnType<typeof useQuestionDraft>
+  draft: QuestionDraft
+  loading: boolean
+  changing: boolean
   field: RefObject<HTMLTextAreaElement | null>
   trigger: RefObject<HTMLButtonElement | null>
   requestOpen: boolean
@@ -257,7 +258,7 @@ function QuestionBatchActionsSection({
   closeMore: () => void
   openMore: () => void
 }) {
-  const isBusy = dispatch.busy === question.id
+  const isBusy = dispatch.busy === question.id || loading
   return (
     <>
       <ChoiceList
@@ -268,7 +269,7 @@ function QuestionBatchActionsSection({
         theme={theme}
         idPrefix={`batch-${question.id}`}
         onChoose={dispatch.choose}
-        chosen={confirmedIndex}
+        chosen={confirmedIndex ?? dispatch.chosen}
         multi={isMulti ? { on: picked, toggle } : undefined}
         disabled={isBusy || dispatch.allBusy}
         screen={(reference) => (
@@ -297,14 +298,15 @@ function QuestionBatchActionsSection({
         error={draft.error}
         busy={isBusy}
         sendLabel={draft.error ? "Send again" : "Send"}
-        submit={() => dispatch.answer({ text: draft.words.trim() || "See attached files." })}
+        submit={() => dispatch.answer(composedAnswer(draft, dispatch.chosen))}
       />
       <BatchHelpRow
         trigger={trigger}
         disabled={dispatch.allBusy || dispatch.busy !== null}
         requestOpen={requestOpen}
         choosingOpen={choosingOpen}
-        hasAllRecommended={dispatch.everyRecommendation.length > 1}
+        hasAllRecommended={!changing && dispatch.everyRecommendation.length > 1}
+        onKeep={changing ? dispatch.keep : undefined}
         ahead={ahead}
         onToggleMore={() => (choosingOpen ? closeMore() : openMore())}
         onTakeAll={() => void dispatch.takeAllRecommendations()}
@@ -322,7 +324,6 @@ export function QuestionBatch({
   artifactTask,
   onOpenDoc,
   onOpenAt,
-  onChangeAnswer,
   onReadDocument,
   documentName,
   planDoc,
@@ -338,7 +339,6 @@ export function QuestionBatch({
   artifactTask?: ArtifactPreviewProps["task"]
   onOpenDoc?: (file: string) => void
   onOpenAt?: (doc: string, heading?: string) => void
-  onChangeAnswer?: (batch: string, answer: AnsweredQuestion) => unknown
   onReadDocument?: () => void
   documentName?: string
   planDoc?: string
@@ -348,7 +348,6 @@ export function QuestionBatch({
   terminalPreferred?: boolean
 }) {
   const batch = turn.batch as Batch
-  const [selected, select] = useState<string | null>(null)
   const card = useRef<HTMLElement | null>(null)
   const field = useRef<HTMLTextAreaElement | null>(null)
   const title = useRef<HTMLHeadingElement | null>(null)
@@ -361,10 +360,16 @@ export function QuestionBatch({
   shortcut.current = null
   useBatchWindowKeys(card, title, shortcut)
 
-  const question = turn.questions.find((q) => q.id === selected) ?? turn.questions[0]
+  const { question, changing, given, canShow, go, leave } = useBatchQuestion(turn)
   const draftKey = `${taskId}:${batch.id}:${question?.id ?? ""}`
-  const draft = useQuestionDraft(draftKey)
-  const { picked, toggle, clearPick } = useBatchPicks(question?.id)
+  const { draft, loading } = useAnswerDraft(
+    draftKey,
+    given,
+    question?.choices.map((c) => c.label) ?? [],
+    taskId,
+  )
+  const picked = draft.picks
+  const toggle = (index: number) => toggleDraftPick(draftKey, index)
   const dispatch = useBatchDispatch({
     turn,
     batch,
@@ -372,9 +377,12 @@ export function QuestionBatch({
     question,
     draftKey,
     send,
-    select,
-    clearPick,
-    onChangeAnswer,
+    draft,
+    loading,
+    changing,
+    given,
+    go,
+    leave,
   })
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a restored draft belongs to this question's own field
@@ -394,7 +402,7 @@ export function QuestionBatch({
   if (!question) return null
 
   const focusQuestion = (id: string) => {
-    select(id)
+    go(id)
     title.current?.focus({ preventScroll: true })
   }
   const agent = agentInfo(batch.agent ?? undefined).name
@@ -419,12 +427,16 @@ export function QuestionBatch({
   const sendPicks = () => {
     if (picked.length > 0) dispatch.answer({ choices: picked })
   }
+  const enter = () => {
+    if (isMulti) sendPicks()
+    else if (changing) dispatch.keep()
+    else dispatch.choose(dispatch.chosen ?? question.recommended)
+  }
   const next = (direction: number) => {
-    const at = turn.questions.findIndex((q) => q.id === question.id)
-    const targetId =
-      turn.questions[Math.max(0, Math.min(turn.questions.length - 1, at + direction))]?.id ?? null
-    select(targetId)
-    title.current?.focus({ preventScroll: true })
+    const shown = members.filter((m) => canShow(m.id))
+    const at = shown.findIndex((m) => m.id === question.id)
+    const target = shown[Math.max(0, Math.min(shown.length - 1, at + direction))]
+    if (target) focusQuestion(target.id)
   }
   const onKey = buildBatchKeyHandler({
     question,
@@ -439,7 +451,7 @@ export function QuestionBatch({
     askMore,
     toggle,
     choose: dispatch.choose,
-    sendPicks,
+    enter,
     next,
     takeAllRecommendations: () => void dispatch.takeAllRecommendations(),
     answer: dispatch.answer,
@@ -469,9 +481,8 @@ export function QuestionBatch({
           question={question}
           members={members}
           presented={turn.nativeQuestions?.[question.id]}
+          canShow={canShow}
           onFocusQuestion={focusQuestion}
-          onChangeAnswer={onChangeAnswer}
-          onChangeMember={dispatch.changeMember}
         />
         <div className="qbc-question" data-testid="batch-question" data-question-id={question.id}>
           <BatchMoreBanner
@@ -512,6 +523,8 @@ export function QuestionBatch({
             toggle={toggle}
             draftKey={draftKey}
             draft={draft}
+            loading={loading}
+            changing={changing}
             field={field}
             trigger={trigger}
             requestOpen={requestOpen}

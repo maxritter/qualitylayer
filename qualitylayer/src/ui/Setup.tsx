@@ -5,7 +5,7 @@ import {
   BotIcon,
   CheckIcon,
   CircleXIcon,
-  ExternalLinkIcon,
+  DownloadIcon,
   InfoIcon,
   LoaderCircleIcon,
   RotateCwIcon,
@@ -13,16 +13,11 @@ import {
   ShieldCheckIcon,
   SquareTerminalIcon,
 } from "lucide-react"
+import type { ReactNode } from "react"
 import { Input } from "@/components/ui/input"
 import type { NativeAgent } from "../core/agents/ids.ts"
 import { BUY_URL } from "../core/licensing-client/links.ts"
-import {
-  api as appApi,
-  type Licence as LicenceIdentity,
-  type SetupApi,
-  type SetupState,
-  setupApi,
-} from "./api.ts"
+import { api as appApi, type Identity, type SetupApi, type SetupState, setupApi } from "./api.ts"
 import { Logo } from "./Logo.tsx"
 import { machineFrame } from "./machines/framed.ts"
 import { type AgentsReadiness, MachineAgents } from "./machines/MachineAgents.tsx"
@@ -31,7 +26,14 @@ import { CornerSwitch } from "./machines/MachineSwitch.tsx"
 import type { MachineHealthApi } from "./machines/useMachineSetup.ts"
 import type { ProjectTarget } from "./ProjectPicker.tsx"
 import { ProjectsStep } from "./SetupProjects.tsx"
-import { MILESTONES, progressShare, type SetupProgress, useSetupFlow } from "./setup-flow.ts"
+import { PromptsStep } from "./SetupPrompts.tsx"
+import {
+  MILESTONES,
+  progressShare,
+  type SetupProgress,
+  type SetupPrompts,
+  useSetupFlow,
+} from "./setup-flow.ts"
 import {
   Agents,
   CopyButton,
@@ -46,8 +48,8 @@ import type { ProjectsApi, useFoundProjects } from "./use-found-projects.ts"
 /** The setup routes; `putConfig` is `PUT /api/config`, the App's own when absent. */
 export type SetupPageApi = SetupApi &
   ProjectsApi & {
-    putConfig?: (patch: { profile: { name: string } }) => Promise<unknown>
-    identity?: () => Promise<Pick<LicenceIdentity, "name" | "email">>
+    putConfig?: (patch: { profile?: { name: string }; perm?: SetupPrompts }) => Promise<unknown>
+    identity?: () => Promise<Pick<Identity, "name">>
     agentHealth?: typeof appApi.agentHealth
     checkAgents?: typeof appApi.checkAgents
     agentSignIns?: typeof appApi.agentSignIns
@@ -58,7 +60,7 @@ export type SetupPageApi = SetupApi &
 
 export const defaultSetupPageApi: SetupPageApi = {
   ...setupApi,
-  identity: appApi.licence,
+  identity: appApi.identity,
   agentHealth: appApi.agentHealth,
   checkAgents: appApi.checkAgents,
   agentSignIns: appApi.agentSignIns,
@@ -98,7 +100,7 @@ function SetupNameField({
         value={name}
         disabled={disabled}
         // Locked while Setup runs, it dims with the card instead of turning into a grey well.
-        className="disabled:bg-background disabled:opacity-100 dark:disabled:bg-background"
+        className="border-[var(--ql-border)] disabled:bg-background disabled:opacity-100 dark:disabled:bg-background"
         onChange={(event) => onChange(event.target.value)}
       />
     </div>
@@ -110,8 +112,7 @@ function PilotShellNote() {
   return (
     <p className="q-onb-pilot" data-testid="pilot-shell-note">
       <InfoIcon className="size-3.5" aria-hidden="true" />
-      Your Pilot Shell licence works here. Keep using Pilot Shell 11 until you’re ready; import its
-      project memory in Settings › Memory.
+      Import Pilot Shell’s project memory in Settings › Memory.
     </p>
   )
 }
@@ -149,6 +150,8 @@ function SetupStepsBody({
   found,
   projectPath,
   onProjectPath,
+  settleProject,
+  prompts,
 }: {
   state: SetupState
   working: "licence" | "open" | null
@@ -168,8 +171,11 @@ function SetupStepsBody({
   found: ReturnType<typeof useFoundProjects>
   projectPath: string
   onProjectPath: (path: string) => void
+  settleProject: ReturnType<typeof useSetupFlow>["settleProject"]
+  /** Setup's permission question, when it is still to answer. */
+  prompts: ReactNode
 }) {
-  const paid = state.licence.state === "active" && state.licence.tier !== "trial"
+  const paid = licensed && state.licence.tier !== "trial"
   return (
     <div className="q-steps" inert={busy || undefined}>
       {paid ? (
@@ -194,6 +200,7 @@ function SetupStepsBody({
       ) : (
         <Agents agents={state.agents} healthApi={api} onChecked={onChecked} />
       )}
+      {prompts}
       {guided && machine ? (
         <MachineProject
           found={found}
@@ -201,9 +208,10 @@ function SetupStepsBody({
           onChange={onProjectPath}
           machine={machineFrame() === null ? null : machine.machine}
           api={api}
+          settle={settleProject}
         />
       ) : found.available && !limited ? (
-        <ProjectsStep found={found} waiting={!licensed} />
+        <ProjectsStep found={found} />
       ) : null}
     </div>
   )
@@ -278,7 +286,6 @@ function BusyButton({ label }: { label: string }) {
 
 /** What the foot says beside Open when something waits: one quiet line, never a block. */
 function footNote(flow: ReturnType<typeof useSetupFlow>): string | null {
-  if (!flow.licensed) return "Open QualityLayer once your licence is active."
   if (flow.guided && !flow.agentReady)
     return flow.agentInstalled
       ? "Sign in to an agent to start a task."
@@ -290,6 +297,36 @@ function footNote(flow: ReturnType<typeof useSetupFlow>): string | null {
       ? "You can sign in to an agent later."
       : "You can install an agent later."
   return null
+}
+
+/** Said before Setup starts: what it downloads, and the disk space that takes where it was measured. */
+function DownloadNote({ size }: { size: NonNullable<SetupState["download"]> }) {
+  return (
+    <span className="note q-onb-download" data-testid="setup-download">
+      <DownloadIcon className="size-3.5" aria-hidden="true" />
+      <span>
+        Security checks: <span className="whitespace-nowrap">{size.mb} MB download</span>
+        {size.diskMb === undefined ? null : (
+          <>
+            , <span className="whitespace-nowrap">{size.diskMb} MB on disk</span>
+          </>
+        )}
+      </span>
+    </span>
+  )
+}
+
+/** The foot beside Open at rest: what waits, and what Setup downloads. */
+function FootLines({ flow }: { flow: ReturnType<typeof useSetupFlow> }) {
+  const note = footNote(flow)
+  const size = !flow.installed && flow.canInstall ? flow.state?.download : undefined
+  if (note === null && size === undefined) return null
+  return (
+    <span className="q-onb-foot-lines">
+      {note === null ? null : <span className="note">{note}</span>}
+      {size === undefined ? null : <DownloadNote size={size} />}
+    </span>
+  )
 }
 
 /** The main action names how many chosen projects it adds. */
@@ -330,24 +367,36 @@ function SetupFooter({
       </button>
     )
   } else if (state.licence.state === "trial_expired") {
+    // Reading stays open without a licence: Open leads to the App, a plan is the way on.
+    lead = <FootLines flow={flow} />
     action = (
-      <a
-        className="q-btn primary end"
-        href={state.licence.buy || BUY_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        Choose a plan
-        <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
-      </a>
+      <span className="q-onb-actions">
+        <button
+          type="button"
+          className="q-btn"
+          disabled={!flow.canOpen}
+          onClick={() => void flow.open()}
+        >
+          Open QualityLayer
+        </button>
+        <a
+          className="q-btn primary"
+          href={state.licence.buy || BUY_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Choose a plan
+        </a>
+      </span>
     )
   } else {
-    const note = footNote(flow)
-    lead = note === null ? null : <span className="note">{note}</span>
+    lead = <FootLines flow={flow} />
+    // One filled button: the task once everything for it is there, until then Open.
+    const startable = canStartTask && flow.guidedStartable
     const open = (
       <button
         type="button"
-        className={`q-btn ${flow.guided && canStartTask ? "" : "primary "}end`}
+        className={`q-btn ${startable ? "" : "primary "}end`}
         disabled={!flow.canOpen}
         onClick={() => void flow.open()}
       >
@@ -361,8 +410,8 @@ function SetupFooter({
           {open}
           <button
             type="button"
-            className="q-btn primary"
-            disabled={!flow.guidedStartable}
+            className={`q-btn${startable ? " primary" : ""}`}
+            disabled={!startable}
             onClick={() => void flow.startTask()}
           >
             Start a task
@@ -483,6 +532,12 @@ export function Setup({
               found={flow.found}
               projectPath={flow.projectPath}
               onProjectPath={flow.setProjectPath}
+              settleProject={flow.settleProject}
+              prompts={
+                flow.asksPrompts ? (
+                  <PromptsStep value={flow.prompts} onChange={flow.setPrompts} />
+                ) : null
+              }
             />
           ) : null}
           {flow.state !== null ? (

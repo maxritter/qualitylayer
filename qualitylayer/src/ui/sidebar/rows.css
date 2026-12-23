@@ -36,9 +36,6 @@
   font-size: 11.5px;
   line-height: 1.3;
 }
-.q-model-side .q-sitem.past > .tmeta {
-  opacity: 0.9;
-}
 /* The branch is its mark with the name as the tooltip; a wide sidebar shows the name beside it. */
 .tmeta > .tm-br {
   display: inline-flex;
@@ -53,6 +50,27 @@
 }
 .tmeta > .tm-br > span {
   display: none;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Another factory than Standard: its mark and name, the first to give way when the line is short. */
+.tmeta > .tm-fac {
+  display: inline-flex;
+  flex: 0 1000 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  min-width: 15px;
+  height: 1lh;
+  margin-inline: 3px 1px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+/* A name with no room for a few letters wraps out of the line: the mark alone, never "B…". */
+.tmeta > .tm-fac > span {
+  flex: 1 1 34px;
+  max-width: max-content;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -108,37 +126,26 @@
   width: 13px;
   height: 13px;
 }
-/* The current step's ring and name (StepMark.tsx). */
+/* The current step's ring and name (StepMark.tsx). A factory's stage may have a long name: it gives
+   way after the factory's own, so the marks at the end stay inside the row. */
 .tmeta > .tm-step {
   display: inline-flex;
-  flex: none;
+  flex: 0 1 auto;
   align-items: center;
+  min-width: 0;
 }
-/* The agent's own task list as bars (LiveCard.tsx): finished solid, the current one in the tone of whose move it is. */
-.tm-strip i {
-  flex: 1;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--ql-border);
+.tm-step > .ql-step-mark {
+  flex: 0 1 auto;
+  min-width: 0;
 }
-.tm-strip i[data-s="past"],
-.tm-strip i[data-tone="done"] {
-  background: var(--ql-border-strong);
+.tm-step .ql-step-ring {
+  flex: none;
 }
-.tm-strip i[data-s="now"] {
-  background: var(--ql-text-muted);
-}
-.tm-strip i[data-tone="you"] {
-  background: var(--ql-amber);
-}
-.tm-strip i[data-tone="work"] {
-  background: var(--ql-accent);
-}
-.tm-strip i[data-tone="stop"] {
-  background: var(--ql-danger);
-}
-.tm-strip i[data-tone="quiet"] {
-  background: repeating-linear-gradient(90deg, var(--ql-text-muted) 0 2px, transparent 2px 3px);
+.tm-step .ql-step-name {
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1.3;
+  text-overflow: ellipsis;
 }
 .q-model-side .q-sitem.two > .sub {
   display: flex;

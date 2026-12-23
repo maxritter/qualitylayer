@@ -51,10 +51,8 @@ test("expanded real usage stays scrollable in the Cost dialog at desktop and pho
     )
   }
   const priced = await server.json(`/api/tasks/${encodeURIComponent(id)}/cost`)
-  const reported = priced.cost as { helpers: unknown[]; tokenWarning?: { text: string } }
+  const reported = priced.cost as { helpers: unknown[] }
   expect(reported.helpers).toHaveLength(51)
-  // The explicit cost API keeps its annotation; the App no longer presents it unsolicited.
-  expect(reported.tokenWarning?.text).toContain("This task has used")
   const chrome = findChrome()
   if (chrome === null) throw new Error("Chrome is required")
   const browser = await launchChrome(chrome, { window: { width: 1440, height: 900 } })
@@ -63,11 +61,6 @@ test("expanded real usage stays scrollable in the Cost dialog at desktop and pho
       `${server.base}/?token=${server.token}#/task/${encodeURIComponent(id)}/01-plan.md`,
     )
     await page.waitFor("document.querySelector('[data-testid=\"task-view\"]')")
-    expect(
-      await page.evaluate<boolean>(
-        "[...document.querySelectorAll('[data-sonner-toast]')].some(toast=>toast.textContent.includes('This task has used'))",
-      ),
-    ).toBe(false)
     for (const width of [1440, 390])
       for (const theme of ["light", "dark"]) {
         await page.viewport(width, 900)
@@ -83,11 +76,6 @@ test("expanded real usage stays scrollable in the Cost dialog at desktop and pho
           await page.click('[data-cost-menu="true"]')
         } else await page.click('button[aria-label="Cost"]')
         await page.waitFor("document.querySelector('[data-testid=\"cost-steps\"]')")
-        expect(
-          await page.evaluate<boolean>(
-            "document.querySelector('[data-testid=\"cost-token-warning\"]')===null && !document.querySelector('[data-testid=\"cost-panel\"]').textContent.includes('This task has used') && ![...document.querySelectorAll('[data-sonner-toast]')].some(toast=>toast.textContent.includes('This task has used'))",
-          ),
-        ).toBe(true)
         const collapsed = await page.evaluate<boolean>(
           "(() => {const button=[...document.querySelectorAll('[data-testid=\"cost-steps\"] button')].find(button=>button.textContent.trim().startsWith('Plan'));button.setAttribute('data-cost-plan','true');return button.getAttribute('aria-expanded')==='false'})()",
         )
@@ -152,11 +140,6 @@ test("expanded real usage stays scrollable in the Cost dialog at desktop and pho
       }
     await page.evaluate("location.hash='#/settings/usage';true")
     await page.waitFor("document.querySelector('[data-testid=\"usage-history\"]')")
-    expect(
-      await page.evaluate<boolean>(
-        "document.querySelector('[data-testid=\"token-use\"]')===null && ![...document.querySelectorAll('[role=switch]')].some(control=>control.getAttribute('aria-label')==='Warn about heavy token use')",
-      ),
-    ).toBe(true)
     expect(page.errors).toEqual([])
   } finally {
     await browser.close()

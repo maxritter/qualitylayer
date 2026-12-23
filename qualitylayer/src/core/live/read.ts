@@ -20,6 +20,7 @@ import {
   readSubagents,
 } from "./read-files.ts"
 import {
+  codexTurnOver,
   interruptedIn,
   LIMIT_QUIET_MS,
   limitFact,
@@ -75,6 +76,12 @@ function resolveEnd(
     tail !== null && transcript !== null && (end === null || transcript > end.at)
   if (canCheckInterrupt && interruptedIn(tail)) {
     end = { at: transcript, kind: "interrupted" }
+  }
+  // Slow Stop hooks end long before the record does, and a killed one leaves no end at all.
+  const recordIsLater = tail !== null && transcript !== null && transcript >= (ownHook?.at ?? 0)
+  const turnMayEnd = end === null || end.kind === "turn-end"
+  if (recordIsLater && turnMayEnd && codexTurnOver(tail)) {
+    end = { at: transcript, kind: "turn-end" }
   }
   return end
 }

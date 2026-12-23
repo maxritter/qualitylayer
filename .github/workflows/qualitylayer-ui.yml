@@ -67,59 +67,6 @@ jobs:
             );
             core.setOutput('reuse', passed ? 'true' : 'false');
             core.info(passed ? `Reusing passing Source UI browser checks for ${context.sha}.` : `No prior passing Source UI browser checks for ${context.sha}; running full matrix.`);
-  checkout:
-    name: Subscription checkout browser check
-    needs: [reuse-check]
-    if: (github.repository == 'maxritter/qualitylayer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')) && needs.reuse-check.outputs.reuse != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          persist-credentials: false
-      - name: Qualify public POSIX command channels before private source
-        if: runner.os != 'Windows'
-        shell: bash
-        env:
-          QL_CANARY_ONLY: ""
-          PYTHONPATH: ""
-          QL_CANARY_TRACE_PATH: ""
-        run: python3 "$GITHUB_WORKSPACE/.github/scripts/canary-private-command.py" "$GITHUB_WORKSPACE/.github/scripts/release-private-command.py"
-      - name: Qualify public Windows command channels before private source
-        if: runner.os == 'Windows'
-        shell: pwsh
-        env:
-          QL_CANARY_ONLY: ""
-          PYTHONPATH: ""
-          QL_CANARY_TRACE_PATH: ""
-        run: python "$env:GITHUB_WORKSPACE/.github/scripts/canary-private-command.py" "$env:GITHUB_WORKSPACE/.github/scripts/release-private-command.py"
-      - run: bash .github/workflows/scripts/install-git-crypt.sh
-      - env:
-          GIT_CRYPT_KEY: ${{ secrets.GIT_CRYPT_KEY }}
-        run: bash .github/workflows/scripts/setup-git-crypt.sh
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
-        with:
-          node-version: 24.20.0
-      - run: npm ci --ignore-scripts
-        working-directory: docs/site
-      - name: Install Chromium system dependencies
-        working-directory: docs/site
-        run: bash "$GITHUB_WORKSPACE/.github/workflows/scripts/install-chromium-deps.sh" ./node_modules/.bin/playwright
-      - name: Install managed Chromium
-        working-directory: docs/site
-        run: ./node_modules/.bin/playwright install chromium
-      - name: Checkout and catalog regressions
-        run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/3d5cefb6e4bf27a813d11ab1f89e5a3b948d2df0726d7ca05ebd9de8da2d65bd.sh"
-        working-directory: docs/site
-        env:
-          QL_RELEASE_EXPORTS: "{}"
-        shell: bash
-      - name: Open every plan's real Polar and Stripe form without payment
-        working-directory: docs/site
-        run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/248f3b275183bea152c4a2751dad18619b7e2bdff70d80b2682b8d9ddeaa5537.sh"
-        env:
-          QL_RELEASE_EXPORTS: "{}"
-        shell: bash
   frontend:
     name: Source UI browser checks (shard ${{ matrix.shard }}/8)
     needs: [reuse-check]
@@ -160,12 +107,6 @@ jobs:
           PYTHONPATH: ""
           QL_CANARY_TRACE_PATH: ""
         run: python "$env:GITHUB_WORKSPACE/.github/scripts/canary-private-command.py" "$env:GITHUB_WORKSPACE/.github/scripts/release-private-command.py"
-      - name: Install git-crypt
-        run: bash .github/workflows/scripts/install-git-crypt.sh
-      - name: Unlock source
-        env:
-          GIT_CRYPT_KEY: ${{ secrets.GIT_CRYPT_KEY }}
-        run: bash .github/workflows/scripts/setup-git-crypt.sh
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version: 1.4.5
@@ -181,6 +122,10 @@ jobs:
       - name: Install managed Chromium
         working-directory: qualitylayer
         run: ./node_modules/.bin/playwright install chromium
+      - name: Unlock the private folders
+        uses: ./.github/actions/unlock
+        with:
+          key: ${{ secrets.GIT_CRYPT_KEY }}
       - name: Source UI interactions, geometry and accessibility
         working-directory: qualitylayer
         run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/23a6a7ac3acd3e433690869c5cb0ab466838516b5fb7c39e37c1cf2389342680.sh"
@@ -221,10 +166,6 @@ jobs:
           PYTHONPATH: ""
           QL_CANARY_TRACE_PATH: ""
         run: python "$env:GITHUB_WORKSPACE/.github/scripts/canary-private-command.py" "$env:GITHUB_WORKSPACE/.github/scripts/release-private-command.py"
-      - run: bash .github/workflows/scripts/install-git-crypt.sh
-      - env:
-          GIT_CRYPT_KEY: ${{ secrets.GIT_CRYPT_KEY }}
-        run: bash .github/workflows/scripts/setup-git-crypt.sh
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version: 1.4.5
@@ -238,6 +179,10 @@ jobs:
       - name: Install managed Chromium
         working-directory: qualitylayer
         run: ./node_modules/.bin/playwright install chromium
+      - name: Unlock the private folders
+        uses: ./.github/actions/unlock
+        with:
+          key: ${{ secrets.GIT_CRYPT_KEY }}
       - name: Every history pair and explicit navigation
         working-directory: qualitylayer
         run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py" bash "${{ github.workspace }}/.github/private-workflows/ci-commands/d9861aee63b0ad189debdd660a0499df79a3750884be357e15cce66a7b0bde7a.sh"
@@ -251,7 +196,6 @@ jobs:
     needs:
       - reuse-check
       - frontend
-      - checkout
       - history
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -260,15 +204,14 @@ jobs:
         env:
           REUSE: ${{ needs.reuse-check.outputs.reuse }}
           RESULT: ${{ needs.frontend.result }}
-          CHECKOUT: ${{ needs.checkout.result }}
           HISTORY: ${{ needs.history.result }}
         run: |
           if [ "$REUSE" = true ]; then
             echo "Reused passing Source UI browser checks for $GITHUB_SHA"
             exit 0
           fi
-          if [ "$RESULT" != success ] || [ "$CHECKOUT" != success ] || [ "$HISTORY" != success ]; then
-            echo "::error::source UI: $RESULT; subscription checkout: $CHECKOUT; conversation history: $HISTORY"
+          if [ "$RESULT" != success ] || [ "$HISTORY" != success ]; then
+            echo "::error::source UI: $RESULT; conversation history: $HISTORY"
             exit 1
           fi
           echo "Every source UI shard passed"

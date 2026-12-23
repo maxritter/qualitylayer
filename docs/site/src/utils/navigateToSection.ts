@@ -51,6 +51,6 @@ export const navigateToSection = (
   if (currentPath === '/') {
     scrollAndFocusWhenAvailable(id);
   } else {
-    navigate(`/#${id}`);
+    void navigate(`/#${id}`);
   }
 };

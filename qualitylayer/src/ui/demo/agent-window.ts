@@ -16,6 +16,7 @@ import {
   demoTurnChanges,
   demoWorkerConversation,
 } from "./conversation.ts"
+import { demoFactoryDrafts } from "./factory-draft.ts"
 import { DEMO_TASK_ID } from "./identity.ts"
 import { demoLimits } from "./limits.ts"
 import { demoUsage, demoUsageFails, demoUsageScenario } from "./usage.ts"
@@ -60,6 +61,7 @@ export function createDemoRunAdapter(
     list: async () => structuredClone(runs),
     start: async (request: RunStart) => {
       const existing = runs.find((run) => run.idempotencyKey === request.idempotencyKey)
+      if (request.purpose.kind === "factory") demoFactoryDrafts.asked(request.purpose.factory)
       return existing
         ? structuredClone(existing)
         : update(buildStartedRun(request, task, allocateTask))
@@ -75,7 +77,8 @@ export function createDemoRunAdapter(
     conversation: (run, after) => readDemoConversation(run, after, settingsReady),
     conversationEarlier: async (_run, before) => demoEarlier(scene().turns ?? 0, before),
     conversationEvent: async () => undefined,
-    turnChanges: async (run) => demoTurnChanges(run, scene()),
+    turnChanges: async (run) =>
+      run.purpose.kind === "factory" ? undefined : demoTurnChanges(run, scene()),
     limits: async () => demoLimits(currentSearch()),
     usage: readDemoUsage,
     conversationWorker: async (run, worker, after) => demoWorkerConversation(run, worker, after),

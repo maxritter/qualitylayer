@@ -24,7 +24,7 @@ const OG_IMAGE_ALT = `QualityLayer, ${BRAND_LINE.toLowerCase()}: ${SLOGAN.charAt
 const SEO = ({
   title,
   description,
-  keywords = "software factory, agentic software factory, human in the loop, agentic coding, visual planning, claude code, codex cli, ai coding agent, spec driven development, plan review, QualityLayer",
+  keywords = "software factory, source-available, human in the loop, agentic coding, visual planning, claude code, codex cli, ai coding agent, spec driven development, spec-driven development tool, claude code workflow, ai coding workflow, plan review, QualityLayer",
   canonicalUrl,
   ogImage = `${SITE_URL}/og.png`,
   ogImageHeight = 630,

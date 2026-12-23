@@ -37,8 +37,21 @@ export type PrLatest = {
   bot?: true
 }
 
-/** A comment or review text on the pull request outside the code threads, by someone else. */
-export type PrRemarkRow = { id: string; by: string; at: number; bot?: true }
+/**
+ * A comment or review text on the pull request outside the code threads, by someone else. Held like a
+ * thread while it is by someone who cannot write to the repository (`outside`): the card then shows its
+ * first words, and `handed` is when the person handed it over.
+ */
+export type PrRemarkRow = {
+  id: string
+  by: string
+  at: number
+  bot?: true
+  outside?: true
+  text?: string
+  url?: string
+  handed?: number
+}
 
 /** The wake-up and the agent's watch name a reviewer's words by these keys, so each is told once. */
 export const threadWordsKey = (thread: { id: string; latest: PrLatest | null }): string | null =>
@@ -88,9 +101,14 @@ export type PrReviewer = { name: string; state: PrReviewerState }
 /** The header's numbers, as GitHub counts them. */
 export type PrStats = { commits: number; files: number; additions: number; deletions: number }
 
+/** The title and description as they stand on GitHub, edits made there included. */
+export type PrText = { title: string; body: string }
+
 export type PullRequestRecord = {
   url: string
   number: number | null
+  /** Absent in a record read before it was kept. */
+  text?: PrText
   state: "open" | "merged" | "closed"
   /** The pull request's head commit on GitHub. */
   head: string
@@ -178,7 +196,9 @@ const PULL_NUMBER = /\/pull\/(\d+)\/?$/
 
 /** The remarks field, kept only when the record has some. */
 const remarksField = (rows: PrRemarkRow[] | undefined): { remarks?: PrRemarkRow[] } =>
-  rows === undefined || rows.length === 0 ? {} : { remarks: rows }
+  rows === undefined || rows.length === 0
+    ? {}
+    : { remarks: rows.map(({ handed: _handed, ...row }) => row) }
 
 /** What the wake-up tells apart besides the head commit: the review that asked for changes, a conflict. Kept only when there is one. */
 function wakeFields(from: { changesReview?: unknown; conflicting?: unknown }): {
@@ -219,6 +239,19 @@ function withHandOver(row: PrThreadRow, handed: Map<string, PrHanded>): PrThread
   return { ...ordinary, handed: over.at }
 }
 
+/** A held remark the person handed over is an ordinary one from then on. */
+function remarkWithHandOver(row: PrRemarkRow, handed: Map<string, PrHanded>): PrRemarkRow {
+  const over = handed.get(row.id)
+  if (row.outside !== true || over === undefined) return row
+  const { outside: _held, text: _text, url: _url, ...ordinary } = row
+  return { ...ordinary, handed: over.at }
+}
+
+const textField = (value: unknown): { text?: PrText } =>
+  isRecord(value) && typeof value.title === "string" && typeof value.body === "string"
+    ? { text: { title: value.title, body: value.body } }
+    : {}
+
 /** The access field, kept only when someone was asked. */
 const accessField = (access: PrAccess | undefined): { access?: PrAccess } =>
   access === undefined || Object.keys(access).length === 0 ? {} : { access }
@@ -227,7 +260,7 @@ export const handedPath = (task: Pick<Task, "runtimeDir">) =>
   join(task.runtimeDir, "pull-request-handed.json")
 
 /**
- * The held threads the person handed to the agent, by GitHub's id, with when and the outside comments
+ * The held threads and remarks the person handed to the agent, by GitHub's id, with when and the outside comments
  * the hand-over covers: only the person writes this file (`pr-hand.ts`), so a read of the pull request
  * never loses a hand-over it did not see.
  */
@@ -271,9 +304,11 @@ export async function readPullRequestRecord(
   const handed = await readHanded(ctx, task, parsed.url)
   // A thread the person handed over is an ordinary thread, until another outside comment comes.
   const threads = threadRows(parsed.threads).map((row) => withHandOver(row, handed))
+  const remarks = remarkRows(parsed.remarks).map((row) => remarkWithHandOver(row, handed))
   return {
     url: parsed.url,
     number: Number.isFinite(number) ? number : null,
+    ...textField(parsed.text),
     state:
       parsed.state === "merged" || parsed.state === "closed" || parsed.state === "open"
         ? parsed.state
@@ -283,7 +318,7 @@ export async function readPullRequestRecord(
     branch: text("branch"),
     checks: checkRows(parsed.checks),
     threads,
-    ...remarksField(remarkRows(parsed.remarks)),
+    ...(remarks.length > 0 ? { remarks } : {}),
     changesRequested: parsed.changesRequested === true,
     ...wakeFields(parsed),
     reviewers: reviewerRows(parsed.reviewers),
@@ -303,6 +338,7 @@ export async function writePullRequestRecord(
   const ordered: PullRequestRecord = {
     url: record.url,
     number: record.number,
+    ...(record.text !== undefined ? { text: record.text } : {}),
     state: record.state,
     head: record.head,
     base: record.base,

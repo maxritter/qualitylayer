@@ -9,7 +9,6 @@
 
 import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { wakeTaskSession } from "../../server/task-wake.ts"
 import type { Reviewer } from "../agents/binary.ts"
 import { type ReviewCost, recordReviewCost } from "../cost/reviews.ts"
 import { REVIEWS_DIR } from "../docs/names.ts"
@@ -69,6 +68,7 @@ import {
 import { answerOf, progressOf } from "./events.ts"
 import { mockupShots, shotPaths } from "./mockup-shots.ts"
 import { capturePlanReviewInput, type PlanReviewInput } from "./plan-input.ts"
+import { wakeReviewed } from "./review-wake.ts"
 import { installedAgents } from "./vendors.ts"
 
 export type { CrossReviewResult, CrossReviewStep, Outcome, ReviewHandle, ReviewPoint, ReviewRun }
@@ -266,15 +266,7 @@ async function settleSingleReview(
   if (settled.state === "done" && settled.ended !== undefined) {
     await recordDuration(ctx, reviewKind(point, step.by), settled.ended - settled.started)
   }
-  if (settled.state === "done" && (settled.findings ?? 0) > 0) {
-    await wakeTaskSession(ctx, task, {
-      kind: "review-done",
-      point: settled.point,
-      reviewer: settled.name,
-      file: step.file,
-      findings: settled.findings ?? 0,
-    }).catch(() => undefined)
-  }
+  await wakeReviewed(ctx, task, settled, step.file)
   return ok({ ...handleOf(task, settled), completed: good, timedOut: outcome.timedOut, verdict })
 }
 
@@ -312,8 +304,8 @@ async function runCrossReviewWithInput(
       code: "bad_args",
       message:
         `no review by the other agent is set for ${point}: it runs when the Plan is risky or the ` +
-        `task asks for it, with another agent installed and signed in; its models are in the App's ` +
-        `Settings › Workflow › Second opinion (${await whyNoReview(ctx, task, point)})`,
+        `task asks for it, with another agent installed and signed in; the App sets it under ` +
+        `Factories › Standard › Second opinion (${await whyNoReview(ctx, task, point)})`,
     })
   }
   if (first.panel !== undefined && first.panel.length >= 2) {

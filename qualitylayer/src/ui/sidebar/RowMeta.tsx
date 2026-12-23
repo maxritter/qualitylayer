@@ -1,11 +1,12 @@
-// The third line of a detailed task row: the current step's mark (Home's and the header's), the branch as
-// its mark, the pull request with the state of its checks, and the agent's mark at the end. The branch's
+// The third line of a detailed task row: the current step's mark (Home's and the header's), the factory
+// when it is not Standard, the branch as its mark, the pull request with the state of its checks, and the agent's mark at the end. The branch's
 // name is its tooltip, and shows beside the mark only when the sidebar is wide enough for it.
 
 import { cn } from "cn"
 import {
   CircleCheckIcon,
   CircleXIcon,
+  FactoryIcon,
   GitBranchIcon,
   GitPullRequestIcon,
   ScanEyeIcon,
@@ -56,7 +57,7 @@ function StepOf({ strip }: { strip: RowStrip }) {
         step={strip.step ?? "verify"}
         tone={tone}
         size="sm"
-        named
+        named={strip.step === null ? true : strip.label}
         label={`${strip.label}, ${TONE_WORD[tone]}`}
       />
     </span>
@@ -67,11 +68,14 @@ export function RowMeta({
   facts,
   stage,
   strip,
+  factory,
 }: {
   facts: RowFacts
   /** The step as a word, for a task the strip cannot draw (a chat, an archived or handed-back task). */
   stage?: string
   strip?: RowStrip
+  /** The factory the task runs on, when it is not Standard. */
+  factory?: string
 }) {
   return (
     <span className="tmeta" data-testid="task-item-meta">
@@ -81,6 +85,12 @@ export function RowMeta({
           {/* A review wears its own icon, as on Home and in the header (App Model: task.review). */}
           {stage === "Review" ? <ScanEyeIcon aria-hidden="true" /> : null}
           {stage}
+        </span>
+      ) : null}
+      {factory !== undefined ? (
+        <span className="tm-fac" title={`Factory: ${factory}`} data-testid="task-item-factory">
+          <FactoryIcon className="size-3 flex-none" aria-hidden="true" />
+          <span>{factory}</span>
         </span>
       ) : null}
       {facts.branch !== null ? (

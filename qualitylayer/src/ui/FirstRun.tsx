@@ -2,7 +2,7 @@
 // main action and a quiet tour, then the three steps of a task. The main action is the next move:
 // Start your first task once an agent is signed in, else Sign in to that agent, else Set up an agent.
 // While the agents' check still runs, the main action waits in its place: Checking your agents….
-// The tour starts only from Show me around. The shell's sidebar stays as it is; the licence stays in its foot.
+// The tour starts only from Show me around. The shell's sidebar stays as it is.
 
 import {
   CodeXmlIcon,
@@ -118,7 +118,7 @@ function StayInAgent() {
         Say “Using QualityLayer, plan …” in Claude Code, Antigravity, Codex or another agent.
       </p>
       <p className="q-fr-sia-links">
-        <a className="q-link q-fr-sia-go" href={routeHash({ view: "settings", tab: "workflow" })}>
+        <a className="q-link q-fr-sia-go" href={routeHash({ view: "settings", tab: "general" })}>
           <SettingsIcon className="size-3" aria-hidden="true" />
           Where you answer and approve · Settings
         </a>

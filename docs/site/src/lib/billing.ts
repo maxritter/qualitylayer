@@ -10,6 +10,8 @@ export type BillingAccount = {
   invoices: { id: string; number: string; date: string; amount: number; currency: string; receiptAvailable: boolean }[];
   licences: {
     id: string; key: string; label: string; status: string;
+    /** Only for a licence bought once: until when it gets updates (ISO 8601). */
+    updates?: { until: string };
     /** How many machines the key may run on; null when Polar sets no limit. */
     limit: number | null;
     /** Each machine the key is activated on: `name` and `product` when the client sent them, else null (older clients send only `label`, a machine code). */

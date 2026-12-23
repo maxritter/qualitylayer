@@ -165,6 +165,11 @@ function checkRolesAndIds(node: SourceNode, ids: Set<string>, findings: Finding[
   if (node.content) checkRolesAndIds(node.content, ids, findings)
 }
 
+/** The second width `--matrix` draws: 390 px for a phone, or another desktop width on a `ql:surface` desktop page. */
+export function secondViewWidth(width: number, html: string): number {
+  return metaContent(html, "ql:surface") === "desktop" ? (width === 1024 ? 1440 : 1024) : 390
+}
+
 export function checkArtifactSource(html: string) {
   const meta = artifactMeta(html)
   const document = parse(html, { sourceCodeLocationInfo: true }) as SourceNode
@@ -182,6 +187,6 @@ export function checkArtifactSource(html: string) {
       sections: meta.sections,
       verification: "source only",
     },
-    `Render at ${width} and 390 in light and dark with artifact shot --matrix, inspect the pictures, and exercise the main path and recovery. Source validation does not establish visual quality.`,
+    `Render at ${width} and ${secondViewWidth(width, html)} in light and dark with artifact shot --matrix, inspect the pictures, and exercise the main path and recovery. Source validation does not establish visual quality.`,
   )
 }

@@ -4,41 +4,35 @@
 // What turns up while they review goes straight to a fix round, and the header shows it rechecking.
 // After the approval the Landing and pull request cards stand first, unchanged.
 
-import {
-  BadgeCheckIcon,
-  CheckIcon,
-  CodeIcon,
-  ImageIcon,
-  LightbulbIcon,
-  WorkflowIcon,
-} from "lucide-react"
-import { type ReactNode, useEffect, useMemo, useRef } from "react"
+import { CheckIcon, GitPullRequestIcon } from "lucide-react"
+import { Fragment, type ReactNode, useEffect, useMemo, useRef } from "react"
+import { PAGE_PARTS } from "../../../core/factory/page-outline.ts"
+import { pageOf } from "../../../core/factory/page-schema.ts"
+import type { DocSection } from "../../api.ts"
 import { inReview } from "../../model.ts"
-import { InlineMarkdown } from "../../reader/DocReader.tsx"
 import { draftsOf } from "../../review-workspace/line-drafts.ts"
 import { publishCodeSummary, useWorkspaceShown } from "../../review-workspace/open.ts"
 import { readableFiles, viewedCount } from "../../review-workspace/ReviewWorkspace.tsx"
 import { Bands } from "../../step-page/bands/Bands.tsx"
-import { SummaryPart } from "../../step-page/bands/SummaryPart.tsx"
-import { CommentBlock } from "../../step-page/DocMarkdown.tsx"
 import { FileRow } from "../../step-page/kit/FileRow.tsx"
 import { readWholeFile } from "../../step-page/kit/read-file.ts"
+import { addedFolds, beyondOutline, OutlineSections } from "../../step-page/page/OutlinePage.tsx"
 import { useSelectionMark } from "../../step-page/StepPage.tsx"
 import { StepTools } from "../../step-page/StepTools.tsx"
-import { STEP_TITLES } from "../../step-page/titles.ts"
+import { writtenSection } from "../../step-page/sections.ts"
 import { PullRequestTurn } from "../../turn/PullRequestTurn.tsx"
-import { PageSection } from "../PageSection.tsx"
+import { ownPageProps, SkippedPageNote } from "../own-page.tsx"
 import type { StepPageProps } from "../page-props.ts"
-import { RunKindMark } from "../plan/Pictures.tsx"
-import { runKindsOf } from "../plan/plan-model.ts"
-import { CodeRow } from "./CodeRow.tsx"
+import { stageTitle } from "../stage-title.tsx"
+import { factoryFolds, VerifyComponents } from "./factory-verify.tsx"
 import { JiraSyncCard } from "./JiraSyncCard.tsx"
 import { LandingCard } from "./LandingCard.tsx"
 import { PullRequestCard } from "./PullRequestCard.tsx"
-import { ReviewFolds } from "./ReviewFolds.tsx"
+import { hasPullRequestPage, pullRequestHref } from "./pull-request-view.ts"
+import { ReviewFolds, useChecks } from "./ReviewFolds.tsx"
 import { reviewRecord } from "./record.ts"
 import { reviewHeaderState } from "./review-header.ts"
-import { AcceptanceTabs, ChangedTabs, ScreenTabs } from "./Sections.tsx"
+import { verifyParts } from "./review-parts.tsx"
 import { useWalkthrough } from "./use-walkthrough.ts"
 
 export function ReviewStepPage(props: StepPageProps) {
@@ -108,7 +102,7 @@ function reviewGistOf(
   live: StepPageProps["live"] | undefined,
 ) {
   return {
-    title: STEP_TITLES.verify,
+    title: stageTitle(task, "verify"),
     actions: (
       <>
         {header.approved ? (
@@ -116,6 +110,17 @@ function reviewGistOf(
             <CheckIcon aria-hidden="true" />
             Approved
           </span>
+        ) : null}
+        {hasPullRequestPage(task) ? (
+          <a
+            className="q-btn sm rvw-request"
+            href={pullRequestHref(task)}
+            title="Read the pull request"
+            data-testid="read-pull-request"
+          >
+            <GitPullRequestIcon className="size-3.5" aria-hidden="true" />
+            <span>Pull request</span>
+          </a>
         ) : null}
         <StepTools doc={doc} cut={sections} live={live} />
       </>
@@ -133,6 +138,10 @@ function reviewGistOf(
   }
 }
 
+/** The sections the agent added to Standard's file: its schema knows none of them. */
+const ownWords = (sections: readonly DocSection[]) =>
+  sections.filter(({ show, writer }) => show === "lead-folded" && writer === "agent")
+
 function ReviewPage(props: StepPageProps & { afterHeader: ReactNode }) {
   const { task, document: doc, sections, api, state, mode } = props
   const live = state.closed || mode !== "live" ? undefined : props.live
@@ -147,102 +156,77 @@ function ReviewPage(props: StepPageProps & { afterHeader: ReactNode }) {
   const record = useMemo(() => reviewRecord(sections, walk?.why.sentence), [sections, walk?.why])
   const header = reviewHeaderState(task, state, walk)
   const gist = reviewGistOf(task, doc, sections, header, live)
-  const screens = walk?.screens ?? []
-  const acceptance = walk?.acceptance
-  // One run can mix scripted steps and real sessions: the heading never names one mode for both.
-  const runKinds = acceptance ? runKindsOf(acceptance) : null
-  const loadEvidence = live?.loadEvidence
-  const shown = {
+  const checks = useChecks(task, state)
+  const where = { state, mode, live }
+  const part = verifyParts({
+    why: record.why,
     // Once merged the code stays in the pull request: no row to open it.
-    code: mode === "live" && !header.merged && (walk !== null || view.error !== null),
-    changed: record.diagrams.length > 0,
-    screens: screens.length > 0,
-    acceptance: (acceptance?.steps.length ?? 0) > 0,
-  }
+    code: mode === "live" && !header.merged && (walk !== null || view.error !== null) ? view : null,
+    diagrams: record.diagrams,
+    screens: walk?.screens ?? [],
+    acceptance: walk?.acceptance,
+    points: header.points.length,
+    passed: header.passed,
+    checks,
+    besideChecks: factoryFolds(task) !== null,
+    onReload: props.reload,
+    screensTask: mode === "live" ? task.id : undefined,
+    task,
+    api,
+    ...where,
+  })
+  const page = useMemo(() => pageOf(task.factoryRun, "verify"), [task.factoryRun])
+  const written = sections?.sections ?? []
 
   return (
-    <div className="sp-page review-final" data-testid="step-page" data-step="verify" ref={root}>
+    <div
+      className="sp-page review-final"
+      data-testid="step-page"
+      data-step="verify"
+      data-wide={page?.wide || undefined}
+      data-compact={page?.compact || undefined}
+      ref={root}
+    >
       <Bands
         gist={gist}
         core={
           <>
             {props.afterHeader}
-            {record.why !== "" ? (
-              <SummaryPart
-                title="Why"
-                icon={LightbulbIcon}
-                summary={
-                  <CommentBlock raw={record.why} live={live}>
-                    <p>
-                      <InlineMarkdown text={record.why} />
-                    </p>
-                  </CommentBlock>
+            <SkippedPageNote task={task} surface="verify" />
+            {page === null ? (
+              PAGE_PARTS.verify.map(({ id, title }) =>
+                id === "checks" ? null : <Fragment key={id}>{part(id, title)?.node}</Fragment>,
+              )
+            ) : (
+              <OutlineSections
+                {...ownPageProps(props, page, walk)}
+                part={part}
+                markdownOf={(title) =>
+                  writtenSection(written.find((section) => section.title === title)?.markdown)
                 }
-              />
-            ) : null}
-            {shown.code ? (
-              <PageSection title="Code" icon={<CodeIcon className="size-3.5" aria-hidden="true" />}>
-                <CodeRow taskId={task.id} view={view} />
-              </PageSection>
-            ) : null}
-            {shown.changed ? (
-              <PageSection
-                title="Diagrams"
-                icon={<WorkflowIcon className="size-3.5" aria-hidden="true" />}
-              >
-                <ChangedTabs
-                  diagrams={record.diagrams}
-                  walk={walk}
-                  taskId={task.id}
-                  state={state}
-                  mode={mode}
-                  live={live}
-                />
-              </PageSection>
-            ) : null}
-            {shown.screens ? (
-              <PageSection
-                title="Interface"
-                icon={<ImageIcon className="size-3.5" aria-hidden="true" />}
-              >
-                <ScreenTabs
-                  screens={screens}
-                  loadEvidence={loadEvidence}
-                  onOpen={live?.openArtifact}
-                  taskId={mode === "live" ? task.id : undefined}
-                  onReload={props.reload}
-                />
-              </PageSection>
-            ) : null}
-            {shown.acceptance && acceptance ? (
-              <PageSection
-                title="Done means"
-                icon={<BadgeCheckIcon className="size-3.5" aria-hidden="true" />}
-                action={
-                  <RunKindMark
-                    lead="proven in a"
-                    kind={runKinds?.kind ?? null}
-                    other={runKinds?.other}
+                tail={
+                  <ReviewFolds
+                    {...props}
+                    checks={null}
+                    added={addedFolds(beyondOutline(written, page.entries), where)}
+                    joined
                   />
                 }
-              >
-                <AcceptanceTabs
-                  acceptance={acceptance}
-                  pointsProven={header.points.length > 0 && header.passed === header.points.length}
-                  bug={task.type === "bugfix"}
-                  loadEvidence={loadEvidence}
-                  api={api}
-                  taskId={task.id}
-                />
-              </PageSection>
-            ) : null}
+                {...where}
+              />
+            )}
+            <VerifyComponents {...props} />
           </>
         }
-        folds={<ReviewFolds {...props} />}
+        folds={
+          page === null ? (
+            <ReviewFolds {...props} checks={checks} added={addedFolds(ownWords(written), where)} />
+          ) : null
+        }
         more={
           <FileRow
             file={doc.file}
-            text="the pull request description, as GitHub gets it"
+            text="what the pull request description is made from"
             label="Read the record"
             onRead={() => {
               readWholeFile(task.id, doc.file)

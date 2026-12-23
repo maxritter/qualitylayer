@@ -28,6 +28,8 @@ JS_EXPORT = re.compile(r"^\s*export\s+(?:declare\s+)?(?:async\s+)?(?:function\*?
 SKIP_PARTS = {"migrations", "alembic", "versions", "scripts", "bin", "node_modules", "dist", "build", ".venv", "venv"}
 JS_ROUTE_PARTS = {"pages", "app", "routes"}  # file-system routers load these by path
 ENTRY_STEMS = {"__init__", "__main__", "main", "manage", "conftest", "setup", "index", "wsgi", "asgi", "settings", "cli"}
+TEST_DIRS = {"tests", "test", "__tests__"}
+TEST_ENDINGS = ("_test.py", ".test.ts", ".test.tsx", ".spec.ts", ".spec.tsx", ".test.js", ".spec.js")
 MAX_FILES = 20000
 MAX_BYTES = 1024 * 1024
 
@@ -59,9 +61,8 @@ def git(worktree, *args):
 
 def is_test(rel):
     name = os.path.basename(rel)
-    parts = rel.split("/")
-    return ("tests" in parts or "test" in parts or "__tests__" in parts or name.startswith("test_")
-            or name.endswith(("_test.py", ".test.ts", ".test.tsx", ".spec.ts", ".spec.tsx", ".test.js", ".spec.js")))
+    in_test_dir = not TEST_DIRS.isdisjoint(rel.split("/"))
+    return in_test_dir or name.startswith("test_") or name.endswith(TEST_ENDINGS)
 
 
 def read(path):
@@ -107,7 +108,8 @@ def finding(rule, rel, line, message, suggestion):
         "ruleId": f"dead-code-check/{rule}"}
 
 
-def builtin(worktree, since, changed, added):
+def count_tokens(worktree, changed):
+    """Every token in the repository, and (text, tokens) of each changed file."""
     code, tracked = git(worktree, "ls-files", "--cached", "--others", "--exclude-standard")
     if code != 0:
         emit("unavailable", "git could not list the repository files.")
@@ -121,6 +123,31 @@ def builtin(worktree, since, changed, added):
         total.update(counts)
         if rel in changed:
             per_file[rel] = (text, counts)
+    return total, per_file
+
+
+def base_symbols(worktree, since, rel):
+    code, text = git(worktree, "show", f"{since}:{rel}")
+    return (symbols(rel, text) or {}) if code == 0 else {}
+
+
+def stem_of(rel):
+    return os.path.splitext(os.path.basename(rel))[0]
+
+
+def expects_importer(rel, text):
+    """False for files that a runner, router or person starts by path."""
+    stem = stem_of(rel)
+    if stem in ENTRY_STEMS or stem.endswith((".config", ".d")):
+        return False
+    parts = set(rel.split("/")[:-1])
+    if parts & SKIP_PARTS or (rel.endswith(JS) and parts & JS_ROUTE_PARTS):
+        return False
+    return not text.startswith("#!") and "__main__" not in text
+
+
+def builtin(worktree, since, changed, added):
+    total, per_file = count_tokens(worktree, changed)
     findings, not_checked, checked = [], [], 0
     for rel in sorted(changed):
         if rel not in per_file or is_test(rel):
@@ -131,22 +158,15 @@ def builtin(worktree, since, changed, added):
             not_checked.append({"path": rel, "reason": "syntax error"})
             continue
         checked += 1
-        code, base_text = git(worktree, "show", f"{since}:{rel}")
-        base = (symbols(rel, base_text) or {}) if code == 0 else {}
+        base = base_symbols(worktree, since, rel)
         for name, line in sorted(head.items(), key=lambda kv: kv[1]):
-            if name in base:
-                continue
-            elsewhere = total[name] - own[name]
-            if elsewhere <= 0 and own[name] <= 1:
+            if name not in base and total[name] <= own[name] <= 1:
                 findings.append(finding("unused-symbol", rel, line, f"`{name}` is new and referenced nowhere in the repository.",
                                         "Use it, make it private, or delete it."))
-        stem = os.path.splitext(os.path.basename(rel))[0]
-        parts = set(rel.split("/")[:-1])
-        routed = rel.endswith(JS) and parts & JS_ROUTE_PARTS
-        if rel in added and stem not in ENTRY_STEMS and not parts & SKIP_PARTS and not routed and not stem.endswith((".config", ".d")):
-            if not text.startswith("#!") and "__main__" not in text and total[stem] - own[stem] <= 0:
-                findings.append(finding("unreferenced-file", rel, None, f"{rel} is new and no other file imports or names it.",
-                                        "Import it where it is needed, or delete it."))
+        stem = stem_of(rel)
+        if rel in added and expects_importer(rel, text) and total[stem] <= own[stem]:
+            findings.append(finding("unreferenced-file", rel, None, f"{rel} is new and no other file imports or names it.",
+                                    "Import it where it is needed, or delete it."))
     return findings, not_checked, checked
 
 
@@ -169,6 +189,24 @@ def vulture(worktree, changed, min_confidence):
     return findings, [], len([c for c in changed if c.endswith(PY)])
 
 
+def changed_files(worktree, since, exts):
+    """(changed, added) files of these types; untracked files count as added."""
+    code, diff = git(worktree, "diff", "--name-status", "--diff-filter=ACMR", since)
+    code2, untracked = git(worktree, "ls-files", "--others", "--exclude-standard")
+    if code != 0 or code2 != 0:
+        emit("unavailable", f"git could not diff against {since}: fetch the base, then retry.")
+    added = {path for path in untracked.splitlines() if path.endswith(exts)}
+    changed = set(added)
+    for row in diff.splitlines():
+        status, _, paths = row.partition("\t")
+        path = paths.split("\t")[-1]
+        if path.endswith(exts):
+            changed.add(path)
+            if status.startswith("A"):
+                added.add(path)
+    return changed, added
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--worktree", required=True)
@@ -177,24 +215,7 @@ def main():
     ap.add_argument("--min-confidence", type=int, default=80)
     a = ap.parse_args()
     worktree = os.path.realpath(a.worktree)
-    code, diff = git(worktree, "diff", "--name-status", "--diff-filter=ACMR", a.since)
-    code2, untracked = git(worktree, "ls-files", "--others", "--exclude-standard")
-    if code != 0 or code2 != 0:
-        emit("unavailable", f"git could not diff against {a.since}: fetch the base, then retry.")
-    changed, added = set(), set()
-    for row in diff.splitlines():
-        status, _, path = row.partition("\t")
-        path = path.split("\t")[-1]
-        changed.add(path)
-        if status.startswith("A"):
-            added.add(path)
-    for path in untracked.splitlines():
-        if path:
-            changed.add(path)
-            added.add(path)
-    exts = PY if a.engine == "vulture" else PY + JS
-    changed = {c for c in changed if c.endswith(exts)}
-    added &= changed
+    changed, added = changed_files(worktree, a.since, PY if a.engine == "vulture" else PY + JS)
     if not changed:
         emit("not-needed", "No Python, JavaScript or TypeScript file changed.")
     if a.engine == "vulture":

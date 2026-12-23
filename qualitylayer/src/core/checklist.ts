@@ -21,7 +21,8 @@ import { doneMeansOf } from "./done-means.ts"
 import { HELPER_FRESH_MS } from "./estimate.ts"
 import { type Activity, currentSet, readPastSets } from "./helpers.ts"
 import { passRoles, qualityRowsFor } from "./polish.ts"
-import { said } from "./said.ts"
+import { type Said, said } from "./said.ts"
+import { checkedPointWords, proofByChecks } from "./step-proof.ts"
 import { planDetailsText, type Task } from "./task/store.ts"
 import { taskFlow } from "./task-flow.ts"
 import { readAssignment, staleInputs } from "./verification.ts"
@@ -102,6 +103,24 @@ async function checkingMinutes(ctx: Ctx, task: Task): Promise<number> {
   return minutesOf(totalMs)
 }
 
+/** The verdicts, or the points and steps a recorded check proves where no fresh reviewer was due. */
+async function withCheckedPoints(
+  ctx: Ctx,
+  task: Task,
+  judged: Map<string, Said>,
+): Promise<Map<string, Said>> {
+  const proof = await proofByChecks(ctx, task)
+  if (proof === null) return judged
+  const rows = new Map<string, Said>()
+  for (const { n } of proof.list.points) {
+    const text = checkedPointWords(proof, n)
+    if (text !== null) rows.set(`done:${n}`, { state: "passed", text })
+  }
+  for (const [step, check] of proof.checks)
+    rows.set(`acceptance:${step}`, { state: "passed", text: `Proven by \`${check.command}\`.` })
+  return rows
+}
+
 /** The checklist of a task at Verify or later; null before there is a Plan to check against. */
 export async function readChecklist(
   ctx: Ctx,
@@ -115,7 +134,8 @@ export async function readChecklist(
   const planned = (await planDetailsText(ctx, task)) ?? ""
   const done = await doneMeansOf(ctx, task)
   const attested = new Map((await readAttestations(ctx, task)).map((a) => [a.item, a]))
-  const { items: verdicts, open } = await said(ctx, task, log)
+  const { items: judged, open } = await said(ctx, task, log)
+  const verdicts = await withCheckedPoints(ctx, task, judged)
   // Points the judge recorded as `user`: the person's own. Never counted among the agents' checks,
   // and the only ones an attestation can settle.
   const personal = new Set([...verdicts].filter(([, v]) => v.state === "user").map(([id]) => id))

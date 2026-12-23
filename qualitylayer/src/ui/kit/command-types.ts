@@ -3,6 +3,7 @@
 
 import type { LucideIcon } from "lucide-react"
 import type { ProjectLooks } from "../../core/project-look.ts"
+import type { FactoryDiscoveryEntry } from "../../factory-contracts.ts"
 import type { FindResult, Project, TaskSummary } from "../api.ts"
 import type { Route } from "../hooks.ts"
 import type { TaskFilter } from "../model.ts"
@@ -47,6 +48,9 @@ export type CommandRow = {
   act: Act
 }
 
+/** A built-in blueprint as ⌘K lists it. */
+export type CommandFactory = Pick<FactoryDiscoveryEntry, "id" | "name" | "kind" | "preview">
+
 export type CommandInput = {
   query: string
   route: Route
@@ -56,6 +60,7 @@ export type CommandInput = {
   /** What the server found in the plans for the typed words. */
   found: FindResult[]
   files: FileEntry[]
+  factories: readonly CommandFactory[]
   filter: TaskFilter
   theme: "light" | "dark"
   report: boolean

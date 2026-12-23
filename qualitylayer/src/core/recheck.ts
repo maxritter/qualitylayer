@@ -16,7 +16,7 @@ import { evidenceIn } from "./docs/outline.ts"
 export type RoundAssignment = {
   id: string
   iteration: number
-  /** Set when a judge ruled on this round's requirements before: the round is a recheck. */
+  /** Set when a judge ruled on the same Done means before: the round is a recheck. */
   after?: { iteration: number; head: string }
   /** The ids of the Plan's Acceptance test steps when the assignment was handed out. */
   acceptance?: string[]
@@ -75,9 +75,6 @@ type Standing = {
   /** The step's text under the assignment that ruled; unknown for a round before step texts were kept. */
   stepText: string | undefined
 }
-
-const clip = (text: string): string =>
-  text.length <= 80 ? text : `${text.slice(0, 79).trimEnd()}…`
 
 function collectRoundAcceptance(verdicts: readonly Verdict[]): Map<string, Verdict> {
   const said = new Map<string, Verdict>()
@@ -145,7 +142,7 @@ function stepRerunReason(
   if (was.verdict !== "PASS" && was.verdict !== "USER") {
     return was.verdict === "NOTE"
       ? `iteration ${was.iteration} recorded only a note for it`
-      : `it did not pass in iteration ${was.iteration}: ${clip(was.text)}`
+      : `it did not pass in iteration ${was.iteration}`
   }
   if (was.stepText === undefined || currentText === undefined)
     return `the text it was judged under in iteration ${was.iteration} was not kept`

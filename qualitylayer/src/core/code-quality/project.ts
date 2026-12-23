@@ -3,9 +3,11 @@ import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { QUALITY_PROJECTS_MAX } from "../home-caps.ts"
 import { WorkflowStateBusy } from "../lock-busy.ts"
+import type { Deadline } from "./deadline.ts"
 import { runQuality } from "./engine.ts"
 import { type CaptureScope, captureSources, projectInventory } from "./project-capture.ts"
 import {
+  type AcknowledgmentKind,
   analysisConfig,
   type Controls,
   controls,
@@ -37,14 +39,13 @@ import { qualityToolPath } from "./setup.ts"
 
 export { acknowledgeQuality } from "./project-ack.ts"
 export { pruneQualityProjects, QualityStoreFullError } from "./project-prune.ts"
-export { qualitySummary } from "./project-review.ts"
 
 export type QualityMode = "structure" | "duplication" | "metrics" | "lint"
 type Finding = Awaited<ReturnType<typeof runQuality>>["findings"][number]
 export type ReviewedFinding = Finding & {
   state: "new" | "worsened" | "known" | "acknowledged"
   sourceHash: string
-  acknowledgment?: { reason: string; at: number }
+  acknowledgment?: { reason: string; at: number; kind?: AcknowledgmentKind }
 }
 export type QualityProjectReport = {
   status:
@@ -76,6 +77,12 @@ export type QualityOptions = {
   mode?: QualityMode
   timeoutMs?: number
   limitFiles?: number
+  /** How long to wait for another scan of this project; 0 (the default) gives up at once. */
+  lockWaitMs?: number
+  /** Skip the HEAD comparison that labels findings new or known (the caller compares itself). */
+  skipBase?: boolean
+  /** The end every step of this check shares (a hook's). */
+  deadline?: Deadline
 }
 
 export async function qualityProject(
@@ -182,6 +189,7 @@ async function runProjectCheckLocked(check: CheckContext): Promise<QualityProjec
       binaryState,
       mode,
       since: options.since ?? null,
+      ...(options.skipBase ? { skipBase: true } : {}),
       sourceHashes,
       config: configurationHash,
     }),
@@ -199,14 +207,15 @@ async function runProjectCheckLocked(check: CheckContext): Promise<QualityProjec
       findings: applyReviews(previous.report.findings, mode, savedControls),
       cached: true,
     }
-  const snapshot = await createAnalysisSnapshot(ctx, project, sources, config)
+  const { deadline, timeoutMs = 15_000 } = options
+  const snapshot = await createAnalysisSnapshot(ctx, project, sources, config, deadline)
   try {
     const result = await run({
       binary,
       root: mode === "lint" ? project.root : snapshot,
       files: files.length > 200 ? ["."] : files,
       mode,
-      timeoutMs: options.timeoutMs ?? 15_000,
+      timeoutMs: deadline?.within(timeoutMs) ?? timeoutMs,
       env: toolEnvironment(ctx),
     })
     if (result.status !== "complete")
@@ -219,13 +228,15 @@ async function runProjectCheckLocked(check: CheckContext): Promise<QualityProjec
       }
     if (mode === "lint") await verifyLintStability(ctx, project.root, sources, configurationHash)
     const analyzer = result.version ?? binary
-    const base = await baseFileComplexityFindings(
-      { ctx, project, mode, binary, timeoutMs: options.timeoutMs, since: options.since, run },
-      config,
-      result.findings,
-      previous,
-      { configurationHash, analyzer },
-    )
+    const base = options.skipBase
+      ? { findings: [], baseline: previous ? "previous" : "none" }
+      : await baseFileComplexityFindings(
+          { ctx, project, mode, binary, timeoutMs: options.timeoutMs, since: options.since, run },
+          config,
+          result.findings,
+          previous,
+          { configurationHash, analyzer },
+        )
     const findings = buildReviewedFindings(result.findings, sources, previous, {
       configurationHash,
       analyzer,
@@ -323,7 +334,7 @@ export async function checkProjectQuality(
     return await ctx.fs.withLock<QualityProjectReport>(
       join(prepared.project.folder, ".scan.lock"),
       () => runProjectCheckLocked(prepared),
-      { waitMs: 0, label: "Code-quality analysis" },
+      { waitMs: prepared.options.lockWaitMs ?? 0, label: "Code-quality analysis" },
     )
   } catch (error) {
     return {

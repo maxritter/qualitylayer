@@ -1,0 +1,106 @@
+.ql-prod-kit {
+  display: grid;
+  grid-template-columns: minmax(190px, 250px) minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+.ql-prod-kit-list,
+.ql-prod-kit-detail {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+}
+.ql-prod-kit-list {
+  max-height: min(660px, 64vh);
+  overflow-y: auto;
+  padding-inline-end: 4px;
+}
+.ql-prod-kit-list label:first-child {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--ql-bg);
+}
+.ql-prod-kit-list {
+  gap: 2px;
+}
+.ql-prod-kit-list label:first-child {
+  margin-bottom: 6px;
+}
+.ql-prod-kit .ql-prod-record-link {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 32px;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 7px;
+  font-size: 13px;
+}
+.ql-prod-kit .ql-prod-record-link:hover,
+.ql-prod-kit-list button[aria-pressed="true"] {
+  background: var(--ql-surface-2);
+}
+.ql-prod-kit-list button[aria-pressed="true"] {
+  font-weight: 500;
+}
+.ql-prod-kit .ql-prod-record-link small {
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+}
+.ql-prod-kit .ql-prod-record-link svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--ql-text-muted);
+}
+.ql-prod-kit-detail h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ql-prod-kit-detail p {
+  color: var(--ql-text-muted);
+  font-size: 13px;
+}
+/* The component on the canvas's ground, so its own edge shows. */
+.ql-prod-kit-detail .ql-des-canvas {
+  border: 0;
+  border-radius: 8px;
+  padding: 28px;
+  box-shadow: inset 0 0 0 1px var(--ql-line);
+  background:
+    radial-gradient(var(--ql-border) 1px, transparent 1px) 0 0 / 16px 16px var(--ql-bg-sunken);
+}
+.ql-prod-kit-source {
+  color: var(--ql-text-muted);
+  font-size: 12.5px;
+}
+.ql-prod-kit-source code {
+  display: block;
+  padding: 4px 0 0 20px;
+}
+.ql-prod-kit-detail .ql-prod-card {
+  gap: 10px;
+}
+.ql-prod-kit-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.ql-prod-kit-options label,
+.ql-prod-kit-prop {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.ql-prod-kit-detail :is(input:not([type="checkbox"], [type="search"]), select) {
+  border: 1px solid var(--ql-border);
+  border-radius: 6px;
+  padding: 5px 8px;
+  background: var(--ql-surface);
+  color: var(--ql-text);
+}

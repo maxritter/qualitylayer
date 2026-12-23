@@ -7,8 +7,14 @@ const record = (value: unknown): Record<string, unknown> =>
     ? (value as Record<string, unknown>)
     : {}
 
-function configuredPermission(config: Config, agent: NativeAgent) {
-  const mode = config.agents[agent].permMode
+type PermissionSettings = {
+  perm: Config["perm"]
+  agents: Partial<Record<NativeAgent, Pick<Config["agents"][NativeAgent], "permMode">>>
+}
+
+/** What a start of `agent` gets from these settings: its own default mode, else the general choice. */
+export function configuredPermission(config: PermissionSettings, agent: NativeAgent) {
+  const mode = config.agents[agent]?.permMode
   if (mode && mode !== "own") return resolvePermission(agent, undefined, mode)
   return resolvePermission(agent, mode === "own" ? "own" : permissionFor(agent, config.perm))
 }
@@ -31,8 +37,15 @@ export function planningAfterSettings(
   if (Object.hasOwn(profile, "effort")) fields.effort = config.planning.defaults[last.agent].effort
   if (Object.hasOwn(asked, "perm") || Object.hasOwn(agent, "permMode")) {
     const permission = configuredPermission(config, last.agent)
-    fields.perm = permission.level
-    fields.permMode = permission.mode?.id ?? ""
+    // Restoring prompts must not replace a stricter start with a looser agent default.
+    const keep =
+      asked.perm === "own" &&
+      agent.permMode === undefined &&
+      (last.perm === "own" || (last.perm === "fewer" && permission.level === "bypass"))
+    if (!keep) {
+      fields.perm = permission.level
+      fields.permMode = permission.mode?.id ?? ""
+    }
   }
   return Object.keys(fields).length ? { ...last, ...fields, at } : last
 }

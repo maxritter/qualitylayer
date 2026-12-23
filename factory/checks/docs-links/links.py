@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Docs links: relative file links and #anchors in changed Markdown must resolve."""
 import argparse
+import json
 import os
 import re
-import json
 import subprocess
 import sys
 import time
+from functools import lru_cache
 
 START = time.monotonic()
 
@@ -40,6 +41,8 @@ def changed_files(worktree, since):
 LINK = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)|<a\s[^>]*href=\"([^\"]+)\"")
 HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
 FENCE = re.compile(r"^\s*(```|~~~)")
+EXTERNAL = re.compile(r"^(?:[a-z][a-z0-9+.-]*:|//)", re.I)
+MARKDOWN = (".md", ".mdx")
 
 
 def slug(text):
@@ -48,6 +51,7 @@ def slug(text):
     return text.replace(" ", "-")
 
 
+@lru_cache(maxsize=None)
 def anchors(path):
     found, seen, fenced = set(), {}, False
     with open(path, encoding="utf-8", errors="replace") as fh:
@@ -66,6 +70,38 @@ def anchors(path):
     return found
 
 
+def relative_links(path):
+    """(line number, target) of every relative link outside code fences."""
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        lines = fh.read().splitlines()
+    fenced = False
+    for no, line in enumerate(lines, 1):
+        if FENCE.match(line):
+            fenced = not fenced
+        elif not fenced:
+            targets = (m.group(1) or m.group(2) for m in LINK.finditer(line))
+            yield from ((no, target) for target in targets if not EXTERNAL.match(target))
+
+
+def destination(worktree, path, file_part):
+    if not file_part:
+        return path
+    if file_part.startswith("/"):
+        return os.path.normpath(os.path.join(worktree, file_part.lstrip("/")))
+    return os.path.normpath(os.path.join(os.path.dirname(path), file_part))
+
+
+def problem_with(worktree, path, target):
+    """Why the link does not resolve, or None."""
+    file_part, _, frag = target.partition("#")
+    dest = destination(worktree, path, file_part)
+    if not os.path.exists(dest):
+        return f"links to {file_part}, which does not exist"
+    if frag and dest.endswith(MARKDOWN) and frag.lower() not in anchors(dest):
+        return f"links to #{frag}, which no heading in {os.path.relpath(dest, worktree)} defines"
+    return None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--worktree", required=True)
@@ -74,48 +110,25 @@ def main():
     files = changed_files(a.worktree, a.since)
     if files is None:
         emit("unavailable", "Could not read the diff with git.")
-    docs = [f for f in files if f.endswith((".md", ".mdx")) and os.path.isfile(os.path.join(a.worktree, f))]
+    docs = [f for f in files if f.endswith(MARKDOWN) and os.path.isfile(os.path.join(a.worktree, f))]
     if not docs:
         emit("not-needed", "No Markdown changed.")
-    findings, cache = [], {}
+    findings = []
     for rel in docs:
         path = os.path.join(a.worktree, rel)
-        fenced = False
-        with open(path, encoding="utf-8", errors="replace") as fh:
-            lines = fh.read().splitlines()
-        for no, line in enumerate(lines, 1):
-            if FENCE.match(line):
-                fenced = not fenced
-                continue
-            if fenced:
-                continue
-            for m in LINK.finditer(line):
-                target = m.group(1) or m.group(2)
-                if re.match(r"^[a-z][a-z0-9+.-]*:", target, re.I) or target.startswith("//"):
-                    continue
-                file_part, _, frag = target.partition("#")
-                dest = path if not file_part else os.path.normpath(
-                    os.path.join(a.worktree, file_part.lstrip("/")) if file_part.startswith("/")
-                    else os.path.join(os.path.dirname(path), file_part))
-                problem = None
-                if not os.path.exists(dest):
-                    problem = f"links to {file_part}, which does not exist"
-                elif frag and dest.endswith((".md", ".mdx")):
-                    if dest not in cache:
-                        cache[dest] = anchors(dest)
-                    if frag.lower() not in cache[dest]:
-                        problem = f"links to #{frag}, which no heading in {os.path.relpath(dest, a.worktree)} defines"
-                if problem:
-                    findings.append({
-                        "id": f"docs-links/{rel}:{no}:{target}"[:200],
-                        "file": rel,
-                        "startLine": no,
-                        "endLine": no,
-                        "severity": "medium",
-                        "classification": "unambiguous",
-                        "message": f"Broken link: {problem}.",
-                        "ruleId": "docs-links/broken",
-                    })
+        for no, target in relative_links(path):
+            problem = problem_with(a.worktree, path, target)
+            if problem:
+                findings.append({
+                    "id": f"docs-links/{rel}:{no}:{target}"[:200],
+                    "file": rel,
+                    "startLine": no,
+                    "endLine": no,
+                    "severity": "medium",
+                    "classification": "unambiguous",
+                    "message": f"Broken link: {problem}.",
+                    "ruleId": "docs-links/broken",
+                })
     if findings:
         emit("failed", f"{len(findings)} broken link(s) in {len(docs)} changed Markdown file(s).", findings, checked=len(docs))
     emit("passed", f"Every relative link in {len(docs)} changed Markdown file(s) resolves.", checked=len(docs))

@@ -4,7 +4,6 @@
 // second call on the same revision hands nothing out again.
 
 import { basename, join, resolve } from "node:path"
-import { loadWorkflow } from "#workflow"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { detectAgent } from "../agents/detect.ts"
 import { isWireframe } from "../artifact-check.ts"
@@ -129,7 +128,7 @@ function skippedReviewReply(
       status: "off",
       ...shown(target),
       message:
-        "Design review is off (Settings › Workflow › Reviews › Design review): no fresh check is needed. Confirm the design with your own screenshots, then tell the person it is ready.",
+        "Design review is off (Factories › Standard › Design review): no fresh check is needed. Confirm the design with your own screenshots, then tell the person it is ready.",
     }
   if (isWireframe(target.html))
     return {
@@ -175,8 +174,6 @@ export async function reviewArtifact(
   if (skipped !== null) return ok(skipped)
   const held = await readRecord(ctx, target)
   if (held !== null && held.revision === target.revision) return ok(alreadyReviewed(target, held))
-  const loaded = await loadWorkflow(ctx)
-  if (!loaded.ok) return loaded
   const brief = await artifactReviewBriefFor(ctx, {
     artifact: target.artifact,
     ...(target.page !== undefined ? { page: basename(target.page, ".html") } : {}),

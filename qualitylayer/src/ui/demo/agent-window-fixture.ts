@@ -25,7 +25,7 @@ export const SYNTHETIC_AGENT_OUTPUT = {
     "──────────────────────────────────────────",
     "> ",
     "──────────────────────────────────────────",
-    "  Opus 5.5 · high effort · ? for shortcuts",
+    "  Opus 5.6 · high effort · ? for shortcuts",
   ].join("\n"),
   artifact: [
     "✻ Claude Code · acme/jobs",
@@ -49,7 +49,7 @@ export const SYNTHETIC_AGENT_OUTPUT = {
     "──────────────────────────────────────────",
     "> ",
     "──────────────────────────────────────────",
-    "  Opus 5.5 · high effort · ? for shortcuts",
+    "  Opus 5.6 · high effort · ? for shortcuts",
   ].join("\n"),
   starting:
     "Folder access\n~/code/qualitylayer-demo\n\nTrust this folder? The agent can read, edit, and run files here,\nsubject to your permission settings.\n\n1. Trust and continue\n2. Quit\n\nenter continue · esc quit",
@@ -92,7 +92,7 @@ export const SYNTHETIC_AGENT_OUTPUT = {
     "──────────────────────────────────────────",
     "❯ ",
     "──────────────────────────────────────────",
-    "  Opus 5.5 · high effort · ? for shortcuts",
+    "  Opus 5.6 · high effort · ? for shortcuts",
   ].join("\n"),
   // The same billing task while it builds (`?story` at an Implement moment): slice 6, task T16.
   implement: [
@@ -120,10 +120,24 @@ export const SYNTHETIC_AGENT_OUTPUT = {
     "──────────────────────────────────────────",
     "❯ ",
     "──────────────────────────────────────────",
-    "  Opus 5.5 · high effort · ? for shortcuts",
+    "  Opus 5.6 · high effort · ? for shortcuts",
   ].join("\n"),
   waiting:
     "Synthetic demonstration\n\nWould you like to run the following command?\nReason: Run deterministic verification checks against the working tree.\n\n$ qualitylayer verify\n\n1. Yes, proceed\n2. Yes, and don't ask again for commands that start with qualitylayer verify\n3. No, and tell the agent what to do differently\n\nPress enter to confirm or esc to cancel",
+  menu: [
+    "✻ Claude Code · acme/billing",
+    "",
+    "❯ /model",
+    "",
+    "──────────────────────────────────────────",
+    "  Select model",
+    "",
+    "  ❯ 1. Opus 5.6 ✔",
+    "    2. Sonnet 5.6",
+    "    3. Haiku 5.5",
+    "",
+    "  enter to save · esc to cancel",
+  ].join("\n"),
   stopped: "Synthetic demonstration\n\nThe current slice's work is kept.\n[session ended · exit 1]",
   other:
     "Synthetic demonstration\n\nAnother agent is ready.\nUse Send the request when you want to begin.",

@@ -1,4 +1,4 @@
-/* The first-run screens: Setup, the move from Pilot Shell, the trial that ended, the handover page,
+/* The first-run screens: Setup, the move from Pilot Shell, the handover page,
    QualityLayer in a browser, and the first-task start on Home. Ported from the approved Claude
    Artifact (Onboarding.dc.html, classes q-onb… q-steps q-flowstrip) onto the --ql-* tokens, so both
    themes follow. Amber = your turn, blue = action or an agent. */
@@ -23,8 +23,11 @@
   }
   .q-onb-setup {
     padding: 24px;
+    /* The card is never taller than the window inside this padding: its middle scrolls instead. */
+    container-type: size;
   }
   .q-onb-setup .q-onb-card {
+    max-height: 100cqh;
     gap: 14px;
     padding: 26px 28px 20px;
     border: 1px solid var(--ql-border);
@@ -78,34 +81,47 @@
   .q-onb-card .foot .end {
     margin-left: auto;
   }
-  /* Setup's tail stays in view while the steps scroll under it: a problem (always visible, never under
-     the foot) and the foot with its action, or the install's milestones and bar. */
+  /* Two quiet lines beside Open: what waits, and what Setup downloads. */
+  .q-onb-foot-lines {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+  }
+  .q-onb-download {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .q-onb-download svg {
+    flex: none;
+  }
+  .q-onb-prompts {
+    margin-top: 6px;
+  }
+  .q-onb-prompts .q-launch-where-card {
+    padding: 10px 12px;
+  }
+  /* Setup's tail is always in view: a problem and the foot with its action, or the install's
+     milestones and bar. */
   .q-onb-setup .q-onb-tail {
-    position: sticky;
-    /* The scroller keeps 24 px of padding under the card: stick below it, on the window's edge. */
-    bottom: -24px;
-    z-index: 1;
+    flex: none;
     display: grid;
     gap: 14px;
     margin: 0 -28px -20px;
     border-radius: 0 0 13px 13px;
     background: var(--ql-bg);
   }
-  /* What scrolls under the tail fades into it, so the cut never reads as a clipped card. */
-  .q-onb-setup .q-onb-tail::before {
-    content: "";
-    position: absolute;
-    inset: auto 0 100%;
-    height: 22px;
-    background: linear-gradient(to top, var(--ql-bg), transparent);
-    pointer-events: none;
-  }
   .q-onb-setup .q-onb-card .foot {
     position: relative;
     flex-wrap: nowrap;
-    min-height: 57px;
+    /* Room for two lines, so the card keeps its size when Setup starts. */
+    min-height: 67px;
     padding: 12px 28px;
     border-top: 1px solid var(--ql-line);
+  }
+  /* Beside two actions the lines take three rows: the same height while Setup runs. */
+  .q-onb-setup .q-onb-card:has([data-testid="machine-project"]) .foot {
+    min-height: 87px;
   }
   .q-onb-setup .q-onb-card .foot .note {
     flex: 1 1 auto;
@@ -115,7 +131,6 @@
     gap: 8px;
     margin-left: auto;
   }
-  /* Finished steps are one quiet strip: small neutral checks, no filled circles. */
   .q-onb-done {
     display: flex;
     flex-wrap: wrap;
@@ -138,23 +153,17 @@
   .q-onb-done svg {
     color: var(--ql-text-dim);
   }
+  /* Under the card's main action: a second way on, and asking again after a payment. */
+  .q-onb-card > .q-onb-after {
+    font-size: 12.5px;
+  }
+  .q-onb-after .q-link {
+    font-size: inherit;
+  }
   .q-onb-card .alert {
     margin: 0;
     color: var(--ql-danger);
     font-size: 13px;
-  }
-
-  /* One fact in a quiet box: the licence line after the move. */
-  .q-onb-line {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 12px 14px;
-    border: 1px solid var(--ql-line);
-    border-radius: 10px;
-    background: var(--ql-bg-sunken);
-    color: var(--ql-text);
-    font-size: 13.5px;
   }
 
   /* A numbered, bordered list of what is needed. */
@@ -162,6 +171,12 @@
     overflow: hidden;
     border: 1px solid var(--ql-border);
     border-radius: 12px;
+  }
+  /* The steps scroll between the heading and the tail in a small window. */
+  .q-onb-setup .q-steps {
+    flex: 0 1 auto;
+    min-height: 140px;
+    overflow-y: auto;
   }
   .q-onb-st {
     display: grid;
@@ -763,10 +778,6 @@
   .q-fr-note code {
     font-size: 12px;
   }
-  .q-fr-warn {
-    flex: none;
-    color: var(--ql-amber-ink);
-  }
   /* "Or stay in your agent" (App Model first-run-home #stay-in-agent): one quiet hint under the three
      steps: the phrase, then Settings › Workflow (where questions and approvals go) and the guide. */
   .q-fr-sia {
@@ -1169,11 +1180,12 @@
   }
 
   /* New task: the dialog moves left so the tour's card can sit to its right, also at 1024. Keyed on the stop
-   being opened, so the dialog first appears in its final place and never jumps. 944 = the 600 px dialog,
-   a 16 px gap and the tour's 328 px card. */
+   being opened, so the dialog first appears in its final place and never jumps. 1064 = the 720 px dialog,
+   a 16 px gap and the tour's 328 px card; on a narrower window the dialog gives up the difference. */
   html[data-tour-to="new-task"] .q-nt {
-    left: max(16px, calc((100vw - 944px) / 2));
-    translate: 0 -50%;
+    width: min(720px, calc(100vw - 376px));
+    left: max(16px, calc((100vw - 1064px) / 2));
+    translate: 0 0;
     transition-property: none;
   }
 

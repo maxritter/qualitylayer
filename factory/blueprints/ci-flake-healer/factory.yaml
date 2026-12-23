@@ -1,7 +1,7 @@
 # ql/blueprint/ci-flake-healer: a flaky test is fixed only when N consecutive runs pass.
 schemaVersion: "0.2.0"
-name: CI flake healer
-description: Collects failure logs and reproduces the flake, fixes its root cause, proves the fix with five consecutive green runs, then Verify and a draft fix PR.
+name: Flaky test fix
+description: For a test that fails now and then. Your agent finds the cause, fixes it and proves it with five green runs in a row.
 repositories: []
 workerDefaults:
   model: ql/role
@@ -12,11 +12,6 @@ x-qualitylayer:
   category: Maintenance
   icon: activity
   taskTypes: [bugfix]
-  workspace:
-    mode: worktree
-    branch: "fix/flake-{slug}"
-    worktree:
-      cleanup: { when: merged, requireClean: true, requireOwned: true, requireInactive: true }
   parameters:
     planApproval:
       type: enum
@@ -156,5 +151,6 @@ blueprint:
           x-qualitylayer: { fact: gate.approved, gate: final }
       x-qualitylayer:
         surface: verify
+        suite: soak
         parallel: [independent]
         memory: { read: true, capture: true, maintain: true }

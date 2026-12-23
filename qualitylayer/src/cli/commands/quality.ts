@@ -1,3 +1,5 @@
+import { detectAgent } from "../../core/agents/detect.ts"
+import { nearestAgentProcess } from "../../core/agents/detect-process.ts"
 import {
   acknowledgeQuality,
   type checkProjectQuality,
@@ -22,11 +24,14 @@ export { qualityCheckUsage }
 export const qualityScanUsage =
   "qualitylayer quality scan [paths... | --since <rev>] [--secrets] [--dependencies] [--workflows] [--code] [--local] [--json]"
 
+const ACKNOWLEDGE_USAGE =
+  'qualitylayer quality acknowledge <finding-id> --false-positive --reason "<how Qlty misreads the code>" [--json]'
+
 const USAGE = `usage: qualitylayer quality setup | status | on | off [--json]
 ${qualityCheckUsage}
 ${qualityScanUsage}
 qualitylayer quality metrics | lint [paths... | --since <rev>] [--all] [--json]
-qualitylayer quality acknowledge <finding-id> --reason "<specific review reason>" [--json]
+${ACKNOWLEDGE_USAGE}
 qualitylayer quality prune [--keep <n>] [--json]
 Checks use the working files unless paths, --since <rev>, or --all are given. Existing project lint/test commands remain required.`
 
@@ -36,13 +41,12 @@ export function qualitySubUsage(sub: string | undefined): string | null {
 }
 
 const SUBCOMMAND_HELP: Readonly<Record<string, string>> = {
-  check: `usage: ${qualityCheckUsage}\nRun built-in Qlty structure (or --duplication) checks on uncommitted files, explicit paths, --since <rev>, or --all.`,
+  check: `usage: ${qualityCheckUsage}\nRun built-in Qlty structure (or --duplication) checks on uncommitted files, explicit paths, --since <rev>, or --all. --ratchet counts the whole repository per rule against .qualitylayer/quality-baseline.json and fails when a rule grew; --update creates the baseline or lowers it.`,
   scan: `usage: ${qualityScanUsage}\nRun local security scans (secrets, dependencies, workflows, code) on uncommitted files, explicit paths, or --since <rev>.`,
   metrics:
     "usage: qualitylayer quality metrics [paths... | --since <rev>] [--all] [--json]\nPrint Qlty code-health metrics for the selected files.",
   lint: "usage: qualitylayer quality lint [paths... | --since <rev>] [--all] [--json]\nRun Qlty plugins enabled in .qlty/qlty.toml.",
-  acknowledge:
-    'usage: qualitylayer quality acknowledge <finding-id> --reason "<specific review reason>" [--json]\nRecord a reviewed reason for a built-in structure or duplication finding ID from `quality check --json`.',
+  acknowledge: `usage: ${ACKNOWLEDGE_USAGE}\nRecord that Qlty misreads a built-in structure or duplication finding from \`quality check --json\`; the reason is bound to the finding. Debt is fixed, not acknowledged. Only a person keeps new debt, in their own terminal: --accept-debt instead of --false-positive.`,
   prune:
     "usage: qualitylayer quality prune [--keep <n>] [--json]\nPrune older cached project quality stores, keeping the most recent <n>.",
   setup:
@@ -60,6 +64,15 @@ export type QualityCommandDependencies = {
   scanners?: typeof ensureScanners
   recordScanners?: typeof recordScannerSetups
   scan?: typeof checkProjectQuality
+  /** Whether a person runs this command: a terminal, and no agent in the environment or above. */
+  person?: (ctx: Ctx) => boolean
+}
+
+function runByPerson(ctx: Ctx): boolean {
+  const terminal = process.stdin.isTTY === true && process.stdout.isTTY === true
+  return (
+    terminal && detectAgent(ctx.env, () => null) === "unknown" && nearestAgentProcess() === null
+  )
 }
 
 /**
@@ -113,12 +126,34 @@ async function setupCommand(
   return ok({ ...setup, scanners })
 }
 
-async function acknowledgeCommand(ctx: Ctx, rest: string[]): Promise<Result<unknown>> {
-  const [id, flag, reason] = rest
-  if (rest.length !== 3 || flag !== "--reason" || id === undefined || reason === undefined)
-    return err({ code: "bad_args", message: USAGE })
-  await acknowledgeQuality(ctx, id, reason, { changed: () => changedFiles(ctx) })
-  return ok({ id, acknowledged: true, reason })
+/**
+ * `acknowledge <id> --false-positive --reason "…"`: Qlty misreads the code. `--accept-debt` keeps new
+ * debt and is the person's alone: refused inside an agent or without a terminal.
+ */
+async function acknowledgeCommand(
+  ctx: Ctx,
+  rest: string[],
+  dependencies: QualityCommandDependencies,
+): Promise<Result<unknown>> {
+  const [id, ...flags] = rest
+  const at = flags.indexOf("--reason")
+  const reason = at >= 0 ? flags[at + 1] : undefined
+  const [mode, ...others] = flags.filter((_, index) => at < 0 || (index !== at && index !== at + 1))
+  const known = mode === "--false-positive" || mode === "--accept-debt"
+  if (id === undefined || reason === undefined || !known || others.length > 0)
+    return err({
+      code: "bad_args",
+      message: `usage: ${ACKNOWLEDGE_USAGE}\nDebt is fixed, not acknowledged; only a person keeps new debt (--accept-debt, in their own terminal).`,
+    })
+  const kind = mode === "--accept-debt" ? "accepted-debt" : "false-positive"
+  if (kind === "accepted-debt" && !(dependencies.person ?? runByPerson)(ctx))
+    return err({
+      code: "bad_args",
+      message:
+        "Keeping new debt is the person's decision: they run this in their own terminal. Fix the finding, or acknowledge a Qlty misreading with --false-positive.",
+    })
+  await acknowledgeQuality(ctx, id, reason, kind, { changed: () => changedFiles(ctx) })
+  return ok({ id, acknowledged: true, kind, reason })
 }
 
 async function dispatchSimpleVerb(
@@ -159,7 +194,7 @@ async function dispatchQuality(
   if (simple !== null) return simple
   const handlers: Record<string, () => Promise<Result<unknown>>> = {
     prune: () => pruneCommand(ctx, rest),
-    acknowledge: () => acknowledgeCommand(ctx, rest),
+    acknowledge: () => acknowledgeCommand(ctx, rest, dependencies),
     scan: () => scanCommand(ctx, rest, USAGE, dependencies.scanChanges),
     check: () => checkModeCommand(ctx, verb, rest, { usage: USAGE, scan: dependencies.scan }),
     metrics: () => checkModeCommand(ctx, verb, rest, { usage: USAGE, scan: dependencies.scan }),

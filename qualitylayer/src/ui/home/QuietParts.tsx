@@ -1,32 +1,17 @@
 // Quiet Home (approved by Max, 5 November 2026): one All clear line in place of two empty boxes, and the
 // unfinished New task request with Discard and Continue. App Model: home-quiet.html.
-import { ArrowRightIcon, PencilLineIcon, PlusIcon } from "lucide-react"
+import { ArrowRightIcon, CircleCheckIcon, PencilLineIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { WhoMark } from "../kit/WhoMark.tsx"
 
-/** Needs you and Running are both empty: one line keeps both counts and offers New task. */
-export function AllClear({ onNewTask }: { onNewTask?: (button: HTMLElement) => void }) {
+/** Needs you and Running are both empty: one line says so in place of two empty lists. */
+export function AllClear() {
   return (
-    <section className="hq-clear" data-testid="all-clear" aria-label="Needs you and Running">
-      <WhoMark who="done" />
-      <p className="hq-say">
+    <p className="hq-clear" data-testid="all-clear">
+      <CircleCheckIcon size={16} aria-hidden="true" />
+      <span>
         <b>All clear.</b> Nothing waits on you and no agent is working.
-      </p>
-      <span className="hq-counts">
-        <span>
-          Needs you <span className="hf-count">0</span>
-        </span>
-        <span>
-          Running <span className="hf-count">0</span>
-        </span>
       </span>
-      {onNewTask ? (
-        <Button size="sm" onClick={(event) => onNewTask(event.currentTarget)}>
-          <PlusIcon aria-hidden="true" />
-          New task
-        </Button>
-      ) : null}
-    </section>
+    </p>
   )
 }
 
@@ -55,7 +40,7 @@ export function UnfinishedRequest({
         <Button size="sm" variant="ghost" onClick={onDiscard}>
           Discard
         </Button>
-        <Button size="sm" onClick={(event) => onContinue(event.currentTarget)}>
+        <Button size="sm" variant="outline" onClick={(event) => onContinue(event.currentTarget)}>
           <ArrowRightIcon aria-hidden="true" />
           Continue
         </Button>

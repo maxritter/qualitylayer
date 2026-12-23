@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { BoughtLicencePanel } from "./BoughtLicencePanel";
+import { boughtLicences } from "./bought-licence";
 import { billingDate, money, type BillingAccount, type Subscription } from "@/lib/billing";
 import {
   canSwitchPeriod,
@@ -18,18 +20,20 @@ import {
 
 interface SubscriptionPanelProps {
   subscription: Subscription | undefined;
+  /** The account has invoices: something was bought once, and nothing of it runs now. */
+  paidBefore: boolean;
   busy: boolean;
   onShow: (action: BillingAction) => void;
   onQuotePeriod: (productId: string) => void;
 }
 
-function SubscriptionPanel({ subscription, busy, onShow, onQuotePeriod }: SubscriptionPanelProps) {
+function SubscriptionPanel({ subscription, paidBefore, busy, onShow, onQuotePeriod }: SubscriptionPanelProps) {
   if (!subscription) {
     return (
       <section id="subscription" className="bl-panel">
-        <h2>Subscription</h2>
-        <p className="bl-empty">No active subscription is associated with this account.</p>
-        <Link to="/pricing">Choose a plan</Link>
+        <h2>{paidBefore ? "No active licence" : "Nothing bought yet"}</h2>
+        <p className="bl-empty">This email address has no {paidBefore ? "active licence or" : "licence and no"} subscription. If you used another one at checkout, sign out and sign in with that.</p>
+        <Link to="/pricing">See pricing</Link>
       </section>
     );
   }
@@ -110,6 +114,9 @@ interface BillingSummaryProps {
   account: BillingAccount;
   subscription: Subscription | undefined;
   busy: boolean;
+  adding: boolean;
+  onCopyKey: (key: string) => void;
+  onShowComputers: () => void;
   onSignOut: () => void;
   onSelectSubscription: (id: string) => void;
   onShow: (action: BillingAction) => void;
@@ -118,13 +125,14 @@ interface BillingSummaryProps {
 }
 
 export function BillingSummary(props: BillingSummaryProps) {
-  const { account, subscription, busy, onSignOut, onSelectSubscription, onShow, onQuotePeriod, onUpdatePayment } = props;
+  const { account, subscription, busy, adding, onSignOut, onSelectSubscription, onShow, onQuotePeriod, onUpdatePayment } = props;
+  const bought = boughtLicences(account);
   return (
     <>
       <div className="bl-intro">
         <div>
-          <h1>Subscription &amp; billing</h1>
-          <p>Manage your plan, payments and licence.</p>
+          <h1>Billing</h1>
+          <p>Your licence, payments and invoices.</p>
         </div>
         <div className="bl-account">
           <div className="bl-identity">
@@ -136,6 +144,12 @@ export function BillingSummary(props: BillingSummaryProps) {
           </Button>
         </div>
       </div>
+      {adding && !bought.length && (
+        <div className="bl-notice" role="status">This account has no licence that was bought once, so there is no year to add. A subscription already includes updates.</div>
+      )}
+      {bought.map((licence, i) => (
+        <BoughtLicencePanel key={licence.id} licence={licence} busy={busy} adding={adding && i === 0} onCopyKey={props.onCopyKey} onShowComputers={props.onShowComputers} />
+      ))}
       {account.subscriptions.length > 1 && (
         <Field className="bl-field bl-picker">
           <FieldLabel htmlFor="subscription-choice">Subscription</FieldLabel>
@@ -153,9 +167,9 @@ export function BillingSummary(props: BillingSummaryProps) {
           </Select>
         </Field>
       )}
-      <div className="bl-grid">
-        <SubscriptionPanel subscription={subscription} busy={busy} onShow={onShow} onQuotePeriod={onQuotePeriod} />
-        <section id="payment" className="bl-panel">
+      {(subscription || !bought.length) && <div className="bl-grid">
+        <SubscriptionPanel subscription={subscription} paidBefore={account.invoices.length > 0} busy={busy} onShow={onShow} onQuotePeriod={onQuotePeriod} />
+        {subscription && <section id="payment" className="bl-panel">
           <h2>Payment method</h2>
           {account.paymentMethods.length ? (
             <ul className="bl-methods">
@@ -168,8 +182,8 @@ export function BillingSummary(props: BillingSummaryProps) {
           )}
           <p className="bl-hint">Add a card securely. It becomes the default for future payments.</p>
           <Button variant="outline" disabled={busy} onClick={onUpdatePayment}>Update payment method</Button>
-        </section>
-      </div>
+        </section>}
+      </div>}
     </>
   );
 }

@@ -26,10 +26,11 @@ import { InlineMarkdown } from "../../reader/DocReader.tsx"
 import { MermaidBlock, usePageTheme } from "../../reader/MermaidBlock.tsx"
 import { WireframeBlock } from "../../reader/WireframeBlock.tsx"
 import { ArtifactSlot } from "../../step-page/ArtifactSlot.tsx"
+import { usePartIcon, usePassageSection } from "../../step-page/bands/part-head.ts"
 import { CommentBlock } from "../../step-page/DocMarkdown.tsx"
 import { GalleryTabs } from "../../step-page/kit/GalleryTabs.tsx"
 import type { StepLive } from "../../step-page/live.ts"
-import type { Mode, StepState } from "../../step-page/state.ts"
+import { artifactsOf, type Mode, type StepState } from "../../step-page/state.ts"
 import { AcceptanceList, RunKindMark, RunMark } from "./AcceptanceList.tsx"
 import type { DiagramItem, InterfaceItem } from "./plan-model.ts"
 
@@ -53,7 +54,7 @@ const DIAGRAM_ICONS: Record<DiagramItem["kind"], LucideIcon> = {
 /** A titled part of the core with its icon (fixed structure carries one; the tabs inside carry their own). */
 export function PlanPart({
   title,
-  icon: Icon,
+  icon,
   action,
   children,
 }: {
@@ -63,9 +64,11 @@ export function PlanPart({
   children: ReactNode
 }) {
   const id = `bd-sec-${headingSlug(title)}-h`
+  const passage = usePassageSection(title)
+  const Icon = usePartIcon(icon)
   return (
     <section className="bd-part pl-part" aria-label={title} data-testid="step-part">
-      <h2 id={id} tabIndex={-1} data-passage-section={headingSlug(title)}>
+      <h2 id={id} tabIndex={-1} data-passage-section={passage}>
         <Icon className="size-3.5" aria-hidden="true" />
         {title}
         {action !== undefined ? <span className="pl-part-action">{action}</span> : null}
@@ -178,7 +181,7 @@ function Screen({
     )
   }
   if (item.artifact === null) return <CodeScreen item={item} />
-  const artifact = state.plan?.artifacts[item.artifact]
+  const artifact = artifactsOf(state)[item.artifact]
   return artifact === undefined ? (
     <p className="pl-cap">The artifact {item.artifact} is not in this task.</p>
   ) : (
@@ -196,14 +199,16 @@ function ArtifactMiniature({ src, fallback }: { src: string; fallback: ReactNode
 /** One selected preview with its existing card and full-size destination. */
 export function InterfaceTabs({ items, ...where }: { items: readonly InterfaceItem[] } & Where) {
   const ref = useRef<HTMLDivElement>(null)
+  const references = items.flatMap((item) => (item.artifact === null ? [] : [item.artifact]))
   const thumbnails = useGalleryThumbnails(
     ref,
     where.mode === "live" && items.length > 1 && items.some((item) => item.artifact !== null),
+    references,
   )
   if (items.length === 0) return null
   const siblingScreens: PreviewScreenEntry[] = items.flatMap((item) => {
     if (item.artifact === null) return []
-    const raw = where.state.plan?.artifacts[item.artifact]?.file
+    const raw = artifactsOf(where.state)[item.artifact]?.file
     if (!raw) return []
     const parsed = parseArtifactReference(raw)
     return [
@@ -222,10 +227,7 @@ export function InterfaceTabs({ items, ...where }: { items: readonly InterfaceIt
         collection="artifacts"
         label="Interface"
         tabs={items.map((item) => {
-          const path =
-            item.artifact === null ? undefined : where.state.plan?.artifacts[item.artifact]?.file
-          const file = path ? parseArtifactReference(path)?.file : undefined
-          const thumb = file ? thumbnails?.get(file) : undefined
+          const thumb = item.artifact === null ? undefined : thumbnails?.get(item.artifact)
           return {
             id: item.id,
             icon: icon(screenIcon(item)),

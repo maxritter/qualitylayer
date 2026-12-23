@@ -1,7 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { formatPrice, INDIVIDUAL } from "./src/lib/pricing";
 import { ENGINEER_QUOTE, SHARE_DESCRIPTION, SLOGAN } from "./src/lib/product";
 import { PUBLIC_PAGES } from "./src/lib/seo";
+import { FACTORY_SOURCE_CODE, SOFTWARE_APPLICATION } from "./src/lib/structured-data";
 
 const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 const schemas = Array.from(
@@ -41,6 +43,8 @@ describe("static marketing shell", () => {
     const software = schema("SoftwareApplication");
     expect(software.name).toBe("QualityLayer");
     expect(software.description).toBe(SHARE_DESCRIPTION);
+    expect(software.offers).toEqual(SOFTWARE_APPLICATION.offers);
+    expect(schema("SoftwareSourceCode")).toEqual(FACTORY_SOURCE_CODE);
   });
 
   it("shares the same title and sentence the app's SEO sets after hydration", () => {
@@ -58,6 +62,7 @@ describe("static marketing shell", () => {
     expect(staticText).not.toContain(ENGINEER_QUOTE);
     for (const step of ["Plan:", "Implement:", "Verify:"]) expect(staticText).toContain(step);
     expect(staticText).toContain("qualitylayer.dev/download");
+    expect(staticText).toContain(`${formatPrice(INDIVIDUAL.once)} once for one person`);
     expect(staticText).toContain("curl -fsSL https://qualitylayer.dev/install.sh | bash");
     // The first task starts in the App (2026-10-19, a3023a9d7): + New, an agent, the change in words.
     expect(staticText).toContain("Choose + New, pick Claude Code, Codex, Cursor, Grok, Antigravity, Pi, OpenCode or GitHub Copilot, and describe the change");

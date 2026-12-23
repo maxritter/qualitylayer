@@ -1,10 +1,18 @@
-import { agentIdOf, asksInChat, shellStatus } from "../../core/interaction-shell/status.ts"
+import {
+  agentIdOf,
+  asksInChat,
+  shellStatus,
+  unattended,
+} from "../../core/interaction-shell/status.ts"
 import type { TaskSummary } from "../api.ts"
 import { finalApproved, historyAt, openWaits } from "./lines.ts"
 
+const newestFirst = (tasks: TaskSummary[]) => [...tasks].sort((a, b) => b.created - a.created)
+
 /**
  * The groups of the sidebar and Home, from one status for every surface. Your turn holds what
- * waits on the person; Running holds the remaining open tasks. Human attention takes precedence
+ * waits on the person; No agent holds the tasks nobody works on that ask nothing; Running holds the
+ * remaining open tasks. Human attention takes precedence
  * even while an agent works in the background. A task whose final approval is saved is finished
  * from the click on: nothing runs, so it stands with the shipped ones, its pull request open or
  * not. It comes back to Your turn only while something of it needs the person (a thread or a
@@ -47,13 +55,15 @@ export function shellGroups(
     (t) => !t.archived && (!finished(t) || (finalApproved(t) && waitsAfterApproval(t))),
   )
   const you = active.filter(attention)
-  const running = active.filter((t) => !you.includes(t))
+  const others = active.filter((t) => !you.includes(t))
+  const running = others.filter((t) => !unattended(t))
   return {
     all,
     open: active,
     you: [...you].sort((a, b) => (a.waitingSince ?? a.created) - (b.waitingSince ?? b.created)),
     progress: running,
     running,
+    idle: newestFirst(others.filter(unattended)),
     shipped: all
       .filter((t) => !t.archived && finished(t) && !active.includes(t))
       .sort((a, b) => historyAt(b) - historyAt(a)),

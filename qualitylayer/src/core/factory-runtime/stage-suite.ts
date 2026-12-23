@@ -1,0 +1,127 @@
+// A stage's check suite on the task's change: run once per version of the code, kept on the run.
+
+import { createHash } from "node:crypto"
+import type { Ctx, Result } from "../../ctx.ts"
+import type {
+  CandidateProofDigest,
+  ComponentCheckRecord,
+  FactoryStageDef,
+  ResolvedFactoryRun,
+} from "../../factory-contracts.ts"
+import { commandsFor } from "../checks-commands.ts"
+import { chosenParameters } from "../factory/task-settings.ts"
+import type { Task } from "../task/store.ts"
+import type { DeterministicVerifyReport } from "../verify-deterministic.ts"
+import { checkoutIdOf } from "./paths.ts"
+import { keepOnAttempt, type StageChange, stageChange } from "./stage-reviews.ts"
+import { runFactorySuite, type SuiteRunResult, suiteVerdict } from "./suite-runner.ts"
+
+/** The commit the suite compares with: the one it names, else where the change starts. */
+function suiteBase(run: ResolvedFactoryRun, stage: FactoryStageDef, fallback: string): string {
+  const named = run.pinnedSpec.suites[stage.suite ?? ""]?.base
+  const base = typeof named === "object" ? chosenParameters(run)[named.param] : named
+  return typeof base === "string" && base !== "" ? base : fallback
+}
+
+/**
+ * What the stage's suite runs with beside the code: its own steps, the task's choices, the commit it
+ * compares with and the commands the Plan names. Another suite, or an amended Plan, reads different.
+ */
+export async function suiteInputs(
+  ctx: Ctx,
+  task: Task,
+  run: ResolvedFactoryRun,
+  stage: FactoryStageDef,
+): Promise<string> {
+  const { base } = await stageChange(ctx, task)
+  const planned = await commandsFor(ctx, task, { kind: "all" }).catch(() => null)
+  const inputs = {
+    suite: run.pinnedSpec.suites[stage.suite ?? ""] ?? null,
+    params: chosenParameters(run),
+    base: suiteBase(run, stage, base),
+    commands: planned?.ok ? planned.data.now : null,
+    commandSet: run.commandSetDigest ?? null,
+  }
+  return createHash("sha256").update(JSON.stringify(inputs)).digest("hex")
+}
+
+/**
+ * The stage's suite as an earlier run on this very code with these very inputs left it; null when a
+ * check has no such result, and it runs again.
+ */
+export function suiteOnRun(
+  run: ResolvedFactoryRun,
+  stage: FactoryStageDef,
+  on: { digest: string; inputs: string },
+): Pick<SuiteRunResult, "records" | "fact" | "held"> | null {
+  const steps = run.pinnedSpec.suites[stage.suite ?? ""]?.steps ?? []
+  const kept = run.attempts
+    .flatMap((attempt) => attempt.checkRecords ?? [])
+    .filter(
+      (record) =>
+        record.point === "suite" &&
+        record.candidateDigest === on.digest &&
+        record.inputsDigest === on.inputs,
+    )
+  const records = steps.flatMap(
+    (step) => kept.findLast((record) => record.stepId === step.id) ?? [],
+  )
+  return records.length === steps.length
+    ? { records, ...suiteVerdict(steps, records, false) }
+    : null
+}
+
+export async function runStageSuite(
+  ctx: Ctx,
+  task: Task,
+  at: {
+    run: ResolvedFactoryRun
+    stage: FactoryStageDef
+    change: StageChange
+    report?: DeterministicVerifyReport
+  },
+): Promise<SuiteRunResult> {
+  const { run, stage, change, report } = at
+  const suite = run.pinnedSpec.suites[stage.suite ?? ""]
+  if (!suite)
+    throw new Error(
+      `${stage.displayName} names the suite "${stage.suite}", which is not in this factory.`,
+    )
+  const inputsDigest = await suiteInputs(ctx, task, run, stage)
+  const ran = await runFactorySuite(ctx, {
+    scope: { projectId: run.projectId, checkoutId: checkoutIdOf(task.repoRoot) },
+    repoRoot: task.repoRoot,
+    suite,
+    base: suiteBase(run, stage, change.base),
+    changedFiles: change.files,
+    params: chosenParameters(run),
+    owner: {
+      builtIn: run.pinnedSpec.builtIn,
+      id: run.factoryId,
+      ...(run.commandSetDigest ? { commandSetDigest: run.commandSetDigest } : {}),
+    },
+    pinned: run.pinnedSpec.components,
+    ownOutput: run.attempts
+      .findLast(
+        (attempt) =>
+          run.pinnedSpec.blueprint.stages[attempt.stageId]?.suite === stage.suite &&
+          attempt.checkRecords?.some((record) => record.point === "suite"),
+      )
+      ?.checkRecords?.find((record) => record.point === "suite")?.outputs,
+    ...(report ? { report } : {}),
+  })
+  // Results of a suite the code changed under are kept to be read, and never count again.
+  return ran.treeDrifted
+    ? ran
+    : { ...ran, records: ran.records.map((record) => ({ ...record, inputsDigest })) }
+}
+
+export function keepSuite(
+  ctx: Ctx,
+  task: Task,
+  attemptId: string,
+  ran: { records: readonly ComponentCheckRecord[]; candidate: CandidateProofDigest },
+): Promise<Result<ResolvedFactoryRun>> {
+  const { records, candidate } = ran
+  return keepOnAttempt(ctx, task, attemptId, { records, candidate })
+}

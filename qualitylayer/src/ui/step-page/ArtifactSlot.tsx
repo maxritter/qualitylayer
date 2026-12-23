@@ -45,6 +45,7 @@ export function ArtifactSlot({
       {mode === "live" && live !== undefined && artifact.file !== undefined ? (
         <ArtifactPreview
           path={artifact.file}
+          planReference={artifact.name}
           title={artifact.title}
           load={live.loadArtifact}
           {...(screens !== undefined ? { screens } : {})}

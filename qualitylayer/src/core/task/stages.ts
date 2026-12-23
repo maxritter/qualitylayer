@@ -84,7 +84,10 @@ export function fixRoundsOf(events: readonly Record<string, unknown>[]): {
   done: number
   asked: number
 } {
-  const { judgeRuns, asked } = events.reduce(roundStep, START)
+  const { judgeRuns, asked } = events.reduce<Rounds>(
+    (rounds, event) => roundStep(rounds, event),
+    START,
+  )
   const done = Math.max(0, judgeRuns - 1)
   return { judgeRuns, done, asked }
 }
@@ -146,7 +149,3 @@ export const STAGE_ORDER: readonly Stage[] = [
   "shipped",
   "abandoned",
 ]
-
-export function nextStage(task: { stage: Stage }, event: TaskEvent): Stage | null {
-  return transitions[task.stage][event] ?? null
-}

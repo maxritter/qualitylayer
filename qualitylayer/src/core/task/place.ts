@@ -7,9 +7,10 @@ import type { Ctx } from "../../ctx.ts"
 import { AGENT_NAMES, isNativeAgent } from "../agents/ids.ts"
 import { writeConfig } from "../config.ts"
 import type { Answers } from "../config-values.ts"
+import { PLACE_QUESTION, PLACE_QUESTION_ID } from "./place-question.ts"
 import { patchReadme, type Task } from "./store.ts"
 
-export const PLACE_QUESTION_ID = "answer-place"
+export { PLACE_QUESTION_ID }
 
 /** Each choice's two sides, in the order the question lists them. */
 const SIDES: readonly { answers: Answers; approvals: Answers }[] = [
@@ -23,7 +24,7 @@ export function placeQuestion(agent: string): Record<string, unknown> {
   const here = isNativeAgent(agent) ? `Here in ${AGENT_NAMES[agent]}` : "Here in your agent"
   return {
     id: PLACE_QUESTION_ID,
-    question: "Where do you want to answer and approve?",
+    question: PLACE_QUESTION,
     choices: [
       { label: here, detail: "Questions and approvals stay in this chat." },
       { label: "In the App", detail: "Questions and approvals open in the QualityLayer App." },
@@ -34,7 +35,7 @@ export function placeQuestion(agent: string): Record<string, unknown> {
     ],
     recommended: 0,
     grade: 1,
-    why: "Saved for every task you start in your agent; change it in Settings › Workflow.",
+    why: "Saved for every task you start in your agent; change it in Settings › General.",
   }
 }
 

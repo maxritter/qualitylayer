@@ -3,7 +3,8 @@ import type { Ctx } from "../../ctx.ts"
 import { roots, tomlGet } from "../install/agent-settings.ts"
 import type { AgentKind } from "../run/contracts.ts"
 
-const CLAUDE_MODELS = ["opus", "claude-opus-5-5", "claude-opus-5", "claude-opus-4-8"]
+/** On the Anthropic API. Opus 5.6, which `opus` means today, has no fast mode there. */
+const CLAUDE_MODELS = ["claude-opus-5-5", "claude-opus-5"]
 const CLAUDE_BLOCKING_ENV = [
   "CLAUDE_CODE_USE_BEDROCK",
   "CLAUDE_CODE_USE_VERTEX",
@@ -22,8 +23,9 @@ async function claudeFastModeModels(ctx: Ctx, claudeDir: string): Promise<string
   if (CLAUDE_BLOCKING_ENV.some(enabled)) return []
   const base = env("ANTHROPIC_BASE_URL")
   if (base && base.replace(/\/$/, "") !== "https://api.anthropic.com") return []
-  const override = env("ANTHROPIC_DEFAULT_OPUS_MODEL")
-  return override && !CLAUDE_MODELS.includes(override) ? CLAUDE_MODELS.slice(1) : [...CLAUDE_MODELS]
+  const opus = env("ANTHROPIC_DEFAULT_OPUS_MODEL")
+  const aliased = typeof opus === "string" && CLAUDE_MODELS.includes(opus.replace(/\[1m\]$/i, ""))
+  return aliased ? ["opus", ...CLAUDE_MODELS] : [...CLAUDE_MODELS]
 }
 
 function supportsCodexFastMode(model: Record<string, unknown>): boolean {
@@ -62,18 +64,4 @@ export async function fastModeModels(ctx: Ctx, agent: AgentKind): Promise<string
   } catch {
     return []
   }
-}
-
-export async function validateFastMode(
-  ctx: Ctx,
-  agent: AgentKind,
-  model: string | undefined,
-  value: unknown,
-): Promise<void> {
-  if (value === undefined) return
-  if (typeof value !== "boolean") throw new Error("Invalid fastMode")
-  if (!model || !(await fastModeModels(ctx, agent)).includes(model))
-    throw new Error(
-      "Fast mode is unavailable for this agent and model. Use the agent's settings or choose a supported model.",
-    )
 }

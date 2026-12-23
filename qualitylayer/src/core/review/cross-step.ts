@@ -10,6 +10,7 @@ import { modelName } from "../agents/model-values.ts"
 import { freshSessionWhy } from "../agents/reviewer-pick.ts"
 import { type CrossReviewPoint, readConfig } from "../config.ts"
 import { REVIEWS_DIR } from "../docs/names.ts"
+import { crossesBoundary } from "../scaling.ts"
 import { readSession, type Task } from "../task/store.ts"
 import { taskFlow } from "../task-flow.ts"
 import { namesOf } from "./cross-flags.ts"
@@ -109,7 +110,16 @@ async function workingAgentOf(ctx: Ctx, task: Pick<Task, "runtimeDir">): Promise
 }
 
 async function planReviewStep(ctx: Ctx, task: Task): Promise<CrossReviewStep | null> {
-  if ((await taskFlow(ctx, task)).flow.planReview === "none") return null
+  const { flow, signals } = await taskFlow(ctx, task)
+  if (flow.planReview === "none") return null
+  const step = await planReviewerStep(ctx, task)
+  // `brief plan` answers before the Plan exists; its text can bring a review that was not due then.
+  return step !== null && crossesBoundary(signals.trustBoundary)
+    ? { ...step, why: `The written Plan names a trust boundary, so it is reviewed. ${step.why}` }
+    : step
+}
+
+async function planReviewerStep(ctx: Ctx, task: Task): Promise<CrossReviewStep | null> {
   const config = await readConfig(ctx)
   const working = await workingAgentOf(ctx, task)
   const installed = await installedAgents(ctx)

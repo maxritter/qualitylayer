@@ -6,7 +6,9 @@ import { BINARY_VARIABLES } from "../../src/core/agents/binary.ts"
 import type { NativeAgent } from "../../src/core/agents/ids.ts"
 import { writeConfig } from "../../src/core/config.ts"
 import { anotherReviewer } from "../../src/core/review/another.ts"
+import { crossReviewStep } from "../../src/core/review/cross.ts"
 import { buildingModel, selectedReviewer, signedOutAgents } from "../../src/core/review/vendors.ts"
+import type { Task } from "../../src/core/task/store.ts"
 import { fakeExecutable } from "../helpers/fakeExecutable.ts"
 import { memCtx } from "../helpers/memCtx.ts"
 
@@ -160,6 +162,27 @@ describe.skipIf(process.platform === "win32")("who reviews, on a machine", () =>
     // A named agent saved by an older Settings page is not followed: the pick stays automatic.
     await writeConfig(mem.ctx, { secondOpinion: { agent: "codex" } })
     expect((await selectedReviewer(mem.ctx, "claude-code"))?.agent).toBe("grok")
+  })
+
+  test("a review the written Plan brought in says so, beside who reads it", async () => {
+    const why = async (boundary: string, id: string) => {
+      const mem = machine(["claude-code", "codex"])
+      await writeConfig(mem.ctx, { secondOpinion: { enabled: true, plan: "always" } })
+      const task = {
+        ...{ slug: id, repoId: "p", stage: "plan", type: "feature", overrides: [], ui: false },
+        ...{ dir: `/repo/docs/plans/${id}`, repoRoot: "/repo", runtimeDir: `/home/u/state/${id}` },
+      } as unknown as Task
+      await mem.ctx.fs.writeFile(
+        `${task.dir}/01-plan.md`,
+        `# Plan\n\n**Trust boundary:** ${boundary}\n`,
+      )
+      return (await crossReviewStep(mem.ctx, task, "plan"))?.why ?? ""
+    }
+    const named = "The written Plan names a trust boundary, so it is reviewed. "
+    const crossing = await why("the public API reads what a person types", "one")
+    expect(crossing).toStartWith(named)
+    expect(crossing.length).toBeGreaterThan(named.length)
+    expect(await why("none", "two")).not.toContain("trust boundary")
   })
 
   test("Settings › Models names who reads an agent's work and on which model; one not here falls back", async () => {

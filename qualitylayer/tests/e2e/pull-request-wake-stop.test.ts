@@ -78,7 +78,7 @@ test("input that reaches the host before the stop keeps the session running, and
     await stopWakeSession(s.ctx, s.id)
     s.repo.cleanup()
   }
-}, 60_000)
+})
 
 test("a session nobody touched is stopped by the same frame, its restart kept valid", async () => {
   const s = await resumedSession()
@@ -93,7 +93,7 @@ test("a session nobody touched is stopped by the same frame, its restart kept va
     await stopWakeSession(s.ctx, s.id)
     s.repo.cleanup()
   }
-}, 60_000)
+})
 
 test("a session someone typed into is left alone: seen from the record, or only by the host itself", async () => {
   const s = await resumedSession()
@@ -126,4 +126,4 @@ test("a session someone typed into is left alone: seen from the record, or only 
     await stopWakeSession(s.ctx, s.id)
     s.repo.cleanup()
   }
-}, 60_000)
+})

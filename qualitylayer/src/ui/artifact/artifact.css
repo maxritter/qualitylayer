@@ -147,6 +147,12 @@
   .dg-bar:is(.narrow, .folded) .dg-heading .ds-pn {
     display: none;
   }
+  /* In a small window the back arrow says it alone, so the artifact's name keeps its place. */
+  @media (max-width: 1180px) {
+    .dg-bar:is(.narrow, .folded) .dg-heading :is(.ds-crumb-link, .ds-crumb-link + .ds-sl) {
+      display: none;
+    }
+  }
   /* Feedback and Actions are icons at every width (their tooltips carry the words). */
   .dg-bar.tools [data-testid="artifact-actions"] {
     width: 28px;
@@ -428,11 +434,11 @@
   }
   .dg-pp {
     display: inline-flex;
-    /* The open page's title gives way before the artifact's own name does. */
-    flex: 0 4 auto;
+    /* The open page's title gives way before the artifact's own name loses a single letter. */
+    flex: 0 99999 auto;
     align-items: center;
     gap: 6px;
-    min-width: 96px;
+    min-width: 72px;
     max-width: 280px;
     height: 28px;
     padding: 0 6px 0 8px;
@@ -460,7 +466,7 @@
     color: var(--ql-text-muted);
   }
   .dg-pp-nm {
-    min-width: 2.5ch;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

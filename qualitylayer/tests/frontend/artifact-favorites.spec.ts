@@ -151,7 +151,7 @@ test("personal favorites survive reload and agree between the Library, viewer an
     page.getByRole("menuitem", { name: "Remove from favorites", exact: true }),
   ).toBeVisible()
   await page.getByRole("menuitem", { name: "Remove from favorites", exact: true }).click()
-  await header.getByRole("button", { name: "Artifacts", exact: true }).click()
+  await header.getByRole("button", { name: "Back to Artifacts", exact: true }).click()
   await expect(favorites).toHaveCount(0)
   await modelRow(page)
     .getByRole("button", { name: "Add App Model to favorites", exact: true })

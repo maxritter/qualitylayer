@@ -122,11 +122,12 @@ test("a lasting artifact opens, clicks through like the App Model and follows it
   await expectOpenPage(page, "Settings", "2 of 3")
   await expect(frame.locator("h1")).toHaveText("Settings")
   await accessible(page)
-  // Artifacts in the crumb brings the Library back, with focus on the row it opened.
-  await page
+  // The way back brings the Library with focus on the row it opened; a small window has only the arrow.
+  const crumb = page
     .getByRole("navigation", { name: "Where this artifact is" })
     .getByRole("button", { name: "Artifacts" })
-    .click()
+  const small = (page.viewportSize()?.width ?? 0) <= 1180
+  await (small ? page.getByRole("button", { name: "Back to Artifacts" }) : crumb).click()
   await expect(page.getByTestId("artifacts-page")).toBeVisible()
   await expect(appModel(page)).toBeFocused()
 })

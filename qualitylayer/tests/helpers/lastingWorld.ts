@@ -8,6 +8,7 @@ import { dirname, join } from "node:path"
 import { type RepoRef, resolveRepo } from "../../src/core/paths.ts"
 import { createTask, type Task } from "../../src/core/task/store.ts"
 import { type Ctx, realCtx } from "../../src/ctx.ts"
+import { underItsAgent } from "./processesAbove.ts"
 
 export type World = {
   root: string
@@ -62,7 +63,7 @@ export async function world(options: { offline?: boolean } = {}): Promise<World>
     const { cwd, ...vars } = env(dir)
     const ctx = realCtx({ cwd, env: vars })
     if (options.offline) denyArtifactFixtureHttp(ctx)
-    return ctx
+    return underItsAgent(ctx)
   }
   return {
     root,

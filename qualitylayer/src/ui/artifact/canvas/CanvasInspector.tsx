@@ -17,6 +17,7 @@ import {
   AskAbout,
   type AskCanvas,
   IncludeInRequest,
+  UseThisVersion,
   VariationButton,
   viewIcon,
 } from "./InspectorActions.tsx"
@@ -47,7 +48,7 @@ function kindOf(frame: Placement, doc: CanvasDocument) {
   if (frame.note) return frame.image ? "Reference image" : "Note on the canvas"
   const uses = doc.frames.filter((f) => f.source === frame.source).length
   if (uses > 1) return `Edits affect ${uses} linked views`
-  return frame.source === "original" ? "Original design" : "Independent variation"
+  return frame.source === "original" ? "The page as it is" : "A variation of the page"
 }
 
 function InspectorHead({ frame, doc }: Pick<Props, "frame" | "doc">) {
@@ -80,8 +81,14 @@ function ViewActions({
       />
     ) : null
   const fork = () => send({ kind: "fork", from: frame.id, state: frame.state })
+  const variation = !frame.note && frame.source !== "original"
+  const adopt =
+    variation && !readOnly && revision !== doc.sourceRevision
+      ? () => send({ kind: "adopt", frame: frame.id })
+      : undefined
   return (
     <section className="av-group" aria-label="Actions">
+      {adopt ? <UseThisVersion onClick={adopt} /> : null}
       {ask ? (
         <AskAbout
           frame={frame}
@@ -89,6 +96,7 @@ function ViewActions({
           element={element?.text}
           targets={targets}
           ask={ask}
+          quiet={adopt !== undefined}
           removeTarget={props.removeTarget}
         />
       ) : null}
@@ -140,10 +148,10 @@ export function CanvasInspector(props: Props) {
             go={props.go}
           />
         ) : null}
+        <ViewActions {...props} revision={revision} element={element} />
         {variation && !readOnly ? (
           <VariationEdits variation={variation} frame={frame} send={send} />
         ) : null}
-        <ViewActions {...props} revision={revision} element={element} />
         {readOnly ? null : (
           <AdjustView
             frame={frame}

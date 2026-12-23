@@ -107,15 +107,14 @@ function Host({ first }: { first: string }) {
   )
 }
 
-/** Where the right sidebar's button sits: the test id of what holds it, and its place among its siblings. */
+/** Where the right sidebar's button sits: the test id of what holds it, and that no control follows it. */
 function toggleAt(root: HTMLElement) {
   const button = root.querySelector<HTMLElement>('[data-testid="sidebar-button"]')
   if (button === null) throw new Error("the page has no right sidebar button")
   const parent = button.parentElement as HTMLElement
   return {
     holder: parent.closest("[data-testid]")?.getAttribute("data-testid"),
-    index: Array.from(parent.children).indexOf(button),
-    siblings: parent.children.length,
+    followed: button.nextElementSibling?.querySelector("button") !== undefined,
   }
 }
 
@@ -123,8 +122,11 @@ test("a task's artifact has no Full size control and keeps the viewer's own cont
   const view = rtl.render(<Host first="artifacts/settings.html" />)
   const bar = rtl.within(await view.findByRole("toolbar", { name: "Artifact" }))
   expect(view.queryByRole("button", { name: /full size/i })).toBeNull()
+  // The task's header has the way back; the artifact's tools stand in the same row.
+  expect(
+    rtl.within(view.getByTestId("task-head")).getByRole("button", { name: /Back to/ }),
+  ).toBeTruthy()
   for (const name of [
-    /Back to/,
     "Zoom out",
     "Zoom in",
     "Light",
@@ -155,6 +157,7 @@ test("the right sidebar's button is in the same place on an artifact page as on 
   step.unmount()
   const artifact = rtl.render(<Host first="artifacts/settings.html" />)
   await artifact.findByRole("toolbar", { name: "Artifact" })
-  expect(artifact.getByRole("button", { name: "Linked ideas" })).not.toBeNull()
+  // The task's own tools wait on the step page while the artifact's stand in the header.
+  expect(artifact.queryByRole("button", { name: "Linked ideas" })).toBeNull()
   expect(toggleAt(artifact.container)).toEqual(onStep)
 })

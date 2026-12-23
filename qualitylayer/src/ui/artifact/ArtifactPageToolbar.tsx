@@ -8,7 +8,6 @@ import {
   Minimize2Icon,
   PanelRightCloseIcon,
   PanelRightOpenIcon,
-  PanelsTopLeftIcon,
 } from "lucide-react"
 import type { ReactNode, RefObject } from "react"
 import { createPortal } from "react-dom"
@@ -29,6 +28,7 @@ import { FeedbackButton } from "./ArtifactFeedback.tsx"
 import type { ArtifactManager } from "./ArtifactManage.tsx"
 import { ArtifactViewControls } from "./ArtifactPageViewControls.tsx"
 import { PagePicker } from "./PagePicker.tsx"
+import { type ArtifactViews, ViewSwitch } from "./ViewSwitch.tsx"
 
 export function ToolbarHost({
   target,
@@ -184,9 +184,59 @@ function ToolbarHeading({
   )
 }
 
+/** The way back, or, inside a task's header that has it, the step from the task to the artifact. */
+function WayBack({
+  back,
+  joined,
+}: {
+  back: { label: string; onClick: () => void; labelled?: boolean }
+  joined: boolean
+}) {
+  if (joined)
+    return (
+      <span className="dg-pp-sl" aria-hidden="true">
+        /
+      </span>
+    )
+  const label = back.label.startsWith("Back to ") ? back.label : `Back to ${back.label}`
+  return (
+    <button
+      type="button"
+      className={cn("back", back.labelled && "labelled")}
+      onClick={back.onClick}
+      aria-label={label}
+      title={label}
+    >
+      <ArrowLeftIcon aria-hidden="true" />
+      {back.labelled ? label : null}
+    </button>
+  )
+}
+
+function MoreTools({ children }: { children: ReactNode }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <button
+            type="button"
+            className="dg-t"
+            aria-label="More artifact tools"
+            title="More artifact tools"
+          />
+        }
+      >
+        <EllipsisIcon aria-hidden="true" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">{children}</DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 export function ArtifactPageToolbar({
   toolbar,
   toolbarHost,
+  inHeader = false,
   fullScreen,
   compact,
   narrow,
@@ -222,8 +272,7 @@ export function ArtifactPageToolbar({
   artifact,
   pageHtml,
   shownFile,
-  inCanvas,
-  onCanvas,
+  views,
   exportWidth,
   exportSection,
   exportState,
@@ -241,6 +290,8 @@ export function ArtifactPageToolbar({
 }: {
   toolbar: RefObject<HTMLDivElement | null>
   toolbarHost?: HTMLElement | null
+  /** Inside a task's header: no line of its own, and the header has the way back. */
+  inHeader?: boolean
   fullScreen: boolean
   compact: boolean
   narrow: boolean
@@ -276,8 +327,8 @@ export function ArtifactPageToolbar({
   artifact: Artifact | null
   pageHtml: string | null
   shownFile: string | null
-  inCanvas?: boolean
-  onCanvas?: () => void
+  /** The page, or its variations side by side; absent where nothing can be varied. */
+  views?: ArtifactViews
   exportWidth?: number
   exportSection?: string
   exportState?: string
@@ -293,7 +344,8 @@ export function ArtifactPageToolbar({
   onLeaveFullScreen: () => void
   notice?: ReactNode
 }) {
-  const backLabel = back.label.startsWith("Back to ") ? back.label : `Back to ${back.label}`
+  const joined = inHeader && !fullScreen
+  const inCanvas = views?.value === "variations"
   const toolItems = (
     <ArtifactToolMenuItems
       moreItems={moreItems}
@@ -312,11 +364,9 @@ export function ArtifactPageToolbar({
       <div
         ref={toolbar}
         className={cn(
-          "dg-bar",
-          "tools",
-          toolbarHost !== undefined && "unified",
-          compact && "compact",
-          narrow && "narrow",
+          "dg-bar tools",
+          { unified: toolbarHost !== undefined && !inHeader, joined, compact, narrow },
+          { folded: fold >= 3, "folded-more": fold >= 4 },
         )}
         role="toolbar"
         aria-label="Artifact"
@@ -325,16 +375,7 @@ export function ArtifactPageToolbar({
         {!fullScreen && menu !== null ? (
           <TaskListToggle look="artifact" compact={menu.compact} onOpen={menu.onOpen} />
         ) : null}
-        <button
-          type="button"
-          className={cn("back", back.labelled && "labelled")}
-          onClick={back.onClick}
-          aria-label={backLabel}
-          title={backLabel}
-        >
-          <ArrowLeftIcon aria-hidden="true" />
-          {back.labelled ? backLabel : null}
-        </button>
+        <WayBack back={back} joined={joined} />
         <ToolbarHeading
           header={header}
           fullScreen={fullScreen}
@@ -348,18 +389,7 @@ export function ArtifactPageToolbar({
           relation={relation}
           onSwitchPage={onSwitchPage}
         />
-        {onCanvas && !inCanvas ? (
-          <button
-            type="button"
-            className="dg-t dg-cv"
-            title="See this page's screens, states and variations side by side"
-            aria-label="Canvas"
-            onClick={onCanvas}
-          >
-            <PanelsTopLeftIcon aria-hidden="true" />
-            {narrow ? null : "Canvas"}
-          </button>
-        ) : null}
+        {views ? <ViewSwitch {...views} narrow={narrow || fold >= 6} /> : null}
         {inCanvas ? null : (
           <ArtifactViewControls
             fold={fold}
@@ -381,7 +411,7 @@ export function ArtifactPageToolbar({
             <FeedbackButton
               ref={feedbackButton}
               armed={armed}
-              labelled={!narrow}
+              labelled={!narrow && fold < 5}
               onToggle={onToggleFeedback}
             />
           ) : null}
@@ -400,21 +430,7 @@ export function ArtifactPageToolbar({
         {actions && header !== undefined && !fullScreen ? (
           actions(toolItems)
         ) : (
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <button
-                  type="button"
-                  className="dg-t"
-                  aria-label="More artifact tools"
-                  title="More artifact tools"
-                />
-              }
-            >
-              <EllipsisIcon aria-hidden="true" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">{toolItems}</DropdownMenuContent>
-          </DropdownMenu>
+          <MoreTools>{toolItems}</MoreTools>
         )}
         {fullScreen ? (
           <Hint label="Leave full screen · Esc">

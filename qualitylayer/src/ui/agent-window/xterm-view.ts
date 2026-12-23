@@ -255,6 +255,8 @@ export class XtermView implements TerminalView {
         this.terminal.options.fontFamily = fontFamilyOf(readTerminalAppearance())
         this.display.enqueue(() => {
           this.fit()
+          // Symbols drawn before the font arrived stay cached as boxes until the cache is dropped.
+          this.terminal?.clearTextureAtlas()
           this.terminal?.refresh(0, this.terminal.rows - 1)
         })
       })

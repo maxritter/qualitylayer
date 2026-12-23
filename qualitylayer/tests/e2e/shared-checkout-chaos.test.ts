@@ -183,7 +183,7 @@ describe("e2e: messy shared checkout (two concurrent tasks editing the same file
     expect(archiveAttempt.code).not.toBe(0)
     const archiveErr = archiveAttempt.json as { ok?: boolean; error?: { message?: string } }
     expect(archiveErr.ok).toBe(false)
-    expect(String(archiveErr.error?.message)).toContain("Only the person archives a task")
+    expect(String(archiveErr.error?.message)).toContain("could not confirm which agent session")
 
     // Verify task is still open and untouched.
     const ctx = realCtx({ env: humanEnv, cwd: repo.repo })

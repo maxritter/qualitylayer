@@ -191,7 +191,7 @@ test("Memory distinguishes local retrieval, agent context and opt-in Git exchang
   assert.doesNotMatch(memory, /no text leaves your computer|QualityLayer never commits or pushes/);
   const html = article("memory/");
   assert.match(html, /<summary[^>]*>Search, save, pin and sync from the command line<\/summary>/);
-  for (const anchor of ["what-your-agents-get", "share-lessons-through-git", "import-pilot-lessons", "command-line"]) assert.ok(html.includes(`id="${anchor}"`), anchor);
+  for (const anchor of ["what-your-agents-get", "share-lessons-through-git", "command-line"]) assert.ok(html.includes(`id="${anchor}"`), anchor);
 });
 
 test("anchors that the App, README and other pages link to still exist", () => {

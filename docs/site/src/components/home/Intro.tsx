@@ -105,7 +105,7 @@ export default function Intro() {
       <section id="agents" className="mx-wrap mx-sec mx-with" aria-labelledby="with-h">
         <div>
           <h2 id="with-h" className="mx-h2">Works with the agents you already use</h2>
-          <p className="mx-lead">Work in the App, browser, terminal or IDE. <a href="/docs/agents/other">The CLI connects other agents.</a></p>
+          <p className="mx-lead">Work in the App, browser, terminal or IDE: what the App does, your agent can do too. <a href="/docs/agents/other">The CLI connects other agents.</a></p>
         </div>
         <ul className="mx-withg">
           {SHOWN_AGENTS.map(([label, agent]) => (

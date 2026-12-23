@@ -9,13 +9,17 @@ import { artifactQuery } from "../../core/app-routes.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, type Result } from "../../ctx.ts"
 import { canvasCmd } from "./artifact-canvas.ts"
+import { USE_IN_PLAN_USAGE } from "./artifact-canvas-plan.ts"
 import { checkArtifactCmd } from "./artifact-check.ts"
 import { artifactCommentsCmd } from "./artifact-comments-cmd.ts"
+import { exportCmd, isAppExport } from "./artifact-export.ts"
+import { keepCmd } from "./artifact-keep.ts"
 import { ARTIFACT_LIBRARY_USAGE, artifactLibraryCmd } from "./artifact-library.ts"
 import { listCmd } from "./artifact-list.ts"
-import { keepCmd, newCmd } from "./artifact-new.ts"
+import { newCmd } from "./artifact-new.ts"
 import { openCmd } from "./artifact-open.ts"
 import { adoptCmd, contextCmd, guideCmd, reviewCmd } from "./artifact-review.ts"
+import { revisionCmd } from "./artifact-revision.ts"
 import {
   ADOPTION_USAGE,
   type ArtifactFlags,
@@ -49,9 +53,14 @@ const WORKSPACE_SUBS = new Set([
 ])
 
 const STRICT_FLAGS: Readonly<Record<string, readonly string[]>> = {
-  canvas: ["project", "page", "operation"],
+  canvas: ["project", "page", "operation", "use-in-plan", "frame", "state", "theme", "evidence"],
   check: ["project", "page", "render"],
+  export: ["project", "page", "out", "format", "all-pages", "state", "section"],
+  inspect: ["project", "page", "revision"],
+  keep: ["project", "only-here", "title", "purpose", "to", "pages", "link"],
+  list: ["project", "lasting", "name", "compact", "all", "deleted"],
   open: ["project", "page", "section", "query", "browser", "no-open"],
+  pull: ["project", "page", "out", "revision"],
   show: ["project", "page", "changed", "open", "terminal"],
 }
 
@@ -60,7 +69,7 @@ const NEW_USAGE_LINE =
 
 const SUB_USAGE = {
   canvas:
-    "qualitylayer artifact canvas <name> [--page <page>] [--project] [--operation <json>] [--json]",
+    "qualitylayer artifact canvas <name> [--page <page>] [--project] [--operation <json>] [--json] · artifact canvas <name> --use-in-plan --frame <frame>",
   guide: "qualitylayer artifact guide [authoring|review]",
   new: [
     NEW_USAGE_LINE,
@@ -73,21 +82,23 @@ const SUB_USAGE = {
   ].join("\n"),
   show: 'qualitylayer artifact show <name> [--project] [--task <slug>] [--page <page>] [--changed "<line>"] [--open] [--terminal]',
   open: "qualitylayer artifact open <name> [--project] [--task <slug>] [--page <page>] [--query <state-parameters>] [--section <id-or-label>] [--browser] [--no-open]",
-  keep: 'qualitylayer artifact keep <name> [--only-here] [--title "<title>"] [--purpose "<line>"]',
-  list: "qualitylayer artifact list [--project] [--task <slug>] [--lasting] [--name <name or title>] [--compact]",
+  keep: 'qualitylayer artifact keep <name> [--only-here] [--project] [--to <name>] [--pages <page>[,<page>…]] [--title "<title>"] [--purpose "<line>"] [--link <Claude Design URL>]',
+  list: "qualitylayer artifact list [--project] [--task <slug>] [--lasting] [--name <name or title>] [--compact] · artifact list --all [--lasting] [--name <name or title>] (every project) · artifact list --deleted [--all] (Recently deleted, with the command that restores each)",
   check:
     "qualitylayer artifact check <name> [--project] [--task <slug>] [--page <page>] [--render]",
-  shot: "qualitylayer artifact shot <name> [--page <page>] [--query <state-parameters>] [--width <px>] [--theme light|dark] [--matrix] [--section <label>] [--frame <canvas view>] [--clean] [--out <file>] [--task <slug>]",
+  shot: "qualitylayer artifact shot <name> [--page <page>] [--query <state-parameters>] [--width <px>] [--theme light|dark] [--matrix] [--section <label>] [--frame <canvas view> | --revision <history id>] [--clean] [--out <file>] [--task <slug>]",
   comments:
-    'qualitylayer artifact comments <name> [--task <slug>] [--page <page>] [resolve <id…|all> [--answer "<one line>"]] · artifact comments add <name> [--task <slug>] [--page <page>] [--section <id>] --asked "<the person\'s words>" (a task\'s artifacts only)',
+    'qualitylayer artifact comments <name> [--task <slug>] [--page <page>] [resolve <id…|all> [--answer "<one line>"]] · artifact comments add <name> [--task <slug>] [--page <page>] [--section <id>] --asked "<the person\'s words>" · artifact comments <name> --resolved · artifact comments <name> reopen|reply <id> --asked "<the person\'s words>" (a task\'s artifacts only)',
   review: `qualitylayer ${REVIEW_USAGE}`,
   tokens: `qualitylayer ${TOKENS_USAGE}`,
   adopt: `qualitylayer ${ADOPTION_USAGE}`,
-  inspect: "qualitylayer artifact inspect <name> [--project] [--page <page>]",
+  inspect:
+    "qualitylayer artifact inspect <name> [--project] [--page <page>] [--revision <history id>]",
   push: "qualitylayer artifact push <name> --from <html> --if-match <revision|0> [--project]",
-  pull: "qualitylayer artifact pull <name> --out <html> [--project] [--page <page>]",
+  pull: "qualitylayer artifact pull <name> --out <html> [--project] [--page <page>] [--revision <history id>]",
   import: "qualitylayer artifact import <name> --from <html> --if-match <revision|0> [--project]",
-  export: "qualitylayer artifact export <name> --out <html> [--project] [--page <page>]",
+  export:
+    "qualitylayer artifact export <name> --out <html> [--project] [--page <page>] · artifact export <name> --format html|pdf|png [--page <page>] [--section <id>] [--state <name>] [--out <file>] · artifact export <name> --format html|pdf|png --all-pages [--out <file>] (several PNG pages become one .zip; pdf and png need Chrome)",
   copy: "qualitylayer artifact copy <name> --to <name> --if-match <revision> [--project]",
   rename: "qualitylayer artifact rename <name> --to <name> --if-match <revision> [--project]",
   delete:
@@ -157,6 +168,11 @@ function artifactArgs(args: string[]) {
     "asked",
     "request",
     "report",
+    "format",
+    "state",
+    "evidence",
+    "pages",
+    "link",
     // `artifact new --on` names an artifact.
     ...(args[0] === "new" ? ["on"] : []),
   ])
@@ -184,8 +200,13 @@ export async function artifactWorkflowTask(ctx: Ctx, args: string[]): Promise<Ta
     ].includes(sub ?? "")
   )
     return null
-  if (sub === "comments" && target !== "add" && action !== "resolve") return null
-  if (sub === "canvas" && !flags.operation) return null
+  if (
+    sub === "comments" &&
+    target !== "add" &&
+    !["resolve", "reopen", "reply"].includes(action ?? "")
+  )
+    return null
+  if (sub === "canvas" && !flags.operation && !flags["use-in-plan"]) return null
   if (sub === "tokens" && !flags.refresh) return null
   const at = await whereArtifact(ctx, flags.project === true)
   return at.ok ? at.data.task : null
@@ -201,6 +222,11 @@ export function artifactSubUsage(sub: string | undefined): string | null {
       `Make a variation of a view: --operation '{"kind":"fork","from":"<frame>","expected":"<layout revision>","sourceRevision":"<source revision>"}'`,
       `Restyle a variation: edit the page file the reply names, then save it: --operation '{"kind":"save","frame":"<frame>","expected":"<layout revision>","sourceRevision":"<source revision>"}'`,
       `Change one text: --operation '{"kind":"edit","frame":"<frame>","element":"<element>","expected":"<layout revision>","sourceRevision":"<source revision>","text":"<words>"}'`,
+      `When the person picks a variation, make it the page (the old page stays in its history): --operation '{"kind":"adopt","frame":"<frame>","expected":"<layout revision>","sourceRevision":"<source revision>"}'`,
+      `Take back the last change: --operation '{"kind":"undoLast","expected":"<layout revision>"}'`,
+      `Also: place, remove, rename, resize, theme, page, group, move, align, order, link and style, each with the frame and the current revisions.`,
+      `Put a note beside the views: --operation '{"kind":"note","expected":"<layout revision>","text":"<one line>"}'`,
+      `Use a view in a Plan (Use in Plan in the App): ${USE_IN_PLAN_USAGE}. It saves the view as a fixed selection and replies with the "reference" a Plan names it by.`,
       `Point for Follow: --operation '{"kind":"point","frame":"<frame>","sourceRevision":"<source revision>"}' (the reply's "pointed" names the frame the App accepted)`,
       `Get the file path of an attached image: --operation '{"kind":"reference","frame":"<reference frame>","expected":"<layout revision>"}'`,
     ].join("\n")
@@ -275,6 +301,9 @@ function dispatchArtifactSub(
 ): Promise<Result<unknown>> | Result<unknown> {
   const { sub, name, rest, flags } = input
   if (sub === "check") return checkArtifactCmd(ctx, at, name, flags)
+  if (sub === "export" && isAppExport(flags)) return exportCmd(ctx, at, name, flags)
+  if (flags.revision !== undefined && (sub === "inspect" || sub === "pull"))
+    return revisionCmd(ctx, at, sub, name, flags)
   if (WORKSPACE_SUBS.has(sub)) return workspaceCmd(ctx, at, sub, name, flags)
   const handlers: Record<string, () => Promise<Result<unknown>> | Result<unknown>> = {
     canvas: () => canvasCmd(ctx, at, name, flags),

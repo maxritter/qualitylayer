@@ -1,6 +1,6 @@
 import { startBoardStory } from "../core/board/story.ts"
-import { readNamedDesign } from "../core/design/store.ts"
 import { parseProductChange, previewIdea } from "../core/product/catalog.ts"
+import { saveProductDesignLink } from "../core/product/design-links.ts"
 import { compareMakekitFolder } from "../core/product/import-makekit.ts"
 import { readActiveProductKnowledge } from "../core/product/knowledge.ts"
 import {
@@ -18,6 +18,7 @@ import type { ProductDoc, ProductInitiative, ProductPersona } from "../core/prod
 import { saveInitiative, syncProductAgentDocs, updateProductDocs } from "../core/product/store.ts"
 import { enrichPrdWithTasks } from "../core/product/story-status.ts"
 import {
+  chooseProductDesign,
   editProductStory,
   openInMakekit,
   storyPatch,
@@ -25,7 +26,6 @@ import {
 } from "../core/product/workspace-actions.ts"
 import { err, ok } from "../ctx.ts"
 import { body, json } from "./http-result.ts"
-import { saveProductDesignLink } from "./serve-product-design-links.ts"
 import type { ProductRouteContext } from "./serve-product-handlers.ts"
 
 const bad = (message: string) => err({ code: "bad_args", message })
@@ -50,11 +50,11 @@ async function handlePostDoc(
 ) {
   const fields = docUpdateFields(payload)
   const { defaultDesignArtifact } = payload
-  if (typeof defaultDesignArtifact !== "string")
-    return json(await updateProductDocs(rc.repoRoot, fields, ifMatch))
-  const design = await readNamedDesign(rc.repoRoot, defaultDesignArtifact)
-  if (!design.ok) return json(design)
-  return json(await updateProductDocs(rc.repoRoot, { ...fields, defaultDesignArtifact }, ifMatch))
+  return json(
+    typeof defaultDesignArtifact === "string"
+      ? await chooseProductDesign(rc.repoRoot, defaultDesignArtifact, ifMatch, fields)
+      : await updateProductDocs(rc.repoRoot, fields, ifMatch),
+  )
 }
 
 async function handlePostInit(rc: ProductRouteContext, payload: Record<string, unknown>) {
@@ -191,7 +191,8 @@ async function handlePostStory(
   ifMatch: string | undefined,
 ): Promise<Response | null> {
   if (verb === "start-task") return json(await startBoardStory(rc.ctx, rc.repoRef, storyId))
-  if (storyId && verb === "design") return json(await saveProductDesignLink(rc, storyId, payload))
+  if (storyId && verb === "design")
+    return json(await saveProductDesignLink(rc.ctx, rc.repoRef, storyId, payload))
   if (storyId && verb === "edit")
     return json(await editProductStory(rc.repoRoot, storyId, storyPatch(payload), ifMatch))
   return null

@@ -1,22 +1,27 @@
 // `qualitylayer gate decide approve | changes "<remark>" [--asked "<the person's words>"]`.
 
-import { detectAgent } from "../../core/agents/detect.ts"
 import * as gate from "../../core/gate/gate.ts"
 import { foreignBuildLead } from "../../core/handoff/outside.ts"
 import { foreignLeadRefusal } from "../../core/handoff/outside-actions.ts"
 import { planApprovedReply } from "../../core/next-ship.ts"
+import { whoDecides } from "../../core/run/person-asked.ts"
 import { picksFromRecord } from "../../core/task/picker-completion.ts"
 import {
   ASK_REFUSAL,
   approvalAsked,
   approves,
   NOT_AN_APPROVAL,
+  NOT_THEIRS,
   responseAsked,
 } from "../../core/task/prompts.ts"
-import { agentSession } from "../../core/task/question.ts"
 import { approvesInAgent } from "../../core/task/sides.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { decideOwnStage } from "./stage-decide.ts"
+
+type Caller = ReturnType<typeof whoDecides>
+/** Only the person at a terminal of their own is no session. */
+const isPerson = (caller: Caller): boolean => caller.ok && caller.data === null
 
 async function alreadyDecidedReply(
   ctx: Ctx,
@@ -50,9 +55,12 @@ async function verifyAskedWords(
   ctx: Ctx,
   task: Task,
   currentGate: Awaited<ReturnType<typeof gate.readGate>>,
-  options: { approving: boolean; asked: string | undefined; atTerminal: boolean },
+  options: { approving: boolean; asked: string | undefined; caller: Caller },
 ): Promise<Result<boolean>> {
-  const { approving, asked, atTerminal } = options
+  const { approving, asked, caller } = options
+  if (asked !== undefined && !caller.ok) return caller
+  const atTerminal = isPerson(caller)
+  const session = caller.ok ? (caller.data?.session ?? null) : null
   const after = currentGate?.opened ?? Number.NEGATIVE_INFINITY
   // The final gate counts typed approvals from when the App showed it (see approvalFloor).
   const floor =
@@ -60,15 +68,12 @@ async function verifyAskedWords(
   const theirs =
     asked !== undefined &&
     (approving
-      ? await approvalAsked(ctx, task, agentSession(ctx.env), asked, floor)
-      : await responseAsked(ctx, task, agentSession(ctx.env), asked, after))
+      ? await approvalAsked(ctx, task, session, asked, floor)
+      : await responseAsked(ctx, task, session, asked, after))
   if (asked !== undefined && !theirs && !atTerminal) {
-    const message =
-      floor === Number.POSITIVE_INFINITY
-        ? gate.NOT_SHOWN_YET
-        : approving && !approves(asked)
-          ? NOT_AN_APPROVAL
-          : ASK_REFUSAL
+    const notApproved = approves(asked) ? ASK_REFUSAL : NOT_AN_APPROVAL
+    const refusal = approving ? notApproved : NOT_THEIRS
+    const message = floor === Number.POSITIVE_INFINITY ? gate.NOT_SHOWN_YET : refusal
     return err({ code: "bad_args", message })
   }
   return ok(theirs)
@@ -78,16 +83,15 @@ async function recordChangesDecision(
   ctx: Ctx,
   task: Task,
   args: string[],
-  atTerminal: boolean,
+  caller: Caller,
   after: number,
 ): Promise<Result<unknown>> {
   const remark = args.slice(1).join(" ").trim()
-  if (
-    approvesInAgent(task) &&
-    !atTerminal &&
-    !(await responseAsked(ctx, task, agentSession(ctx.env), remark, after))
-  )
-    return err({ code: "bad_args", message: ASK_REFUSAL })
+  if (approvesInAgent(task) && !isPerson(caller)) {
+    if (!caller.ok) return caller
+    if (!(await responseAsked(ctx, task, caller.data?.session ?? null, remark, after)))
+      return err({ code: "bad_args", message: NOT_THEIRS })
+  }
   if (remark === "") {
     return err({ code: "bad_args", message: 'usage: qualitylayer gate decide changes "<remark>"' })
   }
@@ -129,20 +133,23 @@ async function applyGateDecision(
   ctx: Ctx,
   task: Task,
   currentGate: Awaited<ReturnType<typeof gate.readGate>>,
-  input: { args: string[]; asked: string | undefined; atTerminal: boolean },
+  input: { args: string[]; asked: string | undefined; caller: Caller },
 ): Promise<Result<unknown>> {
-  const { args, asked, atTerminal } = input
+  const { args, asked, caller } = input
   const decision = args[0]
   const approving = decision === "approve" || decision === "approved"
-  const verified = await verifyAskedWords(ctx, task, currentGate, { approving, asked, atTerminal })
+  const verified = await verifyAskedWords(ctx, task, currentGate, { approving, asked, caller })
   if (!verified.ok) return verified
-  if (approving) return recordApproval(ctx, task, { theirs: verified.data, asked, atTerminal })
+  if (approving) {
+    const atTerminal = isPerson(caller)
+    return recordApproval(ctx, task, { theirs: verified.data, asked, atTerminal })
+  }
   if (decision === "changes") {
     return recordChangesDecision(
       ctx,
       task,
       args,
-      atTerminal,
+      caller,
       currentGate?.opened ?? Number.NEGATIVE_INFINITY,
     )
   }
@@ -162,10 +169,10 @@ export async function decideGateCmd(
   const asked = askedAt >= 0 ? (rest[askedAt + 1] ?? "") : undefined
   const args = askedAt >= 0 ? rest.filter((_, i) => i !== askedAt && i !== askedAt + 1) : rest
   const decision = args[0]
-  // A terminal is the person's only outside an agent: an agent can give its own command a
-  // terminal, so inside its session a terminal says nothing about who typed.
-  const inAgent = agentSession(ctx.env) !== null || detectAgent(ctx.env) !== "unknown"
-  const atTerminal = !inAgent && process.stdin.isTTY === true && process.stdout.isTTY === true
+  const ownStage = await decideOwnStage(ctx, task, args, asked)
+  if (ownStage !== null) return ownStage
+  const caller = whoDecides(ctx, "decides a gate")
+  const atTerminal = isPerson(caller)
   // The build's gates, up to the final Review, are its lead session's: a planner whose build
   // another session took is finished and settles nothing, whatever the person typed in it. A
   // person at a terminal of their own is no session.
@@ -178,5 +185,5 @@ export async function decideGateCmd(
   const currentGate = await gate.readGate(ctx, task)
   const existing = await alreadyDecidedReply(ctx, task, currentGate)
   if (existing !== null) return existing
-  return applyGateDecision(ctx, task, currentGate, { args, asked, atTerminal })
+  return applyGateDecision(ctx, task, currentGate, { args, asked, caller })
 }

@@ -29,6 +29,7 @@ import {
   type Task,
 } from "../../src/core/task/store.ts"
 import { type Ctx, realCtx } from "../../src/ctx.ts"
+import { runInAgent } from "../helpers/agentProcess.ts"
 import { world } from "../helpers/lastingWorld.ts"
 import { leaveAtPlan, runAgent } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
@@ -340,17 +341,18 @@ describe("hook ask: Claude Code's picker during a build", () => {
 
 describe("--asked: the agent records what the person asked for in their own words", () => {
   test("refused with no message kept for the session, and with words that are not in it", async () => {
-    const none = await repo.run(["gate", "decide", "approve", "--asked", "approve the plan"], {
+    const args = ["gate", "decide", "approve", "--asked", "approve the plan"]
+    const [none] = await runInAgent(repo, [{ args }], {
       env: { CLAUDE_CODE_SESSION_ID: "never-spoke" },
     })
-    expect(none.json.ok).toBe(false)
-    expect(JSON.stringify(none.json)).toContain(
+    expect(none?.json.ok).toBe(false)
+    expect(JSON.stringify(none?.json)).toContain(
       "do not quote again: ask them to answer in the App and run `qualitylayer next`.",
     )
     await hook("prompt", { session_id: "abc", prompt: "Looks fine, but wait for the review first" })
-    const other = await repo.run(["gate", "decide", "approve", "--asked", "approve the plan"])
-    expect(other.json.ok).toBe(false)
-    expect(JSON.stringify(other.json)).toContain("ask them to answer in the App")
+    const [other] = await runInAgent(repo, [{ args }])
+    expect(other?.json.ok).toBe(false)
+    expect(JSON.stringify(other?.json)).toContain("ask them to answer in the App")
     // The message is kept where the task's runtime lives, and only the last one.
     const kept = JSON.parse(
       await Bun.file(join((await onlyTask()).runtimeDir, "prompt-abc.json")).text(),
@@ -363,14 +365,9 @@ describe("--asked: the agent records what the person asked for in their own word
       session_id: "abc",
       prompt: "Great work. Please approve the Plan for me.",
     })
-    const approved = await repo.run([
-      "gate",
-      "decide",
-      "approve",
-      "--asked",
-      "please approve the plan for me",
-    ])
-    expect(approved.json).toMatchObject({ ok: true, decision: "approved" })
+    const args = ["gate", "decide", "approve", "--asked", "please approve the plan for me"]
+    const [approved] = await runInAgent(repo, [{ args }])
+    expect(approved?.json).toMatchObject({ ok: true, decision: "approved" })
     const gate = JSON.parse(await Bun.file(join((await onlyTask()).runtimeDir, "gate.json")).text())
     expect(gate).toMatchObject({
       decision: "approved",

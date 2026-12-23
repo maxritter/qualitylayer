@@ -25,7 +25,7 @@ import { pickerRunId } from "./pickers.ts"
 import { availableShells, loginShell } from "./run-launch-settings.ts"
 import { messageFilesResponse, messageFilesRunId } from "./run-message-files.ts"
 import { readRunBody } from "./run-start-request.ts"
-import { handleStartPlanningByKey, readAppQuitFailure } from "./runs-routes-chat.ts"
+import { handleStartByKey, readAppQuitFailure } from "./runs-routes-chat.ts"
 import { handleMutatingRunRoute } from "./runs-routes-control.ts"
 import { refreshRunIntentWait, summarizeRun } from "./runs-summary.ts"
 import { type AgentSocketData, type Attachment, attachRunId, json, refusal } from "./runs-types.ts"
@@ -286,8 +286,8 @@ async function routePairedRequest(
     request.method === "POST" &&
     hasKeyHeader(request, deps.guard)
   ) {
-    const planning = await handleStartPlanningByKey(deps, request)
-    if (planning !== null) return planning
+    const started = await handleStartByKey(deps, request)
+    if (started !== null) return started
   }
   if (!authority) return refusal(401, "Agent controls require a paired browser session")
   const sub = await handleRunSubroutes(deps, request, path, authority, canStart)

@@ -428,16 +428,20 @@ describe("task start --plan", () => {
       ]
       for (const [name, query, headers] of refused)
         expect([name, (await post(query, headers)).status]).toEqual([name, 401])
-      // The key itself starts planning for a task and nothing else: not a build, not a new task,
-      // not a question, and no setting only a paired browser may change.
+      // The key itself starts planning, and the build of an approved Plan: nothing for a task whose
+      // Plan nobody approved, no conversation without a task, no shell, no other session's
+      // conversation, and no setting only a paired browser may change.
       const key = { "x-qualitylayer-token": server.token }
-      const beyond: [string, string][] = [
-        ["a task's run that is no planning", start({ kind: "task", task: id })],
-        ["a new task", start({ kind: "new-task", request: "Add a thing" })],
-        ["a protected setting", start(planning, { perm: "bypass" })],
+      const resumed = { ...JSON.parse(start(planning)), resumeNative: "someone-elses-session" }
+      const beyond: [string, string, number][] = [
+        ["a build of a Plan nobody approved", start({ kind: "task", task: id }), 409],
+        ["a run without a task", start({ kind: "new-task", request: "Add a thing" }), 401],
+        ["a plain terminal", start({ kind: "terminal" }), 401],
+        ["another conversation resumed", JSON.stringify(resumed), 401],
+        ["a protected setting", start(planning, { perm: "bypass" }), 401],
       ]
-      for (const [name, body] of beyond)
-        expect([name, (await post("", key, body)).status]).toEqual([name, 401])
+      for (const [name, body, status] of beyond)
+        expect([name, (await post("", key, body)).status]).toEqual([name, status])
       expect(listRuns(homeOf(world))).toEqual([])
 
       const started = await post("", key)
@@ -537,6 +541,91 @@ describe("task start --plan", () => {
     } finally {
       await server.stop()
     }
+  }, 60_000)
+
+  test("--model, --effort and --attach reach the planning agent as the App's New task sends them", async () => {
+    const world = await planningWorld()
+    writeFileSync(join(world.repo, "notes.md"), "Keep the old names.\n")
+    const server = await startCockpit(world)
+    try {
+      const args = ["task", "start", "Rename the export", "--plan", "--model", "gpt-6.1-sol"]
+      const more = ["--effort", "low", "--attach", "notes.md", "--json"]
+      const started = await world.run([...args, ...more])
+      expect(started.json, started.stdout).toMatchObject({ ok: true, planning: "started" })
+      const [run] = listRuns(homeOf(world))
+      expect(run?.settings).toMatchObject({ model: "gpt-6.1-sol", effort: "low", answers: "app" })
+      expect(run?.launchFiles?.map((file) => file.name)).toEqual(["notes.md"])
+      const [start] = await standInStarts(world.env.QL_STANDIN_LOG as string, 1)
+      expect(start?.argv.join(" ")).toContain("gpt-6.1-sol")
+      expect(start?.argv.join(" ")).toContain("notes.md")
+    } finally {
+      await stopRuns(server, world)
+      await server.stop()
+    }
+  }, 60_000)
+
+  test("--worktree and --branch make the task where it will work, and leave this checkout alone", async () => {
+    const world = await planningWorld()
+    const server = await startCockpit(world)
+    try {
+      const apart = await world.run([
+        ...["task", "start", "Rename the export", "--type", "bug", "--gates", "verify-only"],
+        ...["--plan", "--worktree", "--json"],
+      ])
+      expect(apart.json, apart.stdout).toMatchObject({
+        ok: true,
+        planning: "started",
+        branch: "fix/rename-export",
+      })
+      const worktree = String(apart.json.worktree)
+      expect(worktree).toEndWith("-rename-export")
+      expect(existsSync(join(worktree, ".git"))).toBe(true)
+      const summary = (await server.json("/api/tasks")).tasks as Record<string, unknown>[]
+      expect(summary.find((task) => task.id === apart.json.id)).toMatchObject({ type: "bugfix" })
+      // This checkout has neither the task nor another branch.
+      expect((await world.run(["branch", "--json"])).json.branch ?? "main").toBe("main")
+
+      const plan = join(world.root, "own-plan.md")
+      writeFileSync(plan, "# Add a flag\n\nAdd --version to the CLI.\n")
+      const adopted = await world.run([
+        ...["task", "start", "--from-plan", plan, "--plan", "--branch", "feat/version", "--json"],
+      ])
+      expect(adopted.json, adopted.stdout).toMatchObject({ ok: true, branch: "feat/version" })
+      expect(listRuns(homeOf(world))).toHaveLength(2)
+
+      // With no other choice, its planning agent starts all the same.
+      const named = await world.run([
+        ...["task", "start", "--from-plan", plan, "--title", "Again", "--plan", "--json"],
+      ])
+      expect(named.json, named.stdout).toMatchObject({ ok: true, planning: "started" })
+      expect(listRuns(homeOf(world))).toHaveLength(3)
+    } finally {
+      await stopRuns(server, world)
+      await server.stop()
+    }
+  }, 90_000)
+
+  test("a wrong choice is refused before a task or an agent exists", async () => {
+    const world = await planningWorld()
+    const start = ["task", "start", "Rename the export"]
+    const wrong: [string[], string][] = [
+      [["--model", "opus"], "add --plan"],
+      [["--plan", "--model"], "--model needs its value"],
+      [["--plan", "--effort", "extreme"], "not extreme"],
+      [["--plan", "--model", "two words"], "has no model"],
+      [["--plan", "--branch", "a", "--worktree"], "--branch or --worktree"],
+      [["--plan", "--worktree=Not a name"], "letters, digits and dashes"],
+      [["--plan", "--attach", "missing.md"], "could not be read"],
+      [["--type", "review", "--plan", "--branch", "x"], "drop --plan"],
+    ]
+    for (const [args, why] of wrong) {
+      const refused = await world.run([...start, ...args, "--json"])
+      expect([args, refused.code]).toEqual([args, 1])
+      expect(refused.stdout).toContain(why)
+    }
+    const found = await world.run(["tasks", "--json"])
+    expect((found.json.tasks as unknown[]).length).toBe(0)
+    expect(listRuns(homeOf(world))).toEqual([])
   }, 60_000)
 
   test("--agent takes an agent QualityLayer knows", async () => {

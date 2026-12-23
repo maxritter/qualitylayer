@@ -1,8 +1,6 @@
 // HTTP routes and runtime wiring for scheduled build starts (#267).
 
 import { isNativeAgent } from "../core/agents/ids.ts"
-import { implementLogPath } from "../core/docs/build-log.ts"
-import { readBuildLead } from "../core/next/build-lead.ts"
 import {
   BuildScheduler,
   MAX_SCHEDULE_AHEAD_MS,
@@ -12,7 +10,11 @@ import type { StartRequest } from "../core/run/contracts.ts"
 import { listRuns } from "../core/run/registry.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { locate } from "./api.ts"
+import { assertBuildWaits, buildStartedElsewhere } from "./build-waits.ts"
+import { type GuardConfig, hasKeyHeader } from "./guard.ts"
+import { parseRunStart } from "./run-start-request.ts"
 import type { RunAttachments } from "./runs.ts"
+import { commandMayStart } from "./runs-routes-chat.ts"
 import type { Hub } from "./watch.ts"
 
 const MAX_BODY_BYTES = 16_384
@@ -35,15 +37,6 @@ export function buildScheduler(
     start: (entry) => runs.startScheduled(entry.request),
     changed,
   })
-}
-
-/** The App's own "build started" test (resolveTaskAction): an implement log or a build lead. */
-async function buildStartedElsewhere(ctx: Ctx, taskId: string): Promise<boolean> {
-  const located = await locate(ctx, taskId)
-  if (!located.ok) return false
-  const { task } = located.data
-  if (["verify", "shipped", "abandoned"].includes(task.stage)) return true
-  return (await ctx.fs.exists(implementLogPath(task))) || (await readBuildLead(ctx, task)) !== null
 }
 
 export function startBuildScheduler(scheduler: BuildScheduler, _hub: Hub): () => void {
@@ -92,6 +85,7 @@ async function handleScheduleCreate(
   ctx: Ctx,
   scheduler: BuildScheduler,
   body: Record<string, unknown>,
+  changedBy?: "command",
 ): Promise<Result<unknown>> {
   const taskId = typeof body.taskId === "string" ? body.taskId.trim() : ""
   if (!taskId) return err({ code: "bad_args", message: "taskId is required." })
@@ -119,6 +113,7 @@ async function handleScheduleCreate(
     startAt: startAt.data,
     createdAt: ctx.clock.now(),
     state: "scheduled",
+    changedBy,
     request: {
       ...req,
       agent: req.agent,
@@ -135,10 +130,11 @@ async function handleScheduleReschedule(
   scheduler: BuildScheduler,
   taskId: string,
   rawStartAt: unknown,
+  changedBy?: "command",
 ): Promise<Result<unknown>> {
   const startAt = validStartAt(ctx, rawStartAt)
   if (!startAt.ok) return startAt
-  const schedule = await scheduler.reschedule(taskId, startAt.data)
+  const schedule = await scheduler.reschedule(taskId, startAt.data, changedBy)
   return schedule
     ? ok({ schedule })
     : err({ code: "bad_args", message: "No scheduled build found for this task." })
@@ -147,8 +143,9 @@ async function handleScheduleReschedule(
 async function handleScheduleStartNow(
   scheduler: BuildScheduler,
   taskId: string,
+  reason?: string,
 ): Promise<Result<unknown>> {
-  const schedule = await scheduler.startNow(taskId)
+  const schedule = await scheduler.startNow(taskId, reason)
   return schedule
     ? ok({ schedule })
     : err({ code: "bad_args", message: "No scheduled build found for this task." })
@@ -159,15 +156,18 @@ async function handleScheduleMutation(
   pathname: string,
   scheduler: BuildScheduler,
   body: Record<string, unknown>,
+  changedBy?: "command",
 ): Promise<Result<unknown>> {
   if (pathname === "/api/schedules") return handleScheduleCreate(ctx, scheduler, body)
   const taskId = typeof body.taskId === "string" ? body.taskId.trim() : ""
   if (!taskId) return err({ code: "bad_args", message: "taskId is required." })
   const handlers: Record<string, () => Promise<Result<unknown>>> = {
-    "/api/schedules/cancel": async () => ok({ cancelled: await scheduler.cancel(taskId) }),
-    "/api/schedules/start-now": () => handleScheduleStartNow(scheduler, taskId),
+    "/api/schedules/cancel": async () =>
+      ok({ cancelled: await scheduler.cancel(taskId, changedBy && "Cancelled by command") }),
+    "/api/schedules/start-now": () =>
+      handleScheduleStartNow(scheduler, taskId, changedBy && "Started by command"),
     "/api/schedules/reschedule": () =>
-      handleScheduleReschedule(ctx, scheduler, taskId, body.startAt),
+      handleScheduleReschedule(ctx, scheduler, taskId, body.startAt, changedBy),
   }
   const run = handlers[pathname]
   return run ? run() : err({ code: "bad_args", message: "Unknown schedule action." })
@@ -197,4 +197,53 @@ export async function schedulesRoute(
     })
   }
   return reply(await handleScheduleMutation(ctx, url.pathname, scheduler, await readJson(request)))
+}
+
+const COMMAND_FIELDS: Record<string, readonly string[]> = {
+  create: ["taskId", "startAt", "model", "effort", "workers", "request", "replaces"],
+  cancel: ["taskId"],
+  "start-now": ["taskId"],
+  reschedule: ["taskId", "startAt"],
+}
+
+/** The request a `build schedule` names, held to what the command line may start now. */
+async function commandCreate(ctx: Ctx, scheduler: BuildScheduler, body: Record<string, unknown>) {
+  const request = parseRunStart(body.request)
+  const { purpose } = request
+  if (!commandMayStart(request) || purpose.kind !== "task" || purpose.phase !== undefined)
+    return err({ code: "bad_args", message: "Only an approved Plan's build can be scheduled." })
+  if (purpose.task !== body.taskId)
+    return err({ code: "bad_args", message: "The build belongs to another task." })
+  const replaces = scheduler.forTask(purpose.task) !== null
+  if (replaces && body.replaces !== true)
+    return err({ code: "bad_args", message: "This task has a scheduled build already." })
+  await assertBuildWaits(ctx, purpose.task)
+  return handleScheduleCreate(ctx, scheduler, { ...body, request }, "command")
+}
+
+/** `POST /api/schedules/command/<action>`: `build schedule` and its verbs, with this computer's key alone. */
+export async function schedulesCommandRoute(
+  ctx: Ctx,
+  request: Request,
+  scheduler: BuildScheduler,
+  guard: GuardConfig,
+): Promise<Response | null> {
+  const action = /^\/api\/schedules\/command\/([a-z-]+)$/.exec(new URL(request.url).pathname)?.[1]
+  if (action === undefined || request.method !== "POST") return null
+  if (!hasKeyHeader(request, guard))
+    return new Response("Only this computer's command line asks here.", { status: 403 })
+  const body = await readJson(request)
+  const fields = COMMAND_FIELDS[action]
+  if (!fields || Object.keys(body).some((key) => !fields.includes(key)))
+    return reply(err({ code: "bad_args", message: "Unknown schedule action." }))
+  try {
+    return reply(
+      action === "create"
+        ? await commandCreate(ctx, scheduler, body)
+        : await handleScheduleMutation(ctx, `/api/schedules/${action}`, scheduler, body, "command"),
+    )
+  } catch (cause) {
+    const message = cause instanceof Error ? cause.message : "The build could not be scheduled."
+    return reply(err({ code: "bad_args", message }))
+  }
 }

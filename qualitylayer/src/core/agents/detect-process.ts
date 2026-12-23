@@ -38,13 +38,15 @@ function readNativeMarker(): NativeMarker | undefined {
     : undefined
 }
 
-function piNodeAgent(pid: number, name: string): "pi" | "oh-my-pi" | null {
+/** An agent installed as a script: `node …/bin/copilot`, and Pi by the package it runs from. */
+function scriptAgent(pid: number, name: string): NativeAgent | null {
   if (name !== "node" && name !== "bun") return null
   const args = Bun.spawnSync(["ps", "-o", "args=", "-p", String(pid)])
     .stdout.toString()
     .slice(0, 8192)
   if (/@oh-my-pi[\\/]pi-coding-agent[\\/]/.test(args)) return "oh-my-pi"
-  return /[\\/]pi-coding-agent[\\/](?:dist[\\/])?cli\.[cm]?js(?:\s|$)/.test(args) ? "pi" : null
+  if (/[\\/]pi-coding-agent[\\/](?:dist[\\/])?cli\.[cm]?js(?:\s|$)/.test(args)) return "pi"
+  return agentOfProcess(/^\S+\s+\S*\/bin\/([\w-]+)(?:\s|$)/.exec(args)?.[1] ?? "")
 }
 
 function matchUnixProcess(
@@ -56,9 +58,8 @@ function matchUnixProcess(
   const named = agentOfProcess(name)
   if (named !== null) return { agent: named, path }
   if (marker?.pid === pid) return { agent: marker.agent, path: null }
-  const piKind = piNodeAgent(pid, name)
-  if (piKind !== null) return { agent: piKind, path: null }
-  return null
+  const script = scriptAgent(pid, name)
+  return script === null ? null : { agent: script, path: null }
 }
 
 function scanUnixParents(startPid: number, marker: NativeMarker | undefined): NearestAgent | null {
@@ -75,6 +76,55 @@ function scanUnixParents(startPid: number, marker: NativeMarker | undefined): Ne
     pid = Number(match[1])
   }
   return null
+}
+
+export type ParentProcess = { pid: number; agent: NativeAgent | null }
+
+function unixParent(pid: number, marker: NativeMarker | undefined) {
+  const ps = Bun.spawnSync(["ps", "-o", "ppid=,comm=", "-p", String(pid)])
+  const line = ps.stdout.toString().trim()
+  const parent = /^(\d+)\s+/.exec(line)
+  if (ps.exitCode !== 0 || parent === null) return null
+  const agent = matchUnixProcess(pid, line.slice(parent[0].length), marker)?.agent ?? null
+  return { row: { pid, agent }, parent: Number(parent[1]) }
+}
+
+function windowsParent(
+  records: Pick<WindowsProcess, "pid" | "ppid" | "name">[],
+  pid: number,
+  marker: NativeMarker | undefined,
+) {
+  const record = records.find((entry) => entry.pid === pid)
+  if (!record) return null
+  const named = agentOfProcess(record.name.toLowerCase().replace(/\.exe$/, ""))
+  return {
+    row: { pid, agent: named ?? (marker?.pid === pid ? marker.agent : null) },
+    parent: record.ppid,
+  }
+}
+
+/**
+ * Every process above this command, nearest first, with the agent each one is; null when the system
+ * does not tell. A command cannot rename these as it can its environment; one that an agent detached
+ * from itself has no agent above it.
+ */
+export function parentProcesses(): ParentProcess[] | null {
+  const marker = readNativeMarker()
+  try {
+    const records = windows ? recentWindowsProcesses()[0] : []
+    const above: ParentProcess[] = []
+    let pid = process.ppid
+    while (pid > 1 && above.length < 64 && !above.some((entry) => entry.pid === pid)) {
+      const found = windows ? windowsParent(records, pid, marker) : unixParent(pid, marker)
+      // Windows keeps the number of a parent that has ended; elsewhere a gap hides who is above it.
+      if (found === null) return windows && above.length > 0 ? above : null
+      above.push(found.row)
+      pid = found.parent
+    }
+    return above.length > 0 ? above : null
+  } catch {
+    return null
+  }
 }
 
 let nearestKnown: NearestAgent | null | undefined

@@ -41,6 +41,7 @@ import { nextZoomStep, useArtifactPageKeys } from "./artifact-page-keys.ts"
 import { type CanvasMode, DesignCanvas } from "./canvas/DesignCanvas.tsx"
 import { type ArtifactMarkControls, useArtifactSelection } from "./use-artifact-selection.ts"
 import { useShowAdding } from "./use-show-adding.ts"
+import { useVariationCount } from "./use-variation-count.ts"
 
 export { artifactSectionTargets }
 
@@ -104,6 +105,8 @@ type Props = {
   header?: ReactNode
   /** The Artifacts shell owns this stable slot above both canvas and sidebar. */
   toolbarHost?: HTMLElement | null
+  /** That slot is inside a task's header, which has the way back: the bar joins its one row. */
+  inHeader?: boolean
   /** Combine Library management and the viewer's tools in one menu. */
   actions?: (tools: ReactNode) => ReactNode
   notice?: ReactNode
@@ -222,6 +225,7 @@ export function ArtifactPage({
   loadPage,
   header,
   toolbarHost,
+  inHeader = false,
   actions,
   notice,
   pageMarks,
@@ -419,6 +423,8 @@ export function ArtifactPage({
     currentPage: folder.current?.page,
   })
   const marks = mark !== undefined
+  const canVary = Boolean(folder.pageManager && !readOnly && !folder.pageManager.readOnly)
+  const variations = useVariationCount(canVary ? folder.pageManager : undefined, folder.pageHtml)
   // biome-ignore lint/correctness/useExhaustiveDependencies: these changes are what reset it
   useEffect(() => {
     setArmed(false)
@@ -453,6 +459,9 @@ export function ArtifactPage({
     sending: selection.sending,
     settled: selection.settled,
     closed: selection.clear,
+    ...(canVary && !folder.pageManager?.fixed && canvasMode === null
+      ? { showVariations: () => setCanvasMode("design") }
+      : {}),
     ...(prefill ? { prefill } : {}),
   })
   const choose = mark
@@ -489,9 +498,15 @@ export function ArtifactPage({
   const updated =
     artifact !== null && artifact.updated > 0 ? `Updated ${agoPhrase(artifact.updated)}` : ""
   const barRoom = toolbarRoom || room
-  const narrow = compact || (barRoom > 0 && barRoom < 1100)
+  const joined = inHeader && !fullScreen
+  const narrow = compact || (!joined && barRoom > 0 && barRoom < 1100)
   const foldKey = `${toolbarRoom}|${title}|${folder.current?.file ?? ""}|${fullScreen}|${narrow}|${Boolean(share)}|${Boolean(agent)}`
-  const fold = useToolbarFold(toolbar, barRoom, foldKey)
+  const fold = useToolbarFold(
+    toolbar,
+    barRoom,
+    `${foldKey}|${joined ? Math.round(barRoom / 8) : ""}|${variations.count}|${canvasMode !== null}`,
+    joined ? 6 : 3,
+  )
 
   if (collection && overview) {
     return (
@@ -516,6 +531,7 @@ export function ArtifactPage({
       <ArtifactPageToolbar
         toolbar={toolbar}
         toolbarHost={toolbarHost}
+        inHeader={inHeader}
         fullScreen={fullScreen}
         compact={compact}
         narrow={narrow}
@@ -559,10 +575,13 @@ export function ArtifactPage({
         }}
         manager={manager}
         artifact={artifact}
-        inCanvas={canvasMode !== null}
-        onCanvas={
-          folder.pageManager && !readOnly && !folder.pageManager.readOnly
-            ? () => setCanvasMode("design")
+        views={
+          canVary || canvasMode !== null
+            ? {
+                value: canvasMode === null ? "page" : "variations",
+                count: variations.count,
+                onChange: (view) => setCanvasMode(view === "page" ? null : "design"),
+              }
             : undefined
         }
         pageHtml={canvasMode && target ? target.html : folder.pageHtml}
@@ -610,6 +629,7 @@ export function ArtifactPage({
           }}
           mode={canvasMode}
           change={setCanvasMode}
+          onCount={variations.setCount}
           onTarget={setTarget}
           onPage={(file, section) => {
             folder.switchPage(file)

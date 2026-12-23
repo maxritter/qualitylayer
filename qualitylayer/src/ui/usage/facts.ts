@@ -3,13 +3,10 @@
 // agents billed by use only; an agent on a plan has limits and tokens, and an agent whose billing is
 // not known is treated as being on a plan. Pure, so the figures that must add up are checked without a page.
 
+import { isKeyed } from "../../core/cost/labels.ts"
 import type { AgentUsage, Usage, UsageBilling } from "../../core/cost/usage.ts"
 
-/** Billed by use: an API key or a gateway. */
-export const isKeyed = (
-  agent: Pick<AgentUsage, "billing"> & Partial<Pick<AgentUsage, "accounting">>,
-): boolean =>
-  agent.billing === "key" || agent.billing === "gateway" || (agent.accounting?.spendCalls ?? 0) > 0
+export { isKeyed }
 
 /** Whether an agent has a place in the pages at all: it is billed by use, is on a plan, or has used something. */
 const present = (agent: AgentUsage): boolean =>

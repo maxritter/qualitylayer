@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { createPortal } from "react-dom"
+import { findingFileStamp, findingRequest } from "../../core/review/line-drafts.ts"
 import type { Walkthrough as WalkthroughView } from "../../core/review/walkthrough.ts"
 import type { TaskDetail } from "../api.ts"
 import { openInEditor, useEditor } from "../files/editor.ts"
@@ -104,15 +105,6 @@ function Opened({
   )
 }
 
-function findingFileStamp(walkthrough: WalkthroughView, filePath: string): string | undefined {
-  const entry = rowsOf(walkthrough)
-    .flatMap((row) => row.files)
-    .find((item) => item.path === filePath)
-  if (!entry) return undefined
-  if (entry.parts?.length === 1) return entry.parts[0]?.stamp
-  return entry.parts?.length ? undefined : entry.stamp
-}
-
 function isFinalGateDeciding(task: TaskDetail): boolean {
   return (
     task.gate !== null &&
@@ -132,19 +124,13 @@ async function recordFindingDecision(params: {
   reload?: () => void
 }): Promise<void> {
   const { api, task, walkthrough, finding: f, kind, reason, reload } = params
-  const stamp = findingFileStamp(walkthrough, f.file)
   if (kind === "adopted") {
+    const files = rowsOf(walkthrough).flatMap((row) => row.files)
+    const stamp = findingFileStamp(files.find((item) => item.path === f.file))
     await api.putComments(
       task.id,
       "final",
-      lineDraftsAfter(task, {
-        add: {
-          anchor: { file: f.file, side: "new", line: f.line, ...(stamp ? { stamp } : {}) },
-          remark: `${f.by}: ${f.what}`,
-          text: "",
-          ask: "change",
-        },
-      }),
+      lineDraftsAfter(task, { add: findingRequest(f, stamp) }),
     )
   }
   await api.finding(task.id, f.id, { kind, ...(reason !== undefined ? { reason } : {}) })

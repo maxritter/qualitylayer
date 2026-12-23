@@ -9,6 +9,7 @@ import type { RunRecord } from "./contracts.ts"
 import { type InputBoundary, LIMITS } from "./protocol.ts"
 import { readRun } from "./registry.ts"
 import { connectOrRevive } from "./settle.ts"
+import { noteTyped } from "./typed-by-app.ts"
 
 /** The text as a person would paste it, then Enter: a bracketed paste keeps several lines one message. */
 export function typedMessage(text: string): string {
@@ -120,6 +121,7 @@ export async function sendToRun(
     if (options.boundary && !host.ready.guardedInput)
       throw new Error("This host cannot confirm an idle answer handoff")
     await options.beforeSend?.()
+    noteTyped(ctx.home, run.id, [text])
     options.onWrite?.()
     if (options.boundary) await sendBoundedInput(host, bytes, options.boundary)
     else host.send({ type: "input", data: bytes })

@@ -7,6 +7,7 @@ import { boardCmd } from "../../src/cli/commands/board.ts"
 import { matchingCards } from "../../src/core/board/search.ts"
 import type { BoardCard, BoardState } from "../../src/core/board/types.ts"
 import { realCtx } from "../../src/ctx.ts"
+import { addMachine } from "../../src/server/machines/store.ts"
 
 const cleanups: (() => Promise<void> | void)[] = []
 
@@ -39,6 +40,8 @@ async function makeCliRepo() {
 
 test("CLI board create, assign, show, and list support --machine, --branch, and --allow-origin-behind", async () => {
   const ctx = await makeCliRepo()
+  for (const name of ["gpu-box", "mac-studio"])
+    expect(typeof (await addMachine(ctx, { name, target: `me@${name}` }))).toBe("object")
 
   // Local card (no --machine)
   const c1 = await boardCmd(ctx, ["create", "--title", "Local task", "--agent", "claude-code"])
@@ -102,4 +105,57 @@ test("CLI board create, assign, show, and list support --machine, --branch, and 
   expect(matchingCards(full.data, "", "machine:mac-studio").map((c) => c.id)).toEqual(["B-1"])
   expect(matchingCards(full.data, "", "machine:local").map((c) => c.id)).toEqual(["B-2"])
   expect(matchingCards(full.data, "mac-studio", "all").map((c) => c.id)).toEqual(["B-1"])
+})
+
+test("a machine that is not paired is refused; a paired one is named by its name or address", async () => {
+  const ctx = await makeCliRepo()
+  await boardCmd(ctx, ["create", "--title", "Idea"])
+  const refused = await boardCmd(ctx, ["assign", "B-1", "--machine", "foo"])
+  expect(!refused.ok && refused.error.message).toContain("No machine is called foo")
+  const added = await addMachine(ctx, { name: "GPU Box", target: "me@gpu-box" })
+  if (typeof added === "string") throw new Error(added)
+  for (const named of ["GPU Box", "me@gpu-box", added.id])
+    expect(await boardCmd(ctx, ["assign", "B-1", "--machine", named])).toMatchObject({
+      data: { cards: [{ machine: added.id }] },
+    })
+})
+
+test("--factory and --param choose, change and take back a card's factory", async () => {
+  const ctx = await makeCliRepo()
+  const card = async (...args: string[]) => {
+    const done = await boardCmd(ctx, args)
+    if (!done.ok) throw new Error(done.error.message)
+    return (done.data as BoardState).cards[0]?.factory
+  }
+  const hotfix = { id: "ql/hotfix" }
+  expect(await card("create", "--title", "Idea", "--factory", "ql/hotfix")).toEqual(hotfix)
+  expect(await card("assign", "B-1", "--param", "securityScans=always")).toMatchObject({
+    ...hotfix,
+    parameters: { securityScans: "always" },
+  })
+  for (const wrong of [
+    ["edit", "B-1", "--factory", "nope"],
+    ["edit", "B-1", "--factory", "ql/watcher"],
+    ["edit", "B-1", "--param", "nope=1"],
+    ["edit", "B-1", "--param"],
+    ["link", "B-1", "--kind", "note", "--text", "x", "--factory", "ql/hotfix"],
+    ["edit", "B-1", "--folder", "/tmp"],
+    ["assign", "B-1", "--folder", "/tmp"],
+  ])
+    expect((await boardCmd(ctx, wrong)).ok, wrong.join(" ")).toBe(false)
+  expect(await card("edit", "B-1", "--factory", "default")).toBeUndefined()
+  expect(await card("start", "B-1", "--factory", "ql/bugfix")).toEqual({ id: "ql/bugfix" })
+})
+
+test("targets and a remote folder need the running server and say how to start it", async () => {
+  const base = await makeCliRepo()
+  const ctx = {
+    ...base,
+    env: {
+      ...base.env,
+      get: (name: string) => (name === "QUALITYLAYER_NO_COCKPIT" ? "1" : base.env.get(name)),
+    },
+  }
+  const refused = await boardCmd(ctx, ["targets"])
+  expect(!refused.ok && refused.error.message).toContain("qualitylayer app ensure")
 })

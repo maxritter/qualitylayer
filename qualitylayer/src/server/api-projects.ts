@@ -132,14 +132,14 @@ async function invalidFactoryDefault(ctx: Ctx, defaults?: Config["defaultFactory
   ]) {
     if (!factoryId) continue
     const paths = projects.find((p) => p.id === projectId)?.paths ?? []
-    const problem = await factoryDefaultProblem(ctx, projectId, factoryId.trim(), paths)
+    const problem = await taskFactoryProblem(ctx, projectId, factoryId.trim(), paths)
     if (problem !== null) return problem
   }
   return null
 }
 
-/** Why one default cannot start tasks: the global one ("") is built in, a project's loads there. */
-async function factoryDefaultProblem(
+/** Why one factory cannot start tasks: the global default ("") is built in, a project's loads there. */
+export async function taskFactoryProblem(
   ctx: Ctx,
   projectId: string,
   factoryId: string,

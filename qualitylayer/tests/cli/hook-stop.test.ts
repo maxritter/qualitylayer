@@ -1,5 +1,6 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
 import { join } from "node:path"
+import { runInAgent } from "../helpers/agentProcess.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
@@ -97,8 +98,9 @@ test("explicit archive stops task work without completing it, and restore starts
   const before = (await repo.run(["status"])).json.task as { slug: string; stage: string }
   expect((await repo.run(["task", "archive"])).json.ok).toBe(false)
   expect((await repo.run(["task", "archive", before.slug])).json.ok).toBe(false)
-  const archived = await repo.run(["task", "archive", before.slug, "--asked", "archive this task"])
-  expect(archived.json).toMatchObject({
+  const args = ["task", "archive", before.slug, "--asked", "archive this task"]
+  const [archived] = await runInAgent(repo, [{ args }])
+  expect(archived?.json).toMatchObject({
     ok: true,
     archived: true,
     stage: before.stage,

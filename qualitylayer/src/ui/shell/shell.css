@@ -1107,6 +1107,31 @@ body:has([data-slot="dialog-content"][data-open])
   overflow-x: clip;
   margin-left: 0;
 }
+/* An open artifact's tools share this row: the project keeps its mark and gives up its name first. */
+.ir-task-frame > .ir-topbar[data-unified="true"] > .q-head:has(.ir-artifact-bar) {
+  container: artifact-head / inline-size;
+}
+@container artifact-head (max-width: 1280px) {
+  .q-head > [data-origin="true"] > [data-origin-host] .pj-origin-name {
+    display: none;
+  }
+}
+@container artifact-head (max-width: 900px) {
+  .q-head > .ir-artifact-bar .dg-heading .nm {
+    max-width: 90px;
+  }
+  .q-head > .q-tools {
+    gap: 2px;
+  }
+}
+.ir-artifact-bar {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.ir-task-frame > .ir-topbar[data-unified="true"] > .q-head:has(.ir-artifact-bar) > :first-child {
+  flex: 0 1 auto;
+  max-width: 24%;
+}
 .ir-task-frame > .ir-topbar[data-unified="true"] > .q-head > .q-tools {
   display: flex;
   flex: none;

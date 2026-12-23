@@ -1,4 +1,4 @@
-import { LayersIcon, PinIcon, ShapesIcon } from "lucide-react"
+import { ArrowLeftIcon, LayersIcon, PinIcon, ShapesIcon } from "lucide-react"
 import type { ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
@@ -167,7 +167,13 @@ export function TaskArtifactTopBar({
   agentStatus,
   rail,
   topBar,
+  back,
+  setBar,
 }: {
+  /** Leaves the artifact for the step it was opened from. */
+  back: { label: string; onClick: () => void }
+  /** The place in this header where the artifact's own tools stand, so one row holds both. */
+  setBar: (node: HTMLElement | null) => void
   surface: TaskSurfaceProps
   task: TaskDetail
   planWorkspace: boolean
@@ -180,7 +186,7 @@ export function TaskArtifactTopBar({
 }) {
   const shell = planWorkspace ? { ...surface, view: fileOf(task, "plan") } : surface
   return (
-    <TaskTopBar {...shell} cost={cost} actions track={false}>
+    <TaskTopBar {...shell} cost={cost} actions={compact} factory={false} track={false}>
       <div className="q-head" data-testid="task-head" hidden={compact}>
         <div className="flex min-w-0 flex-1 items-center gap-2">
           {menu ? (
@@ -191,14 +197,23 @@ export function TaskArtifactTopBar({
               onOpen={menu.onOpen}
             />
           ) : null}
+          <button
+            type="button"
+            className="q-btn sm quiet icon order-first shrink-0"
+            aria-label={`Back to ${back.label}`}
+            title={`Back to ${back.label}`}
+            onClick={back.onClick}
+          >
+            <ArrowLeftIcon size={16} aria-hidden="true" />
+          </button>
           <h1 className="q-title" title={task.title}>
             <span className="truncate">{task.title}</span>
           </h1>
         </div>
+        {compact ? null : <div ref={setBar} className="ir-artifact-bar" />}
         <div className="q-tools">
           {compact ? null : (
             <>
-              {surface.boardLinks}
               {agentStatus}
               <SidebarButton shown={rail.open} onOpen={rail.onToggle} />
             </>

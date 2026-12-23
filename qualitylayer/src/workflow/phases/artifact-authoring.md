@@ -37,7 +37,7 @@ For alternatives, hold the content and constraints constant. Give each direction
 
 For a deck, preserve the native slide size, reading order and presenter notes. For data, preserve the units, source and time range. Check a representative large value and the empty case. On a focused revision, preserve the current component, token overrides and unrelated layout.
 
-A variation the person asks for goes on the artifact's own canvas, draft or lasting, never into a second draft. Read the canvas with `qualitylayer artifact canvas <name> --json`, fork the view, edit the page file the reply names, then run the `save` operation it gives; `artifact canvas --help` shows each operation. The original stays as it is. A linked view edits the same design. A stale selection needs a fresh read before writing. Include only explicitly selected evidence in the Plan.
+A variation the person asks for goes beside the page, on the artifact's own canvas (**Variations** in the App), draft or lasting, never into a second draft. Read the canvas with `qualitylayer artifact canvas <name> --json`, fork the view, edit the page file the reply names, then run the `save` operation it gives; `artifact canvas --help` shows each operation. The original stays as it is until the person picks the variation; `adopt` then makes it the page. A linked view edits the same design. A stale selection needs a fresh read before writing. Include only explicitly selected evidence in the Plan.
 
 ## Commands
 

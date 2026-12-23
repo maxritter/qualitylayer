@@ -88,6 +88,37 @@ test("product story, research and ask commands", async () => {
       boardRoute: expect.stringContaining(`/${encodeURIComponent(card)}`),
     })
 
+    const link = { artifact: "stays-app", screenId: "scr_1", label: "Search results" }
+    const design = (...args: string[]) => product("story", "design", "S2", ...args)
+    const none = await design()
+    expect(none.ok && none.data).toEqual({ story: "S2", design: null })
+    expect(message(await design("--artifact", "stays-app"))).toContain("--screen <id>")
+    expect(message(await design("--artifact", "stays-app", "--screen", "scr_9"))).toBe(
+      "Choose a screen in the selected design.",
+    )
+    expect((await design("--artifact", "stays-app", "--screen", "scr_1")).ok).toBe(true)
+    const found = await design()
+    expect(found.ok && found.data).toEqual({ story: "S2", design: link })
+    const removed = await design("--remove")
+    expect(removed.ok && removed.data).toEqual({ story: "S2", design: null, removed: link })
+    expect(message(await design("--remove"))).toBe("Story S2 has no linked design.")
+    expect(message(await product("story", "design", "S999"))).toContain("moved or was removed")
+
+    const goal = { goal: "Book faster", measure: "Under a minute" }
+    const goals = await product("doc", "set", "goals", JSON.stringify([goal]))
+    expect(goals.ok && goals.data).toMatchObject({ product: { goals: [goal] } })
+    expect(message(await product("doc", "set", "goals", '[{"goal":"Alone"}]'))).toContain("JSON")
+    const chosen = await product("doc", "set", "design", "stays-app")
+    expect(chosen.ok && chosen.data).toMatchObject({
+      product: { defaultDesignArtifact: "stays-app" },
+    })
+    expect((await product("doc", "set", "design", "missing")).ok).toBe(false)
+
+    const without = { ...ctx, makekitApp: async () => null }
+    expect(message(await productCmd(without, ["story", "design", "S2"]))).toContain(
+      "unknown command",
+    )
+
     const research = await product("research", "list")
     expect(research.ok).toBe(true)
     expect(message(await product("research", "show", "nope"))).toBe("Unknown research record nope")

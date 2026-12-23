@@ -177,7 +177,11 @@ async function saveCheckoutChoice(
         ? pre.message
         : "That folder is not a Git repository on the target machine.",
     )
-  await saveRemoteCheckout(ctx, repo.id, machineId, pre.data.selected.root)
+  // Asked for a folder it does not have, the machine answers with the one it found: never save that.
+  const { root } = pre.data.selected
+  if (checkout !== root && !checkout.startsWith(`${root}/`))
+    return badArgs(`That folder is not this project there. The machine has it at ${root}.`)
+  await saveRemoteCheckout(ctx, repo.id, machineId, root)
   hub.publish({ type: "task-changed", path: boardFile(ctx, repo) })
   return json(
     ok({ machine: machineId, checkout: pre.data.selected.root, match: pre.data.selected }),

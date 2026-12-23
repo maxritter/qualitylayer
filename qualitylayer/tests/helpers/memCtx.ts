@@ -4,6 +4,7 @@
 
 import { dirname, join, normalize, sep } from "node:path"
 import type { Clock, Ctx, Env, Fs, Git, GitResult } from "../../src/ctx.ts"
+import { underItsAgent } from "./processesAbove.ts"
 import { fixtureRecordIO } from "./record-io.ts"
 
 export type FakeClock = Clock & {
@@ -265,5 +266,5 @@ export function memCtx(options: MemCtxOptions = {}): MemCtx {
     home: "/fake-home/test/.qualitylayer",
   }
   fs.recordIO = fixtureRecordIO(ctx, fs)
-  return { ctx, fs, clock, repoRoot, commonDir, gitCalls }
+  return { ctx: underItsAgent(ctx), fs, clock, repoRoot, commonDir, gitCalls }
 }

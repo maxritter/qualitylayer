@@ -245,7 +245,11 @@ async function click(name: string | RegExp, how = "App", scope?: ReturnType<Page
 async function startPlanningInApp() {
   if (!page || !world) throw new Error("no page")
   const opened =
-    (await click("New task")) || (await click("Start your first task")) || (await click(/^New$/))
+    (await click("New task")) ||
+    // On a calm Home the card stands open; its full card has every choice this run makes.
+    (await click("All options")) ||
+    (await click("Start your first task")) ||
+    (await click(/^New$/))
   if (!opened)
     finding({
       title: "Home has no visible New task control",

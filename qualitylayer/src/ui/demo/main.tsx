@@ -15,6 +15,7 @@ import { createDemoApi } from "./api.ts"
 import { createDemoArtifactFeedback } from "./artifact-feedback.ts"
 import { demoArtifactSource } from "./artifact-source.ts"
 import { installDemoFetch } from "./fetch.ts"
+import { homeDayFrom, withHomeDay } from "./home-day.ts"
 import { demoTaskHash } from "./identity.ts"
 import { calmFrom, variantFrom } from "./items.ts"
 import { forgetSharedRoute, machineWorldFrom } from "./machines.ts"
@@ -75,14 +76,17 @@ const variant = {
 }
 
 let quiet = false
-const demo = createDemoApi(
-  () => {
-    if (!quiet) Events.changed()
-  },
-  flagshipFrom(window.location.search),
-  variant,
-  websiteMoment(gallery) ?? momentFrom(window.location.search),
-  resolveGalleryRun(gallery),
+const demo = withHomeDay(
+  createDemoApi(
+    () => {
+      if (!quiet) Events.changed()
+    },
+    flagshipFrom(window.location.search),
+    variant,
+    websiteMoment(gallery) ?? momentFrom(window.location.search),
+    resolveGalleryRun(gallery),
+  ),
+  homeDayFrom(window.location.search),
 )
 // The tour brings its own example Board (tour/board.ts); the demo's would replace it.
 const touring = new URLSearchParams(window.location.search).has("tour")

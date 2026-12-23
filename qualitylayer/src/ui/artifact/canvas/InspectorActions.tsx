@@ -1,6 +1,7 @@
 // What a person does with the selected view: ask about it, use it in the Plan, or vary it.
 
 import {
+  CheckIcon,
   CopyPlusIcon,
   FrameIcon,
   ListPlusIcon,
@@ -99,7 +100,7 @@ function StartingView({
 function askLabel(frame: Placement, element: string | undefined) {
   if (frame.image) return "Request a draft"
   if (frame.note) return "Ask about note"
-  return element === undefined ? "Ask about frame" : "Ask about selection"
+  return element === undefined ? "Ask for a change" : "Ask about selection"
 }
 
 export function AskAbout({
@@ -108,8 +109,11 @@ export function AskAbout({
   element,
   targets,
   ask,
+  quiet = false,
   removeTarget,
 }: {
+  /** Another action leads: this one steps back. */
+  quiet?: boolean
   frame: Placement
   doc: CanvasDocument
   /** The chosen element's words. */
@@ -132,7 +136,7 @@ export function AskAbout({
       <RequestChips doc={doc} targets={targets} remove={removeTarget} />
       <button
         type="button"
-        className="q-btn primary"
+        className={quiet ? "q-btn" : "q-btn primary"}
         onClick={(e) =>
           frame.image
             ? setChoosing(true)
@@ -174,6 +178,21 @@ export function IncludeInRequest({
     >
       Include in request
     </InspectorRow>
+  )
+}
+
+/** Ends the comparison: the variation takes the page's place. */
+export function UseThisVersion({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className="q-btn primary"
+      title="Make this variation the page. Undo brings the page back."
+      onClick={onClick}
+    >
+      <CheckIcon aria-hidden="true" />
+      Use this version
+    </button>
   )
 }
 

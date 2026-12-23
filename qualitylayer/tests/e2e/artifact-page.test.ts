@@ -175,7 +175,7 @@ test.skipIf(skip)(
         expect(geometry.labels).toEqual([])
         expect(
           await page.evaluate<boolean>(
-            "[...document.querySelectorAll('[role=toolbar][aria-label=Artifact] button')].some(button=>/Back to/.test(button.textContent)&&button.getBoundingClientRect().width>0)",
+            "[...document.querySelectorAll('[data-testid=task-head] button')].some(button=>/Back to/.test(button.getAttribute('aria-label')||'')&&button.getBoundingClientRect().width>0)",
           ),
         ).toBe(true)
         expect(geometry.overlaps).toEqual([])
@@ -449,7 +449,9 @@ for (const width of [1440, 1024, 820, 390, 320])
             await page.screenshot(),
           )
         await page.click('[aria-label="Leave full screen"]')
-        await page.evaluate("document.querySelector('.dg-bar .back').click()")
+        await page.evaluate(
+          "document.querySelector('[data-testid=task-head] button[aria-label^=\"Back to\"]').click()",
+        )
         await page.waitFor(
           "document.querySelector('[data-testid=document-workspace] [data-testid=artifact-preview]')",
         )

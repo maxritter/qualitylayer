@@ -1,7 +1,6 @@
 // The task routes a POST reaches by its fourth path part (`/api/tasks/<id>/<part>…`).
 
-import { postJiraSync } from "../core/integrations/jira-sync.ts"
-import { parseTicketLink } from "../core/integrations/links.ts"
+import { syncTaskToJira } from "../core/integrations/jira-sync.ts"
 import { postReviewComment } from "../core/review/review-only-task.ts"
 import { type Ctx, err, ok } from "../ctx.ts"
 import * as api from "./api.ts"
@@ -115,28 +114,17 @@ export const TASK_POST_HANDLERS: Record<string, TaskPostHandler> = {
     if (parts.length !== 4) return null
     const found = await locate(ctx, id)
     if (!found.ok) return json(found)
-    const raw = await body(request)
-    const url = typeof raw.url === "string" ? raw.url : ""
-    const parsed = parseTicketLink(url)
-    if (parsed?.kind !== "jira") {
-      return json(err({ code: "bad_args", message: "Provide a valid Jira issue URL to sync." }))
-    }
-    const result = await postJiraSync(ctx, found.data.task, {
-      key: parsed.ref,
-      url: parsed.url,
-      host: parsed.host,
-    })
+    const result = await syncTaskToJira(ctx, found.data.task, (await body(request)).url)
     if (!result.ok) return json(result)
-    if (result.data.mode === "agent") {
-      const wake = await wakeTaskSession(ctx, found.data.task, {
-        kind: "jira-sync",
-        ticketKey: parsed.ref,
-        ticketUrl: parsed.url,
-        summary: result.data.markdown,
-      })
-      return json(ok({ ...result.data, wake }))
-    }
-    return json(result)
+    const { ticket, ...synced } = result.data
+    if (synced.mode !== "agent") return json(ok(synced))
+    const wake = await wakeTaskSession(ctx, found.data.task, {
+      kind: "jira-sync",
+      ticketKey: ticket.key,
+      ticketUrl: ticket.url,
+      summary: synced.markdown,
+    })
+    return json(ok({ ...synced, wake }))
   },
   // Stop checking and review, retired in 13.0: an App page loaded before it still offers it.
   accept: async () =>

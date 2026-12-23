@@ -18,10 +18,11 @@ import {
   UserRoundIcon,
 } from "lucide-react"
 import { type ReactNode, useState } from "react"
-import { AGENT_NAMES, isNativeAgent } from "../core/agents/ids.ts"
+import { AGENT_NAMES } from "../core/agents/ids.ts"
 import type { DefaultsAgent } from "../core/config-values.ts"
 import { FLOW_STEPS } from "../core/flow.ts"
 import type { SubagentModels } from "./api.ts"
+import { keepFirstDraft, readFirstDraft } from "./first-draft.ts"
 import { type FirstAgent, UNKNOWN_AGENT } from "./first-run-agent.ts"
 import { routeHash } from "./hooks-route-hash.ts"
 import { Logo } from "./Logo.tsx"
@@ -46,29 +47,6 @@ const PARTS = FLOW_STEPS.map((step) => ({
   steps: step.caption,
   ...PART_LOOK[step.id],
 }))
-
-const FIRST_DRAFT_PREF = "qualitylayer-first-task-draft-v1"
-function parseFirstDraft(value: unknown): { request: string; agent: DefaultsAgent } | null {
-  if (typeof value !== "object" || value === null) return null
-  const record = value as { request?: unknown; agent?: unknown }
-  if (typeof record.request !== "string") return null
-  const agent = record.agent
-  if (!isNativeAgent(agent) && agent !== "other") return null
-  return { request: record.request, agent }
-}
-
-function readFirstDraft(): {
-  request: string
-  agent: DefaultsAgent
-} | null {
-  try {
-    const raw = localStorage.getItem(FIRST_DRAFT_PREF)
-    if (raw === null || raw.length > 256_000) return null
-    return parseFirstDraft(JSON.parse(raw))
-  } catch {
-    return null
-  }
-}
 
 /** The three steps, played once in sequence on first landing (onboarding.css). */
 function FlowRow() {
@@ -287,15 +265,9 @@ export function FirstRun({
   const [draftError, setDraftError] = useState(false)
   const first = name.trim().split(/\s+/)[0] ?? ""
   const startTour = () => {
-    const kept = JSON.stringify({ request, agent: startAgent })
-    try {
-      if (kept.length > 256_000) throw new Error("Draft exceeds the local recovery limit")
-      localStorage.setItem(FIRST_DRAFT_PREF, kept)
-    } catch {
-      setDraftError(true)
-      return
-    }
-    setDraftError(false)
+    const kept = keepFirstDraft({ request, agent: startAgent })
+    setDraftError(!kept)
+    if (!kept) return
     onTour?.(paused?.at ?? 0)
   }
   const main =

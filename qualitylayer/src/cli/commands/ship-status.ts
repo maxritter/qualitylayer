@@ -1,0 +1,92 @@
+// `ship status`: what the App's Create pull request sheet would do for a task, or the request it has.
+
+import type { PublishStep } from "../../core/ship/publish.ts"
+import {
+  canCreatePullRequest,
+  configuredReviewersOf,
+  defaultTargetBranch,
+  draftFirst,
+  stepsOf,
+} from "../../core/ship/publish-choices.ts"
+import { type PublishFacts, publishFacts } from "../../core/ship/publish-facts.ts"
+import type { Task } from "../../core/task/store.ts"
+import { titleInFull } from "../../core/task/store-title.ts"
+import { type Ctx, ok, type Result } from "../../ctx.ts"
+import { type TaskDetail, taskDetail } from "../../server/api.ts"
+import { requireTask, strictArgs } from "./shared.ts"
+
+export const SHIP_STATUS_USAGE = "qualitylayer ship status"
+
+/** The current task with what the App's page of it reads. */
+export async function shownTask(ctx: Ctx): Promise<Result<{ task: Task; detail: TaskDetail }>> {
+  const task = await requireTask(ctx)
+  if (!task.ok) return task
+  const detail = await taskDetail(ctx, `${task.data.repoId}~${task.data.slug}`)
+  return detail.ok ? ok({ task: task.data, detail: detail.data }) : detail
+}
+
+export async function shipStatusCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
+  const parsed = strictArgs(args, SHIP_STATUS_USAGE, { max: 0 })
+  if (!parsed.ok) return parsed
+  const shown = await shownTask(ctx)
+  if (!shown.ok) return shown
+  const { task, detail } = shown.data
+  const parts = [openedRequest(detail), landed(detail), await toCreate(ctx, task, detail)]
+  return {
+    ok: true,
+    data: Object.assign({ task: task.slug }, ...parts.map(({ data }) => data)),
+    terminalText: parts.flatMap(({ lines }) => lines).join("\n") || "There is nothing to ship yet.",
+  }
+}
+
+/** One part of the status: its fields for a script and its lines for a reader. */
+type Part = { data: Record<string, unknown>; lines: string[] }
+const NOTHING: Part = { data: {}, lines: [] }
+
+/** The request without what people wrote on it: `pr read` gives that, and holds back strangers' words. */
+function openedRequest({ pullRequest }: TaskDetail): Part {
+  if (!pullRequest) return NOTHING
+  const { url, number, state, branch, base, checks, changesRequested, waiting } = pullRequest
+  return {
+    data: {
+      pull_request: { url, number, state, branch, base, checks, changesRequested, waiting },
+    },
+    lines: [`Pull request #${number} is ${state}: ${url}`],
+  }
+}
+
+function landed({ landing }: TaskDetail): Part {
+  if (!landing) return NOTHING
+  return { data: { landing }, lines: [landing.state === "landed" ? "Merged." : "Not merged yet."] }
+}
+
+async function toCreate(ctx: Ctx, task: Task, detail: TaskDetail): Promise<Part> {
+  if (!canCreatePullRequest(detail)) return NOTHING
+  const facts = await publishFacts(ctx, task)
+  if (!facts.ok) return { data: { message: facts.error.message }, lines: [facts.error.message] }
+  const create = createOf(detail, facts.data)
+  return { data: { create }, lines: createLines(create) }
+}
+
+const createOf = (detail: TaskDetail, facts: PublishFacts) => ({
+  steps: stepsOf(facts),
+  title: titleInFull(detail.title, detail.request ?? ""),
+  target: defaultTargetBranch(detail),
+  draft: draftFirst(detail).draft,
+  reviewers: configuredReviewersOf(detail),
+  ...facts,
+})
+
+function createLines(
+  create: PublishFacts & { steps: PublishStep[]; target: string; draft: boolean },
+): string[] {
+  const { steps, branch, target, pushTo, files, others, draft, why, blocked } = create
+  const to = pushTo.length > 0 ? ` on ${pushTo.join(" and ")}` : ""
+  return [
+    `ship create would ${steps.join(", ") || "do nothing"}: ${branch} into ${target}${to}${draft ? ", as a draft" : ""}`,
+    ...files.map(({ path, status }) => `  ${status}  ${path}`),
+    ...(others.length > 0 ? [`Left alone: ${others.join(", ")}`] : []),
+    ...(why ? [why] : []),
+    ...(blocked ? [blocked.why] : []),
+  ]
+}

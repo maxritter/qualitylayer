@@ -78,18 +78,18 @@ export function newestTaskRun(ctx: Ctx, task: Task): RunRecord | null {
   return resumable ?? runs[0] ?? null
 }
 
-function isUserPaused(run: RunRecord): boolean {
+export function userPaused(run: RunRecord): boolean {
   const cancelled =
     run.recovery?.generation === run.generation && run.recovery.state === "cancelled"
   return run.intent?.state === "paused" || cancelled
 }
 
 function isControllableRunning(run: RunRecord): boolean {
-  return run.status === "running" && !isUserPaused(run) && !run.startupPrompt && !run.terminalPrompt
+  return run.status === "running" && !userPaused(run) && !run.startupPrompt && !run.terminalPrompt
 }
 
 export function canAutoResume(run: RunRecord): boolean {
-  if (isUserPaused(run) || run.agent === "other" || !run.nativeSession) return false
+  if (userPaused(run) || run.agent === "other" || !run.nativeSession) return false
   return run.status === "stopped" || run.status === "failed"
 }
 
@@ -125,7 +125,7 @@ async function handleFreshPlanHandover(
   // A planner mid-turn, even one waiting on a permission prompt, hands over at its turn boundary.
   if (
     planner?.status === "running" &&
-    !isUserPaused(planner) &&
+    !userPaused(planner) &&
     wakeableTurnBoundary(planner) === undefined
   ) {
     recordPendingHandover(ctx, planner, "fresh", taskKey, options?.gateId)

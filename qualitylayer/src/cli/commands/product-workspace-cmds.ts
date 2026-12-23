@@ -23,6 +23,7 @@ import { registerProject } from "../../core/task/store.ts"
 import { err, ok, type Result } from "../../ctx.ts"
 import { appCmd } from "./app.ts"
 import { askFromCli } from "./board-ask.ts"
+import { storyDesignCmd } from "./product-story-design.ts"
 import type { ProductCmdCtx } from "./product-subcommands.ts"
 
 const bad = (message: string): Result<never> => err({ code: "bad_args", message })
@@ -104,6 +105,8 @@ export async function cmdProductResearch(pc: ProductCmdCtx): Promise<Result<unkn
 export async function cmdProductStory(pc: ProductCmdCtx): Promise<Result<unknown>> {
   const [action, id, ...args] = pc.parsed.positional
   if (!id) return bad("Supply a Product story ID.")
+  // Through the active Product, so a story of a linked MakeKit copy takes a design too.
+  if (action === "design") return storyDesignCmd(pc, id)
   const workspace = await readProductWorkspace(pc.root)
   if (!workspace.ok) return workspace
   const story = findProductStory(workspace.data.prd.stories, id)
@@ -125,7 +128,7 @@ export async function cmdProductStory(pc: ProductCmdCtx): Promise<Result<unknown
   const run = action && Object.hasOwn(STORY_ACTIONS, action) ? STORY_ACTIONS[action] : undefined
   return run
     ? run(pc, linked, { revision: workspace.data.revision, args })
-    : bad("usage: qualitylayer product story <show|edit|add-to-board|start> ID")
+    : bad("usage: qualitylayer product story <show|edit|design|add-to-board|start> ID")
 }
 
 type BoardCard = Awaited<ReturnType<typeof readLedger>>["cards"][number]

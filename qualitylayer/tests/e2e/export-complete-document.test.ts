@@ -21,7 +21,7 @@ function documentFixture(step: string) {
     { length: 16 },
     (_, index) => `T${index}["Tall stage ${index}: next recorded step"]`,
   ).join(" --> ")
-  return `\n\n## Complete export fixture\n\n${step}-FIRST-SENTINEL\n\n${Array.from({ length: 12 }, (_, index) => `Paragraph ${index}: ${"A complete human-facing document retains its supporting details. ".repeat(8)}`).join("\n\n")}\n\n| Step | Acceptance | Evidence |\n| --- | --- | --- |\n| A12 | ${"The recorded acceptance description stays readable beside its short identifier. ".repeat(5)} | Scripted run |\n| B34 | The last identifier remains whole. | Real agent session |\n\n${step}-MIDDLE-SENTINEL\n\n### Wide diagram\n\n\`\`\`mermaid\nflowchart LR\n${wide}\n\`\`\`\n\n### Tall diagram\n\n\`\`\`mermaid\nflowchart TB\n${tall}\n\`\`\`\n\n### Sequence\n\n\`\`\`mermaid\nsequenceDiagram\nPerson->>App: Export complete document\nApp-->>Person: Readable saved file\n\`\`\`\n\n### Focused artifact sections\n\nBefore first section.\n\n\`\`\`artifact\nartifacts/export-sections.html#first\n\`\`\`\n\nBetween sections.\n\n\`\`\`artifact\nartifacts/export-sections.html#second\n\`\`\`\n\nAfter second section.\n\n### Evidence pictures\n\n${["png", "jpeg", "webp", "gif"].map((type) => `Before ${type}.\n\n![${type.toUpperCase()} evidence caption](evidence/export-picture.${type})\n\nAfter ${type}.`).join("\n\n")}\n\n> [!ADDED] Verify · Export fixture\n> Added content is retained with its reason.\n\n\`\`\`text\nCode stays selectable.\n\`\`\`\n\n${step}-LAST-SENTINEL\n`
+  return `\n\n## Complete export fixture\n\n${step}-FIRST-SENTINEL\n\n${Array.from({ length: 12 }, (_, index) => `Paragraph ${index}: ${"A complete human-facing document retains its supporting details. ".repeat(8)}`).join("\n\n")}\n\n| Step | Acceptance | Evidence |\n| --- | --- | --- |\n| A12 | ${"The recorded acceptance description stays readable beside its short identifier. ".repeat(5)} | Scripted run |\n| B34 | The last identifier remains whole. | Real agent session |\n\n${step}-MIDDLE-SENTINEL\n\n### Wide diagram\n\n\`\`\`mermaid\nflowchart LR\n${wide}\n\`\`\`\n\n### Tall diagram\n\n\`\`\`mermaid\nflowchart TB\n${tall}\n\`\`\`\n\n### Sequence\n\n~~~mermaid\nsequenceDiagram\nPerson->>App: Export complete document\nApp-->>Person: Readable saved file\n~~~\n\n### Focused artifact sections\n\nBefore first section.\n\n\`\`\`artifact\nartifacts/export-sections.html#first\n\`\`\`\n\nBetween sections.\n\n\`\`\`artifact\nartifacts/export-sections.html#second\n\`\`\`\n\nAfter second section.\n\n### Evidence pictures\n\n${["png", "jpeg", "webp", "gif"].map((type) => `Before ${type}.\n\n![${type.toUpperCase()} evidence caption](evidence/export-picture.${type})\n\nAfter ${type}.`).join("\n\n")}\n\n> [!ADDED] Verify · Export fixture\n> Added content is retained with its reason.\n\n\`\`\`text\nCode stays selectable.\n\`\`\`\n\n${step}-LAST-SENTINEL\n`
 }
 
 async function entered(page: Page) {
@@ -49,6 +49,35 @@ function zipEntries(buffer: Buffer) {
     at = start + size
   }
   return entries
+}
+
+/** The document without its pictures' bytes, which a browser window of another size may draw anew. */
+const words = (text: string) => text.replace(/[A-Za-z0-9+/=]{200,}/g, "PICTURE")
+
+async function pdfText(path: string) {
+  const child = Bun.spawn(["pdftotext", "-layout", path, "-"], { stdout: "pipe", stderr: "pipe" })
+  return new Response(child.stdout).text()
+}
+
+/** `plan export` and `verify export` write the file the App's Export just saved. */
+async function sameByCommand(repo: Awaited<ReturnType<typeof tmpRepo>>, slug: string, app: string) {
+  const extension = app.split(".").at(-1) as string
+  const verb = app.includes("PLAN.") ? "plan" : "verify"
+  const out = app.replace(/\.(\w+)$/, "-command.$1")
+  const format = extension === "zip" ? "markdown" : extension
+  const args = [verb, "export", "--task", slug, "--format", format, "--out", out]
+  const made = await repo.run(args)
+  expect(made.code, made.stdout || made.stderr).toBe(0)
+  expect(made.json).toMatchObject({ ok: true, task: slug, path: out, format })
+  if (extension === "pdf") return expect(await pdfText(out)).toBe(await pdfText(app))
+  if (extension === "html")
+    return expect(words(await Bun.file(out).text())).toBe(words(await Bun.file(app).text()))
+  const [mine, theirs] = await Promise.all(
+    [out, app].map(async (path) => zipEntries(Buffer.from(await Bun.file(path).arrayBuffer()))),
+  )
+  expect([...(mine?.keys() ?? [])]).toEqual([...(theirs?.keys() ?? [])])
+  const markdown = [...(theirs?.keys() ?? [])].find((name) => name.endsWith(".md")) as string
+  expect(mine?.get(markdown)?.toString()).toBe(theirs?.get(markdown)?.toString() as string)
 }
 
 async function offlineProof(browser: Browser, proof: string, step: string) {
@@ -225,6 +254,7 @@ test.skipIf(!chrome)(
             ).toBeGreaterThanOrEqual(9)
             await Bun.write(join(proof, `${step}.md`), markdown)
           }
+          await sameByCommand(repo, task.slug, target)
           await page.getByRole("button", { name: "Close export" }).click()
         }
         await page.getByRole("button", { name: "Copy document" }).click()
@@ -282,5 +312,5 @@ test.skipIf(!chrome)(
       repo.cleanup()
     }
   },
-  240_000,
+  300_000,
 )

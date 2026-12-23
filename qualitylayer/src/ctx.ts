@@ -4,6 +4,7 @@
 
 import { homedir } from "node:os"
 import { isAbsolute, join, resolve } from "node:path"
+import type { ParentProcess } from "./core/agents/detect-process.ts"
 import type { Admission, LicenceReason } from "./core/licensing-client/contract.ts"
 import type { Env } from "./core/platform/environment.ts"
 import { homeVariable } from "./core/platform.ts"
@@ -140,6 +141,8 @@ export type Ctx = {
    * (licensing-client/admission.ts); nothing reads a missing answer as a yes.
    */
   admission?: Admission
+  /** The processes above this command, nearest first. Only a test sets it; else the system is asked. */
+  processesAbove?: () => readonly ParentProcess[] | null
   /** Resolved ~/.qualitylayer root. */
   home: string
 }

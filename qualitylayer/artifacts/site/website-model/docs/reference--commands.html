@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Commands · Documentation model</title><meta name="description" content="Documentation review using QualityLayer’s existing Docusaurus palette and type, with selected current App illustrations."><link rel="stylesheet" href="docs.css"><script src="docs.js" defer></script></head><body><a class="skip" href="#main">Skip to main content</a><aside class="prototype-note">Local Docs model · Guide copy with selected current App illustrations. Example projects and people are fictional.</aside><header class="navbar"><a class="brand" href="intro.html">QualityLayer</a><a href="intro.html">Docs</a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="docs-nav">Browse docs</button><button type="button" class="theme-toggle" aria-label="Switch to dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.2A8.3 8.3 0 0 1 9.8 4a8.3 8.3 0 1 0 10.2 10.2Z"/></svg></button></header><div class="docs-layout"><nav id="docs-nav" class="docs-nav" aria-label="Docs sidebar"><section><h2>Get started</h2><a href="intro.html">Overview</a><a href="install.html">Install</a><a href="machines.html">Machines</a><a href="first-task.html">First task</a><a href="work-in-your-agent.html">In your agent</a><a href="agents--native.html">Supported agents</a><a href="agents--other.html">Other agents</a><a href="moving-from-pilot-shell.html">From Pilot Shell</a></section><section><h2>Workflow</h2><a href="steps--plan.html">Plan</a><a href="steps--implement.html">Implement</a><a href="steps--verify.html">Verify</a><a href="steps--pull-request.html">Pull request</a></section><section><h2>App and projects</h2><a href="app.html">The App</a><a href="chat.html">Chat</a><a href="artifacts.html">Artifacts</a><a href="reference--code-health.html">Code health</a><a href="index.html">Project memory</a><a href="automations.html">Automations</a></section><section><h2>Reference</h2><a href="reference--commands.html" aria-current="page">Commands</a><a href="reference--settings.html">Settings</a><a href="reference--files.html">Files and privacy</a><a href="reference--antivirus.html">Setup under antivirus</a><a href="changelog.html">Changelog</a></section></nav><main id="main" tabindex="-1"><div class="breadcrumbs">Documentation</div><article id="docs-page" class="markdown" data-screen-label="Commands"><h1 id="commands">Commands</h1><p>Ask your agent in plain words, or run the commands yourself. <code>qualitylayer help</code> lists them all; <code>ql</code> is the short name.</p>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Commands · Documentation model</title><meta name="description" content="Documentation review using QualityLayer’s existing Docusaurus palette and type, with selected current App illustrations."><link rel="stylesheet" href="docs.css"><script src="docs.js" defer></script></head><body><a class="skip" href="#main">Skip to main content</a><aside class="prototype-note">Local Docs model · Guide copy with selected current App illustrations. Example projects and people are fictional.</aside><header class="navbar"><a class="brand" href="intro.html">QualityLayer</a><a href="intro.html">Docs</a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="docs-nav">Browse docs</button><button type="button" class="theme-toggle" aria-label="Switch to dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.2A8.3 8.3 0 0 1 9.8 4a8.3 8.3 0 1 0 10.2 10.2Z"/></svg></button></header><div class="docs-layout"><nav id="docs-nav" class="docs-nav" aria-label="Docs sidebar"><section><h2>Get started</h2><a href="intro.html">Overview</a><a href="install.html">Install</a><a href="machines.html">Machines</a><a href="first-task.html">First task</a><a href="work-in-your-agent.html">In your agent</a><a href="agents--native.html">Supported agents</a><a href="agents--other.html">Other agents</a></section><section><h2>Workflow</h2><a href="steps--plan.html">Plan</a><a href="steps--implement.html">Implement</a><a href="steps--verify.html">Verify</a><a href="steps--pull-request.html">Pull request</a></section><section><h2>App and projects</h2><a href="app.html">The App</a><a href="chat.html">Chat</a><a href="artifacts.html">Artifacts</a><a href="reference--code-health.html">Code health</a><a href="index.html">Project memory</a><a href="automations.html">Automations</a></section><section><h2>Reference</h2><a href="reference--commands.html" aria-current="page">Commands</a><a href="reference--settings.html">Settings</a><a href="reference--files.html">Files and privacy</a><a href="reference--antivirus.html">Setup under antivirus</a><a href="changelog.html">Changelog</a></section></nav><main id="main" tabindex="-1"><div class="breadcrumbs">Documentation</div><article id="docs-page" class="markdown" data-screen-label="Commands"><h1 id="commands">Commands</h1><p>Ask your agent in plain words, or run the commands yourself. <code>qualitylayer help</code> lists them all; <code>ql</code> is the short name.</p>
 <div class="kit-callout kit-tip" role="note"><span class="kit-callout-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg></span><div><span class="kit-sr">Tip: </span>Add <code>--json</code> for machine-readable output, and <code>--task &lt;slug&gt;</code> to pick one of several open tasks.</div></div><h2 id="in-your-agent">Ask in plain words</h2><p>Name <strong>QualityLayer</strong> or <strong>QL</strong> in a request; your agent picks the matching <a href="agents--native.html#the-six-skills">skill</a>.</p>
 <table>
 <thead>
@@ -118,6 +118,10 @@
 <td><code>plan export --out &lt;folder&gt;</code></td>
 <td>Export the Plan with its agents&#39; file and pictures, and list any picture it could not make</td>
 </tr>
+<tr>
+<td><code>plan export --format html|pdf|markdown [--out &lt;file&gt;]</code> · <code>verify export --format html|pdf|markdown [--out &lt;file&gt;]</code></td>
+<td>Export the Plan or the Review as the App does. Markdown comes as a ZIP with its pictures. Needs Chrome</td>
+</tr>
 </tbody></table>
 <h2 id="commands-by-group">Commands by group</h2><p>Prefix each with <code>qualitylayer</code>, for example <code>qualitylayer board list</code>.</p>
 <table>
@@ -129,15 +133,31 @@
 </thead>
 <tbody><tr>
 <td><a href="app.html#board">Board</a></td>
-<td><code>board list [--all]</code> · <code>board capture --text &quot;Feedback&quot;</code> · <code>board dismiss R-1</code> · <code>board group --reports R-1,R-2 --title &quot;Export invoices&quot;</code> · <code>board assign B-1 --agent codex [--machine &lt;id|this&gt;] [--branch &lt;name&gt;]</code> · <code>board start B-1</code> · <code>board help</code></td>
+<td><code>board list [--all]</code> · <code>board capture --text &quot;Feedback&quot;</code> · <code>board dismiss R-1</code> · <code>board group --reports R-1,R-2 --title &quot;Export invoices&quot;</code> · <code>board assign B-1 --agent codex [--machine &lt;id|this&gt;] [--branch &lt;name&gt;] [--folder &lt;path&gt;] [--factory &lt;ref|default&gt;] [--param &lt;key&gt;=&lt;value&gt;]</code> · <code>board targets</code> lists machines, branches and folders · <code>board start B-1</code> · <code>board help</code></td>
 </tr>
 <tr>
 <td><a href="app.html#board">Board history</a></td>
-<td><code>board archive-task B-1</code> · <code>board restore-task B-1</code> · <code>board recover B-1</code> for a missing workflow · <code>board history</code>. Deleting a task or an archived idea asks for its own confirmation. From an agent, archiving or deleting needs <code>--asked &quot;&lt;your exact words&gt;&quot;</code>; a task on another machine is archived, restored or deleted in the App</td>
+<td><code>board archive-task B-1</code> · <code>board restore-task B-1</code> · <code>board recover B-1</code> for a missing workflow · <code>board history</code>. Deleting a task or an archived idea asks for its own confirmation. From an agent, archiving or deleting needs <code>--asked &quot;&lt;your exact words&gt;&quot;</code>; a task on another machine needs that machine connected</td>
 </tr>
 <tr>
 <td>Tasks</td>
-<td><code>find</code> · <code>tasks</code> · <code>status</code> · <code>task start</code> · <code>task set</code> · <code>task override</code> · <code>task archive|restore|takeover</code> · <code>branch new</code></td>
+<td><code>find</code> · <code>tasks</code> · <code>status</code> · <code>task start</code> · <code>task set</code> · <code>task override</code> · <code>task archive|restore|takeover|wake</code> · <code>task rename &lt;task&gt; &quot;&lt;title&gt;&quot;</code> · <code>task delete &lt;task&gt; --confirm &lt;task&gt;</code> removes an archived task for good; from an agent, archiving and deleting need <code>--asked &quot;&lt;your exact words&gt;&quot;</code> · <code>task jira-sync</code> · <code>branch new</code></td>
+</tr>
+<tr>
+<td>Starting work</td>
+<td><code>task start &quot;&lt;request&gt;&quot; --plan</code> starts the planning agent, <code>build start --agent &lt;id&gt;</code> an approved Plan&#39;s build in its own session, or <code>--fresh</code> for the task&#39;s Builder. Both take <code>--model</code>, <code>--effort</code>, <code>--branch &lt;name&gt;</code> or <code>--worktree[=&lt;name&gt;]</code> and <code>--attach &lt;file&gt;</code>; a build also takes <code>--workers &lt;model&gt;</code></td>
+</tr>
+<tr>
+<td>Scheduled builds</td>
+<td><code>build schedule &lt;task&gt; --at &lt;ISO time&gt;</code> with the same choices · <code>build schedules</code> · <code>build reschedule &lt;task&gt; --at &lt;ISO time&gt;</code> · <code>build start-now|unschedule &lt;task&gt;</code>. A build starts while QualityLayer runs on this computer. From an agent, changing or replacing a saved schedule needs <code>--asked &quot;&lt;your exact words&gt;&quot;</code></td>
+</tr>
+<tr>
+<td>Agent sessions</td>
+<td><code>sessions list [--all]</code> · <code>sessions stop &lt;id&gt;</code> · <code>sessions stop --idle</code> · <code>sessions resume &lt;id&gt;</code> · <code>sessions set &lt;id&gt; --model &lt;id&gt; --effort &lt;level&gt;</code> · <code>sessions send &lt;id&gt;</code>. From an agent, all but <code>list</code> need <code>--asked &quot;&lt;your exact words&gt;&quot;</code> from that chat. <code>send</code> passes on whole sentences of yours, unchanged, but never an approval; a busy session gets them when its turn ends</td>
+</tr>
+<tr>
+<td>Projects</td>
+<td><code>projects list</code> shows the repositories in the App with their ids · <code>projects add &lt;folder&gt; [--init]</code> · <code>projects rename &lt;project&gt; &quot;&lt;name&gt;&quot;</code> · <code>projects hide|show &lt;project&gt;</code></td>
 </tr>
 <tr>
 <td><a href="reference--settings.html#step-checks">Step checks</a></td>
@@ -149,11 +169,11 @@
 </tr>
 <tr>
 <td>App</td>
-<td><code>app</code> opens it · <code>app pair [--no-open]</code> opens it in a browser · <code>app status</code> · <code>app restart</code> · <code>agents list|check|repair</code></td>
+<td><code>app</code> opens it · <code>app pair [--no-open]</code> opens it in a browser · <code>app status</code> · <code>app restart</code> · <code>agents list|check|repair</code> · <code>notifications list|clear</code></td>
 </tr>
 <tr>
 <td>Setup</td>
-<td><code>doctor [--repair]</code> · <code>update</code> · <code>uninstall [--purge | --keep-data]</code> · <code>reset --first-start</code> · <code>licence status|refresh|activate|deactivate|portal</code> · <code>feedback</code></td>
+<td><code>doctor [--repair]</code> · <code>update</code> · <code>update --check</code> · <code>retention status</code> shows the disk use · <code>uninstall [--purge | --keep-data]</code> · <code>reset --first-start</code> · <code>licence status|refresh|activate|deactivate|portal</code> · <code>feedback</code></td>
 </tr>
 <tr>
 <td>Settings</td>
@@ -161,7 +181,7 @@
 </tr>
 <tr>
 <td>Usage</td>
-<td><code>usage import cursor &lt;file.csv&gt; --from &lt;ISO time&gt; --to &lt;ISO time&gt; [--account &lt;label&gt;]</code> imports Cursor usage from a local CSV; import again to add later usage</td>
+<td><code>usage [--period 7d|30d|month]</code> · <code>usage limits [--refresh]</code> shows how much of each plan is used and when it resets · <code>usage resume cancel &lt;task&gt;</code> stops a build from going on after the reset · <code>usage import cursor &lt;file.csv&gt; --from &lt;ISO time&gt; --to &lt;ISO time&gt; [--account &lt;label&gt;]</code> imports Cursor usage from a local CSV; import again to add later usage</td>
 </tr>
 </tbody></table>
 <details>
@@ -186,11 +206,11 @@
 </tr>
 <tr>
 <td>Checking</td>
-<td><code>verify</code> (project checks, security scans, Qlty, optional Sonar or <code>tla-ts</code>) · <code>review</code> · <code>evidence shot</code></td>
+<td><code>verify</code> (project checks, security scans, Qlty, optional Sonar or <code>tla-ts</code>) · <code>review</code> · <code>review candidates</code> · <code>review choose &lt;head&gt;</code> · <code>review ask [--file &lt;path&gt;]</code> · <code>review findings</code> · <code>review finding &lt;id&gt; --adopt | --dismiss &quot;&lt;reason&gt;&quot;</code> · <code>evidence shot</code></td>
 </tr>
 <tr>
 <td>Shipping</td>
-<td><code>ship [--task &lt;name&gt;]</code> after your approval; it lists files not committed yet and never commits them · <code>pr watch</code> · <code>pr read</code> · <code>pr hand &lt;id&gt;</code></td>
+<td><code>ship [--task &lt;name&gt;]</code> after your approval; it lists files not committed yet and never commits them · <code>ship status</code> · <code>ship create [--draft | --ready] [--base &lt;branch&gt;] [--title &quot;&lt;title&gt;&quot;] [--body-file &lt;file&gt;] [--reviewers &lt;a,b&gt;] --asked &quot;&lt;your words&gt;&quot;</code> commits the approved files, pushes and opens the pull request · <code>ship skip --asked &quot;&lt;your words&gt;&quot;</code> goes on without a pull request at a factory&#39;s publish step · <code>pr watch</code> · <code>pr read</code> · <code>pr hand &lt;id&gt;</code> · <code>pr leave</code> · <code>pr merged</code>, each with <code>--asked</code> from an agent</td>
 </tr>
 </tbody></table>
 <p>Outside the App, <code>gate wait</code> holds your agent at the Plan approval, a running review or the final review until you approve, ask for changes or comment, and <code>question poll --wait</code> waits for your answers. Take as long as you like: your agent goes on when you act. Codex, Cursor, Pi and Oh My Pi wait within their turn; if one has stopped, send it any message.</p>
@@ -210,12 +230,20 @@
 <td>Show the latest version, or open an exact page</td>
 </tr>
 <tr>
-<td><code>artifact keep &lt;name&gt; [--only-here]</code></td>
-<td>Make a draft a lasting artifact</td>
+<td><code>artifact keep &lt;name&gt; [--to &lt;name&gt;] [--pages &lt;page&gt;,…] [--only-here]</code></td>
+<td>Make a draft, or some of its pages, a lasting artifact</td>
 </tr>
 <tr>
-<td><code>artifact list</code></td>
-<td>List local artifacts</td>
+<td><code>artifact list</code> · <code>artifact list --all</code> · <code>artifact list --deleted</code></td>
+<td>List this project&#39;s artifacts, every project&#39;s, or <strong>Recently deleted</strong> with the command that restores each</td>
+</tr>
+<tr>
+<td><code>artifact export &lt;name&gt; --format html|pdf|png [--page &lt;page&gt; | --all-pages] [--section &lt;id&gt;] [--state &lt;name&gt;] [--out &lt;file&gt;]</code></td>
+<td>Export pages as the App does. Several PNG pages become one ZIP</td>
+</tr>
+<tr>
+<td><code>artifact inspect|shot &lt;name&gt; --revision &lt;id&gt;</code> · <code>artifact pull &lt;name&gt; --revision &lt;id&gt; --out &lt;file&gt;</code></td>
+<td>Look at an earlier version from <code>artifact history &lt;name&gt;</code> without restoring it</td>
 </tr>
 <tr>
 <td><code>artifact check|shot &lt;name&gt; [--page &lt;page&gt;]</code> · <code>artifact shot &lt;name&gt; --matrix</code> · <code>artifact review &lt;name&gt;</code></td>
@@ -246,8 +274,16 @@
 <td>Resolve only the task comments the agent has read on that page that still need an answer. Existing answers stay visible</td>
 </tr>
 <tr>
+<td><code>artifact comments &lt;name&gt; --resolved</code> · <code>artifact comments &lt;name&gt; reopen|reply &lt;id&gt; --asked &quot;&lt;your words&gt;&quot;</code></td>
+<td>List resolved comments. Reopen one, or reply with what you said in the chat</td>
+</tr>
+<tr>
 <td><code>artifact canvas &lt;name&gt; [--page &lt;page&gt;] [--project] [--operation &lt;json&gt;]</code></td>
-<td>Inspect the canvas, make a variation, or apply one operation the person&#39;s request covers</td>
+<td>Read a page&#39;s variations, make one, edit it, or make it the page (<code>--help</code> lists each operation)</td>
+</tr>
+<tr>
+<td><code>artifact canvas &lt;name&gt; --use-in-plan --frame &lt;view&gt;</code></td>
+<td>Save a view as a fixed selection and get the reference for a Plan</td>
 </tr>
 <tr>
 <td><code>product context [query]</code> · <code>product search [query] [--kind &lt;kind&gt;] [--related &lt;ref&gt;] [--cursor &lt;cursor&gt;]</code> · <code>product read &lt;ref&gt; [--cursor &lt;cursor&gt;]</code></td>
@@ -256,6 +292,10 @@
 <tr>
 <td><code>product library preview &lt;folder&gt;</code> · <code>product library link &lt;folder&gt; --source-revision &lt;rev&gt; --if-match &lt;rev&gt;</code></td>
 <td>Preview a MakeKit folder, then link it read-only. Get the project revision from <code>product library status</code></td>
+</tr>
+<tr>
+<td><code>product story design &lt;ID&gt; [--artifact &lt;name&gt; --screen &lt;id&gt; | --remove]</code> · <code>product doc set goals|design &lt;value&gt;</code></td>
+<td>Show, set or remove a story&#39;s design screen; set the Product&#39;s goals or its own design. Needs MakeKit installed</td>
 </tr>
 </tbody></table>
 <p>Edits take <code>--if-match &lt;revision&gt;</code> from <code>artifact inspect</code> or <code>artifact library inspect</code>. For structured designs, get the revision from <code>design inspect &lt;name&gt;</code> before using <code>design apply</code>. Only use <code>design init &lt;name&gt;</code> for a new name. <code>artifact shot</code> and <code>artifact check --render</code> need Chrome.</p>
@@ -280,8 +320,24 @@
 <td>Read or change Standard&#39;s defaults for you or one project</td>
 </tr>
 <tr>
-<td><code>factory default-for &lt;global|project&gt; &lt;ref&gt;</code></td>
-<td>Choose the factory <strong>New task</strong> starts with</td>
+<td><code>factory default-for &lt;global|project&gt; &lt;ref|default&gt;</code></td>
+<td>Choose the factory <strong>New task</strong> starts with; <code>default</code> takes the choice back</td>
+</tr>
+<tr>
+<td><code>gate decide approve --asked &quot;&lt;your words&gt;&quot;</code> · <code>gate decide changes &quot;&lt;remark&gt;&quot; --asked &quot;&lt;your words&gt;&quot;</code></td>
+<td>For the agent: record what you decided in its chat, on the Plan or on a factory&#39;s own stage</td>
+</tr>
+<tr>
+<td><code>factory retry [&lt;task&gt;] [--back] --asked &quot;&lt;your words&gt;&quot;</code></td>
+<td>Run a stage again that used up its fix rounds, or with <code>--back</code> fix once more</td>
+</tr>
+<tr>
+<td><code>factory triggers [&lt;ref&gt;]</code> · <code>factory triggers off &lt;ref&gt; &lt;id&gt;</code> · <code>factory triggers try &lt;ref&gt; &lt;id&gt; [--event &lt;file&gt;]</code></td>
+<td>Show a factory&#39;s <a href="factories--triggers.html">triggers</a> on this computer and their last run, switch one off, or try it without changes. Only you switch one on, in the App</td>
+</tr>
+<tr>
+<td><code>factory draft show|save|discard &lt;ref&gt;</code></td>
+<td>Read, save or discard the draft an agent made in the App. When the repository changed meanwhile, save with <code>--merged</code> or, on your words, <code>--over</code></td>
 </tr>
 <tr>
 <td><code>task start &quot;&lt;request&gt;&quot; --param &lt;key&gt;=&lt;value&gt;</code></td>
@@ -308,8 +364,8 @@
 <td>Start from a built-in blueprint. Without a template you get Standard</td>
 </tr>
 <tr>
-<td><code>factory inspect &lt;id&gt;</code> · <code>factory eject &lt;id&gt; [--as &lt;name&gt;]</code></td>
-<td>Inspect a blueprint or copy it into <code>.qualitylayer/factories/</code></td>
+<td><code>factory inspect &lt;id&gt;</code> · <code>factory copy|eject &lt;id&gt; [--as &lt;name&gt;]</code></td>
+<td>Inspect a factory or copy it into <code>.qualitylayer/factories/</code></td>
 </tr>
 <tr>
 <td><code>factory check-ignore [id] [--apply]</code></td>
@@ -334,6 +390,10 @@
 <tr>
 <td><code>component use &lt;ref&gt; --factory &lt;id&gt;</code> · <code>component eject &lt;ql-ref&gt;</code></td>
 <td>Wire a component into a factory, or fork a built-in one</td>
+</tr>
+<tr>
+<td><code>component grants</code> · <code>component revoke &lt;ref&gt;</code></td>
+<td>List what you allowed here, or take it back. Only you allow a component, in the App</td>
 </tr>
 </tbody></table>
 <h2 id="code-health">Code health and security scans</h2><p>Run <a href="reference--code-health.html">code health checks</a> from any folder in the repository; relative paths start in the current folder.</p>
@@ -414,8 +474,8 @@
 <td>Inspect conflicting versions and pick one</td>
 </tr>
 <tr>
-<td><code>memory mcp</code> · <code>memory import-pilot &lt;file&gt;…</code></td>
-<td>Serve four Memory tools over MCP, or import Pilot Shell records</td>
+<td><code>memory mcp</code></td>
+<td>Serve four Memory tools over MCP</td>
 </tr>
 </tbody></table>
 <h2 id="machines">Machines</h2><p>Other computers and dev containers you reach over ssh (<a href="machines.html">Machines</a>).</p>
@@ -449,6 +509,10 @@
 <tr>
 <td><code>machines trust &lt;name&gt; [--fingerprint …]</code></td>
 <td>Trust a machine&#39;s changed host key</td>
+</tr>
+<tr>
+<td><code>machines update &lt;name&gt;</code> · <code>machines sessions &lt;name&gt;</code></td>
+<td>Install this computer&#39;s version there, or count the agent sessions running there</td>
 </tr>
 <tr>
 <td><code>machines rename &lt;name&gt; &lt;new&gt;</code> · <code>machines remove &lt;name&gt; [--release] [--keep-key]</code></td>

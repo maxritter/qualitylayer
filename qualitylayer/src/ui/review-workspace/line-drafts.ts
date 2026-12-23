@@ -1,53 +1,10 @@
-// The line comments of the final review as the task holds them, and what saving one sends: every draft
-// that stays, with the new, edited or removed one. The walkthrough counts them; the workspace saves them.
+// The line comments of the final review as the task holds them. What saving one sends is in
+// core/review/line-drafts.ts. The walkthrough counts them; the workspace saves them.
 
 import type { TaskDetail } from "../api.ts"
-import type { Anchor, Ask, LineDraft } from "../timeline/FilesChanged.tsx"
+
+export { draftsOf, lineDraftsAfter } from "../../core/review/line-drafts.ts"
 
 /** The comments on lines of the diff in the final review, as the task holds them. */
 export const lineComments = (task: Pick<TaskDetail, "comments">) =>
   task.comments.filter((c) => c.doc === "final" && c.anchor !== undefined)
-
-/** A draft of the person's own: not sent to the agent yet. */
-export const draftsOf = (task: Pick<TaskDetail, "comments">) =>
-  task.comments.filter((c) => c.doc === "final" && c.source === undefined && c.delivered !== true)
-
-const toDraft = (c: TaskDetail["comments"][number]): LineDraft => ({
-  id: c.id,
-  quote: c.quote,
-  remark: c.remark,
-  ...(c.anchor !== undefined ? { anchor: c.anchor } : {}),
-  ...(c.ask !== undefined ? { ask: c.ask } : {}),
-  ...(c.replace !== undefined ? { replace: c.replace } : {}),
-})
-
-/** What a line comment saves: every draft that stays, and the new one with its anchor and kind. */
-export const lineDraftsAfter = (
-  task: Pick<TaskDetail, "comments">,
-  change:
-    | { add: { anchor: Anchor; remark: string; text: string; ask?: Ask; replace?: string } }
-    | { edit: { id: string; remark: string } }
-    | { remove: string },
-): LineDraft[] => {
-  const drafts = draftsOf(task)
-  if ("add" in change)
-    return [
-      ...drafts.map(toDraft),
-      {
-        quote:
-          `${change.add.anchor.file}:${change.add.anchor.line}  ${change.add.text.trim()}`.slice(
-            0,
-            300,
-          ),
-        remark: change.add.remark,
-        anchor: change.add.anchor,
-        ...(change.add.ask !== undefined ? { ask: change.add.ask } : {}),
-        ...(change.add.replace !== undefined ? { replace: change.add.replace } : {}),
-      },
-    ]
-  if ("edit" in change) {
-    const { id, remark } = change.edit
-    return drafts.map((c) => (c.id === id ? { ...toDraft(c), remark } : toDraft(c)))
-  }
-  return drafts.filter((c) => c.id !== change.remove).map(toDraft)
-}

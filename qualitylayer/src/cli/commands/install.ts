@@ -2,6 +2,7 @@
 // install, repair and remove QualityLayer without a licence.
 
 import { type InstallOptions, install, uninstall, update } from "../../core/install/install.ts"
+import { checkForUpdate } from "../../core/install/install-check.ts"
 import { readManifest } from "../../core/install/manifest.ts"
 import { appInstall, appPrograms } from "../../core/install/where.ts"
 import { updateText } from "../../core/update/render.ts"
@@ -78,6 +79,12 @@ export async function uninstallCmd(ctx: Ctx, args: string[]): Promise<Result<unk
 }
 
 export async function updateCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
+  if (args.some((arg) => arg.startsWith("--check"))) {
+    if (args.length > 1 || args[0] !== "--check")
+      return err({ code: "bad_args", message: "usage: qualitylayer update --check" })
+    const checked = await checkForUpdate(ctx)
+    return checked.ok ? { ...checked, terminalText: checked.data.message } : checked
+  }
   const { flags } = parseArgs(args, ["version"])
   const version = typeof flags.version === "string" ? flags.version : undefined
   const result = await update(ctx, { version, force: args.includes("--force") })

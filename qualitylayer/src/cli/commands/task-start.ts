@@ -17,6 +17,7 @@ import {
   linkedRequest,
   taskFromLink,
 } from "../../core/integrations/start.ts"
+import type { Incoming } from "../../core/interaction-docs/attachments.ts"
 import { taskStart } from "../../core/next.ts"
 import { type RepoRef, resolveBoundRepo } from "../../core/paths.ts"
 import { parseProductStoryLink } from "../../core/product/story-link.ts"
@@ -35,21 +36,15 @@ import { readmePath, type Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { defaultFactoryFor } from "../../server/factory-control.ts"
 import { stdinBytes, withTaskExtras } from "./next.ts"
-import { requireTask } from "./shared.ts"
 import { type ParsedTaskStart, parseTaskStartArgs } from "./task-start-args.ts"
+import {
+  type LaunchChoice,
+  launchChoice,
+  requireTaskNamed,
+  serverStart,
+  startInNewPlace,
+} from "./task-start-place.ts"
 import { boundRunRefusal, startPlanning } from "./task-start-plan.ts"
-
-/** The task a script just started, by its slug. */
-async function requireTaskNamed(ctx: Ctx, slug: string): Promise<Task | null> {
-  const found = await requireTask({
-    ...ctx,
-    env: {
-      cwd: ctx.env.cwd,
-      get: (name) => (name === "QUALITYLAYER_TASK" ? slug : ctx.env.get(name)),
-    },
-  })
-  return found.ok ? found.data : null
-}
 
 async function attachStartMetadata(
   ctx: Ctx,
@@ -98,6 +93,7 @@ async function resolveLinkedStart(
 }
 
 type StartLaunch = {
+  files: Incoming[]
   input: ParsedTaskStart
   linked: LinkedRequest | undefined
   request: string
@@ -109,6 +105,7 @@ function buildLaunch(
   input: ParsedTaskStart,
   linked: LinkedRequest | undefined,
   script: boolean,
+  files: Incoming[] = [],
 ): StartLaunch {
   const title = input.title ?? linked?.title
   const linkReply = linked
@@ -121,6 +118,7 @@ function buildLaunch(
   const plannersReply =
     input.planners.length > 0 ? { planners: input.planners.map(plannerSpec) } : {}
   return {
+    files,
     input,
     linked,
     request: linked?.request ?? input.said,
@@ -174,7 +172,11 @@ async function startScriptTask(ctx: Ctx, launch: StartLaunch): Promise<Result<un
   )
   const planning =
     launch.input.plan && named !== null
-      ? await startPlanning(ctx, named, launch.input.agent)
+      ? await startPlanning(ctx, named, {
+          ...launch.input.launch,
+          agent: launch.input.agent,
+          files: launch.files,
+        })
       : { planning: "waiting" as const }
   const template =
     launch.input.gateMode && named?.layout === "factory-v1"
@@ -189,7 +191,7 @@ async function startScriptTask(ctx: Ctx, launch: StartLaunch): Promise<Result<un
 }
 
 /** `--param` pairs typed and checked against the factory the task will start with. */
-async function launchParameters(
+export async function launchParameters(
   ctx: Ctx,
   repo: RepoRef,
   factoryId: string | undefined,
@@ -278,7 +280,23 @@ async function plannersRefusal(
       })
 }
 
+async function startLinked(
+  ctx: Ctx,
+  input: ParsedTaskStart,
+  start: { choice: LaunchChoice | null; linked: LinkedRequest | undefined; script: boolean },
+): Promise<Result<unknown>> {
+  const { choice, linked, script } = start
+  const there = serverStart(input, choice)
+  if (there) return startInNewPlace(ctx, input, { ...there, linked })
+  const launch = buildLaunch(input, linked, script, choice?.files)
+  return !script || input.source !== undefined
+    ? startManagedTask(ctx, launch)
+    : startScriptTask(ctx, launch)
+}
+
 async function executeStart(ctx: Ctx, input: ParsedTaskStart): Promise<Result<unknown>> {
+  const choice = await launchChoice(ctx, input)
+  if (!choice.ok) return choice
   // No agent session names itself: a script starts the task, and it waits on Home.
   const script = input.plan || (sessionKey(ctx.env) === null && detectAgent(ctx.env) === "unknown")
   const refused = await plannersRefusal(ctx, input, script)
@@ -286,8 +304,5 @@ async function executeStart(ctx: Ctx, input: ParsedTaskStart): Promise<Result<un
   const linkInfo = await resolveLinkedStart(ctx, input, script)
   if (!linkInfo.ok) return linkInfo
   if (linkInfo.data.already) return linkInfo.data.already
-  const launch = buildLaunch(input, linkInfo.data.linked, script)
-  return !script || input.source !== undefined
-    ? startManagedTask(ctx, launch)
-    : startScriptTask(ctx, launch)
+  return startLinked(ctx, input, { choice: choice.data, linked: linkInfo.data.linked, script })
 }

@@ -109,7 +109,10 @@ describe("the person's words since the question, from any of their messages", ()
       typed("Also, what time is it?", asked + 2_000),
     )
     expect(await answerAsked(ctx, task, session, "the second option, the queue", asked)).toBe(true)
-    expect(await responseAsked(ctx, task, session, "Use the second option", asked)).toBe(true)
+    // A decision takes a whole sentence, an answer to a question also a part of one.
+    const whole = "Use the second option, the queue"
+    expect(await responseAsked(ctx, task, session, whole, asked)).toBe(true)
+    expect(await responseAsked(ctx, task, session, "Use the second option", asked)).toBe(false)
     expect(await answerAsked(ctx, task, session, "Keep the CSV export", asked)).toBe(false)
   })
 

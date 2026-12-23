@@ -6,6 +6,8 @@ import { boardCmd } from "../../src/cli/commands/board.ts"
 import type { BoardState } from "../../src/core/board/types.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { admitted } from "../helpers/admission.ts"
+import { agentChat } from "../helpers/agentChat.ts"
+import { atTerminal, underItsAgent } from "../helpers/processesAbove.ts"
 
 test("group, order and schedule ideas without losing private sources or stale updates", async () => {
   const root = await mkdtemp(join(tmpdir(), "ql-board-"))
@@ -92,13 +94,10 @@ test("private board authority, saved plan isolation and scoped agent operations"
     const { Hub } = await import("../../src/server/watch.ts")
     const path = `http://localhost/api/projects/${repo.data.id}/board`
     for (const method of ["GET", "POST"]) {
-      const denied = await boardRoute(
-        ctx,
-        repo.data.id,
-        new Request(path, { method }),
-        false,
-        new Hub(),
-      )
+      const denied = await boardRoute(ctx, repo.data.id, new Request(path, { method }), {
+        authorised: false,
+        hub: new Hub(),
+      })
       expect(denied.status).toBe(403)
     }
     const cli = (...args: string[]) => boardCmd(ctx, args)
@@ -196,8 +195,11 @@ test("deleting an archived idea requires a separate confirmation and keeps unrel
   try {
     const cwd = join(root, "repo")
     await Bun.spawn(["git", "init", "-q", cwd]).exited
-    const ctx = { ...realCtx({ cwd, env: { PATH: process.env.PATH } }), home: join(root, "home") }
-    const run = (...args: string[]) => boardCmd(ctx, args)
+    const ctx = underItsAgent({
+      ...realCtx({ cwd, env: { PATH: process.env.PATH } }),
+      home: join(root, "home"),
+    })
+    const run = (...args: string[]) => atTerminal(() => boardCmd(ctx, args))
     await run("create", "--title", "First")
     await run("create", "--title", "Second")
     expect((await run("delete-idea", "B-1", "--confirm", "B-1")).ok).toBe(false)
@@ -217,14 +219,17 @@ test("linked task and saved idea have independent lifecycles", async () => {
   try {
     const cwd = join(root, "repo")
     await Bun.spawn(["git", "init", "-q", cwd]).exited
-    const ctx = { ...realCtx({ cwd, env: { PATH: process.env.PATH } }), home: join(root, "home") }
+    const ctx = underItsAgent({
+      ...realCtx({ cwd, env: { PATH: process.env.PATH } }),
+      home: join(root, "home"),
+    })
     const { resolveRepo } = await import("../../src/core/paths.ts")
     const { createTask } = await import("../../src/core/task/store.ts")
     const r = await resolveRepo(ctx)
     if (!r.ok) throw Error(r.error.message)
     const task = await createTask(ctx, r.data, "Reminder")
     const ref = r.data.id + "~" + task.slug
-    const run = (...args: string[]) => boardCmd(ctx, args)
+    const run = (...args: string[]) => atTerminal(() => boardCmd(ctx, args))
     expect(await run("link-task", "--ref", ref)).toMatchObject({ ok: true })
     expect((await run("recover", "B-1")).ok).toBe(false)
     expect(await run("archive-task", "B-1")).toMatchObject({
@@ -237,6 +242,15 @@ test("linked task and saved idea have independent lifecycles", async () => {
     })
     expect((await run("delete-task", "B-1")).ok).toBe(false)
     expect((await run("delete-task", "B-1", "--confirm", "B-1", "--if-match", "0")).ok).toBe(false)
+    // An agent whose chat cannot be read deletes nothing, whatever words it names.
+    const agent = await agentChat(root, cwd, [], { QUALITYLAYER_HOME: ctx.home })
+    for (const op of ["delete-task", "delete-idea"]) {
+      const args = [op, "B-1", "--confirm", "B-1", "--asked", "made up words"]
+      expect(await boardCmd(agent, args)).toMatchObject({
+        ok: false,
+        error: { message: expect.stringContaining("could not confirm") },
+      })
+    }
     expect(await ctx.fs.exists(task.dir)).toBe(true)
     expect(await run("delete-task", "B-1", "--confirm", "B-1")).toMatchObject({
       ok: true,

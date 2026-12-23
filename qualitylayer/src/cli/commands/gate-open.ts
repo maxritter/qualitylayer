@@ -1,18 +1,16 @@
 // `qualitylayer gate open plan | final` · `gate open final --via github [--asked "<their words>"]`.
 
-import { detectAgent } from "../../core/agents/detect.ts"
 import { folderDoc } from "../../core/docs/names.ts"
 import { skipsPlanGate } from "../../core/flow.ts"
 import * as gate from "../../core/gate/gate.ts"
 import { GATE_WAIT, outsideApp, waitsOutside, waitWords } from "../../core/gate/outside-wait.ts"
-import { linkOf, SEND_REFUSAL, sendFinal, viaOf } from "../../core/integrations/approval.ts"
+import { linkOf, sendFinal, viaOf } from "../../core/integrations/approval.ts"
 import { recordHandoff } from "../../core/next/implement.ts"
 import { missingOf, refused } from "../../core/next/refusal.ts"
 import { withTaskComments } from "../../core/planning-comments.ts"
 import { inManagedTaskTerminal } from "../../core/run/bind.ts"
+import { aboutTask, personAsked } from "../../core/run/person-asked.ts"
 import { planPresentation } from "../../core/run/presentation.ts"
-import { responseAsked } from "../../core/task/prompts.ts"
-import { agentSession } from "../../core/task/question.ts"
 import { approvalsOf, approvesInAgent } from "../../core/task/sides.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
@@ -48,21 +46,6 @@ function parseOpenArgs(rest: string[]): Result<ParsedOpen> {
   )
     return err({ code: "bad_args", message: OPEN_USAGE })
   return ok({ target, via, asked })
-}
-
-async function authorizeOutsideSend(
-  ctx: Ctx,
-  task: Task,
-  asked: string | undefined,
-): Promise<boolean> {
-  const inAgent = agentSession(ctx.env) !== null || detectAgent(ctx.env) !== "unknown"
-  const atTerminal = !inAgent && process.stdin.isTTY === true && process.stdout.isTTY === true
-  if (atTerminal) return true
-  return (
-    asked !== undefined &&
-    asked.trim() !== "" &&
-    (await responseAsked(ctx, task, agentSession(ctx.env), asked))
-  )
 }
 
 async function openViaOutside(
@@ -206,8 +189,14 @@ export async function openGateCmd(
   if (!task.ok) return task
   const { target, via, asked } = parsed.data
   // The send pushes a branch: the person's act, from their own terminal or in their words.
-  if (via !== undefined && !(await authorizeOutsideSend(ctx, task.data, asked)))
-    return err({ code: "bad_args", message: SEND_REFUSAL })
+  if (via !== undefined) {
+    const allowed = await personAsked(ctx, {
+      quote: asked,
+      what: "sends the change to GitHub, which pushes its branch",
+      about: aboutTask(ctx, task.data),
+    })
+    if (!allowed.ok) return allowed
+  }
   const gated = await gate.open(ctx, task.data, target)
   if (!gated.ok) return gated
   return via !== undefined

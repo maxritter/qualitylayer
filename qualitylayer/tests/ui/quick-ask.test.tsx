@@ -104,6 +104,67 @@ test("a message for a stopped session waits for the resumed window, once", () =>
   expect(takeHeldForResume(TASK)).toEqual([])
 })
 
+test("a change on an artifact goes to the page, or into a variation when the person says so", async () => {
+  const got: MessageDraft[] = []
+  let opened = 0
+  const view = rtl.render(
+    <>
+      <Receiver
+        receive={async (draft) => {
+          got.push(draft)
+          return { status: "delivered", where: "conversation" }
+        }}
+      />
+      <QuickAskHost task={TASK} />
+    </>,
+  )
+  const ask = async (words: string, variation: boolean) => {
+    rtl.act(() =>
+      openQuickAsk({
+        kind: "artifact",
+        id: words,
+        place: "Checkout › Pay",
+        quote: "Pay",
+        at: { x: 40, y: 80 },
+        context: async () => request(),
+        onVariation: () => {
+          opened++
+        },
+      }),
+    )
+    const where = await view.findByRole("radiogroup", { name: "Where the change goes" })
+    expect(
+      rtl
+        .within(where)
+        .getByRole("radio", { name: "Change this page" })
+        .getAttribute("aria-checked"),
+    ).toBe("true")
+    if (variation)
+      rtl.fireEvent.click(rtl.within(where).getByRole("radio", { name: "Try as a variation" }))
+    rtl.fireEvent.change(view.getByRole("textbox"), { target: { value: words } })
+    rtl.fireEvent.keyDown(view.getByRole("textbox"), { key: "Enter" })
+  }
+  await ask("Make it green", false)
+  await rtl.waitFor(() => expect(got).toHaveLength(1))
+  expect(got[0]?.text).toBe("Make it green")
+  expect(opened).toBe(0)
+  await ask("Two columns", true)
+  await rtl.waitFor(() => expect(got).toHaveLength(2))
+  expect(got[1]?.text).toBe(
+    "Two columns\n\nMake this a variation beside the page. Leave the page as it is.",
+  )
+  expect(opened).toBe(1)
+  view.unmount()
+})
+
+test("Plan text and code lines have no variation to offer", async () => {
+  const view = rtl.render(<QuickAskHost task={TASK} />)
+  rtl.act(() => markPlan())
+  await view.findByRole("textbox")
+  expect(view.queryByRole("radiogroup", { name: "Where the change goes" })).toBeNull()
+  view.unmount()
+})
+
 test("the sent message reads back: words, files, place, quote and the way back", () => {
   const draft = { ...contextualDraft(request()), text: "Round per invoice line, not per window." }
   const words = deliveryWords(draft, [

@@ -5,6 +5,7 @@ import { App } from "../../../src/ui/App.tsx"
 import { createDemoApi } from "../../../src/ui/demo/api.ts"
 import { withDemoConfig } from "../../../src/ui/demo/config.ts"
 import { demoAnswers } from "../../../src/ui/demo/fetch.ts"
+import { homeDayFrom, withHomeDay } from "../../../src/ui/demo/home-day.ts"
 import { demoTaskHash } from "../../../src/ui/demo/identity.ts"
 import { calmFrom } from "../../../src/ui/demo/items.ts"
 import { createDemoRunAdapter } from "../../../src/ui/demo/main-setup.ts"
@@ -22,18 +23,24 @@ window.fetch = async (input, init) =>
   (await answer(input, init)) ??
   new Response("Unavailable in the App Model fixture", { status: 503 })
 
-function singleView(view: "appearance" | "board" | "product" | "canvas" | "factory") {
+function singleView(view: "appearance" | "board" | "product" | "canvas" | "factory" | "home") {
   const shell = document.getElementById("current-demo-root")
   if (!shell) throw new Error("Missing App Model preview")
   if(view==="canvas")window.location.hash=demoTaskHash("#/task/demo/artifacts%2Fbilling-mode.html")
   else if (view === "appearance") window.location.hash = "#/settings/appearance"
   else if (view === "factory") window.location.hash = "#/factories/platform/acme-delivery"
+  else if (view === "home") window.location.hash = "#/"
   else if (!window.location.hash || window.location.hash === "#/")
     window.location.hash = view === "product" ? "#/product" : "#/board"
-  const demo = createDemoApi(
-    () => window.dispatchEvent(new Event("focus")),
-    "plan",
-    view !== "appearance" ? calmFrom("") : undefined,
+  // ?home=running and ?home=new show the other quiet days; ?home=busy the demo's own Home.
+  const asked = new URLSearchParams(String((window as { QL_PREVIEW_QUERY?: string }).QL_PREVIEW_QUERY ?? window.location.search))
+  const demo = withHomeDay(
+    createDemoApi(
+      () => window.dispatchEvent(new Event("focus")),
+      "plan",
+      view !== "appearance" ? calmFrom("") : undefined,
+    ),
+    view !== "home" || asked.get("home") === "busy" ? undefined : (homeDayFrom(`?${asked}`) ?? "quiet"),
   )
   answer = demoAnswers("", demo.board, { base: fixtureBase, product: view !== "appearance" })
   if (view !== "appearance") void refreshMakekitAvailability()
@@ -44,13 +51,14 @@ function singleView(view: "appearance" | "board" | "product" | "canvas" | "facto
     void api.putConfig({ theme: (event as CustomEvent).detail.theme })
   })
   // The Studio starts an agent, so its page needs the demo's launch support too.
-  const runs = view === "factory" ? createDemoRunAdapter(demo.runs) : demo.runs
+  const runs = view === "factory" || view === "home" ? createDemoRunAdapter(demo.runs) : demo.runs
   createRoot(shell).render(<App api={api} look={demo.look} runAdapter={runs} events={false} />)
 }
 
 if(document.getElementById("current-canvas"))singleView("canvas")
 else if (document.getElementById("current-board")) singleView("board")
 else if (document.getElementById("current-factory")) singleView("factory")
+else if (document.getElementById("current-home")) singleView("home")
 else if (document.getElementById("current-product")) singleView("product")
 else if (document.getElementById("appearance")) singleView("appearance")
 else workflow()

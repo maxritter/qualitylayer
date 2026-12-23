@@ -1,9 +1,9 @@
 import { resolve } from "node:path"
 import { importCursorExport } from "../../core/cost/usage-cursor.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { USAGE_READ, usageLimitsCmd, usageReadCmd, usageResumeCmd } from "./usage-read.ts"
 
-const USAGE =
-  "usage: qualitylayer usage import cursor <file.csv> --from <ISO time> --to <ISO time> [--account <local label>]"
+const USAGE = `usage: ${USAGE_READ} · qualitylayer usage import cursor <file.csv> --from <ISO time> --to <ISO time> [--account <local label>]`
 
 const ALLOWED_FLAGS = new Set(["--from", "--to", "--account"])
 
@@ -18,7 +18,19 @@ function parseUsageFlags(rest: string[]): Map<string, string> | null {
   return flags
 }
 
+const VERBS: Record<string, (ctx: Ctx, args: string[]) => Promise<Result<unknown>>> = {
+  limits: usageLimitsCmd,
+  resume: usageResumeCmd,
+}
+
 export async function usageCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
+  const [sub] = args
+  if (sub === undefined || sub.startsWith("--")) return usageReadCmd(ctx, args)
+  const verb = VERBS[sub]
+  return verb ? verb(ctx, args.slice(1)) : importCmd(ctx, args)
+}
+
+async function importCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const [sub, provider, file, ...rest] = args
   const flags = parseUsageFlags(rest)
   const from = flags?.get("--from")

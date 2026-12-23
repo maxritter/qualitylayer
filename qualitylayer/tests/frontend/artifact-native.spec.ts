@@ -265,7 +265,8 @@ test("artifact edits and renamed alternatives preserve the original Plan return"
   await manager.getByRole("textbox", { name: "New artifact name", exact: true }).fill(renamed)
   await manager.getByRole("button", { name: "Rename", exact: true }).click()
   await expect(page).toHaveURL(new RegExp(renamed))
-  await page.locator(".dg-bar button.back").click()
+  // The task's one header row carries the way back.
+  await page.getByRole("button", { name: /^Back to / }).click()
   await expect(page).toHaveURL(/01-plan\.md$/)
   await expect(page.getByTestId("artifact-page")).toHaveCount(0)
 })

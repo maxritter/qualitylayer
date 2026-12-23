@@ -1,5 +1,12 @@
 import { GripHorizontalIcon } from "lucide-react"
-import { type PointerEvent, useLayoutEffect, useMemo, useRef, useState } from "react"
+import {
+  type PointerEvent,
+  type ReactNode,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import { markedCanvasSource } from "../../../core/artifact/canvas-source.ts"
 import type { CanvasOperation, Placement } from "../../../core/artifact/canvas-types.ts"
 import type { ArtifactManager } from "../ArtifactManage.tsx"
@@ -34,6 +41,8 @@ type Props = {
   navigate: (target: string) => void
   onPick: (text: string, key?: string) => void
   onPage?: (page: string, section?: string) => void
+  /** The empty place beside the page while it has no variation. */
+  first?: ReactNode
 }
 function LiveFrame({
   active,
@@ -112,6 +121,9 @@ function LiveFrame({
     </div>
   )
 }
+/** Between the page and the place for its first variation, in canvas pixels. */
+const SLOT_GAP = 80
+
 export function CanvasStage(props: Props) {
   const { frames, active, selected, select, zoom, send, revision, cache, manager } = props
   const room = useRef<HTMLDivElement>(null)
@@ -120,7 +132,9 @@ export function CanvasStage(props: Props) {
   const [drag, setDrag] = useState<{ ids: string[]; dx: number; dy: number } | null>(null)
   const left = Math.min(0, ...frames.map((f) => f.x)),
     top = Math.min(0, ...frames.map((f) => f.y))
-  const w = Math.max(...frames.map((f) => f.x + f.width)) - left,
+  const end = Math.max(...frames.map((f) => f.x + f.width)) - left
+  const beside = props.first ? active : undefined
+  const w = beside ? end + SLOT_GAP + beside.width : end,
     h = Math.max(...frames.map((f) => f.y + f.height)) - top
   const scale = zoom || Math.max(0.02, Math.min(1, (width - 64) / w))
   useLayoutEffect(() => {
@@ -186,6 +200,19 @@ export function CanvasStage(props: Props) {
           pointerEvents: "none",
         }}
       >
+        {beside ? (
+          <div
+            className="av-slot"
+            style={{
+              left: (end + SLOT_GAP) * scale,
+              top: (beside.y - top) * scale + 30,
+              width: beside.width * scale,
+              height: beside.height * scale,
+            }}
+          >
+            {props.first}
+          </div>
+        ) : null}
         {frames.map((f) => {
           const move = drag?.ids.includes(f.id) ? drag : null
           return (

@@ -278,7 +278,7 @@ async function goHome(page: Page) {
   await page.evaluate("location.hash = '#/'")
   await skipAppTour(page)
   await page.waitFor(
-    "document.querySelector('[data-testid=home]')||document.querySelector('[data-testid=first-run]')",
+    "document.querySelector('[data-testid=home]')||document.querySelector('[data-testid=first-run],[data-testid=fresh-home]')",
   )
   await page.waitFor("document.querySelector('[data-testid=\"new-task-button\"]')")
 }

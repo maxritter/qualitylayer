@@ -9,6 +9,8 @@ import type { AgentSetupCapability } from "../core/agents/setup.ts"
 import type { Api } from "./api.ts"
 import { FirstRun, type FirstSignIn } from "./FirstRun.tsx"
 import { CHECKING_AGENT, firstAgent, UNKNOWN_AGENT } from "./first-run-agent.ts"
+import { FreshHome } from "./home/FreshHome.tsx"
+import { quickTaskState } from "./home/quick-task-state.ts"
 import { MachineSetupTerminal } from "./machines/MachineSetupTerminal.tsx"
 import {
   type MachineHealthApi,
@@ -17,6 +19,7 @@ import {
   setupRunning,
   useMachineSetup,
 } from "./machines/useMachineSetup.ts"
+import type { NewTaskCard } from "./new-task-card.ts"
 import { availableLaunchAgents } from "./run/AgentLaunchFields.tsx"
 import { agentTabs } from "./settings/Defaults.tsx"
 import "./machines/machine-setup.css"
@@ -82,8 +85,18 @@ function useWaitRanOut(waiting: boolean): boolean {
 
 export function FirstRunHome({
   api,
+  card,
+  cardOpen = false,
+  onFull = () => {},
   ...props
-}: { api: Api } & Omit<ComponentProps<typeof FirstRun>, "agent" | "signIn" | "terminal">) {
+}: {
+  api: Api
+  /** The New task card for Home; without it (a host that cannot start agents) FirstRun stays. */
+  card?: NewTaskCard | null
+  /** The full card is open over the page. */
+  cardOpen?: boolean
+  onFull?: (button: HTMLElement) => void
+} & Omit<ComponentProps<typeof FirstRun>, "agent" | "signIn" | "terminal">) {
   const healthApi = useMemo(() => healthApiOf(api), [api])
   const setup = useMachineSetup(healthApi)
   const { capabilities, read: capabilitiesRead } = useCapabilities(api)
@@ -170,5 +183,22 @@ export function FirstRunHome({
         }}
       />
     ) : null
+  // Nothing left to set up: the page is Home itself, with the card open. A sign-in keeps FirstRun.
+  const ready = agent.kind === "start" || agent.kind === "checking" || agent.kind === "unknown"
+  const state = quickTaskState(card, runs?.runs)
+  const shown = state === "on" || (state === "reading" && agent.kind === "checking")
+  if (ready && terminal === null && !asked && shown && card !== undefined)
+    return (
+      <FreshHome
+        card={card}
+        ready={state === "on"}
+        open={!cardOpen}
+        agent={agent.kind === "start" ? agent.agent : null}
+        checking={agent.kind === "checking"}
+        paused={props.paused}
+        onFull={onFull}
+        onTour={props.onTour}
+      />
+    )
   return <FirstRun {...props} agent={agent} signIn={signIn} terminal={terminal} />
 }

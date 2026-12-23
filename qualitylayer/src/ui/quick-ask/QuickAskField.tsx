@@ -1,8 +1,16 @@
-import { ArrowUpIcon, CircleAlertIcon, PaperclipIcon, RotateCcwIcon } from "lucide-react"
+import {
+  ArrowUpIcon,
+  CircleAlertIcon,
+  CopyPlusIcon,
+  FileIcon,
+  PaperclipIcon,
+  RotateCcwIcon,
+} from "lucide-react"
 import {
   type ClipboardEvent,
   type DragEvent,
   type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
   type RefObject,
   useEffect,
   useLayoutEffect,
@@ -13,6 +21,7 @@ import { pickProblem } from "../../core/interaction-docs/attachment-rules.ts"
 import { CanvasDraftChips } from "../agent-window/conversation/CanvasDraftChips.tsx"
 import { contextualDraft, type MessageDraft } from "../agent-window/conversation/context-draft.ts"
 import { PermissionsOff } from "../run/PermissionsOff.tsx"
+import { Segmented } from "../Segmented.tsx"
 import type { ArtifactStart } from "./agent-start.ts"
 import { Destination, sendLabel } from "./QuickAskDestination.tsx"
 import { FieldHead } from "./QuickAskHead.tsx"
@@ -174,6 +183,24 @@ function useFieldFiles(
   return { files, fresh, add, remove }
 }
 
+type ChangeTarget = "page" | "variation"
+const CHANGE_TARGETS: { id: ChangeTarget; label: string; icon: ReactNode; hint: string }[] = [
+  {
+    id: "page",
+    label: "Change this page",
+    icon: <FileIcon />,
+    hint: "The agent edits the page",
+  },
+  {
+    id: "variation",
+    label: "Try as a variation",
+    icon: <CopyPlusIcon />,
+    hint: "A second version beside the page; the page stays as it is",
+  },
+]
+/** Said with the words, so the agent and the conversation both show what was asked for. */
+const AS_VARIATION = "Make this a variation beside the page. Leave the page as it is."
+
 function useFieldComposer(
   mark: QuickAskMark,
   failed: Failed | null,
@@ -190,6 +217,7 @@ function useFieldComposer(
     keepDraft(text, files)
   }, [text, files, mark.prefill])
   const [busy, setBusy] = useState(false)
+  const [target, setTarget] = useState<ChangeTarget>("page")
 
   const send = async () => {
     const words = text.trim()
@@ -200,16 +228,31 @@ function useFieldComposer(
       const context = await mark.context()
       onSend({
         ...contextualDraft({ ...context, ...(mark.canvas ? { canvas } : {}) }),
-        text: words,
+        text: target === "variation" ? `${words}\n\n${AS_VARIATION}` : words,
         files: [...files],
       })
+      if (target === "variation") mark.onVariation?.()
     } catch (cause) {
       setBusy(false)
       setProblem(cause instanceof Error ? cause.message : "The marked place could not be read.")
     }
   }
 
-  return { text, setText, files, fresh, problem, busy, add, remove, send, canvas, setCanvas }
+  return {
+    text,
+    setText,
+    files,
+    fresh,
+    problem,
+    busy,
+    add,
+    remove,
+    send,
+    canvas,
+    setCanvas,
+    target,
+    setTarget,
+  }
 }
 
 /** Words worth sending: more than the prefill alone, or a file. */
@@ -295,8 +338,9 @@ export function QuickAskField({
   onClose: () => void
   onSend: (draft: MessageDraft) => void
 }) {
+  const composer = useFieldComposer(mark, failed, onSend)
   const { text, setText, files, fresh, problem, busy, add, remove, send, canvas, setCanvas } =
-    useFieldComposer(mark, failed, onSend)
+    composer
   const [height, setHeight] = useState(200)
   const field = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLInputElement>(null)
@@ -371,6 +415,15 @@ export function QuickAskField({
             onSend={() => void send()}
           />
         </div>
+        {mark.onVariation ? (
+          <Segmented
+            size="sm"
+            label="Where the change goes"
+            value={composer.target}
+            options={CHANGE_TARGETS}
+            onChange={composer.setTarget}
+          />
+        ) : null}
         {start ? <PermissionsOff agent={start.choice.agent} permission={start.permission} /> : null}
       </div>
     </>

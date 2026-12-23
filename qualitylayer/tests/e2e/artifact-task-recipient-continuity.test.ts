@@ -137,11 +137,11 @@ test.skipIf(!chrome)(
         },
         `/task/${encodeURIComponent(id)}/${encodeURIComponent(taskFile)}`,
       )
-      await control("Canvas").click()
+      await page.getByRole("radio", { name: /^Variations/ }).click()
       await browserExpect(control("Follow agent")).toHaveAttribute("aria-pressed", "false")
       await control("Follow agent").click()
       await browserExpect(control("Stop following")).toHaveAttribute("aria-pressed", "true")
-      await control("Ask about frame").click()
+      await control("Ask for a change").click()
       const unsent = "Keep the current task's question here while I move the canvas."
       await quick.getByRole("textbox").fill(unsent)
       await page.locator(".av-stage").dispatchEvent("wheel", { deltaX: 120, deltaY: 0 })
@@ -176,7 +176,7 @@ test.skipIf(!chrome)(
       expect(await Bun.file(retained).text()).toBe(approvedPlan)
       expect(await Bun.file(join(task.dir, taskFile)).text()).toBe(html)
 
-      await control("Ask about frame").click()
+      await control("Ask for a change").click()
       await quick.getByRole("textbox").fill("Recover this when the task owner reconnects.")
       const deliveries: string[] = []
       page.on("request", (request) => {

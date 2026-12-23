@@ -108,11 +108,11 @@ test("coming back from full size puts the Plan where it was scrolled", async () 
   rtl.fireEvent.click(view.getByRole("button", { name: /^Open .+ in card$/ }))
   const card = await view.findByTestId("artifact-preview-overlay")
   rtl.fireEvent.click(rtl.within(card).getByRole("button", { name: "Open full size" }))
-  const artifact = await view.findByTestId("artifact-page")
+  await view.findByTestId("artifact-page")
   // The artifact is a short page: whatever the browser did with the scroll there, the Plan is back at 640.
   const there = scroller()
   if (there !== null) there.scrollTop = 0
-  rtl.fireEvent.click(rtl.within(artifact).getByRole("button", { name: "Back to the Plan" }))
+  rtl.fireEvent.click(view.getByRole("button", { name: "Back to the Plan" }))
   await view.findAllByTestId("artifact-slot")
   await rtl.waitFor(() => expect(scroller()?.scrollTop).toBe(640))
 })

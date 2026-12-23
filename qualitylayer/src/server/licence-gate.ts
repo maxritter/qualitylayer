@@ -18,6 +18,7 @@ const OPEN_WRITES: readonly RegExp[] = [
   // Stopping: `control` itself asks for a licence for everything but a stop.
   /^\/api\/agent-runs\/[^/]+\/control$/,
   /^\/api\/(?:agent-sessions\/stop-idle|schedules\/cancel|limits\/resume\/cancel)$/,
+  /^\/api\/(?:agent-sessions\/command\/stop(?:-idle)?|schedules\/command\/cancel)$/,
   // Another computer asks what became of the work it sent here.
   /^\/api\/board\/remote-status$/,
 ]

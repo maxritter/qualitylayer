@@ -1,5 +1,6 @@
 import { useState } from "react"
 import type { DesignFlow } from "../../core/design/schema.ts"
+import type { ProductDesignLink } from "../../core/product/design-links.ts"
 import type {
   MakeKitPrdRecord,
   PrdStory,
@@ -7,7 +8,6 @@ import type {
   ProductResearchEntry,
 } from "../../core/product/schema.ts"
 import type { StoryPatch } from "../../core/product/workspace-actions.ts"
-import type { ProductDesignLink } from "../../server/serve-product-design-links.ts"
 import { errorText } from "./error-text.ts"
 
 export type StoryLinks = {

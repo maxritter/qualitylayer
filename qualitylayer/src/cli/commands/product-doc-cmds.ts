@@ -1,10 +1,11 @@
 import { readFile } from "node:fs/promises"
-import type { ProductPersona } from "../../core/product/schema.ts"
+import type { ProductGoal, ProductPersona } from "../../core/product/schema.ts"
 import {
   readProductWorkspace,
   syncProductAgentDocs,
   updateProductDocs,
 } from "../../core/product/store.ts"
+import { chooseProductDesign } from "../../core/product/workspace-actions.ts"
 import { err, ok, type Result } from "../../ctx.ts"
 import type { ProductCmdCtx } from "./product-subcommands.ts"
 
@@ -46,10 +47,10 @@ async function docGet(root: string, mode: string): Promise<Result<unknown>> {
 async function docSet(pc: ProductCmdCtx, docRest: string[]): Promise<Result<unknown>> {
   const field =
     (typeof pc.parsed.flags.field === "string" ? pc.parsed.flags.field : docRest[0]) ?? ""
-  const mapped = DOC_FIELD_MAP[field]
-  if (!mapped) {
+  const mapped = Object.hasOwn(DOC_FIELD_MAP, field) ? DOC_FIELD_MAP[field] : undefined
+  if (!mapped && field !== "goals" && field !== "design") {
     return bad(
-      "doc set requires field: brief | designRules | productPrinciples | principles | targetUsers",
+      "doc set requires field: brief | designRules | productPrinciples | principles | targetUsers | goals | design",
     )
   }
   const rawVal =
@@ -58,7 +59,23 @@ async function docSet(pc: ProductCmdCtx, docRest: string[]): Promise<Result<unkn
       : typeof pc.parsed.flags.value === "string"
         ? pc.parsed.flags.value
         : docRest.slice(1).join(" ")
-  return updateProductDocs(pc.root, { [mapped]: rawVal }, pc.ifMatch)
+  if (field === "goals") return goalsSet(pc, rawVal)
+  if (field === "design") return chooseProductDesign(pc.root, rawVal.trim(), pc.ifMatch)
+  return updateProductDocs(pc.root, { [mapped as string]: rawVal }, pc.ifMatch)
+}
+
+const isGoal = (value: unknown): value is ProductGoal => {
+  const { goal, measure } = (value ?? {}) as Record<string, unknown>
+  return typeof goal === "string" && goal.trim() !== "" && typeof measure === "string"
+}
+
+/** The whole list, as the PRD shows it; a goal keeps its `id` when the list names it. */
+async function goalsSet(pc: ProductCmdCtx, raw: string): Promise<Result<unknown>> {
+  const goals = await readJsonArg(raw)
+  if (!goals.ok) return goals
+  if (!Array.isArray(goals.data) || !goals.data.every(isGoal))
+    return bad('doc set goals expects a JSON array: [{"goal":"<outcome>","measure":"<how>"}]')
+  return updateProductDocs(pc.root, { goals: goals.data }, pc.ifMatch)
 }
 
 export async function cmdProductDoc(pc: ProductCmdCtx): Promise<Result<unknown>> {

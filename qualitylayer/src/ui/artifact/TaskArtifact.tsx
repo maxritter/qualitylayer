@@ -331,6 +331,8 @@ export function TaskArtifactView({
   onArtifactContext?: (address: ArtifactFeedbackAddress, title: string) => void
 }) {
   useTurnData(task, api, version)
+  const [bar, setBar] = useState<HTMLElement | null>(null)
+  const inHeader = surface !== undefined && !compact
   const { artifact, html, title, selectedFile, setSelectedPage, removed } = useTaskArtifactPageData(
     {
       api,
@@ -452,6 +454,7 @@ export function TaskArtifactView({
           html={html.data}
           error={html.error !== null && html.data === null ? html.error.message : null}
           back={surface ? { ...back, labelled: true } : back}
+          {...(inHeader ? { toolbarHost: bar, inHeader } : {})}
           relation={
             <DraftRelationBadge line={line} title={title} base={base} onOpenBase={openBase} />
           }
@@ -500,6 +503,8 @@ export function TaskArtifactView({
         agentStatus={<AgentChip task={task} api={api} onCopy={surface.onCopy} />}
         rail={rail}
         topBar={topBar}
+        back={back}
+        setBar={setBar}
       />
       {main}
     </>

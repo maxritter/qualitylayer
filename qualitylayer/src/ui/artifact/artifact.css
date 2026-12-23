@@ -55,6 +55,27 @@
     flex-wrap: nowrap;
     gap: 6px;
   }
+  /* A task's artifact: its tools stand in the task's header, one row for both. */
+  .dg-bar.tools [data-slot="segmented"] {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+  .dg-bar.tools.joined {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .dg-bar.tools.folded-more > .dg-vs {
+    display: none;
+  }
+  .dg-bar.tools.folded-more .q-export-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
   .dg-bar.tools .back {
     flex: none;
     width: 30px;
@@ -123,7 +144,7 @@
     flex: none;
   }
   /* Below ~1100 px of bar the breadcrumb's project name gives way; the bar sets narrow from its measured width. */
-  .dg-bar.narrow .dg-heading .ds-pn {
+  .dg-bar:is(.narrow, .folded) .dg-heading .ds-pn {
     display: none;
   }
   /* Feedback and Actions are icons at every width (their tooltips carry the words). */

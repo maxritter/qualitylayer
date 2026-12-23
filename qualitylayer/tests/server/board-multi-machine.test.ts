@@ -3,13 +3,16 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promi
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import { boardCmd } from "../../src/cli/commands/board.ts"
 import { changeBoard } from "../../src/core/board/actions.ts"
+import { readRemoteCheckouts } from "../../src/core/board/repo-match.ts"
 import { readLedger } from "../../src/core/board/store.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import type { RunRecord, StartRequest } from "../../src/core/run/contracts.ts"
 import { markMerged, recordApproval } from "../../src/core/ship/landing.ts"
 import { loadTask, registerProject, saveStage } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"
+import { writeLock } from "../../src/server/lock.ts"
 import { createMachines, type Link } from "../../src/server/machines/manager.ts"
 import { addMachine, removeMachine } from "../../src/server/machines/store.ts"
 import type { RunAttachments } from "../../src/server/runs.ts"
@@ -17,6 +20,7 @@ import { createHandler } from "../../src/server/serve.ts"
 import { Sessions } from "../../src/server/sessions.ts"
 import { Hub } from "../../src/server/watch.ts"
 import { admitted } from "../helpers/admission.ts"
+import { atTerminal, underItsAgent } from "../helpers/processesAbove.ts"
 
 const MAC_TOKEN = "mac-controlling-token"
 const REMOTE_TOKEN = "remote-gpu-box-token"
@@ -697,4 +701,64 @@ test("a card whose machine was removed offers Return to Ideas instead of waiting
   const idea = (await readLedger(world.macCtx, world.macRepo)).cards.find((c) => c.id === "B-1")
   expect(idea?.state).toBe("idea")
   expect(idea?.remote).toBeUndefined()
+})
+
+test("the board command reads targets, chooses a folder and archives, restores and deletes a remote task", async () => {
+  const world = await setupTwoMachines()
+  // The command reaches the controlling machine's server through its lock, with its key.
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: (req) => {
+      const { pathname, search } = new URL(req.url)
+      return world.macReq(pathname + search, { method: req.method, body: req.body })
+    },
+  })
+  cleanups.push(() => server.stop(true))
+  await writeLock(world.macCtx, {
+    pid: process.pid,
+    port: server.port as number,
+    token: MAC_TOKEN,
+    started: Date.now(),
+    version: "test",
+    build: "test",
+    exe: process.execPath,
+  })
+  const env = world.macCtx.env
+  const ctx = underItsAgent({
+    ...world.macCtx,
+    env: {
+      ...env,
+      get: (name: string) => (name === "QUALITYLAYER_NO_COCKPIT" ? "1" : env.get(name)),
+    },
+  })
+  const board = async (...args: string[]) => {
+    const done = await atTerminal(() => boardCmd(ctx, args))
+    if (!done.ok) throw new Error(done.error.message)
+    return done
+  }
+  const listed = await board("targets")
+  expect(listed.terminalText).toContain(`${world.remoteRepo.root}  (used)  branches: dev, main`)
+  const folders = await board("targets", "--machine", "gpu-box", "--path", world.remoteRepoDir)
+  expect(folders.data).toMatchObject({ path: world.remoteRepoDir, checkout: world.remoteRepoDir })
+
+  await board("create", "--title", "Remote work", "--agent", "claude-code")
+  const assign = ["assign", "B-1", "--machine", "gpu-box", "--branch", "dev", "--folder"]
+  expect((await boardCmd(ctx, [...assign, "/no/such/folder"])).ok).toBe(false)
+  await board(...assign, world.remoteRepoDir)
+  expect(await readRemoteCheckouts(world.macCtx, world.macRepo.id)).toEqual({
+    [world.machineId]: world.remoteRepo.root,
+  })
+
+  await board("start", "B-1")
+  world.macHub.publish({ type: "task-changed" })
+  await world.waitForCard("B-1", (c) => c.state === "active" && !!c.remote?.task)
+  const archived = await board("archive-task", "B-1")
+  expect(archived.data).toMatchObject({ cards: [{ state: "archived" }] })
+  expect((await board("restore-task", "B-1")).data).toMatchObject({ cards: [{ state: "active" }] })
+  const unconfirmed = await atTerminal(() => boardCmd(ctx, ["delete-task", "B-1"]))
+  expect(!unconfirmed.ok && unconfirmed.error.message).toContain("--confirm B-1")
+  await board("delete-task", "B-1", "--confirm", "B-1")
+  const [card] = (await readLedger(world.macCtx, world.macRepo)).cards
+  expect(card?.task).toBeUndefined()
 })

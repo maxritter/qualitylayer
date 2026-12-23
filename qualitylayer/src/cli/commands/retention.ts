@@ -1,11 +1,16 @@
 // retention sweep [--now <ISO date>]: keep the QualityLayer home inside its limits once, now. The
 // server does it by itself every few hours and the prompt hook once a day; this is the same sweep
-// by hand, with `--now` so a test can fix the calendar.
+// by hand, with `--now` so a test can fix the calendar. `retention status` only reads: the Disk use
+// row of Settings › About.
 
+import { homedir } from "node:os"
+import { homeWords, measureFolder } from "../../core/disk-use.ts"
 import { type SweepReport, sweepHome } from "../../core/retention.ts"
+import { sizeWords } from "../../core/size-words.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 
-const USAGE = "usage: qualitylayer retention sweep [--json] [--now <ISO date>]"
+const USAGE =
+  "usage: qualitylayer retention status · qualitylayer retention sweep [--json] [--now <ISO date>]"
 
 /** One plain line for what the sweep did, for text mode. */
 function summaryOf(report: SweepReport): string[] {
@@ -25,6 +30,15 @@ function summaryOf(report: SweepReport): string[] {
 
 export async function retentionCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const [sub, ...rest] = args
+  if (sub === "status" && rest.length === 0) {
+    const size = await measureFolder(ctx.home)
+    const path = homeWords(ctx.home, ctx.env.get("HOME") ?? homedir())
+    return {
+      ok: true,
+      data: { ...size, path },
+      terminalText: `Disk use: ${sizeWords(size.bytes)} in ${path}`,
+    }
+  }
   if (sub !== "sweep") return err({ code: "bad_args", message: USAGE })
   const at = rest.indexOf("--now")
   const named = at === -1 ? undefined : rest[at + 1]

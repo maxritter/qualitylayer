@@ -29,7 +29,7 @@ export const PACKED_SOURCE = [
   "qualitylayer/src/server/artifact-bridge.ts",
   "qualitylayer/src/ui/export/ExportCard.tsx",
   "qualitylayer/src/ui/export/export.css",
-  "qualitylayer/src/ui/export/filename.ts",
+  "qualitylayer/src/core/export/prepare.ts",
   "qualitylayer/src/ui/components/ui/button.tsx",
   "qualitylayer/src/ui/components/ui/popover.tsx",
 ]

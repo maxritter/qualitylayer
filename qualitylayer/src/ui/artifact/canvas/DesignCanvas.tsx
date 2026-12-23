@@ -29,6 +29,7 @@ import {
   viewed,
   viewLabel,
 } from "./canvas-view.ts"
+import { FirstVariation, newVariation } from "./FirstVariation.tsx"
 import { PictureCache } from "./picture-cache.ts"
 import { transitions } from "./preview-links.ts"
 import { ScreenMap } from "./ScreenMap.tsx"
@@ -47,6 +48,8 @@ type Props = {
   view: CanvasView
   mode: CanvasMode
   change: (mode: CanvasMode | null) => void
+  /** How many variations the page has now, for the switch above. */
+  onCount: (count: number) => void
   ask?: (text: string, anchor: DOMRect, canvas?: CanvasRequest) => void
   onPage: (page: string, section?: string) => void
   onTarget: (target: { html: string; section?: string; state?: string; width: number }) => void
@@ -91,7 +94,7 @@ function CanvasOpening({
       <div className="av-tools">
         <button type="button" onClick={back}>
           <ArrowLeftIcon aria-hidden="true" />
-          Focus
+          Page
         </button>
       </div>
       <LoadingState
@@ -114,6 +117,7 @@ export function DesignCanvas({
   view,
   mode,
   change,
+  onCount,
   ask,
   onPage,
   onTarget,
@@ -142,6 +146,10 @@ export function DesignCanvas({
   const scaleRef = useRef(1)
   const cache = useRef(new PictureCache())
   const inputs = useRef(new Map<string, Map<string, string>>())
+  const count = saved?.variations.length
+  useEffect(() => {
+    if (count !== undefined) onCount(count)
+  }, [count, onCount])
   const active = focus ?? doc?.frames.find((f) => f.id === selected[0]) ?? doc?.frames[0]
   const variation = doc?.variations.find((v) => v.id === active?.source)
   const source = variation ? variation.html : html
@@ -280,6 +288,12 @@ export function DesignCanvas({
       })
       setDoc(next)
       if (op.kind === "recover" || op.kind === "edit") keepEdit(undefined)
+      if (op.kind === "adopt") {
+        // The page shows what changed, with Undo, as after an agent's edit.
+        manager.onChanged(file)
+        close()
+        return
+      }
       if (["place", "fork", "note", "recover"].includes(op.kind)) {
         const created = next.frames.at(-1)
         if (created) select(created)
@@ -352,6 +366,9 @@ export function DesignCanvas({
         else setError("An attached view changed. Remove it and select the current version.")
       }
     : undefined
+  const askForVariation = request
+    ? (anchor: DOMRect) => request(newVariation(active), anchor, active)
+    : undefined
   function back() {
     if (focus) {
       setFocus(undefined)
@@ -402,6 +419,7 @@ export function DesignCanvas({
         running={run?.status === "running"}
         back={back}
         switchMode={switchMode}
+        onNew={doc.variations.length && !readOnly && !active.note ? askForVariation : undefined}
       />
       <CanvasNotices
         conflict={conflict?.text}
@@ -445,6 +463,14 @@ export function DesignCanvas({
             cache={cache.current}
             html={variation ? withBridge(variation.html) : html}
             play={preview}
+            first={
+              !preview && !readOnly && doc.variations.length === 0 ? (
+                <FirstVariation
+                  onAsk={askForVariation}
+                  onCopy={() => void send({ kind: "fork", from: active.id, state: active.state })}
+                />
+              ) : undefined
+            }
           />
           {!preview ? (
             <CanvasInspector

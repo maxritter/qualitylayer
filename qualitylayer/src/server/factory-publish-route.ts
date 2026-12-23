@@ -2,12 +2,11 @@
 // the Create pull request sheet's work (`core/ship/publish.ts`): it takes one step at a time, sends the
 // approved commit alone, and tells the stage itself once the request is open.
 
-import { finishedClosing } from "../core/ship/publish-gate.ts"
-import { advance } from "../core/task/machine.ts"
 import type { Task } from "../core/task/store.ts"
 import type { Ctx } from "../ctx.ts"
 import { errJson, okJson } from "./factory-helpers.ts"
 import { body } from "./http-result.ts"
+import { leavePublication } from "./stage-decisions.ts"
 
 export async function factoryPublishLeft(
   ctx: Ctx,
@@ -35,17 +34,13 @@ export async function factoryPublishLeft(
       "expectedRevision, inputId, attemptId, gateId and approvedHeadDigest are required.",
     )
   const [input = "", attempt = "", gate = "", digest = ""] = words
-  const res = await advance(ctx, task, {
+  const res = await leavePublication(ctx, task, {
     expectedRevision,
     inputId: input,
-    event: {
-      type: "publish.confirm",
-      attemptId: attempt,
-      gateId: gate,
-      approvedHeadDigest: digest,
-      outcome,
-      decidedBy: "app",
-    },
+    attemptId: attempt,
+    gateId: gate,
+    approvedHeadDigest: digest,
+    decidedBy: "app",
   })
   if (!res.ok) {
     const status = res.code === "conflict" ? 409 : res.code === "not_found" ? 404 : 400
@@ -53,6 +48,5 @@ export async function factoryPublishLeft(
       ...(res.currentRevision !== undefined ? { currentRevision: res.currentRevision } : {}),
     })
   }
-  await finishedClosing(ctx, task)
   return okJson({ applied: res.applied, duplicate: res.duplicate, run: res.run })
 }

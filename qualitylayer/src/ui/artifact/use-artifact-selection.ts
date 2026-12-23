@@ -31,6 +31,8 @@ export type ArtifactMarkControls = {
   settled(outcome: SendOutcome): void
   closed(): void
   prefill?: string
+  /** Opens the variations: where a change sent as a variation lands. */
+  showVariations?(): void
 }
 
 /** The places after one more mark: a new choice, an added place, or a place widened in its slot. */

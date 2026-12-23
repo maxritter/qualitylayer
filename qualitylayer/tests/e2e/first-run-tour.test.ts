@@ -1,6 +1,6 @@
 // A new user's first minutes in a real browser against the real App server: Home before the first
-// task welcomes them with no tour over it, leads with the next move (Start your first task, which opens
-// the shared launch card empty, or Sign in / Set up an agent), and offers Show me around,
+// task has no tour over it, leads with the next move (the New task card open and empty once an agent and a
+// project are known, else Start your first task, Sign in or Set up an agent), and offers Show me around,
 // which opens the Short tour (fetched as /tour.js only then), then explicitly selects Full and walks
 // every connected stop. Esc brings the person back to Home with Continue the tour at that stop,
 // their own preferences untouched; Done returns to Home and plays the ending once. Found missing on
@@ -28,23 +28,26 @@ beforeAll(async () => {
 const REQUEST = "document.querySelector('[data-testid=new-task-field]')?.value ?? ''"
 const TIP = "document.querySelector('[data-testid=tour] [role=dialog]')?.textContent ?? ''"
 const FIRST = "[data-testid=first-start]"
-/** First-run Home's main action: Start, Sign in to an agent, or Set up an agent. */
-const LEAD = "[data-testid=first-start],[data-testid=first-sign-in],[data-testid=first-set-up]"
+const ALL_OPTIONS = "[data-testid=quick-task] button[aria-label='All options']"
+/** Home's next move before the first task: the open card, Start, Sign in to an agent, or Set up an agent. */
+const LEAD =
+  "[data-testid=quick-task],[data-testid=first-start],[data-testid=first-sign-in],[data-testid=first-set-up]"
+const HOME = "document.querySelector('[data-testid=first-run],[data-testid=fresh-home]')"
 /** The quiet action on Home: Show me around, or Continue the tour once one was paused. */
 const TOURING =
-  "[...document.querySelectorAll('[data-testid=first-run] .q-btn.quiet')].find(b=>/around|Continue the tour/.test(b.textContent||''))"
+  "[...document.querySelectorAll(':is([data-testid=first-run],[data-testid=fresh-home]) .q-btn.quiet')].find(b=>/around|Continue the tour/.test(b.textContent||''))"
 /** Words from QualityLayer's own work that must never reach a new user's tour. */
 const INTERNAL = /beta[. -]?\d|unstuck|Faster, cheaper agent runs|pilot shell|\bMax\b/i
 
 /** In a browser the App first offers to open the desktop App; staying in the page is the other button. */
 async function stayInPage(page: Page) {
   await page.waitFor(
-    "document.querySelector('[data-testid=first-run]')||[...document.querySelectorAll('button')].some(b=>b.textContent==='Open QualityLayer')",
+    `${HOME}||[...document.querySelectorAll('button')].some(b=>b.textContent==='Open QualityLayer')`,
   )
   await page.evaluate(
     "[...document.querySelectorAll('button')].find(b=>b.textContent==='Open QualityLayer')?.click();true",
   )
-  await page.waitFor("document.querySelector('[data-testid=first-run]')")
+  await page.waitFor(HOME)
 }
 
 test("a new user starts from the first-task page and walks the tour, then lands back on Home", async () => {
@@ -78,13 +81,15 @@ test("a new user starts from the first-task page and walks the tour, then lands 
     await page.evaluate<boolean>("!document.querySelector('[data-testid=first-command]')"),
   ).toBe(true)
   // The main action follows the agents: Start once one is signed in, else Sign in or Set up an agent.
+  await page.waitFor("!document.body.textContent.includes('Checking your agents')")
   await page.waitFor(`document.querySelector(${JSON.stringify(LEAD)})`)
   const lead = await page.evaluate<string>(
     `document.querySelector(${JSON.stringify(LEAD)})?.dataset.testid ?? ''`,
   )
-  expect(["first-start", "first-sign-in", "first-set-up"]).toContain(lead)
-  if (lead === "first-start") {
-    await page.click(FIRST)
+  expect(["quick-task", "first-start", "first-sign-in", "first-set-up"]).toContain(lead)
+  const full = lead === "quick-task" ? ALL_OPTIONS : lead === "first-start" ? FIRST : null
+  if (full !== null) {
+    await page.click(full)
     await page.waitFor("document.querySelector('[data-testid=new-task]')")
     // New task opens empty: the example request is only its placeholder.
     expect(await page.evaluate<string>(REQUEST)).toBe("")
@@ -205,9 +210,9 @@ test("a new user starts from the first-task page and walks the tour, then lands 
   await page.waitFor(
     `(${TOURING})?.textContent === ${JSON.stringify(`Continue the tour · ${TOUR_STOPS.length} of ${TOUR_STOPS.length}`)}`,
   )
-  if (lead === "first-start") {
+  if (full !== null) {
     // The request the person wrote before the tour is kept for New task.
-    await page.click(FIRST)
+    await page.click(full)
     await page.waitFor(`(${REQUEST}) === "the invoice PDF cuts off long customer names"`)
     await page.click("[data-testid=new-task] [data-slot=dialog-close]")
   }

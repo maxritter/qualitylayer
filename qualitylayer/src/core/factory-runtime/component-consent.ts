@@ -417,22 +417,31 @@ export class HumanConsentAuthority {
         message: "Revoking consent requires an authenticated App browser session.",
       }
     }
-    return mutateCheckoutState<ConsentResult<{ epoch: number }>>(ctx, scope, (checkout) => {
-      if (checkout.epoch !== input.expectedEpoch) {
-        return {
-          ok: false,
-          code: "conflict",
-          message: `Trust epoch changed (expected ${input.expectedEpoch}, current ${checkout.epoch}).`,
-          currentEpoch: checkout.epoch,
-        }
-      }
-      checkout.grants = checkout.grants.filter(
-        (g) => !(g.kind === input.kind && g.id === input.id && g.digest === input.digest),
-      )
-      checkout.epoch += 1
-      return { ok: true, data: { epoch: checkout.epoch } }
-    })
+    return revokeGrant(ctx, scope, input)
   }
+}
+
+/** Take a permission back. It only makes things stricter, so the command line may do it too. */
+export function revokeGrant(
+  ctx: Ctx,
+  scope: ComponentScope,
+  input: { kind: ComponentGrant["kind"]; id: string; digest: string; expectedEpoch: number },
+): Promise<ConsentResult<{ epoch: number }>> {
+  return mutateCheckoutState<ConsentResult<{ epoch: number }>>(ctx, scope, (checkout) => {
+    if (checkout.epoch !== input.expectedEpoch) {
+      return {
+        ok: false,
+        code: "conflict",
+        message: `Trust epoch changed (expected ${input.expectedEpoch}, current ${checkout.epoch}).`,
+        currentEpoch: checkout.epoch,
+      }
+    }
+    checkout.grants = checkout.grants.filter(
+      (g) => !(g.kind === input.kind && g.id === input.id && g.digest === input.digest),
+    )
+    checkout.epoch += 1
+    return { ok: true, data: { epoch: checkout.epoch } }
+  })
 }
 
 export const humanConsentAuthority = new HumanConsentAuthority()

@@ -1,4 +1,4 @@
-// plan export --out <folder> [--task <task>]
+// plan export --out <folder> [--task <task>] · plan export --format html|pdf|markdown (document-export.ts)
 // Thin wiring over core/plan-export: finds this machine's Chrome for the pictures and the Mermaid
 // bundle the App serves for the diagrams. It reads the task and writes only the new folder.
 
@@ -7,9 +7,10 @@ import { NAMES } from "../../core/docs/names.ts"
 import { exportPlan, type Renderer } from "../../core/plan-export.ts"
 import { type Ctx, err, type Result } from "../../ctx.ts"
 import { findChrome, NO_CHROME, renderArtifacts } from "../../server/render.ts"
+import { documentExportCmd, documentExportUsage } from "./document-export.ts"
 import { parseArgs, requireTask } from "./shared.ts"
 
-export const EXPORT_USAGE = `usage: qualitylayer plan export --out <folder> [--task <task>] (writes ${NAMES.plan} and assets/ with relative links for reading outside QualityLayer; lists every asset it could not capture)`
+export const EXPORT_USAGE = `usage: qualitylayer plan export --out <folder> [--task <task>] (writes ${NAMES.plan} and assets/ with relative links for reading outside QualityLayer; lists every asset it could not capture) · ${documentExportUsage("plan")}`
 
 /** Pictures drawn by Chrome; without one, every picture is the reason there is none. */
 export function chromeRenderer(ctx: Ctx): Renderer {
@@ -61,6 +62,7 @@ export async function mermaidBundle(): Promise<string | null> {
 }
 
 export async function exportCmd(ctx: Ctx, rest: string[]): Promise<Result<unknown>> {
+  if (rest.some((arg) => /^--format(=|$)/.test(arg))) return documentExportCmd(ctx, "plan", rest)
   const { positional, flags } = parseArgs(rest, ["out"])
   if (typeof flags.out !== "string" || positional.length > 0 || Object.keys(flags).length !== 1)
     return err({ code: "bad_args", message: EXPORT_USAGE })

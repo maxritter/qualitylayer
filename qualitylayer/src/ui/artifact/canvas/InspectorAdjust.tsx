@@ -13,10 +13,13 @@ import type {
   CanvasOperation,
   Placement,
 } from "../../../core/artifact/canvas-types.ts"
+import { Disclosure } from "../../kit/Fold.tsx"
 import { Segmented } from "../../Segmented.tsx"
-import { InspectorGroup } from "./InspectorParts.tsx"
 
 type Send = (op: CanvasOperation) => void
+
+/** Opened once, the fold stays open for the next views the person selects. */
+let adjustOpen = false
 
 const THEMES: { id: "light" | "dark"; label: string; icon: React.ReactNode }[] = [
   { id: "light", label: "Light", icon: <SunIcon /> },
@@ -87,7 +90,7 @@ export function VariationEdits({
 }) {
   if (!variation.canUndo && !variation.canRedo) return null
   return (
-    <div className="av-pair">
+    <section className="av-group av-pair" aria-label="Edits">
       <button
         type="button"
         className="q-btn sm"
@@ -106,7 +109,7 @@ export function VariationEdits({
         <Redo2Icon aria-hidden="true" />
         Redo edit
       </button>
-    </div>
+    </section>
   )
 }
 
@@ -124,61 +127,70 @@ export function AdjustView({
   const resize = (size: { width?: number; height?: number }) =>
     send({ kind: "resize", frame: f.id, width: f.width, height: f.height, ...size })
   return (
-    <InspectorGroup title="Adjust">
-      {selection.length > 1 ? <AlignViews frames={selection} send={send} /> : null}
-      <SavedField
-        label="View name"
-        value={f.name}
-        maxLength={90}
-        save={(value) => send({ kind: "rename", frame: f.id, value })}
-      />
-      <div className="av-pair">
+    <section className="av-group av-folds" aria-label="Adjust">
+      <Disclosure
+        className="av-fold av-adjust"
+        head="Size, name and theme"
+        open={adjustOpen}
+        onToggle={(e) => {
+          adjustOpen = e.currentTarget.open
+        }}
+      >
+        {selection.length > 1 ? <AlignViews frames={selection} send={send} /> : null}
         <SavedField
-          label="Width"
-          type="number"
-          min={240}
-          value={f.width}
-          save={(value) => resize({ width: Number(value) })}
+          label="View name"
+          value={f.name}
+          maxLength={90}
+          save={(value) => send({ kind: "rename", frame: f.id, value })}
         />
-        <SavedField
-          label="Height"
-          type="number"
-          min={100}
-          value={f.height}
-          save={(value) => resize({ height: Number(value) })}
-        />
-      </div>
-      <div className="av-pair">
-        <SavedField
-          label="Page"
-          list="av-pages"
-          value={f.page}
-          save={(value) => send({ kind: "page", frame: f.id, value })}
-        />
-        <datalist id="av-pages">
-          {pages.map((page) => (
-            <option key={page}>{page}</option>
-          ))}
-        </datalist>
-        <SavedField
-          label="Group"
-          placeholder="None"
-          value={f.group ?? ""}
-          save={(value) => send({ kind: "group", frame: f.id, value })}
-        />
-      </div>
-      {f.note ? null : (
-        <div className="av-field">
-          Theme
-          <Segmented
-            size="sm"
-            label="Theme"
-            value={f.theme}
-            options={THEMES}
-            onChange={(value) => send({ kind: "theme", frame: f.id, value })}
+        <div className="av-pair">
+          <SavedField
+            label="Width"
+            type="number"
+            min={240}
+            value={f.width}
+            save={(value) => resize({ width: Number(value) })}
+          />
+          <SavedField
+            label="Height"
+            type="number"
+            min={100}
+            value={f.height}
+            save={(value) => resize({ height: Number(value) })}
           />
         </div>
-      )}
-    </InspectorGroup>
+        <div className="av-pair">
+          <SavedField
+            label="Page"
+            list="av-pages"
+            value={f.page}
+            save={(value) => send({ kind: "page", frame: f.id, value })}
+          />
+          <datalist id="av-pages">
+            {pages.map((page) => (
+              <option key={page}>{page}</option>
+            ))}
+          </datalist>
+          <SavedField
+            label="Group"
+            placeholder="None"
+            value={f.group ?? ""}
+            save={(value) => send({ kind: "group", frame: f.id, value })}
+          />
+        </div>
+        {f.note ? null : (
+          <div className="av-field">
+            Theme
+            <Segmented
+              size="sm"
+              label="Theme"
+              value={f.theme}
+              options={THEMES}
+              onChange={(value) => send({ kind: "theme", frame: f.id, value })}
+            />
+          </div>
+        )}
+      </Disclosure>
+    </section>
   )
 }

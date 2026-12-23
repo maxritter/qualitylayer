@@ -21,17 +21,28 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { proseLines } from "../../../core/docs/rules/types.ts"
+import {
+  canCreatePullRequest,
+  configuredReviewersOf,
+  defaultTargetBranch,
+  draftFirst,
+  factoryApproved,
+  publicDescription,
+  stepsOf,
+  wordCount,
+} from "../../../core/ship/publish-choices.ts"
 import type { PublishFacts } from "../../../core/ship/publish-facts.ts"
 import { titleInFull } from "../../../core/task/store-title.ts"
 import type { Api, TaskDetail } from "../../api.ts"
 import { writeClipboardText } from "../../clipboard.ts"
 import { ReviewProviderIcon } from "../../turn/ReviewProviderIcon.tsx"
-import { Description, WritingRules, wordCount } from "./create-pr/Description.tsx"
+import { Description, WritingRules } from "./create-pr/Description.tsx"
 import { CommitBlock, Progress, SinceApproval } from "./create-pr/PublishWork.tsx"
 import { bare, Route, type RouteChoice } from "./create-pr/Route.tsx"
-import { clickWords, type Outcome, stepsOf, usePublish } from "./create-pr/use-publish.ts"
+import { clickWords, type Outcome, usePublish } from "./create-pr/use-publish.ts"
 import "../factory/factory-stages.css"
+
+export { canCreatePullRequest, defaultTargetBranch, factoryApproved, publicDescription }
 
 export type CreatePrSheetProps = {
   open: boolean
@@ -46,87 +57,6 @@ const HOSTS = {
   gitlab: "GitLab",
   bitbucket: "Bitbucket",
   other: "the repository",
-}
-
-// The server exports a reader's description. Older App data and pasted Markdown may still hold private sections.
-export function publicDescription(markdown: string) {
-  const prose = new Set(proseLines(markdown).map((line) => line.line))
-  const lines = []
-  for (const [index, line] of markdown.split(/\r?\n/).entries()) {
-    if (prose.has(index + 1) && /^##\s+Ship\s*#*$/i.test(line.trim())) break
-    lines.push(line)
-  }
-  return lines
-    .join("\n")
-    .replace(/<!--\s*ql:ship\s*-->[\s\S]*?(?:<!--\s*\/ql:ship\s*-->|$)/gi, "")
-    .replace(/<!--\s*\/?ql:[\s\S]*?-->/gi, "")
-    .trim()
-}
-
-export function publishAttemptFor(task: TaskDetail) {
-  return task.factoryRun?.attempts?.findLast((a) => a.gates.some((g) => g.kind === "publish"))
-}
-
-export function factoryApproved(task: TaskDetail) {
-  const attempt = publishAttemptFor(task)
-  return (
-    attempt?.gates.some((g) => g.kind === "approve" && g.state === "approved") &&
-    attempt.gates.some((g) => g.kind === "publish" && g.state === "pending")
-  )
-}
-
-export function defaultTargetBranch(task: TaskDetail) {
-  const target = task.factoryRun?.pinnedSpec.pr?.target
-  const resolved =
-    typeof target === "object" ? task.factoryRun?.parameters?.[target.param]?.value : target
-  return typeof resolved === "string" && resolved.trim()
-    ? resolved.trim()
-    : task.factoryRun?.pinnedSpec.baseBranch || task.landing?.base || "main"
-}
-
-/** Whether the header offers the sheet: no request is open or merged, and there is a change to publish. */
-export function canCreatePullRequest(task: TaskDetail): boolean {
-  const gate = publishAttemptFor(task)?.gates.find((g) => g.kind === "publish")
-  const landing = task.landing
-  // A commit straight on the base has no branch to open a request from: it ends with a push.
-  const onBase =
-    landing?.state === "landing" &&
-    landing.branch === landing.base &&
-    landing.uncommitted === undefined
-  return (
-    gate?.state !== "done" &&
-    task.pullRequest?.state !== "open" &&
-    task.pullRequest?.state !== "merged" &&
-    landing?.state !== "landed" &&
-    landing?.unchanged !== true &&
-    landing?.uncommitted?.gone !== true &&
-    !onBase
-  )
-}
-
-function configuredReviewersOf(task: TaskDetail): string[] {
-  const configured = task.factoryRun?.pinnedSpec.pr?.reviewers?.assign ?? []
-  const own = [task.me.name || task.me.email, task.me.email].map((name) =>
-    (name ?? "").trim().toLowerCase(),
-  )
-  const seen = new Set(own)
-  const out: string[] = []
-  for (const reviewer of configured) {
-    const clean = reviewer.trim()
-    if (!clean || seen.has(clean.toLowerCase())) continue
-    seen.add(clean.toLowerCase())
-    out.push(clean)
-  }
-  return out
-}
-
-function draftFirst(task: TaskDetail): { draft: boolean; locked: boolean } {
-  const policy = task.factoryRun?.pinnedSpec.pr
-  const locked = typeof policy?.mode === "string"
-  return {
-    locked,
-    draft: locked ? policy?.mode === "draft" : (task.prPolicy?.draft ?? policy?.draft ?? true),
-  }
 }
 
 const isWeb = (url: string) => /^https?:\/\//i.test(url)

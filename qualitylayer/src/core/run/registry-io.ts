@@ -18,6 +18,7 @@ import { replaceRunRecord } from "./record-rename.ts"
 import { readRun, updateRun } from "./registry.ts"
 import { recordLock, tryAcquireLockFile } from "./registry-lock.ts"
 import { identityState, processIdentity } from "./registry-ownership.ts"
+import { noteTyped } from "./typed-by-app.ts"
 import { protectWindowsObject } from "./windows.ts"
 
 export { recordLock, tryAcquireLockFile }
@@ -141,6 +142,12 @@ function validateLaunch(launch: LaunchRecord): void {
 export function writeLaunch(home: string, id: string, launch: LaunchRecord): void {
   validateLaunch(launch)
   privateDir(runDir(home, id))
+  // The prompt is one of the arguments, whichever is not a flag.
+  noteTyped(
+    home,
+    id,
+    launch.argv.slice(1).filter((arg) => /\s/.test(arg) || !arg.startsWith("-")),
+  )
   writePrivate(join(runDir(home, id), "launch.json"), launch)
 }
 

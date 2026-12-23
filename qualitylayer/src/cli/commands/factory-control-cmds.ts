@@ -38,7 +38,7 @@ function positional(args: string[], valueFlags: readonly string[]): string[] {
 }
 
 /** The repository at `path` (default: here), as a defaults target. */
-async function repoAt(ctx: Ctx, path?: string) {
+export async function repoAt(ctx: Ctx, path?: string) {
   const scoped = path ? { ...ctx, env: { ...ctx.env, cwd: () => path } } : ctx
   const repo = await resolveRepo(scoped)
   if (!repo.ok) return repo
@@ -247,11 +247,13 @@ function defaultsReply(
   }
 }
 
-/** `factory default-for <global|project> <ref> [--project <path>]`. */
+/** `factory default-for <global|project> <ref|default> [--project <path>]`. */
 export async function handleDefaultFor(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const [scope, ref] = positional(args, ["--project"])
   if ((scope !== "global" && scope !== "project") || !ref)
-    return bad("usage: qualitylayer factory default-for <global|project> <ref> [--project <path>]")
+    return bad(
+      "usage: qualitylayer factory default-for <global|project> <ref|default> [--project <path>]",
+    )
   let projectId: string | undefined
   if (scope === "project") {
     const path = flagValue(args, "--project")
@@ -263,6 +265,11 @@ export async function handleDefaultFor(ctx: Ctx, args: string[]): Promise<Result
   }
   const saved = await setDefaultFactory(ctx, scope, ref, projectId)
   if (!saved.ok) return saved
+  if (saved.data.cleared)
+    return {
+      ...saved,
+      terminalText: `${scope === "project" ? "This project follows the default again" : "The default is the built-in one again"}: ${saved.data.factoryId} starts new tasks`,
+    }
   return {
     ...saved,
     terminalText: `${saved.data.factoryId} is now the ${scope === "global" ? "global" : "project"} default for new tasks`,

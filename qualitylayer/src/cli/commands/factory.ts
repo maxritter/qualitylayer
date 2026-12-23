@@ -4,6 +4,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { byCode } from "../../core/code-order.ts"
 import { settleConfig } from "../../core/config-settle.ts"
 import { DEFAULT_CONFIG } from "../../core/config-values.ts"
+import { canonicalFactoryId } from "../../core/factory/discovery.ts"
 import { copyFactory } from "../../core/factory/eject.ts"
 import {
   applyGitignoreVisibilityPatch,
@@ -50,6 +51,10 @@ import {
 } from "../../server/factory-control.ts"
 import { completeAttempt } from "./factory-complete.ts"
 import { handleDefaultFor, handleDefaults, handleRuns, handleShow } from "./factory-control-cmds.ts"
+import { DRAFT_USAGE, handleDraft } from "./factory-draft-cmds.ts"
+import { handleTriggers, TRIGGERS_USAGE } from "./factory-trigger-cmds.ts"
+import { strictArgs } from "./shared.ts"
+import { RETRY_USAGE, retryStageCmd } from "./stage-decide.ts"
 
 const bad = (message: string) => err({ code: "bad_args", message })
 
@@ -61,12 +66,16 @@ const SUB_USAGES: Readonly<Record<string, string>> = {
   defaults:
     "qualitylayer factory defaults get | set <key>=<value>... | reset [--project <path>] [--json]",
   "default-for":
-    "qualitylayer factory default-for <global|project> <ref> [--project <path>] [--json]",
+    "qualitylayer factory default-for <global|project> <ref|default> [--project <path>] [--json]   (default takes the choice back)",
   runs: "qualitylayer factory runs [ref] [--all-repos] [--json]",
   validate: "qualitylayer factory validate [id|path] [--json]",
   schema: "qualitylayer factory schema [name | --list]",
   init: `qualitylayer factory init <name> [--template ${BUILTIN_BLUEPRINT_NAMES.join("|")}] [--extends | --mode overlay|custom|eject] [--force] [--json]`,
   inspect: "qualitylayer factory inspect <id> [--json]",
+  copy: "qualitylayer factory copy [ref] [--as <name>] [--overwrite] [--json]",
+  retry: RETRY_USAGE,
+  triggers: TRIGGERS_USAGE,
+  draft: DRAFT_USAGE,
   eject: "qualitylayer factory eject <id> [--as <name>] [--overwrite]",
   "check-ignore": "qualitylayer factory check-ignore [id] [--apply] [--json]",
   migrate: "qualitylayer factory migrate [--status | --rollback | --dry-run] [--json]",
@@ -468,12 +477,24 @@ async function handleInspect(ctx: Ctx, args: string[]): Promise<Result<unknown>>
   }
 }
 
-async function handleEject(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
+async function handleCopy(
+  ctx: Ctx,
+  args: string[],
+  mode: "copy" | "eject",
+): Promise<Result<unknown>> {
+  const parsed = strictArgs(args, SUB_USAGES[mode] ?? "", {
+    values: ["as"],
+    switches: ["overwrite"],
+  })
+  if (!parsed.ok) return parsed
+  const { words, values, on } = parsed.data
   const scope = await resolveScope(ctx)
-  const sourceId = positionalArgs(args, ["--as"])[0] ?? STANDARD_FACTORY_ID
+  const sourceId = canonicalFactoryId(words[0] ?? STANDARD_FACTORY_ID)
+  const base = sourceId.split("/").at(-1)
+  const [standardName, suffix] =
+    mode === "copy" ? ["my-standard", "copy"] : ["team-standard", "ejected"]
   const targetName =
-    flagValue(args, "--as") ??
-    (sourceId === STANDARD_FACTORY_ID ? "team-standard" : `${sourceId.split("/").at(-1)}-ejected`)
+    values.as ?? (sourceId === STANDARD_FACTORY_ID ? standardName : `${base}-${suffix}`)
   if (
     !/^[a-z0-9][a-z0-9-]{0,62}$/.test(targetName) ||
     targetName === "ql" ||
@@ -486,14 +507,7 @@ async function handleEject(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
     checkoutId: scope.checkoutId,
     factoryId: sourceId,
   }
-  const copy = await copyFactory(
-    ctx,
-    scope.root,
-    sourceRef,
-    targetName,
-    "eject",
-    args.includes("--overwrite"),
-  )
+  const copy = await copyFactory(ctx, scope.root, sourceRef, targetName, mode, on("overwrite"))
   if (copy.collision)
     return bad(
       `Factory already exists at ${copy.target}. Choose a new --as name or confirm with --overwrite.`,
@@ -510,7 +524,7 @@ async function handleEject(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
       files: written,
       gitVisibility: visibility,
     },
-    terminalText: `ejected runnable factory "${targetName}" to ${destination}/ (${written.length} files, git: ${visibility.overall})`,
+    terminalText: `${mode === "copy" ? `copied ${sourceId} as` : "ejected"} runnable factory "${targetName}" to ${destination}/ (${written.length} files, git: ${visibility.overall})`,
   }
 }
 
@@ -598,46 +612,44 @@ async function handleMigrate(ctx: Ctx, args: string[]): Promise<Result<unknown>>
   return result.status === "conflict" ? bad(result.error ?? "Migration conflict") : ok(result)
 }
 
+type Sub = (ctx: Ctx, args: string[]) => Promise<Result<unknown>>
+
+/** What a factory's files or folder refuse is this command's own reply. */
+const refusing =
+  (run: Sub): Sub =>
+  (ctx, args) =>
+    run(ctx, args).catch((cause) => bad(cause instanceof Error ? cause.message : String(cause)))
+
+const SUBS = new Map<string, Sub>([
+  ["list", handleList],
+  ["show", handleShow],
+  ["defaults", handleDefaults],
+  ["default-for", handleDefaultFor],
+  ["runs", handleRuns],
+  ["validate", handleValidate],
+  ["schema", (_ctx, args) => handleSchema(args)],
+  ["init", handleInit],
+  ["inspect", handleInspect],
+  ["copy", refusing((ctx, args) => handleCopy(ctx, args, "copy"))],
+  ["eject", refusing((ctx, args) => handleCopy(ctx, args, "eject"))],
+  ["draft", handleDraft],
+  ["triggers", handleTriggers],
+  [
+    "complete",
+    (ctx, args) =>
+      completeAttempt(ctx, {
+        attemptId: flagValue(args, "--attempt"),
+        ...(args.includes("--output") ? { outputFile: flagValue(args, "--output") ?? "" } : {}),
+        ...(args.includes("--not-run") ? { notRun: flagValue(args, "--not-run") ?? "" } : {}),
+      }),
+  ],
+  ["retry", retryStageCmd],
+  ["check-ignore", refusing(handleCheckIgnore)],
+  ["migrate", handleMigrate],
+])
+
 export async function factoryCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
-  const [sub, ...rest] = args
-  switch (sub) {
-    case "complete":
-      return completeAttempt(ctx, {
-        attemptId: flagValue(rest, "--attempt"),
-        ...(rest.includes("--output") ? { outputFile: flagValue(rest, "--output") ?? "" } : {}),
-        ...(rest.includes("--not-run") ? { notRun: flagValue(rest, "--not-run") ?? "" } : {}),
-      })
-    case "list":
-      return handleList(ctx, rest)
-    case "show":
-      return handleShow(ctx, rest)
-    case "defaults":
-      return handleDefaults(ctx, rest)
-    case "default-for":
-      return handleDefaultFor(ctx, rest)
-    case "runs":
-      return handleRuns(ctx, rest)
-    case "validate":
-      return handleValidate(ctx, rest)
-    case "schema":
-      return handleSchema(rest)
-    case "init":
-      return handleInit(ctx, rest)
-    case "inspect":
-      return handleInspect(ctx, rest)
-    case "eject":
-      return handleEject(ctx, rest).catch((cause) =>
-        bad(cause instanceof Error ? cause.message : String(cause)),
-      )
-    case "check-ignore":
-      return handleCheckIgnore(ctx, rest).catch((cause) =>
-        bad(cause instanceof Error ? cause.message : String(cause)),
-      )
-    case "migrate":
-      return handleMigrate(ctx, rest)
-    default:
-      return bad(
-        "usage: qualitylayer factory list | show | defaults | default-for | runs | validate | schema | init | inspect | eject | complete | check-ignore | migrate",
-      )
-  }
+  const [sub = "", ...rest] = args
+  const run = SUBS.get(sub)
+  return run ? run(ctx, rest) : bad(`usage: qualitylayer factory ${[...SUBS.keys()].join(" | ")}`)
 }

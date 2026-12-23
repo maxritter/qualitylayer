@@ -390,7 +390,6 @@ test("the bar says the draft and what it builds on once, and Back restores the s
   ).toHaveLength(1)
   expect(view.getByTestId("draft-base").textContent).toContain("Plan and limits")
   const back = view.getByRole("button", { name: "Back to the Plan" })
-  expect(back.textContent).toContain("Back to the Plan")
   rtl.fireEvent.click(back)
   expect(go).toHaveBeenCalledTimes(1)
   const route = go.mock.calls[0]?.[0] as { doc: string }

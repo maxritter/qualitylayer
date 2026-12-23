@@ -55,15 +55,21 @@ export async function defaultFactoryFor(ctx: Ctx, projectId?: string): Promise<s
 /**
  * Make a factory the default for new tasks, globally (a built-in) or for one project. Settings
  * refuse automations, reviews and invalid factories: only a valid task factory can start a task.
+ * `default` takes the choice back: the project follows the global default, and that is Standard.
  */
 export async function setDefaultFactory(
   ctx: Ctx,
   scope: "global" | "project",
   ref: string,
   projectId?: string,
-): Promise<Result<{ scope: "global" | "project"; projectId?: string; factoryId: string }>> {
-  const factoryId = canonicalFactoryId(ref.trim())
-  if (!factoryId) return err({ code: "bad_args", message: "Name the factory to make default." })
+): Promise<
+  Result<{ scope: "global" | "project"; projectId?: string; factoryId: string; cleared?: true }>
+> {
+  const cleared = ref.trim() === "default"
+  const none = scope === "global" ? STANDARD_FACTORY_ID : ""
+  const factoryId = cleared ? none : canonicalFactoryId(ref.trim())
+  if (!factoryId && !cleared)
+    return err({ code: "bad_args", message: "Name the factory to make default." })
   if (scope === "project" && !projectId)
     return err({ code: "bad_args", message: "Run this inside the project, or pass --project." })
   const saved = await putConfig(ctx, {
@@ -73,7 +79,12 @@ export async function setDefaultFactory(
   if (!saved.ok) return saved
   return {
     ok: true,
-    data: { scope, ...(scope === "project" ? { projectId } : {}), factoryId },
+    data: {
+      scope,
+      ...(scope === "project" ? { projectId } : {}),
+      factoryId: cleared ? await defaultFactoryFor(ctx, projectId) : factoryId,
+      ...(cleared ? { cleared } : {}),
+    },
   }
 }
 

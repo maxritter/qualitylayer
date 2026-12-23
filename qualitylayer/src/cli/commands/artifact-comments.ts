@@ -59,6 +59,21 @@ async function hasQuotedUserMessage(ctx: Ctx, asked: string): Promise<boolean> {
   return said.some((m) => m !== null && heldIn(m.prompt, asked))
 }
 
+/** The comment `--asked` quotes, held to one of the person's own messages in this chat. */
+export async function quotedComment(
+  ctx: Ctx,
+  flags: Record<string, string | true>,
+): Promise<Result<string>> {
+  const asked = typeof flags.asked === "string" ? flags.asked.trim() : ""
+  return (await hasQuotedUserMessage(ctx, asked))
+    ? ok(asked)
+    : err({
+        code: "bad_args",
+        message:
+          "Quote the person's comment with --asked, exactly as they typed it in one of their messages in this chat.",
+      })
+}
+
 /** Typed feedback keeps the person's words and an exact, unique target. */
 export async function addTypedArtifactComment(
   ctx: Ctx,
@@ -67,13 +82,9 @@ export async function addTypedArtifactComment(
   html: string,
   flags: Record<string, string | true>,
 ): Promise<Result<unknown>> {
-  const asked = typeof flags.asked === "string" ? flags.asked.trim() : ""
-  if (!(await hasQuotedUserMessage(ctx, asked)))
-    return err({
-      code: "bad_args",
-      message:
-        "Quote the person's comment with --asked, exactly as they typed it in one of their messages in this chat.",
-    })
+  const quoted = await quotedComment(ctx, flags)
+  if (!quoted.ok) return quoted
+  const asked = quoted.data
   const checkedSection = validateSection(html, flags.section)
   if (!checkedSection.ok) return checkedSection
   const section = checkedSection.data

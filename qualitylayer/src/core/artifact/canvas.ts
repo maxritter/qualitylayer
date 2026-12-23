@@ -331,6 +331,14 @@ async function apply(
     const stepped = await stepOnce({ ctx, home, file, path }, saved, source, op, direction)
     return stepped.ok ? completed(snapshot(saved, stepped.data)) : stepped
   }
+  if (op.kind === "adopt") {
+    const chosen = checkedSource(saved, source, op.frame, op.sourceRevision)
+    if (!("basedOn" in chosen)) throw Error("This view is the page already. Choose a variation.")
+    if (chosen.revision === source.revision) throw Error("The page is this version already.")
+    recordStep(saved, { on: "original", from: source.revision, to: chosen.revision })
+    const adopted = await writeOriginal({ ctx, home, file, path }, saved, source, chosen.html)
+    return adopted.ok ? completed(snapshot(saved, adopted.data)) : adopted
+  }
   if (op.kind === "recover") {
     const frame = placement(saved.layout, op.frame)
     const current = checkedSource(saved, source, frame.id, op.sourceRevision)

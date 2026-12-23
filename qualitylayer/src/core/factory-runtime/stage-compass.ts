@@ -75,8 +75,13 @@ export function stageCompassOf(run: ResolvedFactoryRun): StageCompass | null {
   if (hold !== null) {
     const label = hold.stage.displayName
     const ask = hold.def?.prompt ? ` ${hold.def.prompt.trim()}` : ""
+    const inChat =
+      hold.gate.kind === "publish"
+        ? `When they ask for the pull request in this chat, run \`qualitylayer ship create --asked "<their exact words>"\`; when they say to go on without one, run \`qualitylayer ship skip --asked "<their exact words>"\`.`
+        : `When they decide in this chat, run \`qualitylayer gate decide approve --asked "<their exact words>"\` or \`qualitylayer gate decide changes "<what should change>" --asked "<their exact words>"\`.`
+    const decide = `They decide on ${label}'s page in the App, and QualityLayer wakes you with their decision. ${inChat}`
     return {
-      message: `${label} waits for the person's decision.${ask} They decide on ${label}'s page in the App; QualityLayer wakes you with their decision. End your turn now.`,
+      message: `${label} waits for the person's decision.${ask} ${decide} End your turn now.`,
       waiting_for: `the person's decision on ${label}`,
       moves: [
         {
@@ -91,7 +96,7 @@ export function stageCompassOf(run: ResolvedFactoryRun): StageCompass | null {
   if (blocked !== null) {
     const label = blocked.stage.displayName
     return {
-      message: `${label} used up its fix rounds. The person decides on its page in the App whether it goes on; QualityLayer wakes you with their decision. End your turn now.`,
+      message: `${label} used up its fix rounds. The person decides whether it goes on: on its page in the App, and QualityLayer wakes you with their decision. When they decide in this chat, run \`qualitylayer factory retry --asked "<their exact words>"\` to run ${label} again, or add \`--back\` for one more fix round. End your turn now.`,
       waiting_for: `the person's decision on ${label}`,
       moves: [
         {

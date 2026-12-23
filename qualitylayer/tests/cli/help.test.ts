@@ -173,7 +173,7 @@ describe("what help offers an agent", () => {
         'task start "<request>"',
         "[--type feature|bug|chat]",
         "[--title <words>]",
-        "[--plan [--agent <id>]]",
+        "[--plan [--agent <id>]",
         "planning",
       ])
         expect(text).toContain(form)

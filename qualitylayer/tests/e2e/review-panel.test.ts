@@ -17,6 +17,7 @@ import { resolveRepo } from "../../src/core/paths.ts"
 import { waitForReview } from "../../src/core/review/cross-runs.ts"
 import { listTasks, loadTask } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"
+import { archiveInApp } from "../helpers/archiveInApp.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { runAgent, taskFolder, writePlanBody } from "../helpers/scriptedAgent.ts"
 import {
@@ -530,9 +531,7 @@ describe.skipIf(process.platform === "win32")("a Plan's review panel", () => {
     expect(quiet.json.ok).toBe(true)
     expect(quiet.json.reviews ?? []).toEqual([])
     expect(await readdir(join(repo.root, "calls"))).toEqual([])
-    expect(
-      (await repo.run(["task", "archive", calm.slug, "--asked", "archive calm task"])).json.ok,
-    ).toBe(true)
+    await archiveInApp(repo, calm.slug)
 
     const { slug, folder } = await designed(true)
     const drafted = await repo.run(["plan", "draft"])

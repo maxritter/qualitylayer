@@ -1,6 +1,7 @@
 import { toast } from "sonner"
 import { parseArtifactReference } from "../core/artifact/reference.ts"
 import { modelLabel } from "../core/cost/labels.ts"
+import { recordedDecision } from "../core/export/prepare.ts"
 import { flattenItems, type Item, type ItemAnswer } from "../core/items.ts"
 import { agentName } from "../core/live/liveness.ts"
 import type { ContextDraftTarget } from "./agent-window/conversation/context-draft.ts"
@@ -132,7 +133,7 @@ export function buildStepLive(opts: {
     exportFile: api.exportFile,
     exportContext: {
       title: task.title,
-      recordedDecision: `Recorded ${task.gate?.target || "workflow"} decision: ${task.gate?.decision || "not recorded"}`,
+      recordedDecision: recordedDecision(task.gate),
     },
     ...buildStepLiveBuildHere({
       approvedUnstarted: handoff.approvedUnstarted,

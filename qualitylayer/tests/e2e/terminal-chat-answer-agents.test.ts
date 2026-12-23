@@ -11,6 +11,7 @@ import { resolveRepo } from "../../src/core/paths.ts"
 import { answeredQuestions } from "../../src/core/task/question.ts"
 import { loadTask } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"
+import { runInAgent } from "../helpers/agentProcess.ts"
 import { walkTaskTo } from "../helpers/taskWalk.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
 
@@ -233,17 +234,16 @@ for (const fixture of FIXTURES) {
     const plan = await atPlanApproval(fixture)
     try {
       await plan.type("Approve")
-      const other = await plan.repo.run([
-        "gate",
-        "decide",
-        "approved",
-        "--asked",
-        "Approve plan now",
-      ])
-      expect(other.json.ok).toBe(false)
+      const decide = async (words: string) => {
+        const args = ["gate", "decide", "approved", "--asked", words]
+        const [answer] = await runInAgent(plan.repo, [{ args }], { agent: fixture.agent })
+        return answer
+      }
+      const other = await decide("Approve plan now")
+      expect(other?.json.ok).toBe(false)
       expect(await plan.decision()).toBe("pending")
-      const approved = await plan.repo.run(["gate", "decide", "approved", "--asked", "Approve"])
-      expect(approved.json.ok, approved.stdout).toBe(true)
+      const approved = await decide("Approve")
+      expect(approved?.json.ok, approved?.stdout).toBe(true)
       expect((await plan.settled()).json.decision).toBe("approved")
     } finally {
       plan.repo.cleanup()

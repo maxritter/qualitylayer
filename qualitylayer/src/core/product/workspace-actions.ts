@@ -1,9 +1,10 @@
 import { join } from "node:path"
 import { err, ok, type Result } from "../../ctx.ts"
+import { readNamedDesign } from "../design/store.ts"
 import { withProductLock } from "./lock.ts"
 import { safeWriteText } from "./safe-fs.ts"
 import type { PrdStory, ProductResearchEntry } from "./schema.ts"
-import { productDirOf, readProductWorkspace, savePrdDocument } from "./store.ts"
+import { productDirOf, readProductWorkspace, savePrdDocument, updateProductDocs } from "./store.ts"
 
 export { openInMakekit } from "./makekit-open.ts"
 
@@ -59,6 +60,18 @@ export async function editProductStory(
       ? ok({ story: findProductStory(next.data.prd.stories, id), revision: next.data.revision })
       : next
   })
+}
+
+/** The Product's own design: one of the project's, saved with any other edited fields. */
+export async function chooseProductDesign(
+  root: string,
+  name: string,
+  ifMatch?: string,
+  fields: Parameters<typeof updateProductDocs>[1] = {},
+) {
+  const design = await readNamedDesign(root, name)
+  if (!design.ok) return design
+  return updateProductDocs(root, { ...fields, defaultDesignArtifact: name }, ifMatch)
 }
 
 export function resolveResearchReferences(

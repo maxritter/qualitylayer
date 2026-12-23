@@ -88,5 +88,9 @@ test("standalone viewer keeps local metadata without mounting retired hosted rea
   await rtl.waitFor(() => expect(view.getByTestId("artifact-name").textContent).toBe(entry.title))
   expect(view.queryByRole("button", { name: "Give feedback on a spot" })).toBeNull()
   expect(view.queryByRole("tab", { name: "Feedback" })).toBeNull()
-  expect(network.mock.calls.map(([url]) => url)).toEqual(["/api/projects/web/board?compact=1"])
+  expect(network.mock.calls.map(([url]) => url)).toEqual([
+    // How many variations the page has, for the switch above it.
+    "/api/projects/web/artifacts/.qualitylayer%2Fartifacts%2Fapp-model%2Findex.html/canvas",
+    "/api/projects/web/board?compact=1",
+  ])
 })

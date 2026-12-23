@@ -1,0 +1,209 @@
+/* New task open on Home. The card's own parts keep their rules (new-task.css); these place them on the page. */
+.hp-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ql-text-muted);
+  font-size: 13px;
+}
+.hp-begin {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+/* As high as the card and its three starts, so the lists below stay where they are. */
+.hp-wait {
+  min-height: 212px;
+}
+.hp-wait[data-slim] {
+  min-height: 44px;
+}
+.hp-composer {
+  display: grid;
+  gap: 8px;
+}
+.hp-composer .q-nt-ask {
+  grid-template-columns: minmax(0, 1fr) auto;
+  border-color: var(--ql-border);
+  background: var(--ql-surface);
+}
+.hp-composer .q-nt-ask:hover {
+  border-color: var(--ql-border-strong);
+}
+.hp-composer .q-nt-ask:has(> .q-nt-in:focus-visible) {
+  border-color: var(--ql-accent);
+}
+.hp-composer .q-nt-ask > :is(label, .q-nt-in) {
+  grid-column: 1 / -1;
+}
+.hp-composer .q-nt-ask > label {
+  padding: 16px 16px 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.hp-composer .q-nt-in {
+  min-height: 58px;
+  padding: 6px 16px 10px;
+}
+/* The project, the agent, its model and its effort, then what is done with them: one line. */
+.hp-picks {
+  display: grid;
+  grid-template-columns: minmax(0, 170px) minmax(0, 450px);
+  gap: 6px;
+  align-self: start;
+  min-width: 0;
+  padding: 10px 0 10px 10px;
+}
+.hp-picks > .q-project-trigger {
+  padding-inline: 8px;
+}
+.hp-picks .q-project-trigger b {
+  max-width: none;
+}
+.hp-picks .q-project-trigger small {
+  display: none;
+}
+.hp-picks > .q-agent-launch {
+  container-type: normal;
+}
+.hp-picks .q-agent-launch-fields[data-inline] {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.1fr) minmax(0, 0.85fr);
+}
+.hp-foot {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px;
+}
+.hp-foot > .q-launch-attachments {
+  flex: 1;
+}
+.hp-composer .hp-foot .q-launch-file-actions {
+  justify-content: flex-end;
+}
+.hp-composer .hp-foot .q-launch-file-actions > .q-btn {
+  height: 32px;
+  margin: 0;
+  border-radius: 8px;
+  font-size: 13px;
+}
+@container focused-home (max-width: 900px) {
+  .hp-composer .q-nt-ask {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hp-picks {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.6fr);
+    padding: 10px 10px 0;
+  }
+  .hp-wait:not([data-slim]) {
+    min-height: 254px;
+  }
+}
+@container focused-home (max-width: 620px) {
+  .hp-picks,
+  .hp-quick {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* One line while an agent works. */
+.hp-slim {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--ql-border);
+  border-radius: 12px;
+  background: none;
+  color: var(--ql-text-muted);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: text;
+}
+.hp-slim:hover {
+  border-color: var(--ql-border-strong);
+  color: var(--ql-text);
+}
+
+/* The three starts, with the stages each goes through. */
+.hp-quick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+  min-height: 48px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.hp-start {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--ql-border);
+  border-radius: 10px;
+  background: none;
+  color: var(--ql-text);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.hp-start:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.hp-start > svg {
+  flex: none;
+  color: var(--ql-text-muted);
+}
+.hp-start b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hp-start .fac-strip {
+  flex: none;
+  margin: 0;
+}
+.hp-dot {
+  display: flex;
+  align-items: center;
+}
+.hp-dot + .hp-dot::before {
+  width: 8px;
+  height: 1px;
+  background: var(--ql-border-strong);
+  content: "";
+}
+.hp-start:hover:enabled:not([aria-pressed="true"]) {
+  border-color: var(--ql-border-strong);
+}
+.hp-start[aria-pressed="true"] {
+  border-color: var(--ql-accent);
+  background: var(--ql-accent-soft);
+}
+:is(.hp-slim, .hp-start):focus-visible {
+  outline: 2px solid var(--ql-accent);
+  outline-offset: 2px;
+}
+/* A start's name needs the room its stages take. */
+@container focused-home (max-width: 900px) {
+  .hp-start .fac-strip {
+    display: none;
+  }
+}
+/* The project menu opens from a short picker here, so it takes the room its folders need. */
+[data-slot="popover-content"].q-project-menu {
+  min-width: 300px;
+}

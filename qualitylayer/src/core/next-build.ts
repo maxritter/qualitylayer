@@ -57,7 +57,7 @@ async function planApproved(ctx: Ctx, task: Task): Promise<boolean> {
 }
 
 /** An approved Plan whose build no session but `mine` leads. */
-async function waitsForBuild(ctx: Ctx, task: Task, mine: string | null): Promise<boolean> {
+export async function waitsForBuild(ctx: Ctx, task: Task, mine: string | null): Promise<boolean> {
   if (!isCurrentLayout(task) || (await isArchived(ctx, task))) return false
   if (!(await planApproved(ctx, task))) return false
   const lead = await readBuildLead(ctx, task)
@@ -68,7 +68,7 @@ async function waitsForBuild(ctx: Ctx, task: Task, mine: string | null): Promise
  * The task `build start` without a task name builds: the one approved Plan whose build no other
  * session leads; several are listed, each with the command that builds it.
  */
-async function approvedPlan(ctx: Ctx, repo: RepoRef): Promise<Result<Task>> {
+export async function approvedPlan(ctx: Ctx, repo: RepoRef): Promise<Result<Task>> {
   if ((ctx.env.get("QUALITYLAYER_TASK") ?? "") !== "") return taskOf(ctx, repo)
   const mine = sessionKey(ctx.env)
   const waiting: Task[] = []

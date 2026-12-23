@@ -114,11 +114,11 @@ const CONTENT = new Set(["edit", "style", "save", "undoEdit", "redoEdit"])
 const DIRECT_LAYOUT = new Set(["remove", "resize", "rename", "group", "page", "theme", "order"])
 const DERIVE = new Set(["fork", "place", "recover"])
 const REORDER = new Set(["align", "move"])
-const stale = () =>
+export const stale = () =>
   Error(
     "The canvas changed since you read it. Read it again with artifact canvas <name> --json and use its revisions; if the selected view itself changed, ask the person to select it again.",
   )
-const outside = () =>
+export const outside = () =>
   Error(
     "This request does not cover that view. Fork a variation of a view it covers and edit that, or ask the person to select the view on the canvas and send the request from there.",
   )
@@ -174,6 +174,9 @@ export function checkCanvasOperation(
     const edits = assignment.edits?.[target.source]
     if ((kind === "undoEdit" && !edits?.undo) || (kind === "redoEdit" && !edits?.redo))
       throw outside()
+  } else if (kind === "adopt") {
+    const target = requireTarget(op.frame, undefined, true)
+    if (op.sourceRevision !== target.sourceRevision) throw stale()
   } else if (DERIVE.has(kind)) {
     const target = requireTarget(
       kind === "recover" ? op.frame : op.from,

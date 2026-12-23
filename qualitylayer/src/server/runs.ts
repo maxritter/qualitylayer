@@ -9,9 +9,10 @@ import { controlRun, type ResumePreparation } from "../core/run/control.ts"
 import { encodeFrame, FrameDecoder, type HostFrame, LIMITS } from "../core/run/protocol.ts"
 import { recoverInterruptedRuns } from "../core/run/recovery.ts"
 import { readHost, readRun } from "../core/run/registry.ts"
-import { applyQueuedSettings } from "../core/run/settings-intent.ts"
+import { deliverWords } from "../core/run/session-words.ts"
+import { applyQueuedSettings, queueSettings } from "../core/run/settings-intent.ts"
 import type { Ctx } from "../ctx.ts"
-import type { GuardConfig } from "./guard.ts"
+import { type GuardConfig, keyProof } from "./guard.ts"
 import { processRunTurnBoundary } from "./plan-handover-drain.ts"
 import { ReviewWatch } from "./review-watch.ts"
 import { settingsOf } from "./run-launch-settings.ts"
@@ -71,7 +72,9 @@ export class RunAttachments {
     const held = this.settingsApplying.get(run.id)
     if (held) return held
     const result = applyQueuedSettings(this.ctx, run, {
-      authorized: (proof) => this.guard.sessions?.proofAuthority(proof)?.keyPaired === true,
+      authorized: (proof) =>
+        proof === keyProof(this.guard) ||
+        this.guard.sessions?.proofAuthority(proof)?.keyPaired === true,
       prepareResume: (current, input) => this.prepareResume(current, input, false),
     }).finally(() => {
       this.settingsApplying.delete(run.id)
@@ -100,6 +103,7 @@ export class RunAttachments {
       while (this.turnBoundaryDirty.delete(id)) {
         await processRunTurnBoundary(this.ctx, id, (req) => this.startScheduled(req))
         await this.reviews.look(id)
+        await deliverWords(this.ctx, id)
       }
     })().finally(() => {
       this.turnBoundaryHandling.delete(id)
@@ -214,6 +218,25 @@ export class RunAttachments {
       { action: "resume", generation: run.generation, mode: "open" },
       { prepareResume: (current, choice) => this.prepareResume(current, choice, true) },
     )
+  }
+
+  /** `sessions resume`: Resume as the App's button does, going on with the session's stage. */
+  resumeByCommand(run: RunRecord): Promise<RunRecord> {
+    return controlRun(
+      this.ctx,
+      run,
+      { action: "resume", generation: run.generation, mode: "continue" },
+      { prepareResume: (current, choice) => this.prepareResume(current, choice, false) },
+    )
+  }
+
+  /** `sessions set`: the App's settings change, applied once the turn has ended. */
+  async configureByCommand(
+    run: RunRecord,
+    settings: { model?: string; effort?: string },
+  ): Promise<RunRecord> {
+    const change = { action: "configure" as const, generation: run.generation, settings }
+    return this.applySettings(await queueSettings(this.ctx, run, change, keyProof(this.guard)))
   }
 
   private prepareResume(

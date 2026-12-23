@@ -1,4 +1,3 @@
-import { join } from "node:path"
 import { type CanvasAuthorization, runCanvas, variationFile } from "../../core/artifact/canvas.ts"
 import {
   advanceCanvasAssignment,
@@ -13,14 +12,17 @@ import {
   CANVAS_UNASSIGNED,
   canvasAuthority,
   canvasReferenceSession,
+  canvasRun,
   canvasWriteSession,
   recordCanvasPoint,
 } from "../../core/artifact/canvas-authority.ts"
+import { checkCanvasNote } from "../../core/artifact/canvas-note.ts"
 import type { CanvasDocument } from "../../core/artifact/canvas-types.ts"
 import type { ArtifactHome } from "../../core/artifact/store.ts"
-import { sourceRevision } from "../../core/artifact/workspace.ts"
-import { runDir, updateRun } from "../../core/run/registry.ts"
+import { updateRun } from "../../core/run/registry.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
+import { asksForPlan, keepForPlan } from "./artifact-canvas-plan.ts"
+import { referencePicture } from "./artifact-canvas-reference.ts"
 import {
   type ArtifactFlags,
   badArgs,
@@ -89,7 +91,8 @@ const writeAuthorization =
   async ({ canvas, operation: op }) => {
     const { run, grant } = canvasWriteSession(ctx, address, canvas)
     settleReference(grant, op)
-    checkCanvasOperation(grant, canvas, op)
+    const check = op.kind === "note" ? checkCanvasNote : checkCanvasOperation
+    check(grant, canvas, op)
     const before = { ...canvas, frames: canvas.frames.slice() }
     return (saved) => {
       const next = { ...advanceCanvasAssignment(grant, before, saved, op), at: ctx.clock.now() }
@@ -108,31 +111,6 @@ const writeAuthorization =
       )
     }
   }
-
-/** An attached image as a file the agent can open. */
-async function referencePicture(
-  ctx: Ctx,
-  address: CanvasAddress,
-  doc: CanvasDocument,
-  reference: Operation,
-): Promise<Result<unknown>> {
-  const grant = canvasReferenceSession(ctx, address)
-  const frame = doc.frames.find(({ id }) => id === reference.frame)
-  const current = grant?.layoutRevision === doc.revision && reference.expected === doc.revision
-  const attached = grant?.references?.some((each) => each.frame === reference.frame)
-  const held = current && attached ? frame?.image : undefined
-  if (!grant || !held || held.length > 2_000_000)
-    return badArgs("Attach the current Canvas image as a reference and resend the request.")
-  const image = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(held)
-  if (!image?.[1] || !image[2]) return badArgs("This Canvas reference has no supported image.")
-  const { writePicture } = await import("../../server/render.ts")
-  const path = join(
-    runDir(ctx.home, grant.runId),
-    `reference-${sourceRevision(held)}.${image[1].slice(6)}`,
-  )
-  await writePicture(path, Buffer.from(image[2], "base64"))
-  return ok({ frame: reference.frame, path, mimeType: image[1] })
-}
 
 /** A point names the frame the App was handed for Follow; whether the person's view follows stays theirs. */
 function pointedAt(doc: CanvasDocument, point: Operation | undefined) {
@@ -170,12 +148,19 @@ async function canvasReply(
   }
 }
 
-export async function canvasCmd(
+type Opened = {
+  home: ArtifactHome
+  address: CanvasAddress
+  name: string
+  page: string | true | undefined
+}
+
+async function openCanvas(
   ctx: Ctx,
   at: Where,
   name: string,
   flags: ArtifactFlags,
-): Promise<Result<unknown>> {
+): Promise<Result<Opened>> {
   const found = await locateArtifact(ctx, at, name, flags.project === true)
   if (!found.ok) return found
   const { home, entry } = found.data
@@ -183,36 +168,60 @@ export async function canvasCmd(
     return badArgs("Select a draft in this task, or open the project artifact separately.")
   const page = pageOf(entry, flags.page)
   if (!page.ok) return page
-  const read = await readOperation(ctx, at, flags)
-  if (!read.ok) return read
-  const operation = read.data
   const owner = at.task ? `${at.repo.id}~${at.task.slug}` : at.repo.id
   const address = { scope: home.scope, owner, file: page.data.file }
-  const object = operation && typeof operation === "object" ? (operation as Operation) : undefined
-  const looks = object?.kind === "point" || object?.kind === "reference"
-  const write = operation !== undefined && !looks
+  return ok({ home, address, name: entry.name, page: flags.page })
+}
+
+/** The canvas after the operation, or as it is for a read and for the two kinds that only look. */
+async function applyOperation(
+  ctx: Ctx,
+  { home, address }: Opened,
+  operation: unknown,
+  kind: unknown,
+): Promise<Result<CanvasDocument>> {
+  const write = operation !== undefined && kind !== "point" && kind !== "reference"
   if (!(await canvasAuthority(ctx, address, write)))
     return badArgs(write ? CANVAS_UNASSIGNED : CANVAS_ELSEWHERE)
-  const response = await runCanvas(
-    ctx,
-    home,
-    page.data.file,
-    write ? operation : undefined,
-    write ? writeAuthorization(ctx, address) : undefined,
-  )
-  if (!response.ok) return response
-  const doc = response.data
+  if (!write) return runCanvas(ctx, home, address.file)
+  const authorize = canvasRun(ctx) ? writeAuthorization(ctx, address) : undefined
+  return runCanvas(ctx, home, address.file, operation, authorize)
+}
+
+async function operateCanvas(ctx: Ctx, opened: Opened, operation: unknown) {
+  const { home, address } = opened
+  const object = operation && typeof operation === "object" ? (operation as Operation) : undefined
+  const applied = await applyOperation(ctx, opened, operation, object?.kind)
+  if (!applied.ok) return applied
+  const doc = applied.data
   if (object?.kind === "reference") return referencePicture(ctx, address, doc, object)
   const point = object?.kind === "point" ? object : undefined
   if (point && !recordCanvasPoint(ctx, address, doc, point))
     return badArgs("Choose a current frame in this agent’s canvas and try again.")
   const edit =
     object?.kind === "fork" || object?.kind === "save"
-      ? await variationEdit(ctx, { home, name: entry.name, page: flags.page }, doc, object)
+      ? await variationEdit(ctx, opened, doc, object)
       : undefined
   return ok({
     ...pointedAt(doc, point),
     ...edit,
     ...(await canvasReply(ctx, home, address, doc)),
   })
+}
+
+export async function canvasCmd(
+  ctx: Ctx,
+  at: Where,
+  name: string,
+  flags: ArtifactFlags,
+): Promise<Result<unknown>> {
+  const opened = await openCanvas(ctx, at, name, flags)
+  if (!opened.ok) return opened
+  const { home, address } = opened.data
+  if (asksForPlan(flags))
+    return (await canvasAuthority(ctx, address, false))
+      ? keepForPlan(ctx, at, home, address, flags)
+      : badArgs(CANVAS_ELSEWHERE)
+  const read = await readOperation(ctx, at, flags)
+  return read.ok ? operateCanvas(ctx, opened.data, read.data) : read
 }

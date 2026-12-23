@@ -148,6 +148,44 @@
   overflow: auto;
 }
 
+/* The place beside a page with no variation yet. */
+.av-slot {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1.5px dashed var(--ql-border-strong);
+  border-radius: 8px;
+  background: var(--ql-bg-sunken);
+  pointer-events: auto;
+  cursor: default;
+}
+.av-first {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: 300px;
+  padding: 16px;
+  text-align: center;
+}
+.av-first > svg {
+  width: 20px;
+  height: 20px;
+  color: var(--ql-text-muted);
+}
+.av-first h3 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.av-first p {
+  margin-bottom: 6px;
+  color: var(--ql-text-muted);
+  line-height: 1.5;
+}
+.av-first .q-btn {
+  width: 100%;
+}
+
 /* ── The inspector ── */
 .av-inspector {
   width: 284px;
@@ -353,6 +391,10 @@
 }
 .av-fold[open]:not(:last-child) {
   margin-bottom: 4px;
+}
+.av-adjust[open] {
+  display: grid;
+  gap: 8px;
 }
 .av-result {
   padding-block: 2px;

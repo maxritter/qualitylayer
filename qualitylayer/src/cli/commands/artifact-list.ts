@@ -19,6 +19,7 @@ import { folderDoc } from "../../core/docs/names.ts"
 import { readComments } from "../../core/gate/comments.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
+import { inventoryCmd } from "./artifact-inventory.ts"
 import {
   type ArtifactFlags,
   badArgs,
@@ -154,11 +155,13 @@ export async function listCmd(ctx: Ctx, at: Where, flags: ArtifactFlags): Promis
     (flags.lasting !== undefined && flags.lasting !== true)
   )
     return badArgs(
-      "usage: qualitylayer artifact list [--project] [--task <slug>] [--lasting] [--name <name or title>] [--compact]",
+      "usage: qualitylayer artifact list [--project] [--task <slug>] [--lasting] [--name <name or title>] [--compact] [--all] [--deleted]",
     )
   const query = typeof flags.name === "string" ? flags.name.trim().toLowerCase() : ""
   const matches = (row: { name: string; title?: string }) =>
     !query || `${row.name} ${row.title ?? ""}`.toLowerCase().includes(query)
+  if (flags.all !== undefined || flags.deleted !== undefined)
+    return inventoryCmd(ctx, at, flags, matches)
   // Each page's design tokens against the project's design file.
   const budget = unlimitedDriftBudget()
   const tokensOf: TokenReader = async (root, page, folder) =>

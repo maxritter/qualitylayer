@@ -1,7 +1,6 @@
 // Artifact rendering (`drawViews`), `artifact shot`, and `readArtifactPage`.
 
 import { dirname } from "node:path"
-import { runCanvas } from "../../core/artifact/canvas.ts"
 import { artifactMeta } from "../../core/artifact/format.ts"
 import type { ArtifactFile, ArtifactHome } from "../../core/artifact/store.ts"
 import { screenAddress } from "../../core/design/screens.ts"
@@ -9,13 +8,7 @@ import { capFolder, SCREEN_ROWS_KEPT } from "../../core/home-caps.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { findChrome, NO_CHROME, writePicture } from "../../server/render.ts"
 import { isDesign } from "./artifact-design.ts"
-import {
-  drawViews,
-  loadShotHtml,
-  matrixViews,
-  shotOutputPath,
-  type View,
-} from "./artifact-render.ts"
+import { drawViews, matrixViews, shotOutputPath, type View } from "./artifact-render.ts"
 import {
   type ArtifactFlags,
   badArgs,
@@ -26,6 +19,7 @@ import {
   whereArtifact,
 } from "./artifact-shared.ts"
 import { buildShotResult, type SavedShotPicture } from "./artifact-shot-format.ts"
+import { loadAskedHtml } from "./artifact-shot-source.ts"
 
 export { drawViews, matrixViews }
 
@@ -133,20 +127,6 @@ function shotViews(
   return isDesign(entry) ? views.filter((view) => view.theme === "light") : views
 }
 
-/** A variation on the artifact's canvas, by its view there. */
-async function loadFrameHtml(ctx: Ctx, home: ArtifactHome, entry: ArtifactFile, frame: string) {
-  const canvas = await runCanvas(ctx, home, entry.file)
-  if (!canvas.ok) return canvas
-  const source = canvas.data.frames.find(({ id }) => id === frame)?.source
-  const variation = canvas.data.variations.find(({ id }) => id === source)
-  if (variation) return ok({ html: variation.html, packing: [] })
-  return source === "original"
-    ? loadShotHtml(ctx, entry)
-    : badArgs(
-        `${entry.name} has no view ${frame} on its canvas: artifact canvas ${entry.name} --json`,
-      )
-}
-
 async function renderAndSaveShot(
   ctx: Ctx,
   at: Where,
@@ -166,10 +146,7 @@ async function renderAndSaveShot(
       message: "A structured design is drawn in light only. Leave out --theme.",
     })
   const section = typeof flags.section === "string" ? flags.section : undefined
-  const frame = typeof flags.frame === "string" ? flags.frame : undefined
-  const loaded = frame
-    ? await loadFrameHtml(ctx, home, entry, frame)
-    : await loadShotHtml(ctx, entry, section)
+  const loaded = await loadAskedHtml(ctx, home, entry, flags, section)
   if (!loaded.ok) return loaded
   const { packing } = loaded.data
   const html = flags.clean === true ? withoutPrototypeControls(loaded.data.html) : loaded.data.html

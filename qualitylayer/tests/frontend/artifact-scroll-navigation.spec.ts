@@ -191,11 +191,10 @@ test("long and wide artifacts scroll from inside the sandbox, keep nested contro
   await expect.poll(() => canvas.evaluate((node) => node.scrollTop)).toBeGreaterThan(100)
   await canvas.focus()
   await page.keyboard.press("Home")
-  const zoom = page.getByTestId("artifact-zoom")
   for (let n = 0; n < 8 && Number(await canvas.getAttribute("data-scale")) < 1; n++) {
     await zoomIn(page)
   }
-  await expect(zoom).toContainText("100%")
+  await expect(canvas).toHaveAttribute("data-scale", "1")
   await overPage()
   await page.mouse.wheel(600, 0)
   await expect.poll(() => canvas.evaluate((node) => node.scrollLeft)).toBeGreaterThan(100)

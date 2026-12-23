@@ -6,7 +6,7 @@ import type { Lock } from "../../server/lock.ts"
 import type { MachineView } from "../../server/machines/manager.ts"
 
 export const MACHINES_USAGE =
-  "usage: qualitylayer machines list · add <user@host> [--name <name>] [--password-stdin] [--trust SHA256:…] · add --container <name> · containers · snippet [--port <n>] · nearby · status <name> · pair <name> · retry <name> · trust <name> [--fingerprint SHA256:…] · rename <name> <new name> · remove <name> [--keep-key]"
+  "usage: qualitylayer machines list · add <user@host> [--name <name>] [--password-stdin] [--trust SHA256:…] · add --container <name> · containers · snippet [--port <n>] · nearby · status <name> · pair <name> · retry <name> · trust <name> [--fingerprint SHA256:…] · rename <name> <new name> · update <name> · sessions <name> · remove <name> [--keep-key]"
 
 export const badMachineArgs = (message: string): Result<unknown> =>
   err({ code: "bad_args", message })
@@ -45,12 +45,16 @@ export async function askMachine(
       signal: AbortSignal.timeout(timeoutMs),
     })
     const said = (await response.json().catch(() => ({}))) as Record<string, unknown>
-    if (!response.ok || said.ok !== true)
+    if (!response.ok || said.ok !== true) {
+      const reason =
+        typeof said.error === "object" && said.error !== null && "message" in said.error
+          ? said.error.message
+          : said.error
       return {
         ok: false,
-        message:
-          typeof said.error === "string" ? said.error : `the server answered ${response.status}`,
+        message: typeof reason === "string" ? reason : `the server answered ${response.status}`,
       }
+    }
     return { ok: true, body: said }
   } catch (cause) {
     return {

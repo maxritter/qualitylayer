@@ -1,0 +1,205 @@
+// The person's decisions on a factory's own stages, by command: `gate decide` at a stage's gate,
+// `factory retry` for a stage that used up its fix rounds, `ship skip` at a publication. The App's
+// buttons end in the same functions (server/stage-decisions.ts).
+
+import { randomUUID } from "node:crypto"
+import type { ReducerResult } from "../../core/engine-client/contract.ts"
+import {
+  type StageGateHold,
+  stageBlocked,
+  stageGateHold,
+  standardSurface,
+} from "../../core/factory-runtime/stage-hold.ts"
+import { pinnedRunOf } from "../../core/factory-runtime/stage-text.ts"
+import { stagePublication } from "../../core/ship/publish-text.ts"
+import type { Task } from "../../core/task/store.ts"
+import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import type { ResolvedFactoryRun } from "../../factory-contracts.ts"
+import { decideStageGate, leavePublication, recoverStage } from "../../server/stage-decisions.ts"
+import { nextReply } from "./factory-complete.ts"
+import { personDecides } from "./person-words.ts"
+import { requireTask, strictArgs, withTask } from "./shared.ts"
+
+const bad = (message: string) => err({ code: "bad_args", message })
+
+export const RETRY_USAGE =
+  'qualitylayer factory retry [<task>] [--back] --asked "<the person\'s words>"   (a stage that used up its fix rounds runs again; --back fixes once more in the stage before it)'
+export const SKIP_USAGE =
+  "qualitylayer ship skip --asked \"<the person's words>\"   (at a factory's publish step: go on without a pull request)"
+
+/** What the session that recorded the words does next; at a terminal the task's agent was woken. */
+const decided = (ctx: Ctx, task: Task, lead: string, atTerminal: boolean) =>
+  atTerminal ? ok({ task: task.slug, message: lead }) : nextReply(ctx, task, lead)
+
+/** Record the decision once it is proven the person's, then say what comes next. */
+async function passOn(
+  ctx: Ctx,
+  task: Task,
+  proof: Parameters<typeof personDecides>[3] & { words: string | undefined },
+  decision: {
+    save: (atTerminal: boolean) => Promise<ReducerResult>
+    lead: (run: ResolvedFactoryRun) => string
+  },
+): Promise<Result<unknown>> {
+  const allowed = await personDecides(ctx, task, proof.words, proof)
+  if (!allowed.ok) return allowed
+  const { atTerminal } = allowed.data
+  const saved = await decision.save(atTerminal)
+  if (!saved.ok) return bad(saved.message)
+  return decided(ctx, task, decision.lead(saved.run), atTerminal)
+}
+
+/** Why this stage takes no approval now; null when it waits for one. */
+function noApproval(hold: StageGateHold): string | null {
+  return hold.gate.kind === "publish"
+    ? `${hold.stage.displayName} waits for its pull request, not an approval. The person creates it in the App, or goes on without one: ${SKIP_USAGE}`
+    : null
+}
+
+/** `gate decide` at a gate its stage's own page takes; null when no stage of the factory's own waits. */
+export async function decideOwnStage(
+  ctx: Ctx,
+  task: Task,
+  args: string[],
+  asked: string | undefined,
+): Promise<Result<unknown> | null> {
+  const run = await pinnedRunOf(ctx, task)
+  const blocked = stageBlocked(run)
+  if (blocked !== null && !standardSurface(blocked.stage))
+    return bad(
+      `${blocked.stage.displayName} used up its fix rounds, so there is nothing to approve. The person lets it go on: ${RETRY_USAGE}`,
+    )
+  const hold = stageGateHold(run)
+  if (run === null || hold === null) return null
+  const refused = noApproval(hold)
+  return refused === null ? decideHold(ctx, task, { run, hold, args, asked }) : bad(refused)
+}
+
+async function decideHold(
+  ctx: Ctx,
+  task: Task,
+  given: {
+    run: ResolvedFactoryRun
+    hold: StageGateHold
+    args: string[]
+    asked: string | undefined
+  },
+): Promise<Result<unknown>> {
+  const { run, hold, args, asked } = given
+  const { stage, attempt, gate } = hold
+  const label = stage.displayName
+  const [verb = "", ...words] = args
+  const approving = verb === "approve" || verb === "approved"
+  const remark = words.join(" ").trim()
+  if (!approving && (verb !== "changes" || remark === ""))
+    return bad(
+      'usage: qualitylayer gate decide approve | changes "<remark>" --asked "<the person\'s words>"',
+    )
+  return passOn(
+    ctx,
+    task,
+    {
+      words: asked ?? (approving ? undefined : remark),
+      since: run.updatedAt,
+      approving,
+      missing: `Only the person approves ${label}: in the App, or in this chat, passed on as --asked "<their exact words>".`,
+    },
+    {
+      save: (wake) =>
+        decideStageGate(ctx, task, {
+          expectedRevision: run.revision,
+          inputId: randomUUID(),
+          gateKey: {
+            runId: run.runId,
+            attemptId: attempt.attemptId,
+            gateId: gate.gateId,
+            revisionDigest: gate.revisionDigest,
+            candidateDigest: attempt.candidate?.combinedDigest ?? null,
+          },
+          decision: approving ? "approved" : "changes-requested",
+          decidedBy: "cli",
+          ...(approving ? {} : { remark }),
+          wake,
+        }),
+      lead: () => (approving ? `${label} is approved.` : `${label} goes back with the remark.`),
+    },
+  )
+}
+
+/** `factory retry [<task>] [--back] --asked "<words>"`. */
+export async function retryStageCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
+  const parsed = strictArgs(args, RETRY_USAGE, { values: ["asked"], switches: ["back"] })
+  if (!parsed.ok) return parsed
+  const { words, values, on } = parsed.data
+  const scoped = words[0] ? withTask(ctx, words[0]) : ctx
+  const found = await requireTask(scoped)
+  if (!found.ok) return found
+  const task = found.data
+  const run = await pinnedRunOf(scoped, task)
+  const blocked = stageBlocked(run)
+  if (run === null || blocked === null)
+    return bad("No stage of this task has used up its fix rounds. Run `qualitylayer next`.")
+  const label = blocked.stage.displayName
+  return passOn(
+    scoped,
+    task,
+    {
+      words: values.asked,
+      since: run.updatedAt,
+      missing: `Only the person lets ${label} go on: in the App, or in this chat, passed on as --asked "<their exact words>".`,
+    },
+    {
+      save: (wake) =>
+        recoverStage(scoped, task, {
+          expectedRevision: run.revision,
+          inputId: randomUUID(),
+          attemptId: blocked.attempt.attemptId,
+          action: on("back") ? "back" : "retry-stage",
+          wake,
+        }),
+      lead: (after) => {
+        const now = run.pinnedSpec.blueprint.stages[after.executingStageId ?? ""]?.displayName
+        return now === undefined || now === label
+          ? `${label} runs again.`
+          : `${label} goes back to ${now} for one more round.`
+      },
+    },
+  )
+}
+
+/** `ship skip --asked "<words>"`. */
+export async function shipSkipCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
+  const parsed = strictArgs(args, SKIP_USAGE, { values: ["asked"], max: 0 })
+  if (!parsed.ok) return parsed
+  const found = await requireTask(ctx)
+  if (!found.ok) return found
+  const task = found.data
+  const run = await pinnedRunOf(ctx, task)
+  const attempt = run?.attempts.find((entry) => entry.attemptId === run.executingAttemptId)
+  const gate = attempt?.gates.find((entry) => entry.state === "pending")
+  if (run === null || !stagePublication(run) || !attempt || !gate)
+    return bad("No publish step waits in this task. Run `qualitylayer next`.")
+  return passOn(
+    ctx,
+    task,
+    {
+      words: parsed.data.values.asked,
+      since: run.updatedAt,
+      missing:
+        'Only the person goes on without a pull request: in the App, or in this chat, passed on as --asked "<their exact words>".',
+    },
+    {
+      save: () =>
+        leavePublication(ctx, task, {
+          expectedRevision: run.revision,
+          inputId: randomUUID(),
+          attemptId: attempt.attemptId,
+          gateId: gate.gateId,
+          // Nothing is published: a round without a recorded tree still names what was declined.
+          approvedHeadDigest: attempt.candidate?.combinedDigest ?? gate.revisionDigest,
+          decidedBy: "cli",
+        }),
+      lead: () => `${attempt.stageLabel} goes on without a pull request.`,
+    },
+  )
+}

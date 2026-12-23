@@ -73,6 +73,8 @@ export type NewTaskProps = {
   tickets?: TicketApi
   /** The agents' last health and sign-in results; signed-out agents are marked in the agent list. */
   agentHealth?: () => Promise<AgentHealth[]>
+  /** Always starts in the App: the card on Home has no other way. */
+  inApp?: boolean
   /** Optional FactoryBrowserApi override (defaults to live HTTP client; silent on Day-1 repos). */
   factoryApi?: FactoryBrowserApi
 }
@@ -97,7 +99,7 @@ function useNewTaskFields(
   const [chosenWhere, setChosenWhere] = useState<"app" | "terminal">(
     props.initialAgent === "other"
       ? "terminal"
-      : props.initialFactory
+      : props.inApp || props.initialFactory
         ? "app"
         : (held?.where ?? remembered?.runWhere ?? "app"),
   )

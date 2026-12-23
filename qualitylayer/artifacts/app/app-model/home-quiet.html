@@ -2,54 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Quiet Home</title>
-  <meta name="ql:group" content="Home and shell">
-  <meta name="description" content="Reading artifacts leaves unattended tasks under No agent. Home when nothing waits on you and no agent is working: the shared page header with New task, one All clear line, the unfinished New task request with Discard and Continue, and Recently finished (three newest, folds from its header). ?state=busy shows two things that need you and two running tasks; ?state=no-agent adds two tasks no agent works on; ?draft=none leaves out the request. Illustrative; nothing starts or is saved.">
-  <link rel="icon" href="data:,">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="ql:ready-selector" content=".pg-head">
-  <link rel="stylesheet" href="model.css">
-  <link rel="stylesheet" href="onboarding.css">
-  <link rel="stylesheet" href="attention.css">
-  <link rel="stylesheet" href="agent.css">
-  <link rel="stylesheet" href="agent-conversation.css">
-  <link rel="stylesheet" href="artifact-agent.css">
-  <link rel="stylesheet" href="page-frame.css">
-  <link rel="stylesheet" href="question-choices.css">
-  <link rel="stylesheet" href="handoff-request.css">
-  <link rel="stylesheet" href="review-workspace.css">
-  <link rel="stylesheet" href="marks.css">
-  <link rel="stylesheet" href="memory-records.css">
-  <link rel="stylesheet" href="usage.css">
-  <link rel="stylesheet" href="home-quiet.css">
+  <meta name="ql:group" content="Home and shell">
+  <title>Quiet Home</title>
+  <meta name="description" content="Home when nothing waits for you: a small New task card with three starts, Pick up for pull requests ready to merge and Board ideas, and Recently finished. ?home=running shows the one-line card while an agent works, ?home=new the first Home with sessions to continue, ?home=busy a day with tasks that need you. Illustrative data; nothing starts.">
+  <link rel="stylesheet" href="current-demo.css">
+  <style>
+    body { margin: 0; overflow: hidden }
+    #current-home, #current-demo-root { height: 100dvh }
+  </style>
 </head>
-<body style="margin:0">
-  <div id="root"></div>
-  <script>
-    window.QL_REVIEW_SIMPLIFIED = true; window.module = { exports: {} };
-    window.QL_LAUNCH_PREVIEW = "home";
-    window.QL_MOMENT_PREVIEW = new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("state") === "busy" ? "now" : "pr-merged";
-  </script>
-  <script type="text/babel" src="icons.jsx"></script>
-  <script type="text/babel" src="data.jsx"></script>
-  <script type="text/babel" src="artifact-documents.jsx"></script>
-  <script type="text/babel" src="task-details.jsx"></script>
-  <script type="text/babel" src="parts.jsx"></script>
-  <script type="text/babel" src="marks.jsx"></script>
-  <script type="text/babel" src="usage.jsx"></script>
-  <script type="text/babel" src="settings.jsx"></script>
-  <script type="text/babel" src="shell.jsx"></script>
-  <script type="text/babel" src="task.jsx"></script>
-  <script type="text/babel" src="page-frame.jsx"></script>
-  <script type="text/babel" src="pages.jsx"></script>
-  <script type="text/babel" src="onboarding.jsx"></script>
-  <script type="text/babel" src="attention.jsx"></script>
-  <script type="text/babel" src="home-quiet.jsx"></script>
-  <script type="text/babel" src="agent.jsx"></script>
-  <script src="current-agent.js"></script>
-  <script type="text/babel" src="agent-conversation.jsx"></script>
-  <script type="text/babel" src="review-workspace.jsx"></script>
-  <script type="text/babel" src="App.jsx"></script>
-  <script type="text/babel">ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(module.exports.QLApp));</script>
+<body class="source-preview">
+  <div id="current-home" data-screen-label="Quiet Home">
+    <div id="current-demo-root"></div>
+  </div>
+  <script>window.fetch = async () => new Response(null, {status: 503})</script>
+  <script src="current-demo.bundle.js"></script>
 </body>
 </html>

@@ -59,7 +59,7 @@ Approve the plan, let your agent build it, then review the result.
 | | |
 | --- | --- |
 | **You decide** | Approve the Plan before any code, then the finished change. You merge. |
-| **Your agents** | Claude Code, Antigravity, Codex, Cursor, Grok, Pi, Oh My Pi, OpenCode or Copilot, with your own login. |
+| **Your agents** | Claude Code, Antigravity, Codex, Cursor, Grok, Pi, Oh My Pi, OpenCode or Copilot, with your own login. Ask yours to set up factories, the Board or artifacts: it can do what the App does. |
 | **Your computer** | QualityLayer saves plans and evidence in your repository. |
 | **Your factory** | The Standard factory (`Plan → Implement → Verify`) needs no YAML. Define your own stages and checks when you need them. |
 
@@ -194,7 +194,7 @@ Your tests, [code health](https://qualitylayer.dev/docs/reference/code-health) c
 | --- | --- |
 | [**Board**](https://qualitylayer.dev/docs/app#board) | Rank ideas and drag a card to **With agents** to start planning. |
 | [**Home**](https://qualitylayer.dev/docs/app#home) | See questions and approvals waiting for you, with desktop notifications. |
-| [**Artifacts**](https://qualitylayer.dev/docs/artifacts) | Click through mockups and point at a spot to ask for a change. |
+| [**Artifacts**](https://qualitylayer.dev/docs/artifacts) | Click through mockups, point at a spot to ask for a change, or try a variation beside it. |
 | [**Usage**](https://qualitylayer.dev/docs/reference/settings#usage) | Follow daily costs and your agents' plan limits. |
 | [**Memory**](https://qualitylayer.dev/docs/memory) | Agents reuse what they learned about your project. |
 | [**Automations**](https://qualitylayer.dev/docs/automations) | Send task events to your own tools. |

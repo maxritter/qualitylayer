@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, BrainIcon, ChevronRightIcon, PlusIcon } from "lucide-react"
+import { ArrowLeftIcon, BrainIcon, ChevronRightIcon, CircleCheckIcon, PlusIcon } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { asksInChat } from "../core/interaction-shell/status.ts"
 import type { MemoryOverview } from "../memory-contracts.ts"
@@ -102,6 +102,7 @@ export function HomeHeader({
   archivedCount,
   go,
   onNewTask,
+  clear = false,
 }: {
   need: Need
   onNeed: (need: Need) => void
@@ -111,7 +112,10 @@ export function HomeHeader({
   shippedCount: number
   archivedCount: number
   go: (route: Route) => void
+  /** Absent while the card stands open on the page. */
   onNewTask?: (button: HTMLElement) => void
+  /** Nothing waits and nothing runs, said beside the title where the card takes the page. */
+  clear?: boolean
 }) {
   // The Needs you list says it all where it shows; the pill stands in for it on the other views, and
   // for a question that belongs to no task.
@@ -129,7 +133,17 @@ export function HomeHeader({
           </button>
         )
       }
-      lead={scope ? <span className="pg-count">{scope}</span> : null}
+      lead={
+        <>
+          {scope ? <span className="pg-count">{scope}</span> : null}
+          {clear ? (
+            <span className="hp-clear" data-testid="all-clear">
+              <CircleCheckIcon size={14} aria-hidden="true" />
+              All clear
+            </span>
+          ) : null}
+        </>
+      }
       actions={
         <>
           {listsNeeds && !asksElsewhere ? null : <NeedsYouBeacon />}

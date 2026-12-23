@@ -1,0 +1,157 @@
+// `task delete`, `task rename` and `task jira-sync`: the App's own functions, and the person's words
+// for what cannot be undone or leaves this computer.
+
+import { afterAll, beforeAll, expect, test } from "bun:test"
+import { existsSync } from "node:fs"
+import { chmod, mkdir, readFile, writeFile } from "node:fs/promises"
+import { join } from "node:path"
+import { taskCmd } from "../../src/cli/commands/task.ts"
+import { bindSession } from "../../src/core/task/binding.ts"
+import { patchReadme, type Task } from "../../src/core/task/store.ts"
+import type { Ctx } from "../../src/ctx.ts"
+import { agentChat } from "../helpers/agentChat.ts"
+import { type Repo, type World, world } from "../helpers/lastingWorld.ts"
+import { atTerminal } from "../helpers/processesAbove.ts"
+
+let w: World
+let repo: Repo
+beforeAll(async () => {
+  w = await world({ offline: true })
+  repo = await w.repo("lifecycle")
+})
+afterAll(() => w.cleanup())
+
+const chat = (...said: string[]) => agentChat(w.root, repo.dir, said)
+const message = async (ctx: Ctx, args: string[]) => {
+  const result = await taskCmd(ctx, args)
+  return result.ok ? "" : result.error.message
+}
+
+async function archived(words: string): Promise<Task> {
+  const task = await repo.task(words)
+  expect((await atTerminal(() => taskCmd(repo.ctx, ["archive", task.slug]))).ok).toBe(true)
+  return task
+}
+
+test("delete needs the task's name twice, the person's own words and an archived task", async () => {
+  const task = await archived("Delete me for good")
+  const asked = ["--asked", "Delete the task “Delete me for good”"]
+  const all = ["delete", task.slug, "--confirm", task.slug]
+  const ctx = await chat("Delete the task “Delete me for good”. I do not need it.", "ok")
+
+  expect(await message(ctx, ["delete", task.slug, ...asked])).toContain("--confirm")
+  expect(await message(ctx, ["delete", task.slug, "--confirm", "another", ...asked])).toContain(
+    "--confirm",
+  )
+  expect(await message(ctx, [...all, "--force", ...asked])).toContain("usage")
+  expect(await message(ctx, all)).toContain("Only the person deletes a task")
+  // Words the agent made up around a short message of the person's are not theirs.
+  expect(await message(ctx, [...all, "--asked", "ok, delete everything"])).toContain(
+    "not whole sentences the person typed",
+  )
+  expect(existsSync(task.dir)).toBe(true)
+
+  const open = await repo.task("Still open")
+  const deleteOpen = ["delete", open.slug, "--confirm", open.slug]
+  expect(await message(ctx, [...deleteOpen, ...asked])).toContain("Still open")
+  const about = await chat("Delete the task Still open.")
+  expect(await message(about, [...deleteOpen, "--asked", "Delete the task Still open."])).toContain(
+    "only an archived task",
+  )
+  // The person's words for one task do not delete another.
+  const search = await archived("Search page")
+  const other = await chat("Delete the Search page task for good.")
+  expect(
+    await message(other, [...all, "--asked", "Delete the Search page task for good."]),
+  ).toContain("Delete me for good")
+  expect(existsSync(search.dir)).toBe(true)
+  await chat("Delete the task “Delete me for good”. I do not need it.", "ok")
+
+  const deleted = await taskCmd(ctx, [...all, ...asked])
+  expect(deleted).toMatchObject({ ok: true, data: { task: task.slug, deleted: true } })
+  expect(existsSync(task.dir)).toBe(false)
+  expect(existsSync(task.runtimeDir)).toBe(false)
+})
+
+test("an agent whose own record cannot be read deletes nothing", async () => {
+  const task = await archived("Nobody can prove it")
+  const ctx = await agentChat(join(w.root, "elsewhere"), repo.dir, [], {
+    QUALITYLAYER_HOME: w.home,
+  })
+  const said = await message(ctx, [
+    "delete",
+    task.slug,
+    "--confirm",
+    task.slug,
+    "--asked",
+    "delete it",
+  ])
+  expect(said).toContain("could not confirm")
+  expect(existsSync(task.dir)).toBe(true)
+})
+
+test("archive takes a whole sentence of the person's and refuses words made up around it", async () => {
+  const task = await repo.task("Archive by words")
+  const ctx = await chat("Nice. Now archive the task Archive by words.", "ok")
+  expect(await message(ctx, ["archive", task.slug, "--asked", "ok, archive them all"])).not.toBe("")
+  expect(
+    (await taskCmd(ctx, ["archive", task.slug, "--asked", "Now archive the task Archive by words"]))
+      .ok,
+  ).toBe(true)
+})
+
+test("a chat about one task needs no name for it, and always one for another", async () => {
+  const own = await repo.task("Invoices")
+  const other = await repo.task("Receipts")
+  const ctx = await chat("Yes, archive it.", "Archive Receipts instead.")
+  await bindSession(ctx, own)
+  const archive = (task: Task, words: string) =>
+    message(ctx, ["archive", task.slug, "--asked", words])
+  expect(await archive(other, "Yes, archive it.")).toContain("Receipts or ")
+  expect(await archive(own, "Archive Receipts instead.")).toContain("Invoices or ")
+  expect(await archive(own, "Yes, archive it.")).toBe("")
+  expect(await archive(other, "Archive Receipts instead.")).toBe("")
+})
+
+test("rename works at every step and changes the title alone", async () => {
+  const task = await repo.task("First name")
+  await patchReadme(repo.ctx, task, { stage: "shipped" })
+  const ctx = await chat("anything")
+  expect(await message(ctx, ["rename", task.slug])).toContain("usage")
+  expect(await message(ctx, ["rename", "no-such-task", "Better"])).toContain("No task named")
+  const renamed = await taskCmd(ctx, ["rename", task.slug, "Better name"])
+  expect(renamed).toMatchObject({ ok: true, data: { task: task.slug, title: "Better name" } })
+  const text = await readFile(join(task.dir, "01-plan.md"), "utf8")
+  expect(text).toContain("title: Better name")
+  expect(text).toContain("stage: shipped")
+})
+
+test("jira-sync hands the summary back, or posts it with the person's own command line", async () => {
+  const task = await repo.task("Paging")
+  const ctx = await chat("Update the Jira ticket of Paging please")
+  const asked = ["--asked", "Update the Jira ticket of Paging please"]
+  expect(await message(ctx, ["jira-sync", task.slug])).toContain("Only the person decides")
+  expect(await message(ctx, ["jira-sync", task.slug, ...asked])).toContain("valid Jira issue URL")
+  await patchReadme(repo.ctx, task, { from: "https://acme.atlassian.net/browse/SHOP-12" })
+  const handed = await taskCmd(ctx, ["jira-sync", task.slug, ...asked])
+  expect(handed).toMatchObject({
+    ok: true,
+    data: { issue: "SHOP-12", posted: false, markdown: expect.stringContaining("Paging") },
+  })
+
+  const bin = join(w.root, "jira-bin")
+  const log = join(w.root, "acli.log")
+  await mkdir(bin)
+  await writeFile(join(bin, "acli"), `#!/bin/sh\necho "$*" >> "${log}"\necho '{"ok":true}'\n`)
+  await chmod(join(bin, "acli"), 0o755)
+  await writeFile(
+    join(w.home, "projects", task.repoId, "jira.local.json"),
+    JSON.stringify({ baseUrl: "https://acme.atlassian.net", authMode: "cli", cliProgram: "acli" }),
+  )
+  const posting = await agentChat(w.root, repo.dir, ["Update the Jira ticket of Paging please"], {
+    PATH: `${bin}:${process.env.PATH ?? ""}`,
+  })
+  const posted = await taskCmd(posting, ["jira-sync", task.slug, ...asked])
+  expect(posted).toMatchObject({ ok: true, data: { posted: true } })
+  expect(await readFile(log, "utf8")).toContain("SHOP-12")
+})

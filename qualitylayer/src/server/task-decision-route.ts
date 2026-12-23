@@ -3,17 +3,16 @@ import { WorkflowStateBusy } from "../core/lock-busy.ts"
 import { readReviewCandidates, selectReviewCandidate } from "../core/review-candidate.ts"
 import { publishStep, publishStepOf } from "../core/ship/publish.ts"
 import { publishFacts } from "../core/ship/publish-facts.ts"
-import { advance } from "../core/task/machine.ts"
 import type { Task } from "../core/task/store.ts"
 import { type Ctx, err, ok } from "../ctx.ts"
-import type { GateKey, ResolvedFactoryRun } from "../factory-contracts.ts"
+import type { GateKey } from "../factory-contracts.ts"
 import { locate } from "./api.ts"
 import { refuseArchived } from "./api-projects.ts"
 import { errJson, okJson } from "./factory-helpers.ts"
 import { factoryPublishLeft } from "./factory-publish-route.ts"
 import { body, json } from "./http-result.ts"
 import { readArtifactBody } from "./request-body.ts"
-import { wakeTaskSession } from "./task-wake.ts"
+import { decideStageGate, recoverStage } from "./stage-decisions.ts"
 
 async function reviewCandidate(ctx: Ctx, task: Task, request: Request) {
   if (request.method === "GET") return json(ok(await readReviewCandidates(ctx, task)))
@@ -47,16 +46,14 @@ async function factoryGateDecision(ctx: Ctx, task: Task, request: Request): Prom
       "expectedRevision, inputId, gateKey, and decision are required.",
     )
   }
-  const res = await advance(ctx, task, {
+  const res = await decideStageGate(ctx, task, {
     expectedRevision,
     inputId,
-    event: {
-      type: "gate.decided",
-      gateKey,
-      decision,
-      decidedBy: "app",
-      ...(typeof raw.remark === "string" ? { remark: raw.remark } : {}),
-    },
+    gateKey,
+    decision,
+    decidedBy: "app",
+    ...(typeof raw.remark === "string" ? { remark: raw.remark } : {}),
+    wake: true,
   })
   if (!res.ok) {
     const status = res.code === "conflict" ? 409 : res.code === "not_found" ? 404 : 400
@@ -64,7 +61,6 @@ async function factoryGateDecision(ctx: Ctx, task: Task, request: Request): Prom
       ...(res.currentRevision !== undefined ? { currentRevision: res.currentRevision } : {}),
     })
   }
-  if (res.applied && !res.duplicate) await wakeForStageGate(ctx, task, res.run, gateKey, raw)
   return okJson({ applied: res.applied, duplicate: res.duplicate, run: res.run })
 }
 
@@ -79,44 +75,15 @@ async function factoryRecover(ctx: Ctx, task: Task, request: Request): Promise<R
     (action !== "retry-stage" && action !== "back")
   )
     return errJson(400, "bad_args", "expectedRevision, inputId, attemptId and action are required.")
-  const res = await advance(ctx, task, {
+  const res = await recoverStage(ctx, task, {
     expectedRevision,
     inputId,
-    event: { type: "recovery.resolve", attemptId, action },
+    attemptId,
+    action,
+    wake: true,
   })
   if (!res.ok) return errJson(res.code === "conflict" ? 409 : 400, res.code, res.message)
-  const stageId = res.run.attempts.find((each) => each.attemptId === attemptId)?.stageId
-  if (res.applied && !res.duplicate && stageId)
-    await wakeTaskSession(ctx, task, {
-      kind: "factory-gate",
-      runId: res.run.runId,
-      stageId,
-      gateId: "recovery",
-      decision: "changes-requested",
-      remark: action === "back" ? "Fix it once more." : "Run it again.",
-    })
   return okJson({ applied: res.applied, duplicate: res.duplicate, run: res.run })
-}
-
-/** A decision at a gate other than the final approval wakes the task's agent to go on. */
-async function wakeForStageGate(
-  ctx: Ctx,
-  task: Task,
-  run: ResolvedFactoryRun,
-  gateKey: GateKey,
-  raw: Record<string, unknown>,
-): Promise<void> {
-  const stageId = run.attempts.find((a) => a.attemptId === gateKey.attemptId)?.stageId
-  const gate = stageId ? run.pinnedSpec.blueprint.stages[stageId]?.gates[gateKey.gateId] : undefined
-  if (!stageId || !gate || gate.final) return
-  await wakeTaskSession(ctx, task, {
-    kind: "factory-gate",
-    runId: run.runId,
-    stageId,
-    gateId: gateKey.gateId,
-    decision: raw.decision === "approved" ? "approved" : "changes-requested",
-    ...(typeof raw.remark === "string" && raw.remark.trim() ? { remark: raw.remark.trim() } : {}),
-  })
 }
 
 /** The Create pull request sheet: GET what it shows, POST one step (`commit`, `push`, `create`) of its click. */

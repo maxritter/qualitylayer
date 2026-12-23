@@ -126,8 +126,8 @@ for (const mode of ["app", "terminal"] as const) {
       await recordPrompt(ctx, { session, prompt })
       expect(await responseAsked(ctx, task, session, words)).toBe(true)
       expect(await responseAsked(ctx, task, session, prompt)).toBe(true)
-      // A part of what they pasted is theirs too, but never a message from before the gate opened.
-      expect(await responseAsked(ctx, task, session, "Drop the bench")).toBe(true)
+      // A part of a sentence is no decision, nor is a message from before the gate opened.
+      expect(await responseAsked(ctx, task, session, "Drop the bench")).toBe(false)
       expect(await responseAsked(ctx, task, session, words, 1792393203000)).toBe(false)
     }
   })

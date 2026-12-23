@@ -75,7 +75,7 @@ async function updatesHint(ctx: Ctx): Promise<{ until: number; covered: boolean 
   }
 }
 
-async function updateRight(ctx: Ctx): Promise<UpdateRight> {
+export async function updateRight(ctx: Ctx): Promise<UpdateRight> {
   const updates = (await status(ctx)).updates ?? (await updatesHint(ctx))
   if (!updates) return null
   const dates = await releaseDates(ctx)
@@ -209,7 +209,7 @@ async function handOffToAppUpdate(ctx: Ctx, main: string): Promise<Result<Update
   })
 }
 
-async function resolveUpdateTarget(
+export async function resolveUpdateTarget(
   ctx: Ctx,
   requested: string | undefined,
   right: UpdateRight,
@@ -229,16 +229,25 @@ async function resolveUpdateTarget(
   if (!found.ok) return found
   const { newest, covered } = found.data
   if (right === null) return ok({ asset, version: newest, published: null })
-  if (covered === null) return withheldError(newest, right.until)
-  return ok({
-    asset,
-    ...covered,
-    ...(covered.version === newest ? {} : { withheld: { version: newest, until: right.until } }),
-  })
+  return withinRight(asset, newest, covered, right.until)
+}
+
+/** The newest version the licence covers, naming a newer one it does not. */
+function withinRight(
+  asset: string,
+  newest: string,
+  covered: Pick<Target, "version" | "published"> | null,
+  until: number,
+): Result<Target> {
+  if (covered === null) return withheldError(newest, until)
+  const target = { asset, ...covered }
+  return ok(
+    covered.version === newest ? target : { ...target, withheld: { version: newest, until } },
+  )
 }
 
 /** What the person reads when nothing was installed: up to date, or as far as the licence goes. */
-function restingMessage(target: Target, right: UpdateRight): string {
+export function restingMessage(target: Target, right: UpdateRight): string {
   if (right?.covered === false)
     return `This version came out after your updates ended on ${dayOf(right.until)}. Go back to the version you keep with: qualitylayer update --version ${target.version} --force. Or add a year of updates: ${ADD_UPDATES_URL}`
   return target.withheld === undefined

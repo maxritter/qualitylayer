@@ -4,19 +4,16 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Toaster } from "@/components/ui/sonner"
 import type { DefaultsAgent } from "../core/config-values.ts"
 import type { LookPatch, ProjectLooks } from "../core/project-look.ts"
-import type { useTerminalLayout } from "./agent-window/layout.tsx"
-import type { Api, Config, Project, SubagentModels, TaskSummary } from "./api.ts"
+import type { Api, Project, TaskSummary } from "./api.ts"
 import { factoryApi } from "./api-factories.ts"
 import type { FactoryStart } from "./app-workspace.ts"
-import type { ClipboardText } from "./clipboard.ts"
 import { FeedbackSheet, type FeedbackStart } from "./FeedbackSheet.tsx"
 import type { Route } from "./hooks.ts"
 import { CommandBox } from "./kit/CommandBox.tsx"
 import type { useCommandApp } from "./kit/use-command-app.ts"
 import type { TaskFilter } from "./model.ts"
 import { NewTask } from "./NewTask.tsx"
-import type { NewTaskDraft } from "./new-task-state.ts"
-import type { ProjectTarget } from "./ProjectPicker.tsx"
+import { type NewTaskCard, projectFolderApiFor } from "./new-task-card.ts"
 import type { useOptionalRuns } from "./run-context.tsx"
 import { WorkspaceResize } from "./shell/WorkspaceResize.tsx"
 import { AddProject } from "./sidebar/AddProject.tsx"
@@ -52,24 +49,13 @@ export type AppOverlaysProps = {
   newTaskProject: string
   /** The project of the page behind the card. */
   pageProject: string | undefined
-  config: Config | null
-  reloadConfig: () => void
-  reloadTasks: () => void
   reloadProjects: () => void
-  newTaskLaunchDraft: NewTaskDraft | null
-  setNewTaskLaunchDraft: (v: NewTaskDraft | null) => void
   newTaskAgent: DefaultsAgent | null
   newTaskKind: NewKind | undefined
   newTaskFactory: FactoryStart | null
-  newTaskTarget: ProjectTarget | null
-  setNewTaskTarget: (v: ProjectTarget | null) => void
-  newTaskDraft: string
-  setNewTaskDraft: (v: string) => void
-  closeNewTask: () => void
+  /** The card's shared half; null until the settings are read. */
+  newTaskCard: NewTaskCard | null
   runs: ReturnType<typeof useOptionalRuns>
-  subagents: SubagentModels[] | null
-  onCopy: (text: ClipboardText, note: string) => Promise<boolean>
-  terminalLayout: ReturnType<typeof useTerminalLayout>
   adding: HTMLElement | null
   setAdding: (v: HTMLElement | null) => void
   looksNow: React.RefObject<ProjectLooks>
@@ -77,17 +63,6 @@ export type AppOverlaysProps = {
   setLooks: (looks: ProjectLooks) => void
   taskMenuNode: ReactNode
   pointMenu: ReactNode
-}
-
-function projectFolderApiFor(api: Api) {
-  return api.projectFolder && api.chooseProjectFolder
-    ? {
-        projectFolder: api.projectFolder,
-        projectFolders: api.projectFolders,
-        chooseProjectFolder: api.chooseProjectFolder,
-        pickProjectFolder: api.pickProjectFolder,
-      }
-    : undefined
 }
 
 function AppNewTaskAndProjectOverlays({
@@ -99,46 +74,19 @@ function AppNewTaskAndProjectOverlays({
 }) {
   // The + on a project names it. Otherwise an unfinished request keeps the project chosen for it, and a
   // fresh card starts in the project of the page behind it.
-  const kept = p.newTaskDraft.trim() !== "" && p.newTaskTarget !== null
+  const card = p.newTaskCard
+  const kept = card?.prompt.trim() && card.selectedTarget
   const here = kept ? undefined : p.allProjects.find(({ id }) => id === p.pageProject)?.id
   return (
     <>
-      {p.newTask && !p.newTaskAfterNav && p.config !== null ? (
+      {p.newTask && !p.newTaskAfterNav && card !== null ? (
         <NewTask
           key={p.newTaskProject}
+          {...card}
           project={p.newTaskProject || here}
-          config={p.config}
-          draft={p.newTaskLaunchDraft}
-          onDraft={p.setNewTaskLaunchDraft}
           initialAgent={p.newTaskAgent}
           initialKind={p.newTaskKind}
           initialFactory={p.newTaskFactory}
-          historyApi={p.api.agentHistory}
-          agentHealth={p.api.agentHealth}
-          selectedTarget={p.newTaskTarget}
-          onTarget={p.setNewTaskTarget}
-          folderApi={folderApi}
-          runSupport={p.runs?.support}
-          installed={p.subagents}
-          projects={p.allProjects}
-          prompt={p.newTaskDraft}
-          onPrompt={p.setNewTaskDraft}
-          onCopy={p.onCopy}
-          onRememberPlanning={async (choice) => {
-            await p.api.putConfig({ planning: { lastStart: choice } })
-            p.reloadConfig()
-          }}
-          onStarted={(run) => {
-            p.reloadConfig()
-            p.reloadTasks()
-            p.reloadProjects()
-            if (run.task) {
-              p.runs?.select(run.id)
-              p.go({ view: "task", id: run.task, doc: null })
-              p.terminalLayout?.setPanel("terminal")
-            }
-          }}
-          onClose={p.closeNewTask}
         />
       ) : null}
       {p.adding !== null ? (

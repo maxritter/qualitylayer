@@ -12,10 +12,10 @@ import {
 import { useEffect, useId, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { exportName } from "../../core/export/prepare.ts"
 import type { ExportFile, ExportFormat, ExportInput } from "../../core/export/types.ts"
 import "./export.css"
 import { type DownloadOutcome, downloadExport } from "./download-export.ts"
-import { exportName } from "./filename.ts"
 
 export { downloadExport }
 export type ExportWriter = (input: ExportInput, signal?: AbortSignal) => Promise<ExportFile>
@@ -309,7 +309,7 @@ export function ExportCard({
         }
       >
         <ShareIcon aria-hidden="true" />
-        Export
+        <span className="q-export-word">Export</span>
       </PopoverTrigger>
       <PopoverContent
         align="end"

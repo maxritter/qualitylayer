@@ -1,4 +1,5 @@
 import { artifactSubUsage, artifactWorkflowTask } from "./cli/commands/artifact.ts"
+import { buildSubUsage } from "./cli/commands/build.ts"
 import { componentSubUsage } from "./cli/commands/component.ts"
 import { factorySubUsage } from "./cli/commands/factory.ts"
 import { hookCmd } from "./cli/commands/hook.ts"
@@ -6,6 +7,7 @@ import { guideText } from "./cli/commands/lookup.ts"
 import { memoryMcpCmd } from "./cli/commands/memory-mcp.ts"
 import { nativeHelperCmd } from "./cli/commands/native-helper.ts"
 import { qualitySubUsage } from "./cli/commands/quality.ts"
+import { sessionsSubUsage } from "./cli/commands/sessions.ts"
 import { extractTaskFlag, withTask } from "./cli/commands/shared.ts"
 import { statuslineCmd } from "./cli/commands/statusline.ts"
 import { verifySubUsage } from "./cli/commands/verify.ts"
@@ -60,6 +62,8 @@ const SUB_USAGE: Record<string, (sub: string | undefined) => string | null> = {
   factory: factorySubUsage,
   component: componentSubUsage,
   verify: verifySubUsage,
+  build: buildSubUsage,
+  sessions: sessionsSubUsage,
 }
 
 /**
@@ -161,22 +165,49 @@ export async function runSpecialCommand(
   return null
 }
 
+/** `build start` and `build done` are this session's own build; with options, another session's. */
+const takesBuild = ([sub, ...options]: string[]): boolean =>
+  sub === "done" || (sub === "start" && options.length === 0)
+
+/** Passive reads never stand in for agent activity, including the mod's background PR refresh. */
+const PASSIVE = new Map<string, readonly (string | undefined)[]>([
+  ["plan", ["export"]],
+  ["pr", ["read"]],
+  ["ship", ["status"]],
+  ["review", ["threads", "candidates", "findings"]],
+  ["instructions", ["list", undefined]],
+  ["need", ["list"]],
+])
+
+/**
+ * The person's decisions. Naming another task to decide on does not make it the session's own: words
+ * for one task would then count for the other.
+ */
+const DECIDES = new Map<string, readonly (string | undefined)[]>([
+  ["pr", ["hand", "leave", "merged"]],
+  ["ship", ["create", "skip"]],
+  ["gate", ["decide"]],
+])
+
+/** The calls that hand over a step's text. */
+function givesStepText(command: string, rest: string[]): boolean {
+  if (command === "build") return rest[0] === "start" && takesBuild(rest)
+  if (command === "ship") return !["status", "create"].includes(rest[0] ?? "")
+  return command === "brief"
+}
+
 export async function resolveWorkflowEffects(
   ctx: Ctx,
   command: string,
   rest: string[],
 ): Promise<{ ctx: Ctx; workflowEffects: boolean }> {
-  // Passive reads never stand in for agent activity, including the mod's background PR refresh.
   // `comments list` is no such read: it is the agent's first step on requested changes.
   if (command !== "artifact") {
-    const [sub] = rest
+    // A build in a session of its own is not this session's work.
     const passive =
-      (command === "plan" && sub === "export") ||
-      (command === "pr" && sub === "read") ||
-      (command === "review" && sub === "threads") ||
-      (["instructions", "need"].includes(command) && sub === "list") ||
-      (command === "instructions" && sub === undefined)
-    return { ctx, workflowEffects: !passive }
+      command === "build" ? !takesBuild(rest) : PASSIVE.get(command)?.includes(rest[0]) === true
+    const visits = DECIDES.get(command)?.includes(rest[0]) && ctx.env.get("QUALITYLAYER_TASK")
+    return { ctx: visits ? { ...ctx, visitsTask: true } : ctx, workflowEffects: !passive }
   }
   const task = await artifactWorkflowTask(ctx, rest)
   return {
@@ -200,8 +231,7 @@ export async function applyPostCommandEffects(
 ): Promise<Result<unknown>> {
   let result = initial
   // A step's text comes with the lessons the project kept for it.
-  if (command === "brief" || (command === "build" && rest[0] === "start") || command === "ship")
-    result = await withTaskMemory(ctx, result)
+  if (givesStepText(command, rest)) result = await withTaskMemory(ctx, result)
   // Every workflow call is a sign of life for the live status, and a refusal is counted there.
   if (
     options.workflowEffects &&

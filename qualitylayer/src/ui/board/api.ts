@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { BoardAction, BoardState } from "../../core/board/types.ts"
+import type { ProjectFolder } from "../../server/projects-folders.ts"
 import { useEventCount } from "../hooks-stream.ts"
 import { call } from "../http.ts"
 
@@ -134,19 +135,6 @@ export type BoardTargets = {
   machines: BoardTargetMachine[]
 }
 
-export type RemoteFolderEntry = {
-  name: string
-  path: string
-  checkout: boolean
-}
-
-export type RemoteFolderListing = {
-  path: string
-  parent: string | null
-  checkout: boolean
-  entries: RemoteFolderEntry[]
-}
-
 export function useBoardTargets(project: string, branch?: string) {
   const key = project ? `${project}:${branch ?? ""}` : ""
   const [state, setState] = useState<{ key: string; data: BoardTargets } | undefined>(undefined)
@@ -197,10 +185,10 @@ export async function browseRemoteFolders(
   project: string,
   machineId: string,
   folderPath?: string,
-): Promise<RemoteFolderListing> {
+): Promise<ProjectFolder> {
   const qs = new URLSearchParams({ machine: machineId })
   if (folderPath) qs.set("path", folderPath)
-  return call<RemoteFolderListing>(`${path(project)}/target-folders?${qs.toString()}`)
+  return call<ProjectFolder>(`${path(project)}/target-folders?${qs.toString()}`)
 }
 
 export async function writeBoard(project: string, action: BoardAction) {

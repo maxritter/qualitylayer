@@ -1,6 +1,6 @@
 ---
 name: ql-manage
-description: 'Operate QualityLayer without starting a workflow: find or inspect tasks, saved lessons, settings, installation, updates, and diagnostics. Not for artifacts.'
+description: 'Operate QualityLayer without starting a workflow: tasks, factories, the Board, agent sessions, scheduled builds, usage, projects, machines, saved lessons, settings, updates and diagnostics. Not for artifacts.'
 ---
 
 QualityLayer is commercial software. These workflow instructions are covered by the QualityLayer licence. Source inspection and contributions do not grant complete product build or standalone distribution rights.
@@ -17,6 +17,27 @@ For a question, inspect and explain. For a requested change, operate only the
 named project, task, lesson, setting or installation. Find and
 clarify an ambiguous target before mutating it. Keep task runtime, event,
 approval and configuration writes behind the CLI; preserve unrelated work.
+
+Everything the App does has a command. `<group> --help` lists the rest of each group:
+
+| The person wants to | Command groups |
+| --- | --- |
+| see, rename, archive or delete tasks | `tasks`, `find`, `task` |
+| set up or change factories, triggers, building blocks | `factory`, `component` |
+| plan ideas and start cards | `board` |
+| start or schedule an approved build elsewhere | `build start --agent`, `build schedule` |
+| see, stop or resume agents, pass on their words | `sessions` |
+| review, create or follow a pull request | `review`, `ship`, `pr` |
+| see usage and plan limits | `usage` |
+| manage projects, machines, updates | `projects`, `machines`, `update`, `agents` |
+| manage lessons, webhooks, licence | `memory`, `automations`, `licence` |
+
+A command that decides, deletes, publishes or steers another session for the person takes `--asked
+"<their exact words>"`: whole sentences they typed in this chat in the last twelve hours, no question,
+naming the task by its title or short name when this chat is not about it. Without their words, ask;
+never write them yourself. A few steps stay
+with the person in the App, such as switching on a trigger, allowing a component or entering a password: the command
+says where.
 
 Read settings with `qualitylayer settings get [<key>]`; change the named
 setting with `qualitylayer settings set <key> <value>`. An agent's command and

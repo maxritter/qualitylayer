@@ -6,11 +6,13 @@ import { type ExtraPlanner, PLANNERS_USAGE, parsePlanners } from "../../core/rev
 import type { OriginalSource } from "../../core/task/adoption.ts"
 import type { TaskType } from "../../core/task/store.ts"
 import { err, ok, type Result } from "../../ctx.ts"
+import type { LaunchOptions } from "./launch-options.ts"
 import { parseArgs } from "./shared.ts"
+import { splitWords } from "./task-start-words.ts"
 
 /** The parser's own flag list; `qualitylayer --help` and `task start --help` print it as is. */
 export const START_USAGE =
-  'usage: qualitylayer task start "<request>" [--type feature|bug|chat] [--title <words>] [--terminal | --app] [--factory <ref>] [--param <key>=<value>]... [--gates two-gates|verify-only|autonomous] [--from <ticket link>] [--plan [--agent <id>]] [--planners <agent:model[:effort]>[,<agent:model[:effort]>]] · task start --from-plan <file|-> [--title <words>] · task start --type review ["<pull request link>"] [--title <words>]'
+  'usage: qualitylayer task start "<request>" [--type feature|bug|chat] [--title <words>] [--terminal | --app] [--factory <ref>] [--param <key>=<value>]... [--gates two-gates|verify-only|autonomous] [--from <ticket link>] [--plan [--agent <id>] [--model <id>] [--effort <level>] [--branch <name> | --worktree[=<name>]] [--attach <file>]...] [--planners <agent:model[:effort]>[,<agent:model[:effort]>]] · task start --from-plan <file|-> [--title <words>] · task start --type review ["<pull request link>"] [--title <words>]'
 
 const bad = (message: string): Result<never> => err({ code: "bad_args", message })
 
@@ -28,6 +30,8 @@ export type ParsedTaskStart = {
   planners: ExtraPlanner[]
   plan: boolean
   agent: string | undefined
+  /** How `--plan` starts the agent: model, effort, a new branch or worktree, and files. */
+  launch: LaunchOptions
   source: OriginalSource | undefined
 }
 
@@ -166,25 +170,6 @@ function validateTaskStartFlags(
   return ok({ chosenType, ...basic.data, planners: planners.data })
 }
 
-/** Takes every `--param <key>=<value>` out of the words; the rest go to the shared parser. */
-function splitParams(words: string[]): Result<{ params: string[]; rest: string[] }> {
-  const params: string[] = []
-  const rest: string[] = []
-  for (let i = 0; i < words.length; i++) {
-    const word = words[i] ?? ""
-    if (word === "--param") {
-      const pair = words[i + 1]
-      if (pair === undefined) return bad("--param needs <key>=<value>.")
-      params.push(pair)
-      i++
-    } else if (word.startsWith("--param=")) params.push(word.slice("--param=".length))
-    else rest.push(word)
-  }
-  if (params.length > 0 && ["chat", "review"].includes(rawTypeFlag(rest) ?? ""))
-    return bad("--param sets a factory parameter of a feature or bug task.")
-  return ok({ params, rest })
-}
-
 const isFactoryTaskType = (type: string | true | undefined) => type !== "chat" && type !== "review"
 
 function parseFactoryAndGates(
@@ -214,9 +199,9 @@ export async function parseTaskStartArgs(
   words: string[],
   readStdin: () => Promise<Uint8Array>,
 ): Promise<Result<ParsedTaskStart>> {
-  const split = splitParams(words)
+  const split = splitWords(words, START_USAGE)
   if (!split.ok) return split
-  const { params, rest } = split.data
+  const { launch, params, rest } = split.data
   const { positional, flags } = parseArgs(rest, [
     "type",
     "title",
@@ -248,14 +233,7 @@ export async function parseTaskStartArgs(
     planners: checked.data.planners,
     plan: flags.plan === true,
     agent: checked.data.agent,
+    launch,
     source: source.data,
   })
-}
-
-/** The `--type` value among raw words, before the shared parser runs. */
-function rawTypeFlag(words: readonly string[]): string | undefined {
-  const at = words.findIndex((w) => w === "--type" || w.startsWith("--type="))
-  if (at === -1) return undefined
-  const word = words[at] ?? ""
-  return word.includes("=") ? word.slice("--type=".length) : words[at + 1]
 }

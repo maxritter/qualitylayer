@@ -12,7 +12,7 @@ import { automationsRoute } from "./automations.ts"
 import { askBoard, boardRoute, boardTargetRoute } from "./board.ts"
 import { collectBoards } from "./board-collection.ts"
 import { boardRemoteRoute } from "./board-remote.ts"
-import { type buildScheduler, schedulesRoute } from "./build-schedule.ts"
+import { type buildScheduler, schedulesCommandRoute, schedulesRoute } from "./build-schedule.ts"
 import { componentRoute } from "./component-routes.ts"
 import { diskUseRoute } from "./disk-use.ts"
 import type { EventAccess } from "./event-socket.ts"
@@ -44,6 +44,7 @@ import { productRoute } from "./serve-product.ts"
 import { handleSettingsApiRoute } from "./serve-settings-routes.ts"
 import { eventStreamResponse } from "./serve-stream.ts"
 import { type ServerLifecycle, serverPortRoute } from "./server-port.ts"
+import { sessionsCommandRoute } from "./sessions-command.ts"
 import type { Thumbs } from "./thumbs.ts"
 import type { Hub } from "./watch.ts"
 
@@ -142,9 +143,14 @@ export async function handleAppSubsystemRoutes(
     (await diskUseRoute(ctx, checked, request)) ??
     (await serverPortRoute(checked, request, deps.server)) ??
     (await deps.memory(request, keyPaired)) ??
-    (await limitsRoute(ctx, request, deps.resume, keyPaired)) ??
+    (await limitsRoute(ctx, request, deps.resume, {
+      keyPaired,
+      byKey: hasKeyHeader(request, checked),
+    })) ??
     (await schedulesRoute(ctx, request, deps.schedules, keyPaired)) ??
+    (await schedulesCommandRoute(ctx, request, deps.schedules, checked)) ??
     (await agentSessionsRoute(ctx, request, keyPaired)) ??
+    (await sessionsCommandRoute({ ctx, runs: deps.runs }, request, checked)) ??
     (await automationsRoute(ctx, request, mayChange)) ??
     (await foundProjectsRoute(ctx, checked, request)) ??
     (await agentHistoryRoute(ctx, checked, request)) ??
@@ -215,7 +221,11 @@ async function projectBoardRoute(
   const projectId = parts[2]
   if (!projectId) return null
   if (parts.length === 4)
-    return boardRoute(deps.ctx, projectId, request, mayChange, deps.hub, deps.machines)
+    return boardRoute(deps.ctx, projectId, request, {
+      authorised: mayChange,
+      hub: deps.hub,
+      machines: deps.machines,
+    })
   const action = parts[4]
   if (!action || parts.length !== 5) return null
   if (action === "ask")

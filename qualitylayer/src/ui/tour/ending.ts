@@ -1,5 +1,5 @@
 // Done in the tour returns to Home; once Home is there, the ending plays from the Start button of the
-// first-run page, else from the sidebar's + (New).
+// page before the first task, else from the sidebar's + (New).
 
 import { useEffect } from "react"
 import { gentleNow } from "../motion.ts"
@@ -14,8 +14,9 @@ export function useTourEnding(ready: boolean): void {
     if (!ready || !takeTourEnding()) return
     const timer = setTimeout(() => {
       const button =
-        document.querySelector<HTMLElement>("[data-testid=first-start]") ??
-        document.querySelector<HTMLElement>("[data-testid=new-task-button]")
+        document.querySelector<HTMLElement>(
+          "[data-testid=first-start], [data-testid=fresh-home] .q-btn.primary",
+        ) ?? document.querySelector<HTMLElement>("[data-testid=new-task-button]")
       celebrate(button, gentleNow() ? "gentle" : "full")
     }, ENDING_DELAY)
     return () => clearTimeout(timer)

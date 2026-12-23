@@ -83,3 +83,25 @@ export function parseArgs(
   }
   return { positional, flags }
 }
+
+/**
+ * `parseArgs` that refuses what the command does not know: an unlisted flag, a value flag without its
+ * value, a switch given one, or more than `max` words.
+ */
+export function strictArgs(
+  args: string[],
+  usage: string,
+  known: { values?: string[]; switches?: string[]; max?: number },
+): Result<{ words: string[]; values: Record<string, string>; on: (name: string) => boolean }> {
+  const { positional, flags } = parseArgs(args, known.values)
+  const values: Record<string, string> = {}
+  const on = new Set<string>()
+  const refused = err({ code: "bad_args", message: `usage: ${usage}` })
+  if (positional.length > (known.max ?? 1)) return refused
+  for (const [name, value] of Object.entries(flags)) {
+    if (value === true && known.switches?.includes(name)) on.add(name)
+    else if (value !== true && !value.startsWith("--")) values[name] = value
+    else return refused
+  }
+  return ok({ words: positional, values, on: (name) => on.has(name) })
+}

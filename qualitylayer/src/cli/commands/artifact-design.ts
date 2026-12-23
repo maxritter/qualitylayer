@@ -4,8 +4,9 @@
 import { basename, dirname } from "node:path"
 import type { ArtifactFile } from "../../core/artifact/store.ts"
 import { checkDesignModel } from "../../core/design/checks.ts"
-import { screenAddress } from "../../core/design/screens.ts"
+import { orderedScreens, screenAddress } from "../../core/design/screens.ts"
 import { type LoadedDesign, readDesignDir } from "../../core/design/store.ts"
+import type { ExportPage } from "../../core/export/types.ts"
 import { ok, type Result } from "../../ctx.ts"
 import { badArgs } from "./artifact-shared.ts"
 
@@ -32,6 +33,32 @@ export async function designHtml(entry: ArtifactFile, section?: string): Promise
         address ? { ...address, fidelity: "high" } : undefined,
       ),
     )
+  } catch (cause) {
+    return badArgs(cause instanceof Error ? cause.message : String(cause))
+  }
+}
+
+/** The screens an export holds, each a page: every one, the one `section` names, or the first. */
+export async function designPages(
+  entry: ArtifactFile,
+  title: string,
+  asked: { all: boolean; section?: string },
+): Promise<Result<ExportPage[]>> {
+  const loaded = await loadDesign(entry)
+  if (!loaded.ok) return loaded
+  const { model } = loaded.data
+  const screens = orderedScreens(model).map(({ id }) => ({ screenId: id }))
+  const { section } = asked
+  const named = section && (screenAddress(section) ?? { screenId: section })
+  const chosen = asked.all ? screens : named ? [named] : screens.slice(0, 1)
+  const { designExportPages } = await import("../../core/design/export-html.ts")
+  try {
+    const states = chosen.map((screen) => ({
+      ...screen,
+      fidelity: "high" as const,
+      playHotspots: false,
+    }))
+    return ok(designExportPages(title, model, states))
   } catch (cause) {
     return badArgs(cause instanceof Error ? cause.message : String(cause))
   }

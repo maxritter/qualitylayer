@@ -1,13 +1,13 @@
 import {
   ArrowLeftIcon,
   CircleStopIcon,
+  Columns2Icon,
   FileIcon,
   ImagePlusIcon,
   LayoutGridIcon,
   LinkIcon,
   LocateFixedIcon,
   type LucideIcon,
-  PanelsTopLeftIcon,
   PlayIcon,
   PlusIcon,
   Redo2Icon,
@@ -46,10 +46,12 @@ type Props = {
   send: (operation: CanvasOperation) => void
   back: () => void
   switchMode: (mode: CanvasMode) => void
+  /** Asks the agent for one more variation; absent while the empty place beside the page offers it. */
+  onNew?: (anchor: DOMRect) => void
 }
 
 const MODES: readonly { value: CanvasMode; label: string; Icon: LucideIcon }[] = [
-  { value: "design", label: "Design", Icon: PanelsTopLeftIcon },
+  { value: "design", label: "Side by side", Icon: Columns2Icon },
   { value: "preview", label: "Preview", Icon: PlayIcon },
   { value: "map", label: "Screen map", Icon: LayoutGridIcon },
   { value: "links", label: "Links", Icon: LinkIcon },
@@ -181,12 +183,24 @@ export function CanvasToolbar(props: Props) {
   return (
     <div className="av-bar-room">
       <div className="av-tools">
-        <button type="button" onClick={props.back}>
-          <ArrowLeftIcon aria-hidden="true" />
-          {focus ? "Back to map" : "Focus"}
-        </button>
+        {focus ? (
+          <button type="button" onClick={props.back}>
+            <ArrowLeftIcon aria-hidden="true" />
+            Back to map
+          </button>
+        ) : null}
         <ViewModes label="Canvas view" value={mode} modes={MODES} onChange={props.switchMode} />
         {isMap ? null : <CanvasPages doc={doc} active={active} select={props.select} />}
+        {props.onNew && mode === "design" ? (
+          <button
+            type="button"
+            title="Ask the agent for another version of the selected view"
+            onClick={(e) => props.onNew?.(e.currentTarget.getBoundingClientRect())}
+          >
+            <PlusIcon aria-hidden="true" />
+            New variation
+          </button>
+        ) : null}
         {props.running && !preview ? <FollowAgent follow={props.follow} /> : null}
         <span className="av-space" />
         {focus && !readOnly ? (

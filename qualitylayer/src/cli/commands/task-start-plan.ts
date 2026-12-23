@@ -1,8 +1,10 @@
 // Planning-run launch and bound-run guards for `qualitylayer task start`.
 
 import { join } from "node:path"
-import { isNativeAgent } from "../../core/agents/ids.ts"
+import { isNativeAgent, type NativeAgent } from "../../core/agents/ids.ts"
 import { readConfig } from "../../core/config.ts"
+import type { Config } from "../../core/config-values.ts"
+import type { Incoming } from "../../core/interaction-docs/attachments.ts"
 import { refused } from "../../core/next/refusal.ts"
 import { projectRuntimeDir, resolveBoundRepo } from "../../core/paths.ts"
 import { isArchived } from "../../core/task/archive.ts"
@@ -10,25 +12,42 @@ import { sessionKey } from "../../core/task/binding.ts"
 import { listTasks, type Task } from "../../core/task/store.ts"
 import type { Ctx, Result } from "../../ctx.ts"
 import { ensureCockpit } from "../../server/lock.ts"
+import { startBody } from "./launch-options.ts"
 
 export type Planning =
   | { planning: "started"; run: string }
   | { planning: "waiting"; reason: string }
 
+/** The model and effort of a planning start: those named, else the person's planning defaults. */
+export function planningModel(
+  config: Config,
+  agent: NativeAgent,
+  named: { model?: string; effort?: string },
+): { model?: string; effort?: string } {
+  const defaults = config.planning.defaults[agent]
+  // Pi's own list decides its default when the server starts it.
+  const saved = agent === "pi" ? {} : { model: defaults.model, effort: defaults.effort }
+  return {
+    ...saved,
+    ...(named.model !== undefined ? { model: named.model } : {}),
+    ...(named.effort !== undefined ? { effort: named.effort } : {}),
+  }
+}
+
 /**
  * Ask the local server to start planning for the task, as the App does for a task that waits: the
- * person's planning defaults (agent, model, effort) unless `agent` names another agent. The server
- * takes the CLI's key as the start authority for this one call. A server that cannot be started, or
+ * person's planning defaults (agent, model, effort) unless `choice` names others. The server takes
+ * the CLI's key as the start authority for this one call. A server that cannot be started, or
  * that refuses, leaves the task as it is and gives the reason.
  */
 export async function startPlanning(
   ctx: Ctx,
   task: Pick<Task, "repoId" | "slug" | "repoRoot">,
-  agent: string | undefined,
+  choice: { agent?: string; model?: string; effort?: string; files?: readonly Incoming[] },
 ): Promise<Planning> {
   const waiting = (reason: string): Planning => ({ planning: "waiting", reason })
   const config = await readConfig(ctx)
-  const chosen = agent ?? config.planning.defaults.agent
+  const chosen = choice.agent ?? config.planning.defaults.agent
   if (!isNativeAgent(chosen))
     return waiting(
       "your planning default is another agent, which only the App starts; pass --agent <id> to choose one",
@@ -41,23 +60,26 @@ export async function startPlanning(
         : "the local server is not running and could not be started",
     )
   const id = `${task.repoId}~${task.slug}`
-  const defaults = config.planning.defaults[chosen]
+  const sent = startBody(
+    {
+      agent: chosen,
+      purpose: { kind: "task", task: id, phase: "planning" },
+      cwd: task.repoRoot,
+      works: "checkout",
+      mode: "plain",
+      settings: { answers: "app", ...planningModel(config, chosen, choice) },
+      idempotencyKey: `task-start:${id}`,
+    },
+    choice.files ?? [],
+  )
   try {
     const response = await ctx.http.fetch(`http://127.0.0.1:${lock.port}/api/agent-runs`, {
       method: "POST",
-      headers: { "content-type": "application/json", "x-qualitylayer-token": lock.token },
-      body: JSON.stringify({
-        agent: chosen,
-        purpose: { kind: "task", task: id, phase: "planning" },
-        cwd: task.repoRoot,
-        works: "checkout",
-        mode: "plain",
-        settings: {
-          answers: "app",
-          ...(chosen === "pi" ? {} : { model: defaults.model, effort: defaults.effort }),
-        },
-        idempotencyKey: `task-start:${id}`,
-      }),
+      headers: {
+        "x-qualitylayer-token": lock.token,
+        ...(sent instanceof FormData ? {} : { "content-type": "application/json" }),
+      },
+      body: sent instanceof FormData ? sent : JSON.stringify(sent),
       signal: AbortSignal.timeout(60_000),
     })
     const body = (await response.json().catch(() => ({}))) as { id?: unknown; error?: unknown }

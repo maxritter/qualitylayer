@@ -174,15 +174,15 @@ test.describe("Home's queues", () => {
     await columnsFit(page)
   })
 
-  test("with nothing waiting and nothing running, one All clear line stands in for both queues", async ({
+  test("with nothing waiting and nothing running, All clear beside the title and the New task card stand in for both queues", async ({
     page,
   }) => {
     await page.addInitScript(() => localStorage.setItem("qualitylayer-project", "nothing-here"))
     await page.goto(HOME)
-    // Quiet Home (approved by Max, 5 November 2026): one All clear line in place of two empty boxes.
+    // Quiet Home (Max, 23 December 2026): the card takes the place of the two empty boxes.
     const clear = page.getByTestId("all-clear")
-    await expect(clear).toContainText("All clear.")
-    await expect(clear).toContainText("Nothing waits on you and no agent is working.")
+    await expect(clear).toHaveText("All clear")
+    await expect(page.getByTestId("quick-task")).toBeVisible()
     await expect(page.locator("[data-testid=home] .hf-queue")).toHaveCount(0)
     await expect(page.getByTestId("home-quiet-foot")).toHaveCount(0)
     await geometry(page)

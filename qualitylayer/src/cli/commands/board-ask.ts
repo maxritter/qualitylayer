@@ -1,8 +1,10 @@
 import { readConfig } from "../../core/config.ts"
 import type { RepoRef } from "../../core/paths.ts"
-import { registerProject } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { ensureCockpit } from "../../server/lock.ts"
+import { askBoardServer } from "./board-server.ts"
+
+const NOT_STARTED = "Could not start Chat. Check the agent in the App."
+
 export async function askFromCli(
   ctx: Ctx,
   repo: RepoRef,
@@ -17,25 +19,11 @@ export async function askFromCli(
       request,
       agent: agent ?? (await readConfig(ctx)).planning.defaults.agent,
     }
-    await registerProject(ctx, repo)
-    const lock = await ensureCockpit(ctx, { explicit: false })
-    if (!lock) throw Error("Open QualityLayer on this machine to start a Chat.")
-    const response = await ctx.http.fetch(
-      `http://127.0.0.1:${lock.port}/api/projects/${encodeURIComponent(repo.id)}/board/ask`,
-      {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-qualitylayer-token": lock.token },
-        body: JSON.stringify(input),
-        signal: AbortSignal.timeout(60000),
-      },
-    )
-    const result = (await response.json()) as {
-      id?: string
-      task?: string
-      error?: { message?: string }
-    }
-    if (!response.ok || !result.id)
-      throw Error(result.error?.message || "Could not start Chat. Check the agent in the App.")
+    const result = await askBoardServer<{ id?: string; task?: string }>(ctx, repo, "/ask", input, {
+      closed: "Open QualityLayer on this machine to start a Chat.",
+      failed: NOT_STARTED,
+    })
+    if (!result.id) throw Error(NOT_STARTED)
     return ok({ run: result.id, task: result.task })
   } catch (e) {
     return err({

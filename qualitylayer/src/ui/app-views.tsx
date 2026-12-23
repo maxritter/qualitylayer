@@ -41,6 +41,7 @@ import { Logo } from "./Logo.tsx"
 import type { useLicenceGate } from "./licence-gate.tsx"
 import type { Need } from "./model.ts"
 import { viewedFactoryStage } from "./model-tabs-factory.ts"
+import type { NewTaskCard } from "./new-task-card.ts"
 import { ArtifactDefaults } from "./quick-ask/agent-start.ts"
 
 import type { StoredWidth } from "./Resizer.tsx"
@@ -163,6 +164,8 @@ export type AppRoutesProps = {
   need: Need
   setNeed: (need: Need) => void
   newTask: boolean
+  /** The New task card's shared half, for the card open on Home. */
+  newTaskCard: NewTaskCard | null
   newTaskDraft: string
   newTaskTargetName: string | undefined
   openNewTask: (button: HTMLElement, kind?: NewKind) => void
@@ -319,6 +322,9 @@ function AppPrimaryRoute({ p }: { p: AppRoutesProps }) {
         installed={p.subagents}
         paused={pausedTour()}
         onTour={p.onTour}
+        card={p.newTaskCard}
+        cardOpen={p.newTask}
+        onFull={(button) => p.openNewTask(button)}
       />
     )
   }
@@ -511,6 +517,8 @@ function AppPrimaryRoute({ p }: { p: AppRoutesProps }) {
           }
           onContinueUnfinished={(button) => p.openNewTask(button)}
           onDiscardUnfinished={p.discardUnfinished}
+          card={p.newTaskCard}
+          cardOpen={p.newTask}
           onCopy={p.onCopy}
           reload={p.reloadTasks}
         />

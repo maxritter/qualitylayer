@@ -268,7 +268,7 @@ test("Files current-step attention follows questions, folding and closed state",
   expect(current().dataset.state).toBe("done")
 })
 
-test("the Plan artifact viewer names the agent and opens its real shared cost dialog", async () => {
+test("the Plan artifact viewer names the agent and leaves the task's cost to its step page", async () => {
   const world = stepPageApi("plan")
   const task = {
     ...world.task(),
@@ -313,11 +313,12 @@ test("the Plan artifact viewer names the agent and opens its real shared cost di
   expect(view.container.querySelector(".dg-bar .q-st")).toBeNull()
   rtl.fireEvent.click(chip)
   expect(await view.findByTestId("interaction-status-panel")).toBeTruthy()
-  // The status panel no longer repeats the cost; it opens from the task header's Cost button.
+  // The artifact's own tools take the header's room: Cost and Board wait one step back.
   expect(view.queryByRole("button", { name: "Cost details" })).toBeNull()
-  rtl.fireEvent.click(view.getByRole("button", { name: "Cost" }))
-  expect(await view.findByRole("dialog", { name: "What it cost" })).toBeTruthy()
-  expect(view.getByTestId("cost-headline").textContent).toContain("$1.25")
+  expect(view.queryByRole("button", { name: "Cost" })).toBeNull()
+  expect(
+    view.getByTestId("task-head").contains(view.getByRole("toolbar", { name: "Artifact" })),
+  ).toBe(true)
 })
 
 test("the document has no duplicate path chip or full-size controls", async () => {

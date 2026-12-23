@@ -68,17 +68,6 @@ export function keepBuildDraft(task: string, draft: BuildDraft) {
   }
 }
 
-export function buildName(slug: string): string {
-  let name = slug
-    .replace(/^\d{4}-\d{2}-\d{2}-/, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+/, "")
-    .slice(0, 40)
-  while (name.endsWith("-")) name = name.slice(0, -1)
-  return name === "" ? "build" : name
-}
-
 export function startReason(facts: {
   opened: boolean
   canStart: boolean

@@ -133,8 +133,4 @@ export const json = (run: Run | null): unknown => {
 /** The link the person opens: the request once it exists, else the compare page. */
 export const linkOf = (sent: Sent): string => sent.url ?? sent.compare ?? ""
 
-/** Refuse a send the person did not ask for: a push is theirs. */
-export const SEND_REFUSAL =
-  'Sending pushes a branch, which is the person\'s act: run it in your own terminal, or ask them and pass their words: qualitylayer gate open final --via github --asked "<their words>".'
-
 export const viaOf = (word: string | undefined): Via | null => (word === "github" ? word : null)

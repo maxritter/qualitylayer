@@ -30,7 +30,7 @@ function artifactWorks(rest: string[]): boolean {
   if (ARTIFACT_READS.has(sub)) return false
   if (sub === "comments") return target !== "list"
   if (sub === "library") return target !== "inspect"
-  if (sub === "canvas") return rest.some((arg) => arg.startsWith("--operation"))
+  if (sub === "canvas") return rest.some((arg) => /^--(operation|use-in-plan)/.test(arg))
   if (sub === "tokens") return rest.includes("--refresh")
   return true
 }
@@ -39,8 +39,8 @@ export const DECISIONS: Record<string, Decision> = {
   // The workflow: its steps, their records and what the person decides in them.
   next: "work",
   brief: "work",
-  build: "work",
-  ship: "work",
+  build: workUnless("schedules", "unschedule"),
+  ship: workUnless("status"),
   gate: "work",
   task: "work",
   chat: "work",
@@ -48,7 +48,7 @@ export const DECISIONS: Record<string, Decision> = {
   check: "work",
   evidence: "work",
   verdict: "work",
-  verify: "work",
+  verify: workUnless("export"),
   attest: "work",
   branch: "work",
   plan: workUnless("export"),
@@ -57,7 +57,7 @@ export const DECISIONS: Record<string, Decision> = {
   limit: workUnless("list"),
   need: workUnless("list"),
   pr: workUnless("read"),
-  review: workUnless("threads"),
+  review: workUnless("threads", "candidates", "findings"),
   artifact: artifactWorks,
   // Ideas, product pages and designs are read and collected freely; starting agents on them is work.
   inbox: openUnless("comment", "resolve", "approve", "changes"),
@@ -65,7 +65,7 @@ export const DECISIONS: Record<string, Decision> = {
   design: openUnless("init", "apply"),
   product: ([sub, ...rest]) => sub === "ask" || (sub === "story" && names(rest, ["start"])),
   // Writing a factory or a component is open; running one is not.
-  factory: openUnless("complete"),
+  factory: openUnless("complete", "retry"),
   component: "open",
   // What a running agent leaves behind stays possible when its licence ends in the middle of work.
   question: "open",
@@ -87,10 +87,13 @@ export const DECISIONS: Record<string, Decision> = {
   automations: "open",
   agents: "open",
   machines: "open",
+  projects: "open",
+  notifications: "open",
   serve: "open",
   app: "open",
   "agent-host": "open",
   "agent-runs": "open",
+  sessions: openUnless("resume", "set", "send"),
   doctor: "open",
   retention: "open",
   reset: "open",

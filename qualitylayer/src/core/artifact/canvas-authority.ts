@@ -3,6 +3,7 @@ import type { Ctx } from "../../ctx.ts"
 import { fromLead, managed, ownSession } from "../run/bind.ts"
 import type { RunEvent, RunRecord } from "../run/contracts.ts"
 import { updateRun } from "../run/registry.ts"
+import { runAbove } from "../run/session-caller.ts"
 import { sessionKey } from "../task/binding.ts"
 import { observedTarget } from "../task/bound-target.ts"
 import { pastedWords } from "./agent-request.ts"
@@ -14,7 +15,7 @@ export type { CanvasRequest } from "./canvas-assignment-types.ts"
 
 /** What an agent without the request is told: who can do this, and that a copy is not the answer. */
 export const CANVAS_UNASSIGNED =
-  "Nothing was changed: this session holds no request for this canvas. Only the artifact's own agent, working on the person's current message in the App, edits it. Ask the person to open the artifact, choose Canvas, select the view and send the request there. Do not make a second draft instead."
+  "Nothing was changed: this session holds no request for this canvas. Only the artifact's own agent, working on the person's current message in the App, edits it. Ask the person to open the artifact, choose Variations, select the view and send the request there. Do not make a second draft instead."
 
 const FIFTEEN_MINUTES = 15 * 60 * 1000
 const IN_FLIGHT = 90 * 1000
@@ -111,8 +112,11 @@ function ownAssignment(
 const mayWrite = (grant: CanvasAssignment | undefined) =>
   grant !== undefined && (grant.own === true || grant.targets.length > 0)
 
+/** The App session this command belongs to: a session that drops its run id stays in its run. */
+export const canvasRun = (ctx: Ctx): RunRecord | null => managed(ctx) ?? runAbove(ctx)
+
 function managedCanvas(ctx: Ctx, target: CanvasAddress) {
-  const run = managed(ctx)
+  const run = canvasRun(ctx)
   if (
     run?.status !== "running" ||
     !run.nativeSession ||
@@ -219,15 +223,18 @@ export function canvasReferenceSession(ctx: Ctx, target: CanvasAddress) {
   return grant ? { ...grant, runId: run.id } : undefined
 }
 
-/** A caller cannot turn a project root, a copied run id, or a stale prompt into an editing session. */
+/**
+ * A caller cannot turn a project root, a copied run id, or a stale prompt into an editing session. An
+ * agent in the person's own terminal has no run: their words in that chat are the request, as for the
+ * artifact's files, and a session bound to a task keeps to that task.
+ */
 export async function canvasAuthority(ctx: Ctx, target: CanvasAddress, write: boolean) {
-  if (ctx.env.get("QUALITYLAYER_RUN")) {
+  if (ctx.env.get("QUALITYLAYER_RUN") || runAbove(ctx)) {
     const run = managedCanvas(ctx, target)
     return Boolean(
       run && (!write || mayWrite(activeCanvasAssignment(run, target, ctx.clock.now()))),
     )
   }
-  if (write) return false
   const key = sessionKey(ctx.env)
   const current = key ? await observedTarget(ctx, key) : undefined
   if (current?.kind === "blocked") return false

@@ -261,7 +261,7 @@ test.skipIf(!chrome)(
       const taskRoute = `/task/${encodeURIComponent(id)}`
       const artifactRoute = `${taskRoute}/${encodeURIComponent(file)}`
       await openApp(page, cockpit, artifactRoute)
-      await chip(page, "Canvas").click()
+      await page.getByRole("radio", { name: /^Variations/ }).click()
       await page.frameLocator(".av-live iframe").locator("#shared-times").click()
       await webExpect(page.getByLabel("Selected text")).toHaveValue(story)
       await chip(page, "Product context").click()

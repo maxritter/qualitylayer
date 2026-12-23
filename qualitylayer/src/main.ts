@@ -34,16 +34,19 @@ import { machinesCmd } from "./cli/commands/machines.ts"
 import { memoryCmd } from "./cli/commands/memory.ts"
 import { needCmd } from "./cli/commands/need.ts"
 import { nextCmd } from "./cli/commands/next.ts"
+import { notificationsCmd } from "./cli/commands/notifications.ts"
 import { planCmd } from "./cli/commands/plan.ts"
 import { prCmd } from "./cli/commands/pr.ts"
 import { productCmd } from "./cli/commands/product.ts"
 import { progressCmd } from "./cli/commands/progress.ts"
+import { projectsCmd } from "./cli/commands/projects.ts"
 import { qualityCheckUsage, qualityCmd, qualityScanUsage } from "./cli/commands/quality.ts"
 import { questionCmd } from "./cli/commands/question.ts"
 import { readCmd } from "./cli/commands/read.ts"
 import { resetCmd } from "./cli/commands/reset.ts"
 import { retentionCmd } from "./cli/commands/retention.ts"
 import { reviewCmd } from "./cli/commands/review.ts"
+import { sessionsCmd } from "./cli/commands/sessions.ts"
 import { settingsCmd } from "./cli/commands/settings.ts"
 import { shipCmd } from "./cli/commands/ship.ts"
 import { statusCmd } from "./cli/commands/status.ts"
@@ -52,7 +55,7 @@ import { START_USAGE } from "./cli/commands/task-start-args.ts"
 import { usageCmd } from "./cli/commands/usage.ts"
 import { validateCmd } from "./cli/commands/validate.ts"
 import { attestCmd, verdictCmd } from "./cli/commands/verdict.ts"
-import { verifyCmd } from "./cli/commands/verify.ts"
+import { verifyOrExportCmd } from "./cli/commands/verify.ts"
 import { checkCommandAccess } from "./cli/licence-gate.ts"
 import { emit } from "./cli/output.ts"
 import { wakeServerToSend } from "./core/automations/queue.ts"
@@ -86,16 +89,26 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer comments list | take | resolve <id…> | all [--answer "<one line on what changed>"] [--changed]   (the person's comments on the task's pages: take hands over the new ones, resolve answers them)
   qualitylayer plan amend --by agent|user --note "<what changed and why>" [--for T<n>] [--because "<why it is needed>"]   (a visible change to the approved Plan; a card is the build's own and is edited, never amended)
   qualitylayer plan export --out <folder>   (writes the Plan, its supporting files and assets/ with relative links for reading outside QualityLayer; lists every asset it could not capture)
+  qualitylayer plan export --format html|pdf|markdown [--out <file>] · verify export --format html|pdf|markdown [--out <file>]   (the App's Export of the Plan or the Review as one file; Markdown comes as a .zip with its pictures)
   qualitylayer build start [--task <task>]   (this session takes the approved Plan's build and gets Implement's text and the cards' template; without a task it builds the one approved Plan, or lists those that wait)
+  qualitylayer build start --agent <id> | --fresh [--task <task>] [--model <id>] [--effort <level>] [--workers <model>] [--branch <name> | --worktree[=<name>]] [--attach <file>]...   (the App's Start the build: a session of its own takes the approved Plan's build, on the agent you name or the task's Builder)
+  qualitylayer build schedule [<task>] --at <ISO time> [--agent <id>] [--model <id>] [--effort <level>] [--workers <model>] [--branch <name> | --worktree[=<name>]] · build schedules · build reschedule <task> --at <ISO time> · build start-now <task> · build unschedule <task>   (the same start, later; it starts while QualityLayer runs on this computer; changing or replacing a saved schedule takes --asked "<the person's words>")
   qualitylayer progress "<line>" [--for T<n>] [--agent <id>]   (one line on what is being done; progress done --agent <id> says a helper is over)
   qualitylayer check slice <n> | task T<n> [--repo <approved checkout>] | step A<n> [-- <command>] | all [--background] | all --base   (runs the commands the Plan approved and records them; step A<n> runs a Done means step on the built tree; --base runs the project checks on the task's base commit, to show a red check was red before the task)
   qualitylayer build done [--defer "<why>"]   (the build is ready: Verify starts; refused with each missing card or Done means step and its move; --defer takes what is open to Verify)
   qualitylayer verify [--base <rev>] [--security] [--no-security] [--no-qlty] [--no-formal] [--no-checks]   (deterministic 0-token verification over git diff <base>...HEAD + working tree + untracked files: checks, optional diff-scoped security, Qlty, optional tla-ts/Sonar)
   qualitylayer verify judge | recheck | fix | keep-red   (hand out the fresh reviewer and read its verdicts · a fresh reviewer rechecks what failed and the lines the fix changed · one more fix round on the person's answer · keep red checks red on the person's answer)
-  qualitylayer factory list [--scope all|builtin|repo] | show [ref] | defaults get|set <key>=<value>...|reset [--project <path>] | default-for <global|project> <ref> | runs [ref] [--all-repos] | init <name> [--template <blueprint>] [--extends | --mode overlay|custom|eject] [--force] | validate [id|path] | schema [name] | inspect <id> | eject <id> | complete --attempt <id> | check-ignore [id] [--apply] | migrate [--status|--rollback|--dry-run]   (factories: the App's controls, discovery, validation, scaffolding and migration)
-  qualitylayer component list [--kind <kind>] | schema [name] | init <name> --kind <kind> [--tier 1|2] | validate [path|ref] | preview <path|ref> | use <ref> --factory <id> | eject <ql-ref> | sync [--apply]   (QL Component Protocol v1.0.0 open components catalog, preview and CST wiring)
+  qualitylayer factory list [--scope all|builtin|repo] | show [ref] | defaults get|set <key>=<value>...|reset [--project <path>] | default-for <global|project> <ref|default> | runs [ref] [--all-repos] | init <name> [--template <blueprint>] [--extends | --mode overlay|custom|eject] [--force] | validate [id|path] | schema [name] | inspect <id> | copy <ref> [--as <name>] | eject <id> | complete --attempt <id> | check-ignore [id] [--apply] | migrate [--status|--rollback|--dry-run]   (factories: the App's controls, discovery, validation, scaffolding and migration)
+  qualitylayer factory triggers [<ref>] | triggers off <ref> <id> | triggers try <ref> <id> [--event <file>] · factory draft show|save|discard <ref>   (what a factory does by itself on this computer, a dry run of it, and the draft that waits in the App; only the person switches a trigger on)
+  qualitylayer factory retry [<task>] [--back] --asked "<the person's words>"   (a stage that used up its fix rounds goes on; gate decide settles a stage's own approval)
+  qualitylayer component list [--kind <kind>] | schema [name] | init <name> --kind <kind> [--tier 1|2] | validate [path|ref] | preview <path|ref> | use <ref> --factory <id> | eject <ql-ref> | sync [--apply] | grants | revoke <ref>   (QL Component Protocol v1.0.0 open components catalog, preview and CST wiring)
   qualitylayer inbox [list | show [slug] | comment [slug] --text "<words>" | resolve [slug] <id…> --answer "<words>" | approve [slug] [--asked "<the person's words>"] | changes [slug] --remark "<words>"]   (task files, comments and gate decisions. Only a person approves.)
   qualitylayer ship   (after the final approval: the landing steps; asked again while the pull request is open, its triage)
+  qualitylayer ship status   (what Create pull request would commit, push and open, or the pull request and how far it is; reads only)
+  qualitylayer ship create [--draft | --ready] [--base <branch>] [--branch <new branch>] [--title "<title>"] [--body-file <file>] [--message-file <file>] [--reviewers <a,b>] --asked "<the person's words>"   (commits exactly the approved files, pushes their branch and opens the pull request, as Create pull request in the App does; a factory that waits for it goes on)
+  qualitylayer review candidates [<task>] · review choose <head> [--checkout <folder>] [--shared] --asked "<the person's words>"   (the commit to review when Verify lost track of the build; --shared once the person agrees to review a checkout that holds other work too)
+  qualitylayer review ask [--file <path>] · review findings · review finding <id> --adopt | --dismiss "<reason>" --asked "<the person's words>"   (one more reviewer on the change; the findings on its lines; while the final review waits, take one up as the person's change request or dismiss it with a reason, kept as a lesson)
+  qualitylayer ship skip --asked "<the person's words>"   (at a factory's publish step: go on without a pull request)
   qualitylayer task handback "<reason>" --prompt "<prompt>"   (for an active task, available during Plan)
   qualitylayer task abandon
   qualitylayer show <topic>   (a page drawn for the person about a topic, at any stage)
@@ -106,7 +119,8 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer branch new [name]   (start the build on a new branch: creates it and switches to it, ql/<the task's name> or the name you give; only when you run it)
   qualitylayer pr watch [--wait <seconds>] [--limit <seconds>] [--again]   (after the pull request is open: wait for its checks and answer green, failing with the failed logs, conflict, no-checks, pending or gave-up after three fix attempts)
   qualitylayer pr read   (the comments on the pull request outside its review threads, quoted; those by people who cannot write to the repository are held for the person and only counted)
-  qualitylayer pr hand <id>   (the person's call only: a review thread or comment by someone who cannot write to the repository is held from the agent until the person hands it over by the id they name)
+  qualitylayer pr hand <id> --asked "<the person's words>"   (a review thread or comment by someone who cannot write to the repository is held from the agent until the person hands it over by the id they name)
+  qualitylayer pr leave --asked "<the person's words>" · pr merged --asked "<the person's words>"   (stop asking about what waits on the open pull request now · the change was merged where Git and GitHub do not show it)
   qualitylayer verdict <assignment> <item> pass|fail|missing|user|note "<text>" [--evidence <file>] [--run <id> --mode scripted|real-session] [--share <n>]   (an agent that checks records one result as it finishes it)
   qualitylayer verdict finish <assignment> [--judge "<label>"] [--share <n>]   (writes and validates the canonical Verify iteration or share block from recorded verdicts under a lock)
   qualitylayer verdict run <assignment> [--name <file>] [--timeout <seconds>] -- <program> [args…]   (a judge runs one project command in its own tree with its environment and keeps the output under evidence/; one program, no shell script, started in the repository root, so a subfolder project names its folder: bun run --cwd <folder> test <file>)
@@ -126,6 +140,10 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer task set answers=app|terminal approvals=app|terminal type=feature|bug|bugfix ui=true|false profile=small|full title=<short name>
   qualitylayer task override +security|-security|+second-opinion|-second-opinion|+second-opinion:plan|-second-opinion:plan|+second-opinion:change|-second-opinion:change|+small|-small
   qualitylayer task archive <task> [--asked "<their exact words>"] · task restore <task>   (keep stage and evidence; archiving inside an agent requires the person's explicit words)
+  qualitylayer task delete <task> --confirm <task> [--asked "<their exact words>"]   (an archived task for good, with its documents and state; branch and commits stay)
+  qualitylayer task rename <task> "<title>"   (at any step; its name in commands, folder and branch stay)
+  qualitylayer task jira-sync [<task>] [--url <issue link>] [--asked "<their words>"]   (the task's summary for its Jira issue: posted when your own Jira command line is set up, else handed back to post with your Jira tools)
+  qualitylayer task wake [<task>]   (deliver what the person decided to the task's session that has not heard it, or resume it; the App's Wake agent)
   qualitylayer task takeover [<task>] [--force]   (transfer an open task's session ownership to this session; reaps dead hosts and refuses another live managed run unless --force)
   qualitylayer task friction "<what happened>" [--kind environment|harness]   (log a non-blocking environment or harness snag during unattended work without stopping the task)
   qualitylayer artifact guide [authoring|review]   (local artifact prompts; no task or repository needed)
@@ -133,15 +151,20 @@ workflow (ask your agent to plan or implement using QualityLayer or QL); \`next\
   qualitylayer artifact new <name> [--purpose "<one line>"] [--task <slug>] [--project] [--wire] [--folder] [--on <artifact>[/<page>[,<page>…]]]   (a page you draw for the person: the artifacts/ of the task this session is bound to or --task names, or docs/artifacts/ when the session has no task; --wire writes a wireframe, two layouts side by side when the name ends in -options; --folder starts a multi-file artifact; --on drafts on a lasting artifact of the project)
   qualitylayer artifact show <name> [--task <slug>] [--page <page>] [--changed "<what changed>"] [--open]   (mark the latest under Artifacts; --open brings its selected page to the front)
   qualitylayer artifact open <name> [--project] [--task <slug>] [--page <page>] [--query <parameters>] [--section <id-or-label>] [--browser] [--no-open]   (open the exact page in QualityLayer or the browser; report unresolved sections)
-  qualitylayer artifact keep <name> [--only-here] [--title "<title>"] [--purpose "<one line>"]   (a draft becomes a lasting artifact of the project, or stays only on this computer)
+  qualitylayer artifact keep <name> [--to <name>] [--pages <page>[,<page>…]] [--only-here] [--title "<title>"] [--purpose "<one line>"] [--link <Claude Design URL>]   (a draft becomes a lasting artifact of the project, or stays only on this computer)
   qualitylayer artifact library inspect|rename|copy|archive|restore|delete <name> [--title <title>] [--to <copy-name>] [--to-project <id>] [--if-match <revision>] [--confirm-in-use]   (guarded Library management; source files and identity are preserved)
   qualitylayer artifact list   (list also shows the project's lasting artifacts)
   qualitylayer artifact list [--task <slug>] [--lasting] [--name <name or title>] [--compact]   (a focused list with consistent scope and file fields; a lasting artifact's marker is the path a Plan marker names)
-  qualitylayer artifact canvas <name> [--page <page>] [--project] [--operation <json>] [--json]   (read an artifact's canvas, make a variation, or apply one operation the person's request covers)
+  qualitylayer artifact list --all [--name <name or title>] · artifact list --deleted [--all]   (every project's artifacts; Recently deleted, with the command that restores each)
+  qualitylayer artifact inspect <name> [--page <page>] [--revision <id>] · artifact pull <name> --out <html> [--page <page>] [--revision <id>]   (the page's source; --revision reads an earlier version from artifact history without restoring it)
+  qualitylayer artifact export <name> --format html|pdf|png [--page <page> | --all-pages] [--section <id>] [--state <name>] [--out <file>]   (the App's Export as a file; several PNG pages become one .zip)
+  qualitylayer artifact comments <name> [--page <page>] [--resolved] · artifact comments <name> resolve <id…|all> | reopen|reply <id> --asked "<the person's words>"   (the comments on a task's artifact)
+  qualitylayer artifact canvas <name> [--page <page>] [--project] [--operation <json>] [--json]   (read a page's variations, make one, edit it, or make it the page: artifact canvas --help)
+  qualitylayer artifact canvas <name> --use-in-plan --frame <view> [--state <name>] [--theme light|dark] [--evidence <product ref>[,<ref>…]]   (Use in Plan: saves the view as a fixed selection and replies with the reference a Plan names it by)
   qualitylayer artifact check <name> [--task <slug>] [--page <page>]
   qualitylayer artifact tokens <name> [--project] [--page <page>] [--refresh --if-match <revision>]   (design tokens that differ from the design file; --refresh rewrites exactly those values in a task or project draft)
   qualitylayer artifact review <name> [--page <page>] [--request "<what was asked for>"] · artifact review <name> [--page <page>] --done --report <file>   (when Factories › Standard › Design review is on: a fresh check of a finished design, for you to hand to a fresh subagent before you tell the person it is ready; --done records its report)
-  qualitylayer artifact shot <name> [--page <page>] [--query <parameters>] [--width <px>] [--theme light|dark] [--matrix] [--section <label>] [--frame <canvas view>] [--out <file>]   (a picture of it, to look at your own work; --matrix draws its width and 390 px, or a second desktop width on a ql:surface desktop page, light and dark)
+  qualitylayer artifact shot <name> [--page <page>] [--query <parameters>] [--width <px>] [--theme light|dark] [--matrix] [--section <label>] [--frame <canvas view> | --revision <id>] [--out <file>]   (a picture of it, to look at your own work; --matrix draws its width and 390 px, or a second desktop width on a ql:surface desktop page, light and dark)
   qualitylayer evidence add --run <id> --mode scripted|real-session [--step A<n>] <file>   (keep a picture or a terminal output as proof of one run of the Done means steps; the run, step and mode are recorded with it; a task keeps its 3 latest runs and the run that passed, so keep one run's pictures under one --run name)
   qualitylayer evidence shot <key> --url <loopback-url> --run <id> --mode scripted|real-session [--step A<n>] [--width <px>] [--height <px>] [--theme light|dark] [--wait-for <selector>] [--click <selector>]... [--crop <selector>]   (record a built screen or why it could not be captured; --click opens a dialog or state first, in order; a single-file task artifact artifacts/page.html#section uses key page#section; it captures only committed source, so before the commit record a scripted picture with evidence add)
   qualitylayer validate <document>${isDevBuild ? "\n  qualitylayer show <phase>   (a development build prints a phase's text)" : ""}
@@ -151,6 +174,9 @@ app (the QualityLayer App, next to this command line):
   qualitylayer agents list|check [all|claude-code|antigravity|codex|pi|oh-my-pi|opencode|cursor|grok|copilot]   (cached status or explicit executable/version checks; no model request)
   qualitylayer agents repair <claude-code|antigravity|codex|pi|oh-my-pi|opencode|cursor|grok|copilot>   (put back QualityLayer's skills and hooks in one agent; yours stay)
   qualitylayer app [<task> | task/<id>[/<doc>]] · app pair · app ensure · app stop · app link <doc> ["<heading>"]
+  qualitylayer sessions list [--all]   (the agent sessions on this computer: agent, model, state and what each works on; --all adds the stopped ones that can resume)
+  qualitylayer sessions stop <id> | --idle · sessions resume <id> · sessions set <id> [--model <id>] [--effort <level>] --asked "<the person's words>"   (only on the person's word, quoted from this chat; conversations are kept, and a change of model or effort waits for the turn to end)
+  qualitylayer sessions send <id> --asked "<the person's words>"   (types whole sentences the person wrote in this chat into another session, letter for letter; a busy one gets them when its turn ends)
   qualitylayer app status   (the port the server listens on, and whether it had to take another) · app restart   (start it again, e.g. after settings set cockpit.port <port>; QUALITYLAYER_PORT=<port> sets the port for one start)
   qualitylayer serve [--port <n>]   (the App's server, as the App starts it)
 
@@ -168,7 +194,9 @@ lookup and repair:
   qualitylayer settings get [<key>] · settings set <key> <value>   (read or change config.json; keys may use dotted paths, e.g. settings set models.codex.design gpt-6.3-astra or settings set secondOpinion.reviewers.claude-code.agent codex; a list takes commas; settings set herdr on|off places or removes the Herdr Desktop panel at once)
   qualitylayer automations add --url <url> | --command "<command>" [--events <names>] [--projects <names or ids>] · automations list · automations events   (send the task's events to a URL as signed JSON, or run a command once with the event as JSON on its input; --events and --projects limit it, all by default; list shows each automation with its last delivery and a URL's secret masked; events names the ten)
   qualitylayer automations set <id> [--url <url> | --command "<command>"] [--events <names>] [--projects <names or ids>] [--on | --off] · automations remove <id> · automations test <id> · automations log [<id>] · automations secret <id>   (change, remove or switch off one, which drops what waits for it; test sends a sample event now and prints the result; log lists the tries, newest first; secret shows a URL's signing secret)
-  qualitylayer usage import cursor <file.csv> --from <ISO time> --to <ISO time> [--account <local label>]   (import Cursor provider usage locally; no sign-in or upload)
+  qualitylayer usage [--period 7d|30d|month] · usage limits [--refresh]   (tokens, sessions and cost by agent · how much of each plan is used and when it resets, with the builds stopped there)
+  qualitylayer usage resume cancel <task> --asked "<the person's words>"   (a build stopped at a plan limit is not told to go on after the reset)
+  qualitylayer usage import cursor<file.csv> --from <ISO time> --to <ISO time> [--account <local label>]   (import Cursor provider usage locally; no sign-in or upload)
   qualitylayer memory overview | projects | list [--sources changed] | search <text> | context <text> | read <id> [--around 1..3]
   qualitylayer memory store --title <text> --content <text> [--file <path>]… [--rests-on <task, decision n>] [--replaces <id>]
   qualitylayer memory confirm|retire|restore <id> [--reason <text>] | pin|unpin <id> | pause|resume | import-pilot <file>…
@@ -180,11 +208,14 @@ lookup and repair:
   qualitylayer product library status|recent|preview <folder>|link <folder> --source-revision <rev> --if-match <rev>   (preview and link a specific MakeKit copy)
   qualitylayer find "<text>" · tasks [--status <s>] [--since 30d] · doctor [--repair]
   qualitylayer tasks --cost [--since <period>]   (each task of the last 30 days, or of the period, newest first, with its step and cost: {usd, active_ms, tokens}; usd is null where QualityLayer cannot price the task. It reads for at most 20 seconds: tasks not reached have cost null, the reply says complete false and how many are pending, and asking again continues)
+  qualitylayer projects list | add <folder> [--init] | rename <project> "<name>" | hide|show <project>   (the repositories the App lists, with their ids; --init makes an empty folder a Git repository)
+  qualitylayer notifications list | clear [--project <id>] [--agent <id>]   (what the App's bell shows; clear removes the settled ones)
+  qualitylayer retention status   (how much disk QualityLayer uses; reads only)
   qualitylayer retention sweep [--json] [--now <ISO date>]   (keeps the home inside its limits: old cost months become totals, stale leftovers go; the server and the prompt hook run it by themselves)
   qualitylayer reset --first-start · reset --restore <folder>   (start the App as on its first day, keeping the licence; the moved files wait in a dated folder for the restore)
 
 installation:
-  qualitylayer install · update [--version <v>] · uninstall [--purge | --keep-data]
+  qualitylayer install · update [--version <v>] · update --check · uninstall [--purge | --keep-data]
   qualitylayer hook prompt   (Claude Code's and Codex's prompt hook: records "approve" typed in the session that asked for it; the installer sets it)
   qualitylayer hook activity   (their PostToolUse hook: every tool call keeps the task's session alive; the installer sets it)
   qualitylayer hook approve --agent <agent>   (their PermissionRequest hook: while the Conversation view shows the session, the prompt is answered there; otherwise it prints nothing and the agent asks as usual; the installer sets it)
@@ -192,8 +223,8 @@ installation:
   qualitylayer status --json   (the open task for the Claude Code mod: step, approval, build, quality check)
 licence, machines, ideas and reports:
   qualitylayer licence status | activate <key> | refresh | deactivate | portal
-  qualitylayer machines list | add <user@host> [--password-stdin] | add --container <name> | containers | snippet | nearby | status | pair | retry | trust | rename | remove <name> [--release] [--keep-key]   (other computers and dev containers, paired over ssh as the App's Add machine does)
-  qualitylayer board list | show <id> | capture --text <feedback> | create --title <idea> | start <id> | help  (project ideas, evidence and agent planning)
+  qualitylayer machines list | add <user@host> [--password-stdin] | add --container <name> | containers | snippet | nearby | status | pair | retry | trust | rename | update | sessions | remove <name> [--release] [--keep-key]   (other computers and dev containers, paired over ssh as the App's Add machine does)
+  qualitylayer board list | show <id> | capture --text <feedback> | create --title <idea> [--factory <ref>] | assign <id> [--machine <id>] [--folder <path>] | targets | start <id> | help  (project ideas, evidence and agent planning)
   qualitylayer feedback "<description>" --title "<title>" [--idea]   (the address of a prefilled GitHub issue with this machine's App and system details; you submit it on GitHub)
 
 options: --json (machine-readable envelope) · --task <slug> (when several tasks are open)
@@ -213,13 +244,14 @@ type Handler = (ctx: Ctx, args: string[]) => Promise<Result<unknown>>
 export const commands: Record<string, Handler> = {
   read: readCmd,
   settings: settingsCmd,
+  sessions: sessionsCmd,
   automations: automationsCmd,
   usage: usageCmd,
   agents: agentsCmd,
   next: nextCmd,
   brief: briefCmd,
   build: buildCmd,
-  verify: verifyCmd,
+  verify: verifyOrExportCmd,
   factory: factoryCmd,
   component: componentCmd,
   inbox: inboxCmd,
@@ -266,6 +298,8 @@ export const commands: Record<string, Handler> = {
   licence: licenceCmd,
   license: licenceCmd,
   machines: machinesCmd,
+  projects: projectsCmd,
+  notifications: notificationsCmd,
   feedback: feedbackCmd,
   install: installCmd,
   update: updateCmd,

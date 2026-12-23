@@ -1,27 +1,22 @@
 import { readFile } from "node:fs/promises"
-import { dirname } from "node:path"
 import { deletedDrafts, folderRevision } from "../core/artifact/deleted-drafts.ts"
 import { DESIGN_ENTRY, folderArtifactOf, lastingDocOf } from "../core/artifact/format.ts"
 import { LASTING_FIXED } from "../core/artifact/lasting-home.ts"
-import { packArtifactPage } from "../core/artifact/pack.ts"
+import { revisionPage } from "../core/artifact/revision-page.ts"
 import {
   type ArtifactMutation,
   artifactHistory,
-  checkedPath,
   failure,
   keepChangedRevisions,
   mutateArtifact,
   readArtifactSource,
-  resolveRestoredHtml,
 } from "../core/artifact/workspace.ts"
 import { isArchived } from "../core/task/archive.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
-import { withoutNotice } from "../workflow/notice.ts"
 import { locate } from "./api.ts"
 import { withBridge } from "./artifact-bridge.ts"
 import { findProject, projectHomes, taskHomes } from "./artifacts-list.ts"
 import { locateArtifact, workspaceHome } from "./artifacts-locate.ts"
-import { reactRuntime } from "./react-runtime.ts"
 import type { Thumbs } from "./thumbs.ts"
 
 /** A lasting design's page is its `design.json`; its history is the design workspace's own. */
@@ -62,17 +57,8 @@ export async function artifactRevisionPage(
 ): Promise<Result<{ html: string }>> {
   const home = await workspaceHome(ctx, scope, id, file)
   if (!home.ok) return home
-  try {
-    const kept = await resolveRestoredHtml(ctx, home.data, file, revision)
-    if (!kept.ok) return kept
-    const page = folderArtifactOf(file)?.page
-    if (page === undefined) return ok({ html: withBridge(withoutNotice(kept.data)) })
-    const dir = dirname(await checkedPath(ctx, home.data, file))
-    const packed = await packArtifactPage(dir, page, reactRuntime, () => withoutNotice(kept.data))
-    return packed.ok ? ok({ html: withBridge(packed.data.html) }) : packed
-  } catch (cause) {
-    return failure(cause)
-  }
+  const page = await revisionPage(ctx, home.data, file, revision)
+  return page.ok ? ok({ html: withBridge(page.data.html) }) : page
 }
 
 function parseMutation(body: Record<string, unknown>, expected: string): Result<ArtifactMutation> {

@@ -23,6 +23,7 @@ import {
   verifySummary,
 } from "../../core/verify-deterministic.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { documentExportCmd, documentExportUsage } from "./document-export.ts"
 import { withTaskExtras } from "./next.ts"
 import { parseArgs } from "./shared.ts"
 
@@ -171,6 +172,13 @@ function suiteWords({ label, fact, checks }: VerifySuite): string {
   return `${label}: ${fact === "suite.passed" ? "passed" : "not complete"}`
 }
 
+/** `verify export` writes the Review to a file; everything else verifies. */
+export async function verifyOrExportCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
+  return args[0] === "export"
+    ? documentExportCmd(ctx, "verify", args.slice(1))
+    : verifyCmd(ctx, args)
+}
+
 export async function verifyCmd(ctx: Ctx, args: string[]): Promise<Result<VerifyCommandReply>> {
   const [first, ...rest] = args
   if (first !== undefined && VERBS.includes(first as VerifyVerb)) {
@@ -224,5 +232,6 @@ const VERB_USAGE: Record<VerifyVerb, string> = {
 
 /** `verify <verb> --help`: that verb's own usage; null for plain `verify --help`. */
 export function verifySubUsage(sub: string | undefined): string | null {
+  if (sub === "export") return documentExportUsage("verify")
   return VERBS.includes(sub as VerifyVerb) ? VERB_USAGE[sub as VerifyVerb] : null
 }

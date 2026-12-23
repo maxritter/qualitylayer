@@ -1,3 +1,4 @@
+import type { ProductDesignLink } from "../core/product/design-links.ts"
 import type { ProductKnowledgeSource } from "../core/product/knowledge.ts"
 import type {
   MakekitPreview,
@@ -6,7 +7,6 @@ import type {
   ProductChange,
   ProductLibraryStatus,
 } from "../core/product/library-types.ts"
-import type { ProductDesignLink } from "../server/serve-product-design-links.ts"
 // Typed frontend HTTP client for `/api/projects/:id/product/*` and `/api/projects/:id/artifacts/:name/design/*`.
 
 import type { DesignCheckReport } from "../core/design/checks.ts"

@@ -11,7 +11,7 @@ export const plain = (words: string) =>
  * A message without what is not the person's own: harness envelopes, a paste marked as another's,
  * and quoted lines (`> …`). `typed` also leaves out every paste, for an approval.
  */
-function ownWords(message: string, typed: boolean): string {
+export function ownWords(message: string, typed: boolean): string {
   const text = message
     .replace(
       /<(system-reminder|cross-session-message|task-notification)\b[^>]*>[\s\S]*?<\/\1>/gi,
@@ -73,6 +73,51 @@ export function heldIn(message: string, quote: string, strict = false): boolean 
   return false
 }
 
+/** What ends a sentence: with a space after it, or by itself in a script that sets none. */
+const ENDS = String.raw`(?:[.!;?]+(?=\s|$)|[。！；？｡।॥۔؟։።]+)`
+/** The same without a question's mark, which is part of what was said and cannot be left off. */
+const STATES = String.raw`(?:[.!;]+(?=\s|$)|[。！；｡।॥۔։።]+)`
+
+/** Whether the words end as a question: asking about something is no request for it. */
+export const asksBack = (words: string): boolean => /[?？؟]["'”’»」)\s]*$/.test(words)
+
+const straight = (words: string) =>
+  words.normalize("NFC").replace(/\r\n?/g, "\n").replace(/[‘’`]/g, "'").replace(/[“”]/g, '"')
+
+/**
+ * Whether `quote` is one or more whole sentences of the person's own in `message`, in any script:
+ * no part of a sentence counts, nor what follows a colon ("never do this: …"), nor another's text
+ * around it. Case, spacing and the form of quotation marks are overlooked. What the person pasted
+ * counts only for a gate's remark (`pasted`: a long message or a dictation arrives as a paste) and for
+ * words passed on in their name (`passedOn`), which stand letter for letter and may follow a colon.
+ */
+export function saidInFull(
+  message: string,
+  given: string,
+  { passedOn = false, pasted = passedOn }: { passedOn?: boolean; pasted?: boolean } = {},
+): boolean {
+  const read = passedOn ? (words: string) => words : straight
+  const quote = pasted && !passedOn ? ownWords(given, false) : given
+  const words = read(quote).trim().split(/\s+/)
+  if (
+    words[0] === "" ||
+    ownWords(quote, false).trim().split(/\s+/).join(" ") !== quote.trim().split(/\s+/).join(" ")
+  )
+    return false
+  const literal = words.map((word) => word.replace(/[.*+?^${}()|[\]\\/]/g, String.raw`\$&`))
+  const line = pasted ? String.raw`(?:^|\n)` : String.raw`(?:^|(?<![:：]\s*)\n)`
+  const colon = passedOn ? String.raw`|[:：]\s*["'“„«「]?` : ""
+  const opens = String.raw`(?:${line}\s*(?:[/$](?:ql|qualitylayer)\s+)?(?:(?:[-*•]|\d+[.)])\s+)?|${ENDS}\s*${colon})`
+  const own = words.at(-1) ?? ""
+  const closes = /[.!?;:]$/.test(own)
+    ? String.raw`(?=\s|$|["'”»」])`
+    : /[。！；？｡।॥۔؟։።：]$/u.test(own)
+      ? ""
+      : String.raw`(?=[ \t]*(?:$|\n|${STATES}))`
+  const whole = new RegExp(opens + literal.join(String.raw`\s+`) + closes, passedOn ? "u" : "iu")
+  return whole.test(read(ownWords(message, !pasted)))
+}
+
 /** "1." or "1)" before Approve, as a gate lists its choices: Approve is always the first. */
 const FIRST = String.raw`(?:(?:option\s+|choice\s+|number\s+|no\.?\s+|#)?1\s*[.):–—-]?\s+)?`
 
@@ -92,9 +137,17 @@ export function chatApproval(words: string): boolean {
 /** Whether `quote` approves at all ("approve", "1. Approve"), wherever it was typed. */
 export const approves = (quote: string): boolean => explicitApproval(quote) || chatApproval(quote)
 
+/** Whether any clause of these words approves, wherever it stands. */
+export const holdsApproval = (words: string): boolean =>
+  approves(words) || words.split(/[\n.!?;:,()"“”]+|(?<=^|\s)[-*•]\s/).some((said) => approves(said))
+
 /** What the CLI says when the words are not the person's: the one move the agent has. */
 export const ASK_REFUSAL =
   "These words are not in a message the person typed in this chat since it was asked; do not quote again: ask them to answer in the App and run `qualitylayer next`."
+
+/** What the CLI says when a decision's words are no whole sentence of the person's, or an old one. */
+export const NOT_THEIRS =
+  "These are not whole sentences the person typed in this chat about this, or they said them too long ago. Quote a full sentence of theirs exactly, or ask them to say it here or do it in the QualityLayer App."
 
 /**
  * What the CLI says when the quoted words are no approval ("go with your recommendation"): the

@@ -5,6 +5,7 @@ import { foreignBuildLead } from "../../core/handoff/outside.ts"
 import { foreignLeadRefusal } from "../../core/handoff/outside-actions.ts"
 import { refused } from "../../core/next/refusal.ts"
 import { readVerifyExit } from "../../core/next/verify-exit.ts"
+import { typedByApp } from "../../core/run/typed-by-app.ts"
 import { ASK_REFUSAL, answerAsked, heldIn } from "../../core/task/prompts.ts"
 import {
   agentSession,
@@ -107,8 +108,11 @@ async function recordAgentAskedAnswer(
   raw: string,
 ): Promise<Result<unknown>> {
   const session = sessionIdentity(ctx.env)
+  const appTyped = typedByApp(ctx.home, session?.id ?? "")
   const messages = session
-    ? ((await userMessages(ctx, { agent: session.agent, session: session.id })) ?? [])
+    ? ((await userMessages(ctx, { agent: session.agent, session: session.id })) ?? []).filter(
+        (message) => message === null || !appTyped(message.prompt),
+      )
     : []
   // An older batch another chat asked says nothing about a question that is not one of its own.
   const member = batch?.questions.some((q) => q.id === open.id) ? batch : null

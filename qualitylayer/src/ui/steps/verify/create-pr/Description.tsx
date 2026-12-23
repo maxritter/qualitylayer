@@ -3,6 +3,7 @@
 
 import { Columns2Icon, EyeIcon, PencilIcon } from "lucide-react"
 import { type ReactElement, useId, useState } from "react"
+import { wordCount } from "../../../../core/ship/publish-choices.ts"
 import type { TaskDetail } from "../../../api.ts"
 import { Segmented } from "../../../Segmented.tsx"
 import { MarkdownPreview } from "../../../shell/MarkdownPreview.tsx"
@@ -56,10 +57,6 @@ export function Description({
       </div>
     </div>
   )
-}
-
-export function wordCount(body: string) {
-  return body.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length
 }
 
 export function WritingRules({

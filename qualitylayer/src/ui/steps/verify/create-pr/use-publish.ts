@@ -4,8 +4,11 @@
 
 import { useCallback, useEffect, useState } from "react"
 import type { PublishInput, PublishStep, StepResult } from "../../../../core/ship/publish.ts"
+import { stepsOf } from "../../../../core/ship/publish-choices.ts"
 import type { PublishFacts } from "../../../../core/ship/publish-facts.ts"
 import type { Api, TaskDetail } from "../../../api.ts"
+
+export { stepsOf }
 
 export type Failure = { step: PublishStep; why: string; state?: string; output?: string }
 export type Done = { step: PublishStep; words: string; note?: string }
@@ -15,16 +18,6 @@ export type Outcome = {
   created: boolean
   url: string | null
   number: number | null
-}
-
-/** The steps the click takes for these facts: only what is still to do, and only where it can go. */
-export function stepsOf(facts: PublishFacts): PublishStep[] {
-  const create = facts.how === "create"
-  return [
-    ...(facts.files.length > 0 ? (["commit"] as const) : []),
-    ...(facts.remote && !facts.pushed ? (["push"] as const) : []),
-    ...(create ? (["create"] as const) : []),
-  ]
 }
 
 /** What the button says it does: "Commit, push and create PR". */

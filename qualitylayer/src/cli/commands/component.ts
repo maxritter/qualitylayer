@@ -1,4 +1,4 @@
-// `qualitylayer component` CLI: list, schema, init, validate, preview, use, eject, sync.
+// `qualitylayer component` CLI: list, schema, init, validate, preview, use, eject, sync, grants, revoke.
 import { isAbsolute, join, relative, resolve } from "node:path"
 import {
   applyGitignoreVisibilityPatch,
@@ -35,6 +35,7 @@ import {
   type ComponentTrustState,
   FACTORIES_REPO_DIR,
 } from "../../factory-contracts.ts"
+import { GRANTS_USAGE, handleGrants, handleRevoke, REVOKE_USAGE } from "./component-grants.ts"
 
 const bad = (message: string) => err({ code: "bad_args", message })
 
@@ -49,6 +50,8 @@ const SUB_USAGES: Readonly<Record<string, string>> = {
   use: "qualitylayer component use <name|ref|path> --factory <id> [--as <id>] [--after <target> | --before <target>] [--with key=val]",
   eject: "qualitylayer component eject <ql-ref> [--as <local-name>]",
   sync: "qualitylayer component sync [--apply] [--json]",
+  grants: GRANTS_USAGE,
+  revoke: REVOKE_USAGE,
 }
 
 export function componentSubUsage(sub: string | undefined): string | null {
@@ -633,28 +636,21 @@ async function handleSync(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   })
 }
 
+const SUBS = new Map<string, (ctx: Ctx, args: string[]) => Promise<Result<unknown>>>([
+  ["list", handleList],
+  ["schema", (_ctx, args) => handleSchema(args)],
+  ["init", handleInit],
+  ["validate", handleValidate],
+  ["preview", handlePreview],
+  ["use", handleUse],
+  ["eject", handleEject],
+  ["sync", handleSync],
+  ["grants", handleGrants],
+  ["revoke", handleRevoke],
+])
+
 export async function componentCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
-  const [sub, ...rest] = args
-  switch (sub) {
-    case "list":
-      return handleList(ctx, rest)
-    case "schema":
-      return handleSchema(rest)
-    case "init":
-      return handleInit(ctx, rest)
-    case "validate":
-      return handleValidate(ctx, rest)
-    case "preview":
-      return handlePreview(ctx, rest)
-    case "use":
-      return handleUse(ctx, rest)
-    case "eject":
-      return handleEject(ctx, rest)
-    case "sync":
-      return handleSync(ctx, rest)
-    default:
-      return bad(
-        "usage: qualitylayer component list | schema | init | validate | preview | use | eject | sync",
-      )
-  }
+  const [sub = "", ...rest] = args
+  const run = SUBS.get(sub)
+  return run ? run(ctx, rest) : bad(`usage: qualitylayer component ${[...SUBS.keys()].join(" | ")}`)
 }

@@ -1,5 +1,6 @@
 import { checkDesignModel } from "../core/design/checks.ts"
 import { designArtifactDir, readDesignDir } from "../core/design/store.ts"
+import { readProductDesignLinks } from "../core/product/design-links.ts"
 import { buildAgentDocs } from "../core/product/dual-doc.ts"
 import { readActiveProductKnowledge } from "../core/product/knowledge.ts"
 import { productIsLinked } from "../core/product/library.ts"
@@ -8,7 +9,6 @@ import { hasProductWorkspace, readProductWorkspace } from "../core/product/store
 import { enrichPrdWithTasks } from "../core/product/story-status.ts"
 import { type Ctx, err, ok } from "../ctx.ts"
 import { json } from "./http-result.ts"
-import { readProductDesignLinks } from "./serve-product-design-links.ts"
 
 export type ProductRouteContext = {
   ctx: Ctx
@@ -50,7 +50,7 @@ async function linkedProductStatus(rc: ProductRouteContext): Promise<Response> {
       contextId: source.contextId ?? undefined,
       revision: source.revision,
       linkedSource: source,
-      designLinks: await readProductDesignLinks(rc, source.contextId, product.id),
+      designLinks: await readProductDesignLinks(rc.ctx, rc.repoRef, source.contextId, product.id),
       product,
       prd: enrichedPrd,
       research,
@@ -109,7 +109,8 @@ async function handleGetStatus(rc: ProductRouteContext): Promise<Response> {
       projectName: rc.projectName,
       revision: loaded.data.revision,
       designLinks: await readProductDesignLinks(
-        rc,
+        rc.ctx,
+        rc.repoRef,
         loaded.data.contextId ?? null,
         loaded.data.product.id,
       ),

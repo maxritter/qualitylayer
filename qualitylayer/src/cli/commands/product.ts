@@ -56,11 +56,11 @@ const PRODUCT_SUB_USAGE: Record<string, string> = {
   open: "qualitylayer product open [prd|brief|personas|research|design|makekit] [record] [--browser|--no-open]",
   ask: "qualitylayer product ask <section> <request> [--id <record>] [--agent <agent>]",
   story:
-    "qualitylayer product story <show|add-to-board|start> <ID> | edit <ID> <patch-json|--file path> --if-match <revision>",
+    "qualitylayer product story <show|add-to-board|start> <ID> | edit <ID> <patch-json|--file path> --if-match <revision> | design <ID> [--artifact <name> --screen <id> | --remove]",
   research:
     "qualitylayer product research list | show ID | <link|unlink> ID STORY --if-match <revision>",
   status: "qualitylayer product status",
-  doc: "qualitylayer product doc <get [human|agent]|set <field> <value>|--file <path>|sync-agent>",
+  doc: 'qualitylayer product doc <get [human|agent]|set <field> <value>|--file <path>|sync-agent>\n  fields: brief, designRules, productPrinciples, principles, targetUsers, goals (JSON: [{"goal":"…","measure":"…"}]), design (the name of the Product\'s own design)',
   personas: "qualitylayer product personas <list|set <json>|--file <path>>",
   initiative:
     "qualitylayer product initiative list | show <id> | create --name <name> [--id <id>] [--problem <text>] [--impact <text>] [--artifact <slug>]",
@@ -110,6 +110,7 @@ export async function productCmd(ctx: Ctx, args: string[]): Promise<Result<unkno
     "name",
     "brief",
     "artifact",
+    "screen",
     "if-match",
     "field",
     "value",
@@ -136,7 +137,11 @@ export async function productCmd(ctx: Ctx, args: string[]): Promise<Result<unkno
       message: `unknown product subcommand "${sub}". ${PRODUCT_USAGE}`,
     })
   const result = await handler({ ctx, repo: repo.data, root: repo.data.root, parsed, ifMatch })
-  if (result.ok && sub) await announceChange(ctx, repo.data, sub, parsed.positional[0] ?? "")
+  // `story design` alone only reads.
+  const { artifact, remove } = parsed.flags
+  const read = sub === "story" && parsed.positional[0] === "design" && !artifact && !remove
+  if (result.ok && sub && !read)
+    await announceChange(ctx, repo.data, sub, parsed.positional[0] ?? "")
   return result
 }
 
@@ -147,6 +152,7 @@ const PRODUCT_EDITS = [
   "initiative/create",
   "prd/sync",
   "story/edit",
+  "story/design",
   "research/link",
   "research/unlink",
 ]

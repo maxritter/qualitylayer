@@ -52,6 +52,8 @@ export {
   postAskAgain,
   postFinding,
   postReview,
+  reviewFindingsOf,
+  settleFinding,
 } from "./api-review.ts"
 export {
   getLandingDiff,

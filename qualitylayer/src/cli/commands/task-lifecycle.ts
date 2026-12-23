@@ -2,53 +2,30 @@
 // sessions, plus non-blocking `task friction` reporting for unattended/scheduled runs.
 
 import { join } from "node:path"
-import { detectAgent, sessionIdentity } from "../../core/agents/detect.ts"
+import { detectAgent } from "../../core/agents/detect.ts"
 import { resolveBoundRepo } from "../../core/paths.ts"
-import { ASK_REFUSAL, heldIn } from "../../core/task/prompt-words.ts"
-import { agentSession } from "../../core/task/question.ts"
-import { userMessages } from "../../core/task/session-proof.ts"
-import { appendEvent, listTasks } from "../../core/task/store.ts"
+import { aboutTask, personAsked } from "../../core/run/person-asked.ts"
+import { appendEvent, listTasks, type Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { putArchived } from "../../server/api.ts"
 import { extractTaskFlag, parseArgs, requireTask, withTask } from "./shared.ts"
 
-const ARCHIVE_REFUSAL =
-  'Only the person archives a task. Ask them to archive it in the QualityLayer App, or re-run with --asked "<their exact words>" after they explicitly ask you to archive it.'
-
 const FRICTION_USAGE =
   'usage: qualitylayer task friction "<what happened>" [--kind environment|harness] [--task <slug>]'
 
-export async function verifyArchiveAuthority(
+/** The current or named task, once the person's words for `what` are proven to be about it. */
+export async function decidedTask(
   ctx: Ctx,
-  asked: string | undefined,
-  refusal = ARCHIVE_REFUSAL,
-): Promise<Result<true>> {
-  const inAgent = agentSession(ctx.env) !== null || detectAgent(ctx.env) !== "unknown"
-  if (!inAgent) return ok(true)
-  const words = asked?.trim() ?? ""
-  if (words === "") return err({ code: "bad_args", message: refusal })
-  const own = sessionIdentity(ctx.env)
-  if (own !== null) {
-    const messages = await userMessages(ctx, {
-      agent: own.agent,
-      session: own.id,
-      cwd: ctx.env.cwd(),
-    })
-    if (
-      messages !== null &&
-      messages.length > 0 &&
-      !messages.some((entry) => entry !== null && heldIn(words, entry.prompt))
-    ) {
-      return err({ code: "bad_args", message: ASK_REFUSAL })
-    }
-  }
-  return ok(true)
+  quote: string | undefined,
+  what: string,
+): Promise<Result<Task>> {
+  const task = await requireTask(ctx)
+  if (!task.ok) return task
+  const allowed = await personAsked(ctx, { quote, what, about: aboutTask(ctx, task.data) })
+  return allowed.ok ? task : allowed
 }
 
-async function resolveLifecycleTask(
-  ctx: Ctx,
-  name: string,
-): Promise<Result<{ slug: string; repoId: string; stage: string }>> {
+export async function resolveLifecycleTask(ctx: Ctx, name: string): Promise<Result<Task>> {
   const repo = await resolveBoundRepo(ctx)
   if (!repo.ok) return repo
   const task = (await listTasks(ctx, repo.data)).find(
@@ -81,16 +58,18 @@ export async function lifecycleCmd(
           : "usage: qualitylayer task restore <task>",
     })
   }
-  if (action === "archive") {
-    const allowed = await verifyArchiveAuthority(
-      ctx,
-      typeof flags.asked === "string" ? flags.asked : undefined,
-    )
-    if (!allowed.ok) return allowed
-  }
   const found = await resolveLifecycleTask(ctx, name)
   if (!found.ok) return found
   const task = found.data
+  if (action === "archive") {
+    const allowed = await personAsked(ctx, {
+      quote: typeof flags.asked === "string" ? flags.asked : undefined,
+      what: "archives a task",
+      about: aboutTask(ctx, task),
+      undoable: true,
+    })
+    if (!allowed.ok) return allowed
+  }
   const archived = action === "archive"
   const result = await putArchived(ctx, `${task.repoId}~${task.slug}`, { archived })
   if (!result.ok) return result

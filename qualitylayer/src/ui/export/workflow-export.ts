@@ -1,12 +1,13 @@
 import { marked } from "marked"
+import { exportName, exportRevision } from "../../core/export/prepare.ts"
 import type { ExportAsset, ExportFormat, ExportInput } from "../../core/export/types.ts"
 import { artifactName } from "../reader/ArtifactFrame.tsx"
 import { toFormatted, toMarkdown } from "../reader/copy-out.ts"
-import { sanitize, toBlocks } from "../reader/DocReader.tsx"
+import { toBlocks } from "../reader/doc-blocks.ts"
+import { sanitize } from "../reader/doc-markdown.ts"
 import { escapeHtml } from "../reader/html-escape.ts"
 import { renderWithMermaid } from "../reader/MermaidBlock.tsx"
 import { browserRasterise } from "../reader/rasterise.ts"
-import { exportName, exportRevision } from "./filename.ts"
 import {
   artifactPictures,
   checkCancelled,

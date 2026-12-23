@@ -2,7 +2,9 @@
 import { useEffect, useRef, useState } from "react"
 import type { MemoryOverview } from "../memory-contracts.ts"
 import type { Api, HomeQuestion, TaskSummary } from "./api.ts"
+import { PickUp, readyToMerge } from "./home/PickUp.tsx"
 import { AllClear, UnfinishedRequest } from "./home/QuietParts.tsx"
+import { useHomeCard } from "./home/use-home-card.tsx"
 import { HomeHeader, NeedsYouSection, NoAgentSection, RunningSection } from "./home-parts.tsx"
 import {
   buildHomeRunningEntries,
@@ -13,6 +15,7 @@ import {
 import { Shipped, ShippedLately } from "./home-shipped.tsx"
 import { type Route, useEventCount } from "./hooks.ts"
 import { endedChat, type Need } from "./model.ts"
+import type { NewTaskCard } from "./new-task-card.ts"
 import { runAttention } from "./run-attention.ts"
 import { useOptionalRuns } from "./run-context.tsx"
 import { runTaskId } from "./runs-api.ts"
@@ -39,6 +42,10 @@ type Props = {
   unfinished?: { request: string; project?: string } | null
   onContinueUnfinished?: (button: HTMLElement) => void
   onDiscardUnfinished?: () => void
+  /** The New task card's shared half: while nothing waits for the person, the card stands open here. */
+  card?: NewTaskCard | null
+  /** The full card is open over the page: it holds the request then. */
+  cardOpen?: boolean
 }
 
 // The Settings tab is lazy. Focus its search field as soon as the selected project's lessons mount.
@@ -115,6 +122,8 @@ export function Home({
   unfinished = null,
   onContinueUnfinished,
   onDiscardUnfinished,
+  card,
+  cardOpen = false,
 }: Props) {
   const memories = useHomeMemories(api.memory, project)
   const [shownYou, setShownYou] = useState(SHOW_FIRST)
@@ -149,16 +158,22 @@ export function Home({
   const idle = groups.idle.filter((task) => !openRuns.has(task.id))
   const unfiltered = need === ""
   const allClear = unfiltered && items.length === 0 && runningCount === 0
-  const unfinishedRow = buildUnfinishedRow(
-    unfiltered,
-    unfinished,
-    onContinueUnfinished,
-    onDiscardUnfinished,
-  )
-  const shippedLately = [...groups.shipped]
+  // Nothing waits for the person: the page offers the next thing instead (Max, 23 December 2026).
+  const calm = unfiltered && items.length === 0
+  const slim = runningCount > 0
+  const { composer, canStart } = useHomeCard({
+    ...{ card, cardOpen, tasks, project, slim, calm, unfiltered, onNewTask },
+    runs: windows?.runs,
+  })
+  const unfinishedRow =
+    composer !== null
+      ? null
+      : buildUnfinishedRow(unfiltered, unfinished, onContinueUnfinished, onDiscardUnfinished)
+  const finished = [...groups.shipped]
     .filter((t) => t.earlier !== true)
     .sort((a, b) => closedAt(b) - closedAt(a))
-    .slice(0, 3)
+  const merges = calm ? readyToMerge(finished) : []
+  const shippedLately = finished.filter((task) => !merges.includes(task)).slice(0, 3)
 
   return (
     <main
@@ -174,7 +189,8 @@ export function Home({
         tasks={tasks}
         shippedCount={groups.shipped.length}
         archivedCount={groups.archived.length}
-        onNewTask={onNewTask}
+        onNewTask={composer === null ? onNewTask : undefined}
+        clear={composer !== null && allClear}
         go={(route) => {
           if (route.view === "settings" && route.tab === "memory") revealLessons()
           go(route)
@@ -182,14 +198,14 @@ export function Home({
       />
       <div className="hf-grid">
         <div className="hf-main" data-testid="home-main-column">
-          {allClear ? (
+          {composer === null && allClear ? (
             <div className="hq-top">
               <AllClear />
               {unfinishedRow}
             </div>
           ) : (
             <>
-              {need === "" || need === "you" ? (
+              {(unfiltered && (composer === null || !calm)) || need === "you" ? (
                 <NeedsYouSection
                   items={items}
                   shown={shownYou}
@@ -198,7 +214,7 @@ export function Home({
                   onMore={() => setShownYou((n) => n + SHOW_MORE)}
                 />
               ) : null}
-              {need === "" || need === "running" ? (
+              {(unfiltered && !allClear) || need === "running" ? (
                 <RunningSection
                   working={working}
                   runningCount={runningCount}
@@ -207,10 +223,19 @@ export function Home({
                   onMore={() => setShownRunning((n) => n + SHOW_MORE)}
                 />
               ) : null}
-              {unfinishedRow}
+              {composer ?? unfinishedRow}
             </>
           )}
           {unfiltered ? <NoAgentSection tasks={idle} now={now} go={go} /> : null}
+          {calm && card !== undefined ? (
+            <PickUp
+              merges={merges}
+              project={project}
+              limit={slim ? 3 : 4}
+              canStart={canStart}
+              go={go}
+            />
+          ) : null}
           {unfiltered ? (
             <ShippedLately
               shipped={shippedLately}

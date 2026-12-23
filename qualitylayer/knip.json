@@ -25,6 +25,8 @@
     "tests/memory-e2e/git-installer-native-probe.ts",
     // scripts/build/build.ts bundles it as the file of its own that the server serves as /mermaid.js.
     "src/ui/reader/mermaid-entry.ts",
+    // Opened headless by server/document-export.ts for `plan export` and `verify export`.
+    "src/ui/export/document-entry.ts",
     // Independent bundles expose their exports through /terminal.js and /diffs.js.
     "src/ui/agent-window/xterm-view.ts",
     "src/ui/review-workspace/diffs-entry.ts",

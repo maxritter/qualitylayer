@@ -947,8 +947,11 @@ button.bb-line:hover,
 .bb-folder-item:hover {
   background: var(--ql-accent-soft);
 }
-.bb-folder-item small {
-  margin-inline-start: auto;
-  color: var(--ql-accent);
-  font-size: 11px;
+.bb-folder-here {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  color: var(--ql-text-muted);
+  font-size: 12.5px;
 }

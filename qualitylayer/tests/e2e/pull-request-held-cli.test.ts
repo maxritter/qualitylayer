@@ -5,6 +5,7 @@
 
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test"
 import { delimiter, join } from "node:path"
+import { runInAgent, typedIn } from "../helpers/agentProcess.ts"
 import { type Cockpit, decideInCockpit, startCockpit } from "../helpers/cockpit.ts"
 import { type FakeGh, installFakeGh } from "../helpers/fakeGh.ts"
 import { runAgent } from "../helpers/scriptedAgent.ts"
@@ -118,9 +119,17 @@ test("the person hands one over in the App and one with `pr hand`: both become o
     body: JSON.stringify({ thread: "T-mallory" }),
   })
   expect(handed.status).toBe(200)
-  const cli = await repo.run(["pr", "hand", "T-eve", "--task", slug])
-  expect(cli.json, cli.stderr).toMatchObject({ ok: true, handed: "T-eve", by: "eve" })
-  expect(String(cli.json.instructions)).toContain("the person's word")
+  const hand = ["pr", "hand", "T-eve", "--task", slug]
+  const said = `Hand eve's thread on ${slug} to the agent.`
+  typedIn(repo, "the-persons-chat", said)
+  const [silent, cli] = await runInAgent(
+    repo,
+    [{ args: hand }, { args: [...hand, "--asked", said] }],
+    { env: { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "the-persons-chat" } },
+  )
+  expect(silent?.stdout).toContain("Only the person hands")
+  expect(cli?.json, cli?.stderr).toMatchObject({ ok: true, handed: "T-eve", by: "eve" })
+  expect(String(cli?.json.instructions)).toContain("the person's word")
 
   const pr = await life()
   expect(pr.threads.some((t) => t.outside === true)).toBe(false)

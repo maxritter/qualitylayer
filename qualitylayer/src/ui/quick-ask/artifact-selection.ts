@@ -55,6 +55,9 @@ export function selectionFields(mark: ArtifactPageMark): Partial<QuickAskMark> {
     onAddPlace: controls.add,
     ...(controls.adding ? { adding: true } : {}),
     ...(controls.prefill ? { prefill: controls.prefill } : {}),
+    ...(controls.showVariations && !controls.prefill && !mark.canvas
+      ? { onVariation: controls.showVariations }
+      : {}),
     onSending: controls.sending,
     onSettled: controls.settled,
     onClose: controls.closed,

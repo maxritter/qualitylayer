@@ -4,6 +4,7 @@ import { usableLastStart } from "../core/config-rules.ts"
 import { DEFAULT_CONFIG } from "../core/config-values.ts"
 import type { StartAgent } from "../core/handoff/start-values.ts"
 import { defaultPermissionChoice } from "../core/run/launch-spec.ts"
+import { BUILD_BRANCH_PREFIX, buildName } from "../core/run/worktree-plan.ts"
 import type { Flow } from "../core/scaling.ts"
 import type { BuildWhenMode } from "./BuildScheduleControl.tsx"
 import type { ClipboardCopy } from "./clipboard.ts"
@@ -13,7 +14,6 @@ import {
   type BuildDraft,
   type BuildLaunchSelection,
   buildActionLabel,
-  buildName,
   buildSelectionFor,
   computeBuildChoice,
   formatBuildPrompt,
@@ -37,8 +37,6 @@ import { formatScheduleWhen, toLocalTimeInput } from "./schedules-api.ts"
 import { useCreditsNote } from "./sidebar/use-credits-note.ts"
 import { useStartBranch } from "./start-branch.ts"
 import { StartContext, type StartServices, setStartAgent } from "./start-context.ts"
-
-const BUILD_BRANCH_PREFIX = "ql/"
 
 export type ImplementStartProps = {
   task: string

@@ -34,7 +34,6 @@ export { recordOutsideApproval } from "./approval-poll.ts"
 export {
   linkOf,
   readSent,
-  SEND_REFUSAL,
   type Sent,
   viaOf,
 } from "./approval-store.ts"

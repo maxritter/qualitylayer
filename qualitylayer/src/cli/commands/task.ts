@@ -1,5 +1,6 @@
 // comments resolve <id…|all> · comments list · comments take · task start "<request>" ·
-// task handback "<reason>" · task abandon · task set type=… ui=… title=… · task override +security …
+// task handback "<reason>" · task abandon · task set type=… ui=… title=… · task override +security … ·
+// task archive | restore | delete | rename | jira-sync
 
 import { folderDoc } from "../../core/docs/names.ts"
 import { taskAbandon, taskHandback } from "../../core/next.ts"
@@ -16,13 +17,22 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { extractTaskFlag, parseArgs, requireTask, withTask } from "./shared.ts"
 import { commentsCmd } from "./task-comments.ts"
 import { frictionCmd, lifecycleCmd } from "./task-lifecycle.ts"
+import {
+  DELETE_USAGE,
+  deleteCmd,
+  JIRA_USAGE,
+  jiraSyncCmd,
+  RENAME_USAGE,
+  renameCmd,
+} from "./task-manage.ts"
 import { startTaskCmd } from "./task-start.ts"
 import { START_USAGE } from "./task-start-args.ts"
 import { takeoverCmd } from "./task-takeover.ts"
+import { WAKE_USAGE, wakeCmd } from "./task-wake.ts"
 
 export { commentsCmd }
 
-const TASK_USAGE = `${START_USAGE} · task handback "<reason>" --prompt "<prompt>" · task abandon · task set gates=two-gates|verify-only|autonomous answers=app|terminal approvals=app|terminal type=feature|bug|bugfix ui=true|false profile=small|full title=<short name> [--task <slug>] · task override <+name|-name>… · task archive <task> [--asked "<their words>"] · task restore <task> · task takeover [<task>] [--force] · task friction "<what happened>" [--kind environment|harness]`
+const TASK_USAGE = `${START_USAGE} · task handback "<reason>" --prompt "<prompt>" · task abandon · task set gates=two-gates|verify-only|autonomous answers=app|terminal approvals=app|terminal type=feature|bug|bugfix ui=true|false profile=small|full title=<short name> [--task <slug>] · task override <+name|-name>… · task archive <task> [--asked "<their words>"] · task restore <task> · ${DELETE_USAGE} · ${RENAME_USAGE} · ${JIRA_USAGE} · ${WAKE_USAGE} · task takeover [<task>] [--force] · task friction "<what happened>" [--kind environment|harness]`
 
 /** `task handback "<reason>" --prompt "<prompt>"`: close the Plan task and keep the plain prompt. */
 async function handbackCmd(ctx: Ctx, words: string[]): Promise<Result<unknown>> {
@@ -155,6 +165,10 @@ const TASK_SUBS: Record<string, (ctx: Ctx, pairs: string[]) => Promise<Result<un
       : taskAbandon(ctx),
   archive: (ctx, pairs) => lifecycleCmd(ctx, "archive", pairs),
   restore: (ctx, pairs) => lifecycleCmd(ctx, "restore", pairs),
+  delete: deleteCmd,
+  rename: renameCmd,
+  "jira-sync": jiraSyncCmd,
+  wake: wakeCmd,
   takeover: takeoverCmd,
   friction: frictionCmd,
   override: overrideCmd,

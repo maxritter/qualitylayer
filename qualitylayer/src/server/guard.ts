@@ -2,7 +2,7 @@
 // able to reach it: bind to loopback, accept only our own Host and Origin, and
 // require the key or a paired browser's session cookie on every API call.
 
-import { timingSafeEqual } from "node:crypto"
+import { createHash, timingSafeEqual } from "node:crypto"
 
 import { type SessionAuthority, type Sessions, sessionCookieName } from "./sessions.ts"
 
@@ -39,6 +39,10 @@ export function hasKeyHeader(request: Request, config: Pick<GuardConfig, "token"
   const key = request.headers.get("x-qualitylayer-token")
   return key !== null && key !== "" && safeEqual(key, config.token)
 }
+
+/** The proof a queued settings change of the command line keeps: valid while this server's key is. */
+export const keyProof = (config: Pick<GuardConfig, "token">): string =>
+  `key:${createHash("sha256").update(config.token).digest("hex")}`
 
 /** Current cookie authority, rechecked for each terminal frame so revocation takes effect. */
 export function sessionAuthority(

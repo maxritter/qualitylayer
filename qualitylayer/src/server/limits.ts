@@ -17,6 +17,7 @@ import {
 } from "../core/limits/index.ts"
 import type { LimitResume } from "../core/limits/resume.ts"
 import { readRun } from "../core/run/registry.ts"
+import { belongsToTask } from "../core/run/task-stop.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { markUsageDirty, readUsage } from "./usage.ts"
 import {
@@ -143,6 +144,10 @@ async function inputOf(request: Request): Promise<Record<string, unknown>> {
   }
 }
 
+/** How Claude Code is billed follows its last limits reading, read from the home: nothing is run. */
+export const usageOfPeriod = (ctx: Ctx, period: string | null) =>
+  readUsage(ctx, period, { claude: () => sources.claude.cached(ctx) })
+
 async function limitsReadRoute(ctx: Ctx, url: URL, resume: LimitResume): Promise<Response | null> {
   if (url.pathname === "/api/usage/display") {
     return reply(
@@ -168,28 +173,43 @@ async function limitsReadRoute(ctx: Ctx, url: URL, resume: LimitResume): Promise
     )
   }
   if (url.pathname === "/api/usage") {
-    // How Claude Code is billed follows its last limits reading, read from the home: nothing is run.
-    return reply(
-      await readUsage(ctx, url.searchParams.get("period"), {
-        claude: () => sources.claude.cached(ctx),
-      }),
-    )
+    return reply(await usageOfPeriod(ctx, url.searchParams.get("period")))
   }
   return null
 }
 
+/** `usage resume cancel`: the resumes planned for exactly one task, named `<project>~<task>`. */
+async function cancelTaskResumes(
+  ctx: Ctx,
+  resume: LimitResume,
+  input: Record<string, unknown>,
+): Promise<Result<{ cancelled: number }>> {
+  const { task, ...more } = input
+  if (typeof task !== "string" || !/^[^~]+~[^~]+$/.test(task) || Object.keys(more).length > 0)
+    return err({ code: "bad_args", message: "expected { task: <project>~<task> }" })
+  let cancelled = 0
+  for (const entry of resume.scheduled()) {
+    const run = readRun(ctx.home, entry.run)
+    if (run !== null && belongsToTask(run, task) && (await resume.cancel(entry.run))) cancelled++
+  }
+  return ok({ cancelled })
+}
+
 /**
  * The plan-limit and usage routes; null for any other request. Cancelling a resume is the person's
- * own act, so it needs a browser the App opened (`keyPaired`).
+ * own act, so it needs a browser the App opened (`keyPaired`). The command line's key opens only the
+ * route that names a task: that command has checked the person's words.
  */
 export async function limitsRoute(
   ctx: Ctx,
   request: Request,
   resume: LimitResume,
-  keyPaired: boolean,
+  { keyPaired, byKey }: { keyPaired: boolean; byKey: boolean },
 ): Promise<Response | null> {
   const url = new URL(request.url)
   if (request.method === "GET") return limitsReadRoute(ctx, url, resume)
+  if (url.pathname === "/api/limits/resume/cancel-task" && request.method === "POST" && byKey)
+    return reply(await cancelTaskResumes(ctx, resume, await inputOf(request)))
   if (url.pathname !== "/api/limits/resume/cancel" || request.method !== "POST") return null
   if (!keyPaired)
     return new Response("Only the App and browsers it opened may cancel a resume.", {

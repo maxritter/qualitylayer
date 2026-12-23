@@ -1,6 +1,7 @@
-import { Folder } from "lucide-react"
+import { Folder, GitBranch } from "lucide-react"
 import { useState } from "react"
-import { browseRemoteFolders, type RemoteFolderListing } from "./api.ts"
+import type { ProjectFolder } from "../../server/projects-folders.ts"
+import { browseRemoteFolders } from "./api.ts"
 import { BoardButton } from "./BoardParts.tsx"
 
 export type RemoteFolders = ReturnType<typeof useRemoteFolders>
@@ -13,7 +14,7 @@ export function useRemoteFolders(
 ) {
   const [open, setOpen] = useState(false)
   const [path, setPath] = useState("")
-  const [listing, setListing] = useState<RemoteFolderListing | null>(null)
+  const [listing, setListing] = useState<ProjectFolder | null>(null)
   const [browsing, setBrowsing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
@@ -24,7 +25,7 @@ export function useRemoteFolders(
     try {
       const res = await browseRemoteFolders(project, machine, nextPath)
       setListing(res)
-      setPath((current) => current || res.path)
+      setPath(res.checkout ?? res.path)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not browse folders.")
     } finally {
@@ -55,34 +56,31 @@ export function useRemoteFolders(
   return { open, toggle, path, setPath, listing, browsing, saving, error, load, save }
 }
 
-function FolderList({
-  listing,
-  folders,
-}: {
-  listing: RemoteFolderListing
-  folders: RemoteFolders
-}) {
-  const { parent, entries } = listing
+function FolderList({ listing, folders }: { listing: ProjectFolder; folders: RemoteFolders }) {
+  const { parent, directories, checkout } = listing
   return (
     <div className="bb-folder-list">
+      {checkout !== null && (
+        <p className="bb-folder-here">
+          <GitBranch size={13} />
+          This folder is a Git repository
+        </p>
+      )}
       {parent && (
         <button type="button" className="bb-folder-item" onClick={() => void folders.load(parent)}>
           <Folder size={13} />
           ..
         </button>
       )}
-      {entries.map((entry) => (
+      {directories.map((directory) => (
         <button
-          key={entry.path}
+          key={directory.path}
           type="button"
           className="bb-folder-item"
-          onClick={() =>
-            entry.checkout ? folders.setPath(entry.path) : void folders.load(entry.path)
-          }
+          onClick={() => void folders.load(directory.path)}
         >
           <Folder size={13} />
-          <span>{entry.name}</span>
-          {entry.checkout && <small>Git repo</small>}
+          <span>{directory.name}</span>
         </button>
       ))}
     </div>

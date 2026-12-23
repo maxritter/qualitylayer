@@ -1,11 +1,10 @@
-// `qualitylayer artifact new` and `qualitylayer artifact keep`.
+// `qualitylayer artifact new`.
 
 import { writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { templateText } from "#workflow"
 import { createFolderArtifact } from "../../core/artifact/folder-new.ts"
-import { artifactMeta, wireframePage } from "../../core/artifact/format.ts"
-import { keepArtifact } from "../../core/artifact/lasting-write.ts"
+import { wireframePage } from "../../core/artifact/format.ts"
 import {
   type ArtifactHome,
   artifactFolder,
@@ -14,7 +13,7 @@ import {
 } from "../../core/artifact/store.ts"
 import { productTokens } from "../../core/artifact/tokens.ts"
 import { keepArtifactRevision } from "../../core/artifact/workspace.ts"
-import { isTerminal, listTasks, registerProject, type Task } from "../../core/task/store.ts"
+import { isTerminal, listTasks, registerProject } from "../../core/task/store.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { workflowUnavailable } from "../../workflow/errors.ts"
 import { draftOnCmd } from "./artifact-draft.ts"
@@ -23,52 +22,10 @@ import {
   AUTHORING_GUIDE,
   badArgs,
   closedTask,
-  locateArtifact,
   projectHome,
   taskHome,
   type Where,
 } from "./artifact-shared.ts"
-
-/** `artifact keep <name>`: a draft, or an artifact only on this computer, becomes a lasting artifact of the project. */
-export async function keepCmd(
-  ctx: Ctx,
-  at: Where,
-  name: string,
-  flags: ArtifactFlags,
-): Promise<Result<unknown>> {
-  const found = await locateArtifact(ctx, at, name, flags.project === true)
-  if (!found.ok) return found
-  const { home, entry } = found.data
-  if (home.scope === "task" && at.task !== null && (await closedTask(ctx, at.task)))
-    return badArgs("This task is closed; its artifacts are read-only")
-  const read = artifactMeta(await ctx.fs.readFile(entry.path), entry.name)
-  const title =
-    typeof flags.title === "string" && flags.title.trim() !== "" ? flags.title : read.title
-  const purpose = typeof flags.purpose === "string" ? flags.purpose : read.purpose
-  const where = flags["only-here"] === true ? "mac" : "repository"
-  const root = home.scope === "task" ? (at.task as Task).repoRoot : home.root
-  const kept = await keepArtifact(ctx, root, entry.folder?.dir ?? entry.path, {
-    name: entry.name,
-    title,
-    purpose,
-    where,
-  })
-  if (!kept.ok) return kept
-  if (home.scope === "project") await registerProject(ctx, at.repo)
-  // A project draft has no task: its lasting copy reaches Git only when the person commits it.
-  const travels =
-    home.scope === "task"
-      ? "it goes into this task's changes and pull request"
-      : "it reaches Git when the person commits it"
-  const draft = home.scope === "task" ? "The draft in the task" : "The project draft"
-  return ok({
-    ...kept.data,
-    message:
-      kept.data.where === "repository"
-        ? `Kept as ${kept.data.path}: ${travels}, and every task of the project can draft on it (qualitylayer artifact new <name> --on ${kept.data.name}). ${draft} stays as it is.`
-        : `Kept only on this computer in ${kept.data.path}: git does not see it, and it is not a lasting artifact of the project.`,
-  })
-}
 
 /** Why a draft asked for without `--project` became a project draft: this session is bound to no
  * task. Open tasks are not guessed; the agent names one with `--task`. */

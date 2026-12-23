@@ -103,7 +103,12 @@ export function shotOutputPath(ctx: Ctx, spec: ShotPathSpec): string {
     typeof flags.query === "string"
       ? `-${createHash("sha256").update(flags.query).digest("hex").slice(0, 10)}`
       : ""
-  const framePart = typeof flags.frame === "string" ? `-${flags.frame.slice(0, 8)}` : ""
+  const framePart =
+    typeof flags.frame === "string"
+      ? `-${flags.frame.slice(0, 8)}`
+      : typeof flags.revision === "string"
+        ? `-${flags.revision.slice(0, 13)}`
+        : ""
   const shotsRoot =
     home?.scope === "task"
       ? join(home.runtimeDir, "artifacts", "shots")

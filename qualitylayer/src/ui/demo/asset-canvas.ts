@@ -2,16 +2,31 @@ import { arrange, validateLayout } from "../../core/artifact/canvas-layout.ts"
 import { canvasIndex } from "../../core/artifact/canvas-source.ts"
 import type { CanvasDocument, CanvasLayout } from "../../core/artifact/canvas-types.ts"
 import { artifactThumb } from "./artifact-thumbs.ts"
+import { createDemoArtifacts } from "./artifacts.ts"
 import billingPreviews from "./billing-previews.json" with { type: "json" }
 import { FLAGSHIP_ARTIFACTS } from "./flagship-mockups.ts"
 import { switchPanel } from "./queue-console.ts"
 
 type DemoDoc = CanvasDocument & { image?: string }
+const PAGES = createDemoArtifacts({ markOf: () => undefined, projects: () => [] })
+
+/** The page the viewer shows for this file: a Library page, a flagship design, or the queue sketch. */
+const sourceOf = (file: string) =>
+  (FLAGSHIP_ARTIFACTS[file]?.() ?? PAGES.page(file)) || switchPanel()
+
+/** The site takes no pictures: the page itself, drawn inside an image at the size of its view. */
+function pictureOf(file: string, theme: "light" | "dark"): string {
+  if (typeof DOMParser === "undefined") return artifactThumb("app")
+  const page = new DOMParser().parseFromString(sourceOf(file), "text/html")
+  for (const script of page.querySelectorAll("script")) script.remove()
+  page.body.style.minHeight = "740px"
+  const body = new XMLSerializer().serializeToString(page.documentElement)
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="740" style="color-scheme:${theme}"><foreignObject width="100%" height="100%">${body}</foreignObject></svg>`
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`
+}
+
 function initial(file: string): DemoDoc {
-  const source =
-    typeof document === "undefined"
-      ? "<main id='demo'>Demo</main>"
-      : (FLAGSHIP_ARTIFACTS[file] ?? switchPanel)()
+  const source = typeof document === "undefined" ? "<main id='demo'>Demo</main>" : sourceOf(file)
   const screens = canvasIndex(source).screens.map((s) => ({
     ...s,
     elements: s.elements.map((element) => ({ ...element, editable: false })),
@@ -52,57 +67,73 @@ function initial(file: string): DemoDoc {
   }
 }
 
+type DemoEntry = { doc: DemoDoc; past: CanvasLayout[]; future: CanvasLayout[] }
+
+function pictured(doc: DemoDoc, file: string, params: URLSearchParams): DemoDoc {
+  const theme = params.get("theme") === "dark" ? "dark" : "light"
+  const state = params.get("section") || "default"
+  const sample = billingPreviews[`${theme}-${state}` as keyof typeof billingPreviews]
+  return {
+    ...doc,
+    image: file === "artifacts/billing-mode.html" && sample ? sample : pictureOf(file, theme),
+  }
+}
+
+const layoutOf = ({ doc }: DemoEntry): CanvasLayout =>
+  structuredClone({ frames: doc.frames, pages: doc.pages, links: doc.links })
+
+/** Undo or Redo: the layout before, or after, the last change. */
+function step(entry: DemoEntry, undo: boolean) {
+  const [from, to] = undo ? [entry.past, entry.future] : [entry.future, entry.past]
+  const previous = from.pop()
+  if (!previous) throw Error("There are no more changes in that direction.")
+  to.push(layoutOf(entry))
+  Object.assign(entry.doc, previous)
+}
+
+function rearrange(entry: DemoEntry, file: string, change: Record<string, unknown>) {
+  const { doc, past, future } = entry
+  const next = layoutOf(entry)
+  const id = change.kind === "fork" ? crypto.randomUUID() : undefined
+  arrange(next, change, id)
+  validateLayout(next)
+  past.push(layoutOf(entry))
+  if (past.length > 15) past.shift()
+  future.length = 0
+  if (id)
+    doc.variations.push({
+      id,
+      html: sourceOf(file),
+      revision: id,
+      basedOn: "demo",
+      screens: doc.screens,
+    })
+  Object.assign(doc, next)
+}
+
 /** Demonstration data belongs to this tab. The public site never calls the local file or capture APIs. */
 export function demoCanvas() {
-  const docs = new Map<string, { doc: DemoDoc; past: CanvasLayout[]; future: CanvasLayout[] }>()
+  const docs = new Map<string, DemoEntry>()
   return async (url: URL, change: Record<string, unknown>): Promise<DemoDoc> => {
     const path = url.pathname.split("/")
     const file = decodeURIComponent(path.at(-2) ?? "")
     const key = path.slice(0, -1).join("/")
     const entry = docs.get(key) ?? { doc: initial(file), past: [], future: [] }
     docs.set(key, entry)
-    const { doc, past, future } = entry
-    if (path.at(-1) === "canvas-picture") {
-      const theme = url.searchParams.get("theme") === "dark" ? "dark" : "light"
-      const state = url.searchParams.get("section") || "default"
-      const sample = billingPreviews[`${theme}-${state}` as keyof typeof billingPreviews]
-      return {
-        ...doc,
-        image: file === "artifacts/billing-mode.html" && sample ? sample : artifactThumb("app"),
-      }
-    }
+    const { doc } = entry
+    if (path.at(-1) === "canvas-picture") return pictured(doc, file, url.searchParams)
     if (path.at(-1) !== "canvas")
       throw Error("Open a local project to work with saved selections and Product records.")
     if (!change.kind) return doc
     if (change.expected !== doc.revision) throw Error("Reload the demo to continue.")
-    const snapshot = structuredClone({ frames: doc.frames, pages: doc.pages, links: doc.links })
-    if (change.kind === "undoLast" || change.kind === "redoLast") {
-      const undo = change.kind === "undoLast"
-      const previous = (undo ? past : future).pop()
-      if (!previous) throw Error("There are no more changes in that direction.")
-      ;(undo ? future : past).push(snapshot)
-      Object.assign(doc, previous)
-    } else {
-      const next = structuredClone(snapshot)
-      const id = change.kind === "fork" ? crypto.randomUUID() : undefined
-      arrange(next, change, id)
-      validateLayout(next)
-      if (id)
-        doc.variations.push({
-          id,
-          html: (FLAGSHIP_ARTIFACTS[file] ?? switchPanel)(),
-          revision: id,
-          basedOn: "demo",
-          screens: doc.screens,
-        })
-      Object.assign(doc, next)
-      past.push(snapshot)
-      if (past.length > 15) past.shift()
-      future.length = 0
-    }
+    // The demo keeps one page: choosing a variation shows the way back, nothing more.
+    if (change.kind === "adopt") return doc
+    if (change.kind === "undoLast" || change.kind === "redoLast")
+      step(entry, change.kind === "undoLast")
+    else rearrange(entry, file, change)
     doc.revision = crypto.randomUUID()
-    doc.canUndo = past.length > 0
-    doc.canRedo = future.length > 0
+    doc.canUndo = entry.past.length > 0
+    doc.canRedo = entry.future.length > 0
     return doc
   }
 }

@@ -1,27 +1,27 @@
-import { detectAgent } from "../../core/agents/detect.ts"
-import { changeBoard, getCard } from "../../core/board/actions.ts"
+import { getCard } from "../../core/board/actions.ts"
 import { boardSources } from "../../core/board/sources.ts"
 import { readLedger } from "../../core/board/store.ts"
-import type { BoardAction, BoardContext } from "../../core/board/types.ts"
 import { type RepoRef, resolveBoundRepo } from "../../core/paths.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { manageTask } from "../../server/board-tasks.ts"
 import { appCmd } from "./app.ts"
 import { askFromCli } from "./board-ask.ts"
+import { type CardCall, changeCard, type Flags } from "./board-change.ts"
 import { READ_OPS, readBoard, selectCards } from "./board-read.ts"
+import { readTargets } from "./board-targets.ts"
 import { parseArgs } from "./shared.ts"
-import { verifyArchiveAuthority } from "./task-lifecycle.ts"
+import { splitParams } from "./task-start-words.ts"
 
 const help = `qualitylayer board <action> [B-1] --json
 Across projects: list, search, inbox, activity, pending, history and open accept --all. Run edits in the card’s project.
 Open: open [B-1] [--browser|--no-open], ask [B-1] --text <request> [--agent <id>], link-task --ref <project~task>
 Read: list [--state <state>] [--filter all|blocked|product|needs-you|high] [--agent <id>] [--machine <id|this>], show B-1, search <text>, inbox, activity, history, pending, sources
+Targets: targets [--branch <name>] lists branches here, paired machines and this project's folders on them; targets --machine <id> [--path <folder>] lists folders there
 Capture: capture --text <feedback> --source <name>, dismiss R-1
-Edit: create --title <outcome> [--machine <id|this>] [--branch <name>] [--allow-origin-behind], edit B-1, group [B-1] --reports R-1,R-2 [--title <outcome>], archive B-1, restore B-1
+Edit: create --title <outcome> [--machine <id|this>] [--branch <name>] [--allow-origin-behind] [--factory <ref|default>] [--param <key>=<value>]..., edit B-1, group [B-1] --reports R-1,R-2 [--title <outcome>], archive B-1, restore B-1
 Context: link B-1 --kind note --text <text>, link B-1 --ref <source ref>, unlink B-1 --index 0
-Order: assign B-1 [--agent <id>] [--machine <id|this>] [--branch <name|default>], depend B-1 --depends-on <B-2|none>, reorder B-1 --index 0
+Order: assign B-1 [--agent <id>] [--machine <id|this>] [--branch <name|default>] [--folder <path on that machine, for every card of this project>] [--factory <ref|default>] [--param <key>=<value>]..., depend B-1 --depends-on <B-2|none>, reorder B-1 --index 0
 Workflow: archive-task B-1, restore-task B-1, delete-task B-1 --confirm B-1. Missing link: recover B-1 or archive-missing B-1. Delete an archived idea with delete-idea B-1 --confirm B-1. Agents need --asked "<their exact words>" to archive a task or delete a task or idea.
-Planning: start B-1, withdraw B-1, pause, resume, retry B-1
+Planning: start B-1 [--factory <ref|default>] [--param <key>=<value>]..., withdraw B-1, pause, resume, retry B-1
 Use --priority high|normal|low, --if-match <revision>, --request-id <unique-id>. Starting work uses agent time. Only the person approves.`
 const fields = [
   "agent",
@@ -44,7 +44,16 @@ const fields = [
   "filter",
   "query",
   "state",
+  "factory",
+  "folder",
+  "path",
 ]
+/** The flags that only some operations take. */
+const ONLY: Record<string, readonly string[]> = {
+  factory: ["create", "edit", "assign", "start"],
+  folder: ["assign"],
+  path: ["targets"],
+}
 
 async function acrossProjects(
   ctx: Ctx,
@@ -74,9 +83,12 @@ async function acrossProjects(
   })
 }
 
-type Flags = Record<string, string | true>
-
-function checkFlags(flags: Flags) {
+function checkFlags(op: string, flags: Flags, params: string[]) {
+  for (const [key, ops] of Object.entries(ONLY))
+    if ((flags[key] !== undefined || (key === "factory" && params.length > 0)) && !ops.includes(op))
+      throw Error(
+        `${key === "factory" ? "--factory and --param go" : `--${key} goes`} with board ${ops.join(", ")}.`,
+      )
   for (const [key, value] of Object.entries(flags))
     if (
       !["browser", "no-open", "all", "allow-origin-behind"].includes(key) &&
@@ -93,120 +105,46 @@ async function openCard(ctx: Ctx, repo: RepoRef, id: string | undefined, flags: 
     : appCmd(ctx, [...(flags.browser ? ["pair"] : []), route])
 }
 
-function requireActionFlags(op: string, f: Record<string, string>) {
-  if (op === "assign" && !f.agent && !f.machine && !f.branch)
-    throw Error("Specify --agent <id>, --machine <id|this>, or --branch <name|default>.")
-  if (op === "depend" && !f["depends-on"]) throw Error("Specify --depends-on <B-2|none>.")
-  if (op === "group" && !f.reports) throw Error("Select feedback with --reports R-1,R-2.")
-}
-
-const nullWhen = (value: string, ...words: string[]) => (words.includes(value) ? null : value)
-
-function applyActionFlags(action: BoardAction, f: Record<string, string>, flags: Flags) {
-  if (f.confirm) action.confirm = f.confirm
-  for (const key of ["agent", "priority", "title", "text", "source"] as const)
-    if (f[key]) action[key] = f[key]
-  if (f.machine) action.machine = nullWhen(f.machine, "this", "local")
-  if (f.branch) action.branch = nullWhen(f.branch, "default", "none")
-  if (flags["allow-origin-behind"] === true) action.allowOriginBehind = true
-  if (f["if-match"]) action.revision = Number(f["if-match"])
-  if (f["request-id"]) action.requestId = f["request-id"]
-  if (f["depends-on"]) action.dependsOn = nullWhen(f["depends-on"], "none")
-  if (f.index) action.index = Number(f.index)
-  if (f.reports) action.reports = f.reports.split(",")
-}
-
-async function linkContext(
-  ctx: Ctx,
-  repo: RepoRef,
-  f: Record<string, string>,
-): Promise<BoardContext[]> {
-  const selected = f.ref
-    ? (await boardSources(ctx, repo)).find((x) => x.ref === f.ref)
-    : { kind: (f.kind ?? "note") as BoardContext["kind"], text: f.text ?? "" }
-  if (!selected) throw Error("Choose a reference from qualitylayer board sources.")
-  return [
-    {
-      ...selected,
-      ...(f.section ? { section: f.section } : {}),
-      ...(f.source ? { source: f.source } : {}),
-    },
-  ]
-}
-
-async function changeCard(
-  ctx: Ctx,
-  repo: RepoRef,
-  op: string,
-  id: string | undefined,
-  flags: Flags,
-): Promise<Result<unknown>> {
+async function askAbout({ ctx, repo, id, flags }: CardCall) {
   const f = flags as Record<string, string>
-  requireActionFlags(op, f)
-  const action: BoardAction = { op: op === "assign" || op === "depend" ? "edit" : op }
-  if (id) action.id = id
-  if (f.ref) action.ref = f.ref
-  if (["archive-task", "delete-task", "delete-idea"].includes(op)) {
-    const authority = await verifyArchiveAuthority(
-      ctx,
-      f.asked,
-      'Only the person can authorize this change. Use the App or pass --asked "<their exact words>" after their explicit request.',
-    )
-    if (!authority.ok) return authority
-  }
-  if (["archive-task", "delete-task", "restore-task"].includes(op)) {
-    const current = await readLedger(ctx, repo)
-    action.ref = getCard(current, id).task
-    action.revision = current.revision
-  }
-  applyActionFlags(action, f, flags)
-  if (op === "link") action.context = await linkContext(ctx, repo, f)
-  const actor = detectAgent(ctx.env)
-  return await changeBoard(
-    ctx,
-    repo,
-    action,
-    actor === "unknown" ? "CLI" : actor,
-    (op, ref, remote) => {
-      if (remote)
-        throw Error(
-          "Open the App to archive, restore, or delete a remote task while its machine is connected.",
-        )
-      return manageTask(ctx, op, ref)
-    },
-  )
+  if (id) getCard(await readLedger(ctx, repo), id)
+  return askFromCli(ctx, repo, id ? `Board · ${id}` : "Board", f.text ?? "", f.agent)
 }
 
-async function inProject(
-  ctx: Ctx,
-  repo: RepoRef,
-  op: string,
-  id: string | undefined,
-  flags: Flags,
-): Promise<Result<unknown>> {
-  const f = flags as Record<string, string>
-  if (op === "open") return openCard(ctx, repo, id, flags)
-  if (op === "ask") {
-    if (id) getCard(await readLedger(ctx, repo), id)
-    return askFromCli(ctx, repo, id ? `Board · ${id}` : "Board", f.text ?? "", f.agent)
-  }
-  if (op === "sources") return ok({ sources: await boardSources(ctx, repo) })
-  if (READ_OPS.includes(op)) return readBoard(ctx, repo, op, id, f)
-  return changeCard(ctx, repo, op, id, flags)
+const OPS = new Map<string, (call: CardCall) => Promise<Result<unknown>>>([
+  ["open", ({ ctx, repo, id, flags }) => openCard(ctx, repo, id, flags)],
+  ["ask", askAbout],
+  ["targets", ({ ctx, repo, flags }) => readTargets(ctx, repo, flags as Record<string, string>)],
+  ["sources", async ({ ctx, repo }) => ok({ sources: await boardSources(ctx, repo) })],
+  ...READ_OPS.map(
+    (op) =>
+      [
+        op,
+        ({ ctx, repo, id, flags }: CardCall) =>
+          readBoard(ctx, repo, op, id, flags as Record<string, string>),
+      ] as const,
+  ),
+])
+
+async function runOp(ctx: Ctx, call: Omit<CardCall, "ctx" | "repo">): Promise<Result<unknown>> {
+  checkFlags(call.op, call.flags, call.params)
+  if (call.flags.all) return acrossProjects(ctx, call.op, call.id, call.flags)
+  const repo = await resolveBoundRepo(ctx)
+  if (!repo.ok) return repo
+  return (OPS.get(call.op) ?? changeCard)({ ctx, repo: repo.data, ...call })
 }
 
 export async function boardCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
+  const split = splitParams(args)
+  if (!split.ok) return split
+  const { params, rest } = split.data
   const {
     positional: [op, id],
     flags,
-  } = parseArgs(args, fields)
+  } = parseArgs(rest, fields)
   if (!op || op === "help" || flags.help || flags.h) return ok({ usage: help })
   try {
-    checkFlags(flags)
-    if (flags.all) return await acrossProjects(ctx, op, id, flags)
-    const repo = await resolveBoundRepo(ctx)
-    if (!repo.ok) return repo
-    return await inProject(ctx, repo.data, op, id, flags)
+    return await runOp(ctx, { op, id, flags, params })
   } catch (e) {
     return err({ code: "bad_args", message: e instanceof Error ? e.message : help })
   }

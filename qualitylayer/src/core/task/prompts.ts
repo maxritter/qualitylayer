@@ -12,9 +12,10 @@ import type { Ctx } from "../../ctx.ts"
 import { sessionIdentity } from "../agents/detect.ts"
 import type { NativeAgent } from "../agents/ids.ts"
 import { isNativeAgent } from "../agents/ids.ts"
+import { typedByApp } from "../run/typed-by-app.ts"
 import { terminalTaskFor } from "./chat-questions.ts"
 import { activePromptTask, KEPT, pendingPath, promptPath, safeSession } from "./prompt-record.ts"
-import { approves, heldIn, plain } from "./prompt-words.ts"
+import { approves, asksBack, heldIn, plain, saidInFull } from "./prompt-words.ts"
 import { latestUserMessage, userMessages } from "./session-proof.ts"
 import type { Task } from "./store.ts"
 
@@ -26,6 +27,7 @@ export {
   explicitApproval,
   heldIn,
   NOT_AN_APPROVAL,
+  NOT_THEIRS,
 } from "./prompt-words.ts"
 
 /**
@@ -144,7 +146,10 @@ export async function typedMessages(
   }
 }
 
-/** Every message the person typed in `session` since `after`: the agent's own record, and the hook's verified copy of the last. */
+/**
+ * Every message the person typed in `session` since `after`: the agent's own record, and the hook's
+ * verified copy of the last. What QualityLayer typed there for them is left out.
+ */
 async function personMessages(
   ctx: Ctx,
   task: Pick<Task, "runtimeDir">,
@@ -153,7 +158,10 @@ async function personMessages(
 ): Promise<string[]> {
   const typed = await typedMessages(ctx, task, session, after)
   const last = await lastPrompt(ctx, task, session, after)
-  return last === null || typed.includes(last) ? typed : [...typed, last]
+  const all = last === null || typed.includes(last) ? typed : [...typed, last]
+  if (all.length === 0) return all
+  const appTyped = typedByApp(ctx.home, session ?? "")
+  return all.filter((message) => !appTyped(message))
 }
 
 /** Retry only a pending prompt, after the native client has had a chance to persist it. */
@@ -179,8 +187,19 @@ export async function quoteAsked(
   return (await personMessages(ctx, task, session, after)).some((said) => heldIn(said, quote))
 }
 
-/** A gate's remark or other response, in the person's words since the gate opened. */
-export const responseAsked = quoteAsked
+/** A gate's remark or another decision, as whole sentences of the person's since it opened. */
+export async function responseAsked(
+  ctx: Ctx,
+  task: Pick<Task, "runtimeDir">,
+  session: string | null,
+  quote: string,
+  after = -Infinity,
+): Promise<boolean> {
+  if (asksBack(quote)) return false
+  return (await personMessages(ctx, task, session, after)).some((said) =>
+    saidInFull(said, quote, { pasted: true }),
+  )
+}
 
 /** A question's answer, in the person's words since it was asked. */
 export const answerAsked = quoteAsked

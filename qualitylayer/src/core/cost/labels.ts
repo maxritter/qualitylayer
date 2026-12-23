@@ -17,6 +17,13 @@ export type CostLine = {
   unpriced?: { model: string; tokens: number }[]
 }
 
+/** Billed by use: an API key or a gateway. Only then is the estimated cost shown. */
+export const isKeyed = (agent: {
+  billing: string
+  accounting?: { spendCalls: number } | undefined
+}): boolean =>
+  agent.billing === "key" || agent.billing === "gateway" || (agent.accounting?.spendCalls ?? 0) > 0
+
 export type HelperKind =
   | "research"
   | "slice"

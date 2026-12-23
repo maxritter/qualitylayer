@@ -210,7 +210,7 @@ test.skipIf(!chrome)(
       await webExpect(rightRail).toBeVisible()
       const rails = { taskList: "opened with keyboard", artifactSidebar: "opened with keyboard" }
       const first = performance.now()
-      await button("Canvas").click()
+      await view.getByRole("radio", { name: /^Variations/ }).click()
       await webExpect(view.locator(scene)).toHaveCount(24)
       await webExpect(shell).toHaveAttribute("data-nav", "open")
       await webExpect(rightRail).toBeVisible()
@@ -272,7 +272,7 @@ test.skipIf(!chrome)(
       }
       const pan = await timingResults(view, "pan", sampleCount)
 
-      await button("Focus").click()
+      await view.getByRole("radio", { name: "Page", exact: true }).click()
       await webExpect(view.locator(".av-work")).toHaveCount(0)
       const closed = { guests: await guestCounts(view), metrics: await metrics() }
       const planStarted = performance.now()

@@ -255,6 +255,10 @@ test("the CLI enforces the canvas request, exact revisions and image reference b
     expect(another.exit).toBe(0)
     const second = another.out
     expect(second.variations).toHaveLength(2)
+    const text = "Two ways to say it"
+    const noted = await cli({ kind: "note", expected: second.revision, text })
+    expect(noted.exit).toBe(0)
+    expect(noted.out.frames.at(-1)).toMatchObject({ source: "note", note: text })
     await recordRunHook(ctx, { cwd: root, session_id: nativeSession }, "Stop")
     expect(
       (
@@ -271,9 +275,9 @@ test("the CLI enforces the canvas request, exact revisions and image reference b
   } finally {
     await rm(root, { force: true, recursive: true })
   }
-}, 30000)
+}, 90_000)
 
-test("a terminal task binding alone cannot authorize canvas edits", async () => {
+test("an agent in the person's own terminal edits the variations of its own task only", async () => {
   const { createTask } = await import("../../src/core/task/store.ts")
   const { bindSession } = await import("../../src/core/task/binding.ts")
   const root = await mkdtemp(join(tmpdir(), "ql-bound-canvas-"))
@@ -313,7 +317,45 @@ test("a terminal task binding alone cannot authorize canvas edits", async () => 
     expect(
       (await cli(realCtx({ cwd: root, env: { ...env, QUALITYLAYER_TASK: other.slug } }))).ok,
     ).toBe(false)
-    expect((await cli()).ok).toBe(false)
+    const made = await cli()
+    if (!made.ok) throw Error(made.error.message)
+    const forked = made.data as {
+      revision: string
+      variations: { id: string; revision: string }[]
+      edit: { frame: string; file: string }
+    }
+    expect(forked.variations).toHaveLength(1)
+    // Restyled in its own file and taken in, then picked by the person and taken back again.
+    const styled = "<!doctype html><html><title>Visits</title><body><main>Tabs</main></body></html>"
+    await Bun.write(forked.edit.file, styled)
+    const op = (value: Record<string, unknown>) => cli(ctx, value as typeof operation)
+    const saved = await op({
+      kind: "save",
+      frame: forked.edit.frame,
+      expected: forked.revision,
+      sourceRevision: forked.variations[0]?.revision,
+    })
+    if (!saved.ok) throw Error(saved.error.message)
+    const after = saved.data as typeof forked
+    const adopted = await op({
+      kind: "adopt",
+      frame: forked.edit.frame,
+      expected: after.revision,
+      sourceRevision: after.variations[0]?.revision,
+    })
+    if (!adopted.ok) throw Error(adopted.error.message)
+    const now = adopted.data as { revision: string; sourceRevision: string }
+    expect(now.sourceRevision).toBe(after.variations[0]?.revision as string)
+    const again = await op({
+      kind: "adopt",
+      frame: forked.edit.frame,
+      expected: now.revision,
+      sourceRevision: after.variations[0]?.revision,
+    })
+    expect(again.ok).toBe(false)
+    const back = await op({ kind: "undoLast", expected: now.revision })
+    if (!back.ok) throw Error(back.error.message)
+    expect((back.data as typeof now).sourceRevision).toBe(doc.sourceRevision)
   } finally {
     await rm(root, { force: true, recursive: true })
   }

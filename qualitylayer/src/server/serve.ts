@@ -17,6 +17,7 @@ import { addressOverride } from "../core/install/address-policy.ts"
 import { ownApp } from "../core/install/where.ts"
 import { admit } from "../core/licensing-client/admission.ts"
 import { installSpawnRecorder, isUnderTempDir, screenOf } from "../core/platform.ts"
+import { deliverWords, runsWithWords } from "../core/run/session-words.ts"
 import { PORT_ENV } from "../core/server-port.ts"
 import { VERSION } from "../core/version.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
@@ -521,6 +522,9 @@ export async function serve(
   // Plan handovers queued while the server was down run at the boundary they missed.
   for (const path of queuedHandoverPaths(ctx.home))
     void handler.runs.processTurnBoundary(path).catch(() => {})
+  void runsWithWords(ctx)
+    .then((ids) => Promise.all(ids.map((id) => deliverWords(ctx, id))))
+    .catch(() => {})
   handler.runs.reviews.resume()
   api.warmTasks(ctx).catch(() => {})
   warmDiagnostics(ctx).catch(() => {})

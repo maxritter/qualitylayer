@@ -103,6 +103,16 @@ async function browserAssets(root: string, tmp: string, minify: boolean): Promis
       label: "the Cockpit's diagram script",
     }),
   )
+  await writeIfChanged(
+    join(uiOut, "document-export.js.bundle"),
+    await script({
+      ...common,
+      entry: "src/ui/export/document-entry.ts",
+      label: "the document export script",
+      outdir: join(tmp, "document-export"),
+      plugins,
+    }),
+  )
   const fragments = await script({
     ...common,
     entry: "src/ui/reader/fragments-entry.ts",

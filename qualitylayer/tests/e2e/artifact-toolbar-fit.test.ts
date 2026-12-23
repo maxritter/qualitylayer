@@ -102,7 +102,8 @@ for (const width of [1280, 1440, 1700, 1920])
         const geometry = await page.evaluate<{
           sidebarWidth: number
           barRight: number
-          sidebarLeft: number
+          headRight: number
+          rows: number
           outside: string[]
           covered: string[]
           overflow: number
@@ -113,14 +114,18 @@ for (const width of [1280, 1440, 1700, 1920])
             const buttons = [...bar.querySelectorAll('button')].filter(button => button.getBoundingClientRect().width > 0);
             const name = button => button.getAttribute('aria-label') || button.textContent.trim();
             return {
-              sidebarWidth: side.width, barRight: bounds.right, sidebarLeft: side.left,
+              sidebarWidth: side.width, barRight: bounds.right,
+              headRight: document.querySelector('[data-testid=task-head]').getBoundingClientRect().right,
+              rows: bounds.bottom <= side.top + 1 ? 1 : 2,
               outside: buttons.filter(button => { const rect=button.getBoundingClientRect(); return rect.left < bounds.left-1 || rect.right > bounds.right+1 || rect.top < bounds.top-1 || rect.bottom > bounds.bottom+1; }).map(name),
               covered: buttons.filter(button => {const rect=button.getBoundingClientRect();const target=document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2);return !button.contains(target);}).map(name),
               overflow: document.documentElement.scrollWidth-innerWidth
             };
           })()`)
         expect(geometry.sidebarWidth).toBeGreaterThan(200)
-        expect(geometry.barRight).toBeLessThanOrEqual(geometry.sidebarLeft + 1)
+        // The tools stand in the task's header, which spans the artifact and the sidebar under it.
+        expect(geometry.barRight).toBeLessThanOrEqual(geometry.headRight + 1)
+        expect(geometry.rows).toBe(1)
         expect(geometry.outside).toEqual([])
         expect(geometry.covered).toEqual([])
         expect(geometry.overflow).toBeLessThanOrEqual(1)

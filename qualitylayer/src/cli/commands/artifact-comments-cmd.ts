@@ -8,6 +8,7 @@ import { artifactComments, resolveComments } from "../../core/gate/comments.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { packFolderPage } from "../../server/artifact-pack.ts"
 import { findChrome } from "../../server/render.ts"
+import { resolvedCommentsSub, threadCommentSub } from "./artifact-comment-threads.ts"
 import { addTypedArtifactComment } from "./artifact-comments.ts"
 import {
   type ArtifactFlags,
@@ -134,7 +135,7 @@ async function listCommentsSub(
   })
 }
 
-function dispatchCommentSub(
+async function dispatchCommentSub(
   ctx: Ctx,
   at: Where,
   home: ArtifactHome,
@@ -142,9 +143,21 @@ function dispatchCommentSub(
   input: { page: ArtifactFile; name: string; rest: string[]; flags: ArtifactFlags },
 ): Promise<Result<unknown>> {
   const { page, name, rest, flags } = input
-  if (rest[0] === "add") return addCommentSub(ctx, at, home, page, { name, rest, flags })
-  if (rest[0] === "resolve") return resolveCommentSub(ctx, home, entry, page, { rest, flags })
-  return listCommentsSub(ctx, home, entry, page)
+  const list = () =>
+    flags.resolved === true
+      ? resolvedCommentsSub(ctx, home, entry, page)
+      : listCommentsSub(ctx, home, entry, page)
+  const thread = () => threadCommentSub(ctx, home, entry, page, { rest, flags })
+  const actions: Record<string, () => Promise<Result<unknown>>> = {
+    list,
+    add: () => addCommentSub(ctx, at, home, page, { name, rest, flags }),
+    resolve: () => resolveCommentSub(ctx, home, entry, page, { rest, flags }),
+    reopen: thread,
+    reply: thread,
+  }
+  const [action = "list"] = rest
+  const run = Object.hasOwn(actions, action) ? actions[action] : undefined
+  return run ? run() : badArgs(`Unknown artifact comments action "${action}"`)
 }
 
 export async function artifactCommentsCmd(
@@ -161,7 +174,7 @@ export async function artifactCommentsCmd(
     return badArgs(
       `Standalone artifact feedback is retired; its history is available read-only in Files. Comments belong to a task's artifacts: qualitylayer artifact comments ${name} --task <slug>.`,
     )
-  const mutating = rest[0] === "add" || rest[0] === "resolve"
+  const mutating = ["add", "resolve", "reopen", "reply"].includes(rest[0] ?? "")
   if (home.scope === "task" && at.task !== null && mutating && (await closedTask(ctx, at.task)))
     return badArgs("This task is closed; its artifacts are read-only")
   const selected = pageOf(entry, flags.page)

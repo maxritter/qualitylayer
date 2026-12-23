@@ -161,12 +161,12 @@ for (const width of [390, 1280])
         // Home's automatic tour starts once Home has loaded and moves the page away; Home is read after it.
         await skipAppTour(page)
         await page.waitFor(
-          "document.querySelector('[data-testid=first-run]') || document.querySelector('[data-testid=home]') || document.querySelector('button.q-btn.primary.end')",
+          "document.querySelector('[data-testid=first-run],[data-testid=fresh-home]') || document.querySelector('[data-testid=home]') || document.querySelector('button.q-btn.primary.end')",
         )
         if (await page.evaluate("Boolean(document.querySelector('button.q-btn.primary.end'))"))
           await page.click("button.q-btn.primary.end")
         await page.waitFor(
-          "document.querySelector('[data-testid=first-run]') || document.querySelector('[data-testid=home]')",
+          "document.querySelector('[data-testid=first-run],[data-testid=fresh-home]') || document.querySelector('[data-testid=home]')",
         )
         expect(
           await page.evaluate<number>(

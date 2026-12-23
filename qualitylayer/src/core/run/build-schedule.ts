@@ -30,6 +30,8 @@ export type ScheduledBuild = {
   state: ScheduledBuildState
   reason?: string
   settledAt?: number
+  /** The command line set or moved it, on the person's word; absent for the App. */
+  changedBy?: "command"
   runId?: string
   request: StartRequest
 }
@@ -142,13 +144,18 @@ export class BuildScheduler {
     return summarizeSchedule(next)
   }
 
-  async reschedule(taskId: string, startAt: number): Promise<ScheduledBuildSummary | null> {
+  async reschedule(
+    taskId: string,
+    startAt: number,
+    changedBy?: "command",
+  ): Promise<ScheduledBuildSummary | null> {
     const existing = this.entries.get(taskId) ?? (await this.readTask(taskId))
     if (existing === null || existing.state === "started" || existing.state === "cancelled")
       return null
     const next: ScheduledBuild = {
       ...existing,
       startAt,
+      changedBy,
       state: "scheduled",
       reason: undefined,
       settledAt: undefined,
@@ -158,20 +165,20 @@ export class BuildScheduler {
     return summarizeSchedule(next)
   }
 
-  async cancel(taskId: string): Promise<boolean> {
+  async cancel(taskId: string, reason = "Cancelled by you"): Promise<boolean> {
     const existing = this.entries.get(taskId) ?? (await this.readTask(taskId))
     if (existing === null || !["scheduled", "missed", "failed"].includes(existing.state))
       return false
-    await this.settle(existing, "cancelled", "Cancelled by you")
+    await this.settle(existing, "cancelled", reason)
     return true
   }
 
-  async startNow(taskId: string): Promise<ScheduledBuildSummary | null> {
+  async startNow(taskId: string, reason = "Started by you"): Promise<ScheduledBuildSummary | null> {
     const existing = this.entries.get(taskId) ?? (await this.readTask(taskId))
     if (existing === null || !["scheduled", "missed", "failed"].includes(existing.state))
       return null
     this.clearTimer(taskId)
-    return this.execute(existing, true)
+    return this.execute(existing, reason)
   }
 
   dispose(): void {
@@ -266,10 +273,10 @@ export class BuildScheduler {
       )
       return
     }
-    await this.execute(entry, false)
+    await this.execute(entry)
   }
 
-  private async execute(entry: ScheduledBuild, manual: boolean): Promise<ScheduledBuildSummary> {
+  private async execute(entry: ScheduledBuild, reason?: string): Promise<ScheduledBuildSummary> {
     if (this.firing.has(entry.taskId)) return summarizeSchedule(entry)
     this.firing.add(entry.taskId)
     try {
@@ -280,7 +287,7 @@ export class BuildScheduler {
         return await this.settle(entry, "cancelled", "The build already started elsewhere.")
       }
       const started = await this.deps.start(entry)
-      return await this.settle(entry, "started", manual ? "Started by you" : undefined, started.id)
+      return await this.settle(entry, "started", reason, started.id)
     } catch (cause) {
       const msg = cause instanceof Error ? cause.message : "The scheduled build could not start."
       return await this.settle(entry, "failed", msg)

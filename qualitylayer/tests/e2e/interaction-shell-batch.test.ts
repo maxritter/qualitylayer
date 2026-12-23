@@ -223,7 +223,7 @@ test.concurrent("keyboard answers retry once, show their artifact once, and poll
     expect(await page.evaluate<boolean>("!!document.querySelector('.dg-bar .q-st')")).toBe(false)
     await page.click("[data-testid=task-head] [data-testid=interaction-agent-chip]")
     await page.waitFor("document.querySelector('[data-testid=interaction-status-panel]')")
-    // The panel has no Cost of its own: cost opens from the header's Cost button.
+    // The panel has no Cost of its own.
     expect(
       await page.evaluate<boolean>(
         "!document.querySelector('[data-testid=status-panel-body] footer button')",
@@ -231,20 +231,12 @@ test.concurrent("keyboard answers retry once, show their artifact once, and poll
     ).toBe(true)
     await page.press("Escape")
     await page.waitFor("!document.querySelector('[data-testid=interaction-status-panel]')")
-    await page.click("[data-testid=task-header-actions] button[title='Open task cost details']")
-    await page.waitFor("document.querySelector('[data-testid=cost-headline]')")
-    const reportedCost = (await server.json(`/api/tasks/${encodeURIComponent(row.id)}/cost`))
-      .cost as { total: { usd: number | null } }
-    if (reportedCost.total.usd !== null)
-      expect(
-        await page.evaluate<string>(
-          "document.querySelector('[data-testid=cost-headline] b').textContent",
-        ),
-      ).toBe(`$${reportedCost.total.usd.toFixed(2)}`)
-    await page.press("Escape")
-    await page.waitFor(
-      "!document.querySelector('[data-testid=cost-headline], .ir-cost-dialog') && document.querySelector('[data-testid=task-header-actions] button[title=\"Open task cost details\"]')?.getAttribute('aria-expanded') === 'false' && document.querySelector('[data-testid=artifact-canvas] iframe')?.getBoundingClientRect().width > 0",
-    )
+    // The artifact's tools take the header's room: Cost waits on the step page.
+    expect(
+      await page.evaluate<boolean>(
+        "!document.querySelector('[data-testid=task-header-actions]') && document.querySelector('[data-testid=task-head]').contains(document.querySelector('[role=toolbar][aria-label=Artifact]'))",
+      ),
+    ).toBe(true)
     await page.viewport(390, 900)
     expect(
       await page.evaluate<number>(
@@ -262,7 +254,7 @@ test.concurrent("keyboard answers retry once, show their artifact once, and poll
       ),
     ).toBe(0)
     await page.waitFor(
-      "innerWidth===390 && !document.querySelector('[data-testid=cost-headline], .ir-cost-dialog') && document.querySelector('[data-testid=artifact-canvas] iframe')?.getBoundingClientRect().width > 0",
+      "innerWidth===390 && document.querySelector('[data-testid=artifact-canvas] iframe')?.getBoundingClientRect().width > 0",
     )
     await page.evaluate(
       "document.querySelector('.dg-bar .back').scrollIntoView({block:'center',behavior:'instant'});new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))",
@@ -577,16 +569,11 @@ test.concurrent(`fresh Home uses the batch count and shows nothing needed after 
         "document.querySelector('[data-testid=in-progress]').textContent",
       ),
     ).toContain("answer a batch before opening Home")
+    // Nothing is asked of the person: Home has no Needs you at all, and the sidebar, which lists
+    // every open task under its project, marks none as waiting for them.
     expect(
-      await page.evaluate<string>(
-        "document.querySelector('[data-testid=needs-you] .hf-count').textContent",
-      ),
-    ).toBe("0")
-    // Nothing is asked of the person: Home's Needs attention does not list the task, and the
-    // sidebar, which lists every open task under its project, marks none as waiting for them.
-    expect(
-      await page.evaluate<string>("document.querySelector('[data-testid=needs-you]').textContent"),
-    ).not.toContain("answer a batch")
+      await page.evaluate<boolean>("document.querySelector('[data-testid=needs-you]') === null"),
+    ).toBe(true)
     expect(
       await page.evaluate<number>(
         "document.querySelectorAll('[data-testid=sidebar] [data-testid=task-item][data-group=you]').length",

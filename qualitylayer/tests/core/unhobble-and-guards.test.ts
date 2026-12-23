@@ -9,6 +9,7 @@ import { createTask, loadTask, patchReadme } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { approveInCockpit } from "../helpers/cockpit.ts"
 import { memCtx } from "../helpers/memCtx.ts"
+import { atTerminal, underItsAgent } from "../helpers/processesAbove.ts"
 import { walkTaskTo } from "../helpers/taskWalk.ts"
 import { type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
@@ -35,10 +36,17 @@ describe("unhobbling & rogue-agent safety guards", () => {
     const slug = String((started.json as { task: string }).task)
 
     // Inside an agent session without --asked: refused!
-    const agentCtx = realCtx({
-      env: { ...humanEnv, QUALITYLAYER_SESSION: "agent-sess-1", QUALITYLAYER_AGENT: "claude-code" },
-      cwd: repo.repo,
-    })
+    const agentCtx = underItsAgent(
+      realCtx({
+        env: {
+          ...humanEnv,
+          QUALITYLAYER_SESSION: "agent-sess-1",
+          QUALITYLAYER_AGENT: "claude-code",
+          CLAUDE_CODE_SESSION_ID: "agent-sess-1",
+        },
+        cwd: repo.repo,
+      }),
+    )
     const refused = await taskCmd(agentCtx, ["archive", slug])
     expect(refused.ok).toBe(false)
     if (!refused.ok) {
@@ -55,8 +63,8 @@ describe("unhobbling & rogue-agent safety guards", () => {
     expect(restored.ok).toBe(true)
 
     // Outside an agent (human terminal): works directly without --asked
-    const humanCtx = realCtx({ env: humanEnv, cwd: repo.repo })
-    const direct = await taskCmd(humanCtx, ["archive", slug])
+    const humanCtx = underItsAgent(realCtx({ env: humanEnv, cwd: repo.repo }))
+    const direct = await atTerminal(() => taskCmd(humanCtx, ["archive", slug]))
     expect(direct.ok).toBe(true)
   })
 

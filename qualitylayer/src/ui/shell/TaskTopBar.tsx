@@ -26,6 +26,8 @@ export { attentionCount, TaskActions }
 type OwnerBarProps = TaskSurfaceProps & {
   cost?: TaskCost | null
   actions?: boolean
+  /** False while an artifact is open: its tools take the header's room. */
+  factory?: boolean
   /** False while a task's artifact is open: the artifact's own bar stands under the header, with no step track. */
   track?: boolean
   viewedStageId?: string
@@ -276,7 +278,7 @@ export function TaskTopBar(props: OwnerBarProps) {
         </div>
         {landingActionsShow(props.task) ? placeDecision(<LandingActions surface={props} />) : null}
         {originHost !== null ? createPortal(<ProjectOrigin project={project} />, originHost) : null}
-        {originHost?.parentElement ? (
+        {props.factory === false ? null : originHost?.parentElement ? (
           createPortal(<TaskFactoryBadge task={props.task} />, originHost.parentElement)
         ) : (
           <TaskFactoryBadge task={props.task} />

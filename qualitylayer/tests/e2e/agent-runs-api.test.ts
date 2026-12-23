@@ -178,7 +178,7 @@ process.stdout.write("Ready\\r\\n")
   }
 }, 60000)
 
-test("the CLI's key header alone starts planning for a task, and no other start; without the key nothing starts", async () => {
+test("the CLI's key header alone starts a task's planning and no unapproved build or other session; without the key nothing starts", async () => {
   const fixture = await tmpRepo()
   const home = registered(fixture)
   const task = taskFixture(fixture, "plan")
@@ -205,19 +205,16 @@ test("the CLI's key header alone starts planning for a task, and no other start;
     expect((await post({}, planning)).status).toBe(401)
     expect((await post({ "x-qualitylayer-token": "not-the-key" }, planning)).status).toBe(401)
     expect(listRuns(home)).toEqual([])
-    // The key alone starts nothing but planning for a task, as before: not a new task, a plain
-    // terminal, the build of a task, or a start that sets a protected setting.
-    for (const refused of [
-      {
-        ...planning,
-        purpose: { kind: "new-task", request: "start feature: x" },
-        idempotencyKey: "a",
-      },
-      { ...planning, purpose: { kind: "terminal" }, idempotencyKey: "b" },
-      { ...planning, purpose: { kind: "task", task: task.id }, idempotencyKey: "c" },
-      { ...planning, settings: { answers: "app", perm: "bypass" }, idempotencyKey: "d" },
-    ])
-      expect((await post(key, refused)).status).toBe(401)
+    // The key alone starts no session without a task, no plain terminal and nothing with a
+    // protected setting. A build it may start (`build start --agent`), but only of an approved Plan.
+    const request = "start feature: x"
+    for (const [refused, status] of [
+      [{ ...planning, purpose: { kind: "new-task", request }, idempotencyKey: "a" }, 401],
+      [{ ...planning, purpose: { kind: "terminal" }, idempotencyKey: "b" }, 401],
+      [{ ...planning, purpose: { kind: "task", task: task.id }, idempotencyKey: "c" }, 409],
+      [{ ...planning, settings: { answers: "app", perm: "bypass" }, idempotencyKey: "d" }, 401],
+    ] as const)
+      expect((await post(key, refused)).status).toBe(status)
     expect(listRuns(home)).toEqual([])
     // Planning for the task: accepted without a browser session.
     const accepted = await post(key, planning)

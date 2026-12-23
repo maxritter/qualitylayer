@@ -321,12 +321,13 @@ describe("handing a held thread to the agent", () => {
     expect((await handThread(mem.ctx, t, "T-anna")).ok).toBe(true)
   })
 
-  test("`pr hand` says it is the person's call", async () => {
+  test("`pr hand` takes the person's words", async () => {
     const t = task()
     await followPullRequest(mem.ctx, t)
     const usage = await prCmd(mem.ctx, ["hand"])
     expect(usage.ok).toBe(false)
-    if (!usage.ok) expect(usage.error.message).toContain("the person's call only")
+    if (!usage.ok) expect(usage.error.message).toContain("--asked")
+    expect((await prCmd(mem.ctx, ["hand", "T-mallory"])).ok).toBe(false)
   })
 })
 

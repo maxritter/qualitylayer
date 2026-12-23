@@ -13,6 +13,7 @@ import { resolveRepo } from "../../src/core/paths.ts"
 import { PLACE_QUESTION_ID } from "../../src/core/task/place.ts"
 import { answeredQuestions, openQuestion } from "../../src/core/task/question.ts"
 import { loadTask } from "../../src/core/task/store.ts"
+import { archiveInApp } from "../helpers/archiveInApp.ts"
 import { approveInCockpit } from "../helpers/cockpit.ts"
 import { TASK_PLAN } from "../helpers/taskDocs.ts"
 import { walkTaskTo } from "../helpers/taskWalk.ts"
@@ -120,17 +121,7 @@ test("a task runs from the agent with the App closed; a later one keeps its appr
     expect((await answeredQuestions(ctx, counted)).find((a) => a.id === "scope")?.choice).toBe(
       "Words and lines",
     )
-    expect(
-      (
-        await repo.run([
-          "task",
-          "archive",
-          String(first.json.task),
-          "--asked",
-          "archive count words",
-        ])
-      ).json.ok,
-    ).toBe(true)
+    await archiveInApp(repo, String(first.json.task))
 
     // The next task asks no place. Its gate names the Plan's file; the open Your call comes
     // first, then the approval, both answered in the picker.
@@ -262,17 +253,7 @@ test("Pi direct chat_review ql_ask approves without question ask, handles Other 
     const config = await readConfig(ctx)
     expect(config.answers).toBe("terminal")
     expect(config.approvals ?? config.answers).toBe("terminal")
-    expect(
-      (
-        await repo.run([
-          "task",
-          "archive",
-          String(started.json.task),
-          "--asked",
-          "archive fix icloud sync",
-        ])
-      ).json.ok,
-    ).toBe(true)
+    await archiveInApp(repo, String(started.json.task))
 
     // 2. Open Plan gate (with TASK_PLAN): verify ready chat_questions alongside chat_review.
     const planRun = await walkTaskTo(
@@ -329,17 +310,7 @@ test("Pi direct chat_review ql_ask approves without question ask, handles Other 
     const buildStarted = await repo.run(["build", "start", "--task", planRun.slug])
     expect(buildStarted.json.ok, buildStarted.stdout).toBe(true)
     expect((await taskOf(planRun.slug)).stage).toBe("implement")
-    expect(
-      (
-        await repo.run([
-          "task",
-          "archive",
-          planRun.slug,
-          "--asked",
-          "archive fix icloud entitlements",
-        ])
-      ).json.ok,
-    ).toBe(true)
+    await archiveInApp(repo, planRun.slug)
 
     // 5. Multi-question direct chat_review ([Your call d1, Approve the Plan?]) in ONE ql_ask call
     // reconciles both the engineering decision and Plan approval cleanly.

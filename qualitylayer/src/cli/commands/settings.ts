@@ -1,9 +1,9 @@
-import { readConfig, refuseSettingsPatch, writeConfig } from "../../core/config.ts"
+import { readConfig } from "../../core/config.ts"
 import { applyHerdrSetting } from "../../core/install/herdr-panel.ts"
 import { applyPermissionChoice } from "../../core/install/permission-choice.ts"
 import { onlyInApp } from "../../core/run/contracts.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { recheckAfterChannelChange } from "../../server/update.ts"
+import { putConfig } from "../../server/api-projects.ts"
 
 const usage = "usage: qualitylayer settings get [<key>] | settings set <key> <value>"
 const bad = (message: string) => err({ code: "bad_args", message })
@@ -91,20 +91,19 @@ async function applySetting(
   held: unknown,
   text: string | undefined,
 ): Promise<Result<unknown>> {
-  const value = parseSettingValue(held, text)
+  const value =
+    text === "null" && key.startsWith("defaultFactory.") ? null : parseSettingValue(held, text)
   let patch: unknown = value
   for (const part of parts.toReversed()) patch = { [part]: patch }
   if (onlyInApp(patch as Record<string, unknown>)) return bad(refusedMessage(key, patch))
   const before = await readConfig(ctx)
-  const refused = refuseSettingsPatch(patch, before.addedModels)
-  if (refused !== null) return bad(refused)
   // Setup still asks the person after an agent made their agents stricter.
-  const after = await writeConfig(
+  const written = await putConfig(
     ctx,
     key === "perm" ? { perm: value, permChosen: before.permChosen } : patch,
   )
-  // A new update channel is checked at once, as when it is chosen in Settings › About.
-  await recheckAfterChannelChange(ctx, before, after)
+  if (!written.ok) return written
+  const after = written.data
   const note = await appliedNote(ctx, key)
   const saved = settingAt(after, parts)
   const reviewer = REVIEWER_EFFORT.exec(key)?.[1]

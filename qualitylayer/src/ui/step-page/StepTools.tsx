@@ -4,6 +4,7 @@
 // header row, where these used to stand, is not on them. Both are the Reader's own components.
 
 import { useMemo, useRef } from "react"
+import { documentTitle } from "../../core/export/prepare.ts"
 import type { DocSections, TaskDetail } from "../api.ts"
 import { ExportCard } from "../export/ExportCard.tsx"
 import { workflowExport, workflowFormatted } from "../export/workflow-export.ts"
@@ -103,7 +104,10 @@ function StepExportCard({
   live: StepLive
 }) {
   const isPlan = doc.step === "plan"
-  const title = `${live.exportContext?.title ?? task ?? "Task"} · ${isPlan ? "Plan" : "Review"}`
+  const title = documentTitle(
+    live.exportContext?.title ?? task ?? "Task",
+    isPlan ? "plan" : "verify",
+  )
   return (
     <ExportCard
       kind={isPlan ? "plan" : "review"}

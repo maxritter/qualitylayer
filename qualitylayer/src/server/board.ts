@@ -1,3 +1,4 @@
+import { isNativeAgent } from "../core/agents/ids.ts"
 import { changeBoard, getCard, required } from "../core/board/actions.ts"
 import { chatRequest } from "../core/board/ask.ts"
 import type { Launcher } from "../core/board/dispatch.ts"
@@ -35,8 +36,15 @@ async function postBoardAction(
     new TextDecoder().decode(await readArtifactBody(request, 1024 * 1024)),
   ) as BoardAction
   if (!Number.isSafeInteger(action?.revision)) throw Error("Refresh the board before changing it.")
-  const result = await changeBoard(ctx, repo, action, "You", (op, ref, remote) =>
-    remote ? remoteManageTask(machines, op, ref, remote) : manageTask(ctx, op, ref),
+  // `qualitylayer board` names the agent that ran it; the App's own click is the person's.
+  const by = new URL(request.url).searchParams.get("by")
+  const result = await changeBoard(
+    ctx,
+    repo,
+    action,
+    isNativeAgent(by) ? by : "You",
+    (op, ref, remote) =>
+      remote ? remoteManageTask(machines, op, ref, remote) : manageTask(ctx, op, ref),
   )
   if (!result.ok) return result
   hub.publish({ type: "task-changed", path: boardFile(ctx, repo) })
@@ -56,9 +64,7 @@ export async function boardRoute(
   ctx: Ctx,
   id: string,
   request: Request,
-  authorised: boolean,
-  hub: Hub,
-  machines?: Machines,
+  { authorised, hub, machines }: { authorised: boolean; hub: Hub; machines?: Machines },
 ) {
   const opened = await openBoard(ctx, id, authorised)
   if ("reply" in opened) return opened.reply

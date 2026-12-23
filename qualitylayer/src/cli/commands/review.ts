@@ -8,13 +8,13 @@ import { runAnswers } from "../../core/review/answers.ts"
 import { decidedStepOf, type ReviewPoint, runCrossReview } from "../../core/review/cross.ts"
 import { decideThread, openThreads } from "../../core/review/triage.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { REVIEW_CHANGE_USAGE, REVIEW_CHANGE_VERBS } from "./review-change.ts"
 import { REVIEW_ONLY_VERBS, reviewOnlyCmd } from "./review-only.ts"
 import { parseArgs, requireTask } from "./shared.ts"
 
 const POINTS: ReviewPoint[] = ["plan", "build", "verify"]
 
-const USAGE =
-  'usage: qualitylayer review plan | build | verify · review threads · review decide <thread> --as fix|other|answer|replan --note "…" · on a review task: review brief | independent | save | post'
+const USAGE = `usage: qualitylayer review plan | build | verify · review threads · review decide <thread> --as fix|other|answer|replan --note "…" · ${REVIEW_CHANGE_USAGE} · on a review task: review brief | independent | save | post`
 
 /** `review threads`: the open threads of this task's Review. `review decide`: how the author settled one. */
 async function threadsCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
@@ -85,10 +85,15 @@ async function crossReviewCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>
 export async function reviewCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   if (args[0] !== undefined && REVIEW_ONLY_VERBS.includes(args[0])) return reviewOnlyCmd(ctx, args)
   if (args[0] === "threads" || args[0] === "decide") return threadsCmd(ctx, args)
+  const verb = VERBS[args[0] ?? ""]
+  return verb ? verb(ctx, args.slice(1)) : crossReviewCmd(ctx, args)
+}
+
+const VERBS: Record<string, (ctx: Ctx, rest: string[]) => Promise<Result<unknown>>> = {
+  ...REVIEW_CHANGE_VERBS,
   // The worker a question on a line of the change starts: it answers through the waiting session or
   // a fresh helper, and ends once every question is settled.
-  if (args[0] === "answer") return answerCmd(ctx, args.slice(1))
+  answer: answerCmd,
   // The worker Ask another reviewer starts: one review of a file or the whole change.
-  if (args[0] === "another") return anotherCmd(ctx, args.slice(1))
-  return crossReviewCmd(ctx, args)
+  another: anotherCmd,
 }

@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { DesignRenderer } from "../../ui/design/DesignRenderer.tsx"
 import designCss from "../../ui/design/design.css?inline" with { type: "text" }
 import componentCss from "../../ui/design/project-components.css?inline" with { type: "text" }
+import type { ExportPage } from "../export/types.ts"
 import type { ArtifactFidelity, DesignModel } from "./schema.ts"
 import { orderedScreens } from "./screens.ts"
 
@@ -54,6 +55,22 @@ h1 { margin: 0 0 16px; font-size: 20px; }
 [data-slot="badge"][data-variant="destructive"] { color: var(--ql-red); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); }
 `
+
+/** The width a design's screen is exported at. */
+const EXPORT_WIDTH = 1248
+
+/** Each chosen screen, in its state and detail, as an export page of its own. */
+export function designExportPages(
+  title: string,
+  model: DesignModel,
+  shown: readonly SnapshotState[],
+): ExportPage[] {
+  return shown.map((state) => ({
+    title: model.screens[state.screenId]?.name ?? state.screenId,
+    width: EXPORT_WIDTH,
+    html: exportDesignInertHtml(title, model, state),
+  }))
+}
 
 /** Capture a selected state or export the whole structured design as standalone inert HTML. */
 export function exportDesignInertHtml(

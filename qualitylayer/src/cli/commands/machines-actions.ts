@@ -164,6 +164,57 @@ export async function renameMachineCmd(
     : badMachineArgs(done.message)
 }
 
+/** Installing over ssh downloads a release on the other computer first. */
+const UPDATE_TIMEOUT_MS = 15 * 60_000
+
+/** Install this computer's QualityLayer version on the machine. */
+export async function updateMachineCmd(
+  ctx: Ctx,
+  lock: Lock,
+  machine: MachineView,
+  path: string,
+  rest: string[],
+): Promise<Result<unknown>> {
+  if (rest.length > 1) return badMachineArgs(MACHINES_USAGE)
+  const done = await askMachine(ctx, lock, {
+    method: "POST",
+    path: `${path}/update`,
+    timeoutMs: UPDATE_TIMEOUT_MS,
+  })
+  if (!done.ok) return badMachineArgs(done.message)
+  const { from, version } = done.body
+  return ok({
+    machine: machine.name,
+    from,
+    version,
+    printed:
+      from === version
+        ? `${machine.name} has QualityLayer ${version}.`
+        : `${machine.name} updated from ${from ?? "none"} to ${version}.`,
+  })
+}
+
+/** How many agent sessions run on a connected machine. */
+export async function machineSessionsCmd(
+  ctx: Ctx,
+  lock: Lock,
+  machine: MachineView,
+  path: string,
+  rest: string[],
+): Promise<Result<unknown>> {
+  if (rest.length > 1) return badMachineArgs(MACHINES_USAGE)
+  const read = await askMachine(ctx, lock, { method: "GET", path: `${path}/sessions` })
+  if (!read.ok) return badMachineArgs(read.message)
+  const { running } = read.body
+  if (typeof running !== "number")
+    return badMachineArgs(`${machine.name} did not answer: ${stateWords(machine)}.`)
+  return ok({
+    machine: machine.name,
+    running,
+    printed: `${running} agent ${running === 1 ? "session runs" : "sessions run"} on ${machine.name}.`,
+  })
+}
+
 export async function removeMachineCmd(
   ctx: Ctx,
   lock: Lock,

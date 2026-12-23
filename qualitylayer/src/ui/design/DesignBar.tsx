@@ -4,17 +4,15 @@
 import { cn } from "cn"
 import { ArrowLeftIcon } from "lucide-react"
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react"
-import { exportDesignInertHtml } from "../../core/design/export-html.ts"
+import { designExportPages } from "../../core/design/export-html.ts"
 import type { ArtifactFidelity, DesignModel, DesignScreen } from "../../core/design/schema.ts"
+import { artifactExportInput } from "../../core/export/prepare.ts"
 import type { ExportFormat, ExportInput } from "../../core/export/types.ts"
 import { FeedbackButton } from "../artifact/ArtifactFeedback.tsx"
 import { RailToggle, ToolbarHost } from "../artifact/ArtifactPageToolbar.tsx"
 import { ExportCard, type ExportScope, type ExportWriter } from "../export/ExportCard.tsx"
-import { exportName, exportRevision } from "../export/filename.ts"
 import { TaskListToggle } from "../shell/TaskListToggle.tsx"
 
-/** The width a design's screen is exported at. */
-const EXPORT_WIDTH = 1248
 /** Below this the bar keeps icons where it can, as the artifact viewer's does. */
 const NARROW = 1100
 
@@ -79,18 +77,8 @@ async function exportPages(
           fidelity: shown?.fidelity ?? "high",
           playHotspots: false,
         }))
-  const pages = chosen.map(({ screen, ...state }) => ({
-    title: screen.name,
-    width: EXPORT_WIDTH,
-    html: exportDesignInertHtml(title, model, { screenId: screen.id, ...state }),
-  }))
-  return {
-    format,
-    title,
-    name: exportName(title),
-    pages,
-    revision: await exportRevision(JSON.stringify(pages)),
-  }
+  const states = chosen.map(({ screen, ...state }) => ({ screenId: screen.id, ...state }))
+  return artifactExportInput(title, format, designExportPages(title, model, states))
 }
 
 export function DesignBar({

@@ -6,12 +6,13 @@
 //   program are taken from that file; anything else in it is ignored.
 
 import { join } from "node:path"
-import { type Ctx, ok, type Result } from "../../ctx.ts"
+import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { folderDoc } from "../docs/names.ts"
 import { projectRuntimeDir } from "../paths.ts"
 import { readPullRequestRecord } from "../ship/pr-record.ts"
 import { readEvents, type Task } from "../task/store.ts"
 import { postJiraByCli } from "./jira-sync-transport.ts"
+import { parseTicketLink } from "./links.ts"
 
 export type JiraLocalConfig = {
   baseUrl: string
@@ -110,6 +111,16 @@ export async function buildJiraSyncPayload(
     lines.push("", `**Pull request:** ${pr.url} (${pr.state ?? "open"})`)
   }
   return { key: ticket.key, url: ticket.url, markdown: lines.join("\n") }
+}
+
+/** The task's summary for the Jira issue `link` names: posted, or handed back for the agent to post. */
+export async function syncTaskToJira(ctx: Ctx, task: Task, link: unknown) {
+  const parsed = typeof link === "string" ? parseTicketLink(link) : null
+  if (parsed?.kind !== "jira")
+    return err({ code: "bad_args", message: "Provide a valid Jira issue URL to sync." })
+  const ticket = { key: parsed.ref, url: parsed.url, host: parsed.host }
+  const result = await postJiraSync(ctx, task, ticket)
+  return result.ok ? ok({ ...result.data, ticket }) : result
 }
 
 /** Post a structured update to Jira through the person's own CLI, or return agent-delegation payload. */

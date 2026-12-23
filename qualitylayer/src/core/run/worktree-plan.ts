@@ -27,6 +27,21 @@ export const branchPrefix = (
 ): "feat/" | "fix/" | "chat/" | "review/" =>
   type === "chat" ? "chat/" : type === "review" ? "review/" : type === "bugfix" ? "fix/" : "feat/"
 
+/** The branch namespace of an approved Plan's build. */
+export const BUILD_BRANCH_PREFIX = "ql/"
+
+/** The worktree's name for a task's build: the task's own, without its date. */
+export function buildName(slug: string): string {
+  let name = slug
+    .replace(/^\d{4}-\d{2}-\d{2}-/, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+/, "")
+    .slice(0, 40)
+  while (name.endsWith("-")) name = name.slice(0, -1)
+  return name === "" ? "build" : name
+}
+
 /** Why this cannot be a worktree's name, in a sentence for the person, or null. */
 export function worktreeNameProblem(name: string): string | null {
   return /^[a-z0-9][a-z0-9-]{0,39}$/.test(name) && !name.endsWith("-")

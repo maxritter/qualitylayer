@@ -15,10 +15,10 @@ import { json, refusal } from "./runs-types.ts"
 
 type Authority = NonNullable<ReturnType<typeof sessionAuthority>>
 
-function validateStartUpload(
+export function validateStartUpload(
   upload: Awaited<ReturnType<typeof readLaunchBody>>,
   input: ReturnType<typeof parseRunStart>,
-  authority: Authority,
+  authority: Pick<Authority, "keyPaired">,
 ): Response | null {
   if (
     upload.files.length &&

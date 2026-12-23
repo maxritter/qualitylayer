@@ -37,7 +37,7 @@ function resultLine({ stage, records }: CompletedStage): string {
 }
 
 /** The task as the stage left it: its own next stage with that stage's text, or the Standard step. */
-async function nextReply(ctx: Ctx, task: Task, lead: string): Promise<Result<unknown>> {
+export async function nextReply(ctx: Ctx, task: Task, lead: string): Promise<Result<unknown>> {
   const now = await requireTask(ctx)
   const own = await ownStagePayload(ctx, now.ok ? now.data : task, `${lead}\n\n`.trim())
   if (own !== null) return ok(own)

@@ -1,7 +1,7 @@
 // Workspace subcommands (`inspect`, `push`, `pull`, `import`, `export`, `copy`, `rename`,
 // `delete`, `retire`, `history`, `restore`, `metadata`) for `qualitylayer artifact`.
 
-import { dirname, resolve } from "node:path"
+import { resolve } from "node:path"
 import { adoptionDetails, adoptionRevision } from "../../core/artifact/adoption.ts"
 import { deletedDrafts, folderRevision } from "../../core/artifact/deleted-drafts.ts"
 import type { LastingRead } from "../../core/artifact/lasting.ts"
@@ -16,6 +16,7 @@ import {
 } from "../../core/artifact/workspace.ts"
 import { injectInteractiveThemeToggle } from "../../core/export/theme-toggle.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { writePullOutput } from "./artifact-revision.ts"
 import {
   type ArtifactFlags,
   AUTHORING_GUIDE,
@@ -29,20 +30,6 @@ import {
 } from "./artifact-shared.ts"
 import { inspectTokens } from "./artifact-tokens.ts"
 import { mutateWorkspace } from "./artifact-workspace-mutate.ts"
-
-async function writePullOutput(
-  ctx: Ctx,
-  outFlag: string | true | undefined,
-  html: string,
-): Promise<Result<string>> {
-  if (typeof outFlag !== "string") return badArgs("--out names the HTML file to write")
-  const path = resolve(ctx.env.cwd(), outFlag)
-  if (await ctx.fs.exists(path))
-    return badArgs("The output already exists; choose a new output path")
-  await ctx.fs.mkdir(dirname(path))
-  await ctx.fs.writeFile(path, html, { exclusive: true })
-  return ok(path)
-}
 
 async function readLastingPage(
   ctx: Ctx,

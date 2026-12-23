@@ -6,6 +6,7 @@ import { beforeAll, expect, test } from "bun:test"
 import { type ChatQuestion, readGate } from "../../src/core/gate/gate.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { loadTask } from "../../src/core/task/store.ts"
+import { archiveInApp } from "../helpers/archiveInApp.ts"
 import { walkTaskTo } from "../helpers/taskWalk.ts"
 import { terminalSession } from "../helpers/terminal-session.ts"
 import { ensureBuilt } from "../helpers/tmpRepo.ts"
@@ -59,9 +60,7 @@ for (const agent of ["claude-code", "codex", "pi"] as const)
       expect((await gate(walked.slug))?.decision).toBe("approved")
 
       // Wrapping `chat_review` in `question ask` also approves on a fresh task.
-      expect(
-        (await repo.run(["task", "archive", walked.slug, "--asked", "archive first"])).json.ok,
-      ).toBe(true)
+      await archiveInApp(repo, walked.slug)
       const second = await walkTaskTo(repo, "Add a help flag", "plan-gate")
       const secondApproval = (second.reply.chat_review as ChatQuestion[]).at(-1) as ChatQuestion
       const sent = await repo.run(["question", "ask", JSON.stringify(secondApproval)])

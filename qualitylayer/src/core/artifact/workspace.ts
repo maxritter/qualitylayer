@@ -18,7 +18,6 @@ export {
   artifactHistory,
   keepArtifactRevision,
   keepChangedRevisions,
-  resolveRestoredHtml,
 } from "./workspace-history.ts"
 export { mutateArtifact } from "./workspace-mutate.ts"
 

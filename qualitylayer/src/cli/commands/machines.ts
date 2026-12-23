@@ -1,4 +1,5 @@
-// machines list · add · containers · snippet · nearby · status · pair · retry · trust · rename · remove:
+// machines list · add · containers · snippet · nearby · status · pair · retry · trust · rename · update ·
+// sessions · remove:
 // the App's Machines, by command, so an agent or a script pairs a machine the same way the App does.
 // Every command asks this computer's server (started when it is not running) over its key-guarded
 // routes, so a pairing started here shows in the App and one started there can be read here. A
@@ -15,9 +16,11 @@ import {
   listContainersCmd,
   listMachinesCmd,
   listNearbyCmd,
+  machineSessionsCmd,
   removeMachineCmd,
   renameMachineCmd,
   trustMachineCmd,
+  updateMachineCmd,
 } from "./machines-actions.ts"
 import {
   askMachine,
@@ -84,6 +87,8 @@ async function dispatchNamedMachine(
     retry: () => retryNamedMachine(ctx, lock, named, path),
     trust: () => trustMachineCmd(ctx, lock, named, path, rest),
     rename: () => renameMachineCmd(ctx, lock, named, path, rest),
+    update: () => updateMachineCmd(ctx, lock, named, path, rest),
+    sessions: () => machineSessionsCmd(ctx, lock, named, path, rest),
     remove: () => removeMachineCmd(ctx, lock, named, path, rest),
   }
   const handler = handlers[sub]

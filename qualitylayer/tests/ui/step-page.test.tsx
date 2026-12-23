@@ -400,10 +400,10 @@ describe("each step is its document, with the live parts in place", () => {
     expect(window.location.hash).toContain("artifacts%2Fbuilder-editor.html")
     // The Comment mode and its spot composer left with the Feedback tab: a click on a spot opens QuickAsk.
     expect(rtl.within(artifact).queryByTestId("artifact-comment-mode")).toBeNull()
-    rtl.fireEvent.click(rtl.within(artifact).getByRole("button", { name: "Zoom in" }))
-    expect(rtl.within(artifact).getByTestId("artifact-zoom").textContent).toBe("125%")
+    rtl.fireEvent.click(view.getByRole("button", { name: "Zoom in" }))
+    expect(view.getByTestId("artifact-zoom").textContent).toBe("125%")
     await rtl.waitFor(() => expect(world.named("artifactPage").length).toBeGreaterThan(1))
-    rtl.fireEvent.click(rtl.within(artifact).getByRole("button", { name: "Back to the Plan" }))
+    rtl.fireEvent.click(view.getByRole("button", { name: "Back to the Plan" }))
     expect(await page(view)).toBeTruthy()
   })
 

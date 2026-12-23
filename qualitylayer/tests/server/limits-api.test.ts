@@ -263,6 +263,56 @@ describe("GET /api/limits", () => {
     expect(again.body).toEqual({ ok: true, cancelled: false })
   })
 
+  test("the command line's key cancels the resumes of exactly the task it names", async () => {
+    const home = join(repo.home, ".qualitylayer")
+    const planned = ["shop~one", "shop~two"].map((task) => {
+      const run = createRun(home, {
+        agent: "claude-code",
+        cwd: repo.repo,
+        purpose: { kind: "task", task },
+        idempotencyKey: `cancel-${task}`,
+      })
+      const resumeAt = Date.now() + 3_600_000
+      writeFileSync(
+        join(home, "runs", run.id, "limit-resume.json"),
+        JSON.stringify({
+          version: 1,
+          run: run.id,
+          generation: run.generation,
+          task,
+          agent: "claude-code",
+          window: "5 h",
+          stopKey: "row-1",
+          resetsAt: resumeAt - 60_000,
+          resumeAt,
+          sequence: 1,
+          state: "scheduled",
+        }),
+      )
+      return run.id
+    })
+    await handler.resume.start()
+    const cancel = (body: unknown) =>
+      call("/api/limits/resume/cancel-task", { method: "POST", body: JSON.stringify(body) })
+    for (const wrong of [{}, { task: "one" }, { run: planned[0] }, { task: "shop~one", run: "x" }])
+      expect((await cancel(wrong)).status).toBe(400)
+    // A browser session alone does not open the command line's route.
+    const browser = await handler(
+      new Request(`${BASE}/api/limits/resume/cancel-task`, {
+        method: "POST",
+        headers: { host: `127.0.0.1:${PORT}`, origin: BASE, cookie: paired },
+        body: JSON.stringify({ task: "shop~one" }),
+      }),
+    )
+    expect(browser.ok).toBe(false)
+    expect(handler.resume.scheduled()).toHaveLength(2)
+
+    expect((await cancel({ task: "shop~one" })).body).toEqual({ ok: true, cancelled: 1 })
+    expect(handler.resume.scheduled().map((entry) => entry.run)).toEqual([planned[1] as string])
+    expect((await cancel({ task: "shop~one" })).body).toEqual({ ok: true, cancelled: 0 })
+    expect((await cancel({ task: "shop~two" })).body).toEqual({ ok: true, cancelled: 1 })
+  })
+
   test("a build held on its agent's limit with no resume planned is listed as stopped", async () => {
     const home = join(repo.home, ".qualitylayer")
     const run = createRun(home, {

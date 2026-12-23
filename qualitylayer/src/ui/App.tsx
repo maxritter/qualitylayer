@@ -38,6 +38,7 @@ import type { Theme } from "./machines/relay.ts"
 import { useMakekitAvailabilityRefresh } from "./makekit-availability.ts"
 import type { ForYouItem } from "./model.ts"
 import { nativeShell } from "./native-shell.ts"
+import { newTaskCard } from "./new-task-card.ts"
 import { type RunAdapter, RunProvider } from "./run-context.tsx"
 import { runsApi } from "./runs-api.ts"
 import { defaultSetupPageApi, type SetupPageApi } from "./Setup.tsx"
@@ -193,6 +194,9 @@ function buildSidebarNode(opts: {
   )
 }
 
+const unread = (query: { data: unknown; error: Error | null }) =>
+  query.data === null && query.error === null
+
 function AppPage({
   api = defaultApi,
   look,
@@ -306,6 +310,19 @@ function AppPage({
     attentionItems,
     attentionCount,
   } = deriveAppShellState(c, artifactAddress)
+  const card = newTaskCard({
+    api,
+    config: q.config.data,
+    nt,
+    runs,
+    subagents: c.subagents.data,
+    reading: unread(c.subagents) || unread(q.projects),
+    projects: allProjects,
+    onCopy,
+    go,
+    terminalLayout,
+    reload: { config: q.config.reload, tasks: q.tasks.reload, projects: q.projects.reload },
+  })
   const jumpNeedsYou = (item: ForYouItem) => jumpToNeedsYouItem(item, c)
   const retry = () => {
     q.tasks.reload()
@@ -397,6 +414,7 @@ function AppPage({
                   need: c.need,
                   setNeed: c.setNeed,
                   newTask: nt.newTask,
+                  newTaskCard: card,
                   newTaskDraft: nt.newTaskDraft,
                   newTaskTargetName: nt.newTaskTarget?.project.name,
                   openNewTask: nt.openNewTask,
@@ -515,24 +533,12 @@ function AppPage({
             setNewTaskAfterNav={nt.setNewTaskAfterNav}
             newTaskProject={nt.newTaskProject}
             pageProject={pageProject(route, q.allTasks, c.project)}
-            config={q.config.data}
-            reloadConfig={q.config.reload}
-            reloadTasks={q.tasks.reload}
             reloadProjects={q.projects.reload}
-            newTaskLaunchDraft={nt.newTaskLaunchDraft}
-            setNewTaskLaunchDraft={nt.setNewTaskLaunchDraft}
+            newTaskCard={card}
             newTaskAgent={nt.newTaskAgent}
             newTaskKind={nt.newTaskKind}
             newTaskFactory={nt.newTaskFactory}
-            newTaskTarget={nt.newTaskTarget}
-            setNewTaskTarget={nt.setNewTaskTarget}
-            newTaskDraft={nt.newTaskDraft}
-            setNewTaskDraft={nt.setNewTaskDraft}
-            closeNewTask={nt.closeNewTask}
             runs={runs}
-            subagents={c.subagents.data}
-            onCopy={onCopy}
-            terminalLayout={terminalLayout}
             adding={nt.adding}
             setAdding={nt.setAdding}
             looksNow={q.looksNow}

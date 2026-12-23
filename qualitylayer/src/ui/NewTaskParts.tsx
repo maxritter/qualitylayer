@@ -29,6 +29,8 @@ export function RequestField({
   onChange,
   onFiles,
   onSubmit,
+  focused = true,
+  rows = 3,
   children,
 }: {
   id: string
@@ -41,6 +43,10 @@ export function RequestField({
   onFiles: (files: FileList) => void
   /** ⌘ or Ctrl + Enter. */
   onSubmit: () => void
+  /** Takes the focus as it opens; on a page it waits for a press. */
+  focused?: boolean
+  /** The lines it shows while empty. */
+  rows?: number
   children: ReactNode
 }) {
   const field = useRef<HTMLTextAreaElement | null>(null)
@@ -53,8 +59,8 @@ export function RequestField({
     el.style.height = `${Math.min(el.scrollHeight + 2, FIELD_MAX)}px`
   }, [value])
   useEffect(() => {
-    field.current?.focus()
-  }, [])
+    if (focused) field.current?.focus()
+  }, [focused])
   return (
     <div className="q-nt-ask">
       <label htmlFor={id}>{label}</label>
@@ -62,7 +68,7 @@ export function RequestField({
         ref={field}
         id={id}
         className="q-nt-in"
-        rows={3}
+        rows={rows}
         value={value}
         disabled={disabled}
         placeholder={placeholder}

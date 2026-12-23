@@ -39,6 +39,8 @@ export type QuickAskMark = {
   onAddPlace?(): void
   /** + was pressed and no new place came yet. */
   adding?: boolean
+  /** The change can go into a new variation instead of the page: shows where it lands. */
+  onVariation?(): void
   /** Words the field starts with ("Add a state: "). */
   prefill?: string
   /** A field drawn in its own layer (the Plan's artifact preview dialog), not over the page. */

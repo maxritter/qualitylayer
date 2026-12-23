@@ -1,12 +1,14 @@
 import { readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
-import { PROTECTED_SETTINGS, type RunRecord, type StartRequest } from "../core/run/contracts.ts"
+import type { RunRecord, StartRequest } from "../core/run/contracts.ts"
 import { windowsRunCapability } from "../core/run/windows.ts"
+import { assertBuildWaits } from "./build-waits.ts"
 import { handoffChatWorkflow } from "./chat-workflow-handoff.ts"
 import { refuse, sessionAuthority } from "./guard.ts"
 import { readLaunchBody } from "./run-launch-files.ts"
 import { parseRunStart, readRunBody } from "./run-start-request.ts"
 import type { RouteDeps } from "./runs-routes.ts"
+import { validateStartUpload } from "./runs-routes-control.ts"
 import { summarizeRun } from "./runs-summary.ts"
 import { type Attachment, json, refusal } from "./runs-types.ts"
 
@@ -32,34 +34,38 @@ export function readAppQuitFailure(home: string): AppQuitFailure | undefined {
   }
 }
 
-async function parsePlanningStartRequest(request: Request): Promise<StartRequest | null> {
-  try {
-    const upload = await readLaunchBody(request, readRunBody)
-    if (upload.files.length > 0) return null
-    const input = parseRunStart(upload.input)
-    if (
-      input.purpose.kind !== "task" ||
-      input.purpose.phase !== "planning" ||
-      PROTECTED_SETTINGS.some((key) => key in (input.settings ?? {}))
-    )
-      return null
-    return input
-  } catch {
-    return null
-  }
+const COMMAND_SETTINGS = new Set(["answers", "model", "effort"])
+
+/**
+ * What the command line may start with this computer's key: a task's planning, a new task's planning
+ * and an approved Plan's build, each on a native agent. Permission modes, resumed conversations,
+ * plain terminals and every other purpose stay with the App.
+ */
+export function commandMayStart(input: StartRequest): boolean {
+  const planning =
+    input.purpose.kind === "task" ||
+    (input.purpose.kind === "new-task" && input.allocateTask === true)
+  const asksMore = input.resumeNative !== undefined || input.confirmBypass !== undefined
+  const plainSettings = Object.keys(input.settings ?? {}).every((key) => COMMAND_SETTINGS.has(key))
+  return planning && input.agent !== "other" && !asksMore && plainSettings
 }
 
-export async function handleStartPlanningByKey(
+export async function handleStartByKey(
   deps: RouteDeps,
   request: Request,
 ): Promise<Response | null> {
-  const input = await parsePlanningStartRequest(request)
-  if (input === null) return null
-  if (process.platform === "win32" && !windowsRunCapability().supported)
-    return refusal(409, `Windows terminal is unavailable: ${windowsRunCapability().reason}`)
   try {
+    const upload = await readLaunchBody(request, readRunBody)
+    const input = parseRunStart(upload.input)
+    if (!commandMayStart(input)) return null
+    const denied = validateStartUpload(upload, input, { keyPaired: false })
+    if (denied) return json({ error: await denied.text() }, denied.status)
+    if (process.platform === "win32" && !windowsRunCapability().supported)
+      return refusal(409, `Windows terminal is unavailable: ${windowsRunCapability().reason}`)
+    if (input.purpose.kind === "task" && input.purpose.phase === undefined)
+      await assertBuildWaits(deps.ctx, input.purpose.task)
     const run = await new Promise<RunRecord>((resolve, reject) => {
-      void deps.startRun(input, null, resolve).then(resolve, reject)
+      void deps.startRun(input, null, resolve, upload.files).then(resolve, reject)
     })
     return json(await summarizeRun(deps.ctx, run, true, false))
   } catch (cause) {

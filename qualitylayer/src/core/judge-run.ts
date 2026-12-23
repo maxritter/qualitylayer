@@ -10,6 +10,7 @@ import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { commandsFor, notRunReason, shellRunner } from "./checks.ts"
 import { EVIDENCE_DIR } from "./docs/names.ts"
 import { killProcessTree } from "./platform.ts"
+import { LAST_OUTPUT_MS } from "./probe.ts"
 import { hasReviewCandidate, selectedReviewCandidate } from "./review-candidate.ts"
 import type { Task } from "./task/store.ts"
 import { readAssignment } from "./verification.ts"
@@ -120,11 +121,18 @@ function runArgv(
     const timer = setTimeout(() => {
       timedOut = true
       stop()
+      // Something it left in a session of its own can hold the output open for good.
+      setTimeout(() => done(null), LAST_OUTPUT_MS)
     }, seconds * 1000)
+    let settled = false
     const done = (exit: number | null, extra = "") => {
+      if (settled) return
+      settled = true
       clearTimeout(timer)
       // Whatever the command left running goes with it.
       stop()
+      child.stdout.destroy()
+      child.stderr.destroy()
       resolve({ exit, timedOut, output: keepEnd(output + extra) })
     }
     child.on("error", (cause) => done(127, `${String(cause)}\n`))

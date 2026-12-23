@@ -25,6 +25,12 @@ export type ProbeResult = {
 
 const DEFAULT_TIMEOUT_MS = 5_000
 
+/**
+ * How long a program that ended, or was stopped, gets to hand over the rest of its output. Its
+ * `close` can stay away for good: something it left in a session of its own still holds the pipe.
+ */
+export const LAST_OUTPUT_MS = 1_000
+
 /** The first three-part version a tool reports, optionally with its prerelease. */
 export function versionFromOutput(text: string | null, includePrerelease = false): string | null {
   const match = /(?<!\d)(\d+\.\d+\.\d+)(?:-[0-9A-Za-z.]+)?/.exec(text ?? "")
@@ -73,15 +79,26 @@ function collectProbeOutput(
     if (settled) return
     settled = true
     clearTimeout(timer)
+    clearTimeout(last)
     killChildPid(child)
+    child.stdout?.destroy()
+    child.stderr?.destroy()
+    child.unref()
     resolve(result)
+  }
+  const ended = (code: number | null) =>
+    finish({ status: timedOut ? null : code, stdout, stderr, timedOut })
+  let last: ReturnType<typeof setTimeout> | undefined
+  const stop = (code: number | null) => {
+    killChildPid(child)
+    last ??= setTimeout(() => ended(code), LAST_OUTPUT_MS)
   }
   const timer = setTimeout(() => {
     timedOut = true
-    killChildPid(child)
+    stop(null)
   }, timeoutMs)
   // A wrapper that exits while its subshell lives on would keep our pipe open: take it down now.
-  child.on("exit", () => killChildPid(child))
+  child.on("exit", stop)
   child.on("error", (error) =>
     finish({
       status: null,
@@ -91,7 +108,7 @@ function collectProbeOutput(
       error: (error as NodeJS.ErrnoException).code,
     }),
   )
-  child.on("close", (code) => finish({ status: timedOut ? null : code, stdout, stderr, timedOut }))
+  child.on("close", ended)
 }
 
 function invalidProbeArg(value: string): boolean {
@@ -186,16 +203,22 @@ self.onmessage = ({ data }) => {
   child.stderr?.on("data", (chunk) => {
     if (stderr.length < MAX_OUTPUT) stderr += chunk.slice(0, MAX_OUTPUT - stderr.length);
   });
-  const timer = setTimeout(() => { timedOut = true; kill(); }, timeoutMs);
-  child.on("exit", kill);
+  const ended = (code) => {
+    clearTimeout(timer);
+    finish({ status: timedOut ? null : code, stdout, stderr, timedOut });
+  };
+  let last;
+  const stop = (code) => {
+    kill();
+    last ??= setTimeout(() => ended(code), ${LAST_OUTPUT_MS});
+  };
+  const timer = setTimeout(() => { timedOut = true; stop(null); }, timeoutMs);
+  child.on("exit", stop);
   child.on("error", (error) => {
     clearTimeout(timer);
     finish({ status: null, stdout, stderr, timedOut, error: error?.code ?? String(error) });
   });
-  child.on("close", (code) => {
-    clearTimeout(timer);
-    finish({ status: timedOut ? null : code, stdout, stderr, timedOut });
-  });
+  child.on("close", ended);
 };
 `
 

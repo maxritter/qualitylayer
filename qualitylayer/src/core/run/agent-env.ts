@@ -5,6 +5,7 @@ import { BINARY_VARIABLES } from "../agents/binary.ts"
 import { configDirEnvironment } from "../agents/config-dir.ts"
 import { readConfig } from "../config.ts"
 import { mergedPath } from "../login-path.ts"
+import { probe } from "../probe.ts"
 import type { LoginProbeObservation } from "./launch-diagnostics.ts"
 
 const IDENTITIES = new Set([
@@ -94,32 +95,16 @@ const loginProbes = new WeakMap<Ctx["env"], Promise<LoginPath>>()
 async function probeLoginPath(ctx: Ctx, env: Record<string, string>): Promise<LoginPath> {
   if (process.platform === "win32") return { path: "", outcome: "not-applicable" }
   const shell = ctx.env.get("SHELL") || "/bin/sh"
-  let child: Bun.Subprocess<"ignore", "pipe", "ignore">
-  try {
-    child = Bun.spawn([shell, "-lc", 'printf %s "$PATH"'], {
-      cwd: ctx.env.cwd(),
-      env,
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: "ignore",
-    })
-  } catch {
-    return { path: "", outcome: "spawn-failed" }
-  }
-  let timedOut = false
-  const timer = setTimeout(() => {
-    timedOut = true
-    child.kill("SIGKILL")
-  }, 3000)
-  try {
-    const [printed, code] = await Promise.all([new Response(child.stdout).text(), child.exited])
-    const path = code === 0 ? printed.trim().split("\n").pop() || "" : ""
-    return {
-      path,
-      outcome: timedOut ? "timed-out" : code !== 0 ? "failed" : path ? "success" : "empty",
-    }
-  } finally {
-    clearTimeout(timer)
+  const run = await probe([shell, "-lc", 'printf %s "$PATH"'], {
+    cwd: ctx.env.cwd(),
+    env,
+    timeoutMs: 3000,
+  })
+  if (run.error !== undefined) return { path: "", outcome: "spawn-failed" }
+  const path = run.status === 0 ? run.stdout.trim().split("\n").pop() || "" : ""
+  return {
+    path,
+    outcome: run.timedOut ? "timed-out" : run.status !== 0 ? "failed" : path ? "success" : "empty",
   }
 }
 

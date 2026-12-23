@@ -8,6 +8,7 @@ import type { Ctx } from "../../ctx.ts"
 import { readConfig } from "../config.ts"
 import { findAgentBinary, withCommandFolder } from "../install/agents-found.ts"
 import { nativeCommand } from "../platform.ts"
+import { probe } from "../probe.ts"
 import type { BinaryCheckObservation, DiscoveryObservation } from "../run/launch-diagnostics.ts"
 import { AGENT_NAMES, BINARIES, type NativeAgent } from "./ids.ts"
 
@@ -218,46 +219,30 @@ export async function checkedAgentBinary(
     observed("invalid-timeout")
     throw new Error(`Invalid version timeout for ${path}`)
   }
-  let child: Bun.Subprocess<"ignore", "pipe", "pipe">
-  try {
-    child = Bun.spawn(nativeCommand(path, ["--version"]), {
-      cwd: ctx.env.cwd(),
-      env: withCommandFolder(options.env, path) as Record<string, string>,
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: "pipe",
-    })
-  } catch (error) {
+  const run = await probe(nativeCommand(path, ["--version"]), {
+    cwd: ctx.env.cwd(),
+    env: withCommandFolder(options.env, path),
+    timeoutMs: timeout,
+  })
+  if (run.error !== undefined) {
     observed("spawn-failed")
-    throw new Error(`Cannot check ${path}: ${String(error)}`)
+    throw new Error(`Cannot check ${path}: ${run.error}`)
   }
-  let timedOut = false
-  const timer = setTimeout(() => {
-    timedOut = true
-    child.kill("SIGKILL")
-  }, timeout)
-  try {
-    const [stdout, stderr, code] = await Promise.all([
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-      child.exited,
-    ])
-    const version = [stdout.trim(), stderr.trim()].filter(Boolean).join("\n")
-    if (timedOut || code !== 0 || !identifiesAgent(agent, path, version)) {
-      observed(timedOut ? "version-timeout" : code !== 0 ? "version-exit" : "identity-mismatch")
-      throw new Error(
-        `Refused ${path}: ${timedOut ? "version check timed out" : `--version did not identify ${agent} (exit ${code}): ${version.slice(0, 512)}`}`,
-      )
-    }
-    if (tooOld(agent, version)) {
-      observed("unsupported-version", version.match(/(?:^|\D)(\d+\.\d+\.\d+)/)?.[1])
-      throw new Error(
-        `${agent} ${MINIMUM_VERSION[agent]?.join(".")} or later is required for native sessions; found ${version}`,
-      )
-    }
-    observed("passed", version.match(/(?:^|\D)(\d+\.\d+\.\d+)/)?.[1])
-    return { path, version }
-  } finally {
-    clearTimeout(timer)
+  const version = [run.stdout.trim(), run.stderr.trim()].filter(Boolean).join("\n")
+  if (run.timedOut || run.status !== 0 || !identifiesAgent(agent, path, version)) {
+    observed(
+      run.timedOut ? "version-timeout" : run.status !== 0 ? "version-exit" : "identity-mismatch",
+    )
+    throw new Error(
+      `Refused ${path}: ${run.timedOut ? "version check timed out" : `--version did not identify ${agent} (exit ${run.status}): ${version.slice(0, 512)}`}`,
+    )
   }
+  if (tooOld(agent, version)) {
+    observed("unsupported-version", version.match(/(?:^|\D)(\d+\.\d+\.\d+)/)?.[1])
+    throw new Error(
+      `${agent} ${MINIMUM_VERSION[agent]?.join(".")} or later is required for native sessions; found ${version}`,
+    )
+  }
+  observed("passed", version.match(/(?:^|\D)(\d+\.\d+\.\d+)/)?.[1])
+  return { path, version }
 }

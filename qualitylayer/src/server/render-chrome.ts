@@ -81,7 +81,7 @@ async function readDevtoolsAddress(child: Bun.Subprocess): Promise<string> {
     return await Promise.race([
       scanStderrForAddress(child),
       new Promise<never>((_, fail) => {
-        timer = setTimeout(() => fail(new Error("Chrome did not start in 20 s")), 20_000)
+        timer = setTimeout(() => fail(new Error("Chrome did not start in 45 s")), 45_000)
       }),
     ])
   } finally {
@@ -106,7 +106,7 @@ async function openDevtoolsSocket(address: string): Promise<WebSocket> {
     return await Promise.race([
       opened,
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error("Chrome's DevTools socket did not open")), 10_000)
+        timer = setTimeout(() => reject(new Error("Chrome's DevTools socket did not open")), 30_000)
       }),
     ])
   } finally {

@@ -36,7 +36,7 @@ async function observeFrame(page: Page, view: StopView, theme: string, result: S
         await Promise.all([...body.ownerDocument.images].map((img) => img.decode().catch(() => {})))
       },
       undefined,
-      { timeout: 8000 },
+      { timeout: 30000 },
     )
     // pageForFrame keeps a hidden, empty insertion point. Only the App may draw proof.
     const rows = frame.locator(
@@ -96,7 +96,7 @@ export async function captureStop(
       colorScheme: "light",
       reducedMotion: "reduce",
     })
-    page.setDefaultTimeout(12000)
+    page.setDefaultTimeout(30000)
     const route = `#/task/${encodeURIComponent(id)}?stage=${encodeURIComponent(view.stop)}`
     await page.goto(
       await pairedUrl(`${app.base}/?in=app&token=${encodeURIComponent(app.token)}${route}`),

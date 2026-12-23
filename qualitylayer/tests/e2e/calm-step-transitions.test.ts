@@ -99,6 +99,8 @@ for (const theme of ["light", "dark"] as const)
             const response = await route.fetch()
             const body = await response.json()
             const current = body.task as TaskDetail
+            // After 15 s an approval no agent took shows Wake agent first; this is about Start build.
+            delete current.pendingWake
             if (active) {
               current.live = {
                 progress: null,

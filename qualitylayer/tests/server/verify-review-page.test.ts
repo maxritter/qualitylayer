@@ -143,13 +143,12 @@ async function world(options: {
   if (options.noOrigin !== true) {
     await repo.git(["init", "--bare", "--quiet", join(repo.root, "remote.git")])
     await repo.git(["remote", "add", "origin", join(repo.root, "remote.git")])
+    // The approval is asked again now that there is a remote: the question names where a push goes.
+    await repo.run(["gate", "open", "final"])
   }
   await Bun.write(join(repo.repo, "site", "Tour.tsx"), "export const tour = 1\n")
   await repo.git(["add", "site"])
   await repo.git(["commit", "--quiet", "-m", "tour: another session"])
-
-  // The approval is asked again now that there is a remote: the question names where a push goes.
-  if (options.noOrigin !== true) await repo.run(["gate", "open", "final"])
 
   const given = realCtx({
     // The temp repo's generic gh stub must not shadow this test's gh/no-gh fixture.

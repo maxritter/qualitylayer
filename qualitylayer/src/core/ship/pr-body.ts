@@ -7,26 +7,39 @@ import type { Ctx } from "../../ctx.ts"
 import { RECORDS_DIR } from "../docs/names.ts"
 import { sectionRanges } from "../docs/rules/types.ts"
 import { withDataAsText } from "../factory-runtime/data-text.ts"
-import { filledStopPage } from "../stop/fill.ts"
+import { toldPage } from "../stop/lead.ts"
 import { pageMarkdown, pageStory } from "../stop/markdown.ts"
-import { readStopPage } from "../stop/page.ts"
 import { stopProof } from "../stop/proof.ts"
-import { finalStop } from "../stop/stops.ts"
+import { fillProofSection } from "../stop/proof-section.ts"
+import { finalStop, type Stop } from "../stop/stops.ts"
 import { readmePath, type Task } from "../task/store.ts"
 import { type ClosingPass, descriptionPath } from "./closing-pass.ts"
 import { pageBody, planSummary, pullRequestBody, section } from "./pr-text.ts"
 
 export { planSummary, pullRequestBody } from "./pr-text.ts"
 
+/** The result page's words with its proof as the closing pass has it; empty for a page without words. */
+async function drawnDescription(
+  ctx: Ctx,
+  task: Task,
+  stop: Stop,
+  closing: ClosingPass | undefined,
+): Promise<string> {
+  const page = (await toldPage(ctx, task, stop)) ?? ""
+  if (pageStory(page) === "") return ""
+  const { rows, mode, facts } = await stopProof(ctx, task, stop, { closing })
+  return pageBody(pageMarkdown(fillProofSection(page, rows, mode, facts?.words), { title: false }))
+}
+
 /**
- * The description as it goes out: the result page's own words, else the Verify file's; where Verify has
- * no Why written, the approved Plan's summary says it. `closing`: the pass as the approval being
- * recorded reads it, whose own record is written after this text.
+ * The description as it goes out: the words of the result page that tells the story (stop/lead.ts), else
+ * the Verify file's; where Verify has no Why written, the approved Plan's summary says it. `closing`:
+ * the pass as the approval being recorded reads it, whose own record is written after this text.
  */
 export async function describeChange(ctx: Ctx, task: Task, closing?: ClosingPass): Promise<string> {
   const stop = await finalStop(ctx, task)
-  const page = stop === null ? null : await filledStopPage(ctx, task, stop, closing)
-  if (page !== null && pageStory(page) !== "") return pageBody(pageMarkdown(page, { title: false }))
+  const drawn = stop === null ? "" : await drawnDescription(ctx, task, stop, closing)
+  if (drawn !== "") return drawn
   const proof = stop === null ? null : await stopProof(ctx, task, stop, { closing })
   const path = descriptionPath(task)
   const fs = ctx.fs.forPublication?.(task.repoRoot, task.dir) ?? ctx.fs
@@ -57,7 +70,7 @@ export async function writeBodyFile(
 
 async function hasResultPage(ctx: Ctx, task: Task): Promise<boolean> {
   const stop = await finalStop(ctx, task)
-  return stop !== null && (await readStopPage(ctx, task, stop.id)) !== null
+  return stop !== null && typeof (await toldPage(ctx, task, stop)) === "string"
 }
 
 /**

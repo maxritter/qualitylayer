@@ -5,7 +5,11 @@ import { afterAll, expect, test } from "bun:test"
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { postJiraSync, readJiraLocalConfig } from "../../src/core/integrations/jira-sync.ts"
+import {
+  buildJiraSyncPayload,
+  postJiraSync,
+  readJiraLocalConfig,
+} from "../../src/core/integrations/jira-sync.ts"
 import { projectRuntimeDir } from "../../src/core/paths.ts"
 import { appendEvent, createTask } from "../../src/core/task/store.ts"
 import { fakeExecutable } from "../helpers/fakeExecutable.ts"
@@ -84,6 +88,19 @@ test("without a config the summary goes to the agent, with the plan's amendments
   expect(result.data.markdown).toContain("PAY-412")
   expect(result.data.markdown).toContain("Added multi-turn benchmark check")
   expect(ran()).toEqual([])
+})
+
+test("what the agents noted while they worked stays out of Jira", async () => {
+  const { mem, task } = await setup()
+  const agreed = { event: "plan_amended", by: "user", note: "Two retries, not three" } as const
+  await appendEvent(mem.ctx, task, agreed)
+  await appendEvent(mem.ctx, task, {
+    event: "plan_amended",
+    by: "agent",
+    note: "Use /private/tmp/fixture/notes from session demo-run-42",
+  })
+  const { markdown } = await buildJiraSyncPayload(mem.ctx, task, TICKET)
+  expect(markdown).toEndWith("**Scope & Acceptance Criteria updates:**\n- Two retries, not three")
 })
 
 test("a jira.local.json holding a token is ignored: agent mode, nothing sent, nothing repeated", async () => {

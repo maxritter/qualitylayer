@@ -144,6 +144,8 @@ export const SLOW: Record<string, string> = {
   "tests/e2e/serve-stream-close.test.ts":
     "measures: closed event streams, idle socket timeout and SIGTERM process exit against unchanged wall-clock limits, alone after other suite files",
   "tests/e2e/three-records.test.ts": "flow: The records of a seven task through the built binary",
+  "tests/e2e/review-sent-back.test.ts":
+    "flow: the final review sent back and rechecked through the built binary and the App",
   "tests/e2e/three-to-shipped.test.ts":
     "flow: full feature and bugfix walks through the built binary from task start to shipped",
   "tests/e2e/stale-server.test.ts":

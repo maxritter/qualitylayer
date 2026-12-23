@@ -306,6 +306,21 @@ test("Undo, Redo and closing the chip leave no change marks on the page", async 
   expect(hook.result.current.pins).toEqual([])
 })
 
+test("the page before still reports after the next one arrived: the change is said all the same", async () => {
+  const { useArtifactChanges } = await import("../../src/ui/artifact/ArtifactChanges.tsx")
+  const hook = rtl.renderHook(
+    ({ html }: { html: string }) => useArtifactChanges({ file: "checkout.html", html }),
+    { initialProps: { html: "<p id='a'>A</p>" } },
+  )
+  rtl.act(() => hook.result.current.onSnapshot([item("#a", "A", 0)], "first"))
+  hook.rerender({ html: "<p id='a'>B</p>" })
+  // The first document's second look, half a second after it loaded, lands in between.
+  rtl.act(() => hook.result.current.onSnapshot([item("#a", "A", 0)], "first"))
+  expect(hook.result.current.chip).toBeNull()
+  rtl.act(() => hook.result.current.onSnapshot([item("#a", "B", 0)], "second"))
+  expect(hook.result.current.chip?.count).toBe(1)
+})
+
 test("an agent edit under the chip stops Undo with a problem in the danger colour", async () => {
   const calls: unknown[] = []
   const api = {

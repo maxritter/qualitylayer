@@ -7,7 +7,6 @@ import { packFolderPage } from "../../server/artifact-pack.ts"
 import { withPageFont } from "../../server/page-font.ts"
 import { withoutNotice } from "../../workflow/notice.ts"
 import { screenRows } from "../review/screens-store.ts"
-import type { ClosingPass } from "../ship/closing-pass.ts"
 import type { Task } from "../task/store.ts"
 import { evidenceNamed, fillEvidencePictures } from "./evidence-pictures.ts"
 import { readStopPage, type StopPageFile } from "./page.ts"
@@ -40,15 +39,9 @@ export async function unrecordedPictures(ctx: Ctx, task: Task, html: string): Pr
 }
 
 /** A packed page with its recorded pictures, its proof rows and the facts over them, as they stand now. */
-export async function filled(
-  ctx: Ctx,
-  task: Task,
-  stop: Stop,
-  html: string,
-  closing?: ClosingPass,
-): Promise<string> {
+export async function filled(ctx: Ctx, task: Task, stop: Stop, html: string): Promise<string> {
   const pictures = await recordedPictures(ctx, task, evidenceNamed(html))
-  const { mode, rows, facts } = await stopProof(ctx, task, stop, { closing })
+  const { mode, rows, facts } = await stopProof(ctx, task, stop)
   return withPageFont(
     fillProofSection(fillEvidencePictures(html, pictures), rows, mode, facts?.words),
   )
@@ -90,13 +83,8 @@ export async function packed(ctx: Ctx, page: StopPageFile): Promise<string | nul
 }
 
 /** The stop's page, packed and filled in; null while there is none that can be shown. */
-export async function filledStopPage(
-  ctx: Ctx,
-  task: Task,
-  stop: Stop,
-  closing?: ClosingPass,
-): Promise<string | null> {
+export async function filledStopPage(ctx: Ctx, task: Task, stop: Stop): Promise<string | null> {
   const page = await readStopPage(ctx, task, stop.id)
   const html = page === null ? null : await packed(ctx, page).catch(() => null)
-  return html === null ? null : filled(ctx, task, stop, html, closing)
+  return html === null ? null : filled(ctx, task, stop, html)
 }

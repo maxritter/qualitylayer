@@ -16,7 +16,8 @@ import { isPersonMode } from "../review/in-review.ts"
 import { passOf } from "../ship/closing-pass.ts"
 import { storedUrl } from "../ship/pull-request.ts"
 import { proofByChecks } from "../step-proof.ts"
-import { stopStory } from "../stop/lead.ts"
+import { toldPage } from "../stop/lead.ts"
+import { pageStory } from "../stop/markdown.ts"
 import { stopProof } from "../stop/proof.ts"
 import { finalStop } from "../stop/stops.ts"
 import { planningQuestionAnswers } from "../task/planning-answers.ts"
@@ -56,6 +57,13 @@ async function passedEarlier(
   return pass.stands ? {} : { passedOn: { commit: pass.commit, code: pass.code } }
 }
 
+/**
+ * What the page says, its headings below the second-level one of the file's own section. Empty where the
+ * approval has no page to tell: what an earlier one said leaves the file too. Undefined: nothing to say yet.
+ */
+const storyOf = (page: string | null | undefined): string | undefined =>
+  pageStory(page ?? "", { under: 2 }) || (page === null ? "" : undefined)
+
 /** What the person's review shows of the result: the facts over its proof, and its page in words. */
 async function shownResult(
   ctx: Ctx,
@@ -64,9 +72,8 @@ async function shownResult(
   const stop = await finalStop(ctx, task)
   if (stop === null) return {}
   const { facts } = await stopProof(ctx, task, stop)
-  // Its headings stand below the second-level one of the file's own section.
-  const story = await stopStory(ctx, task, stop.id, 2)
-  return { ...(facts ? { facts } : {}), ...(story ? { resultStory: story } : {}) }
+  const story = storyOf(await toldPage(ctx, task, stop))
+  return { ...(facts ? { facts } : {}), ...(story === undefined ? {} : { resultStory: story }) }
 }
 
 /**

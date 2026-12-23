@@ -41,11 +41,14 @@ export async function publicTitle(ctx: Ctx, task: Task): Promise<string> {
   return typeof request === "string" ? titleInFull(task.title, request) : task.title
 }
 
-/** The commit message the sheet offers: the task's title, then what its page or its Plan says it does. */
+/** What the change does in one paragraph, for a commit message and a ticket: its page's words or its Plan's. */
+export const changeSummary = async (ctx: Ctx, task: Task): Promise<string> =>
+  (await drawnLead(ctx, task)) ||
+  planSummary(await ctx.fs.readFile(taskDocPath(task, "plan")).catch(() => ""))
+
+/** The commit message the sheet offers: the task's title, then what the change does. */
 export async function commitMessage(ctx: Ctx, task: Task): Promise<string> {
-  const summary =
-    (await drawnLead(ctx, task)) ||
-    planSummary(await ctx.fs.readFile(taskDocPath(task, "plan")).catch(() => ""))
+  const summary = await changeSummary(ctx, task)
   const title = await publicTitle(ctx, task)
   return summary === "" ? title : `${title}\n\n${wrapped(summary)}`
 }

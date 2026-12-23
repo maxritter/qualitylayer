@@ -19,7 +19,7 @@ export type BridgeMessage =
   | { kind: "runtime-error"; message: string }
   | { kind: "mark"; mark: ArtifactMark }
   | { kind: "selection"; selection: ArtifactMark | null }
-  | { kind: "snapshot"; items: ArtifactSnapshotItem[] }
+  | { kind: "snapshot"; items: ArtifactSnapshotItem[]; document?: string }
   | { kind: "code"; path: string }
   | { kind: "located"; places: LocatedPlace[] }
   | { kind: "column"; column: ArtifactColumn }
@@ -101,7 +101,11 @@ function readSnapshotItem(raw: unknown): ArtifactSnapshotItem[] {
 
 function readSnapshot(d: Record<string, unknown>): BridgeMessage | null {
   if (!Array.isArray(d.items)) return null
-  return { kind: "snapshot", items: d.items.slice(0, 1500).flatMap(readSnapshotItem) }
+  return {
+    kind: "snapshot",
+    items: d.items.slice(0, 1500).flatMap(readSnapshotItem),
+    ...(typeof d.document === "string" ? { document: d.document.slice(0, 40) } : {}),
+  }
 }
 
 function readAnchor(d: Record<string, unknown>): BridgeMessage | null {

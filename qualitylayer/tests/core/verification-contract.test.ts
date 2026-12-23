@@ -25,6 +25,7 @@ import { FIXTURE_CARDS, iterationBlock } from "../helpers/fixtures.ts"
 import { bigCards as bigOutline, partBlock } from "../helpers/judgeShares.ts"
 import {
   verifyFixture as fixture,
+  proveSteps,
   writeAgentVerify as writeAgentReview,
 } from "../helpers/verifyFixture.ts"
 
@@ -64,7 +65,8 @@ describe("verification contracts", () => {
     expect(refused.ok && refused.data.command).toBe("qualitylayer verify --json")
     expect((await f.reload()).stage).toBe("verify")
     await f.recordChecks()
-    const reviewed = await verifyNow(f.ctx)
+    await proveSteps(f)
+    const reviewed = await verifyVerbCmd(f.ctx, "judge")
     expect(reviewed.ok && reviewed.data.phase).toBe("final")
   })
   test("blank passing evidence is a verification error", () => {

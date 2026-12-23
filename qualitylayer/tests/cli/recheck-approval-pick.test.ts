@@ -6,6 +6,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { appendFile } from "node:fs/promises"
 import { join } from "node:path"
+import { ensureFinalReview } from "../../src/core/gate/gate.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { listTasks } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"
@@ -239,7 +240,7 @@ async function reviewWithQuestion(repo: TmpRepo): Promise<Record<string, unknown
   return gate
 }
 
-/** The task's code changes and the Review opens again, as a real refresh writes it. */
+/** The task's code changes and the App reads the Review again, which gives it a new opening. */
 async function refreshReview(
   repo: TmpRepo,
   first: Record<string, unknown>,
@@ -248,7 +249,12 @@ async function refreshReview(
   await Bun.write(source, `${await Bun.file(source).text()}// changed while the picker was open\n`)
   await repo.git(["add", "--", "src/main.ts"])
   await repo.git(["commit", "--quiet", "-m", "review: a change during Review"])
-  await repo.run(["gate", "open", "final"])
+  const ctx = realCtx({ env: repo.env, cwd: repo.repo })
+  const found = await resolveRepo(ctx)
+  if (!found.ok) throw new Error(found.error.message)
+  const [task] = await listTasks(ctx, found.data)
+  if (task === undefined) throw new Error("No task")
+  await ensureFinalReview(ctx, task)
   const again = await runtimeFile(repo, "gate.json")
   expect(again.id).not.toBe(first.id)
   expect(again.decision).toBe("pending")

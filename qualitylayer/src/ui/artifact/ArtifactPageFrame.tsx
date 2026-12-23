@@ -109,7 +109,7 @@ export type ArtifactColumn = { left: number; width: number }
 export type ArtifactScroll = { x: number; y: number; unit: 0 | 1 | 2 | 3 }
 
 type FrameHandlers = {
-  onSnapshot?: (items: ArtifactSnapshotItem[]) => void
+  onSnapshot?: (items: ArtifactSnapshotItem[], document?: string) => void
   onMark?: (mark: ArtifactMark) => void
   onSelection?: (selection: ArtifactMark | null) => void
   onLayout?: (layout: ArtifactLayout) => void
@@ -241,7 +241,7 @@ function dispatchBridgeMessage(
       handlers.onKey?.(said.key)
       break
     case "snapshot":
-      handlers.onSnapshot?.(said.items)
+      handlers.onSnapshot?.(said.items, said.document)
       break
     case "code":
       if (live.code.includes(said.path)) handlers.onCode?.(said.path)

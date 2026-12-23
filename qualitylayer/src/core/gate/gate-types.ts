@@ -90,6 +90,8 @@ export type GateFile = {
   reopened?: true
   /** True when the App settled an approved Plan gate before the planner's `wait` heard it. */
   settledByApp?: true
+  /** The final review as read while the agents check the change again: the person is not told of it yet. */
+  rechecking?: true
   /** Opened while this review ran: Approve stays locked until the agent opens the gate again. */
   waitsFor?: CrossReviewPoint
   /** Gate revision captured when a completed review actually matched the Plan documents. */

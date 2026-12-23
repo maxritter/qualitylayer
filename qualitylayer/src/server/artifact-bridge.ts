@@ -40,6 +40,8 @@ export const BRIDGE = `(() => {
   // At the page's first layout and again once it has loaded, so the App has a picture of the
   // revision it shows before the next one lands, however soon that is.
   let snapped = false;
+  // Which document speaks: the one before may still report while the App already holds the next.
+  const documentId = Math.random().toString(36).slice(2);
   const snapSoon = () => setTimeout(() => { try { snapshot(); } catch (_) {} }, 450);
   const flat = (text, n) => String(text || "").replace(/\\s+/g, " ").trim().slice(0, n);
   // States a page declares with data-ql-state on its parts: one shows at a time, the first by default.
@@ -271,7 +273,7 @@ ${PAGE_HEIGHT}${PAGE_HEADINGS}  let last = "";
       if (n > 1) key += "~" + n;
       items.push(offState ? { key: key.slice(0, 300), text, x: 0, y: 0, width: 0, height: 0 } : Object.assign({ key: key.slice(0, 300), text, x: Math.round(r.left + scrollX), y: Math.round(r.top + scrollY), width: Math.round(r.width), height: Math.round(r.height) }, leaf ? { leaf: true } : {}));
     }
-    post({ kind: "snapshot", items });
+    post({ kind: "snapshot", items, document: documentId });
   };
   addEventListener("load", snapSoon);
 ${PAGE_PLACES}  const describe = (raw) => {

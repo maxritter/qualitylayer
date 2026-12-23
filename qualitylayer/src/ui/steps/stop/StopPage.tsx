@@ -45,6 +45,7 @@ import {
   SecondOpinionLine,
   StopLines,
 } from "./StopLines.tsx"
+import type { ShownPage } from "./StopTools.tsx"
 import { noteSeenPage } from "./seen-page.ts"
 import { useStopComments } from "./use-stop-comments.ts"
 
@@ -65,8 +66,8 @@ export type StopPageProps = {
   live: StepLive | undefined
   api: Api | undefined
   reload: (() => void) | undefined
-  /** Copy and Export, for the page or the document. */
-  tools?: ReactNode
+  /** Copy and Export for what is on the screen: this version of the page, or the document. */
+  tools?: (shown: ShownPage | null) => ReactNode
   /** What changed in the document's text since its last version, as a button of the line. */
   revisions?: ReactNode
   /** What stands above the page: the small-change choice, a pull request, Jira. */
@@ -157,6 +158,14 @@ function PageActions({
     </>
   )
 }
+
+/** The page on the screen; null where the document stands there, also in place of one that did not open. */
+const shownPage = (
+  page: StopPageRecord | null,
+  drawn: DrawnPageHandle | null,
+  retry: (() => void) | null,
+): ShownPage | null =>
+  page === null || retry !== null ? null : { file: page.file, html: drawn?.html }
 
 /** A version drawn while the person reads: it takes the page's place when they ask for it. */
 function NewerVersion({ show }: { show: (() => void) | null }) {
@@ -376,7 +385,7 @@ export function StopPage({
             page={page}
             drawn={drawn}
             outline={outlineOf(drawn, proof)}
-            tools={tools}
+            tools={tools?.(shownPage(page, drawn, retry))}
             onCompare={api === undefined ? undefined : () => setComparing(true)}
           />
         </>

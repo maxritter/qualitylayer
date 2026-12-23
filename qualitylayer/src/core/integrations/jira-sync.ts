@@ -7,10 +7,9 @@
 
 import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { folderDoc } from "../docs/names.ts"
 import { projectRuntimeDir } from "../paths.ts"
 import { readPullRequestRecord } from "../ship/pr-record.ts"
-import { drawnLead } from "../stop/lead.ts"
+import { changeSummary } from "../ship/publish-text.ts"
 import { readEvents, type Task } from "../task/store.ts"
 import { postJiraByCli } from "./jira-sync-transport.ts"
 import { parseTicketLink } from "./links.ts"
@@ -73,33 +72,20 @@ function sameHost(baseUrl: string, host: string): boolean {
   }
 }
 
-function extractLeadLine(markdown: string): string {
-  const lines = markdown
-    .replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "")
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l !== "" && !l.startsWith("#") && !l.startsWith("<!--"))
-  return lines[0]?.slice(0, 240) ?? ""
-}
-
-/** Build the structured QualityLayer → Jira write-back Markdown summary from canonical task records. */
+/**
+ * Build the structured QualityLayer → Jira write-back Markdown summary from canonical task records.
+ * Only what the person agreed to change is told there; what the agents noted while they worked is
+ * for whoever works on the task.
+ */
 export async function buildJiraSyncPayload(
   ctx: Ctx,
   task: Task,
   ticket: { key: string; url: string },
 ): Promise<{ key: string; url: string; markdown: string }> {
-  const verifyPath = join(task.dir, folderDoc("verify"))
-  const planPath = join(task.dir, folderDoc("plan"))
-  const verifyMd = (await ctx.fs.exists(verifyPath)) ? await ctx.fs.readFile(verifyPath) : ""
-  const planMd = (await ctx.fs.exists(planPath)) ? await ctx.fs.readFile(planPath) : ""
-  const summary =
-    (await drawnLead(ctx, task)) ||
-    extractLeadLine(verifyMd) ||
-    extractLeadLine(planMd) ||
-    task.title
+  const summary = (await changeSummary(ctx, task)).replace(/\s+/g, " ").trim() || task.title
   const events = await readEvents(ctx, task)
   const amendments = events
-    .filter((e) => e.event === "plan_amended" && typeof e.note === "string")
+    .filter((e) => e.event === "plan_amended" && e.by === "user" && typeof e.note === "string")
     .map((e) => `- ${String(e.note)}`)
   const pr = await readPullRequestRecord(ctx, task).catch(() => null)
 

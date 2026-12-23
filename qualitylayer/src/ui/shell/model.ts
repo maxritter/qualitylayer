@@ -24,9 +24,7 @@ function needsPersonAttention(current: TaskSummary, now: number): boolean {
   const t = beforeCall(current, now)
   const s = shellStatus(t, now)
   if (s.openItems > 0 || t.live?.question != null || t.action !== null) return true
-  // The final review stays available during a recheck.
-  if (t.stage === "verify" && (t.verifyMode === "yours" || t.verifyMode === "rechecking"))
-    return true
+  if (t.stage === "verify" && t.verifyMode === "yours") return true
   if (s.state === "stopped" || s.state === "waits-for-you") return true
   // The build's lead ended its turn and waits for an answer in its chat.
   return asksInChat(t, now)

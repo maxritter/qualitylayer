@@ -76,15 +76,21 @@ function proofPicture(
 }
 
 /** The points a recorded check proves, where no fresh reviewer was due. */
-function checkedRows(done: readonly DonePoint[], proof: ProofByChecks): ProofRow[] {
+function checkedRows(
+  done: readonly DonePoint[],
+  proof: ProofByChecks,
+  attested: ReadonlyMap<string, Attestation>,
+): ProofRow[] {
   return done.map((point) => {
     const words = checkedPointWords(proof, point.n)
+    const theirs = attested.has(`done:${point.n}`) ? "confirmed by you" : "yours to confirm"
+    const open = proof.yours.includes(point.n) ? theirs : "checking"
     return {
       n: point.n,
       outcome: point.outcome,
       proof: words ?? "",
       picture: null,
-      status: words === null ? "checking" : "passed",
+      status: words === null ? open : "passed",
     }
   })
 }
@@ -97,9 +103,9 @@ export async function collectProofRows(
   attestations: readonly Attestation[],
   byChecks: ProofByChecks | null,
 ): Promise<ProofRow[]> {
-  if (byChecks !== null) return checkedRows(done, byChecks)
-  if (last === undefined) return []
   const attested = new Map(attestations.map((a) => [a.item, a]))
+  if (byChecks !== null) return checkedRows(done, byChecks, attested)
+  if (last === undefined) return []
   const pictures = new Map((last.pictures ?? []).map((p) => [p.file, p.caption]))
   // A points Plan proves a Done means point from its steps: the round's lines carry that result.
   const roundVerdicts = withPointVerdicts(

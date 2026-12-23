@@ -9,7 +9,7 @@ At this stop the person reads one HTML page from top to bottom: `artifacts/{page
 - **Draw how it works** in a few plain steps, with the new part marked. Explain a term the first time.
 - **Say near the top what the person decided,** and after a build **what is different** from what they approved. Say **what is left out,** with the reason.
 - **End with an empty `<section data-ql-proof></section>`.** QualityLayer writes *How we prove it* there from Done means, and the results after the build. Never write those rows yourself.
-- **Leave out what only agents need:** commands and steps that run or test it, file lists, review rounds, your own decisions. They go into the agents' file, or into the file you complete the stage with.
+- **Leave out what only agents need:** commands and steps that run or test it, file lists, review rounds, your own decisions. They go into the agents' file, or into the file you complete the stage with. The page may go to other people, so it names no folder of this computer, no session and no agent note.
 
 Choose the sections, their order and their form yourself, on the ground, text colours and type the page starts with: they follow the person's theme, and the project's own look belongs to the screens you draw. Size follows the change: a small one fits on about one screen, a large one gets what it needs and nothing twice. Invent nothing: run it, read it, or say that it is an example.
 

@@ -3,13 +3,18 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
+import { waitGateCmd } from "../../src/cli/commands/gate-wait.ts"
 import { makeHeldCall, type Reach, showStop } from "../../src/cli/commands/stop-shown.ts"
+import { proofOf } from "../../src/core/acceptance.ts"
+import { readProgress } from "../../src/core/board/progress.ts"
+import type { BoardCard, BoardState } from "../../src/core/board/types.ts"
 import { open, record } from "../../src/core/gate/gate.ts"
 import { listInbox } from "../../src/core/inbox/inbox.ts"
 import { resolveTaskAttention } from "../../src/core/interaction-shell/attention.ts"
 import { taskNotifications } from "../../src/core/interaction-shell/notification-items.ts"
 import { shellStatus } from "../../src/core/interaction-shell/status.ts"
 import { recordHook } from "../../src/core/live/record.ts"
+import { runStep } from "../../src/core/next/steps.ts"
 import { partOf } from "../../src/core/status/board.ts"
 import { managerStatus } from "../../src/core/status/manager.ts"
 import { DRAWING_MAX_MS } from "../../src/core/stop/drawing.ts"
@@ -89,6 +94,8 @@ async function surfaces(w: World, task: Task, now = Date.now()) {
   const detail = unwrap(await taskDetail(ctx, id))
   const herdr = unwrap(await herdrView(ctx, null, id))
   const inbox = unwrap(await listInbox(ctx)).items.find((item) => item.slug === task.slug)
+  const card = { id: "B-1", task: id, state: "active", stage: task.stage } as BoardCard
+  const { cards } = await readProgress(ctx, w.repo, { cards: [card] } as BoardState)
   const management = await managerStatus(ctx, await w.load(task.slug))
   return {
     row,
@@ -97,6 +104,7 @@ async function surfaces(w: World, task: Task, now = Date.now()) {
       home: homeNeedsYou(row, now),
       sidebar: statusOf(row, now).row.group === "you",
       board: partOf(row, now, false) === "needs",
+      card: cards[0]?.state === "needs-you",
       header: shellStatus(detail, now).state === "waits-for-you",
       banner: resolveTaskAttention(detail, now) !== null,
       feed: taskNotifications(row, now, null).length > 0,
@@ -115,8 +123,8 @@ async function called(w: World, task: Task, now = soon()): Promise<boolean> {
 }
 
 const every = (value: boolean) => ({
-  ...{ home: value, sidebar: value, board: value, header: value, banner: value, feed: value },
-  ...{ notice: value, track: value, herdr: value, cli: value, inbox: value },
+  ...{ home: value, sidebar: value, board: value, card: value, header: value, banner: value },
+  ...{ feed: value, notice: value, track: value, herdr: value, cli: value, inbox: value },
 })
 
 /** The line under the stop's title in the App. */
@@ -134,17 +142,24 @@ async function passed(w: World) {
   const { task } = await planned(w)
   await draw(task, "plan", HTML("Plan"))
   const approved = await approve(w, task.slug)
-  const verify = unwrap(await advance(w.ctx, approved, "tasks_complete"))
+  return finish(w, unwrap(await advance(w.ctx, approved, "tasks_complete")))
+}
+
+/** The task's code is written and checked: its final review is open. */
+async function finish(w: World, verify: Task) {
   await patchReadme(w.ctx, verify, { base: await w.git("rev-parse", "HEAD") })
   await writeFile(join(w.cwd, "app.ts"), "export const one = 2\n")
-  await recordWithoutIndependentJudge(w.ctx, await w.load(task.slug))
+  const built = await w.load(verify.slug)
+  for (const { id } of (await proofOf(w.ctx, built)).steps)
+    unwrap(await runStep(w.ctx, built, id, "true"))
+  await recordWithoutIndependentJudge(w.ctx, built)
   await appendEvent(w.ctx, verify, {
     event: "verify_result",
     passed: true,
     fast_path: "small_deterministic",
   })
   unwrap(await taskDetail(w.ctx, idOf(w, verify)))
-  return w.load(task.slug)
+  return w.load(verify.slug)
 }
 
 describe("the last stop", () => {
@@ -174,6 +189,25 @@ describe("the last stop", () => {
     const first = liveNoticesFor(new Set(), [after.row], soon())
     expect(first.notices.map(({ title }) => title)).toEqual([`${task.title} needs your review`])
     expect(liveNoticesFor(first.seen, [after.row], soon()).notices).toEqual([])
+  })
+
+  test("while the change is checked again the review stays open and nobody is called", async () => {
+    const w = await world()
+    const task = await passed(w)
+    await draw(task, "verify", HTML("Result"), Date.now() + 5_000)
+    expect(await called(w, task)).toBe(true)
+    const agent = await agentOf(w, task)
+    await writeFile(join(w.cwd, "app.ts"), "export const one = 3\n")
+    await agent.runs("bun test")
+    const during = await surfaces(w, task, soon())
+    expect(during.says).toEqual(every(false))
+    expect(during.detail.verifyMode).toBe("rechecking")
+    expect(during.detail.stops?.verify?.state).toBe("open")
+    expect(during.detail.gate).toMatchObject({ target: "final", decision: "pending" })
+    expect(headerLine(during.detail)).toStartWith("rechecking")
+    // A question still reaches them.
+    await showQuestion(w.ctx, task, { id: "q1", question: "Keep it?", choices: ["Yes", "No"] })
+    expect(await called(w, task)).toBe(true)
   })
 
   test("Approve is taken while the page is still being drawn", async () => {
@@ -282,12 +316,18 @@ describe("the other stops", () => {
     await bug.complete()
     await agent.draws()
     const before = await surfaces(w, bug.task, soon())
-    expect({ ...before.says, inbox: false }).toEqual(every(false))
+    expect(before.says).toEqual(every(false))
     expect(before.row.factory?.gate).toBeDefined()
     await draw(bug.task, "reproduce", HTML("Reproduced"))
     const after = await surfaces(w, bug.task, soon())
     expect(after.says).toMatchObject({ home: true, board: true, header: true, banner: true })
-    expect(after.says).toMatchObject({ track: true, herdr: true, cli: true })
+    expect(after.says).toMatchObject({
+      track: true,
+      herdr: true,
+      cli: true,
+      inbox: true,
+      card: true,
+    })
     await rm(join(bug.task.dir, "artifacts"), { recursive: true })
     expect((await bug.decide("approved", null)).status).toBe(200)
   })
@@ -317,18 +357,26 @@ describe("the other stops", () => {
 })
 
 describe("the browser and the desktop, where no App page is open", () => {
-  /** A screen that keeps what would open on it. */
-  function screen() {
+  type Outcome = Awaited<ReturnType<Reach["open"]>>
+  /** A screen that keeps what opened on it; `failing` is what happens to the first tries. */
+  function screen(...failing: (Outcome | "no-url")[]) {
     const calls: string[] = []
     const reach: Reach = {
-      url: async () => "http://127.0.0.1:1/#/task/x",
+      url: async () => {
+        if (failing[0] !== "no-url") return "http://127.0.0.1:1/#/task/x"
+        failing.shift()
+        return undefined
+      },
       opensHere: () => true,
       open: async (_ctx, _url, what) => {
+        await Bun.sleep(20)
+        const failed = failing.shift()
+        if (failed !== undefined && failed !== "no-url") return failed
         calls.push(what.body)
         return "opened"
       },
     }
-    return { calls, reach }
+    return { calls, reach, failing }
   }
 
   test("a gate opened before its page opens nothing; the agent's hand-over does, once", async () => {
@@ -344,6 +392,69 @@ describe("the browser and the desktop, where no App page is open", () => {
     await makeHeldCall(w.ctx, task, reach)
     await makeHeldCall(w.ctx, task, reach)
     expect(calls).toEqual([`${task.title}: review the finished change`])
+  })
+
+  test("two hand-overs at the same moment call once", async () => {
+    const w = await world()
+    const task = await passed(w)
+    await (await agentOf(w, task)).draws()
+    const { calls, reach } = screen()
+    await showStop(w.ctx, task, "review the finished change", reach)
+    await Promise.all([1, 2, 3].map(() => makeHeldCall(w.ctx, task, reach)))
+    expect(calls).toHaveLength(1)
+  })
+
+  test("a call that did not arrive is made at the next hand-over, then never again", async () => {
+    const w = await world()
+    const task = await passed(w)
+    await (await agentOf(w, task)).draws()
+    for (const failure of ["unknown", "no-browser", "no-url"] as const) {
+      const { calls, reach, failing } = screen()
+      await showStop(w.ctx, task, "review the finished change", reach)
+      failing.push(failure)
+      expect((await makeHeldCall(w.ctx, task, reach))?.words).toBeString()
+      expect(calls).toEqual([])
+      expect(await makeHeldCall(w.ctx, task, reach)).toBeNull()
+      await makeHeldCall(w.ctx, task, reach)
+      expect(calls).toHaveLength(1)
+    }
+  })
+
+  test("a page that stands but does not open is called for at the next hand-over", async () => {
+    const w = await world()
+    const task = await passed(w)
+    const { calls, reach } = screen("unknown")
+    await showStop(w.ctx, task, "review the finished change", reach)
+    expect(calls).toEqual([])
+    await makeHeldCall(w.ctx, task, reach)
+    await makeHeldCall(w.ctx, task, reach)
+    expect(calls).toHaveLength(1)
+  })
+
+  test("while the call does not arrive, the wait names what the person can open", async () => {
+    const w = await world()
+    const task = await passed(w)
+    await (await agentOf(w, task)).draws()
+    await showStop(w.ctx, task, "review the finished change", screen().reach)
+    // No App runs here, so the call cannot be made.
+    const reply = unwrap(await waitGateCmd(w.ctx, task, ["--wait-seconds", "1"])) as {
+      then: string
+    }
+    expect(reply.then).toContain("03-verify.md")
+    expect(reply.then).toContain("gate wait --json")
+  })
+
+  test("a call that did not arrive is not made for the stop after it", async () => {
+    const w = await world()
+    const { task } = await planned(w)
+    unwrap(await open(w.ctx, await w.load(task.slug), "01-plan.md"))
+    const { calls, reach } = screen("unknown")
+    await showStop(w.ctx, task, "read the Plan", reach)
+    await approve(w, task.slug)
+    const verify = unwrap(await advance(w.ctx, await w.load(task.slug), "tasks_complete"))
+    await finish(w, verify)
+    await makeHeldCall(w.ctx, await w.load(task.slug), reach)
+    expect(calls).toEqual([])
   })
 
   test("opened again with its page it calls at once, and nothing is left to call for", async () => {

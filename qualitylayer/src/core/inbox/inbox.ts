@@ -7,10 +7,10 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { addComment, type Comment, readComments, resolveComments } from "../gate/comments.ts"
 import { type GateFile, readGate } from "../gate/gate-types.ts"
 import { resolveRepo } from "../paths.ts"
-import { pageDue } from "../stop/page-due.ts"
+import { managerStatus, type WaitingOn } from "../status/manager.ts"
 import { isArchived } from "../task/archive.ts"
 import { openQuestion } from "../task/question.ts"
-import { listTasks, loadTask, readSession, resolveTask, type Task } from "../task/store.ts"
+import { listTasks, loadTask, resolveTask, type Task } from "../task/store.ts"
 import { type InboxFolderFiles, scanFolderFiles } from "./folder-files.ts"
 
 export type { InboxFolderFiles }
@@ -39,19 +39,18 @@ export type InboxTaskDetail = InboxItem & {
   question: { id: string; question: string; choices: { label: string; detail?: string }[] } | null
 }
 
-function waitingKindOf(
-  gate: GateFile | null,
-  hasOpenQuestion: boolean,
-  openComments: number,
-): InboxItem["waitingOn"] {
-  if (gate !== null && gate.decision === "pending" && gate.settled !== true) return "approval"
-  if (hasOpenQuestion) return "question"
-  return openComments > 0 ? "comments" : null
+/** The decisions an Inbox command can take, by the reason `status` gives (status/waiting-on.ts). */
+const DECIDES: Partial<Record<WaitingOn["reason"], InboxItem["waitingOn"]>> = {
+  plan_approval: "approval",
+  final_review: "approval",
+  stage_decision: "approval",
+  question: "question",
 }
 
 async function summarizeTask(ctx: Ctx, task: Task): Promise<InboxItem> {
-  const [gate, comments, question, files] = await Promise.all([
-    readGate(ctx, task),
+  const gate = await readGate(ctx, task)
+  const [{ waiting_on }, comments, question, files] = await Promise.all([
+    managerStatus(ctx, task, [], gate),
     readComments(ctx, task).catch(() => [] as Comment[]),
     openQuestion(ctx, task).catch(() => null),
     scanFolderFiles(ctx, task.dir),
@@ -59,13 +58,7 @@ async function summarizeTask(ctx: Ctx, task: Task): Promise<InboxItem> {
   const openComments = comments.filter(
     (comment) => comment.resolved === undefined && comment.answer === undefined,
   ).length
-  const hasOpenQuestion = question !== null
-  // Its page is still being drawn: the approval is open, and the person is not called for it yet.
-  const drawing =
-    !hasOpenQuestion && gate?.decision === "pending"
-      ? await pageDue(ctx, task, await readSession(ctx, task))
-      : null
-  const waitingOn = waitingKindOf(drawing ? null : gate, hasOpenQuestion, openComments)
+  const waitingOn = DECIDES[waiting_on.reason] ?? (openComments > 0 ? "comments" : null)
   return {
     slug: task.slug,
     title: task.title,
@@ -73,7 +66,7 @@ async function summarizeTask(ctx: Ctx, task: Task): Promise<InboxItem> {
     needsAttention: waitingOn !== null,
     waitingOn,
     openComments,
-    hasOpenQuestion,
+    hasOpenQuestion: question !== null,
     gate: gate
       ? {
           target: gate.target,

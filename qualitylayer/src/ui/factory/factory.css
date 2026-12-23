@@ -1171,6 +1171,10 @@
   border-top: 1px solid var(--ql-line);
 }
 
+:is(.fac-card-head, .fac-card-row) strong {
+  font-weight: 600;
+}
+
 .fac-card-row:first-of-type {
   border-top: 0;
 }

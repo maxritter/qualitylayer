@@ -7,13 +7,14 @@ import { ownStageActive } from "../factory-runtime/stage-hold.ts"
 import { currentBranch } from "../git/repo.ts"
 import { outsideBuild, planningRun } from "../handoff/outside.ts"
 import { WorkflowStateBusy } from "../lock-busy.ts"
+import { dropWakes } from "../run/pending-wake.ts"
 import { listRuns } from "../run/registry.ts"
 import { closingReadyPath, shipStatePath } from "../ship/closing-record.ts"
 import { pushTarget } from "../ship/push-target.ts"
 import { isArchived } from "../task/archive.ts"
 import { appendEvent, patchReadme, readEvents, type Task } from "../task/store.ts"
 import { readAssignment, verificationContextRevision } from "../verification.ts"
-import { freshFinalContext, headNow, reviewPhase } from "./gate-phase.ts"
+import { approvalPhase, freshFinalContext, headNow, reviewPhase } from "./gate-phase.ts"
 import { FINAL, type GateFile, gateKey, readGate, writeGate } from "./gate-types.ts"
 import { lockPath } from "./lock.ts"
 import { buildRevision, gateRevision } from "./revision.ts"
@@ -217,6 +218,13 @@ function shouldReusePrevious(previous: GateFile | null, sameReview: boolean): bo
   return previous?.decision === "approved" && !sameReview
 }
 
+/** The review is the person's: said once, when the change stands proven as it is. */
+async function announceReview(ctx: Ctx, task: Task): Promise<void> {
+  await appendEvent(ctx, task, { event: "verify_ready", round: Math.max(task.iterations, 1) })
+  // What they asked for last time was taken up.
+  await dropWakes(ctx, task, "review-ready", ({ kind }) => kind === "gate-changes")
+}
+
 export async function ensureFinalReviewUnlocked(ctx: Ctx, task: Task): Promise<GateFile | null> {
   const stored = await readGate(ctx, task)
   if (!(await canRefreshFinalReview(ctx, task, stored))) return stored
@@ -224,6 +232,12 @@ export async function ensureFinalReviewUnlocked(ctx: Ctx, task: Task): Promise<G
   if (preservedFinalGate(previous)) return previous
   const { reading, revision } = await readFinalRevision(ctx, task, previous)
   const sameReview = Boolean(previous?.finalReview && previous.revision === revision)
+  if (sameReview && previous?.rechecking && (await approvalPhase(ctx, task)) === "review") {
+    const { rechecking: _over, ...ready } = previous
+    await writeGate(ctx, task, ready)
+    await announceReview(ctx, task)
+    return ready
+  }
   if (shouldReusePrevious(previous, sameReview)) return previous
   const code = await buildRevision(reading, task)
   const basis = await verificationContextRevision(reading, task)
@@ -237,7 +251,8 @@ export async function ensureFinalReviewUnlocked(ctx: Ctx, task: Task): Promise<G
   const changed = previous?.finalReview !== undefined && previous.revision !== revision
   const retired = stored?.target === FINAL && stored.settled ? stored : null
   if (retired?.decision === "approved") await retireFinalReviewUnlocked(ctx, task, retired)
-  const gate = await buildFinalGate({
+  const rechecking = (await approvalPhase(ctx, task)) !== "review"
+  const built = await buildFinalGate({
     ctx,
     task,
     previous,
@@ -247,9 +262,9 @@ export async function ensureFinalReviewUnlocked(ctx: Ctx, task: Task): Promise<G
     basis,
     changed,
   })
+  const gate: GateFile = rechecking ? { ...built, rechecking: true } : built
   await writeGate(ctx, task, gate)
-  if (!previous || changed)
-    await appendEvent(ctx, task, { event: "verify_ready", round: Math.max(task.iterations, 1) })
+  if (!rechecking && (!previous || changed)) await announceReview(ctx, task)
   await patchReadme(ctx, task, {
     gate: FINAL,
     ...(retired?.decision === "approved" ? { status: "verify" } : {}),

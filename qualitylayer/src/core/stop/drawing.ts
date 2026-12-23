@@ -1,5 +1,5 @@
-// A stop is open and the agent still draws its page: the person can read and decide already, and is
-// called once there is a page to read. Every surface that says "needs you" asks `beforeCall` first, so
+// A stop is open and the agent still draws its page, or checks the change again: the person can read and
+// decide already, and is called once there is a page to read and its proof stands. Every surface that says "needs you" asks `beforeCall` first, so
 // they turn together. Pure: the server says that a page is due (page-due.ts), and each surface applies
 // the rule at its own clock.
 
@@ -56,12 +56,28 @@ export function drawsPage(task: Drawn, now: number): boolean {
   )
 }
 
+/** The change moved on since its review, or was sent back: the agents check it again. */
+export const rechecks = (task: Pick<TaskSummary, "stage" | "verifyMode">): boolean =>
+  task.stage === "verify" && task.verifyMode === "rechecking"
+
 /**
- * The task as it reads before the person is called: the agents' work, with no decision asked yet. The
- * task itself while no page is being drawn.
+ * The open stop is still the agents': they draw its page or check the change again, and ask nothing. An
+ * approval the person gave meanwhile stands.
+ */
+export const agentsHold = (
+  task: Drawn & Pick<TaskSummary, "stage" | "verifyMode" | "gate">,
+  now: number,
+): boolean =>
+  drawsPage(task, now) ||
+  (rechecks(task) && task.gate?.decision !== "approved" && !asksMeanwhile(task))
+
+/**
+ * The task as it reads before the person is called: the agents' work, with no decision asked yet. That
+ * is while the page is drawn, and while the change is checked again: its own page keeps the review and
+ * Approve open, and nothing calls them there. The task itself at any other time.
  */
 export function beforeCall<T extends TaskSummary>(task: T, now: number): T {
-  if (!drawsPage(task, now)) return task
+  if (!agentsHold(task, now)) return task
   const { gate: _held, ...factory } = task.factory ?? {}
   return {
     ...task,

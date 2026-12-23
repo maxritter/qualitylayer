@@ -592,6 +592,9 @@ test("the gate fails a build whose `build done` was refused, or whose final revi
   expect(
     buildProgressProblems({ sessionLogs: ["build start", refused], finalReviewFiles: 2 }),
   ).toEqual([JSON.parse(refused).error.message])
+  // Every card ticked, one check still to run: the gate named it, and nothing on the checklist was late.
+  const oneStep = refused.replace("1 card(s) open, 0 Done", "0 card(s) open, 1 Done")
+  expect(buildProgressProblems({ sessionLogs: [oneStep], finalReviewFiles: 2 })).toEqual([])
   expect(buildProgressProblems({ sessionLogs: ["build done ok"], finalReviewFiles: 0 })).toEqual([
     "the final review's Code view listed no changed files",
   ])

@@ -11,11 +11,12 @@ const NEEDS_BINARY =
   /QUALITYLAYER_TEST_BINARY|\b(?:ensureBuilt|cachedRepo)\b|"run",\s*"build"|"--test-build"|scripts\/build\//
 /** The calls that create a task or move it; a test that does so another way is named below. */
 const NEEDS_ENGINE =
-  /"#engine"|\b(?:createTask|startTask|taskStart|advance|advanceFactoryRun|provision)\(/
+  /"#engine"|\b(?:createTask|startTask(?:Cmd)?|taskStart|advance|advanceFactoryRun|provision)\(/
 const NEEDS_ENGINE_TOO = new Set([
   "tests/core/factory-task-settings.test.ts",
   "tests/core/integrations-tickets.test.ts",
   "tests/product/story-task-bridge.test.ts",
+  "tests/release/page-journey.test.ts",
   "tests/server/board-multi-machine.test.ts",
   "tests/server/board-remote.test.ts",
   "tests/server/factory-pages.test.ts",

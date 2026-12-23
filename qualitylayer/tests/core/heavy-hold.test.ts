@@ -215,7 +215,8 @@ describe("check all while the machine is held", () => {
     expect(ran.length).toBeGreaterThan(0)
     // `next` sends the agent to the checks without a word about the hold.
     const next = await checksFirst(f.ctx, f.task)
-    expect(next.message).toBe("No project check is recorded for the current source.")
+    expect(next.command).toBe("qualitylayer verify --json")
+    expect(next.message).toContain("The project checks passed on this code.")
     expect(JSON.stringify(next)).not.toContain("held")
     // A second explicit heavy hold is still refused while the first is in force.
     const second = await holdHeavy(f.ctx, { holder: "another bench", reason: "x" })

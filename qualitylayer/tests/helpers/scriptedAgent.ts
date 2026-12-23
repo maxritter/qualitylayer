@@ -120,6 +120,10 @@ export type ScriptedAgentOptions = {
   security?: "clean" | "severe"
   /** The answer the agent gives each of the person's comments with a decision for changes. */
   commentAnswer?: string
+  /** What the agent edits for changes asked at the final review; by default it only answers them. */
+  onChanges?: (root: string, slug: string) => Promise<void>
+  /** The size the agent states while the Plan is written; `full` by default. */
+  profile?: "small" | "full"
   /** The Plan's agents' file accepts a new dependency under Risks, which calls the second opinion on the change. */
   risky?: boolean
   maxSteps?: number
@@ -835,7 +839,7 @@ export async function runAgent(
           keepRequest(await Bun.file(agents).text(), `${agentsText}${questions}`),
         )
         // The scaling the Plan's text asks the agent to state.
-        await run(["task", "set", "profile=full"])
+        await run(["task", "set", `profile=${options.profile ?? "full"}`])
       }
       // The stop leaves the Plan written before optional research starts.
       await options.onLabel?.("plan-written", done(reply))
@@ -960,6 +964,15 @@ export async function runAgent(
         reply = await run(then)
         continue
       }
+      // Without a reviewer the recorded checks are the proof: the reply names the steps still open.
+      if (Array.isArray(data.unproven)) {
+        for (const step of data.unproven.map(String)) {
+          const proved = await run(["check", "step", step, "--", "bun", "test"])
+          if (proved.json.passed !== true) return done(proved)
+        }
+        reply = await run(then)
+        continue
+      }
       if (typeof data.assignment !== "string") {
         const command = data.command
         if (typeof command !== "string" || !CHECK_COMMANDS.includes(command)) {
@@ -1064,6 +1077,7 @@ export async function runAgent(
       // agents recheck; the page turns to the person again.
       if (outcome.json.decision === "changes") {
         await run(["brief", "verify", "--task", taskSlug])
+        await options.onChanges?.(root, taskSlug)
         await answerComments(options.commentAnswer ?? "applied as asked")
         reply = await run(["verify", "recheck"])
         if (reply.json.ok === true && reply.json.phase === "final") {

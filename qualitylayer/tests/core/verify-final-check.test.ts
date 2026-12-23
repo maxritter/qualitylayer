@@ -9,7 +9,7 @@ import { verifyBrief } from "../../src/core/next/verify.ts"
 import { verifyVerbCmd } from "../../src/core/next.ts"
 import { readEvents } from "../../src/core/task/store.ts"
 import { readVerifyMode } from "../../src/core/task/verify-mode.ts"
-import { verifyFixture } from "../helpers/verifyFixture.ts"
+import { proveSteps, verifyFixture } from "../helpers/verifyFixture.ts"
 
 type Fixture = Awaited<ReturnType<typeof verifyFixture>>
 
@@ -150,10 +150,20 @@ describe("with Independent review off", () => {
     expect(after.ok && String(after.data.message)).toContain("`bun test` exited 1")
   })
 
-  test("a green run opens the person's review as before", async () => {
+  test("a green run opens the person's review once every step is proven, and never from the brief", async () => {
     const { f, checkAll } = await unreviewed()
     await checkAll()
-    await verifyNow(f)
+    const brief = await verifyNow(f)
+    expect(brief.ok && brief.data).toMatchObject({
+      phase: "verify",
+      command: "qualitylayer verify --json",
+      then: "qualitylayer verify judge",
+    })
+    const open = await verifyVerbCmd(f.ctx, "judge")
+    expect(open.ok && open.data).toMatchObject({ phase: "verify", unproven: ["A1", "A2"] })
+    expect(await mode(f)).toBe("checking")
+    await proveSteps(f)
+    expect((await verifyVerbCmd(f.ctx, "judge")).ok).toBe(true)
     expect(await mode(f)).toBe("yours")
   })
 

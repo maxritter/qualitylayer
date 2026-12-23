@@ -42,7 +42,7 @@ async function smallChange() {
   const verify = async () => {
     const reply = await verifyCmd(ctx, ["--no-formal"])
     if (!reply.ok) throw new Error(reply.error.message)
-    return reply.data as { note?: string; unproven?: string[] }
+    return reply.data as { next?: string; note?: string; unproven?: string[] }
   }
   const next = async () => {
     const reply = await compass(ctx, task.slug)
@@ -56,6 +56,7 @@ describe("a small change without a reviewer", () => {
     const f = await smallChange()
     const before = await f.verify()
     expect(before.unproven).toEqual(["A1", "A2"])
+    expect(before.next).toBe("qualitylayer check step A1 -- <program> <args…>")
     expect(before.note).toContain("qualitylayer check step A1 --")
     expect(await f.next()).toContain("No green check proves A1 and A2 on this code")
 
@@ -80,8 +81,10 @@ describe("a small change without a reviewer", () => {
       typeof codeMarkdown
     >[0]
     expect(codeMarkdown(view, undefined)).toBe("All 2 points pass")
-    expect(await f.next()).toContain("every Done means step has a green check on this code")
+    // Proven, and still the agent's: it hands the change over.
+    expect(await f.next()).toContain("`qualitylayer verify judge` turns the review to the person")
     expect((await f.verify()).unproven).toBeUndefined()
+    expect(await f.next()).toContain("every Done means step has a green check on this code")
 
     // Red after green, then code that moved: neither leaves a proof standing.
     await runStep(f.ctx, f.task, "A2", "false")

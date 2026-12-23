@@ -6,6 +6,7 @@ import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type { Task } from "../task/store.ts"
 import { changedSince, codeAt, type PageCode } from "./code-files.ts"
+import { copyIsWhole, digestOfCopy, readCopy } from "./kept-file.ts"
 import { stopPageName } from "./names.ts"
 import { readStopPage, type StopPageFile } from "./page.ts"
 import type { Stop } from "./stops.ts"
@@ -16,8 +17,11 @@ export type KeptCopy = (typeof KEPT_COPIES)[number]
 export const isKeptCopy = (value: unknown): value is KeptCopy =>
   (KEPT_COPIES as readonly unknown[]).includes(value)
 
-/** `copy`: whether the version itself could be kept; without it there is nothing to compare with. */
-type Kept = { digest: string; at: number; copy: boolean }
+/**
+ * `digest`: the version of the page. `copy`: whether that version itself could be kept; without it there
+ * is nothing to compare with. `copyDigest`: the kept file's own, absent on one kept before it was taken.
+ */
+type Kept = { digest: string; at: number; copy: boolean; copyDigest?: string }
 
 /** The version a command last saw; none of it while the page was only shown and decided on. */
 type Stamped = {
@@ -106,6 +110,9 @@ export async function pageOlderThan(
   return changedSince(ctx, task, code)
 }
 
+const copyOf = (html: string | null): Pick<Kept, "copy" | "copyDigest"> =>
+  html === null ? { copy: false } : { copy: true, copyDigest: digestOfCopy(html) }
+
 /**
  * Keep the version the person decided on: `html` is the page as they read it, packed and filled in,
  * or null where it could not be packed. The copy is written first, so the record never names one
@@ -123,7 +130,7 @@ export async function keepPageCopy(
   }
   await change(ctx, task, stop, (before) => ({
     ...(before ?? { file: kept.file }),
-    [kept.copy]: { digest: kept.digest, at: ctx.clock.now(), copy: kept.html !== null },
+    [kept.copy]: { digest: kept.digest, at: ctx.clock.now(), ...copyOf(kept.html) },
   }))
 }
 
@@ -147,18 +154,31 @@ const keptCopies = (record: StopPageRecord | null): KeptCopy[] =>
   )
 
 /** The newest kept copy that reads other than the page does now; null when there is none. */
-export const earlierCopy = (
-  record: StopPageRecord | null,
+export async function earlierCopy(
+  ctx: Ctx,
+  task: At,
+  stop: string,
   digest: string | null,
-): KeptCopy | null => keptCopies(record).find((copy) => record?.[copy]?.digest !== digest) ?? null
+): Promise<KeptCopy | null> {
+  const record = await readStopRecord(ctx, task, stop)
+  for (const copy of keptCopies(record)) {
+    const kept = record?.[copy]
+    if (kept === undefined || kept.digest === digest) continue
+    if (await copyIsWhole(ctx, copyPath(task, stop, copy), kept.copyDigest)) return copy
+  }
+  return null
+}
 
-/** The kept version itself; null where none could be kept, whatever an earlier decision left there. */
+/**
+ * The kept version itself; null where none could be kept, whatever an earlier decision left there, and
+ * where its file is gone or damaged.
+ */
 export async function readPageCopy(
   ctx: Ctx,
   task: At,
   stop: string,
   copy: KeptCopy,
 ): Promise<string | null> {
-  if ((await readStopRecord(ctx, task, stop))?.[copy]?.copy !== true) return null
-  return ctx.fs.readFile(copyPath(task, stop, copy)).catch(() => null)
+  const kept = (await readStopRecord(ctx, task, stop))?.[copy]
+  return kept?.copy === true ? readCopy(ctx, copyPath(task, stop, copy), kept.copyDigest) : null
 }

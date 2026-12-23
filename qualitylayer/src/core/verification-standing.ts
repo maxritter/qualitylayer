@@ -8,6 +8,7 @@ import { looseOwn } from "./verification-loose.ts"
 import { codeMoved } from "./verification-moves.ts"
 import {
   checkedWithoutIndependentJudge,
+  movedSinceChecksPassed,
   readAssignment,
   staleContext,
   staleInputs,
@@ -63,8 +64,10 @@ function passReceiptProblem(receipt: Assignment | null): string | null {
 export async function passStanding(ctx: Ctx, task: Task): Promise<PassStanding> {
   if (await hasReviewCandidate(ctx, task)) return candidatePassStanding(ctx, task)
   if (await checkedWithoutIndependentJudge(ctx, task)) return { stands: true }
-  if (!(await verificationCurrent(ctx, task)))
-    return { stands: false, moved: ["No judge's pass is counted for this round"] }
+  if (!(await verificationCurrent(ctx, task))) {
+    const since = await movedSinceChecksPassed(ctx, task)
+    return { stands: false, moved: [since ?? "No judge's pass is counted for this round"] }
+  }
   const receipt = await readAssignment(ctx, task)
   const problem = passReceiptProblem(receipt)
   if (problem !== null || receipt === null)

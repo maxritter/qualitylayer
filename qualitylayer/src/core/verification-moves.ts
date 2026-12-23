@@ -11,7 +11,7 @@ import {
   ownRecordSpan,
 } from "./git/session-edits.ts"
 import type { Task } from "./task/store.ts"
-import { combinedCodeCurrent, committedObjects } from "./verification-git.ts"
+import { asJudged, combinedCodeCurrent, committedObjects } from "./verification-git.ts"
 import { looseOwn, restore, theirLoose } from "./verification-loose.ts"
 import {
   collectOwnTouchState,
@@ -254,12 +254,17 @@ export async function codeMoved(ctx: Ctx, task: Task, receipt: Assignment): Prom
   const revision = await buildRevision(ctx, task).catch(() => null)
   if (revision === null) return "The code could not be compared with the code the judge ruled on"
   const loose = await looseOwn(ctx, task, receipt.combined === true)
+  // A judge handed a clean checkout read the commit, so it read nothing uncommitted.
+  const unread: Record<string, string> | null = receipt.loose === undefined ? {} : null
   const judged =
     loose === null
       ? null
-      : (receipt.looseFiles ?? (loose.digest === receipt.loose ? loose.files : null))
+      : (receipt.looseFiles ?? (loose.digest === receipt.loose ? loose.files : unread))
   if (loose === null || judged === null) return codeMovedWords(ctx, task, receipt, loose?.paths)
-  const edited = loose.paths.filter((path) => loose.files[path] !== judged[path])
+  const differing = loose.paths.filter((path) => loose.files[path] !== judged[path])
+  // Uncommitting changes no code: a file that holds what the judged commit held is as judged.
+  const same = differing.length > 0 ? await asJudged(ctx, task, receipt, differing) : []
+  const edited = differing.filter((path) => !same.includes(path))
   if (edited.length > 0) return codeMovedWords(ctx, task, receipt, edited)
   const landed = Object.keys(judged).some((path) => loose.files[path] === undefined)
   const kept = await keptOwnChanges(ctx, task.runtimeDir)

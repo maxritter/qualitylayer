@@ -18,13 +18,27 @@ export async function approvedPlanPage(ctx: Ctx, task: Task): Promise<string | n
   return fields?.approved === true ? (readPageStamp(fields[PAGE_FIELD])?.digest ?? null) : undefined
 }
 
+/** The page in the last approval: null for one given without a page, undefined while none stands. */
+async function approvedResultPage(ctx: Ctx, task: Task): Promise<string | null | undefined> {
+  const gate = await readGate(ctx, task)
+  // Reopened: the task was built on since, so that approval is of an earlier result.
+  if (gate?.target !== FINAL || gate.decision !== "approved" || gate.reopened) return undefined
+  return gate.page === undefined ? undefined : (gate.page?.digest ?? null)
+}
+
+/** The page in the approval of the Plan or of the result that stands now, as its own record says it. */
+export async function pageInApproval(
+  ctx: Ctx,
+  task: Task,
+  stop: Stop,
+): Promise<string | null | undefined> {
+  if (stop.surface === "plan") return approvedPlanPage(ctx, task)
+  return stop.surface === "verify" ? approvedResultPage(ctx, task) : undefined
+}
+
 /** The digest the person approved here; null when they approved no page. */
 export async function approvedDigest(ctx: Ctx, task: Task, stop: Stop): Promise<string | null> {
-  if (stop.surface === "plan") return (await approvedPlanPage(ctx, task)) ?? null
-  if (stop.surface === "verify") {
-    const gate = await readGate(ctx, task)
-    if (gate?.target === FINAL && gate.decision === "approved" && gate.page !== undefined)
-      return gate.page?.digest ?? null
-  }
+  const approved = await pageInApproval(ctx, task, stop)
+  if (approved !== undefined || stop.surface === "plan") return approved ?? null
   return (await readStopRecord(ctx, task, stop.id))?.approved?.digest ?? null
 }

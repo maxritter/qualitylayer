@@ -27,7 +27,7 @@ import { reconcilePickerCompletions } from "../../core/task/picker-completion.ts
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { parseArgs } from "./shared.ts"
-import { makeHeldCall } from "./stop-shown.ts"
+import { makeHeldCall, type ShownStop } from "./stop-shown.ts"
 
 const WAIT_USAGE = "usage: qualitylayer gate wait [--wait-seconds <1..540>]"
 
@@ -215,10 +215,14 @@ async function checkGateWait(ctx: Ctx, task: Task): Promise<Record<string, unkno
   return commentsReply(ctx, task, current)
 }
 
+/** The wait's own words, after where the person reads the stop while the call to it did not arrive. */
+const missedCall = (missed: ShownStop | null, then: string) =>
+  missed === null ? { then } : { url: missed.url, then: `${missed.words} ${then}` }
+
 export async function waitGateCmd(ctx: Ctx, task: Task, rest: string[]): Promise<Result<unknown>> {
   const seconds = parseWaitArgs(rest)
   if (!seconds.ok) return seconds
-  await makeHeldCall(ctx, task).catch(() => {})
+  const missed = await makeHeldCall(ctx, task).catch(() => null)
   const resolved = await waitForRuntimeChange(
     task.runtimeDir,
     () => checkGateWait(ctx, task),
@@ -235,6 +239,9 @@ export async function waitGateCmd(ctx: Ctx, task: Task, rest: string[]): Promise
     status: "waiting",
     waiting: true,
     gate: current?.target ?? task.stage,
-    then: `Still waiting for ${what}. Run \`qualitylayer gate wait --json\` again.`, // NOSONAR — JSON CLI protocol string field, not a thenable
+    ...missedCall(
+      missed,
+      `Still waiting for ${what}. Run \`qualitylayer gate wait --json\` again.`,
+    ), // NOSONAR — JSON CLI protocol string field, not a thenable
   })
 }

@@ -2,6 +2,8 @@
 
 The agent resolves check commands and gate mechanics independently. Only the person’s decisions go through the question channel. After a fix, recheck failed and affected steps. Keep earlier passes when their evidence still applies. Recheck uncertain cases and any step the current verification requires.
 
+The final review turns to the person when everything the agents can prove is proven for the code as it stands, when an exit they chose allows it, or when only their own points (`By you:`) remain. A verdict or a recorded check stays valid while the code and the Plan it judged are unchanged, so a round that redraws only the page needs no new reviewer and no new run. Where the code changed, every reply names the agent’s next move (the open steps, or a recheck), the App reads rechecking and nobody is called; an approval still saves. The brief is always the author’s: it never opens the review.
+
 The lead Verify brief points agents to the existing evidence command while checks run. Redacted local output belongs to the checked candidate, its run and the Done means step. The reviewer records the verdict separately.
 
 Each evidence run has one mode. The judge can link several steps from the same run and uses a different run ID for scripted checks and real sessions. The capture command returns the path to cite. Text added with `evidence add` goes under `records/`; `verdict run` captures one project program's output under `evidence/` using the invoking process environment.

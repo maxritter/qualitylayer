@@ -229,20 +229,25 @@ export const dropAnswerWakes = (
       trigger.kind === "answers-ready" && trigger.questionIds.every((id) => ids.includes(id)),
   )
 
-/** The agent took or answered these line comments: a wake that only announces them says nothing new. */
+/**
+ * The agent took or answered these comments: a wake that only announces them says nothing new.
+ * `round`: some came with the person's decision for changes, so that request is taken up too.
+ */
 export const dropCommentWakes = (
   ctx: Ctx,
   task: Pick<Task, "runtimeDir">,
   ids: readonly string[],
+  round = false,
 ): Promise<void> =>
   dropWakes(
     ctx,
     task,
     "comments-read",
     (trigger) =>
-      trigger.kind === "feedback-batch" &&
-      trigger.step === "implement" &&
-      trigger.commentIds.every((id) => ids.includes(id)),
+      (round && trigger.kind === "gate-changes") ||
+      (trigger.kind === "feedback-batch" &&
+        trigger.step === "implement" &&
+        trigger.commentIds.every((id) => ids.includes(id))),
   )
 
 export async function consumePendingWakes(

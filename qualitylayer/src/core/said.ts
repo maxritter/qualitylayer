@@ -5,11 +5,14 @@
 import type { Ctx } from "../ctx.ts"
 import { proofOf } from "./acceptance.ts"
 import { type BuildLog, readBuildRecord, type Verdict } from "./docs/build-log.ts"
+import { withoutPromise } from "./docs/proof-kind.ts"
 import { type ProofList, stepsOfPoint } from "./docs/proof-list.ts"
 import { recheckOf } from "./recheck.ts"
+import { personPoints } from "./step-proof.ts"
 import type { Task } from "./task/store.ts"
 import { itemId, readVerdicts, reviewCard } from "./verdicts.ts"
 import { type Assignment, evidenceExists, readAssignment } from "./verification.ts"
+import { withoutJudgePath } from "./verification-types.ts"
 
 export type Said = {
   state: "passed" | "failed" | "user"
@@ -163,6 +166,18 @@ export function withPointVerdicts(list: ProofList, verdicts: readonly Verdict[])
   return [...verdicts.filter((v) => !(v.kind === "done" && points.has(v.subject))), ...derived]
 }
 
+/** Where no reviewer was due, the points the Plan leaves to the person (`By you:`) are still theirs. */
+async function leftToThePerson(ctx: Ctx, task: Task): Promise<Map<string, Said>> {
+  if (!(await ctx.fs.exists(withoutJudgePath(task)))) return new Map()
+  const list = await proofOf(ctx, task)
+  const own = new Set(personPoints(list))
+  return new Map(
+    list.points
+      .filter(({ n }) => own.has(n))
+      .map(({ n, how }) => [`done:${n}`, { state: "user", text: withoutPromise(how) }]),
+  )
+}
+
 /** The verdicts a round holds, by item: what the build log recorded, then the judges' live calls. */
 export async function said(
   ctx: Ctx,
@@ -171,7 +186,7 @@ export async function said(
 ): Promise<{ items: Map<string, Said>; open: boolean }> {
   const items = new Map<string, Said>()
   const assignment = await readAssignment(ctx, task)
-  if (assignment === null) return { items, open: false }
+  if (assignment === null) return { items: await leftToThePerson(ctx, task), open: false }
   const own = log?.verification.find((i) => i.assignment === assignment.id)
   for (const [id, v] of groupVerdicts(own?.verdicts ?? [])) items.set(id, v)
   // A round the build log recorded stands as written: a late or stray call cannot contradict it.

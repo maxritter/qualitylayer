@@ -96,6 +96,39 @@ const showNewer = async (page: Page) => {
   await page.waitFor("document.querySelectorAll('.stop-frame').length === 1")
 }
 
+/** What Copy as Markdown puts on the clipboard for the page as it stands on the screen. */
+async function copied(page: Page): Promise<string> {
+  await page.evaluate(
+    "window.copiedText = null; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => { window.copiedText = text } } })",
+  )
+  await page.click("[data-testid=copy-menu]")
+  await page.click("[data-testid=copy-markdown]")
+  await page.waitFor("window.copiedText !== null")
+  return page.evaluate<string>("window.copiedText")
+}
+
+/** The page inside the request Export sends for an HTML file. */
+async function exported(page: Page): Promise<string> {
+  await page.evaluate(`(() => {
+    window.exportedPage = null
+    const real = window.fetch
+    window.fetch = (...args) => {
+      const body = args[1]?.body
+      if (typeof body === 'string' && body.includes('"format":"html"')) window.exportedPage = body
+      return real(...args)
+    }
+  })()`)
+  const press = (name: string) =>
+    page.waitFor(
+      `(() => { const b = [...document.querySelectorAll('button')].find((each) => each.textContent.trim() === '${name}' && !each.disabled); b?.click(); return b !== undefined })()`,
+    )
+  await press("Export")
+  await press("Export HTML")
+  await page.waitFor("window.exportedPage !== null")
+  await page.press("Escape")
+  return page.evaluate<string>("window.exportedPage")
+}
+
 test.skipIf(chrome === null)(
   "a factory's own stage: refused with the reason, approved once the new version was read",
   async () => {
@@ -152,7 +185,12 @@ test.skipIf(chrome === null)(
     }
     try {
       const page = await browser.open(at.url)
+      expect(await copied(page)).toContain("# First version")
       await redrawnWhileReading(page, at.draw)
+      // Copy and Export take what is read, until the person takes the newer version.
+      expect(await copied(page)).toContain("# First version")
+      expect(await exported(page)).toContain("<h1>First version")
+      await shot(page, "plan-tools-while-held")
       await approve(page)
       await page.waitFor(`document.body.textContent.includes(${JSON.stringify(CHANGED)})`)
       await shot(page, "plan-refused")
@@ -160,6 +198,7 @@ test.skipIf(chrome === null)(
       await page.press("Escape")
       await page.waitFor("!document.querySelector('[data-testid=implement-start]')")
       await showNewer(page)
+      expect(await copied(page)).toContain("# Second version")
       await approve(page)
       await page.waitFor(
         `fetch('/api/tasks/${encodeURIComponent(at.id)}').then(r=>r.json()).then(r=>r.task.gate.decision === 'approved')`,

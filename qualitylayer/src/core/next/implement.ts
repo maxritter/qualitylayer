@@ -20,6 +20,7 @@ import { finishPlannerForOutsideBuild } from "../handoff/outside.ts"
 import { implementPrompt } from "../handoff/prompt.ts"
 import { humanNeedBlockedTasks } from "../open-items.ts"
 import { consumePendingWakes, dropWakes, readPendingWakes } from "../run/pending-wake.ts"
+import { stepCommand } from "../step-proof.ts"
 import { sessionKey } from "../task/binding.ts"
 import { advance } from "../task/machine.ts"
 import type { Question } from "../task/question.ts"
@@ -312,7 +313,7 @@ async function checkBuildDoneReady(
         })),
         ...unproven.map((step) => ({
           what: `${step.id} never ran green on the built tree`,
-          move: `qualitylayer check step ${step.id} -- <program> <args…>`,
+          move: stepCommand(step.id),
         })),
         {
           what: "or take what is open to Verify, with the reason",

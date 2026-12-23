@@ -130,6 +130,8 @@ describe("the instruction", () => {
     expect(text).toContain("data-ql-evidence=")
     expect(text).toContain("data-ql-view=")
     expect(text).toContain("nothing waits for the page")
+    // The pull request, the commit message and Jira take their words from the page.
+    expect(text).toContain("names no folder of this computer, no session and no agent note")
   })
 
   test("a task without a factory run gets it at Plan and at Verify, never while it builds", async () => {

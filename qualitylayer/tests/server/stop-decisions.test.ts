@@ -2,7 +2,7 @@
 // own stage is refused for another one there by now; the last approval, and every request for changes,
 // records and keeps the one they read.
 import { afterEach, describe, expect, test } from "bun:test"
-import { rm, writeFile } from "node:fs/promises"
+import { readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { readerPackage } from "../../src/core/build-package.ts"
 import { parseDoc } from "../../src/core/docs/frontmatter.ts"
@@ -12,6 +12,7 @@ import { stampApprovedDocuments } from "../../src/core/gate/gate-settle-stamp.ts
 import { approvalCurrent } from "../../src/core/gate/revision.ts"
 import { shownVersion, unopenedVersion } from "../../src/core/stop/page-stamp.ts"
 import { keepPageCopy, readPageCopy, stampStopPage } from "../../src/core/stop/record.ts"
+import { readShown } from "../../src/core/stop/shown.ts"
 import { finalStop, planStop, taskStops } from "../../src/core/stop/stops.ts"
 import { advance } from "../../src/core/task/machine.ts"
 import { appendEvent, patchReadme, type Task } from "../../src/core/task/store.ts"
@@ -360,5 +361,71 @@ describe("the Plan a reviewer measures against", () => {
     await rm(join(approved.runtimeDir, "stop-pages"), { recursive: true })
     await draw(approved, "plan", HTML("Drawn since"))
     expect(await plans(other, approved)).not.toContain("Drawn since")
+  })
+})
+
+describe("a kept version that was damaged on the disk", () => {
+  const damage = async (task: Task, name: string) => {
+    const dir = join(task.runtimeDir, "stop-pages")
+    const file = (await readdir(dir)).find((each) => each.startsWith(name))
+    if (file === undefined) throw new Error(`No ${name}`)
+    await writeFile(join(dir, file), "<!doctype html")
+  }
+  async function agreed(w: World) {
+    const { task, id } = await planned(w)
+    const file = await draw(task, "plan", HTML("As agreed"))
+    const approved = await approve(w, task.slug)
+    await rm(file)
+    return { task: approved, id }
+  }
+  const reviewers = async (w: World, task: Task) =>
+    (await readerPackage(w.ctx, "judge", task)).read.filter((path) => path.endsWith(".html"))
+  const asked = (w: World, id: string) =>
+    artifactRevisionPage(w.ctx, "task", id, "artifacts/page-plan.html", "approved")
+
+  test("is missing for the reviewer, for Compare and in the App's view", async () => {
+    const w = await world()
+    const { task, id } = await agreed(w)
+    expect(await reviewers(w, task)).toHaveLength(1)
+    await draw(task, "plan", HTML("Drawn since"))
+    expect((await viewOf(w.ctx, task, "plan")).page?.compare).toBe(true)
+    await damage(task, "page-plan.approved")
+    expect(await reviewers(w, task)).toEqual([])
+    expect((await asked(w, id)).ok).toBe(false)
+    expect((await viewOf(w.ctx, task, "plan")).page).toMatchObject({
+      changedSinceApproval: true,
+      compare: false,
+    })
+  })
+
+  test("stays readable when it was kept before copies carried a digest", async () => {
+    const w = await world()
+    const { task, id } = await agreed(w)
+    const path = join(task.runtimeDir, "stop-pages.json")
+    const records = JSON.parse(await readFile(path, "utf8"))
+    delete records.plan.approved.copyDigest
+    await writeFile(path, JSON.stringify(records))
+    expect(unwrap(await asked(w, id)).html).toContain("As agreed")
+    expect(await reviewers(w, task)).toHaveLength(1)
+  })
+
+  test("never becomes the approved copy, and never holds the decision", async () => {
+    const w = await world()
+    const { task, id } = await planned(w)
+    await draw(task, "plan", HTML("One flag"))
+    unwrap(await open(w.ctx, await w.load(task.slug), "01-plan.md"))
+    const read = await onScreen(w, id, "plan")
+    await damage(task, "page-plan.shown-")
+    expect(await readShown(w.ctx, task, "plan", read)).toBeNull()
+    // The page still is that version: it is kept anew from the file.
+    await onScreen(w, id, "plan")
+    expect(await readShown(w.ctx, task, "plan", read)).toContain("One flag")
+    await damage(task, "page-plan.shown-")
+    await draw(task, "plan", HTML("Two flags"))
+    const gate = await readGate(w.ctx, task)
+    const changes = { decision: "changes", gateId: gate?.id, revision: gate?.revision }
+    unwrap(await postGate(w.ctx, id, { ...changes, pageDigest: read }))
+    expect((await readGate(w.ctx, task))?.page?.digest).toBe(read)
+    expect((await viewOf(w.ctx, task, "plan")).page?.compare).toBe(false)
   })
 })

@@ -2,15 +2,20 @@
 // facts that qualify them (moved code, checks not run) in the exported page, the pull request and
 // 03-verify.md, also when the person approves while the agents check the change again.
 
-import { expect, test } from "bun:test"
+import { describe, expect, test } from "bun:test"
 import { join } from "node:path"
-import { ensureFinalReview } from "../../src/core/gate/gate.ts"
+import { ensureFinalReview, readGate } from "../../src/core/gate/gate.ts"
+import { buildJiraSyncPayload } from "../../src/core/integrations/jira-sync.ts"
 import { verifyVerbCmd } from "../../src/core/next.ts"
 import { refreshPages } from "../../src/core/pages/refresh.ts"
 import { bodyFilePath, describeChange } from "../../src/core/ship/pr-body.ts"
+import { commitMessage } from "../../src/core/ship/publish-text.ts"
+import { stopPageName } from "../../src/core/stop/names.ts"
+import { shownVersion } from "../../src/core/stop/page-stamp.ts"
 import { stopViews } from "../../src/core/stop/views.ts"
 import type { Task } from "../../src/core/task/store.ts"
 import { postGate } from "../../src/server/api.ts"
+import { artifactPage } from "../../src/server/artifacts-locate.ts"
 import { documentExportInput } from "../../src/server/document-export.ts"
 import { verifyFixture, writeAgentVerify } from "../helpers/verifyFixture.ts"
 
@@ -99,4 +104,80 @@ test("03-verify.md says which checks did not run, in the words of the facts line
     `<!-- ql:code -->\nAll 2 points pass · ${notRun}`,
   )
   expect(await describeChange(f.ctx, task)).toContain(notRun)
+})
+
+describe("once the result is approved, its story is the version the person read", () => {
+  const READ = "The command line now says which build it is."
+  const REDRAWN = "The new release supports automatic translation."
+  const draw = (f: Fixture, task: Task, page = PAGE.replace(READ, REDRAWN)) =>
+    f.ctx.fs.writeFile(join(task.dir, `artifacts/${stopPageName("verify")}.html`), page)
+
+  /** The version the App's frame shows now. */
+  async function onScreen(f: Fixture & { id: string }) {
+    const page = await artifactPage(f.ctx, "task", f.id, "artifacts/page-verify.html")
+    if (!page.ok) throw new Error(page.error.message)
+    return shownVersion(page.data.html)
+  }
+
+  /** Every text that leaves for other people. */
+  async function sent(f: Fixture, task: Task) {
+    const jira = await buildJiraSyncPayload(f.ctx, task, { key: "A-1", url: "https://x.test/A-1" })
+    return {
+      description: await describeChange(f.ctx, task),
+      body: await f.ctx.fs.readFile(bodyFilePath(task)),
+      commit: await commitMessage(f.ctx, task),
+      jira: jira.markdown,
+      verify: await f.ctx.fs.readFile(join(task.dir, "03-verify.md")),
+    }
+  }
+
+  for (const checking of [false, true])
+    test(`a redraw they never saw goes nowhere${checking ? ", also when they approve during a recheck" : ""}`, async () => {
+      const f = await reviewed(PAGE)
+      const pageDigest = await onScreen(f)
+      if (checking) await recheck(f)
+      const open = await f.reload()
+      await draw(f, open)
+      await refreshPages(f.ctx, open)
+      expect((await postGate(f.ctx, f.id, { ...f.approve, pageDigest })).ok).toBe(true)
+      const task = await f.reload()
+      expect(task.stage).toBe("shipped")
+      for (const [name, text] of Object.entries(await sent(f, task))) {
+        expect(text, name).toContain(READ)
+        expect(text, name).not.toContain(REDRAWN)
+      }
+      // The facts are the closing pass's own, not those the kept copy was filled with.
+      const facts = (await stopViews(f.ctx, task)).verify?.facts?.words ?? "missing"
+      expect((await sent(f, task)).description).toContain(`## How it was proven\n\n${facts}\n`)
+    })
+
+  test("a kept copy that is gone leaves the plain document, and the same version drawn again counts", async () => {
+    const f = await reviewed(PAGE)
+    const pageDigest = await onScreen(f)
+    expect((await postGate(f.ctx, f.id, { ...f.approve, pageDigest })).ok).toBe(true)
+    const task = await f.reload()
+    await draw(f, task)
+    await f.ctx.fs.remove(join(task.runtimeDir, "stop-pages/page-verify.approved.html"))
+    const { verify: _, ...plain } = await sent(f, task)
+    for (const [name, text] of Object.entries(plain)) expect(text, name).not.toContain(REDRAWN)
+    // The Verify file kept the approved story and the reason.
+    expect(plain.description).toContain(READ)
+    expect(plain.commit).toContain("The CLI could not say which build runs")
+    await draw(f, task, PAGE)
+    expect((await sent(f, task)).commit).toContain(READ)
+  })
+
+  test("approved without a page, one drawn meanwhile tells nothing, in no text", async () => {
+    const f = await reviewed(null)
+    const open = await f.reload()
+    await draw(f, open)
+    await refreshPages(f.ctx, open)
+    expect(await f.ctx.fs.readFile(join(open.dir, "03-verify.md"))).toContain(REDRAWN)
+    expect((await postGate(f.ctx, f.id, { ...f.approve, pageDigest: null })).ok).toBe(true)
+    const task = await f.reload()
+    expect((await readGate(f.ctx, task))?.page).toBeNull()
+    expect((await sent(f, task)).verify).not.toContain("## What changed")
+    for (const [name, text] of Object.entries(await sent(f, task)))
+      expect(text, name).not.toContain(REDRAWN)
+  })
 })

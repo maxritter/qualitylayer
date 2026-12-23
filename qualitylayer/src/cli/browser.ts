@@ -62,7 +62,8 @@ export async function openIfClosed(deps: OpenDeps, url: string): Promise<OpenOut
   const last = await deps.lastOpened()
   if (last !== null && deps.now - last < JUST_OPENED_MS) return "just-opened"
   if (!(await deps.open(url))) return "no-browser"
-  await deps.remember(deps.now)
+  // It is open whether or not that can be noted: a caller that heard of a failure would open it again.
+  await deps.remember(deps.now).catch(() => {})
   return "opened"
 }
 

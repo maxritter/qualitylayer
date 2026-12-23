@@ -95,14 +95,26 @@ export function withEvidenceSection(text: string, role: DocRole, state: PageStat
   return `${text.trimEnd()}\n\n## ${EVIDENCE_HEADING}\n\n<!-- ql:evidence -->\n<!-- /ql:evidence -->\n`
 }
 
-/** Verify's file with its *What changed* section, which QualityLayer adds once the result page is drawn. */
-function withPageSection(text: string, role: DocRole, state: PageState): string {
-  if (role !== "verify" || state.resultStory === undefined) return text
+const PAGE_SECTION = new RegExp(
+  `^## ${PAGE_HEADING}\\n\\n<!-- ql:page -->\\n[\\s\\S]*?<!-- /ql:page -->\\n+`,
+  "m",
+)
+
+function addPageSection(text: string): string {
   if (parseMarkers(text).markers.some((m) => m.name === "page")) return text
   return text.replace(
     /^## Code$/m,
     `## ${PAGE_HEADING}\n\n<!-- ql:page -->\n<!-- /ql:page -->\n\n## Code`,
   )
+}
+
+/**
+ * Verify's file with its *What changed* section, which QualityLayer adds once the result page is drawn
+ * and takes away again when the person approved without one.
+ */
+function withPageSection(text: string, role: DocRole, state: PageState): string {
+  if (role !== "verify" || state.resultStory === undefined) return text
+  return state.resultStory === "" ? text.replace(PAGE_SECTION, "") : addPageSection(text)
 }
 
 /** A document with each marker's text written from the state, where the text is still QualityLayer's. */

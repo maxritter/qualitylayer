@@ -9,7 +9,7 @@ import { flowStepOf, type GateMode } from "../flow.ts"
 import { livenessOf } from "../live/liveness.ts"
 import { stoppedByPerson } from "../run/contracts.ts"
 import { STARTUP_PROMPT_LINES, type StartupPrompt } from "../run/startup-prompt.ts"
-import { drawsPage } from "../stop/drawing.ts"
+import { drawsPage, rechecks } from "../stop/drawing.ts"
 import { shellStatus } from "./shell-status.ts"
 import { PLAN_UNWRITTEN, planUnwritten, type StatusInput } from "./status-helpers.ts"
 
@@ -209,16 +209,10 @@ function verifyOrRecoveryAttention(task: AttentionTaskInput, now: number): TaskA
       since: sinceOf(task, now),
     }
   }
-  if (
-    task.stage === "verify" &&
-    (task.verifyMode === "yours" || task.verifyMode === "rechecking")
-  ) {
+  if (task.stage === "verify" && task.verifyMode === "yours") {
     return {
       kind: "verify-approval",
-      summary:
-        task.verifyMode === "rechecking"
-          ? "Rechecking your Verify feedback"
-          : "Verify passed · ready to review",
+      summary: "Verify passed · ready to review",
       actionLabel: "Review & approve",
       target: { surface: "verify-review" },
       urgent: "amber",
@@ -287,6 +281,7 @@ function factoryAttention(task: AttentionTaskInput, now: number): TaskAttention 
     const standard = stage && pendingGate ? standardDecides(stage, pendingGate) : false
     // The Plan holds no change to review: its approval is the header's.
     if (standard && stage?.surface === "plan") return planApproval(task, now)
+    if (standard && rechecks(task)) return null
     // A factory's own stage has no change to review: the person decides on what it recorded.
     const own = stageGateHold(run)
     const [summary, actionLabel] =

@@ -3,7 +3,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 import type { Artifact } from "../../../core/artifact/format.ts"
-import type { ProofRow, StopPage, StopView } from "../../../core/stop/types.ts"
+import type { ProofRow, StopView } from "../../../core/stop/types.ts"
 import type { Api, DocSections, TaskDetail } from "../../api.ts"
 import type { ArtifactHostValue } from "../../artifact/ArtifactPreview.tsx"
 import { ArtifactExport } from "../../export/ArtifactExport.tsx"
@@ -86,24 +86,25 @@ const documentText = (markdown: string, proof: readonly ProofRow[]) =>
     proofHeading: headingOf(proof),
   }).before
 
+/** The drawn page on the screen: the version the person reads, absent until it is there. */
+export type ShownPage = { file: string; html: string | undefined }
+
 type Proven = Pick<StopView, "proof" | "facts">
 
 const signalOf = ({ proof, facts }: Proven) =>
   [facts?.words, ...proof.map(({ point, state, words }) => `${point}${state}${words}`)].join()
 
 /**
- * The page as it leaves the App, with the facts and proof rows the App draws around it, and its words;
- * read again with each version. The parser loads with the first.
+ * The page on the screen as it leaves the App, with the facts and proof rows the App draws around it,
+ * and its words. The parser loads with the first.
  */
-function usePageText(host: ArtifactHostValue, page: StopPage, stop: Proven) {
+function usePageText(shown: string | undefined, stop: Proven) {
   const [read, setRead] = useState<{ html: string; words: string } | null>(null)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a version of the page and its rows are what is read
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the page shown and its rows are what is read
   useEffect(() => {
+    if (shown === undefined) return
     let live = true
-    void Promise.all([
-      host.load(page.file).then((shown) => pageWithRows(shown, stop)),
-      import("../../../core/stop/markdown.ts"),
-    ]).then(
+    void Promise.all([pageWithRows(shown, stop), import("../../../core/stop/markdown.ts")]).then(
       ([html, { pageMarkdown }]) => {
         if (live) setRead({ html, words: pageMarkdown(html) })
       },
@@ -112,8 +113,8 @@ function usePageText(host: ArtifactHostValue, page: StopPage, stop: Proven) {
     return () => {
       live = false
     }
-  }, [page.file, page.revision, signalOf(stop)])
-  return read
+  }, [shown, signalOf(stop)])
+  return shown === undefined ? null : read
 }
 
 function PageTools({
@@ -125,13 +126,13 @@ function PageTools({
   api,
 }: {
   title: string
-  page: StopPage
+  page: ShownPage
   stop: Proven
   host: ArtifactHostValue
   live: StepLive
   api: Api | undefined
 }) {
-  const read = usePageText(host, page, stop)
+  const read = usePageText(page.html, stop)
   const artifact: Artifact | null = host.artifacts.find((each) => each.file === page.file) ?? null
   return (
     <>
@@ -156,6 +157,7 @@ function PageTools({
 }
 
 export function StopTools({
+  shown,
   task,
   view,
   title,
@@ -166,6 +168,8 @@ export function StopTools({
   live,
   api,
 }: {
+  /** Null where the document stands on the screen, also in place of a page that did not open. */
+  shown: ShownPage | null
   task: TaskDetail
   view: StageView
   /** The stage's name, for the exported file. */
@@ -179,9 +183,18 @@ export function StopTools({
 }) {
   if (live === undefined) return null
   const name = `${task.title} · ${title}`
-  const page = view.body === "page" ? view.stop?.page : null
-  if (page && view.stop)
-    return <PageTools title={name} page={page} stop={view.stop} host={host} live={live} api={api} />
+  if (shown !== null && view.stop !== null)
+    return (
+      <PageTools
+        key={shown.file}
+        title={name}
+        page={shown}
+        stop={view.stop}
+        host={host}
+        live={live}
+        api={api}
+      />
+    )
   if (document !== null && document.markdown.trim() !== "")
     return (
       <StepTools

@@ -12,6 +12,7 @@ import { releaseWaiting } from "../judge-environment.ts"
 import { openNeeds, readNeeds } from "../need/need.ts"
 import { openExitQuestion, readVerifyExit, type VerifyExit } from "../next/verify-exit.ts"
 import { projectRedState, redProjectChecks } from "../red-checks.ts"
+import { movedSinceChecks, proofByChecks } from "../step-proof.ts"
 import { passStanding, readAssignment } from "../verification.ts"
 import { answeredQuestions } from "./question.ts"
 import { type VerifyMode, verifyModeOf } from "./stages.ts"
@@ -91,11 +92,19 @@ export async function readVerifyMode(ctx: Ctx, task: Task): Promise<VerifyMode |
     )
     if (last?.result === "pass" && last.n === task.iterations && !withdrawnLatest) return "checking"
   }
-  // A change by the task's own sessions withdraws its passed review (Max): read only once HEAD
-  // moved past the judged commit.
-  return mode === "yours" && (await ownChangeSincePass(ctx, task, events.length))
-    ? "rechecking"
-    : mode
+  // A change by the task's own sessions withdraws its passed review (Max), whoever proved it.
+  return mode === "yours" && !(await stillProven(ctx, task, events.length)) ? "rechecking" : mode
+}
+
+/**
+ * Whether what turned the review to the person still proves the change as it stands: the recorded
+ * checks where no reviewer was due, else the reviewer's pass.
+ */
+async function stillProven(ctx: Ctx, task: Task, seen: number): Promise<boolean> {
+  const checked = await proofByChecks(ctx, task)
+  if (checked !== null) return checked.open.length === 0
+  if (await movedSinceChecks(ctx, task)) return false
+  return !(await ownChangeSincePass(ctx, task, seen))
 }
 
 /** What `.git/HEAD` and the ref it names look like now: HEAD is read again only when this changes. */

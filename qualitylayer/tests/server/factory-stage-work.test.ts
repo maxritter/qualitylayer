@@ -27,6 +27,7 @@ import { addedReviewers, openFactoryItems } from "../../src/core/factory-runtime
 import { agentItem } from "../../src/core/open-items.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { activeAutonomousStep } from "../../src/core/run/autonomous-step.ts"
+import { managerStatus } from "../../src/core/status/manager.ts"
 import { advance } from "../../src/core/task/machine.ts"
 import { showQuestion } from "../../src/core/task/question-store.ts"
 import { loadTask, registerProject, type Task } from "../../src/core/task/store.ts"
@@ -339,6 +340,7 @@ test("a stage that used up its fix rounds waits for the person, who sends it bac
   expect(stopped.status).toBe("waiting-human")
   expect(stageBlocked(stopped)).toMatchObject({ fact: "suite.failed", back: "implement" })
   expect(stageCompassOf(stopped)?.message).toContain("used up its fix rounds")
+  expect((await managerStatus(at.ctx, await at.read())).waiting_on.reason).toBe("stage_decision")
   const decide = async (action: "back" | "retry-stage") => {
     const task = await at.read()
     const run = await at.run()

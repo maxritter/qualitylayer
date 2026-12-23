@@ -5,6 +5,7 @@ import { listedComments } from "../../core/gate/comment-listing.ts"
 import {
   COMMENT_PLACEMENT_THEN,
   commentPlaces,
+  readComments,
   resolveComments,
   take,
   takeFresh,
@@ -54,6 +55,7 @@ async function takeCommentsCmd(ctx: Ctx, task: Task): Promise<Result<unknown>> {
     ctx,
     task,
     taken.map((c) => c.id),
+    taken.some((c) => c.round !== undefined),
   )
   const comments = await commentPlaces(ctx, task, [...taken, ...team])
   // A comment on a build item is answered, one line each, so the Cockpit can show what became of it.
@@ -91,7 +93,13 @@ async function resolveCommentsCmd(
     typeof flags.answer === "string" ? flags.answer : undefined,
     flags.changed === true,
   )
-  await dropCommentWakes(ctx, task, done.resolved)
+  const sent = (await readComments(ctx, task)).filter(({ id }) => done.resolved.includes(id))
+  await dropCommentWakes(
+    ctx,
+    task,
+    done.resolved,
+    sent.some((c) => c.round !== undefined),
+  )
   return ok(done)
 }
 

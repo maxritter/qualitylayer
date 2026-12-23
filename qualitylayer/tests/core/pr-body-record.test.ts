@@ -28,7 +28,7 @@ All 3 points pass · 4 commits
 Not shipped yet.
 <!-- /ql:ship -->
 `
-const task = { dir: "/repo/task", repoRoot: "/repo" } as Task
+const task = { dir: "/repo/task", repoRoot: "/repo", runtimeDir: "/home/task" } as Task
 
 test("before the pull request is opened it is the body as it will be sent, from the Verify document", async () => {
   const { ctx } = memCtx()

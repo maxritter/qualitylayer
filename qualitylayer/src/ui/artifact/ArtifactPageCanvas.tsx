@@ -150,7 +150,7 @@ export function ArtifactPageCanvas({
   adding?: boolean
   pins?: readonly ArtifactPinOverlay[]
   tellRef?: { current: ((data: Record<string, unknown>) => void) | null }
-  onSnapshot?: (items: ArtifactSnapshotItem[]) => void
+  onSnapshot?: (items: ArtifactSnapshotItem[], document?: string) => void
   changes?: ReturnType<typeof useArtifactChanges>
   states?: readonly string[]
   shownState?: string

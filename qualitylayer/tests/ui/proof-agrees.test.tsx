@@ -16,7 +16,12 @@ import { describeChange } from "../../src/core/ship/pr-body.ts"
 import { stepRunsPath } from "../../src/core/step-proof.ts"
 import { proofRows } from "../../src/core/stop/proof-rows.ts"
 import { standingCode } from "../../src/core/verification-receipt.ts"
-import { pointsBlock, verifyFixture, writeAgentVerify } from "../helpers/verifyFixture.ts"
+import {
+  pointsBlock,
+  proveSteps,
+  verifyFixture,
+  writeAgentVerify,
+} from "../helpers/verifyFixture.ts"
 
 type Fixture = Awaited<ReturnType<typeof verifyFixture>>
 
@@ -35,11 +40,15 @@ async function judged(block = pointsBlock): Promise<Fixture> {
   return f
 }
 
-/** A small change no reviewer is due for, with a green recorded check for each of `steps`. */
+/**
+ * A small change no reviewer is due for. Its checks proved every step and turned the review to the
+ * person; since then only `steps` still have a green one.
+ */
 async function checked(...steps: string[]): Promise<Fixture> {
   const repoRoot = await mkdtemp(join(tmpdir(), "ql-proof-"))
   roots.push(repoRoot)
   const f = await verifyFixture(undefined, { small: true, independentReview: false, repoRoot })
+  await proveSteps(f)
   const reply = await verifyCmd(f.ctx, ["--no-formal"])
   if (!reply.ok) throw new Error(reply.error.message)
   const task = await f.reload()

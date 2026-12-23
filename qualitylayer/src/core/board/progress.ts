@@ -10,9 +10,11 @@ import { STOPPED_LABEL, stoppedReason } from "../run/contracts.ts"
 import { listRuns } from "../run/registry.ts"
 import { shipStatePath } from "../ship/closing-record.ts"
 import { landingView } from "../ship/landing.ts"
+import { pageDue } from "../stop/page-due.ts"
 import { isArchived } from "../task/archive.ts"
 import { openQuestion } from "../task/question-store.ts"
 import { loadTask, readmeFrontmatter, readSession, type Task } from "../task/store.ts"
+import { readVerifyMode } from "../task/verify-mode.ts"
 import { revivesFailedPlan, sameProgress } from "./remote-status.ts"
 import { type BoardCard, type BoardState, REVIEW_STAGE } from "./types.ts"
 
@@ -64,6 +66,26 @@ function activeStatus(stage: string) {
   return stage === "verify" ? "Verifying" : "Building"
 }
 
+/** The page of the open stop is still being drawn: the agents' work, as on every other surface. */
+const drawing = async (ctx: Ctx, task: Task): Promise<boolean> =>
+  (await pageDue(ctx, task, await readSession(ctx, task))) !== null
+
+/** The open stop is still the agents': they draw its page or check the change again. */
+const agentsHold = async (ctx: Ctx, task: Task): Promise<boolean> =>
+  (await readVerifyMode(ctx, task)) === "rechecking" || (await drawing(ctx, task))
+
+async function waitingNow(ctx: Ctx, task: Task, waits: Parameters<typeof waitingStatus>[1]) {
+  const held = waits.gate && !waits.question && (await agentsHold(ctx, task))
+  return held ? undefined : waitingStatus(task.stage, waits)
+}
+
+/** A factory's own stage waits at its gate or is out of fix rounds, and the person is called for it. */
+async function stageCalls(ctx: Ctx, task: Task): Promise<boolean> {
+  const run = await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null)
+  const hold = stageGateHold(run) ?? stageBlocked(run)
+  return hold !== null && !(await drawing(ctx, task))
+}
+
 export async function workflowState(ctx: Ctx, task: Task): Promise<WorkflowState> {
   const stage = task.stage
   if ((await isArchived(ctx, task)) || stage === "abandoned")
@@ -74,7 +96,7 @@ export async function workflowState(ctx: Ctx, task: Task): Promise<WorkflowState
     openQuestion(ctx, task),
     readSession(ctx, task),
   ])
-  const waiting = waitingStatus(stage, { question, gate, session })
+  const waiting = await waitingNow(ctx, task, { question, gate, session })
   if (waiting) return { stage, state: "needs-you", status: waiting }
   return { stage, state: "active", status: activeStatus(stage) }
 }
@@ -131,8 +153,7 @@ async function heldFor(ctx: Ctx, repo: RepoRef, card: BoardCard): Promise<string
   if (card.state !== "active" || !card.task || card.remote) return null
   const task = await linkedTask(ctx, repo, card.task)
   if (!task) return null
-  const run = await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null)
-  if (stageGateHold(run) !== null || stageBlocked(run) !== null) return REVIEW_STAGE
+  if (await stageCalls(ctx, task)) return REVIEW_STAGE
   if (stoppedReason(latestBuild(ctx, card.task)?.intent) !== null) return STOPPED_LABEL
   const signals = await readLive(ctx, task).catch(() => null)
   const ended = signals !== null && livenessOf(signals, ctx.clock.now()).state === "stopped"

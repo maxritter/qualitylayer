@@ -3,7 +3,7 @@ import { pendingRunApproval } from "../conversation/approvals.ts"
 import { folderDoc } from "../docs/names.ts"
 import { HELPER_FRESH_MS } from "../estimate.ts"
 import { readTaskFactoryRun } from "../factory-runtime/pin-store.ts"
-import { stageGateHold } from "../factory-runtime/stage-hold.ts"
+import { stageBlocked, stageGateHold } from "../factory-runtime/stage-hold.ts"
 import { isAutonomousBuildStage } from "../flow.ts"
 import type { GateFile } from "../gate/gate.ts"
 import type { Activity } from "../helpers.ts"
@@ -22,7 +22,7 @@ export type WaitingOn = {
   reason:
     | "plan_approval"
     | "build_start"
-    /** A factory's own stage waits at its gate (Bugfix's Reproduce). */
+    /** A factory's own stage waits at its gate (Bugfix's Reproduce), or used up its fix rounds. */
     | "stage_decision"
     | "final_review"
     | "question"
@@ -146,7 +146,8 @@ async function buildPrerequisiteWait(
   if (task.stage === "shipped") return null
   if (task.layout === "factory-v1") {
     const run = await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null)
-    if (stageGateHold(run)) return waiting("person", "stage_decision", run?.updatedAt ?? null)
+    if (stageGateHold(run) ?? stageBlocked(run))
+      return waiting("person", "stage_decision", run?.updatedAt ?? null)
   }
   if (await awaitingBuildStart(ctx, task)) return waiting("person", "build_start")
   const need = openNeeds(needs).find((one) => one.waiting !== null)

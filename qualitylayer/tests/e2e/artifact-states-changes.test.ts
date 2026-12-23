@@ -78,6 +78,8 @@ test.skipIf(!chrome)(
       const base = `/api/tasks/${encodeURIComponent(id)}/artifacts/${encodeURIComponent(FILE)}`
       const source = (await cockpit.json(`${base}/source`)) as { revision?: string }
       expect(source.revision).toBeTruthy()
+      // The wash over the change fades by itself: watched from before the edit, however slow the computer.
+      const washed = frame.locator("[data-ql-wash]").first().waitFor({ state: "attached" })
       const wrote = await cockpit.json(`${base}/workspace`, {
         method: "POST",
         body: JSON.stringify({
@@ -91,7 +93,7 @@ test.skipIf(!chrome)(
       const chip = view.getByTestId("artifact-change-chip")
       await webExpect(chip).toContainText("1 change", { timeout: 10_000 })
       await webExpect(chip).toContainText("Pay names the amount")
-      await webExpect(frame.locator("[data-ql-wash]")).toHaveCount(1)
+      await washed
       // The chosen state survives the revision.
       await webExpect(strip.getByRole("tab", { name: "Declined" })).toHaveAttribute(
         "aria-selected",

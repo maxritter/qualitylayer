@@ -38,7 +38,7 @@ import {
   resolveReviewedCoverage,
 } from "./gate-open-format.ts"
 import { checkPendingOpenComments, validateOpenStageAndDocs } from "./gate-open-helpers.ts"
-import { reviewPhase } from "./gate-phase.ts"
+import { approvalPhase } from "./gate-phase.ts"
 import {
   OPEN_PLAN_DECISIONS,
   OPEN_PLAN_QUESTIONS,
@@ -60,7 +60,7 @@ import { GATE_WAIT, outsideApp } from "./outside-wait.ts"
 import { gateRevision } from "./revision.ts"
 
 async function openFinalGate(ctx: Ctx, task: Task): Promise<Result<OpenResult>> {
-  if ((await reviewPhase(ctx, task)) !== "review") {
+  if ((await approvalPhase(ctx, task)) !== "review") {
     return err({
       code: "bad_args",
       message:

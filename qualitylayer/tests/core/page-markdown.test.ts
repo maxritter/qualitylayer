@@ -139,6 +139,37 @@ ok  \`1\`
     expect(pageLead(page("<svg></svg>"))).toBe("")
   })
 
+  test("the lead is never one side of a comparison, wherever the switch stands", () => {
+    const before = "Customers cannot download their receipts in this version."
+    const built = "Customers can download their receipts in this version."
+    const views = (tag: string) =>
+      `<${tag} data-ql-view="Before" hidden>${before}</${tag}><${tag} data-ql-view="Built">${built}</${tag}>`
+    for (const compared of [views("div"), views("p"), `<p>${views("span")}</p>`]) {
+      expect(pageLead(page(`<h1>Receipts</h1>${compared}`))).toBe("")
+      expect(pageLead(page(`${compared}<p>Receipts come as a file.</p>`))).toBe(
+        "Receipts come as a file.",
+      )
+      expect(text(compared)).toContain(before)
+    }
+  })
+
+  test("a hidden draft stays out of code, terms and tables; a hidden side of a switch does not", () => {
+    expect(
+      text(`<pre>$ run<span hidden> Agent note: try again</span><button>Copy</button><i>=</i>1</pre>
+        <p>Use <code>run<span aria-hidden="true"> draft</span></code>.</p>`),
+    ).toBe("```\n$ run=1\n```\n\nUse `run`.\n")
+    expect(
+      text(`<dl><div hidden><dt>Draft</dt><dd>Internal feedback</dd></div><div><dt>Name</dt><dd>Kept</dd></div>
+        <div data-ql-view="Before" hidden><dt>Price</dt><dd>One</dd></div></dl>`),
+    ).toBe("- **Name:** Kept\n- **Price:** One\n")
+    expect(
+      text(`<table><thead><tr><th>State</th><th>Who</th></tr></thead>
+        <tbody hidden><tr><td>Draft only</td><td>me</td></tr></tbody>
+        <tbody><tr><td>Published</td><td>all<span hidden> but one</span></td></tr><tr><td hidden>Secret</td><td>x</td></tr></tbody>
+        <tbody data-ql-view="Before" hidden><tr><td>Old</td><td>y</td></tr></tbody></table>`),
+    ).toBe("| State | Who |\n| --- | --- |\n| Published | all |\n|  | x |\n| Old | y |\n")
+  })
+
   test("every heading of an artifact is kept", async () => {
     const html = await Bun.file(
       join(import.meta.dir, "../../src/workflow/artifacts/artifact.html.tmpl"),

@@ -213,6 +213,12 @@ describe("opening the Cockpit for a gate", () => {
     expect(opened).toEqual(["http://127.0.0.1:1/a", "http://127.0.0.1:1/c"])
   })
 
+  test("a page that opened counts as opened, whether or not that could be noted", async () => {
+    const { deps } = world(0)
+    const unnoted = { ...deps(1_000), remember: () => Promise.reject(new Error("disk full")) }
+    expect(await openIfClosed(unnoted, "http://127.0.0.1:1/x")).toBe("opened")
+  })
+
   test("when the Cockpit cannot say, it opens none rather than risk a second window", async () => {
     const { deps, opened } = world(null)
     expect(await openIfClosed(deps(1_000), "http://127.0.0.1:1/x")).toBe("unknown")

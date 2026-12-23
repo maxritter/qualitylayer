@@ -144,7 +144,7 @@ export function pullRequestBody(review: string, facts = ""): string {
   return `${parts.filter(Boolean).join("\n\n")}\n`
 }
 
-/** The first paragraph of the Plan's Summary; empty when the Plan has none written. */
+/** The first paragraph of the Plan's Summary, or of the Verify file's Why; empty when none is written. */
 export function planSummary(plan: string): string {
   const found = sectionRanges(plan).find(({ heading }) => /^(?:Why|Goal|Summary)$/i.test(heading))
   if (found === undefined) return ""

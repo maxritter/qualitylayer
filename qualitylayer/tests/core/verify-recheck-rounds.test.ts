@@ -12,6 +12,7 @@ import { lastIteration, parseIterations, readBuildRecord } from "../../src/core/
 import { helperLines } from "../../src/core/helpers.ts"
 import { verifyVerbCmd } from "../../src/core/next.ts"
 import { readEvents } from "../../src/core/task/store.ts"
+import { readVerifyMode } from "../../src/core/task/verify-mode.ts"
 import { readAssignment } from "../../src/core/verification.ts"
 import { helperBrief } from "../helpers/brief.ts"
 import { pointsBlock, verifyFixture } from "../helpers/verifyFixture.ts"
@@ -72,7 +73,7 @@ describe("the round a recheck follows", () => {
     expect(brief).toMatch(/Carried by QualityLayer[^\n]*A1 \(iteration 1\)/)
   })
 
-  test("the code moving under a finished recheck keeps its verdicts: the round is read and counted", async () => {
+  test("the code moving under a finished recheck keeps its verdicts: the round is read and counted, and rechecked", async () => {
     const f = await verifyFixture()
     await failedAndFixed(f)
     // The recheck is handed out and its judge writes a passing record of A2 and the diff…
@@ -86,8 +87,10 @@ describe("the round a recheck follows", () => {
     expect(read.assignment).toBeUndefined()
     const task = await f.reload()
     expect(task.iterations).toBe(2)
-    const results = (await readEvents(f.ctx, task)).filter((e) => e.event === "verify_result")
-    expect(results.at(-1)).toMatchObject({ iteration: 2, passed: true })
+    // Its pass covers the code it was handed, so the person is not called for the code as it stands.
+    expect(lastIteration(await readBuildRecord(f.ctx, task))?.result).toBe("pass")
+    expect(read).toMatchObject({ phase: "verify", then: "qualitylayer verify recheck" })
+    expect(await readVerifyMode(f.ctx, task)).not.toBe("yours")
     expect((await readEvents(f.ctx, task)).some((e) => e.event === "verification_superseded")).toBe(
       false,
     )

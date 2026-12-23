@@ -42,7 +42,7 @@ export type MoveState =
       mode: VerifyMode
       waiting?: "question" | "permission"
       noStep?: true
-      /** No fresh reviewer was due: the steps no green check proves on this code, or that the code moved. */
+      /** No fresh reviewer is due: the steps no green check proves on this code, or that the code moved. */
       unjudged?: readonly string[] | "moved"
       /** The Done means points the reviewer left for the person, not confirmed yet. */
       confirm?: readonly number[]
@@ -91,7 +91,7 @@ export function movesOf(state: MoveState): Move[] {
   if (state.stage === "verify")
     return state.waiting
       ? [wait(state.waiting, "end your turn and check again after the person responds")]
-      : verifyMoves(state.mode)
+      : [...unprovenMoves(state.unjudged), ...verifyMoves(state.mode)]
   if (state.stage === "shipped" && state.done === true) return []
   return STATIC_STAGE_MOVES[state.stage]
 }
@@ -191,12 +191,7 @@ function implementMoves(state: Extract<MoveState, { stage: "implement" }>): Move
     },
     { command: "qualitylayer check task T<n>", does: "record a card's focused check", by: "agent" },
   ]
-  if (state.unproven > 0)
-    moves.push({
-      command: "qualitylayer check step A<n> -- <program> <args…>",
-      does: "run the command that proves a Done means step on the built tree and record it",
-      by: "agent",
-    })
+  if (state.unproven > 0) moves.push(PROVE_STEP)
   if (state.unticked === 0 && state.unproven === 0)
     moves.unshift({
       command: "qualitylayer build done",
@@ -211,6 +206,16 @@ function implementMoves(state: Extract<MoveState, { stage: "implement" }>): Move
     })
   return [...moves, brief("implement")]
 }
+
+const PROVE_STEP: Move = {
+  command: "qualitylayer check step A<n> -- <program> <args…>",
+  does: "run the command that proves a Done means step on the built tree and record it",
+  by: "agent",
+}
+
+/** The steps no check proves on this code, where no fresh reviewer is due, come before every other move. */
+const unprovenMoves = (unjudged: readonly string[] | "moved" | undefined): Move[] =>
+  unjudged !== undefined && unjudged !== "moved" && unjudged.length > 0 ? [PROVE_STEP] : []
 
 function verifyMoves(mode: VerifyMode): Move[] {
   switch (mode) {

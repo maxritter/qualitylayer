@@ -3,13 +3,15 @@
 // quality pass, the judge and the steps that come before it share it.
 
 import { join } from "node:path"
-import type { CheckRecord } from "../../src/core/checks.ts"
+import { proofOf } from "../../src/core/acceptance.ts"
+import type { CheckRecord, CommandRunner } from "../../src/core/checks.ts"
 import { writeConfig } from "../../src/core/config.ts"
 import type { Answers } from "../../src/core/config-values.ts"
 import { appendToSection } from "../../src/core/docs/build-log.ts"
 import { patchFrontmatter } from "../../src/core/docs/frontmatter.ts"
 import { writeBaseline } from "../../src/core/gate/baseline.ts"
 import { approvalFields, buildRevision, documentRevision } from "../../src/core/gate/revision.ts"
+import { runStep } from "../../src/core/next/steps.ts"
 import { verifyVerbCmd } from "../../src/core/next.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { ensureDraftDescription } from "../../src/core/ship/closing-record.ts"
@@ -23,6 +25,7 @@ import {
   readEvents,
   type Task,
 } from "../../src/core/task/store.ts"
+import type { Ctx } from "../../src/ctx.ts"
 import { writeCardsIn } from "./cardFiles.ts"
 import { checkKey } from "./check-key.ts"
 import { iterationBlock } from "./fixtures.ts"
@@ -98,6 +101,14 @@ export function pointsBlock(n: number, pass = true): string {
     `**Result:** ${pass ? "pass" : "fail"}`,
     "",
   ].join("\n")
+}
+
+/** The build's own green runs of the Done means steps, on the code as it stands. */
+export async function proveSteps(f: { ctx: Ctx; reload: () => Promise<Task> }): Promise<void> {
+  const task = await f.reload()
+  const run: CommandRunner = async () => ({ exit: 0, ms: 1, output: "" })
+  for (const { id } of (await proofOf(f.ctx, task)).steps)
+    await runStep(f.ctx, task, id, "app", run)
 }
 
 export async function verifyFixture(

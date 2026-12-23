@@ -13,6 +13,7 @@ import {
   isHeading,
   isRead,
   type Node,
+  readWithin,
   viewOf,
   within,
 } from "./markdown-nodes.ts"
@@ -92,11 +93,14 @@ function list(element: Element, options: Options): string {
     .join("\n")
 }
 
+/** A cell on one line; a hidden one says nothing and keeps its column. */
+const cellText = (cell: Element, options: Options): string =>
+  isRead(cell) ? item(cell, options).replace(/\s*\n\s*/g, " ") : ""
+
 /** `dt` and `dd` pairs, also inside the `div`s a page groups them with. */
 function definitions(element: Element, options: Options): string {
   const lines: string[] = []
-  for (const each of within(element)) {
-    if (!isRead(each)) continue
+  for (const each of readWithin(element)) {
     if (each.tagName === "dt") lines.push(`- **${lineOf(each.childNodes, "plain")}:**`)
     else if (each.tagName === "dd") {
       const text = indented(item(each, options), "  ")
@@ -199,7 +203,7 @@ function own(element: Element, options: Options): string[] {
     case "dl":
       return [definitions(element, options)]
     case "table":
-      return [tableOf(element, (cell) => item(cell, options).replace(/\s*\n\s*/g, " "))]
+      return [tableOf(element, (cell) => cellText(cell, options))]
     case "pre":
       return [code(element)]
     case "blockquote":
@@ -287,12 +291,19 @@ const isParagraph = (element: Element): boolean =>
   (/^(?:div|section|header|main|article)$/.test(element.tagName) &&
     !element.childNodes.some(isBlock))
 
+/** The page's own prose: one side of a comparison, told alone, would pass for what the change does. */
+const isProse = (element: Element): boolean =>
+  isRead(element) && !isProof(element) && viewOf(element) === undefined
+
+const compares = (element: Element): boolean =>
+  within(element).some((each) => viewOf(each) !== undefined)
+
 function firstParagraphs(body: Element): string[] {
   const found: string[] = []
   const visit = (parent: Element) => {
     for (const node of parent.childNodes) {
-      if (!isElement(node) || !isRead(node) || isProof(node)) continue
-      if (isParagraph(node)) found.push(lineOf(node.childNodes, "plain"))
+      if (!isElement(node) || !isProse(node)) continue
+      if (isParagraph(node) && !compares(node)) found.push(lineOf(node.childNodes, "plain"))
       else visit(node)
     }
   }

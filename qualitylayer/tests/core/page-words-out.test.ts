@@ -116,3 +116,19 @@ test("commit message and Jira lead with the result page, else the Plan's page", 
     "The command line now says which build it is, so a report names one.",
   )
 })
+
+test("a commit message and Jira never open with one side of a comparison", async () => {
+  const w = await walkWorld()
+  const OLD = "Customers cannot download their receipts in this version."
+  await w.ctx.fs.writeFile(
+    w.path("artifacts/page-verify.html"),
+    `<!doctype html><html lang="en"><body><main><h1>Receipts</h1><div data-ql-view="Before" hidden><p>${OLD}</p></div><div data-ql-view="Built"><p>Customers can download their receipts in this version.</p></div></main></body></html>`,
+  )
+  await w.refresh()
+  expect(await describeChange(w.ctx, w.task)).toContain(`**Before**\n\n${OLD}`)
+  const jira = await buildJiraSyncPayload(w.ctx, w.task, { key: "A-1", url: "https://x.test/A-1" })
+  for (const text of [await commitMessage(w.ctx, w.task), jira.markdown]) {
+    expect(text).not.toContain("receipts")
+    expect(text).not.toContain("**Before**")
+  }
+})

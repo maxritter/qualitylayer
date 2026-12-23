@@ -116,6 +116,10 @@ async function withCheckedPoints(
     const text = checkedPointWords(proof, n)
     if (text !== null) rows.set(`done:${n}`, { state: "passed", text })
   }
+  for (const n of proof.yours) {
+    const theirs = judged.get(`done:${n}`)
+    if (theirs !== undefined) rows.set(`done:${n}`, theirs)
+  }
   for (const [step, check] of proof.checks)
     rows.set(`acceptance:${step}`, { state: "passed", text: `Proven by \`${check.command}\`.` })
   return rows

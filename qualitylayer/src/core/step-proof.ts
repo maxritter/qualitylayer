@@ -9,8 +9,11 @@ import { lastIteration, readBuildRecord } from "./docs/build-log.ts"
 import { type ProofList, type ProofStep, stepsOfPoint } from "./docs/proof-list.ts"
 import type { ReviewSkip } from "./scaling-line.ts"
 import type { Task } from "./task/store.ts"
-import { standingCode, withoutIndependentJudge } from "./verification-receipt.ts"
-import { withoutJudgePath } from "./verification-types.ts"
+import {
+  movedSinceChecksPassed,
+  standingCode,
+  withoutIndependentJudge,
+} from "./verification-receipt.ts"
 
 /** One recorded run of a Done means step. */
 export type StepRun = {
@@ -62,9 +65,17 @@ export type ProofByChecks = {
   why: ReviewSkip
   list: ProofList
   checks: ReadonlyMap<string, StepCheck>
-  /** The steps no check proves on this code, in the Plan's order. */
+  /** The steps no check proves on this code, in the Plan's order; the person's own are not among them. */
   open: string[]
+  /** The points the Plan leaves to the person alone (`By you:`): no check is due for one. */
+  yours: number[]
 }
+
+/** The Done means points only the person can prove, as the Plan promises them. */
+export const personPoints = (list: ProofList): number[] =>
+  list.points
+    .filter(({ promised }) => promised.length > 0 && promised.every((kind) => kind === "you"))
+    .map(({ n }) => n)
 
 /** The recorded checks as the change's proof; null where a fresh reviewer was due. */
 export async function proofByChecks(ctx: Ctx, task: Task): Promise<ProofByChecks | null> {
@@ -73,14 +84,18 @@ export async function proofByChecks(ctx: Ctx, task: Task): Promise<ProofByChecks
   const list = await proofOf(ctx, task)
   const runs = await readStepRuns(ctx, task)
   const checks = greenChecks(list.steps, runs, await standingCode(ctx, task))
-  const open = list.steps.filter((step) => !checks.has(step.id)).map((step) => step.id)
-  return { why, list, checks, open }
+  const yours = personPoints(list)
+  const theirs = ({ points }: ProofStep) =>
+    points.length > 0 && points.every((point) => yours.includes(point))
+  const open = list.steps
+    .filter((step) => !checks.has(step.id) && !theirs(step))
+    .map((step) => step.id)
+  return { why, list, checks, open, yours }
 }
 
 /** Whether the change reached the person by its checks alone and moved since they passed. */
 export async function movedSinceChecks(ctx: Ctx, task: Task): Promise<boolean> {
-  if (!(await ctx.fs.exists(withoutJudgePath(task)))) return false
-  if ((await withoutIndependentJudge(ctx, task)) !== null) return false
+  if ((await movedSinceChecksPassed(ctx, task)) === null) return false
   return lastIteration(await readBuildRecord(ctx, task)) === null
 }
 
@@ -91,10 +106,13 @@ export function checkedPointWords(proof: ProofByChecks, point: number): string |
   return `Proven by ${commands.map((command) => `\`${command}\``).join(", ")}.`
 }
 
+export const stepCommand = (step: string): string =>
+  `qualitylayer check step ${step} -- <program> <args…>`
+
 /** The one move that proves the steps a change without a reviewer still lacks; null when none does. */
 export function openStepsMove(open: readonly string[]): string | null {
   if (open.length === 0) return null
   const [first] = open
   const which = open.length === 1 ? first : `${open.slice(0, -1).join(", ")} and ${open.at(-1)}`
-  return `No green check proves ${which} on this code: run \`qualitylayer check step ${first} -- <program> <args…>\`${open.length === 1 ? "" : " for each"}.`
+  return `No green check proves ${which} on this code: run \`${stepCommand(first ?? "")}\`${open.length === 1 ? "" : " for each"}.`
 }

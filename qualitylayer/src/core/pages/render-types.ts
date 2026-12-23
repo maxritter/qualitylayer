@@ -148,7 +148,7 @@ export type PageState = {
   walkthrough?: Walkthrough
   /** The facts line over the proof while the person reviews (core/stop/proof.ts). */
   facts?: StopFacts
-  /** What the drawn result page says, in its own words; absent without one. */
+  /** What the drawn result page says, in its own words; absent without one, empty once approved without. */
   resultStory?: string
   /** The limits the build and its reviews recorded (`qualitylayer limit add`). */
   limits?: Limit[]

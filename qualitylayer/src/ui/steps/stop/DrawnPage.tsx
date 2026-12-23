@@ -32,6 +32,8 @@ const UNKNOWN_LENGTH = 640
 /** What the frame above the page can do with it: jump to a heading, switch Annotate. */
 export type DrawnPageHandle = PageJumps & {
   annotate: { on: boolean; toggle: () => void } | null
+  /** The version on the screen: what Copy and Export beside the title work on. */
+  html: string | undefined
   layout: ArtifactLayout | null
   /** Where the page's content stands in the App's column, for the rows that go on under it. */
   column: ArtifactColumn | null
@@ -213,12 +215,13 @@ export function DrawnPage({
     ...pageJumps(box, layout, (data) => ask.tellRef.current?.(data)),
     failed,
     annotate: annotateOf(ask, shown),
+    html,
     layout,
     column: inApp(column),
     newer: newer === null ? null : showNewer,
   }
   // biome-ignore lint/correctness/useExhaustiveDependencies: these are what the handle offers
-  useEffect(onHandle, [ask.armed, ask.canAsk, layout, newer, column, failed, shown === null])
+  useEffect(onHandle, [ask.armed, ask.canAsk, layout, newer, column, failed, html])
 
   const height = layout?.height ?? host.cache?.shape(file)?.height ?? UNKNOWN_LENGTH
   const versions = [shown, next].filter((version) => version !== null)

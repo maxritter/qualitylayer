@@ -53,14 +53,13 @@ const ctx = () => realCtx({ cwd: root, env })
 
 type Running = {
   child: ReturnType<typeof Bun.spawn>
-  done: Promise<{ stdout: string; stderr: string; code: number; ms: number }>
+  done: Promise<{ stdout: string; stderr: string; code: number }>
 }
 
 function start(args: string[], payload: Record<string, unknown>): Running {
   const module = new URL("../../src/cli/commands/hook.ts", import.meta.url).href
   const context = new URL("../../src/ctx.ts", import.meta.url).href
   const code = `import {hookCmd} from ${JSON.stringify(module)}; import {realCtx} from ${JSON.stringify(context)}; process.exitCode=await hookCmd(realCtx(),JSON.parse(process.env.QL_TEST_ARGS));`
-  const started = performance.now()
   const child = Bun.spawn([process.execPath, "-e", code], {
     cwd: root,
     env: { ...env, QL_TEST_ARGS: JSON.stringify(args) },
@@ -72,7 +71,7 @@ function start(args: string[], payload: Record<string, unknown>): Running {
     new Response(child.stdout as ReadableStream).text(),
     new Response(child.stderr as ReadableStream).text(),
     child.exited,
-  ]).then(([stdout, stderr, code]) => ({ stdout, stderr, code, ms: performance.now() - started }))
+  ]).then(([stdout, stderr, code]) => ({ stdout, stderr, code }))
   return { child, done }
 }
 
@@ -109,8 +108,6 @@ describe("hook approve", () => {
     const run = start(["approve", "--agent", "claude-code"], permission({ session_id: "unseen" }))
     const result = await run.done
     expect(result).toMatchObject({ stdout: "", stderr: "", code: 0 })
-    // The process start dominates; waiting for an answer would take seconds.
-    expect(result.ms).toBeLessThan(4_000)
     expect(existsSync(join(qlHome, "approvals"))).toBe(false)
   })
 

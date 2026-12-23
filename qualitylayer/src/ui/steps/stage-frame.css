@@ -95,7 +95,8 @@
   }
   .stage-line > .bd-meta {
     margin: 0;
-    line-height: 24px;
+    padding: 3px 0;
+    line-height: 18px;
   }
   .stage-line > .bd-facts {
     margin: 0;

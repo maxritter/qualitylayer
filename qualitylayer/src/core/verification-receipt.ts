@@ -48,22 +48,36 @@ export async function standingCode(ctx: Ctx, task: Task): Promise<string> {
   return approved ?? (await buildRevision(ctx, task))
 }
 
-/** Why the change as it stands was checked without a fresh reviewer; null when one was due, or it moved. */
-export async function withoutIndependentJudge(ctx: Ctx, task: Task): Promise<ReviewSkip | null> {
+/** The checks' pass as recorded: why no reviewer was due, and what moved since; null without one. */
+async function checksPass(
+  ctx: Ctx,
+  task: Task,
+): Promise<{ why: ReviewSkip; moved: string | null } | null> {
   try {
     const record = JSON.parse(await ctx.fs.readFile(withoutJudgePath(task))) as {
       revision: string
       context: string
       why?: ReviewSkip
     }
-    const stands =
-      record.revision === (await standingCode(ctx, task)) &&
-      record.context === (await verificationContextRevision(ctx, task))
-    return stands ? (record.why ?? "off") : null
+    const why = record.why ?? "off"
+    if (record.revision !== (await standingCode(ctx, task)))
+      return { why, moved: "The code changed after its checks passed" }
+    const same = record.context === (await verificationContextRevision(ctx, task))
+    return { why, moved: same ? null : "The Plan or a deviation changed after the checks passed" }
   } catch {
     return null
   }
 }
+
+/** Why the change as it stands was checked without a fresh reviewer; null when one was due, or it moved. */
+export async function withoutIndependentJudge(ctx: Ctx, task: Task): Promise<ReviewSkip | null> {
+  const pass = await checksPass(ctx, task)
+  return pass?.moved === null ? pass.why : null
+}
+
+/** What moved since the checks alone passed the change; null while they stand, and without such a pass. */
+export const movedSinceChecksPassed = async (ctx: Ctx, task: Task): Promise<string | null> =>
+  (await checksPass(ctx, task))?.moved ?? null
 
 /**
  * The deviations that change the code or the requirements, one string each: `T2 (tactical): …`.

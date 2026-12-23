@@ -192,14 +192,19 @@ export const BUILD_NOT_READY = "The build is not ready for Verify"
 /**
  * How the build went, beyond where it ended: the person's checklist moves only on the agent's ticks,
  * so a `build done` refused for open cards means the build did not tick and record as it went
- * (15.0–15.1.0 shipped green that way). And the final review must show the change it asks about.
+ * (15.0–15.1.0 shipped green that way). Refused with every card ticked, for a step that still needs its
+ * check, the gate did its work: the agent runs that check. And the final review must show the change it
+ * asks about.
  */
 export function buildProgressProblems(input: {
   sessionLogs: readonly string[]
   finalReviewFiles: number | null
 }): string[] {
   // Keep the counts from a refusal after the disposable transcript is gone.
-  const refused = input.sessionLogs.find((text) => text.includes(BUILD_NOT_READY))
+  const refused = input.sessionLogs.find(
+    (text) =>
+      text.includes(BUILD_NOT_READY) && !text.includes(`${BUILD_NOT_READY}: 0 card(s) open`),
+  )
   const counts = refused?.match(
     /The build is not ready for Verify: \d+ card\(s\) open, \d+ Done means step\(s\) never ran green\./,
   )?.[0]

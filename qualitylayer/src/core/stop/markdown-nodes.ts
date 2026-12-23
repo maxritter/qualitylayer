@@ -78,9 +78,9 @@ const worksThePage = (element: Element): boolean =>
 const isPin = (element: Element): boolean =>
   element.tagName === "i" && element.childNodes.map(textOf).join("").trim().length <= 2
 
-/** Whether an element's words are part of the page. A hidden view of a switch is: exports show every one. */
-export function isRead(element: Element): boolean {
-  if (SILENT.has(element.tagName) || worksThePage(element) || isPin(element)) return false
+/** Whether a person sees an element's words. A hidden view of a switch counts: exports show every one. */
+export function isShown(element: Element): boolean {
+  if (SILENT.has(element.tagName) || worksThePage(element)) return false
   if (attrOf(element, "data-ql-state-off") !== undefined) return false
   if (element.tagName === "dialog" && attrOf(element, "open") === undefined) return false
   return (
@@ -88,6 +88,9 @@ export function isRead(element: Element): boolean {
     (attrOf(element, "hidden") === undefined && attrOf(element, "aria-hidden") !== "true")
   )
 }
+
+/** Whether an element's words are part of the page's text. */
+export const isRead = (element: Element): boolean => isShown(element) && !isPin(element)
 
 const holdsBlock = (element: Element): boolean =>
   element.childNodes.some(
@@ -132,3 +135,9 @@ export function bodyOf(html: string, state?: string): Element | null {
 /** Every element under `parent` in the order it stands. */
 export const within = (parent: Element): Element[] =>
   parent.childNodes.flatMap((node) => (isElement(node) ? [node, ...within(node)] : []))
+
+/** The same without what is not read, and all that stands inside it. */
+export const readWithin = (parent: Element): Element[] =>
+  parent.childNodes.flatMap((node) =>
+    isElement(node) && isRead(node) ? [node, ...readWithin(node)] : [],
+  )

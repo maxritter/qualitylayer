@@ -177,7 +177,7 @@
   .bd-n {
     color: var(--ql-text-dim);
     font-family: var(--font-mono);
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
   }

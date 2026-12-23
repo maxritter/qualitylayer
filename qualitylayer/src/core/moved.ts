@@ -153,7 +153,7 @@ export function movedNote(entries: Moved[]): string {
       : `- ${what(m)}: only files it did not run changed (${listed(m.others)}).`,
   )
   const judge = entries.some((m) => m.exercised.length > 0)
-    ? 'Recheck only affected behavior. Passing reviewer-added tests and records do not by themselves require another round: keep unaffected evidence, explain why in that deviation line (ending with "nothing you approved changes"), and go on with the moves `qualitylayer next` lists. Use `qualitylayer verify recheck` only when a fresh review is needed.'
+    ? 'Recheck only affected behavior. Passing reviewer-added tests and records do not by themselves require another round: keep unaffected evidence, explain why in that deviation line (ending with "nothing you approved changes"), and go on with the moves `qualitylayer next` lists. When the reply says the pass no longer covers the change, `qualitylayer verify recheck` hands it to a fresh reviewer.'
     : "Nothing it ran changed: go on."
   return [lead, ...per, judge].join("\n")
 }

@@ -7,11 +7,21 @@ import { withBridge } from "../../src/server/artifact-bridge.ts"
 
 const chrome = findChrome()
 let browser: Browser | null = null
+/** The App's own page has an address: a sandboxed frame inside about:blank ends Chrome on Linux. */
+const app = Bun.serve({
+  hostname: "127.0.0.1",
+  port: 0,
+  fetch: () =>
+    new Response("<!doctype html><title>App</title><body></body>", {
+      headers: { "content-type": "text/html" },
+    }),
+})
 beforeAll(async () => {
   if (chrome) browser = await launchChrome(chrome)
 })
 afterAll(async () => {
   await browser?.close()
+  await app.stop(true)
 })
 
 type Said = { kind?: string; [key: string]: unknown }
@@ -37,7 +47,8 @@ const host = (html: string, full: boolean) => `(() => {
 
 async function shown(body: string, { full = true, head = "" } = {}): Promise<Page> {
   if (browser === null) throw new Error("no Chrome")
-  const page = await browser.open("about:blank")
+  const page = await browser.open(app.url.href)
+  await page.waitFor("location.protocol === 'http:' && document.readyState === 'complete'")
   const html = `<!doctype html><html lang="en"><head><title>t</title><style>body{margin:0}${head}</style></head><body>${body}</body></html>`
   await page.evaluate(host(withBridge(html), full))
   await page.waitFor("window.ready === true && window.said.some((m) => m.kind === 'layout')")

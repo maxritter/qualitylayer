@@ -16,14 +16,17 @@ function atFinalReview(gateMode: string, verifyMode: "yours" | "rechecking"): Ta
 }
 
 for (const gateMode of ["autonomous", "verify-only", "two-gates"]) {
-  for (const verifyMode of ["yours", "rechecking"] as const) {
-    test(`${gateMode} at Verify (${verifyMode}) waits for the person's final review`, () => {
-      const task = atFinalReview(gateMode, verifyMode)
-      const groups = shellGroups([task], "", "", now)
-      expect(groups.you.map((t) => t.id)).toEqual([task.id])
-      expect(groups.running).toEqual([])
-    })
-  }
+  test(`${gateMode} at Verify waits for the person's final review`, () => {
+    const task = atFinalReview(gateMode, "yours")
+    const groups = shellGroups([task], "", "", now)
+    expect(groups.you.map((t) => t.id)).toEqual([task.id])
+    expect(groups.running).toEqual([])
+  })
+
+  test(`${gateMode} at Verify rechecking calls nobody: the change is being proven again`, () => {
+    const groups = shellGroups([atFinalReview(gateMode, "rechecking")], "", "", now)
+    expect(groups.you).toEqual([])
+  })
 }
 
 test("autonomous Verify still checking stays with the running tasks", () => {

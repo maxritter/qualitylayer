@@ -34,7 +34,7 @@ import { StopAbove } from "./stop/StopAbove.tsx"
 import { StopComponents } from "./stop/StopDocument.tsx"
 import { DecidedLine, StopLines } from "./stop/StopLines.tsx"
 import { StopPage } from "./stop/StopPage.tsx"
-import { StopTools } from "./stop/StopTools.tsx"
+import { type ShownPage, StopTools } from "./stop/StopTools.tsx"
 import { stopMeta } from "./stop/stop-meta.ts"
 import { useStageText } from "./stop/use-stage-text.ts"
 
@@ -119,8 +119,9 @@ export function StagePage(props: StagePageProps): ReactElement {
       : ""
     : (text ?? "")
   const record = task.reviewOnly?.record ?? null
-  const tools = (
+  const tools = (shown: ShownPage | null) => (
     <StopTools
+      shown={shown}
       task={task}
       view={view}
       title={titleOf(view)}
@@ -175,7 +176,7 @@ export function StagePage(props: StagePageProps): ReactElement {
           actions: (
             <>
               {frame.actions}
-              {tools}
+              {tools(null)}
             </>
           ),
           // What the person answered so far stays readable, and theirs to change, before a page is drawn.

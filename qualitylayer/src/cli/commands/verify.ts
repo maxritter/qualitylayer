@@ -11,7 +11,7 @@ import { type NextPayload, verifyVerbCmd } from "../../core/next.ts"
 import { resolveRepo } from "../../core/paths.ts"
 import { quotedBlock } from "../../core/quoted.ts"
 import { withManagedRunNext } from "../../core/run/bind.ts"
-import { openStepsMove, proofByChecks } from "../../core/step-proof.ts"
+import { openStepsMove, proofByChecks, stepCommand } from "../../core/step-proof.ts"
 import { verifyModeOf } from "../../core/task/stages.ts"
 import { appendEvent, readEvents, resolveTask } from "../../core/task/store.ts"
 import { independentReviewActive } from "../../core/task-flow.ts"
@@ -129,8 +129,19 @@ async function maybeFastPassSmallTask(
   const events = await readEvents(ctx, task)
   const notChecked = codeHealthNotChecked(report.qlty)
   const scans = scansNotRun(report.security)
-  // The pass stands for the change as it is now, also when the code moved after an earlier one.
+  // The checks stand for the change as it is now, also when the code moved after an earlier run. They
+  // are its pass once every step is proven on this code: until then the review stays the agent's.
   await recordWithoutIndependentJudge(ctx, task)
+  const open = (await proofByChecks(ctx, task))?.open ?? []
+  const [first] = open
+  if (first !== undefined)
+    return {
+      ...report,
+      fast_path: "small",
+      next: stepCommand(first),
+      unproven: open,
+      note: `No fresh reviewer is due, so the recorded checks are the proof. ${openStepsMove(open)} Draw the result page while \`page\` asks for it, then run \`qualitylayer verify judge\`: it turns the review to the person.`,
+    }
   if (verifyModeOf(events, false) !== "yours") {
     await appendEvent(ctx, task, {
       event: "verify_result",
@@ -140,14 +151,11 @@ async function maybeFastPassSmallTask(
       ...(scans ? { scans } : {}),
     })
   }
-  const proof = await proofByChecks(ctx, task)
-  const prove = openStepsMove(proof?.open ?? [])
   return {
     ...report,
     fast_path: "small",
     next: "qualitylayer gate open final",
-    ...(proof !== null && prove !== null ? { unproven: proof.open } : {}),
-    note: `${prove === null ? "" : `No fresh reviewer is due, so the recorded checks are the proof. ${prove} `}Draw the result page while \`page\` asks for it; a small change gets a small page. Then run qualitylayer gate open final.`,
+    note: "Draw the result page while `page` asks for it; a small change gets a small page. Then run qualitylayer gate open final.",
   }
 }
 

@@ -7,7 +7,7 @@ import type { Task } from "../task/store.ts"
 import { approvedDigest } from "./approved-digest.ts"
 import { readStopPage } from "./page.ts"
 import { stopProof } from "./proof.ts"
-import { earlierCopy, pageOlderThan, readStopRecord } from "./record.ts"
+import { earlierCopy, pageOlderThan } from "./record.ts"
 import { reviewOlderThan } from "./review-head.ts"
 import { stopState } from "./standing.ts"
 import { type Stop, taskStops } from "./stops.ts"
@@ -21,7 +21,6 @@ async function pageOf(
 ): Promise<StopPage | null> {
   const page = await readStopPage(ctx, task, stop.id)
   if (page === null) return null
-  const record = await readStopRecord(ctx, task, stop.id)
   const approved = await approvedDigest(ctx, task, stop)
   return {
     name: page.name,
@@ -34,7 +33,7 @@ async function pageOf(
         : await pageOlderThan(ctx, task, stop, page),
     // A page that came after an approval without one was never read by the person either.
     changedSinceApproval: approved === null ? state === "decided" : approved !== page.digest,
-    compare: earlierCopy(record, page.digest) !== null,
+    compare: (await earlierCopy(ctx, task, stop.id, page.digest)) !== null,
   }
 }
 

@@ -51,25 +51,66 @@ export type Reach = {
 }
 const REACH: Reach = { url: taskCockpitUrl, opensHere, open: openStop }
 
-/** What the call says once it is made: kept while the page of an open stop is still being drawn. */
-const heldPath = (task: Task) => join(task.runtimeDir, "stop-call.txt")
+/** A call still to be made: its page is being drawn, or it did not arrive. It belongs to one stop. */
+type HeldCall = { stop: string; body: string }
+const heldPath = (task: Task) => join(task.runtimeDir, "stop-call.json")
+
+async function holdCall(ctx: Ctx, task: Task, body: string): Promise<void> {
+  const open = await openStopOf(ctx, task)
+  if (open === null) return
+  const held: HeldCall = { stop: open.stop.id, body }
+  await ctx.fs.atomicWrite(heldPath(task), JSON.stringify(held))
+}
 
 const callWords = (task: Task, body: string) => ({
   title: "QualityLayer · needs you",
   body: `${task.title}: ${body}`,
 })
 
+type Call = ShownStop & { arrived: boolean }
+
+/** Call the person now: whether that arrived, and where they read the stop. */
+async function call(
+  ctx: Ctx,
+  task: Task,
+  to: { url: string | undefined; body: string; reach: Reach },
+): Promise<Call> {
+  const { url, body, reach } = to
+  const said = url === undefined ? {} : { url }
+  const shown = url === undefined ? "no-browser" : await reach.open(ctx, url, callWords(task, body))
+  if (shown === "opened")
+    return { ...said, arrived: true, words: "The App is open in their browser now." }
+  if (shown === "page-open" || shown === "just-opened")
+    return { ...said, arrived: true, words: "The QualityLayer App shows it now." }
+  if (url !== undefined && !approvesInAgent(task))
+    return { ...said, arrived: false, words: "They review it in the QualityLayer App." }
+  const file = await fileForPerson(ctx, task).catch(() => null)
+  return { ...said, arrived: false, words: fileWords(file) }
+}
+
 /**
  * The agent hands the stop over by waiting for the decision, by asking for it with its own question
- * tool, or by ending its turn: a call held back for its page is made now, with or without one. Once, and only while the stop is still open.
+ * tool, or by ending its turn: a held call is made now, with or without its page. It is used up once it
+ * arrived or its stop is no longer open; else the next hand-over makes it, and the reply says where
+ * the person reads the stop meanwhile. Under a lock: two hand-overs at once make one call.
  */
-export async function makeHeldCall(ctx: Ctx, task: Task, reach = REACH): Promise<void> {
-  const body = await ctx.fs.readFile(heldPath(task)).catch(() => null)
-  if (body === null) return
-  await ctx.fs.remove(heldPath(task))
-  if ((await openStopOf(ctx, task)) === null) return
-  const url = await reach.url(ctx, task.slug)
-  if (url !== undefined) await reach.open(ctx, url, callWords(task, body))
+export async function makeHeldCall(ctx: Ctx, task: Task, reach = REACH): Promise<ShownStop | null> {
+  const path = heldPath(task)
+  if (!(await ctx.fs.exists(path))) return null
+  return ctx.fs.withLock(`${path}.lock`, async () => {
+    const raw = await ctx.fs.readFile(path).catch(() => null)
+    if (raw === null) return null
+    const held = JSON.parse(raw) as HeldCall
+    if ((await openStopOf(ctx, task))?.stop.id !== held.stop) {
+      await ctx.fs.remove(path)
+      return null
+    }
+    const url = await reach.url(ctx, task.slug)
+    const { arrived, ...shown } = await call(ctx, task, { url, body: held.body, reach })
+    if (!arrived) return shown
+    await ctx.fs.remove(path)
+    return null
+  })
 }
 
 /** Open the page of the stop the task stands at, once, and say where the person reads it. */
@@ -80,19 +121,14 @@ export async function showStop(
   reach = REACH,
 ): Promise<ShownStop> {
   const url = await reach.url(ctx, task.slug)
-  const said = { ...(url === undefined ? {} : { url }) }
-  if (url !== undefined && reach.opensHere(ctx)) {
-    if ((await pageDue(ctx, task, await readSession(ctx, task))) !== null) {
-      await ctx.fs.atomicWrite(heldPath(task), body)
-      return { ...said, words: "The App opens for them once its page stands." }
-    }
-    await ctx.fs.remove(heldPath(task))
+  const opens = url !== undefined && reach.opensHere(ctx)
+  if (opens && (await pageDue(ctx, task, await readSession(ctx, task))) !== null) {
+    await holdCall(ctx, task, body)
+    return { url, words: "The App opens for them once its page stands." }
   }
-  const shown = url === undefined ? "no-browser" : await reach.open(ctx, url, callWords(task, body))
-  if (shown === "opened") return { ...said, words: "The App is open in their browser now." }
-  if (shown === "page-open" || shown === "just-opened")
-    return { ...said, words: "The QualityLayer App shows it now." }
-  if (url !== undefined && !approvesInAgent(task))
-    return { ...said, words: "They review it in the QualityLayer App." }
-  return { ...said, words: fileWords(await fileForPerson(ctx, task).catch(() => null)) }
+  // This call replaces the one held before; only one that did not arrive is left for the hand-over.
+  if (opens) await ctx.fs.remove(heldPath(task))
+  const { arrived, ...shown } = await call(ctx, task, { url, body, reach })
+  if (opens && !arrived) await holdCall(ctx, task, body)
+  return shown
 }

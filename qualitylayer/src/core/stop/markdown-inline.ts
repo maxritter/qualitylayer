@@ -1,6 +1,14 @@
 // A line of a drawn page as Markdown: its words, bold, emphasis, code and links to the web.
 
-import { attrOf, type Element, isElement, isRead, type Node, textOf } from "./markdown-nodes.ts"
+import {
+  attrOf,
+  type Element,
+  isElement,
+  isRead,
+  isShown,
+  type Node,
+  textOf,
+} from "./markdown-nodes.ts"
 
 /** `plain`: the words alone, for a commit message or a one-line summary. */
 export type Style = "markdown" | "plain"
@@ -20,12 +28,12 @@ function codeText(text: string): string {
   return longest === 0 ? `\`${words}\`` : `${fence} ${words} ${fence}`
 }
 
-const raw = (node: Node): string =>
-  isElement(node)
-    ? node.tagName === "br"
-      ? "\n"
-      : node.childNodes.map(raw).join("")
-    : textOf(node)
+function raw(node: Node): string {
+  if (!isElement(node)) return textOf(node)
+  if (node.tagName === "br") return "\n"
+  // In code a short `<i>` is a coloured sign of it, never a pin.
+  return isShown(node) ? rawText(node) : ""
+}
 
 /** The words of an element as they stand, line breaks included: what a `<pre>` holds. */
 export const rawText = (element: Element): string => element.childNodes.map(raw).join("")

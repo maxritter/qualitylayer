@@ -20,6 +20,16 @@ import type { ArtifactManager } from "./ArtifactManage.tsx"
 import type { ArtifactPinOverlay, ArtifactSnapshotItem } from "./ArtifactPageFrame.tsx"
 import { type ChangeBox, changedParts } from "./artifact-change-marks.ts"
 
+/** A page as it reported itself, and the document in the frame that did. */
+type Seen = { html: string; items: ArtifactSnapshotItem[]; document: string | undefined }
+
+/** The page before this one still reports after the next one arrived: its words are its own. */
+const speaksLate = (before: Seen | undefined, html: string, document: string | undefined) =>
+  before !== undefined &&
+  before.html !== html &&
+  document !== undefined &&
+  before.document === document
+
 const WASH_MS = 6_500
 const CHIP_MS = 20_000
 
@@ -56,7 +66,7 @@ export function useArtifactChanges({
   html: string | null
   manager?: ArtifactManager
 }) {
-  const seen = useRef(new Map<string, { html: string; items: ArtifactSnapshotItem[] }>())
+  const seen = useRef(new Map<string, Seen>())
   const [chip, setChip] = useState<Chip | null>(null)
   const [washing, setWashing] = useState<ChangeBox[]>([])
   const [busy, setBusy] = useState(false)
@@ -75,7 +85,7 @@ export function useArtifactChanges({
   }, [page])
 
   const onSnapshot = useCallback(
-    (items: ArtifactSnapshotItem[]) => {
+    (items: ArtifactSnapshotItem[], document?: string) => {
       if (html === null) return
       let before = seen.current.get(page)
       // A page drawn before its artifact's details arrived was kept under no name: it is this one.
@@ -83,7 +93,11 @@ export function useArtifactChanges({
         before = seen.current.get("")
         seen.current.delete("")
       }
-      seen.current.set(page, { html, items })
+      if (before && speaksLate(before, html, document)) {
+        seen.current.set(page, { ...before, items })
+        return
+      }
+      seen.current.set(page, { html, items, document })
       if (!before || before.html === html) return
       const boxes = changedParts(before.items, items)
       const step = undoing.current

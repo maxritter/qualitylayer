@@ -4,6 +4,7 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type { Task } from "../task/store.ts"
+import { digestOfCopy, readCopy } from "./kept-file.ts"
 import { stopPageName } from "./names.ts"
 
 type At = Pick<Task, "runtimeDir">
@@ -13,36 +14,54 @@ const KEPT = 8
 
 const folder = (task: At) => join(task.runtimeDir, "stop-pages")
 const start = (stop: string) => `${stopPageName(stop)}.shown-`
-const pathOf = (task: At, stop: string, digest: string) =>
-  join(folder(task), `${start(stop)}${digest}.html`)
+/** The version, then the digest of the kept file itself; one kept before that has only the version. */
+const NAME = /^([a-f0-9]{64})(?:\.([a-f0-9]{64}))?\.html$/
 
-/** The digests of the kept versions, the newest first. */
-async function kept(ctx: Ctx, task: At, stop: string): Promise<string[]> {
+type Version = { digest: string; path: string; copyDigest: string | undefined; at: number }
+
+/** The kept versions, the newest first. */
+async function kept(ctx: Ctx, task: At, stop: string): Promise<Version[]> {
   if (!(await ctx.fs.exists(folder(task)))) return []
-  const versions: { digest: string; at: number }[] = []
+  const versions: Version[] = []
   for (const { name } of await ctx.fs.entries(folder(task))) {
-    const digest = name.startsWith(start(stop)) ? name.slice(start(stop).length, -5) : ""
-    if (!/^[a-f0-9]{64}$/.test(digest)) continue
+    const found = name.startsWith(start(stop)) ? NAME.exec(name.slice(start(stop).length)) : null
+    if (found === null) continue
+    const path = join(folder(task), name)
     versions.push({
-      digest,
-      at: (await ctx.fs.stat?.(join(folder(task), name)))?.mtimeMs ?? 0,
+      digest: found[1] as string,
+      path,
+      copyDigest: found[2],
+      at: (await ctx.fs.stat?.(path))?.mtimeMs ?? 0,
     })
   }
-  return versions.sort((a, b) => b.at - a.at).map(({ digest }) => digest)
+  return versions.sort((a, b) => b.at - a.at)
 }
 
-export const wasShown = (ctx: Ctx, task: At, stop: string, digest: string): Promise<boolean> =>
-  ctx.fs.exists(pathOf(task, stop, digest))
-
-export const lastShown = async (ctx: Ctx, task: At, stop: string): Promise<string | null> =>
-  (await kept(ctx, task, stop))[0] ?? null
-
-export const readShown = (
+/** Whether it stood in front of the person, also where its copy was damaged since. */
+export const wasShown = async (
   ctx: Ctx,
   task: At,
   stop: string,
   digest: string,
-): Promise<string | null> => ctx.fs.readFile(pathOf(task, stop, digest)).catch(() => null)
+): Promise<boolean> => (await kept(ctx, task, stop)).some((version) => version.digest === digest)
+
+export const lastShown = async (ctx: Ctx, task: At, stop: string): Promise<string | null> =>
+  (await kept(ctx, task, stop))[0]?.digest ?? null
+
+/** The version as it was shown; null when no whole copy of it is there. */
+export async function readShown(
+  ctx: Ctx,
+  task: At,
+  stop: string,
+  digest: string,
+): Promise<string | null> {
+  for (const version of await kept(ctx, task, stop)) {
+    if (version.digest !== digest) continue
+    const html = await readCopy(ctx, version.path, version.copyDigest)
+    if (html !== null) return html
+  }
+  return null
+}
 
 export async function keepShown(
   ctx: Ctx,
@@ -50,9 +69,9 @@ export async function keepShown(
   stop: string,
   version: { digest: string; html: string },
 ): Promise<void> {
-  if (await wasShown(ctx, task, stop, version.digest)) return
+  if ((await readShown(ctx, task, stop, version.digest)) !== null) return
+  const name = `${start(stop)}${version.digest}.${digestOfCopy(version.html)}.html`
   await ctx.fs.mkdir(folder(task))
-  await ctx.fs.atomicWrite(pathOf(task, stop, version.digest), version.html)
-  for (const old of (await kept(ctx, task, stop)).slice(KEPT))
-    await ctx.fs.remove(pathOf(task, stop, old))
+  await ctx.fs.atomicWrite(join(folder(task), name), version.html)
+  for (const old of (await kept(ctx, task, stop)).slice(KEPT)) await ctx.fs.remove(old.path)
 }

@@ -9,7 +9,7 @@ import { parseQualityPass, readQualityLog } from "../../src/core/polish.ts"
 import { owedQuality } from "../../src/core/polish-parse.ts"
 import { readEvents } from "../../src/core/task/store.ts"
 import { readVerifyMode } from "../../src/core/task/verify-mode.ts"
-import { verifyFixture, writeAgentVerify } from "../helpers/verifyFixture.ts"
+import { proveSteps, verifyFixture, writeAgentVerify } from "../helpers/verifyFixture.ts"
 
 /** Verify's mode as the task stands now. */
 const modeOf = async (f: Awaited<ReturnType<typeof verifyFixture>>) =>
@@ -58,6 +58,7 @@ test("a new severe finding remains required work and the recheck reopens Verify 
 async function withoutJudge() {
   const f = await verifyFixture()
   await writeConfig(f.ctx, { independentReview: { enabled: false } })
+  await proveSteps(f)
   const reply = await verifyVerbCmd(f.ctx, "judge")
   expect(reply.ok).toBe(true)
   expect(await modeOf(f)).toBe("yours")

@@ -2,6 +2,7 @@
 // under it, or the same as a plain document; and the decision a factory's own stage takes in the header.
 
 import { afterAll, afterEach, beforeAll, describe, expect, mock, test } from "bun:test"
+import type { ExportInput } from "../../src/core/export/types.ts"
 import type { StageGateHold } from "../../src/core/factory-runtime/stage-hold.ts"
 import { KEPT_RED, RED_ON_BASE } from "../../src/core/stop/facts-words.ts"
 import { unopenedVersion, versionMark } from "../../src/core/stop/page-stamp.ts"
@@ -138,6 +139,16 @@ function show(view: StopView, patch: Partial<TaskDetail> = {}, api?: Api) {
   return { shown, live, load, again: (next: StopView) => shown.rerender(draw(next)) }
 }
 
+/** What Copy as Markdown puts on the clipboard. */
+async function copied(shown: ReturnType<typeof rtl.render>): Promise<string> {
+  const writeText = mock(async (_text: string) => undefined)
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } })
+  rtl.fireEvent.click(await shown.findByTestId("copy-menu"))
+  rtl.fireEvent.click(await rtl.screen.findByTestId("copy-markdown"))
+  await rtl.waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
+  return writeText.mock.calls[0]?.[0] ?? ""
+}
+
 describe("a stop with a drawn page", () => {
   test("shows the page and, right under it, the rows QualityLayer keeps", async () => {
     const { shown } = show(stop({ page: page() }))
@@ -192,6 +203,35 @@ describe("a stop with a drawn page", () => {
     expect(seenAtGate(task)).toEqual({ pageDigest: read })
   })
 
+  test("Copy and Export give the version on the screen, not the newest the task knows", async () => {
+    const titled = (words: string) => `<!doctype html><main><h1>${words}</h1></main>`
+    const exportFile = mock(async (_input: ExportInput) => ({ name: "", type: "", base64: "" }))
+    const { shown, load, again } = show(stop(), {}, { exportFile } as unknown as Api)
+    load.mockImplementation(async () => titled("First version"))
+    again(stop({ page: page() }))
+    await shown.findByTestId("artifact-page-frame")
+    await rtl.waitFor(async () => expect(await copied(shown)).toContain("# First version"))
+    // The newer version is there, laid out behind the one the person reads.
+    load.mockImplementation(async () => titled("Second version"))
+    const reads = load.mock.calls.length
+    again(stop({ page: page({ revision: "r2" }) }))
+    await rtl.waitFor(() => expect(shown.getAllByTestId("artifact-page-frame")).toHaveLength(2))
+    // Read for the frame, and not once more for the tools.
+    expect(load.mock.calls.length).toBe(reads + 1)
+    expect(await copied(shown)).toContain("# First version")
+    rtl.fireEvent.click(shown.getByRole("button", { name: "Export" }))
+    rtl.fireEvent.click(await rtl.screen.findByRole("button", { name: "Export HTML" }))
+    await rtl.waitFor(() => expect(exportFile).toHaveBeenCalledTimes(1))
+    expect(exportFile.mock.calls[0]?.[0].pages[0]?.html).toContain("First version")
+
+    const behind = shown.getAllByTestId("artifact-page-frame")[1] as HTMLIFrameElement
+    const data = { type: "ql:artifact", kind: "layout", size: { width: 900, height: 700 } }
+    const said = new MessageEvent("message", { data })
+    Object.defineProperty(said, "source", { value: behind.contentWindow })
+    rtl.act(() => void window.dispatchEvent(said))
+    await rtl.waitFor(async () => expect(await copied(shown)).toContain("# Second version"))
+  })
+
   test("Compare is there only when an earlier copy was kept, and an old page says it is old", async () => {
     const { shown, again } = show(stop({ page: page() }))
     await shown.findByTestId("artifact-page-frame")
@@ -214,7 +254,11 @@ describe("a page that does not open", () => {
     expect(shown.getAllByTestId("stop-document")).toHaveLength(1)
     expect(shown.getAllByRole("heading", { name: "How it was proven" })).toHaveLength(1)
     expect(shown.queryByText("This page didn't open")).toBeNull()
-    expect(seenAtGate(task)).toEqual({ pageDigest: unopenedVersion(version) })
+    await rtl.waitFor(() =>
+      expect(seenAtGate(task)).toEqual({ pageDigest: unopenedVersion(version) }),
+    )
+    // Copy gives the document the person reads here.
+    expect(await copied(shown)).toContain("## Why")
     load.mockImplementation(async () => `${HTML}${versionMark(version)}`)
     rtl.fireEvent.click(shown.getByRole("button", { name: "Try again" }))
     await shown.findByTestId("artifact-page-frame")

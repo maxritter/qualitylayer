@@ -1,7 +1,7 @@
 // A table of a drawn page as Markdown. One without a heading row has no Markdown form: its rows
 // become a list, which is also how the proof rows read in a pull request.
 
-import { attrOf, type Element, isElement, isRead, within } from "./markdown-nodes.ts"
+import { attrOf, type Element, isElement, readWithin } from "./markdown-nodes.ts"
 
 type Cell = { text: string; head: boolean }
 
@@ -10,7 +10,7 @@ const spanOf = (cell: Element, name: string): number =>
 
 /** The table's rows with every spanned cell said again where it reaches. */
 function gridOf(table: Element, say: (cell: Element) => string): Cell[][] {
-  const rows = within(table).filter((each) => each.tagName === "tr" && isRead(each))
+  const rows = readWithin(table).filter((each) => each.tagName === "tr")
   const grid: Cell[][] = rows.map(() => [])
   rows.forEach((row, y) => {
     let x = 0

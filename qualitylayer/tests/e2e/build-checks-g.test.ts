@@ -33,7 +33,7 @@ async function at(rung: "verify" | "final") {
 const { assignJudge } = buildHelpers(() => repo)
 
 describe("build: the judge's records and the build log", () => {
-  test("a moved source after the judge is recorded as moved and leaves the verdicts standing", async () => {
+  test("a moved source after the judge is recorded as moved, keeps the verdicts and asks for a recheck", async () => {
     const trace = await at("verify")
     const dir = taskFolder(repo.repo, trace.taskSlug)
     const assigned = await assignJudge()
@@ -43,7 +43,11 @@ describe("build: the judge's records and the build log", () => {
     expect(originalBlock).toStartWith("### Iteration 1")
     await appendFile(join(repo.repo, "src", "main.ts"), "// touched while the judge worked\n")
     const reply = (await repo.run(["verify", "judge"])).json
-    expect(reply).toMatchObject({ ok: true, phase: "final" })
+    expect(reply).toMatchObject({
+      ok: true,
+      phase: "verify",
+      then: "qualitylayer verify recheck",
+    })
     expect(reply.moved).toMatchObject([{ iteration: 1, exercised: ["src/main.ts"], others: [] }])
     expect(await replyInstructions(reply)).toContain("verify recheck")
     // The note is the Implement agents' file's; the judge's record keeps only its iteration.

@@ -189,7 +189,7 @@ export function windowsFixtureEnvironment(
  * what came after it), so a root that is still there is removed again until it is gone.
  */
 export function removeOwnedFixtureDirectory(root: string, windows = process.platform === "win32") {
-  const deadline = Date.now() + 20_000
+  const deadline = Date.now() + 5000
   const pause = new Int32Array(new SharedArrayBuffer(4))
   for (;;) {
     let refused: unknown

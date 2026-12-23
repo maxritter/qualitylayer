@@ -119,7 +119,7 @@ function* stopRecordedTree(
     yield* stopWindowsTree(pid, expectedParent)
     return
   }
-  const deadline = Date.now() + 20_000
+  const deadline = Date.now() + 5000
   const control: TreeLifecycle = lifecycle ?? {
     identity: nativeProcess,
     descendants: (target) => descendantsOf(target, Math.max(1, deadline - Date.now())),

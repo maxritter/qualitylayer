@@ -98,6 +98,20 @@ test("an explicit browser launcher failure is returned instead of claiming the p
   }
 })
 
+test("an agent whose browser launch failed is told to name the App's page, not a link", async () => {
+  spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json({ ok: true, code: "fixture_pair_code" }),
+  )
+  opened.mockReturnValueOnce(false)
+  const { ctx } = memCtx({ env: { CLAUDE_CODE_SESSION_ID: "s1", CLAUDECODE: "1" } })
+  const result = await openPage(ctx, { open: true, browser: true, route: "artifacts/project/page" })
+  expect(result.ok).toBe(false)
+  if (!result.ok) {
+    expect(result.error.message).toContain("in the QualityLayer App")
+    expect(result.error.message).not.toContain("fixture_pair_code")
+  }
+})
+
 test.each([true, false])(
   "successful pairing preserves the fresh link with open=%s",
   async (open) => {

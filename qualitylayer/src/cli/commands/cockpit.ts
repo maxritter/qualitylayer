@@ -3,6 +3,7 @@
 
 import { createHash } from "node:crypto"
 import { join } from "node:path"
+import { detectAgent } from "../../core/agents/detect.ts"
 import { documentHeadings, headingSlug } from "../../core/docs/anchor.ts"
 import { NAMES } from "../../core/docs/names.ts"
 import { loginPath, mergedPath } from "../../core/login-path.ts"
@@ -114,7 +115,11 @@ export async function openPage(
   if (options.open && !(await openInBrowser(ctx.env, url)))
     return err({
       code: "open_failed",
-      message: `The browser launcher did not finish successfully. Open this link manually: ${url}`,
+      // An agent names the App's page; only a person at a terminal can use the one-time link.
+      message:
+        detectAgent(ctx.env) !== "unknown"
+          ? "The browser could not be opened. The page is in the QualityLayer App too: name it to the person there, without a link."
+          : `The browser launcher did not finish successfully. Open this link manually: ${url}`,
     })
   return ok({ url, pid: lock.pid, port: lock.port })
 }

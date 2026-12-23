@@ -285,14 +285,12 @@ test("Real two-server Board Remote E2E: A1 0-machine invariance, A2 worktree dis
     `(() => { const c = document.querySelector('[data-card="B-2"]'); if (!c) return false; const r = c.getBoundingClientRect(); const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!hit && c.contains(hit) })()`,
     10_000,
   )
-  const remoteTask = `location.hash.startsWith(${JSON.stringify(`#/machine/${encodeURIComponent(added.id)}/task/`)})`
-  // A redraw between press and release loses a click; a person clicks again.
-  for (let tries = 0; !(await page.evaluate<boolean>(remoteTask)) && tries < 10; tries++) {
-    if (await page.evaluate<boolean>("Boolean(document.querySelector('[data-card=\"B-2\"]'))"))
-      await page.click('[data-card="B-2"]')
-    await page.waitFor(remoteTask, 2_000).catch(() => undefined)
-  }
-  await page.waitFor(remoteTask, 2_000)
+  await page.click('[data-card="B-2"]')
+  // The App hands the task to that machine's page and then keeps only the machine in its own address.
+  await page.waitFor(
+    `location.hash.startsWith(${JSON.stringify(`#/machine/${encodeURIComponent(added.id)}/`)}) && document.querySelector('[data-testid="machine-frames"]')?.dataset.chosen === ${JSON.stringify(added.id)}`,
+    20_000,
+  )
   expect((await page.evaluate("Boolean(document.querySelector('dialog[open]'))")) as boolean).toBe(
     false,
   )

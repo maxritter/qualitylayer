@@ -4,6 +4,7 @@ import type { Marker } from "../docs/markers.ts"
 import type { Limit } from "../limits-text.ts"
 import type { PassJudgedOn } from "../proof-words.ts"
 import type { Walkthrough } from "../review/walkthrough.ts"
+import type { StopFacts } from "../stop/types.ts"
 import type { StepRecords } from "./records.ts"
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -145,6 +146,10 @@ export type PageState = {
   records?: StepRecords
   /** A task the person reviews: its change top to bottom, which Verify's generated sections write. */
   walkthrough?: Walkthrough
+  /** The facts line over the proof while the person reviews (core/stop/proof.ts). */
+  facts?: StopFacts
+  /** What the drawn result page says, in its own words; absent without one. */
+  resultStory?: string
   /** The limits the build and its reviews recorded (`qualitylayer limit add`). */
   limits?: Limit[]
   ship: { branch: string | null; shipped: boolean; pr: number | null; approvedAt?: number }

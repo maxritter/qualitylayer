@@ -51,4 +51,4 @@ test("approval and turn-end delivery share one prompt on the live terminal", asy
     if (runId) await stopWakeSession(ctx, runId)
     repo.cleanup()
   }
-}, 60000)
+})

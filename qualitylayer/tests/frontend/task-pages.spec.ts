@@ -1,52 +1,32 @@
-// Pages of a task in the browser, on the demo adapter: the quiet state of a step the agent is still
-// writing (a still pen, heading, one line), the Plan's
-// Summary as the core's first section, and each of the three steps' pages in the column.
+// Pages of a task in the browser, on the demo adapter: the Plan before anything is written, and each of
+// the three steps' pages in the column.
 
 import { expect, geometry, test } from "./fixtures.ts"
 import { accessibleWithin, openMoment } from "./task-helpers.ts"
 
 const PLAN = "01-plan.md"
 
-test("plan-quiet: the Plan being written shows the quiet state; the first step has no way back", async ({
+test("plan-quiet: before anything is written the Plan says who works and what comes", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" })
   await openMoment(page, "plan-quiet", PLAN)
-  const quiet = page.getByTestId("step-quiet")
-  await expect(quiet).toBeVisible()
-  // App Model: calm-working-states-contract.md, the still pen and the step's own words.
-  await expect(quiet.getByRole("heading", { name: "Writing the Plan" })).toBeVisible()
-  await expect(quiet).toContainText("The Plan opens here when it is ready.")
-  await expect(quiet.getByRole("button", { name: /^Back to/ })).toHaveCount(0)
-  // No rotating ring: nothing in the quiet state moves.
-  const moving = await quiet.evaluate((el) =>
+  const step = page.getByTestId("step-page")
+  await expect(step.getByRole("heading", { name: "Plan", level: 1, exact: true })).toBeVisible()
+  await expect(step.getByTestId("step-meta")).toContainText("you are not needed")
+  await expect(step.getByTestId("stage-list-empty")).toHaveText(
+    "The Plan opens here when it is ready.",
+  )
+  await expect(step.getByRole("button", { name: /^Back to/ })).toHaveCount(0)
+  // No rotating ring: nothing on the page moves.
+  const moving = await step.evaluate((el) =>
     [el, ...el.querySelectorAll("*")]
       .filter((x) => getComputedStyle(x).animationName !== "none")
       .map((x) => x.className),
   )
   expect(moving).toEqual([])
   await geometry(page)
-  await accessibleWithin(page, "[data-testid=step-quiet]")
-})
-
-test("plan-approve: the Summary is the core's first section, under its heading, behind the header", async ({
-  page,
-}) => {
-  await openMoment(page, "plan-approve", PLAN)
-  const core = page.getByTestId("step-core")
-  const summary = core.getByTestId("step-summary")
-  await expect(summary).toBeVisible()
-  await expect(core.getByRole("heading", { name: "Summary" })).toBeVisible()
-  // The authored bullets, one line each, full width below the heading.
-  await expect(summary.locator("li")).toHaveCount(3)
-  // The header stands before the core: the bands in order.
-  const order = await page
-    .locator("[data-testid=step-bands] > *")
-    .evaluateAll((els) => els.map((el) => el.getAttribute("data-testid")))
-  expect(order).not.toContain("look-here")
-  expect(order.indexOf("step-gist")).toBeLessThan(order.indexOf("step-core"))
-  await geometry(page)
-  await accessibleWithin(page, "[data-testid=step-bands]")
+  await accessibleWithin(page, "[data-testid=step-page]")
 })
 
 // The Plan's page is its file's address; Implement and Verify draw their page at the task's own
@@ -65,7 +45,7 @@ for (const [moment, step, file] of [
       const box = el.getBoundingClientRect()
       return [...el.querySelectorAll("*")].filter((child) => {
         const rect = child.getBoundingClientRect()
-        const clipped = child.closest("pre, .sp-diagram, [data-testid=artifact-slot], iframe, svg")
+        const clipped = child.closest("pre, .sp-diagram, iframe, svg")
         // What a closed fold holds is not drawn: a preview inside it fits its width once it opens.
         const hidden = child.parentElement?.closest("details:not([open])") !== null
         // A line cut with an ellipsis inside a box that fits (a fact chip) is not drawn past it.

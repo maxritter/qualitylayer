@@ -91,5 +91,4 @@ test.skipIf(chrome === null)(
       repo.cleanup()
     }
   },
-  65_000,
 )

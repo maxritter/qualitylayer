@@ -4,6 +4,7 @@
 // the task; each test gives the question the server would send, and records what the card sends.
 
 import { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:test"
+import type { Item } from "../../src/core/items.ts"
 import type { TaskDetail } from "../../src/ui/api.ts"
 import { DEMO_TASK_ID } from "../../src/ui/demo/identity.ts"
 import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
@@ -376,16 +377,24 @@ describe("the agent stopped waiting (frame 6)", () => {
 
 describe("the Plan review in the card (frame 8)", () => {
   test("a decision: Agree or Change…, no Not sure, Change moves to the field that makes it a change", async () => {
-    const world = createDemoApi(undefined, "plan", {})
-    const plan = await world.api.task(DEMO_TASK_ID)
-    const decision = (plan.items ?? []).find((i) => i.kind === "decision")
-    expect(decision).toBeDefined()
+    const decision: Item = {
+      id: "plan:decision:d1",
+      step: "plan",
+      kind: "decision",
+      family: "decide",
+      kindLabel: "Decision",
+      what: "Every call uses a 3-hour IAM token for the org.",
+      blocking: false,
+      state: "open",
+      answers: { options: ["agree", "change"] },
+    }
     const { view, sent } = asking({
+      items: [decision],
       question: question({
         id: "review-1",
         question: "Every call uses a 3-hour IAM token for the org. Agree?",
         gate: "01-plan.md",
-        item: decision?.id as string,
+        item: decision.id,
         choices: [{ label: "Agree" }, { label: "Change", words: true }],
         recommended: 0,
       }),

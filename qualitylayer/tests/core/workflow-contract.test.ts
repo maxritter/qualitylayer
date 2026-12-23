@@ -197,29 +197,13 @@ describe("the file order is the step page's order", () => {
   const ORDER: Record<string, [string, string][]> = {
     plan: [
       ["Summary", "lead"],
-      ["Success measure", "lead"],
-      ["Problem", "lead"],
       ["Done means", "lead"],
       ["Scope", "lead"],
-      ["First release", "lead-folded"],
-      ["Diagrams", "lead"],
-      ["Interface", "lead"],
       ["Approach", "lead"],
-      ["Rollout and operations", "lead"],
-      ["Must keep working", "lead-folded"],
       ["Decided with you", "lead-folded"],
-      ["Decisions made for you", "lead-folded"],
       ["Prerequisites", "lead-folded"],
-      ["Later", "lead-folded"],
-      ["Launch", "lead-folded"],
-      ["Worth it when", "lead-folded"],
-      ["Reference", "lead-folded"],
       ["Reviews", "lead-folded"],
       ["Added while building", "lead-folded"],
-      ["Current system", "lead-folded"],
-      ["Data and interfaces", "lead-folded"],
-      ["Engineering decisions", "lead-folded"],
-      ["Assumptions", "lead-folded"],
       ["Your request", "detail"],
       ["Read first", "detail"],
       ["Constraints", "detail"],
@@ -227,6 +211,7 @@ describe("the file order is the step page's order", () => {
       ["Findings", "detail"],
       ["Evidence behind the choices", "detail"],
       ["Contracts", "detail"],
+      ["Decisions", "detail"],
       ["Code to imitate", "detail"],
       ["Start and test", "detail"],
       ["Checks", "detail"],
@@ -242,18 +227,10 @@ describe("the file order is the step page's order", () => {
       ["Done means", "lead"],
       ["Scope", "lead"],
       ["Approach", "lead"],
-      ["Must keep working", "lead-folded"],
       ["Decided with you", "lead-folded"],
-      ["Decisions made for you", "lead-folded"],
       ["Prerequisites", "lead-folded"],
-      ["Later", "lead-folded"],
-      ["Reference", "lead-folded"],
       ["Reviews", "lead-folded"],
       ["Added while building", "lead-folded"],
-      ["Current system", "lead-folded"],
-      ["Data and interfaces", "lead-folded"],
-      ["Engineering decisions", "lead-folded"],
-      ["Assumptions", "lead-folded"],
       ["Your request", "detail"],
       ["Read first", "detail"],
       ["Constraints", "detail"],
@@ -264,6 +241,7 @@ describe("the file order is the step page's order", () => {
       ["Full reproduction output", "detail"],
       ["Evidence behind the choices", "detail"],
       ["Contracts", "detail"],
+      ["Decisions", "detail"],
       ["Code to imitate", "detail"],
       ["Start and test", "detail"],
       ["Checks", "detail"],
@@ -290,9 +268,8 @@ describe("the file order is the step page's order", () => {
     ],
     verify: [
       ["Why", "lead"],
+      ["What changed", "lead"],
       ["Code", "lead"],
-      ["Diagrams", "lead"],
-      ["Interface", "lead"],
       ["Done means", "lead"],
       ["Checks", "lead-folded"],
       ["Changed from the Plan", "lead-folded"],
@@ -327,9 +304,8 @@ describe("the file order is the step page's order", () => {
     const sections = schemas.verify?.sections ?? []
     expect(sections.filter((s) => s.file === "people").map((s) => s.heading)).toEqual([
       "Why",
+      "What changed",
       "Code",
-      "Diagrams",
-      "Interface",
       "Done means",
       "Checks",
       "Changed from the Plan",
@@ -351,7 +327,7 @@ describe("the file order is the step page's order", () => {
     const at = (heading: string) => plan.indexOf(`## ${heading}`)
     expect(at("Summary")).toBeGreaterThanOrEqual(0)
     expect(at("Summary")).toBeLessThan(at("Done means"))
-    expect(at("Done means")).toBeLessThan(at("Approach"))
+    expect(at("Done means")).toBeLessThan(at("Scope"))
     const implement = templateFrom(schemas.implement as DocSchema, "Implement: t")
     const ranks = ["## Summary", "## Slices"]
     const positions = ranks.map((heading) => implement.indexOf(heading))

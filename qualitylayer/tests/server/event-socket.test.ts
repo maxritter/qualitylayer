@@ -462,4 +462,4 @@ test("a real Bun socket and legacy SSE stop delivery on the same revoked session
     server.stop(true)
     await handle.close()
   }
-}, 5000)
+})

@@ -7,6 +7,7 @@ import type { Api, TaskDetail } from "../api.ts"
 import { viewedStep } from "../model.ts"
 import { runsInApp } from "../outside.ts"
 import type { RunWindow, useOptionalRuns } from "../run-context.tsx"
+import { seenAtGate } from "../steps/stop/seen-page.ts"
 import { turnedMessage } from "./errors.ts"
 import type { useTaskApproval } from "./useTaskApproval.ts"
 
@@ -68,20 +69,7 @@ export function pendingHandoverNotice(planner: RunWindow | null, taskId: string)
     : `Approved · ${agentName(planner.agent)} builds here when this turn finishes`
 }
 
-export function isOutlineHereReady(
-  task: TaskDetail,
-  approvedUnstarted: boolean,
-  planner: RunWindow | null,
-  plannerReason: string | null,
-) {
-  if (!approvedUnstarted || planner === null || plannerReason !== null) return false
-  return runsInApp(task) && !task.outside
-}
-
-type HandoffApproval = Pick<
-  ReturnType<typeof useTaskApproval>,
-  "prepareBuild" | "confirmBuildStart" | "buildApproved" | "openBuildChoice" | "resetBuildFailure"
->
+type HandoffApproval = Pick<ReturnType<typeof useTaskApproval>, "openBuildChoice">
 
 /**
  * Approve the Plan and run the server-owned handover (in-place continuation or fresh build).
@@ -112,7 +100,10 @@ export async function runInAppHandover({
   handover: PlanHandover
 }): Promise<boolean> {
   await flush()
-  const sent = await api.gate(task.id, "approved", remark, task.gate?.id, undefined, { handover })
+  const sent = await api.gate(task.id, "approved", remark, task.gate?.id, undefined, {
+    handover,
+    ...seenAtGate(task),
+  })
   reload()
   void windows?.refresh()
   if (sent.turned === true) {
@@ -143,35 +134,6 @@ export async function runInAppHandover({
   return true
 }
 
-/** Continue an already-approved Plan in-place by resuming its stopped App planner. */
-export async function resumeApprovedPlanner({
-  planner,
-  windows,
-  reload,
-  approval,
-}: {
-  planner: RunWindow
-  windows: ReturnType<typeof useOptionalRuns>
-  reload: () => void
-  approval: HandoffApproval
-}): Promise<boolean> {
-  if (!windows) throw new Error("This window cannot start an agent yet.")
-  const ended = planner.status === "stopped" || planner.status === "failed"
-  if (ended) {
-    await windows.control(planner.id, {
-      action: "resume",
-      mode: "continue",
-      generation: planner.generation,
-    })
-  } else {
-    windows.select(planner.id)
-  }
-  approval.resetBuildFailure()
-  reload()
-  void windows.refresh()
-  return true
-}
-
 export async function runBuildInTerminal({
   api,
   task,
@@ -196,6 +158,7 @@ export async function runBuildInTerminal({
   await flush()
   const sent = await api.buildHere(task.id, {
     gateId: task.gate?.id,
+    ...seenAtGate(task),
     agent,
     ...(options?.compact === true ? { compact: true } : {}),
     ...(remark !== undefined ? { remark } : {}),

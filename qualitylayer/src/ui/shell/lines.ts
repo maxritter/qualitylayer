@@ -7,7 +7,8 @@
 import { questionsBeforeApproval } from "../../core/interaction-shell/attention.ts"
 import { openNeeds, unattended } from "../../core/interaction-shell/status.ts"
 import type { LandingState } from "../../core/ship/landing.ts"
-import { isWaiting, lifeWords, waitingWords } from "../../core/ship/pr-words.ts"
+import { isWaiting, lifeWords, outcomeWords, waitingWords } from "../../core/ship/pr-words.ts"
+import { factoryApproved } from "../../core/ship/publish-choices.ts"
 import type { AgentStatus } from "../../interaction/contracts.ts"
 import type { TaskSummary } from "../api.ts"
 
@@ -130,12 +131,12 @@ export const staysOpen = (task: Pick<TaskSummary, "stage" | "pullRequest" | "lan
   openWaits(task)
 
 /** What an approved change without a merge still lacks: a commit, a push, the merge, or any change at all. */
-export function standingWords(landing: LandingState): string {
-  if (landing.uncommitted?.gone === true) return "its files are gone"
-  if (landing.uncommitted !== undefined) return "not committed yet"
-  if (landing.unchanged === true) return "nothing to merge"
-  if (landing.pushTo !== undefined) return "not pushed yet"
-  return "not merged yet"
+export function standingWords(landing: LandingState) {
+  if (landing.uncommitted?.gone === true) return "its files are gone" as const
+  if (landing.uncommitted !== undefined) return "not committed yet" as const
+  if (landing.unchanged === true) return "nothing to merge" as const
+  if (landing.pushTo !== undefined) return "not pushed yet" as const
+  return "not merged yet" as const
 }
 
 /** Where a landed change went. Built on the base itself, nothing was merged: it was committed there. */
@@ -151,6 +152,75 @@ export function landingLine(task: Parameters<typeof landingWaits>[0]): string | 
   return n > 0
     ? `${plural(n, "change", "changes")} since your approval`
     : `Approved · ${standingWords(landing)}`
+}
+
+/** What stands in the header after the approval: one line, and what a hover adds to it. */
+export type LandingHeader = { line: string; hint?: string; href?: string }
+
+const HEADER_STANDING: Record<ReturnType<typeof standingWords>, string> = {
+  "its files are gone": "Approved. The approved files are gone.",
+  "not committed yet": "Approved. Ready for a pull request.",
+  "nothing to merge": "Approved. Nothing to merge.",
+  "not pushed yet": "Approved. Not pushed yet.",
+  "not merged yet": "Approved. Not merged yet.",
+}
+
+function standingHint({ uncommitted, pushTo, approvedHead, base }: LandingState): string | null {
+  if (uncommitted?.gone === true)
+    return "This checkout no longer changes them, and no commit holds them."
+  if (uncommitted !== undefined) return "A commit of your own counts too."
+  if (pushTo !== undefined && approvedHead !== null)
+    return `Ends when ${pushTo} contains ${approvedHead.slice(0, 7)}.`
+  // Git here is read, never fetched: a merge made on the web shows once the base is pulled.
+  return base === null ? null : `Merged on the web? Pull ${base} first.`
+}
+
+function pullRequestHeader(task: Pick<TaskSummary, "stage" | "pullRequest">): LandingHeader | null {
+  const { pullRequest: life } = task
+  const line = pullRequestLine(task)
+  if (life === undefined || line === null) return null
+  const link = life.url === "" ? {} : { href: life.url }
+  const name = life.number === null ? "Pull request" : `Pull request #${life.number}`
+  if (life.state === "merged") {
+    const outcome = outcomeWords(life)
+    return {
+      line: `Merged into ${life.base || "its base"}`,
+      ...(outcome === null ? {} : { hint: outcome }),
+      ...link,
+    }
+  }
+  if (life.state === "closed") return { line: `${name} was closed without a merge`, ...link }
+  if (life.number === null && life.url === "") return { line: "Opening the pull request" }
+  return { line: line.replace(/^Pull request( · open(?= · ))?/, name), ...link }
+}
+
+/**
+ * The one line in the header once the change is approved, where Approve was: what the change still
+ * lacks, where it went, or that it changed since. Null before the approval, for a review (it ships
+ * nothing of its own) and for a task from before QualityLayer followed changes to their base.
+ */
+export function landingHeader(
+  task: Pick<TaskSummary, "stage" | "gate" | "archived" | "pullRequest" | "landing" | "factory"> &
+    Parameters<typeof factoryApproved>[0],
+): LandingHeader | null {
+  if (task.archived || (task.factory?.kind === "review" && task.pullRequest === undefined))
+    return null
+  const { landing } = task
+  if (landingWaits(task)) return { line: landingLine(task) ?? "Changed since your approval" }
+  const pullRequest = pullRequestHeader(task)
+  if (pullRequest !== null) return pullRequest
+  if (landing?.state === "landed" && landing.how === "legacy") return null
+  if (landing?.state === "landed")
+    return { line: landing.how === "person" ? "Marked as merged" : landedWords(landing) }
+  const live = landingOf(task)
+  if (live !== null) {
+    const hint = standingHint(live)
+    return { line: HEADER_STANDING[standingWords(live)], ...(hint === null ? {} : { hint }) }
+  }
+  // Saved, and QualityLayer has not applied it yet.
+  return hasUnsettledFinalApproval(task) || factoryApproved(task)
+    ? { line: "Approved. Ready for a pull request." }
+    : null
 }
 
 /**

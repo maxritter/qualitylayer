@@ -25,7 +25,7 @@ export function websiteArtifact(page = "index.html"): string {
   if (!editor) {
     html = html.replace(
       '<div class="fields">',
-      `<table class="usage"><caption>This billing cycle</caption><thead><tr><th>Meter</th><th>Used</th><th>Current limit</th></tr></thead><tbody><tr><td>API calls</td><td>684,200</td><td>1,000,000</td></tr><tr><td>Seats</td><td>11</td><td>15</td></tr><tr><td>Storage</td><td>191 GB</td><td>250 GB</td></tr></tbody></table><div class="fields">`,
+      `<table class="usage"><caption>This billing cycle</caption><thead><tr><th>Meter</th><th>Used</th><th>Current limit</th></tr></thead><tbody><tr><td>Requests</td><td>121,604</td><td>150,000</td></tr><tr><td>Seats</td><td>14</td><td>15</td></tr><tr><td>Storage</td><td>41 GB</td><td>250 GB</td></tr></tbody></table><div class="fields">`,
     )
     html = html.replace(
       "</body>",

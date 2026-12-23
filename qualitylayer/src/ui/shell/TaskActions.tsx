@@ -13,8 +13,10 @@ import { ArchiveConfirmDialog } from "../chat/ChatPageDialogs.tsx"
 import { hasLiveTaskRun, useArchiveConfirm } from "../chat/use-chat-archive.ts"
 import { useQuery, useViewportWidth } from "../hooks.ts"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
+import { useWatchOnly } from "../kit/WatchOnly.tsx"
 import { offersHostActions } from "../machines/framed.ts"
 import { useOptionalRuns } from "../run-context.tsx"
+import { landingOf, prOpen } from "./lines.ts"
 import { TaskActionDialog } from "./TaskActionDialog.tsx"
 import { type MenuPanel, showTaskFolder, TaskMoreMenu } from "./TaskMoreMenu.tsx"
 import { FOLD, useActionFold } from "./useActionFold.ts"
@@ -115,6 +117,7 @@ function TaskActionBar({
   onSetPanel,
   onMenuPanel,
   onArchive,
+  onMarkMerged,
 }: {
   actionButtons: RefObject<HTMLDivElement | null>
   menuTrigger: RefObject<HTMLButtonElement | null>
@@ -134,6 +137,7 @@ function TaskActionBar({
   onSetPanel: (next: MenuPanel, opener: HTMLElement) => void
   onMenuPanel: (next: MenuPanel) => void
   onArchive: () => void
+  onMarkMerged: (() => void) | undefined
 }) {
   return (
     <div
@@ -179,6 +183,7 @@ function TaskActionBar({
         onCopy={onCopy}
         onPanel={onMenuPanel}
         onArchive={onArchive}
+        onMarkMerged={onMarkMerged}
         onAgent={onOpenAgent}
       />
       {phone || lifecycleFolded ? null : (
@@ -292,6 +297,14 @@ export function TaskActions({
     }
     return run(() => archiveAndRefresh(task.id, !task.archived))
   }
+  const watchOnly = useWatchOnly()
+  const landing = landingOf(task)
+  const merges = landing !== null && !task.archived && !prOpen(task) && !watchOnly
+  const markMerged = () =>
+    void run(async () => {
+      if (!landing?.scope) throw new Error("Open the task again before marking it as merged.")
+      await api.markMerged(task.id, landing.scope)
+    })
   const confirmDelete = () =>
     void run(async () => {
       if (!task.archived) await api.archive(task.id, true)
@@ -322,6 +335,7 @@ export function TaskActions({
         setPanel(next)
       }}
       onArchive={() => void archive()}
+      onMarkMerged={merges ? markMerged : undefined}
     />
   ) : null
   return (

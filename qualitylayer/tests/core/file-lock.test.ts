@@ -189,7 +189,7 @@ test("a long wait outlasts a lock held past the default wait by a live process a
     clock.restore()
     await rm(root, { recursive: true, force: true })
   }
-}, 40_000)
+})
 
 test("the default wait still gives up after 10 seconds", async () => {
   const root = await mkdtemp(join(tmpdir(), "qualitylayer-lock-short-"))
@@ -219,7 +219,7 @@ test("the default wait still gives up after 10 seconds", async () => {
     clock.restore()
     await rm(root, { recursive: true, force: true })
   }
-}, 40_000)
+})
 
 test("a crashed owner does not strand the next workflow transaction", async () => {
   const root = await mkdtemp(join(tmpdir(), "qualitylayer-lock-crash-"))

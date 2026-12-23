@@ -3,7 +3,7 @@
 // resumes that session in a real detached host (a temp HOME, a script for the agent, a scripted `gh`)
 // and types one message into it. A second server round for the same failure does nothing more.
 
-import { afterAll, beforeAll, expect, test as nativeTest, setDefaultTimeout } from "bun:test"
+import { afterAll, beforeAll, expect, test as nativeTest } from "bun:test"
 import { realpathSync } from "node:fs"
 import { delimiter, join } from "node:path"
 import { resolveRepo } from "../../src/core/paths.ts"
@@ -25,8 +25,6 @@ import {
 } from "../helpers/wakeSession.ts"
 
 const test = nativeTest
-setDefaultTimeout(120_000)
-
 let repo: TmpRepo
 let gh: FakeGh
 let server: Cockpit | undefined

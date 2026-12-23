@@ -29,30 +29,23 @@ const agent = new Proxy({} as ReturnType<typeof Bun.spawn>, {
     return typeof value === "function" ? value.bind(target) : value
   },
 })
-const test = (name: string, body: () => Promise<unknown>, timeout?: number) =>
-  bunTest.concurrent(
-    name,
-    async () => {
-      const mine: Own = {}
-      try {
-        await running.run(mine, body)
-      } finally {
-        mine.agent?.kill()
-        if (mine.agent) await mine.agent.exited
-        await mine.server?.kill()
-        mine.repo?.cleanup()
-      }
-    },
-    timeout,
-  )
+const test = (name: string, body: () => Promise<unknown>) =>
+  bunTest.concurrent(name, async () => {
+    const mine: Own = {}
+    try {
+      await running.run(mine, body)
+    } finally {
+      mine.agent?.kill()
+      if (mine.agent) await mine.agent.exited
+      await mine.server?.kill()
+      mine.repo?.cleanup()
+    }
+  })
 beforeAll(() => ensureBuilt())
 
-// The three tests run side by side, each with a Cockpit, a browser and a scripted walk. On the Windows
-// nightly the approval test took 96 to 106 s and was stopped at 120 s on two more attempts, with CLI
-// calls of 4 to 17 s; Windows gets twice the macOS budget. The approval itself answers at once, and the
-// ship that follows it did not finish inside the page's 60 s wait on one nightly attempt, so Windows
-// waits 120 s for it and the test has 360 s in all.
-const budget = process.platform === "win32" ? 360_000 : 120_000
+// The three tests run side by side, each with a Cockpit, a browser and a scripted walk. The approval
+// itself answers at once, and the ship that follows it did not finish inside the page's 60 s wait on one
+// Windows nightly attempt, so Windows waits 120 s for it.
 const shipped = process.platform === "win32" ? 120_000 : undefined
 
 test("real CLI hooks retain alive ownership across server restart and expose continuation after process death", async () => {
@@ -182,60 +175,64 @@ async function openReviewFromHome(page: Page, id: string) {
   await page.waitFor("document.querySelector('[data-testid=step-page][data-step=verify]')")
 }
 
-test(
-  "Home opens Review with no list of unfinished work and one explicit human approval ships the result",
-  async () => {
-    own().repo = await tmpRepo()
-    const trace = await runAgent(repo, "confirm the shell answer delivery", {
-      build: true,
-      onlyYou: true,
-      gate: (target) => (target === "final" ? "leave" : "approve"),
-    })
-    own().server = await startCockpit(repo)
-    const tasks = (await server.json("/api/tasks")).tasks as { id: string }[]
-    const id = tasks[0]?.id ?? ""
-    const route = `/api/tasks/${encodeURIComponent(id)}`
-    const task = (await server.json(route)).task as {
-      items: { id: string; kind: string; state: string }[]
-      gate: { decision: string }
-    }
-    const item = task.items.find((entry) => entry.kind === "confirm")
-    expect(item).toBeDefined()
-    expect(task.gate.decision).toBe("pending")
-    const verify = join(taskFolder(repo.repo, trace.taskSlug), "03-verify.md")
-    const before = await Bun.file(verify).text()
-    const checks = join(
-      repo.home,
-      ".qualitylayer",
-      "projects",
-      id.split("~")[0] ?? "",
-      "tasks",
-      trace.taskSlug,
-      "checks.json",
+test("Home opens Review with no list of unfinished work and one explicit human approval ships the result", async () => {
+  own().repo = await tmpRepo()
+  const trace = await runAgent(repo, "confirm the shell answer delivery", {
+    build: true,
+    onlyYou: true,
+    gate: (target) => (target === "final" ? "leave" : "approve"),
+  })
+  // The agent hands the stop over by waiting for the decision; until then Home says that it still works.
+  const waited = await repo.run([
+    ...["gate", "wait", "--wait-seconds", "1"],
+    ...["--task", trace.taskSlug, "--json"],
+  ])
+  expect(waited.json.status).toBe("waiting")
+  own().server = await startCockpit(repo)
+  const tasks = (await server.json("/api/tasks")).tasks as { id: string }[]
+  const id = tasks[0]?.id ?? ""
+  const route = `/api/tasks/${encodeURIComponent(id)}`
+  const task = (await server.json(route)).task as {
+    items: { id: string; kind: string; state: string }[]
+    gate: { decision: string }
+  }
+  const item = task.items.find((entry) => entry.kind === "confirm")
+  expect(item).toBeDefined()
+  expect(task.gate.decision).toBe("pending")
+  const verify = join(taskFolder(repo.repo, trace.taskSlug), "03-verify.md")
+  const before = await Bun.file(verify).text()
+  const checks = join(
+    repo.home,
+    ".qualitylayer",
+    "projects",
+    id.split("~")[0] ?? "",
+    "tasks",
+    trace.taskSlug,
+    "checks.json",
+  )
+  const checkEvidence = await Bun.file(checks).text()
+  const chrome = findChrome()
+  if (!chrome) throw new Error("Chrome is required for Review approval verification")
+  const browser = await launchChrome(chrome, { window: { width: 1280, height: 900 } })
+  try {
+    const page = await browser.open(
+      `${server.base}/?token=${server.token}#/task/${encodeURIComponent(id)}`,
     )
-    const checkEvidence = await Bun.file(checks).text()
-    const chrome = findChrome()
-    if (!chrome) throw new Error("Chrome is required for Review approval verification")
-    const browser = await launchChrome(chrome, { window: { width: 1280, height: 900 } })
-    try {
-      const page = await browser.open(
-        `${server.base}/?token=${server.token}#/task/${encodeURIComponent(id)}`,
-      )
-      await openReviewFromHome(page, id)
-      // Review opens with everything finished: no list of what is not done, and no confirm buttons.
-      await page.waitFor("document.querySelector('[data-testid=review-approval-actions]')")
-      expect(
-        await page.evaluate<number>(
-          'document.querySelectorAll(\'[aria-label="Unverified work"], .review-queue, [data-item-id^="verify:confirm:"] button\').length',
-        ),
-      ).toBe(0)
-      expect((await server.json(route)).task).toMatchObject({
-        stage: "verify",
-        gate: { decision: "pending" },
-      })
-      // Keep what the page's own calls answered, if they failed or wrote: a "500" in the console does
-      // not say which call, and the approval is a POST whose answer the page shows only as a state.
-      await page.evaluate(`(() => {
+    await openReviewFromHome(page, id)
+    // Review opens with everything finished: no list of what is not done, and no confirm buttons.
+    await page.waitFor("document.querySelector('[data-testid=review-approval-actions]')")
+    expect(
+      await page.evaluate<number>(
+        'document.querySelectorAll(\'[aria-label="Unverified work"], .review-queue, [data-item-id^="verify:confirm:"] button\').length',
+      ),
+    ).toBe(0)
+    expect((await server.json(route)).task).toMatchObject({
+      stage: "verify",
+      gate: { decision: "pending" },
+    })
+    // Keep what the page's own calls answered, if they failed or wrote: a "500" in the console does
+    // not say which call, and the approval is a POST whose answer the page shows only as a state.
+    await page.evaluate(`(() => {
       window.__answers = []
       const original = window.fetch.bind(window)
       window.fetch = async (...args) => {
@@ -246,41 +243,39 @@ test(
         return response
       }
     })()`)
-      await reviewAction(page, "Approve")
-      await page
-        .waitFor(
-          `fetch(${JSON.stringify(route)}).then(response=>response.json()).then(data=>data.task.stage==='shipped')`,
-          shipped,
-        )
-        .catch(async (error: Error) => {
-          const answers = await page.evaluate<string[]>("window.__answers ?? []").catch(() => [])
-          throw new Error(
-            `${error.message}\nthe page's calls that failed or wrote: ${answers.join(" || ") || "none"}\nthe server: ${await serverEvidence(repo, server, [route])}`,
-            { cause: error },
-          )
-        })
-      const after = await Bun.file(verify).text()
-      // Verify's Code section is QualityLayer's own summary of what passed (plan §3.4).
-      const summary = /<!-- ql:code -->[\s\S]*?<!-- \/ql:code -->/g
-      expect([...before.matchAll(summary)]).toHaveLength(1)
-      expect([...after.matchAll(summary)]).toHaveLength(1)
-      // Only QualityLayer's own markers change with the approval: the summary and the Ship line.
-      const ship = /<!-- ql:ship -->[\s\S]*?<!-- \/ql:ship -->/g
-      expect(after.replace(summary, "").replace(ship, "")).toBe(
-        before.replace(summary, "").replace(ship, ""),
+    await reviewAction(page, "Approve")
+    await page
+      .waitFor(
+        `fetch(${JSON.stringify(route)}).then(response=>response.json()).then(data=>data.task.stage==='shipped')`,
+        shipped,
       )
-      expect(after.match(summary)?.[0]).toContain("1 of 2 points pass")
-      expect(await Bun.file(checks).text()).toBe(checkEvidence)
-      // The page must have logged nothing. When it did, name each failed request and what the server
-      // logged: on the Windows nightly the task read answered 500 once while the approval was applied.
-      if (page.errors.length > 0)
+      .catch(async (error: Error) => {
+        const answers = await page.evaluate<string[]>("window.__answers ?? []").catch(() => [])
         throw new Error(
-          `the page logged errors: ${page.errorEvents.map(({ text, url }) => (url ? `${text} [${url}]` : text)).join(" | ")}\nthe server: ${await serverEvidence(repo, server, [route])}`,
+          `${error.message}\nthe page's calls that failed or wrote: ${answers.join(" || ") || "none"}\nthe server: ${await serverEvidence(repo, server, [route])}`,
+          { cause: error },
         )
-      expect(page.errors).toEqual([])
-    } finally {
-      await browser.close()
-    }
-  },
-  budget,
-)
+      })
+    const after = await Bun.file(verify).text()
+    // Verify's Code section is QualityLayer's own summary of what passed (plan §3.4).
+    const summary = /<!-- ql:code -->[\s\S]*?<!-- \/ql:code -->/g
+    expect([...before.matchAll(summary)]).toHaveLength(1)
+    expect([...after.matchAll(summary)]).toHaveLength(1)
+    // Only QualityLayer's own markers change with the approval: the summary and the Ship line.
+    const ship = /<!-- ql:ship -->[\s\S]*?<!-- \/ql:ship -->/g
+    expect(after.replace(summary, "").replace(ship, "")).toBe(
+      before.replace(summary, "").replace(ship, ""),
+    )
+    expect(after.match(summary)?.[0]).toContain("1 of 2 points pass")
+    expect(await Bun.file(checks).text()).toBe(checkEvidence)
+    // The page must have logged nothing. When it did, name each failed request and what the server
+    // logged: on the Windows nightly the task read answered 500 once while the approval was applied.
+    if (page.errors.length > 0)
+      throw new Error(
+        `the page logged errors: ${page.errorEvents.map(({ text, url }) => (url ? `${text} [${url}]` : text)).join(" | ")}\nthe server: ${await serverEvidence(repo, server, [route])}`,
+      )
+    expect(page.errors).toEqual([])
+  } finally {
+    await browser.close()
+  }
+})

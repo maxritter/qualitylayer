@@ -10,6 +10,7 @@
 import { PAGE_SURFACES, sharedPageFile } from "../../core/factory/page-files.ts"
 import type { PageSurface } from "../../core/factory/page-outline.ts"
 import {
+  type AutomationRun,
   type ComponentBrowserApi,
   type ComponentDescriptor,
   type ComponentSectionView,
@@ -36,7 +37,7 @@ import builtinCatalog from "./factory-builtins.json" with { type: "json" }
 import { demoFactoryDrafts } from "./factory-draft.ts"
 import repoCatalog from "./factory-repos.json" with { type: "json" }
 import { PROJECTS } from "./fixtures.ts"
-import { DEMO_TASK_ID } from "./identity.ts"
+import { DEMO_TASK_ID, REPORT_RUN } from "./identity.ts"
 import { taskInRuns } from "./run-tasks.ts"
 
 /** Factories as the App's server lists and loads them. */
@@ -485,7 +486,71 @@ function deliveredRun(
   } as unknown as ResolvedFactoryRun
 }
 
+/** The hourly watcher's last report. */
+const REPORTS: readonly AutomationRun[] = [
+  {
+    projectId: "pay",
+    checkoutId: checkoutOf("pay"),
+    factoryId: "pr-watcher",
+    dispatchMode: "run-log",
+    runId: REPORT_RUN,
+    automationId: "open-pull-requests",
+    createdAt: NOW - 14 * 60_000,
+    updatedAt: NOW - 12 * 60_000,
+    status: "completed",
+    title:
+      "One of your three pull requests needs you: Anna asked a question on the webhook retries.",
+    hasPage: true,
+    prs: [
+      report(417, "passed", "REVIEW_REQUIRED", ["comments"]),
+      report(419, "pending", "REVIEW_REQUIRED", ["opened"]),
+      report(414, "passed", "REVIEW_REQUIRED", []),
+    ],
+    escalations: [],
+    denied: [],
+  },
+]
+
+function report(number: number, build: string, approval: string, changes: readonly string[]) {
+  return {
+    repository: "acme/payments",
+    number,
+    headSha: `demo${number}`,
+    build,
+    approval,
+    changes,
+    own: true,
+  }
+}
+
+const reportRun = (automationRun: AutomationRun): ResolvedFactoryRun =>
+  ({
+    runId: automationRun.runId,
+    projectId: "pay",
+    projectName: PROJECTS.find((p) => p.id === "pay")?.name ?? "pay",
+    factoryId: "pr-watcher",
+    factoryName: "pr-watcher",
+    status: automationRun.status,
+    taskSlug: null,
+    title: automationRun.title,
+    checkoutId: automationRun.checkoutId,
+    executingStageId: null,
+    executingAttemptId: null,
+    createdAt: automationRun.createdAt,
+    updatedAt: automationRun.updatedAt,
+    trigger: {
+      kind: "automation",
+      automationId: automationRun.automationId,
+      eventKey: "hourly",
+      coalescedCount: 0,
+    },
+    returnBudgetsUsed: {},
+    attempts: [],
+    automationRun,
+  }) as unknown as ResolvedFactoryRun
+
 const demoRuns = (): readonly ResolvedFactoryRun[] => [
+  ...REPORTS.map(reportRun),
   ...DELIVERED.map((run, index) => deliveredRun(run, index)),
   ...demoRun("demo-run-billing", DEMO_TASK_ID, { started: 36, updated: 2 }),
   ...demoRun("demo-run-webhook", "webhook", { started: 22, updated: 1 }),
@@ -495,14 +560,15 @@ const DEMO_AUTOMATIONS: readonly LocalAutomationRuntimeState[] = [
   {
     ref: { projectId: "pay", checkoutId: checkoutOf("pay"), factoryId: "pr-watcher" },
     automationId: "open-pull-requests",
-    enabledLocally: false,
-    consentedDefinitionDigest: null,
+    enabledLocally: true,
+    consentedDefinitionDigest: "demo",
     consentStale: false,
     hostRunning: true,
-    nextRunAt: null,
+    nextRunAt: NOW + 46 * 60_000,
     timezone: "UTC",
-    lastTickAt: null,
-    lastOutcome: "idle",
+    lastTickAt: NOW - 14 * 60_000,
+    lastOutcome: "dispatched",
+    latestRun: REPORTS[0],
     noOpCountSinceLastDispatch: 0,
     missedTicksCoalesced: 0,
     expiredSlotsSkipped: 0,

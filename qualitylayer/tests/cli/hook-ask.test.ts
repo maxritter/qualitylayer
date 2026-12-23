@@ -4,7 +4,7 @@
 // --asked "<their words>"` is accepted without a terminal when the words are in that message, and
 // refused otherwise. Temp repository, temp HOME.
 
-import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
+import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import {
   mkdirSync,
   mkdtempSync,
@@ -33,8 +33,6 @@ import { runInAgent } from "../helpers/agentProcess.ts"
 import { world } from "../helpers/lastingWorld.ts"
 import { leaveAtPlan, runAgent } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
-
-setDefaultTimeout(60_000)
 
 let repo: TmpRepo
 let ctx: Ctx
@@ -634,7 +632,7 @@ test("hook ask returns original questions and all App answers together", async (
     await child.exited
     rmSync(root, { recursive: true, force: true })
   }
-}, 10_000)
+})
 
 test("Pi ql_ask allows the build question even when optional header is omitted", async () => {
   const local = await tmpRepo()

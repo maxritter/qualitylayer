@@ -52,9 +52,9 @@ test("a finding is marked changed only by later commits that touched a file it n
     { slice: null, files: ["qualitylayer/src/core/next.ts"] },
   ]
   expect(changedAfter("in `core/next.ts:12`", commits)).toEqual([40, null])
-  expect(changedWords(changedAfter("in `core/next.ts:12`", commits))).toBe("changed in slice 40")
+  expect(changedWords(changedAfter("in `core/next.ts:12`", commits))).toBe("changed in step 40")
   expect(changedWords(changedAfter("`seven-setup.spec.ts` and `src/core/next.ts`", commits))).toBe(
-    "changed in slices 40 and 41",
+    "changed in steps 40 and 41",
   )
   expect(changedAfter("`src/other.ts`", commits)).toEqual([])
   expect(changedAfter("`core/next.ts`", null)).toEqual([])

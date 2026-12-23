@@ -1,0 +1,29 @@
+<!-- title: Result: exports time out for large accounts -->
+<!-- describe: What the last stop of the example bug shows: the same export before and after the fix -->
+<header id="top" data-screen-label="What was fixed"><h1>Large exports now finish</h1>
+<p class="lead">Harbor Supply’s 120,000 orders download in 2.4 seconds, as one complete file. The fix is the one you approved, with nothing added.</p></header>
+
+<section id="screen" data-screen-label="The same export, before and after"><h2>The same export, before and after</h2><p class="sub">Two screenshots of Harbor Supply’s orders page.</p>
+<div class="two"><div><div class="cap"><b>Before</b></div>{{shot:export-before|The orders page before the fix: orders.csv has 0 bytes and every cell is empty.}}</div>
+<div><div class="cap"><b>Built</b></div>{{shot:export-after@src/export/csv.ts|The orders page after the fix: orders.csv has 9.8 MB and holds all 120,000 orders.}}</div></div></section>
+
+<section id="measured" data-screen-label="How long an export takes"><h2>How long an export takes</h2><p class="sub">Small exports are as fast as before. The largest one we tried has a million orders.</p>
+<div class="bars pair"><b>50 orders</b><div><div class="t"><i class="old" style="width:.3%"></i></div><div class="t"><i style="width:.3%"></i></div></div><span class="v"><small>0.1 s</small>0.1 s</span>
+<b>10,000</b><div><div class="t"><i class="old" style="width:9.7%"></i></div><div class="t"><i style="width:.8%"></i></div></div><span class="v"><small>2.9 s</small>0.2 s</span>
+<b>100,000</b><div><div class="t"><i class="old" style="width:93.7%"></i></div><div class="t"><i style="width:6.7%"></i></div></div><span class="v"><small>28.1 s</small>2.0 s</span>
+<b>120,000</b><div><div class="t"><i class="cut" style="width:100%"></i></div><div class="t"><i style="width:8%"></i></div></div><span class="v"><small style="color:var(--bad)">cut off at 30 s</small>2.4 s</span>
+<b>1,000,000</b><div><div class="t"><i class="cut" style="width:100%"></i></div><div class="t"><i style="width:65.7%"></i></div></div><span class="v"><small style="color:var(--bad)">cut off at 30 s</small>19.7 s</span></div>
+<p class="note key"><i class="old"></i>before <i class="cut"></i>before, cut off <i></i>now</p></section>
+
+<section id="test" data-screen-label="The test that failed"><h2>The test that failed now passes</h2><p class="sub">It stays in the project, so this bug cannot come back unnoticed.</p>
+<div class="two"><div><div class="cap"><b>Before the fix</b></div><pre class="out"><span class="r">failed</span>  a 120,000-order export downloads completely
+        expected  120,000 orders
+        received  <span class="xl">0 orders</span></pre></div><div><div class="cap"><b>Now</b></div><pre class="out"><span class="g">passed</span>  a 120,000-order export downloads completely
+        expected  120,000 orders
+        received  <span class="hl">120,000 orders</span></pre></div></div></section>
+
+<section id="merge" data-screen-label="Before you merge"><h2>Before you merge</h2><p class="sub">Good to know for the people who use it.</p>
+<ul class="l"><li><b>The exports of invoices and customers got faster too.</b><small>They read their data the same way. Their files are the same as before, line by line.</small></li><li><b>Harbor Supply can export right after the release.</b><small>There is nothing to set up on their side.</small></li></ul></section>
+
+<section id="prove" data-ql-proof></section>
+<style>.pair .t{height:12px}.pair .t+.t{margin-top:3px}.pair .v small{display:block;line-height:1.3}.pair .v{line-height:1.3}.key{display:flex;gap:6px;align-items:center}.key i{width:12px;height:12px;border-radius:3px;background:var(--blue);margin-left:12px}.key i:first-child{margin-left:0}.key i.old{background:var(--mute);opacity:.55}.key i.cut{background:var(--bad)}</style>

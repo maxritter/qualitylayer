@@ -58,7 +58,7 @@ test("one line per broken folder over many reads and processes, naming the file"
     /task folder 2026-11-11-unclosed unreadable, repair 01-plan\.md \[[0-9a-f]{8}\] \(TaskUnreadable: the front matter has no closing fence\)/,
   )
   expect(lines[1]).toMatch(/2026-11-12-plain unreadable, repair 01-plan\.md .*no front matter/)
-}, 60_000)
+})
 
 test("a changed file that is still broken is told once more", async () => {
   const f = await fixture()
@@ -68,4 +68,4 @@ test("a changed file that is still broken is told once more", async () => {
   await f.board()
   await f.board()
   expect(await f.log()).toHaveLength(2)
-}, 60_000)
+})

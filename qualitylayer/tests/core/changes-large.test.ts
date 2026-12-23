@@ -113,7 +113,7 @@ test("oversized textconv patches are counted and previewed once per request with
   expect(changed.files.find((file) => file.path === "a.asset")?.additions).toBe(1)
   expect(changed.diff).toContain("export const replacement = true")
   expect(changed.revision).not.toBe(first.revision)
-}, 30_000)
+})
 
 test("names with umlauts are diffed file by file, and the preview is the diff git writes", async () => {
   const base = await repo.git(["rev-parse", "HEAD"])
@@ -166,7 +166,7 @@ test("a change of many large binary files is not read whole for its preview", as
   // Everything git wrote for this read: a few windows of the preview, far from the whole change.
   const read = outBytes.reduce((sum, n) => sum + n, 0)
   expect(read).toBeLessThan(20_000_000)
-}, 60_000)
+})
 
 test("binary bytes emitted by a textconv driver count no lines and never reach the preview or file drawer", async () => {
   const base = await repo.git(["rev-parse", "HEAD"])

@@ -28,6 +28,7 @@ import { readReviewRecord, readReviewStart } from "../core/review/review-only-ta
 import { readReview } from "../core/review/threads.ts"
 import { readPullRequestRecord } from "../core/ship/pr-record.ts"
 import { shippedFacts } from "../core/ship/shipped.ts"
+import { stopViews } from "../core/stop/views.ts"
 import { taskPage } from "../core/task/items.ts"
 import {
   isCurrentLayout,
@@ -156,6 +157,7 @@ export async function readChatTaskDetail(
     parts: {},
     checked: { plan: [] },
     pages: [],
+    ...(review ? { stops: await stopViews(ctx, task) } : {}),
   }
 }
 

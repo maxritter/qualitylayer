@@ -155,7 +155,7 @@ const PROGRESS = {
   total: 12,
   underWay: 0,
   leftMs: null,
-  words: { place: "slice 2 of 5 · task 2 of 3 (T5)", left: "", checkpoints: "", finished: "" },
+  words: { place: "step 2 of 5 · task 2 of 3 (T5)", left: "", checkpoints: "", finished: "" },
 }
 
 describe("the live status", () => {
@@ -166,7 +166,7 @@ describe("the live status", () => {
     expect(
       statusOf(task({ live: live({ progress: { ...PROGRESS, activeSlices: [3, 4] } }) }), NOW)
         .short,
-    ).toBe("Building slices 3, 4")
+    ).toBe("Building steps 3, 4")
   })
 
   test("slice activity cannot override stopped, quiet or need states", () => {
@@ -224,14 +224,14 @@ describe("the live status", () => {
       kind: "work",
       icon: "spin",
       agent: "Codex",
-      text: "building slice 2 of 5",
-      short: "Building slice 2 of 5",
+      text: "building step 2 of 5",
+      short: "Building step 2 of 5",
       meta: "2 agents · 14 min",
       shortMeta: "14 min",
     })
     expect(s.row).toEqual({
       mark: "agent",
-      words: "Building slice 2 of 5 · 2 agents",
+      words: "Building step 2 of 5 · 2 agents",
       tone: null,
       group: "running",
     })

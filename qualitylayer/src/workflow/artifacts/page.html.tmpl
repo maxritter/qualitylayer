@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en"><!-- Set lang to match the page's language. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<meta name="description" content="{{PURPOSE}}">
+<!--
+  The page a person reads and decides on. How to draw it stands in your stage's text, under Draw the page.
+  - Give it a <title> that says what they get, and a one-line description.
+  - The page's own ground, text and type are the --page- variables. The App sets them to the person's theme,
+    light or dark, so what uses them always fits.
+  - The --ql- variables are the product's look, for the screens you draw on the page. {{TOKENS_NOTE}}
+  - Self-contained: inline CSS and JS, data: images and fonts, nothing from the network.
+  - Each part is an element with an id and data-screen-label="<its title>", so a comment can name it.
+-->
+<style>
+  :root {
+{{TOKENS_LIGHT}}
+  }
+  :root[data-theme="dark"] {
+{{TOKENS_DARK}}
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+{{TOKENS_DARK}}
+    }
+  }
+  :root {
+    --page-font: Geist, system-ui, sans-serif;
+    --page-ground: #ffffff;
+    --page-text: #171717;
+    --page-muted: #4d4d4d;
+    --page-line: #e6e6e6;
+    --page-soft: #f2f2f2;
+    --page-accent: #2076c5;
+    --page-on-accent: #ffffff;
+    --page-new: rgb(32 118 197 / 8%);
+    --page-good: #1e7a4c;
+    --page-bad: #cb2a2f;
+  }
+  :root[data-theme="dark"] {
+    --page-ground: #191c21;
+    --page-text: #cbd0d7;
+    --page-muted: #8f949a;
+    --page-line: #3b3e44;
+    --page-soft: #23262c;
+    --page-accent: #81b4e5;
+    --page-on-accent: #111318;
+    --page-new: rgb(129 180 229 / 12%);
+    --page-good: #6fd39f;
+    --page-bad: #ff8086;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --page-ground: #191c21;
+      --page-text: #cbd0d7;
+      --page-muted: #8f949a;
+      --page-line: #3b3e44;
+      --page-soft: #23262c;
+      --page-accent: #81b4e5;
+      --page-on-accent: #111318;
+      --page-new: rgb(129 180 229 / 12%);
+      --page-good: #6fd39f;
+      --page-bad: #ff8086;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 40px 32px; background: var(--page-ground); color: var(--page-text); font: 15px/1.6 var(--page-font); }
+  main { max-width: 1120px; margin: 0 auto; }
+  section { margin: 0 0 56px; }
+  h1 { margin: 0 0 12px; font-size: 32px; line-height: 1.2; letter-spacing: -0.02em; }
+  h2 { margin: 0 0 12px; font-size: 21px; line-height: 1.3; letter-spacing: -0.01em; }
+  p, li { max-width: 72ch; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 10px 16px 10px 0; border-bottom: 1px solid var(--page-line); text-align: left; vertical-align: top; }
+  img { max-width: 100%; height: auto; }
+</style>
+</head>
+<body>
+<main>
+<section id="start" data-screen-label="What you get">
+  <h1></h1>
+</section>
+<section data-ql-proof></section>
+</main>
+<!-- The product's fonts. They stay last, so the page above reads without their long lines. -->
+<style id="ql-fonts">
+{{FONT_FACES}}
+</style>
+</body>
+</html>

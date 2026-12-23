@@ -1,8 +1,8 @@
 // Builds CodeView items and code-mark payloads for ReviewWorkspace.
 
-import type { LineFinding } from "../../core/review/findings.ts"
 import type { WalkFile } from "../../core/review/walkthrough.ts"
 import { type Anchor, lineKey } from "../timeline/FilesChanged.tsx"
+import { type LineNote, standsOn } from "./line-notes.ts"
 import { type FilePart, fileParts, partAnchor } from "./parts.ts"
 import type { ReadingMode } from "./ReadingControls.tsx"
 import type { CodeMark } from "./ReviewWorkspace.tsx"
@@ -25,29 +25,16 @@ export function buildFileViewerItems(params: {
   file: WalkFile | undefined
   content: ReviewSource | undefined
   selectedPart: FilePart | undefined
-  selectedPartsCount: number
   rendered: boolean
-  findingsByFile: ReadonlyMap<string, LineFinding[]>
+  notes: ReadonlyMap<string, LineNote[]>
   versions: Map<string, [string, number]>
 }): unknown[] {
-  const {
-    taskId,
-    file,
-    content,
-    selectedPart,
-    selectedPartsCount,
-    rendered,
-    findingsByFile,
-    versions,
-  } = params
+  const { taskId, file, content, selectedPart, rendered, notes, versions } = params
   if (!file || !content || !selectedPart || rendered) return []
-  const side = content.side === "old" ? "deletions" : "additions"
   const annotations = new Map<number, { lineNumber: number }>()
-  if (side === "additions" && selectedPartsCount === 1) {
-    for (const finding of findingsByFile.get(file.path) ?? []) {
-      annotations.set(finding.line, { lineNumber: finding.line })
-    }
-  }
+  for (const note of notes.get(file.path) ?? [])
+    if (note.side === content.side && standsOn(note, selectedPart))
+      annotations.set(note.line, { lineNumber: note.line })
   const signature = JSON.stringify([content.stamp, content.side, [...annotations.keys()]])
   const version = nextItemVersion(versions, `source:${file.path}`, signature)
   return [
@@ -69,26 +56,24 @@ export function buildFileViewerItems(params: {
 export function buildDiffViewerItems(params: {
   activeOrder: readonly WalkFile[]
   loaded: ReadonlyMap<string, readonly FileDiff[]>
-  findingsByFile: ReadonlyMap<string, LineFinding[]>
+  notes: ReadonlyMap<string, LineNote[]>
   isViewed: (file: WalkFile) => boolean
   only: boolean
   versions: Map<string, [string, number]>
 }): unknown[] {
-  const { activeOrder, loaded, findingsByFile, isViewed, only, versions } = params
+  const { activeOrder, loaded, notes, isViewed, only, versions } = params
   return activeOrder.flatMap((file) => {
     const parts = fileParts(file)
     return parts.flatMap((item) => {
       const fileDiff = loaded.get(file.path)?.[item.index]
       if (fileDiff === undefined) return []
       const anchors = new Map<string, { side: Side; lineNumber: number }>()
-      if (parts.length === 1) {
-        for (const f of findingsByFile.get(file.path) ?? []) {
-          anchors.set(lineKey(partAnchor(item, "new", f.line)), {
-            side: "additions",
-            lineNumber: f.line,
+      for (const note of notes.get(file.path) ?? [])
+        if (standsOn(note, item))
+          anchors.set(lineKey(partAnchor(item, note.side, note.line)), {
+            side: note.side === "old" ? "deletions" : "additions",
+            lineNumber: note.line,
           })
-        }
-      }
       const annotations = [...anchors.values()]
       const collapsed = !only && isViewed(file)
       const signature = JSON.stringify([item.stamp, annotations, collapsed])
@@ -128,6 +113,7 @@ export function createCodeMark(params: {
     start,
     end,
     quote,
+    ...(item.stamp ? { stamp: item.stamp } : {}),
     at: { x: pointer.x + 64, y: pointer.y + 14 },
     clear,
   }

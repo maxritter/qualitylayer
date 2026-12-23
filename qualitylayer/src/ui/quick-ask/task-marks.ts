@@ -65,38 +65,6 @@ export function passageMark(
   }
 }
 
-type QuoteMarkArgs = [
-  task: Task,
-  target: ContextDraftTarget,
-  page: string,
-  source: string,
-  quote: string,
-  anchor: Element,
-]
-
-/** Words quoted by a button on a step page ("Ask why"), opened under that button. */
-export function quoteMark(...args: QuoteMarkArgs): QuickAskMark {
-  const [task, target, page, source, quote, anchor] = args
-  const box = anchor.getBoundingClientRect()
-  const place = pageName(page)
-  return {
-    kind: "passage",
-    place,
-    quote,
-    at: { x: box.left - 300, y: box.bottom + 6 },
-    context: async () => ({
-      target,
-      title: task.title,
-      page,
-      revision: await sourceRevision(source),
-      section: "document-start",
-      quote,
-      place,
-      mark: "passage",
-    }),
-  }
-}
-
 function artifactTargetHint(mark: ArtifactPageMark): string {
   if (mark.target?.selector) return ` · ${mark.target.selector}`
   if (mark.mark !== "region") return ""
@@ -164,11 +132,17 @@ export function artifactMark(
   }
 }
 
-/** Code lines marked in the Review workspace. */
-export function codeMark(task: Task, target: ContextDraftTarget, mark: CodeMark): QuickAskMark {
+/** Code lines marked in the Review workspace; `route` says whether the words wait or are sent now. */
+export function codeMark(
+  task: Task,
+  target: ContextDraftTarget,
+  mark: CodeMark,
+  route: Pick<QuickAskMark, "keep" | "send">,
+): QuickAskMark {
   const lines = mark.start === mark.end ? `${mark.start}` : `${mark.start}–${mark.end}`
   const place = `${mark.path.replace(/^.*\//, "")} › ${mark.start === mark.end ? "Line" : "Lines"} ${lines}`
   return {
+    ...route,
     kind: "code",
     place,
     quote: mark.quote,

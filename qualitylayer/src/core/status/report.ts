@@ -152,7 +152,7 @@ export type StatusReport = {
   needs_you: { words: string } | null
   /** The question the agent asks next in its own window, when one is open: the band names it. */
   question: string | null
-  /** Where the build stands during Implement: slice and task. */
+  /** Where the build stands during Implement: step and task. */
   progress: (BuildProgress & { words: ProgressWords }) | null
   /** What the build needs from the person (a key, a login), still open; `waiting` once nothing else is left. */
   needs: { for: string; what: string; waiting: boolean }[]

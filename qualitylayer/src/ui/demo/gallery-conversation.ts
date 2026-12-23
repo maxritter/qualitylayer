@@ -1,7 +1,11 @@
 import type { ConversationEvent, ConversationSnapshot } from "../../core/conversation/types.ts"
 import type { TurnChanges } from "../../core/run/turn-snapshots.ts"
+import { ONLY_THE_CAP } from "./cap-request.ts"
+import { STORY_SESSIONS } from "./story-sessions.ts"
 
-type Scene = {
+export type Scene = {
+  /** The repository it works in; the platform where none is named. */
+  repo?: string
   request: string
   reads: string[]
   command: string
@@ -22,6 +26,7 @@ const TURN_BEGAN = 420
 const TURN_ENDED = 300
 
 const scenes: Record<string, Scene> = {
+  ...STORY_SESSIONS,
   formatting: {
     request: "Compare the service timeouts and summarize the follow-up.",
     reads: ["services/gateway/src/retry.ts"],
@@ -58,74 +63,6 @@ const scenes: Record<string, Scene> = {
       "Five attempts is my recommendation: brief outages recover, while permanent failures stay visible for replay.\n\nThe request and the problem are in `01-plan.md`. Answer the choices in the Plan. I’ll keep each decision with the task.",
     changed: [["docs/plans/webhook-delivery/01-plan.md", 31, 0]],
   },
-  plan: {
-    followup: [
-      "How do we prove replay cannot change an invoice?",
-      "Replay the same history through the write-once ledger, then compare every invoice line with the original. The Plan includes duplicate requests, broker outages and a ninety-day replay.",
-    ],
-    request: "Explain how retries and replay stay safe.",
-    reads: ["services/metering/emitter.ts", "reviews/plan.md"],
-    command: "qualitylayer plan draft",
-    result: "Plan validates",
-    answer:
-      "The diagram follows one request through a retry, an outage and a replay.\n\n- Request IDs survive retries.\n- The gateway never waits for Kafka.\n- Live traffic and replay use the same ledger key.\n\nBoth review findings are addressed in `01-plan.md`, committed as `9ece81d`. The Plan is ready for your approval.",
-    changed: [
-      ["docs/plans/usage-based-billing/01-plan.md", 18, 4],
-      ["docs/plans/usage-based-billing/diagrams/retry-replay.mmd", 24, 0],
-    ],
-  },
-  implement: {
-    followup: [
-      "Is the seat-billing path part of this change?",
-      "Seat invoices must stay byte-identical. That regression check is on this slice’s board, alongside tier boundaries, invoice delivery and mid-cycle proration.",
-    ],
-    request: "Build the approved usage-billing Plan.",
-    reads: ["services/invoicing/src/proration.ts", "tests/invoicing/proration.test.ts"],
-    command: "bun test tests/invoicing/proration.test.ts",
-    result: "12 tests passed · seat invoices unchanged",
-    answer:
-      "The mid-cycle invoice now prices each period at its own tier. Existing seat invoices still match their original output.\n\nI’m adding the usage-line trace in `services/invoicing/src/proration.ts` before committing this slice.",
-    working: true,
-    changed: [
-      ["services/invoicing/src/proration.ts", 34, 6],
-      ["tests/invoicing/proration.test.ts", 52, 0],
-    ],
-  },
-  "verify-checking": {
-    followup: [
-      "Which part still needs a person?",
-      "The Finance-only switch needs a person’s account check. In this example, a simulated question settles that answer before Verify turns to you.",
-    ],
-    request: "Check the completed change against every agreed point.",
-    reads: ["reviews/security.md"],
-    command: "bun test tests/billing/replay.test.ts",
-    result: "Ninety-day replay matched · no duplicate ledger entries",
-    answer:
-      "Six points have passing evidence. Retry, invoicing, seat-invoice compatibility and replay checks are recorded in `03-verify.md`.\n\nI’m checking invoice-line tracing now. The Finance account check is settled through a question before Verify turns to you.",
-    working: true,
-    changed: [["docs/plans/usage-based-billing/03-verify.md", 41, 3]],
-  },
-  verify: {
-    request: "Show me the finished change and its proof.",
-    reads: ["docs/plans/usage-based-billing/03-verify.md"],
-    command: "qualitylayer gate open final",
-    result: "8 of 8 points settled · illustrative confirmation recorded",
-    answer:
-      "The change is ready for your review and approval. All eight agreed points are settled in this illustrative example, including the simulated Finance account confirmation. Opening a pull request is optional.",
-  },
-  "pull-request": {
-    followup: [
-      "What happens after the checks pass?",
-      "You review and merge the pull request. I can fix failing checks, but the merge stays yours.",
-    ],
-    request: "Approve the change and open its pull request.",
-    reads: ["docs/plans/usage-based-billing/03-verify.md"],
-    command: "gh pr checks 412",
-    result: "Linux and shell checks passed · macOS checks running",
-    answer:
-      "Pull request #412 is open. Your approval and the verification evidence stay with this task.\n\nI’m following its checks and reviews; its head is `9f3c1a7`. You keep control of the merge.",
-    changed: [["docs/plans/usage-based-billing/03-verify.md", 14, 2]],
-  },
   // The usage-billing task's own session at the steps where the website shows other example work
   // (docs/artifacts/demo-story.md): what the demo task's moments draw beside each step.
   "billing-plan-questions": {
@@ -139,13 +76,13 @@ const scenes: Record<string, Scene> = {
     command: "qualitylayer question ask",
     result: "Four questions ready in the Plan",
     answer:
-      "The first question is yours to decide: about 400 accounts pay by seat today. I recommend keeping them on the invoices they know until Finance moves each one.\n\nFour questions settle what done means: existing seat customers, the free allowance, late events and currency. Three helpers read the code meanwhile; their reports go to `research/`.",
-    changed: [["docs/plans/usage-based-billing/plan.md", 38, 0]],
+      "The first question is yours to decide: about 400 accounts pay by seat today. I recommend keeping them on the invoices they know until Finance moves each one.\n\nFour questions settle the scope: existing seat customers, the free allowance, late events and currency. Three helpers read the code meanwhile.",
+    changed: [["docs/plans/usage-based-billing/01-plan.md", 38, 0]],
   },
   "billing-plan-reading": {
     followup: [
       "Can the meter slow the gateway down?",
-      "Yes, every request passes through it. The reading marks that as the main risk, so the Plan has to cache each account's plan and hold metering under two milliseconds at p99.",
+      "Yes, every request passes through it. The reading marks that as the main risk, so the Plan has to keep each account's plan at hand and hold counting under two milliseconds.",
     ],
     request: "Trace how a billable request travels today, from the gateway to the invoice.",
     reads: ["services/gateway/src/request-id.ts", "services/ledger/src/write-once.ts"],
@@ -167,7 +104,7 @@ const scenes: Record<string, Scene> = {
       command: "npm test -- tests/billing/limits.test.ts",
     },
     answer:
-      "T15 is done: the usage API returns each meter's use against the plan limit.\n\nNow T16, saving a limit on the Plan and limits page. The failing test comes first in `tests/billing/limits.test.ts`; a limit saved mid-window applies from the next window, as decided in slice 6.",
+      "The usage API now returns each account's use against its limit.\n\nNow saving a limit on the Plan and limits page. The failing test comes first in `tests/billing/limits.test.ts`; a new limit counts from the next five-minute total.",
     working: true,
     changed: [
       ["services/billing/src/limits.ts", 41, 3],
@@ -175,52 +112,71 @@ const scenes: Record<string, Scene> = {
     ],
   },
   "billing-plan": {
-    followup: [
-      "Why is the limit question yours and not mine to decide?",
-      "Because it changes what your customers' products do at the limit: blocking protects their budget but can stop them mid-month. The Plan recommends the first answer and shows both paths.",
-    ],
     request: "Turn the answers and the reading into a Plan I can approve.",
-    reads: ["docs/plans/usage-based-billing/plan.md", "reviews/plan.md"],
-    command: "qualitylayer plan",
-    result: "Plan ready · one call is yours",
+    reads: [
+      "docs/plans/usage-based-billing/research/r1.md",
+      "docs/plans/usage-based-billing/01-plan.md",
+    ],
+    command: "qualitylayer artifact new page-plan",
+    result: "The page's file is ready to draw",
     answer:
-      "The Plan counts each request once at the gateway, writes each five-minute window once and sends usage lines through the existing invoice outbox.\n\nOne call is yours before you can approve: what happens when a customer reaches their limit. I recommend the first answer: keep serving and alert at 80 % and 100 %. The Codex review is folded in: 7 taken, 1 kept, 1 asked of you.",
-    changed: [["docs/plans/usage-based-billing/01-plan.md", 212, 0]],
+      "Your eight answers are in the Plan. I am drawing the page you read before you approve: what changes for customers and Finance, both screens, the invoice and how each result will be proven.\n\nIt follows one real account, Northwind Traders, and its October requests.",
+    working: true,
+    changed: [["docs/plans/usage-based-billing/01-plan.md", 168, 0]],
   },
   "billing-plan-ready": {
+    request: "Turn the answers and the reading into a Plan I can approve.",
+    reads: ["docs/plans/usage-based-billing/01-plan.md", "reviews/plan.md"],
+    command: "qualitylayer gate open plan",
+    result: "The Plan is ready for your approval",
+    answer:
+      "The Plan is one page: what changes, both screens you can try, the invoice and the six results that prove it. Codex read it too; seven of its nine points changed the Plan.\n\nAfter your approval I build it in four steps, each of which can go live on its own.",
+    changed: [["docs/plans/usage-based-billing/01-plan.md", 168, 0]],
+  },
+  // The person asked for a cap on the page; the agent drew it again.
+  "billing-plan-capped": {
     followup: [
-      "What changed in the Plan?",
-      "Your comment on the 80 % alert: alerts alone let a runaway client run up a bill. The Plan now caps the overage at 50 % of the plan and blocks after that, with a 429.",
+      "What if a customer's script runs wild? Put a cap on the extra.",
+      "Done. The extra ends at 50 % above the limit: at 225,000 requests the API answers 429 until the month ends. The page says so where you decided it and on the customer's screen, and the fifth result now proves it.\n\nCompare shows the page as you read it beside the new one.",
     ],
     request: "Turn the answers and the reading into a Plan I can approve.",
-    reads: ["docs/plans/usage-based-billing/01-plan.md"],
-    command: "qualitylayer plan",
-    result: "Plan ready for your approval",
+    reads: ["docs/plans/usage-based-billing/01-plan.md", "reviews/plan.md"],
+    command: "qualitylayer gate open plan",
+    result: "The Plan is ready for your approval",
     answer:
-      "You chose to keep serving, bill the overage and alert at 80 % and 100 %. The Plan is ready for your approval.\n\nAfter approval, the build session cuts it into slices and builds them.",
-    changed: [["docs/plans/usage-based-billing/01-plan.md", 14, 3]],
+      "The Plan is one page: what changes, both screens you can try, the invoice and the six results that prove it. Codex read it too; seven of its nine points changed the Plan.",
+    changed: [["docs/plans/usage-based-billing/01-plan.md", 168, 0]],
   },
   "billing-verify-checking": {
-    followup: [
-      "Which part still needs a person?",
-      "Point 7: Finance switching an account's billing mode on the live admin. In this example, a simulated question settles that answer before Verify turns to you.",
-    ],
-    request: "Check the completed change against every agreed point.",
-    reads: ["docs/plans/usage-based-billing/02-implement.md", "reviews/security.md"],
-    command: "npm run test:integration -- billing",
-    result: "Run 1 of 2 · 4 of 12 points passed so far",
+    request: "Check the finished change against the six results we agreed.",
+    reads: ["docs/plans/usage-based-billing/01-plan.md", "reviews/security.md"],
+    command: "npm run compare -- --days 90 --against invoices",
+    result: "1,204 invoices counted again · largest gap 0.04 %",
     answer:
-      "Four of twelve points have passing evidence so far; the independent review is reading point 6 now, with the second opinion beside it.\n\nWhat fails goes to the build session as a fix round. The Finance account check is settled through a question before Verify turns to you.",
+      "Three of the six results are proven: retries, ninety days of real invoices, and seat invoices byte for byte. The independent review is measuring what counting adds to a request.\n\nWhat fails comes back to me as a fix round. You are not needed until everything is proven.",
     working: true,
     changed: [["docs/plans/usage-based-billing/03-verify.md", 41, 3]],
+  },
+  "billing-verify-fixing": {
+    request: "Check the finished change against the six results we agreed.",
+    reads: ["services/billing/src/alerts.ts", "tests/billing/alerts.test.ts"],
+    command: "npm test -- tests/billing/alerts.test.ts",
+    result: "2 tests passed",
+    answer:
+      "The review found one thing: the email at 100 % waited for the next total and came too late. It now goes out with the total that crosses the limit.\n\nThe reviewer is looking at that result again; the other five stand.",
+    working: true,
+    changed: [
+      ["services/billing/src/alerts.ts", 9, 4],
+      ["tests/billing/alerts.test.ts", 14, 0],
+    ],
   },
   "billing-verify": {
     request: "Show me the finished change and its proof.",
     reads: ["docs/plans/usage-based-billing/03-verify.md"],
     command: "qualitylayer gate open final",
-    result: "12 of 12 points settled · illustrative confirmation recorded",
+    result: "6 of 6 results proven · all checks passed",
     answer:
-      "The change is ready for your review and approval. One fix round addressed the failures; the recheck passed.\n\nAll twelve agreed points are settled in this illustrative example, including the simulated Finance account confirmation.",
+      "All six results are proven, and the result page shows both screens as they are built. It needed one fix round: the email at 100 % came too late.\n\nMerging changes nothing for customers yet. Every account stays on seats until Finance switches it.",
   },
   "billing-pr": {
     followup: [
@@ -267,12 +223,24 @@ const EXACT_SCENES: Record<string, string> = {
   "plan-q": "billing-plan-questions",
   "plan-choices": "billing-plan-questions",
   "plan-outside": "billing-plan-questions",
-  "plan-small": "billing-plan-questions",
   "plan-reading": "billing-plan-reading",
   "plan-approve": "billing-plan-ready",
+  "plan-capped": "billing-plan-capped",
+  "plan-decide": "billing-plan-last",
+  "plan-findings": "billing-plan-review",
+  "plan-light": "dates-plan",
+  "impl-start": "billing-plan-ready",
+  "impl-start-main": "billing-plan-ready",
+  "impl-start-light": "dates-plan",
+  "impl-first": "billing-implement-start",
+  "impl-light": "dates-implement",
+  "verify-light": "dates-verify",
+  "verify-light-ready": "dates-ready",
+  "verify-fixing": "billing-verify-fixing",
+  "verify-asked": "billing-verify-fixing",
   now: "billing-implement",
   verify: "billing-verify",
-  "verify-rechecking": "billing-verify",
+  "verify-rechecking": "billing-verify-rechecking",
   "verify-outside": "billing-verify",
   "pr-merged": "billing-merged",
 }
@@ -282,35 +250,61 @@ const PREFIX_SCENES: readonly [string, string][] = [
   ["impl", "billing-implement"],
   ["verify", "billing-verify-checking"],
   ["pr-", "billing-pr"],
+  ["approved", "billing-approved"],
+  ["review-", "review-running"],
 ]
 
 /** The usage-billing session a moment (`?moment=`) draws: the one for the moment's step. */
 export function storyScene(moment: string): string | undefined {
+  if (moment in STORY_SESSIONS) return moment
   return EXACT_SCENES[moment] ?? PREFIX_SCENES.find(([prefix]) => moment.startsWith(prefix))?.[1]
 }
+
+/** The website's scenes of the billing task are its own sessions. */
+const SCENE_OF: Record<string, string> = {
+  terminal: "billing-plan-ready",
+  plan: "billing-plan-ready",
+  implement: "billing-implement",
+  "verify-checking": "billing-verify-checking",
+  verify: "billing-verify",
+  "pull-request": "billing-pr",
+}
+const sceneName = (scene: string): string => SCENE_OF[scene] ?? scene
+
+/** The session after the person sent the change back with words of their own. */
+const afterSaid = ({ working, repo }: Scene, said: string): Scene => ({
+  ...(repo ? { repo } : {}),
+  request: said,
+  reads: ["docs/plans/usage-based-billing/03-verify.md"],
+  command: "qualitylayer verify",
+  result: working ? "Project checks passed" : "Every result proven · all checks passed",
+  answer: working
+    ? "I am on it. The reviewer checks the results your comment touches again, and the page is drawn to match."
+    : "Your comment is taken care of. The reviewer checked the change again, every result is proven, and the page shows it as it is now.",
+  ...(working ? { working } : {}),
+})
+
+/** At the Plan the person's words follow what the session had; at the result a new turn takes them up. */
+function sceneSaid(name: string, said: string | undefined): Scene | undefined {
+  const base = scenes[name]
+  if (base === undefined || said === undefined) return base
+  return /plan|cause/.test(name)
+    ? { ...base, followup: [said, base.followup?.[1] ?? ONLY_THE_CAP] }
+    : afterSaid(base, said)
+}
+
+/** The session at a place of a story. */
+export const sceneAt = (at: string, said?: string): Scene | undefined =>
+  sceneSaid(storyScene(at) ?? "", said)
 
 /** Illustrative stage-specific records, rendered by the production Conversation component. */
 export function galleryConversation(
   scene: string,
+  /** The person's own comment, when they sent the change back. */
+  said?: string,
 ): Pick<ConversationSnapshot, "events" | "state" | "workers"> | undefined {
-  const base = scenes[scene === "terminal" ? "plan" : scene]
-  if (!base) return undefined
-  const rechecking =
-    scene === "billing-verify" &&
-    typeof location !== "undefined" &&
-    new URLSearchParams(location.search).get("moment") === "verify-rechecking"
-  const value = rechecking
-    ? {
-        ...base,
-        request: "Recheck the proration fix after my review feedback.",
-        reads: ["services/invoicing/src/proration.ts"],
-        command: "npm test -- tests/invoicing/proration.test.ts",
-        result: "Illustrative recheck running · point 3 of 12",
-        answer:
-          "The proration fix is being checked after your feedback. Approval waits for the recheck; the other eleven points stay settled.",
-        working: true,
-      }
-    : base
+  const value = sceneSaid(sceneName(scene), said)
+  if (!value) return undefined
   const events: ConversationEvent[] = [
     {
       id: "gallery-request",
@@ -325,7 +319,7 @@ export function galleryConversation(
         callId: `gallery-read-${i}`,
         name: "Read",
         tool: "read",
-        target: `~/code/platform/${path}`,
+        target: `~/code/${value.repo ?? "platform"}/${path}`,
       },
       {
         id: `gallery-read-${i}-result`,
@@ -371,7 +365,7 @@ const turnEnd = (id: string, endedAgo: number): ConversationEvent => ({
  * What follows the first answer. A follow-up means the first turn is finished: the Conversation folds
  * its work and lists what it changed. The last turn ends too, unless the agent is still at it.
  */
-function afterAnswer({ followup, working, running }: Scene): ConversationEvent[] {
+function afterAnswer({ followup, working, running, repo }: Scene): ConversationEvent[] {
   const next: ConversationEvent[] = followup
     ? [
         turnEnd("gallery-first-end", TURN_ENDED),
@@ -388,7 +382,7 @@ function afterAnswer({ followup, working, running }: Scene): ConversationEvent[]
         callId: "gallery-edit",
         name: "Edit",
         tool: "edit",
-        target: `~/code/platform/${running.edit}`,
+        target: `~/code/${repo ?? "platform"}/${running.edit}`,
         at: ago(25),
       },
       {
@@ -413,7 +407,7 @@ function afterAnswer({ followup, working, running }: Scene): ConversationEvent[]
 
 /** What the first turn of a gallery session changed, as the server's record of that turn would say. */
 export function galleryTurnChanges(scene: string): TurnChanges[] {
-  const files = scenes[scene === "terminal" ? "plan" : scene]?.changed
+  const files = scenes[sceneName(scene)]?.changed
   if (!files) return []
   return [
     {

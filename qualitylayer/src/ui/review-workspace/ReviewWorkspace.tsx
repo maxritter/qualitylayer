@@ -1,20 +1,19 @@
-// The Review workspace: the change read like a pull request's Files changed, in the whole window. The
-// Review page opens it (Review the code, any file in Built, slice by slice); Esc or Exit goes
-// back. The tree groups the files as Built does, slice by slice. The diff viewer comes from /diffs.js
-// (load.ts) and draws split or unified, coloured, with the agents' findings on their lines. A click on a
-// line number, or a drag or Shift-click over several, marks those lines: the quick field opens there
-// and sends the message with the lines as context to the task's session (`onMark`).
-// Viewed marks are this person's, kept on this computer per task; a file whose content changed is
-// unread again, even when a fix edited a line in place and the counts stayed.
+// The Code side of a stage: the change read like a pull request's Files changed, in the whole window,
+// with the stage's own switch in its header; Esc or the other side goes back. The tree groups the files
+// by the steps that built them. The diff viewer comes from /diffs.js (load.ts) and draws split or
+// unified, coloured, with findings and comments on their lines. A click on a line number, or a drag or
+// Shift-click over several, marks those lines: the quick field opens there (`onMark`).
+// What is open stands still while agents write (`fresh`). Viewed marks are this person's, kept on this
+// computer per task: a commit of the same text keeps them, any other edit makes the file unread again.
 
 import { cn } from "cn"
 import {
   type CSSProperties,
   type MutableRefObject,
-  type ReactNode,
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react"
@@ -26,9 +25,13 @@ import type { Comment } from "../api.ts"
 import type { Anchor } from "../timeline/FilesChanged.tsx"
 import type { ReviewFileGroups } from "../timeline/Walkthrough.tsx"
 import { ChangeDetails } from "./ChangeDetails.tsx"
+import type { SwitchWord } from "./CodeSwitch.tsx"
 import { useFocusLayer } from "./focus.ts"
+import { type Newer, NOTHING_NEWER } from "./freshness.ts"
+import type { LineNote } from "./line-notes.ts"
 import type { FilePart } from "./parts.ts"
 import { type MarkdownMode, ReadingControls, type ReadingMode } from "./ReadingControls.tsx"
+import { NOT_SHOWN, type ShownCode, wayBack } from "./shown-code.ts"
 import { type SourceLoader, useReviewSource } from "./source.tsx"
 import { Tree, treeWidth } from "./Tree.tsx"
 import { useDiffFiles } from "./useDiffFiles.ts"
@@ -38,27 +41,54 @@ import { type ChoiceState, useViewerInstance } from "./useWorkspaceViewer.ts"
 import { WorkspaceFooter, WorkspaceHeader, WorkspaceMainBody } from "./WorkspaceChrome.tsx"
 import { WorkspaceSlots } from "./WorkspaceSlots.tsx"
 import {
+  contentMark,
+  countsOf,
   FOLDED,
   type Folds,
   readViewed,
   type SelectedRange,
   type Side,
   SPLIT_KEY,
-  stampOf,
   typingOrChord,
   writeViewed,
 } from "./workspace-model.ts"
 import "./workspace.css"
 
 export { ExitButton } from "./WorkspaceChrome.tsx"
-export { readableFiles, viewedCount } from "./workspace-model.ts"
+export { viewedCount } from "./workspace-model.ts"
+
+/** What is newer than the opened change, and the ways to take it over. */
+export type Fresh = {
+  newer: Newer
+  take: (paths: readonly string[]) => void
+  showNewest: () => void
+  /** Read the change again: a version that can no longer be read has a newer one. */
+  refresh: () => void
+}
+const STILL: Fresh = {
+  newer: NOTHING_NEWER,
+  take: () => {},
+  showNewest: () => {},
+  refresh: () => {},
+}
 
 export type ReviewWorkspaceProps = {
   taskId: string
   title: string
+  /** What the stage calls its other side; the Code side's switch leads back to it. */
+  word?: SwitchWord
+  fresh?: Fresh
   view: ReviewFileGroups & Pick<Partial<Walkthrough>, "columns" | "rounds">
   comments: readonly Comment[]
+  /** Findings, comments and drafted comments, each under its line. */
+  notes?: readonly LineNote[]
   deciding: boolean
+  /** Agents fix the change now: an open finding is theirs. */
+  fixing?: boolean
+  /** What the page behind the code names of it: those files' headers lead back to their part. */
+  shown?: ShownCode
+  /** Open on one file instead of all: while agents write, only what is read is loaded. */
+  oneFile?: boolean
   loadDiff: (
     path: string,
     signal?: AbortSignal,
@@ -68,13 +98,13 @@ export type ReviewWorkspaceProps = {
   loadSource?: SourceLoader
   open?: { editor: Editor; run: (path: string) => void }
   onMark?: (mark: CodeMark) => void
-  findings?: readonly LineFinding[]
   onFinding?: (f: LineFinding, kind: "adopted" | "dismissed", reason?: string) => Promise<void>
+  /** Takes back a comment that still waits for the decision. */
+  onRemoveComment?: (id: string) => Promise<void>
   file: string | null
   initialSlice?: number | null
   onClose: () => void
   onClearChanges?: () => Promise<void>
-  commitReview?: ReactNode
 }
 
 /** Lines of a file marked in the viewer, with their text and where on screen the marking ended. */
@@ -84,6 +114,8 @@ export type CodeMark = {
   start: number
   end: number
   quote: string
+  /** The version of the file the lines were marked in. */
+  stamp?: string
   at: { x: number; y: number }
   clear: () => void
 }
@@ -116,14 +148,14 @@ function usePointerPosition() {
 function useViewedMarks(taskId: string) {
   const [viewed, setViewed] = useState(() => readViewed(taskId))
   const isViewed = useCallback(
-    (f: WalkFile) => viewed[f.path] !== undefined && viewed[f.path] === stampOf(f),
+    (f: WalkFile) => viewed[f.path] !== undefined && viewed[f.path] === contentMark(f),
     [viewed],
   )
   const setFilesViewed = (files: readonly WalkFile[], on: boolean) =>
     setViewed((prev) => {
       const next = { ...prev }
       for (const f of files) {
-        if (on) next[f.path] = stampOf(f)
+        if (on) next[f.path] = contentMark(f)
         else delete next[f.path]
       }
       writeViewed(taskId, next)
@@ -134,17 +166,12 @@ function useViewedMarks(taskId: string) {
 }
 
 function useWorkspaceState(props: ReviewWorkspaceProps) {
-  const [fileTreeOpen, setFileTreeOpen] = useState(false)
   const [focus, setFocus] = useState(false)
   const [showDiagrams, setShowDiagrams] = useState(false)
   const [activeSlice, setActiveSlice] = useState<number | null>(() => props.initialSlice ?? null)
   const [sinceRound, setSinceRound] = useState<string | null>(null)
   const [folds, setFolds] = useState<Folds>(FOLDED)
-  const [split, setSplit] = useState(
-    () =>
-      (!props.commitReview || window.innerWidth > 760) &&
-      localStorage.getItem(SPLIT_KEY) !== "unified",
-  )
+  const [split, setSplit] = useState(() => localStorage.getItem(SPLIT_KEY) !== "unified")
   const [mode, setMode] = useState<ReadingMode>("diff")
   const [format, setFormat] = useState<MarkdownMode>("source")
   const [versionChoice, setVersionChoice] = useState<{ path: string; stamp: string } | null>(null)
@@ -157,8 +184,6 @@ function useWorkspaceState(props: ReviewWorkspaceProps) {
   }, [request])
 
   return {
-    fileTreeOpen,
-    setFileTreeOpen,
     focus,
     setFocus,
     showDiagrams,
@@ -183,12 +208,40 @@ function useWorkspaceState(props: ReviewWorkspaceProps) {
   }
 }
 
+/** Lines added and removed per file, from the diffs already on screen. */
+export type LineCounts = ReadonlyMap<string, { additions: number; deletions: number }>
+
+/**
+ * The newer versions a person did not have to ask for: a file they choose opens as it is now, and one
+ * whose opened version can no longer be read is replaced by the version there is.
+ */
+function useNewerFiles(
+  fresh: Fresh,
+  current: string | null,
+  errors: ReadonlyMap<string, string>,
+  choose: (path: string) => void,
+) {
+  const { newer, take } = fresh
+  useEffect(() => {
+    const lost = [...newer.changed, ...newer.removed].filter((path) => errors.has(path))
+    if (lost.length > 0) take(lost)
+  }, [newer, take, errors])
+  return useCallback(
+    (path: string) => {
+      if (path !== current && newer.changed.includes(path)) take([path])
+      choose(path)
+    },
+    [newer, take, current, choose],
+  )
+}
+
 function WorkspaceControls({
   props,
   ui,
   derived,
   currentIndex,
   unreadable,
+  counts,
   isViewed,
   setFilesViewed,
   go,
@@ -199,6 +252,7 @@ function WorkspaceControls({
   derived: ReturnType<typeof useWorkspaceFiles>
   currentIndex: number
   unreadable: readonly string[]
+  counts: LineCounts
   isViewed: (file: WalkFile) => boolean
   setFilesViewed: (files: readonly WalkFile[], on: boolean) => void
   go: (path: string) => void
@@ -207,11 +261,6 @@ function WorkspaceControls({
   return (
     <>
       <ReadingControls
-        mobileFileTree={
-          props.commitReview
-            ? { open: ui.fileTreeOpen, toggle: () => ui.setFileTreeOpen((open) => !open) }
-            : undefined
-        }
         focus={ui.focus}
         onFocus={() => ui.setFocus((on) => !on)}
         rounds={props.view.rounds}
@@ -257,6 +306,8 @@ function WorkspaceControls({
         files={derived.filesByPath}
         comments={derived.commentCounts}
         unreadable={unreadable}
+        counts={counts}
+        newer={props.fresh?.newer.changed ?? []}
         activeSlice={ui.activeSlice}
         onSelectSlice={(slice) => selectSlice(slice)}
         details={
@@ -335,12 +386,14 @@ function useWorkspaceNavigation(
 }
 
 export function ReviewWorkspace(props: ReviewWorkspaceProps) {
-  const { view, comments, deciding, taskId } = props
+  const { view, comments, deciding, taskId, fresh = STILL } = props
   const ui = useWorkspaceState(props)
   const derived = useWorkspaceFiles({
     view,
     comments,
-    findings: props.findings,
+    notes: props.notes,
+    deciding,
+    oneFile: props.oneFile === true,
     folds: ui.folds,
     sinceRound: ui.sinceRound,
     activeSlice: ui.activeSlice,
@@ -401,10 +454,9 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
     activeOrder: derived.activeOrder,
     selectedFile: derived.selectedFile,
     selectedPart: derived.selectedPart,
-    selectedPartsCount: derived.selectedParts.length,
     source: source.source,
     loaded: diffs.loaded,
-    findingsByFile: derived.findingsByFile,
+    notes: derived.notes,
     partsById: derived.partsById,
     isViewed,
     reading,
@@ -416,7 +468,17 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
     setChoice: ui.setChoice,
   })
 
-  const { go, selectSlice } = useWorkspaceNavigation(ui, derived, opened, userScroll)
+  const { go: choose, selectSlice } = useWorkspaceNavigation(ui, derived, opened, userScroll)
+  const go = useNewerFiles(fresh, derived.current, diffs.errors, choose)
+  const counts = useMemo<LineCounts>(
+    () => new Map([...diffs.loaded].map(([path, loaded]) => [path, countsOf(loaded)])),
+    [diffs.loaded],
+  )
+  const retry = (paths: readonly string[]) => {
+    fresh.refresh()
+    diffs.retry(paths)
+  }
+  const shownOf = wayBack(props.shown ?? NOT_SHOWN, props.word, props.onClose)
   useEscapeClose(props.onClose)
   const root = useFocusLayer<HTMLDivElement>()
   const read = derived.allReadableOrder.filter(isViewed).length
@@ -426,8 +488,6 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
     "rw",
     ui.focus && "rw-focused",
     (derived.missing !== null || derived.only) && "rw-file-choice",
-    props.commitReview && "rw-precommit",
-    props.commitReview && ui.fileTreeOpen && "rw-precommit-tree",
   )
 
   return createPortal(
@@ -438,12 +498,12 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
       style={{ "--rw-tree": `${treeWidth(derived.filesByPath.keys())}px` } as CSSProperties}
       role="dialog"
       aria-modal="true"
-      aria-label={props.commitReview ? "Review before committing" : "Review the code"}
+      aria-label="Review the code"
       data-testid="review-workspace"
     >
       <WorkspaceHeader
         title={props.title}
-        hasCommitReview={Boolean(props.commitReview)}
+        word={props.word ?? "Page"}
         read={read}
         total={derived.allReadableOrder.length}
         deciding={deciding}
@@ -456,6 +516,7 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
         derived={derived}
         currentIndex={currentIndex}
         unreadable={[...diffs.errors.keys()]}
+        counts={counts}
         isViewed={isViewed}
         setFilesViewed={setFilesViewed}
         go={go}
@@ -465,6 +526,8 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
         <WorkspaceMainBody
           showDiagrams={ui.showDiagrams}
           view={view}
+          fresh={fresh}
+          shownOf={shownOf}
           activeSliceObj={derived.activeSliceObj}
           activeSliceFiles={derived.activeSliceFiles}
           activeSlice={ui.activeSlice}
@@ -490,7 +553,7 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
           setActiveSlice={ui.setActiveSlice}
           selectSlice={selectSlice}
           setVersionChoice={ui.setVersionChoice}
-          retryDiffs={diffs.retry}
+          retryDiffs={retry}
           setMode={ui.setMode}
           setFormat={ui.setFormat}
         />
@@ -500,19 +563,23 @@ export function ReviewWorkspace(props: ReviewWorkspaceProps) {
           hidden={ui.showDiagrams || derived.missing !== null || rendered}
         />
       </main>
-      <WorkspaceFooter commitReview={props.commitReview} mine={derived.mine} />
+      <WorkspaceFooter mine={derived.mine} />
       <WorkspaceSlots
         slots={slots}
         partsById={derived.partsById}
         facts={derived.facts}
         titles={derived.titles}
-        findingsByFile={derived.findingsByFile}
+        notes={derived.notes}
+        counts={counts}
         mode={ui.mode}
         rendered={rendered}
         request={ui.request}
         open={props.open}
         canMark={props.onMark !== undefined}
+        shownOf={shownOf}
+        fixing={props.fixing === true}
         onFinding={props.onFinding}
+        onRemoveComment={props.onRemoveComment}
         isViewed={isViewed}
         pointer={pointer}
         viewer={viewer}

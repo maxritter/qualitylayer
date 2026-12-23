@@ -185,7 +185,7 @@ export function extraTerminalCommand(
   else if (input.agent === "grok")
     args.push("--output-format", "streaming-json", `--single=${input.prompt}`)
   else if (input.agent === "antigravity")
-    args.push("--output-format", "stream-json", `--print=${input.prompt}`)
+    args.push("--no-server", "--output-format", "stream-json", `--print=${input.prompt}`)
   else {
     if (mode === "allow-tools") {
       args.push("--assisted-approval")

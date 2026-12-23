@@ -147,7 +147,7 @@ test("a host with its own signal handler keeps its shutdown and still loses the 
     if (alive(pid)) process.kill(pid, "SIGKILL")
     proc.kill("SIGKILL")
   }
-}, 20_000)
+})
 
 test("a test process that is stopped takes the browser its driver launched with it", async () => {
   const fake = fakeChrome("chrome-driver")

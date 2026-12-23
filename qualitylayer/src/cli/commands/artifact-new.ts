@@ -13,6 +13,8 @@ import {
 } from "../../core/artifact/store.ts"
 import { productTokens } from "../../core/artifact/tokens.ts"
 import { keepArtifactRevision } from "../../core/artifact/workspace.ts"
+import { stopPageOfFile } from "../../core/stop/names.ts"
+import { reservedPages } from "../../core/stop/stops.ts"
 import { isTerminal, listTasks, registerProject } from "../../core/task/store.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { workflowUnavailable } from "../../workflow/errors.ts"
@@ -61,7 +63,7 @@ function newArtifactMessage(
       AUTHORING_GUIDE +
       scopeNote +
       `This is a wireframe: grey boxes and real labels in ${path}. ` +
-      "In the Plan, use it only to answer an unresolved placement question. New and existing interfaces, including one changed control, need a product-fidelity inline artifact before approval (`qualitylayer artifact new <name>` without --wire). " +
+      "Use it only to answer an unresolved placement question; what the person approves shows the real product's look. " +
       `Run \`qualitylayer artifact show ${base}\` as soon as it renders: the App lists it under Artifacts. It stays on this machine.`
     )
   }
@@ -73,11 +75,20 @@ function newArtifactMessage(
   )
 }
 
+/** Whether this is the page the person reads at one of the task's stops. */
+const isStopPage = async (ctx: Ctx, home: ArtifactHome, name: string): Promise<boolean> =>
+  home.scope === "task" && (await reservedPages(ctx, home)).has(stopPageOfFile(name) ?? "")
+
+/** A stop's page has its own instruction in the stage's text, and the App shows it at the stop. */
+const stopPageMessage = (path: string): string =>
+  `Draw it in ${path} as *Draw the page* in your stage's text says: one self-contained page (inline CSS and JS, data: images, no network) on the ground, colours and type it starts with; the project's own look belongs to the screens you draw.`
+
 async function resolveNewTemplate(
   ctx: Ctx,
   home: ArtifactHome,
   name: string,
   flags: ArtifactFlags,
+  stopPage: boolean,
 ): Promise<Result<{ template: string; folder: boolean; wire: boolean }>> {
   const wire = flags.wire === true
   const folder = flags.folder === true
@@ -98,7 +109,7 @@ async function resolveNewTemplate(
   }
   const raw = wire
     ? wireframePage(wireframe ?? "", name.replace(/\.html$/, "").endsWith("-options"))
-    : (templateText("artifact") ?? "")
+    : (templateText(stopPage ? "page" : "artifact") ?? "")
   const template = folder
     ? raw.replace(
         "Self-contained: inline CSS and JS, data: images and fonts, nothing from the network.",
@@ -118,19 +129,28 @@ export async function newCmd(
   const home = flags.project === true || at.task === null ? projectHome(at.repo) : taskHome(at.task)
   if (home.scope === "task" && at.task !== null && (await closedTask(ctx, at.task)))
     return badArgs("This task is closed; its artifacts are read-only")
-  const resolved = await resolveNewTemplate(ctx, home, name, flags)
+  const stopPage = await isStopPage(ctx, home, name)
+  const resolved = await resolveNewTemplate(ctx, home, name, flags, stopPage)
   if (!resolved.ok) return resolved
-  return createNewArtifact(ctx, at, home, { name, flags, ...resolved.data })
+  return createNewArtifact(ctx, at, home, { name, flags, stopPage, ...resolved.data })
 }
 
 async function createNewArtifact(
   ctx: Ctx,
   at: Where,
   home: ArtifactHome,
-  input: { name: string; flags: ArtifactFlags; template: string; folder: boolean; wire: boolean },
+  input: {
+    name: string
+    flags: ArtifactFlags
+    stopPage: boolean
+    template: string
+    folder: boolean
+    wire: boolean
+  },
 ): Promise<Result<unknown>> {
-  const { name, flags, template, folder, wire } = input
-  const purpose = typeof flags.purpose === "string" ? flags.purpose.trim() : ""
+  const { name, flags, stopPage, template, folder, wire } = input
+  const given = typeof flags.purpose === "string" ? flags.purpose.trim() : ""
+  const purpose = given === "" && stopPage ? (at.task?.title ?? "") : given
   // A wireframe is structure only: the product's colours and fonts wait for the finished artifact.
   const tokens = wire
     ? null
@@ -167,10 +187,12 @@ async function createNewArtifact(
     path: made.data.path,
     revision: initial.data.revision,
     ...(wire ? { wireframe: true } : {}),
-    ...(home.scope === "task" && !wire
+    ...(home.scope === "task" && !wire && !stopPage
       ? { fence: `\`\`\`artifact\n${made.data.file}\n\`\`\`` }
       : {}),
     ...(folder ? { folder: true } : {}),
-    message: newArtifactMessage(base, made.data.path, folder, wire, scopeNote),
+    message: stopPage
+      ? stopPageMessage(made.data.path)
+      : newArtifactMessage(base, made.data.path, folder, wire, scopeNote),
   })
 }

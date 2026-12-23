@@ -10,6 +10,7 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { folderDoc } from "../docs/names.ts"
 import { projectRuntimeDir } from "../paths.ts"
 import { readPullRequestRecord } from "../ship/pr-record.ts"
+import { drawnLead } from "../stop/lead.ts"
 import { readEvents, type Task } from "../task/store.ts"
 import { postJiraByCli } from "./jira-sync-transport.ts"
 import { parseTicketLink } from "./links.ts"
@@ -91,7 +92,11 @@ export async function buildJiraSyncPayload(
   const planPath = join(task.dir, folderDoc("plan"))
   const verifyMd = (await ctx.fs.exists(verifyPath)) ? await ctx.fs.readFile(verifyPath) : ""
   const planMd = (await ctx.fs.exists(planPath)) ? await ctx.fs.readFile(planPath) : ""
-  const summary = extractLeadLine(verifyMd) || extractLeadLine(planMd) || task.title
+  const summary =
+    (await drawnLead(ctx, task)) ||
+    extractLeadLine(verifyMd) ||
+    extractLeadLine(planMd) ||
+    task.title
   const events = await readEvents(ctx, task)
   const amendments = events
     .filter((e) => e.event === "plan_amended" && typeof e.note === "string")

@@ -6,7 +6,8 @@ import { promoteChat } from "../core/chat/promote.ts"
 import { readConfig } from "../core/config.ts"
 import { validateDoc } from "../core/docs/validate.ts"
 import { artifactPath } from "../core/docs/visuals.ts"
-import { ORIGINAL_MAX_BYTES } from "../core/task/adoption.ts"
+import { checkOriginal, ORIGINAL_MAX_BYTES } from "../core/task/adoption.ts"
+import { HTML_LIMIT, HTML_ORIGINAL, packPlanPage, tooLarge } from "../core/task/adoption-page.ts"
 import { isCurrentLayout, type Task } from "../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { publicationContext } from "../publication-fs.ts"
@@ -26,7 +27,7 @@ const IMAGE_TYPES: Record<string, string> = {
 }
 const EVIDENCE_MAX_BYTES = 4 * 1024 * 1024
 const DOC_NAME =
-  /^(?:\d{2}-[a-z-]+|plan|chat-plan|chat-slices|original-plan|[a-z0-9][a-z0-9._-]*)\.(?:md|mmd)$/
+  /^(?:original-plan\.html|(?:\d{2}-[a-z-]+|plan|chat-plan|chat-slices|original-plan|[a-z0-9][a-z0-9._-]*)\.(?:md|mmd))$/
 const PLAIN_WORKSPACE_DOC =
   /^(?:plan\.md|[a-z0-9][a-z0-9._-]*\.mmd|(?:diagrams\/)?[a-z0-9][a-z0-9._-]*\.mmd)$/
 const REVIEW_NAME = /^reviews\/(?:plan|outline|verify)\.md$/
@@ -99,7 +100,10 @@ async function loadDocumentText(
     const text =
       regular && ctx.fs.readRegularFile
         ? new TextDecoder("utf-8", { fatal: true }).decode(
-            await ctx.fs.readRegularFile(path, ORIGINAL_MAX_BYTES),
+            await ctx.fs.readRegularFile(
+              path,
+              name === HTML_ORIGINAL ? HTML_LIMIT : ORIGINAL_MAX_BYTES,
+            ),
           )
         : await ctx.fs.readFile(path)
     return ok(text)
@@ -119,23 +123,15 @@ function wrapMermaidDocument(name: string, text: string): string {
 }
 
 async function readDocument(ctx: Ctx, task: Task, name: string) {
-  if (name === "original-plan.md" && task.origin !== "existing-plan")
+  const original = name === "original-plan.md" || name === HTML_ORIGINAL
+  if (original && task.origin !== "existing-plan")
     return err({ code: "no_task", message: "This task has no original plan." })
   const archivedDoc =
     !isCurrentLayout(task) && (NUMBERED_DOC_NAME.test(name) || EARLIER_AGENT_NAME.test(name))
-  if (
-    archivedDoc ||
-    name === "chat-plan.md" ||
-    name === "chat-slices.md" ||
-    name === "original-plan.md"
-  ) {
+  if (archivedDoc || name === "chat-plan.md" || name === "chat-slices.md" || original) {
     ctx = publicationContext(ctx, task)
   }
-  const regular =
-    archivedDoc ||
-    name === "original-plan.md" ||
-    AGENT_NAME.test(name) ||
-    PLAIN_WORKSPACE_DOC.test(name)
+  const regular = archivedDoc || original || AGENT_NAME.test(name) || PLAIN_WORKSPACE_DOC.test(name)
   const loaded = await loadDocumentText(ctx, task, name, regular)
   if (!loaded.ok) return loaded
   const markdown = wrapMermaidDocument(name, loaded.data)
@@ -152,6 +148,36 @@ async function readDocument(ctx: Ctx, task: Task, name: string) {
           ? report.data
           : { valid: false, doc: name, errors: [] },
   })
+}
+
+/** Read exactly one registered page, without adding the viewer's script or policy to the original. */
+export async function originalArtifact(
+  ctx: Ctx,
+  scope: "task" | "project",
+  id: string,
+  file: string,
+) {
+  const { locateArtifact } = await import("./artifacts-locate.ts")
+  const { safeArtifactPath, artifactAnchor } = await import("../core/artifact/workspace.ts")
+  const found = await locateArtifact(ctx, scope, id, file)
+  if (!found.ok) return found
+  const { home, path } = found.data
+  try {
+    await safeArtifactPath(ctx, artifactAnchor(home), path)
+    if (!ctx.fs.readRegularFile) throw Error("Cannot verify the original file.")
+    const checked = checkOriginal(await ctx.fs.readRegularFile(path, HTML_LIMIT), HTML_ORIGINAL)
+    if (!checked.ok) return checked
+    const packed = await packPlanPage(ctx, path, checked.data)
+    return packed.ok ? ok({ html: packed.data }) : packed
+  } catch (error) {
+    return err({
+      code: "bad_args",
+      message:
+        error instanceof Error && error.message.includes("oversized")
+          ? tooLarge
+          : "Could not read this artifact. Choose another page or attach a file.",
+    })
+  }
 }
 
 export async function docContent(ctx: Ctx, id: string, name: string) {

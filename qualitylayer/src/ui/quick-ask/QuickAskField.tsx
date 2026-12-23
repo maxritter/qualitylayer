@@ -84,6 +84,7 @@ function FieldTools({
   busy,
   failed,
   canSend,
+  keeps,
   onAdd,
   onSend,
 }: {
@@ -95,6 +96,7 @@ function FieldTools({
   busy: boolean
   failed: Failed | null
   canSend: boolean
+  keeps: boolean
   onAdd: (files: readonly File[]) => void
   onSend: () => void
 }) {
@@ -111,22 +113,24 @@ function FieldTools({
           field.current?.focus()
         }}
       />
-      <button
-        type="button"
-        className="cv-attach qa-attach"
-        aria-label="Attach files"
-        title="Attach · paste or drop"
-        disabled={busy}
-        onClick={() => picker.current?.click()}
-      >
-        <PaperclipIcon size={14} aria-hidden="true" />
-      </button>
-      <Destination where={where} agentName={agentName} start={start} busy={busy} />
+      {keeps ? null : (
+        <button
+          type="button"
+          className="cv-attach qa-attach"
+          aria-label="Attach files"
+          title="Attach · paste or drop"
+          disabled={busy}
+          onClick={() => picker.current?.click()}
+        >
+          <PaperclipIcon size={14} aria-hidden="true" />
+        </button>
+      )}
+      <Destination where={where} agentName={agentName} start={start} busy={busy} keeps={keeps} />
       <button
         type="button"
         className="q-btn primary sm qa-send"
         disabled={busy || !canSend}
-        aria-label={sendLabel(failed !== null, start !== null, agentName)}
+        aria-label={sendLabel(failed !== null, start !== null, agentName, keeps)}
         title={failed ? "Try again" : "Send · Enter"}
         onClick={onSend}
       >
@@ -345,7 +349,10 @@ export function QuickAskField({
   const field = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLInputElement>(null)
   const pop = useRef<HTMLDivElement>(null)
-  const { over, onDragOver, onDragLeave, onDrop } = useFileDrop(pop, add)
+  const { over, onDragOver, onDragLeave, onDrop } = useFileDrop(
+    pop,
+    mark.keep ? () => undefined : add,
+  )
   const giveFocusBack = useFieldFocus(field, mark)
   useFieldAutosize({ field, pop, text, setHeight })
   const close = () => {
@@ -355,12 +362,17 @@ export function QuickAskField({
   useEscapeClose(close)
   const paste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
     const list = Array.from(event.clipboardData?.files ?? [])
-    if (!list.length) return
+    if (!list.length || mark.keep) return
     event.preventDefault()
     add(list, true)
   }
   const errorText =
-    problem ?? (failed ? `${agentName} did not get it. Your words and files are kept.` : null)
+    problem ??
+    (failed
+      ? mark.keep
+        ? `The comment was not saved. ${failed.reason}`
+        : `${agentName} did not get it. Your words and files are kept.`
+      : null)
   const wide = Boolean(mark.path?.length)
   const popClass = `qa-pop${wide ? " wide" : ""}${over ? " drop" : ""}${failed ? " failed" : ""}${window.innerWidth <= 640 ? " sheet" : ""}`
   return (
@@ -370,7 +382,7 @@ export function QuickAskField({
         ref={pop}
         className={popClass}
         role="dialog"
-        aria-label={`Ask ${agentName} about ${mark.place}`}
+        aria-label={mark.keep ? `Comment on ${mark.place}` : `Ask ${agentName} about ${mark.place}`}
         data-testid="quick-ask"
         style={place(mark.at, height, wide ? WIDE : undefined, mark.avoid, boundsOf(mark))}
         onDragOver={onDragOver}
@@ -395,7 +407,7 @@ export function QuickAskField({
             rows={1}
             value={text}
             disabled={busy}
-            aria-label={`Message for ${agentName}`}
+            aria-label={mark.keep ? "Your comment" : `Message for ${agentName}`}
             title="Enter sends · Shift+Enter adds a line"
             placeholder={placeholderFor(mark)}
             onChange={(event) => setText(event.target.value)}
@@ -410,6 +422,7 @@ export function QuickAskField({
             start={start}
             busy={busy}
             failed={failed}
+            keeps={mark.keep !== undefined}
             canSend={canSendDraft(text, files.length, mark.prefill)}
             onAdd={add}
             onSend={() => void send()}

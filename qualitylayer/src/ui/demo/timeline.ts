@@ -55,20 +55,14 @@ const empty = {
   contracts: [],
 }
 
-/** The demo plans build one slice at a time: a column each. */
-const inColumns = (timeline: Omit<Timeline, "columns">): Timeline => ({
-  ...timeline,
-  columns: timeline.slices.map((s) => [{ n: s.n, after: null }]),
-})
-
 /** Design tokens sync: slice 1 done and checked, slice 2 building T6. */
-export const tokensTimeline = (): Timeline => inColumns(tokens())
+export const tokensTimeline = (): Timeline => tokens()
 /** Webhook retries: a check failed twice; the build session tries another way and goes on. */
-export const webhookTimeline = (): Timeline => inColumns(webhooks())
+export const webhookTimeline = (): Timeline => webhooks()
 /** Rate-limit the export API: verified, waiting for the final approval. */
-export const exportTimeline = (): Timeline => inColumns(exports())
+export const exportTimeline = (): Timeline => exports()
 
-function tokens(): Omit<Timeline, "columns"> {
+function tokens(): Timeline {
   return {
     ...empty,
     slices: [
@@ -284,7 +278,7 @@ function tokens(): Omit<Timeline, "columns"> {
   }
 }
 
-function webhooks(): Omit<Timeline, "columns"> {
+function webhooks(): Timeline {
   return {
     ...empty,
     slices: [
@@ -386,7 +380,7 @@ function webhooks(): Omit<Timeline, "columns"> {
   }
 }
 
-function exports(): Omit<Timeline, "columns"> {
+function exports(): Timeline {
   return {
     ...empty,
     slices: [

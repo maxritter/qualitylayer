@@ -3,7 +3,7 @@
 
 import { describe, expect, test } from "bun:test"
 import { join } from "node:path"
-import { phaseText } from "#workflow"
+import { PHASES, phaseText } from "#workflow"
 import { verdictCmd } from "../../src/cli/commands/verdict.ts"
 import { writeConfig } from "../../src/core/config.ts"
 import { fillNames } from "../../src/core/docs/names.ts"
@@ -67,12 +67,10 @@ describe("workflow instruction hygiene", () => {
     expect(judge).toContain("never mark an unproved step `[PASS]`")
   })
 
-  test("dead product phase is removed and misplaced partials are omitted from implement, final and plan-adopted", () => {
+  test("dead product phase is removed and no text carries a partial that is not its own", () => {
     expect(phaseText("product")).toBeUndefined()
     expect(phaseText("final")).not.toContain("# Asking the person")
-    expect(phaseText("implement")).not.toContain("# Pictures")
-    expect(phaseText("implement-bugfix")).not.toContain("# Pictures")
-    expect(phaseText("plan-adopted")).not.toContain("# Pictures")
+    for (const name of PHASES) expect(phaseText(name), name).not.toContain("# Pictures")
   })
 })
 
@@ -146,7 +144,7 @@ describe("cross-verb step-text deduplication", () => {
     expect(done.data.phase).toBe("verify")
     expect(done.data.command).toBe("qualitylayer verify --json")
     expect(done.data.then).toBe("qualitylayer verify judge")
-    expect(String(done.data.instructions)).toContain("Verify:")
+    expect(await mem.ctx.fs.readFile(String(done.data.instructions_ref))).toContain("Verify:")
   })
 })
 

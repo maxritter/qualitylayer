@@ -1,10 +1,11 @@
 // Document, walkthrough, evidence, and chat-promotion helpers for the demo API (api-task-routes.ts).
 
 import { CHECKS_RECORD, taskFiles } from "../../core/docs/names.ts"
-import { flattenItems } from "../../core/items.ts"
+import type { WalkFile, Walkthrough } from "../../core/review/walkthrough.ts"
 import type { Api, TaskDetail } from "../api.ts"
 import { clone, pageText } from "./api-config.ts"
 import { boardPlan } from "./board-plans.ts"
+import { FIX_STEPS } from "./bug-task.ts"
 import { chatWalkthrough } from "./chat-changes.ts"
 import {
   EARLIER_DOCS,
@@ -13,30 +14,90 @@ import {
   productDocument,
   productSections,
 } from "./fixtures.ts"
-import { flagshipEvidenceSvg, flagshipEvidenceText, refusedExportSvg } from "./pictures.ts"
-import { demoPullRequestBody } from "./task/description.ts"
+import { flagshipEvidenceText, refusedExportSvg } from "./pictures.ts"
+import { recordedScreen } from "./recorded-screens.ts"
+import { reviewFindings } from "./review-only.ts"
+import {
+  exportFixWalkthrough,
+  invoiceDatesWalkthrough,
+  usageExportWalkthrough,
+} from "./small-changes.ts"
+import { tellsBilling, tellsBug } from "./story-place.ts"
 import { TASK_FILES } from "./task/documents.ts"
 import { IMPLEMENT_CHECKS } from "./task/implement.ts"
 import { DEMO_TASK_ID, demoTask, taskSections } from "./task/index.ts"
+import { planText } from "./task/plan.ts"
 import { demoWalkthrough } from "./task/walkthrough.ts"
 import { taskWalkthrough } from "./walkthrough.ts"
 
+/** What the step at work has written in the demo's build. */
+const WORKING_FILES = 4
+
 export function walkthroughFor(id: string, chatFixture: string | null) {
-  if (id !== DEMO_TASK_ID) return taskWalkthrough(id)
+  if (!tellsBilling(id)) return taskWalkthrough(id)
   return chatFixture ? chatWalkthrough() : demoWalkthrough()
 }
 
+/** The demo task at a moment of the small change (`task/light.ts`). */
+export const isSmallChange = (task: TaskDetail) =>
+  tellsBilling(task.id) && task.flow?.light === true
+
+/** The bug's change: nothing before the fix, its test while the fix is written, then all of it. */
+function fixSoFar(task: TaskDetail): Walkthrough {
+  const walk = exportFixWalkthrough(FIX_STEPS)
+  const shown = task.stage === "plan" ? 0 : task.stage === "implement" ? 1 : walk.slices.length
+  const slices = walk.slices.map((slice, at) => (at < shown ? slice : { ...slice, files: [] }))
+  return {
+    ...walk,
+    slices,
+    totals: { ...walk.totals, files: slices.flatMap((s) => s.files).length },
+  }
+}
+
+/** The small change's one step: nothing while planning, its first files while it is built. */
+function datesSoFar(task: TaskDetail): Walkthrough {
+  const walk = invoiceDatesWalkthrough()
+  if (task.stage !== "plan" && task.stage !== "implement") return walk
+  const written = task.slices.flatMap((slice) => slice.tasks).filter(({ checked }) => checked)
+  const slices = walk.slices
+    .map((slice) => ({
+      ...slice,
+      files: slice.files.filter((file) => written.some(({ id }) => file.tasks.includes(id))),
+    }))
+    .filter(({ files }) => files.length > 0)
+  return { ...walk, slices, totals: { ...walk.totals, files: written.length } }
+}
+
+/** The files the build has written by now: none while planning, then step by step. */
+function codeSoFar(task: TaskDetail, walk: Walkthrough): Walkthrough {
+  if (task.stage !== "plan" && task.stage !== "implement") return walk
+  const filesOf = (n: number, files: WalkFile[]) => {
+    const tasks = task.slices.find((slice) => slice.n === n)?.tasks ?? []
+    if (task.stage === "plan" || !tasks.some(({ checked }) => checked)) return []
+    return tasks.every(({ checked }) => checked) ? files : files.slice(0, WORKING_FILES)
+  }
+  const { rounds: _none, ...built } = walk
+  return {
+    ...built,
+    slices: walk.slices.map((slice) => ({ ...slice, files: filesOf(slice.n, slice.files) })),
+    decided: [],
+    fixes: [],
+    untraced: [],
+  }
+}
+
 export function readTaskWalkthrough(task: TaskDetail, chatFixture: string | null) {
+  if (task.type === "review" && !chatFixture)
+    return {
+      ...usageExportWalkthrough(),
+      findings: reviewFindings(task.reviewOnly?.record ?? null),
+    }
+  if (tellsBug(task.id)) return fixSoFar(task)
+  if (isSmallChange(task) && !chatFixture) return datesSoFar(task)
   const walk = walkthroughFor(task.id, chatFixture)
   if (walk === null) throw new Error("The demo has no walkthrough for this task")
-  const copy = structuredClone(walk)
-  const items = flattenItems(task.items ?? [])
-  for (const point of copy.points) {
-    const answer = items.find(
-      (item) => item.kind === "confirm" && item.id.endsWith(`:done:${point.n}`),
-    )?.answer
-    if (answer?.kind === "confirm") point.status = "confirmed by you"
-  }
+  const copy = codeSoFar(task, structuredClone(walk))
+  if (task.findings) copy.findings = structuredClone(task.findings)
   return copy
 }
 
@@ -74,7 +135,7 @@ export function promoteDemoChat(
 }
 
 export function readTaskSections(task: TaskDetail, id: string, name: string) {
-  const text = pageText(task, name, id === DEMO_TASK_ID)
+  const text = pageText(task, name, tellsBilling(id))
   const found =
     id === PRODUCT_TASK
       ? productSections(name)
@@ -86,12 +147,9 @@ export function readTaskSections(task: TaskDetail, id: string, name: string) {
 }
 
 export function readPlanRevisions(task: TaskDetail, id: string) {
-  if (id !== DEMO_TASK_ID) return { current: 1, count: 1, previous: null }
-  const currentMd = pageText(task, TASK_FILES.plan, true) ?? ""
-  const prevMd = currentMd
-    .split("\n")
-    .filter((line) => !line.includes("prorate") && !line.includes("80 %"))
-    .join("\n")
+  if (!tellsBilling(id) || pageText(task, TASK_FILES.plan, true) !== planText(true))
+    return { current: 1, count: 1, previous: null }
+  const prevMd = planText(false)
   return {
     current: 2,
     count: 2,
@@ -103,7 +161,7 @@ function resolveDocMarkdown(known: TaskDetail, id: string, name: string): string
   if (id === PRODUCT_TASK) return productDocument(name)
   if (id === EARLIER_TASK) return EARLIER_DOCS[name]
   if (known.files.some((f) => f.name === name && !f.exists)) return undefined
-  return pageText(known, name, id === DEMO_TASK_ID)
+  return pageText(known, name, tellsBilling(id))
 }
 
 export function readTaskDoc(
@@ -126,22 +184,22 @@ export function readTaskDoc(
   return { name, markdown, validation: { valid: true, errors: [] } }
 }
 
-export function readTaskEvidence(id: string, name: string) {
-  if (id !== DEMO_TASK_ID)
+export async function readTaskEvidence(id: string, name: string) {
+  const screen = await recordedScreen(name)
+  if (screen !== undefined)
+    return {
+      name,
+      kind: "image" as const,
+      type: "image/webp",
+      base64: screen.slice(screen.indexOf(",") + 1),
+    }
+  if (!tellsBilling(id) && !name.startsWith("records/"))
     return { name, kind: "image" as const, type: "image/svg+xml", base64: btoa(refusedExportSvg()) }
-  return /\.(png|jpe?g|svg)$/i.test(name)
-    ? {
-        name,
-        kind: "image" as const,
-        type: "image/svg+xml",
-        base64: btoa(flagshipEvidenceSvg(name)),
-      }
-    : { name, kind: "text" as const, text: flagshipEvidenceText(name) }
+  return { name, kind: "text" as const, text: flagshipEvidenceText(name.split("/").at(-1) ?? name) }
 }
 
-export function readTaskRecord(task: TaskDetail, id: string, path: string): string {
+export function readTaskRecord(task: TaskDetail, path: string): string {
   if (path === CHECKS_RECORD && task.records?.includes("checks.md")) return IMPLEMENT_CHECKS
-  if (id === DEMO_TASK_ID && path === "records/pull-request-body.md") return demoPullRequestBody()
   return flagshipEvidenceText(path.split("/").pop() ?? path)
 }
 

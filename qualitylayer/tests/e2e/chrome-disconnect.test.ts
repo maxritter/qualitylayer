@@ -13,4 +13,4 @@ test("Chrome disconnect rejects pending and subsequent browser requests", async 
   } finally {
     await browser.close()
   }
-}, 60_000)
+})

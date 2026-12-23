@@ -3,69 +3,9 @@
 // being drawn a second time under it.
 
 import { describe, expect, test } from "bun:test"
-import { marked } from "marked"
 import { artifactMeta, titleOfName } from "../../src/core/artifact/format.ts"
-import { extractDetailsBlock } from "../../src/ui/step-page/doc-markdown-parse.ts"
-import { planFactsOf } from "../../src/ui/steps/plan/Facts.tsx"
 import { diagramsOf, splitMermaidTitle } from "../../src/ui/steps/plan/plan-diagrams.ts"
-import { labelValue, summaryBullets } from "../../src/ui/steps/plan/plan-header.ts"
 import { diagramsOf as verifyDiagramsOf } from "../../src/ui/steps/verify/record.ts"
-
-const SUMMARY = `## Summary
-
-Pick which paired machine runs a Board ticket.
-
-**Size:** about 6 slices and 18 tasks
-**Trust boundary:** cross-machine HTTP over SSH forwards
-**Risk:** Duplicate starts — prevented by idempotent dispatch keys
-**Integrations:** Board, Machines
-`
-
-describe("the Plan's facts strip", () => {
-  test("reads size, Done means and trust boundary from the Summary's label lines; no chip names a risk", () => {
-    const facts = planFactsOf(SUMMARY, 6)
-    expect(facts.map((fact) => fact.key)).toEqual(["size", "done", "Trust boundary"])
-    expect(facts[0]).toMatchObject({ value: "≈6", label: "slices · ≈18 tasks" })
-    expect(facts[1]).toMatchObject({ value: "6", label: "Done means" })
-    expect(facts[2]?.label).toBe("cross-machine HTTP over SSH forwards")
-  })
-
-  test("a Plan without label lines or points has no strip", () => {
-    expect(planFactsOf("## Summary\n\nOne sentence.", 0)).toEqual([])
-  })
-
-  test("a consumed label written as a bullet is a fact, while other bold labels stay in Summary", () => {
-    const bulleted =
-      "## Summary\n\n- Pick a machine.\n- **Owner:** Platform\n- **Size:** 1 slice and 1 task\n- **Risk:** None\n"
-    expect(summaryBullets(bulleted)).toEqual(["Pick a machine.", "**Owner:** Platform"])
-    expect(labelValue(bulleted, "Size")).toBe("1 slice and 1 task")
-    // A risk of None is left out, not drawn as a chip; singular task label is preserved.
-    const facts = planFactsOf(bulleted, 0)
-    expect(facts.map((fact) => fact.key)).toEqual(["size"])
-    expect(facts[0]).toMatchObject({ value: "1", label: "slice · 1 task" })
-  })
-
-  test("the prose Summary keeps its sentences and drops the label lines", () => {
-    expect(summaryBullets(SUMMARY)).toEqual(["Pick which paired machine runs a Board ticket."])
-  })
-
-  test("consecutive non-consumed bold-label lines stay separate bullets", () => {
-    const withCustomLabels = [
-      "## Summary",
-      "",
-      "Retries failed billing webhooks with jitter.",
-      "",
-      "**Size:** about 2 slices and 4 tasks",
-      "**SLA Target:** 99.95% delivery within 24 hours for healthy endpoints",
-      "**Owner:** Billing Infrastructure",
-    ].join("\n")
-    expect(summaryBullets(withCustomLabels)).toEqual([
-      "Retries failed billing webhooks with jitter.",
-      "**SLA Target:** 99.95% delivery within 24 hours for healthy endpoints",
-      "**Owner:** Billing Infrastructure",
-    ])
-  })
-})
 
 describe("a Mermaid title never repeats under its tab", () => {
   const titled = "---\ntitle: Remote dispatch\n---\nsequenceDiagram\n  A->>B: go"
@@ -96,42 +36,6 @@ describe("a Mermaid title never repeats under its tab", () => {
   test("a ### heading still names the tab", () => {
     const section = `## Diagrams\n\n### Dispatch\n\n\`\`\`mermaid\n${titled}\n\`\`\`\n`
     expect(diagramsOf(section)[0]?.title).toBe("Dispatch")
-  })
-})
-
-describe("allowlisted <details> blocks in custom sections", () => {
-  test("extracts multi-token and inline <details><summary> blocks cleanly", () => {
-    const multi = [
-      "<details><summary>Why not a proxy</summary>",
-      "",
-      "A proxy adds a hop to every query.",
-      "",
-      "</details>",
-    ].join("\n")
-    const tokens = marked.lexer(multi).filter((t) => t.type !== "space")
-    expect(extractDetailsBlock(tokens, 0)).toMatchObject({
-      open: false,
-      summary: "Why not a proxy",
-      body: "A proxy adds a hop to every query.",
-      end: tokens.length,
-    })
-
-    const inline = marked
-      .lexer("<details open><summary>Notes</summary>\nShort note.\n</details>")
-      .filter((t) => t.type !== "space")
-    expect(extractDetailsBlock(inline, 0)).toMatchObject({
-      open: true,
-      summary: "Notes",
-      body: "Short note.",
-      end: 1,
-    })
-  })
-
-  test("rejects <details> tags carrying arbitrary HTML attributes", () => {
-    const hostile = marked
-      .lexer('<details onclick="alert(1)"><summary>Bad</summary>Body</details>')
-      .filter((t) => t.type !== "space")
-    expect(extractDetailsBlock(hostile, 0)).toBeNull()
   })
 })
 

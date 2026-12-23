@@ -67,4 +67,4 @@ test("a cold terminal connects and draws while all bundled font downloads are he
     await browser.close()
     await fixture.stop()
   }
-}, 15_000)
+})

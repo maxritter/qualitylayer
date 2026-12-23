@@ -115,12 +115,7 @@ export function FullscreenDialog({
         // and the first Escape would close that tooltip instead of the dialog.
         initialFocus={popup}
         onKeyDown={onKeyDown}
-        finalFocus={() => {
-          const target = returnFocus?.current
-          if (!target) return true
-          target.focus({ preventScroll: true })
-          return false
-        }}
+        finalFocus={() => returnFocus?.current ?? true}
         style={resolvedStyle}
         data-testid={testId}
         className="flex h-[92vh] w-[min(1400px,96vw)] max-w-none flex-col gap-0 overflow-hidden border border-strong bg-surface p-0 sm:max-w-none"

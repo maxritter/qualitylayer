@@ -1,3 +1,3 @@
 # Human Release Sign-Off
 
-Show the person the release note, the doc diff, the changelog entry and each before and after screenshot. Draft the pull request with the release note as its body. Nothing is pushed until the person confirms.
+The page opens with the release note as readers will see it, then shows the changelog entry, what changed in the docs and each screenshot before and after. The pull request takes its text from the page. Nothing is pushed until the person confirms.

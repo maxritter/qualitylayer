@@ -1,8 +1,7 @@
 // Task initialization, fixture overlays, and allocation helpers for the demo API (api.ts).
 
 import { taskFiles } from "../../core/docs/names.ts"
-import { flattenItems, type Item, openCount } from "../../core/items.ts"
-import { needsOf } from "../../core/needs.ts"
+import { openCount } from "../../core/items.ts"
 import type { Project, TaskDetail } from "../api.ts"
 import type { RunStart } from "../run-context.tsx"
 import { clone } from "./api-config.ts"
@@ -10,11 +9,11 @@ import { makeTasks, momentTasks } from "./fixtures.ts"
 import { NO_FACTORY } from "./identity.ts"
 import { CROWD_TASKS, type DemoVariant, EXPORT_TASK, exportItems, extraTask } from "./items.ts"
 import { liveReportOf, signalsOf, todoOf } from "./live-rows.ts"
-import { applyReviewOnlyFixture, asReviewTask, DEMO_REVIEW } from "./review-only.ts"
+import { withReviewEvidence } from "./review-evidence.ts"
+import { applyReviewOnlyFixture } from "./review-only.ts"
+import type { Story } from "./story-place.ts"
 import { DEMO_TASK_ID, demoTask, type Moment } from "./task/index.ts"
 import { demoPlanEntry } from "./task/plan-entry.ts"
-import { DEMO_DECISIONS } from "./task/review.ts"
-import { atYourReview } from "./verify-mode.ts"
 
 export function chatLive(now: number) {
   return liveReportOf(
@@ -68,79 +67,6 @@ function applyChatFixture(
   })
 }
 
-function settleLookItems(item: Item): Item {
-  const children = item.children ? { children: item.children.map(settleLookItems) } : {}
-  if (item.family === "look" && item.step === "verify") {
-    return {
-      ...item,
-      ...children,
-      state: "chosen" as const,
-      updated: false,
-      answer: { kind: "agree" as const, at: Date.now() },
-    }
-  }
-  return { ...item, ...children }
-}
-
-export function applyReviewLimits(tasks: TaskDetail[], limitsMode: string | null): void {
-  const task = tasks.find((item) => item.id === DEMO_TASK_ID && atYourReview(item))
-  if (!task || !["write", "failed", "accepted"].includes(limitsMode ?? "")) return
-  const confirmation = DEMO_DECISIONS.find((item) => item.kind === "confirm")
-  if (confirmation && !flattenItems(task.items ?? []).some((item) => item.id === confirmation.id)) {
-    task.items = [...(task.items ?? []), structuredClone(confirmation)]
-    task.openItems = openCount(task.items)
-    task.needs = needsOf(task.items)
-  }
-  if (task.gate) task.gate.id ??= "demo-review-gate"
-  task.items = task.items?.map(settleLookItems)
-}
-
-function applyReviewEvidence(tasks: TaskDetail[], params: URLSearchParams): void {
-  const checkedCode = "7d2c1e0".padEnd(64, "0")
-  const finalReview = tasks.find((item) => item.id === DEMO_TASK_ID && atYourReview(item))
-  if (finalReview) {
-    const changed = params.get("review-code") === "changed"
-    finalReview.reviewEvidence = {
-      current: !changed,
-      currentCode: changed ? "9c41d0e".padEnd(64, "0") : checkedCode,
-      checkedCode,
-    }
-    const branch = finalReview.branch ?? "feat/usage-billing"
-    const commands = [
-      `git push -u origin ${branch}`,
-      "gh pr create --base main --body-file records/pull-request-body.md",
-    ]
-    finalReview.review = {
-      round: null,
-      judge: null,
-      verified: false,
-      doneMeans: [],
-      tiles: [],
-      pictures: [],
-      proofs: [],
-      second: null,
-      tryIt: [],
-      notVerified: [],
-      threads: [],
-      reviewers: [],
-      pushed: false,
-      pr: null,
-      ...finalReview.review,
-      approve: {
-        branch,
-        pullRequest: { ok: true, reason: null },
-        commands,
-        text: commands.join("\n"),
-        lastError: null,
-      },
-    }
-  }
-  const shippedReview = tasks.find((item) => item.id === DEMO_TASK_ID && item.stage === "shipped")
-  if (shippedReview) {
-    shippedReview.reviewEvidence = { current: true, currentCode: checkedCode, checkedCode }
-  }
-}
-
 export function buildDemoTasks(
   moment: Moment,
   askedMoment: Moment | undefined,
@@ -166,8 +92,8 @@ export function initDemoTasks(
   const tasks = buildDemoTasks(moment, askedMoment, variant)
   applyChatFixture(tasks, chatFixture, params)
   applyReviewOnlyFixture(tasks, params)
-  applyReviewLimits(tasks, params.get("review-limits"))
-  applyReviewEvidence(tasks, params)
+  const own = tasks.find((item) => item.id === DEMO_TASK_ID)
+  if (own) withReviewEvidence(own, params)
   return tasks
 }
 
@@ -189,6 +115,14 @@ export function withTaskAsks(found: TaskDetail, params: URLSearchParams): TaskDe
   if (busy === "changes") copy.checkoutBusy = { kind: "changes", count: 14 }
   if (busy === "overlap") copy.checkoutBusy = { kind: "overlap", count: 3 }
   return copy
+}
+
+/** The story a new task tells: a Chat tells none, a review reads the example pull request. */
+export function storyStarted({ purpose, factory }: RunStart): Story | undefined {
+  if (purpose.kind !== "new-task" || purpose.type === "chat") return undefined
+  const id = factory?.ref.factoryId
+  if (purpose.type === "review" || id === "ql/pr-review-triage") return "review"
+  return id === "ql/bugfix" ? "bug" : "billing"
 }
 
 export function allocateDemoTask(
@@ -226,11 +160,5 @@ export function allocateDemoTask(
     action: null,
     waitingSince: null,
   })
-  // A review started in the demo, by QualityLayer or by the review factory, shows the example review of
-  // pull request #431 at once.
-  const made = tasks.at(-1)
-  const reviews =
-    request.purpose.type === "review" || request.factory?.ref.factoryId === "ql/pr-review-triage"
-  if (reviews && made !== undefined) asReviewTask(made, DEMO_REVIEW)
   return id
 }

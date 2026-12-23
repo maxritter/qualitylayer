@@ -2,6 +2,8 @@ import { STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
 import type { TaskSummary } from "../api.ts"
 
 export const DEMO_TASK_ID = "platform~demo"
+/** The hourly report whose page the demo holds. */
+export const REPORT_RUN = "demo-run-report"
 
 type Factory = Pick<
   TaskSummary,

@@ -12,7 +12,6 @@ import { DEMO_TASK_ID } from "./identity.ts"
 import { queueConsole } from "./queue-console.ts"
 import { websiteArtifact } from "./website-artifact.ts"
 import { RENAMED, type WebsiteScene } from "./website-gallery-data.ts"
-import { billingWalkthrough } from "./website-gallery-task.ts"
 
 const PAGE_TITLES: Record<string, string> = {
   "index.html": "Plan and limits",
@@ -135,25 +134,5 @@ export function buildArtifactOverrides(
       if (where.id !== DEMO_TASK_ID) return api.artifactPage(where, file)
       return scene === "artifact" ? queueConsole() : api.artifact(DEMO_TASK_ID, file)
     },
-  }
-}
-
-export async function galleryEvidence(
-  api: WalkthroughApi,
-  scene: WebsiteScene,
-  id: string,
-  name: string,
-) {
-  if (id !== DEMO_TASK_ID || name !== "evidence/gallery-account-billing.png")
-    return api.evidence(id, name)
-  const built = billingWalkthrough(scene === "verify" || scene === "pull-request").screens?.[0]
-    ?.built
-  if (!built?.startsWith("data:image/png;base64,"))
-    throw new Error("Missing illustrative billing screen")
-  return {
-    name,
-    kind: "image" as const,
-    type: "image/png",
-    base64: built.slice(built.indexOf(",") + 1),
   }
 }

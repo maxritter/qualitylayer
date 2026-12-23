@@ -23,6 +23,19 @@ function fixture(type: "feature" | "bugfix" = "feature") {
   })
 }
 
+test("an earlier task's files say their names once, in the column that has the room", () => {
+  const docs = [
+    { name: "01-discuss.md", label: "Discuss", exists: true },
+    { name: "03-plan.md", label: "03-plan.md", exists: true },
+  ]
+  const task = detail({ stage: "shipped", earlier: true, files: [], docs: docs as never })
+  const view = rtl.render(<FilesTab task={task} view="" onOpen={mock()} artifacts={null} />)
+  const named = view.getByRole("button", { name: "Discuss 01-discuss.md" })
+  // The first column belongs to the mark; without one the name takes the row.
+  expect(named.querySelector(".ir-doc-step-l")?.previousElementSibling).toBeNull()
+  expect(view.getByRole("button", { name: "03-plan.md" }).textContent).toBe("03-plan.md")
+})
+
 test.each(["abandoned", "shipped"] as const)(
   "%s tasks retain readable written files and quiet missing files",
   (stage) => {

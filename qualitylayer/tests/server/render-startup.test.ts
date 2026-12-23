@@ -51,4 +51,4 @@ catch(error) { console.log(JSON.stringify({message:error.message})) }
     if (child.exitCode === null) child.kill("SIGTERM")
     await child.exited
   }
-}, 5000)
+})

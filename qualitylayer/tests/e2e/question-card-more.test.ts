@@ -4,13 +4,12 @@
 // `question more` and a reworded question, and the card shows the new wording, Updated and the
 // Earlier wording. A multi-select question sends its picks as one answer.
 
-import { afterEach, beforeAll, expect, setDefaultTimeout, test } from "bun:test"
+import { afterEach, beforeAll, expect, test } from "bun:test"
 import { findChrome, launchChrome } from "../helpers/chrome.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 import { answerHereInstead } from "../release/person-actions.ts"
 
-setDefaultTimeout(180_000)
 beforeAll(ensureBuilt)
 let repo: TmpRepo | undefined
 let app: Cockpit | undefined

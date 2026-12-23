@@ -57,14 +57,7 @@ describe("03-verify.md as QualityLayer creates it", () => {
       ),
     )
     const headings = [...created.matchAll(/^## (.+)$/gm)].map((m) => m[1])
-    expect(headings).toEqual([
-      "Why",
-      "Code",
-      "Done means",
-      "Checks",
-      "Changed from the Plan",
-      "Ship",
-    ])
+    expect(headings).toEqual(["Code", "Done means", "Checks", "Changed from the Plan", "Ship"])
     // The sections the model dropped are in no file: nothing lists what is left, nothing waits on the person.
     for (const gone of [
       "Why the change",
@@ -315,7 +308,7 @@ describe("the pull request body", () => {
     const file = await pullRequestBodyFile(w.ctx, w.task)
     expect(file).toBe(bodyFilePath(w.task))
     expect(file).toBe(join(w.task.dir, "records", "pull-request-body.md"))
-    expect(await w.ctx.fs.readFile(file)).toBe(pullRequestBody(text))
+    expect(await w.ctx.fs.readFile(file)).toBe(pullRequestBody(text, "3 of 3 proven"))
     // Written again when the document changes.
     await w.ctx.fs.writeFile(
       w.path(REVIEW),

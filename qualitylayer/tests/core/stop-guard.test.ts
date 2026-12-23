@@ -176,7 +176,7 @@ test("an agent with its own command open is asked once whether it waits, again a
   } finally {
     await f.cleanup()
   }
-}, 60_000)
+})
 
 describe("a stop that is no clean end of turn", () => {
   test("keeps the App's queued approval or answer for the next clean stop", async () => {
@@ -204,7 +204,7 @@ describe("a stop that is no clean end of turn", () => {
     } finally {
       await f.cleanup()
     }
-  }, 60_000)
+  })
 })
 
 describe("whose words switch the guard off", () => {
@@ -345,7 +345,7 @@ describe("whose words switch the guard off", () => {
     } finally {
       await f.cleanup()
     }
-  }, 60_000)
+  })
 })
 
 describe("a person's stop and the caps hold", () => {
@@ -410,7 +410,7 @@ describe("a person's stop and the caps hold", () => {
     } finally {
       await f.cleanup()
     }
-  }, 60_000)
+  })
 
   test("the same bytes written again are no progress, and a helper's report gives no new budget", async () => {
     const f = await tmpRepo()
@@ -441,7 +441,7 @@ describe("a person's stop and the caps hold", () => {
     } finally {
       await f.cleanup()
     }
-  }, 60_000)
+  })
 
   test("a build that keeps ticking cards goes on after every early stop, far past the cap", async () => {
     const f = await tmpRepo()
@@ -470,7 +470,7 @@ describe("a person's stop and the caps hold", () => {
     } finally {
       await f.cleanup()
     }
-  }, 60_000)
+  })
 })
 
 describe("evaluateStopGuard lifecycle and safety caps", () => {
@@ -705,7 +705,7 @@ describe("evaluateStopGuard lifecycle and safety caps", () => {
     } finally {
       await f.cleanup()
     }
-  }, 60_000)
+  })
 
   test("before build start the planner stops only where its approval sends the build elsewhere", async () => {
     const f = await tmpRepo()
@@ -764,7 +764,7 @@ describe("evaluateStopGuard lifecycle and safety caps", () => {
     } finally {
       await f.cleanup()
     }
-  }, 60_000)
+  })
 
   test("a fresh build session outside the App is guarded from its first command, a session that only looks is not", async () => {
     const f = await tmpRepo()
@@ -838,7 +838,7 @@ describe("evaluateStopGuard lifecycle and safety caps", () => {
     } finally {
       await f.cleanup()
     }
-  }, 60_000)
+  })
 
   test("an open question for the person in Implement is a boundary: the stop is allowed", async () => {
     const f = await tmpRepo()
@@ -891,7 +891,7 @@ describe("evaluateStopGuard lifecycle and safety caps", () => {
     } finally {
       await f.cleanup()
     }
-  }, 60_000)
+  })
 
   test("Cursor's beforeSubmitPrompt hook starts a new turn: a side question lasts one turn", async () => {
     const f = await tmpRepo()
@@ -947,5 +947,5 @@ describe("evaluateStopGuard lifecycle and safety caps", () => {
     } finally {
       await f.cleanup()
     }
-  }, 60_000)
+  })
 })

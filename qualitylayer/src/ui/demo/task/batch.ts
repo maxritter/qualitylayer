@@ -158,7 +158,7 @@ export const CHOICES: Seed[] = [
         facts: [
           "Same meter as the first",
           "A nightly job compares it with the logs",
-          "Adds about 2 slices",
+          "Adds about two days",
         ],
         diagram:
           'flowchart LR\n  g["Gateway meter"] --> l[("Usage ledger")] --> c{"Match?"}\n  s[("Access logs")] -->|"nightly"| c',
@@ -199,22 +199,22 @@ export const CHOICES: Seed[] = [
     id: "r3",
     number: 7,
     grade: 2,
-    question: "About eleven slices: keep one task, or split the backfill off?",
-    why: "The reading puts the work at about eleven slices and 28 tasks. The backfill is three of them; split off, it ships a week later.",
+    question: "Ninety days of past use: rebuild them in this task, or later?",
+    why: "The access logs keep ninety days. Counting them again and comparing with the real invoices is one of four steps.",
     about: about("Done means"),
     finding: FINDING_LOGS,
     recommended: 0,
     choices: [
       {
-        label: "Keep one task",
-        facts: ["Invoices start with ninety days of history", "One final review"],
+        label: "In this task",
+        facts: ["Proves the count on real invoices before anyone is switched", "One final review"],
       },
       {
-        label: "Split the backfill off",
-        facts: ["Metering ships about a day sooner", "Two final reviews"],
+        label: "In a later task",
+        facts: ["Counting ships about a day sooner", "The first real invoice is the first proof"],
       },
       {
-        label: "Drop the backfill",
+        label: "Not at all",
         facts: ["Smallest build", "Usage starts from zero on launch day"],
       },
     ],
@@ -225,7 +225,7 @@ const BATCHES = {
   scope: {
     id: "b1",
     step: "plan",
-    title: "Scope and what done means",
+    title: "Scope and the agreed result",
     ahead: "Then the choices the code leaves open",
     seeds: SCOPE,
   },
@@ -238,15 +238,53 @@ const BATCHES = {
   },
 } as const
 
-/** The answers the person already gave before this moment: the first batch's, once the choices are asked. */
-const GIVEN: Record<string, string> = {
-  q1: "A free allowance per plan",
-  q2: "Keep them on seats until Finance moves them",
-  q3: "Correct the next invoice",
-  q4: "A later task",
+/** The last question before the page is drawn: what a customer's product does at the limit is theirs to say. */
+export const LIMIT_QUESTION: Seed = {
+  id: "plan-limit-call",
+  number: 8,
+  grade: 3,
+  question: "What happens when a customer reaches their limit?",
+  why: "Blocking protects budgets but can stop customers' products. Choose how limits work.",
+  about: about("Done means"),
+  recommended: 0,
+  choices: [
+    {
+      label: "Keep serving, bill the extra, and send an email at 80 % and at 100 %",
+      facts: ["Requests keep their current path", "The extra is billed at the same price"],
+      diagram:
+        'flowchart LR\n  r["Request"] --> g["Gateway"] --> a["Your API"]\n  g -.->|"after"| b["Extra billed"]',
+      evidence: [{ label: "services/billing/src/limits.ts:1-40" }],
+    },
+    {
+      label: "Block at the limit: the gateway answers 429",
+      facts: ["Every request reads the usage counter", "No bill above the limit"],
+      diagram:
+        'flowchart LR\n  r["Request"] --> c{"Limit left?"} -->|"yes"| a["Your API"]\n  c -->|"no"| s["429"]',
+      evidence: [{ label: "services/gateway/src/plans.ts:1-24" }],
+    },
+  ],
 }
 
-const questionOf = (seed: Seed, at: number): Question => ({
+const ALL: Seed[] = [...SCOPE, ...CHOICES, LIMIT_QUESTION]
+
+/** Every answer the person gave up to question `last`, the recommended choice each time. */
+export const answeredThrough = (
+  last: number,
+  now = Date.now(),
+): NonNullable<TaskDetail["answeredQuestions"]> =>
+  ALL.filter((seed) => seed.number <= last).map((seed) => ({
+    id: seed.id,
+    number: seed.number,
+    question: seed.question,
+    choice: seed.choices[seed.recommended ?? 0]?.label ?? "",
+    at: now - (260 - seed.number * 4) * 60_000,
+    via: "app" as const,
+    delivered: true,
+    choices: seed.choices.map((choice) => choice.label),
+    recommended: seed.recommended,
+  }))
+
+export const questionOf = (seed: Seed, at: number): Question => ({
   ...seed,
   asked: at,
   agent: "claude-code",
@@ -307,23 +345,11 @@ function patch(task: TaskDetail, moment: Moment): TaskDetail {
     }
   }
   if (moment === "plan-choices") {
-    const answered = SCOPE.map((seed, index) => ({
-      id: seed.id,
-      number: seed.number,
-      question: seed.question,
-      choice: GIVEN[seed.id] ?? "",
-      at: now - (240 - index) * 60_000,
-      via: "app" as const,
-      delivered: true,
-      choices: seed.choices.map((c) => c.label),
-      recommended: seed.recommended,
-      ...(seed.recommendedChoices ? { recommendedChoices: [...seed.recommendedChoices] } : {}),
-    }))
     return {
       ...task,
       batch: stripOf("choices", {}),
       question: questionOf(CHOICES[0] as Seed, now),
-      answeredQuestions: answered,
+      answeredQuestions: answeredThrough(SCOPE.length),
     }
   }
   return task

@@ -3,6 +3,7 @@ import type { Checklist } from "../core/checklist.ts"
 import type { Answers, GateMode, PlanHandover, PlanningLaunch } from "../core/config-values.ts"
 import type { TaskFile } from "../core/docs/names.ts"
 import type { PageSurface } from "../core/factory/page-outline.ts"
+import type { SuiteProgress } from "../core/factory-runtime/suite-progress.ts"
 import type { Comment } from "../core/gate/comments.ts"
 import type { Changes } from "../core/git/changes.ts"
 import type { OutsideLead, StepPlace } from "../core/handoff/outside.ts"
@@ -33,6 +34,7 @@ import type { LandingState } from "../core/ship/landing.ts"
 import type { PullRequestLife } from "../core/ship/pr-life.ts"
 import type { PrText } from "../core/ship/pr-record.ts"
 import type { ShippedFacts } from "../core/ship/shipped.ts"
+import type { StopView } from "../core/stop/types.ts"
 import type { Stage } from "../core/task/machine.ts"
 import type { AnsweredQuestion, Heartbeat, Question } from "../core/task/question.ts"
 import type { VerifyMode } from "../core/task/stages.ts"
@@ -138,6 +140,11 @@ export type TaskSummary = TaskFactoryIdentity & {
   branch: string | null
   action: "review" | "implement" | "final" | null
   waitingSince: number | null
+  /**
+   * The stop the task stands at is open since then and its page is missing or older than the code, while
+   * an agent is at work: the person is called once it stands (core/stop/drawing.ts).
+   */
+  pageDue?: { since: number }
   pendingWake?: { count: number; since: number; trigger: string; error?: string }
   closing: {
     shipped: string | null
@@ -295,9 +302,13 @@ export type TaskDetail = TaskSummary & {
   planDiff?: string
   decidedElsewhere?: DecidedElsewhere
   pages?: StepPage[]
+  /** Each stage that ends in the person's decision, by stage id (or step without a factory). */
+  stops?: Record<string, StopView>
   verifyLanes?: LaneRow[]
   /** Additive v16 factory run state and projected component sections (absent on v15 tasks). */
   factoryRun?: ResolvedFactoryRun | null
+  /** The check suite at work now, check by check; absent while none runs. */
+  suiteProgress?: SuiteProgress
   componentSections?: readonly ComponentSectionView[]
   /** The building blocks the task's own pages draw sections with; absent without such a page. */
   pageBlocks?: readonly PageBlockView[]

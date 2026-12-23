@@ -259,7 +259,7 @@ test("resolveTaskAttention enforces strict priority and flags autonomous Verify 
       5000,
     )?.kind,
   ).toBe("verify-approval")
-  // Open need during Implement targets Implement, not the future Verify step.
+  // Open need during Implement opens the need there, not at the future Verify step.
   expect(
     resolveTaskAttention(
       {
@@ -275,7 +275,7 @@ test("resolveTaskAttention enforces strict priority and flags autonomous Verify 
       },
       5000,
     )?.target,
-  ).toEqual({ surface: "step", step: "implement" })
+  ).toEqual({ surface: "need", step: "implement" })
   // Failed fresh-build launch (count === 0) surfaces Start build rather than Wake agent.
   expect(
     resolveTaskAttention(

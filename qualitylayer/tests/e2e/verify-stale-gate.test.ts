@@ -14,134 +14,123 @@ import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
 
 beforeAll(ensureBuilt)
 
-// The scripted build to Review (a binary run per step) is most of this test: 46 to 60 s on a Windows
-// runner, where macOS takes 8 s; the approval that follows took up to 40 s more there. The test gets
-// 240 s, and the approval's answer 120 s of it.
-const budget = process.platform === "win32" ? 240_000 : 60_000
+// The approval after the scripted build took up to 40 s on a Windows runner.
 const approvalWait = process.platform === "win32" ? 120_000 : 30_000
 
-test(
-  "one App approval accepts the displayed Review through harmless late bookkeeping",
-  async () => {
-    const started = performance.now()
-    const repo = await tmpRepo()
-    let server: Cockpit | undefined
-    let browser: Browser | undefined
+test("one App approval accepts the displayed Review through harmless late bookkeeping", async () => {
+  const started = performance.now()
+  const repo = await tmpRepo()
+  let server: Cockpit | undefined
+  let browser: Browser | undefined
+  try {
+    const trace = await runAgent(repo, "add a --version flag to the cli", {
+      build: true,
+      gate: (target) => (target === "final" ? "leave" : "approve"),
+    })
+    console.log(
+      `review-stale-gate: scripted build to Review took ${Math.round(performance.now() - started)} ms`,
+    )
+    const ctx = realCtx({ env: repo.env, cwd: repo.repo })
+    const project = await resolveRepo(ctx)
+    if (!project.ok) throw new Error(project.error.message)
+    const task = await loadTask(ctx, project.data, trace.taskSlug)
+    if (task?.stage !== "verify") throw new Error("Fixture did not reach the final approval")
+    const opened = await open(ctx, task, "final")
+    if (!opened.ok) throw new Error(opened.error.message)
+    server = await startCockpit(repo)
+    const path = `/api/tasks/${encodeURIComponent(`${task.repoId}~${task.slug}`)}`
+    const read = async () => (await server?.json(path))?.task as TaskDetail
+    const before = await read()
+    if (!before.gate?.revision) throw new Error("Missing pending source revision")
+    const chrome = findChrome()
+    if (!chrome) throw new Error("The stale Review browser regression requires Chrome")
+    browser = await chromium.launch({ executablePath: chrome, headless: true })
+    const page = await browser.newPage()
+    const errors: string[] = []
+    page.on("pageerror", (error) => errors.push(error.message))
+    await page.goto(
+      await pairedUrl(
+        `${server.base}/?token=${server.token}&in=app#/task/${encodeURIComponent(`${task.repoId}~${task.slug}`)}/verify`,
+      ),
+    )
+    const tour = page.getByRole("button", { name: "Skip tour", exact: true })
     try {
-      const trace = await runAgent(repo, "add a --version flag to the cli", {
-        build: true,
-        gate: (target) => (target === "final" ? "leave" : "approve"),
-      })
-      console.log(
-        `review-stale-gate: scripted build to Review took ${Math.round(performance.now() - started)} ms`,
-      )
-      const ctx = realCtx({ env: repo.env, cwd: repo.repo })
-      const project = await resolveRepo(ctx)
-      if (!project.ok) throw new Error(project.error.message)
-      const task = await loadTask(ctx, project.data, trace.taskSlug)
-      if (task?.stage !== "verify") throw new Error("Fixture did not reach the final approval")
-      const opened = await open(ctx, task, "final")
-      if (!opened.ok) throw new Error(opened.error.message)
-      server = await startCockpit(repo)
-      const path = `/api/tasks/${encodeURIComponent(`${task.repoId}~${task.slug}`)}`
-      const read = async () => (await server?.json(path))?.task as TaskDetail
-      const before = await read()
-      if (!before.gate?.revision) throw new Error("Missing pending source revision")
-      const chrome = findChrome()
-      if (!chrome) throw new Error("The stale Review browser regression requires Chrome")
-      browser = await chromium.launch({ executablePath: chrome, headless: true })
-      const page = await browser.newPage()
-      const errors: string[] = []
-      page.on("pageerror", (error) => errors.push(error.message))
-      await page.goto(
-        await pairedUrl(
-          `${server.base}/?token=${server.token}&in=app#/task/${encodeURIComponent(`${task.repoId}~${task.slug}`)}/verify`,
-        ),
-      )
-      const tour = page.getByRole("button", { name: "Skip tour", exact: true })
-      try {
-        await tour.waitFor({ timeout: 2000 })
-        await tour.click()
-      } catch {
-        /* Returning profiles have no tour. */
-      }
-      const approve = page.getByRole("button", { name: "Approve", exact: true }).first()
-      await browserExpect(approve).toBeEnabled()
-      const review = join(task.dir, "03-verify.md")
-      let changed = false
-      let posts = 0
-      await page.route(`${server.base}${path}/gate`, async (route) => {
-        if (!changed && route.request().method() === "POST") {
-          changed = true
-          await Bun.write(
-            review,
-            `${await Bun.file(review).text()}\nA later Review clarification.\n`,
-          )
-          await Bun.write(
-            join(task.dir, "evidence", "late-bookkeeping.txt"),
-            "A late output note; no verdict or source changed.\n",
-          )
-        }
-        if (route.request().method() === "POST") posts++
-        await route.continue()
-      })
-      // The POST answers once the approval has been applied (the closing record, git), and the first
-      // attempt of every focused Windows run saw Playwright's 30 s pass with the approval recorded on
-      // disk (decision approved, by cockpit) and the answer still on its way. It is given the time the
-      // approval takes there.
-      const savedReply = page.waitForResponse(
-        (response) =>
-          response.url() === `${server?.base}${path}/gate` &&
-          response.request().method() === "POST",
-        { timeout: approvalWait },
-      )
-      await approve.click()
-      // The approval is one POST the page makes after the click. On the Windows nightly it did not come
-      // in 30 s on the first attempt and did on the retry; when it does not, say what the page showed.
-      const approved = await savedReply.catch(async (error: Error) => {
-        const approvals = await page
-          .getByRole("button", { name: /approve/i })
-          .evaluateAll((nodes) =>
-            nodes.map(
-              (node) =>
-                `${node.textContent?.trim()}${(node as HTMLButtonElement).disabled ? " (disabled)" : ""} in ${node.closest("[data-testid]")?.getAttribute("data-testid")}`,
-            ),
-          )
-          .catch(() => ["unreadable"])
-        const dialogs = await page
-          .locator("[role=dialog]")
-          .allInnerTexts()
-          .catch(() => [])
-        throw new Error(
-          `${error.message}\nApprove buttons: ${approvals.join("; ")}; dialogs: ${dialogs.join(" | ").slice(0, 300) || "none"}; page errors: ${errors.join(" | ") || "none"}; the gate on disk: ${JSON.stringify(await readGate(ctx, task))}`,
-          { cause: error },
-        )
-      })
-      expect({ status: approved.status(), body: await approved.text() }).toMatchObject({
-        status: 200,
-      })
-      expect(approved.request().postDataJSON()).toMatchObject({
-        gateId: before.gate.id,
-        revision: before.gate.revision,
-      })
-      const decided = await readGate(ctx, task)
-      expect(decided?.id).toBe(before.gate.id)
-      expect(decided?.revision).toBe(before.gate.revision)
-      expect(decided?.decision).toBe("approved")
-      expect(decided?.settled).toBe(true)
-      expect(await gateRevision(ctx, task, "final")).toBe(before.gate.revision)
-      expect((await read()).stage).toBe("shipped")
-      expect(posts).toBe(1)
-      expect(await Bun.file(review).text()).toContain("A later Review clarification.")
-      await browserExpect(
-        page.getByText(/Read the current Review, then approve again/),
-      ).toHaveCount(0)
-      expect(errors).toEqual([])
-    } finally {
-      await browser?.close()
-      await server?.kill()
-      repo.cleanup()
+      await tour.waitFor({ timeout: 2000 })
+      await tour.click()
+    } catch {
+      /* Returning profiles have no tour. */
     }
-  },
-  budget,
-)
+    const approve = page.getByRole("button", { name: "Approve", exact: true }).first()
+    await browserExpect(approve).toBeEnabled()
+    const review = join(task.dir, "03-verify.md")
+    let changed = false
+    let posts = 0
+    await page.route(`${server.base}${path}/gate`, async (route) => {
+      if (!changed && route.request().method() === "POST") {
+        changed = true
+        await Bun.write(review, `${await Bun.file(review).text()}\nA later Review clarification.\n`)
+        await Bun.write(
+          join(task.dir, "evidence", "late-bookkeeping.txt"),
+          "A late output note; no verdict or source changed.\n",
+        )
+      }
+      if (route.request().method() === "POST") posts++
+      await route.continue()
+    })
+    // The POST answers once the approval has been applied (the closing record, git), and the first
+    // attempt of every focused Windows run saw Playwright's 30 s pass with the approval recorded on
+    // disk (decision approved, by cockpit) and the answer still on its way. It is given the time the
+    // approval takes there.
+    const savedReply = page.waitForResponse(
+      (response) =>
+        response.url() === `${server?.base}${path}/gate` && response.request().method() === "POST",
+      { timeout: approvalWait },
+    )
+    await approve.click()
+    // The approval is one POST the page makes after the click. On the Windows nightly it did not come
+    // in 30 s on the first attempt and did on the retry; when it does not, say what the page showed.
+    const approved = await savedReply.catch(async (error: Error) => {
+      const approvals = await page
+        .getByRole("button", { name: /approve/i })
+        .evaluateAll((nodes) =>
+          nodes.map(
+            (node) =>
+              `${node.textContent?.trim()}${(node as HTMLButtonElement).disabled ? " (disabled)" : ""} in ${node.closest("[data-testid]")?.getAttribute("data-testid")}`,
+          ),
+        )
+        .catch(() => ["unreadable"])
+      const dialogs = await page
+        .locator("[role=dialog]")
+        .allInnerTexts()
+        .catch(() => [])
+      throw new Error(
+        `${error.message}\nApprove buttons: ${approvals.join("; ")}; dialogs: ${dialogs.join(" | ").slice(0, 300) || "none"}; page errors: ${errors.join(" | ") || "none"}; the gate on disk: ${JSON.stringify(await readGate(ctx, task))}`,
+        { cause: error },
+      )
+    })
+    expect({ status: approved.status(), body: await approved.text() }).toMatchObject({
+      status: 200,
+    })
+    expect(approved.request().postDataJSON()).toMatchObject({
+      gateId: before.gate.id,
+      revision: before.gate.revision,
+    })
+    const decided = await readGate(ctx, task)
+    expect(decided?.id).toBe(before.gate.id)
+    expect(decided?.revision).toBe(before.gate.revision)
+    expect(decided?.decision).toBe("approved")
+    expect(decided?.settled).toBe(true)
+    expect(await gateRevision(ctx, task, "final")).toBe(before.gate.revision)
+    expect((await read()).stage).toBe("shipped")
+    expect(posts).toBe(1)
+    expect(await Bun.file(review).text()).toContain("A later Review clarification.")
+    await browserExpect(page.getByText(/Read the current Review, then approve again/)).toHaveCount(
+      0,
+    )
+    expect(errors).toEqual([])
+  } finally {
+    await browser?.close()
+    await server?.kill()
+    repo.cleanup()
+  }
+})

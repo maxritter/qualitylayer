@@ -220,7 +220,7 @@ describe("a board", () => {
       stop()
       repo.cleanup()
     }
-  }, 60_000)
+  })
 })
 
 describe("the licence routes", () => {

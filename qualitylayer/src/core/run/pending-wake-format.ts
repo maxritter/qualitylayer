@@ -26,6 +26,8 @@ function formatGateChanges(
   trigger: Extract<WakeTrigger, { kind: "gate-changes" }>,
 ): string {
   const note = trigger.remark ? ` Feedback: ${trigger.remark}` : ""
+  if (trigger.stage !== undefined)
+    return `Changes were requested in Verify for task ${task.slug}, so it is back at ${trigger.stage}.${note} Run \`qualitylayer next --task ${task.slug} --json\`: it holds what they asked for and this stage's moves.`
   return trigger.target === "plan"
     ? `Changes were requested on the Plan for task ${task.slug} in the QualityLayer App.${note} Run \`qualitylayer comments list --json\`, update the Plan, then run \`qualitylayer plan draft\` and \`qualitylayer gate open plan\`.`
     : `Changes were requested in Verify for task ${task.slug}.${note} Run \`qualitylayer comments list --json\`, fix every item in this single session${branchNoteOf(task)}, then run \`qualitylayer verify recheck\`.`
@@ -37,6 +39,10 @@ function formatFeedbackBatch(
 ): string {
   const noun = trigger.count === 1 ? "item" : "items"
   const extra = trigger.summary ? ` (${trigger.summary})` : ""
+  if (trigger.step === "implement") {
+    const said = trigger.count === 1 ? "a comment" : `${trigger.count} comments`
+    return `The person left ${said} on the code of task ${task.slug}${extra}. Run \`qualitylayer comments take --json\`, apply each one, answer it with \`qualitylayer comments resolve <id> --answer "<what changed>"\`, then go on where you were.`
+  }
   return trigger.step === "verify"
     ? `${trigger.count} Verify feedback/annotation ${noun}${extra} submitted for task ${task.slug}. Run \`qualitylayer comments list --json\` and fix all of them sequentially in this single build session${branchNoteOf(task)} (never spawn parallel sessions on main), then run \`qualitylayer verify recheck\`.`
     : `${trigger.count} Plan feedback ${noun}${extra} submitted for task ${task.slug}. Run \`qualitylayer comments list --json\`, fold them into the Plan, and update the gate.`

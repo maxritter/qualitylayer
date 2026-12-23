@@ -170,4 +170,4 @@ for (const mode of ["standalone", "app"] as const)
     } finally {
       fixture.cleanup()
     }
-  }, 10000)
+  })

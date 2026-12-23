@@ -1,6 +1,7 @@
 import type { AgentStatus, Notification, QuestionBatch } from "../../interaction/contracts.ts"
 import type { TaskSummary } from "../../server/api.ts"
 import { type FlowStepId, flowStepOf } from "../flow.ts"
+import { beforeCall } from "../stop/drawing.ts"
 import { approvesInAgent, askedInAgent, asksInAgent, inAgent, sideOf } from "../task/sides.ts"
 import { autonomousTask, openNeeds, shellStatus } from "./status.ts"
 import { PLAN_UNWRITTEN, planUnwritten } from "./status-helpers.ts"
@@ -175,10 +176,11 @@ function shellStatusRows(
 }
 
 export function taskNotifications(
-  task: TaskSummary,
+  current: TaskSummary,
   now: number,
   batch: QuestionBatch | null | undefined,
 ): Notification[] {
+  const task = beforeCall(current, now)
   const step = flowStepOf(task.stage) ?? "plan"
   const autonomous = autonomousTask(task)
   const base: BaseNotification = {

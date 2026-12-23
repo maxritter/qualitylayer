@@ -1,9 +1,6 @@
-// Real saved task cards in the managed Implement page. Native pointer and keyboard controls open a
-// task to its sentence and the agents' card (Files, Test first, Done when) at desktop/phone in both
-// themes. The task's notes and saved evidence left the card in 13.0: they live in the agents' record.
+// The real build as the App lists it: every step closed, and an opened step in words with its tasks.
+// Files, tests first and done-when lines stay in the agents' record.
 import { expect, test } from "bun:test"
-import { mkdir } from "node:fs/promises"
-import { join } from "node:path"
 import type { TaskDetail } from "../../src/server/api.ts"
 import { findChrome, launchChrome, type Page } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
@@ -11,15 +8,11 @@ import { runAgent } from "../helpers/scriptedAgent.ts"
 import { TASK_CARDS } from "../helpers/taskDocs.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
 
-test("saved individual task details remain reachable with real pointer and keyboard at 1440/390 in both themes", async () => {
+test("a step of the build opens to its words and tasks with pointer and keyboard, in both themes", async () => {
   const chrome = findChrome()
-  if (!chrome) throw new Error("Chrome is required for individual task detail proof")
+  if (!chrome) throw new Error("Chrome is required for the build list proof")
   const repo = await tmpRepo()
-  // A build at Implement: its cards and its record are agents/02-implement.md.
-  await runAgent(repo, "inspect individual task details", {
-    build: true,
-    stopAt: "implement",
-  })
+  await runAgent(repo, "inspect individual task details", { build: true, stopAt: "implement" })
   const server = await startCockpit(repo)
   const browser = await launchChrome(chrome, { window: { width: 1440, height: 900 } })
   try {
@@ -27,22 +20,13 @@ test("saved individual task details remain reachable with real pointer and keybo
     const id = tasks[0]?.id
     if (!id) throw new Error("missing real fixture task")
     const detail = (await server.json(`/api/tasks/${encodeURIComponent(id)}`)).task as TaskDetail
-    const slice = detail.timeline?.slices.find((slice) =>
-      slice.tasks.some((task) => task.id === "T1"),
-    )
-    const task = slice?.tasks.find((task) => task.id === "T1")
-    if (!slice || !task) throw new Error("saved task metadata is missing")
-    if (!task.objective || !task.dod.length || !task.files.length || !task.testFirst || !task.proof)
-      throw new Error("the saved fixture contract is incomplete")
-    const first = task.testFirst.text.replaceAll("`", "")
-    const shots = process.env.QUALITYLAYER_TASK_DETAIL_SHOTS
-    // A task opens to one sentence and the agents' card behind three toggles (Workflow model: Implement).
-    const sentence = task.objective
-      .replace(/\s+/g, " ")
-      .trim()
-      .match(/^.*?[.!?](?=\s|$)/)?.[0]
-    if (!sentence) throw new Error("the saved objective has no first sentence")
-    for (const width of [1440, 390])
+    const slice = detail.timeline?.slices[0]
+    const first = slice?.tasks[0]
+    if (!slice || !first) throw new Error("saved slice metadata is missing")
+    const row = '[data-testid="stage-item"]'
+    const head = `${row} button.sl-head`
+    const expanded = `document.querySelector(${JSON.stringify(head)})?.getAttribute("aria-expanded")`
+    for (const width of [1440, 1100])
       for (const theme of ["light", "dark"]) {
         await server.json("/api/config", { method: "PUT", body: JSON.stringify({ theme }) })
         const page = await browser.open(
@@ -50,71 +34,23 @@ test("saved individual task details remain reachable with real pointer and keybo
         )
         await page.viewport(width, 900)
         await page.waitFor(
-          `document.documentElement.dataset.theme === ${JSON.stringify(theme)} && document.querySelector('[data-testid=board]')`,
+          `document.documentElement.dataset.theme === ${JSON.stringify(theme)} && ${expanded} === "false"`,
         )
-        // A populated slice opens with its tasks already on the page.
-        const sliceButton = `button[aria-label=${JSON.stringify(`Slice 1: ${slice.title}`)}]`
-        await page.waitFor(`document.querySelector(${JSON.stringify(sliceButton)})`)
-        expect(
-          await page.evaluate<string>(
-            `document.querySelector(${JSON.stringify(sliceButton)}).getAttribute('aria-expanded')`,
-          ),
-        ).toBe("true")
-        const taskButton = `[data-testid=board] [data-task-id="T1"] > button`
-        await page.click(taskButton)
-        const region = '[data-testid=board] [aria-label="Details for T1"]'
-        await page.waitFor(`document.querySelector(${JSON.stringify(region)})`)
-        const opened = await page.evaluate<string>(
-          `document.querySelector(${JSON.stringify(region)}).textContent`,
-        )
-        expect(opened).toContain(sentence)
-        // The trusted click focuses the task's row; Enter toggles its real disclosure twice.
-        await page.press("Enter")
-        await page.waitFor(`!document.querySelector(${JSON.stringify(region)})`)
-        await page.press("Enter")
-        await page.waitFor(`document.querySelector(${JSON.stringify(region)})`)
-        expect(
-          await page.evaluate<boolean>(
-            `document.activeElement === document.querySelector(${JSON.stringify(taskButton)})`,
-          ),
-        ).toBe(true)
-        // The card's three toggles are closed until a real click opens each one.
-        const toggles = `${region} [data-testid=task-card-toggles] button`
-        expect(
-          await page.evaluate<string[]>(
-            `[...document.querySelectorAll(${JSON.stringify(toggles)})].map(b=>b.getAttribute('aria-expanded')+':'+b.textContent.replace(/\\s+/g,' ').trim().replace(/ \\d+$/,''))`,
-          ),
-        ).toEqual(["false:Files", "false:Test first", "false:Done when"])
-        for (const toggle of [1, 2, 3]) await page.click(`${toggles}:nth-of-type(${toggle})`)
-        await page.waitFor(
-          `document.querySelector(${JSON.stringify(`${region} [data-testid=task-done-when]`)})`,
-        )
+        await page.click(head)
+        await page.waitFor(`${expanded} === "true"`)
         const text = await page.evaluate<string>(
-          `document.querySelector(${JSON.stringify(region)}).textContent`,
+          `document.querySelector(${JSON.stringify(row)}).textContent`,
         )
-        for (const line of task.dod) expect(text).toContain(line.replaceAll("`", ""))
-        for (const file of task.files) expect(text).toContain(file.path)
-        expect(text).toContain(first)
-        // The task row is the redesigned 40px row (task-cards.css; the Workflow model's row is 36px).
-        const fit = await page.evaluate<string>(
-          `(() => {const button=document.querySelector(${JSON.stringify(taskButton)});const pane=document.querySelector(${JSON.stringify(region)});const b=button.getBoundingClientRect();const p=pane.getBoundingClientRect();return JSON.stringify({width:${width},theme:${JSON.stringify(theme)},button:[b.width,b.height],pane:[p.left,p.right],paneScroll:[pane.scrollWidth,pane.clientWidth],page:[document.documentElement.scrollWidth,innerWidth],ok:b.width>0 && (innerWidth!==390 || b.height>=36) && p.left>=0 && p.right<=innerWidth+1 && pane.scrollWidth<=pane.clientWidth+1 && document.documentElement.scrollWidth<=innerWidth+1})})()`,
-        )
-        expect(JSON.parse(fit).ok, fit).toBe(true)
-        // The last click focused the Done when toggle; Enter closes and reopens it.
-        const done = `${region} [data-testid=task-done-when]`
+        expect(text).toContain(slice.title)
+        expect(text).toContain(first.title)
+        // The trusted click focuses the row; Enter toggles its real disclosure twice.
         await page.press("Enter")
-        await page.waitFor(`!document.querySelector(${JSON.stringify(done)})`)
+        await page.waitFor(`${expanded} === "false"`)
         await page.press("Enter")
-        await page.waitFor(`document.querySelector(${JSON.stringify(done)})`)
+        await page.waitFor(`${expanded} === "true"`)
         expect(
-          await page.evaluate<boolean>(
-            `document.activeElement === document.querySelector(${JSON.stringify(`${toggles}:nth-of-type(3)`)})`,
-          ),
+          await page.evaluate<boolean>("document.documentElement.scrollWidth <= innerWidth + 1"),
         ).toBe(true)
-        if (shots) {
-          await mkdir(shots, { recursive: true })
-          await Bun.write(join(shots, `${theme}-${width}.png`), await page.screenshot())
-        }
         expect(page.errors).toEqual([])
       }
   } finally {
@@ -122,7 +58,7 @@ test("saved individual task details remain reachable with real pointer and keybo
     await server.kill()
     repo.cleanup()
   }
-}, 120_000)
+})
 
 function largerBuildCards() {
   const extra = Array.from({ length: 5 }, (_, index) => {
@@ -165,7 +101,7 @@ function largerBuildCards() {
   )
 }
 
-test("all populated slices open on Plan → Implement and on return from Verify", async () => {
+test("every step of the build is listed, closed, on Plan → Implement and on return from Verify", async () => {
   const chrome = findChrome()
   if (!chrome) throw new Error("Chrome is required for Implement navigation proof")
   const repo = await tmpRepo()
@@ -174,12 +110,11 @@ test("all populated slices open on Plan → Implement and on return from Verify"
   const selector = (step: string) => `button.q-tab[data-step="${step}"]`
   const selected = (step: string) =>
     `document.querySelector(${JSON.stringify(`${selector(step)}[aria-current="step"]`)})`
-  const sliceButtons = '[data-testid="board"] button.ib-head'
-  const allOpen = `(() => {
-    const buttons = [...document.querySelectorAll(${JSON.stringify(sliceButtons)})];
-    return buttons.length === 7 && buttons[0]?.getAttribute('aria-expanded') === 'true' && buttons.every(button => button.getBoundingClientRect().height > 0);
+  const steps = '[data-testid="stage-list"] button.sl-head'
+  const allClosed = `(() => {
+    const buttons = [...document.querySelectorAll(${JSON.stringify(steps)})];
+    return buttons.length === 7 && buttons.every(button => button.getAttribute('aria-expanded') === 'false' && button.getBoundingClientRect().height > 0);
   })()`
-  const first = `${sliceButtons}[aria-label="Slice 1: The binary prints its version"]`
   let page: Page | null = null
   let firstEntry = false
   let returned = false
@@ -202,37 +137,29 @@ test("all populated slices open on Plan → Implement and on return from Verify"
           await page.waitFor(selected("plan"))
           await page.click(selector("implement"))
           await page.waitFor(
-            `${selected("implement")} && document.querySelector('[data-testid="step-quiet"][data-kind="writing"]') && !document.querySelector('[data-testid="board"]')`,
+            `${selected("implement")} && document.querySelector('[data-testid="stage-list-empty"]') && !document.querySelector('[data-testid="stage-list"]')`,
           )
         }
         if (label === "implement" && page !== null && !firstEntry) {
-          await page.waitFor(allOpen)
-          await page.click(first)
+          await page.click(selector("implement"))
+          await page.waitFor(`${selected("implement")} && ${allClosed}`)
+          await page.click(steps)
           await page.waitFor(
-            `document.querySelector(${JSON.stringify(first)})?.getAttribute("aria-expanded") === "false"`,
+            `document.querySelector(${JSON.stringify(steps)})?.getAttribute("aria-expanded") === "true"`,
           )
           firstEntry = true
         }
         if ((label === "quality" || label === "verify") && page !== null && !returned) {
-          await page.viewport(390, 900)
-          await page.click(selector("verify"))
+          // The header still folds as Verify's page arrives, so the steps are pressed in the page
+          // rather than where they stood a moment ago.
+          const press = (step: string) =>
+            page?.evaluate(`document.querySelector(${JSON.stringify(selector(step))}).click()`)
+          await press("verify")
           await page.waitFor(
-            `${selected("verify")} && !document.querySelector('[data-testid="board"]')`,
+            `${selected("verify")} && document.querySelector('[data-testid="step-page"][data-step="verify"]')`,
           )
-          await page.click(selector("implement"))
-          await page.waitFor(
-            `${selected("implement")} && document.querySelector('[data-testid="done-slices"]')`,
-          )
-          if (
-            await page.evaluate<boolean>(
-              "!document.querySelector('[data-testid=\"done-slices\"]')?.hasAttribute('open')",
-            )
-          ) {
-            await page.click('[data-testid="done-slices"] > summary')
-          }
-          await page.waitFor(
-            `${selected("implement")} && document.querySelector('[data-testid="done-slices"][open]') && document.querySelectorAll('[data-testid="board"] button.ib-head').length === 7`,
-          )
+          await press("implement")
+          await page.waitFor(`${selected("implement")} && ${allClosed}`)
           expect(page.errors).toEqual([])
           returned = true
         }
@@ -248,4 +175,4 @@ test("all populated slices open on Plan → Implement and on return from Verify"
     await server.kill()
     repo.cleanup()
   }
-}, 120_000)
+})

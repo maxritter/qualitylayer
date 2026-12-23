@@ -35,7 +35,7 @@ describe("doctor and the launcher's note", () => {
       "a hook from your agent could not reach QualityLayer",
     )
     expect(String(told.json.message)).toContain("/Apps/qualitylayer-cli")
-  }, 60_000)
+  })
 
   test("an install repairs the install, so the note goes", async () => {
     repo = await tmpRepo()
@@ -43,5 +43,5 @@ describe("doctor and the launcher's note", () => {
     await Bun.write(file, note("/Apps/qualitylayer-cli"))
     expect((await repo.run(["install", "--cli-only"])).code).toBe(0)
     expect(await Bun.file(file).exists()).toBe(false)
-  }, 60_000)
+  })
 })

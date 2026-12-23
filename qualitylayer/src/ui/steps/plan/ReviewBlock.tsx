@@ -12,7 +12,7 @@ import { useState } from "react"
 import { parseRoute, routeHash } from "../../hooks.ts"
 import { AgentMark } from "../../kit/marks/AgentMark.tsx"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
-import { type Backing, type ReviewView, slugOf } from "./plan-model.ts"
+import { type Backing, type ReviewView, slugOf } from "./plan-reviews.ts"
 import {
   agentOf,
   type FindingStance,
@@ -150,14 +150,17 @@ export function ReviewBlock({
   review,
   working = false,
   running = reviewRuns(review),
+  expanded: startsOpen = false,
 }: {
   review: ReviewView
   taskId?: string
   working?: boolean
   /** The review's own record, where the page has it; else what the document says. */
   running?: boolean
+  /** The findings stand open from the start: the reader just asked for the review. */
+  expanded?: boolean
 }) {
-  const [expanded, setExpanded] = useState(false)
+  const [expanded, setExpanded] = useState(startsOpen)
   const count = review.findings.length
   const Chevron = expanded ? ChevronDownIcon : ChevronRightIcon
   const status = reviewStatusOf(review, working, running)

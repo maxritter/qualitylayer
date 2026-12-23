@@ -68,4 +68,4 @@ test("switching cached tasks does not load the previous task's record artifact u
     await server.kill()
     repo.cleanup()
   }
-}, 60000)
+})

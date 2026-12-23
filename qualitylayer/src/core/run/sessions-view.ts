@@ -117,13 +117,13 @@ export type SessionDescriber = (run: RunRecord) => Promise<
   }
 >
 
-/** "Working · slice 6 of 11" when the build's place is known; a progress that cannot be read says only the state. */
+/** "Working · step 6 of 11" when the build's place is known; a progress that cannot be read says only the state. */
 async function workingWords(
   words: string,
   slice: (() => Promise<SliceProgress | null>) | undefined,
 ) {
   const at = await slice?.().catch(() => null)
-  return at === null || at === undefined ? words : `${words} · slice ${at.at} of ${at.of}`
+  return at === null || at === undefined ? words : `${words} · step ${at.at} of ${at.of}`
 }
 
 /** The running sessions, newest activity first, with their memory read now (or a few seconds ago). */

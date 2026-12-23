@@ -1,0 +1,40 @@
+/* The two sides of a stage: what it shows and its code (approved picture code-new-light.webp). */
+.code-switch {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  margin: 0;
+  padding: 2px;
+  border: 1px solid var(--ql-border);
+  border-radius: 8px;
+  background: var(--ql-bg);
+}
+.code-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ql-text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.code-switch button:hover {
+  color: var(--ql-text);
+  background: var(--ql-surface-2);
+}
+.code-switch button[aria-pressed="true"],
+.code-switch button[aria-pressed="true"]:hover {
+  background: var(--ql-accent);
+  color: var(--ql-text-on-accent);
+}
+.code-switch button:focus-visible {
+  outline: 2px solid var(--ql-accent);
+  outline-offset: 2px;
+}

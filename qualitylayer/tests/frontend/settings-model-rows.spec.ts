@@ -66,8 +66,8 @@ test("Sessions keeps each rule's hint to a line or two, and says which slice a w
     "What happens to agents that are running.",
   )
   const states = page.getByTestId("session-row").locator(".q-se-state")
-  // The step word and its place, not the sentence: "Implement 6/11".
-  await expect(states).toHaveText(["Implement 6/11", "Implement 4/9", "Plan", "Verify"])
+  // The step word and its place, not the sentence: "Implement 3/4".
+  await expect(states).toHaveText(["Implement 3/4", "Implement 4/9", "Plan", "Verify"])
   await rowsFit(page)
   await accessible(page)
 })

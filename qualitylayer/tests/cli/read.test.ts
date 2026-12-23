@@ -247,12 +247,12 @@ test("--structure lists the sections of both files of a step, and of one file", 
   if (!read) throw new Error("read is not registered")
   const { ctx, fs, task, plan } = await fixture()
   const text = await plan(
-    "# Plan\n\n## Summary\n\nOne.\n\n## Interface\n\nTwo.\n\n## Odd heading\n\nThree.\n",
+    "# Plan\n\n## Summary\n\nOne.\n\n## Scope\n\nTwo.\n\n## Odd heading\n\nThree.\n",
   )
   await fs.writeFile(join(task.dir, "01-plan.md"), text)
   const lines = text.split("\n")
   const summary = lines.indexOf("## Summary") + 1
-  const interfaceAt = lines.indexOf("## Interface") + 1
+  const scopeAt = lines.indexOf("## Scope") + 1
   const step = await read(ctx, ["plan", "--structure"])
   expect(step.ok).toBe(true)
   if (!step.ok) return
@@ -275,9 +275,9 @@ test("--structure lists the sections of both files of a step, and of one file", 
   const people = data.files[0]
   expect(people?.sections.find((s) => s.heading === "Summary")?.lines).toEqual([
     summary,
-    interfaceAt - 1,
+    scopeAt - 1,
   ])
-  expect(people?.sections.find((s) => s.heading === "Diagrams")?.lines).toBeUndefined()
+  expect(people?.sections.find((s) => s.heading === "Prerequisites")?.lines).toBeUndefined()
   expect(people?.other).toEqual(["Odd heading"])
   expect(data.files[1]?.sections.some((s) => s.heading === "Start and test")).toBe(true)
 
@@ -293,4 +293,33 @@ test("--structure lists the sections of both files of a step, and of one file", 
   expect(one.ok && (one.data as { files: unknown[] }).files.length).toBe(1)
   expect((await read(ctx, ["plan"])).ok).toBe(false)
   expect((await read(ctx, ["plan", "--structure", "--lead"])).ok).toBe(false)
+})
+
+test("the lead of a stop is its drawn page in words, with the rows of proof; without one the document's", async () => {
+  const read = commands.read
+  if (!read) return
+  const { ctx, fs, task, plan } = await fixture()
+  await fs.writeFile(
+    join(task.dir, "01-plan.md"),
+    await plan(
+      "# Plan\n\n## Summary\n\nThe plain document.\n\n## Done means\n\n### 1. The export downloads\n\nBy a test: a file arrives.\n",
+    ),
+  )
+  const printed = async (args: string[]) => {
+    const result = await read(ctx, args)
+    return result.ok ? (result.data as { printed: string }).printed : result.error.message
+  }
+  expect(await printed(["01-plan.md", "--lead"])).toContain("The plain document.")
+  await fs.writeFile(
+    join(task.dir, "artifacts", "page-plan.html"),
+    "<!doctype html><html><head><title>t</title><style>p{color:red}</style></head><body><main><h1>Export orders</h1><p>One button downloads the rows you see.</p><section data-ql-proof></section></main></body></html>",
+  )
+  const drawn = await printed(["01-plan.md", "--lead"])
+  expect(drawn).toContain("One button downloads the rows you see.")
+  expect(drawn).toContain("How we prove it")
+  expect(drawn).toContain("The export downloads")
+  expect(drawn).not.toContain("The plain document.")
+  expect(drawn).not.toContain("color:red")
+  // The document itself stays one command away.
+  expect(await printed(["01-plan.md"])).toContain("The plain document.")
 })

@@ -1,6 +1,6 @@
 {
   "type": "plan",
-  "_comment": "A bug's Plan documents, the same three steps as a feature. 01-plan.md is what the person approves at the one gate before code: the summary, What breaks, Why (the diagnosis, with the reproduction), Done means as a real red before the fix, the scope and the fix (Approach), then the folds. agents/01-plan.md is the agents' working file, with the root cause in code and the investigation. QualityLayer writes only between its markers.",
+  "_comment": "A bug's Plan documents, the same files as a feature's. 01-plan.md is the exact agreement: the summary, What breaks, Why (the diagnosis, with the reproduction), Done means as a real red before the fix, and the scope. The person decides on the page drawn from it; without one they read this file, so Approach is written only then. agents/01-plan.md is the agents' working file, with the root cause in code and the investigation. QualityLayer writes only between its markers.",
   "frontmatter": {
     "required": ["title", "type", "stage", "layout"],
     "template": null
@@ -29,7 +29,7 @@
       "required": true,
       "show": "lead",
       "writer": "agent",
-      "hint": "the diagnosis in plain words: the command that reproduces it and the lines of its output that tell, why that code produces the symptom, and one diagram (```mermaid) of where the bad value goes"
+      "hint": "the diagnosis in plain words: the command that reproduces it with the lines of its output that tell, and why that code produces the symptom"
     },
     {
       "heading": "Done means",
@@ -37,12 +37,12 @@
       "required": true,
       "show": "lead",
       "writer": "agent",
-      "hint": "the reproduction on the running program: open with `Runs as: <a fixture, a script or a real agent session>` and the setup the steps share; then one `### <n>. <the outcome, at most 10 words>` per point with one sentence on how it shows that opens with what will prove it (`By a test:`, `By a screenshot:` or `By you:`) and its steps in a `| Step | Action | Before the fix | After the fix |` table: the action on the running program, what shows the bug, what shows it gone; step ids run `A1`, `A2` … across the section and are never reused; every point has a step that is red before the fix (a Must keep working point's *Before the fix* says it holds today too); a step that proves two points sits under the first and is named under the second (`also A3`)"
+      "hint": "the reproduction on the running program: open with `Runs as: <a fixture, a script or a real agent session>` and the setup the steps share; then one `### <n>. <a result the person can check, at most 14 words>` per point with one sentence on how it shows that opens with what will prove it (`By a test:`, `By a load test:`, `By a screenshot:` or `By you:`) and its steps in a `| Step | Action | Before the fix | After the fix |` table: the action on the running program, what shows the bug, what shows it gone; step ids run `A1`, `A2` … across the section and are never reused; every point has a step that is red before the fix (a Must keep working point's *Before the fix* says it holds today too); a step that proves two points sits under the first and is named under the second (`also A3`)"
     },
     {
       "heading": "Scope",
       "file": "people",
-      "required": false,
+      "required": true,
       "show": "lead",
       "writer": "agent",
       "hint": "two bullet lists under `### In scope` and `### Out of scope`, at most 6 words an item; Out of scope holds only real boundaries a builder would plausibly cross"
@@ -50,18 +50,11 @@
     {
       "heading": "Approach",
       "file": "people",
-      "required": true,
+      "required": false,
       "show": "lead",
       "writer": "agent",
-      "hint": "the fix: `**Chosen:**` the change in one or two sentences, `**Gives:**` and `**Costs:**`; then what was not chosen, in one line"
-    },
-    {
-      "heading": "Must keep working",
-      "file": "people",
-      "required": false,
-      "show": "lead-folded",
-      "writer": "agent",
-      "hint": "what works today that the fix must not break, one line each in the user's terms; each one is also a Done means point whose *Before the fix* says it holds today"
+      "when": "as plain text, only when no page can be drawn",
+      "hint": "the fix and why it is at the cause, and what was not chosen, in a few sentences"
     },
     {
       "heading": "Decided with you",
@@ -71,14 +64,6 @@
       "writer": "ql",
       "hint": "QualityLayer writes this section from the Plan's answers and Your calls",
       "skeleton": ["<!-- ql:decided-by-you -->", "<!-- /ql:decided-by-you -->"]
-    },
-    {
-      "heading": "Decisions made for you",
-      "file": "people",
-      "required": false,
-      "show": "lead-folded",
-      "writer": "agent",
-      "hint": "what you settled yourself instead of asking, one bullet each, `**The decision.** Why, in product words.`; the person can overturn any"
     },
     {
       "heading": "Prerequisites",
@@ -98,22 +83,6 @@
       "hint": "the P1… table; every row met (with its records/ file) or granted before the gate; P1 (permission to run the agreed build) is QualityLayer's and says at approval until the Plan is approved"
     },
     {
-      "heading": "Later",
-      "file": "people",
-      "required": false,
-      "show": "lead-folded",
-      "writer": "agent",
-      "hint": "what this task leaves for a later one, one line each with why"
-    },
-    {
-      "heading": "Reference",
-      "file": "people",
-      "required": false,
-      "show": "lead-folded",
-      "writer": "agent",
-      "hint": "link to a PRD, ticket or design doc, if the user gave one"
-    },
-    {
       "heading": "Reviews",
       "file": "people",
       "required": true,
@@ -129,38 +98,6 @@
       "show": "lead-folded",
       "writer": "ql",
       "hint": "`> [!ADDED] build · <reason>` blocks for what the build added; the final approval lists them"
-    },
-    {
-      "heading": "Current system",
-      "file": "people",
-      "required": false,
-      "show": "lead-folded",
-      "writer": "agent",
-      "hint": "one diagram of the code the request touches, today, each box naming its repository file (```mermaid, with the path on a second label line); then one caption line"
-    },
-    {
-      "heading": "Data and interfaces",
-      "file": "people",
-      "required": false,
-      "show": "lead-folded",
-      "writer": "agent",
-      "hint": "only when the change adds or changes stored data or a public interface: each table or record with its fields, types and keys; each endpoint or command with its request and response"
-    },
-    {
-      "heading": "Engineering decisions",
-      "file": "people",
-      "required": false,
-      "show": "lead-folded",
-      "writer": "agent",
-      "hint": "one `### <decision, as a takeaway>` per decision: two sentences; command and option references use a Markdown table (also valid with `**Kind:** commands`); when relationships or behaviour need a picture, one Mermaid diagram; then `<!-- ql:decide d<n> -->` and `<!-- /ql:decide -->` with nothing between them; a choice that only appeared once a design was drawn gets the line `late: true` and becomes a Your call: it adds the lines `**A:** <option>`, `**B:** <option>` and `**Recommended:** A` (Approve waits for each unresolved call)"
-    },
-    {
-      "heading": "Assumptions",
-      "file": "people",
-      "required": false,
-      "show": "lead-folded",
-      "writer": "agent",
-      "hint": "`- <text> (unconfirmed)`, from Not sure answers and your own"
     },
     {
       "heading": "Your request",
@@ -246,6 +183,15 @@
       "hint": "one H3 per contract between components, named as a takeaway, the delta from today, with its signature, data shape or sequence and the rejected option"
     },
     {
+      "heading": "Decisions",
+      "file": "agents",
+      "required": false,
+      "show": "detail",
+      "writer": "agent",
+      "when": "when you settled something yourself, or assumed what you could not check",
+      "hint": "one bullet each, `**The decision.** Why.`; an assumption says how the build would notice that it is wrong; what changes what the person gets is a question instead"
+    },
+    {
       "heading": "Code to imitate",
       "file": "agents",
       "required": false,
@@ -306,23 +252,5 @@
       "hint": "the `| Depends on | Proven how | Result |` table, or \"Nothing new: everything this design uses already runs in this repository.\""
     }
   ],
-  "markers": ["decided-by-you", "reviews"],
-  "rules": [
-    "panel-header",
-    "panel-fragment",
-    "panel-labels",
-    "wireframe-header",
-    "wireframe-fragment",
-    "fence-style-safe",
-    "markers-owned",
-    "your-call-count",
-    "done-means-proof",
-    "acceptance-before-fix",
-    "mermaid-parses",
-    "prerequisites",
-    "deployed-state-checked",
-    "trust-boundary-line",
-    "project-checks",
-    "references-resolve"
-  ]
+  "markers": ["decided-by-you", "reviews"]
 }

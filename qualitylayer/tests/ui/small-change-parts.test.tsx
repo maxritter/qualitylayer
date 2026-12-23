@@ -6,11 +6,6 @@ import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 
 const rtl: Rtl = await mountDom()
 const { IntakeRow } = await import("../../src/ui/steps/small-change-parts.tsx")
-const { PlanStepPage } = await import("../../src/ui/steps/plan/Page.tsx")
-const { VerifyStepPage } = await import("../../src/ui/steps/verify/Page.tsx")
-const { stepDocumentOrPending } = await import("../../src/ui/step-page/document.ts")
-const { stepState } = await import("../../src/ui/step-page/state.ts")
-const { demoTask, taskSections, TASK_FILES } = await import("../../src/ui/demo/task/index.ts")
 
 afterEach(() => {
   rtl.cleanup()
@@ -91,78 +86,5 @@ describe("the row that says how the task runs", () => {
     expect((view.getByRole("button", { name: "Small change" }) as HTMLButtonElement).disabled).toBe(
       true,
     )
-  })
-})
-
-describe("on the pages", () => {
-  const pageProps = (
-    moment: Parameters<typeof demoTask>[0],
-    step: "plan" | "verify",
-    patch: Partial<ReturnType<typeof demoTask>> = {},
-  ) => {
-    const task = { ...demoTask(moment), ...patch }
-    const document = stepDocumentOrPending(task, step)
-    if (document === null) throw new Error(`no ${step} document`)
-    return {
-      task,
-      document,
-      sections: taskSections(TASK_FILES[step]) ?? null,
-      state: stepState(task, document, { answers: {}, mode: "live" }),
-      mode: "live" as const,
-      live: undefined,
-    }
-  }
-
-  // The demo's `plan-small` moment has no Plan on disk yet, so the page is drawn from a written Plan
-  // with the small change's intake (the same intake `light.ts` gives that moment).
-  const small = () => pageProps("plan-work", "plan", { intake: demoTask("plan-small").intake })
-
-  test("the Plan of a small change carries the row before Done means; a full task has none", () => {
-    const view = rtl.render(<PlanStepPage {...small()} />)
-    expect(view.getByTestId("intake-row")).toBeTruthy()
-    rtl.cleanup()
-    const full = rtl.render(<PlanStepPage {...pageProps("plan-work", "plan")} />)
-    expect(full.queryByTestId("intake-row")).toBeNull()
-  })
-
-  test("the row follows the task when its way of running changes under the open page", () => {
-    const props = small()
-    const view = rtl.render(<PlanStepPage {...props} />)
-    const pressed = () =>
-      ["Small change", "Full workflow"].filter(
-        (name) => view.getByRole("button", { name }).getAttribute("aria-pressed") === "true",
-      )
-    expect(pressed()).toEqual(["Small change"])
-    expect(props.task.intake?.pick).toBe("small")
-    // Another tab, the team or the system moves the task to the full workflow.
-    const task = {
-      ...props.task,
-      intake: { ...(props.task.intake as typeof INTAKE), pick: "full" as const, chosen: true },
-    }
-    view.rerender(<PlanStepPage {...props} task={task} />)
-    expect(pressed()).toEqual(["Full workflow"])
-    expect(text(view.getByTestId("intake-row"))).toContain("your choice")
-  })
-
-  test("Verify counts the points judged and the round while it runs, never a stop card", () => {
-    // A Plan approved with numbered steps counts the points judged; the demo's own Plan lists by point.
-    const props = pageProps("verify-checking", "verify")
-    const task = {
-      ...props.task,
-      pages: props.task.pages?.map((page) =>
-        page.step === "plan"
-          ? { ...page, body: "# Plan\n\n## Acceptance test\n\n1. **A1** Run it → it passes.\n" }
-          : page,
-      ),
-    }
-    const running = rtl.render(
-      <VerifyStepPage
-        {...props}
-        task={task}
-        state={stepState(task, props.document, { answers: {}, mode: "live" })}
-      />,
-    )
-    expect(text(running.getByTestId("fact-row"))).toMatch(/\d+ of \d+points judged.*round 1/)
-    expect(running.queryByTestId("verify-hold")).toBeNull()
   })
 })

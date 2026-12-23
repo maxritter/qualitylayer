@@ -1,8 +1,8 @@
-import { agentName, agoShort, type Liveness, type LiveSignals } from "../live/liveness.ts"
+import { agentName, agoShort, calm, type Liveness, type LiveSignals } from "../live/liveness.ts"
 import type { StartupPrompt } from "../run/startup-prompt.ts"
 import { asksInChat, type LiveTask, TURN_HOLD_MS } from "./asks-in-chat.ts"
 import { shellStatus } from "./shell-status.ts"
-import { agentIdOf, agentLiveness, calm, doingNow, type StatusInput } from "./status-helpers.ts"
+import { agentIdOf, agentLiveness, doingNow, type StatusInput } from "./status-helpers.ts"
 
 export { asksInChat, TURN_HOLD_MS }
 

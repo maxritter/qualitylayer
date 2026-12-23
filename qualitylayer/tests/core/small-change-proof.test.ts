@@ -94,7 +94,7 @@ describe("a small change without a reviewer", () => {
     expect(moved).not.toContain("every point passed")
     // The checks run again on the code as it is now, and then ask for the steps on it.
     expect((await f.verify()).unproven).toEqual(["A1", "A2"])
-  }, 60_000)
+  })
 
   test("a step shows the pictures the build took of this same code, before the check's output", async () => {
     const f = await smallChange()
@@ -125,7 +125,7 @@ describe("a small change without a reviewer", () => {
     expect((await steps())[0]?.evidence).toEqual([output])
     const second = await picture("built-2")
     expect((await steps())[0]?.evidence).toEqual([{ file: second.file, kind: "picture" }, output])
-  }, 60_000)
+  })
 
   test("a check proves nothing of code that changed while it ran", async () => {
     const f = await smallChange()
@@ -148,14 +148,14 @@ describe("a small change without a reviewer", () => {
     expect((await f.verify()).unproven).toEqual(["A1", "A2"])
     await runStep(f.ctx, f.task, "A1", "grep -q after src/main.ts")
     expect((await f.verify()).unproven).toEqual(["A2"])
-  }, 60_000)
+  })
 
   test("where a reviewer is due, a green check proves nothing by itself", async () => {
     const f = await smallChange()
     await runStep(f.ctx, f.task, "A1", "true")
     expect(await proofByChecks(f.ctx, f.task)).toBeNull()
     expect((await acceptanceAsRun(f.ctx, f.task)).steps[0]?.check).toBeUndefined()
-  }, 60_000)
+  })
 })
 
 test("only the latest green run of the step as it reads now, on this code, counts", () => {

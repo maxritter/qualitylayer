@@ -435,7 +435,6 @@ describe("the defaults and New task in a real browser", () => {
         await browser.close()
       }
     },
-    120_000,
   )
   test.skipIf(skip)(
     "the build launch stays above both task and artifact sidebars for real clicks and keyboard input",
@@ -716,7 +715,6 @@ describe("the defaults and New task in a real browser", () => {
             await browser.close()
           }
         },
-        60_000,
       )
   for (const width of [1280, 760])
     for (const theme of ["light", "dark"] as const)
@@ -949,7 +947,6 @@ describe("the defaults and New task in a real browser", () => {
             await browser.close()
           }
         },
-        120_000,
       )
 
   test.skipIf(skip)(
@@ -1108,6 +1105,5 @@ describe("the defaults and New task in a real browser", () => {
         }
       }
     },
-    120_000,
   )
 })

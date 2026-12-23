@@ -1,4 +1,5 @@
 import { afterAll, afterEach, expect, mock, spyOn, test } from "bun:test"
+import { ListTreeIcon } from "lucide-react"
 import type { Need } from "../../src/core/need/need.ts"
 import type { TaskSurfaceProps } from "../../src/ui/interaction/props.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
@@ -7,9 +8,12 @@ import { detail } from "../helpers/uiFixtures.ts"
 const rtl = await mountDom()
 const { api, interactionApi } = await import("../../src/ui/api.ts")
 const { TaskWorkspace } = await import("../../src/ui/interaction/TaskWorkspace.tsx")
+const { AttentionBanner, useTaskAttentionAction } = await import(
+  "../../src/ui/shell/AttentionBanner.tsx"
+)
 const { StepTurn } = await import("../../src/ui/steps/StepTurn.tsx")
 const { YourTurn } = await import("../../src/ui/turn/YourTurn.tsx")
-const { Bands } = await import("../../src/ui/step-page/bands/Bands.tsx")
+const { StageFrame } = await import("../../src/ui/steps/StageFrame.tsx")
 const { resetTurnProjection } = await import("../../src/ui/turn/projection.ts")
 const { setDocumentFullSize, setDocumentRecord, setDocumentReturn } = await import(
   "../../src/ui/docs/mode.ts"
@@ -61,9 +65,14 @@ function props(at: "implement" | "verify" | "yours"): TaskSurfaceProps {
     reload: mock(),
   }
 }
+const Stage = () => (
+  <StageFrame icon={ListTreeIcon} title="Implement">
+    <article>Complete implementation document and slice progress</article>
+  </StageFrame>
+)
 const workspace = (p: TaskSurfaceProps) => (
   <TaskWorkspace now={<StepTurn {...p} />}>
-    <Bands core={<article>Complete implementation document and slice progress</article>} />
+    <Stage />
   </TaskWorkspace>
 )
 
@@ -97,6 +106,37 @@ for (const stage of ["implement", "verify"] as const) {
   })
 }
 
+for (const stage of ["implement", "verify"] as const)
+  test(`Review need in ${stage} opens the request itself, and nothing else has to stop`, async () => {
+    const p = props(stage)
+    const shown = { ...p.task, id: "p~need" }
+    function Banner() {
+      const { attention, onAction } = useTaskAttentionAction({
+        taskId: shown.id,
+        visibleTask: shown,
+        compact: false,
+        outsideTask: false,
+        onRail: () => {},
+        showConversation: () => {},
+        openStep: () => {},
+      })
+      return <AttentionBanner attention={attention} onAction={onAction} viewed={stage} />
+    }
+    const view = rtl.render(
+      <>
+        <Banner />
+        {workspace({ ...p, task: shown })}
+      </>,
+    )
+    expect(view.queryByTestId("need-card")).toBeNull()
+    rtl.fireEvent.click(view.getByRole("button", { name: "Review need" }))
+    const card = await view.findByTestId("need-card")
+    expect(card.textContent).toContain(need.what)
+    expect(card.textContent).toContain("provider status")
+    await rtl.waitFor(() => expect(card.parentElement).toBe(document.activeElement as HTMLElement))
+    expect(view.getByText("Complete implementation document and slice progress")).toBeTruthy()
+  })
+
 test("Verify's review keeps the document and unresolved need without generating a Later queue", () => {
   const p = props("yours")
   const refresh = spyOn(interactionApi, "task").mockResolvedValue({
@@ -112,7 +152,7 @@ test("Verify's review keeps the document and unresolved need without generating 
   } as never)
   const current = () => (
     <TaskWorkspace now={<YourTurn {...p} />}>
-      <Bands core={<article>Complete implementation document and slice progress</article>} />
+      <Stage />
     </TaskWorkspace>
   )
   try {

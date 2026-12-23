@@ -34,7 +34,7 @@ for (const failure of ["address", "socket", "permissions"] as const)
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
-  }, 10_000)
+  })
 
 test.concurrent("navigation cancellation is distinct from browser and application errors", () => {
   const cancelled = (driver as unknown as { cancelledInterception?: (error: unknown) => boolean })
@@ -106,7 +106,7 @@ test.concurrent("browser actions are trusted input and hidden or covered control
     await browser.close()
     await server.stop(true)
   }
-}, 60_000)
+})
 
 test.concurrent("a trusted click follows deferred layout changes caused by scrolling", async () => {
   const chrome = findChrome()
@@ -130,7 +130,7 @@ test.concurrent("a trusted click follows deferred layout changes caused by scrol
     await browser.close()
     await server.stop(true)
   }
-}, 60_000)
+})
 
 test.concurrent("browser pointer input follows a control that moves before the press", async () => {
   const chrome = findChrome()
@@ -149,7 +149,7 @@ test.concurrent("browser pointer input follows a control that moves before the p
   } finally {
     await browser.close()
   }
-}, 60_000)
+})
 
 test.concurrent("browser pointer input reaches a scaled sandbox iframe", async () => {
   const chrome = findChrome()
@@ -173,7 +173,7 @@ test.concurrent("browser pointer input reaches a scaled sandbox iframe", async (
     await browser.close()
     await server.stop(true)
   }
-}, 60_000)
+})
 
 test.concurrent("a refused local request retains its URL and time for restart evidence", async () => {
   const chrome = findChrome()
@@ -203,4 +203,4 @@ test.concurrent("a refused local request retains its URL and time for restart ev
     await browser.close()
     await server.stop(true)
   }
-}, 60_000)
+})

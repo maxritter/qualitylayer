@@ -1,6 +1,6 @@
 // After the approval the chat stays open: a shipped task is landing (not merged yet) until its change
-// reached the base. What the lists say, who waits on whom, the Verify page's card for each state and the
-// header's Approve change / Start a follow-up. The server and Git side is tested in core/landing.
+// reached the base. What the lists say, who waits on whom, and the header's one line and one button for
+// each state, with Mark as merged in the More menu. The server and Git side is tested in core/landing.
 
 import { afterAll, afterEach, expect, mock, test } from "bun:test"
 import type { LandingState } from "../../src/core/ship/landing.ts"
@@ -11,9 +11,11 @@ import { detail, summary } from "../helpers/uiFixtures.ts"
 const rtl: Rtl = await mountDom()
 const { groupTasks, needsYou, nextStep } = await import("../../src/ui/model.ts")
 const { shellGroups } = await import("../../src/ui/shell/model.ts")
-const { landingLine, openLine, statusWords } = await import("../../src/ui/shell/lines.ts")
+const { landingHeader, landingLine, openLine, statusWords } = await import(
+  "../../src/ui/shell/lines.ts"
+)
 const { shellStatus } = await import("../../src/core/interaction-shell/status.ts")
-const { LandingCard } = await import("../../src/ui/steps/verify/LandingCard.tsx")
+const { TaskActions } = await import("../../src/ui/shell/TaskActions.tsx")
 const { LandingActions, landingActionsShow } = await import(
   "../../src/ui/steps/verify/LandingActions.tsx"
 )
@@ -156,34 +158,111 @@ test("the row says Approved · not merged yet, or how many changes wait", () => 
   expect(openLine(onPull)).not.toContain("since your approval")
 })
 
-test("what an approved change still lacks is said in the row and on the card", () => {
+const approved = (patch: Parameters<typeof detail>[0]) => detail({ stage: "shipped", ...patch })
+
+test("the header has one line for each state, and offers a request only where there is one to make", () => {
   const files = ["src/calc.py", "tests/test_calc.py"]
-  for (const [patch, row, title, shows] of [
-    [{ uncommitted: { files, gone: false } }, "not committed yet", "Not committed yet", files[0]],
-    [{ uncommitted: { files, gone: true } }, "its files are gone", "The approved files are gone"],
-    [{ unchanged: true }, "nothing to merge", "Nothing to merge"],
+  const at = (patch: Partial<LandingState>) => approved({ landing: landing(patch) })
+  const landed = (how: LandingState["how"], patch: Partial<LandingState> = {}) =>
+    at({ state: "landed", how, at: NOW, ...patch })
+  const pull = (patch: object) =>
+    approved({ pullRequest: { ...open, ...patch } as PullRequestLife })
+  for (const [task, line, button] of [
+    [at({ uncommitted: { files, gone: false } }), "Approved. Ready for a pull request.", "Create"],
+    [at({}), "Approved. Not merged yet.", "Create"],
+    [at({ branch: "main", pushTo: "origin/main" }), "Approved. Not pushed yet.", null],
+    [at({ uncommitted: { files, gone: true } }), "Approved. The approved files are gone.", null],
+    [at({ unchanged: true }), "Approved. Nothing to merge.", null],
     [
-      { branch: "main", pushTo: "origin/main" },
-      "not pushed yet",
-      "Not pushed yet",
-      "Ends when origin/main contains 7d2c1e0",
+      at({ since: [commit("a1"), commit("b2")] }),
+      "2 changes since your approval",
+      "Approve change",
     ],
+    [at({ rewritten: true, tip: "beef" }), "Rewritten since your approval", "Approve change"],
+    [landed("contains"), "Merged into main", "Start a follow-up"],
+    [landed("contains", { branch: "main" }), "Committed to main", "Start a follow-up"],
+    [landed("person"), "Marked as merged", "Start a follow-up"],
+    [pull({}), "Pull request #412 · open", "Open on GitHub"],
+    [
+      pull({ checks: [{ name: "test", result: "running", detail: "" }] }),
+      "Pull request #412 · checks running",
+      "Open on GitHub",
+    ],
+    [pull({ number: null, url: "" }), "Opening the pull request", null],
+    [pull({ state: "merged" }), "Merged into main", "Start a follow-up"],
   ] as const) {
-    const state = landing(patch as never)
-    expect(landingLine(shipped({ landing: state }))).toBe(`Approved · ${row}`)
-    const view = rtl.render(
-      <LandingCard
-        task={detail({ stage: "shipped", landing: state })}
-        api={api() as never}
-        reload={mock()}
-      />,
+    expect(landingHeader(task)?.line).toBe(line)
+    const view = rtl.render(<LandingActions surface={surface(task)} />)
+    expect(view.getByTestId("landing-line").textContent).toBe(line)
+    const names = [...view.container.querySelectorAll("button, a.inline-flex, [role=button]")].map(
+      (each) => each.textContent ?? "",
     )
-    const card = view.getByTestId("landing-card")
-    expect(card.querySelector("h2")?.textContent).toBe(title)
-    if (shows) expect(card.textContent).toContain(shows)
-    // The base always held the commit the build began on: it is no longer what ends the task.
-    if (row !== "not pushed yet") expect(card.textContent).not.toContain("Ends when")
+    expect(names.filter((name) => name !== "View the change").map((name) => name.trim())).toEqual(
+      button === null ? [] : [expect.stringContaining(button)],
+    )
     view.unmount()
+  }
+})
+
+test("the line's tooltip names the way out where Git alone does not show it", () => {
+  // Git is read, never fetched: a merge made on the web shows once the base is pulled.
+  expect(landingHeader(approved({ landing: landing() }))?.hint).toBe(
+    "Merged on the web? Pull main first.",
+  )
+  const push = landing({ branch: "main", pushTo: "origin/main" })
+  expect(landingHeader(approved({ landing: push }))?.hint).toBe(
+    "Ends when origin/main contains 7d2c1e0.",
+  )
+})
+
+test("nothing stands in the header before the approval, for an old task or for a review", () => {
+  const legacy = landing({ state: "landed", how: "legacy" })
+  for (const task of [
+    detail({ stage: "verify", gate: null }),
+    approved({ landing: legacy }),
+    approved({ landing: null }),
+    approved({ landing: landing(), archived: true }),
+    approved({ landing: landing(), factory: { kind: "review" } as never }),
+  ])
+    expect(landingActionsShow(task)).toBe(false)
+})
+
+/** The More menu of a task's header, opened. */
+async function menu(task: ReturnType<typeof detail>, calls = api(), reload = mock()) {
+  const view = rtl.render(
+    <TaskActions
+      task={task}
+      api={calls as never}
+      reload={reload}
+      onCopy={mock()}
+      version={0}
+      planning={undefined as never}
+    />,
+  )
+  rtl.fireEvent.click(view.getByRole("button", { name: "More" }))
+  await rtl.waitFor(() => expect(rtl.screen.getByRole("menu")).toBeTruthy())
+  return () => rtl.screen.queryByRole("menuitem", { name: "Mark as merged" })
+}
+
+test("Mark as merged waits in the menu while a merge would not show in Git", async () => {
+  const task = approved({ landing: landing() })
+  const calls = api()
+  const reload = mock()
+  const item = await menu(task, calls, reload)
+  rtl.fireEvent.click(item() as HTMLElement)
+  await rtl.waitFor(() =>
+    expect(calls.markMerged).toHaveBeenCalledWith(task.id, "viewed-approval-scope"),
+  )
+  await rtl.waitFor(() => expect(reload).toHaveBeenCalled())
+  rtl.cleanup()
+  // With a pull request open GitHub says when it merged; a landed task is merged already.
+  const done = landing({ state: "landed", how: "contains", at: NOW })
+  for (const other of [
+    approved({ landing: landing(), pullRequest: open }),
+    approved({ landing: done }),
+  ]) {
+    expect((await menu(other))()).toBeNull()
+    rtl.cleanup()
   }
 })
 
@@ -191,9 +270,6 @@ test("approved files that changed again before a commit wait for Approve change"
   const uncommitted = { files: ["a.py"], gone: false, changed: ["a.py"], now: "files:abc" }
   const task = detail({ stage: "shipped", landing: landing({ uncommitted }) })
   expect(landingLine(task)).toBe("1 change since your approval")
-  const card = rtl.render(<LandingCard task={task} api={api() as never} reload={mock()} />)
-  expect(card.getByTestId("landing-changes").textContent).toContain("a.py")
-  card.unmount()
   const approveChange = mock(async () => landing())
   const header = rtl.render(
     <LandingActions surface={{ task, api: { approveChange }, reload: mock() } as never} />,
@@ -203,20 +279,6 @@ test("approved files that changed again before a commit wait for Approve change"
   await rtl.waitFor(() =>
     expect(approveChange).toHaveBeenCalledWith(task.id, "files:abc", "viewed-approval-scope"),
   )
-})
-
-test("a change built on the base itself was committed there, not merged", () => {
-  const view = rtl.render(
-    <LandingCard
-      task={detail({
-        stage: "shipped",
-        landing: landing({ state: "landed", how: "contains", at: NOW, branch: "main" }),
-      })}
-      api={api() as never}
-      reload={mock()}
-    />,
-  )
-  expect(view.getByText("Committed to main")).toBeTruthy()
 })
 
 test("the status line is landing-aware", () => {
@@ -249,66 +311,6 @@ const api = () => ({
   approveChange: mock(async () => landing()),
 })
 
-test("landing: Not merged yet, the route, the end, Mark as merged, and nothing asked in the chat", async () => {
-  const task = detail({ stage: "shipped", landing: landing() })
-  const reload = mock()
-  const calls = api()
-  const view = rtl.render(<LandingCard task={task} api={calls as never} reload={reload} />)
-  expect(view.getByText("Not merged yet")).toBeTruthy()
-  expect(view.getByText("feat/usage-billing → main")).toBeTruthy()
-  expect(view.getByText("Ends when main contains 7d2c1e0")).toBeTruthy()
-  // Git is read, never fetched: the way out for a merge made on the web is named.
-  expect(view.getByTestId("landing-hint").textContent).toBe("Merged on the web? Pull main first.")
-  // Max, 11 Nov 2026: merging is the person's, and the header's Pull request button opens a request.
-  expect(view.queryByText("Ask in the chat")).toBeNull()
-  for (const gone of [/Merge into/, /Open a pull request/, /Deploy to staging/])
-    expect(view.queryByRole("button", { name: gone })).toBeNull()
-  rtl.fireEvent.click(view.getByRole("button", { name: "Mark as merged" }))
-  await rtl.waitFor(() =>
-    expect(calls.markMerged).toHaveBeenCalledWith(task.id, "viewed-approval-scope"),
-  )
-  expect(reload).toHaveBeenCalled()
-})
-
-test("changes since the approval: amber, listed, View the change; quiet with the pull request open", () => {
-  const since = [commit("3f2a1c0d8e7b6a5f")]
-  const task = detail({ stage: "shipped", landing: landing({ since }) })
-  const view = rtl.render(<LandingCard task={task} api={api() as never} reload={mock()} />)
-  expect(view.getByText("1 change since your approval")).toBeTruthy()
-  expect(view.getByText("3f2a1c0")).toBeTruthy()
-  expect(view.getByText(/No usage yet/)).toBeTruthy()
-  expect(view.getByText("+2")).toBeTruthy()
-  expect(view.getByRole("button", { name: "View the change" })).toBeTruthy()
-  expect(view.getByTestId("landing-changes").getAttribute("data-waits")).toBe("true")
-  expect(view.queryByText("Not merged yet")).toBeNull()
-  view.unmount()
-
-  const onPull = rtl.render(
-    <LandingCard
-      task={detail({ stage: "shipped", landing: landing({ since }), pullRequest: open })}
-      api={api() as never}
-      reload={mock()}
-    />,
-  )
-  expect(onPull.getByTestId("landing-changes").getAttribute("data-waits")).toBe("false")
-  expect(onPull.getByText("On the pull request · your merge accepts them.")).toBeTruthy()
-  // With a pull request open, GitHub says when it merged: no Mark as merged.
-  expect(onPull.queryByRole("button", { name: "Mark as merged" })).toBeNull()
-})
-
-test("with the pull request open and nothing after the approval the card adds nothing", () => {
-  const view = rtl.render(
-    <LandingCard
-      task={detail({ stage: "shipped", landing: landing(), pullRequest: open })}
-      api={api() as never}
-      reload={mock()}
-    />,
-  )
-  expect(view.queryByText("Not merged yet")).toBeNull()
-  expect(view.queryByTestId("landing-changes")).toBeNull()
-  expect(view.queryByRole("button", { name: "Mark as merged" })).toBeNull()
-})
-
 test("View the change opens a dialog with the files and the patch since the approval", async () => {
   const since = [commit("3f2a1c0d8e7b6a5f")]
   const task = detail({ stage: "shipped", landing: landing({ since }) })
@@ -329,9 +331,7 @@ test("View the change opens a dialog with the files and the patch since the appr
     patch,
     truncated: false,
   }))
-  const view = rtl.render(
-    <LandingCard task={task} api={{ ...api(), landingDiff } as never} reload={mock()} />,
-  )
+  const view = rtl.render(<LandingActions surface={surface(task, { ...api(), landingDiff })} />)
   expect(view.queryByRole("dialog")).toBeNull()
   rtl.fireEvent.click(view.getByRole("button", { name: "View the change" }))
   const dialog = await rtl.waitFor(() =>
@@ -339,6 +339,8 @@ test("View the change opens a dialog with the files and the patch since the appr
   )
   expect(landingDiff).toHaveBeenCalledWith(task.id)
   const inside = rtl.within(dialog)
+  // Whose work the diff adds up.
+  expect(inside.getByTestId("landing-since").textContent).toContain("3f2a1c0 Empty state says")
   await rtl.waitFor(() => expect(inside.getByText("+words from the terminal")).toBeTruthy())
   expect(inside.getByText("7d2c1e0..3f2a1c0")).toBeTruthy()
   expect(inside.getByTestId("landing-diff-files").textContent).toContain("terminal.txt")
@@ -350,21 +352,17 @@ test("View the change opens a dialog with the files and the patch since the appr
 test("a truncated patch says so, and a diff that cannot be read says so", async () => {
   const task = detail({ stage: "shipped", landing: landing({ since: [commit("3f2a1c0d")] }) })
   const cut = rtl.render(
-    <LandingCard
-      task={task}
-      api={
-        {
-          ...api(),
-          landingDiff: mock(async () => ({
-            from: "7d2c1e0b",
-            to: "3f2a1c0d",
-            files: [{ path: "big.txt", added: 4000, removed: 0 }],
-            patch: "diff --git a/big.txt b/big.txt\n+one\n",
-            truncated: true,
-          })),
-        } as never
-      }
-      reload={mock()}
+    <LandingActions
+      surface={surface(task, {
+        ...api(),
+        landingDiff: mock(async () => ({
+          from: "7d2c1e0b",
+          to: "3f2a1c0d",
+          files: [{ path: "big.txt", added: 4000, removed: 0 }],
+          patch: "diff --git a/big.txt b/big.txt\n+one\n",
+          truncated: true,
+        })),
+      } as never)}
     />,
   )
   rtl.fireEvent.click(cut.getByRole("button", { name: "View the change" }))
@@ -375,17 +373,13 @@ test("a truncated patch says so, and a diff that cannot be read says so", async 
   cut.unmount()
 
   const failed = rtl.render(
-    <LandingCard
-      task={task}
-      api={
-        {
-          ...api(),
-          landingDiff: mock(async () => {
-            throw new Error("Git cannot read 7d2c1e0b..3f2a1c0d.")
-          }),
-        } as never
-      }
-      reload={mock()}
+    <LandingActions
+      surface={surface(task, {
+        ...api(),
+        landingDiff: mock(async () => {
+          throw new Error("Git cannot read 7d2c1e0b..3f2a1c0d.")
+        }),
+      } as never)}
     />,
   )
   rtl.fireEvent.click(failed.getByRole("button", { name: "View the change" }))
@@ -394,52 +388,7 @@ test("a truncated patch says so, and a diff that cannot be read says so", async 
   )
 })
 
-test("landed: one line, where and when; a pull request or an old task draws nothing", () => {
-  const at = new Date(2026, 10, 3, 15, 24).getTime()
-  const seen = rtl.render(
-    <LandingCard
-      task={detail({
-        stage: "shipped",
-        landing: landing({ state: "landed", how: "contains", at }),
-      })}
-      api={api() as never}
-      reload={mock()}
-    />,
-  )
-  expect(seen.getByText("Merged into main")).toBeTruthy()
-  expect(seen.getByText("Seen in Git at 15:24")).toBeTruthy()
-  seen.unmount()
-  const person = rtl.render(
-    <LandingCard
-      task={detail({ stage: "shipped", landing: landing({ state: "landed", how: "person", at }) })}
-      api={api() as never}
-      reload={mock()}
-    />,
-  )
-  expect(person.getByText("Marked as merged at 15:24")).toBeTruthy()
-  person.unmount()
-  for (const patch of [
-    { landing: landing({ state: "landed" as const, how: "legacy" as const }) },
-    {
-      landing: landing({ state: "landed" as const, how: "pull-request" as const, at }),
-      pullRequest: open,
-    },
-    { landing: null },
-    { landing: undefined },
-  ]) {
-    const none = rtl.render(
-      <LandingCard
-        task={detail({ stage: "shipped", ...patch })}
-        api={api() as never}
-        reload={mock()}
-      />,
-    )
-    expect(none.container.textContent).toBe("")
-    none.unmount()
-  }
-})
-
-const surface = (task: ReturnType<typeof detail>, calls = api()) =>
+const surface = (task: ReturnType<typeof detail>, calls: object = api()) =>
   ({
     task,
     api: calls,
@@ -473,10 +422,6 @@ test("a branch rewritten after the approval is never hidden: it waits, says so a
   expect(needsYou(shipped({ landing: rewritten }), NOW)).toBe(true)
   expect(landingLine(shipped({ landing: rewritten }))).toBe("Rewritten since your approval")
   const task = detail({ stage: "shipped", landing: rewritten })
-  const card = rtl.render(<LandingCard task={task} api={api() as never} reload={mock()} />)
-  expect(card.getByText("Rewritten since your approval")).toBeTruthy()
-  expect(card.getByTestId("landing-rewritten").textContent).toContain("beefcaf")
-  card.unmount()
   const calls = api()
   const header = rtl.render(<LandingActions surface={surface(task, calls)} />)
   rtl.fireEvent.click(header.getByRole("button", { name: "Approve change" }))
@@ -495,9 +440,8 @@ test("with the pull request open, or nothing after the approval, no Approve chan
     detail({ stage: "shipped", landing: landing({ since }), pullRequest: open }),
     detail({ stage: "shipped", landing: landing({ since }), archived: true }),
   ]) {
-    expect(landingActionsShow(task)).toBe(false)
     const view = rtl.render(<LandingActions surface={surface(task)} />)
-    expect(view.container.textContent).toBe("")
+    expect(view.queryByRole("button", { name: "Approve change" })).toBeNull()
     view.unmount()
   }
   // Nothing after the approval and no pull request yet: the header offers Create pull request only.

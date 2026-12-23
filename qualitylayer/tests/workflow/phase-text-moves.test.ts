@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { phaseText, schemaText, skillText } from "../../src/workflow/assets.ts"
+import { phaseText, skillText } from "../../src/workflow/assets.ts"
 
 const text = (name: string) => phaseText(name) ?? ""
 const WAIT_RULE =
@@ -7,8 +7,8 @@ const WAIT_RULE =
 
 describe("each phase text names the one move the CLI takes", () => {
   test("the Plan and final gates wait the way the reply says, inside and outside the App", () => {
+    for (const name of ["plan", "final"]) expect(text(name), name).toContain(WAIT_RULE)
     for (const name of ["plan", "final", "verify"]) {
-      expect(text(name), name).toContain(WAIT_RULE)
       expect(text(name), name).not.toContain("Never spin")
       expect(text(name), name).not.toContain("no polling")
     }
@@ -19,17 +19,17 @@ describe("each phase text names the one move the CLI takes", () => {
     expect(plan).toContain("Run `qualitylayer gate open plan --json` at once")
     expect(plan).not.toContain("wait for it to finish")
     expect(plan).toContain("for a feature with research helpers on")
-    expect(skillText()).toContain("`<!-- /ql:artifact -->`")
     expect(skillText()).toContain("--gates")
   })
 
-  test("the Plan defers the build route to `next` and draws only what the gate binds", () => {
+  test("the Plan defers the build route to `next` and draws one page beside the agreement", () => {
     const plan = text("plan")
     expect(plan).not.toContain("If the task is ready for Implement, run")
     // An auto-approval under a fresh handover says to end the turn, not to run build start.
     expect(plan).not.toContain("run `qualitylayer build start` immediately")
-    expect(plan).toContain("`<!-- /ql:artifact -->`")
-    expect(plan).not.toContain(".mmd")
+    expect(plan).toContain("Draw the page as *Draw the page* below says.")
+    // A picture lives on the page, never as a marker in the document.
+    expect(plan).not.toContain("ql:artifact")
     expect(plan).not.toContain("folder)")
     expect(plan).not.toContain("lasting model first")
     expect(plan).not.toContain("Mark person-only")
@@ -38,16 +38,6 @@ describe("each phase text names the one move the CLI takes", () => {
     expect(plan).toContain("`qualitylayer brief plan` starts them")
     expect(plan).toContain("Questions for helpers")
     expect(skillText()).not.toMatch(/(?<!01-)plan\.md/)
-    expect(skillText()).not.toContain(".mmd")
-  })
-
-  test("one diagram rule, in Pictures, and the bug template agrees with it", () => {
-    for (const name of ["plan", "plan-bugfix"]) {
-      expect(text(name).match(/flowchart/g)?.length, name).toBe(1)
-      expect(text(name), name).toContain("`flowchart TD` by default")
-    }
-    expect(schemaText("plan-bugfix")).not.toContain("left to right")
-    expect(text("final")).toContain("top to bottom by default")
   })
 
   test("the adopted Plan and the artifact guide leave the design check to `plan draft`", () => {

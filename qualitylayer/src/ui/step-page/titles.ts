@@ -6,7 +6,3 @@ import { FLOW_STEPS, type FlowStepId } from "../../core/flow.ts"
 export const STEP_TITLES = Object.fromEntries(
   FLOW_STEPS.map((step) => [step.id, step.label]),
 ) as Readonly<Record<FlowStepId, string>>
-
-/** The title of a step's page; null for a document that is no step's. */
-export const stepTitleOf = (step: string): string | null =>
-  step in STEP_TITLES ? STEP_TITLES[step as FlowStepId] : null

@@ -158,3 +158,40 @@ test("Runs says what each stage usually takes, and a stage lists its own runs", 
   rtl.fireEvent.click(rtl.within(cells[0] as HTMLElement).getByRole("button"))
   expect(picked).toEqual(["plan"])
 })
+
+test("only runs with pages offer Open report and a missing page leaves its summary", async () => {
+  const spec = { blueprint: { stageOrder: [], stages: {} } } as unknown as FactorySpec
+  const row = (name: string, hasPage: boolean) =>
+    run(name, "completed", {
+      taskId: null,
+      automationRun: {
+        runId: name,
+        projectId: "p",
+        automationId: "report",
+        title: name,
+        prs: [],
+        escalations: [],
+        updatedAt: now,
+        hasPage,
+      },
+    })
+  const view = rtl.render(
+    <FactoryRunsTab
+      spec={spec}
+      runs={shown([row("Lines only", false), row("Needs attention", true)])}
+      onStage={() => {}}
+    />,
+  )
+  const open = view.getByRole("button", { name: "Open report" })
+  const original = globalThis.fetch
+  try {
+    globalThis.fetch = (async () =>
+      Response.json({ ok: false }, { status: 404 })) as unknown as typeof fetch
+    rtl.fireEvent.click(open)
+    expect((await view.findByRole("alert")).textContent).toContain("summary")
+    expect(view.getByText("Needs attention")).toBeTruthy()
+    expect(view.getByText("Lines only")).toBeTruthy()
+  } finally {
+    globalThis.fetch = original
+  }
+})

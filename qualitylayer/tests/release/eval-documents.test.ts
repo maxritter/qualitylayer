@@ -206,6 +206,18 @@ describe("canonical kept-run evaluation", () => {
     )
   })
 
+  test("the Plan's page is one document, a file or a folder of its own, never another artifact", async () => {
+    const { report, dir, doc } = kept()
+    doc("artifacts/counter.html", "<html>All Open Done</html>")
+    expect(await judge({ target: "plan-page" }, report)).toContain("plan-page: missing")
+    const drawn: Check = { target: "plan-page", count: 1, mustMatch: "data-ql-proof" }
+    doc("artifacts/page-plan.html", "<section data-ql-proof></section>")
+    expect(await judge(drawn, report)).toBeNull()
+    rmSync(join(dir, "artifacts/page-plan.html"))
+    doc("artifacts/page-plan/index.html", "<section data-ql-proof></section>")
+    expect(await judge(drawn, report)).toBeNull()
+  })
+
   test("a canonical absence check inspects the research helpers' reports", async () => {
     const { report, doc } = kept()
     expect(await judge({ target: "research", count: 0 }, report)).toBeNull()

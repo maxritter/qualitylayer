@@ -1,4 +1,3 @@
-import { toast } from "sonner"
 import { parseArtifactReference } from "../core/artifact/reference.ts"
 import { modelLabel } from "../core/cost/labels.ts"
 import { recordedDecision } from "../core/export/prepare.ts"
@@ -13,10 +12,8 @@ import type { Route } from "./hooks.ts"
 import type { TaskSurfaceProps, TurnFocusRequest } from "./interaction/props.ts"
 import { PULL_REQUEST_VIEW, type StageTab, type stepLineFor } from "./model.ts"
 import { runsInApp } from "./outside.ts"
-import { openQuickAsk } from "./quick-ask/store.ts"
-import { quoteMark } from "./quick-ask/task-marks.ts"
 import type { ReaderMark } from "./reader/DocReader.tsx"
-import type { RunWindow, useOptionalRuns } from "./run-context.tsx"
+import type { useOptionalRuns } from "./run-context.tsx"
 import type { SidebarTab } from "./sidebar/RightSidebar.tsx"
 import {
   artifactItem,
@@ -28,30 +25,6 @@ import { pullRequestText } from "./steps/verify/pull-request-view.ts"
 import type { questionActionsFor } from "./task-view/question-actions.ts"
 import type { useBuildHandoff } from "./task-view/useBuildHandoff.ts"
 import type { useTaskApproval } from "./task-view/useTaskApproval.ts"
-
-function buildStepLiveBuildHere(opts: {
-  approvedUnstarted: boolean
-  waitingHere: string | null
-  outlineHere: boolean
-  planner: RunWindow | null
-  startHere: (planner: RunWindow) => Promise<unknown>
-}): Pick<StepLive, "buildHere"> {
-  const { approvedUnstarted, waitingHere, outlineHere, planner, startHere } = opts
-  if (!approvedUnstarted || (waitingHere === null && !(outlineHere && planner !== null))) return {}
-  return {
-    buildHere: {
-      ...(waitingHere !== null ? { waiting: waitingHere } : {}),
-      ...(waitingHere === null && outlineHere && planner !== null
-        ? {
-            offer: {
-              lead: `${agentName(planner.agent)}${planner.settings?.model ? ` · ${modelLabel(planner.settings.model)}` : ""}`,
-              start: () => startHere(planner),
-            },
-          }
-        : {}),
-    },
-  }
-}
 
 function buildStepLiveMarks(opts: {
   task: TaskDetail
@@ -69,16 +42,7 @@ function buildStepLiveMarks(opts: {
   return {
     mark: (mark: ReaderMark) => markPassage(mark),
     markSource,
-    askAbout: (words: string, anchor: Element) =>
-      openQuickAsk(quoteMark(task, markTarget, view, markSource ?? "", words, anchor)),
   }
-}
-
-function openTaskFileWithToast(api: Api, taskId: string, path: string) {
-  void api
-    .openFile(taskId, path, "open")
-    .then(() => toast.success(`Opened ${path.split("/").pop() ?? path}`))
-    .catch((cause: unknown) => toast.error(cause instanceof Error ? cause.message : String(cause)))
 }
 
 export function buildStepLive(opts: {
@@ -103,7 +67,6 @@ export function buildStepLive(opts: {
   onCopy: ClipboardCopy
   loadArtifact: (name: string) => Promise<string>
   loadEvidence: (name: string) => Promise<Evidence>
-  handoff: ReturnType<typeof useBuildHandoff>
   onOpenAgent?: () => void
 }): StepLive {
   const {
@@ -127,26 +90,12 @@ export function buildStepLive(opts: {
     onCopy,
     loadArtifact,
     loadEvidence,
-    handoff,
   } = opts
   return {
     exportFile: api.exportFile,
     exportContext: {
       title: task.title,
       recordedDecision: recordedDecision(task.gate),
-    },
-    ...buildStepLiveBuildHere({
-      approvedUnstarted: handoff.approvedUnstarted,
-      waitingHere: handoff.waitingHere,
-      outlineHere: handoff.outlineHere,
-      planner: handoff.planner,
-      startHere: handoff.startHere,
-    }),
-    buildArtifacts: {
-      data: artifacts.list.data?.task ?? null,
-      loading: artifacts.list.loading,
-      error: artifacts.list.error,
-      reload: artifacts.list.reload,
     },
     answer: (id, given) => {
       const item = flattenItems(task.items ?? []).find((i) => i.id === id)
@@ -163,7 +112,6 @@ export function buildStepLive(opts: {
     },
     setNeed,
     copy: onCopy,
-    open: (path) => openTaskFileWithToast(api, task.id, path),
     dir: task.dir,
     copyDoc: {
       branch: task.branch ?? null,

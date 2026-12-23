@@ -6,15 +6,13 @@
 // their own preferences untouched; Done returns to Home and plays the ending once. Found missing on
 // 2026-10-12, when the tour that was designed had never been built and no test said so.
 
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test"
+import { afterAll, beforeAll, expect, test } from "bun:test"
 import { mkdirSync } from "node:fs"
 import { join } from "node:path"
 import { TOUR_STOPS, tourStops } from "../../src/ui/tour/stops.ts"
 import { findChrome, launchChrome, type Page, skipAppTour } from "../helpers/chrome.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { ensureBuilt, tmpRepo } from "../helpers/tmpRepo.ts"
-
-setDefaultTimeout(180_000)
 
 const cleanups: (() => void | Promise<void>)[] = []
 afterAll(async () => {

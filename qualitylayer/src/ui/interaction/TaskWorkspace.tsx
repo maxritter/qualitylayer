@@ -8,7 +8,7 @@ import {
   useDocumentRecord,
   useDocumentReturn,
 } from "../docs/mode.ts"
-import { agentInfo, autonomous as agentsWork, inReview, stepPhase, viewedStep } from "../model.ts"
+import { agentInfo, autonomous as agentsWork, inReview, standingStep, stepPhase } from "../model.ts"
 import { useOptionalRuns } from "../run-context.tsx"
 import { runTaskId } from "../runs-api.ts"
 import { AgentTurn } from "../shell/AgentTurn.tsx"
@@ -30,10 +30,13 @@ function supportingOf(
   step: ViewedStep,
   autonomous: boolean,
 ): ReactNode {
-  if (!autonomous || !surface) return null
-  if (step === "verify" && surface.task.stage === "verify") {
+  if (!surface) return null
+  // On the stage that waits for them they can be answered, and Review need opens the first one.
+  if ((step === "implement" || step === "verify") && surface.task.stage === step) {
     return (
       <OwnerRequests
+        taskId={surface.task.id}
+        building={step === "implement"}
         needs={surface.task.live?.needs ?? []}
         question={surface.task.question ?? null}
         answered={surface.task.answeredQuestions ?? []}
@@ -42,7 +45,7 @@ function supportingOf(
       />
     )
   }
-  if (step === "implement" && surface.task.stage === "implement") return null
+  if (!autonomous) return null
   return <DeferredNeeds needs={surface.task.live?.needs ?? []} />
 }
 
@@ -188,7 +191,7 @@ export function TaskWorkspace({ now, children }: { now: ReactNode; children: Rea
   const record = useDocumentRecord()
   const readingRecord = record?.taskId === surface?.task.id
   const returnTo = useDocumentReturn()
-  const step = surface ? viewedStep(surface.view) : null
+  const step = surface ? standingStep(surface.task, surface.view) : null
   const native =
     (surface?.api === liveApi || surface?.api.currentTurnLayout === true) && step !== null
   const phase = surface ? stepPhase(surface.task, surface.view) : "now"
@@ -197,8 +200,6 @@ export function TaskWorkspace({ now, children }: { now: ReactNode; children: Rea
   const autonomous =
     surface !== null &&
     (agentsWork(surface.task) || step === "implement" || (step === "verify" && !reviewing))
-  // Implement's queued needs stand on the slice that owns them; the disclosure stays where the page
-  // does not draw them.
   const supporting = supportingOf(surface, step, autonomous)
   const open = hasOpenBlockingItem(turn?.items ?? surface?.task.items ?? [], step)
   const questions = surface

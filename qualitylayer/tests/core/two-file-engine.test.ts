@@ -102,6 +102,7 @@ describe("one schema per step names the file of every section", () => {
       "Findings",
       "Evidence behind the choices",
       "Contracts",
+      "Decisions",
       "Code to imitate",
       "Start and test",
       "Checks",
@@ -122,6 +123,7 @@ describe("one schema per step names the file of every section", () => {
       ),
     ).toEqual([
       "Read first",
+      "Contracts",
       "Code to imitate",
       "Start and test",
       "Checks",

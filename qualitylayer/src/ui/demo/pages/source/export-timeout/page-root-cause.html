@@ -1,0 +1,59 @@
+<!-- title: Root cause: exports time out for large accounts -->
+<!-- describe: What the second stop of the example bug shows: why the export fails and the smallest fix -->
+<header id="top" data-screen-label="Why it happens"><h1>The export asks the database once for every order</h1>
+<p class="lead">Harbor Supply’s 120,000 orders mean 120,000 questions, one after the other. That needs 34 seconds, and the connection closes after 30. The fix asks for 1,000 orders at a time and sends each block right away.</p>
+<dl class="meta"><dt>You decided</dt><dd>An export may have any size.</dd></dl></header>
+
+<section id="chain" data-screen-label="From the click to the empty file"><h2>From the click to the empty file</h2><p class="sub">The second step is the cause. The rest follows from it.</p>
+<ol class="flow"><li><h3>Someone clicks Export CSV</h3><p>The server reads which 120,000 orders belong in the file.</p></li><li class="a" aria-hidden="true"><svg viewBox="0 0 20 12"><path d="M0 6h18M13 1l5 5-5 5"/></svg></li>
+<li class="x"><h3>Cause: one question for each order</h3><p>About 3,600 fit into one second, so 120,000 take 34 seconds.</p></li><li class="a" aria-hidden="true"><svg viewBox="0 0 20 12"><path d="M0 6h18M13 1l5 5-5 5"/></svg></li>
+<li><h3>Nothing is sent meanwhile</h3><p>The server waits until the whole file is ready.</p></li><li class="a" aria-hidden="true"><svg viewBox="0 0 20 12"><path d="M0 6h18M13 1l5 5-5 5"/></svg></li>
+<li><h3>The connection closes</h3><p>After 30 silent seconds. The browser saves what it has: nothing.</p></li></ol></section>
+
+<section id="race" data-screen-label="Today and after the fix"><div class="head"><div><h2>Today and after the fix</h2><p class="sub">Harbor Supply’s export. The right side was measured with a trial version of the fix.</p></div><button type="button" class="btn main" data-play>Play it, 5 times faster</button></div>
+<div class="two race" data-race><div class="lane"><div class="cap"><b>Today</b></div><div class="big" data-orders>107,000 <small>of 120,000 orders</small></div><div class="t"><i class="cut" style="width:89.2%" data-bar></i></div><dl><dt>Questions to the database</dt><dd data-asked>107,000</dd><dt>Time</dt><dd data-time>30.0 s</dd><dt>Result</dt><dd class="r" data-end>Cut off, empty file</dd></dl></div>
+<div class="lane"><div class="cap"><b>After the fix</b></div><div class="big" data-orders>120,000 <small>of 120,000 orders</small></div><div class="t"><i style="width:100%" data-bar></i></div><dl><dt>Questions to the database</dt><dd data-asked>120</dd><dt>Time</dt><dd data-time>2.4 s</dd><dt>Result</dt><dd class="g" data-end>Complete file</dd></dl></div></div></section>
+
+<section id="fix" data-screen-label="The fix in the code"><h2>The fix in the code</h2><p class="sub">It sits in the one place that reads the data for every export.</p>
+<div class="two"><div><div class="cap"><b>Today</b><span>One order for each question, the file at the end</span></div><pre class="out">for (const id of orderIds)
+  <span class="xl">rows.push(await readOrder(id))</span>
+<span class="xl">send(csv(rows))</span></pre></div><div><div class="cap"><b>After</b><span>1,000 orders for each question, sent right away</span></div><pre class="out">for (const ids of <span class="hl">blocksOf(orderIds, 1000)</span>)
+  <span class="hl">send(csv(await readOrders(ids)))</span></pre></div></div></section>
+
+<section id="reach" data-screen-label="What else it touches"><h2>What else it touches</h2><p class="sub">Three exports read their data this way. All three get faster.</p>
+<table class="table"><thead><tr><th style="width:28%">Export</th><th style="width:32%">Largest account today</th><th style="width:22%">Today</th><th>After</th></tr></thead><tbody><tr><td>Orders</td><td>120,000</td><td>cut off at 30 s</td><td>2.4 s</td></tr><tr><td>Invoices</td><td>41,000</td><td>11.6 s</td><td>0.9 s</td></tr><tr><td>Customers</td><td>8,200</td><td>2.4 s</td><td>0.2 s</td></tr></tbody></table></section>
+
+<section id="not" data-screen-label="Not in this fix"><h2>Not in this fix</h2><p class="sub">Two things I would leave alone.</p>
+<ul class="l"><li><b>A longer limit than 30 seconds.</b><small>It would only move the problem to the next larger account.</small></li><li><b>The columns of the file and their order.</b><small>Customers feed it into other programs.</small></li></ul></section>
+
+<section id="prove" data-ql-proof></section>
+<style>.lane{border:1px solid var(--line);border-radius:10px;padding:16px 18px}.lane .big{font-size:26px;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.lane .big small{font-size:14px;font-weight:400;letter-spacing:0;color:var(--mute)}.lane .t{height:12px;border-radius:6px;background:var(--soft);overflow:hidden;margin:10px 0 14px}.lane .t i{display:block;height:100%;background:var(--blue)}.lane .t i.cut{background:var(--bad)}.lane dl{display:grid;grid-template-columns:1fr max-content;gap:6px 16px;margin:0}.lane dt{color:var(--mute)}.lane dd{margin:0;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}.lane .r{color:var(--bad)}.lane .g{color:var(--ok)}.race.two{gap:20px}</style>
+<script>
+for (const race of all("[data-race]")) {
+  const play = document.querySelector("[data-play]")
+  const lanes = all(".lane", race).map((el, i) => ({ el, rate: i ? 50000 : 3567, stop: i ? 2.4 : 30, each: i ? 1000 : 1, end: el.querySelector("[data-end]").textContent }))
+  const number = (n) => Math.round(n).toLocaleString("en-US")
+  const at = (seconds) => {
+    for (const { el, rate, stop, each, end } of lanes) {
+      const t = Math.min(seconds, stop), orders = t === stop ? (each === 1 ? 107000 : 120000) : Math.min(120000, t * rate)
+      el.querySelector("[data-orders]").firstChild.textContent = `${number(orders)} `
+      el.querySelector("[data-bar]").style.width = `${orders / 1200}%`
+      el.querySelector("[data-asked]").textContent = number(Math.ceil(orders / each))
+      el.querySelector("[data-time]").textContent = `${t.toFixed(1)} s`
+      el.querySelector("[data-end]").textContent = t === stop ? end : "Running"
+    }
+  }
+  play.onclick = () => {
+    if (matchMedia("(prefers-reduced-motion:reduce)").matches) return
+    play.disabled = true
+    const begun = performance.now()
+    const step = (now) => {
+      const seconds = ((now - begun) / 1000) * 5
+      at(seconds)
+      if (seconds < 30) requestAnimationFrame(step)
+      else play.disabled = false
+    }
+    requestAnimationFrame(step)
+  }
+}
+</script>

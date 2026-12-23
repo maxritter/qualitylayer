@@ -288,5 +288,4 @@ test.skipIf(!chrome)(
       fixture.cleanup()
     }
   },
-  45000,
 )

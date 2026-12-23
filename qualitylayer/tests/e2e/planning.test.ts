@@ -273,7 +273,7 @@ describe("planning: the Plan to the stop before Implement", () => {
     }
     expect(codexHelper.model).toBe("gpt-6.2-sol")
     expect(codexHelper.effort).toBe("medium")
-  }, 120_000)
+  })
 
   test("the build session builds the cards itself: the reply hands it the next card, never a helper", async () => {
     repo.env.CLAUDE_CODE_SESSION_ID = "test-session"
@@ -536,7 +536,7 @@ describe("planning: the Plan to the stop before Implement", () => {
     const list = join(dir, "artifacts", "list.html")
     await Bun.write(list, `${await Bun.file(list).text()}\n<!-- the toggle moved -->\n`)
     expect(await checks((await repo.run(["brief", "plan"])).json)).toHaveLength(0)
-  }, 120_000)
+  })
 
   test("the brief of a Plan already written hands out no template", async () => {
     const trace = await at("plan")
@@ -570,7 +570,7 @@ describe("planning: the Plan to the stop before Implement", () => {
     const ship = await repo.run(["ship", "--task", trace.taskSlug])
     expect(ship.json.phase).toBe("ship")
     expect(ship.json.task).toBe(trace.taskSlug)
-  }, 120_000)
+  })
 
   test("the App lists the three step documents, and the Implement start per agent", async () => {
     await at("planned")
@@ -600,5 +600,5 @@ describe("planning: the Plan to the stop before Implement", () => {
     } finally {
       await cockpit.stop()
     }
-  }, 120_000)
+  })
 })

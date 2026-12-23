@@ -1,6 +1,6 @@
 // Talks to QualityLayer's App server on this computer with the App's own key, as the App does: the
 // panel's answers and approvals are the person's, and they wake the agent like an App click.
-import { exec, readTextFile, writeTextFile, appHome } from "herdr";
+import { exec, readTextFile } from "herdr";
 import { artifactOpenArgs, artifactRoute } from "./model.js";
 
 const HOME = "{{QUALITYLAYER_HOME}}";
@@ -53,10 +53,10 @@ const query = params => {
 };
 const folderQuery = folder => query({ folder });
 
-/** The focused folder's task, or the list; `parts: "plan"` also reads the Plan's pictures. */
-export const view = (folder, parts) => call("GET", `/api/herdr/view${query({ folder, parts })}`);
+/** The focused folder's task, or the list. */
+export const view = folder => call("GET", `/api/herdr/view${query({ folder })}`);
 /** A task the person opened (pinned); `folder` keeps the list's project and terminal mark. */
-export const taskView = (id, parts) => call("GET", `/api/herdr/view${query({ task: id, parts })}`);
+export const taskView = id => call("GET", `/api/herdr/view${query({ task: id })}`);
 /** All workflows, even when the focused folder has a task. */
 export const list = folder => call("GET", `/api/herdr/view${query({ folder, list: "1" })}`);
 export const artifacts = folder => call("GET", `/api/herdr/artifacts${folderQuery(folder)}`);
@@ -66,8 +66,11 @@ export const answer = (id, body) => call("POST", `${task(id)}/interaction/turn/a
 export const decide = (id, body) => call("POST", `${task(id)}/gate`, body);
 export const buildHere = (id, body) => call("POST", `${task(id)}/build-here`, body);
 
-/** Opens a task (or Home when `id` is omitted) in the App's window. */
-export const openInApp = id => ql(id ? ["app", `task/${id}`] : ["app"]).catch(() => null);
+/** Opens a place of the App, such as a task's stage, in the App's window. */
+export const openRoute = route => ql(["app", route]).catch(() => null);
+
+/** Opens a task in the App's window. */
+export const openInApp = id => openRoute(`task/${id}`);
 
 /** Opens the App's home window. */
 export const openAppHome = () => ql(["app"]).catch(() => null);
@@ -89,23 +92,4 @@ export async function openArtifactInBrowser(item, page, projectRoot) {
   }
   const route = artifactRoute(item, page?.file);
   return ql(route ? ["app", "pair", route] : ["app", "pair"]).catch(() => null);
-}
-
-/**
- * A Plan picture, cached in the panel's own folder as an SVG around the PNG (Herdr draws images from
- * its own folder only). Returns the path to draw, or null.
- */
-export async function picture(taskId, shot) {
-  const file = `mods/qualitylayer/pictures/${shot.key.replace(/[^\w.-]/g, "_")}.svg`;
-  const absolute = `${appHome()}/${file}`;
-  if ((await readTextFile(absolute)) !== null) return file;
-  const got = await call(
-    "GET",
-    `/api/herdr/picture?task=${encodeURIComponent(taskId)}&artifact=${encodeURIComponent(shot.artifact)}`,
-  );
-  if (!got.ok) return null;
-  const { png, width, height } = got.data;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><image width="${width}" height="${height}" href="data:image/png;base64,${png}"/></svg>`;
-  await writeTextFile(absolute, svg, null).catch(() => null);
-  return file;
 }

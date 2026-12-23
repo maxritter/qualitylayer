@@ -15,10 +15,9 @@ const DRAFT = "## Why\n\nPeople pay for use.\n\n## How it was proven\n\n- **It c
 test("before a pull request the words are the ones Create pull request offers", () => {
   const task = detail({ stage: "shipped", title: "Usage billing", prDescription: DRAFT })
   expect(pullRequestText(task)).toEqual({ title: "Usage billing", body: DRAFT.trim() })
-  expect(pullRequestSections(task).every((section) => section.recorded)).toBe(true)
 })
 
-test("once it is read on GitHub its words win, and a section edited there loses its records", () => {
+test("once it is read on GitHub its words win", () => {
   const body = `Read this first.\r\n\r\n${DRAFT.replace("once", "twice").replaceAll("\n", "\r\n")}`
   const task = detail({
     stage: "shipped",
@@ -27,9 +26,9 @@ test("once it is read on GitHub its words win, and a section edited there loses 
   })
   expect(pullRequestText(task).title).toBe("Bill by use")
   expect(pullRequestSections(task)).toEqual([
-    { heading: "", text: "Read this first.", recorded: false },
-    { heading: "Why", text: "People pay for use.", recorded: true },
-    { heading: "How it was proven", text: "- **It counts twice**", recorded: false },
+    { heading: "", text: "Read this first." },
+    { heading: "Why", text: "People pay for use." },
+    { heading: "How it was proven", text: "- **It counts twice**" },
   ])
 })
 

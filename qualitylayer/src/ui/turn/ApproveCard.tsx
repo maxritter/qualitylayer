@@ -18,7 +18,8 @@ import { jumpToItem } from "../jump.ts"
 import { useMainShortcut } from "../kit/StepLine.tsx"
 import { useWatchOnly } from "../kit/WatchOnly.tsx"
 import { WhoMark } from "../kit/WhoMark.tsx"
-import { jumpId } from "../step-page/state.ts"
+import { jumpId } from "../step-page/jump.ts"
+import { seenAtGate } from "../steps/stop/seen-page.ts"
 import { ApprovePrimaryControl, ApproveStatusNotice } from "./ApproveCardMenus.tsx"
 import {
   computeApproveCardState,
@@ -76,6 +77,7 @@ async function dispatchPlanDecision(
     await surface.api.gate(surface.task.id, decision, remark, surface.task.gate?.id, undefined, {
       force: true,
       ...(handover !== undefined ? { handover } : {}),
+      ...seenAtGate(surface.task),
     })
     surface.reload()
     if (route === "choose" && surface.buildHere) {
@@ -99,7 +101,14 @@ async function dispatchPlanDecision(
     await surface.live.decide(decision)
     return true
   }
-  await surface.api.gate(surface.task.id, decision, remark, surface.task.gate?.id)
+  await surface.api.gate(
+    surface.task.id,
+    decision,
+    remark,
+    surface.task.gate?.id,
+    undefined,
+    seenAtGate(surface.task),
+  )
   surface.reload()
   return true
 }
@@ -118,6 +127,8 @@ async function submitPlanDecision(
     const saved = await dispatchPlanDecision(surface, input)
     return saved === false ? "Could not send your decision. Your draft is kept; try again." : null
   } catch (cause) {
+    // Refused because the page moved: the new version is what the person decides on next.
+    surface.reload()
     return cause instanceof Error ? cause.message : "Could not send your decision. Try again."
   }
 }

@@ -2,6 +2,8 @@
 
 import { phaseText } from "#workflow"
 import type { Ctx } from "../../ctx.ts"
+import { drawPage } from "../factory-runtime/stage-text.ts"
+import { REVIEW_STOP } from "../stop/names.ts"
 import { type Task, taskDocPath } from "../task/store.ts"
 import { REVIEW_FILE, type ReviewStart } from "./review-only.ts"
 import { readReviewRecord, readReviewStart } from "./review-only-task.ts"
@@ -43,6 +45,13 @@ export function reviewMoves(saved: boolean, start: ReviewStart | null): Move[] {
   return moves
 }
 
+/** What the person reads on the findings page of a review: the stop has no factory that says it. */
+const FINDINGS_ASK =
+  "Review what the change does, what holds and what is wrong with it, before you post or fix anything."
+
+const reviewText = (): string =>
+  `${(phaseText("review") ?? "").trimEnd()}\n\n${drawPage(REVIEW_STOP, FINDINGS_ASK)}\n`
+
 /** `next` on a review: where it stands and its moves, read only. */
 export async function reviewCompass(ctx: Ctx, task: Task) {
   const saved = await readReviewRecord(ctx, task)
@@ -77,13 +86,13 @@ export async function reviewBrief(ctx: Ctx, task: Task): Promise<Record<string, 
     ...(saved === null
       ? {
           message: `Reviewing ${what}. No Plan and nothing to approve: check it, then report.`,
-          instructions: phaseText("review") ?? "",
+          instructions: reviewText(),
         }
       : {
           stop: true,
           file: `${task.dir}/${REVIEW_FILE}`,
           message: `The review of ${what} is saved. Post its comment or fix what fails only when the person asks.`,
-          instructions: phaseText("review") ?? "",
+          instructions: reviewText(),
         }),
   }
 }

@@ -275,7 +275,7 @@ test("the CLI enforces the canvas request, exact revisions and image reference b
   } finally {
     await rm(root, { force: true, recursive: true })
   }
-}, 90_000)
+})
 
 test("an agent in the person's own terminal edits the variations of its own task only", async () => {
   const { createTask } = await import("../../src/core/task/store.ts")

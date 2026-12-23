@@ -1,6 +1,7 @@
 // Argument parsing and validation for `qualitylayer task start`.
 
 import { isNativeAgent, NATIVE_AGENTS } from "../../core/agents/ids.ts"
+import { ARTIFACT_NAME } from "../../core/artifact/format.ts"
 import { GATE_MODES, type GateMode } from "../../core/flow.ts"
 import { type ExtraPlanner, PLANNERS_USAGE, parsePlanners } from "../../core/review/planners.ts"
 import type { OriginalSource } from "../../core/task/adoption.ts"
@@ -12,7 +13,7 @@ import { splitWords } from "./task-start-words.ts"
 
 /** The parser's own flag list; `qualitylayer --help` and `task start --help` print it as is. */
 export const START_USAGE =
-  'usage: qualitylayer task start "<request>" [--type feature|bug|chat] [--title <words>] [--terminal | --app] [--factory <ref>] [--param <key>=<value>]... [--gates two-gates|verify-only|autonomous] [--from <ticket link>] [--plan [--agent <id>] [--model <id>] [--effort <level>] [--branch <name> | --worktree[=<name>]] [--attach <file>]...] [--planners <agent:model[:effort]>[,<agent:model[:effort]>]] · task start --from-plan <file|-> [--title <words>] · task start --type review ["<pull request link>"] [--title <words>]'
+  'usage: qualitylayer task start "<request>" [--type feature|bug|chat] [--title <words>] [--terminal | --app] [--factory <ref>] [--param <key>=<value>]... [--gates two-gates|verify-only|autonomous] [--from <ticket link>] [--plan [--agent <id>] [--model <id>] [--effort <level>] [--branch <name> | --worktree[=<name>]] [--attach <file>]...] [--planners <agent:model[:effort]>[,<agent:model[:effort]>]] · task start --from-plan <artifact|file.html|file.md|file.txt|-> [--title <words>] · task start --type review ["<pull request link>"] [--title <words>]'
 
 const bad = (message: string): Result<never> => err({ code: "bad_args", message })
 
@@ -125,7 +126,9 @@ async function readOriginalSource(
     return ok(
       fromPlan === "-"
         ? { kind: "pasted", bytes: await readStdin() }
-        : { kind: "file", path: fromPlan },
+        : ARTIFACT_NAME.test(fromPlan)
+          ? { kind: "artifact", name: fromPlan }
+          : { kind: "file", path: fromPlan },
     )
   } catch (cause) {
     return bad(

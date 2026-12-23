@@ -466,7 +466,7 @@ describe("the built binary", () => {
     } finally {
       await client.close()
     }
-  }, 30_000)
+  })
 
   test("serves the tools on stdin and stdout, saves a session lesson and exits when stdin closes", async () => {
     await ensureBuilt()
@@ -530,5 +530,5 @@ describe("the built binary", () => {
     server.stdin.end()
     expect(await server.exited).toBe(0)
     expect(await new Response(server.stderr).text()).toBe("")
-  }, 30_000)
+  })
 })

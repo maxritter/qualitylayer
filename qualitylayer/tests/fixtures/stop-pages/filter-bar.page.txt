@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A filter bar for your tasks</title>
+<meta name="description" content="All, Open and Done with counts, filtering without a reload">
+<style>
+  :root { --bg:#f6f7f9; --surface:#fff; --border:#e3e6eb; --text:#17202e; --muted:#6b7587; --accent:#2f6fed; --done:#1f9d62; }
+  :root[data-theme="dark"] { --bg:#0e1116; --surface:#161a21; --border:#2a303a; --text:#eef1f5; --muted:#8b95a5; --accent:#6ea8fe; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#0e1116; --surface:#161a21; --border:#2a303a; --text:#eef1f5; --muted:#8b95a5; --accent:#6ea8fe; } }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:32px 24px; background:var(--bg); color:var(--text); font:15px/1.5 Inter,system-ui,sans-serif; }
+  main { max-width:640px; margin:0 auto; }
+  section { margin:0 0 40px; }
+  h1 { font-size:28px; margin:0 0 8px; } h2 { font-size:19px; margin:0 0 12px; }
+  .switch { display:flex; gap:8px; margin-bottom:12px; }
+  .switch button, .chips button { font:inherit; color:inherit; background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:4px 12px; cursor:pointer; }
+  .switch button[aria-pressed="true"], .chips button[aria-current="true"] { border-color:var(--accent); color:var(--accent); font-weight:600; }
+  .screen { border:1px dashed var(--border); border-radius:10px; padding:16px; margin-bottom:12px; }
+  .top { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:12px; }
+  .top b { font-size:22px; } .muted, .due { color:var(--muted); }
+  .chips { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+  .new { outline:2px solid var(--accent); outline-offset:4px; border-radius:10px; }
+  .tag { font-size:12px; color:var(--accent); font-weight:600; margin:0 0 8px; }
+  ul { list-style:none; margin:0; padding:0; background:var(--surface); border:1px solid var(--border); border-radius:10px; }
+  li { display:flex; gap:12px; align-items:center; padding:12px 16px; border-top:1px solid var(--border); }
+  li:first-child { border-top:0; } [hidden] { display:none !important; }
+  .check { width:18px; height:18px; border:1.5px solid var(--border); border-radius:50%; display:grid; place-items:center; font-size:11px; color:#fff; }
+  .title { flex:1; } .done .check { background:var(--done); border-color:var(--done); } .done .title { color:var(--muted); text-decoration:line-through; }
+  .due { font-size:13px; }
+  code { font-family:ui-monospace,Menlo,monospace; font-size:13px; }
+  ol.how { padding-left:20px; }
+  .empty { border:1px solid var(--border); background:var(--surface); border-radius:10px; padding:16px; color:var(--muted); text-align:center; }
+</style>
+</head>
+<body>
+<main>
+<section id="start" data-screen-label="What you get">
+  <h1>A filter bar for your tasks</h1>
+  <p>Above the list you get <b>All</b>, <b>Open</b> and <b>Done</b>, each with its count. A click filters the list in place, without reloading the page.</p>
+  <p>You decided: the choice stays in the address, so a reload or bookmark keeps it, and an empty filter shows a short line.</p>
+</section>
+
+<section id="screen" data-screen-label="Before and after">
+  <h2>Your five tasks, before and after</h2>
+  <div class="switch"><button type="button" data-show="before" aria-pressed="false">Before</button><button type="button" data-show="after" aria-pressed="true">After (try it)</button></div>
+  <div class="screen" data-ql-view="Before" hidden></div>
+  <div class="screen" data-ql-view="After">
+    <div class="top"><b>Tasks</b><span class="muted">5 tasks</span></div>
+    <p class="tag">New</p>
+    <div class="chips new">
+      <button type="button" data-f="all" aria-current="true">All 5</button>
+      <button type="button" data-f="open">Open 3</button>
+      <button type="button" data-f="done">Done 2</button>
+    </div>
+    <ul>
+      <li><span class="check"></span><span class="title">Review the onboarding flow</span><span class="due">2026-09-28</span></li>
+      <li><span class="check"></span><span class="title">Draft the quarterly report</span><span class="due">2026-10-02</span></li>
+      <li><span class="check"></span><span class="title">Book the team offsite</span></li>
+      <li class="done"><span class="check">✓</span><span class="title">Renew the domain</span><span class="due">2026-09-12</span></li>
+      <li class="done"><span class="check">✓</span><span class="title">Archive last year's invoices</span></li>
+    </ul>
+    <p class="muted">Address: <code class="addr">/</code></p>
+  </div>
+</section>
+
+<section id="empty" data-screen-label="Empty filter">
+  <h2>When a filter has nothing</h2>
+  <p>Example: if none of your tasks were done, choosing <b>Done 0</b> would show:</p>
+  <div class="empty">No done tasks</div>
+  <p class="muted">Likewise “No open tasks”, and “No tasks” when the list is empty.</p>
+</section>
+
+<section id="how" data-screen-label="How it works">
+  <h2>How it works</h2>
+  <ol class="how">
+    <li style="display:list-item;border:0;padding:2px 0">The page arrives with every task, as today, plus the bar and its counts <b>(new)</b>.</li>
+    <li style="display:list-item;border:0;padding:2px 0">A click changes the end of the address to <code>#open</code>, <code>#done</code> or <code>#all</code> <b>(new)</b>.</li>
+    <li style="display:list-item;border:0;padding:2px 0">A small script in the browser hides the rows that do not match <b>(new)</b>. Nothing is fetched again.</li>
+  </ol>
+  <p>Left out: adding or ticking tasks, search and other filters. You did not ask for them. Nothing is pushed, published or merged.</p>
+</section>
+<section data-ql-proof></section>
+</main>
+<script>
+  const after = document.querySelector('[data-ql-view="After"]'), before = document.querySelector('[data-ql-view="Before"]')
+  const copy = after.cloneNode(true)
+  copy.querySelectorAll('.tag, .chips, .addr').forEach(n => (n.closest('p') || n).remove())
+  before.append(...copy.childNodes)
+  document.querySelectorAll('[data-show]').forEach(b => b.onclick = () => {
+    before.hidden = b.dataset.show !== 'before'; after.hidden = !before.hidden
+    document.querySelectorAll('[data-show]').forEach(o => o.setAttribute('aria-pressed', o === b))
+  })
+  after.querySelectorAll('[data-f]').forEach(b => b.onclick = () => {
+    const f = b.dataset.f
+    after.querySelectorAll('li').forEach(li => li.hidden = f !== 'all' && li.classList.contains('done') !== (f === 'done'))
+    after.querySelectorAll('[data-f]').forEach(o => o === b ? o.setAttribute('aria-current', 'true') : o.removeAttribute('aria-current'))
+    after.querySelector('.addr').textContent = '/#' + f
+  })
+</script>
+</body>
+</html>

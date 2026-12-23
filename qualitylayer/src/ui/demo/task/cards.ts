@@ -1,386 +1,64 @@
-// The build's slices and task cards for the demo task ("Usage-based billing"), following the App
-// Model's eleven slices. Until the Plan is approved and a build session takes the task there are
-// none: that session cuts the approved Plan into slices and cards, then builds them. The cards live
-// in the agents' file of Implement (`agents/02-implement.md` › *Task cards*, with the proof order and
-// the modules); the people's `02-implement.md` keeps the glance and the program design
-// (`implement.ts` writes both files from these parts).
+// The build's task cards of the demo task, as the build session writes them into the agents' file of
+// Implement (`agents/02-implement.md`): the Plan's four steps, the files each task really changes in the
+// demo's code (`diffs.ts`) and what it was built from. The person never reads a card; they see the steps.
 
-import type { Flow } from "../../../core/scaling.ts"
-import type { Area } from "./area.ts"
+import { demoSliceFiles } from "./diffs.ts"
+import { SLICES, type StoryStep, tasksOf } from "./story-data.ts"
 
-type SliceSpec = {
-  n: number
-  title: string
-  words: string
-  cards: string[]
-  depends?: number[]
-  /** Why the slice waits for those it depends on, in the line's parentheses. */
-  because?: string
-  risky?: string
-  /** The contracts a card names under Design, by card index. */
-  designs?: Record<number, string[]>
+const isTest = (path: string) => path.includes(".test.") || path.startsWith("tests/")
+
+/** The files of one task, sources first. */
+export const filesOfTask = (step: StoryStep, id: string) =>
+  demoSliceFiles(step.n)
+    .filter((file) => file.tasks.includes(id))
+    .toSorted((a, b) => Number(isTest(a.path)) - Number(isTest(b.path)))
+
+/** The test that proves a task: its own, else one of its step. */
+export function testOf(step: StoryStep, id: string): string {
+  const tests = (files: { path: string }[]) => files.map(({ path }) => path).find(isTest)
+  return (
+    tests(filesOfTask(step, id)) ??
+    tests(demoSliceFiles(step.n)) ??
+    "tests/integration/billing.test.ts"
+  )
 }
 
-/** A file a card changes: `+` new or `~` changed, its path and the slice tree's words for it. */
-type CardFile = readonly ["+" | "~", string, string]
-
-/**
- * The source files each card changes, by slice and card index: the App Model's eight areas of
- * *Where the change lands*. A card not listed changes its slice's test file only.
- */
-const CARD_FILES: Readonly<Record<number, Readonly<Record<number, readonly CardFile[]>>>> = {
-  1: {
-    0: [
-      ["+", "services/gateway/meter.ts", "emits one meter event per billable request"],
-      ["~", "services/gateway/app.ts", "mounts the meter after the response is sent"],
-    ],
-    1: [["+", "services/aggregator/windows.ts", "closes a usage window every five minutes"]],
-    2: [["~", "services/ledger/schema.sql", "one row per account, meter and window start"]],
-  },
-  2: {
-    0: [
-      ["+", "services/aggregator/late.ts", "sends a late event to the next invoice's correction"],
-    ],
-    1: [["+", "services/aggregator/dedupe.ts", "drops a repeated request id for seven days"]],
-    2: [["~", "services/ledger/write.ts", "writes a window once"]],
-    3: [["+", "services/gateway/meter-buffer.ts", "holds events while Kafka is down"]],
-  },
-  3: {
-    0: [["+", "services/gateway/plan-cache.ts", "keeps each account's plan for 60 s"]],
-    1: [["~", "services/gateway/latency.bench.ts", "adds the meter to the p99 benchmark"]],
-  },
-  4: {
-    0: [
-      ["+", "services/invoicing/tiers.ts", "prices usage at the tier boundaries"],
-      ["+", "services/invoicing/usage-lines.ts", "builds usage lines from closed windows"],
-    ],
-    1: [["~", "services/invoicing/outbox.ts", "takes usage lines beside seat lines"]],
-    2: [["~", "services/invoicing/proration.ts", "prorates a mid-cycle tier change to the cent"]],
-  },
-  5: { 1: [["~", "services/invoicing/builder.ts", "routes an account by its billing mode"]] },
-  6: {
-    0: [["+", "services/ledger/usage-api.ts", "returns use per meter against the plan limit"]],
-    1: [
-      ["+", "apps/web/PlanLimitsPage.tsx", "use per meter and saving a limit"],
-      ["~", "apps/web/routes.tsx", "adds the Plan and limits page"],
-    ],
-  },
-  7: {
-    0: [["+", "apps/web/limit-alert-email.tsx", "the 80 % email, once per cycle"]],
-    1: [["+", "apps/web/LimitAlert.tsx", "the 80 % alert on the page"]],
-  },
-  8: {
-    0: [
-      ["~", "services/accounts/plan.ts", "switches billing mode at the next cycle, Finance only"],
-    ],
-    1: [["~", "apps/admin/AccountPage.tsx", "both invoices previewed before a switch"]],
-    2: [["+", "services/accounts/audit.ts", "writes the old mode, the new mode, who and when"]],
-  },
-  9: {
-    0: [["+", "jobs/replay/rebuild.ts", "rebuilds windows from the access logs, apart"]],
-    1: [["+", "jobs/replay/dark-invoices.ts", "builds invoices beside the real ones, never sent"]],
-    2: [["+", "jobs/replay/parity.ts", "reports parity within 0.1 %"]],
-  },
-  10: {
-    0: [["~", "services/invoicing/lines.ts", "links each usage line to its windows"]],
-    1: [["+", "apps/admin/LineWindows.tsx", "the windows behind an invoice line"]],
-  },
-}
-
-/** The App Model's eleven slices, with the dependencies that make its five waves. */
-const SLICES: SliceSpec[] = [
-  {
-    n: 1,
-    title: "Meter one request end to end",
-    words: "One billable request becomes one meter event, one window and one ledger entry.",
-    cards: [
-      "Emit a meter event per billable request",
-      "Close usage windows every five minutes",
-      "Store a usage entry in the ledger",
-    ],
-    designs: {
-      0: ["One meter event per billable request", "The meter is one middleware with one event"],
-      1: ["What the aggregator writes"],
-      2: [
-        "A usage window is keyed by account, meter, region and start",
-        "A window's key is account, meter, region and start",
-      ],
-    },
-  },
-  {
-    n: 2,
-    title: "Survive retries and broker outages",
-    words: "A retry storm counts once, and a Kafka outage never blocks a request.",
-    cards: [
-      "Count a retry storm once",
-      "Drop duplicate events by request id",
-      "Write each window to the ledger once",
-      "Keep serving requests through a Kafka outage",
-    ],
-    depends: [1],
-    because: "hardens the meter the first slice adds",
-    risky: "every request passes through the meter",
-    designs: {
-      1: ["Count at the gateway, keyed by request id"],
-      2: ["The ledger writes each window once"],
-    },
-  },
-  {
-    n: 3,
-    title: "Keep metering under two milliseconds",
-    words: "The plan is cached at the gateway, and a benchmark holds metering under 2 ms at p99.",
-    cards: ["Cache the plan at the gateway for 60 s", "Benchmark metering at p99"],
-    depends: [2],
-    because: "benchmarks the middleware the retry work hardens",
-  },
-  {
-    n: 4,
-    title: "Bill usage tiers with proration",
-    words: "Usage is priced at the tier boundaries and leaves through the invoice outbox.",
-    cards: [
-      "Price usage at the tier boundaries",
-      "Send usage lines through the invoice outbox",
-      "Prorate a mid-cycle plan change",
-    ],
-    depends: [1],
-    because: "prices the windows the first slice writes",
-    designs: { 1: ["Usage invoices go through the existing outbox"] },
-  },
-  {
-    n: 5,
-    title: "Keep seat invoices unchanged",
-    words: "Seat accounts never take the usage path, and their invoices match byte for byte.",
-    cards: ["Compare seat invoices byte for byte", "Route seat accounts around the usage path"],
-    depends: [4],
-    because: "compares the invoices the tier work changes",
-  },
-  {
-    n: 6,
-    title: "Let customers set plans and limits",
-    words: "Customers see use per meter against their limit and save new limits.",
-    cards: [
-      "Return use per meter and plan limit",
-      "Save limits on the Plan and limits page",
-      "Apply a saved limit within five minutes",
-    ],
-    depends: [1],
-    because: "reads the usage entries the first slice stores",
-  },
-  {
-    n: 7,
-    title: "Alert customers at 80 % of a limit",
-    words: "One alert per billing cycle when an account crosses 80 % of a limit.",
-    cards: ["Send the 80 % alert once per cycle", "Show the alert on the Plan and limits page"],
-    depends: [6],
-    because: "alerts on the limits the limits page saves",
-  },
-  {
-    n: 8,
-    title: "Move accounts at the next renewal",
-    words: "Finance switches an account's billing mode for the next cycle, with an audit entry.",
-    cards: [
-      "Change billing mode at the next cycle",
-      "Preview both invoices in the account page",
-      "Write an audit entry for every switch",
-    ],
-    depends: [4],
-    because: "previews the invoices the tier work builds",
-    designs: {
-      0: [
-        "Finance switches the mode for the next cycle",
-        "Where Finance switches an account's billing mode",
-      ],
-    },
-  },
-  {
-    n: 9,
-    title: "Rebuild ninety days of history",
-    words: "The backfill rebuilds windows from the access logs and matches them within 0.1 %.",
-    cards: [
-      "Rebuild windows from the access logs",
-      "Run dark invoices next to the real ones",
-      "Report parity within 0.1 %",
-    ],
-    depends: [2],
-    because: "replays through the retry-safe path the retry work builds",
-    risky: "rewrites ninety days of history",
-  },
-  {
-    n: 10,
-    title: "Trace every invoice line to its windows",
-    words: "Each invoice line links to the windows it bills.",
-    cards: ["Link each invoice line to its windows", "Show the windows behind a line"],
-    depends: [4, 9],
-    because: "links the lines the tier work sends to the windows the replay rebuilds",
-  },
-  {
-    n: 11,
-    title: "Simplify the whole change",
-    words: "With every slice in, one pass removes duplicate paths across the change.",
-    cards: ["Simplify the whole change"],
-    depends: [3, 5, 7, 8, 10],
-    because: "simplifies the code every earlier slice touched",
-  },
-]
-
-/** The slices the build treats with a checkpoint, with why: the agents' file keeps each with the test that guards it. */
-export const SLICE_RISKS: Readonly<Record<number, string>> = Object.fromEntries(
-  SLICES.flatMap((s) => (s.risky !== undefined ? [[s.n, s.risky]] : [])),
-)
-
-/** The cards are numbered across the whole build. */
-const firstCard = (n: number) =>
-  1 + SLICES.filter((s) => s.n < n).reduce((sum, s) => sum + s.cards.length, 0)
-
-/** How many task cards the build has. */
-export const TASKS = SLICES.reduce((sum, s) => sum + s.cards.length, 0)
-
-/** One slice in the agents' file: its takeaway, what it depends on, its file tree and Validation, then its cards. */
-function sliceText(slice: SliceSpec): string {
-  const own = CARD_FILES[slice.n] ?? {}
-  const first = firstCard(slice.n)
-  const cards = slice.cards.map((title, index) => {
-    const files = [
-      ...(own[index] ?? []).map(([, path]) => path),
-      `tests/billing/s${slice.n}.test.ts`,
-    ]
-    const designs = slice.designs?.[index]
-    return [
-      `#### T${first + index} ${title}`,
-      "",
-      `- **Objective:** ${title}.`,
-      `- **Files:** ${files.map((file) => `\`${file}\``).join(", ")}`,
-      ...(designs === undefined
-        ? []
-        : [`- **Notes:** follows ${designs.map((name) => `"${name}"`).join(", ")}`]),
-      `- **Test first:** \`tests/billing/s${slice.n}.test.ts\` covers it; it fails today.`,
-      `- **Done when:** ${title.toLowerCase()} · verify: \`npm test -- tests/billing/s${slice.n}.test.ts\``,
-      "",
-    ].join("\n")
-  })
+function card(step: StoryStep, { id, title }: { id: string; title: string }): string {
+  const files = filesOfTask(step, id).map(({ path }) => `\`${path}\``)
+  const test = testOf(step, id)
   return [
-    `### Slice ${slice.n}: ${slice.title}`,
+    `#### ${id} ${title}`,
     "",
-    slice.words,
+    `- **Objective:** ${title}.`,
+    `- **Files:** ${files.join(", ") || `\`${test}\``}`,
+    `- **Test first:** \`${test}\` covers it; it fails today.`,
+    `- **Done when:** ${title.charAt(0).toLowerCase()}${title.slice(1)} · verify: \`npm test -- ${test}\``,
     "",
-    ...(slice.depends !== undefined
-      ? [
-          `**Depends on:** ${slice.depends.map((n) => `Slice ${n}`).join(", ")}${slice.because !== undefined ? ` (${slice.because})` : ""}`,
-          "",
-        ]
-      : []),
-    "```diff",
-    ...Object.values(own)
-      .flat()
-      .map(
-        ([mark, path, note]) => `${mark === "+" ? "+" : " "}${path.padEnd(36)}  ${mark} ${note}`,
-      ),
-    `+tests/billing/s${slice.n}.test.ts${" ".repeat(10)}  + fails first`,
-    "```",
-    "",
-    `**Validation:** automated: \`npm test -- tests/billing/s${slice.n}.test.ts\` · manual: none`,
-    "",
-    ...cards,
   ].join("\n")
 }
 
-/** When each step of the Plan's Done means can first run: step `A<n>` proves Done means point n. */
-const PROOF_AFTER: [step: number, slice: number][] = [
-  [1, 1],
-  [9, 2],
-  [6, 3],
-  [3, 4],
-  [4, 5],
-  [2, 6],
-  [10, 6],
-  [11, 7],
-  [7, 8],
-  [12, 8],
-  [5, 9],
-  [8, 10],
-]
-
-/** The agents' file's *Task cards*, *Proof order* and *Modules*, for the first `written` slices. */
-export function cardsSections(written = SLICES.length): string {
-  const slices = SLICES.filter((s) => s.n <= written)
+function stepText(step: StoryStep): string {
+  const after = step.dependsOn?.map((n) => `Slice ${n}`).join(", ")
   return [
+    `### Slice ${step.n}: ${step.title}`,
+    "",
+    step.words,
+    "",
+    ...(after === undefined ? [] : [`**Depends on:** ${after} (${step.dependsReason})`, ""]),
+    "**Validation:** automated: `npm run test:integration -- billing` · manual: none",
+    "",
+    ...tasksOf(step).map((task) => card(step, task)),
+  ].join("\n")
+}
+
+/** *Task cards* and *Proof order*: after which step each result can first be shown. */
+export const cardsSections = (): string =>
+  [
     "## Task cards",
     "",
-    ...slices.map(sliceText),
+    ...SLICES.map(stepText),
     "## Proof order",
     "",
-    PROOF_AFTER.map(([step, slice]) => `- A${step} · after slice ${slice}`).join("\n"),
-    "",
-    "## Modules",
-    "",
-    "| Concept | Lives in | Reuses | Deletion test |",
-    "|---|---|---|---|",
-    "| Meter middleware | `services/gateway/meter.ts` | the request id | Earns its place: without it nothing is counted |",
-    "| Usage window | `services/aggregator/windows.ts` | the ledger's write-once path | Earns its place: without it each event is a ledger write |",
-    "| Usage pricing | `services/invoicing/tiers.ts` | the published tiers | Thin: one function beside the seat pricing |",
-    "| Billing mode | `services/accounts/plan.ts` | the account page | No new module |",
+    ...SLICES.flatMap((step) => step.points.map((n) => `- A${n} · after slice ${step.n}`)),
     "",
   ].join("\n")
-}
-
-/** The people's *Program design*: the decisions the build session made inside the code, which the cards follow. */
-export const PROGRAM_DESIGN = [
-  "## Program design",
-  "",
-  "### The meter is one middleware with one event",
-  "",
-  "Every billable route calls it after the response is sent, so a slow broker never delays a customer. Events wait on local disk for up to an hour during an outage.",
-  "",
-  "```ts",
-  "// services/gateway/meter.ts",
-  "export function meter(request: Request, plan: Plan): MeterEvent | null",
-  "```",
-  "",
-  "### What the aggregator writes",
-  "",
-  "A window moves through four states, each written once.",
-  "",
-  "| Window state | Written when | Carries |",
-  "|---|---|---|",
-  "| `open` | the first event of a window arrives | the account, meter and region |",
-  "| `closed` | five minutes pass | the window's count |",
-  "| `corrected` | a late event arrives for a closed window | a correction line for the next invoice |",
-  "| `invoiced` | the billing cycle ends | the invoice line's id |",
-  "",
-  "### A window's key is account, meter, region and start",
-  "",
-  "The key makes a replayed window a no-op in the ledger. It is kept with the window and compared before every write.",
-  "",
-].join("\n")
-
-/** The flow of a small Plan at `plan-light`: no helpers, no security review, one fresh reviewer. */
-const LIGHT_PLAN_FLOW: Flow = {
-  researchHelpers: false,
-  security: false,
-  planReview: "second-opinion",
-  light: true,
-  combinedReview: true,
-  changeSecondOpinion: false,
-  splitProposal: false,
-}
-
-/** A small Plan at `plan-light`: its size and trust boundary say so, and the flow is the light one. */
-export const cards: Area = {
-  patch: (task, moment) =>
-    moment !== "plan-light"
-      ? task
-      : {
-          ...task,
-          pages: task.pages?.map((page) =>
-            page.step === "plan"
-              ? {
-                  ...page,
-                  body: page.body
-                    .replace("about 11 slices and 28 tasks", "about 2 slices and 5 tasks")
-                    .replace(/\*\*Trust boundary:\*\*[^\n]+/, "**Trust boundary:** none"),
-                }
-              : page,
-          ),
-          flow: LIGHT_PLAN_FLOW,
-        },
-}

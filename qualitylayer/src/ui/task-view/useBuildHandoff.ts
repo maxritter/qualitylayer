@@ -1,15 +1,13 @@
 import type { ItemAnswer } from "../../core/items.ts"
 import type { TaskAgentControls } from "../agent-window/task-controls.ts"
 import type { Api, TaskDetail } from "../api.ts"
-import type { RunWindow, useOptionalRuns } from "../run-context.tsx"
+import type { useOptionalRuns } from "../run-context.tsx"
 import { buildRunForTask } from "../runs-api.ts"
 import {
   findTaskPlanner,
-  isOutlineHereReady,
   pendingHandoverNotice,
   resolveBuildHereReason,
   resolvePlannerReason,
-  resumeApprovedPlanner,
   runBuildInTerminal,
   runInAppHandover,
 } from "./build-handoff-helpers.ts"
@@ -24,10 +22,7 @@ type BuildHandoff = {
   answers: Record<string, ItemAnswer>
   flush: () => Promise<void>
   reload: () => void
-  approval: Pick<
-    ReturnType<typeof useTaskApproval>,
-    "prepareBuild" | "confirmBuildStart" | "buildApproved" | "openBuildChoice" | "resetBuildFailure"
-  >
+  approval: Pick<ReturnType<typeof useTaskApproval>, "openBuildChoice">
 }
 
 /** Continues the approved Plan via server-owned in-place promotion, fresh build, or waiting terminal. */
@@ -47,9 +42,6 @@ export function useBuildHandoff({
   const buildHereReason = resolveBuildHereReason(task, plannerReason)
   const buildRunning =
     windows?.runs.some((run) => buildRunForTask(run, task.id) && !run.pendingHandover) ?? false
-
-  const startHere = (run: RunWindow) =>
-    resumeApprovedPlanner({ planner: run, windows, reload, approval })
 
   const buildHere = async (
     remark?: string,
@@ -92,19 +84,10 @@ export function useBuildHandoff({
 
   // Durable server-side waiting notice (persists across reloads until the planner finishes its turn).
   const waitingHere = buildRunning ? null : pendingHandoverNotice(planner, task.id)
-  /** Approved and not started: the planning session can still take the build (also after a reload). */
-  const approvedUnstarted =
-    (task.action === "implement" ||
-      (task.stage === "plan" && task.gate?.decision === "approved")) &&
-    !buildRunning
-  const outlineHere = isOutlineHereReady(task, approvedUnstarted, planner, plannerReason)
   return {
     planner,
     buildHereReason,
     waitingHere,
-    approvedUnstarted,
-    outlineHere,
-    startHere,
     buildHere,
     terminalPlanner,
     buildInTerminal,

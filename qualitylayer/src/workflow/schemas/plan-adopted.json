@@ -1,24 +1,12 @@
 {
   "type": "plan",
-  "_comment": "The Plan of a task started from an existing plan (01-plan.md): a short execution agreement that maps the person's original (original-plan.md, kept as given and never edited) onto what QualityLayer checks. It is not a second design pass: the Done means points live here, each citing the original's lines or marked added. The person approves this Plan and the original's exact bytes together at the one gate before code. QualityLayer writes only between its markers: Decided with you and Reviews.",
+  "_comment": "The Plan of a task started from an existing plan (01-plan.md): a short execution agreement that maps the person's original (original-plan.md or original-plan.html, kept as given and never edited) onto what QualityLayer checks. It is not a second design pass: the Done means points live here, each citing the original's lines or marked added. The person decides on the page drawn from the original and this file; without one they read this file, so Approach is written only then. The person approves this Plan and the original's exact bytes together at the one gate before code. QualityLayer writes only between its markers: Decided with you and Reviews.",
   "frontmatter": {
     "required": ["title", "type", "stage", "layout"],
     "template": null
   },
   "title": "required",
   "markers": ["decided-by-you", "reviews"],
-  "rules": [
-    "fence-style-safe",
-    "markers-owned",
-    "plan-artifact",
-    "your-call-count",
-    "done-means-proof",
-    "mermaid-parses",
-    "prerequisites",
-    "trust-boundary-line",
-    "project-checks",
-    "references-resolve"
-  ],
   "sections": [
     {
       "heading": "Your request",
@@ -34,7 +22,7 @@
       "required": true,
       "show": "lead",
       "writer": "agent",
-      "hint": "three plain sentences: what the original plan builds, in its own terms, and that this Plan maps original-plan.md onto the checks; commands and flags in backticks; then two labelled lines: `**Size:** about N slices and M tasks` (the original's phases, in its order), and `**Trust boundary:** none` or what the change lets cross it (the original's own claims about security are not evidence)"
+      "hint": "three plain sentences: what the original plan builds, in its own terms, and that this Plan maps the original onto the checks; commands and flags in backticks; then two labelled lines: `**Size:** about N slices and M tasks` (the original's phases, in its order), and `**Trust boundary:** none` or what the change lets cross it (the original's own claims about security are not evidence)"
     },
     {
       "heading": "Done means",
@@ -42,7 +30,7 @@
       "required": true,
       "show": "lead",
       "writer": "agent",
-      "hint": "open with `Runs as: <a fixture, a script or a real agent session>`; then one `### <n>. <the outcome>` per observable outcome the original states, with one sentence on how it shows that opens with what will prove it (`By a test:`, `By a screenshot:` or `By you:`) ending `Source: original-plan.md, lines 70–71.` (a point the original does not state says `Source: added, <why>`) and its steps in a `| Step | Action | Expected |` table, using the tests the original names; step ids run `A1`, `A2` … across the section and are never reused; every point has a step that can fail while every task passes; a step that proves two points sits under the first and is named under the second (`also A3`); a missing or contradictory business choice is a Your call, never a guess"
+      "hint": "open with `Runs as: <a fixture, a script or a real agent session>`; then one `### <n>. <the outcome>` per observable outcome the original states, with one sentence on how it shows that opens with what will prove it (`By a test:`, `By a screenshot:` or `By you:`) ending `Source: original-plan.md, lines 70–71.`, or a section's id in an HTML original, `Source: original-plan.html#limits.` (a point the original does not state says `Source: added, <why>`) and its steps in a `| Step | Action | Expected |` table, using the tests the original names; step ids run `A1`, `A2` … across the section and are never reused; every point has a step that can fail while every task passes; a step that proves two points sits under the first and is named under the second (`also A3`); a missing or contradictory business choice is a question, never a guess"
     },
     {
       "heading": "Scope",
@@ -53,20 +41,13 @@
       "hint": "the original's exclusions under `### Out of scope`, one line each, with its source lines"
     },
     {
-      "heading": "Interface",
+      "heading": "Approach",
       "file": "people",
       "required": false,
       "show": "lead",
       "writer": "agent",
-      "hint": "required when the original plan changes what a user sees: product-fidelity previews of the changed screens so the person can inspect and annotate them, each between `<!-- ql:artifact <reference> -->` and `<!-- /ql:artifact -->`. A reference is a task artifact name or explicit folder/registered project page with an optional #stable-section; use the artifact guide's focused-preview syntax."
-    },
-    {
-      "heading": "Approach",
-      "file": "people",
-      "required": true,
-      "show": "lead",
-      "writer": "agent",
-      "hint": "`**Chosen:**` the original's approach in one sentence, with its source lines; then only the contracts the original names, one bullet each"
+      "when": "as plain text, only when no page can be drawn",
+      "hint": "the original's approach in a few sentences, with its source, and what you added"
     },
     {
       "heading": "Left to you",
@@ -82,7 +63,7 @@
       "required": true,
       "show": "lead-folded",
       "writer": "ql",
-      "hint": "QualityLayer writes this section from the answers to this Plan's Your calls",
+      "hint": "QualityLayer writes this section from the person's answers",
       "skeleton": ["<!-- ql:decided-by-you -->", "<!-- /ql:decided-by-you -->"]
     },
     {
@@ -112,14 +93,6 @@
       "skeleton": ["<!-- ql:reviews -->", "<!-- /ql:reviews -->"]
     },
     {
-      "heading": "Engineering decisions",
-      "file": "people",
-      "required": false,
-      "show": "lead-folded",
-      "writer": "agent",
-      "hint": "only for a choice the original leaves open: one `### <decision, as a takeaway>` each; a call for the person gets the line `late: true` and the lines `**A:** <option>`, `**B:** <option>` and `**Recommended:** A`"
-    },
-    {
       "heading": "Read first",
       "file": "agents",
       "required": false,
@@ -127,6 +100,15 @@
       "writer": "agent",
       "when": "when the build depends on artifacts or records",
       "hint": "what the build session reads before the cards: the original's sections by line, the artifacts and records it depends on; cite them, never copy"
+    },
+    {
+      "heading": "Contracts",
+      "file": "agents",
+      "required": false,
+      "show": "detail",
+      "writer": "agent",
+      "when": "when the original names one, or the build needs one it leaves open",
+      "hint": "one H3 per contract or design decision the build relies on, named as a takeaway, with its signature, data shape or sequence and its source in the original"
     },
     {
       "heading": "Code to imitate",

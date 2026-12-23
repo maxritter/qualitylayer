@@ -7,6 +7,7 @@ import { type Ctx, ok, type Result } from "../ctx.ts"
 import { readBuildRecord } from "./docs/build-log.ts"
 import { allTasks } from "./docs/outline.ts"
 import { ownStagePayload } from "./factory-runtime/stage-compass.ts"
+import { withRoundBrief } from "./gate/comment-listing.ts"
 import { readBuildStart, stagedBaseline, withStagedBaseline } from "./git/build-start.ts"
 import { readBuildLead } from "./next/build-lead.ts"
 import { planPayload } from "./next/plan.ts"
@@ -131,10 +132,14 @@ export async function brief(ctx: Ctx, asked?: BriefStep): Reply {
   const reply = await briefReply(ctx, asked)
   // The person's comments on the planning documents come with the Plan's brief, once each, ahead
   // of the step's text.
-  if (reply.ok && reply.data.phase === "plan") {
+  if (reply.ok && !reply.data.factory_stage) {
     const repo = await resolveRepo(ctx)
     const task = repo.ok ? await resolveTask(ctx, repo.data) : null
-    if (task !== null) return ok(await withTaskComments(ctx, task, reply.data))
+    if (task !== null && (!asked || asked === currentBriefStep(task.stage))) {
+      const payload =
+        reply.data.phase === "plan" ? await withTaskComments(ctx, task, reply.data) : reply.data
+      return ok(await withRoundBrief(ctx, task, payload))
+    }
   }
   return reply
 }

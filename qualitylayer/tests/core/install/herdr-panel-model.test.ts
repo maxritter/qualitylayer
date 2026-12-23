@@ -12,15 +12,43 @@ describe("the Herdr panel's pure helpers", () => {
     expect(panel.initialTab(null, null)).toBe("workflows")
   })
 
-  test("each step's color follows who owns it, and the rail never marks the current step amber by default", () => {
+  test("a workflow row's three discs: done, the current one by who owns it, and to come", () => {
     const at = (step: string, who: string, i: number) => panel.stepStatus({ step, who }, i)
     expect([0, 1, 2].map((i) => at("verify", "agents", i))).toEqual(["done", "done", "working"])
     expect([0, 1, 2].map((i) => at("plan", "you", i))).toEqual(["you", "next", "next"])
     expect(at("implement", "stopped", 1)).toBe("stopped")
     expect([0, 1, 2].map((i) => at("shipped", "agents", i))).toEqual(["done", "done", "done"])
-    expect(panel.shownStep({ step: "implement", who: "agents" }, undefined)).toBe("implement")
-    expect(panel.shownStep({ step: "implement", who: "agents" }, "plan")).toBe("plan")
-    expect(panel.shownStep({ step: "shipped", who: "agents" }, undefined)).toBe("verify")
+  })
+
+  test("the shown stage is the browsed one, else the one the task stands at, whatever it is called", () => {
+    const stages = [
+      { id: "root-cause", label: "Root cause", current: false },
+      { id: "fix", label: "Fix", current: true },
+    ]
+    expect(panel.shownStage(stages, undefined).id).toBe("fix")
+    expect(panel.shownStage(stages, "root-cause").id).toBe("root-cause")
+    expect(panel.shownStage(stages, "gone").id).toBe("fix")
+    expect(panel.shownStage([], undefined)).toBeNull()
+  })
+
+  test("a rail of more than three stages names only the shown one", () => {
+    const stages = ["Reproduce", "Root cause", "Fix", "Verify"].map((label) => ({
+      id: label,
+      label,
+    }))
+    expect(panel.railLabels(stages.slice(0, 3), stages[0])).toEqual([
+      "Reproduce",
+      "Root cause",
+      "Fix",
+    ])
+    expect(panel.railLabels(stages, stages[2])).toEqual(["", "", "Fix", ""])
+  })
+
+  test("the way to the page and the code says what opens", () => {
+    expect(panel.openWords({ drawn: true })).toBe("Open the page")
+    expect(panel.openWords({ drawn: false })).toBe("Open in the App")
+    expect(panel.codeWords(1)).toBe("Code · 1 file")
+    expect(panel.codeWords(18)).toBe("Code · 18 files")
   })
 
   test("it follows the focused terminal's folder and keeps it while a mod pane has focus", () => {
@@ -67,13 +95,13 @@ describe("the Herdr panel's pure helpers", () => {
       remark: "Fix it",
     })
     expect(panel.gateBody(null, "approved")).toEqual({ decision: "approved" })
-    const plan = { buildHere: { agent: "claude-code", label: "Build in Claude Code · your agent" } }
-    expect(panel.planPrimary(plan, false)).toEqual({
-      label: plan.buildHere.label,
+    const buildHere = { agent: "claude-code", label: "Build in Claude Code · your agent" }
+    expect(panel.planPrimary(buildHere, false)).toEqual({
+      label: buildHere.label,
       move: "build-here",
     })
-    expect(panel.planPrimary(plan, true).move).toBe("changes")
-    expect(panel.planPrimary({ buildHere: null }, false).label).toBe("Approve Plan")
+    expect(panel.planPrimary(buildHere, true).move).toBe("changes")
+    expect(panel.planPrimary(null, false).label).toBe("Approve Plan")
   })
 
   test("elapsed time reads as Home writes it, supporting ms and ISO strings", () => {

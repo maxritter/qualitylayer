@@ -1,6 +1,6 @@
 # Ship: hand over the description, offer the pull request, watch its checks
 
-Final approval is saved. `description` / `description_file` (`{verify_doc}`) is the PR body; if the App already opened and edited the PR, do not overwrite it.
+Final approval is saved. `description` / `description_file` is the PR body, taken from the result page; if the App already opened and edited the PR, do not overwrite it.
 
 1. **Print `description`** concisely (noting any post-approval edits in `diff`).
 2. **Follow the reply:**

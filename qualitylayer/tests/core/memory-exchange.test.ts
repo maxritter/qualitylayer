@@ -980,6 +980,5 @@ describe("project Git memory exchange", () => {
       expect(await receiver.context("different-local-id", "parser")).toEqual([])
       expect((await f.service.read(lesson.id)).content).toBe(privateUpdate.content)
     },
-    30_000,
   )
 })

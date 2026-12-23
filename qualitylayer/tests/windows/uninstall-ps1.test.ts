@@ -384,7 +384,6 @@ Write-Output ("native Boolean cases passed: cases=" + $caseNumber + " elapsedMs=
         reportProgress()
       }
     },
-    30000,
   )
 }
 
@@ -418,7 +417,7 @@ describe.skipIf(PWSH === null)("install.ps1 -Uninstall", () => {
     rmSync(join(repo.home, BACKUP), { recursive: true })
     expectPaths(notPowerShells(diff(before, snapshot(repo.home))), [])
     expect(out.stdout).toContain("Plans in your repositories")
-  }, 120_000)
+  })
 
   test("hooks written in the Windows form go too, from the records and by their shape alone", async () => {
     for (const records of [true, false]) {
@@ -488,7 +487,7 @@ describe.skipIf(PWSH === null)("install.ps1 -Uninstall", () => {
     expectExit("install.ps1 -Uninstall", out)
     expect(readFileSync(file, "utf8")).toBe(after)
     expect(JSON.parse(after.slice(1)).hooks.Stop).toBeUndefined()
-  }, 60_000)
+  })
 
   test("without -Purge your tasks stay, and what is left matches `qualitylayer uninstall --keep-data`", async () => {
     const script = await installed()
@@ -546,7 +545,7 @@ describe.skipIf(PWSH === null)("install.ps1 -Uninstall", () => {
     expect(JSON.parse(await Bun.file(settings).text()).env.CLAUDE_CODE_ENABLE_TASKS).toBe("false")
     expect(JSON.parse(await Bun.file(settings).text()).permissions.defaultMode).toBe("acceptEdits")
     expect(JSON.parse(await Bun.file(settings).text()).hooks).toBeUndefined()
-  }, 120_000)
+  })
 
   test("managed scanner state goes with uninstall while an adjacent user file stays", async () => {
     const repo = await installed()
@@ -562,7 +561,7 @@ describe.skipIf(PWSH === null)("install.ps1 -Uninstall", () => {
     for (const scanner of ["betterleaks", "osv-scanner", "zizmor", "opengrep"])
       expect(existsSync(join(repo.home, ".qualitylayer", "tools", scanner, "state"))).toBe(false)
     expect(await Bun.file(mine).text()).toBe("keep this user file\n")
-  }, 120_000)
+  })
 
   test("scanner state redirected through a link leaves the other folder untouched", async () => {
     const repo = await installed()
@@ -577,7 +576,7 @@ describe.skipIf(PWSH === null)("install.ps1 -Uninstall", () => {
     expect(await Bun.file(sentinel).text()).toBe("not QualityLayer's cache\n")
     expect(existsSync(state)).toBe(true)
     expect(out.stdout).toContain("Kept, not a managed scanner folder")
-  }, 120_000)
+  })
 
   test("the App's folder goes, a folder that only has the name stays, and nothing else is deleted", async () => {
     const repo = await tmpRepo({ licence: "none" })
@@ -596,7 +595,7 @@ describe.skipIf(PWSH === null)("install.ps1 -Uninstall", () => {
     expect(existsSync(join(local, "Programs", "QualityLayer", "notes.txt"))).toBe(true)
     expect(existsSync(join(local, "Other", "keep.txt"))).toBe(true)
     expect(out.stdout).toContain(`Removed the App folder ${join(local, "QualityLayer")}`)
-  }, 60_000)
+  })
 
   test("a manifest that names a path outside the user folder is refused whole", async () => {
     const repo = await installed()
@@ -615,7 +614,7 @@ describe.skipIf(PWSH === null)("install.ps1 -Uninstall", () => {
     expectExit("install.ps1 -Uninstall on an unsafe manifest", out, "nonzero")
     expect(`${out.stdout}${out.stderr}`).toContain("outside your user folder")
     expect(notPowerShells(diff(before, snapshot(repo.home)))).toEqual([])
-  }, 120_000)
+  })
 
   test("it runs as a downloaded script text, as the documented one-liner does", async () => {
     const repo = await installed()
@@ -654,5 +653,5 @@ describe.skipIf(PWSH === null)("install.ps1 -Uninstall", () => {
     expect(stdout).toContain("Removed")
     expect(existsSync(join(home, ".qualitylayer"))).toBe(false)
     expect(delimiter).toBeTruthy()
-  }, 120_000)
+  })
 })

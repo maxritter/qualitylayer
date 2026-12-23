@@ -124,5 +124,4 @@ test.skipIf(!chrome)(
       repo.cleanup()
     }
   },
-  60000,
 )

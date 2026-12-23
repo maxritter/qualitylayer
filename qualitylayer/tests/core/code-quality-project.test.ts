@@ -742,7 +742,7 @@ test("the 2000-file hard limit still applies when a caller requests a larger bud
     if (!Number.isNaN(limitFiles)) expect(result.reason).toContain("2000 files")
     expect(f.calls).toHaveLength(0)
   }
-}, 15000)
+})
 
 test("the aggregate 64 MiB limit prevents analysis even when every file is individually admitted", async () => {
   const f = await fixture()
@@ -754,7 +754,7 @@ test("the aggregate 64 MiB limit prevents analysis even when every file is indiv
   expect(result.status).toBe("incomplete")
   expect(result.reason).toContain("64 MiB")
   expect(f.calls).toHaveLength(0)
-}, 15000)
+})
 
 test("a scan lock held by another scan reads as a skip, not an error to act on", async () => {
   const f = await fixture()

@@ -821,24 +821,6 @@ body:has([data-slot="dialog-content"][data-open])
   [data-testid="task-view"] > main {
     grid-column: 1;
   }
-  [data-phone-panel="turn"] .ir-workspace > .ir-work,
-  [data-phone-panel="work"] .ir-workspace > .ir-now {
-    display: none;
-  }
-  [data-phone-panel="turn"] [data-testid="step-tabs-row"] {
-    display: none;
-  }
-  [data-phone-panel="turn"] .ir-now {
-    max-height: none;
-    flex: 1;
-  }
-  [data-testid="notification-banner"] > span {
-    display: none;
-  }
-  [data-testid="notification-banner"] {
-    flex-wrap: nowrap;
-    min-height: 32px;
-  }
   .ir-now > [role="separator"] {
     display: none;
   }
@@ -881,9 +863,7 @@ body:has([data-slot="dialog-content"][data-open])
   }
   [data-testid="interaction-topbar"]
     .q-tools
-    > :not(.ir-agent-chip):not(.ir-task-leading):not([data-testid="task-header-actions"]):not(
-      .rs-hb
-    ):not(.rs-vsep) {
+    > :not(.ir-agent-chip):not([data-testid="task-header-actions"]):not(.rs-hb):not(.rs-vsep) {
     display: none;
   }
   [data-testid="interaction-topbar"] .ir-agent-chip {
@@ -1097,9 +1077,14 @@ body:has([data-slot="dialog-content"][data-open])
   min-height: 48px;
   gap: 8px;
   padding: 0 8px 0 12px;
-  overflow-x: clip;
+  /* What a decision has to say hangs under the row; only its width is cut. */
+  overflow: clip visible;
   background: var(--ql-bg);
   border-bottom: 1px solid var(--ql-line);
+}
+/* A decision that was refused says why over the panes beside the page as well. */
+.ir-task-frame > .ir-topbar > .q-head:not([hidden]):has(.ir-header-decisions [role="alert"]) {
+  z-index: 40;
 }
 .ir-task-frame > .ir-topbar[data-unified="true"] > .q-head > :first-child {
   flex: 1 1 0;

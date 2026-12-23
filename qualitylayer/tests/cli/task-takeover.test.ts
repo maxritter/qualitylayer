@@ -351,7 +351,7 @@ describe("qualitylayer task takeover", () => {
       if (hostProc.exitCode === null) hostProc.kill("SIGKILL")
       await hostProc.exited
     }
-  }, 20_000)
+  })
 
   test("refuses archived and terminal (shipped/abandoned) tasks cleanly", async () => {
     const mem = memCtx({ env: { CODEX_THREAD_ID: "taker-refuse" } })

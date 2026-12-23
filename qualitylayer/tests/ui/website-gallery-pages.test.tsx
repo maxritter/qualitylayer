@@ -1,28 +1,21 @@
 // The website's pictures draw the real step pages from the gallery's own documents (demo/website-gallery.ts).
-// What the pictures show must be what a real task shows: Verify's own eight points as the proof list,
-// and the review's why once, in the gist.
+// What the pictures show must be what a real task shows: the same points at every stage of the last stop.
 
 import { afterAll, afterEach, describe, expect, test } from "bun:test"
 import { DEMO_TASK_ID } from "../../src/ui/demo/identity.ts"
 import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 
 const rtl: Rtl = await mountDom()
-const { VerifyStepPage } = await import("../../src/ui/steps/verify/Page.tsx")
-const { ReviewStepPage } = await import("../../src/ui/steps/verify/ReviewPage.tsx")
 const { createDemoApi } = await import("../../src/ui/demo/api.ts")
 const { websiteGalleryApi, websiteMoment } = await import("../../src/ui/demo/website-gallery.ts")
 const { TASK_FILES } = await import("../../src/ui/demo/task/index.ts")
 const { stepDocumentOf } = await import("../../src/ui/step-page/document.ts")
-const { stepState } = await import("../../src/ui/step-page/state.ts")
-const { pointProof } = await import("../../src/core/interaction-steps/proof.ts")
 
 afterEach(() => {
   rtl.cleanup()
   document.body.innerHTML = ""
 })
 afterAll(() => unmountDom(rtl))
-
-const text = (el: Element | null | undefined) => (el?.textContent ?? "").replace(/\s+/g, " ").trim()
 
 type Scene = "verify-checking" | "verify"
 
@@ -35,7 +28,7 @@ async function inputs(scene: Scene) {
   const document = stepDocumentOf(task, step)
   if (document === null) throw new Error(`no ${step} document`)
   const sections = await gallery.sections(DEMO_TASK_ID, TASK_FILES[step])
-  return { gallery, task, document, sections, state: stepState(task, document, { mode: "live" }) }
+  return { gallery, task, document, sections }
 }
 
 describe("the gallery cuts its documents as the server does", () => {
@@ -48,84 +41,39 @@ describe("the gallery cuts its documents as the server does", () => {
   })
 })
 
-describe("the Verify picture", () => {
-  test("draws the board of four stages and the points judged, with no list of points", async () => {
-    const { task, document, sections, state } = await inputs("verify-checking")
-    const view = rtl.render(
-      <VerifyStepPage
-        task={task}
-        document={document}
-        sections={sections}
-        state={state}
-        mode="live"
-        live={undefined}
-      />,
-    )
-    expect(view.getAllByTestId("board-stage")).toHaveLength(4)
-    // The demo's Plan lists its test by Done means point, so the board counts the points proven.
-    expect(text(view.getByTestId("fact-row"))).toMatch(/\d+ of \d+Done means proven/)
-    expect(view.queryByTestId("proof")).toBeNull()
+/** The points of the last stop as its page lists them, with their state. */
+async function proofOf(scene: Scene | "pull-request") {
+  const { api } = createDemoApi(() => {}, undefined, undefined, websiteMoment(scene))
+  const gallery = websiteGalleryApi(api, scene)
+  const stop = (await gallery.task(DEMO_TASK_ID)).stops?.verify
+  if (!stop) throw new Error(`no last stop in ${scene}`)
+  const walk = await gallery.walkthrough?.(DEMO_TASK_ID)
+  return { stop, points: stop.proof.map((row) => row.point), walk }
+}
+
+describe("the pictures of the last stop", () => {
+  test("while agents check, the points in work read as checking beside the proven ones", async () => {
+    const { stop } = await proofOf("verify-checking")
+    const states = stop.proof.map((row) => row.state)
+    expect(stop.state).toBe("working")
+    expect(new Set(states)).toEqual(new Set(["proven", "checking"]))
+    const proven = states.filter((state) => state === "proven").length
+    expect(stop.facts?.words).toStartWith(`${proven} of ${states.length} proven`)
   })
 
-  test("the proof the Now column draws reads the same points", async () => {
-    const { task } = await inputs("verify-checking")
-    const points = pointProof(task)
-    expect(points.map((p) => p.state)).toEqual([
-      "passed",
-      "passed",
-      "passed",
-      "passed",
-      "passed",
-      "passed",
-      "waiting",
-      "checking",
-    ])
-  })
-})
-
-describe("the pull request picture", () => {
-  test("the change was approved, so the person's own point is confirmed in the walkthrough and the document", async () => {
-    const { api } = createDemoApi(() => {}, undefined, undefined, websiteMoment("pull-request"))
-    const gallery = websiteGalleryApi(api, "pull-request")
-    const walk = await gallery.walkthrough?.(DEMO_TASK_ID)
-    const yours = walk?.points.find((p) => p.status === "confirmed by you")
-    expect(yours?.status).toBe("confirmed by you")
-    const doc = await gallery.doc(DEMO_TASK_ID, TASK_FILES.verify)
-    expect(doc.markdown).toContain("confirmed by you")
-    expect(doc.markdown).not.toContain("waits for your confirmation")
-  })
-})
-
-describe("the Verify review picture", () => {
-  test("the walkthrough's points match Verify's", async () => {
+  test("the review and the pull request list the same points, all proven, as the walkthrough does", async () => {
+    for (const scene of ["verify", "pull-request"] as const) {
+      const { stop, points, walk } = await proofOf(scene)
+      expect(points.length, scene).toBeGreaterThan(0)
+      expect(
+        stop.proof.every((row) => row.state === "proven" || row.state === "confirmed"),
+        scene,
+      ).toBe(true)
+      expect((walk?.points ?? []).map((point) => point.n)).toEqual(points)
+    }
     const { gallery } = await inputs("verify")
-    const walk = await gallery.walkthrough?.(DEMO_TASK_ID)
-    expect((walk?.points ?? []).map((point) => point.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
-  })
-
-  test("says why once, in the gist, and the page keeps the code review first", async () => {
-    const { gallery, task, document, sections, state } = await inputs("verify")
-    const view = rtl.render(
-      <ReviewStepPage
-        task={task}
-        document={document}
-        sections={sections}
-        state={state}
-        mode="live"
-        live={{ copy: () => {}, quote: () => {}, loadEvidence: async () => ({}) } as never}
-        api={gallery}
-      />,
+    expect((await gallery.doc(DEMO_TASK_ID, TASK_FILES.verify)).markdown).not.toContain(
+      "waits for your confirmation",
     )
-    await rtl.waitFor(() =>
-      expect(text(view.getByTestId("step-gist"))).toContain("Done means proven"),
-    )
-    const why =
-      "API traffic now determines usage charges while seat accounts keep their existing invoices."
-    expect(
-      rtl.within(view.getByTestId("step-gist")).queryAllByText(why, { exact: false }).length,
-    ).toBeLessThanOrEqual(1)
-    expect(text(view.container).split(why).length).toBeLessThanOrEqual(2)
-    expect(view.container.querySelector('section[aria-label="Code review"]')).not.toBeNull()
-    expect(view.queryByTestId("wt-asked")).toBeNull()
   })
 })

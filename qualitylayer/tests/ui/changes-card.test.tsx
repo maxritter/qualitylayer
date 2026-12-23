@@ -11,7 +11,6 @@ import { detail } from "../helpers/uiFixtures.ts"
 
 const rtl = await mountDom()
 const { ChangesCard } = await import("../../src/ui/files/ChangesCard.tsx")
-const { useCodeSummary } = await import("../../src/ui/review-workspace/open.ts")
 const { Toaster } = await import("sonner")
 afterEach(() => rtl.cleanup())
 afterAll(() => unmountDom(rtl))
@@ -97,47 +96,6 @@ async function drawn(
 const card = () => rtl.screen.getByTestId("changes-card")
 const rowNames = () =>
   [...card().querySelectorAll<HTMLButtonElement>(".chg-files button")].map((b) => b.title)
-
-test("Implement header counts use the scoped Files read and disappear while its version is stale", async () => {
-  const task = detail({ stage: "implement" })
-  const scope = { pending: [], workingFiles: [] }
-  let resolveNext: ((data: Changes) => void) | undefined
-  const api = stubApi(changes({ files: FILES.slice(0, 2), changeScope: scope }))
-  api.changes.mockImplementationOnce(async () =>
-    changes({ files: FILES.slice(0, 2), changeScope: scope }),
-  )
-  api.changes.mockImplementationOnce(
-    () =>
-      new Promise<Changes>((resolve) => {
-        resolveNext = resolve
-      }),
-  )
-  function Header() {
-    const summary = useCodeSummary(task.id)
-    return <span data-testid="scoped-header-count">{summary?.files ?? "unknown"}</span>
-  }
-  const draw = (version: number) => (
-    <>
-      <ChangesCard task={task} api={api} version={version} />
-      <Header />
-    </>
-  )
-  const view = rtl.render(draw(1))
-  await rtl.waitFor(() =>
-    expect(rtl.screen.getByTestId("scoped-header-count").textContent).toBe("2"),
-  )
-  view.rerender(draw(2))
-  await rtl.waitFor(() =>
-    expect(rtl.screen.getByTestId("scoped-header-count").textContent).toBe("unknown"),
-  )
-  await rtl.waitFor(() => expect(resolveNext).toBeDefined())
-  await rtl.act(async () => {
-    resolveNext?.(changes({ files: FILES.slice(0, 1), changeScope: scope }))
-  })
-  await rtl.waitFor(() =>
-    expect(rtl.screen.getByTestId("scoped-header-count").textContent).toBe("1"),
-  )
-})
 
 describe("the branch row", () => {
   test("names the branch and, with no pull request, says so", async () => {
@@ -414,14 +372,15 @@ describe("in the Files tab", () => {
       />,
     )
     const line = await rtl.screen.findByTestId("changes-line")
-    expect(line.textContent).toContain("65 changed files")
+    const { files } = await demo.api.changes(demoTask("verify").id)
+    expect(line.textContent).toContain(`${files.length} changed files`)
     const tab = rtl.screen.getByTestId("files-tab")
     const order = [...tab.children].map((el) => el.getAttribute("data-testid") ?? el.className)
     expect(order.indexOf("changes-card")).toBeGreaterThan(order.indexOf("ir-files-name"))
     expect(order.indexOf("changes-card")).toBeLessThan(order.indexOf("documents"))
-    // The plan's own folder is left out of the count; a recording nobody could count is a large file.
     rtl.fireEvent.click(rtl.screen.getByRole("button", { name: /^Show all/ }))
-    expect(rtl.screen.getByTestId("changes-card").textContent).toContain("large file")
+    const card = rtl.screen.getByTestId("changes-card")
+    for (const { path } of files) expect(card.textContent).toContain(path)
   })
 
   test("an api that cannot read the change draws no card", async () => {

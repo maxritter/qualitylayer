@@ -455,5 +455,4 @@ for batch in range(100):
       census.mockRestore()
     })
   },
-  15000,
 )

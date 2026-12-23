@@ -1,18 +1,16 @@
 // The Plan's Done means points as the page lists them: one item that holds the points, each point a
-// child the person comments on, none of them counted as open or blocking; the proof rows read them.
+// child the person comments on, none of them counted as open or blocking.
 
 import { expect, test } from "bun:test"
 import { join } from "node:path"
-import { pointProof } from "../../src/core/interaction-steps/proof.ts"
 import { flattenItems, openCount } from "../../src/core/items.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { taskPage } from "../../src/core/task/items.ts"
 import { createTask } from "../../src/core/task/store.ts"
-import type { TaskDetail } from "../../src/server/api.ts"
 import { memCtx } from "../helpers/memCtx.ts"
 import { planWithDoneMeans, replaceBody } from "../helpers/taskDocs.ts"
 
-test("the Plan's Done means points are listed for comments, never counted as open, and read by the proof rows", async () => {
+test("the Plan's Done means points are listed for comments and never counted as open", async () => {
   const mem = memCtx()
   const repo = await resolveRepo(mem.ctx)
   if (!repo.ok) throw new Error("no repo")
@@ -42,6 +40,4 @@ test("the Plan's Done means points are listed for comments, never counted as ope
   expect(
     flattenItems(items).filter((point) => point.kind === "done" && !point.children),
   ).toHaveLength(3)
-  const proof = pointProof({ items: points, events: [], verification: [] } as unknown as TaskDetail)
-  expect(proof.map((point) => point.point)).toEqual([1, 2, 3])
 })

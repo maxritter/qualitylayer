@@ -17,6 +17,7 @@ import { addressOverride } from "../core/install/address-policy.ts"
 import { ownApp } from "../core/install/where.ts"
 import { admit } from "../core/licensing-client/admission.ts"
 import { installSpawnRecorder, isUnderTempDir, screenOf } from "../core/platform.ts"
+import type { Walkthrough } from "../core/review/walkthrough.ts"
 import { deliverWords, runsWithWords } from "../core/run/session-words.ts"
 import { PORT_ENV } from "../core/server-port.ts"
 import { VERSION } from "../core/version.ts"
@@ -355,6 +356,7 @@ export function createHandler(
       lists: coalescing<api.TaskSummary[]>(),
       details: coalescing<Result<api.TaskDetail>>(),
       changes: coalescing<Result<api.TaskChanges>>(),
+      walkthroughs: coalescing<Result<Walkthrough>>(),
       openArtifactBrowser,
     },
   }

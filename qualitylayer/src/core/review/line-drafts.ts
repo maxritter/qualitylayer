@@ -15,9 +15,13 @@ type LineDraft = {
 
 type Holder = { comments: Comment[] }
 
-/** A draft of the person's own: not sent to the agent yet. */
+const settled = (c: Comment) => c.answer !== undefined || c.resolved !== undefined
+
+/** A draft of the person's own: not sent to the agent yet, and not settled without it. */
 export const draftsOf = (task: Holder) =>
-  task.comments.filter((c) => c.doc === "final" && c.source === undefined && c.delivered !== true)
+  task.comments
+    .filter((c) => c.doc === "final" && c.source === undefined)
+    .filter((c) => c.delivered !== true && !settled(c))
 
 const toDraft = (c: Comment): LineDraft => ({
   id: c.id,

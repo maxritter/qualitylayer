@@ -1059,15 +1059,18 @@ window.QL_WNN_MODE ??= "proposed";
     // Verify, once it is yours: the review's Approve stands in the header (ReviewApproval.tsx), a plain Approve
     // that never pushes (Max, 11 Nov: no Approve and create PR). The step page itself is the Workflow model's, so
     // the model draws it here. Request review on GitHub… stands beside it (agent.jsx GetApproval; get-approval-final.html).
-    // After the approval the header offers Create pull request… until a request is open or the change landed; its sheet
-    // commits, pushes and opens the request (Max, 21 Dec 2026; the Workflow model's verify.html#create-sheet).
+    // After the approval one line stands where Approve was, with the one button that goes with it (Max, 23 Dec 2026;
+    // every state is in the Workflow model's after-approval.html).
     const reviewApprove = review && !window.QL_REVIEW_SIMPLIFIED ? <span key="review-approve" className="model-approve-wrap">{QL.GetApproval ? <QL.GetApproval ready /> : null}<span className="s3-approve" role="group" aria-label="Review actions"><QL.Btn sm pri icon="check">Approve</QL.Btn></span></span> : null;
     const { s } = app;
     const settled = s.route.view === "task" && s.route.step === "review" && app.v.stage === "review" && s.approved && s.moment !== "approved-opening" && !/^pr-/.test(s.moment);
+    const landed = ["merged", "on-main"].includes(s.landing);
+    const landingLine = !settled ? null
+      : <span key="landing-line" className="dim" role="status">{landed ? "Merged into main" : s.landing === "unpushed" ? "Approved. Not pushed yet." : "Approved. Ready for a pull request."}</span>;
     const createRequest = !settled || s.landing === "unpushed" ? null
-      : ["merged", "on-main"].includes(s.landing) ? <QL.Btn key="follow-up" sm icon="plus" onClick={() => app.toast("Opens New task with this task named")}>Start a follow-up</QL.Btn>
-      : <QL.Btn key="create-pr" className="create-pr-action" sm pri icon="git-pull-request" onClick={() => app.toast("Opens the sheet that commits, pushes and opens the pull request")}>Create pull request…</QL.Btn>;
-    const actions = <div key="workflow-actions" className="wnn-top-actions" id={review ? "review-header-approval" : "wnn-top-actions"}>{reviewApprove}{createRequest}{chatBar && QL.ChatStartWorkflow ? <QL.ChatStartWorkflow app={app} /> : null}</div>;
+      : landed ? <QL.Btn key="follow-up" sm icon="plus" onClick={() => app.toast("Opens New task with this task named")}>Start a follow-up</QL.Btn>
+      : <QL.Btn key="create-pr" className="create-pr-action" sm pri icon="git-pull-request" onClick={() => app.toast("Opens the sheet that commits, pushes and opens the pull request")}>Create pull request</QL.Btn>;
+    const actions = <div key="workflow-actions" className="wnn-top-actions" id={review ? "review-header-approval" : "wnn-top-actions"}>{reviewApprove}{landingLine}{createRequest}{chatBar && QL.ChatStartWorkflow ? <QL.ChatStartWorkflow app={app} /> : null}</div>;
     const utility = children.findIndex(child => child.props?.className === "acts");
     let panel = null;
     let bell = null;

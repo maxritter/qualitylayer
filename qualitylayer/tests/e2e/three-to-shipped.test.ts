@@ -52,9 +52,9 @@ const OTHER_SESSION_FILE = "notes/other-session.txt"
 
 const AMEND_NOTE = "A fourth task makes the README name the flag, which no card covered."
 
-/** Verify's people's file with the agent's sections written over the template's guidance. */
+/** Verify's people's file with the reason an agent writes there when it draws no result page. */
 function writeVerify(template: string): string {
-  return template.replace(/(## Why\n\n)<!-- fill:[\s\S]*?-->/, (_, head: string) => `${head}${WHY}`)
+  return template.replace(/^## Code$/m, () => `## Why\n\n${WHY}\n\n## Code`)
 }
 
 const sha = (text: string) => createHash("sha256").update(text).digest("hex")
@@ -495,14 +495,16 @@ test("Verify lists its four stages for people and keeps the records for agents; 
   )
   expect(String(walk.builds[0]?.flow_line)).toContain("no second opinion on the change (not risky)")
 
-  const body = pullRequestBody(verify)
   const shipped = walk.final.json
   expect(shipped.phase).toBe("ship")
   expect(realpathSync(String(shipped.description_file))).toBe(
     realpathSync(join(dir, "records", "pull-request-body.md")),
   )
   // The person chose to open the pull request: the records file is the body as exported.
-  expect(await Bun.file(String(shipped.description_file)).text()).toBe(body)
+  const body = await Bun.file(String(shipped.description_file)).text()
+  const facts = /^## How it was proven\n\n(\d+ of \d+ proven.*)$/m.exec(body)?.[1]
+  expect(facts).toBeDefined()
+  expect(body).toBe(pullRequestBody(verify, facts))
   expect(body).toContain(`## Why\n\n${WHY}`)
   // The scripted reviewer passed every step: the file says so, and the body lists each point. This
   // walk's Why has no release-note line, so nothing is named as changed.

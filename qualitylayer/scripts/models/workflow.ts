@@ -24,7 +24,6 @@ import {
   WORKFLOW_SPEC,
 } from "./app-coverage.ts"
 import type { Finding } from "./finding.ts"
-import { checkGenerator } from "./generator.ts"
 import type { Tree } from "./tree.ts"
 import {
   checkWorkflowStep,
@@ -146,8 +145,5 @@ export async function checkWorkflow(tree: Tree): Promise<Finding[]> {
   // Skipped for a tree with neither (a commit from before the model had pages).
   if (tree.read(WORKFLOW_COVERAGE) !== undefined || modelPages(tree, WORKFLOW_MODEL).length > 0)
     findings.push(...checkCoverage(tree, WORKFLOW_SPEC))
-  // The generated files (App parts, pictures, cards) match the frozen inputs and stay within the size limits.
-  // Skipped for a tree with no generator (a commit from before the model had one).
-  if (tree.has(`${WORKFLOW_MODEL}generator/manifest.json`)) findings.push(...checkGenerator(tree))
   return findings
 }

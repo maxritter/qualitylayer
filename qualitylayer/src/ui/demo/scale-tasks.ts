@@ -153,9 +153,8 @@ const MIX: Spec[] = [
   { moment: "plan-work", count: 1 },
   { moment: "verify-checking", count: 2 },
   { moment: "verify-fixing", count: 1 },
-  { moment: "impl-checks", count: 1 },
-  { moment: "plan-small", count: 1 },
-  { moment: "plan-quiet", count: 1 },
+  { moment: "impl-need", count: 1 },
+  { moment: "plan-quiet", count: 2 },
   // Quiet and stopped.
   { moment: "impl-quiet", count: 3 },
   { moment: "impl-stopped", count: 2 },
@@ -175,9 +174,7 @@ const AT_WORK: ReadonlySet<Moment> = new Set([
   "verify-red",
   "verify-fixing",
   "verify-light",
-  "impl-checks",
   "impl-need",
-  "impl-fix",
   "plan-quiet",
 ])
 

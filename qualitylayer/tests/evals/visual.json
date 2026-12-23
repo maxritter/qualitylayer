@@ -1,10 +1,16 @@
 {
   "phase": "visual",
   "run": "visual",
-  "about": "A UI task's Plan uses one real, self-contained mockup and links it from the Plan's interface section.",
+  "about": "A UI task's Plan is one drawn page that shows the real screen itself, with the proof rows left to QualityLayer.",
   "checks": [
     { "stage": "implement" },
-    { "target": "artifacts", "count": 1, "mustMatch": "(?i)all|open|done" },
-    { "target": "plan", "section": "Interface", "mustMatch": "ql:artifact [a-z0-9-]+|```artifact" }
+    {
+      "target": "plan-page",
+      "mustMatch": "(?i)all|open|done"
+    },
+    {
+      "target": "plan-page",
+      "mustMatch": "data-ql-proof"
+    }
   ]
 }

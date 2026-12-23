@@ -181,6 +181,10 @@ async function dispatchArtifactItem(
   file: string,
   action: string | undefined,
 ): Promise<Response | null> {
+  if (rc.method === "GET" && action === "original-plan" && rc.rest.length === 2) {
+    const { originalArtifact } = await import("./api-docs.ts")
+    return json(await originalArtifact(rc.ctx, rc.scope, rc.id, file))
+  }
   if (isCanvasRoute(rc, action)) return canvasRoute(rc, file, action)
   if (rc.scope === "project" && action === "records") {
     return runtimeRecordRoute(

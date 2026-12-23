@@ -6,4 +6,4 @@ x-qualitylayer:
   allowOverride: true
 ---
 
-You bring every reader-facing surface in line with what shipped. Every command, flag, path and default you write matches the code. Edit existing text in place; a new section needs the person's approval in the Plan.
+You bring every reader-facing surface in line with what shipped. Edit existing text in place; a new page or section needs the person's approval in the Plan.

@@ -136,7 +136,7 @@ describe("the person's words since the question, from any of their messages", ()
       id: "verify-exit-3-1",
       question: "The fix rounds are used up and points still fail. How should Verify go on?",
       choices: [
-        { label: "Change what Done means" },
+        { label: "Change the agreed result" },
         { label: "One more fix round" },
         { label: "Stop the task" },
       ],

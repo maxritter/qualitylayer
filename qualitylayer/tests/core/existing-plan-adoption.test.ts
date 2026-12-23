@@ -428,3 +428,86 @@ test("the Plan's items read Done means from the adopted Plan", async () => {
   const items = JSON.stringify(await taskItems(ctx, task, null))
   expect(items).toContain("A key over its limit gets 429")
 })
+
+test("HTML has its own byte limit and binds the exact original at approval", async () => {
+  const { ctx, repo, fs } = await setup()
+  const html =
+    '\uFEFF<!doctype html>\r\n<title>Limits</title><section id="quota"><h2>Usage</h2><p>Keep café seats.</p></section>\r\n'
+  expect(checkOriginal(new Uint8Array(4 * 1024 * 1024).fill(97), "a.html").ok).toBe(true)
+  expect(checkOriginal(new Uint8Array(4 * 1024 * 1024 + 1).fill(97), "a.html").ok).toBe(false)
+  await fs.writeFile("/repo/limits.html", html)
+  const reply = await startFromPlan(ctx, { kind: "file", path: "limits.html" })
+  if (!reply.ok) throw Error(reply.error.message)
+  const task = await loadTask(ctx, repo, String(reply.data.task))
+  if (!task) throw Error("missing adopted task")
+  const path = join(task.dir, "original-plan.html")
+  expect(reply.data.context).toContain(path)
+  expect(reply.data.original_plan).toMatchObject({
+    path,
+    sections: ["quota"],
+    text: expect.stringContaining("Keep café seats."),
+  })
+  expect(await fs.readFile(path)).toBe(html)
+  expect((await approvedBasis(ctx, task)).original).toMatchObject({
+    file: "original-plan.html",
+    intact: true,
+  })
+  const revision = await gateRevision(ctx, task, PLAN_FILE)
+  await fs.writeFile(path, `${html} `)
+  expect(await gateRevision(ctx, task, PLAN_FILE)).not.toBe(revision)
+  expect(await originalIntact(ctx, task)).toBe(false)
+  expect(await driftedDocuments(ctx, task, PLAN_FILE)).toContain("original-plan.html")
+  await fs.remove(path)
+  expect(await originalIntact(ctx, task)).toBe(false)
+})
+
+test("an artifact resolves its entry or a chosen page and packs its local assets before adoption", async () => {
+  const { tmpRepo } = await import("../helpers/tmpRepo.ts")
+  const { realCtx } = await import("../../src/ctx.ts")
+  const { planInput } = await import("../../src/core/task/adoption.ts")
+  const { originalArtifact, docContent } = await import("../../src/server/api-docs.ts")
+  const { registerProject } = await import("../../src/core/task/store.ts")
+  const f = await tmpRepo()
+  try {
+    const ctx = realCtx({ env: f.env, cwd: f.repo })
+    const repo = await resolveRepo(ctx)
+    if (!repo.ok) throw Error(repo.error.message)
+    await registerProject(ctx, repo.data)
+    const dir = join(f.repo, "docs/artifacts/usage")
+    await ctx.fs.mkdir(dir)
+    await ctx.fs.writeFile(join(dir, "index.html"), "<p>Intro</p>")
+    await ctx.fs.writeFile(join(dir, "artifact.json"), '{"entry":"plans.html"}')
+    await ctx.fs.writeFile(join(dir, "font.woff2"), "stub")
+    await ctx.fs.writeFile(join(dir, "screen.png"), "stub")
+    await ctx.fs.writeFile(
+      join(dir, "plans.html"),
+      '<style>@font-face{font-family:Usage;src:url(font.woff2)}</style><section id="plans"><h1>Plans</h1><img src="screen.png"></section>',
+    )
+    const read = (name: string) => planInput(ctx, repo.data, { kind: "artifact", name })
+    expect((await read("missing")).ok).toBe(false)
+    expect((await read("usage/gone.html")).ok).toBe(false)
+    const intro = await read("usage/index.html")
+    expect(intro.ok && new TextDecoder().decode(intro.data.bytes)).toBe("<p>Intro</p>")
+    const page = await originalArtifact(
+      ctx,
+      "project",
+      repo.data.id,
+      "docs/artifacts/usage/plans.html",
+    )
+    if (!page.ok) throw Error(page.error.message)
+    expect(page.data.html).toContain("data:font/woff2;base64,")
+    expect(page.data.html).toContain("data:image/png;base64,")
+    const adopted = await adoptExistingPlan(ctx, repo.data, { kind: "artifact", name: "usage" })
+    if (!adopted.ok) throw Error(adopted.error.message)
+    const task = adopted.data.task
+    expect(await ctx.fs.readFile(join(task.dir, "original-plan.html"))).toBe(page.data.html)
+    const doc = await docContent(ctx, `${repo.data.id}~${task.slug}`, "original-plan.html")
+    if (!doc.ok) throw Error(doc.error.message)
+    expect(doc.data.markdown).toBe(page.data.html)
+    await ctx.fs.writeFile(join(dir, "screen.png"), "x".repeat(3200000))
+    const large = await read("usage")
+    expect(!large.ok && large.error.message).toContain("4 MB")
+  } finally {
+    f.cleanup()
+  }
+})

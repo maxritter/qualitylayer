@@ -348,11 +348,11 @@ describe("the open task's files", () => {
     expect(options().every((o) => !o.textContent?.includes("Settings"))).toBe(true)
     rtl.fireEvent.change(input(), { target: { value: "/prorat" } })
     await rtl.waitFor(() => expect(options()).toHaveLength(1))
-    const workspace = mock((_file: string | null) => {})
+    const workspace = mock((_file: string | null, _slice: number | null) => {})
     rtl.renderHook(() => useReviewWorkspaceOpener("p~a", workspace))
     rtl.fireEvent.keyDown(input(), { key: "Enter" })
     // A changed file opens the Review workspace at that file; the page does not move.
-    expect(workspace).toHaveBeenCalledWith("services/invoicing/src/proration.ts", undefined)
+    expect(workspace).toHaveBeenCalledWith("services/invoicing/src/proration.ts", null)
     expect(on.go).not.toHaveBeenCalled()
     expect(on.loadFiles).toHaveBeenCalledTimes(1)
   })

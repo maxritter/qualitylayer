@@ -2,15 +2,9 @@
 @import "./step-page.css";
 @import "./original-request.css";
 @import "./kit/parts.css";
-@import "./checks.css";
-@import "../steps/plan/rows.css";
 @import "../steps/plan/plan.css";
-@import "../steps/implement/parts.css";
-@import "../steps/implement/board.css";
-@import "../steps/verify/board.css";
-@import "../steps/required/required.css";
+@import "../steps/progress/progress.css";
+@import "../steps/stop/stop.css";
 @import "../steps/small-change.css";
 @import "../steps/verify/walkthrough.css";
 @import "../steps/verify/pull-request.css";
-@import "../steps/verify/landing-card.css";
-@import "./page/page.css";

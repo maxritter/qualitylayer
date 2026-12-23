@@ -1,0 +1,79 @@
+// Takes the App pictures of the Workflow model from the App's own demo, light and dark, into pictures/.
+//
+//   cd docs/site && npx vite --port 5191          the demo, in another terminal
+//   node sources/pictures.mjs http://127.0.0.1:5191 [name …]     from this folder
+//
+// Needs `cwebp`. A picture is a moment of the demo, the clicks that open its state, and what is cut out of it.
+import { execFileSync } from "node:child_process"
+import { mkdtempSync, rmSync } from "node:fs"
+import { createRequire } from "node:module"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { fileURLToPath } from "node:url"
+
+const site = new URL("../../../../../docs/site/package.json", import.meta.url)
+const { chromium } = createRequire(site)("playwright")
+
+const BILLING = "#/task/platform~demo"
+const at = (moment, more = "") => `/app-demo/?moment=${moment}&story&run=plan-ready${more}${BILLING}`
+/** A page of the demo as its agent drew it, without the App around it. */
+const drawn = (file) => ({ url: new URL(`../../../../src/ui/demo/pages/${file}.html`, import.meta.url).href, height: 1000 })
+const open = (testId) => (page) => page.getByTestId(testId).first().locator("summary, button").first().click()
+
+/** A stop's title, the line under it and what a click there opened. */
+const HEADER = "step-gist"
+
+/** `clip`: the test id the picture is cut to; without one it is the window. */
+const PICTURES = {
+  "stop-plan": { url: at("plan-approve") },
+  "line-decided": { url: at("plan-approve"), act: open("decided-with-you"), clip: HEADER },
+  "line-second": { url: at("plan-approve"), act: open("second-opinion"), clip: HEADER },
+  // The demo always has its page; the App Model shows the same App when the page does not open.
+  "stop-document": { url: new URL("../../app-model/stop-states.html?state=document", import.meta.url).href, wait: 6000 },
+  "stop-question": { url: at("plan-choices") },
+  "stop-result": { url: at("verify") },
+  "list-build": { url: at("now") },
+  "list-checks": { url: at("verify-checking") },
+  "list-fixing": { url: at("verify-fixing") },
+  "list-planning": { url: at("plan-reading") },
+  "list-quiet": { url: at("plan-quiet") },
+  "list-review": { url: `/app-demo/?review=running${BILLING}` },
+  "list-pr": { url: at("pr-open") },
+  "after-approved": { url: at("approved") },
+  code: { url: at("verify"), act: (page) => page.getByTestId("code-switch").getByRole("button").last().click() },
+  "code-live": { url: at("now"), act: (page) => page.getByTestId("code-switch").getByRole("button").last().click() },
+  "review-page": drawn("usage-export/page-review"),
+  "bug-reproduce": drawn("export-timeout/page-reproduce"),
+  "bug-root-cause": drawn("export-timeout/page-root-cause"),
+  "bug-verify": drawn("export-timeout/page-verify"),
+}
+
+const [base, ...names] = process.argv.slice(2)
+if (!base) throw new Error("Name the demo's address, for example http://127.0.0.1:5191")
+const scratch = mkdtempSync(join(tmpdir(), "ql-workflow-pictures-"))
+const browser = await chromium.launch()
+try {
+  for (const name of names.length > 0 ? names : Object.keys(PICTURES))
+    for (const theme of ["light", "dark"]) {
+      const { url, act, clip, height = 860, wait = 1500 } = PICTURES[name]
+      const page = await browser.newPage({ viewport: { width: 1360, height }, deviceScaleFactor: 1.25, colorScheme: theme })
+      await page.addInitScript((value) => localStorage.setItem("ql:theme", value), theme)
+      await page.goto(url.startsWith("file:") ? url : base + url)
+      if (url.startsWith("file:")) await page.evaluate((value) => { document.documentElement.dataset.theme = value }, theme)
+      await page.locator("main").first().waitFor()
+      await page.waitForLoadState("networkidle")
+      await page.waitForTimeout(wait)
+      if (act) await act(page)
+      await page.waitForTimeout(500)
+      const shot = join(scratch, `${name}-${theme}.png`)
+      const target = clip ? page.getByTestId(clip).first() : page
+      await target.screenshot({ path: shot })
+      const out = fileURLToPath(new URL(`../pictures/${name}-${theme}.webp`, import.meta.url))
+      execFileSync("cwebp", ["-quiet", "-q", "82", shot, "-o", out])
+      await page.close()
+      console.log(`${name}-${theme}.webp`)
+    }
+} finally {
+  await browser.close()
+  rmSync(scratch, { recursive: true, force: true })
+}

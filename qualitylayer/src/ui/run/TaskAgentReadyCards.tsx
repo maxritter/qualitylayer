@@ -112,7 +112,7 @@ export function TaskBuildReadyCard({
     null
   const sizeLine =
     start && start.slices > 0
-      ? `Plan approved · ${plural(start.slices, "slice")}${start.tasks > 0 ? ` · ${plural(start.tasks, "task")}` : ""}`
+      ? `Plan approved · ${plural(start.slices, "step")}${start.tasks > 0 ? ` · ${plural(start.tasks, "task")}` : ""}`
       : "Plan approved"
   return (
     <div className="q-agent-empty-message q-agent-ready" data-testid="task-agent-build-ready">

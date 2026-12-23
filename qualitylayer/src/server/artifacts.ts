@@ -5,17 +5,14 @@
 
 import type { ArtifactAnchor } from "../core/artifact/format.ts"
 import { commentsHolder } from "../core/artifact/store.ts"
-import {
-  addArtifactComment,
-  type Comment,
-  readComments,
-  resolveArtifactComment,
-} from "../core/gate/comments.ts"
+import { type Comment, readComments, resolveArtifactComment } from "../core/gate/comments.ts"
 import { resolveThread } from "../core/interaction-docs/threads.ts"
 import { startAnswering } from "../core/review/answers.ts"
 import { isArchived } from "../core/task/archive.ts"
+import type { Task } from "../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { locate } from "./api.ts"
+import { savePageComment } from "./api-comments-stop.ts"
 import { spotOf } from "./artifact-spot.ts"
 import { locateArtifact } from "./artifacts-locate.ts"
 import { type Opener, openableArtifact, openFile } from "./open-file.ts"
@@ -61,7 +58,7 @@ function validateCommentBody(
   return ok({ remark, spot })
 }
 
-async function ensureTaskCommentable(ctx: Ctx, id: string): Promise<Result<true>> {
+async function ensureTaskCommentable(ctx: Ctx, id: string): Promise<Result<Task>> {
   const task = await locate(ctx, id)
   if (!task.ok) return task
   if (await isArchived(ctx, task.data.task)) {
@@ -76,10 +73,10 @@ async function ensureTaskCommentable(ctx: Ctx, id: string): Promise<Result<true>
       message: "This task is closed; its artifact comments are kept.",
     })
   }
-  return ok(true)
+  return ok(task.data.task)
 }
 
-/** A comment on an artifact: on a spot of it, or on the page. It goes to the agent at once. */
+/** A comment on an artifact: on a spot of it, or on the page. At a stop the decision takes it along. */
 export async function postArtifactComment(
   ctx: Ctx,
   scope: "task" | "project",
@@ -99,16 +96,8 @@ export async function postArtifactComment(
   if (!open.ok) return open
   const found = await locateArtifact(ctx, scope, id, file)
   if (!found.ok) return found
-  const comment = await addArtifactComment(
-    ctx,
-    commentsHolder(ctx, found.data.home),
-    file,
-    parsed.data.remark,
-    parsed.data.spot,
-  )
-  // The backstop: a comment the artifact's agent does not read in time goes to a helper.
-  const task = await locate(ctx, id)
-  if (task.ok) await startAnswering(ctx, task.data.task).catch(() => {})
+  const comment = await savePageComment(ctx, open.data, file, parsed.data.remark, parsed.data.spot)
+  if (!comment.stop) await startAnswering(ctx, open.data).catch(() => {})
   return ok({ comment })
 }
 

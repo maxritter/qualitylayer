@@ -91,6 +91,7 @@ test("an open inner dialog owns keys before the bridge's viewer shortcuts", () =
     getSelection: () => null,
     // The bridge pages by the window's height (PageUp, PageDown, Home, End).
     innerHeight: 900,
+    innerWidth: 1280,
     setTimeout() {},
   })
   const key = (value: string, target = { tagName: "BUTTON" }) => {
@@ -583,7 +584,6 @@ describe("thumbnails", () => {
       expect(picture.response.headers.get("content-type")).toBe("image/png")
       expect(picture.response.headers.get("cache-control")).toContain("immutable")
     },
-    60_000,
   )
 })
 

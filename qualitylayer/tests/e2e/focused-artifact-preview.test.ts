@@ -75,11 +75,11 @@ test("the Plan shows focused canonical and --on folder sections and opens their 
       "Review the planning screen with its saved answer location and the controls that belong to that screen.",
       "Check the New task screen separately, keeping its request and model choices visible while reviewing the design.",
       "Compare the task's copied settings with the canonical settings page before accepting a change to either one.",
-      "Read each screen's caption and confirm that its name still identifies the screen when another tab is selected.",
+      "Read each screen's caption and confirm that its name still identifies the screen beside the others.",
       "Open the focused screen in its card, then close the card and continue reading from the same place in the Plan.",
       "Review the short settings card at its own size, including the Save button and the caption below the screen.",
       "Use full size when a screen needs a closer look, and check that the address names the intended page and section.",
-      "Return to the Plan after reviewing the section and continue with the same screen selected in the Interface.",
+      "Return to the Plan after reviewing the section and continue with the same screen in the Interface.",
       ...Array.from(
         { length: 12 },
         (_, i) =>
@@ -131,25 +131,22 @@ test("the Plan shows focused canonical and --on folder sections and opens their 
         return true;
       })()`,
     )
-    // The Interface is one tab per screen (Workflow model: .gal-tabs); a tab's preview mounts when it is
-    // first shown and stays mounted, hidden, after. The shown tab's preview is the one measured and used.
-    const gallery = "[data-testid=gallery-tabs]:has([role=tablist][aria-label=Interface])"
-    const shown = `${gallery} > [role=tabpanel]:not([hidden]) [data-testid=artifact-preview]`
-    const tab = (index: number) =>
-      `${gallery} [role=tablist] button[role=tab]:nth-of-type(${index})`
-    await page.waitFor(
-      `document.querySelectorAll(${JSON.stringify(`${gallery} [role=tablist] [role=tab]`)}).length===4`,
-    )
-    /** Shows the Interface's n-th screen (1-based) and waits for its preview to be the one on show. */
+    // The document draws its screens one under the other. A screen mounts once it is near the view.
+    const all = "[data-testid=stop-document] [data-testid=artifact-preview]"
+    const screen = (index: number) => `${all}[data-screen="${index}"]`
+    /** Brings the document's n-th screen (1-based) into view and waits for its preview. */
     const show = async (index: number, focused: boolean) => {
-      await page.click(tab(index))
+      const wanted = JSON.stringify(screen(index))
       await page.waitFor(
-        `document.querySelector(${JSON.stringify(tab(index))})?.getAttribute('aria-selected')==='true'&&${
-          focused
-            ? `document.querySelector(${JSON.stringify(shown)})?.dataset.focusResolved==='true'`
-            : `document.querySelector(${JSON.stringify(shown)})`
-        }`,
+        `(()=>{const screens=document.querySelectorAll(${JSON.stringify(all)});screens.forEach((el,at)=>{el.dataset.screen=at+1});return screens.length===4})()`,
       )
+      await page.evaluate(`document.querySelector(${wanted}).scrollIntoView({block:'center'});true`)
+      await page.waitFor(
+        focused
+          ? `document.querySelector(${wanted})?.dataset.focusResolved==='true'`
+          : `document.querySelector(${wanted})?.querySelector('.shot')`,
+      )
+      return screen(index)
     }
     try {
       for (const index of [1, 2, 3]) await show(index, true)
@@ -168,93 +165,27 @@ test("the Plan shows focused canonical and --on folder sections and opens their 
       }
       throw cause
     }
-    // The autofocusing inline artifact moved nothing: with its tab in view, no scroller outside the
-    // preview moves once it mounts, and focus stays out of its frame.
-    await page.click('[data-fold="Preview verification"] > summary')
-    await page.waitFor(`(() => {
-      const fold=document.querySelector('[data-fold="Preview verification"]');
-      const paragraph=[...fold.querySelectorAll('p')].find(node=>node.textContent===${JSON.stringify(previewNotes.split("\n\n")[0])});
-      return fold.open&&paragraph?.getClientRects().length>0;
-    })()`)
+    // The autofocusing inline artifact moves nothing: once it stands near the view and mounts, no
+    // scroller outside the preview moves, and focus stays out of its frame.
     const scrolled = `(()=>[document.scrollingElement,...document.querySelectorAll('*')].filter(el=>el&&el.scrollTop>0&&!el.closest('[data-testid=artifact-preview]')).map(el=>[el.className||el.tagName,el.scrollTop]))()`
     await page.evaluate(
-      `(() => {
-        const task = document.querySelector('[data-testid=task-scroll]');
-        const button = document.querySelector(${JSON.stringify(tab(4))});
-        button.scrollIntoView({block:'center'});
-        if (task && task.scrollTop === 0) {
-          const box = button.getBoundingClientRect();
-          const maxShift = Math.max(0, Math.min(task.scrollHeight - task.clientHeight - 1, Math.floor(box.top - 80)));
-          if (maxShift > 0) task.scrollTop = maxShift;
-        }
-        return true;
-      })()`,
+      `document.querySelector(${JSON.stringify(screen(4))}).scrollIntoView({block:'center'});true`,
     )
-    const positioned = await page.evaluate<{
-      overflow: string
-      top: number
-      focused: boolean
-      visible: boolean
-    }>(`(() => {
-      const workspace=document.querySelector('.q-terminal-workspace');
-      const overflow=getComputedStyle(workspace).overflowY;
-      if(overflow!=='hidden')throw new Error('The fixture workspace must not be user-scrollable');
-      workspace.scrollTop=0;
-      const button=document.querySelector(${JSON.stringify(tab(4))});
-      button.focus({preventScroll:true});
-      const box=button.getBoundingClientRect();
-      return {overflow,top:workspace.scrollTop,focused:document.activeElement===button,
-        visible:box.width>0&&box.height>0&&box.left>=0&&box.right<=innerWidth&&box.top>=0&&box.bottom<=innerHeight};
-    })()`)
-    expect(positioned).toEqual({ overflow: "hidden", top: 0, focused: true, visible: true })
-    await page.evaluate(`(() => {
-      const button=document.querySelector(${JSON.stringify(tab(4))});
-      button.addEventListener('click',event=>{
-        const task=document.querySelector('[data-testid=task-scroll]');
-        window.__inlineMountBaseline={
-          trusted:event.isTrusted,
-          focused:document.activeElement===button,
-          scrolled:${scrolled},
-          workspaceTop:document.querySelector('.q-terminal-workspace')?.scrollTop,
-          task:task?{top:task.scrollTop,max:task.scrollHeight-task.clientHeight}:null,
-        };
-      },{capture:true,once:true});
-      return true;
-    })()`)
-    await page.press("Enter")
-    await page.waitFor(
-      `document.querySelector(${JSON.stringify(`${gallery} [role=tab][aria-selected=true] .gal-tab-label`)})?.textContent==='Short card'&&document.querySelector(${JSON.stringify(shown)})`,
-    )
+    const before = await page.evaluate<unknown[]>(scrolled)
+    expect(before.length).toBeGreaterThan(0)
+    await show(4, false)
     await page.evaluate("new Promise(r=>setTimeout(r,800))")
-    const baseline = await page.evaluate<{
-      trusted: boolean
-      focused: boolean
-      scrolled: unknown[]
-      workspaceTop: number
-      task: { top: number; max: number } | null
-    }>("window.__inlineMountBaseline")
-    expect(baseline.trusted).toBe(true)
-    expect(baseline.focused).toBe(true)
-    expect(baseline.workspaceTop).toBe(0)
     expect(
       await page.evaluate<number>("document.querySelector('.q-terminal-workspace')?.scrollTop"),
     ).toBe(0)
-    expect(baseline.task?.top ?? 0).toBeGreaterThan(0)
-    expect(baseline.task?.max ?? 0).toBeGreaterThan(baseline.task?.top ?? 0)
-    expect(
-      await page.evaluate<number>(
-        "(()=>{const task=document.querySelector('[data-testid=task-scroll]');return task?task.scrollHeight-task.clientHeight:0})()",
-      ),
-    ).toBeGreaterThan(baseline.task?.top ?? 0)
-    const before = baseline.scrolled
     expect(await page.evaluate<unknown[]>(scrolled)).toEqual(before)
     expect(await page.evaluate<string>("document.activeElement?.tagName??''")).not.toBe("IFRAME")
+    // Each screen stands under its own name.
     expect(
       await page.evaluate<string[]>(
-        // The tab names each screen: a preview in the row has no header of its own.
-        `[...document.querySelectorAll(${JSON.stringify(`${gallery} [role=tab] .gal-tab-label`)})].map(el=>el.textContent)`,
+        "[...document.querySelectorAll('[data-testid=stop-document] [data-testid=figure-card] .gal-tab-label')].map(el=>el.textContent)",
       ),
-    ).toEqual(["Workflow planning", "New task dialog", "Workflow planning (2)", "Short card"])
+    ).toEqual(["Workflow planning", "New task dialog", "Workflow planning", "Short card"])
     const out = process.env.QUALITYLAYER_FOCUSED_EVIDENCE
     if (out) await mkdir(out, { recursive: true })
     const retainSectionProbe = async (phase: string) => {
@@ -275,15 +206,11 @@ test("the Plan shows focused canonical and --on folder sections and opens their 
       )
       for (const theme of ["light", "dark"]) {
         await page.evaluate(`document.documentElement.dataset.theme='${theme}';true`)
-        // Each focused screen is measured while its tab is the one on show.
         for (const index of [1, 2, 3]) {
-          await show(index, true)
+          const shown = await show(index, true)
           const focused = JSON.stringify(`${shown}[data-focus-section]`)
           // Check the actual raster and its crop. The source fixture has a 600 × 280
           // section positioned 200px from the left and 1,000px below the top.
-          await page.evaluate(
-            `document.querySelector(${JSON.stringify(shown)}).scrollIntoView({block:'center'});true`,
-          )
           await page.waitFor(
             `document.querySelector(${JSON.stringify(`${shown} .shot img`)})?.naturalWidth>0`,
           )
@@ -299,7 +226,7 @@ test("the Plan shows focused canonical and --on folder sections and opens their 
           await page.waitFor(fits, 5000).catch(() => {})
           expect(
             await page.evaluate<boolean>(fits),
-            `${width} ${theme} tab ${index} ${JSON.stringify(await page.evaluate(`(()=>{const p=document.querySelector(${focused}),i=p.querySelector('.shot img');return [i.naturalWidth,i.naturalHeight,i.width,i.height,p.querySelector('.shot').getBoundingClientRect()]})()`))}`,
+            `${width} ${theme} screen ${index} ${JSON.stringify(await page.evaluate(`(()=>{const p=document.querySelector(${focused}),i=p.querySelector('.shot img');return [i.naturalWidth,i.naturalHeight,i.width,i.height,p.querySelector('.shot').getBoundingClientRect()]})()`))}`,
           ).toBe(true)
           if (out) {
             await page.evaluate(
@@ -313,8 +240,8 @@ test("the Plan shows focused canonical and --on folder sections and opens their 
         }
       }
     }
-    // The first screen is on show again: its card opens full size in place, over the Plan.
-    await show(1, true)
+    // The first screen again: its card opens full size in place, over the Plan.
+    const shown = await show(1, true)
     await page.evaluate(
       `document.querySelector(${JSON.stringify(shown)}).scrollIntoView({block:'center'});true`,
     )
@@ -354,9 +281,9 @@ test("the Plan shows focused canonical and --on folder sections and opens their 
     // Full size is one step past the card: Open in card, then the card header's Open full size.
     await show(1, true)
     await page.evaluate(
-      `[...document.querySelectorAll(${JSON.stringify(`${gallery} [data-testid=preview-actions] button`)})].find(button=>/Open in card/.test(button.textContent)).setAttribute('data-open-card','true');true`,
+      `[...document.querySelector(${JSON.stringify(shown)}).closest('[data-testid=figure-card]').querySelectorAll('[data-testid=preview-actions] button')].find(button=>/Open in card/.test(button.textContent)).setAttribute('data-open-card','true');true`,
     )
-    await page.click(`${gallery} [data-open-card="true"]`)
+    await page.click('[data-open-card="true"]')
     await page.waitFor("document.querySelector('[data-testid=artifact-preview-overlay]')!==null")
     await page.evaluate(
       "[...document.querySelectorAll('[data-testid=artifact-preview-overlay] button')].find(button=>button.textContent.trim()==='Open full size').setAttribute('data-open-full','true');true",
@@ -395,10 +322,9 @@ test("the Plan shows focused canonical and --on folder sections and opens their 
     if (out) await Bun.write(join(out, "focused-open-exact-section.png"), await page.screenshot())
     const returning = Date.now()
     await page.evaluate("history.back();true")
-    // The Plan comes back with its first screen on show and resolved.
-    await page.waitFor(
-      `location.hash===${JSON.stringify(planHash)}&&document.querySelector(${JSON.stringify(shown)})?.dataset.focusResolved==='true'`,
-    )
+    // The Plan comes back with its first screen resolved.
+    await page.waitFor(`location.hash===${JSON.stringify(planHash)}`)
+    await show(1, true)
     const warmReturnMs = Date.now() - returning
     if (out) await Bun.write(join(out, "warm-return.json"), JSON.stringify({ warmReturnMs }))
   } finally {
@@ -406,4 +332,4 @@ test("the Plan shows focused canonical and --on folder sections and opens their 
     await server?.stop()
     fixture.cleanup()
   }
-}, 120_000)
+})

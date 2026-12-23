@@ -73,114 +73,102 @@ const post = async (server: Cockpit, id: string, path: string, method: string, b
   })
 
 describe("the App from the Implement stop to shipped", () => {
-  test(
-    "the Implement start the App offers is the prompt the CLI stopped with",
-    async () => {
-      const walked = await walk.at("planned")
-      repo = walked.repo
-      cockpit = await startCockpit(repo)
-      const trace = walked.trace
-      expect(trace.final.json.stop).toBe("implement")
+  test("the Implement start the App offers is the prompt the CLI stopped with", async () => {
+    const walked = await walk.at("planned")
+    repo = walked.repo
+    cockpit = await startCockpit(repo)
+    const trace = walked.trace
+    expect(trace.final.json.stop).toBe("implement")
 
-      const row = await until(cockpit, "implement")
-      const detail = await cockpit.json(`/api/tasks/${encodeURIComponent(row.id)}`)
-      const start = (
-        detail.task as {
-          implementStart: { slices: number; agents: { agent: string; prompt: string }[] }
-        }
-      ).implementStart
-      expect(start.agents.find((a) => a.agent === "other")?.prompt).toContain(trace.taskSlug)
-      // The cards do not exist yet: the start card shows the Plan's own size.
-      expect(start.slices).toBe(2)
-      // The walk to the planning stop is part of this test: the nightly stopped it at 60 s once.
-    },
-    budget(60_000),
-  )
-
-  test(
-    "the final approval made in the Cockpit ships the task",
-    async () => {
-      const start = await atReview()
-      const server = start.server
-      let reviewed: Record<string, unknown> | null = null
-
-      const trace = await fromReview(start.trace, {
-        gate: (target) => (target === "final" ? "external" : "approve"),
-        onExternalGate: async () => {
-          const row = await until(server, "final")
-          // Load a file from the workflow inventory, as the App's lazy diff viewer does.
-          const changes = await server.json(`/api/tasks/${encodeURIComponent(row.id)}/changes`)
-          const file = await server.json(
-            `/api/tasks/${encodeURIComponent(row.id)}/changes/file?path=src%2Fbuilt-1.ts`,
-          )
-          reviewed = { ...(changes.changes as Record<string, unknown>), diff: file.diff }
-          const reply = await post(server, row.id, "gate", "POST", { decision: "approved" })
-          expect(reply.status).toBe(200)
-        },
-      })
-
-      expect(trace.final.json.done).toBe(true)
-      const changes = reviewed as unknown as {
-        files: { path: string }[]
-        commits: unknown[]
-        diff: string
+    const row = await until(cockpit, "implement")
+    const detail = await cockpit.json(`/api/tasks/${encodeURIComponent(row.id)}`)
+    const start = (
+      detail.task as {
+        implementStart: { slices: number; agents: { agent: string; prompt: string }[] }
       }
-      expect(changes.files.map((f) => f.path)).toContain("src/built-1.ts")
-      expect(changes.commits.length).toBeGreaterThan(0)
-      expect(changes.diff).toContain("+export const built = 1")
+    ).implementStart
+    expect(start.agents.find((a) => a.agent === "other")?.prompt).toContain(trace.taskSlug)
+    // The cards do not exist yet: the start card shows the Plan's own size.
+    expect(start.slices).toBe(2)
+    // The walk to the planning stop is part of this test: the nightly stopped it at 60 s once.
+  })
 
-      const shipped = await task(server)
-      expect(shipped.stage).toBe("shipped")
-      expect(shipped.action).toBeNull()
-      expect((shipped.closing as { firstPass: boolean }).firstPass).toBe(true)
+  test("the final approval made in the Cockpit ships the task", async () => {
+    const start = await atReview()
+    const server = start.server
+    let reviewed: Record<string, unknown> | null = null
 
-      const detail = await server.json(`/api/tasks/${encodeURIComponent(shipped.id)}`)
-      const full = detail.task as {
-        prDescription: string | null
-        verification: { result: string }[]
-      }
-      expect(full.prDescription).toStartWith("## Why\n")
-      expect(full.prDescription).not.toContain("<!--")
-      expect(full.verification.at(-1)?.result).toBe("pass")
-    },
-    budget(120_000),
-  )
+    const trace = await fromReview(start.trace, {
+      gate: (target) => (target === "final" ? "external" : "approve"),
+      onExternalGate: async () => {
+        const row = await until(server, "final")
+        // Load a file from the workflow inventory, as the App's lazy diff viewer does.
+        const changes = await server.json(`/api/tasks/${encodeURIComponent(row.id)}/changes`)
+        const file = await server.json(
+          `/api/tasks/${encodeURIComponent(row.id)}/changes/file?path=src%2Fbuilt-1.ts`,
+        )
+        reviewed = { ...(changes.changes as Record<string, unknown>), diff: file.diff }
+        const reply = await post(server, row.id, "gate", "POST", { decision: "approved" })
+        expect(reply.status).toBe(200)
+      },
+    })
 
-  test(
-    "comments on the changes send the task back to the build, then it ships",
-    async () => {
-      const start = await atReview()
-      const server = start.server
+    expect(trace.final.json.done).toBe(true)
+    const changes = reviewed as unknown as {
+      files: { path: string }[]
+      commits: unknown[]
+      diff: string
+    }
+    expect(changes.files.map((f) => f.path)).toContain("src/built-1.ts")
+    expect(changes.commits.length).toBeGreaterThan(0)
+    expect(changes.diff).toContain("+export const built = 1")
 
-      const trace = await fromReview(start.trace, {
-        gate: (target, nth) => (target === "final" && nth === 0 ? "external" : "approve"),
-        onExternalGate: async () => {
-          const row = await until(server, "final")
-          await post(server, row.id, "comments", "PUT", {
-            doc: "final",
-            comments: [{ quote: "src/main.ts", remark: "rename the constant" }],
-          })
-          const reply = await post(server, row.id, "gate", "POST", { decision: "changes" })
-          expect(reply.status).toBe(200)
-        },
-      })
+    const shipped = await task(server)
+    expect(shipped.stage).toBe("shipped")
+    expect(shipped.action).toBeNull()
+    expect((shipped.closing as { firstPass: boolean }).firstPass).toBe(true)
 
-      expect(trace.final.json.done, JSON.stringify(trace.final.json)).toBe(true)
-      // The comment reaches the build session, which fixes it and rechecks before shipping.
-      const delivered = trace.steps.find(
-        (s) =>
-          Array.isArray(s.result.json.comments) &&
-          JSON.stringify(s.result.json.comments).includes("rename the constant"),
-      )
-      expect(delivered).toBeDefined()
-      const payload = delivered?.result.json as Record<string, unknown>
-      expect(payload.helper).toBeUndefined()
-      expect(JSON.stringify(payload.comments)).toContain("rename the constant")
-      expect(trace.final.json.done).toBe(true)
-      expect((await task(server)).stage).toBe("shipped")
-    },
-    budget(120_000),
-  )
+    const detail = await server.json(`/api/tasks/${encodeURIComponent(shipped.id)}`)
+    const full = detail.task as {
+      prDescription: string | null
+      verification: { result: string }[]
+    }
+    expect(full.prDescription).toStartWith("## Why\n")
+    expect(full.prDescription).not.toContain("<!--")
+    expect(full.verification.at(-1)?.result).toBe("pass")
+  })
+
+  test("comments on the changes send the task back to the build, then it ships", async () => {
+    const start = await atReview()
+    const server = start.server
+
+    const trace = await fromReview(start.trace, {
+      gate: (target, nth) => (target === "final" && nth === 0 ? "external" : "approve"),
+      onExternalGate: async () => {
+        const row = await until(server, "final")
+        await post(server, row.id, "comments", "PUT", {
+          doc: "final",
+          comments: [{ quote: "src/main.ts", remark: "rename the constant" }],
+        })
+        const reply = await post(server, row.id, "gate", "POST", { decision: "changes" })
+        expect(reply.status).toBe(200)
+      },
+    })
+
+    expect(trace.final.json.done, JSON.stringify(trace.final.json)).toBe(true)
+    // The comment reaches the build session, which fixes it and rechecks before shipping.
+    const delivered = trace.steps.find(
+      (s) =>
+        Array.isArray(s.result.json.comments) &&
+        JSON.stringify(s.result.json.comments).includes("rename the constant"),
+    )
+    expect(delivered).toBeDefined()
+    const payload = delivered?.result.json as Record<string, unknown>
+    expect(payload.helper).toBeUndefined()
+    expect(JSON.stringify(payload.comments)).toContain("rename the constant")
+    expect(trace.final.json.done).toBe(true)
+    expect((await task(server)).stage).toBe("shipped")
+  })
 })
 
 type ItemRow = { id: string; kind: string; step: string }
@@ -220,49 +208,45 @@ async function addReviewItems(
 }
 
 describe("collect and send at the final review", () => {
-  test(
-    "only an Accept answer: approval ships the task and its saved note remains readable",
-    async () => {
-      const start = await atReview()
-      const server = start.server
-      let acceptedItem = ""
-      let approval: Record<string, unknown> = {}
+  test("only an Accept answer: approval ships the task and its saved note remains readable", async () => {
+    const start = await atReview()
+    const server = start.server
+    let acceptedItem = ""
+    let approval: Record<string, unknown> = {}
 
-      const trace = await fromReview(start.trace, {
-        gate: (target) => (target === "final" ? "external" : "approve"),
-        onExternalGate: async () => {
-          const row = await until(server, "final")
-          const review = await addReviewItems(server, row.id, { decision: false })
-          const found = review.find((i) => i.kind === "found")
-          expect(found).toBeDefined()
-          if (!found) throw new Error("The scripted review has no finding to accept")
-          acceptedItem = found.id
-          await post(server, row.id, "comments", "PUT", {
-            doc: "final",
-            comments: [{ remark: "", item: found?.id, kind: "accept" }],
-          })
-          const reply = await post(server, row.id, "gate", "POST", { decision: "approved" })
-          expect(reply.status).toBe(200)
-          approval = (await reply.json()) as Record<string, unknown>
-        },
-      })
+    const trace = await fromReview(start.trace, {
+      gate: (target) => (target === "final" ? "external" : "approve"),
+      onExternalGate: async () => {
+        const row = await until(server, "final")
+        const review = await addReviewItems(server, row.id, { decision: false })
+        const found = review.find((i) => i.kind === "found")
+        expect(found).toBeDefined()
+        if (!found) throw new Error("The scripted review has no finding to accept")
+        acceptedItem = found.id
+        await post(server, row.id, "comments", "PUT", {
+          doc: "final",
+          comments: [{ remark: "", item: found?.id, kind: "accept" }],
+        })
+        const reply = await post(server, row.id, "gate", "POST", { decision: "approved" })
+        expect(reply.status).toBe(200)
+        approval = (await reply.json()) as Record<string, unknown>
+      },
+    })
 
-      expect(approval).toMatchObject({ target: "final", decision: "approved", sent: 1 })
-      const shipped = await task(server)
-      const detail = await server.json(`/api/tasks/${encodeURIComponent(shipped.id)}`)
-      const notes = (
-        detail.task as {
-          comments: { item?: string; kind?: string; quote: string; delivered?: boolean }[]
-        }
-      ).comments.filter((comment) => comment.item === acceptedItem)
-      expect(notes.map((c) => c.kind)).toEqual(["accept"])
-      expect(notes.map((c) => c.quote)).toEqual(["The usage line stays out of the help text"])
-      expect(notes.every((c) => c.delivered === true)).toBe(true)
-      expect(trace.final.json.done).toBe(true)
-      expect((await task(server)).stage).toBe("shipped")
-    },
-    budget(120_000),
-  )
+    expect(approval).toMatchObject({ target: "final", decision: "approved", sent: 1 })
+    const shipped = await task(server)
+    const detail = await server.json(`/api/tasks/${encodeURIComponent(shipped.id)}`)
+    const notes = (
+      detail.task as {
+        comments: { item?: string; kind?: string; quote: string; delivered?: boolean }[]
+      }
+    ).comments.filter((comment) => comment.item === acceptedItem)
+    expect(notes.map((c) => c.kind)).toEqual(["accept"])
+    expect(notes.map((c) => c.quote)).toEqual(["The usage line stays out of the help text"])
+    expect(notes.every((c) => c.delivered === true)).toBe(true)
+    expect(trace.final.json.done).toBe(true)
+    expect((await task(server)).stage).toBe("shipped")
+  })
 })
 
 describe("Explicit feedback at the final review, then Approve only", () => {

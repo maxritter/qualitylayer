@@ -14,7 +14,7 @@ import {
 function progressTitle(shipped: boolean, notesCount: number, doneCount: number, total: number) {
   if (shipped) return "Shipped"
   if (notesCount > 0) return "Your requested changes"
-  return `Build progress · ${doneCount} of ${total} slices done`
+  return `Build progress · ${doneCount} of ${total} steps done`
 }
 
 function progressSummary(shipped: boolean, step: string | null) {

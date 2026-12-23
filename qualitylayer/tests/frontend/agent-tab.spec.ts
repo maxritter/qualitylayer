@@ -11,7 +11,7 @@ async function noModeSwitch(page: Page) {
     await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0)
 }
 
-for (const moment of ["plan-approve", "impl-checks", "verify-checking"]) {
+for (const moment of ["plan-approve", "now", "verify-checking"]) {
   test(`a task's Agent tab leads with the agent and keeps a plain terminal one click away in ${moment}`, async ({
     page,
   }, info) => {

@@ -68,122 +68,110 @@ afterAll(async () => {
   repo?.cleanup()
 }, budget(60_000))
 
-test(
-  "a choice without a session to start, or for a Plan nobody approved, starts nothing",
-  async () => {
-    const wrong: [string[], string][] = [
-      [["start", "--task", approved, "--model", "gpt-6.1-sol"], "add --agent"],
-      [["start", "--task", approved, "--agent", "nobody"], "--agent names one of"],
-      [["start", "--task", approved, "--agent", "codex", "--effort", "extreme"], "not extreme"],
-      [["start", "--task", approved, "--agent", "codex", "--unknown"], "usage: qualitylayer build"],
-      [["start", "--task", waiting, "--agent", "codex"], "once the person approves it"],
-      [["schedule", waiting, "--at", "2030-01-01T08:00Z", "--agent", "codex"], "approves it"],
-      [["schedule", approved, "--at", "tomorrow", "--agent", "codex"], "ISO time"],
-      // A day that does not exist is refused, never moved to another one.
-      [["schedule", approved, "--at", "2030-02-30T08:00+01:00", "--agent", "codex"], "ISO time"],
-      [["schedule", approved, "--at", "2030-02-29T08:00", "--agent", "codex"], "ISO time"],
-      [["schedule", approved, "--at", "2020-01-01T08:00Z", "--agent", "codex"], "in the future"],
-      [["reschedule", approved, "--at", "2030-01-01T08:00Z"], "No build of"],
-      [["unschedule", approved], "No build of"],
-    ]
-    for (const [args, why] of wrong) {
-      const refused = await ql(["build", ...args])
-      expect([args, refused.code]).toEqual([args, 1])
-      expect(refused.stdout).toContain(why)
-    }
-    expect(runs()).toEqual([])
-  },
-  budget(120_000),
-)
+test("a choice without a session to start, or for a Plan nobody approved, starts nothing", async () => {
+  const wrong: [string[], string][] = [
+    [["start", "--task", approved, "--model", "gpt-6.1-sol"], "add --agent"],
+    [["start", "--task", approved, "--agent", "nobody"], "--agent names one of"],
+    [["start", "--task", approved, "--agent", "codex", "--effort", "extreme"], "not extreme"],
+    [["start", "--task", approved, "--agent", "codex", "--unknown"], "usage: qualitylayer build"],
+    [["start", "--task", waiting, "--agent", "codex"], "once the person approves it"],
+    [["schedule", waiting, "--at", "2030-01-01T08:00Z", "--agent", "codex"], "approves it"],
+    [["schedule", approved, "--at", "tomorrow", "--agent", "codex"], "ISO time"],
+    // A day that does not exist is refused, never moved to another one.
+    [["schedule", approved, "--at", "2030-02-30T08:00+01:00", "--agent", "codex"], "ISO time"],
+    [["schedule", approved, "--at", "2030-02-29T08:00", "--agent", "codex"], "ISO time"],
+    [["schedule", approved, "--at", "2020-01-01T08:00Z", "--agent", "codex"], "in the future"],
+    [["reschedule", approved, "--at", "2030-01-01T08:00Z"], "No build of"],
+    [["unschedule", approved], "No build of"],
+  ]
+  for (const [args, why] of wrong) {
+    const refused = await ql(["build", ...args])
+    expect([args, refused.code]).toEqual([args, 1])
+    expect(refused.stdout).toContain(why)
+  }
+  expect(runs()).toEqual([])
+})
 
-test(
-  "a build is scheduled, listed, moved, dropped and started now with the choices it was given",
-  async () => {
-    const at = new Date(Date.now() + 3 * 3_600_000)
-    const later = new Date(Date.now() + 5 * 3_600_000)
-    const choices = ["--agent", "codex", "--model", "gpt-6.1-sol", "--effort", "medium"]
-    const plan = ["build", "schedule", approved, "--at", at.toISOString(), ...choices]
-    typedIn(repo, CHAT, "Move the build to later. Drop it.", "Start it now!")
+test("a build is scheduled, listed, moved, dropped and started now with the choices it was given", async () => {
+  const at = new Date(Date.now() + 3 * 3_600_000)
+  const later = new Date(Date.now() + 5 * 3_600_000)
+  const choices = ["--agent", "codex", "--model", "gpt-6.1-sol", "--effort", "medium"]
+  const plan = ["build", "schedule", approved, "--at", at.toISOString(), ...choices]
+  typedIn(repo, CHAT, "Move the build to later. Drop it.", "Start it now!")
 
-    expect((await ql(plan)).json).toMatchObject({
-      ok: true,
-      state: "scheduled",
-      agent: "codex",
-      model: "gpt-6.1-sol",
-      effort: "medium",
-      works: "checkout",
-      at: at.toISOString(),
-    })
-    // From here on the schedule is the person's: a session without their words changes nothing.
-    const move = ["build", "reschedule", approved, "--at", later.toISOString()]
-    for (const args of [
-      move,
-      ["build", "unschedule", approved],
-      ["build", "start-now", approved],
-      plan,
-    ]) {
-      const [silent, invented] = await inChat([args, [...args, "--asked", "Go ahead with it."]])
-      expect(messageOf(silent)).toContain("Only the person")
-      expect(messageOf(invented)).toContain("not whole sentences")
-    }
-    expect((await ql(["build", "schedules"])).json.schedules).toMatchObject([
-      { task: approved, at: at.toISOString() },
-    ])
-    expect(runs()).toEqual([])
+  expect((await ql(plan)).json).toMatchObject({
+    ok: true,
+    state: "scheduled",
+    agent: "codex",
+    model: "gpt-6.1-sol",
+    effort: "medium",
+    works: "checkout",
+    at: at.toISOString(),
+  })
+  // From here on the schedule is the person's: a session without their words changes nothing.
+  const move = ["build", "reschedule", approved, "--at", later.toISOString()]
+  for (const args of [
+    move,
+    ["build", "unschedule", approved],
+    ["build", "start-now", approved],
+    plan,
+  ]) {
+    const [silent, invented] = await inChat([args, [...args, "--asked", "Go ahead with it."]])
+    expect(messageOf(silent)).toContain("Only the person")
+    expect(messageOf(invented)).toContain("not whole sentences")
+  }
+  expect((await ql(["build", "schedules"])).json.schedules).toMatchObject([
+    { task: approved, at: at.toISOString() },
+  ])
+  expect(runs()).toEqual([])
 
-    const [moved] = await inChat([[...move, "--asked", "Move the build to later."]])
-    expect(moved?.json).toMatchObject({ ok: true, at: later.toISOString() })
-    expect(savedSchedule()).toMatchObject({ state: "scheduled", changedBy: "command" })
-    expect((await ql(["build", "schedules"])).json.schedules).toMatchObject([
-      { task: approved, at: later.toISOString() },
-    ])
-    const [dropped] = await inChat([["build", "unschedule", approved, "--asked", "Drop it"]])
-    expect(dropped?.json).toMatchObject({ cancelled: true })
-    expect(savedSchedule()).toMatchObject({ state: "cancelled", reason: "Cancelled by command" })
-    expect((await ql(["build", "schedules"])).json.schedules).toEqual([])
-    expect(runs()).toEqual([])
+  const [moved] = await inChat([[...move, "--asked", "Move the build to later."]])
+  expect(moved?.json).toMatchObject({ ok: true, at: later.toISOString() })
+  expect(savedSchedule()).toMatchObject({ state: "scheduled", changedBy: "command" })
+  expect((await ql(["build", "schedules"])).json.schedules).toMatchObject([
+    { task: approved, at: later.toISOString() },
+  ])
+  const [dropped] = await inChat([["build", "unschedule", approved, "--asked", "Drop it"]])
+  expect(dropped?.json).toMatchObject({ cancelled: true })
+  expect(savedSchedule()).toMatchObject({ state: "cancelled", reason: "Cancelled by command" })
+  expect((await ql(["build", "schedules"])).json.schedules).toEqual([])
+  expect(runs()).toEqual([])
 
-    const worktree = await ql([...plan, "--worktree=version-flag"])
-    expect(worktree.json, worktree.stdout).toMatchObject({ branch: "ql/version-flag" })
-    const [now] = await inChat([["build", "start-now", approved, "--asked", "Start it now!"]])
-    expect(now?.json, now?.stdout).toMatchObject({ ok: true, state: "started" })
-    const [run] = runs()
-    expect(run).toMatchObject({
-      id: now?.json.run,
-      agent: "codex",
-      branch: "ql/version-flag",
-      settings: { model: "gpt-6.1-sol", effort: "medium" },
-    })
-    expect(run?.worktreePath).toEndWith("-version-flag")
+  const worktree = await ql([...plan, "--worktree=version-flag"])
+  expect(worktree.json, worktree.stdout).toMatchObject({ branch: "ql/version-flag" })
+  const [now] = await inChat([["build", "start-now", approved, "--asked", "Start it now!"]])
+  expect(now?.json, now?.stdout).toMatchObject({ ok: true, state: "started" })
+  const [run] = runs()
+  expect(run).toMatchObject({
+    id: now?.json.run,
+    agent: "codex",
+    branch: "ql/version-flag",
+    settings: { model: "gpt-6.1-sol", effort: "medium" },
+  })
+  expect(run?.worktreePath).toEndWith("-version-flag")
 
-    // One build at a time: another session cannot be put beside it.
-    const second = await ql(["build", "start", "--task", approved, "--agent", "codex"])
-    expect(second.code).toBe(1)
-    expect(runs()).toHaveLength(1)
-  },
-  budget(120_000),
-)
+  // One build at a time: another session cannot be put beside it.
+  const second = await ql(["build", "start", "--task", approved, "--agent", "codex"])
+  expect(second.code).toBe(1)
+  expect(runs()).toHaveLength(1)
+})
 
-test(
-  "build start --agent builds in its own session and leaves the caller out of the task",
-  async () => {
-    expect((await approveInCockpit(repo, { slug: waiting })).status).toBe(200)
-    const env = { ...repo.env, CLAUDE_CODE_SESSION_ID: "an-unrelated-chat" }
-    const args = ["build", "start", "--task", waiting, "--agent", "codex", "--worktree", "--json"]
-    const started = await repo.run(args, { env })
-    expect(started.json, started.stdout).toMatchObject({
-      ok: true,
-      task: waiting,
-      agent: "codex",
-      works: "worktree",
-    })
-    const run = runs().find((entry) => entry.id === started.json.run)
-    expect(run).toMatchObject({ agent: "codex", purpose: { kind: "task" } })
-    expect(run?.purpose).not.toHaveProperty("phase")
-    const bound = await Bun.file(join(run?.taskRuntimeDir ?? "", "session.json"))
-      .json()
-      .catch(() => null)
-    expect(JSON.stringify(bound)).not.toContain("an-unrelated-chat")
-  },
-  budget(120_000),
-)
+test("build start --agent builds in its own session and leaves the caller out of the task", async () => {
+  expect((await approveInCockpit(repo, { slug: waiting })).status).toBe(200)
+  const env = { ...repo.env, CLAUDE_CODE_SESSION_ID: "an-unrelated-chat" }
+  const args = ["build", "start", "--task", waiting, "--agent", "codex", "--worktree", "--json"]
+  const started = await repo.run(args, { env })
+  expect(started.json, started.stdout).toMatchObject({
+    ok: true,
+    task: waiting,
+    agent: "codex",
+    works: "worktree",
+  })
+  const run = runs().find((entry) => entry.id === started.json.run)
+  expect(run).toMatchObject({ agent: "codex", purpose: { kind: "task" } })
+  expect(run?.purpose).not.toHaveProperty("phase")
+  const bound = await Bun.file(join(run?.taskRuntimeDir ?? "", "session.json"))
+    .json()
+    .catch(() => null)
+  expect(JSON.stringify(bound)).not.toContain("an-unrelated-chat")
+})

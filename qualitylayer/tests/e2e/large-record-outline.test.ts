@@ -141,4 +141,4 @@ test("a large Plan keeps long outline links inside their column and jumps to the
     await server.kill()
     repo.cleanup()
   }
-}, 60000)
+})

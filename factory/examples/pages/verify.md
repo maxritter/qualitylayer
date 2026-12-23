@@ -1,17 +1,19 @@
 # Verify
 
-## Why
+## What changed
 
-## Done means
+Show what a customer notices.
 
-## Screens (interface)
+## Screens (only if a screen changed)
 
-## Release note (note)
+Compare the approved design with the built screen.
+
+## Release note
 
 Two sentences a customer understands.
 
-## For the engineer on call (steps, only if something new can break)
+## For the engineer on call (only if something new can break)
 
-## Code
+Show how to recognise the problem and recover.
 
-## Checks (folded)
+## How it was proven (done means)

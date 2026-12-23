@@ -198,7 +198,6 @@ for (const outcome of [
         },
         setNeed: async () => true,
         copy: () => {},
-        open: () => {},
         dir: world.task().dir,
         loadArtifact: (name) => world.api.artifact(world.task().id, name),
         loadEvidence: (name) => world.api.evidence(world.task().id, name),

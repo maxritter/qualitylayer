@@ -127,10 +127,10 @@ blueprint:
       displayName: Plan
       worker: planner
       prompt: { file: stages/plan.md }
-      outputs: The Plan with visuals, Done means, and project verification commands.
+      outputs: The agreement with Done means, the page the person decides on, and the project checks.
       gates:
         plan:
-          prompt: Review the Plan, visual previews, and Done means before code starts.
+          prompt: Review what will be built, what changes and for whom, how it works and how it will be proven.
           outputs: Approve, or request changes.
           x-qualitylayer:
             kind: approve
@@ -217,7 +217,7 @@ blueprint:
       outputs: Proof of each Done means point on the final tree and the drafted pull request.
       gates:
         final:
-          prompt: Review the code, visuals, checks, and proof of each Done means point.
+          prompt: Review what was built, what is different from the Plan, the review verdicts and how it was proven.
           outputs: Approve, or give feedback for a fix.
           x-qualitylayer: { kind: approve, final: true }
         publish:

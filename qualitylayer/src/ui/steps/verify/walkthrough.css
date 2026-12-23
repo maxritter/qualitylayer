@@ -6,14 +6,6 @@
    --ql-* tokens, so both themes follow; the narrow rules answer to the container's own width. */
 
 @layer components {
-  .wt {
-    container: wt / inline-size;
-    max-width: 100%;
-    border: 1px solid var(--ql-line);
-    border-radius: 12px;
-    background: var(--ql-bg);
-    overflow: hidden;
-  }
   .wt-sec {
     display: grid;
     grid-template-columns: 148px minmax(0, 1fr);
@@ -49,40 +41,6 @@
     margin-left: auto;
     color: var(--ql-text-muted);
     font-size: 12px;
-  }
-  .wt-must {
-    max-width: 68ch;
-    margin: 8px 0 0;
-    padding-left: 18px;
-    color: var(--ql-text-muted);
-    font-size: 13.5px;
-    line-height: 1.55;
-  }
-  .wt-b > .wt-must:first-child {
-    margin-top: 0;
-  }
-  .wt-must li {
-    padding-block: 1.5px;
-  }
-
-  /* ship */
-  .wt-ship {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 6px 14px;
-    margin: 0;
-    font-size: 13.5px;
-    line-height: 1.5;
-  }
-  .wt-ship dt {
-    padding-top: 2px;
-    color: var(--ql-text-dim);
-    font-size: 12px;
-  }
-  .wt-ship dd {
-    margin: 0;
-    min-width: 0;
-    overflow-wrap: anywhere;
   }
 
   /* screens compared: one open picture for each changed surface, the size and theme matrix folded */
@@ -165,12 +123,6 @@
       grid-template-columns: minmax(0, 1fr);
       gap: 6px;
       padding: 12px 14px;
-    }
-    .wt-ship {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .wt-ship dt {
-      padding-top: 6px;
     }
   }
 }

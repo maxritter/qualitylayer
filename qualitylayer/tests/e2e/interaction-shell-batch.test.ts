@@ -408,7 +408,7 @@ test.concurrent("keyboard answers retry once, show their artifact once, and poll
     await server?.kill()
     repo.cleanup()
   }
-}, 120_000)
+})
 
 test.concurrent("grade-three choices keep their recommendation and diagram inside the question card", async () => {
   await ensureBuilt()
@@ -510,7 +510,7 @@ test.concurrent("grade-three choices keep their recommendation and diagram insid
     await server?.kill()
     repo.cleanup()
   }
-}, 120000)
+})
 
 test.concurrent(`fresh Home uses the batch count and shows nothing needed after all answers`, async () => {
   const repo = await tmpRepo()
@@ -590,7 +590,7 @@ test.concurrent(`fresh Home uses the batch count and shows nothing needed after 
     await server?.kill()
     repo.cleanup()
   }
-}, 120000)
+})
 
 test.concurrent("phone App panels follow an immediate batch answer delivered to the real CLI", async () => {
   await ensureBuilt()
@@ -735,4 +735,4 @@ test.concurrent("phone App panels follow an immediate batch answer delivered to 
     await server.kill()
     repo.cleanup()
   }
-}, 60_000)
+})

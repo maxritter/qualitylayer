@@ -67,7 +67,7 @@ test("the Plan asks a batch of 4: the strip, one question in focus, answers tick
     "Existing seat customers: move them, or keep them on seats?",
   )
   // What the batch settles is one chip at the right of the strip; the open members are numbers that jump.
-  await expect(page.getByTestId("focus-settles")).toContainText("Done means")
+  await expect(page.getByTestId("focus-settles")).toContainText("How we prove it")
   await expect(items(page).nth(1)).not.toHaveClass(/waiting/)
   await items(page).nth(3).click()
   await expect(page.getByTestId("batch-strip-place")).toHaveText(/question 4 of 4/)

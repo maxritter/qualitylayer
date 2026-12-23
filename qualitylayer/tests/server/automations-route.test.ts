@@ -414,7 +414,7 @@ describe("the real server", () => {
       later.mockRestore()
     }
     await until(() => ended)
-  }, 30_000)
+  })
 
   test("the App's routes sit behind the guard: no key is 401, the key may do what the command line may", async () => {
     // The server ends soon after its lock is removed, which is how this test stops it.
@@ -489,7 +489,7 @@ describe("the real server", () => {
     expect(log).not.toContain(signing)
 
     expect((await fetch(`${base}/${id}`, { method: "DELETE", headers: key })).status).toBe(200)
-  }, 30_000)
+  })
 
   test("startAutomations returns the way to stop, as the server's other starts do", async () => {
     const { mem } = await memWorld(() => 200)

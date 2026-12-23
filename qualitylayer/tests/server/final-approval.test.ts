@@ -903,7 +903,12 @@ test("with no judgement that ever passed, the record names no checked commit", a
     (await f.ctx.fs.readFile(log)).replaceAll("**Result:** pass", "**Result:** fail"),
   )
   expect((await postGate(f.ctx, f.id, f.approve)).ok).toBe(true)
-  expect(await readClosedPass(f.ctx, f.task)).toEqual({ stands: false, commit: null, after: 0 })
+  expect(await readClosedPass(f.ctx, f.task)).toEqual({
+    stands: false,
+    commit: null,
+    after: 0,
+    code: false,
+  })
 })
 
 test("a recheck that did not finish closes as approved even while the earlier pass is still on record", async () => {
@@ -1411,4 +1416,4 @@ test("App evidence uses combined source authority after a reviewer test commit, 
   } finally {
     repo.cleanup()
   }
-}, 30000)
+})

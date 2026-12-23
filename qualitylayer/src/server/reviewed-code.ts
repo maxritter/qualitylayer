@@ -1,9 +1,9 @@
 // The lines a review's drafted comment stands on, read from the commit the review looked at: the
 // checkout is back on the person's own branch by the time they read the drafts.
 
-import { readTaskFactoryRun } from "../core/factory-runtime/pin-store.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { locate } from "./api-projects.ts"
+import { reviewedCommit } from "./reviewed-range.ts"
 
 export type ReviewedCode = { path: string; start: number; lines: string[] }
 type Place = { path: string; line: number; end: number }
@@ -45,8 +45,5 @@ export async function reviewedCode(ctx: Ctx, id: string, at: Place): Promise<Res
   const found = await locate(ctx, id)
   if (!found.ok) return found
   const { task } = found.data
-  const run = await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null)
-  // The reviewers' own commit: a later stage may already stand on the person's branch again.
-  const read = run?.attempts.findLast((each) => each.surface === "reviews" && each.candidate)
-  return codeAt(ctx, task.repoRoot, read?.candidate?.headSha ?? "", at)
+  return codeAt(ctx, task.repoRoot, (await reviewedCommit(ctx, task)) ?? "", at)
 }

@@ -5,7 +5,7 @@ import { View } from "gpui-kit";
 import { TextareaState } from "gpui-base";
 import { checking, focused, props, setShared, shared, theme, watchFolder } from "herdr";
 import * as api from "./api.js";
-import { artifactsTab, frame, renderOffline, renderToggle, syncPictures, workflowsTab } from "./chrome.js";
+import { artifactsTab, frame, renderOffline, renderToggle, workflowsTab } from "./chrome.js";
 import { followedFolder, initialTab } from "./model.js";
 
 function readLiveProps() {
@@ -30,7 +30,6 @@ export default class QualityLayerPanel extends View {
     // Follow (the default) shows the focused terminal's workflow; opening a row pins that workflow.
     this.opened = null;
     this.listing = false;
-    this.planParts = false;
     this.offline = false;
     this.error = null;
     this.busy = null;
@@ -38,11 +37,9 @@ export default class QualityLayerPanel extends View {
     this.saved = false;
     this.open = null;
     this.feedback = false;
-    this.pictures = {};
-    this.previewWidth = 360;
     this.browsed = {};
     this.expanded = {};
-    this.planOpen = {};
+    this.stageOpen = {};
     this.showOthers = false;
     this.expandedArtifact = null;
     this.viewSeq = 0;
@@ -70,13 +67,11 @@ export default class QualityLayerPanel extends View {
     if (data?.task?.id && data.task.id !== before) {
       this.feedback = false;
       this.saved = false;
-      this.planParts = false;
     }
     if ((data?.question?.id ?? null) !== asked) this.open = null;
     this.error = null;
     this.publishAttention();
     this.follow(cx);
-    void syncPictures(this, cx);
   }
 
   publishAttention() {
@@ -86,9 +81,8 @@ export default class QualityLayerPanel extends View {
   }
 
   requestView() {
-    const parts = this.planParts ? "plan" : null;
-    if (this.opened) return api.taskView(this.opened, parts);
-    return this.listing ? api.list(this.folder) : api.view(this.folder, parts);
+    if (this.opened) return api.taskView(this.opened);
+    return this.listing ? api.list(this.folder) : api.view(this.folder);
   }
 
   async loadView(cx) {
@@ -163,20 +157,10 @@ export default class QualityLayerPanel extends View {
     void this.loadView(cx);
   }
 
-  /** The rail: read another step while this one runs. The Plan's pictures come on request. */
-  browse(id, step, cx) {
-    this.browsed[id] = step;
+  /** The rail: read another stage while this one runs. */
+  browse(id, stage, cx) {
+    this.browsed[id] = stage;
     cx.notify();
-    if (step === "plan" && this.view?.task?.stage !== "plan" && !this.planParts) {
-      this.planParts = true;
-      void this.loadView(cx);
-    }
-  }
-
-  /** The exact page of the Plan's artifact in the App; the task itself when it is not a listed draft. */
-  openArtifact(view, name) {
-    const draft = (this.artifactsData?.all ?? []).find(a => a.taskId === view.task.id && a.name === name);
-    return void (draft ? api.openArtifactInApp(draft, draft.pages?.[0] ?? null) : api.openInApp(view.task.id));
   }
 
   /** Watches the shown task's records; secondary tabs refresh on focus change and 15 s ticks. */

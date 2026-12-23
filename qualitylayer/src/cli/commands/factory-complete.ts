@@ -5,13 +5,16 @@ import { resolve } from "node:path"
 import { foundBlock } from "../../core/factory-runtime/found-block.ts"
 import { ownStagePayload } from "../../core/factory-runtime/stage-compass.ts"
 import { type CompletedStage, completeStage } from "../../core/factory-runtime/stage-complete.ts"
+import { stageGateHold } from "../../core/factory-runtime/stage-hold.ts"
+import { pinnedRunOf } from "../../core/factory-runtime/stage-text.ts"
 import { compass } from "../../core/next/compass.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type { ComponentCheckRecord } from "../../factory-contracts.ts"
 import { requireTask } from "./shared.ts"
+import { showStop } from "./stop-shown.ts"
 
-/** A stage's output is a page to read, not a log. */
+/** A stage's output is a record to read, not a log. */
 const OUTPUT_MAX = 20_000
 
 const WORD: Record<ComponentCheckRecord["outcome"], string> = {
@@ -23,14 +26,16 @@ const WORD: Record<ComponentCheckRecord["outcome"], string> = {
 }
 
 /** `Pre-PR Checks: 2 passed, 1 not run.`, with one line per result that is not a pass. */
-function resultLine({ stage, records }: CompletedStage): string {
-  if (records.length === 0) return `${stage.displayName} is complete.`
+function resultLine({ stage, records, page = "" }: CompletedStage): string {
+  if (records.length === 0)
+    return [`${stage.displayName} is complete.`, page].filter(Boolean).join(" ")
   const counts = new Map<string, number>()
   for (const { outcome } of records) counts.set(WORD[outcome], (counts.get(WORD[outcome]) ?? 0) + 1)
   const open = records.filter((r) => r.outcome === "unavailable" || r.outcome === "unverified")
   return [
     `${stage.displayName}: ${[...counts].map(([word, n]) => `${n} ${word}`).join(", ")}.`,
     foundBlock(open),
+    page,
   ]
     .filter(Boolean)
     .join("\n")
@@ -51,6 +56,15 @@ async function readOutput(ctx: Ctx, file: string): Promise<string | null> {
   return text.trim().slice(0, OUTPUT_MAX) || null
 }
 
+/** Where the person reads the stage when it now waits for them, its page opened; empty otherwise. */
+async function shownWords(ctx: Ctx, stage: string): Promise<string> {
+  const now = await requireTask(ctx)
+  const hold = now.ok ? stageGateHold(await pinnedRunOf(ctx, now.data)) : null
+  return now.ok && hold !== null && hold.gate.kind !== "publish"
+    ? (await showStop(ctx, now.data, `read ${stage}`)).words
+    : ""
+}
+
 export async function completeAttempt(
   ctx: Ctx,
   given: { attemptId?: string; notRun?: string; outputFile?: string },
@@ -65,5 +79,6 @@ export async function completeAttempt(
     return err({ code: "bad_args", message: `Nothing to read in ${outputFile || "--output"}.` })
   const done = await completeStage(ctx, found.data, { attemptId, notRun, output })
   if (!done.ok) return done
-  return nextReply(ctx, found.data, resultLine(done.data))
+  const shown = await shownWords(ctx, done.data.stage.displayName)
+  return nextReply(ctx, found.data, [resultLine(done.data), shown].filter(Boolean).join(" "))
 }

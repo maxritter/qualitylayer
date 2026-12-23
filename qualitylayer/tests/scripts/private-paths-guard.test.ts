@@ -22,7 +22,7 @@ test("the source guard refuses listed paths, open private folders and stray ciph
   expect(output).toContain("a bad blob in the middle of a range is refused")
   expect(output).toContain("a Functional Source License in between is refused")
   expect(run.exitCode).toBe(0)
-}, 60_000)
+})
 
 test("the pre-push hook stops a leak in an earlier commit and knows no switch", () => {
   const root = mkdtempSync(join(tmpdir(), "ql-pre-push-"))
@@ -87,4 +87,4 @@ test("the pre-push hook stops a leak in an earlier commit and knows no switch", 
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
-}, 60_000)
+})

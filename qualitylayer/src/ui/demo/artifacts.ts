@@ -39,7 +39,7 @@ export function createDemoArtifacts(options: DemoArtifactsOptions) {
   const store: DemoArtifactsStore = {
     now,
     opened,
-    state: seedDemoArtifacts(opened, options.reviewing, options.story),
+    state: seedDemoArtifacts(opened, options.story),
     kept: [],
     personal: [...personalSeed],
     folded: new Set<string>(),
@@ -84,7 +84,7 @@ export function createDemoArtifacts(options: DemoArtifactsOptions) {
     },
     reset: () => {
       store.lastSwitchShown = false
-      store.state = seedDemoArtifacts(now(), options.reviewing, options.story)
+      store.state = seedDemoArtifacts(now(), options.story)
       store.kept.length = 0
       store.folded.clear()
       store.moved.clear()

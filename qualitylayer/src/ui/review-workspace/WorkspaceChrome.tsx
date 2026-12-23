@@ -1,43 +1,36 @@
 // Header, footer, and main status chrome for ReviewWorkspace.
 
-import { cn } from "cn"
 import { XIcon } from "lucide-react"
-import type { ReactNode } from "react"
 import type { WalkFile, Walkthrough } from "../../core/review/walkthrough.ts"
 import { SliceFlowGraph } from "../steps/verify/SliceFlowGraph.tsx"
 import type { ReviewFileGroups } from "../timeline/Walkthrough.tsx"
+import { Switch, type SwitchWord } from "./CodeSwitch.tsx"
 import { type FileFacts, whyOf } from "./details.ts"
-import { FileHeader } from "./FileHeader.tsx"
+import { FileHeader, type ShownAt } from "./FileHeader.tsx"
+import { newerCount } from "./freshness.ts"
 import type { FilePart } from "./parts.ts"
 import type { MarkdownMode, ReadingMode } from "./ReadingControls.tsx"
 import { ReadStatus } from "./ReadStatus.tsx"
+import type { Fresh } from "./ReviewWorkspace.tsx"
 import { SliceBanner } from "./SliceBanner.tsx"
 import { type ReviewSource, SourceMarkdown } from "./source.tsx"
 
 /**
  * Leaves the viewer, at the right end of the header after the viewed count. It is the header's filled
- * button unless a decision button (Finish code review, Send your review) holds that place.
+ * button; while a decision waits, Finish code review holds that place instead.
  */
-export function ExitButton({
-  onClick,
-  primary = false,
-  label = "Exit",
-}: {
-  onClick: () => void
-  primary?: boolean
-  label?: string
-}) {
+export function ExitButton({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" className={cn("rw-btn", primary && "primary")} onClick={onClick}>
+    <button type="button" className="rw-btn primary" onClick={onClick}>
       <XIcon className="size-3.5" aria-hidden="true" />
-      {label}
+      Exit
     </button>
   )
 }
 
 export function WorkspaceHeader({
   title,
-  hasCommitReview,
+  word,
   read,
   total,
   deciding,
@@ -45,7 +38,7 @@ export function WorkspaceHeader({
   onClose,
 }: {
   title: string
-  hasCommitReview: boolean
+  word: SwitchWord
   read: number
   total: number
   deciding: boolean
@@ -55,10 +48,8 @@ export function WorkspaceHeader({
   const pct = total === 0 ? 0 : Math.round((read / total) * 100)
   return (
     <header className="rw-top">
-      <span className="rw-crumb">
-        <span className="dim">{title}</span>
-        <b>{hasCommitReview ? "Worktree diff" : "Code"}</b>
-      </span>
+      <span className="rw-crumb dim">{title}</span>
+      <Switch word={word} files={total} side="code" onPage={onClose} />
       <span className="rw-sp" />
       <span className="rw-prog" data-testid="review-progress">
         {read} of {total} viewed
@@ -71,24 +62,27 @@ export function WorkspaceHeader({
           Finish code review{mine > 0 ? ` · ${mine} ${mine === 1 ? "request" : "requests"}` : ""}
         </button>
       ) : (
-        <ExitButton
-          onClick={onClose}
-          primary={!hasCommitReview}
-          label={hasCommitReview ? "Close diff" : "Exit"}
-        />
+        <ExitButton onClick={onClose} />
       )}
     </header>
   )
 }
 
-export function WorkspaceFooter({
-  commitReview,
-  mine,
-}: {
-  commitReview?: ReactNode
-  mine: number
-}) {
-  if (commitReview) return <footer className="rw-foot">{commitReview}</footer>
+/** While agents write: what is open stays as it was opened until the person asks for the newest. */
+function NewerNote({ fresh }: { fresh: Fresh }) {
+  const count = newerCount(fresh.newer)
+  if (count === 0) return null
+  return (
+    <p className="rw-newer" role="status" data-testid="newer-version">
+      Newer version of {count === 1 ? "1 file" : `${count} files`} ·{" "}
+      <button type="button" className="rw-lnk" onClick={fresh.showNewest}>
+        Show newest
+      </button>
+    </p>
+  )
+}
+
+export function WorkspaceFooter({ mine }: { mine: number }) {
   const changeRequestLine =
     mine > 0
       ? `${mine === 1 ? "1 change request goes" : `${mine} change requests go`} with your decision`
@@ -113,6 +107,8 @@ export function WorkspaceFooter({
 export function WorkspaceMainBody({
   showDiagrams,
   view,
+  fresh,
+  shownOf,
   activeSliceObj,
   activeSliceFiles,
   activeSlice,
@@ -144,6 +140,9 @@ export function WorkspaceMainBody({
 }: {
   showDiagrams: boolean
   view: ReviewFileGroups & Pick<Partial<Walkthrough>, "columns" | "rounds">
+  fresh: Fresh
+  /** The way back to the part of the page that shows a file; undefined for a file none names. */
+  shownOf: (path: string) => ShownAt | undefined
   activeSliceObj: ReviewFileGroups["slices"][number] | null
   activeSliceFiles: WalkFile[]
   activeSlice: number | null
@@ -183,6 +182,7 @@ export function WorkspaceMainBody({
 
   return (
     <>
+      <NewerNote fresh={fresh} />
       {showDiagrams ? (
         <div className="rw-diagrams-pane" data-testid="review-diagrams-pane">
           <SliceFlowGraph
@@ -208,7 +208,7 @@ export function WorkspaceMainBody({
           {historyNote}
         </p>
       ) : null}
-      {selectedFile?.current === "changed" ? (
+      {selectedFile?.current === "changed" && newerCount(fresh.newer) === 0 ? (
         <p className="rw-note rw-note-changed" role="status">
           This file changed. You're viewing an earlier version.
         </p>
@@ -260,6 +260,7 @@ export function WorkspaceMainBody({
           <FileHeader
             file={selectedFile}
             why={whyOf(selectedFile, facts.get(selectedFile.path), titles)}
+            shown={shownOf(selectedFile.path)}
             controls={
               <label className="rw-viewed">
                 <input

@@ -6,15 +6,17 @@ Short enough to read in two minutes.
 
 What the user gets, in one or two lines.
 
-## What to expect (numbers: Rows, First load, only if the change is about speed or size)
+## What to expect (only if the change is about speed or size)
 
-## Scope (columns: In, Out)
+Give the number of rows and the time to first load.
 
-At most six words an item.
+## Scope
 
-## Screens (artifact, only if the UI changes)
+Say what changes and what stays as it is.
 
-## Risks (table: Risk, What we do, only if needed)
+## Screens (only if the UI changes)
+
+## Risks (only if needed)
 
 Only risks that change the design.
 
@@ -22,10 +24,10 @@ Only risks that change the design.
 
 ## How we prove it (done means)
 
-# Operations (icon: terminal)
+# Operations
 
 For an engineer on call who has never seen this.
 
-## Rollback (steps, half)
+## Rollback
 
-## Rollout (timeline, half, only if it needs more than a deploy)
+## Rollout (only if it needs more than a deploy)

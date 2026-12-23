@@ -249,7 +249,7 @@ export function mount(root: HTMLElement, example: { returnTo?: string } = {}): v
   const preferences = beginTourPreferences()
   window.EventSource = TourEvents as unknown as typeof EventSource
   window.WebSocket = TourEvents as unknown as typeof WebSocket
-  installDemoFetch(window.location.search, createTourBoard())
+  installDemoFetch(window.location.search, createTourBoard(), createDemoApi().api)
   createRoot(root).render(
     <ConnectedTour
       preferences={preferences}

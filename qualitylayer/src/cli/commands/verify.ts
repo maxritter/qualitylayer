@@ -26,6 +26,7 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { documentExportCmd, documentExportUsage } from "./document-export.ts"
 import { withTaskExtras } from "./next.ts"
 import { parseArgs } from "./shared.ts"
+import { withPageToDraw, withReviewShown } from "./verify-page.ts"
 
 const VERBS: readonly VerifyVerb[] = ["judge", "recheck", "fix", "keep-red"]
 
@@ -146,7 +147,7 @@ async function maybeFastPassSmallTask(
     fast_path: "small",
     next: "qualitylayer gate open final",
     ...(proof !== null && prove !== null ? { unproven: proof.open } : {}),
-    note: `${prove === null ? "" : `No fresh reviewer is due, so the recorded checks are the proof. ${prove} `}Before opening final review, write one sentence under Why in 03-verify.md explaining what the change solves (plus one line per user-visible change), then run qualitylayer gate open final.`,
+    note: `${prove === null ? "" : `No fresh reviewer is due, so the recorded checks are the proof. ${prove} `}Draw the result page while \`page\` asks for it; a small change gets a small page. Then run qualitylayer gate open final.`,
   }
 }
 
@@ -189,7 +190,10 @@ export async function verifyCmd(ctx: Ctx, args: string[]): Promise<Result<Verify
           "usage: qualitylayer verify [run] [--base <rev>] [--security] [--no-security] [--no-qlty] [--no-formal] [--no-checks] · verify judge | recheck | fix | keep-red",
       })
     return withManagedRunNext(ctx, [], async (bound) =>
-      withTaskExtras(bound, await verifyVerbCmd(bound, first as VerifyVerb)),
+      withTaskExtras(
+        bound,
+        await withReviewShown(bound, await verifyVerbCmd(bound, first as VerifyVerb)),
+      ),
     )
   }
   const flagArgs = first === "run" ? rest : args
@@ -217,7 +221,9 @@ export async function verifyCmd(ctx: Ctx, args: string[]): Promise<Result<Verify
     }),
     fullPass,
   )
-  return ok(withQuotedOutput(withLaneNotes(await maybeFastPassSmallTask(ctx, report, fullPass))))
+  const passed = await maybeFastPassSmallTask(ctx, report, fullPass)
+  const reply = fullPass ? await withPageToDraw(ctx, passed) : passed
+  return ok(withQuotedOutput(withLaneNotes(reply)))
 }
 
 const VERB_USAGE: Record<VerifyVerb, string> = {

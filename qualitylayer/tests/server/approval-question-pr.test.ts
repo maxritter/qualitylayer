@@ -288,7 +288,7 @@ describe("Approve and open a pull request during a recheck", () => {
     expect(created()).toHaveLength(1)
     expect(await Bun.file(source).text()).toBe(edited)
     expect(await later.git(["rev-parse", "HEAD"])).toBe(head)
-  }, 120_000)
+  })
 })
 
 // The approval is applied later than the click (the App was cut off after saving it), and the agent
@@ -364,7 +364,7 @@ describe("a pull request opened for an approval applied after a later commit", (
     const landing = await landingState(ctxB, shipped)
     expect(landing?.approvedHead).toBe(approvedAt)
     expect(landing?.since.map((commit) => commit.subject)).toEqual(["fix: after the approval"])
-  }, 120_000)
+  })
 })
 
 // The question names where the push goes and stands on the commit the person sees. Asked again after

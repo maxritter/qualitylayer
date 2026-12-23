@@ -2,8 +2,10 @@
 
 import { basename, relative } from "node:path"
 import { artifactMeta } from "../../core/artifact/format.ts"
+import { missingTargets } from "../../core/artifact/missing-targets.ts"
 import { pageSections, plainArtifactCheck } from "../../core/artifact/plain-check.ts"
 import type { ArtifactFile } from "../../core/artifact/store.ts"
+import { stopOfFile } from "../../core/stop/stops.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { findChrome, NO_CHROME } from "../../server/render.ts"
 import { designCheck, isDesign } from "./artifact-design.ts"
@@ -16,14 +18,30 @@ import {
   type Where,
 } from "./artifact-shared.ts"
 import { drawViews, matrixViews } from "./artifact-shot.ts"
+import { codeFindings, pictureFindings, shownPage, taskOfHome } from "./artifact-stop-page.ts"
+
+const NOT_SEEN =
+  "Nothing can draw it here, so no picture is due. Read its source once against what it has to show, and go on; where you report on it, say that nobody saw it drawn."
+
+type Source = { findings: { rule: string; message: string }[]; notes?: string[] }
+
+/** The source check where no browser draws the page: every follow-up that needs one is left out. */
+function undrawn<S extends Source>(source: S) {
+  const { then: _then, ...checked } = source as S & { then?: string }
+  return { ...checked, next: NOT_SEEN }
+}
 
 /** `artifact check --render`: the source check, then the matrix; what the page raised is a finding. */
-async function renderCheck<
-  S extends { findings: { rule: string; message: string }[]; notes?: string[] },
->(ctx: Ctx, html: string, source: S) {
+async function renderCheck<S extends Source>(
+  ctx: Ctx,
+  html: string,
+  source: S,
+  /** The name of a stop's page, which the person reads inside the App; null for any other artifact. */
+  stopPage: string | null,
+) {
   const chrome = findChrome((n) => ctx.env.get(n))
   const unrendered = (reason: string) => ({
-    ...source,
+    ...undrawn(source),
     notes: [...(source.notes ?? []), `Not rendered, so runtime errors are unchecked: ${reason}`],
   })
   if (chrome === null) return unrendered(NO_CHROME)
@@ -43,10 +61,16 @@ async function renderCheck<
   } catch (cause) {
     return unrendered(cause instanceof Error ? cause.message : String(cause))
   }
-  const renderIssues = collectRenderFindings(drawn)
+  const renderIssues = [
+    ...collectRenderFindings(drawn),
+    ...(stopPage !== null && drawn.some((view) => view.staysLight) ? [STAYS_LIGHT] : []),
+    ...(rendered === undefined ? [] : missingTargets(rendered)),
+  ]
   const findings = [...source.findings, ...renderIssues]
   const sizes = [...new Set(drawn.map((v) => v.width))].join(" and ")
-  const next = `The page loaded at ${sizes} px in light and dark, ${renderIssues.length ? "with the issues above" : "with no runtime errors or blocked requests"}. Look at the pictures with artifact shot --matrix and exercise the main path and recovery.`
+  const look =
+    stopPage === null ? DESIGN_LOOK : `Look at it once: qualitylayer artifact shot ${stopPage}.`
+  const next = `The page loaded at ${sizes} px in light and dark, ${renderIssues.length ? "with the issues above" : "with no runtime errors or blocked requests"}. ${look}`
   // The source check's follow-up asks for the render that just happened.
   const { then: _done, ...checked } = source as S & { then?: string }
   return {
@@ -58,6 +82,15 @@ async function renderCheck<
     next,
   }
 }
+
+const STAYS_LIGHT = {
+  rule: "dark-theme",
+  message:
+    'The page does not follow the dark theme: there it stays light, and the App shows it as a light card. Use the --page- variables it started with for its ground and text, or give your own colours a dark value under :root[data-theme="dark"].',
+}
+
+const DESIGN_LOOK =
+  "Look at the pictures with artifact shot --matrix and exercise the main path and recovery."
 
 function collectRenderFindings(drawn: Awaited<ReturnType<typeof drawViews>>) {
   const findings: { rule: string; message: string }[] = []
@@ -83,6 +116,10 @@ function collectRenderFindings(drawn: Awaited<ReturnType<typeof drawViews>>) {
   return findings
 }
 
+/** `artifact check` alone: its follow-up asks for a render only where a browser is. */
+const sourceCheck = <S extends Source>(ctx: Ctx, source: S) =>
+  findChrome((n) => ctx.env.get(n)) === null ? undrawn(source) : source
+
 async function checkDesign(
   ctx: Ctx,
   root: string,
@@ -98,7 +135,9 @@ async function checkDesign(
   const about = { scope, file: relative(root, entry.path), path: entry.path }
   return ok({
     ...about,
-    ...(flags.render === true ? await renderCheck(ctx, html, source) : source),
+    ...(flags.render === true
+      ? await renderCheck(ctx, html, source, null)
+      : sourceCheck(ctx, source)),
   })
 }
 
@@ -125,15 +164,33 @@ export async function checkArtifactCmd(
       flags,
     )
     if (!checked.ok) return checked
+    const task = taskOfHome(at, found.data.home)
+    const findings = [
+      ...checked.data.source.findings,
+      ...(await pictureFindings(ctx, task, checked.data.html)),
+      ...(await codeFindings(ctx, task, checked.data.html)),
+    ]
     const source = {
       ...checked.data.source,
+      findings,
+      valid: findings.length === 0,
       packing: checked.data.packing,
       scope: found.data.home.scope,
       file: checkedFile(found.data.lasting, entry),
       path: entry.path,
       page: basename(entry.path),
     }
-    results.push(flags.render === true ? await renderCheck(ctx, checked.data.html, source) : source)
+    const stopPage = task !== null && (await stopOfFile(ctx, task, entry.file)) !== null
+    results.push(
+      flags.render === true
+        ? await renderCheck(
+            ctx,
+            await shownPage(ctx, task, entry, checked.data.html),
+            source,
+            stopPage ? name : null,
+          )
+        : sourceCheck(ctx, source),
+    )
   }
   // Several changed pages: one verdict, each finding with its page, each page's own result below.
   return ok(

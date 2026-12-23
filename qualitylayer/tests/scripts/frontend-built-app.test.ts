@@ -50,7 +50,7 @@ test("a readiness error stops the saved native process and descendants before de
   expect(nativeProcess(pid)).toBeNull()
   expect(nativeProcess(childPid)).toBeNull()
   expect(existsSync(own.root)).toBe(false)
-}, 15000)
+})
 
 test("an already exited parent retains its fixture instead of asserting its unknown children exited", async () => {
   const own = fleet()
@@ -70,7 +70,7 @@ test("an already exited parent retains its fixture instead of asserting its unkn
   } finally {
     rmSync(own.root, { recursive: true, force: true })
   }
-}, 15000)
+})
 
 test("a failed executable spawn removes its fixture only after the child close event", async () => {
   const own = fleet()

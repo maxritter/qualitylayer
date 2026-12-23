@@ -4,7 +4,7 @@
 import type { FlowStepId } from "../../src/core/flow.ts"
 import type { Api, TaskDetail } from "../../src/ui/api.ts"
 import { createDemoApi } from "../../src/ui/demo/api.ts"
-import { flagshipEvidenceSvg } from "../../src/ui/demo/pictures.ts"
+import { refusedExportSvg } from "../../src/ui/demo/pictures.ts"
 import { stepTask } from "./stepPageFixture.ts"
 
 export type Call = { name: string; args: unknown[] }
@@ -57,7 +57,7 @@ export function stepPageApi(step: FlowStepId, patch: (task: TaskDetail) => TaskD
       if (id !== task.id) return demo.api.evidence(id, name)
       note("evidence", name)
       return /\.(png|jpe?g)$/i.test(name)
-        ? { name, kind: "image", type: "image/svg+xml", base64: btoa(flagshipEvidenceSvg(name)) }
+        ? { name, kind: "image", type: "image/svg+xml", base64: btoa(refusedExportSvg()) }
         : { name, kind: "text", text: `$ bun run test\n✓ ${name}` }
     },
     record: async (id, path) => {

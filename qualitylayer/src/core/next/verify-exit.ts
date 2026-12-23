@@ -3,7 +3,7 @@
 // to the agents' file as follow-ups, and one question for what lies inside it goes to the person
 // with the agents' recommendation. The person's answer acts through an authority that already exists:
 //
-//   Change what Done means   `plan amend --by user` (the amendment is visible, and resets the rounds)
+//   Change the agreed result   `plan amend --by user` (the amendment is visible, and resets the rounds)
 //   One more fix round       `verify fix` (recorded as asked by the person, raises the cap by one)
 //   Keep it red              `verify keep-red` (only when red project checks are all that is open)
 //   Stop the task            `task abandon`

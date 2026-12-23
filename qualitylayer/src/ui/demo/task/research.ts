@@ -134,6 +134,13 @@ export function choicesEvidence(): string {
   return evidenceText(evidenceRows(answered), "No evidence so far.")
 }
 
+/** What each helper reads, as its row says it. */
+const READS: Record<number, string> = {
+  1: "Reads the gateway and the message queue",
+  2: "Reads the ledger and the invoices",
+  3: "Reads the logs and the admin",
+}
+
 const row = (
   n: number,
   state: Activity["state"],
@@ -143,7 +150,7 @@ const row = (
   id: `r${n}-demo`,
   kind: "helper",
   role: "research",
-  label: null,
+  label: READS[n] ?? null,
   state,
   started: Date.now() - minutesAgo * 60_000,
   line,
@@ -156,14 +163,14 @@ const row = (
 function helpersAt(moment: Moment): Activity[] {
   if (moment === "plan-q")
     return [
-      row(1, "running", "questions 1, 2 · reading the gateway and the stream", 2),
-      row(2, "running", "questions 3, 4 · reading the ledger and the outbox", 2),
+      row(1, "running", "following one request through the gateway", 2),
+      row(2, "running", "reading how an invoice line is written", 2),
       row(3, "queued", null, 2),
     ]
   if (moment === "plan-reading")
     return [
-      row(1, "running", "questions 1, 2 · tracing the Kafka consumer", 14),
-      row(2, "running", "questions 3, 4 · reading the invoice outbox", 14),
+      row(1, "running", "following a late event through the queue", 14),
+      row(2, "running", "reading how an invoice line is written", 14),
       row(3, "done", "done", 14),
     ]
   if (moment === "plan-choices")

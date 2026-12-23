@@ -21,6 +21,8 @@ import { passRoles, qualityRowsFor } from "../polish.ts"
 import { readRun, reviewFile } from "../review/cross.ts"
 import { screenPairs } from "../review/screens.ts"
 import { otherVendorInstalled } from "../review/vendors.ts"
+import { countProven } from "../stop/count.ts"
+import { resultState } from "../stop/result-state.ts"
 import type { VerifyMode } from "../task/stages.ts"
 import { planDetailsText, readEvents, readSession, type Task } from "../task/store.ts"
 import type { TaskFlow } from "../task-flow.ts"
@@ -68,15 +70,16 @@ type Inputs = {
   when: (ms: number) => string
 }
 
+/** The points counted as every surface counts them (stop/count.ts); the person's own are said apart. */
 function proofCounts(proof: readonly ProofRow[]) {
-  const proofYours = proof.filter(
-    (p) => p.status === "yours to confirm" || p.status === "confirmed by you",
-  ).length
+  const { proven, total, failed, yours } = countProven(
+    proof.map(({ status }) => ({ state: resultState(status) })),
+  )
   return {
-    proofYours,
-    proofJudged: proof.length - proofYours,
-    proofPassed: proof.filter((p) => p.status === "passed").length,
-    proofFailed: proof.filter((p) => p.status === "failed" || p.status === "missing").length,
+    proofYours: yours,
+    proofJudged: total - yours,
+    proofPassed: proven,
+    proofFailed: failed,
   }
 }
 

@@ -135,17 +135,6 @@ test("question recommendations stay above readable labels at every content width
       expect(shape.stops, `${width}: tab stops in the thumbnail`).toEqual(["Enlarge the diagram"])
       expect(shape.under, `${width}: diagram under the facts`).toBe(true)
     }
-    for (const width of [360, 480, 560, 760]) {
-      await page.evaluate(
-        `window.setLayoutCase({surface:'call',width:${width},count:2,grade:1,multi:false});true`,
-      )
-      await page.waitFor("document.querySelectorAll('.pl-opt').length===2")
-      expect(
-        await page.evaluate<boolean>(
-          "[...document.querySelectorAll('.pl-opt .l')].every(el=>el.getBoundingClientRect().width>200&&el.scrollWidth<=el.clientWidth+1)",
-        ),
-      ).toBe(true)
-    }
     await page.evaluate(
       "window.setLayoutCase({surface:'focus',width:360,count:6,grade:2,multi:true,disabled:true});true",
     )
@@ -155,7 +144,7 @@ test("question recommendations stay above readable labels at every content width
     await page.evaluate(
       await Bun.file(resolve(import.meta.dir, "../../node_modules/axe-core/axe.min.js")).text(),
     )
-    for (const surface of ["batch", "focus", "change", "call"])
+    for (const surface of ["batch", "focus", "change"])
       for (const theme of ["light", "dark"]) {
         await page.evaluate(
           `document.documentElement.dataset.theme='${theme}';window.setLayoutCase({surface:'${surface}',width:360,count:6,grade:2,multi:true,disabled:true});true`,
@@ -219,7 +208,7 @@ test("question recommendations stay above readable labels at every content width
           )
         }
       await Bun.write(join(evidence, "geometry.json"), JSON.stringify({ cases }, null, 2))
-      for (const surface of ["focus", "change", "call"])
+      for (const surface of ["focus", "change"])
         for (const theme of ["light", "dark"]) {
           await page.evaluate(
             `document.documentElement.dataset.theme='${theme}';window.setLayoutCase({surface:'${surface}',width:560,count:4,grade:2,multi:true});true`,
@@ -239,4 +228,4 @@ test("question recommendations stay above readable labels at every content width
     server.stop(true)
     await rm(folder, { recursive: true, force: true })
   }
-}, 120_000)
+})

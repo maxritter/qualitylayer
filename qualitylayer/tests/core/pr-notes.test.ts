@@ -38,6 +38,16 @@ describe("what goes to the pull request", () => {
     expect(pullRequestNote(note({ answer: "Done." }))).toBe(false)
     expect(pullRequestNote(note({ prNote: "https://github.com/o/r/pull/1" }))).toBe(false)
     expect(pullRequestNote(note({ anchor: undefined }))).toBe(false)
+    const marked = { doc: "build", anchor: undefined, ask: undefined, delivered: true }
+    const build = { kind: "diff" as const, id: "src/a.ts", line: 3, end: 5 }
+    expect(pullRequestNote(note({ ...marked, build, for: "pull-request" }))).toBe(true)
+    // One the agents had while they worked is theirs.
+    expect(pullRequestNote(note({ ...marked, build }))).toBe(false)
+    expect(reviewOf([note({ ...marked, build })]).comments[0]).toMatchObject({
+      path: "src/a.ts",
+      line: 5,
+      side: "RIGHT",
+    })
   })
 
   test("one review on the lines, the old side on the left; Replace with is a suggested change", () => {

@@ -22,7 +22,7 @@
   width: 100%;
   min-width: 0;
   min-height: 44px;
-  padding: 6px 14px;
+  padding: 5px 14px;
   border-top: 1px solid var(--ql-line);
   background: var(--ql-bg-sunken);
 }
@@ -33,9 +33,10 @@
   align-items: center;
   gap: 0;
   height: auto;
-  min-height: 32px;
+  min-height: 34px;
   min-width: 0;
-  padding-inline: 2px 6px;
+  /* A row that scrolls cuts at its box: the line around the stage in view needs its own pixel. */
+  padding: 1px 6px 1px 2px;
   overflow-x: auto;
   scrollbar-width: thin;
 }
@@ -43,12 +44,11 @@
 .ir-inline-steps[data-factory-strip="true"] .q-tab {
   position: relative;
   display: inline-flex;
-  flex: none;
+  flex: 0 1 auto;
   flex-direction: row;
   align-items: center;
   justify-content: flex-start;
   gap: 6px;
-  min-width: 0;
   height: 32px;
   min-height: 32px;
   padding: 0 9px;
@@ -104,15 +104,16 @@
 
 .ir-workflow-row .ir-factory-strip-bar > .ir-inline-steps[data-factory-strip="true"] {
   height: auto;
-  min-height: 32px;
+  min-height: 34px;
 }
 
+/* Every name stays readable: long ones shorten first (their least width is StepTrack's), and only then
+   the row scrolls. The stage in view keeps its whole name. */
 .ir-workflow-row .ir-inline-steps[data-factory-strip="true"] .q-tab {
-  flex: none;
+  flex: 0 1 auto;
   flex-direction: row;
   align-items: center;
   justify-content: flex-start;
-  min-width: 0;
   height: 32px;
   min-height: 32px;
   padding: 0 9px;
@@ -123,27 +124,43 @@
   display: none;
 }
 
+.ir-workflow-row .ir-inline-steps[data-factory-strip="true"] .q-tab[aria-current="step"] {
+  flex-shrink: 0;
+  max-width: 60cqi;
+}
+
+.ir-inline-steps[data-factory-strip="true"] .ir-track-label {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.ir-inline-steps[data-factory-strip="true"] .ir-track-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ir-inline-steps[data-factory-strip="true"] :is(.ir-stage-gate-mark, .ir-stage-round) {
+  flex: none;
+}
+
+/* The ring alone: the room around it goes to the names. */
+.ir-workflow-row .ir-inline-steps[data-factory-strip="true"] .ir-step-symbol {
+  width: 16px;
+  height: 16px;
+}
+
 @container factory-strip (max-width: 960px) {
-  .ir-inline-steps[data-factory-strip="true"]
-    .q-tab:not([aria-current="step"]):not([data-executing="true"]) {
-    padding: 0 4px;
+  .ir-workflow-row .ir-inline-steps[data-factory-strip="true"] .q-tab {
+    gap: 5px;
+    padding: 0 6px;
   }
   .ir-inline-steps[data-factory-strip="true"] .q-tab + .q-tab {
-    margin-left: 6px;
+    margin-left: 8px;
   }
   .ir-inline-steps[data-factory-strip="true"] .q-tab + .q-tab::before {
-    left: -5px;
-    width: 4px;
-  }
-  .ir-inline-steps[data-factory-strip="true"]
-    .q-tab:not([aria-current="step"]):not([data-executing="true"])
-    .ir-track-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+    left: -7px;
+    width: 5px;
   }
 }
 
@@ -322,6 +339,13 @@
 @container task-title (max-width: 520px) {
   [data-origin="true"]:has(> [data-steps-host]) > [data-origin-host] {
     display: none;
+  }
+}
+/* Between a long approval and the tools the factory keeps its icon, so the step in view is never cut. */
+@container task-title (max-width: 360px) {
+  [data-origin="true"]:has(> [data-steps-host]) > .ir-factory-chip {
+    gap: 0;
+    font-size: 0;
   }
 }
 @container task-title (max-width: 395px) {

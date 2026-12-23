@@ -103,21 +103,13 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
               `${server.base}/?token=${server.token}#/task/${encodeURIComponent(id)}/verify`,
             ),
           )
-          await webExpect(page.getByTestId("fact-row")).toContainText(/0 of \d+/)
-          await webExpect(page.getByTestId("fact-row").locator(".bd-fbar")).toBeVisible()
-          const evidence = page.getByTestId("verify-check-evidence")
-          // While the agents work, a run on an older commit is theirs to refresh: the row does not
-          // say so, and the fold keeps both revisions.
-          await webExpect(evidence.locator(".vb-revision")).toHaveCount(0)
-          await evidence.locator("summary").focus()
+          const checks = page.getByTestId("stage-item").filter({ hasText: "Project checks" })
+          await webExpect(checks).toContainText("Failed · 1 of 1 check")
+          await checks.getByRole("button").focus()
           await page.keyboard.press("Enter")
-          await webExpect(evidence.getByText("Failed (exit 1)")).toBeVisible()
-          await webExpect(evidence.locator("dl")).toContainText("Current checkout")
-          await webExpect(evidence.locator("dl")).toContainText("develop")
-          await webExpect(evidence.locator("dl")).toContainText(checked.slice(0, 7))
-          await webExpect(page.getByTestId("verify-board")).toContainText(
-            "1 of 1 project check failed",
-          )
+          const receipt = checks.getByTestId("check-receipt")
+          await webExpect(receipt).toContainText("Failed (exit 1)")
+          await webExpect(receipt).toContainText(checked.slice(0, 7))
           if (width === 1440) {
             if (!(await page.getByTestId("right-sidebar").isVisible())) {
               await page.getByTestId("sidebar-button").click()
@@ -183,7 +175,7 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
               () => process.pid,
             )
             await page.reload()
-            await webExpect(page.getByTestId("verify-board")).toContainText("Could not start")
+            await webExpect(page.getByTestId("stage-list")).toContainText("Could not start")
             const refusedPanel = await statusPanel(page)
             await webExpect(refusedPanel.locator('[data-who="you"]')).toHaveCount(0)
             await webExpect(
@@ -226,5 +218,4 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
       repo.cleanup()
     }
   },
-  150_000,
 )

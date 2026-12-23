@@ -14,19 +14,10 @@ import {
   leadScreens,
   type ReviewFileGroups,
   rowsOf,
-  UNTRACED_TITLE,
-  UNTRACED_WHY,
 } from "./walkthrough-model.ts"
 import "./walkthrough.css"
 
-export {
-  artifactReferenceForScreen,
-  leadScreens,
-  type ReviewFileGroups,
-  rowsOf,
-  UNTRACED_TITLE,
-  UNTRACED_WHY,
-}
+export { artifactReferenceForScreen, leadScreens, type ReviewFileGroups, rowsOf }
 
 // ------------------------------------------------------------------ the parts
 

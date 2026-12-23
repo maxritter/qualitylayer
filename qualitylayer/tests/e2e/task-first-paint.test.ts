@@ -45,4 +45,4 @@ test("a cold task shows its own title before its document and check detail finis
     await server.kill()
     repo.cleanup()
   }
-}, 60000)
+})

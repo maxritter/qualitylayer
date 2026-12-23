@@ -86,7 +86,7 @@ test("native cancellation leaves the card ready without a success result", async
   expect(click).toHaveBeenCalledTimes(1)
 })
 
-test("artifact opens only three formats and retains the selected page scope", async () => {
+test("artifact offers page, paper, picture and text, and retains the selected page scope", async () => {
   const write = mock(async () => file)
   const view = rtl.render(
     <ExportCard title="Checkout" kind="artifact" pages={3} write={write} prepare={prepare} />,
@@ -96,10 +96,10 @@ test("artifact opens only three formats and retains the selected page scope", as
   expect(
     view
       .getAllByRole("radio")
-      .slice(0, 3)
+      .slice(0, 4)
       .map((r) => (r as HTMLInputElement).value),
-  ).toEqual(["html", "pdf", "png"])
-  expect(view.getAllByRole("radio")).toHaveLength(5)
+  ).toEqual(["html", "pdf", "png", "markdown"])
+  expect(view.getAllByRole("radio")).toHaveLength(6)
   rtl.fireEvent.click(images)
   rtl.fireEvent.click(view.getByRole("radio", { name: "This page" }))
   rtl.fireEvent.click(view.getByRole("button", { name: "Export images" }))
@@ -129,13 +129,19 @@ test("a single artifact page exports the shown section and state in every format
     ["HTML Opens offline", "Export HTML"],
     ["PDF Document", "Export PDF"],
     ["Images PNG per page", "Export images"],
+    ["Markdown With pictures", "Export Markdown"],
   ] as const) {
     rtl.fireEvent.click(await view.findByRole("radio", { name: radio }))
     rtl.fireEvent.click(view.getByRole("button", { name: action }))
     rtl.fireEvent.click(await view.findByRole("button", { name: "Export again" }))
   }
   expect(view.queryByRole("group", { name: "Pages" })).toBeNull()
-  expect(exportFile.mock.calls.map(([input]) => input.format)).toEqual(["html", "pdf", "png"])
+  expect(exportFile.mock.calls.map(([input]) => input.format)).toEqual([
+    "html",
+    "pdf",
+    "png",
+    "markdown",
+  ])
   for (const [input] of exportFile.mock.calls) {
     expect(input.pages).toHaveLength(1)
     expect(input.pages[0]).toMatchObject({ section: "status", state: "Failed" })

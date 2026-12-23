@@ -5,23 +5,36 @@ import { App } from "../../../src/ui/App.tsx"
 import { createDemoApi } from "../../../src/ui/demo/api.ts"
 import { withDemoConfig } from "../../../src/ui/demo/config.ts"
 import { demoAnswers } from "../../../src/ui/demo/fetch.ts"
+import { galleryConversation } from "../../../src/ui/demo/gallery-conversation.ts"
 import { homeDayFrom, withHomeDay } from "../../../src/ui/demo/home-day.ts"
 import { demoTaskHash } from "../../../src/ui/demo/identity.ts"
-import { calmFrom } from "../../../src/ui/demo/items.ts"
+import { BUG_STATES, calmFrom } from "../../../src/ui/demo/items.ts"
 import { createDemoRunAdapter } from "../../../src/ui/demo/main-setup.ts"
+import { openFromAddress } from "../../../src/ui/demo/open-steps.ts"
 import { MOMENT_IDS, type Moment } from "../../../src/ui/demo/task/moments.ts"
 import { refreshMakekitAvailability } from "../../../src/ui/makekit-availability.ts"
 import { loadMermaidFrom } from "../../../src/ui/reader/MermaidBlock.tsx"
+import { loadFragmentsFrom } from "../../../src/ui/reader/fragments.ts"
+import { loadDiffsFrom } from "../../../src/ui/review-workspace/load.ts"
 import { asNativeShell } from "../../../src/ui/native-shell.ts"
 import { tourExampleApi } from "../../../src/ui/tour/example.ts"
+import { withStopState } from "./stop-states.ts"
 
 // The artifact frame has an opaque origin. Resolve local demo paths without using the parent App.
 loadMermaidFrom(() => import("mermaid"))
+loadFragmentsFrom(() => import("../../../src/ui/reader/fragments-entry.ts"))
+loadDiffsFrom(() => import("../../../src/ui/review-workspace/diffs-entry.ts"), null)
 const fixtureBase = "https://app-model.invalid/"
 let answer = demoAnswers("", undefined, { base: fixtureBase })
 window.fetch = async (input, init) =>
   (await answer(input, init)) ??
   new Response("Unavailable in the App Model fixture", { status: 503 })
+
+/** The viewer hands a page its query beside the address, which a sandboxed frame does not have. */
+const previewQuery = () =>
+  new URLSearchParams(
+    String((window as { QL_PREVIEW_QUERY?: string }).QL_PREVIEW_QUERY ?? window.location.search),
+  )
 
 function singleView(view: "appearance" | "board" | "product" | "canvas" | "factory" | "home") {
   const shell = document.getElementById("current-demo-root")
@@ -33,7 +46,7 @@ function singleView(view: "appearance" | "board" | "product" | "canvas" | "facto
   else if (!window.location.hash || window.location.hash === "#/")
     window.location.hash = view === "product" ? "#/product" : "#/board"
   // ?home=running and ?home=new show the other quiet days; ?home=busy the demo's own Home.
-  const asked = new URLSearchParams(String((window as { QL_PREVIEW_QUERY?: string }).QL_PREVIEW_QUERY ?? window.location.search))
+  const asked = previewQuery()
   const demo = withHomeDay(
     createDemoApi(
       () => window.dispatchEvent(new Event("focus")),
@@ -44,7 +57,7 @@ function singleView(view: "appearance" | "board" | "product" | "canvas" | "facto
   )
   answer = demoAnswers("", demo.board, { base: fixtureBase, product: view !== "appearance" })
   if (view !== "appearance") void refreshMakekitAvailability()
-  const api = asNativeShell(tourExampleApi(demo.api, "solo"))
+  const api = asNativeShell(tourExampleApi(demo.api))
   const theme = document.documentElement.dataset.theme
   if (theme === "light" || theme === "dark") void api.putConfig({ theme })
   window.addEventListener("ql:artifact-mode", (event) => {
@@ -55,7 +68,56 @@ function singleView(view: "appearance" | "board" | "product" | "canvas" | "facto
   createRoot(shell).render(<App api={api} look={demo.look} runAdapter={runs} events={false} />)
 }
 
-if(document.getElementById("current-canvas"))singleView("canvas")
+/**
+ * One moment of the demo, for the pages that show one part of the App: `data-moment` names it, `data-route`
+ * another place than the demo's task, `data-open` what is clicked open first (the demo's `?open=` steps).
+ * `?state=<name>` shows another state of the page: its moment from `data-states` (`name=moment` pairs), its
+ * place from `data-route-<name>`, its steps from `data-open-<name>`, a state of the demo's bug from
+ * `data-bug-<name>`, and what no moment shows from `data-with-<name>` (stop-states.ts).
+ */
+function taskView(page: HTMLElement) {
+  const shell = document.getElementById("current-demo-root")
+  if (!shell) throw new Error("Missing App Model preview")
+  const { states = "", conversation: formatted } = page.dataset
+  const state = previewQuery().get("state")
+  const own = (name: string) => page.getAttribute(`data-${name}-${state}`) ?? undefined
+  const route = own("route") ?? page.dataset.route ?? "#/task/demo"
+  const bug = BUG_STATES.find((id) => id === own("bug"))
+  const open = page.getAttribute(`data-open-${state}`) ?? page.dataset.open ?? ""
+  const asked = states.split(" ").find((pair) => pair.startsWith(`${state}=`))?.split("=")[1]
+  const moment = MOMENT_IDS.find((id) => id === (asked ?? page.dataset.moment))
+  if (moment === undefined) throw new Error("This page names no moment of the demo")
+  window.location.hash = demoTaskHash(route)
+  const demo = createDemoApi(
+    () => window.dispatchEvent(new Event("focus")),
+    "plan",
+    { ...calmFrom(`?moment=${moment}`), ...(bug ? { state: bug } : {}) },
+    moment,
+    "plan-ready",
+  )
+  answer = demoAnswers("", demo.board, { base: fixtureBase })
+  const theme = document.documentElement.dataset.theme
+  const answers = withStopState(demo.api, own("with")) as typeof demo.api
+  const api = asNativeShell(withDemoConfig(tourExampleApi(answers), `?theme=${theme ?? ""}`))
+  window.addEventListener("ql:artifact-mode", (event) => {
+    void api.putConfig({ theme: (event as CustomEvent).detail.theme })
+  })
+  const runs = createDemoRunAdapter(demo.runs)
+  const gallery = formatted === undefined ? undefined : galleryConversation(formatted)
+  if (gallery) {
+    const read = runs.conversation
+    runs.conversation = async (...args: Parameters<NonNullable<typeof read>>) => {
+      const snapshot = await read?.(...args)
+      return snapshot ? { ...snapshot, ...gallery } : snapshot
+    }
+  }
+  createRoot(shell).render(<App api={api} look={demo.look} runAdapter={runs} events={false} />)
+  if (open !== "") void openFromAddress(`?open=${open}`)
+}
+
+const taskPage = document.getElementById("current-task")
+if (taskPage) taskView(taskPage)
+else if(document.getElementById("current-canvas"))singleView("canvas")
 else if (document.getElementById("current-board")) singleView("board")
 else if (document.getElementById("current-factory")) singleView("factory")
 else if (document.getElementById("current-home")) singleView("home")
@@ -94,7 +156,7 @@ function workflow() {
     answer = demoAnswers("", demo.board, { base: fixtureBase })
     const theme = document.documentElement.dataset.theme
     const api = asNativeShell(
-      withDemoConfig(tourExampleApi(demo.api, "solo"), `?theme=${theme ?? ""}`),
+      withDemoConfig(tourExampleApi(demo.api), `?theme=${theme ?? ""}`),
     )
     root = createRoot(shell!)
     root.render(<App api={api} look={demo.look} runAdapter={demo.runs} events={false} />)

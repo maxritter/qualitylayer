@@ -1,4 +1,5 @@
 import { FLOW_STEPS, type FlowStepId, flowStepOf } from "../core/flow.ts"
+import { drawsPage } from "../core/stop/drawing.ts"
 import type { TurnSnapshot } from "../interaction/contracts.ts"
 import type { TaskDetail } from "./api.ts"
 import { PLAN_GATES, pendingGate, personVerify, stepIndex, verifyModeOf } from "./model-core.ts"
@@ -114,4 +115,12 @@ export function verifyNote(
   if (life.state === "closed")
     return { note: "closed", title: `Approved · pull request${number} closed without a merge` }
   return { note: "pull request open", title: `Approved · pull request${number} open` }
+}
+
+/** The tabs with what the agent changes about them: it still draws the page, or its plan limit holds it. */
+export function tabsOfAgent(task: TaskDetail, tabs: StageTab[], now: number): StageTab[] {
+  if (drawsPage(task, now))
+    return tabs.map((t) => (t.tone === "you" ? { ...t, tone: "live", state: "drawing" } : t))
+  if (task.live?.signals?.limit == null) return tabs
+  return tabs.map((t) => (t.tone === "live" ? { ...t, tone: "you", state: "usage limit" } : t))
 }

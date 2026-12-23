@@ -171,4 +171,4 @@ for (const [plannerState, handover] of [
       await server.stop()
       fixture.cleanup()
     }
-  }, 30000)
+  })

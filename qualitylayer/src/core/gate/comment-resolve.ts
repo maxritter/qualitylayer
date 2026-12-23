@@ -33,7 +33,7 @@ function applyLocalResolution(
   const next: Comment[] = []
   for (const c of current) {
     const hit = agentActionable(c, "resolve") && (all ? isOpenDelivered(c) : ids.includes(c.id))
-    if (!hit || (isArtifactDoc(c.doc) && c.answer !== undefined)) {
+    if (!hit || ((isArtifactDoc(c.doc) || c.round) && c.answer !== undefined)) {
       next.push(c)
       continue
     }
@@ -46,7 +46,7 @@ function applyLocalResolution(
         answered: at,
         ...(changed ? { changed: true as const } : {}),
       })
-    } else if (c.originQuestion) {
+    } else if (c.originQuestion || c.round) {
       next.push({ ...c, delivered: true, resolved: at })
     }
   }

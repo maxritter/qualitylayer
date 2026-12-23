@@ -145,7 +145,7 @@ blueprint:
       outputs: The root cause with file and line, why it produces the symptom, the smallest fix, and Done means.
       gates:
         plan:
-          prompt: Review the root cause, the fix approach and Done means.
+          prompt: Review the root cause, the fix and how it will be proven.
           outputs: Approve, or request changes.
           x-qualitylayer:
             kind: approve
@@ -166,7 +166,7 @@ blueprint:
         questions: non-blocking
         memory: auto
         sections:
-          - { add: reproduction, title: Reproduction, as: text, after: summary, hint: "Exact command, its red output, expected and actual behaviour." }
+          - { add: reproduction, title: Reproduction, as: text, after: summary, hint: "What someone does, what happens then in the telling lines of its output, and what should happen instead." }
         blocks: [ql/plan/blast-radius-map]
     fix:
       displayName: Fix
@@ -186,7 +186,7 @@ blueprint:
       outputs: The reproduction red before and green after, check results, review verdicts and the drafted pull request.
       gates:
         final:
-          prompt: Review the fix, the reproduction before and after, and the review verdicts.
+          prompt: Review the fix, the reproduction before and after, and how it was proven.
           outputs: Approve, or give feedback for a fix.
           x-qualitylayer: { kind: approve, final: true }
         publish:

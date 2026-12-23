@@ -189,7 +189,7 @@ test("late named sections update without a resize, text churn or leaked parent o
   } finally {
     await close()
   }
-}, 25_000)
+})
 
 test("the artifact bridge still exposes authored runtime failures", async () => {
   const { close, page, frame } = await fixture()
@@ -206,4 +206,4 @@ test("the artifact bridge still exposes authored runtime failures", async () => 
   } finally {
     await close()
   }
-}, 20_000)
+})

@@ -5,11 +5,6 @@ import { join } from "node:path"
 // (they pass on macOS). They stay on for local runs; the root cause is tracked for the next release.
 const linuxCi = process.env.CI === "true" && process.platform === "linux"
 
-// Each case starts a Cockpit, a browser per width and a scripted walk of its own, two at a time. On the
-// Windows nightly the cases that passed took 67 to 118 s against the 120 s of macOS, and the one with the
-// longest walk (5a, a build with spent fix rounds) ran out of it, so Windows gets twice the time.
-const budget = process.platform === "win32" ? 240_000 : 120_000
-
 import { processesInAsync } from "../../scripts/test-reaper.ts"
 import { type Browser, findChrome, launchChrome, type Page } from "../helpers/chrome.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
@@ -105,7 +100,6 @@ test.concurrent(
     expect(restored.final.json.stop).toBe("implement")
     expect(await processesInAsync(again.root)).toEqual([])
   }),
-  budget,
 )
 
 /**
@@ -285,8 +279,10 @@ for (const width of WINDOWS)
           state: "open",
           deferred_until: "verify",
         })
-        // Implement shows the build (the board of slices) and asks nothing: the need is queued for the review.
-        await page.waitFor("document.querySelector('[data-step=implement] [data-testid=board]')")
+        // Implement shows the build (the list of its steps) and asks nothing: the need is queued for the review.
+        await page.waitFor(
+          "document.querySelector('[data-step=implement] [data-testid=stage-list]')",
+        )
         expect(
           await page.evaluate<boolean>("!document.querySelector('[data-testid=need-card]')"),
         ).toBe(true)
@@ -329,7 +325,6 @@ for (const width of WINDOWS)
         await shot(page, `4b-${width}-${theme}`)
         expect(page.errors).toEqual([])
       }),
-      budget,
     )
   }
 
@@ -359,57 +354,32 @@ test.concurrent(
         expect(page.errors).toEqual([])
       }
   }),
-  budget,
 )
 
 test.concurrent(
-  "5b at 1280px and 1024px, light and dark: all Done means points stay visible while checking",
+  "5b at 1280px and 1024px, light and dark: the checks stand in one list while the agents work",
   inCase(async (kit) => {
-    const trace = await prepared(kit, "verify")
-    const repo = kit.repo as TmpRepo
+    await prepared(kit, "verify")
     for (const width of WINDOWS)
       for (const theme of THEMES) {
         const page = await open(kit, width, theme, "verify")
-        await page.waitFor(
-          "document.querySelector('.ir-agent-chip') && document.querySelector('[data-testid=document-workspace]')",
-        )
-        await page.waitFor(
-          "document.querySelector('#vb-lane-fix .vb-cond')?.textContent === 'if a check fails'",
-        )
-        await shot(page, `5b-now-${width}-${theme}`)
-        // The Verify page is a glance (Workflow model): its header counts every Done means point while the
-        // agents check, and the board lists the four stages with the independent review that judges them.
-        const plan = await Bun.file(
-          join(repo.repo, "docs", "plans", trace.taskSlug, "01-plan.md"),
-        ).text()
-        const points = (/## Done means\n([\s\S]*?)\n## /.exec(plan)?.[1] ?? "").match(
-          /^### \d+\./gm,
-        )
-        expect(points?.length ?? 0).toBeGreaterThan(0)
-        await page.waitFor(
-          "document.querySelector('[data-step=verify] [data-testid=fact-row]')?.textContent.includes('Done means proven')",
-        )
+        await page.waitFor("document.querySelector('[data-testid=stage-list]')")
         await shot(page, `5b-${width}-${theme}`)
+        // While the agents check, the page is one line and one list (Workflow model): every row
+        // closed, the independent review among them.
+        const rows = await page.evaluate<string[]>(
+          "[...document.querySelectorAll('[data-testid=stage-item]')].map(row => row.textContent)",
+        )
+        expect(rows.some((row) => row.includes("Independent review"))).toBe(true)
         expect(
-          await page.evaluate<string>(
-            "document.querySelector('[data-step=verify] [data-testid=fact-row]').innerText.replace(/\\s+/g,' ').trim()",
+          await page.evaluate<number>(
+            "document.querySelectorAll('[data-testid=stage-item] [aria-expanded=true]').length",
           ),
-        ).toMatch(new RegExp(`^\\d+ of ${points?.length} Done means proven`))
-        expect(
-          await page.evaluate<string[]>(
-            "[...document.querySelectorAll('[data-step=verify] [data-testid=board-stage]')].map(stage=>stage.getAttribute('data-state'))",
-          ),
-        ).toHaveLength(4)
-        expect(
-          await page.evaluate<boolean>(
-            "[...document.querySelectorAll('[data-step=verify] [data-testid=board-check] b')].some(name=>name.textContent==='Acceptance test and the diff')",
-          ),
-        ).toBe(true)
+        ).toBe(0)
         await work(page, width)
         expect(page.errors).toEqual([])
       }
   }),
-  budget,
 )
 
 for (const width of WINDOWS)
@@ -432,13 +402,14 @@ for (const width of WINDOWS)
           ),
         ).toBe(true)
         expect(await page.evaluate<boolean>("!document.querySelector('.review-queue')")).toBe(true)
-        // The review is the code row and the Plan's Done means as numbered rows; the second step opens on a click.
-        const secondRow = "[data-step=verify] [data-testid=acceptance-rows] > :nth-of-type(2)"
-        await page.click(`${secondRow} summary`)
-        await page.waitFor(
-          `document.querySelector(${JSON.stringify(`${secondRow} details`)})?.open===true`,
+        // How it was proven is a row per Done means point; one opens what QualityLayer recorded for it.
+        await page.click(
+          "[data-step=verify] [data-testid=proof-rows] > :nth-of-type(2) .stop-proof-row",
         )
+        await page.waitFor("document.querySelector('[data-testid=proof-dialog]')")
         await shot(page, `6a-${width}-${theme}`)
+        await page.press("Escape")
+        await page.waitFor("!document.querySelector('[data-testid=proof-dialog]')")
         await work(page, width)
         const task = (await server.json(`/api/tasks/${encodeURIComponent(id)}`)).task as {
           gate: { id: string }
@@ -570,6 +541,5 @@ for (const width of WINDOWS)
         )
         expect(page.errors).toEqual([])
       }),
-      budget,
     )
   }

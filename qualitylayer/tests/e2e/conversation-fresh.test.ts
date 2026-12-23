@@ -271,4 +271,4 @@ test("paired controlling WebSocket starts one verified fresh native binding afte
     await server.stop()
     f.cleanup()
   }
-}, 30_000)
+})

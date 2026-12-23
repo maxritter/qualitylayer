@@ -1,0 +1,32 @@
+<!-- title: Result: usage-based billing -->
+<!-- describe: What the result page of the example task shows: API customers can be billed for what they use -->
+<header id="top" data-screen-label="What was built"><h1>API customers can now be billed for what they use</h1>
+<p class="lead">Every billable request is counted once and lands on the invoice. Merging changes nothing for customers yet: every account stays on seats until Finance switches it.</p></header>
+
+<section id="different" data-screen-label="Different from the Plan" style="margin-top:32px"><div class="good"><h2>Built as you approved it</h2><p>Three details were settled while building.</p><ul><li><b>A new limit counts from the next five-minute total.</b> A limit saved at 10:02 applies from 10:05.</li><li><b>During an outage the gateway keeps counts for up to an hour.</b> The Plan did not name a time.</li><li><b>Each invoice line is rounded to the cent</b>, the way seat invoices are.</li></ul></div></section>
+
+<section id="screen-account" data-screen-label="Screen 1: Finance switches an account"><div class="head"><div><h2>Screen 1: Finance switches an account</h2><p class="sub">Admin, account page of Northwind Traders. Built shows the real page, just after the switch.</p></div><div class="seg" role="group" aria-label="Screen 1" data-switch="account"><button type="button" data-to="before" aria-pressed="false">Before</button><button type="button" data-to="approved" aria-pressed="false">Approved</button><button type="button" data-to="built" aria-pressed="true">Built</button></div></div>
+<div data-view="account:before" data-ql-view="Before" hidden>{{part:account-before}}</div>
+<div data-view="account:approved" data-ql-view="Approved" hidden>{{part:account-after:finance}}</div>
+<div data-view="account:built" data-ql-view="Built">{{shot:account-built@apps/admin/src/accounts/AccountPage.tsx|The account page after the switch: usage from 1 November, and the switch in the audit log with its reason.}}
+<div class="beside">{{shot:account-support@apps/admin/src/accounts/BillingMode.tsx|The billing mode as support sees it: Seats, both buttons greyed out.}}<div><h3>Support cannot switch</h3><p>Someone from support opens the same page and can read both invoices, but not change the mode.</p></div></div></div></section>
+
+<section id="screen-limits" data-screen-label="Screen 2: customers see their use"><div class="head"><div><h2>Screen 2: customers see their use</h2><p class="sub">Customer dashboard, filled with test traffic.</p></div><div class="seg" role="group" aria-label="Screen 2" data-switch="limits"><button type="button" data-to="before" aria-pressed="false">Before</button><button type="button" data-to="approved" aria-pressed="false">Approved</button><button type="button" data-to="built" aria-pressed="true">Built</button></div></div>
+<div data-view="limits:before" data-ql-view="Before" hidden>{{part:limits-before}}</div>
+<div data-view="limits:approved" data-ql-view="Approved" hidden>{{part:limits-after}}</div>
+<div data-view="limits:built" data-ql-view="Built"><!--with-cap-->{{shot:limits-built@apps/web/src/pages/PlanAndLimits.tsx|Plan and limits: 121,604 of 150,000 requests used, and the notice at 80 %.}}<!--without:{{shot:limits-serving@apps/web/src/pages/PlanAndLimits.tsx|Plan and limits: 121,604 of 150,000 requests used, and the notice at 80 %.}}--></div></section>
+
+<section id="invoice" data-screen-label="The invoice"><h2>The invoice</h2><p class="sub">One line opened, with the five-minute totals behind it.</p>
+<div class="two"><div><div class="cap"><b>Before</b><span>On seats</span></div>{{part:invoice-before}}</div><div><div class="cap"><b>Built</b><span>On usage, test month</span></div>{{shot:invoice-built@apps/admin/src/invoices/InvoiceLine.tsx|An invoice on usage: free requests, requests in the plan, requests past the limit, a correction and the platform fee.}}</div></div></section>
+
+<section id="measured" data-screen-label="Measured"><h2>Measured on the finished program</h2><p class="sub">Each bar ends at what you allowed.</p>
+<div class="bars"><b>Time added to a request</b><div class="t"><i style="width:70%"></i></div><span class="v">1.4 ms <small>of 2 ms</small></span>
+<b>Until use shows on the page</b><div class="t"><i style="width:78.7%"></i></div><span class="v">3 min 56 s <small>of 5 min</small></span>
+<b>Rebuilt history, off from the logs</b><div class="t"><i style="width:40%"></i></div><span class="v">0.04 % <small>of 0.1 %</small></span></div>
+<p class="note">The first is the slowest one in a hundred requests, at 2,000 requests a second. The last is the largest gap in any account, over ninety days and 61 million requests.</p></section>
+
+<section id="try" data-screen-label="Try it and merge it"><div class="two"><div><h2>Try it yourself</h2><p class="sub">Two minutes, with the test account.</p>
+<ol class="s"><li><h3>Open Northwind Traders in the admin</h3><p>Sign in as Finance.</p></li><li><h3>Give a reason and switch it to usage</h3><p>The audit log shows your name, the time and the reason.</p></li><li><h3>Open its preview invoice</h3><p>Click a usage line to see its five-minute totals.</p></li></ol></div>
+<div><h2>Before you merge</h2><p class="sub">Two things to know.</p><ul class="l"><li><b>No real card was charged.</b><small>The tests used Stripe’s test mode. Look at the first real usage invoice before you switch a second account.</small></li><li><b>Two minor security points stay open.</b><small>The usage download link contains the account number, and the job that rebuilds history can read more logs than it needs. Both are noted for the pull request.</small></li></ul></div></div></section>
+
+<section id="prove" data-ql-proof></section>

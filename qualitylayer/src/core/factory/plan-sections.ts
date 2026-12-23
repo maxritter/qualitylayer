@@ -1,11 +1,10 @@
-// Browser-safe Plan layout resolver shared by validator (WS1) and PlanStepPage (WS4).
+// Browser-safe Plan layout resolver shared by validation and page briefs.
 // Must never import node:*, yaml, or ajv so browser UI bundles stay lean.
 import {
   type ComponentRef,
   type FactoryDiagnostic,
   IMMOVABLE_PLAN_SLOTS,
   type PlanBuiltinSlotId,
-  type PlanCustomSectionFormat,
   type PlanSectionEdit,
   type ResolvedPlanLayout,
   UNOMITTABLE_PLAN_SLOTS,
@@ -118,7 +117,6 @@ type MutableSlot = {
   id: string
   title: string
   builtIn: boolean
-  format?: PlanCustomSectionFormat
   component?: ComponentRef
   omittedFromPrompt?: boolean
   originFile?: string
@@ -188,7 +186,6 @@ function applyPlanEdit(
         id: edit.id,
         title: edit.title,
         builtIn: false,
-        format: edit.as,
         ...(edit.originFile ? { originFile: edit.originFile } : {}),
       },
       edit.anchor,
@@ -272,7 +269,7 @@ export function planEditProblems(
 
 /**
  * Resolves the canonical Plan section order once from default order + explicit `PlanSectionEdit[]`.
- * Shared verbatim by validator (WS1) and PlanStepPage renderer (WS4) in place of ad-hoc promotion.
+ * The same order applies to sections in shared outlines and in the brief.
  */
 export function resolvePlanLayout(input: {
   taskType: "feature" | "bugfix"

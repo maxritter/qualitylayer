@@ -1,20 +1,21 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
+import { factsWords } from "../../src/core/stop/facts-words.ts"
+import type { ProofRow, StopFacts, StopView } from "../../src/core/stop/types.ts"
 import { setArchived } from "../../src/core/task/archive.ts"
 import { readmePath, registerProject, saveStage, touchSession } from "../../src/core/task/store.ts"
 import type { Project, TaskDetail, TaskSummary } from "../../src/server/api.ts"
 import { type HerdrView, herdrRoute, herdrView } from "../../src/server/herdr-view.ts"
 import {
-  planDiagram,
+  plain,
   planGist,
   projectForFolder,
-  shippedAt,
   taskForFolder,
 } from "../../src/server/herdr-view-model.ts"
 import {
-  buildViewOf,
-  planCountsOf,
+  type HerdrStage,
+  stagesOf,
   stepOfStage,
   viewRevision,
 } from "../../src/server/herdr-view-steps.ts"
@@ -29,14 +30,6 @@ const PLAN = [
   "- Five-minute usage windows reach invoices through the [outbox](x.md).",
   "- Customers see their use against limits.",
   "- A fourth point.",
-  "",
-  "## Diagrams",
-  "",
-  "```mermaid",
-  "flowchart LR",
-  '  gw["Gateway<br/>counts once"] --> agg["Aggregator<br/>5-min windows"]',
-  "  agg --> led[Ledger] --> inv(Invoice)",
-  "```",
 ].join("\n")
 
 describe("the Plan's words for the panel", () => {
@@ -59,48 +52,191 @@ describe("the Plan's words for the panel", () => {
     ).toEqual(["Two commands."])
   })
 
-  test("the first flowchart becomes a left-to-right row with notes", () => {
-    expect(planDiagram(PLAN)).toEqual([
-      { label: "Gateway", note: "counts once" },
-      { label: "Aggregator", note: "5-min windows" },
-      { label: "Ledger", note: null },
-      { label: "Invoice", note: null },
-    ])
-  })
-
-  test("no flowchart, no diagram", () => {
-    expect(planDiagram("```mermaid\nsequenceDiagram\n A->>B: hi\n```")).toBeNull()
-    expect(planDiagram("no fences")).toBeNull()
+  test("a line loses its marks and keeps its names", () => {
+    expect(plain("Count `usage_events` **once**, as [agreed](x.md)")).toBe(
+      "Count usage_events once, as agreed",
+    )
   })
 })
 
-describe("the step projections", () => {
-  test("Done means and decisions count to the end of the Plan, whichever section is last", () => {
-    const body = "## Decided with you\n\n- one\n- two\n\n## Done means\n\n### 1. A\n### 2. B\n"
-    expect(planCountsOf(body)).toEqual({ doneCount: 2, decisions: 2 })
-    expect(planCountsOf("## Summary\n\nx")).toEqual({ doneCount: 0, decisions: 0 })
+const row = (point: number, state: ProofRow["state"], words: string): ProofRow => ({
+  point,
+  title: `Result **${point}**`,
+  how: "",
+  label: "Test",
+  state,
+  words,
+  evidence: [],
+})
+
+const facts = (over: Partial<StopFacts>): StopFacts => {
+  const all = { points: null, checks: null, notRun: [], red: [], moved: false, ...over }
+  return { ...all, words: factsWords(all) }
+}
+
+const stop = (over: Partial<StopView>): StopView => ({
+  stop: "plan",
+  gate: null,
+  ask: null,
+  state: "open",
+  page: null,
+  facts: null,
+  proof: [],
+  ...over,
+})
+
+const drawnPage = {
+  name: "page-plan",
+  file: "artifacts/page-plan.html",
+  revision: "r1",
+  drawnAt: 1,
+  older: null,
+  changedSinceApproval: false,
+  compare: false,
+}
+
+const detail = (over: Record<string, unknown>): TaskDetail =>
+  ({
+    id: "p~t",
+    type: "feature",
+    title: "T",
+    stage: "plan",
+    progress: null,
+    archived: false,
+    docs: [],
+    files: [],
+    events: [],
+    helpers: [],
+    slices: [],
+    verification: [],
+    pages: [
+      { step: "plan", body: "## Summary\n\nOrders export as CSV.\n\n## Done means\n\n### 1. A\n" },
+    ],
+    gate: null,
+    ...over,
+  }) as unknown as TaskDetail
+
+const NOW = 1_800_000_000_000
+const read = (task: TaskDetail, needsYou = false, leads = new Map<string, string>()) =>
+  stagesOf(task, { now: NOW, needsYou, leads })
+const at = (stages: HerdrStage[], id: string) => {
+  const found = stages.find((stage) => stage.id === id)
+  if (!found) throw new Error(`no stage ${id}`)
+  return found
+}
+
+describe("the stages of a task", () => {
+  test("an open Plan shows what the page says first, how each result is proven, and its page", () => {
+    const task = detail({
+      stops: {
+        plan: stop({
+          page: drawnPage,
+          proof: [row(1, "planned", "Planned"), row(2, "planned", "Planned")],
+        }),
+      },
+    })
+    const plan = at(read(task, true, new Map([["plan", "One button."]])), "plan")
+    expect(plan).toMatchObject({
+      kind: "stop",
+      mark: "you",
+      current: true,
+      lead: ["One button."],
+      facts: null,
+      drawn: true,
+      route: "task/p~t",
+    })
+    expect(plan.rows).toEqual({
+      title: "How we prove it",
+      count: "",
+      rows: [
+        { key: "point-1", title: "Result 1", words: "Test", mark: "next", parts: [] },
+        { key: "point-2", title: "Result 2", words: "Test", mark: "next", parts: [] },
+      ],
+    })
   })
 
-  test("stages before Implement read as Plan; the revision follows the payload", () => {
+  test("without a page the Plan's own summary leads", () => {
+    const plan = at(read(detail({ stops: { plan: stop({}) } }), true), "plan")
+    expect(plan.lead).toEqual(["Orders export as CSV."])
+    expect(plan.drawn).toBe(false)
+  })
+
+  test("the result carries the facts line and the rows as they ended", () => {
+    const verify = (over: Partial<StopFacts>) =>
+      at(
+        read(
+          detail({
+            stage: "verify",
+            action: "final",
+            verifyMode: "yours",
+            stops: {
+              verify: stop({
+                stop: "verify",
+                facts: facts({ points: { proven: 1, total: 3, failed: 1, yours: 1 }, ...over }),
+                proof: [
+                  row(1, "proven", "2 tests passed"),
+                  row(2, "failed", "Failed"),
+                  row(3, "yours", "yours to confirm"),
+                ],
+              }),
+            },
+          }),
+          true,
+        ),
+        "verify",
+      )
+    const shown = verify({})
+    expect(shown.facts).toEqual({
+      words: "1 of 3 proven, 1 failed, 1 yours to confirm",
+      mark: "stopped",
+    })
+    expect(shown.rows?.title).toBe("How it was proven")
+    expect(shown.rows?.rows.map((each) => each.mark)).toEqual(["done", "stopped", "you"])
+    const whole = { proven: 3, total: 3, failed: 0, yours: 0 }
+    expect(verify({ points: whole }).facts?.mark).toBe("done")
+    expect(verify({ points: whole, notRun: [{ name: "Semgrep" }] }).facts).toEqual({
+      words: "3 of 3 proven, 1 check not run",
+      mark: "you",
+    })
+  })
+
+  test("the build is the App's own list: its steps, closed, with the tasks they open to", () => {
+    const card = (id: string, checked: boolean) => ({ id, title: `Card ${id}`, checked, files: [] })
+    const task = detail({
+      stage: "implement",
+      live: { progress: { activeSlices: [2, 3] }, needs: [] },
+      timeline: {
+        slices: [
+          { n: 1, title: "Count `requests`", tasks: [card("T1", true)] },
+          { n: 2, title: "Write the ledger", tasks: [card("T2", false)] },
+          { n: 3, title: "Draw the page", tasks: [card("T3", false)] },
+        ],
+      },
+      session: { agent: "codex", state: "busy", at: NOW, phase: null },
+    })
+    const build = at(read(task), "implement")
+    expect(build.kind).toBe("list")
+    expect(build.rows).toMatchObject({ title: "Steps", count: "1 of 3" })
+    expect(build.rows?.rows.map((each) => each.title)).toEqual([
+      "Count requests",
+      "Write the ledger",
+      "Draw the page",
+    ])
+    expect(build.rows?.rows[0]?.parts).toEqual([
+      { key: "T1", title: "Card T1", words: "", mark: "done" },
+    ])
+    expect(at(read(task), "plan").route).toBe("step/p~t/plan")
+  })
+
+  test("a Chat has no stages; every stage before Implement reads as Plan in a row", () => {
+    expect(read(detail({ type: "chat", stage: "chat" }))).toEqual([])
     expect(stepOfStage("research")).toBe("plan")
     expect(stepOfStage("verify")).toBe("verify")
-    expect(viewRevision({ a: 1 })).toBe(viewRevision({ a: 1 }))
-    expect(viewRevision({ a: 1 })).not.toBe(viewRevision({ a: 2 }))
   })
 
-  test("buildViewOf marks only the slice containing the active task as active", () => {
-    const detail = {
-      slices: [
-        { n: 1, title: "First", tasks: [{ id: "1a", title: "Skipped", checked: false }] },
-        { n: 2, title: "Second", tasks: [{ id: "2a", title: "Running", checked: false }] },
-      ],
-      taskProgress: { task: "2a", line: "Running", at: 1 },
-      changedFiles: ["a.ts", "b.ts"],
-    } as unknown as TaskDetail
-    const built = buildViewOf(detail)
-    expect(built?.currentSlice).toBe(2)
-    expect(built?.slices.map((s) => s.state)).toEqual(["next", "active"])
-    expect(built?.files).toBe(2)
+  test("the revision follows the payload", () => {
+    expect(viewRevision({ a: 1 })).toBe(viewRevision({ a: 1 }))
+    expect(viewRevision({ a: 1 })).not.toBe(viewRevision({ a: 2 }))
   })
 })
 
@@ -169,39 +305,6 @@ describe("projectForFolder", () => {
   })
 })
 
-describe("shippedAt", () => {
-  test("prefers closing.shipped, then gate.decided, then created", () => {
-    expect(
-      shippedAt(
-        task({
-          created: 100,
-          closing: {
-            shipped: "2026-12-10T12:00:00.000Z",
-            slices: 1,
-            firstPass: true,
-            touched: [],
-          },
-        }),
-      ),
-    ).toBe(Date.parse("2026-12-10T12:00:00.000Z"))
-    expect(
-      shippedAt(
-        task({
-          created: 100,
-          gate: {
-            target: "final",
-            opened: 150,
-            decision: "approved",
-            settled: true,
-            decided: 250,
-          },
-        }),
-      ),
-    ).toBe(250)
-    expect(shippedAt(task({ created: 333 }))).toBe(333)
-  })
-})
-
 describe("herdrView board and task payloads", () => {
   let w: World
   let app: Repo
@@ -252,7 +355,7 @@ describe("herdrView board and task payloads", () => {
   })
 
   test("list=1 shows the board even where the folder has a task, and marks that task", async () => {
-    const res = await herdrView(app.ctx, app.dir, null, null, true)
+    const res = await herdrView(app.ctx, app.dir, null, true)
     expect(res.ok).toBe(true)
     if (!res.ok || res.data.kind !== "board") return
     expect(res.data.here).toContain("active-build-task")
@@ -275,8 +378,9 @@ describe("herdrView board and task payloads", () => {
     if (payload.kind !== "task") return
     expect(payload.project).toEqual({ id: app.ref.id, name: "app" })
     expect(payload.task.title).toBe("Active build task")
-    expect(payload.now.step).toBe("plan")
-    expect(payload.build).toBeNull()
+    expect(payload.stages.map((stage) => stage.label)).toEqual(["Plan", "Implement", "Verify"])
+    expect(payload.stages.find((stage) => stage.current)?.id).toBe("plan")
+    expect(payload.files).toBe(0)
     expect(typeof payload.rev).toBe("string")
     expect(typeof payload.counts.needs).toBe("number")
     expect(typeof payload.counts.running).toBe("number")

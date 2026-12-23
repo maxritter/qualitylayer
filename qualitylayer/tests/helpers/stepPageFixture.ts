@@ -479,15 +479,6 @@ function timelineAt(done: number, building: string | null, notes: boolean): Time
   const slices = slicesAt(done, building)
   return {
     slices,
-    columns: [
-      [{ n: 1, after: null }],
-      [{ n: 2, after: null }],
-      [
-        { n: 3, after: null },
-        { n: 4, after: null },
-      ],
-      [{ n: 5, after: 3 }],
-    ],
     notes: notes
       ? [
           {
@@ -978,5 +969,3 @@ export function stepTask(step: FixtureStep): TaskDetail & { pages: ServedPage[] 
     pages: pagesUpTo("yours"),
   }
 }
-
-export const STEPS = ORDER

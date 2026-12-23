@@ -4,6 +4,7 @@ import {
   shellStatus,
   unattended,
 } from "../../core/interaction-shell/status.ts"
+import { beforeCall } from "../../core/stop/drawing.ts"
 import type { TaskSummary } from "../api.ts"
 import { finalApproved, historyAt, openWaits } from "./lines.ts"
 
@@ -19,7 +20,8 @@ const newestFirst = (tasks: TaskSummary[]) => [...tasks].sort((a, b) => b.create
  * failing check on its pull request, changes after the approval, a question of its agent). `open`
  * is every task of the open list, the number beside the project picker.
  */
-function needsPersonAttention(t: TaskSummary, now: number): boolean {
+function needsPersonAttention(current: TaskSummary, now: number): boolean {
+  const t = beforeCall(current, now)
   const s = shellStatus(t, now)
   if (s.openItems > 0 || t.live?.question != null || t.action !== null) return true
   // The final review stays available during a recheck.

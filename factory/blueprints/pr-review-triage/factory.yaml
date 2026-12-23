@@ -135,7 +135,7 @@ blueprint:
       outputs: Inline comments anchored to file and line, and one short summary comment, all as drafts.
       gates:
         final:
-          prompt: Review the drafts together. Approve them or say what to change.
+          prompt: Review what the pull request changes, what is wrong with it and each drafted comment. Approve the drafts or say what to change.
           outputs: Confirm the drafts, or ask for changes.
           x-qualitylayer: { kind: approve, final: true }
       to:

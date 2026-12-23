@@ -6,7 +6,7 @@ import { REVIEW_FILES } from "../../../core/docs/names.ts"
 import type { FlowStepId } from "../../../core/flow.ts"
 import type { TaskDetail } from "../../api.ts"
 import { stepDocumentOf } from "../../step-page/document.ts"
-import { reviewOf } from "../../steps/plan/plan-model.ts"
+import { reviewOf } from "../../steps/plan/plan-reviews.ts"
 import { lanesOfTask } from "../../steps/verify/lanes.tsx"
 
 export type ReviewRow = {

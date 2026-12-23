@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="ql:group" content="Agent and conversation">
-  <meta name="description" content="QualityLayer's panel in Herdr Desktop, beside the agent's terminal: answer questions, approve or comment on the Plan, approve the finished change. Real renders from Herdr Desktop 0.1.20 with illustrative tasks.">
+  <meta name="description" content="QualityLayer's panel in Herdr Desktop, beside the agent's terminal: answer questions, approve or comment on the Plan, approve the finished change. Illustrative tasks; every picture is drawn from the panel's own files.">
   <title>Herdr panel</title>
   <link rel="icon" href="data:,">
   <style>
@@ -31,7 +31,7 @@
 
 <section id="herdr-question" data-screen-label="Question">
   <h2>A question</h2>
-  <p>A card with its place in the batch (1 / 3) and the batch title, the question and its reason, numbered choices with Recommended first. Choose this, write your own answer, Tell me more, or Use all recommended. <em>Plan ›</em> unfolds the Plan under the card.</p>
+  <p>A card with its place in the batch (1 / 3) and the batch title, the question and its reason, numbered choices with Recommended first. Choose this, write your own answer, Tell me more, or Use all recommended. The stage's name (<em>Plan ›</em>) unfolds that stage under the card.</p>
   <div class="row">
     <figure><figcaption>Light</figcaption><img src="herdr-panel-question-light.webp" width="500" height="766" alt="Panel: Usage alerts at Plan, Your turn, Scope and what done means, question 1 of 3: Existing seat customers, move them or keep them on seats? Choice 1 Recommended with Choose this, choices 2 and 3 folded, own answer box, Tell me more and Use all recommended"></figure>
     <figure><figcaption>Dark</figcaption><img src="herdr-panel-question-dark.webp" width="500" height="766" alt="The same question in dark"></figure>
@@ -40,27 +40,36 @@
 
 <section id="herdr-plan" data-screen-label="Plan">
   <h2>The Plan to approve</h2>
-  <p>Under a three-row header (‹ All workflows, the title and the Follow/Pinned switch; the agent and branch; and a Plan, Implement, Verify rail whose columns are clickable) the Plan shows a two-line gist, its diagram as a vertical stack, the first mockup (a click opens that artifact's own page in the App), the Done means and decisions counts and Full Plan. A footer stays at the bottom while approval is needed: Give feedback and the main button, which approves or builds in the waiting planning session.</p>
+  <p>Under a three-row header (‹ All workflows, the title and the Follow/Pinned switch; the agent and branch; and the rail of the task's stages, each clickable) a stop shows what its page says first, then the rows of <em>How we prove it</em> with how each is proven (Test, Load test, Screenshot, You). <strong>Open the page</strong> shows the drawn page in the App; without a page the button reads Open in the App, and the Plan's own summary leads. A footer stays at the bottom while approval is needed: Give feedback and the main button, which approves or builds in the waiting planning session.</p>
   <div class="row">
-    <figure><figcaption>Light</figcaption><img src="herdr-panel-plan-light.webp" width="500" height="766" alt="Panel: Plan ready to approve with three summary lines, a Gateway to Aggregator to Ledger to Invoice diagram, the billing-mode picture with Open, Give feedback and Approve Plan"></figure>
-    <figure><figcaption>Dark</figcaption><img src="herdr-panel-plan-dark.webp" width="500" height="766" alt="The same Plan in dark"></figure>
+    <figure><figcaption>Light</figcaption><img src="herdr-panel-plan-light.webp" width="500" height="762" alt="Panel: the Plan of Usage-based billing with its opening sentence, five rows under How we prove it, Open the page, Give feedback and Approve Plan"></figure>
+    <figure><figcaption>Dark</figcaption><img src="herdr-panel-plan-dark.webp" width="500" height="762" alt="The same Plan in dark"></figure>
   </div>
 </section>
 
 <section id="herdr-verify" data-screen-label="Verify">
   <h2>Verify</h2>
-  <p>Done means as a green <em>x / y</em> bar, then one line per lane (Judge, Checks, Second opinion, Security, Scans); only the lane that is running or failing is open. Below, the changed files and Review code. While Verify still runs the same page shows, live, with a blue working mark; at the final gate the footer has Give feedback, Pull request and Approve.</p>
+  <p>At the result the same parts stand, with QualityLayer's facts line above the rows: green when everything holds, amber when something is worth knowing first (yours to confirm, not run, red before this change, code changed since), red when something failed. The rows read <em>How it was proven</em>. While agents still check, the stage shows the App's closed list instead, one row per check and reviewer with where it stands. With files changed, <em>Code · 18 files</em> stands beside the button. At the final approval the footer has Give feedback, Pull request and Approve.</p>
   <div class="row">
-    <figure><figcaption>Dark · footer not shown</figcaption><img src="herdr-panel-verify-dark.webp" width="500" height="660" alt="Panel: Rate-limit the export API at Verify, Ready for your review, Done means 2 of 2 proven, Security review passed, bun test, Code review, Review the code"></figure>
+    <figure><figcaption>Result · dark</figcaption><img src="herdr-panel-verify-dark.webp" width="500" height="762" alt="Panel: Usage-based billing at Verify, 4 of 5 proven, 1 yours to confirm, 1 check not run, five rows under How it was proven, Open the page, Give feedback, Pull request and Approve"></figure>
+    <figure><figcaption>Agents check · dark</figcaption><img src="herdr-panel-checking-dark.webp" width="500" height="762" alt="Panel: Checks 3 of 5, Project checks, Security scans and Security review done, Independent review and Second opinion working"></figure>
+  </div>
+</section>
+
+<section id="herdr-stages" data-screen-label="A factory's own stages">
+  <h2>A factory's own stages</h2>
+  <p>The rail shows the factory's stages, whatever they are called. More than three keep their icons and only the shown one its name; a tooltip names the others. A decision the panel has no buttons for, such as a stage's own approval, makes Open the page the main button.</p>
+  <div class="row">
+    <figure><figcaption>Dark</figcaption><img src="herdr-panel-stages-dark.webp" width="500" height="762" alt="Panel: a bug fix at Regression checks, the fourth of five stages, with its facts line, rows and Open the page as the main button"></figure>
   </div>
 </section>
 
 <section id="herdr-board" data-screen-label="Board and agents">
   <h2>All workflows, and Implement</h2>
-  <p>No task in the folder: <em>Needs you</em> and <em>Running</em>, the focused project first, each row with a three-disc rail (green done, blue working, amber needs you, red stopped), its words and elapsed time; this terminal's workflow carries a square-terminal mark. A closing <em>Board · N ready</em> row opens the App when cards wait. There is no Recently shipped part. In Implement, the page shows <em>Slice x / y</em> with a blue bar and one line per slice, the running slice open; one line says what the agents do now.</p>
+  <p>No task in the folder: <em>Needs you</em> and <em>Running</em>, the focused project first, each row with a three-disc rail (green done, blue working, amber needs you, red stopped), its words and elapsed time; this terminal's workflow carries a square-terminal mark. A closing <em>Board · N ready</em> row opens the App when cards wait. There is no Recently shipped part. In Implement the App's list of <em>Steps</em> stands, every row closed until you open it to its tasks; steps built side by side all read as working. One line above says what the agents do now.</p>
   <div class="row">
     <figure><figcaption>Needs you · dark</figcaption><img src="herdr-panel-board-dark.webp" width="500" height="766" alt="Panel: Needs you 2, Rate-limit the export API preparing your review, Usage-based billing review the Plan"></figure>
-    <figure><figcaption>Your move · dark</figcaption><img src="herdr-panel-agents-dark.webp" width="500" height="766" alt="Panel: Usage-based billing at Implement, Your move, start the build, Open in the App"></figure>
+    <figure><figcaption>Implement · dark</figcaption><img src="herdr-panel-agents-dark.webp" width="500" height="762" alt="Panel: Usage-based billing at Implement, building step 6 of 11, Steps 4 of 11, the working step open to its three tasks"></figure>
   </div>
 </section>
 

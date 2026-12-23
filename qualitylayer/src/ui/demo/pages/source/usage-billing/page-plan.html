@@ -1,0 +1,60 @@
+<!-- title: Plan: usage-based billing -->
+<!-- describe: What the Plan of the example task shows: bill API customers for what they use -->
+<header id="top" data-screen-label="What we build"><h1>Bill API customers for what they use</h1>
+<p class="lead">Every billable request is counted once and lands on the monthly invoice. Finance moves one account at a time from seats to usage.</p>
+<dl class="meta"><dt>Drawn from</dt><dd>The gateway, the billing service and the admin, with one real account: Northwind Traders and its October requests, read from the access logs.</dd>
+<dt>You decided</dt><dd><ul><li>Seat customers stay on seats until Finance moves them.</li><li>Every plan starts with some free requests.</li><li>A request that arrives late goes on the next invoice. A sent invoice never changes.</li><li>At the limit we keep serving and bill the extra.<!--cap:decided--></li></ul></dd></dl></header>
+
+<section id="changes" data-screen-label="What changes, and for whom"><h2>What changes, and for whom</h2><p class="sub">Two groups see something new.</p>
+<table class="table"><thead><tr><th style="width:18%">Who</th><th style="width:41%">Today</th><th>After this</th></tr></thead><tbody>
+<tr><td>API customers</td><td>Pay per seat, even when a script makes most of their requests.</td><td>Pay per request, see their use against a limit they set, and get an email at 80 % and at 100 %.</td></tr>
+<tr><td>Finance</td><td>Asks an engineer to change how an account is billed.</td><td>Compares both invoices and switches the account, with a reason.</td></tr>
+<tr><td>Seat customers</td><td>Get an invoice for their seats.</td><td>Get exactly that invoice.</td></tr></tbody></table></section>
+
+<section id="flow" data-screen-label="How it works"><h2>How it works</h2><p class="sub">The gateway is the door every request passes through. Today it lets them in and forgets them.</p>
+<ol class="flow"><li><h3>A request comes in</h3><p>It carries its own number, here req_8f2a. The answer goes out as before.</p></li><li class="a" aria-hidden="true"><svg viewBox="0 0 20 12"><path d="M0 6h18M13 1l5 5-5 5"/></svg></li>
+<li class="n"><h3>New: the gateway counts it</h3><p>A retry carries the same number, so it is counted once.</p></li><li class="a" aria-hidden="true"><svg viewBox="0 0 20 12"><path d="M0 6h18M13 1l5 5-5 5"/></svg></li>
+<li class="n"><h3>New: usage adds up</h3><p>One total for each account, every five minutes.</p></li><li class="a" aria-hidden="true"><svg viewBox="0 0 20 12"><path d="M0 6h18M13 1l5 5-5 5"/></svg></li>
+<li><h3>The invoice goes out</h3><p>Through the billing service we have, now with usage lines.</p></li></ol>
+<div class="try" data-try><button type="button" class="btn" data-again>Retry req_8f2a</button><button type="button" class="btn" data-fresh>Send a new request</button><p aria-live="polite"><b data-sent>1 sent</b>, <b data-counted>1 counted</b>, <b data-cost>$0.0080</b> on the invoice</p></div></section>
+
+<section id="screen-account" data-screen-label="Screen 1: Finance switches an account"><div class="head"><div><h2>Screen 1: Finance switches an account</h2><p class="sub">Admin, account page. Try it: give a reason and switch.</p></div><div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><label class="tick"><input type="checkbox" data-outline checked>Outline what is new</label><div class="seg" role="group" aria-label="Screen 1" data-switch="account"><button type="button" data-to="before" aria-pressed="false">Before</button><button type="button" data-to="after" aria-pressed="true">After</button></div></div></div>
+<div data-view="account:before" data-ql-view="Before" hidden>{{part:account-before}}</div>
+<div id="account-page" data-screen-label="Account page" data-view="account:after" data-ql-view="After">{{part:account-after:finance}}</div></section>
+
+<section id="screen-limits" data-screen-label="Screen 2: customers see their use"><div class="head"><div><h2>Screen 2: customers see their use</h2><p class="sub">Customer dashboard, in Northwind’s first month on usage. The November numbers are an example. Try it: save a limit of 200,000.</p></div><div class="seg" role="group" aria-label="Screen 2" data-switch="limits"><button type="button" data-to="before" aria-pressed="false">Before</button><button type="button" data-to="after" aria-pressed="true">After</button></div></div>
+<div data-view="limits:before" data-ql-view="Before" hidden>{{part:limits-before}}</div>
+<div id="plan-and-limits" data-screen-label="Plan and limits" data-view="limits:after" data-ql-view="After">{{part:limits-after}}</div></section>
+
+<section id="invoice" data-screen-label="The invoice"><h2>The invoice</h2><p class="sub">On seats it is one line. On usage every line says what was counted, and a click shows when.</p>
+<div class="two"><div><div class="cap"><b>Before</b><span>On seats</span></div>{{part:invoice-before}}</div>
+<div><div class="cap"><b>After</b><span>On usage, example month</span></div>{{part:invoice-after}}</div></div></section>
+
+<section id="scope" data-screen-label="What is in, and what is not"><h2>What is in, and what is not</h2><p class="sub">Usage invoices start with the first billing month after Finance switches an account.</p>
+<div class="three"><div class="in"><h3>In this change</h3><ul class="l"><li>Counting every billable request</li><li>Usage lines on the invoice</li><li>The switch for Finance</li><li>Limits and alerts for customers</li><li>Ninety days of past use, rebuilt from the logs</li></ul></div>
+<div><h3>Stays as it is</h3><ul class="l"><li>Seat invoices and seat prices</li><li>The billing service and Stripe, which collects the money</li><li>How fast the API answers<small>Counting may add 2 ms at most.</small></li></ul></div>
+<div><h3>Not in this change</h3><ul class="l"><li>Invoices in the customer’s own currency<small>You moved it to a later task. It needs exchange rates and tax rules.</small></li><li>Alerts by text message<small>The page and email come first.</small></li></ul></div></div></section>
+
+<section id="build" data-screen-label="How we build it"><h2>How we build it</h2><p class="sub">Four steps. Each can go live on its own.</p>
+<ol class="flow"><li><h3>Count every request once</h3><p>Runs silently beside today’s billing.</p></li><li class="a" aria-hidden="true"><svg viewBox="0 0 20 12"><path d="M0 6h18M13 1l5 5-5 5"/></svg></li>
+<li><h3>Compare with ninety days of real invoices</h3><p>August to October, counted again from the logs.</p></li><li class="a" aria-hidden="true"><svg viewBox="0 0 20 12"><path d="M0 6h18M13 1l5 5-5 5"/></svg></li>
+<li><h3>Show usage to Finance and customers</h3><p>Screens 1 and 2, before anyone is billed.</p></li><li class="a" aria-hidden="true"><svg viewBox="0 0 20 12"><path d="M0 6h18M13 1l5 5-5 5"/></svg></li>
+<li><h3>Switch on, account by account</h3><p>One friendly customer first, then the rest.</p></li></ol></section>
+
+<section id="know" data-screen-label="Good to know"><h2>Good to know</h2><p class="sub">Three things that may surprise you.</p>
+<ul class="l"><li><b>If counting fails, customers notice nothing.</b><small>The API keeps answering. The gateway keeps its counts on disk and adds them later.</small></li><li><b>A plan change in mid-month splits the invoice.</b><small>Each part of the month is billed at its own price.</small></li><li><b>A switch takes effect on the first of the next month.</b><small>No invoice mixes seats and usage.</small></li></ul></section>
+
+<section id="prove" data-ql-proof></section>
+<style>.try{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px;font-size:14px}.try p{margin-left:8px;color:var(--mute);font-variant-numeric:tabular-nums}.try b{color:var(--ink)}</style>
+<script>
+for (const area of all("[data-try]")) {
+  let sent = 1, counted = 1
+  const say = () => {
+    area.querySelector("[data-sent]").textContent = `${sent} sent`
+    area.querySelector("[data-counted]").textContent = `${counted} counted`
+    area.querySelector("[data-cost]").textContent = `$${(counted * 0.008).toFixed(4)}`
+  }
+  area.querySelector("[data-again]").onclick = () => { sent += 1; say() }
+  area.querySelector("[data-fresh]").onclick = () => { sent += 1; counted += 1; say() }
+}
+</script>

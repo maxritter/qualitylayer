@@ -17,8 +17,6 @@ export type ArtifactGroup = {
   label: string
   where: ArtifactWhere
   artifacts: Artifact[]
-  /** What sits at the right of the group's heading: its count, or Home's project picker. */
-  aside?: ReactNode
   /** Rows shown before "N more". */
   first?: number
 }
@@ -128,7 +126,7 @@ function Group({
     <section className="flex flex-col gap-1" data-testid="artifact-group" aria-label={group.label}>
       <h3 className="dg-grh">
         {group.label}
-        {group.aside ?? <span className="r">{group.artifacts.length}</span>}
+        <span className="r">{group.artifacts.length}</span>
       </h3>
       {group.artifacts.length === 0 ? (
         <p className="dg-empty">None yet.</p>

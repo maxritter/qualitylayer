@@ -100,13 +100,13 @@ for (const shell of SHELLS) {
       expect(out).toContain(
         "Your updates ended on 5 May 2027, so this installs the newest version your licence covers.",
       )
-    }, 60_000)
+    })
 
     test("refuses a later version asked for by name before any download", async () => {
       const { took, said } = await choose(shell, bought, "17.0.0")
       expect(took).toBeNull()
       expect(said).toContain("Version17.0.0cameoutafteryourupdatesendedon5May2027")
-    }, 60_000)
+    })
 
     test("a newer version whose date nobody knows leaves the working one; a fresh computer gets it", async () => {
       const kept = await choose(shell, bought, "17.0.0", { api: "/gone" })
@@ -118,7 +118,7 @@ for (const shell of SHELLS) {
       asked = []
       const fresh = await choose(shell, bought, "17.0.0", { api: "/gone", fresh: true })
       expect(fresh.took).toBe("17.0.0")
-    }, 120_000)
+    })
 
     test("a damaged date counts for nothing", async () => {
       const dates = { "17.0.0": "1", "16.10.0": "corrupt" }
@@ -126,7 +126,7 @@ for (const shell of SHELLS) {
       repo.cleanup()
       asked = []
       expect((await choose(shell, bought, "", { dates })).took).toBe("16.0.0")
-    }, 120_000)
+    })
 
     test("everyone else gets the newest", async () => {
       for (const licence of [null, '{"state":{"key":"QL-x"}}', "{ torn"]) {
@@ -136,6 +136,6 @@ for (const shell of SHELLS) {
         repo.cleanup()
         asked = []
       }
-    }, 120_000)
+    })
   })
 }

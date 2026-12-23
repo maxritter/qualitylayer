@@ -21,7 +21,7 @@ import type { PublishStep } from "../../../../core/ship/publish.ts"
 import type { PublishFacts } from "../../../../core/ship/publish-facts.ts"
 import type { Api, TaskDetail } from "../../../api.ts"
 import { Disclosure } from "../../../kit/Fold.tsx"
-import { plural } from "../../../step-page/state-types.ts"
+import { plural } from "../../../timeline/parts.tsx"
 import { LandingDiffDialog } from "../LandingDiffDialog.tsx"
 import type { Done, Failure } from "./use-publish.ts"
 

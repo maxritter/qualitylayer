@@ -27,3 +27,7 @@ The Workflow document grammar and phase texts are unchanged. The local step page
 A selected artifact section and script-only design use the bounded offline renderer. HTML and PDF carry the resulting still without running authored code. A missing target or empty render cannot be reported as a successful export. A Plan's immutable picture stays associated with the selected revision and state.
 
 The Plan's idle preview shows the captured PNG for its exact page and section when one is available. A frozen selection can show its retained image directly. Opening or annotating the preview loads the interactive page and returns focus to the same control on close. A Plan without a retained picture uses the existing preview, with the same section and theme controls.
+
+## The page of a stop
+
+Export at a stop exports the page the agent drew, with the line of facts and the proof rows written into it. HTML keeps its switches; PDF, picture and print show every side of a switch, each with its caption (`data-ql-view`). Markdown holds the page's headings, paragraphs, lists, tables and code, and a picture for each drawing when Chrome is available. Copying with formatting carries the same content for Jira, Confluence and documents; QualityLayer holds no login for them. A stop without a page, and the Reader, export the document as above. The pull request's text, the commit message and the terminal's reading of a Plan come from the same words.

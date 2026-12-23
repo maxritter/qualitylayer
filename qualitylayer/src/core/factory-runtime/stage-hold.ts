@@ -4,6 +4,7 @@
 // factory's own stage is never taken for the approved Plan's build. Types only: the App imports it.
 
 import type {
+  FactoryEdgeDef,
   FactoryGateDef,
   FactoryStageDef,
   ResolvedFactoryRun,
@@ -130,12 +131,41 @@ export function pageAhead(
   return ownStageActive(run) && !run?.attempts.some((attempt) => attempt.surface === surface)
 }
 
-/** What the person said when they last sent this stage back, for the round that redoes it. */
-export function lastStageRemark(run: ResolvedFactoryRun, stageId: string): string | null {
-  for (const attempt of [...run.attempts].reverse()) {
-    if (attempt.stageId !== stageId) continue
-    const sent = attempt.gates.find((g) => g.state === "changes-requested" && g.remark)
-    if (sent?.remark) return sent.remark
-  }
-  return null
+/** The way back a stage names for a request for changes at this gate; null when it names none. */
+export function changesEdge(
+  stage: Pick<FactoryStageDef, "to">,
+  gateId: string,
+): FactoryEdgeDef | null {
+  const back = stage.to.filter(
+    (edge) => edge.fact === "gate.changes-requested" && edge.stage !== "end",
+  )
+  return back.find((edge) => edge.gate === gateId) ?? back.find((edge) => !edge.gate) ?? null
 }
+
+/**
+ * The stage that takes up a request for changes at the final review, where the factory names another
+ * one than Verify; null where Verify fixes it itself (Standard) and while no final review is ahead.
+ */
+export function changesGoTo(run: ResolvedFactoryRun | null | undefined): FactoryStageDef | null {
+  const active = run ? activeOf(run) : null
+  const gate = active?.attempt.gates.find((g) => g.state === "pending")
+  if (!run || !active || !gate || active.stage.surface !== "verify") return null
+  const to = changesEdge(active.stage, gate.gateId)?.stage
+  return to === undefined || to === active.stage.id
+    ? null
+    : (run.pinnedSpec.blueprint.stages[to] ?? null)
+}
+
+/** The round the person sent back to the stage at work now; null when something else led to it. */
+export function sentBackByPerson(run: ResolvedFactoryRun): StageAttemptRecord | null {
+  const now = run.attempts.findIndex((a) => a.attemptId === run.executingAttemptId)
+  const before = run.attempts
+    .slice(0, Math.max(now, 0))
+    // A stage without work for this change was only passed on the way.
+    .findLast((a) => a.transitionTaken && a.status !== "not-needed" && a.status !== "skipped")
+  return before?.transitionTaken?.fact === "gate.changes-requested" ? before : null
+}
+
+/** The gate of that round they decided, with their words. */
+export const requestOf = (attempt: StageAttemptRecord): AttemptGate | undefined =>
+  attempt.gates.find((g) => g.state === "changes-requested")

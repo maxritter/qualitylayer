@@ -514,8 +514,8 @@ function writeVerifyBody(template: string): string {
   let text = template
   for (const [heading, body] of Object.entries(sections))
     text = text.replace(
-      new RegExp(`(## ${heading}\\n\\n)<!-- fill:[\\s\\S]*?-->`),
-      (_, head: string) => `${head}${body}`,
+      new RegExp(`<!-- optional section "${heading}"[^\\n]*-->`),
+      () => `## ${heading}\n\n${body}`,
     )
   return text
 }

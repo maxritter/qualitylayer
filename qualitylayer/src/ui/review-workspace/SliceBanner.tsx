@@ -1,11 +1,13 @@
-// Compact Slice Context Banner at the top of ReviewWorkspace's diff pane (0 px horizontal tax).
-// Surfaces deterministic slice summary, dependencies, unlocked Done means, recorded build decisions,
-// and a one-click Mark slice viewed control.
+// The step the shown files belong to, above the code: its number and name, what it is for and what it
+// builds on. Mark as viewed settles all of its files at once.
 
 import { CheckIcon } from "lucide-react"
 import type { WalkSlice } from "../../core/review/walkthrough.ts"
 import { Disclosure } from "../kit/Fold.tsx"
 import { InlineMarkdown } from "../reader/DocReader.tsx"
+
+const stepsWord = (steps: readonly number[]) =>
+  steps.length === 1 ? `step ${steps[0]}` : `steps ${steps.join(", ")}`
 
 export function SliceBanner({
   slice,
@@ -26,7 +28,7 @@ export function SliceBanner({
   return (
     <section
       className="rw-slice-banner"
-      aria-label={`Slice ${slice.n} context`}
+      aria-label={`Step ${slice.n}`}
       data-testid="review-slice-banner"
     >
       <div className="rw-slice-banner-h">
@@ -38,16 +40,13 @@ export function SliceBanner({
         </b>
         {slice.dependsOn?.length ? (
           <span className="rw-tag" title={slice.dependsReason ?? undefined}>
-            Depends on {slice.dependsOn.map((n) => `S${n}`).join(", ")}
+            Builds on {stepsWord(slice.dependsOn)}
           </span>
-        ) : null}
-        {slice.points?.length ? (
-          <span className="rw-tag pass">DM {slice.points.join(", ")}</span>
         ) : null}
         <span className="rw-sp" />
         {scoped && onClearScope ? (
           <button type="button" className="rw-lnk" onClick={onClearScope}>
-            All slices
+            All steps
           </button>
         ) : null}
         {total > 0 ? (
@@ -58,7 +57,7 @@ export function SliceBanner({
             onClick={() => onMarkViewed(!allViewed)}
           >
             <CheckIcon size={13} aria-hidden="true" />
-            {allViewed ? "Slice viewed" : "Mark slice viewed"}
+            {allViewed ? "Viewed" : "Mark as viewed"}
           </button>
         ) : null}
       </div>
@@ -66,7 +65,7 @@ export function SliceBanner({
       {slice.decisions.length > 0 ? (
         <Disclosure
           className="rw-slice-dec"
-          head={`Decisions while building (${slice.decisions.length})`}
+          head={`Decided while building · ${slice.decisions.length}`}
         >
           <ul>
             {slice.decisions.map((decision) => (

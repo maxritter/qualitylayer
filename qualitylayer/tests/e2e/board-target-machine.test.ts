@@ -324,4 +324,4 @@ test("Real two-server Board Remote E2E: A1 0-machine invariance, A2 worktree dis
   expect(archRes.status).toBe(200)
   const afterArch = (await macServer.json(boardPath)) as unknown as BoardState
   expect(afterArch.cards.find((c) => c.id === "B-2")?.state).toBe("archived")
-}, 120_000)
+})

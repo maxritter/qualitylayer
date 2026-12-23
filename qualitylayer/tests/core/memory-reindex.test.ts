@@ -110,7 +110,7 @@ describe("older lessons get vectors", () => {
     expect(found.lessons[0]?.title).toBe(TARGET)
     expect(await f.service.reindex()).toEqual({ embedded: 0 })
     await f.service.close()
-  }, 60_000)
+  })
 
   test("a search that meets missing vectors embeds 64 of them and says partial", async () => {
     const f = await oldCatalog(70)
@@ -122,5 +122,5 @@ describe("older lessons get vectors", () => {
     expect(await f.service.reindex()).toEqual({ embedded: 6 })
     expect((await f.service.search("example", PARAPHRASE)).lessons[0]?.title).toBe(TARGET)
     await f.service.close()
-  }, 60_000)
+  })
 })

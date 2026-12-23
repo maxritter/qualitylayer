@@ -121,5 +121,4 @@ for (const width of [1280, 390, 320])
         repo.cleanup()
       }
     },
-    120_000,
   )

@@ -877,17 +877,17 @@ const STORIES: Record<string, DemoStory> = {
 const BUG_STORY: DemoStory = {
   title: "Exports time out for large accounts",
   request:
-    "An export of more than 100,000 rows times out after 30 seconds and the user gets an empty file.",
+    "Harbor Supply says its order export downloads an empty file. Smaller accounts export without a problem.",
   problem:
-    "An account with 120,000 rows exports to CSV: the request times out after 30 seconds and the file is empty.",
+    "Harbor Supply has 120,000 orders. Its export asks the database once for every order, and after 30 seconds the connection closes on an empty file.",
   done: [
-    ["A 120,000-row export finishes and downloads", ""],
-    ["A test reproduces the timeout first and passes after the fix", ""],
-    ["A 50-row export is as fast as before", ""],
+    ["An export of 120,000 orders downloads completely", ""],
+    ["A small export is as fast as before", ""],
+    ["The columns of the file and their order stay the same", ""],
   ],
-  notDoing: ["No change to the CSV columns or their order."],
-  decided: [["How large can an export be?", "Any size"]],
-  code: [["Export", "runs one database query per row", "export/rows.ts"]],
+  notDoing: ["A longer limit than 30 seconds.", "No change to the CSV columns or their order."],
+  decided: [["How large may an export be?", "Any size"]],
+  code: [["Export", "asks the database once for every order", "src/export/read-orders.ts"]],
 }
 
 /** The step each task has reached, whether its Plan is still a draft, and what it holds besides. */

@@ -142,7 +142,7 @@ describe("install and uninstall", () => {
       }
       expect((await repo.run(["doctor"])).code).toBe(0)
     }
-  }, 60_000)
+  })
 
   test("HOME and agent-directory aliases also work with a new nested state folder", async () => {
     repo = await tmpRepo({ licence: "none" })
@@ -509,7 +509,7 @@ describe("install and uninstall", () => {
     const removed = await run(repo, ["uninstall", "--purge"])
     expect(removed.json.ok).toBe(true)
     expect(diff(before, snapshot(repo.home))).toEqual([])
-  }, 120_000)
+  })
 
   test("a skill file changed by the user is reported and kept", async () => {
     repo = await tmpRepo({ licence: "none" })
@@ -531,7 +531,7 @@ describe("install and uninstall", () => {
     ]) {
       expect(await Bun.file(path).exists()).toBe(false)
     }
-  }, 120_000)
+  })
 
   test("an install over beta.4's layout removes the long-named skills and their folders", async () => {
     repo = await tmpRepo({ licence: "none" })
@@ -581,7 +581,7 @@ describe("install and uninstall", () => {
     }
     expect(existsSync(join(home, ".claude/skills/ql-workflow/SKILL.md"))).toBe(true)
     await run(repo, ["uninstall", "--purge"])
-  }, 120_000)
+  })
 
   test("an agent whose folder does not exist gets nothing, and no folder of its own", async () => {
     repo = await tmpRepo({ licence: "none" })
@@ -593,7 +593,7 @@ describe("install and uninstall", () => {
       expect(await Bun.file(join(repo.home, root)).exists()).toBe(false)
     }
     await run(repo, ["uninstall", "--purge"])
-  }, 120_000)
+  })
 
   test("refresh repairs missing invocation policies and uninstall preserves a user-edited policy", async () => {
     repo = await tmpRepo({ licence: "none" })
@@ -619,7 +619,7 @@ describe("install and uninstall", () => {
         join(repo.home, ".agents", "skills", "qualitylayer", "agents", "openai.yaml"),
       ).exists(),
     ).toBe(false)
-  }, 120_000)
+  })
 
   test("with ~/.local/bin on PATH, a link is placed there and removed again", async () => {
     repo = await tmpRepo({ licence: "none" })
@@ -648,7 +648,7 @@ describe("install and uninstall", () => {
 
     await run(repo, ["uninstall", "--purge"])
     expect(diff(before, snapshot(repo.home))).toEqual([])
-  }, 120_000)
+  })
 
   test("another command named ql is left alone, and the install says so", async () => {
     repo = await tmpRepo({ licence: "none" })
@@ -666,7 +666,7 @@ describe("install and uninstall", () => {
 
     await run(repo, ["uninstall", "--purge"])
     expect(await Bun.file(join(localBin, "ql")).text()).toBe("#!/bin/sh\necho mine\n")
-  }, 120_000)
+  })
 
   test("installing twice is the same as installing once", async () => {
     repo = await tmpRepo({ licence: "none" })
@@ -681,7 +681,7 @@ describe("install and uninstall", () => {
       ".qualitylayer/manifest.json",
       ".qualitylayer/quality-setup.log",
     ])
-  }, 120_000)
+  })
 
   test("uninstall without --purge keeps the licence and task state, and says so", async () => {
     repo = await tmpRepo()
@@ -695,7 +695,7 @@ describe("install and uninstall", () => {
       false,
     )
     expect(await Bun.file(join(repo.home, ".qualitylayer", "manifest.json")).exists()).toBe(false)
-  }, 120_000)
+  })
 
   test("the development binary is what gets installed", async () => {
     repo = await tmpRepo({ licence: "none" })
@@ -706,5 +706,5 @@ describe("install and uninstall", () => {
     const built = await Bun.file(BINARY).bytes()
     expect(Bun.hash(installed)).toBe(Bun.hash(built))
     await run(repo, ["uninstall", "--purge"])
-  }, 120_000)
+  })
 })

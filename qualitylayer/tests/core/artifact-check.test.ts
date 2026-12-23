@@ -322,7 +322,6 @@ test.skipIf(findChrome((n) => process.env[n]) === null)(
       { label: "Built at run time", id: "built" },
     ])
   },
-  120_000,
 )
 
 test("a fresh check starts without the pictures an earlier run left", async () => {

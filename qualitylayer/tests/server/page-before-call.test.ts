@@ -1,0 +1,374 @@
+// The person is called to a stop once its page stands. While the agent still draws it, the stop is open
+// and can be decided, and every surface says the agent works. Real gates, hooks, pages and server reads.
+import { afterEach, describe, expect, test } from "bun:test"
+import { rm, writeFile } from "node:fs/promises"
+import { join } from "node:path"
+import { makeHeldCall, type Reach, showStop } from "../../src/cli/commands/stop-shown.ts"
+import { open, record } from "../../src/core/gate/gate.ts"
+import { listInbox } from "../../src/core/inbox/inbox.ts"
+import { resolveTaskAttention } from "../../src/core/interaction-shell/attention.ts"
+import { taskNotifications } from "../../src/core/interaction-shell/notification-items.ts"
+import { shellStatus } from "../../src/core/interaction-shell/status.ts"
+import { recordHook } from "../../src/core/live/record.ts"
+import { partOf } from "../../src/core/status/board.ts"
+import { managerStatus } from "../../src/core/status/manager.ts"
+import { DRAWING_MAX_MS } from "../../src/core/stop/drawing.ts"
+import { bindSession } from "../../src/core/task/binding.ts"
+import { advance } from "../../src/core/task/machine.ts"
+import { showQuestion } from "../../src/core/task/question.ts"
+import { appendEvent, patchReadme, type Task } from "../../src/core/task/store.ts"
+import { recordWithoutIndependentJudge } from "../../src/core/verification.ts"
+import { type Ctx, realCtx } from "../../src/ctx.ts"
+import { type TaskDetail, taskSummary } from "../../src/server/api.ts"
+import { taskDetail } from "../../src/server/api-detail.ts"
+import { postGate } from "../../src/server/api-gates.ts"
+import { herdrView } from "../../src/server/herdr-view.ts"
+import { liveNoticesFor } from "../../src/ui/live-notify.ts"
+import { statusOf } from "../../src/ui/live-status.ts"
+import { homeNeedsYou } from "../../src/ui/model.ts"
+import { stageTabs } from "../../src/ui/model-tabs.ts"
+import { stepIsWorking } from "../../src/ui/steps/readiness.ts"
+import { stageView } from "../../src/ui/steps/stage-view.ts"
+import { stopMeta } from "../../src/ui/steps/stop/stop-meta.ts"
+import {
+  approve,
+  cleanWorlds,
+  draw,
+  HTML,
+  planned,
+  reproduced,
+  unwrap,
+  type World,
+  world,
+} from "../helpers/stopWorld.ts"
+
+afterEach(cleanWorlds)
+
+const SESSION = "drawing-session"
+
+/** The agent of the task, as its hooks report it. */
+async function agentOf(w: World, task: Task, pid = process.pid) {
+  const ctx = realCtx({
+    cwd: w.cwd,
+    env: {
+      HOME: w.root,
+      QUALITYLAYER_HOME: join(w.root, "home"),
+      PATH: process.env.PATH,
+      QUALITYLAYER_NO_COCKPIT: "1",
+      QUALITYLAYER_NO_BROWSER: "1",
+      QUALITYLAYER_SESSION: SESSION,
+    },
+  })
+  await bindSession(ctx, task)
+  const hook = (event: string, more: Record<string, unknown> = {}) =>
+    recordHook(ctx, { session_id: SESSION, hook_event_name: event, ...more }, event, () => pid)
+  const runs = (command: string) =>
+    hook("PreToolUse", { tool_name: "Bash", tool_use_id: command, tool_input: { command } })
+  return {
+    hook,
+    runs,
+    draws: () =>
+      hook("PreToolUse", {
+        tool_name: "Write",
+        tool_use_id: "draw",
+        tool_input: { file_path: "page.html" },
+      }),
+    ends: () => hook("Stop"),
+    asksPermission: () => hook("Notification", { notification_type: "permission_prompt" }),
+  }
+}
+
+const idOf = (w: World, task: Task) => `${w.repo.id}~${task.slug}`
+const at = (ctx: Ctx, ms: number): Ctx => ({ ...ctx, clock: { ...ctx.clock, now: () => ms } })
+
+/** What each surface answers to "does this task need the person now?". */
+async function surfaces(w: World, task: Task, now = Date.now()) {
+  const ctx = at(w.ctx, now)
+  const id = idOf(w, task)
+  const row = unwrap(await taskSummary(ctx, id))
+  const detail = unwrap(await taskDetail(ctx, id))
+  const herdr = unwrap(await herdrView(ctx, null, id))
+  const inbox = unwrap(await listInbox(ctx)).items.find((item) => item.slug === task.slug)
+  const management = await managerStatus(ctx, await w.load(task.slug))
+  return {
+    row,
+    detail,
+    says: {
+      home: homeNeedsYou(row, now),
+      sidebar: statusOf(row, now).row.group === "you",
+      board: partOf(row, now, false) === "needs",
+      header: shellStatus(detail, now).state === "waits-for-you",
+      banner: resolveTaskAttention(detail, now) !== null,
+      feed: taskNotifications(row, now, null).length > 0,
+      notice: liveNoticesFor(new Set(), [row], now).notices.length > 0,
+      track: stageTabs(detail, now).some((tab) => tab.tone === "you"),
+      herdr: herdr.kind === "task" && herdr.needsYou,
+      cli: management.waiting_on.kind === "person",
+      inbox: inbox?.needsAttention === true,
+    },
+  }
+}
+
+/** The list's own answer, for the cases where one surface is enough: all of them share the rule. */
+async function called(w: World, task: Task, now = soon()): Promise<boolean> {
+  return homeNeedsYou(unwrap(await taskSummary(at(w.ctx, now), idOf(w, task))), now)
+}
+
+const every = (value: boolean) => ({
+  ...{ home: value, sidebar: value, board: value, header: value, banner: value, feed: value },
+  ...{ notice: value, track: value, herdr: value, cli: value, inbox: value },
+})
+
+/** The line under the stop's title in the App. */
+function headerLine(detail: TaskDetail): string {
+  const view = stageView(detail, "verify")
+  if (view === null) throw new Error("No Verify page")
+  return stopMeta(detail, view, { callsLeft: 0, idle: false })
+}
+
+/** Past the two seconds every notice is held for. */
+const soon = () => Date.now() + 3_000
+
+/** A change whose checks passed on the small path: the final review opens with the next App read. */
+async function passed(w: World) {
+  const { task } = await planned(w)
+  await draw(task, "plan", HTML("Plan"))
+  const approved = await approve(w, task.slug)
+  const verify = unwrap(await advance(w.ctx, approved, "tasks_complete"))
+  await patchReadme(w.ctx, verify, { base: await w.git("rev-parse", "HEAD") })
+  await writeFile(join(w.cwd, "app.ts"), "export const one = 2\n")
+  await recordWithoutIndependentJudge(w.ctx, await w.load(task.slug))
+  await appendEvent(w.ctx, verify, {
+    event: "verify_result",
+    passed: true,
+    fast_path: "small_deterministic",
+  })
+  unwrap(await taskDetail(w.ctx, idOf(w, verify)))
+  return w.load(task.slug)
+}
+
+describe("the last stop", () => {
+  test("while the result page is drawn the review is open and nobody is called; then once", async () => {
+    const w = await world()
+    const task = await passed(w)
+    const agent = await agentOf(w, task)
+    await agent.draws()
+    const before = await surfaces(w, task, soon())
+    expect(before.says).toEqual(every(false))
+    expect(before.detail.stops?.verify?.state).toBe("open")
+    expect(before.detail.gate).toMatchObject({ target: "final", decision: "pending" })
+    expect(before.detail.action).toBe("final")
+    expect(shellStatus(before.row, soon())).toMatchObject({
+      state: "working",
+      doing: "drawing the page",
+    })
+    expect(statusOf(before.row, soon()).row.words).toStartWith("Drawing the page")
+    expect(headerLine(before.detail)).toBe("the page is being drawn")
+    // The App shows the plain document under its own line while the stop reads as worked on.
+    expect(stepIsWorking(before.detail, soon())).toBe(true)
+
+    await draw(task, "verify", HTML("Result"), Date.now() + 5_000)
+    const after = await surfaces(w, task, soon())
+    expect(after.says).toEqual(every(true))
+    expect(headerLine(after.detail)).toStartWith("ready for your review")
+    const first = liveNoticesFor(new Set(), [after.row], soon())
+    expect(first.notices.map(({ title }) => title)).toEqual([`${task.title} needs your review`])
+    expect(liveNoticesFor(first.seen, [after.row], soon()).notices).toEqual([])
+  })
+
+  test("Approve is taken while the page is still being drawn", async () => {
+    const w = await world()
+    const task = await passed(w)
+    await (await agentOf(w, task)).draws()
+    const { detail } = await surfaces(w, task)
+    const sent = await postGate(w.ctx, idOf(w, task), {
+      decision: "approved",
+      gateId: detail.gate?.id,
+      revision: detail.gate?.revision,
+      pageDigest: null,
+    })
+    expect(sent.ok).toBe(true)
+  })
+
+  test("a page older than the code is drawn again before the person is called", async () => {
+    const w = await world()
+    const task = await passed(w)
+    await draw(task, "verify", HTML("Too early"), Date.now() - 60_000)
+    await (await agentOf(w, task)).draws()
+    expect(await called(w, task)).toBe(false)
+  })
+
+  test("an agent that ends its turn, dies, or waits for the decision calls them at once", async () => {
+    const w = await world()
+    const task = await passed(w)
+    const terminal = Bun.spawn(["sleep", "120"])
+    const agent = await agentOf(w, task, terminal.pid)
+    await agent.draws()
+    expect(await called(w, task)).toBe(false)
+    await agent.ends()
+    expect((await surfaces(w, task, soon())).says).toEqual(every(true))
+
+    // In the person's own terminal it hands over with `gate wait`.
+    await agent.draws()
+    expect(await called(w, task)).toBe(false)
+    await agent.ends()
+    await agent.runs("qualitylayer gate wait --json")
+    expect(await called(w, task)).toBe(true)
+
+    await agent.ends()
+    await agent.draws()
+    expect(await called(w, task)).toBe(false)
+    terminal.kill()
+    await terminal.exited
+    expect((await surfaces(w, task, soon())).says).toEqual(every(true))
+  })
+
+  test("an agent that goes on with something else holds them no longer than the limit", async () => {
+    const w = await world()
+    const task = await passed(w)
+    // A long command: the agent counts as working well past the limit.
+    await (await agentOf(w, task)).runs("bun run build")
+    const { row } = await surfaces(w, task)
+    const limit = Number(row.gate?.opened) + DRAWING_MAX_MS
+    expect(await called(w, task, limit - 1_000)).toBe(false)
+    expect((await surfaces(w, task, limit)).says).toEqual(every(true))
+    // An App that got no news since turns by its own clock.
+    expect(homeNeedsYou(row, limit - 1_000)).toBe(false)
+    expect(homeNeedsYou(row, limit)).toBe(true)
+  })
+
+  test("a permission prompt and a question call at once", async () => {
+    const w = await world()
+    const task = await passed(w)
+    const agent = await agentOf(w, task)
+    await agent.asksPermission()
+    expect(await called(w, task)).toBe(true)
+    await agent.draws()
+    expect(await called(w, task)).toBe(false)
+    await showQuestion(w.ctx, task, { id: "q1", question: "Keep it?", choices: ["Yes", "No"] })
+    const asked = await surfaces(w, task, soon())
+    expect(asked.says).toMatchObject({ home: true, banner: true, cli: true })
+  })
+
+  test("without an agent, an earlier task with no page waits for the person as before", async () => {
+    const w = await world()
+    const task = await passed(w)
+    const { row, says } = await surfaces(w, task, soon())
+    expect(row.pageDue).toBeUndefined()
+    expect(says).toEqual(every(true))
+  })
+})
+
+describe("the other stops", () => {
+  test("a Plan opened before its page calls once the page stands", async () => {
+    const w = await world()
+    const { task } = await planned(w)
+    const agent = await agentOf(w, task)
+    unwrap(await open(w.ctx, await w.load(task.slug), "01-plan.md"))
+    await agent.draws()
+    const before = await surfaces(w, task, soon())
+    expect(before.says).toEqual(every(false))
+    expect(before.detail.stops?.plan?.state).toBe("open")
+    await draw(task, "plan", HTML("Plan"))
+    // The header names the agent's work while it goes on; everything that calls says "needs you".
+    const { header: _header, ...calls } = (await surfaces(w, task, soon())).says
+    expect(calls).toMatchObject({ home: true, sidebar: true, board: true, notice: true, cli: true })
+  })
+
+  test("a stage of the factory's own calls once its page stands, and its decision is open before", async () => {
+    const w = await world()
+    const bug = await reproduced(w)
+    const agent = await agentOf(w, bug.task)
+    await bug.complete()
+    await agent.draws()
+    const before = await surfaces(w, bug.task, soon())
+    expect({ ...before.says, inbox: false }).toEqual(every(false))
+    expect(before.row.factory?.gate).toBeDefined()
+    await draw(bug.task, "reproduce", HTML("Reproduced"))
+    const after = await surfaces(w, bug.task, soon())
+    expect(after.says).toMatchObject({ home: true, board: true, header: true, banner: true })
+    expect(after.says).toMatchObject({ track: true, herdr: true, cli: true })
+    await rm(join(bug.task.dir, "artifacts"), { recursive: true })
+    expect((await bug.decide("approved", null)).status).toBe(200)
+  })
+
+  test("a Plan sent back is the agents' work, and no page is due", async () => {
+    const w = await world()
+    const { task } = await planned(w)
+    const agent = await agentOf(w, task)
+    unwrap(await open(w.ctx, await w.load(task.slug), "01-plan.md"))
+    unwrap(
+      await record(w.ctx, await w.load(task.slug), "changes", { by: "cockpit", remark: "Shorter" }),
+    )
+    await agent.draws()
+    expect((await surfaces(w, task)).row.pageDue).toBeUndefined()
+  })
+
+  test("an auto-approved Plan never waits, so no page is due", async () => {
+    const w = await world()
+    const { task } = await planned(w)
+    await patchReadme(w.ctx, task, { gate_mode: "autonomous" })
+    await (await agentOf(w, task)).draws()
+    unwrap(await open(w.ctx, await w.load(task.slug), "01-plan.md"))
+    const { row } = await surfaces(w, task)
+    expect(row.pageDue).toBeUndefined()
+    expect(row.gate?.decision).toBe("approved")
+  })
+})
+
+describe("the browser and the desktop, where no App page is open", () => {
+  /** A screen that keeps what would open on it. */
+  function screen() {
+    const calls: string[] = []
+    const reach: Reach = {
+      url: async () => "http://127.0.0.1:1/#/task/x",
+      opensHere: () => true,
+      open: async (_ctx, _url, what) => {
+        calls.push(what.body)
+        return "opened"
+      },
+    }
+    return { calls, reach }
+  }
+
+  test("a gate opened before its page opens nothing; the agent's hand-over does, once", async () => {
+    const w = await world()
+    const task = await passed(w)
+    const agent = await agentOf(w, task)
+    await agent.draws()
+    const { calls, reach } = screen()
+    const held = await showStop(w.ctx, task, "review the finished change", reach)
+    expect(held.words).toBe("The App opens for them once its page stands.")
+    expect(calls).toEqual([])
+    // It ends its turn, or waits for the decision: with or without a page they are called now.
+    await makeHeldCall(w.ctx, task, reach)
+    await makeHeldCall(w.ctx, task, reach)
+    expect(calls).toEqual([`${task.title}: review the finished change`])
+  })
+
+  test("opened again with its page it calls at once, and nothing is left to call for", async () => {
+    const w = await world()
+    const task = await passed(w)
+    await (await agentOf(w, task)).draws()
+    const { calls, reach } = screen()
+    await showStop(w.ctx, task, "review the finished change", reach)
+    await draw(task, "verify", HTML("Result"), Date.now() + 5_000)
+    expect((await showStop(w.ctx, task, "review the finished change", reach)).words).toContain(
+      "open in their browser",
+    )
+    await makeHeldCall(w.ctx, task, reach)
+    expect(calls).toHaveLength(1)
+  })
+
+  test("a stop decided meanwhile is not called for any more", async () => {
+    const w = await world()
+    const { task } = await planned(w)
+    unwrap(await open(w.ctx, await w.load(task.slug), "01-plan.md"))
+    await (await agentOf(w, task)).draws()
+    const { calls, reach } = screen()
+    await showStop(w.ctx, task, "read the Plan", reach)
+    unwrap(await record(w.ctx, await w.load(task.slug), "approved", { by: "cockpit", force: true }))
+    await makeHeldCall(w.ctx, await w.load(task.slug), reach)
+    expect(calls).toEqual([])
+  })
+})

@@ -12,6 +12,7 @@ import type { TaskSurfaceProps } from "../interaction/props.ts"
 import { stepView } from "../model.ts"
 import { factoryStageDoc } from "../model-tabs.ts"
 import { ProjectOrigin, useProjectFacts } from "../sidebar/look-context.tsx"
+import { StageDecision } from "../steps/stop/StageDecision.tsx"
 import { LandingActions, landingActionsShow } from "../steps/verify/LandingActions.tsx"
 import { ReviewApproval } from "../steps/verify/ReviewApproval.tsx"
 import { ApproveCard } from "../turn/ApproveCard.tsx"
@@ -41,6 +42,7 @@ function TopBarGateRow({
   openCount,
   planApproval,
   reviewApproval,
+  stageHold,
   showTurnPill,
   turnItems,
 }: {
@@ -48,6 +50,7 @@ function TopBarGateRow({
   openCount: number
   planApproval: boolean
   reviewApproval: boolean
+  stageHold: ReturnType<typeof computeTopBarGateState>["stageHold"]
   showTurnPill: boolean
   turnItems: NonNullable<TaskSurfaceProps["task"]["items"]>
 }) {
@@ -80,6 +83,16 @@ function TopBarGateRow({
         <ApproveCard items={turnItems} busy={props.live.busy} surface={props} />
       ) : null}
       {reviewApproval ? <ReviewApproval key={props.task.gate?.id} surface={props} /> : null}
+      {stageHold !== null && props.task.factoryRun ? (
+        <StageDecision
+          key={`${stageHold.attempt.attemptId}:${stageHold.gate.gateId}`}
+          task={props.task}
+          run={props.task.factoryRun}
+          hold={stageHold}
+          api={props.api}
+          reload={props.reload}
+        />
+      ) : null}
     </div>
   )
 }
@@ -127,9 +140,11 @@ function resolveLiveStageJump(
   }
 }
 
-const CLASSIC = "Runs without a factory: made before version 16, or started as a chat or review."
+const CLASSIC = "Runs without a factory: made before version 16, or started as a chat."
 
 export function TaskFactoryBadge({ task }: Pick<OwnerBarProps, "task">) {
+  // A review on its own never had a factory: there is nothing to name.
+  if (task.type === "review") return null
   const run = task.factoryRun
   const id = run?.factoryId ?? task.factoryId ?? task.factory?.id
   const classic = task.isClassic || !id
@@ -214,13 +229,13 @@ export function TaskTopBar(props: OwnerBarProps) {
   )
   const project = useProjectFacts(props.task)
   const turn = useTurnSnapshot(props.task.id)
-  const { step, openCount, planApproval, reviewApproval, showGateRow, showTurnPill } =
-    computeTopBarGateState(props.task, props.view, turn)
   const parsedRoute =
     typeof window !== "undefined" ? parseRoute(window.location.hash) : { view: "home" as const }
   const routeStageId = parsedRoute.view === "task" ? parsedRoute.stageId : undefined
   const routeAttemptId = parsedRoute.view === "task" ? parsedRoute.attemptId : undefined
   const effectiveStageId = props.viewedStageId ?? routeStageId
+  const { step, openCount, planApproval, reviewApproval, stageHold, showGateRow, showTurnPill } =
+    computeTopBarGateState(props.task, props.view, turn, effectiveStageId)
   const livePill = resolveLiveStageJump(props, routeStageId, routeAttemptId)
   const activeKey = effectiveStageId ? `stage:${effectiveStageId}` : props.view
   const placeDecision = (element: ReactNode) =>
@@ -270,6 +285,7 @@ export function TaskTopBar(props: OwnerBarProps) {
                   openCount={openCount}
                   planApproval={planApproval}
                   reviewApproval={reviewApproval}
+                  stageHold={stageHold}
                   showTurnPill={showTurnPill}
                   turnItems={turn?.items ?? props.task.items ?? []}
                 />,

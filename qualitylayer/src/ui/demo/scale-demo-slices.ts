@@ -7,6 +7,7 @@ import type { Api, Changes, TaskDetail } from "../api.ts"
 import { LARGE } from "./scale-counts.ts"
 import { PER_SLICE, partOf, SLICES } from "./scale-demo-documents.ts"
 import { vary } from "./scale-markdown.ts"
+import { demoWalkthrough } from "./task/walkthrough.ts"
 
 export const times = <T>(count: number, make: (at: number) => T): T[] =>
   Array.from({ length: count }, (_, at) => make(at))
@@ -100,7 +101,6 @@ export function growSlices(task: TaskDetail): void {
   task.timeline = {
     ...tl,
     slices,
-    columns: slices.map((s) => [{ n: s.n, after: s.n > 1 && s.n % 4 === 0 ? s.n - 1 : null }]),
     commits,
   } satisfies Timeline
   task.slices = slices.map((s) => ({
@@ -140,7 +140,9 @@ function variantPath(path: string, round: number): string {
 /** The walkthrough with 30 slices of 4 files and 25 points. */
 export function scaleWalkthrough(walk: Walkthrough): Walkthrough {
   let next = 1
-  const base = walk.slices
+  // Every task of the large world shows this one change, so it is whole even while the demo's own task
+  // has built only part of it.
+  const base = demoWalkthrough().slices
   const slices = times(SLICES, (j): WalkSlice => {
     const source = base[Math.floor((j * base.length) / SLICES)] as WalkSlice
     const round = partOf(j, base.length)

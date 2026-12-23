@@ -4,7 +4,7 @@ import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 
 const rtl: Rtl = await mountDom()
 const { Screens, leadScreens } = await import("../../src/ui/timeline/Walkthrough.tsx")
-const { ScreenTabs } = await import("../../src/ui/steps/verify/Sections.tsx")
+const { ScreenTabs } = await import("../../src/ui/steps/verify/ScreenTabs.tsx")
 const { ArtifactHostProvider } = await import("../../src/ui/artifact/ArtifactPreview.tsx")
 afterEach(() => rtl.cleanup())
 afterAll(() => unmountDom(rtl))

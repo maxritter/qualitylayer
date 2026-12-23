@@ -141,9 +141,11 @@ async function twoCheckouts() {
   await w.repo("outside")
   const task = await repo.task("build across two checkouts")
   const plan = join(task.dir, "01-plan.md")
+  const scope = `## Scope\n\n### In scope\n\n- **Repository:** \`${evaluation.dir}\`\n`
+  const drafted = await Bun.file(plan).text()
   await writeFile(
     plan,
-    `${await Bun.file(plan).text()}\n## Scope\n\n### In scope\n\n- **Repository:** \`${evaluation.dir}\`\n`,
+    drafted.replace(/## Scope\n\n<!--[\s\S]*?-->\n/, () => scope),
   )
   await mkdir(join(task.dir, "agents"), { recursive: true })
   await writeFile(

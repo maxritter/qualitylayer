@@ -13,32 +13,23 @@ export type GalleryTab = {
   icon: ReactNode
   label: string
   panel: ReactNode
-  caption?: ReactNode
-  thumbnail?: ReactNode
 }
 
-export type Collection = "diagrams" | "artifacts"
-
-/** Where a figure card's panel puts its caption: under the card, as the diagrams' caption stands. */
+/** Where a figure card's panel puts its caption: under the card. */
 export const FigureBelow = createContext<HTMLElement | null>(null)
 
-export const galleryClass = (collection: Collection | undefined) =>
-  collection === undefined ? "gal" : `gal gal-collection gal-collection-${collection}`
-
 /**
- * A named screen as a figure card, the diagrams' own design (Workflow model: Plan, Verify): its icon
- * and name top left, its actions top right (the preview's age, Designed or Built, and the square
- * button that opens it in its card), the picture under them; a caption stands under the card.
+ * A named screen as a figure card: its icon and name top left, its actions top right (the preview's
+ * age, Designed or Built, and the square button that opens it in its card), the picture under them;
+ * a caption stands under the card.
  */
 export function FigureCard({
   tab,
   shown,
-  collection,
   hideTitle = false,
 }: {
   tab: GalleryTab
   shown: boolean
-  collection: Collection | undefined
   hideTitle?: boolean
 }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null)
@@ -47,16 +38,11 @@ export function FigureCard({
     <>
       <div className="gal-fig" data-testid="figure-card">
         <div className={`gal-fig-head${hideTitle ? " gal-fig-head-actions-only" : ""}`}>
-          {hideTitle ? null : collection === undefined ? (
+          {hideTitle ? null : (
             <span className="gal-solo">
               {tab.icon}
               <span className="gal-tab-label">{tab.label}</span>
             </span>
-          ) : (
-            <div className="gal-figure-name">
-              {tab.icon}
-              <h3>{tab.label}</h3>
-            </div>
           )}
           <span className="gal-act" ref={setSlot} />
         </div>
@@ -64,35 +50,8 @@ export function FigureCard({
           <ActionSlot.Provider value={{ element: slot, shown }}>{tab.panel}</ActionSlot.Provider>
         </FigureBelow.Provider>
       </div>
-      <div className="gal-fig-below" ref={setBelow}>
-        {collection !== undefined ? tab.caption : null}
-      </div>
+      <div className="gal-fig-below" ref={setBelow} />
     </>
-  )
-}
-
-export function DiagramPicker({
-  tabs,
-  active,
-  choose,
-}: {
-  tabs: readonly GalleryTab[]
-  active: string | undefined
-  choose: (id: string) => void
-}) {
-  return (
-    <select
-      className="gal-picker"
-      aria-label="Choose a diagram"
-      value={active}
-      onChange={(event) => choose(event.currentTarget.value)}
-    >
-      {tabs.map((tab) => (
-        <option key={tab.id} value={tab.id}>
-          {tab.label}
-        </option>
-      ))}
-    </select>
   )
 }
 
@@ -150,7 +109,6 @@ export function GalleryPanels({
   current,
   inRest,
   named,
-  collection,
   tabId,
   panelId,
 }: {
@@ -159,7 +117,6 @@ export function GalleryPanels({
   current: GalleryTab | undefined
   inRest: boolean
   named: boolean
-  collection: Collection | undefined
   tabId: (id: string) => string
   panelId: (id: string) => string
 }) {
@@ -177,11 +134,7 @@ export function GalleryPanels({
             aria-labelledby={isCurrent && inRest ? tabId("more") : tabId(tab.id)}
             hidden={!isCurrent}
           >
-            {named ? (
-              <FigureCard tab={tab} shown={isCurrent} collection={collection} hideTitle={!inRest} />
-            ) : (
-              tab.panel
-            )}
+            {named ? <FigureCard tab={tab} shown={isCurrent} hideTitle={!inRest} /> : tab.panel}
           </div>
         )
       })}

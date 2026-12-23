@@ -35,6 +35,29 @@ export type DocSections = {
   sections: DocSection[]
 }
 
+/**
+ * How the sections of documents written before the drawn page show. No schema asks for them any more;
+ * the tasks that have them read as they always did.
+ */
+export const EARLIER_SHOW: Readonly<Partial<Record<string, "lead" | "lead-folded">>> = {
+  "Success measure": "lead",
+  Problem: "lead",
+  Diagrams: "lead",
+  Interface: "lead",
+  "Rollout and operations": "lead",
+  "First release": "lead-folded",
+  "Must keep working": "lead-folded",
+  "Decisions made for you": "lead-folded",
+  Later: "lead-folded",
+  Launch: "lead-folded",
+  "Worth it when": "lead-folded",
+  Reference: "lead-folded",
+  "Current system": "lead-folded",
+  "Data and interfaces": "lead-folded",
+  "Engineering decisions": "lead-folded",
+  Assumptions: "lead-folded",
+}
+
 const matches = (rule: SectionRule, title: string): boolean =>
   rule.pattern !== undefined ? new RegExp(rule.pattern).test(title) : rule.heading === title
 
@@ -92,7 +115,8 @@ export function splitSections(
       ...(anchor === headingSlug(start.title) ? {} : { anchor }),
       // Every piece but the last keeps the newline that joined it to the next, so the cut puts back together.
       markdown: piece(start.at, end) + (end < lines.length ? "\n" : ""),
-      show: rule?.show ?? (rules.length === 0 ? "lead" : "lead-folded"),
+      show:
+        rule?.show ?? (rules.length === 0 ? "lead" : (EARLIER_SHOW[start.title] ?? "lead-folded")),
       writer: rule?.writer ?? "agent",
     }
   })

@@ -2,33 +2,14 @@
 // person's decisions on the factory's own stages, and what the report says about the walk and about
 // the pages the factory asked for.
 
-import { cpSync, existsSync, readFileSync } from "node:fs"
+import { cpSync, existsSync, lstatSync, readFileSync } from "node:fs"
 import { basename, join, resolve } from "node:path"
-import { marked } from "marked"
 import { parse } from "yaml"
-import { agentFileOf, folderDoc } from "../../src/core/docs/names.ts"
-import { type DocFacts, schemaForDoc } from "../../src/core/docs/schema.ts"
-import { type DocSection, splitSections } from "../../src/core/docs/sections.ts"
 import { canonicalFactoryId, galleryNames } from "../../src/core/factory/discovery.ts"
-import type { PageFormat } from "../../src/core/factory/page-formats.ts"
-import { titleKey } from "../../src/core/factory/page-outline.ts"
-import { PAGE_STEP, pageOf } from "../../src/core/factory/page-schema.ts"
 import { readBuiltinBlueprintFiles } from "../../src/core/factory/standard.ts"
 import { stageBlocked, stageGateHold } from "../../src/core/factory-runtime/stage-hold.ts"
-import { schemaOfRun } from "../../src/core/factory-runtime/task-schema.ts"
 import type { ResolvedFactoryRun } from "../../src/factory-contracts.ts"
 import { FACTORIES_REPO_DIR, PAGES_REPO_DIR } from "../../src/factory-contracts.ts"
-import {
-  checksOf,
-  codeOf,
-  columnsOf,
-  factsOf,
-  filesOf,
-  listOf,
-  picturesOf,
-  piecesOf,
-} from "../../src/ui/step-page/page/formats.ts"
-
 // ---------------------------------------------------------------------------- the start
 
 /** The factory a run starts on: its id, the name a person says, and the folder to copy for an own one. */
@@ -87,11 +68,16 @@ const MORE_ROUNDS = 1
 /**
  * The person's side of a factory's own stages: they read what the stage recorded for `readMs`, then
  * approve it on its page. A publication is left alone (the run has no forge), and a stage out of fix
- * rounds may try once more. Plan and Verify keep the gate's own approvals. With `sendBack` they send
- * the first of these stages back once, with those words.
+ * rounds may try once more. Plan and Verify keep the gate's own approvals. The same reader captures every stop before a decision.
  */
-export function stageGateResponder(api: Api, readMs: number, sendBack?: string) {
-  let toSend = sendBack
+export function stageGateResponder(
+  api: Api,
+  readMs: number,
+  read?: (
+    task: string,
+    run: ResolvedFactoryRun,
+  ) => Promise<{ changes?: boolean; pageDigest?: string }>,
+) {
   const opened = new Map<string, number>()
   const extended = new Map<string, number>()
   const post = async (task: string, route: string, body: object) =>
@@ -137,9 +123,8 @@ export function stageGateResponder(api: Api, readMs: number, sendBack?: string) 
         outcome: "declined",
       })
     } else {
-      const remark = toSend
-      toSend = undefined
-      if (remark !== undefined) decision = "sent back"
+      const { changes, pageDigest } = (await read?.(task, run)) ?? {}
+      if (changes) decision = "sent back"
       reply = await post(task, "factory-gate", {
         ...base,
         gateKey: {
@@ -149,8 +134,8 @@ export function stageGateResponder(api: Api, readMs: number, sendBack?: string) 
           revisionDigest: hold.gate.revisionDigest,
           candidateDigest: attempt.candidate?.combinedDigest ?? null,
         },
-        decision: remark === undefined ? "approved" : "changes-requested",
-        ...(remark === undefined ? {} : { remark }),
+        ...(pageDigest ? { pageDigest } : {}),
+        decision: changes ? "changes-requested" : "approved",
       })
     }
     // The agent moved the run meanwhile: the next look decides on what stands then.
@@ -207,136 +192,6 @@ export function factoryWalk(run: ResolvedFactoryRun) {
   return { id: run.factoryId, name: run.factoryName, status: run.status, stages, loops, approvals }
 }
 
-// ---------------------------------------------------------------------------- the pages
-
-const bodyOf = (section: DocSection): string =>
-  section.markdown
-    .replace(/^## .*\n?/, "")
-    .replace(/<!--(?!\s*ql:artifact)[\s\S]*?-->/g, "")
-    .trim()
-
-const fences = (body: string, lang: RegExp) => (body.match(lang) ?? []).length
-
-/** How many pieces of a section its format draws, by the App's own readers; the rest stays Markdown. */
-const DRAWN: Record<PageFormat, (body: string) => number> = {
-  text: () => 1,
-  note: () => 1,
-  warning: () => 1,
-  tabs: (body) => piecesOf(body).items.length,
-  bullets: (body) => listOf(body, false).items.length,
-  steps: (body) => listOf(body, true).items.length,
-  checklist: (body) => checksOf(body).items.length,
-  columns: (body) => columnsOf(body).items.length,
-  cards: (body) => piecesOf(body).items.length,
-  options: (body) => piecesOf(body).items.length,
-  timeline: (body) => factsOf(body).items.length,
-  numbers: (body) => factsOf(body).items.length,
-  facts: (body) => factsOf(body).items.length,
-  table: (body) => marked.lexer(body).filter((token) => token.type === "table").length,
-  diagram: (body) => fences(body, /^```mermaid/gm),
-  pictures: (body) => picturesOf(body).items.length,
-  artifact: (body) => fences(body, /<!--\s*ql:artifact /g),
-  compare: (body) => (picturesOf(body).items.length === 2 ? 2 : 0),
-  snippet: (body) => codeOf(body).items.length,
-  diff: (body) => fences(body, /^```diff/gm),
-  files: (body) => filesOf(body).items.length,
-}
-
-/** One of an outline's sections as the agent wrote it. */
-type SectionReport = {
-  title: string
-  format: string
-  state: "written" | "none" | "left out" | "missing"
-  /** Whether the format draws it; absent where nothing was written or a part draws itself. */
-  drawn?: boolean
-  /** The names the author gave its columns or parts that the section does not carry. */
-  missingNames?: string[]
-}
-
-export type PageReport = {
-  file: string
-  page: string
-  words: number
-  inOrder: boolean
-  sections: SectionReport[]
-  /** Headings of Standard's file the page does not ask for, written anyway. */
-  standardOnly: string[]
-  /** Other headings the agent added. */
-  added: string[]
-  leftOut: string[]
-}
-
-const wordsIn = (text: string) =>
-  text
-    .replace(/<!--[\s\S]*?-->/g, " ")
-    .split(/\s+/)
-    .filter(Boolean).length
-
-/** What the agent made of each page the run's factory or repository asked for. */
-export function pageReports(
-  run: ResolvedFactoryRun,
-  facts: DocFacts,
-  read: (file: string) => string | null,
-): PageReport[] {
-  return (["plan", "build", "verify"] as const).flatMap((surface) => {
-    const page = pageOf(run, surface)
-    const step = PAGE_STEP[surface]
-    const file = folderDoc(step)
-    const text = read(file)
-    if (page === null || text === null) return []
-    const found = splitSections(text, []).sections
-    const at = (title: string) =>
-      found.findIndex((section) => titleKey(section.title) === titleKey(title))
-    const own = splitSections(read(agentFileOf(step)) ?? "", []).sections
-    const left = own.find((section) => titleKey(section.title) === titleKey("Left out"))
-    const leftOut = left === undefined ? [] : bodyOf(left).split("\n").filter(Boolean)
-    const sections = page.entries.map(({ title, part, section }): SectionReport => {
-      const heading = part?.title ?? title
-      const format = part === null ? (section?.block ?? section?.format ?? "text") : "part"
-      const body = found[at(heading)] === undefined ? "" : bodyOf(found[at(heading)] as DocSection)
-      if (body === "") {
-        const optional = section?.onlyIf != null || part?.when !== undefined
-        return { title: heading, format, state: optional ? "left out" : "missing" }
-      }
-      if (/^None\b/.test(body)) return { title: heading, format, state: "none" }
-      if (part !== null || section === null || section.block !== null)
-        return { title: heading, format, state: "written" }
-      const missingNames = section.names.filter(
-        (name) => !body.toLowerCase().includes(name.toLowerCase()),
-      )
-      return {
-        title: heading,
-        format,
-        state: "written",
-        drawn: DRAWN[section.format](body) > 0,
-        ...(missingNames.length > 0 ? { missingNames } : {}),
-      }
-    })
-    const places = sections.map(({ title }) => at(title)).filter((place) => place !== -1)
-    const asked = new Set(
-      (schemaOfRun(file, facts, run)?.sections ?? []).map((spec) => titleKey(spec.heading)),
-    )
-    const standard = new Set(
-      (schemaForDoc(file, facts)?.sections ?? []).map((spec) => titleKey(spec.heading)),
-    )
-    const extra = found
-      .map((section) => section.title)
-      .filter((title) => !asked.has(titleKey(title)))
-    return [
-      {
-        file,
-        page: page.page.file,
-        words: wordsIn(text.replace(/^---\n[\s\S]*?\n---\n/, "")),
-        inOrder: places.every((place, index) => index === 0 || place > (places[index - 1] ?? -1)),
-        sections,
-        standardOnly: extra.filter((title) => standard.has(titleKey(title))),
-        added: extra.filter((title) => !standard.has(titleKey(title))),
-        leftOut,
-      },
-    ]
-  })
-}
-
 /** What keeps a run on a factory from passing, in words: another factory, or one that did not finish. */
 export function factoryProblems(choice: FactoryChoice, run: ResolvedFactoryRun | null): string[] {
   if (run === null) return ["the task holds no factory run"]
@@ -357,7 +212,22 @@ export function askedApprovals(run: ResolvedFactoryRun | null, required: string[
   const stages = Object.values(run.pinnedSpec.blueprint.stages)
   return required.filter((target) =>
     target === "final"
-      ? stages.some((stage) => Object.values(stage.gates).some((gate) => gate.final))
+      ? stages.some(
+          (stage) =>
+            stage.surface === "verify" && Object.values(stage.gates).some((gate) => gate.final),
+        )
       : gates.some(({ surface }) => surface === "plan"),
+  )
+}
+
+/** A factory can ask for Markdown via --output. Only its actual recorded text qualifies. */
+export function recordedOutput(run: ResolvedFactoryRun | null, path: string) {
+  if (!run || !path.endsWith(".md")) return false
+  const info = lstatSync(path)
+  if (!info.isFile() || info.size > 80_000) return false
+  const text = readFileSync(path, "utf8").trim()
+  return (
+    text !== "" &&
+    run.attempts.some((attempt) => attempt.surface === "stage" && attempt.output === text)
   )
 }

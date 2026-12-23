@@ -2,6 +2,13 @@
 // a running review in outside-App sessions, so the agent wakes immediately when the person acts in
 // the App or the reviewers finish.
 
+import {
+  ownDecision,
+  requestWorked,
+  taskRequest,
+} from "../../core/factory-runtime/person-request.ts"
+import { roundFeedback } from "../../core/gate/comment-listing.ts"
+import { recoverRound } from "../../core/gate/comment-round.ts"
 import { takeReviewQuestions } from "../../core/gate/comments.ts"
 import * as gate from "../../core/gate/gate.ts"
 import { pollGatePlanState } from "../../core/gate/gate-wait.ts"
@@ -20,6 +27,7 @@ import { reconcilePickerCompletions } from "../../core/task/picker-completion.ts
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { parseArgs } from "./shared.ts"
+import { makeHeldCall } from "./stop-shown.ts"
 
 const WAIT_USAGE = "usage: qualitylayer gate wait [--wait-seconds <1..540>]"
 
@@ -33,6 +41,11 @@ function parseWaitArgs(rest: string[]): Result<number | undefined> {
   if (!Number.isInteger(seconds) || seconds < 1 || seconds > 540)
     return err({ code: "bad_args", message: "--wait-seconds must be an integer from 1 to 540" })
   return ok(seconds)
+}
+
+async function approvalNotes(ctx: Ctx, task: Task) {
+  const notes = await roundFeedback(ctx, task)
+  return notes ? { notes } : {}
 }
 
 const shipNext = (slug: string) =>
@@ -109,6 +122,8 @@ async function reviewWithoutGate(ctx: Ctx, task: Task): Promise<Record<string, u
 async function heardBefore(ctx: Ctx, task: Task, current: gate.GateFile): Promise<boolean> {
   if (current.decision === "pending") return false
   if (current.target !== gate.FINAL && task.stage === "verify") return true
+  if (current.target === gate.FINAL && current.decision === "changes" && current.settled)
+    if (await requestWorked(ctx, task)) return true
   const point = task.stage === "plan" ? "plan" : task.stage === "verify" ? "verify" : null
   const run = point === null ? null : await readRun(ctx, task, point)
   return run !== null && current.decided !== undefined && run.started > current.decided
@@ -126,18 +141,26 @@ async function decidedReply(
       target: current.target,
       ...(current.asked ? { remark: current.asked } : {}),
       ...(await approvedReply(ctx, task, current)),
+      ...(await approvalNotes(ctx, task)),
     }
   }
   if (current.decision !== "changes") return null
+  // The wait wakes on the saved decision, often before its settle has sent the task back: apply it here.
+  const final = current.target === gate.FINAL
+  if (final && current.settled !== true) await gate.settle(ctx, task, current).catch(() => null)
+  const asked = await taskRequest(ctx, task)
   const remark = current.requestChanges?.text ?? current.asked
   return {
     decision: "changes",
     target: current.target,
-    ...(remark ? { remark } : {}),
+    ...(remark && !asked?.includes(remark) ? { remark } : {}),
+    ...(asked === null ? {} : { message: asked }),
     then:
-      current.target === gate.FINAL
-        ? 'Changes were requested in the QualityLayer App. Run `qualitylayer comments list --json`, apply each comment test first, answer each with `qualitylayer comments resolve <id> --answer "<what changed>"`, then run `qualitylayer verify recheck`.' // NOSONAR — JSON CLI protocol string field, not a thenable
-        : "Changes were requested in the QualityLayer App. Run `qualitylayer comments list --json` to read the feedback and address it.",
+      asked !== null
+        ? "Run `qualitylayer next --json` for this stage's moves."
+        : final
+          ? 'Changes were requested in the QualityLayer App. Run `qualitylayer comments list --json`, apply each comment test first, answer each with `qualitylayer comments resolve <id> --answer "<what changed>"`, then run `qualitylayer verify recheck`.' // NOSONAR — JSON CLI protocol string field, not a thenable
+          : "Changes were requested in the QualityLayer App. Run `qualitylayer comments list --json` to read the feedback and address it.",
   }
 }
 
@@ -171,9 +194,12 @@ async function checkGateWait(ctx: Ctx, task: Task): Promise<Record<string, unkno
       then: TASK_GONE,
     } // NOSONAR — JSON CLI protocol string field, not a thenable
   await reconcilePickerCompletions(ctx, task).catch(() => {})
+  const own = await ownDecision(ctx, task)
+  if (own) return own.waiting ? null : own
   const current = await gate.readGate(ctx, task)
   if (current === null || (await heardBefore(ctx, task, current)))
     return reviewWithoutGate(ctx, task)
+  if (!current.settled) await recoverRound(ctx, task, current)
   const decided = await decidedReply(ctx, task, current)
   if (decided !== null) return decided
   // The Plan's reviewers are done, or a late answer waits to be folded in.
@@ -192,6 +218,7 @@ async function checkGateWait(ctx: Ctx, task: Task): Promise<Record<string, unkno
 export async function waitGateCmd(ctx: Ctx, task: Task, rest: string[]): Promise<Result<unknown>> {
   const seconds = parseWaitArgs(rest)
   if (!seconds.ok) return seconds
+  await makeHeldCall(ctx, task).catch(() => {})
   const resolved = await waitForRuntimeChange(
     task.runtimeDir,
     () => checkGateWait(ctx, task),

@@ -18,6 +18,7 @@ import { doneMeansPath } from "./done-means.ts"
 import { taskConfig } from "./factory/task-settings.ts"
 import { isLowFidelityDesign } from "./review-modes.ts"
 import { smallRequested } from "./scaling.ts"
+import { reservedPages } from "./stop/stops.ts"
 import { reviewFindings } from "./task/items.ts"
 import type { Task } from "./task/store.ts"
 
@@ -103,14 +104,21 @@ type DraftPage = { file: string; path: string; name: string; html: string }
 type Draft = { key: string; folder: boolean; pages: DraftPage[] }
 
 /** The drafts the Plan shows, each with its pages that exist: one check and one review per draft. */
-async function draftsInPlan(ctx: Ctx, task: Pick<Task, "dir">, plan: string): Promise<Draft[]> {
+async function draftsInPlan(
+  ctx: Ctx,
+  task: Pick<Task, "dir" | "runtimeDir">,
+  plan: string,
+): Promise<Draft[]> {
   const drafts = new Map<string, Draft>()
+  // A stop's page is what the person reads, no design to check, also where the Plan names it.
+  const reserved = await reservedPages(ctx, task)
   for (const file of artifactsInPlan(plan)) {
     const path = join(task.dir, file)
     if (!(await ctx.fs.exists(path))) continue
     const name = basename(file, ".html")
     const folder = folderArtifactOf(file)
     const key = folder?.name ?? name
+    if (reserved.has(key)) continue
     const draft = drafts.get(key) ?? { key, folder: folder !== null, pages: [] }
     draft.pages.push({ file, path, name, html: await ctx.fs.readFile(path) })
     drafts.set(key, draft)

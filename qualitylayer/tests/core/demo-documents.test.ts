@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { join } from "node:path"
-import { agentFileOf, NAMES, type Step } from "../../src/core/docs/names.ts"
+import { agentFileOf, NAMES } from "../../src/core/docs/names.ts"
 import { validateDoc } from "../../src/core/docs/validate.ts"
 import type { ValidationError } from "../../src/ctx.ts"
 import { bugDocuments, DEMO_STORY_IDS, storyDocuments } from "../../src/ui/demo/documents.ts"
@@ -11,11 +11,7 @@ import {
   demoVerifyDocument,
   type VerifyDemoMode,
 } from "../../src/ui/demo/task/verify.ts"
-import {
-  agentDocumentsFor,
-  documentsFor,
-  type WebsiteScene,
-} from "../../src/ui/demo/website-gallery.ts"
+import { documentsFor } from "../../src/ui/demo/website-gallery.ts"
 import { memCtx } from "../helpers/memCtx.ts"
 
 // The demo's documents are what every page and every website screenshot draws from. They are held
@@ -128,17 +124,7 @@ describe("the demo task's documents", () => {
  */
 const SHORT_TASK_DEPTH = new Set([...VERIFICATION_RECORD, "every-task-has-labels"])
 
-/** The website's workflow scenes and the step whose file each one shows. */
-const SCENE_STEPS: readonly [WebsiteScene, Step][] = [
-  ["plan-questions", "plan"],
-  ["plan", "plan"],
-  ["implement-start", "implement"],
-  ["implement", "implement"],
-  ["verify-checking", "verify"],
-  ["verify", "verify"],
-]
-
-describe("the website gallery's documents in the two-file layout", () => {
+describe("the demo's and the website gallery's documents in the two-file layout", () => {
   const REMOVED = [
     "## Oracle",
     "## Open questions",
@@ -150,14 +136,17 @@ describe("the website gallery's documents in the two-file layout", () => {
     "**Risky:**",
     "**Look here:**",
   ]
-  for (const [scene, step] of SCENE_STEPS)
-    test(`the ${scene} scene keeps no section of the old layout, and its agents' files exist`, () => {
-      const docs = documentsFor(scene)
-      const agents = agentDocumentsFor(scene)
-      for (const text of [docs[TASK_FILES[step]] ?? "", ...Object.values(agents)])
-        for (const old of REMOVED) expect([old, text.includes(old)]).toEqual([old, false])
-      expect(agents[TASK_AGENT_FILES[step]]).toBeDefined()
-    })
+  test("they keep no section of the old layout, and every step has its agents' file", () => {
+    const docs = taskDocs()
+    const texts = [
+      ...Object.values(docs),
+      ...Object.values(documentsFor("artifact")),
+      ...Object.values(documentsFor("plan-questions")),
+    ]
+    for (const text of texts)
+      for (const old of REMOVED) expect([old, text.includes(old)]).toEqual([old, false])
+    for (const name of Object.values(TASK_AGENT_FILES)) expect(docs[name], name).toBeDefined()
+  })
 })
 
 describe("the documents of the other demo tasks", () => {

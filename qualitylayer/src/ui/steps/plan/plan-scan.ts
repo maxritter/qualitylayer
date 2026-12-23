@@ -3,19 +3,7 @@
 // `·` costs one pass, not one pass per character. tests/ui/plan-scan.test.ts runs each against its
 // old pattern.
 
-import {
-  artifactName,
-  firstBreak,
-  isBreak,
-  isCallLine,
-  isSpace,
-  lastBreak,
-  restOfLine,
-  skipSpace,
-  verdictLength,
-} from "./plan-scan-core.ts"
-
-export { artifactName, isCallLine, verdictLength }
+import { firstBreak, isBreak, isSpace, lastBreak, restOfLine, skipSpace } from "./plan-scan-core.ts"
 
 const GAP = " gave no readable answer"
 

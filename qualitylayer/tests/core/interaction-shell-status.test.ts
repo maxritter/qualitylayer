@@ -101,6 +101,22 @@ test("a finished outside Chat turn is quiet unless the agent actually needs the 
   )
 })
 
+test("a Chat or a review in the App shows no work once the agent's turn is over", () => {
+  const ended = signals({ end: { at: now, kind: "turn-end" } })
+  const one = (type: "chat" | "review") => ({
+    ...task(ended),
+    stage: "chat" as const,
+    type,
+    action: null,
+    question: null,
+  })
+  expect(shellStatus(one("chat"), now)).toMatchObject({ state: "quiet", doing: "No active turn" })
+  expect(shellStatus({ ...one("review"), reviewReady: true }, now)).toMatchObject({
+    state: "quiet",
+    doing: "Reviewed",
+  })
+})
+
 test("waiting status does not call every open review item an unanswered question", () => {
   const t = task(signals({ ask: { at: now, waiting: true, alive: true } }))
   t.openItems = 12
@@ -230,20 +246,20 @@ test("recorded build progress overrides raw tool commands in the compact summary
     done: 1,
     total: 4,
     underWay: 0,
-    words: { place: "slice 2 of 3 · task 1 of 2" },
+    words: { place: "step 2 of 3 · task 1 of 2" },
   }
   // The totals the Implement page counts (1 of 4 tasks), not the slice's own and no internal id.
-  expect(shellStatus(t, now).doing).toBe("slice 2 of 3 · 1 of 4 tasks done")
+  expect(shellStatus(t, now).doing).toBe("step 2 of 3 · 1 of 4 tasks done")
   expect(shellStatus(t, now).doing).not.toContain("T2")
   expect(shellStatus(t, now).signals?.tool?.words).toBe(command)
   // The cards under way join the count the way the slice does, and only while there are some.
   t.live.progress = { ...t.live.progress, underWay: 3 }
-  expect(shellStatus(t, now).doing).toBe("slice 2 of 3 · 1 of 4 tasks done · 3 under way")
-  expect(doingWords(t, now)).toBe("slice 2 of 3 · 1 of 4 tasks done · 3 under way")
+  expect(shellStatus(t, now).doing).toBe("step 2 of 3 · 1 of 4 tasks done · 3 under way")
+  expect(doingWords(t, now)).toBe("step 2 of 3 · 1 of 4 tasks done · 3 under way")
   // An older server sends no count, and another step has none.
   const { underWay: _omitted, ...older } = t.live.progress
   t.live.progress = older as typeof t.live.progress
-  expect(shellStatus(t, now).doing).toBe("slice 2 of 3 · 1 of 4 tasks done")
+  expect(shellStatus(t, now).doing).toBe("step 2 of 3 · 1 of 4 tasks done")
   t.live.progress = { ...older, underWay: 2 } as typeof t.live.progress
   t.stage = "verify"
   expect(shellStatus(t, now).doing).not.toContain("under way")

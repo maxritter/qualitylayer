@@ -1,7 +1,7 @@
 {
   "phase": "plan",
   "run": "spec",
-  "about": "The Plan (01-plan.md) states the problem in the user's words and leads with plain words: a Summary that names the Size and the trust boundary line, Done means as numbered points that each have a step in a Step, Action, Expected table and that rely on no file:line, and an Approach that says what was chosen, what it gives and what it costs. It holds no slices or cards (the build cuts them), records what was decided with the user and leaves no Plan review unfinished. agents/01-plan.md holds the request as given and the project checks. A UI task carries one real mockup; an open product question settles the first release and the scope in the Plan; a small change asked for as a prompt is handed back with its Plan preserved.",
+  "about": "The Plan (01-plan.md) is the exact agreement in plain words: a Summary of what the user gets that names the Size and the trust boundary line, Done means as numbered points that each have a step in a Step, Action, Expected table and that rely on no file:line, and the scope. The person decides on one drawn page that leaves the proof rows to QualityLayer. It holds no slices or cards (the build cuts them), records what was decided with the user and leaves no Plan review unfinished. agents/01-plan.md holds the request as given and the project checks. A UI task shows its screen on that page; an open product question settles the scope in the Plan; a small change asked for as a prompt is handed back with its Plan preserved.",
   "checks": [
     {
       "target": "plan",
@@ -24,7 +24,7 @@
     },
     {
       "target": "plan",
-      "section": "Problem",
+      "section": "Summary",
       "mustMatch": "(?i)lines?",
       "mustNotMatch": "[\\w./-]+\\.(?:[cm]?[jt]sx?|py|rs|go|md|json|ya?ml|html|css):\\d+"
     },
@@ -55,8 +55,12 @@
     },
     {
       "target": "plan",
-      "section": "Approach",
-      "mustMatch": "(?s)\\*\\*Chosen:\\*\\*\\s*\\S.*\\*\\*Gives:\\*\\*\\s*\\S.*\\*\\*Costs:\\*\\*\\s*\\S"
+      "section": "Scope",
+      "mustMatch": "(?s)### In scope.*### Out of scope"
+    },
+    {
+      "target": "plan-page",
+      "mustMatch": "data-ql-proof"
     },
     {
       "target": "plan",
@@ -84,14 +88,8 @@
     },
     {
       "run": "visual",
-      "target": "artifacts",
-      "count": 1
-    },
-    {
-      "run": "product",
-      "target": "plan",
-      "section": "First release",
-      "mustMatch": "\\S"
+      "target": "plan-page",
+      "mustMatch": "data-ql-proof"
     },
     {
       "run": "product",

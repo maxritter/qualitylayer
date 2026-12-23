@@ -48,7 +48,7 @@ describe("artifact authoring guide", () => {
     expect(guide.length).toBeGreaterThan(2500)
     expect(await Bun.file(join(repo.home, ".claude")).exists()).toBe(false)
     expect(await repo.git(["status", "--porcelain"])).toBe("")
-  }, 60_000)
+  })
 
   test("carries the process on its own: no outside tool named", async () => {
     repo = await tmpRepo()
@@ -56,7 +56,7 @@ describe("artifact authoring guide", () => {
     const guide = String(reply.json.instructions).replace(/\s+/g, " ")
     expect(guide).toContain("artifact new <name> --wire")
     expect(guide).not.toMatch(/open-claude|impeccable/i)
-  }, 60_000)
+  })
 
   test("returns the review prompt outside git without starting a workflow or loading external tools", async () => {
     repo = await tmpRepo()
@@ -69,7 +69,7 @@ describe("artifact authoring guide", () => {
     expect(reply.json.instructions).toContain("Result: needs work")
     expect(await Bun.file(join(repo.home, ".claude")).exists()).toBe(false)
     expect(await repo.git(["status", "--porcelain"])).toBe("")
-  }, 60_000)
+  })
 })
 
 describe("artifact outside a task", () => {
@@ -108,7 +108,7 @@ describe("artifact outside a task", () => {
         join(repo.home, ".qualitylayer", "projects", id as string, "project.json"),
       ).exists(),
     ).toBe(true)
-  }, 60_000)
+  })
 
   test("a QualityLayer home written with .. makes the same artifact", async () => {
     repo = await tmpRepo()
@@ -117,7 +117,7 @@ describe("artifact outside a task", () => {
       env: { QUALITYLAYER_HOME: state },
     })
     expect(made.json).toMatchObject({ ok: true, file: "docs/artifacts/onboarding.html" })
-  }, 60_000)
+  })
 
   test("artifact show marks it updated with what changed and tells the App", async () => {
     repo = await tmpRepo()
@@ -171,7 +171,7 @@ describe("artifact outside a task", () => {
     expect(Bun.file(join(lasting, "index.html")).lastModified).toBe(before)
     const missing = await repo.run(["artifact", "show", "nothing-here"])
     expect(missing.json.ok).toBe(false)
-  }, 60_000)
+  })
 
   test("the starter page offers a sideways-scrolling frame for a fixed-width artboard on a phone", async () => {
     repo = await tmpRepo()
@@ -181,7 +181,7 @@ describe("artifact outside a task", () => {
     expect(html).toMatch(/\.scroll-x\s*\{[^}]*max-width:\s*100%/)
     expect(html).toContain('class="scroll-x"')
     expect(html).toContain('name="viewport" content="width=device-width, initial-scale=1"')
-  }, 60_000)
+  })
 
   test("artifact shot says plainly when there is no Chrome to draw with", async () => {
     repo = await tmpRepo()
@@ -191,7 +191,7 @@ describe("artifact outside a task", () => {
     })
     expect(shot.json.ok).toBe(false)
     expect((shot.json.error as { message: string }).message).toContain("needs Chrome or Chromium")
-  }, 60_000)
+  })
 
   test.skipIf(findChrome((n) => process.env[n]) === null)(
     "artifact shot draws a PNG of the whole page, or of one part, with a local Chrome",
@@ -224,7 +224,6 @@ describe("artifact outside a task", () => {
       const none = await repo.run(["artifact", "shot", "onboarding", "--section", "nothing"])
       expect(none.json.ok).toBe(false)
     },
-    90_000,
   )
 })
 
@@ -314,7 +313,7 @@ spacing:
     expect(first?.[1]).toBe("What this shows")
     expect(html).toContain("<dd>y</dd>")
     expect(html).not.toMatch(/https?:\/\//)
-  }, 90_000)
+  })
 
   test("a design file at the repository root wins over one in a folder", async () => {
     repo = await tmpRepo()
@@ -327,7 +326,7 @@ spacing:
     const html = await pageOf("x")
     expect(html).toContain("--ql-accent: #b00020;")
     expect(html).not.toContain("#2076c5")
-  }, 90_000)
+  })
 
   test("a folder starts fluid and keeps exact local font files while a single page stays self-contained", async () => {
     repo = await tmpRepo()
@@ -361,7 +360,7 @@ spacing:
     const single = await pageOf("one-page")
     expect(single).toContain(`data:font/woff2;base64,${b64(GEIST)}`)
     expect(single).toContain(`data:font/woff2;base64,${b64(GEIST_MONO)}`)
-  }, 90_000)
+  })
 
   test("without a design file the page keeps its scaffold tokens and its comment says so", async () => {
     repo = await tmpRepo()
@@ -371,7 +370,7 @@ spacing:
     expect(html).not.toContain("@font-face")
     expect(html).toMatch(/<!--[\s\S]*no design file was found[\s\S]*-->/i)
     expect(/<body>\s*<section[^>]*data-screen-label="What this shows"/.test(html)).toBe(true)
-  }, 90_000)
+  })
 })
 
 // A wireframe settles the layout before any polish: grey boxes, the system font, real labels, no
@@ -398,7 +397,7 @@ describe("artifact new --wire", () => {
     expect(made.json).toMatchObject({ ok: true, file: "docs/artifacts/orders-options.html" })
     const message = String(made.json.message)
     expect(message).toMatch(/wireframe/i)
-    expect(message).toContain("Plan")
+    expect(message).toContain("only to answer an unresolved placement question")
     expect(made.json.fence).toBeUndefined()
     const html = await Bun.file(join(repo.repo, "docs", "artifacts", "orders-options.html")).text()
     expect(html).toContain('content="width=device-width, initial-scale=1"')
@@ -417,7 +416,7 @@ describe("artifact new --wire", () => {
     const sections = (listed.json.project_artifacts as { sections: string[] }[])[0]?.sections
     expect(sections).toContain("What this shows")
     expect(sections?.length).toBe(3)
-  }, 90_000)
+  })
 
   test("without -options the page holds one screen", async () => {
     repo = await tmpRepo()
@@ -425,7 +424,7 @@ describe("artifact new --wire", () => {
     const html = await Bun.file(join(repo.repo, "docs", "artifacts", "orders.html")).text()
     expect(screens(html)).toHaveLength(1)
     expect(html).not.toMatch(/options:(?:start|end)/)
-  }, 90_000)
+  })
 
   test.skipIf(findChrome((n) => process.env[n]) === null)(
     "artifact shot renders it at phone width",
@@ -446,7 +445,6 @@ describe("artifact new --wire", () => {
       const bytes = new Uint8Array(await Bun.file(out).arrayBuffer())
       expect([...bytes.slice(1, 4)].map((b) => String.fromCharCode(b)).join("")).toBe("PNG")
     },
-    90_000,
   )
 })
 
@@ -480,7 +478,7 @@ describe("artifact inside a task", () => {
       "flow",
       "settings",
     ])
-  }, 90_000)
+  })
 
   test("retire takes a superseded wireframe off the Artifacts list and the checks, and restore brings it back", async () => {
     const trace = await leftAtPlan()
@@ -518,7 +516,7 @@ describe("artifact inside a task", () => {
     ])
     expect(restored.json.ok, JSON.stringify(restored.json)).toBe(true)
     expect(await names()).toEqual(["settings", "settings-wire"])
-  }, 90_000)
+  })
 
   test("earlier comments on a spot stay readable and resolvable; the brief no longer announces them", async () => {
     const trace = await leftAtPlan()
@@ -569,7 +567,7 @@ describe("artifact inside a task", () => {
     expect(after.json.comments).toEqual([
       expect.objectContaining({ answer: "Bigger now", new: false }),
     ])
-  }, 90_000)
+  })
 
   test("a typed comment on a task artifact needs the person's own words and keeps the exact page and anchor", async () => {
     const trace = await leftAtPlan()
@@ -610,7 +608,7 @@ describe("artifact inside a task", () => {
       ).not.toBe(0)
     const read = await repo.run(["artifact", "comments", "settings", "--page", "billing"], { env })
     expect(read.json.comments).toHaveLength(1)
-  }, 90_000)
+  })
 
   test("a show me makes an artifact of the task", async () => {
     repo = await tmpRepo()
@@ -620,5 +618,5 @@ describe("artifact inside a task", () => {
     expect(reply.json.create).toBe(
       'qualitylayer artifact new show-me-the-flow --purpose "Show me: the flow"',
     )
-  }, 90_000)
+  })
 })

@@ -10,6 +10,7 @@ import type { Activity } from "../helpers.ts"
 import { openNeeds, type readNeeds } from "../need/need.ts"
 import { taskHelperWait } from "../run/helper-wait.ts"
 import { listRuns, readRun } from "../run/registry.ts"
+import { pageDue } from "../stop/page-due.ts"
 import type { openQuestion } from "../task/question.ts"
 import type { Session, Task } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
@@ -166,6 +167,10 @@ export async function resolveWaitingOn(params: {
   const { ctx, task, archived, gate, question, needs, session, activities, awaitingBuildStart } =
     params
   if (archived) return waiting("none", "archived")
+  if (question === null && openNeeds(needs).length === 0) {
+    const due = await pageDue(ctx, task, session)
+    if (due) return (await permissionWait(ctx, task)) ?? waiting("agent", "working", due.since)
+  }
   const pre =
     (await gateOrQuestionWait(ctx, task, gate, question)) ??
     (await buildPrerequisiteWait(ctx, task, needs, awaitingBuildStart)) ??

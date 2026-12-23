@@ -168,7 +168,7 @@ test("tree capture refuses an unrelated identity before signaling anything", asy
     }),
   ).rejects.toThrow("no longer belongs")
   expect(signals).toEqual([])
-}, 10_000)
+})
 
 test("a saved owned parent identity cannot authorize a reused PID", async () => {
   const signals: number[] = []
@@ -325,7 +325,7 @@ test("a live descendant with a departed ancestor remains unverified before any s
     ).rejects.toThrow(unreadable ? "live native identity unavailable" : "no longer belongs")
     expect(signals).toEqual([])
   }
-}, 15_000)
+})
 
 test("live unreadable native identities fail closed before any signal", async () => {
   for (const target of [1, 2]) {
@@ -357,7 +357,7 @@ test("losing the parent during capture cannot authorize a descendant signal", as
     }),
   ).rejects.toThrow("parent changed during tree capture")
   expect(signals).toEqual([])
-}, 10_000)
+})
 
 test.skipIf(process.platform === "win32")(
   "the inventory never counts its own ps and lsof as processes left in the folder",

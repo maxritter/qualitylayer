@@ -1,51 +1,8 @@
-/* Home and the Team space: the page head, what needs you across tasks (grouped by task), the live
-   line of each running task, the shipped list, and the team's questions. Ported from the approved
-   Claude Design (Home.dc.html, Team.dc.html, assets/app.css, classes q-…) onto the --ql-* tokens,
-   so both themes follow. Blue = action or an agent, amber = your turn, red = a failure only. */
+/* Home: what needs you across tasks (grouped by task) and the shipped list. Classes q-… on the
+   --ql-* tokens, so both themes follow. Blue = action or an agent, amber = your turn, red = a
+   failure only. */
 
 @layer components {
-  .q-page {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 22px 32px 0;
-  }
-  .q-page h1 {
-    margin: 0;
-    font-size: 22px;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-  }
-  .q-page p {
-    margin: 0;
-    color: var(--ql-text-muted);
-    font-size: 13.5px;
-  }
-  .q-page code {
-    padding: 0 6px;
-    border: 1px solid var(--ql-line);
-    border-radius: 5px;
-    background: var(--ql-surface-2);
-    color: var(--ql-text);
-    font-family: var(--font-mono);
-    font-size: 12.5px;
-  }
-  .q-page .name {
-    min-width: 0;
-    max-width: 100%;
-    overflow: hidden;
-    color: var(--ql-text-dim);
-    font-size: 13.5px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .q-page .row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 16px;
-  }
-
   /* ── One task's part of Needs you ─────────────────────── */
   .q-item .acts {
     flex-wrap: wrap;
@@ -103,45 +60,7 @@
     white-space: nowrap;
   }
 
-  .q-team-space .q-page {
-    max-width: 1096px;
-    margin-inline: auto;
-    padding: 24px 28px 0;
-  }
-  .q-team-space .q-page h1 {
-    font-size: 20px;
-  }
-  .q-team-space .q-body {
-    max-width: 1096px;
-    width: 100%;
-    margin-inline: auto;
-    padding: 20px 28px 80px;
-    gap: 20px;
-  }
-  .q-team-space .q-calls {
-    border-color: var(--ql-line);
-  }
-  .q-team-space .q-calls-h {
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 14px 18px 0;
-    background: transparent;
-    border: 0;
-    font-size: 12.5px;
-  }
-  .q-team-space .q-calls-h .title {
-    color: var(--ql-amber-ink);
-  }
-  .q-team-space .q-calls-h .side {
-    margin-left: 0;
-    font-size: 12px;
-  }
-
   @media (max-width: 899.98px) {
-    .q-page {
-      padding-left: 20px;
-      padding-right: 20px;
-    }
     .q-ship {
       grid-template-columns: 14px minmax(0, 1fr) auto;
     }

@@ -1,271 +1,233 @@
-// The usage-billing story of the App Model (artifacts/app/app-model/data.jsx, docs/artifacts/demo-story.md),
-// as the demo task's Done means, slices and "Decided while building" lines: one story at every moment.
+// The usage-billing story (docs/artifacts/demo-story.md) as data: the results the Plan promises, its four
+// steps and what the build settled on its own. Every page, list, record and conversation of the demo task
+// reads these, so all of them say the same at every moment.
 
-export type StoryPoint = { n: number; text: string; withdrawn: boolean }
-export type StorySlice = {
+import { promisedLabel, withoutPromise } from "../../../core/docs/proof-kind.ts"
+
+export type StoryPoint = {
+  n: number
+  /** The result in the person's words: the row under the drawn page. */
+  text: string
+  /** The Plan's sentence on how it is proven; it opens with the kind of proof. */
+  how: string
+  /** The step table's one row in `01-plan.md`. */
+  step: { action: string; expected: string }
+}
+
+/** What Northwind Traders may use in a month, and where the cap the person asks for ends the extra. */
+export const LIMIT = { requests: "150,000", used: "121,604", share: "81 %", cap: "225,000" }
+
+/** The fifth result before and after the person asks for a cap: the Plan changes with the answer. */
+const AT_THE_LIMIT = {
+  serving: {
+    text: "Past the limit the API keeps answering, and the customer got both emails",
+    how: "By a test: an account goes past its limit; its requests are answered, and the emails at 80 % and 100 % arrive once each.",
+    step: {
+      action: `Send ${LIMIT.requests} requests for one account, then one more`,
+      expected: "the extra request is answered and billed; one email at 80 %, one at 100 %",
+    },
+  },
+  capped: {
+    text: `At ${LIMIT.cap} requests the API answers 429, and the customer got both emails`,
+    how: "By a test: an account runs into its cap; the next request is refused, and the emails at 80 % and 100 % arrive once each.",
+    step: {
+      action: `Send ${LIMIT.cap} requests for one account, then one more`,
+      expected: "the last one is refused with 429; one email at 80 %, one at 100 %",
+    },
+  },
+}
+
+const point = (
+  n: number,
+  text: string,
+  how: string,
+  action: string,
+  expected: string,
+): StoryPoint => ({ n, text, how, step: { action, expected } })
+
+/** The six results, in the words of the approved example. */
+export const donePoints = (capped: boolean): StoryPoint[] => [
+  point(
+    1,
+    "The same request sent five times is billed once",
+    "By a test: a retry carries the same number, so it is counted once, also while the message queue is down.",
+    "Send request req_8f2a five times, twice of them while Kafka is stopped",
+    "one entry in the ledger and one request on the invoice",
+  ),
+  point(
+    2,
+    "Ninety days of logs give invoices within 0.1 % of the real ones",
+    "By a test on real logs: August to October are counted again from the access logs and compared with what was invoiced.",
+    "Count ninety days of access logs again and compare every invoice",
+    "no invoice is off by more than 0.1 %",
+  ),
+  point(
+    3,
+    "A seat invoice is the same, byte for byte",
+    "By a test: last month's seat invoices are built again and compared with the ones that were sent.",
+    "Build last month's seat invoices again and compare them with the sent ones",
+    "no difference in any file",
+  ),
+  point(
+    4,
+    "Counting adds less than 2 ms to a request",
+    "By a load test: the slowest one in a hundred requests, at 2,000 requests a second.",
+    "Run the gateway at 2,000 requests a second for ten minutes",
+    "counting adds less than 2 ms to the slowest one in a hundred",
+  ),
+  { n: 5, ...(capped ? AT_THE_LIMIT.capped : AT_THE_LIMIT.serving) },
+  point(
+    6,
+    "Finance can switch an account, and support staff can’t",
+    "By screenshots of both: the switch as Finance sees it, and greyed out for support.",
+    "Open the account page as support, then as Finance, and switch the account",
+    "support cannot switch; Finance can, and the audit log shows who did it and why",
+  ),
+]
+
+/** The results as approved: with the cap. */
+export const DONE_MEANS: StoryPoint[] = donePoints(true)
+
+/** How a result is proven, in a word or two and in a sentence, as the App reads it from the Plan. */
+export const proofWordsOf = ({ how }: StoryPoint) => ({
+  label: promisedLabel(how),
+  how: withoutPromise(how),
+})
+
+export type StoryStep = {
   n: number
   title: string
   words: string
   tasks: string[]
-  state: "done" | "running" | "next" | "after"
-  /** How many of its tasks are done. */
-  done: number
-  /** Upstream slices this slice depends on. */
   dependsOn?: number[]
-  /** Why this slice depends on its upstream slices. */
   dependsReason?: string
-  /** Done means points this slice proves. */
-  points?: number[]
+  /** The results this step makes true. */
+  points: number[]
 }
 
-/** Five dependency waves across the eleven usage-billing slices. */
-export const DEMO_SLICE_COLUMNS: { n: number; after: number | null }[][] = [
-  [{ n: 1, after: null }],
-  [
-    { n: 2, after: 1 },
-    { n: 3, after: 1 },
-    { n: 9, after: 1 },
-  ],
-  [
-    { n: 4, after: 2 },
-    { n: 5, after: 2 },
-    { n: 6, after: 3 },
-  ],
-  [
-    { n: 7, after: 6 },
-    { n: 8, after: 4 },
-    { n: 10, after: 4 },
-  ],
-  [{ n: 11, after: 8 }],
-]
-export type StoryDecision = { where: string; what: string; note: string }
-
-export const DONE_MEANS: StoryPoint[] = [
-  { n: 1, text: "Every billable request counts exactly once", withdrawn: false },
-  { n: 2, text: "Usage appears within five minutes", withdrawn: false },
-  { n: 3, text: "Tiered invoices prorate a mid-cycle change", withdrawn: false },
-  { n: 4, text: "Seat invoices stay unchanged", withdrawn: false },
-  { n: 5, text: "A replay rebuilds ninety days of usage", withdrawn: false },
-  { n: 6, text: "Gateway overhead stays below two milliseconds", withdrawn: false },
-  { n: 7, text: "Finance controls each account's billing mode", withdrawn: false },
-  { n: 8, text: "Every invoice line traces to its usage windows", withdrawn: false },
-  { n: 9, text: "A retry storm or a Kafka outage never changes the count", withdrawn: false },
-  { n: 10, text: "Customers see their use per meter against their plan limit", withdrawn: false },
-  { n: 11, text: "Customers are alerted at 80 % of a limit", withdrawn: false },
-  { n: 12, text: "Every billing-mode switch leaves an audit entry", withdrawn: false },
-  { n: 13, text: "Usage is shown in the customer's own currency", withdrawn: true },
-]
-
-export const SLICES: StorySlice[] = [
+/** The Plan's four steps, each of which can go live on its own. */
+export const SLICES: StoryStep[] = [
   {
     n: 1,
-    title: "Meter one request end to end",
+    title: "Count every request once",
     words:
-      "The gateway emits one meter event per billable request, the aggregator closes a usage window every five minutes, and the ledger stores the entry.",
+      "The gateway counts each request by its own number, so a retry is counted once. Every five minutes the counts become one total for each account. It runs silently beside today’s billing.",
     tasks: [
-      "T1 Emit a meter event per billable request",
-      "T2 Close usage windows every five minutes",
-      "T3 Store a usage entry in the ledger",
+      "Count a request at the gateway",
+      "Add up usage every five minutes",
+      "Keep each total in the ledger",
+      "Count a retry once",
+      "Drop a repeated request number",
+      "Write each total only once",
+      "Keep counting while the message queue is down",
+      "Remember each account’s plan for a minute",
+      "Measure what counting costs a request",
     ],
-    state: "done",
-    done: 3,
-    points: [1, 2],
+    points: [1, 4],
   },
   {
     n: 2,
-    title: "Survive retries and broker outages",
+    title: "Compare with ninety days of real invoices",
     words:
-      "A retry storm counts once, duplicate events are dropped by request id, each window is written once, and a Kafka outage never blocks a request.",
+      "August to October are counted again from the access logs and compared with the invoices that were sent.",
     tasks: [
-      "T4 Count a retry storm once",
-      "T5 Drop duplicate events by request id",
-      "T6 Write each window to the ledger once",
-      "T7 Keep serving requests through a Kafka outage",
+      "Read ninety days of access logs",
+      "Count them the way the gateway does",
+      "Report every invoice that is off",
     ],
-    state: "done",
-    done: 4,
     dependsOn: [1],
-    dependsReason: "hardens the gateway meter and five-minute window",
-    points: [1, 9],
+    dependsReason: "counts the logs with the same rules",
+    points: [2],
   },
   {
     n: 3,
-    title: "Keep metering under two milliseconds",
+    title: "Show usage to Finance and customers",
     words:
-      "The gateway caches each account's plan for 60 seconds, and a benchmark holds metering under two milliseconds at p99.",
-    tasks: ["T8 Cache the plan at the gateway for 60 s", "T9 Benchmark metering at p99"],
-    state: "done",
-    done: 2,
+      "Customers see their use against a limit they set and get an email at 80 % and at 100 %. Finance sees which requests stand behind each line of an invoice.",
+    tasks: [
+      "Give the pages each account’s use and limit",
+      "Save a limit on the Plan and limits page",
+      "Apply a saved limit within five minutes",
+      "Send the emails at 80 % and 100 %",
+      "Show the notice on the page",
+      "Handle requests past the limit",
+      "Link each invoice line to its requests",
+      "Show the requests behind a line",
+    ],
     dependsOn: [1],
-    dependsReason: "caches plans on the gateway metering path",
-    points: [6],
-  },
-  {
-    n: 4,
-    title: "Bill usage tiers with proration",
-    words:
-      "Usage is priced at the tier boundaries, usage lines reach Stripe through the existing invoice outbox, and a mid-cycle plan change is prorated.",
-    tasks: [
-      "T10 Price usage at the tier boundaries",
-      "T11 Send usage lines through the invoice outbox",
-      "T12 Prorate a mid-cycle plan change",
-    ],
-    state: "done",
-    done: 3,
-    dependsOn: [2],
-    dependsReason: "prices deduplicated ledger windows",
-    points: [3],
-  },
-  {
-    n: 5,
-    title: "Keep seat invoices unchanged",
-    words:
-      "Seat accounts never take the usage path, and their invoices are compared byte for byte with last month's.",
-    tasks: [
-      "T13 Compare seat invoices byte for byte",
-      "T14 Route seat accounts around the usage path",
-    ],
-    state: "running",
-    done: 1,
-    dependsOn: [2],
-    dependsReason: "keeps seat billing isolated from the usage ledger",
-    points: [4],
-  },
-  {
-    n: 6,
-    title: "Let customers set plans and limits",
-    words:
-      "The usage API returns use per meter against the plan limit, the Plan and limits page saves limits, and a saved limit applies within five minutes.",
-    tasks: [
-      "T15 Return use per meter and plan limit",
-      "T16 Save limits on the Plan and limits page",
-      "T17 Apply a saved limit within five minutes",
-    ],
-    state: "running",
-    done: 1,
-    dependsOn: [3],
-    dependsReason: "reads the 60-second gateway plan cache",
-    points: [10],
-  },
-  {
-    n: 7,
-    title: "Alert customers at 80 % of a limit",
-    words:
-      "An account crossing 80 % of a limit gets one alert per billing cycle, and the Plan and limits page shows it.",
-    tasks: [
-      "T18 Send the 80 % alert once per cycle",
-      "T19 Show the alert on the Plan and limits page",
-    ],
-    state: "next",
-    done: 0,
-    dependsOn: [6],
-    dependsReason: "evaluates limits saved on the Plan and limits page",
-    points: [11],
-  },
-  {
-    n: 8,
-    title: "Move accounts at the next renewal",
-    words:
-      "Finance switches an account between seat and usage billing on the account page, the switch takes effect at the next cycle, and every switch is audited.",
-    tasks: [
-      "T20 Change billing mode at the next cycle",
-      "T21 Preview both invoices in the account page",
-      "T22 Write an audit entry for every switch",
-    ],
-    state: "running",
-    done: 0,
-    dependsOn: [4, 5],
-    dependsReason: "previews both usage and seat invoices side by side",
-    points: [7, 12],
-  },
-  {
-    n: 9,
-    title: "Rebuild ninety days of history",
-    words:
-      "The backfill rebuilds usage windows from ninety days of access logs, runs dark invoices next to the real ones and reports parity within 0.1 %.",
-    tasks: [
-      "T23 Rebuild windows from the access logs",
-      "T24 Run dark invoices next to the real ones",
-      "T25 Report parity within 0.1 %",
-    ],
-    state: "next",
-    done: 0,
-    dependsOn: [1],
-    dependsReason: "replays access logs through the same window schema",
+    dependsReason: "shows the totals the first step keeps",
     points: [5],
   },
   {
-    n: 10,
-    title: "Trace every invoice line to its windows",
-    words: "Each invoice line links to the usage windows it bills, and the admin shows them.",
-    tasks: ["T26 Link each invoice line to its windows", "T27 Show the windows behind a line"],
-    state: "after",
-    done: 0,
-    dependsOn: [4, 9],
-    dependsReason: "links live and backfilled windows to invoice lines",
-    points: [8],
-  },
-  {
-    n: 11,
-    title: "Simplify the whole change",
-    words: "With every slice in, one pass removes duplicate paths across the change.",
-    tasks: ["T28 Simplify the whole change"],
-    state: "after",
-    done: 0,
-    dependsOn: [7, 8, 10],
-    dependsReason: "runs once every functional slice is green",
+    n: 4,
+    title: "Switch on, account by account",
+    words:
+      "Finance compares both invoices and switches one account from the first of the next month. Seat invoices stay as they are. The last task tidies up the whole change.",
+    tasks: [
+      "Price usage by tier",
+      "Send usage lines with the invoice",
+      "Split the invoice when a plan changes in mid-month",
+      "Compare seat invoices byte for byte",
+      "Keep seat accounts off the new path",
+      "Switch an account at the next month",
+      "Show both invoices before the switch",
+      "Write down who switched and why",
+      "Tidy up the whole change",
+    ],
+    dependsOn: [2, 3],
+    dependsReason: "switches only what was compared and can be seen",
+    points: [3, 6],
   },
 ]
 
-export const BUILD_DECISIONS: StoryDecision[] = [
-  {
-    where: "Slice 2",
-    what: "A late event older than seven days goes to the correction queue instead of the live window",
-    note: "nothing you approved changes",
+/** A step's tasks with their numbers, which run through the whole build: `T14`. */
+export const tasksOf = (step: StoryStep): { id: string; title: string }[] => {
+  const before = SLICES.filter((each) => each.n < step.n).reduce((n, s) => n + s.tasks.length, 0)
+  return step.tasks.map((title, at) => ({ id: `T${before + at + 1}`, title }))
+}
+
+export const TASK_COUNT = SLICES.reduce((n, step) => n + step.tasks.length, 0)
+
+/** How far a build is: the tasks done in each step, and the task its builder is on. */
+export type BuildPoint = {
+  done: readonly number[]
+  step: number
+  task: string
+  /** Its place among the tasks of its step. */
+  at: number
+  /** What the builder does right now, in the words of its last line. */
+  line: string
+  /** Minutes since the build began. */
+  minutes: number
+}
+
+/** The build a few minutes after the approval, and with two of its four steps done. */
+export const BUILDS = {
+  first: {
+    done: [2, 0, 0, 0],
+    step: 1,
+    task: "T3",
+    at: 3,
+    line: "keeping each total in the ledger",
+    minutes: 6,
   },
-  {
-    where: "The Plan",
-    what: "Add the region to the window key so two regions never share a window",
-    note: "nothing you approved changes",
+  third: {
+    done: [9, 3, 1, 0],
+    step: 3,
+    task: "T14",
+    at: 2,
+    line: "saving a limit on the Plan and limits page",
+    minutes: 40,
   },
-  {
-    where: "Slice 1",
-    what: "The meter event carries the plan id so the aggregator never looks it up",
-    note: "nothing you approved changes",
-  },
-  {
-    where: "Slice 4",
-    what: "Proration rounds to the cent per line, matching the seat invoices",
-    note: "nothing you approved changes",
-  },
-  {
-    where: "Slice 3",
-    what: "The plan cache is per gateway instance; a plan change reaches every instance within 60 seconds",
-    note: "nothing you approved changes",
-  },
-  {
-    where: "The Plan",
-    what: "Reuse the warehouse usage table for the backfill instead of a new store",
-    note: "nothing you approved changes",
-  },
-  {
-    where: "Slice 6",
-    what: "A limit saved mid-window applies from the next window",
-    note: "nothing you approved changes",
-  },
-  {
-    where: "Slice 8",
-    what: "The invoice preview reads the same pricing code the invoices use",
-    note: "nothing you approved changes",
-  },
-  {
-    where: "Slice 9",
-    what: "The backfill reads the logs in daily batches so the warehouse stays responsive",
-    note: "nothing you approved changes",
-  },
-  {
-    where: "Slice 2",
-    what: "The outage buffer holds events on local disk for up to an hour",
-    note: "nothing you approved changes",
-  },
+} as const satisfies Record<string, BuildPoint>
+
+export const doneOf = (build: BuildPoint, step: StoryStep): number => build.done[step.n - 1] ?? 0
+
+/** What the build settled on its own; the first three stand on the result page too. */
+export const BUILD_DECISIONS: { step: number; what: string }[] = [
+  { step: 3, what: "A new limit counts from the next five-minute total" },
+  { step: 1, what: "During an outage the gateway keeps its counts on disk for up to an hour" },
+  { step: 4, what: "Each invoice line is rounded to the cent, as seat invoices are" },
+  { step: 1, what: "The region is part of a total’s key, so two regions never share one" },
+  { step: 2, what: "The logs are read day by day, so the warehouse stays quick for others" },
 ]

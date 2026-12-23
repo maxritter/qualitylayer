@@ -13,13 +13,15 @@ export { formatWakePrompt, WAKE_PROMPT_BYTES }
 
 export type WakeTrigger =
   | { kind: "gate-approved"; target: "plan" | "final"; remark?: string }
-  | { kind: "gate-changes"; target: "plan" | "final"; remark?: string }
+  /** `stage`: the factory's stage the request sent the task back to, when that is not Verify. */
+  | { kind: "gate-changes"; target: "plan" | "final"; remark?: string; stage?: string }
   /** `more`: the person pressed Tell me more on the question, which stays open. */
   | { kind: "answers-ready"; batchId?: string; questionIds: string[]; more?: boolean }
   | {
       kind: "feedback-batch"
       commentIds: string[]
-      step: "plan" | "verify"
+      /** `implement`: comments on lines of the code, stored on the task until an agent takes them. */
+      step: "plan" | "implement" | "verify"
       count: number
       summary?: string
     }
@@ -225,6 +227,22 @@ export const dropAnswerWakes = (
     "answer-read",
     (trigger) =>
       trigger.kind === "answers-ready" && trigger.questionIds.every((id) => ids.includes(id)),
+  )
+
+/** The agent took or answered these line comments: a wake that only announces them says nothing new. */
+export const dropCommentWakes = (
+  ctx: Ctx,
+  task: Pick<Task, "runtimeDir">,
+  ids: readonly string[],
+): Promise<void> =>
+  dropWakes(
+    ctx,
+    task,
+    "comments-read",
+    (trigger) =>
+      trigger.kind === "feedback-batch" &&
+      trigger.step === "implement" &&
+      trigger.commentIds.every((id) => ids.includes(id)),
   )
 
 export async function consumePendingWakes(

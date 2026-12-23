@@ -1,11 +1,7 @@
 import type { ReactNode } from "react"
 import type { PrCheck, PrThreadRow } from "../../core/ship/pr-record.ts"
 import type { PullRequestLife } from "../../core/ship/pr-words.ts"
-import type { TaskDetail } from "../api.ts"
 import { WhoMark } from "../kit/WhoMark.tsx"
-
-const minutesWords = (minutes: number): string =>
-  minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`
 
 const initials = (name: string) =>
   name
@@ -15,55 +11,6 @@ const initials = (name: string) =>
 
 const tail = (path: string) => path.split("/").slice(-2).join("/")
 const isUrl = (text: string) => /^https?:\/\//.test(text)
-
-function CostLine({ task }: { task: TaskDetail }) {
-  const cost = task.shipped?.cost
-  if (cost === undefined || cost.minutes === null) return null
-  return (
-    <footer className="pr-cost">
-      <span className="pr-cost-k">Duration</span>
-      <span>{`${minutesWords(cost.minutes)} from the first question to your approval`}</span>
-    </footer>
-  )
-}
-
-function calmTitle(life: PullRequestLife) {
-  const number = life.number !== null ? ` #${life.number}` : ""
-  if (life.state === "merged") return `Merged into ${life.base} · pull request${number}`
-  if (life.state === "closed") return `Pull request${number} was closed without a merge`
-  const onBranch = life.branch !== "" ? ` on ${life.branch}` : ""
-  return `Approved · pull request${number} opened${onBranch}`
-}
-
-function calmWords(life: PullRequestLife) {
-  if (life.state === "merged") return null
-  if (life.state === "closed") {
-    return "Nothing more is followed here. The task stays as it was approved."
-  }
-  if (!life.followed) {
-    return "gh is not installed here, so the pull request is not followed. The task closed at the approval."
-  }
-  return "Checks run on GitHub now. You are told when a review or a failing check needs you."
-}
-
-/** The calm card: approved and open, merged, or closed. */
-export function PullRequestCalm({ task, life }: { task: TaskDetail; life: PullRequestLife }) {
-  const words = calmWords(life)
-  return (
-    <section
-      className="ir-steps-agent pr-calm"
-      aria-label="Pull request status"
-      data-testid="pull-request-status"
-      data-state={life.state}
-    >
-      <header>
-        <h2>{calmTitle(life)}</h2>
-        {words !== null ? <p>{words}</p> : null}
-      </header>
-      <CostLine task={task} />
-    </section>
-  )
-}
 
 function ThreadEntry({ thread, url }: { thread: PrThreadRow; url: string }) {
   const line = thread.url !== ""

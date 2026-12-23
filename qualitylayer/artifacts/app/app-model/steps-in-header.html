@@ -2,58 +2,24 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Steps in the task header</title>
-  <meta name="ql:group" content="Home and shell">
-  <meta name="description" content="A task's three steps (Plan, Implement, Verify) stand in its header, right after the title: always three marks with their names, never moving. The step reached carries who has it, the step in view has its name on a quiet ground, and when room runs out the header folds its actions first. In the shell's one-row bar (820 px and narrower) the three steps stay in the strip under it. States by ?state=: plan (ready to approve), questions (your turn), terminal (a Plan made in your own agent), checking (Verify while the agents check), verify (Verify, yours to approve). Illustrative data.">
-  <meta name="ql:contract" content="task-header-contract.md">
-  <link rel="icon" href="data:,">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <link rel="stylesheet" href="model.css">
-  <link rel="stylesheet" href="onboarding.css">
-  <link rel="stylesheet" href="attention.css">
-  <link rel="stylesheet" href="agent.css">
-  <link rel="stylesheet" href="agent-conversation.css">
-  <link rel="stylesheet" href="artifact-agent.css">
-  <link rel="stylesheet" href="page-frame.css">
-  <link rel="stylesheet" href="question-choices.css">
-  <link rel="stylesheet" href="handoff-request.css">
-  <link rel="stylesheet" href="review-workspace.css">
-  <link rel="stylesheet" href="marks.css">
-  <link rel="stylesheet" href="usage.css">
-  <meta name="ql:ready-selector" content=".tb-header-proposal">
+  <meta name="ql:group" content="Home and shell">
+  <title>Stages in the task header</title>
+  <meta name="description" content="A task's stages stand in its header right after the title, always with their marks, never moving; the decision of a stop stands at the right end. States by ?state=: plan (a stop, ready to approve), questions (your turn), terminal (a Plan made in your own agent), checking (agents at work), verify (the last stop), approved (the line and its one button), open (its pull request), stages (a factory with many stages: long names shorten with their full name as tooltip, then the row scrolls), stages-last (the row scrolled to its end).">
+  <meta name="ql:contract" content="task-header-contract.md">
+  <link rel="stylesheet" href="current-demo.css">
+  <style>
+    body { margin: 0; overflow: hidden }
+    #current-task, #current-demo-root { height: 100dvh }
+  </style>
 </head>
-<body style="margin:0">
-  <section id="steps-in-header" data-screen-label="Steps in the task header"><div id="root"></div></section>
-  <script>
-    // One page, the header's states by ?state=: plan (Plan, ready to approve; the default), questions (Plan, your
-    // turn), terminal (a Plan made in your own agent), checking (Verify, the agents check), verify (Verify, ready for
-    // your approval). ?rail=0 closes the sidebar.
-    (function(){
-      var q=new URLSearchParams(window.QL_PREVIEW_QUERY??location.search), state=q.get("state")||"plan", rail=q.get("rail")!=="0";
-      var S={plan:["plan-approve",{}],questions:["discuss-q",{}],terminal:["plan-approve",{railTab:"agent",run:null,taskWhere:"terminal",agentMode:"external",externalAgent:"claude",outsidePlanner:"waiting"}],
-        checking:["verify-work",{}],verify:["review",{}]}[state]||["plan-approve",{}];
-      window.QL_LAUNCH_PREVIEW="task";window.QL_MOMENT_PREVIEW=S[0];window.QL_PAGE_PRESET=Object.assign({navOpen:false,railOpen:rail},S[1]);window.module={exports:{}};
-    })();
-  </script>
-  <script type="text/babel" src="icons.jsx"></script>
-  <script type="text/babel" src="data.jsx"></script>
-  <script type="text/babel" src="artifact-documents.jsx"></script>
-  <script type="text/babel" src="task-details.jsx"></script>
-  <script type="text/babel" src="parts.jsx"></script>
-  <script type="text/babel" src="marks.jsx"></script>
-  <script type="text/babel" src="usage.jsx"></script>
-  <script type="text/babel" src="settings.jsx"></script>
-  <script type="text/babel" src="shell.jsx"></script>
-  <script type="text/babel" src="task.jsx"></script>
-  <script type="text/babel" src="page-frame.jsx"></script>
-  <script type="text/babel" src="pages.jsx"></script>
-  <script type="text/babel" src="onboarding.jsx"></script>
-  <script type="text/babel" src="attention.jsx"></script>
-  <script type="text/babel" src="agent.jsx"></script>
-  <script src="current-agent.js"></script>
-  <script type="text/babel" src="agent-conversation.jsx"></script>
-  <script type="text/babel" src="review-workspace.jsx"></script>
-  <script type="text/babel" src="App.jsx"></script>
-  <script type="text/babel">ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(module.exports.QLApp));</script>
+<body class="source-preview">
+  <div id="current-task" data-screen-label="Stages in the task header" data-moment="plan-approve" data-states="plan=plan-approve questions=plan-q terminal=plan-outside checking=verify-checking verify=verify approved=approved open=pr-open"
+    data-bug-stages="bug-cause" data-with-stages="many-stages" data-route-stages="#/task/export-timeout"
+    data-bug-stages-last="bug-verify" data-with-stages-last="many-stages" data-route-stages-last="#/task/export-timeout">
+    <div id="current-demo-root"></div>
+  </div>
+  <script>window.fetch = async () => new Response(null, {status: 503})</script>
+  <script src="current-demo.bundle.js"></script>
 </body>
 </html>

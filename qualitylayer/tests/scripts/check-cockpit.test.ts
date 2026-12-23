@@ -261,7 +261,7 @@ test("the real binary denies unverified offline access and renders retry without
   expect(result.output).toContain("PASS  the page draws the offline licence-check surface")
   expect(result.output).toContain("licensed workflow not tested")
   expect(result.code).toBe(0)
-}, 60_000)
+})
 
 // These deliberately invalid HTTP targets are inputs to the public checker, not mocks of it.
 // Large responses alone must never turn a missing asset or a broken page into a passing check.
@@ -309,25 +309,25 @@ test("a stylesheet HTTP failure remains a failing check", async () => {
   const result = await check(target("missing-css", { cssStatus: 404 }))
   expect(result.code).toBe(1)
   expect(result.output).toContain("FAIL  /app.css answers 200 (got 404)")
-}, 60_000)
+})
 
 test("an unrelated 402 refusal cannot pass the offline licence check", async () => {
   const result = await check(target("wrong-refusal", { errorCode: "licence_required" }))
   expect(result.code).toBe(1)
   expect(result.output).toContain("FAIL  the offline HOME remains unentitled")
-}, 60_000)
+})
 
 test("a server that refuses reading for want of a licence does not pass", async () => {
   const result = await check(target("refuses-reading", { refusesReading: true }))
   expect(result.code).toBe(1)
   expect(result.output).toContain("FAIL  reading needs no licence")
-}, 60_000)
+})
 
 test("a script exception fails even when licence markup is present", async () => {
   const result = await check(target("broken-script", { script: 'throw new Error("broken SPA");' }))
   expect(result.code).toBe(1)
   expect(result.output).toContain("FAIL  the Cockpit draws without browser errors")
-}, 60_000)
+})
 
 test("hidden licence markup cannot pass as a rendered surface", async () => {
   const result = await check(
@@ -337,7 +337,7 @@ test("hidden licence markup cannot pass as a rendered surface", async () => {
   )
   expect(result.code).toBe(1)
   expect(result.output).toContain("FAIL  the page draws the offline licence-check surface")
-}, 60_000)
+})
 
 test("a process that reaches the network is not an offline licence gate", async () => {
   // A shipped release ignores QUALITYLAYER_API_BASE, so the checker itself must keep the binary
@@ -346,7 +346,7 @@ test("a process that reaches the network is not an offline licence gate", async 
   expect(result.output).toContain("PASS  the offline HOME remains unentitled")
   expect(result.output).toContain("PASS  the page draws the offline licence-check surface")
   expect(result.code).toBe(0)
-}, 60_000)
+})
 
 /** Run the checker on a fake server under a 500 ms start deadline, so a slow start takes a moment. */
 async function checkSlowStart(name: string, source: (counter: string) => string) {

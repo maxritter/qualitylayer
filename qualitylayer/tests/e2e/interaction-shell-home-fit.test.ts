@@ -58,4 +58,4 @@ test("Home keeps compact destination rows inside both columns and opens the exac
     await server?.kill()
     repo.cleanup()
   }
-}, 120000)
+})

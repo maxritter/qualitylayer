@@ -35,8 +35,12 @@ async function studio(factoryId: string, api: Partial<FactoryBrowserApi> = {}) {
     )
     rtl.fireEvent.click(view.container.querySelector(`[data-bp-node="${stage}"]`) as Element)
   }
-  const area = async () =>
-    (await view.findByRole("textbox", { name: /^Outline of the/ })) as HTMLTextAreaElement
+  const area = async () => {
+    const editor = await view.findByTestId("factory-page-editor")
+    const toggle = rtl.within(editor).queryByRole("button", { name: "Edit Markdown" })
+    if (toggle) rtl.fireEvent.click(toggle)
+    return (await view.findByRole("textbox", { name: /^Outline of the/ })) as HTMLTextAreaElement
+  }
   const save = () => rtl.fireEvent.click(view.getByRole("button", { name: "Save" }))
   return { view, open, area, save }
 }
@@ -56,45 +60,91 @@ describe("a factory's own page", () => {
     rtl.fireEvent.click(rtl.within(list).getByRole("button", { name: "Edit page" }))
     const field = await area()
     const { value } = field
-    rtl.fireEvent.change(field, { target: { value: `${value}\n## Costs (colums: a)\n` } })
-    expect(text(view.getByTestId("factory-page-editor"))).toContain('Did you mean "columns: a"?')
+    rtl.fireEvent.change(field, { target: { value: `${value}\n## Costs (only when needed)\n` } })
+    expect(text(view.getByTestId("factory-page-editor"))).toContain('Write "only if needed"')
     expect((view.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true)
-    rtl.fireEvent.change(field, { target: { value: `${value}\n## Costs (facts)\n` } })
+    rtl.fireEvent.change(field, { target: { value: `${value}\n## Costs\n` } })
     save()
     await rtl.waitFor(() => expect(drafts).toHaveLength(1))
     expect(drafts[0]?.files.map(({ relPath }) => relPath)).toEqual(["pages/plan.md"])
-    expect(drafts[0]?.files[0]?.content).toEndWith("## Costs (facts)\n")
+    expect(drafts[0]?.files[0]?.content).toEndWith("## Costs\n")
   })
 })
 
-describe("the page beside its outline", () => {
-  test("comes to the section at the cursor, and a pointer that rests does not take it back", async () => {
-    const shown: string[] = []
-    const real = Element.prototype.scrollIntoView
-    Element.prototype.scrollIntoView = function (this: Element) {
-      shown.push(this.getAttribute("data-section") ?? "")
-    }
-    try {
-      const { view, open, area } = await studio("acme-delivery")
-      await open("plan")
-      const list = await view.findByTestId("factory-page-sections")
-      rtl.fireEvent.click(rtl.within(list).getByRole("button", { name: "Edit page" }))
-      const field = await area()
-      const value = `${field.value}\n## Costs (facts)\n`
-      rtl.fireEvent.change(field, { target: { value } })
-      field.setSelectionRange(value.length - 3, value.length - 3)
-      rtl.fireEvent.select(field)
-      const lit = () => view.container.querySelector("[data-lit]")?.getAttribute("data-section")
-      await rtl.waitFor(() => expect(shown).toEqual(["Costs"]))
-      const summary = view.container.querySelector('[data-section="Summary"]') as Element
-      // A menu that closes over the page enters the section below the pointer without a move.
-      rtl.fireEvent.pointerEnter(summary)
-      expect(lit()).toBe("Costs")
-      rtl.fireEvent.pointerMove(summary)
-      expect(lit()).toBe("Summary")
-      expect(shown).toEqual(["Costs"])
-    } finally {
-      Element.prototype.scrollIntoView = real
+describe("editing the sections", () => {
+  test("adds, edits, moves and removes a section, keeping hints, conditions, blocks and groups", async () => {
+    const { view, open, area } = await studio("acme-delivery")
+    await open("plan")
+    const list = await view.findByTestId("factory-page-sections")
+    rtl.fireEvent.click(rtl.within(list).getByRole("button", { name: "Edit page" }))
+    const editor = rtl.within(await view.findByTestId("factory-page-editor"))
+    const click = (name: string) => rtl.fireEvent.click(editor.getByRole("button", { name }))
+    const fill = (name: string, value: string) =>
+      rtl.fireEvent.change(editor.getByLabelText(name), { target: { value } })
+    expect(editor.queryByText("Sample content")).toBeNull()
+    click("Add section")
+    const last = editor.getAllByLabelText(/^Title \d+$/).at(-1) as HTMLInputElement
+    expect(last.value).toBe("New section")
+    rtl.fireEvent.change(last, { target: { value: "Summary" } })
+    expect(editor.getByRole("alert").textContent).toContain("already used")
+    expect((editor.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true)
+    rtl.fireEvent.change(last, { target: { value: "Costs" } })
+    fill("Hint for Costs", "Give the price.\nIn euros.")
+    click("Options for Costs")
+    fill("Only if for Costs", "the price changes")
+    fill("Block for Costs", "local/api-diff-card")
+    click("Move Costs up")
+    const source = (await area()).value
+    expect(source).toContain(
+      "## Costs (block: local/api-diff-card, only if the price changes)\n\nGive the price.\nIn euros.",
+    )
+    expect(source.indexOf("## Costs")).toBeLessThan(source.indexOf("## Rollout"))
+    expect(source.indexOf("# Operations")).toBeLessThan(source.indexOf("## Costs"))
+    click("Edit sections")
+    click("Move Costs down")
+    click("Remove Costs")
+    expect((await area()).value).not.toContain("## Costs")
+    click("Start from Standard")
+    expect((await area()).value).not.toContain("API changes")
+    click("Undo")
+    expect((await area()).value).toContain("API changes")
+  })
+
+  test("only the sections that move are editable on Implement", async () => {
+    const { view, open, area } = await studio("acme-delivery")
+    await open("implement")
+    const list = await view.findByTestId("factory-page-sections")
+    rtl.fireEvent.click(rtl.within(list).getByRole("button", { name: "Edit page" }))
+    const editor = rtl.within(await view.findByTestId("factory-page-editor"))
+    expect(
+      editor.getAllByLabelText(/^Title \d+$/).map((el) => (el as HTMLInputElement).value),
+    ).toEqual(["How to try it", "Where to look first"])
+    rtl.fireEvent.change(editor.getByLabelText("Hint for How to try it"), {
+      target: { value: "Show an example." },
+    })
+    expect((await area()).value).toContain("Show an example.")
+  })
+
+  test("details show the gate sentence and the next stop includes the build sections", async () => {
+    const { view, open } = await studio("acme-delivery")
+    for (const stage of ["plan", "implement", "verify"]) {
+      await open(stage)
+      rtl.fireEvent.click(view.getByRole("button", { name: "Stage details" }))
+      const dialog = await view.findByTestId("factory-stage-preview-modal")
+      if (stage === "plan") {
+        expect(text(dialog)).toContain("Review the Plan before code starts.")
+        expect(text(dialog)).toContain("API changes")
+      } else if (stage === "implement") {
+        expect(text(dialog)).toContain("live list")
+        expect(text(dialog)).not.toContain("How to try it")
+      } else {
+        expect(text(dialog)).toContain("How to try it")
+        expect(text(dialog)).toContain("Release note")
+        expect(text(dialog)).not.toContain("Slices")
+        expect(text(dialog)).not.toContain("Done means")
+      }
+      rtl.fireEvent.click(rtl.within(dialog).getByRole("button", { name: "Done" }))
+      await rtl.waitFor(() => expect(view.queryByTestId("factory-stage-preview-modal")).toBeNull())
     }
   })
 })
@@ -103,7 +153,7 @@ describe("a page for Standard", () => {
   test("starts from Standard's sections, is used once saved, and can be removed", async () => {
     const { view, area, save } = await studio("ql/standard")
     const row = async () => (await view.findAllByTestId("standard-page-row"))[0] as HTMLElement
-    expect(text(await row())).toContain("Standard's sections.")
+    expect(text(await row())).toContain("The agent chooses the sections.")
     const menu = async (item: RegExp) => {
       rtl.fireEvent.click(rtl.within(await row()).getByRole("button", { name: "Edit page" }))
       rtl.fireEvent.click(await view.findByRole("menuitem", { name: item }))
@@ -117,7 +167,9 @@ describe("a page for Standard", () => {
     rtl.fireEvent.click(view.getByRole("button", { name: "Back to Blueprint" }))
     expect(text(await row())).toContain("This repository's page. New tasks use it.")
     await menu(/Remove this repository's page/)
-    await rtl.waitFor(async () => expect(text(await row())).toContain("Standard's sections."))
+    await rtl.waitFor(async () =>
+      expect(text(await row())).toContain("The agent chooses the sections."),
+    )
   })
 
   const plan = {

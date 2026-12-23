@@ -13,9 +13,9 @@ const { useReviewWorkspaceOpener } = await import("../../src/ui/review-workspace
 afterEach(() => rtl.cleanup())
 afterAll(() => unmountDom(rtl))
 
-/** A task page holding the workspace, as the App's task view does: it records every file asked for. */
+/** A task page holding the workspace, as the App's task view does: it records every file and step asked for. */
 function pageOf(task: string) {
-  const asked = mock((_file: string | null) => {})
+  const asked = mock((_file: string | null, _slice: number | null) => {})
   rtl.renderHook(() => useReviewWorkspaceOpener(task, asked))
   return asked
 }
@@ -28,7 +28,7 @@ describe("the Conversation's file chips", () => {
       "t1",
       "src/billing/meter.ts",
     )
-    expect(asked).toHaveBeenCalledWith("src/billing/meter.ts", undefined)
+    expect(asked).toHaveBeenCalledWith("src/billing/meter.ts", null)
     expect(go).not.toHaveBeenCalled()
   })
 
@@ -53,7 +53,7 @@ describe("the Conversation's file chips", () => {
       const asked = pageOf("t2")
       taskConversationActions(go, route).openFile?.("t2", "src/a.ts")
       expect(go).toHaveBeenCalledWith({ view: "task", id: "t2", doc: null })
-      expect(asked).toHaveBeenCalledWith("src/a.ts", undefined)
+      expect(asked).toHaveBeenCalledWith("src/a.ts", null)
       rtl.cleanup()
     }
   })
@@ -64,7 +64,10 @@ describe("the Conversation's file chips", () => {
     const actions = taskConversationActions(go, { view: "task", id: "t1", doc: null })
     actions.openCommit?.("t1", "7d2c1e0")
     actions.viewChanges?.("t1")
-    expect(asked.mock.calls).toEqual([[null], [null]])
+    expect(asked.mock.calls).toEqual([
+      [null, null],
+      [null, null],
+    ])
     expect(go).not.toHaveBeenCalled()
   })
 })

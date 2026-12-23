@@ -2,7 +2,6 @@ import { unwrittenPlan } from "../../core/plan-written.ts"
 import type { TaskDetail } from "../api.ts"
 import { donePointItems, type StepDocument } from "./document.ts"
 import { quotedRequest } from "./request-text.ts"
-import type { StepState } from "./state-types.ts"
 
 function isEligibleForPreparation(task: TaskDetail, doc: StepDocument | null): doc is StepDocument {
   if (task.stage !== "plan" || task.archived || doc?.step !== "plan") return false
@@ -14,7 +13,7 @@ function isEligibleForPreparation(task: TaskDetail, doc: StepDocument | null): d
 export function planPreparation(
   task: TaskDetail,
   doc: StepDocument | null,
-): StepState["preparing"] {
+): { request: string } | undefined {
   if (!isEligibleForPreparation(task, doc)) return undefined
   const unwritten = unwrittenPlan(doc.markdown)
   if (unwritten === null) return undefined

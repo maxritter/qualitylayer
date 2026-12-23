@@ -317,7 +317,6 @@ describe("pictures, one per page", () => {
       expect(picture.status).toBe(200)
       expect(picture.response.headers.get("content-type")).toBe("image/png")
     },
-    60_000,
   )
 })
 
@@ -342,7 +341,6 @@ describe("artifact shot", () => {
       ])
       expect(part.json.ok).toBe(true)
     },
-    90_000,
   )
 })
 

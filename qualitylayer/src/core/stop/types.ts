@@ -1,0 +1,68 @@
+// A stop: a stage that ends in the person's decision. What the App, the CLI replies and the exports
+// know about it. The page is the agent's; every fact here comes from QualityLayer's own records.
+// Types only: the App imports them.
+
+export type ProofRowState =
+  | "planned"
+  | "checking"
+  | "proven"
+  | "failed"
+  | "not-run"
+  | "yours"
+  | "confirmed"
+
+/**
+ * One result the person can check: a Done means point with where it stands. The App draws these rows
+ * itself, right under the page's frame: a script inside the page could repaint a tick drawn in it.
+ */
+export type ProofRow = {
+  point: number
+  title: string
+  /** The sentence under the point, as the agreement writes it. */
+  how: string
+  /** How it is proven, in a word or two: `Test`, `Screenshot`, `You`. */
+  label: string
+  state: ProofRowState
+  words: string
+  /** Proven another way than planned. */
+  otherwise?: string
+  evidence: { file: string; kind: "picture" | "output" }[]
+}
+
+/** The one line above a page. */
+export type StopFacts = {
+  points: { proven: number; total: number; failed: number; yours: number } | null
+  checks: { passed: number; failed: number } | null
+  /** What was due and did not run; what a setting turned off is not listed. */
+  notRun: { name: string; why?: string }[]
+  /** Red before this change, or kept red by the person. */
+  red: { name: string; why: string }[]
+  /** The code changed since the pass these facts come from. */
+  moved: boolean
+  words: string
+}
+
+export type StopPage = {
+  /** The artifact's name in the task. */
+  name: string
+  file: string
+  revision: string
+  drawnAt: number
+  /** The task's files that changed after the page was drawn; null while it is current. */
+  older: string[] | null
+  changedSinceApproval: boolean
+  /** An earlier copy the person saw or approved is kept, so the two can be compared. */
+  compare: boolean
+}
+
+export type StopView = {
+  /** The factory's stage id, or the step's name for a task without a factory run. */
+  stop: string
+  gate: string | null
+  /** What the factory asks the person to review here. */
+  ask: string | null
+  state: "working" | "open" | "decided" | "skipped" | "none"
+  page: StopPage | null
+  facts: StopFacts | null
+  proof: ProofRow[]
+}

@@ -90,7 +90,7 @@ test("the overlay folder is gone once the agent has exited, and the person's fol
   } finally {
     fixture.cleanup()
   }
-}, 30000)
+})
 
 test("it is gone after a non-zero exit as well", async () => {
   const { fixture, home, run, folder } = await launched("exits-failing", () => [
@@ -105,7 +105,7 @@ test("it is gone after a non-zero exit as well", async () => {
   } finally {
     fixture.cleanup()
   }
-}, 30000)
+})
 
 test("it is gone when the host itself fails to start the agent", async () => {
   const { fixture, home, run, folder } = await launched("never-starts", () => [
@@ -117,7 +117,7 @@ test("it is gone when the host itself fails to start the agent", async () => {
   } finally {
     fixture.cleanup()
   }
-}, 30000)
+})
 
 test("a restart's next launch keeps its overlay when the previous agent's host exits", async () => {
   const { fixture, home, run, folder, overlay } = await launched("restart-order", (agent) => [
@@ -135,7 +135,7 @@ test("a restart's next launch keeps its overlay when the previous agent's host e
   } finally {
     fixture.cleanup()
   }
-}, 30000)
+})
 
 test("a host that starts removes the earlier generations a killed host left, bringing back what their agents made", async () => {
   const { fixture, home, run, own, overlay, release } = await launched(
@@ -169,4 +169,4 @@ test("a host that starts removes the earlier generations a killed host left, bri
   } finally {
     fixture.cleanup()
   }
-}, 30000)
+})

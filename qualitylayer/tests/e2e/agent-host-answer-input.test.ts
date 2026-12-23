@@ -154,7 +154,7 @@ test("guarded answer input acknowledges actual native Enter, then refuses the sa
   } finally {
     await w.cleanup()
   }
-}, 15000)
+})
 
 for (const action of ["ordinary input", "stop"] as const)
   test(`${action} during guarded post-write lock cleanup keeps queue ownership`, async () => {
@@ -203,7 +203,7 @@ for (const action of ["ordinary input", "stop"] as const)
       release()
       await w.cleanup()
     }
-  }, 15000)
+  })
 
 for (const action of ["interrupt", "stop", "approve"] as const)
   test(`${action} between guarded paste and Enter cancels submission`, async () => {
@@ -232,7 +232,7 @@ for (const action of ["interrupt", "stop", "approve"] as const)
     } finally {
       await w.cleanup()
     }
-  }, 15000)
+  })
 
 test("approval holding the gate lock is observed before any guarded PTY input", async () => {
   const w = await nativeHost()
@@ -260,4 +260,4 @@ test("approval holding the gate lock is observed before any guarded PTY input", 
   } finally {
     await w.cleanup()
   }
-}, 15000)
+})

@@ -39,7 +39,7 @@ test("a composed step heading keeps its document section separate from its jump 
       <h2 id="sp-done-means-h" data-passage-section="done-means">
         Done means <span>3</span>
       </h2>
-      <div className="sp-comment-block">
+      <div data-block-key="done-means-1">
         <p>The version has no v prefix.</p>
       </div>
     </div>,

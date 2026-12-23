@@ -46,9 +46,10 @@ export async function readLaunchBody(
   for (const part of parts)
     if (typeof part !== "string")
       files.push({ name: part.name, bytes: new Uint8Array(await part.arrayBuffer()) })
-  const problem = attachmentProblem(files)
+  const input = JSON.parse(values[0])
+  const problem = attachmentProblem(files, { plan: typeof input?.purpose?.fromPlan === "string" })
   if (problem) throw new Error(problem.replace("to a comment", "to this launch"))
-  return { input: JSON.parse(values[0]), files }
+  return { input, files }
 }
 
 function matchesRegisteredFile(
@@ -117,7 +118,12 @@ export async function readLaunchFiles(
     )
   const files = await readRegisteredLaunchEntries(folder, receipt.files, run.launchFiles)
   const hash = fileDigest(files)
-  if (hash !== (receipt.contentHash ?? receipt.hash) || attachmentProblem(files))
+  if (
+    hash !== (receipt.contentHash ?? receipt.hash) ||
+    attachmentProblem(files, {
+      plan: run.purpose.kind === "new-task" && run.purpose.fromPlan !== undefined,
+    })
+  )
     throw new Error(
       "The original launch file integrity could not be verified. The previous conversation is kept.",
     )
@@ -135,7 +141,9 @@ export async function keepLaunchFiles(
   const folder = join(directory, "launch-files")
   const exists = await lstat(folder).catch(() => null)
   if (!exists && !files.length) return []
-  const problem = attachmentProblem(files)
+  const problem = attachmentProblem(files, {
+    plan: run.purpose.kind === "new-task" && run.purpose.fromPlan !== undefined,
+  })
   if (problem) throw new Error(problem.replace("to a comment", "to this launch"))
   const hash = fileDigest(files)
   if (exists) return verifyExistingLaunchFiles(folder, hash, files)

@@ -39,10 +39,10 @@ const STOPPED = "Stopped"
  * The row's step word and its place: "Implement 6/11" while a build works, otherwise the step the
  * task stands at ("Verify") when it is known, else the state's own words.
  */
-const SLICE_WORDS = /^Working · slice (\d+) of (\d+)$/
+const PLACE_WORDS = /^Working · step (\d+) of (\d+)$/
 const stateWords = (row: SessionRow): string => {
-  const slice = SLICE_WORDS.exec(row.words)
-  if (slice !== null) return `${row.step ?? "Implement"} ${slice[1]}/${slice[2]}`
+  const place = PLACE_WORDS.exec(row.words)
+  if (place !== null) return `${row.step ?? "Implement"} ${place[1]}/${place[2]}`
   return row.step !== null && row.keptOpen === null ? row.step : row.words
 }
 

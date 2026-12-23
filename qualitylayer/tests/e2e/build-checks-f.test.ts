@@ -72,7 +72,7 @@ describe("build: checks, the judge and the build log", () => {
       await Bun.write(join(repo.repo, "ok.flag"), "")
       expect((await repo.run(["check", "slice", "1"])).json.passed).toBe(true)
       expect((await repo.run(["brief", "implement"])).json.gaps).toBeUndefined()
-    }, 120_000)
+    })
   })
 
   describe("a slice's command that its card no longer names", () => {
@@ -110,7 +110,7 @@ describe("build: checks, the judge and the build log", () => {
       const done = (await repo.run(["build", "done"])).json
       expect(done.ok, JSON.stringify(done)).toBe(true)
       expect(done.phase).not.toBe("implement")
-    }, 120_000)
+    })
   })
 
   // Claude Code's Agent tool takes the model and effort as parameters: the reply names both.
@@ -125,7 +125,7 @@ describe("build: checks, the judge and the build log", () => {
     const helper = assigned.helper as { brief_file: string; effort: string }
     expect(helper.effort).toBe("high")
     expect(typeof helper.brief_file).toBe("string")
-  }, 120_000)
+  })
 
   test("verify hands the judge a brief with the documents and the iteration it records", async () => {
     const trace = await at("verify")
@@ -148,7 +148,7 @@ describe("build: checks, the judge and the build log", () => {
     expect(brief).toContain("03-verify.md")
     expect(String(assigned.record_in).endsWith("03-verify.md")).toBe(true)
     expect(String(assigned.evidence).endsWith(join(trace.taskSlug, "evidence"))).toBe(true)
-  }, 120_000)
+  })
 
   test("`verify judge` on a judge's unread verdicts reads them and assigns no second judge", async () => {
     const trace = await at("verify")
@@ -164,7 +164,7 @@ describe("build: checks, the judge and the build log", () => {
     const record = await readme(repo.repo, trace.taskSlug)
     expect(record.stage).toBe("verify")
     expect(record.judge_runs ?? "1").toBe("1")
-  }, 120_000)
+  })
 
   test("verdicts recorded before a Plan amendment still count: the failed judge hands the session its gaps to fix", async () => {
     const trace = await at("verify")
@@ -184,7 +184,7 @@ describe("build: checks, the judge and the build log", () => {
     expect(again.mode).toBe("fixing")
     expect(again.helper).toBeUndefined()
     expect(again.gaps).toBeDefined()
-  }, 120_000)
+  })
 
   test("the review keeps a pending human decision while the same built code is staged then recommitted", async () => {
     const trace = await at("final")
@@ -203,7 +203,7 @@ describe("build: checks, the judge and the build log", () => {
     expect(committed.ok, JSON.stringify(committed)).toBe(true)
     expect(await Bun.file(gatePath).json()).toMatchObject({ target: "final", decision: "pending" })
     expect((await readme(repo.repo, trace.taskSlug)).stage).toBe("verify")
-  }, 120_000)
+  })
 
   test("a final approval stands when the reviewed papers changed after the review opened", async () => {
     const trace = await at("final")
@@ -217,7 +217,7 @@ describe("build: checks, the judge and the build log", () => {
     const after = (await repo.run(["wait", "--for", "approval"])).json
     expect(after.assignment).toBeUndefined()
     expect((await readme(repo.repo, trace.taskSlug)).stage).toBe("shipped")
-  }, 120_000)
+  })
 })
 
 /** The description file the final reply names; a missing one fails here instead of writing "./undefined". */

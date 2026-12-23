@@ -3,7 +3,6 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { agentSession, detectAgent } from "../agents/detect.ts"
 import { readConfig } from "../config.ts"
 import { patchFrontmatter } from "../docs/frontmatter.ts"
-import { NAMES } from "../docs/names.ts"
 import { taskConfig } from "../factory/task-settings.ts"
 import { type GateMode, skipsPlanGate } from "../flow.ts"
 import { approvedHandover } from "../next/implement.ts"
@@ -22,7 +21,8 @@ import { dropPlanReviewWake } from "../review/review-wake.ts"
 import { managed } from "../run/bind.ts"
 import { isPlanningRunRecord } from "../run/promote-build.ts"
 import { updateRun } from "../run/registry.ts"
-import { TERMINAL_YOUR_TURN } from "../task/chat-questions.ts"
+import { notedPage, pageFields } from "../stop/reply.ts"
+import { finalStop, planStop } from "../stop/stops.ts"
 import { settleProfile } from "../task/intake-profile.ts"
 import { questionsHoldNote } from "../task/question-waiting.ts"
 import { approvesInAgent, asksInAgent } from "../task/sides.ts"
@@ -31,6 +31,7 @@ import { chatReview, chatReviewPickerCalls } from "./gate-chat.ts"
 import { ensureFinalReviewUnlocked, withPushPlace } from "./gate-final-review.ts"
 import { lateAnswerMove, planReviewQuestionMove } from "./gate-late.ts"
 import {
+  chatTurn,
   finalOpenBatchFields,
   formatOpenGateMessage,
   resolveOpenIdentity,
@@ -80,6 +81,7 @@ async function openFinalGate(ctx: Ctx, task: Task): Promise<Result<OpenResult>> 
         "The approval is already recorded; do not approve again. Run `qualitylayer ship` to complete it.",
     })
   }
+  const page = await notedPage(ctx, task, await finalStop(ctx, task))
   const asked = await withPushPlace(ctx, task, gate)
   const review = await chatReview(ctx, task, FINAL)
   const picker = await chatReviewPickerCalls(ctx, task, asked, review)
@@ -88,6 +90,7 @@ async function openFinalGate(ctx: Ctx, task: Task): Promise<Result<OpenResult>> 
     target: FINAL,
     opened: asked.opened,
     message: "Review the change, give feedback or approve once.",
+    ...pageFields(page),
     your_turn: "Ready for code review and approval",
     then: "qualitylayer next",
     chat_review: review,
@@ -296,6 +299,7 @@ async function openDocumentGate(ctx: Ctx, task: Task, target: string): Promise<R
     task,
     target,
   )
+  const page = await notedPage(ctx, task, target === PLAN_TARGET ? await planStop(ctx, task) : null)
   const standing = await readGate(ctx, task)
   const revision = await gateRevision(ctx, task, target)
   const identity = resolveOpenIdentity({
@@ -336,10 +340,7 @@ async function openDocumentGate(ctx: Ctx, task: Task, target: string): Promise<R
     plannerWork !== null && plannerWork.pending.length > 0
       ? await planReviewQuestionMove(ctx, task)
       : null
-  const yourTurn =
-    !skipHumanApproval && approvesInAgent(task)
-      ? `${TERMINAL_YOUR_TURN} Read the ${target === FINAL ? "change" : "Plan"} with qualitylayer read ${target === FINAL ? NAMES.verify : NAMES.plan} --lead.`
-      : undefined
+  const yourTurn = !skipHumanApproval && approvesInAgent(task) ? chatTurn(target) : undefined
   const picker = await chatReviewPickerCalls(ctx, task, openedGate, chat)
   const asked =
     target === PLAN_TARGET && findingQuestion === null ? await questionsHoldNote(ctx, task) : null
@@ -358,6 +359,7 @@ async function openDocumentGate(ctx: Ctx, task: Task, target: string): Promise<R
     gateId: identity.id,
     gateMode,
     message: asked === null ? message : `${message} ${asked}`,
+    ...pageFields(page),
     target,
     opened: identity.opened,
     ...(review !== null ? { reviews: [handleOf(task, review, outsideApp(ctx, task))] } : {}),

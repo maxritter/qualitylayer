@@ -1,22 +1,15 @@
-// A step the agent is still writing shows a quiet state (icon, heading, one line, a link back) instead
-// of one bare line. The Plan's Summary is the gist: two sentences and the list, with inline code.
+// A step not reached yet shows a quiet state (icon, heading, one line, a link back) instead of one bare
+// line, and a step the agent is still writing lists what it does.
 
 import { afterAll, afterEach, describe, expect, mock, test } from "bun:test"
-import { docBlocks, markerKey } from "../../src/core/docs/markers.ts"
 import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 
 const rtl: Rtl = await mountDom()
 const { TaskView } = await import("../../src/ui/TaskView.tsx")
-const { PlanStepPage } = await import("../../src/ui/steps/plan/Page.tsx")
 const { demoTask } = await import("../../src/ui/demo/task/index.ts")
-const { stepPage } = await import("../../src/server/step-page.ts")
-const { stepState } = await import("../../src/ui/step-page/state.ts")
-const { stepDocumentOf } = await import("../../src/ui/step-page/document.ts")
-const { splitSections } = await import("../../src/server/doc-sections-split.ts")
 const { StepQuiet, FUTURE_LINE } = await import("../../src/ui/steps/StepQuiet.tsx")
 const { stepActivity, stepIsWorking } = await import("../../src/ui/steps/readiness.ts")
 const { FLOW_STEPS } = await import("../../src/core/flow.ts")
-const planSchema = (await import("../../src/workflow/schemas/plan.json")).default
 
 afterEach(() => rtl.cleanup())
 afterAll(() => unmountDom(rtl))
@@ -37,17 +30,9 @@ const api = {
 } as never
 
 describe("a step being written", () => {
-  test("the Plan tab of a task still writing it shows the quiet state; the first step has no way back", async () => {
-    // A task at the Plan stage whose 01-plan.md is not on disk yet.
-    const base = demoTask("plan-work")
-    const task = {
-      ...base,
-      files: base.files.map((f) => (f.role === "plan" ? { ...f, exists: false } : f)),
-      docs: base.docs.map((d) => (d.name === "01-plan.md" ? { ...d, exists: false } : d)),
-      pages: (base.pages ?? []).map((p) =>
-        p.step === "plan" ? stepPage("plan", "agent", p.name, null) : p,
-      ),
-    }
+  test("the Plan tab of a task still writing it lists what the agent does, never an empty page", async () => {
+    const task = demoTask("plan-work")
+    expect(task.docs.find((doc) => doc.name === "01-plan.md")?.exists).toBe(false)
     const go = mock((_to: unknown) => {})
     const view = rtl.render(
       <TaskView
@@ -63,59 +48,11 @@ describe("a step being written", () => {
         onRail={() => {}}
       />,
     )
-    const quiet = await view.findByTestId("step-quiet")
-    expect(quiet.querySelector("h1, h2")?.textContent).toBe("Writing the Plan")
-    expect(quiet.textContent).toContain("The Plan opens here when it is ready.")
-    expect(quiet.querySelector(".sq-ring")).toBeNull()
-    expect(quiet.querySelector("svg")).not.toBeNull()
+    const quiet = await view.findByTestId("step-page")
+    expect(quiet.querySelector("h1")?.textContent).toBe("Plan")
+    expect(rtl.within(quiet).getAllByTestId("stage-item").length).toBeGreaterThan(0)
     expect(rtl.within(quiet).queryByRole("button", { name: /Back to/ })).toBeNull()
     expect(go).not.toHaveBeenCalled()
-  })
-})
-
-describe("the Plan's Summary block", () => {
-  const markdown =
-    "# Plan\n\n## Summary\n\n- Keep the exact `level` value in `records/approval.json`.\n- Preserve the authored second outcome.\n\n**Size:** about 1 slice and 2 tasks\n\n## Approach\n\nKeep it.\n"
-
-  test("opens with Summary as the authored bullets, code kept, the label lines left to the header chips", () => {
-    const base = demoTask("plan-approve")
-    const sections = {
-      name: "01-plan.md",
-      role: "plan",
-      ...splitSections(markdown, planSchema.sections as never),
-    }
-    const { markers, blocks } = docBlocks(markdown)
-    const document = {
-      ...(stepDocumentOf(base, "plan") as NonNullable<ReturnType<typeof stepDocumentOf>>),
-      markdown,
-      markers: markers.map((m) => ({ ...m, key: markerKey(m), edited: false })),
-      blocks,
-    }
-    const view = rtl.render(
-      <PlanStepPage
-        task={base}
-        document={document}
-        sections={sections}
-        state={stepState(base, document, { mode: "live" })}
-        mode="live"
-        live={undefined}
-      />,
-    )
-    // The Summary is the page's first section, under its own heading: its bullets, code kept; the rest
-    // of the file is the Reader's.
-    const block = view.getByTestId("step-summary")
-    expect(block.closest("[data-testid=step-core]")).not.toBeNull()
-    expect(block.closest("[data-testid=step-gist]")).toBeNull()
-    expect(view.getByRole("heading", { name: "Summary" })).toBeTruthy()
-    expect([...block.querySelectorAll("li")].map((item) => item.textContent)).toEqual([
-      "Keep the exact level value in records/approval.json.",
-      "Preserve the authored second outcome.",
-    ])
-    expect([...block.querySelectorAll("li code")].map((c) => c.textContent)).toEqual([
-      "level",
-      "records/approval.json",
-    ])
-    expect(block.textContent).not.toContain("Size")
   })
 })
 
@@ -139,8 +76,7 @@ describe("a step not reached yet", () => {
   })
 
   test("the steps in the App Model's words: who reads, who writes, who starts", () => {
-    expect(FUTURE_LINE.plan).toContain("Plan, diagrams, and mockups")
-    expect(FUTURE_LINE.plan).toContain("for approval")
+    expect(FUTURE_LINE.plan).toContain("The page you approve")
     expect(FUTURE_LINE.implement).toContain("after Plan approval")
     expect(FUTURE_LINE.verify).toContain("after the build")
   })
@@ -162,26 +98,7 @@ describe("a step not reached yet", () => {
     expect(view.getByTestId("step-quiet").textContent).not.toContain(FUTURE_LINE.plan)
   })
 
-  test("a writing quiet state shows one live activity line and hides it when draft or future", () => {
-    const writing = rtl.render(
-      <StepQuiet
-        step="plan"
-        kind="writing"
-        activity="Inspect repo · Thinking for 30 s"
-        back={null}
-      />,
-    )
-    expect(writing.getByTestId("step-quiet-activity").textContent).toBe(
-      "Inspect repo · Thinking for 30 s",
-    )
-    writing.unmount()
-
-    const draft = rtl.render(
-      <StepQuiet step="plan" kind="draft" activity="Inspect repo" back={null} />,
-    )
-    expect(draft.queryByTestId("step-quiet-activity")).toBeNull()
-    draft.unmount()
-
+  test("what the agent does now is one short line, and nothing when only the person wrote", () => {
     const now = 1_000_000
     const base = demoTask("plan-work")
     const withSignals = (patch: Record<string, unknown>) =>

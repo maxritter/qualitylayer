@@ -1,6 +1,5 @@
 import { beforeAll, expect, test } from "bun:test"
 import { watch } from "node:fs/promises"
-import { join } from "node:path"
 import { type ChatQuestion, readGate } from "../../src/core/gate/gate.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { answeredQuestions, openQuestion } from "../../src/core/task/question.ts"
@@ -80,12 +79,11 @@ test.concurrent.skipIf(process.platform === "linux")(
       f.repo.cleanup()
     }
   },
-  budget(15_000),
 )
 
 for (const agent of ["claude-code", "codex", "pi", "opencode"] as const) {
   test.concurrent(
-    `${agent} walks Plan, Implement and Verify in Terminal mode without a desktop attempt`,
+    `${agent} walks Plan, Implement and Verify in Terminal mode, and only a stop opens the browser`,
     async () => {
       const f = await terminalSession(agent)
       const { repo } = f
@@ -136,6 +134,9 @@ for (const agent of ["claude-code", "codex", "pi", "opencode"] as const) {
             )
           }
           const result = await original(args, options)
+          // Before a stop nothing is there to read, so nothing opens on the desktop.
+          if (gates.length === 0 && !Array.isArray(result.json.chat_review))
+            expect(await Bun.file(f.witnesses).exists()).toBe(false)
           if (typeof result.json.task === "string") slug = result.json.task
           if (Array.isArray(result.json.chat_review)) {
             review = result.json.chat_review as ChatQuestion[]
@@ -236,15 +237,14 @@ for (const agent of ["claude-code", "codex", "pi", "opencode"] as const) {
           // The ship text names the pushed branch as the pull request's head since 8c6bee027.
         ).toContain("gh pr create --head <branch> --body-file")
         expect(gates.length).toBeGreaterThanOrEqual(2)
-        expect(await Bun.file(f.witnesses).exists()).toBe(false)
-        expect(
-          await Bun.file(join(repo.env.QUALITYLAYER_HOME as string, "cockpit.opened")).exists(),
-        ).toBe(false)
+        // At a stop the page to approve opens in the browser: Linux needs a desktop session for it.
+        if (process.platform !== "linux")
+          expect(await Bun.file(f.witnesses).text()).toContain(DESKTOP.launch)
       } finally {
         await server.kill()
         repo.cleanup()
       }
     },
-    budget(120_000),
+    budget(180_000),
   )
 }

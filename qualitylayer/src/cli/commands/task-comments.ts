@@ -1,10 +1,10 @@
 // `qualitylayer comments list | take | resolve <id…|all>`.
 
 import { folderDoc } from "../../core/docs/names.ts"
+import { listedComments } from "../../core/gate/comment-listing.ts"
 import {
   COMMENT_PLACEMENT_THEN,
   commentPlaces,
-  readComments,
   resolveComments,
   take,
   takeFresh,
@@ -12,8 +12,9 @@ import {
 import { readGate } from "../../core/gate/gate.ts"
 import { buildLine } from "../../core/helpers.ts"
 import { attachmentHint } from "../../core/interaction-docs/attachments.ts"
+import { dropCommentWakes } from "../../core/run/pending-wake.ts"
 import type { Task } from "../../core/task/store.ts"
-import { agentActionable, asComment, takeTeam } from "../../core/team/comments.ts"
+import { asComment, takeTeam } from "../../core/team/comments.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { parseArgs, requireTask } from "./shared.ts"
 
@@ -48,16 +49,21 @@ async function takeCommentsCmd(ctx: Ctx, task: Task): Promise<Result<unknown>> {
   const gateOpen = gate !== null && gate.decision === "pending" && gate.settled !== true
   const team = (await takeTeam(ctx, task)).map(asComment)
   if (gateOpen) return takeOpenGateComments(ctx, task, gate.target, team)
-  const comments = await commentPlaces(ctx, task, [
-    ...(await take(ctx, task, (await buildLine(ctx, task))?.task ?? undefined)),
-    ...team,
-  ])
+  const taken = await take(ctx, task, (await buildLine(ctx, task))?.task ?? undefined)
+  await dropCommentWakes(
+    ctx,
+    task,
+    taken.map((c) => c.id),
+  )
+  const comments = await commentPlaces(ctx, task, [...taken, ...team])
   // A comment on a build item is answered, one line each, so the Cockpit can show what became of it.
   const onBuild = comments.some((c) => "build" in c && c.build !== undefined)
-  const followUp = onBuild
-    ? 'apply each comment like feedback in the chat, test first, then answer each: qualitylayer comments resolve <id> --answer "<one line on what changed>". ' +
-      'A comment with kind "ask-why" asks you to explain a choice you made on your own: answer it with the reason in one line, and change the code only when the reason does not hold.'
-    : "apply each comment like feedback in the chat, then run: qualitylayer comments resolve all"
+  const followUp = taken.some((c) => c.round)
+    ? 'answer each with `qualitylayer comments resolve <id> --answer "<what changed, or why nothing had to>"`. Treat comments sent with approval as notes.'
+    : onBuild
+      ? 'apply each comment like feedback in the chat, test first, then answer each: qualitylayer comments resolve <id> --answer "<one line on what changed>". ' +
+        'A comment with kind "ask-why" asks you to explain a choice you made on your own: answer it with the reason in one line, and change the code only when the reason does not hold.'
+      : "apply each comment like feedback in the chat, then run: qualitylayer comments resolve all"
   return ok({
     comments,
     ...attachmentHint(comments),
@@ -78,15 +84,15 @@ async function resolveCommentsCmd(
         'usage: qualitylayer comments resolve <id…> | all [--answer "<one line>"] [--changed]',
     })
   }
-  return ok(
-    await resolveComments(
-      ctx,
-      task,
-      ids,
-      typeof flags.answer === "string" ? flags.answer : undefined,
-      flags.changed === true,
-    ),
+  const done = await resolveComments(
+    ctx,
+    task,
+    ids,
+    typeof flags.answer === "string" ? flags.answer : undefined,
+    flags.changed === true,
   )
+  await dropCommentWakes(ctx, task, done.resolved)
+  return ok(done)
 }
 
 export async function commentsCmd(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
@@ -96,7 +102,7 @@ export async function commentsCmd(ctx: Ctx, args: string[]): Promise<Result<unkn
   if (!task.ok) return task
   if (sub === "list" || sub === undefined) {
     return ok({
-      comments: (await readComments(ctx, task.data)).filter((c) => agentActionable(c, "resolve")),
+      comments: await listedComments(ctx, task.data),
     })
   }
   if (sub === "take") return takeCommentsCmd(ctx, task.data)

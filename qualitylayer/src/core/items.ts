@@ -178,7 +178,7 @@ export type Item = {
    * choices the build made on its own, which it goes on with while you read them).
    */
   uncounted?: true
-  /** A short mark beside the headline: "changed in slice 40 · not re-checked", "follow-up". */
+  /** A short mark beside the headline: "changed in step 40 · not re-checked", "follow-up". */
   tag?: string
   /** The full words behind the headline (a judge's finding), shown folded under Details. */
   details?: string
@@ -219,7 +219,7 @@ const KIND_META: Record<ItemKind, [string, ItemFamily]> = {
   decided: ["Decided by the agent", "decide"],
   scope: ["Out of scope", "decide"],
   "extra-review": ["Extra review", "decide"],
-  done: ["Done means", "decide"],
+  done: ["How we prove it", "decide"],
   asked: ["Is this what you asked for?", "decide"],
   mockup: ["Mockup", "look"],
   result: ["Look at the result", "look"],

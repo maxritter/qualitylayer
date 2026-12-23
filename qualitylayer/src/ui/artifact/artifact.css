@@ -337,8 +337,7 @@
     border: 1px solid var(--ql-border);
     border-radius: 8px;
   }
-  .dg-fb,
-  .dg-cv {
+  .dg-fb {
     height: 28px;
     border: 1px solid var(--ql-border);
   }

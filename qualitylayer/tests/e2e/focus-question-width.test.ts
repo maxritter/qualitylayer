@@ -191,13 +191,13 @@ describe("the question card at the width of an App window beside the terminal, a
         await page.waitFor(
           "!document.querySelector('[role=dialog]') && [...document.querySelectorAll('[data-testid=document-workspace] [data-testid=doc-reader], [data-testid=document-workspace] [data-testid=step-page]')].some(el=>el.getBoundingClientRect().width>0 && el.getBoundingClientRect().height>0)",
         )
-        // The document's Decided with you fold keeps the answer; its saved record keeps its number.
+        // The Decided with you line keeps the answer; its saved record keeps its number.
         const decided = "[data-testid=document-workspace] [data-testid=decided-with-you]"
         await page.waitFor(`document.querySelector('${decided}')`)
         if (!(await page.evaluate<boolean>(`document.querySelector('${decided}').open`)))
           await page.click(`${decided} > summary`)
         const row =
-          "[...document.querySelectorAll('[data-testid=document-workspace] [data-testid=decided-rows] > ul > li')].find(r=>r.textContent.includes('Where the flag lives'))"
+          "[...document.querySelectorAll('[data-testid=document-workspace] [data-testid=decided-with-you] .stop-decided-row')].find(r=>r.textContent.includes('Where the flag lives'))"
         await page.waitFor(`${row}?.getBoundingClientRect().height>0`)
         expect(await page.evaluate<string>(`${row}.textContent`)).toContain(
           "On the root command only",

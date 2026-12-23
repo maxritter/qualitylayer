@@ -2,7 +2,7 @@
 // the person's through their own route. An unsaved page lives in the session's draft store, like
 // factory.yaml. A save that finds another text on disk writes nothing and asks which one stays.
 
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { PAGE_NAMES, PAGE_SURFACES } from "../../core/factory/page-files.ts"
 import type { PageSurface } from "../../core/factory/page-outline.ts"
 import { addedSections } from "../../core/factory/page-schema.ts"
@@ -19,8 +19,6 @@ import { clearDraft, draftKey, getDraft, setDraft } from "./factory-drafts.ts"
 import { addStagePageInYaml } from "./factory-helpers.ts"
 import type { FactoryPages, PageNotice, PagePlace } from "./factory-pages.ts"
 import { standardOutline } from "./standard-pages.ts"
-
-const PagePreview = lazy(() => import("./PagePreview.tsx"))
 
 const ownFile = (surface: PageSurface) => `pages/${PAGE_NAMES[surface]}`
 const surfaceOf = (stage: FactoryStageDef | undefined): PageSurface | null =>
@@ -278,18 +276,5 @@ export function useFactoryPages({
         ? ""
         : outlineOf(edited.stage, edited.surface, edited.place),
     blocks,
-    preview: (page, outline, entries, light) => (
-      <Suspense fallback={null}>
-        <PagePreview
-          stageName={edited?.stage.displayName ?? ""}
-          surface={page.surface}
-          outline={outline}
-          entries={entries}
-          light={light}
-          scope={scope}
-          components={api.components}
-        />
-      </Suspense>
-    ),
   }
 }

@@ -1,11 +1,11 @@
 // A fresh reviewer for a persona run's screens: a headless Claude Code with only the Read tool
-// looks at each step's screenshots beside the matching App Model pages and flags anything that
+// looks at each step's screenshots beside the matching model pages and flags anything that
 // looks broken, unclear or impossible to act on. It never sees the run's own verdicts.
 //
 //   bun run tests/release/persona-review.ts --evidence <persona out dir> [--model-base http://127.0.0.1:8795]
 //                                           [--reviewer claude|codex]
 //
-// The App Model pages are captured from the model server (served from the main checkout) into
+// The model pages are captured from the model server (served from the main checkout) into
 // <evidence>/model/. Claude runs on the subscription token file under a temp config directory.
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
@@ -27,26 +27,24 @@ if (!evidence || !existsSync(join(evidence, "results.json"))) {
 }
 const modelBase = flag("model-base", "http://127.0.0.1:8795") as string
 
-/** The App Model pages a step of the persona path is drawn on. */
+/** The model pages a step of the persona path is drawn on: the stages in the Workflow model, the App around them in the App Model. */
 export const MODEL_PAGES = [
-  "new-task",
-  "question-choices",
-  "plan-entry",
-  "terminal-handoff",
-  "task-in-terminal",
-  "agent-build-outside",
-  "implement-progress",
-  "verify-progress",
-  "review-progress",
-  "review-workspace",
-  "agent-conversation",
-  "agent-conversation-approval",
-  "agent-conversation-working",
-  "terminal-attention",
-  "conversation-footer",
-  "conversation-footer-codex",
-  "agent-workspace",
-  "agent-tab-modes",
+  "app-model/new-task",
+  "app-model/question-choices",
+  "app-model/agent-build-outside",
+  "app-model/agent-conversation",
+  "app-model/agent-conversation-approval",
+  "app-model/agent-conversation-working",
+  "app-model/terminal-attention",
+  "app-model/conversation-footer",
+  "app-model/conversation-footer-codex",
+  "app-model/agent-workspace",
+  "app-model/agent-tab-modes",
+  "workflow/plan",
+  "workflow/implement",
+  "workflow/verify",
+  "workflow/code",
+  "workflow/after-approval",
 ]
 
 async function captureModel(): Promise<string[]> {
@@ -61,9 +59,9 @@ async function captureModel(): Promise<string[]> {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   const files: string[] = []
   for (const name of MODEL_PAGES) {
-    const file = join(dir, `${name}.png`)
+    const file = join(dir, `${name.replace("/", "-")}.png`)
     try {
-      const response = await page.goto(`${modelBase}/app-model/${name}.html`, { timeout: 15_000 })
+      const response = await page.goto(`${modelBase}/${name}.html`, { timeout: 15_000 })
       if (!response?.ok()) continue
       await page.waitForTimeout(1500)
       await page.screenshot({ path: file, fullPage: true })
@@ -89,15 +87,15 @@ const lines = results.steps.map((step) => {
   return `Step ${step.n} · ${step.label} (stage ${step.stage ?? "none"}):\n${pick.map((s) => `  - ${s}`).join("\n")}`
 })
 const brief = `You review screenshots of the QualityLayer App taken while a person used it end to end (${results.path}).
-QualityLayer is a planning/build harness: the person answers the agent's questions, approves a Plan, starts a build, reviews the code and approves the change.
+QualityLayer is a planning/build harness: the person answers the agent's questions, reads the page the agent drew and approves the Plan, starts a build, watches one short list of steps with the code beside it, reads the page with the result and approves the change.
 
-Read every screenshot listed below with the Read tool. For each step also read the App Model pages that show the same moment; they are the intended design:
+Read every screenshot listed below with the Read tool. For each step also read the model pages that show the same moment; they are the intended design:
 ${model.map((m) => `  - ${m}`).join("\n")}
 
-Steps and their screenshots (task page and Agent tab at 1440×900 light; the Agent tab at 1024×720 dark):
+Steps and their screenshots (task page and the agent beside it at 1440×900 light; the agent at 1024×720 dark):
 ${lines.join("\n")}
 
-For every step, flag what a person would find broken, unclear or impossible to act on: no visible next move, a question without buttons, wrong or contradictory status (working when finished, two different agents named), clipped or overlapping text, text touching a box edge, unreadable contrast, empty panels, raw errors, or a large difference from the App Model page for the same moment. Do not flag matters of taste.
+For every step, flag what a person would find broken, unclear or impossible to act on: no visible next move, a question without buttons, wrong or contradictory status (working when finished, two different agents named), clipped or overlapping text, text touching a box edge, unreadable contrast, empty panels, raw errors, or a large difference from the model page for the same moment. Do not flag matters of taste.
 
 Answer with JSON only, no prose: {"steps":[{"step":<n>,"ok":<bool>,"issues":[{"screen":"<file>","what":"<one sentence>","kind":"broken|unclear|unactionable|drift","severity":"blocker|major|minor"}]}],"overall":"<two sentences>"}`
 writeFileSync(join(evidence, "review-brief.txt"), brief)

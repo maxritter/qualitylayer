@@ -95,7 +95,7 @@ test("real combined review retains its pass after only reviewer tests and record
   } finally {
     f.repo.cleanup()
   }
-}, 30_000)
+})
 
 test("automatic moved-tree retention is bookkeeping, while an ordinary tactical deviation stays bound", async () => {
   const f = await reviewed()
@@ -121,7 +121,7 @@ test("automatic moved-tree retention is bookkeeping, while an ordinary tactical 
   } finally {
     f.repo.cleanup()
   }
-}, 30_000)
+})
 
 test("committed, staged, dirty and untracked owned production changes stay unverified", async () => {
   for (const kind of ["committed", "staged", "dirty", "untracked"] as const) {
@@ -155,7 +155,7 @@ test("committed, staged, dirty and untracked owned production changes stay unver
       f.repo.cleanup()
     }
   }
-}, 60_000)
+})
 
 test("external planned inputs cannot be hidden by the combined-review exemption", async () => {
   const f = await reviewed()
@@ -174,4 +174,4 @@ test("external planned inputs cannot be hidden by the combined-review exemption"
   } finally {
     f.repo.cleanup()
   }
-}, 30_000)
+})

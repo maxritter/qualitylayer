@@ -40,4 +40,4 @@ test("check all --base links a gitignored ./runlocal check wrapper into the base
   } finally {
     repo.cleanup()
   }
-}, 60_000)
+})

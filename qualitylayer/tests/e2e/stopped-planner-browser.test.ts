@@ -86,5 +86,4 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
       repo.cleanup()
     }
   },
-  45_000,
 )

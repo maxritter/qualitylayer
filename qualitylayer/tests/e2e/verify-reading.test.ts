@@ -107,7 +107,7 @@ test("the cards' reading captures the requested document through reader replacem
   } finally {
     await browser.close()
   }
-}, 30_000)
+})
 
 async function fixture(phase: "verify" | "yours") {
   await ensureBuilt()
@@ -201,7 +201,22 @@ test("Verify normal and full reading keep the composed header clear and its stop
   } finally {
     await browser.close()
   }
-}, 180_000)
+})
+
+/** The result as a document, the way the person opens it: its row in Files. */
+async function openVerifyFile(page: Page) {
+  if (
+    !(await page.evaluate<boolean>(
+      "document.querySelector('[data-testid=task-view]').dataset.rail === 'open'",
+    ))
+  )
+    await page.click("[data-testid=sidebar-button]")
+  await page.click("#rs-tab-files")
+  await page.waitFor("document.querySelector('[data-testid=files-tab]')")
+  await page.evaluate(
+    "[...document.querySelectorAll('[data-testid=files-tab] button')].find(el=>el.textContent.includes('03-verify.md')).click()",
+  )
+}
 
 test("the pending review of Verify reads its summary and historical records without deciding or changing its gate", async () => {
   const { base, dir, detail } = await fixture("yours")
@@ -217,7 +232,7 @@ test("the pending review of Verify reads its summary and historical records with
   try {
     const page = await browser.open(`${base}/verify`)
     await page.waitFor(
-      "document.querySelector('[data-step=verify].review-final')?.getBoundingClientRect().width > 0",
+      "document.querySelector('[data-testid=step-page][data-step=verify] [data-testid=stop-document]')?.getBoundingClientRect().width > 0",
     )
     const locked = async () => {
       expect(
@@ -230,7 +245,7 @@ test("the pending review of Verify reads its summary and historical records with
     }
     await locked()
     await shot(page, "review-pending-before-reading")
-    await page.click("[data-testid=file-row] button")
+    await openVerifyFile(page)
     await page.waitFor(
       `decodeURIComponent(location.hash).endsWith('/${reviewFile}') && document.querySelector('[data-testid=reader-bar] .fname')?.textContent === '${reviewFile}' && document.querySelector('[data-testid=doc-reader]')?.getClientRects().length`,
     )
@@ -249,7 +264,7 @@ test("the pending review of Verify reads its summary and historical records with
     await locked()
     await page.click('[data-testid=reader-bar] button[aria-label="Back to Verify"]')
     await page.waitFor(
-      "document.querySelector('[data-step=verify].review-final')?.getClientRects().length",
+      "document.querySelector('[data-testid=step-page][data-step=verify] [data-testid=stop-document]')?.getClientRects().length",
     )
     expect(
       await page.evaluate<number>(
@@ -259,19 +274,9 @@ test("the pending review of Verify reads its summary and historical records with
     await locked()
     await currentStep(page, "Verify")
     await page.waitFor(
-      "document.querySelector('[data-step=verify].review-final')?.getClientRects().length",
+      "document.querySelector('[data-testid=step-page][data-step=verify] [data-testid=stop-document]')?.getClientRects().length",
     )
-    if (
-      !(await page.evaluate<boolean>(
-        "document.querySelector('[data-testid=task-view]').dataset.rail === 'open'",
-      ))
-    )
-      await page.click("[data-testid=sidebar-button]")
-    await page.click("#rs-tab-files")
-    await page.waitFor("document.querySelector('[data-testid=files-tab]')")
-    await page.evaluate(
-      "[...document.querySelectorAll('[data-testid=files-tab] button')].find(el=>el.textContent.includes('03-verify.md')).click()",
-    )
+    await openVerifyFile(page)
     await page.waitFor("document.querySelector('[data-full-size=true]')")
     await page.waitFor(
       "document.querySelector('[data-testid=doc-reader]')?.getBoundingClientRect().width > 0",
@@ -329,7 +334,7 @@ test("the pending review of Verify reads its summary and historical records with
     await shot(page, "review-implement-record")
     await currentStep(page, "Verify")
     await page.waitFor(
-      "document.querySelector('[data-step=verify].review-final')?.getBoundingClientRect().width>0",
+      "document.querySelector('[data-testid=step-page][data-step=verify] [data-testid=stop-document]')?.getBoundingClientRect().width>0",
     )
     await locked()
     expect(await Bun.file(join(dir, "01-plan.md")).text()).toBe(frame)
@@ -338,4 +343,4 @@ test("the pending review of Verify reads its summary and historical records with
   } finally {
     await browser.close()
   }
-}, 180_000)
+})

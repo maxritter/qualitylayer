@@ -20,6 +20,7 @@ import {
 } from "./artifact-shared.ts"
 import { buildShotResult, type SavedShotPicture } from "./artifact-shot-format.ts"
 import { loadAskedHtml } from "./artifact-shot-source.ts"
+import { taskOfHome } from "./artifact-stop-page.ts"
 
 export { drawViews, matrixViews }
 
@@ -146,7 +147,7 @@ async function renderAndSaveShot(
       message: "A structured design is drawn in light only. Leave out --theme.",
     })
   const section = typeof flags.section === "string" ? flags.section : undefined
-  const loaded = await loadAskedHtml(ctx, home, entry, flags, section)
+  const loaded = await loadAskedHtml(ctx, home, entry, flags, section, taskOfHome(at, home))
   if (!loaded.ok) return loaded
   const { packing } = loaded.data
   const html = flags.clean === true ? withoutPrototypeControls(loaded.data.html) : loaded.data.html

@@ -94,6 +94,7 @@ describe("text QualityLayer writes between its markers is not the person's chang
     expect(await movedByUser(w.ctx, w.task, await readBaseline(w.ctx, w.task))).toEqual({
       agreed: false,
       decided: false,
+      page: false,
     })
     await editDetail(w)
     const amended = await amendPlan(w.ctx, w.task, {

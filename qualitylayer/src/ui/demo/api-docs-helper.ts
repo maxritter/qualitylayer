@@ -1,18 +1,26 @@
 // Helper-agent answering and comment-status sync for demo document threads (api-docs-threads.ts).
 
 import type { Comment, TaskDetail } from "../api.ts"
+import { asksForCap, CAP_ANSWER } from "./cap-request.ts"
+import { tellsBilling } from "./story-place.ts"
 import { TASK_FILES } from "./task/documents.ts"
-import { DEMO_TASK_ID, taskDocument } from "./task/index.ts"
+import { taskDocument } from "./task/index.ts"
 import { stepPage } from "./task/page.ts"
-import { ALERT_SENTENCE, capOverage } from "./task/plan.ts"
+import { ALERT_SENTENCE } from "./task/plan.ts"
+import { redrawWithCap } from "./task/stops.ts"
 
 export const DEMO_PICK_MS = 12_000
 
-const CAP_ANSWER =
-  "Changed the Plan: the overage is capped at 50 % above the plan. Past the cap the gateway answers 429, and the 100 % alert says when that happens."
+/** The person asked for a cap: the agreement says so and the page is drawn again, the earlier one kept. */
+export function foldInCap(task: TaskDetail): void {
+  task.pages = task.pages?.map((page) =>
+    page.step === "plan" ? stepPage("plan", taskDocument(TASK_FILES.plan) ?? page.body) : page,
+  )
+  redrawWithCap(task)
+}
 
 function helperAnswerFor(task: { id: string }, remark: string): string {
-  if (task.id !== DEMO_TASK_ID)
+  if (!tellsBilling(task.id))
     return "Yes. The Google ID token carries the name, so the app reads it from there and does not call the profile API."
   if (/restart|crash|open window/i.test(remark))
     return "On a restart the aggregator replays the open window from Kafka's last committed offset. The ledger writes each window once per key, so the replay never counts twice. I've added that to the Plan's second decision."
@@ -55,14 +63,8 @@ export function scheduleHelperAnswer(
   setTimeout(() => {
     const c = task.comments.find((entry) => entry.id === id)
     if (!c || c.answer !== undefined || c.resolved !== undefined) return
-    if (
-      task.id === DEMO_TASK_ID &&
-      (c.quote === ALERT_SENTENCE || /overage|runaway|\bcap\b/i.test(c.remark))
-    ) {
-      capOverage()
-      task.pages = task.pages?.map((page) =>
-        page.step === "plan" ? stepPage("plan", taskDocument(TASK_FILES.plan) ?? page.body) : page,
-      )
+    if (tellsBilling(task.id) && (c.quote === ALERT_SENTENCE || asksForCap(c.remark))) {
+      foldInCap(task)
       patchComment(task, id, { answer: CAP_ANSWER, answered: Date.now(), changed: true }, onChange)
       return
     }

@@ -99,7 +99,7 @@ describe("qualitylayer update", () => {
     expect(result.stdout).toContain(
       "Full notes: https://github.com/maxritter/qualitylayer/releases/tag/v12.0.0-beta.99",
     )
-  }, 120_000)
+  })
 
   test("--json carries the same notes as data", async () => {
     repo = await tmpRepo()
@@ -115,7 +115,7 @@ describe("qualitylayer update", () => {
     expect(older.json.error).toMatchObject({
       message: expect.stringContaining(`To go back from ${version} to 0.0.1, run: `),
     })
-  }, 120_000)
+  })
 })
 
 describe("qualitylayer feedback", () => {

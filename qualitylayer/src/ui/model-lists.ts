@@ -1,4 +1,5 @@
 import { livenessOf } from "../core/live/liveness.ts"
+import { beforeCall } from "../core/stop/drawing.ts"
 import type { TaskDetail, TaskSummary } from "./api.ts"
 import { autonomous, isClosed, isEarlier } from "./model-core.ts"
 import { finalApproved, openWaits, staysOpen } from "./shell/lines.ts"
@@ -68,7 +69,8 @@ export function reviewReady(task: TaskSummary, now = Date.now()): boolean {
   return task.live?.signals == null || livenessOf(task.live.signals, now).state !== "working"
 }
 
-export function needsYou(task: TaskSummary, now = Date.now()): boolean {
+export function needsYou(current: TaskSummary, now = Date.now()): boolean {
+  const task = beforeCall(current, now)
   if (isEarlier(task)) return false
   if (finalApproved(task) && !isClosed(task)) return askingYou(task, now)
   if (autonomous(task)) return task.action === "implement" || agentMissing(task)

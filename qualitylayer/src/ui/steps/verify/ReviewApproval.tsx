@@ -5,7 +5,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import type { TaskSurfaceProps } from "../../interaction/props.ts"
 import { useMainShortcut } from "../../kit/StepLine.tsx"
 import { useWatchOnly, WatchOnlyHint } from "../../kit/WatchOnly.tsx"
-import { useFeedbackGuard } from "./FeedbackGuard.tsx"
+import { RequestChanges } from "../stop/RequestChanges.tsx"
+import { seenAtGate, seenPage } from "../stop/seen-page.ts"
+import { useFeedbackGuard, waitingComments } from "./FeedbackGuard.tsx"
 import { RequestReview } from "./RequestReview.tsx"
 
 /** The person's approval of the change: it ships as it stands, never pushed by this click. */
@@ -32,6 +34,7 @@ async function saveDecision(surface: TaskSurfaceProps) {
           candidateDigest: pendingAttempt.candidate?.combinedDigest ?? null,
         },
         decision: "approved",
+        ...seenPage(task.id, pendingAttempt.stageId),
       })
       surface.reload()
       return true
@@ -40,6 +43,7 @@ async function saveDecision(surface: TaskSurfaceProps) {
   if (surface.onReviewDecision) return surface.onReviewDecision("approved", undefined, "only")
   await surface.api.gate(task.id, "approved", undefined, task.gate?.id, "only", {
     revision: task.gate?.revision,
+    ...seenAtGate(task),
   })
   surface.reload()
   return true
@@ -79,7 +83,7 @@ function ApprovalStatus({
           : saved
             ? "Approved"
             : error
-              ? "Approval not saved. Review kept."
+              ? "Not saved. Your review is kept."
               : null}
       </span>
       {error ? (
@@ -100,34 +104,46 @@ function ApprovalStatus({
 }
 
 /** The final decision uses the same header slot as Plan, without turning evidence into questions. */
-export function ReviewApproval({
-  surface,
-  onApprovalActiveChange,
-}: {
-  surface: TaskSurfaceProps
-  /** Notifies parent so Tier 2 sandboxed frames unmount to Tier 1 fallback during confirmation. */
-  onApprovalActiveChange?: (active: boolean) => void
-}) {
+export function ReviewApproval({ surface }: { surface: TaskSurfaceProps }) {
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // Approve works even if the agent is stopped and NEVER pushes or opens a pull request.
   const watchOnly = useWatchOnly()
-  const disabled = saving || surface.live.busy || saved || watchOnly
-  const feedback = useFeedbackGuard(surface.task, surface.api, surface.reload, () =>
+  const disabled = saving || sending || surface.live.busy || saved || watchOnly
+  const requestChanges = async (note?: string) =>
     surface.onReviewDecision
-      ? surface.onReviewDecision("changes")
+      ? surface.onReviewDecision("changes", note)
       : surface.api
-          .gate(surface.task.id, "changes", undefined, surface.task.gate?.id, undefined, {
+          .gate(surface.task.id, "changes", note, surface.task.gate?.id, undefined, {
             revision: surface.task.gate?.revision,
+            ...seenAtGate(surface.task),
           })
-          .then(() => true),
-  )
+          .then(() => true)
+  const feedback = useFeedbackGuard(surface.task, surface.api, surface.reload, requestChanges)
+  const waiting = waitingComments(surface.task)
+  const comments = waiting.lines.length + waiting.page.length
+  const sendBack = async (note: string): Promise<boolean> => {
+    setSending(true)
+    setError(null)
+    try {
+      const sent = (await requestChanges(note === "" ? undefined : note)) !== false
+      if (!sent) setError("Your comments were not sent. They are kept. Try again.")
+      return sent
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message.trim() : ""
+      setError(`${withoutClosingPunctuation(reason || "Your comments were not sent")}. Try again.`)
+      return false
+    } finally {
+      setSending(false)
+      surface.reload()
+    }
+  }
   const approve = async (discarded = false) => {
     if (!discarded && !feedback.confirm()) return
     if (disabled) return
     setSaving(true)
-    onApprovalActiveChange?.(true)
     setError(null)
     try {
       const result = await saveDecision(surface)
@@ -141,7 +157,6 @@ export function ReviewApproval({
       setError(`${withoutClosingPunctuation(reason)}. Your review is kept. Try again.`)
     } finally {
       setSaving(false)
-      onApprovalActiveChange?.(false)
     }
   }
   useMainShortcut({
@@ -165,7 +180,16 @@ export function ReviewApproval({
       </WatchOnlyHint>
       {feedback.dialog(() => approve(true))}
       <ApprovalStatus saving={saving} saved={saved} error={error} />
-      {/* A plain Approve that never pushes (Max, 11 Nov): the Pull request button beside it does that. */}
+      <WatchOnlyHint on={watchOnly}>
+        <RequestChanges
+          stage="the result"
+          comments={comments}
+          busy={sending}
+          disabled={disabled}
+          onSend={sendBack}
+        />
+      </WatchOnlyHint>
+      {/* A plain Approve that never pushes (Max, 11 Nov): Create pull request comes after it. */}
       <WatchOnlyHint on={watchOnly}>
         <Button disabled={disabled} onClick={() => void approve()}>
           <CheckIcon size={14} aria-hidden="true" />

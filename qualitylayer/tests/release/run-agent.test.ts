@@ -39,7 +39,6 @@ import {
   factoryProblems,
   factoryWalk,
   factoryWords,
-  pageReports,
   placeFactory,
   stageGateResponder,
 } from "./factory-run.ts"
@@ -1619,7 +1618,6 @@ if (args[0] === "serve") {
         rmSync(root, { recursive: true, force: true })
       }
     },
-    25_000,
   )
 }
 
@@ -1750,14 +1748,13 @@ test("the person approves a factory's own stage once they have read it, and give
       return new Response("{}")
     },
     0,
-    "Show an empty file too.",
+    async () => ({ pageDigest: "seen", changes: true }),
   )
   expect((await picky("p~t", waiting, 0))?.decision).toBe("sent back")
   expect(sent.at(-1)?.body).toMatchObject({
     decision: "changes-requested",
-    remark: "Show an empty file too.",
+    pageDigest: "seen",
   })
-  expect((await picky("p~t", waiting, 0))?.decision).toBe("approved")
 
   const delivery = await pinnedFactory("ql/delivery")
   const outOfRounds = (visit: number): ResolvedFactoryRun => ({
@@ -1822,35 +1819,4 @@ test("the report walks a factory's stages with the ways back and each approval",
   expect(askedApprovals({ ...walked, attempts: [] }, ["01-plan.md", "final"])).toEqual(["final"])
   expect(factoryProblems({ id: "ql/delivery", name: "" }, walked)).toEqual([])
   expect(factoryProblems({ id: "ql/bugfix", name: "" }, run)).toHaveLength(2)
-})
-
-test("the report says what an agent wrote for each section a page asks for", async () => {
-  const run = await pinnedFactory("ql/standard", join(GALLERY, "examples/pages"))
-  const files: Record<string, string> = {
-    "01-plan.md": [
-      "# Filter bar",
-      "## Summary\n\nA filter bar.",
-      "## Scope\n\n### In\n\n- Bar\n\n### Out\n\n- Search",
-      "## Screens\n\nA screen in words.",
-      "## Risks\n\n| Risk | Fix |\n|---|---|\n| a | b |",
-      "## Done means\n\nIt filters.",
-      "## Approach\n\nIn the server.",
-      "## Rollback\n\nNone: one deploy.",
-      "## Notes\n\nMore.",
-    ].join("\n\n"),
-    "agents/01-plan.md": "## Left out\n\n- Threats: no access changes\n",
-  }
-  const [plan, ...others] = pageReports(run, { type: "feature" }, (file) => files[file] ?? null)
-  expect(others).toEqual([])
-  const of = (title: string) => plan?.sections.find((section) => section.title === title)
-  expect(of("Scope")).toEqual({ title: "Scope", format: "columns", state: "written", drawn: true })
-  expect(of("Screens")).toMatchObject({ format: "artifact", drawn: false })
-  expect(of("Risks")).toMatchObject({ drawn: true, missingNames: ["What we do"] })
-  expect(of("Rollback")?.state).toBe("none")
-  expect(of("Threats")?.state).toBe("left out")
-  expect(of("Decided with you")).toMatchObject({ format: "part", state: "missing" })
-  expect(plan?.standardOnly).toEqual(["Approach"])
-  expect(plan?.added).toEqual(["Notes"])
-  expect(plan?.leftOut).toEqual(["- Threats: no access changes"])
-  expect(plan?.inOrder).toBe(true)
 })

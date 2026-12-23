@@ -70,29 +70,13 @@ describe("the three steps' schemas", () => {
   test("each step's two files hold the sections of the contract, in its order", () => {
     expect(headingsOf("plan", "people")).toEqual([
       "Summary",
-      "Success measure",
-      "Problem",
       "Done means",
       "Scope",
-      "First release",
-      "Diagrams",
-      "Interface",
       "Approach",
-      "Rollout and operations",
-      "Must keep working",
       "Decided with you",
-      "Decisions made for you",
       "Prerequisites",
-      "Later",
-      "Launch",
-      "Worth it when",
-      "Reference",
       "Reviews",
       "Added while building",
-      "Current system",
-      "Data and interfaces",
-      "Engineering decisions",
-      "Assumptions",
     ])
     expect(headingsOf("plan", "agents")).toEqual([
       "Your request",
@@ -102,6 +86,7 @@ describe("the three steps' schemas", () => {
       "Findings",
       "Evidence behind the choices",
       "Contracts",
+      "Decisions",
       "Code to imitate",
       "Start and test",
       "Checks",
@@ -110,14 +95,14 @@ describe("the three steps' schemas", () => {
       "Pitfalls",
       "Proven before the gate",
     ])
-    // Required in every Plan: Summary, Done means and Approach; QualityLayer writes its own two.
+    // In every Plan: Summary, Done means and Scope; QualityLayer writes its own two.
     const required = (schemas.plan?.sections ?? [])
       .filter((s) => s.file === "people" && s.required === true)
       .map((s) => `${s.heading}:${s.writer}`)
     expect(required).toEqual([
       "Summary:agent",
       "Done means:agent",
-      "Approach:agent",
+      "Scope:agent",
       "Decided with you:ql",
       "Reviews:ql",
     ])
@@ -148,8 +133,6 @@ describe("the three steps' schemas", () => {
       expect(headings).not.toContain("Acceptance test")
       expect(headings).not.toContain("How we will know it works")
       expect(headings).not.toContain("How each point is proved")
-      expect(schemas[name]?.rules).not.toContain("oracle-and-size")
-      expect(schemas[name]?.rules).not.toContain("risky-line")
       expect(JSON.stringify(schemas[name])).not.toMatch(/Oracle|\*\*Risky:\*\*/)
     }
   })
@@ -159,9 +142,10 @@ describe("the three steps' schemas", () => {
       schemas[name]?.sections.find((s) => s.heading === heading) as SectionSpec
     const show = (name: string, heading: string) => sectionShow(find(name, heading))
     expect(show("plan", "Summary")).toBe("lead")
-    expect(show("plan", "Diagrams")).toBe("lead")
+    expect(show("plan", "Approach")).toBe("lead")
     expect(show("plan", "Prerequisites")).toBe("lead-folded")
     expect(show("plan", "Contracts")).toBe("detail")
+    expect(show("plan", "Decisions")).toBe("detail")
     expect(show("plan", "Findings")).toBe("detail")
     expect(show("plan", "Code to imitate")).toBe("detail")
     expect(show("plan", "Risks")).toBe("detail")
@@ -178,6 +162,7 @@ describe("the three steps' schemas", () => {
       "Full reproduction output",
       "Evidence behind the choices",
       "Contracts",
+      "Decisions",
       "Code to imitate",
       "Start and test",
       "Checks",
@@ -225,12 +210,25 @@ describe("the three steps' schemas", () => {
     expect(bugPlan).not.toContain("Reproduction")
   })
 
-  test("the Plan's template lists the success measure before the Done means and the first release after", () => {
-    const template = templateFrom(schemaOf("plan"), "T")
-    const at = (heading: string) => template.indexOf(`"${heading}"`)
-    expect(at("Success measure")).toBeGreaterThan(-1)
-    expect(at("Success measure")).toBeLessThan(template.indexOf("## Done means"))
-    expect(at("First release")).toBeGreaterThan(template.indexOf("## Done means"))
+  test("the story, the screens and the drawings are the page's: no Plan or Verify section asks for them", () => {
+    const drawn = ["Problem", "Diagrams", "Interface", "Engineering decisions", "Must keep working"]
+    for (const name of ["plan", "plan-bugfix", "plan-adopted", "verify"]) {
+      const headings = (schemas[name]?.sections ?? []).map((s) => s.heading)
+      for (const heading of drawn) expect(headings, `${name} ${heading}`).not.toContain(heading)
+    }
+  })
+
+  test("the plain text of a stop is asked for only when no page can be drawn", () => {
+    for (const [name, heading] of [
+      ["plan", "Approach"],
+      ["plan-bugfix", "Approach"],
+      ["plan-adopted", "Approach"],
+      ["verify", "Why"],
+    ] as const) {
+      const section = schemas[name]?.sections.find((s) => s.heading === heading)
+      expect(section, name).toMatchObject({ required: false, writer: "agent" })
+      expect(section?.when, name).toContain("only when no page can be drawn")
+    }
   })
 
   test("a section that names neither show nor writer reads as a lead section the agent writes", () => {
@@ -269,9 +267,8 @@ describe("a task's documents", () => {
         .map((s) => `${s.heading}:${s.writer}:${s.show}`)
     expect(rows("verify", "people")).toEqual([
       "Why:agent:lead",
+      "What changed:ql:lead",
       "Code:ql:lead",
-      "Diagrams:agent:lead",
-      "Interface:agent:lead",
       "Done means:ql:lead",
       "Checks:ql:lead-folded",
       "Changed from the Plan:ql:lead-folded",
@@ -295,9 +292,7 @@ describe("a task's documents", () => {
     expect(JSON.stringify(schemas.verify?.sections)).not.toMatch(
       /How it is checked|Quality pass|Open items|Accepted with open items|Settled with you|Try it yourself|Known limits/,
     )
-    // The verify record's grammar is held on the agents' file, where the judges write.
     const verifyAgents = schemaForDoc("agents/03-verify.md", feature)
-    expect(verifyAgents?.rules).toEqual(["section-owned", "verify-verdicts"])
     expect(verifyAgents?.markers).toEqual([
       "fix-round",
       "proof",
@@ -313,21 +308,20 @@ describe("a task's documents", () => {
 
   test("an optional section with a `when` is offered as 'write it <when>'; one without keeps the old line", () => {
     const template = templateFrom(schemaOf("plan"))
-    const when = schemas.plan?.sections.find((s) => s.heading === "Diagrams")?.when
-    expect(when).toContain("whenever the change crosses parts of the system")
-    expect(template).toContain(`<!-- optional section "Diagrams": write it ${when} -->`)
-    expect(template).not.toContain('only when there is content: "Diagrams"')
+    const when = schemas.plan?.sections.find((s) => s.heading === "Approach")?.when
+    expect(template).toContain(`<!-- optional section "Approach": write it ${when} -->`)
+    expect(template).not.toContain('only when there is content: "Approach"')
     expect(template).toContain(
-      '<!-- optional section here, only when there is content: "Rollout and operations" -->',
+      '<!-- optional section here, only when there is content: "Prerequisites" -->',
     )
   })
 
   test("a section with a `when` is still a slot: it is left over once the heading exists, and filling it removes the line", () => {
     const template = templateFrom(schemaOf("plan"))
-    const slot = template.split("\n").find((l) => l.includes('"Diagrams"'))
+    const slot = template.split("\n").find((l) => l.includes('"Approach"'))
     expect(slot).toBeDefined()
-    const written = `${template}\n## Diagrams\n\nA map.\n`
-    expect(leftoverSlots(written).map((s) => s.heading)).toContain("Diagrams")
+    const written = `${template}\n## Approach\n\nIn words.\n`
+    expect(leftoverSlots(written).map((s) => s.heading)).toContain("Approach")
     expect(removeLeftoverSlots(written).markdown).not.toContain(slot as string)
   })
 
@@ -336,9 +330,8 @@ describe("a task's documents", () => {
   })
 })
 
-test("Verify's file is created with Changed from the Plan for QualityLayer to fill, and Interface when a screen changes", () => {
-  const plain = verifyTemplate({ type: "feature" }, "Export rows")
-  expect(plain).toContain("## Changed from the Plan\n\n<!-- ql:risk -->\n<!-- /ql:risk -->")
-  expect(plain).not.toContain("## Interface")
-  expect(verifyTemplate({ type: "feature", ui: true }, "Export rows")).toContain("## Interface")
+test("Verify's file is created with Changed from the Plan for QualityLayer to fill", () => {
+  expect(verifyTemplate({ type: "feature" }, "Export rows")).toContain(
+    "## Changed from the Plan\n\n<!-- ql:risk -->\n<!-- /ql:risk -->",
+  )
 })

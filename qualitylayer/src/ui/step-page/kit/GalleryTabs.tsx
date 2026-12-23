@@ -1,21 +1,18 @@
-// Tabs around a step page's diagrams, screens or acceptance steps (Workflow model: `.gal-tabs`).
+// Tabs around the screens of a stop.
 // Each tab leads with an icon; one panel shows. Past three tabs the rest sit in a More tab, a menu of
 // the remaining tabs. A panel mounts when first shown and stays mounted (hidden) after, so a diagram
 // keeps its size and a picture is not fetched twice.
-// With `named` (screens), each panel is a figure card, the diagrams' design: the screen's icon and
+// With `named` (screens), each panel is a figure card: the screen's icon and
 // name top left, a slot top right the panel fills with its own actions (a preview's age, Designed or
 // Built, the square button that opens it in its card), the picture under them. One item needs no tabs.
 
 import { MonitorIcon } from "lucide-react"
 import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react"
 import {
-  type Collection,
-  DiagramPicker,
   FigureBelow,
   FigureCard,
   GalleryPanels,
   type GalleryTab,
-  galleryClass,
   MoreTabsMenu,
 } from "./GalleryParts.tsx"
 
@@ -64,54 +61,32 @@ type GalleryProps = {
    * item keeps a row with its icon and name. Without it, panels keep their own headers.
    */
   named?: boolean
-  /** Plan collections use an illustrated chooser and titled figure. Other galleries keep tabs. */
-  collection?: Collection
 }
 
 export function GalleryTabs(props: GalleryProps) {
   const only = props.tabs.length === 1 ? props.tabs[0] : undefined
   if (props.tabs.length === 0) return null
   return only !== undefined ? (
-    <OneItem
-      only={only}
-      label={props.label}
-      named={props.named === true}
-      collection={props.collection}
-    />
+    <OneItem only={only} label={props.label} named={props.named === true} />
   ) : (
     <ManyTabs {...props} />
   )
 }
 
-function OneItem({
-  only,
-  label,
-  named,
-  collection,
-}: {
-  only: GalleryTab
-  label: string
-  named: boolean
-  collection: Collection | undefined
-}) {
+function OneItem({ only, label, named }: { only: GalleryTab; label: string; named: boolean }) {
   return (
-    <div className={galleryClass(collection)} data-testid="gallery-tabs">
+    <div className="gal" data-testid="gallery-tabs">
       <section className="gal-p" aria-label={`${label}: ${only.label}`}>
-        {named ? <FigureCard tab={only} shown collection={collection} /> : only.panel}
+        {named ? <FigureCard tab={only} shown /> : only.panel}
       </section>
     </div>
   )
 }
 
-function nextTab(key: string, from: number, count: number, vertical: boolean): number | undefined {
+function nextTab(key: string, from: number, count: number): number | undefined {
   if (key === "Home") return 0
   if (key === "End") return count - 1
-  const steps: Readonly<Record<string, number>> = {
-    ArrowRight: 1,
-    ArrowLeft: -1,
-    ArrowDown: Number(vertical),
-    ArrowUp: -Number(vertical),
-  }
+  const steps: Readonly<Record<string, number>> = { ArrowRight: 1, ArrowLeft: -1 }
   const step = steps[key]
   return step ? (from + step + count) % count : undefined
 }
@@ -121,7 +96,6 @@ function TabButton({
   selected,
   mounted,
   focusable,
-  collection,
   tabId,
   panelId,
   buttonRef,
@@ -132,7 +106,6 @@ function TabButton({
   selected: boolean
   mounted: boolean
   focusable: boolean
-  collection: Collection | undefined
   tabId: string
   panelId: string
   buttonRef: (node: HTMLButtonElement | null) => void
@@ -151,13 +124,7 @@ function TabButton({
       onClick={onChoose}
       onKeyDown={onMove}
     >
-      {collection === undefined ? (
-        tab.icon
-      ) : (
-        <span className="gal-thumb" aria-hidden="true">
-          {tab.thumbnail ?? tab.icon}
-        </span>
-      )}
+      {tab.icon}
       <span className="gal-tab-label">{tab.label}</span>
     </button>
   )
@@ -173,16 +140,13 @@ function useTabRefs() {
   return { ref, focus }
 }
 
-function ManyTabs({ tabs, label, initial, named = false, collection }: GalleryProps) {
+function ManyTabs({ tabs, label, initial, named = false }: GalleryProps) {
   const base = useId()
   const first = tabs.find((tab) => tab.id === initial)?.id ?? tabs[0]?.id
   const [active, setActive] = useState(first)
   const [seen, setSeen] = useState<ReadonlySet<string>>(new Set(first ? [first] : []))
   const { ref, focus } = useTabRefs()
-  const rowed =
-    collection === undefined && tabs.length > GALLERY_TABS_SHOWN + 1
-      ? tabs.slice(0, GALLERY_TABS_SHOWN)
-      : tabs
+  const rowed = tabs.length > GALLERY_TABS_SHOWN + 1 ? tabs.slice(0, GALLERY_TABS_SHOWN) : tabs
   const rest = tabs.slice(rowed.length)
   const current = tabs.find((tab) => tab.id === active) ?? tabs[0]
   const inRest = rest.some((tab) => tab.id === current?.id)
@@ -197,7 +161,7 @@ function ManyTabs({ tabs, label, initial, named = false, collection }: GalleryPr
   const order = [...rowed.map((tab) => tab.id), ...(rest.length > 0 ? ["more"] : [])]
   const focusStop = order.includes(current?.id ?? "") ? (current?.id ?? "") : "more"
   const move = (event: KeyboardEvent, from: string) => {
-    const next = nextTab(event.key, order.indexOf(from), order.length, collection === "diagrams")
+    const next = nextTab(event.key, order.indexOf(from), order.length)
     if (next === undefined) return
     event.preventDefault()
     const id = order[next] ?? ""
@@ -206,17 +170,9 @@ function ManyTabs({ tabs, label, initial, named = false, collection }: GalleryPr
   }
 
   return (
-    <div className={galleryClass(collection)} data-testid="gallery-tabs" data-many="true">
+    <div className="gal" data-testid="gallery-tabs" data-many="true">
       <div className="gal-head">
-        {collection === "diagrams" ? (
-          <DiagramPicker tabs={tabs} active={current?.id} choose={choose} />
-        ) : null}
-        <div
-          className="gal-tabs"
-          role="tablist"
-          aria-label={label}
-          aria-orientation={collection === "diagrams" ? "vertical" : undefined}
-        >
+        <div className="gal-tabs" role="tablist" aria-label={label}>
           {rowed.map((tab) => (
             <TabButton
               key={tab.id}
@@ -224,7 +180,6 @@ function ManyTabs({ tabs, label, initial, named = false, collection }: GalleryPr
               selected={tab.id === current?.id}
               mounted={seen.has(tab.id) || tab.id === current?.id}
               focusable={tab.id === focusStop}
-              collection={collection}
               tabId={tabId(tab.id)}
               panelId={panelId(tab.id)}
               buttonRef={ref(tab.id)}
@@ -250,7 +205,6 @@ function ManyTabs({ tabs, label, initial, named = false, collection }: GalleryPr
         current={current}
         inRest={inRest}
         named={named}
-        collection={collection}
         tabId={tabId}
         panelId={panelId}
       />

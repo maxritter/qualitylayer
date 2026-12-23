@@ -2,7 +2,7 @@
 // (its Plan document records a current layout). A role names its step: the people's file
 // (`NN-step.md`) and the agents' file (`agents/NN-step.md`) are one document, and a section is
 // found in whichever of the two holds it. `artifacts` and `research` are the task's drawn artifacts
-// and its research helpers' reports, one document each.
+// and its research helpers' reports, one document each; `plan-page` is the page drawn for the Plan.
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { parseDoc } from "../../src/core/docs/frontmatter.ts"
@@ -17,10 +17,12 @@ import {
   NAMES,
   RESEARCH_DIR,
 } from "../../src/core/docs/names.ts"
+import { stopPageName } from "../../src/core/stop/names.ts"
 
-export const DOCUMENT_TARGETS = [...Object.keys(NAMES), "artifacts", "research"] as (
+export const DOCUMENT_TARGETS = [...Object.keys(NAMES), "artifacts", "plan-page", "research"] as (
   | DocRole
   | "artifacts"
+  | "plan-page"
   | "research"
 )[]
 export type DocumentTarget = (typeof DOCUMENT_TARGETS)[number]
@@ -41,6 +43,11 @@ const FOLDERS = {
   artifacts: { dir: ARTIFACT_DIR, glob: "*.html" },
   research: { dir: RESEARCH_DIR, glob: "*.md" },
 } as const
+
+/** A page is one file, or a folder's index. */
+const PLAN_PAGE = [".html", "/index.html"].map((end) =>
+  join(ARTIFACT_DIR, `${stopPageName("plan")}${end}`),
+)
 
 /** A missing required heading fails even when its only assertion is negative. */
 function section(markdown: string, heading: string): string {
@@ -106,7 +113,10 @@ export class EvalDocuments {
       const target = check.target
       const dir = join(run.repo, "docs/plans", run.slug)
       label = target
-      if (target === "artifacts" || target === "research") {
+      if (target === "plan-page") {
+        paths = PLAN_PAGE.map((file) => join(dir, file)).filter((path) => existsSync(path))
+        documents = paths.length
+      } else if (target === "artifacts" || target === "research") {
         const folder = join(dir, FOLDERS[target].dir)
         paths = existsSync(folder)
           ? [...new Bun.Glob(FOLDERS[target].glob).scanSync({ cwd: folder, onlyFiles: true })].map(

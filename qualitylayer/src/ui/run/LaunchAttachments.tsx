@@ -15,6 +15,7 @@ export function LaunchAttachments({
   disabled = false,
   scope,
   lead,
+  plan = false,
 }: {
   files: readonly File[]
   onChange: (files: File[]) => void
@@ -22,15 +23,16 @@ export function LaunchAttachments({
   scope: string
   /** Choices that share the button's row, before it. */
   lead?: ReactNode
+  plan?: boolean
 }) {
   const id = useId()
   const shown = usePendingFiles(files)
-  const [problem, setProblem] = useState<string | null>(null)
+  const [issue, setIssue] = useState<{ files: readonly File[]; message: string } | null>(null)
   const add = (picked: FileList | null) => {
     if (disabled || !picked?.length) return
     const next = [...files, ...Array.from(picked)]
-    const problem = pickProblem(next)?.replace("to a comment", "to this launch") ?? null
-    setProblem(problem)
+    const problem = pickProblem(next, { plan })?.replace("to a comment", "to this launch") ?? null
+    setIssue(problem ? { files, message: problem } : null)
     if (!problem) onChange(next)
   }
   return (
@@ -61,7 +63,7 @@ export function LaunchAttachments({
               id={id}
               type="file"
               multiple
-              accept={ATTACHMENT_ACCEPT}
+              accept={plan ? `${ATTACHMENT_ACCEPT},.html,.markdown` : ATTACHMENT_ACCEPT}
               aria-label="Attach files"
               aria-describedby={`${id}-limits`}
               disabled={disabled}
@@ -81,15 +83,15 @@ export function LaunchAttachments({
         {...(!disabled
           ? {
               onRemove: (index: number) => {
-                setProblem(null)
+                setIssue(null)
                 onChange(files.filter((_, i) => i !== index))
               },
             }
           : {})}
       />
-      {problem ? (
+      {issue?.files === files ? (
         <p role="alert" className="q-run-error">
-          {problem}
+          {issue.message}
         </p>
       ) : null}
     </fieldset>

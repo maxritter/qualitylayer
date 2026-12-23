@@ -303,7 +303,6 @@ describe("the right sidebar and the header in a real browser", () => {
         await browser.close()
       }
     },
-    120_000,
   )
   for (const width of [1280, 760])
     for (const theme of ["light", "dark"] as const)
@@ -423,6 +422,5 @@ describe("the right sidebar and the header in a real browser", () => {
             await browser.close()
           }
         },
-        120_000,
       )
 })

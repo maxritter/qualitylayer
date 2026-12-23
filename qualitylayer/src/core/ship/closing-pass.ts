@@ -8,6 +8,8 @@ import { codeLineJudgedOn } from "../pages/sections/review.ts"
 import type { PassJudgedOn } from "../proof-words.ts"
 import { type Task, taskDocPath } from "../task/store.ts"
 import { passStanding, readAssignment } from "../verification.ts"
+import { codeMoved } from "../verification-moves.ts"
+import type { Assignment } from "../verification-types.ts"
 
 /**
  * What the judge's pass covers when the approval is applied: the approved code (`stands`), or an
@@ -20,7 +22,13 @@ export type ClosingPass = { stands: true } | ({ stands: false } & PassJudgedOn)
  * header): whether it covers the approved code, the commit it was given on, and how many commits
  * followed that one up to the approved head. Null when the task has no closing record on disk.
  */
-export type ClosedPass = { stands: boolean; commit: string | null; after: number }
+export type ClosedPass = {
+  stands: boolean
+  commit: string | null
+  after: number
+  /** False where the Plan or its review moved and the code did not. */
+  code?: false
+}
 
 export function closingReadyPath(task: Pick<Task, "runtimeDir">): string {
   return join(task.runtimeDir, "closing-ready.json")
@@ -48,6 +56,7 @@ export async function readClosedPass(
       stands: false,
       commit: pass.commit,
       after: typeof pass.after === "number" ? pass.after : 0,
+      ...(pass.code === false ? { code: false as const } : {}),
     }
   } catch {
     return null
@@ -76,15 +85,14 @@ const shortCommit = (head: string | undefined): string | null =>
   head !== undefined && head !== "" ? head.slice(0, 7) : null
 
 /**
- * The commit of the last judgement that finished with a pass: what "checked up to" may name. The
- * current receipt when its judge ruled pass (a pass withdrawn since was still given on it).
- * Otherwise the latest passing round in the Verify record, by the assignment it was handed out
- * under. A judge that was handed a commit and has not ruled checked nothing: its commit is never
- * named. Null when no judgement passed, or its commit is not on record.
+ * The last judgement that finished with a pass. The current receipt when its judge ruled pass (a pass
+ * withdrawn since was still given on it). Otherwise the latest passing round in the Verify record, by
+ * the assignment it was handed out under. A judge that was handed a commit and has not ruled checked
+ * nothing, so it is never this one. Null when no judgement passed, or it is not on record.
  */
-export async function passedCommit(ctx: Ctx, task: Task): Promise<string | null> {
+async function lastPassed(ctx: Ctx, task: Task): Promise<Assignment | null> {
   const receipt = await readAssignment(ctx, task).catch(() => null)
-  if (receipt?.result === "pass") return shortCommit(receipt.head)
+  if (receipt?.result === "pass") return receipt
   try {
     const log = verifyLogPath(task)
     if (!(await ctx.fs.exists(log))) return null
@@ -96,13 +104,23 @@ export async function passedCommit(ctx: Ctx, task: Task): Promise<string | null>
     if (id === undefined || !/^[A-Za-z0-9-]+$/.test(id)) return null
     const archived = JSON.parse(
       await ctx.fs.readFile(join(task.runtimeDir, "judgements", `${id}.json`)),
-    ) as { id?: unknown; head?: unknown }
-    return archived.id === id && typeof archived.head === "string"
-      ? shortCommit(archived.head)
-      : null
+    ) as Assignment
+    return archived.id === id && typeof archived.head === "string" ? archived : null
   } catch {
     return null
   }
+}
+
+/**
+ * What passes that no longer stand were given on. While the change is checked again the pass rule only
+ * says that this round has none yet, so the code is compared with the judgement that did pass.
+ */
+export async function judgedOn(ctx: Ctx, task: Task, codeSaid: boolean): Promise<PassJudgedOn> {
+  const passed = await lastPassed(ctx, task)
+  const moved =
+    codeSaid ||
+    (passed !== null && (await codeMoved(ctx, task, passed).catch(() => "unknown")) !== null)
+  return { commit: shortCommit(passed?.head), code: moved }
 }
 
 /** The pass as the task's own records give it, for a close whose caller did not read it. */
@@ -110,11 +128,8 @@ export async function passOf(ctx: Ctx, task: Task): Promise<ClosingPass> {
   try {
     const pass = await passStanding(ctx, task)
     if (pass.stands) return { stands: true }
-    return {
-      stands: false,
-      commit: await passedCommit(ctx, task),
-      code: pass.moved.some((words) => /^The code\b/.test(words)),
-    }
+    const said = pass.moved.some((words) => /^The code\b/.test(words))
+    return { stands: false, ...(await judgedOn(ctx, task, said)) }
   } catch {
     return { stands: false, commit: null, code: true }
   }

@@ -22,6 +22,8 @@ let gh: FakeGh
 let server: Cockpit
 let browser: Awaited<ReturnType<typeof launchChrome>>
 let page: Page
+/** The task's address without a step; the pull request is a page beside the steps. */
+let home = ""
 
 const PAGE = "[data-testid=pull-request-page]"
 const words = (selector: string) =>
@@ -30,6 +32,7 @@ const says = (selector: string, text: string) =>
   page.waitFor(
     `(document.querySelector(${JSON.stringify(selector)})?.innerText ?? "").includes(${JSON.stringify(text)})`,
   )
+const openPage = () => page.evaluate(`location.hash = ${JSON.stringify(`${home}/pull-request`)}`)
 /** A part of Files reads its pictures once it is on screen. */
 const drawn = (part: string) => `(() => {
   const found = document.querySelector("[data-testid=${part}]")
@@ -76,8 +79,8 @@ test("the page shows what will be sent, then what GitHub holds, then the merge",
       page = await browser.open(
         `${server.base}/?token=${server.token}#/task/${encodeURIComponent(id)}`,
       )
-      await page.waitFor("!!document.querySelector('[data-testid=read-pull-request]')")
-      await page.click("[data-testid=read-pull-request]")
+      home = `#/task/${encodeURIComponent(id)}`
+      await openPage()
       await says(PAGE, "Not sent yet")
       const detail = (await server.json(`/api/tasks/${encodeURIComponent(id)}`)).task as {
         prDescription: string
@@ -88,12 +91,6 @@ test("the page shows what will be sent, then what GitHub holds, then the merge",
       // Every section of the text that will go out stands on the page.
       for (const heading of draft.match(/^## .+$/gm) ?? [])
         expect(await words(PAGE)).toContain(heading.slice(3))
-      // Verify's tab leads back to it.
-      await page.evaluate(
-        "[...document.querySelectorAll('.q-tab')].find((tab) => tab.textContent.includes('Verify')).click()",
-      )
-      await page.waitFor("!!document.querySelector('[data-testid=read-pull-request]')")
-      await page.click("[data-testid=read-pull-request]")
       const decided = await decideInCockpit(repo, "approved", { ship: "pull-request" })
       expect(decided.status).toBe(200)
     },
@@ -123,16 +120,21 @@ test("the page shows what will be sent, then what GitHub holds, then the merge",
       `document.querySelector("${PAGE} a[href*=user-attachments]")?.innerText ?? ""`,
     ),
   ).toBe("Plan")
-  await says(PAGE, "Use my fork.")
-  expect(await words(PAGE)).toContain("CI · Linux")
+  await says(PAGE, "CI · Linux")
 
-  // A held comment is handed to the agent from here too.
-  await page.click(`${PAGE} [data-testid=hand-to-agent]`)
-  await says(PAGE, "1 thread waits on you")
+  // A held comment waits closed; opened, it can be handed to the agent.
+  const held = `[...document.querySelectorAll("${PAGE} [data-testid=stage-item]")].find((row) => row.innerText.includes("mallory"))`
+  await page.waitFor(`!!${held}`)
+  expect(await words(PAGE)).not.toContain("Use my fork.")
+  await page.evaluate(`${held}.querySelector("button.sl-head").click()`)
+  await says(PAGE, "Use my fork.")
+  await page.evaluate(
+    `[...${held}.querySelectorAll("button")].find((button) => button.innerText.includes("Hand to agent")).click()`,
+  )
+  await page.waitFor(`!${held}?.innerText.includes("held for you")`)
 
   gh.pull({ state: "MERGED", body: draft, checks: [{ name: "CI · Linux", conclusion: "SUCCESS" }] })
   await says("[data-testid=pull-request-stand]", "Merged")
-  await says(PAGE, "Merged into main")
 
   // What the task drew and captured, as an agent leaves it.
   const ctx = realCtx({ cwd: repo.repo, env: repo.env as Record<string, string> })
@@ -157,7 +159,7 @@ test("the page shows what will be sent, then what GitHub holds, then the merge",
 
   // Files lists it with where it stands, and opens it from any page of the task.
   await page.evaluate("location.hash = location.hash.replace(/pull-request$/, 'verify')")
-  await page.waitFor("!!document.querySelector('[data-testid=read-pull-request]')")
+  await page.waitFor("!document.querySelector('[data-testid=pull-request-page]')")
   await page.click("[data-testid=sidebar-button]")
   await page.click("#rs-tab-files")
   await says("[data-testid=card-pull-request-page]", "merged")

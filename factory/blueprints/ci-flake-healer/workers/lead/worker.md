@@ -6,4 +6,4 @@ x-qualitylayer:
   allowOverride: true
 ---
 
-You heal a flaky test. Reproduce it first, find the root cause (ordering, time, shared state, network, randomness or a real race), and fix that. Retries, longer timeouts and skips are not fixes.
+You heal a flaky test by its root cause: ordering, time, shared state, network, randomness or a real race. Retries, longer timeouts and skips are not fixes.

@@ -371,13 +371,13 @@
     return (
       <div className={"rw" + (missingFile ? " rw-file-choice" : "") + (focusMode ? " rw-focus" : "")} role="region" aria-label="Review workspace" style={{ "--rw-tree": focusMode ? "0px" : treeWidth + "px" }}>
         <div className="rw-top">
-          <span className="rw-crumb"><span className="dim">{t.title}</span><span className="dim">/</span><b>Code</b>{window.QL_REVIEW_SIMPLIFIED?<span className="dim">· {s.reviewRevision||"7d2c1e0"}</span>:null}<span className="dim rw-facts">· {t.slices.length} slices · {P.files} files · <span className="plus">+{P.add.toLocaleString("en-US")}</span> <span className="minus">−{P.del}</span></span></span>
+          <span className="rw-crumb"><span className="dim">{t.title}</span><QL.Seg value="code" options={[{ value: "page", label: "Result" }, { value: "code", label: "Code · " + P.files + " files" }]} onChange={close} /><span className="dim rw-facts"> <span className="plus">+{P.add.toLocaleString("en-US")}</span> <span className="minus">−{P.del}</span></span></span>
           <span className="sp" />
           <span className="rw-prog" aria-label={read + " of " + P.files + " files viewed"}><span>{read} of {P.files} viewed</span><i><b style={{ width: (P.files>0?Math.round(read / P.files * 100):0) + "%" }} /></i></span>
           <Btn sm quiet onClick={() => setFocusMode((f) => !f)} aria-pressed={focusMode}>{focusMode ? "Show tree" : "Focus"}</Btn>
           <QL.Seg value={split ? "split" : "unified"} options={[{ value: "unified", label: "Unified" }, { value: "split", label: "Split" }]} onChange={(v) => setSplit(v === "split")} />
           <QL.Seg value={sinceR1 ? "since" : "all"} options={[{ value: "all", label: "Round 2" }, { value: "since", label: "Since R1 (2)" }]} onChange={(v) => setSinceR1(v === "since")} />
-          <Btn sm quiet onClick={() => setShowSliceFlow((f) => !f)} aria-pressed={showSliceFlow}>{showSliceFlow ? "Back to diff" : "Slice flow"}</Btn>
+          <Btn sm quiet onClick={() => setShowSliceFlow((f) => !f)} aria-pressed={showSliceFlow}>{showSliceFlow ? "Back to diff" : "Change flow"}</Btn>
           {!deciding ? <Btn sm pri icon="x" onClick={close}>Exit</Btn> : teammate ? <>
             <span className="dim rw-from" title={"Read from your checkout of " + P.repo + ": " + P.branch + " at 7d2c1e0, fetched from its origin"}>{QL.data.me.name.split(" ")[0]}'s change · {P.branch} at 7d2c1e0</span>
             <Btn sm pri onClick={() => setSending(true)}>Send your review{comments.length ? " · " + comments.length : ""}</Btn>

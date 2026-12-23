@@ -49,7 +49,7 @@ describe("build: checks, the judge and the build log", () => {
       const reply = (await repo.run(["brief", "verify"])).json
       expect(reply.update_available).toEqual({ version: "99.0.0", safe_now: false })
       expect((await repo.run(["brief", "verify"])).json.update_available).toBeUndefined()
-    }, 120_000)
+    })
 
     test("says upgrading is safe now when no helper runs", async () => {
       await at("implement")
@@ -57,7 +57,7 @@ describe("build: checks, the judge and the build log", () => {
       const reply = (await repo.run(["brief", "implement"])).json
       expect(reply.update_available).toEqual({ version: "99.0.0", safe_now: true })
       expect(String(reply.instructions)).toContain("safe now")
-    }, 120_000)
+    })
   })
 
   describe("work staged before the build", () => {
@@ -89,7 +89,7 @@ describe("build: checks, the judge and the build log", () => {
       // It is said once, when the build starts.
       const again = (await repo.run(["brief", "implement", "--task", trace.taskSlug])).json
       expect(again.staged_before_build).toBeUndefined()
-    }, 120_000)
+    })
 
     test("a few staged files no card names are left to the Baseline line", async () => {
       const trace = await at("planned")
@@ -100,6 +100,6 @@ describe("build: checks, the judge and the build log", () => {
       expect(first.phase).toBe("implement")
       expect(first.staged_before_build).toBeUndefined()
       expect(String(first.instructions)).not.toContain("are staged and not committed")
-    }, 120_000)
+    })
   })
 })

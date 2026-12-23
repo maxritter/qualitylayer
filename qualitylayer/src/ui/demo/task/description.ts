@@ -1,13 +1,11 @@
 // Verify's people file of the demo task (`03-verify.md`), written as the pull request description:
 // Why, Code, Diagrams, Interface, Done means as it ran, the Checks as they ended, Changed from the
 // Plan and Ship. The sections below Why are QualityLayer's, written here by the real writers from the
-// same walkthrough the review page draws (`walkthrough.ts`), so the page, the Reader and the pull
-// request's body tell one story.
+// same walkthrough the review page draws (`walkthrough.ts`). The pull request itself is written from the
+// result page (`../stop-description.ts`).
 
-import { acceptanceMarkdown, screensMarkdown } from "../../../core/pages/sections/review.ts"
-import { pullRequestBody } from "../../../core/ship/pr-text.ts"
-import { finalStages } from "./verify.ts"
-import { DEMO_SECURITY, DEMO_WHY, demoWalkthrough } from "./walkthrough.ts"
+import { acceptanceMarkdown } from "../../../core/pages/sections/review.ts"
+import { BEFORE_MERGE, DEMO_SECURITY, DEMO_WHY, demoWalkthrough } from "./walkthrough.ts"
 
 /** The finished description, with the Checks section (`ql:stages`) the caller writes for its moment. */
 export function demoDescription(checks: string): string {
@@ -18,10 +16,10 @@ export function demoDescription(checks: string): string {
 
 ${DEMO_WHY}
 
-- Each API request is metered once, at the gateway.
-- Invoices show usage lines beside the seats, priced at the account's tiers.
-- Finance moves an account to usage billing at its renewal and sees both invoices first.
-- Customers see their use against their limit and get an alert at 80 %.
+- Each API request is counted once, at the gateway.
+- Invoices show usage lines, priced by tier; seat invoices stay as they are.
+- Finance switches one account at a time and sees both invoices first.
+- Customers see their use against a limit they set and get an email at 80 % and at 100 %.
 
 ## Code
 
@@ -35,7 +33,12 @@ ${walk.changed}
 
 ## Interface
 
-${screensMarkdown(walk)}
+- **Finance switches an account.** Both invoices side by side, the reason and the audit log are as you approved them.
+- **Customers see their use.** The Plan and limits page shows the use, the limit and the notice at 80 %.
+
+## Before you merge
+
+${BEFORE_MERGE.map((note) => `- ${note}`).join("\n")}
 
 ## Done means
 
@@ -62,6 +65,3 @@ Not shipped yet. Branch \`feat/usage-billing\`.
 <!-- /ql:ship -->
 `
 }
-
-/** The pull request's body as GitHub gets it, by the exporter itself. */
-export const demoPullRequestBody = (): string => pullRequestBody(demoDescription(finalStages()))

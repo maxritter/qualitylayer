@@ -27,9 +27,7 @@ typography untouched and suggest wider improvements in your reply. Solve empty s
 filler sections, invented numbers or generic clichés (decorative gradient washes, left-border accent cards,
 emoji as UI icons). A product interface, including one control, is a **product-fidelity artifact** (real
 components, colours, type, labels and changed states). A **wireframe** (`artifact new <name> --wire`) is
-only for an unresolved spatial arrangement, settled into the product artifact. Markdown carries text and
-tables, Mermaid flows and relationships, and actual terminal output a plain-text fence (selectable,
-horizontally scrollable). Record purpose, source components and assumptions under *What this shows*.
+only for an unresolved spatial arrangement, settled into the product artifact. Record purpose, source components and assumptions under *What this shows*.
 
 ## Design for the work
 
@@ -37,7 +35,7 @@ For alternatives, hold the content and constraints constant. Give each direction
 
 For a deck, preserve the native slide size, reading order and presenter notes. For data, preserve the units, source and time range. Check a representative large value and the empty case. On a focused revision, preserve the current component, token overrides and unrelated layout.
 
-A variation the person asks for goes beside the page, on the artifact's own canvas (**Variations** in the App), draft or lasting, never into a second draft. Read the canvas with `qualitylayer artifact canvas <name> --json`, fork the view, edit the page file the reply names, then run the `save` operation it gives; `artifact canvas --help` shows each operation. The original stays as it is until the person picks the variation; `adopt` then makes it the page. A linked view edits the same design. A stale selection needs a fresh read before writing. Include only explicitly selected evidence in the Plan.
+A variation the person asks for goes beside the page, on the artifact's own canvas (**Variations** in the App), draft or lasting, never into a second draft. Read the canvas with `qualitylayer artifact canvas <name> --json`, fork the view, edit the page file the reply names, then run the `save` operation it gives; `artifact canvas --help` shows each operation. The original stays as it is until the person picks the variation; `adopt` then makes it the page. A linked view edits the same design. A stale selection needs a fresh read before writing.
 
 ## Commands
 
@@ -74,17 +72,11 @@ Source-preview pages that ship a local offline fixture adapter must carry
 
 A page cannot embed another page of the same artifact in an iframe (the render check blocks the request): link to it, or embed its picture.
 
-A focused preview shows the changed control or section, not the application. Reference one exact page and
-a visible, unique section id on the same element as its `data-screen-label`, present in the initial state
-(a dialog gets its own state page). `artifacts/<name>/<page>.html#<id>` names a task draft, a project path
-a registered Library page, a bare `<name>` the single-file preview. A canonical reference binds its source
-into review and approval revisions, so prefer a task draft when the approved artifact must travel with the
-task; once an approved copy is implemented, link them with `artifact adopt`.
-
-```markdown
-<!-- ql:artifact .qualitylayer/artifacts/app-model/settings.html#workflow-planning -->
-<!-- /ql:artifact -->
-```
+Name one part of a page as `artifacts/<name>/<page>.html#<id>` for a task draft, its project path for a
+registered Library page, or a bare `<name>` for a single-file preview. The id is visible, unique and stands on
+the same element as its `data-screen-label`, present in the initial state (a dialog gets its own state page).
+Prefer a task draft when the approved artifact must travel with the task; once an approved copy is
+implemented, link them with `artifact adopt`.
 
 ## Craft and review
 

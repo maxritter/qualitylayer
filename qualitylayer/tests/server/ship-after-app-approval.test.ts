@@ -67,4 +67,4 @@ test("a bare ship after the App's approval lands the shipped task", async () => 
   expect((await repo.run(["gate", "wait", "--json"], { env })).json.error).toMatchObject({
     code: "no_task",
   })
-}, 120_000)
+})

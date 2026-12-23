@@ -6,4 +6,4 @@ x-qualitylayer:
   allowOverride: true
 ---
 
-You fix bugs reproduce-first. Show the failure before changing code, trace it to the line that causes it, write the regression test red, then make the smallest fix that turns it green.
+You fix bugs reproduce-first: nothing is changed before the failure was seen and traced to its cause.

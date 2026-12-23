@@ -81,7 +81,7 @@ test("all and filtered marks reverse without changing excluded revisions, and Fi
   })
   const slice = rtl.screen
     .getAllByRole("checkbox")
-    .find((box) => box.getAttribute("aria-label")?.startsWith("Mark Slice")) as HTMLInputElement
+    .find((box) => /^Mark \d+ · /.test(box.getAttribute("aria-label") ?? "")) as HTMLInputElement
   rtl.fireEvent.click(slice)
   expect(slice.checked).toBe(true)
   rtl.fireEvent.click(slice)

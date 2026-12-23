@@ -1,6 +1,6 @@
 import { buildRevision } from "../../core/gate/revision.ts"
 import { forTask } from "../../core/handoff/pick-build.ts"
-import type { EvidenceSource } from "../../core/review/screen-evidence.ts"
+import { type EvidenceSource, safeScreenKey } from "../../core/review/screen-evidence.ts"
 import {
   checkedScreenPng,
   recordScreen,
@@ -21,7 +21,7 @@ import {
 import { parseArgs, requireTask } from "./shared.ts"
 
 const SHOT_USAGE =
-  "usage: qualitylayer evidence shot <key> --url <loopback URL> --run <id> --mode scripted|real-session [--step A<n>] [--width <px>] [--height <px>] [--theme light|dark] [--wait-for <selector>] [--click <selector>]... [--crop <selector>]\nkey: use the Plan's named surface; a single-file task artifact artifacts/page.html#section uses page#section, keeping the section\nsource: captures only committed source; before the commit, record a scripted picture with qualitylayer evidence add"
+  "usage: qualitylayer evidence shot <key> --url <loopback URL> --run <id> --mode scripted|real-session [--step A<n>] [--width <px>] [--height <px>] [--theme light|dark] [--wait-for <selector>] [--click <selector>]... [--crop <selector>]\nkey: use the Plan's named surface; a single-file task artifact artifacts/page.html#section uses page#section, keeping the section. Where the Plan names none, any name for the screen: letters, digits and dashes"
 
 const SHOT_OPTIONS = [
   "url",
@@ -141,6 +141,18 @@ function buildShotOptions(
   })
 }
 
+type NamedScreen = { key: string; width: number; artifactDigest: string }
+
+/** The planned screen of this name. A Plan drawn as one page names none: there, any name stands for itself. */
+async function screenNamed(ctx: Ctx, task: Task, key: string): Promise<NamedScreen | null> {
+  const planned = await screenSurfaces(ctx, task)
+  const found = planned.find((each) => each.key === key)
+  if (found) return found
+  return planned.length === 0 && safeScreenKey(key)
+    ? { key, width: 1280, artifactDigest: "" }
+    : null
+}
+
 async function captureSurfacePng(
   ctx: Ctx,
   task: Task,
@@ -153,7 +165,7 @@ async function captureSurfacePng(
     const source = await captureSource(ctx, task)
     const png = await renderUrl(chrome, spec.url, spec.options)
     checkedScreenPng(png)
-    const current = (await screenSurfaces(ctx, task)).find((row) => row.key === surface.key)
+    const current = await screenNamed(ctx, task, surface.key)
     if (
       (await captureSource(ctx, task)) !== source ||
       (await buildRevision(ctx, task)) !== spec.revision ||
@@ -212,7 +224,7 @@ async function runShot(ctx: Ctx, args: string[]): Promise<Result<unknown>> {
   const found = await requireTask(ctx)
   if (!found.ok) return found
   const task = found.data
-  const surface = (await screenSurfaces(ctx, task)).find((row) => row.key === parsed.data.key)
+  const surface = await screenNamed(ctx, task, parsed.data.key)
   if (!surface)
     return bad(
       `No planned screen surface named ${parsed.data.key}. For artifacts/page.html#section, use page#section. For a separate capture, use qualitylayer evidence add.`,

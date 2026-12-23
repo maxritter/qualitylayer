@@ -139,6 +139,8 @@ describe("where the person is", () => {
     expect(viewedFactoryStage(task(null), { stageId: "fix", doc: null })).toBe("fix")
     expect(viewedFactoryStage(task(null), { doc: "verify" })).toBe("verify")
     expect(viewedFactoryStage(task(null), { doc: null })).toBe("checks")
+    // The finished build, read while a later stage runs, is the build's page.
+    expect(viewedFactoryStage(task(null), { doc: "checkpoint" })).toBe("fix")
     // An approved Plan nobody builds yet is what the task opens on.
     expect(viewedFactoryStage(task("implement"), { doc: null })).toBe("root-cause")
   })

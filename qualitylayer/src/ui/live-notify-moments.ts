@@ -2,6 +2,7 @@ import { NAMES } from "../core/docs/names.ts"
 import { shellStatus } from "../core/interaction-shell/status.ts"
 import { PLAN_UNWRITTEN, planUnwritten } from "../core/interaction-shell/status-helpers.ts"
 import { agentName } from "../core/live/liveness.ts"
+import { beforeCall } from "../core/stop/drawing.ts"
 import { askedInAgent } from "../core/task/sides.ts"
 import type { TaskSummary } from "./api.ts"
 import type { LiveNotice } from "./live-notify.ts"
@@ -105,11 +106,12 @@ function batchOrGateNotice(opts: {
 
 /** The moment of a task that deserves a notice, keyed so that it is told once; null when none. */
 export function liveNoticeOf(
-  task: TaskSummary,
+  current: TaskSummary,
   now: number,
   batchKey?: string | null,
   batchText?: string,
 ): LiveNotice | null {
+  const task = beforeCall(current, now)
   if (isTaskMutedForNotices(task)) return null
   if (isChatTask(task)) return chatMoment(task, now).notice
   const status = statusOf(task, now)

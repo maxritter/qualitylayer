@@ -25,7 +25,7 @@ export async function approvedBasis(
   const criteriaFrom = doneMeansPath(task)
   if (task.origin !== "existing-plan") return { criteria, criteriaFrom, original: null }
   const record = await readAdoption(ctx, task)
-  const now = await originalDigest(ctx, task)
+  const now = await originalDigest(ctx, task, record?.original.file)
   return {
     criteria,
     criteriaFrom,
@@ -33,7 +33,7 @@ export async function approvedBasis(
       record === null
         ? { file: ORIGINAL_FILE, sha256: "missing", intact: false }
         : {
-            file: ORIGINAL_FILE,
+            file: record.original.file,
             sha256: record.original.sha256,
             intact: record.original.sha256 === now,
           },

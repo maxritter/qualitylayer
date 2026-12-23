@@ -2,22 +2,13 @@
 // back to the next free one and says so without changing the setting, `app status` prints it, and a
 // restart from Settings › About moves the running server to the setting's port. Real server, temp HOME.
 
-import {
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  setDefaultTimeout,
-  test,
-} from "bun:test"
+import { afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test"
 import { join } from "node:path"
 import { pidAlive } from "../../src/core/self.ts"
 import { testPort } from "../helpers/cockpit.ts"
 import { killTree } from "../helpers/processTree.ts"
 import { BINARY, ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
-setDefaultTimeout(60_000)
 beforeAll(ensureBuilt)
 
 let repo: TmpRepo

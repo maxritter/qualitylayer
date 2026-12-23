@@ -1,19 +1,14 @@
-/* The Review page after the approval (App Model draft: pr-open, pr-threads, pr-merged): the calm line
-   or the Your turn card, the pull request's own card, and the change folded under them. Imported by
-   globals.css, never from a component, as walkthrough.css is. Everything uses the --ql-* tokens, so
-   both themes follow; the narrow rules answer to the card's own width. */
+/* The open pull request of an approved task: the Your turn card over its list (progress/progress.css),
+   the Jira card beside it, and the pull request as a page. Imported by step-page/pages.css, never from a
+   component. Everything uses the --ql-* tokens, so both themes follow. */
 
 @layer components {
-  /* Under the page's header, above Why and Code: the cards in one column. */
   .pr-top {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 16px;
   }
-
-  /* ── the pull request's card ────────────────────────────── */
   .pr-card {
-    container: pr / inline-size;
     max-width: 100%;
     border: 1px solid var(--ql-line);
     border-radius: 12px;
@@ -26,7 +21,6 @@
     align-items: center;
     gap: 2px 10px;
     padding: 12px 16px;
-    border-bottom: 1px solid var(--ql-line);
   }
   .pr-h h2,
   .sp-doc .pr-h h2 {
@@ -37,185 +31,23 @@
     font-weight: 600;
     letter-spacing: 0;
   }
-  .pr-icon {
-    width: 15px;
-    height: 15px;
-    flex: none;
-    color: var(--ql-accent);
-  }
-  .pr-icon[data-state="merged"] {
-    color: var(--ql-check);
-  }
-  .pr-icon[data-state="closed"] {
-    color: var(--ql-text-dim);
-  }
-  .pr-n {
-    color: var(--ql-text-muted);
-    font-size: 12px;
-    font-weight: 500;
-    overflow-wrap: anywhere;
-  }
-  .pr-link {
+  .pr-h > .pr-end {
     margin-inline-start: auto;
-    color: var(--ql-accent);
-    font-size: 12.5px;
-    text-decoration: underline;
-    text-underline-offset: 2px;
   }
   .pr-b {
-    display: grid;
-    grid-template-columns: 72px minmax(0, 1fr);
-    gap: 8px 14px;
-    padding: 12px 16px 4px;
-  }
-  .pr-k,
-  .sp-doc .pr-k {
-    margin: 0;
-    padding: 5px 0 0;
-    color: var(--ql-text-dim);
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0;
-  }
-  .pr-list {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .pr-row {
-    display: grid;
-    grid-template-columns: 12px minmax(0, 1fr) auto;
-    gap: 10px;
-    align-items: baseline;
-    padding: 4px 0;
-    font-size: 13.5px;
-    line-height: 1.45;
-  }
-  .pr-row .q-m {
-    transform: translateY(1px);
-  }
-  .pr-what {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  .pr-what code {
-    font-size: 12px;
-  }
-  .pr-bad {
-    color: var(--ql-danger);
-  }
-  .pr-side {
-    color: var(--ql-text-dim);
-    font-size: 12px;
-  }
-  .pr-words {
-    color: var(--ql-text-muted);
-  }
-  .pr-row[data-settled="true"] .pr-what {
-    color: var(--ql-text-muted);
-  }
-  .pr-side {
-    white-space: nowrap;
-  }
-  a.pr-side {
-    color: var(--ql-accent);
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
-  .pr-none {
-    margin: 4px 0;
-    color: var(--ql-text-dim);
-    font-size: 13px;
-  }
-  .pr-more {
-    margin-top: 4px;
-    font-size: 12.5px;
-  }
-  .pr-foot {
-    margin: 0;
-    padding: 8px 16px 12px;
-    color: var(--ql-text-dim);
-    font-size: 12.5px;
-    line-height: 1.5;
-  }
-  /* A held thread: someone in it cannot write to the repository, so it waits for the person's hand-over. */
-  .pr-card .pr-held {
-    display: block;
-    margin-top: 2px;
-    color: var(--ql-text-dim);
-    font-size: 12.5px;
-  }
-  /* The way to the line the thread is about, as the Your turn card offers it. */
-  .pr-card .pr-held a {
-    color: var(--ql-accent);
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
-  .pr-card .pr-row[data-held="held"] .pr-what > b,
-  .pr-card .pr-row[data-held="held"] .pr-words {
-    color: var(--ql-text-muted);
-  }
-  .pr-card .pr-hand {
-    align-self: start;
-  }
-  @container pr (max-width: 520px) {
-    .pr-card .pr-hand {
-      grid-column: 2;
-      justify-self: start;
-      margin-top: 4px;
-    }
-    .pr-b {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 4px;
-    }
-    .pr-k,
-    .sp-doc .pr-k {
-      padding-top: 6px;
-    }
-    .pr-row {
-      grid-template-columns: 12px minmax(0, 1fr);
-      row-gap: 0;
-    }
-    .pr-side {
-      grid-column: 2;
-      white-space: normal;
-    }
+    padding: 0 16px 12px;
   }
 }
 
-/* The calm line and the Your turn card borrow the step cards' classes (steps.css, which no layer
-   holds), so their own rules stand outside the layer, with the specificity to win over it. */
+/* The Your turn card borrows the step cards' classes (steps.css, which no layer holds), so its own
+   rules stand outside the layer, with the specificity to win over it. */
 
 /* The page's own heading rule (a line above every section title) is not for a card's title. */
-.sp-doc .ir-steps-agent.pr-calm h2,
 .sp-doc .ir-step-turn.pr-turn h2 {
   display: block;
   margin: 0;
   padding: 0;
   border: 0;
-}
-
-/* ── the calm line, before anything waits ───────────────── */
-.ir-steps-agent.pr-calm[data-state="merged"] {
-  border-color: var(--ql-check-line);
-}
-.pr-calm > header > p {
-  margin: 4px 0 0;
-}
-.ir-steps-agent .pr-cost {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 12px;
-  color: var(--ql-text-muted);
-  font-size: 12.5px;
-}
-.ir-steps-agent .pr-cost > span {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-.ir-steps-agent .pr-cost > .pr-cost-k {
-  color: var(--ql-text-dim);
-  font-weight: 600;
 }
 
 /* ── the Your turn card: what was said, the command, the buttons ── */
@@ -340,25 +172,12 @@
   .prp-stand[data-state="merged"] svg {
     color: var(--ql-check);
   }
-  .prp-here {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    color: var(--ql-text-dim);
-    font-size: 12px;
-    font-weight: 400;
-  }
-  .prp-here svg {
-    width: 12px;
-    height: 12px;
-  }
 }
 
 /* Beside an open sidebar in a small window the column holds the icons, not their words; the words
    stay the controls' names. Outside the layers: a segment's own utilities set its size. */
 @container (max-width: 520px) {
-  .rvw-side [data-slot="segmented-item"],
-  .rvw-request > span {
+  .rvw-side [data-slot="segmented-item"] {
     gap: 0;
     font-size: 0;
   }

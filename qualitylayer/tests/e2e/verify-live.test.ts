@@ -123,61 +123,52 @@ async function eventOf(
   throw new Error(`no ${type} event on the stream; saw: ${seen.slice(0, 200)}`)
 }
 
-// The first test to ask for the "unchecked" ladder pays for the scripted walk to the final approval (a binary run
-// per step); the tests after it restore a copy. A Windows runner takes minutes where macOS takes
-// seconds, so that first test gets the 180 s of the file's other walking tests.
-const walkBudget = process.platform === "win32" ? 180_000 : 60_000
-
 describe("the live checklist", () => {
   // The Verify file no longer carries a "checked without a judge" disclosure of its own: the
   // Verify page says so on the Independent review line (the next test). What this guards is that the
   // document the person approves is the one that ships, whatever the gate or the agent did to it.
-  test(
-    "with Independent review off, the Verify file is approved as the agent wrote it and unchanged after approval",
-    async () => {
-      const walking = performance.now()
-      const walked = await unchecked.at("final")
-      console.log(
-        `verify-live: the scripted walk to the final approval took ${Math.round(performance.now() - walking)} ms`,
+  test("with Independent review off, the Verify file is approved as the agent wrote it and unchanged after approval", async () => {
+    const walking = performance.now()
+    const walked = await unchecked.at("final")
+    console.log(
+      `verify-live: the scripted walk to the final approval took ${Math.round(performance.now() - walking)} ms`,
+    )
+    repo = walked.repo
+    const trace = walked.trace
+    const path = String(trace.final.json.description_file)
+    await fillVerify(trace.final.json)
+    const agentText = await Bun.file(path).text()
+    const opened = await repo.run(["gate", "open", "final"])
+    expect(opened.json.ok).toBe(true)
+    const opening = await Bun.file(path).text()
+    expect(opening).toContain("The CLI could not say which build runs")
+    await repo.run(["gate", "open", "final"])
+    expect(await Bun.file(path).text()).toBe(opening)
+    // An agent's rewrite of the document is what the gate hashes when it opens again: nothing of
+    // QualityLayer's is added to it, so the approval is of the text the agent wrote.
+    await Bun.write(path, agentText)
+    expect((await repo.run(["gate", "open", "final"])).json.ok).toBe(true)
+    const beforeApproval = await Bun.file(path).text()
+    expect(beforeApproval).toBe(agentText)
+    expect((await approveInCockpit(repo, { slug: trace.taskSlug })).status).toBe(200)
+    expect((await repo.run(["gate", "open", "final"])).json.ok).toBe(false)
+    // Only QualityLayer's own ship line moved with the approval; every other word is as it was.
+    const withoutShip = (text: string) =>
+      text.replace(
+        /<!-- ql:ship -->[\s\S]*?<!-- \/ql:ship -->/,
+        "<!-- ql:ship -->\n<!-- /ql:ship -->",
       )
-      repo = walked.repo
-      const trace = walked.trace
-      const path = String(trace.final.json.description_file)
-      await fillVerify(trace.final.json)
-      const agentText = await Bun.file(path).text()
-      const opened = await repo.run(["gate", "open", "final"])
-      expect(opened.json.ok).toBe(true)
-      const opening = await Bun.file(path).text()
-      expect(opening).toContain("The CLI could not say which build runs")
-      await repo.run(["gate", "open", "final"])
-      expect(await Bun.file(path).text()).toBe(opening)
-      // An agent's rewrite of the document is what the gate hashes when it opens again: nothing of
-      // QualityLayer's is added to it, so the approval is of the text the agent wrote.
-      await Bun.write(path, agentText)
-      expect((await repo.run(["gate", "open", "final"])).json.ok).toBe(true)
-      const beforeApproval = await Bun.file(path).text()
-      expect(beforeApproval).toBe(agentText)
-      expect((await approveInCockpit(repo, { slug: trace.taskSlug })).status).toBe(200)
-      expect((await repo.run(["gate", "open", "final"])).json.ok).toBe(false)
-      // Only QualityLayer's own ship line moved with the approval; every other word is as it was.
-      const withoutShip = (text: string) =>
-        text.replace(
-          /<!-- ql:ship -->[\s\S]*?<!-- \/ql:ship -->/,
-          "<!-- ql:ship -->\n<!-- /ql:ship -->",
-        )
-      expect(withoutShip(await Bun.file(path).text())).toBe(withoutShip(beforeApproval))
-      const closed = await repo.run(["ship", "--task", trace.taskSlug])
-      expect(closed.json.phase).toBe("ship")
-      expect(closed.json.done).toBe(true)
-      // The pull request's body is the Verify file's export: the approved text.
-      expect(String(closed.json.description)).toBe(
-        await Bun.file(String(closed.json.description_file)).text(),
-      )
-      expect(String(closed.json.description)).toContain("The CLI could not say which build runs")
-      expect(trace.steps.some((step) => step.result.json.assignment !== undefined)).toBe(false)
-    },
-    walkBudget,
-  )
+    expect(withoutShip(await Bun.file(path).text())).toBe(withoutShip(beforeApproval))
+    const closed = await repo.run(["ship", "--task", trace.taskSlug])
+    expect(closed.json.phase).toBe("ship")
+    expect(closed.json.done).toBe(true)
+    // The pull request's body is the Verify file's export: the approved text.
+    expect(String(closed.json.description)).toBe(
+      await Bun.file(String(closed.json.description_file)).text(),
+    )
+    expect(String(closed.json.description)).toContain("The CLI could not say which build runs")
+    expect(trace.steps.some((step) => step.result.json.assignment !== undefined)).toBe(false)
+  })
   test("Independent review off reaches the final approval with the checks recorded, without assigning a judge or approving the final gate", async () => {
     // The configuration is written through the public file shape in the isolated HOME.
     const walked = await unchecked.at("final")
@@ -194,7 +185,7 @@ describe("the live checklist", () => {
     // The final gate is open: outside the App the agent waits for the person with `gate wait`.
     expect(trace.final.json.then).toBe("qualitylayer gate wait")
     expect(trace.final.json.wait).toBe("qualitylayer gate wait")
-  }, 60_000)
+  })
   test("a judge's verdict calls fill the list step by step, and the server streams the change", async () => {
     const trace = await atVerify()
     // Follow the final source/check mode that the current admission selected.
@@ -295,7 +286,7 @@ describe("an unresolved environment blocker", () => {
       exit.open.filter(({ text }) => text.includes("the fixture service is unreachable")),
     ).toHaveLength(1)
     const question = trace.final.json.question as { choices: { label: string }[] }
-    expect(question.choices.map((choice) => choice.label)).toContain("Change what Done means")
+    expect(question.choices.map((choice) => choice.label)).toContain("Change the agreed result")
     // `next` reads the same place until the person answers: Verify, asking.
     const again = await repo.run(["next"])
     expect(again.json).toMatchObject({ step: "verify", mode: "asked" })

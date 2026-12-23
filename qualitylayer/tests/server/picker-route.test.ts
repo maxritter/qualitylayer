@@ -218,7 +218,7 @@ test("settled Claude runs release question capacity and stale calls stay rejecte
     api?.dispose()
     await w.cleanup()
   }
-}, 20_000)
+})
 
 test("a watcher cannot answer a picker or acquire typing authority through HTTP", async () => {
   const w = await world()

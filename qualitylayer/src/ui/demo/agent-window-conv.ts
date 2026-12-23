@@ -3,7 +3,8 @@
 import { IMAGE_TYPES, pickProblem } from "../../core/interaction-docs/attachment-rules.ts"
 import type { AttachmentType } from "../../core/interaction-docs/attachments.ts"
 import type { RunWindow } from "../run-context.tsx"
-import { demoConversation, demoScene } from "./conversation.ts"
+import { demoConversation } from "./conversation.ts"
+import { sceneOf } from "./conversation-scene.ts"
 import { demoFactoryEvents } from "./factory-conversation.ts"
 
 export async function readDemoConversation(
@@ -42,7 +43,7 @@ export async function readDemoConversation(
       checklist: null,
     }
   const activeRun = settingsReady ? { ...run, status: "stopped" as const } : run
-  return demoConversation(activeRun, after, demoScene(search))
+  return demoConversation(activeRun, after, sceneOf(run, search))
 }
 
 export function attachDemoFiles(

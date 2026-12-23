@@ -31,7 +31,7 @@ function card(
     /** False: git cannot be read here, as on a machine that holds no checkout. */
     branchReads?: boolean
     native?: boolean
-    artifacts?: import("../../src/ui/ImplementStart.tsx").BuildArtifacts
+    artifacts?: import("../../src/ui/implement-start-parts.tsx").BuildArtifacts
     task?: Partial<TaskDetail>
     planApproved?: boolean
     installed?: import("../../src/core/agents/ids.ts").NativeAgent[]

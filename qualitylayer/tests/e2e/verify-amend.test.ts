@@ -93,5 +93,5 @@ describe("Verify fixes and additions through the CLI", () => {
     expect(await Bun.file(join(dir, "agents", "02-implement.md")).text()).toContain(
       "- [ ] T4 Write the user's request 4",
     )
-  }, 120_000)
+  })
 })

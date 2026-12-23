@@ -234,7 +234,7 @@ export function GitTab({
       <SettingsGroup title="Files and pull requests" testId="git-files">
         <SettingRow
           label="Open files and folders in"
-          hint="Used by Open in the Files tab, Review the code and file chips."
+          hint="Used by Open in the Files tab, the Code side and file chips."
           icon={<ExternalLinkIcon className="size-[15px]" />}
         >
           <Pick

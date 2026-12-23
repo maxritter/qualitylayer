@@ -103,6 +103,17 @@ export type Liveness =
   /** No signal at all yet: no session ever spoke for this task. */
   | { state: "none" }
 
+/**
+ * Copilot's `errorOccurred` fires once per retry of one failed turn. When it is the latest hook and
+ * came after the turn's end, it is not a sign of new work: the end stands, so the row does not
+ * flicker back to Working on every retry.
+ */
+export function calm(signals: LiveSignals | null): LiveSignals | null {
+  if (signals === null || signals.end === null || signals.hook?.event !== "errorOccurred")
+    return signals
+  return signals.hook.at > signals.end.at ? { ...signals, hook: null } : signals
+}
+
 /** The agent's name in the App's words. */
 export const agentName = (agent: string | null): string =>
   isNativeAgent(agent) ? AGENT_NAMES[agent] : "The agent"

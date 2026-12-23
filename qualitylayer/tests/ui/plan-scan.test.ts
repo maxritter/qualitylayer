@@ -1,15 +1,8 @@
 import { describe, expect, test } from "bun:test"
 import { verdictWords } from "../../src/core/pages/sections/plan.ts"
-import { reviewOf } from "../../src/ui/steps/plan/plan-model.ts"
-import {
-  artifactName,
-  disagreement,
-  gapTail,
-  isCallLine,
-  reviewHead,
-  reviewItem,
-  verdictLength,
-} from "../../src/ui/steps/plan/plan-scan.ts"
+import { reviewOf } from "../../src/ui/steps/plan/plan-reviews.ts"
+import { disagreement, gapTail, reviewHead, reviewItem } from "../../src/ui/steps/plan/plan-scan.ts"
+import { artifactName, verdictLength } from "../../src/ui/steps/plan/plan-scan-core.ts"
 
 // Each reader against the pattern it replaced: the same answer on what planners write, on
 // adversarial runs of `;`, spaces, `·` and line breaks, and on seeded random lines.
@@ -29,8 +22,6 @@ const old = {
   },
   verdictLength: (s: string) =>
     /^(APPROVE|REVISE\b[^·]*?|BLOCK\b[^·]*?)(?=\s*·|$)/.exec(s)?.[0].length ?? -1,
-  isCallLine: (s: string) =>
-    /^\s*(?:late:\s*true|\*\*(?:late|A|B|Recommended|Artifact):\*\*.*)\s*$/i.test(s),
   artifactName: (s: string) => /^\*\*Artifact:\s*([^*\n]+?)\.?\*\*/.exec(s)?.[1],
 }
 
@@ -40,7 +31,6 @@ const scanners = {
   reviewHead,
   reviewItem,
   verdictLength,
-  isCallLine,
   artifactName,
 }
 
@@ -118,17 +108,6 @@ const fixed: Record<Name, string[]> = {
     `REVISE x${spaces}· y`,
     `BLOCK${"·".repeat(300)}`,
   ],
-  isCallLine: [
-    "late: true",
-    "  LATE:  TRUE  ",
-    "**A:** keep the cache",
-    "**Recommended:** A",
-    "**artifact:** settings",
-    "**C:** no",
-    "late: false",
-    `**B:**${spaces}x\ry`,
-    `**B:**${spaces}\r${spaces}`,
-  ],
   artifactName: [
     "**Artifact: Settings · Plan reviewers.**",
     "**Artifact: Settings**",
@@ -155,7 +134,6 @@ describe("Plan line readers match the patterns they replaced", () => {
     reviewHead: ["*", "**", ":", ":**", "·", "a", ...breaks],
     reviewItem: ["-", "·", "a", " · ", ...breaks],
     verdictLength: ["·", "a", "_", "1", "-", ...breaks],
-    isCallLine: ["true", "TRUE", "x", ...breaks],
     artifactName: ["*", "**", ".", "a", " · ", ...breaks],
   }
   const starts: Record<Name, string[]> = {
@@ -164,7 +142,6 @@ describe("Plan line readers match the patterns they replaced", () => {
     reviewHead: ["**", ""],
     reviewItem: ["-", " -", "\n-", ""],
     verdictLength: ["APPROVE", "REVISE", "BLOCK", "APPROVED", "REVISED", "X"],
-    isCallLine: ["late:", " LATE:", "**late:**", "**a:**", "**B:**", "**Recommended:**", "**C:**"],
     artifactName: ["**Artifact:", "**artifact:"],
   }
   for (const name of Object.keys(atoms) as Name[])
@@ -216,7 +193,6 @@ describe("Plan line readers finish on large adversarial lines", () => {
     expect(reviewHead(`**a** ·${" ".repeat(huge)}y\rz`)).toBeNull()
     expect(reviewItem(`-${" ".repeat(huge)}x`)).toBeNull()
     expect(verdictLength(`REVISE${" ".repeat(huge)}x`)).toBe(huge + 7)
-    expect(isCallLine(`**B:**${" ".repeat(huge)}x\ry`)).toBe(false)
     expect(artifactName(`**Artifact:${" ".repeat(huge)}x`)).toBeUndefined()
   })
 })

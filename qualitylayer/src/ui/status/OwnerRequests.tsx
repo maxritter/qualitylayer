@@ -5,6 +5,7 @@ import type { AnsweredQuestion, Question } from "../../core/task/question.ts"
 import { Button } from "../components/ui/button.tsx"
 import { InlineMarkdown } from "../reader/DocReader.tsx"
 import { NeedCard } from "./NeedCard.tsx"
+import { useNeedReveal } from "./need-reveal.ts"
 import "./owner-requests.css"
 
 type RequestRow = {
@@ -48,9 +49,10 @@ function requestButtonLabel(row: RequestRow, evidence: boolean) {
   return evidence ? "Open evidence request" : "Open request"
 }
 
-function requestMetaStatus(need: Need, saved: AnsweredQuestion | undefined, evidence: boolean) {
+function requestMetaStatus({ need, asking, saved }: RequestRow, evidence: boolean) {
   if (saved || need.state === "set") return "Answer saved"
-  return evidence ? "Evidence needed" : "Decision needed"
+  if (evidence) return "Evidence needed"
+  return asking || need.kind === "permission" ? "Decision needed" : "Setup needed"
 }
 
 function focusQuestionHeading(questionId: string) {
@@ -67,12 +69,14 @@ function OwnerRequestDetail({
   need,
   saved,
   evidence,
+  building,
   agent,
   onSet,
 }: {
   need: Need
   saved: AnsweredQuestion | undefined
   evidence: boolean
+  building: boolean
   agent: string
   onSet: (id: string, note: string) => Promise<boolean>
 }) {
@@ -93,7 +97,7 @@ function OwnerRequestDetail({
       taskTitle={null}
       last={false}
       compact
-      review
+      review={!building}
       evidence={evidence}
       onSet={(note) => onSet(need.for, note)}
     />
@@ -104,6 +108,7 @@ function OwnerRequestItem({
   row,
   open,
   detailsRef,
+  building,
   agent,
   onToggle,
   onSet,
@@ -111,12 +116,15 @@ function OwnerRequestItem({
   row: RequestRow
   open: boolean
   detailsRef: React.RefObject<HTMLDivElement | null>
+  building: boolean
   agent: string
   onToggle: (id: string, open: boolean) => void
   onSet: (id: string, note: string) => Promise<boolean>
 }) {
   const { need, asking, saved } = row
   const evidence = isEvidenceRequest(row)
+  // The opened card says why itself.
+  const why = open && !saved && need.kind !== "permission" ? "" : need.why
   const handleClick = () => {
     if (asking && !saved && focusQuestionHeading(asking.id)) return
     onToggle(need.for, !open)
@@ -126,12 +134,12 @@ function OwnerRequestItem({
       <div className="q-owner-request-row">
         <div>
           <span className="q-owner-request-meta">
-            {need.for} · {requestMetaStatus(need, saved, evidence)}
+            {need.for} · {requestMetaStatus(row, evidence)}
           </span>
           <h3>{need.what}</h3>
-          {need.why ? (
+          {why ? (
             <p>
-              <InlineMarkdown text={need.why} />
+              <InlineMarkdown text={why} />
             </p>
           ) : null}
         </div>
@@ -152,6 +160,7 @@ function OwnerRequestItem({
             need={need}
             saved={saved}
             evidence={evidence}
+            building={building}
             agent={agent}
             onSet={onSet}
           />
@@ -162,12 +171,17 @@ function OwnerRequestItem({
 }
 
 export function OwnerRequests({
+  taskId,
+  building = false,
   needs,
   question,
   answered,
   agent,
   onSet,
 }: {
+  taskId: string
+  /** The build goes on without them; at Verify what they hold up stays unverified. */
+  building?: boolean
   needs: readonly Need[]
   question: Question | null
   answered: readonly AnsweredQuestion[]
@@ -177,17 +191,20 @@ export function OwnerRequests({
   const [expanded, setExpanded] = useState<string | null>(null)
   const details = useRef<HTMLDivElement | null>(null)
   const rows = buildRequestRows(needs, question, answered)
-  if (!rows.length) return null
-  const openCount = rows.filter(({ need, saved }) => need.state === "open" && !saved).length
+  const open = rows.filter(({ need, saved }) => need.state === "open" && !saved)
   const handleToggle = (id: string, nextOpen: boolean) => {
     setExpanded(nextOpen ? id : null)
     if (nextOpen) requestAnimationFrame(() => details.current?.focus())
   }
+  useNeedReveal(taskId, () => {
+    if (open[0]) handleToggle(open[0].need.for, true)
+  })
+  if (!rows.length) return null
   return (
     <section className="q-owner-requests" aria-label="Owner requests" data-testid="owner-requests">
       <div className="q-owner-requests-head">
         <h2>Owner requests</h2>
-        <span>{openCount} open</span>
+        <span>{open.length} open</span>
       </div>
       <ul>
         {rows.map((row) => (
@@ -196,6 +213,7 @@ export function OwnerRequests({
             row={row}
             open={expanded === row.need.for}
             detailsRef={details}
+            building={building}
             agent={agent}
             onToggle={handleToggle}
             onSet={onSet}

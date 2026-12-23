@@ -60,6 +60,16 @@ describe("verifyModeOf", () => {
     ["a recheck that passes again", [passed, { event: "verify_reopened" }, passed], false, "yours"],
     ["a recheck that fails", [passed, { event: "verify_reopened" }, failed()], false, "fixing"],
     [
+      "the person's request that an earlier stage took up",
+      [
+        passed,
+        { event: "gate.decided", from: "verify", to: "implement" },
+        { event: "gate_settled", target: "final", decision: "changes" },
+      ],
+      false,
+      "checking",
+    ],
+    [
       "a pass the final full check withdrew",
       [passed, { event: "verify_withdrawn" }],
       false,

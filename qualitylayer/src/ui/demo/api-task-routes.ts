@@ -8,6 +8,7 @@ import { needsOf } from "../../core/needs.ts"
 import type { Api, TaskDetail } from "../api.ts"
 import { clone } from "./api-config.ts"
 import {
+  isSmallChange,
   promoteDemoChat,
   readPlanRevisions,
   readTaskDoc,
@@ -22,10 +23,15 @@ import { demoTaskChanges } from "./changes.ts"
 import { chatChanges, chatFileDiff } from "./chat-changes.ts"
 import { demoCost } from "./cost.ts"
 import { EXPORT_TASK, exportItems, extraTask } from "./items.ts"
-import { DEMO_TASK_ID, type Moment } from "./task/index.ts"
+import { changesOf, smallDiff } from "./small-changes.ts"
+import { resultDescription, withDescription } from "./stop-description.ts"
+import { placeOf, storyOfTask, tellsBilling, tellsBug } from "./story-place.ts"
+import { DEMO_TASK_ID, MOMENT_IDS, type Moment } from "./task/index.ts"
 import { demoVerificationRuns } from "./task/verify.ts"
-import { demoFileDiff } from "./task/walkthrough.ts"
+import { demoFileDiff, demoScreens } from "./task/walkthrough.ts"
 import { taskFileDiff } from "./walkthrough.ts"
+
+const PULL_REQUEST_BODY = "records/pull-request-body.md"
 
 export type DemoTaskReadDeps = {
   tasks: () => TaskDetail[]
@@ -83,6 +89,24 @@ function computeHomeFacts(
   return homeFacts(scoped, now, timezone, costs, {}, spending)
 }
 
+/** The recorded runs, where the story is now: a decision may have moved it on since the page opened. */
+function runsOf(id: string, opened: Moment) {
+  if (!tellsBilling(id)) return []
+  return demoVerificationRuns(MOMENT_IDS.find((each) => each === placeOf(id)?.at) ?? opened)
+}
+
+/** The change with its built screens, once there is a result. */
+async function walkOf(task: TaskDetail, chatFixture: string | null) {
+  const walk = readTaskWalkthrough(task, chatFixture)
+  const built = tellsBilling(task.id) && !chatFixture && task.stops?.verify?.page
+  return built ? { ...walk, screens: await demoScreens(isSmallChange(task)) } : walk
+}
+
+async function readRecord(task: TaskDetail, path: string): Promise<string> {
+  const written = path === PULL_REQUEST_BODY ? await resultDescription(task) : null
+  return written ?? readTaskRecord(task, path)
+}
+
 export function buildTaskReadRoutes(deps: DemoTaskReadDeps) {
   const { get, moment, chatFixture, chatRunning, params, onChange } = deps
   const listTasks = async () =>
@@ -91,13 +115,13 @@ export function buildTaskReadRoutes(deps: DemoTaskReadDeps) {
       .map((t) => summarizeTask(t, chatRunning))
 
   return {
-    verificationScreens: async (id: string) => ({
-      screens: [],
-      runs: id === DEMO_TASK_ID ? demoVerificationRuns(moment) : [],
-    }),
-    walkthrough: async (id: string) => readTaskWalkthrough(get(id), chatFixture),
+    verificationScreens: async (id: string) => ({ screens: [], runs: runsOf(id, moment) }),
+    walkthrough: async (id: string) => walkOf(get(id), chatFixture),
     tasks: listTasks,
-    task: async (id: string) => withTaskAsks(get(id), params),
+    task: async (id: string) => {
+      const task = await withDescription(withTaskAsks(get(id), params))
+      return tellsBug(id) ? (await import("./bug-run.ts")).withBugRun(task) : task
+    },
     chatPromotion: async (id: string) => ({
       allowed: get(id).stage === "chat" && chatFixture !== "helpers",
       running: chatFixture === "helpers" ? ["slice 2"] : [],
@@ -123,13 +147,16 @@ export function buildTaskReadRoutes(deps: DemoTaskReadDeps) {
             },
           ]
         : [],
-    record: async (id: string, path: string) => readTaskRecord(get(id), id, path),
+    record: async (id: string, path: string) => readRecord(get(id), path),
     cost: async (id: string) => demoCost(id, get(id).stage),
     homeFacts: async (scope: Parameters<Api["homeFacts"]>[0]) =>
       computeHomeFacts(await listTasks(), scope),
     changes: async (id: string) => {
-      get(id)
-      return chatFixture && id === DEMO_TASK_ID ? chatChanges() : demoTaskChanges(id)
+      const task = get(id)
+      if (chatFixture && id === DEMO_TASK_ID) return chatChanges()
+      return storyOfTask(id) !== undefined
+        ? changesOf(readTaskWalkthrough(task, null))
+        : demoTaskChanges(id)
     },
     clearTaskChanges: async (id: string) => {
       get(id)
@@ -137,11 +164,11 @@ export function buildTaskReadRoutes(deps: DemoTaskReadDeps) {
       return { cleared: true as const }
     },
     fileDiff: async (id: string, path: string) =>
-      id === DEMO_TASK_ID
+      tellsBilling(id)
         ? chatFixture
           ? chatFileDiff(path)
-          : demoFileDiff(path)
-        : taskFileDiff(id, path),
+          : (smallDiff(path) ?? demoFileDiff(path))
+        : (smallDiff(path) ?? taskFileDiff(id, path)),
     reviewFileSource: async (id: string, request: { path: string }) => {
       get(id)
       return rejectDemoReviewSource(id, request.path, chatFixture)

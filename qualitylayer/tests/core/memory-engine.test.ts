@@ -313,7 +313,7 @@ describe("real pinned private Engram shim", () => {
     expect((await instance.search("project", "transactions", 10)).map((hit) => hit.id)).toContain(
       "kept",
     )
-  }, 20000)
+  })
   test("refuses an oversized project directory without removing its records", async () => {
     const home = await temporary()
     const key = createHash("sha256").update("project").digest("hex")
@@ -370,7 +370,7 @@ describe("real pinned private Engram shim", () => {
     expect((await reopened.search("project", "transactions", 10)).map((hit) => hit.id)).toEqual([
       "two",
     ])
-  }, 20000)
+  })
   test("pins through mem_pin and reads neighbours through mem_timeline by identity", async () => {
     const home = await temporary()
     const instance = engine(home)
@@ -383,5 +383,5 @@ describe("real pinned private Engram shim", () => {
     expect(await instance.neighbours("project", "first", 3)).toEqual(["second", "third"])
     expect(await instance.neighbours("project", "missing", 1)).toEqual([])
     await expect(instance.neighbours("project", "second", 4)).rejects.toThrow("neighbourhood")
-  }, 20000)
+  })
 })

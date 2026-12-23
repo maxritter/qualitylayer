@@ -8,6 +8,7 @@ import {
   cpSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -29,7 +30,7 @@ const REGISTERED = {
   },
   workflow: {
     title: "Workflow",
-    purpose: "The three steps, prompt to pull request, and what the person does at each.",
+    purpose: "A drawn page wherever the person decides, a calm list while agents work.",
     source: "qualitylayer/artifacts/app/workflow",
   },
 }
@@ -80,9 +81,9 @@ test("the App Model and Workflow render local source without a Claude Design ref
         if (entry.status === "built") expect(read.data.pages, page).toContain(page)
     } else {
       expect(read.data.pages[0]).toBe("index.html")
-      // The three step pages, the agents' files page and the bug page; each is listed in its coverage.json.
+      // The stops, the working stages, the Code side and the files; each is listed in its coverage.json.
       expect(read.data.pages).toEqual(
-        expect.arrayContaining(["plan.html", "implement.html", "verify.html", "agent-files.html"]),
+        expect.arrayContaining(["plan.html", "implement.html", "verify.html", "code.html"]),
       )
       const coverage = JSON.parse(readFileSync(join(APP, "workflow", "coverage.json"), "utf8"))
       expect(read.data.pages.filter((page) => !(page in coverage.pages))).toEqual([])
@@ -96,17 +97,16 @@ test("each packs into one page: React from the program for the App Model, its fi
   for (const [name, page, marker] of [
     ["app-model", "index.html", "QLApp"],
     ["app-model", "terminal.html", "QL_TERMINAL_PREVIEW"],
-    ["workflow", "index.html", "Workflow in three steps"],
-    ["workflow", "plan.html", "Done means"],
-    ["workflow", "verify-checking.html", "VERIFY_PICS"],
+    ["workflow", "index.html", "Agents do the work between"],
+    ["workflow", "plan.html", "How we prove it"],
+    ["workflow", "factories.html", "window.FACTORIES"],
   ] as const) {
     const read = await readLasting(REPO, name)
     if (!read.ok) throw new Error(read.error.message)
     const packed = await packArtifactPage(read.data.dir, page, RUNTIME)
     expect(packed.ok, `${name}/${page}`).toBe(true)
     if (!packed.ok) return
-    // The App Model draws its pages with React; the Workflow's step pages are static and load their
-    // generated parts (the App's own diagram view, preview cards and pictures) as local scripts.
+    // The App Model draws its pages with React; the Workflow's are static, with pictures of the App.
     expect(packed.data.usesReact, `${name}/${page}`).toBe(name === "app-model")
     expect(packed.data.dropped, `${name} drops a network script`).toEqual([])
     // The App Model's historical parent-font URLs stay outside the folder; its entry supplies local copies.
@@ -127,6 +127,30 @@ test("each packs into one page: React from the program for the App Model, its fi
   }
 })
 
+test("every page of the Workflow model finds its pictures and scripts, and none is left unused", async () => {
+  const read = await readLasting(REPO, "workflow")
+  if (!read.ok) throw new Error(read.error.message)
+  const used = new Set<string>()
+  for (const page of read.data.pages) {
+    const packed = await packArtifactPage(read.data.dir, page, RUNTIME)
+    if (!packed.ok) throw new Error(packed.error.message)
+    expect(packed.data.left, page).toEqual([])
+    const html = readFileSync(join(read.data.dir, page), "utf8")
+    for (const [name] of html.matchAll(/pictures\/[a-z0-9-]+\.webp/g)) used.add(name)
+  }
+  const kept = readdirSync(join(read.data.dir, "pictures")).map((name) => `pictures/${name}`)
+  expect(kept.filter((name) => !used.has(name))).toEqual([])
+})
+
+test("a page that mounts the App's demo packs with it", async () => {
+  const read = await readLasting(REPO, "app-model")
+  if (!read.ok) throw new Error(read.error.message)
+  const packed = await packArtifactPage(read.data.dir, "board.html", RUNTIME)
+  if (!packed.ok) throw new Error(packed.error.message)
+  // A bundle over the artifact limit is left out, and the page opens empty.
+  expect(packed.data.left).toEqual([])
+})
+
 test("canonical browser routes pack the current models locally and refuse retired or escaping paths", async () => {
   const server = serveAppModels(0)
   try {
@@ -135,7 +159,7 @@ test("canonical browser routes pack the current models locally and refuse retire
     for (const [path, marker] of [
       ["/", "QLApp"],
       ["/app-model/index.html", "QLApp"],
-      ["/workflow/index.html", "Workflow in three steps"],
+      ["/workflow/index.html", "Agents do the work between"],
     ]) {
       const response = await fetch(origin + path)
       expect(response.status, path).toBe(200)

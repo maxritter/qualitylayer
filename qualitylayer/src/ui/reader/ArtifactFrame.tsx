@@ -6,7 +6,7 @@
 // message, accepted solely from that frame's own window.
 
 import { Maximize2Icon, MessageSquarePlusIcon } from "lucide-react"
-import { type RefObject, useEffect, useRef, useState } from "react"
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react"
 import { FullscreenDialog, VisualAction } from "./VisualParts.tsx"
 
 export const ARTIFACT_CSP =
@@ -17,10 +17,20 @@ export const ARTIFACT_CSP =
  * (which must stay first). The parser puts a meta that stands before every tag into the head it
  * makes itself, so no head, comment or tag the artifact writes can come ahead of it.
  */
-export function withCsp(html: string): string {
-  const meta = `<meta http-equiv="Content-Security-Policy" content="${ARTIFACT_CSP}">`
+export function withCsp(html: string, policy = ARTIFACT_CSP, first = ""): string {
+  const meta = `<meta http-equiv="Content-Security-Policy" content="${policy}">`
   const doctype = html.match(/^\s*<!doctype[^>]*>/i)?.[0] ?? ""
-  return `${doctype}${meta}${html.slice(doctype.length)}`
+  return `${doctype}${meta}${first}${html.slice(doctype.length)}`
+}
+
+/**
+ * A page whose own scripts never run. Escape pressed inside a frame stays there, so one line of the
+ * App's says it; the policy lets that line through by a number the page cannot know.
+ */
+export function inertPage(html: string, nonce = crypto.randomUUID()): string {
+  const policy = ARTIFACT_CSP.replace("script-src 'unsafe-inline'", `script-src 'nonce-${nonce}'`)
+  const says = `<script nonce="${nonce}">addEventListener("keydown",(e)=>{if(e.key==="Escape")parent.postMessage({type:"ql:artifact",kind:"key",key:"Escape"},"*")})</script>`
+  return withCsp(html, policy, says)
 }
 
 const MIN_HEIGHT = 120
@@ -43,10 +53,35 @@ export function useFrameHeight(frame: RefObject<HTMLIFrameElement | null>, initi
   return height
 }
 
+/** Escape pressed inside the frame, as the artifact bridge and an inert page say it. */
+function useFrameEscape(frame: RefObject<HTMLIFrameElement | null>, onEscape?: () => void) {
+  const told = useRef(onEscape)
+  told.current = onEscape
+  useEffect(() => {
+    const onMessage = ({ source, data }: MessageEvent) => {
+      if (frame.current === null || source !== frame.current.contentWindow) return
+      if (data?.type === "ql:artifact" && data.kind === "key" && data.key === "Escape")
+        told.current?.()
+    }
+    window.addEventListener("message", onMessage)
+    return () => window.removeEventListener("message", onMessage)
+  }, [frame])
+}
+
 /** The sandboxed frame itself, sized by its own height messages (or filling its box). */
-export function Frame(props: { html: string; title: string; fill?: boolean }) {
+export function Frame(props: {
+  html: string
+  title: string
+  fill?: boolean
+  /** The page's own scripts do not run. */
+  inert?: boolean
+  onEscape?: () => void
+}) {
   const ref = useRef<HTMLIFrameElement | null>(null)
   const height = useFrameHeight(ref)
+  useFrameEscape(ref, props.onEscape)
+  const { html, inert } = props
+  const source = useMemo(() => (inert ? inertPage(html) : withCsp(html)), [html, inert])
   return (
     <iframe
       ref={ref}
@@ -54,7 +89,7 @@ export function Frame(props: { html: string; title: string; fill?: boolean }) {
       title={props.title}
       sandbox="allow-scripts"
       referrerPolicy="no-referrer"
-      srcDoc={withCsp(props.html)}
+      srcDoc={source}
       style={props.fill === true ? undefined : { height }}
     />
   )
@@ -125,7 +160,7 @@ export function ArtifactFrame({ path, load, onComment }: Props) {
             </>
           }
         >
-          <Frame html={html} title={`${path} (fullscreen)`} fill />
+          <Frame html={html} title={`${path} (fullscreen)`} fill onEscape={() => setFull(false)} />
         </FullscreenDialog>
       ) : null}
     </div>

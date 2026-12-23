@@ -193,7 +193,6 @@ for (const stubborn of [false, true]) {
         rmSync(home, { recursive: true, force: true })
       }
     },
-    10_000,
   )
 }
 
@@ -334,7 +333,7 @@ test("the browser close path sends Browser.close before removing its profile", a
     await browser?.close()
     removeOwnedFixtureDirectory(root)
   }
-}, 10_000)
+})
 
 // A fake Chrome that records each launch's profile and exits at once, with a stderr line, until
 // `crashes` launches have happened; later launches serve DevTools like the close-path fake above.
@@ -376,7 +375,7 @@ test("a browser that exits during startup is launched again with a fresh profile
     await browser?.close()
     removeOwnedFixtureDirectory(root)
   }
-}, 20_000)
+})
 
 test("a browser that always exits during startup fails after three launches, naming its stderr", async () => {
   const root = mkdtempSync(join(tmpdir(), "ql-chrome-retry-"))
@@ -395,7 +394,7 @@ test("a browser that always exits during startup fails after three launches, nam
   } finally {
     removeOwnedFixtureDirectory(root)
   }
-}, 20_000)
+})
 
 test("Windows profile removal retries transient locks without touching a sibling", async () => {
   const root = mkdtempSync(join(tmpdir(), "ql-chrome-profile-"))
@@ -452,7 +451,7 @@ test("a stopped browser's profile that stays locked is named in the error with t
   } finally {
     spy.mockRestore()
   }
-}, 30_000)
+})
 
 test("a stopped browser's profile on another system is removed once and its error passes through", async () => {
   const locked = Object.assign(new Error("not Windows"), { code: "EBUSY" })
@@ -508,5 +507,4 @@ test.skipIf(process.platform !== "win32")(
       rmSync(root, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 })
     }
   },
-  5000,
 )

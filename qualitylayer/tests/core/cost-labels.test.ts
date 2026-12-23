@@ -222,7 +222,7 @@ describe("the cost view lists every helper, named after its work and model", () 
     const labels = cost.helpers.map((h) => h.label)
     expect(labels.some((l) => /slice build/i.test(l))).toBe(false)
     expect(new Set(labels).size).toBe(11)
-    expect(labels).toContain("Slice 1")
+    expect(labels).toContain("Step 1")
     expect(labels).toContain("Security check")
     expect(labels).toContain("Checking · part 1 of 3")
     expect(labels).toContain("Checking · part 3 of 3")
@@ -255,7 +255,7 @@ describe("the cost view lists every helper, named after its work and model", () 
     expect(labels).toHaveLength(2)
     expect(labels.some((l) => /slice build/i.test(l))).toBe(false)
     expect(new Set(labels).size).toBe(2)
-    expect(labels.every((l) => l.startsWith("Slice"))).toBe(true)
+    expect(labels.every((l) => l.startsWith("Step"))).toBe(true)
   })
 
   test("a helper's id comes from its own brief or commands, not from a log it merely read", async () => {
@@ -343,8 +343,8 @@ describe("labels", () => {
     const cases: [Parameters<typeof helperLabel>[0], string][] = [
       [{ kind: "research", id: "r1-a", description: "Research links" }, "Research · links"],
       [{ kind: "research", id: "r2-a", description: null }, "Research 2"],
-      [{ kind: "slice", id: "cs4-a", description: null }, "Slice 4"],
-      [{ kind: "slice", id: "x", description: "Build slice 4 copy" }, "Slice 4"],
+      [{ kind: "slice", id: "cs4-a", description: null }, "Step 4"],
+      [{ kind: "slice", id: "x", description: "Build slice 4 copy" }, "Step 4"],
       [{ kind: "security", id: "q-security-a", description: null }, "Security check"],
       [{ kind: "fix", id: "fx-a", description: null }, "Fix"],
       [{ kind: "cross-review", id: "x", description: null }, "Cross review"],
@@ -368,7 +368,7 @@ describe("labels", () => {
         { kind: "own-helper", id: "agent-1", description: "Gate verdict probe" },
         "Claude Code's own helper · Gate verdict probe",
       ],
-      [{ kind: "slice", id: "agent-1", description: "slice build" }, "Slice"],
+      [{ kind: "slice", id: "agent-1", description: "slice build" }, "Step"],
     ]
     for (const [input, label] of cases) {
       expect(helperLabel(input)).toBe(label)

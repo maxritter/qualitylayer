@@ -51,4 +51,4 @@ test("Board persists explicit Standard separately from following the project def
   } finally {
     fixture.cleanup()
   }
-}, 45000)
+})

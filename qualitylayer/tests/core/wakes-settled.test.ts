@@ -92,7 +92,7 @@ process.exit(1)`,
       // The gate the planner reopens on it has nothing more to ask for.
       await dropPlanReviewWake(w.ctx, w.task)
       expect(await w.prompts()).toEqual([])
-    }, 60_000)
+    })
 
   test("one that ran out of time, and one of the change", async () => {
     const w = await world()

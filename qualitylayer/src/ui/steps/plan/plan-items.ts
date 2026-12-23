@@ -1,73 +1,31 @@
 import { marked, type Token, type Tokens } from "marked"
-import { decodeHtmlEntities } from "../../../core/artifact/format-html.ts"
-import { parseArtifactReference, referenceName } from "../../../core/artifact/reference.ts"
-import { readHeaderLine } from "../../../core/docs/fence-header.ts"
-import { LABEL_LINE } from "./plan-header.ts"
-import { artifactName } from "./plan-scan.ts"
+import { parseArtifactReference } from "../../../core/artifact/reference.ts"
+import { artifactName } from "./plan-scan-core.ts"
 
-export const bodyTokens = (markdown: string): Token[] =>
+/** A line that opens a label paragraph (`**Size:** …`, or the same as a bullet). */
+const LABEL_LINE = /^(?:[-*+]\s+)?\*\*[^*\n]+:\*\*/
+
+const bodyTokens = (markdown: string): Token[] =>
   marked.lexer(markdown.replace(/^## .*\n?/, "")).filter((token) => token.type !== "space")
 
-export const plainText = (text: string): string =>
+const plainText = (text: string): string =>
   text
     .replace(/\*\*([^*]+)\*\*/g, "$1")
     .replace(/[`*_]/g, "")
     .replace(/\s+/g, " ")
     .trim()
 
-function isReproductionOutput(token: Token): boolean {
-  if (token.type !== "code") return false
-  const { lang = "", text } = token as Tokens.Code
-  if (/^(?:console|terminal|shell-session)$/i.test(lang)) return true
-  return /^(?:text|plaintext)?$/i.test(lang) && /^\s*\$\s+\S[^\n]*\n\s*\S/.test(text)
-}
-
-function endsReproduction(token: Token, depth: number): boolean {
-  if (token.type === "heading") return (token as Tokens.Heading).depth <= depth
-  return token.type === "code" && (token as Tokens.Code).lang === "mermaid"
-}
-
-/** Keep the diagnosis visible and tuck away a named reproduction or its terminal transcript. */
-export function reproductionOf(
-  markdown: string,
-): { diagnosis: string; reproduction: string } | null {
-  const tokens = marked.lexer(markdown)
-  const heading = tokens.findIndex(
-    (token) => token.type === "heading" && /^reproduction:?$/i.test((token as Tokens.Heading).text),
-  )
-  const start = heading < 0 ? tokens.findIndex(isReproductionOutput) : heading
-  if (start < 0) return null
-  const depth = heading < 0 ? 0 : (tokens[heading] as Tokens.Heading).depth
-  const next = tokens.findIndex((token, index) => index > start && endsReproduction(token, depth))
-  const end = heading < 0 ? start + 1 : next < 0 ? tokens.length : next
-  const join = (part: readonly Token[]) =>
-    part
-      .map((token) => token.raw)
-      .join("")
-      .trim()
-  const reproduction = join(tokens.slice(heading < 0 ? start : start + 1, end))
-  if (reproduction === "") return null
-  return { diagnosis: join([...tokens.slice(0, start), ...tokens.slice(end)]), reproduction }
-}
-
-export type RawTabItem = {
+export type SectionItem = {
   title: string | null
   fence?: Tokens.Code
   artifact?: string
-  named?: string
   caption: string
 }
 
 /** Whether the paragraph is the item's: its caption, or the still and the name an artifact brings. */
-function applyParagraphToItem(token: Tokens.Paragraph, last: RawTabItem): boolean {
+function applyParagraphToItem(token: Tokens.Paragraph, last: SectionItem): boolean {
   const raw = token.raw.trim()
-  const named = artifactName(raw)
-  if (named !== undefined) {
-    if (last.artifact !== undefined && last.named === undefined) {
-      last.named = named.split(" · ").pop()?.trim()
-    }
-    return true
-  }
+  if (artifactName(raw) !== undefined) return true
   if (/^!\[[^\]]*\]\([^)]*\)$/.test(raw)) return last.artifact !== undefined
   const text = plainText(token.text)
   if (last.caption !== "" || LABEL_LINE.test(raw) || /^\*\*Lens/i.test(text)) return false
@@ -75,8 +33,8 @@ function applyParagraphToItem(token: Tokens.Paragraph, last: RawTabItem): boolea
   return true
 }
 
-/** A fence as a tab item: an `artifact` fence naming a reference, else the code block itself. */
-function fenceItem(code: Tokens.Code, title: string | null): RawTabItem {
+/** A fence as an item: an `artifact` fence naming a reference, else the code block itself. */
+function fenceItem(code: Tokens.Code, title: string | null): SectionItem {
   const lang = code.lang?.trim().split(/\s+/)[0]?.toLowerCase()
   const ref = lang === "artifact" ? code.text.trim().split(/\r?\n/)[0]?.trim() : undefined
   return ref !== undefined && ref !== "" && parseArtifactReference(ref) !== null
@@ -84,126 +42,35 @@ function fenceItem(code: Tokens.Code, title: string | null): RawTabItem {
     : { title, fence: code, caption: "" }
 }
 
-/** A `<!-- ql:artifact name -->` marker as a tab item; null for any other HTML. */
-function markerItem(raw: string, title: string | null): RawTabItem | null {
+/** A `<!-- ql:artifact name -->` marker as an item; null for any other HTML. */
+function markerItem(raw: string, title: string | null): SectionItem | null {
   const marker = /<!--\s*ql:artifact\s+(\S+)\s*-->/.exec(raw)
   return marker?.[1] !== undefined ? { title, artifact: marker[1], caption: "" } : null
 }
 
-/** The tab item a token opens, if it opens one. */
-function itemOf(token: Token, title: string | null): RawTabItem | null {
+/** The item a token opens, if it opens one. */
+function itemOf(token: Token, title: string | null): SectionItem | null {
   if (token.type === "code") return fenceItem(token as Tokens.Code, title)
   if (token.type === "html") return markerItem(token.raw, title)
   return null
 }
 
-/**
- * The tab items made of a section's `###` titles, fences, `ql:artifact` markers and caption lines, and
- * the Markdown that none of the items `takes` holds.
- */
-export function cutItems(
-  markdown: string,
-  takes: (item: RawTabItem) => boolean,
-): { items: RawTabItem[]; rest: string } {
-  const items: RawTabItem[] = []
-  const rest: string[] = []
-  let heading: { title: string; at: number } | null = null
-  let last: RawTabItem | null = null
+/** The items a section shows, made of its `###` titles, fences, `ql:artifact` markers and captions. */
+export function itemsOf(markdown: string): SectionItem[] {
+  const items: SectionItem[] = []
+  let heading: string | null = null
+  let last: SectionItem | null = null
   for (const token of bodyTokens(markdown)) {
-    const item = itemOf(token, heading?.title ?? null)
-    if (item !== null && takes(item)) {
+    const item = itemOf(token, heading)
+    if (item !== null) {
       items.push(item)
       last = item
-      if (heading !== null) rest[heading.at] = ""
       heading = null
-      continue
-    }
-    if (token.type === "paragraph" && last !== null)
-      if (applyParagraphToItem(token as Tokens.Paragraph, last)) continue
-    if (token.type === "heading")
-      heading = { title: plainText((token as Tokens.Heading).text), at: rest.length }
-    else if (item !== null) heading = null
-    if (token.type === "heading" || item !== null) last = null
-    rest.push(token.raw.trim())
+    } else if (token.type === "heading") {
+      heading = plainText((token as Tokens.Heading).text)
+      last = null
+    } else if (token.type === "paragraph" && last !== null)
+      applyParagraphToItem(token as Tokens.Paragraph, last)
   }
-  return { items, rest: rest.filter((each) => each !== "").join("\n\n") }
-}
-
-export const itemsOf = (markdown: string): RawTabItem[] => cutItems(markdown, () => true).items
-
-export type InterfaceItem = {
-  id: string
-  /**
-   * The tab: the `###` above it, else the name its still's `**Artifact:**` line gives, else the
-   * artifact's title, else the output's kind in words. Never the reference's path.
-   */
-  title: string
-  /** The artifact's reference as `ql:artifact` names it; null for a code block. */
-  artifact: string | null
-  /** A picker, a diff or any output the design shows: the block as written. */
-  code: string | null
-  lang: string
-  caption: string
-}
-
-/** A wireframe or panel fence's tab name: its `title:` header, else its `name:`, else its kind. */
-function fenceTitle(body: string, kind: string): string {
-  const header: Record<string, string> = {}
-  for (const line of body.split(/\r?\n/)) {
-    if (line.trim() === "") break
-    const match = readHeaderLine(line)
-    if (match !== null) header[match[1]] ??= match[2]
-  }
-  return header.title || header.name || kind.charAt(0).toUpperCase() + kind.slice(1)
-}
-
-/** The Interface section's screens and outputs, in the order written: one tab each. */
-function sectionLabelFromReference(reference: string): string | null {
-  const parsed = parseArtifactReference(reference)
-  if (!parsed?.section) return null
-  const words = parsed.section.replace(/[-_]+/g, " ").trim()
-  return words === "" ? null : words.charAt(0).toUpperCase() + words.slice(1)
-}
-
-export function interfaceOf(markdown: string, titleOf: (reference: string) => string | undefined) {
-  const out: InterfaceItem[] = []
-  const rawTitles = itemsOf(markdown)
-    .filter((item) => item.fence?.lang !== "mermaid")
-    .map((item) => {
-      const lang = item.fence?.lang ?? ""
-      const raw =
-        (item.title?.trim() || undefined) ??
-        item.named ??
-        (item.artifact !== undefined
-          ? (titleOf(item.artifact) ?? referenceName(item.artifact))
-          : lang === "diff"
-            ? "Change"
-            : lang === "wireframe" || lang === "panel"
-              ? fenceTitle(item.fence?.text ?? "", lang)
-              : "Output")
-      return { item, lang, base: decodeHtmlEntities(raw) }
-    })
-  const counts = new Map<string, number>()
-  for (const entry of rawTitles) {
-    const k = entry.base.toLowerCase()
-    counts.set(k, (counts.get(k) ?? 0) + 1)
-  }
-  const seen = new Map<string, number>()
-  for (const { item, lang, base } of rawTitles) {
-    const duplicate = (counts.get(base.toLowerCase()) ?? 0) > 1
-    const section = duplicate && item.artifact ? sectionLabelFromReference(item.artifact) : null
-    const candidate = section ?? base
-    const n = (seen.get(candidate.toLowerCase()) ?? 0) + 1
-    seen.set(candidate.toLowerCase(), n)
-    const title = n > 1 ? `${candidate} (${n})` : candidate
-    out.push({
-      id: `i${out.length + 1}`,
-      title,
-      artifact: item.artifact ?? null,
-      code: item.fence?.text ?? null,
-      lang,
-      caption: decodeHtmlEntities(item.caption),
-    })
-  }
-  return out
+  return items
 }

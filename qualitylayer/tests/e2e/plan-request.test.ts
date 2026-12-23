@@ -108,7 +108,7 @@ test("approving the Plan here closes the request with a note and deletes its bra
   const calls = readFileSync(log, "utf8").length
   await closePlanRequest(ctx, task)
   expect(readFileSync(log, "utf8").length).toBe(calls)
-}, 60_000)
+})
 
 test("a pushed Plan nobody made a request for only loses its branch; an unreadable record is ignored", async () => {
   await sentByVersion15({})

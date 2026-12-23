@@ -1,28 +1,23 @@
 @layer components {
-  .page pre,
-  .sp-html pre {
+  .page pre {
     scrollbar-width: thin;
     scrollbar-color: var(--ql-border-strong) var(--ql-surface-2);
   }
   @supports selector(::-webkit-scrollbar) {
-    .page pre,
-    .sp-html pre {
+    .page pre {
       scrollbar-width: auto;
       scrollbar-color: auto;
     }
   }
-  .page pre::-webkit-scrollbar,
-  .sp-html pre::-webkit-scrollbar {
+  .page pre::-webkit-scrollbar {
     height: 8px;
     width: 8px;
   }
-  .page pre::-webkit-scrollbar-track,
-  .sp-html pre::-webkit-scrollbar-track {
+  .page pre::-webkit-scrollbar-track {
     background: var(--ql-surface-2);
     border-radius: 4px;
   }
-  .page pre::-webkit-scrollbar-thumb,
-  .sp-html pre::-webkit-scrollbar-thumb {
+  .page pre::-webkit-scrollbar-thumb {
     background: var(--ql-border-strong);
     border-radius: 4px;
   }

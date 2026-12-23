@@ -3,13 +3,15 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { publicationContext } from "../../publication-fs.ts"
-import { EVIDENCE_DIR, RECORDS_DIR } from "../docs/names.ts"
+import { ARTIFACT_DIR, EVIDENCE_DIR, RECORDS_DIR } from "../docs/names.ts"
 import {
   EVIDENCE_OUTPUT_MAX_BYTES,
   EVIDENCE_ROWS_KEPT,
   EVIDENCE_RUNS_KEPT,
   SCREEN_MAX_BYTES,
 } from "../home-caps.ts"
+import { evidenceNamed } from "../stop/evidence-pictures.ts"
+import { stopPageOfFile } from "../stop/names.ts"
 import type { Task } from "../task/store.ts"
 import { readAllVerdictEntries, verdictsDir } from "../verdicts-read.ts"
 import { readAssignment } from "../verification-receipt.ts"
@@ -80,7 +82,25 @@ export async function retainedPictures(
   }
 }
 
-/** Keep the latest runs, the passed run, and any runs belonging to an open judge assignment. */
+/** The pictures the task's drawn pages show by name, which a page keeps however many runs came after. */
+async function picturesOnPages(ctx: Ctx, task: Task): Promise<Set<string>> {
+  const folder = join(task.dir, ARTIFACT_DIR)
+  const entries = await ctx.fs.entries(folder).catch(() => [])
+  const pages = entries.filter((entry) => stopPageOfFile(entry.name) !== null)
+  const texts = await Promise.all(
+    pages.map(({ name, kind }) =>
+      ctx.fs
+        .readFile(kind === "directory" ? join(folder, name, "index.html") : join(folder, name))
+        .catch(() => ""),
+    ),
+  )
+  return new Set(texts.flatMap(evidenceNamed))
+}
+
+/**
+ * Keep the latest runs, the passed run, any run of an open judge assignment, and every picture a drawn
+ * page shows.
+ */
 export async function retainEvidenceRows(
   ctx: Ctx,
   task: Task,
@@ -90,10 +110,14 @@ export async function retainEvidenceRows(
   const runs = [...new Set(rows.map((row) => row.run))]
   const keep = new Set(runs.slice(-EVIDENCE_RUNS_KEPT))
   if (passed !== null) keep.add(passed)
+  const drawn = await picturesOnPages(ctx, task)
   const current = await readAssignment(ctx, task)
   const activeRevision = current !== null && current.result === undefined ? current.revision : null
   return rows.filter(
-    (row) => keep.has(row.run) || (activeRevision !== null && row.buildRevision === activeRevision),
+    (row) =>
+      keep.has(row.run) ||
+      (row.file !== null && drawn.has(row.file)) ||
+      (activeRevision !== null && row.buildRevision === activeRevision),
   )
 }
 

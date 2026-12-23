@@ -219,7 +219,7 @@ test("the approval stands at the staged pull request, whose sheet publishes it a
   const done = await load()
   expect(done.stage).toBe("shipped")
   expect(await readTaskFactoryRun(w.ctx, done.runtimeDir)).toMatchObject({ status: "completed" })
-}, 60_000)
+})
 
 test("approved files that changed again are not published from there either", async () => {
   const w = await world()
@@ -235,4 +235,4 @@ test("approved files that changed again are not published from there either", as
   })
   expect(result).toMatchObject({ done: false, state: "Nothing was committed or pushed." })
   expect(await w.git("rev-list", "--count", "main..HEAD")).toBe("0")
-}, 60_000)
+})

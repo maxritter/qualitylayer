@@ -3,7 +3,6 @@ import type { ReactNode } from "react"
 import { answerLabel, asksForChange, type Item, type ItemAnswer } from "../../../core/items.ts"
 import type { TaskSurfaceProps } from "../../interaction/props.ts"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
-import { CodeRow } from "../../review-workspace/CodeRow.tsx"
 import { sectionId } from "../../step-page/sections.ts"
 import { StepItem } from "../StepItem.tsx"
 import { itemStatusLabel, type QueueModel, useReviewQueue } from "./use-review-queue.ts"
@@ -52,7 +51,6 @@ export function ReviewDecisionQueue({
   if (items.length === 0)
     return (
       <div className="review-turn" data-testid="review-decisions">
-        <CodeRow taskId={props.task.id} />
         {typeof children === "function" ? children(true) : children}
       </div>
     )
@@ -72,7 +70,6 @@ export function ReviewDecisionQueue({
               remaining
             </span>
           </div>
-          <CodeRow taskId={props.task.id} />
           <DecisionNavigation queue={queue} />
         </header>
         {overview || !current ? (

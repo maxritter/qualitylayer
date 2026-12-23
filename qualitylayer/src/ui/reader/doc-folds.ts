@@ -19,8 +19,7 @@ export const jumpsTo = (block: Block, at: string) =>
         (block.slug ?? headingSlug(block.heading)) === at
 
 /**
- * The headings (lower case) the Reader dims: only the working sections the step page leaves out
- * (`detail`). A folded section (`lead-folded`) is open in the Reader like a lead one.
+ * The headings (lower case) the Reader dims: only the agents' working sections (`detail`).
  * Undefined until the document's sections are known.
  */
 export function readerDimmed(sections: DocSections | null): Set<string> | undefined {
@@ -30,71 +29,11 @@ export function readerDimmed(sections: DocSections | null): Set<string> | undefi
   )
 }
 
-export type LeadFoldOf = Map<string, { id: string; whole: boolean }>
-
 const normalizedHeading = (heading: string) =>
   heading
     .replace(/`|\*\*/g, "")
     .trim()
     .toLowerCase()
-
-function headingInfo(block: Block): { level: number; text: string } | null {
-  if (block.kind !== "html" || block.heading === undefined || block.level === undefined) return null
-  return { level: block.level, text: block.heading }
-}
-
-/**
- * The blocks the product reading folds: inside a `folded` section, each part (the text before its
- * first `###`, or one `###` and what follows) keeps its heading and first paragraph; the rest of
- * the part's blocks share one fold.
- */
-export function leadFoldsOf(blocks: Block[], folded: ReadonlySet<string> | undefined): LeadFoldOf {
-  const out: LeadFoldOf = new Map()
-  if (folded === undefined || folded.size === 0) return out
-  let inside = false
-  let lead = false
-  let fold: { id: string; whole: boolean } | null = null
-  for (const block of blocks) {
-    const heading = headingInfo(block)
-    if (heading !== null && heading.level <= 3) {
-      if (heading.level <= 2) inside = folded.has(normalizedHeading(heading.text))
-      lead = false
-      fold = null
-      continue
-    }
-    if (!inside) continue
-    const isLeadParagraph =
-      !lead && fold === null && block.kind === "html" && block.paragraph === true
-    if (isLeadParagraph) {
-      lead = true
-      continue
-    }
-    fold ??= { id: `lead-fold-${block.key}`, whole: !lead }
-    lead = true
-    out.set(block.key, fold)
-  }
-  return out
-}
-
-export type LeadGroup =
-  | { kind: "one"; block: Block }
-  | { kind: "fold"; id: string; whole: boolean; blocks: Block[] }
-
-/** `blocks` in order, each fold's blocks gathered where the fold begins. */
-export function withLeadFolds(blocks: Block[], folds: LeadFoldOf): LeadGroup[] {
-  const out: LeadGroup[] = []
-  for (const block of blocks) {
-    const fold = folds.get(block.key)
-    if (fold === undefined) {
-      out.push({ kind: "one", block })
-      continue
-    }
-    const last = out[out.length - 1]
-    if (last?.kind === "fold" && last.id === fold.id) last.blocks.push(block)
-    else out.push({ kind: "fold", id: fold.id, whole: fold.whole, blocks: [block] })
-  }
-  return out
-}
 
 export function detailKeysOf(
   blocks: readonly Block[],

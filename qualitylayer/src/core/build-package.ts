@@ -8,6 +8,7 @@ import type { Ctx } from "../ctx.ts"
 import { materializeChecksRecord } from "./check-receipts.ts"
 import { agentFileOf, CHECKS_RECORD, type DocRole } from "./docs/names.ts"
 import { artifactPath, extractFences } from "./docs/visuals.ts"
+import { type ReaderPage, readerPages } from "./stop/readers.ts"
 import { type Task, taskDocPath } from "./task/store.ts"
 
 export type ReaderRole =
@@ -70,6 +71,16 @@ const READING: Record<ReaderRole, { read: Doc[]; onDemand: Doc[] }> = {
   },
 }
 
+/** The drawn pages a reader works from: the one the person approved, and the one of the result. */
+const PAGES: Partial<Record<ReaderRole, readonly ReaderPage[]>> = {
+  coordinator: ["plan"],
+  judge: ["plan", "result"],
+  secondPlan: ["plan"],
+  secondBuild: ["plan"],
+  secondVerify: ["plan", "result"],
+  review: ["plan", "result"],
+}
+
 /** The mockups go to whoever compares the screens: the judge of a UI task. */
 const SEES_MOCKUPS: ReadonlySet<ReaderRole> = new Set(["judge"])
 
@@ -118,7 +129,7 @@ export async function readerPackage(
     role === "coordinator" || (SEES_MOCKUPS.has(role) && task.ui)
       ? await artifactsOf(ctx, task, [pathOf(task, "plan")])
       : []
-  const chosen = [...read, ...mockups]
+  const chosen = [...read, ...(await readerPages(ctx, task, PAGES[role] ?? [])), ...mockups]
   const optional = table.onDemand.map((doc) => pathOf(task, doc))
   const readsBuild = table.read.includes("agents:implement")
   if (readsBuild || table.onDemand.includes("agents:implement")) {

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { chromium } from "@playwright/test"
 import { resolveRepo } from "../../src/core/paths.ts"
-import { createTask, readmePath } from "../../src/core/task/store.ts"
+import { createTask } from "../../src/core/task/store.ts"
 import { createHandler } from "../../src/server/serve.ts"
 import { Hub } from "../../src/server/watch.ts"
 import { admitted } from "../helpers/admission.ts"
@@ -28,12 +28,11 @@ test("a cold task deeplink renders the real App with fewer bytes over a throttle
   if (!project.ok) throw new Error("Fixture project unavailable")
   const task = await createTask(mem.ctx, project.data, "Forwarded fixture task")
   const planSummary = "The complete Plan stays readable through the forwarded connection."
-  const plan = readmePath(task)
+  await mem.ctx.fs.mkdir(join(task.dir, "artifacts"))
   await mem.ctx.fs.writeFile(
-    plan,
-    (await mem.ctx.fs.readFile(plan)).replace("## Summary\n", `## Summary\n\n${planSummary}\n`),
+    join(task.dir, "artifacts", "page-plan.html"),
+    `<!doctype html><html lang="en"><head><title>The Plan</title></head><body><main><h1>The Plan</h1><p>${planSummary}</p></main></body></html>`,
   )
-  expect(await mem.ctx.fs.readFile(plan)).toContain(planSummary)
   const taskId = `${project.data.id}~${task.slug}`
   const route = `#/task/${encodeURIComponent(taskId)}`
   await mem.ctx.fs.writeFile(
@@ -148,7 +147,11 @@ test("a cold task deeplink renders the real App with fewer bytes over a throttle
           .getByRole("heading", { name: "Forwarded fixture task", exact: true })
           .waitFor({ state: "visible" })
         const workspace = page.getByTestId("document-workspace")
-        await workspace.getByText(planSummary, { exact: true }).waitFor({ state: "visible" })
+        await workspace
+          .getByTestId("stop-page")
+          .frameLocator("iframe")
+          .getByText(planSummary, { exact: true })
+          .waitFor({ state: "visible" })
         const result = {
           mode,
           pageCommittedMs,
@@ -200,4 +203,4 @@ test("a cold task deeplink renders the real App with fewer bytes over a throttle
     await handler.close()
     await rm(root, { recursive: true, force: true })
   }
-}, 45_000)
+})

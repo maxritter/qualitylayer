@@ -6,7 +6,6 @@ import { afterAll, afterEach, expect, test } from "bun:test"
 import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 
 const rtl: Rtl = await mountDom()
-const { Fold, Part } = await import("../../src/ui/step-page/bands/Fold.tsx")
 const { passageSection } = await import("../../src/ui/reader/DocReader.tsx")
 
 afterEach(() => {
@@ -22,26 +21,6 @@ const block = (container: HTMLElement, text: string): Element => {
   if (found === undefined) throw new Error(`No block holding ${text}`)
   return found
 }
-
-test("a block under a step page's Part heading or inside a Fold names the document heading", () => {
-  const view = rtl.render(
-    <div data-testid="step-page">
-      <Part id="bd-sec-done-means-h" title="Done means">
-        <div data-comment-source="1. The binary prints its version.">The binary prints it</div>
-      </Part>
-      <Fold id="bd-sec-decided-with-you" title="Decided with you" count={2}>
-        <div data-comment-source="| 1 | Where | Root |">Where the flag lives</div>
-      </Fold>
-      <Part id="bd-sec-scope-h" title="Scope">
-        <div data-comment-source="In this task: the flag">In this task</div>
-      </Part>
-    </div>,
-  )
-  const root = view.container
-  expect(passageSection(block(root, "The binary prints it"))).toBe("done-means")
-  expect(passageSection(block(root, "Where the flag lives"))).toBe("decided-with-you")
-  expect(passageSection(block(root, "In this task"))).toBe("scope")
-})
 
 test("in the Reader the heading's own id or slug is still the section", () => {
   const view = rtl.render(

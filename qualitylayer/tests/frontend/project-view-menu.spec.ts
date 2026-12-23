@@ -9,7 +9,10 @@ for (const navWidth of [232, 320]) {
       await page.setViewportSize({ width: 1440, height: 900 })
       await page.emulateMedia({ colorScheme: theme })
       await page.addInitScript(
-        (width) => localStorage.setItem("qualitylayer-nav-width", String(width)),
+        // A drawn page's frame has no storage: only the App keeps the width.
+        (width) => {
+          if (window === window.top) localStorage.setItem("qualitylayer-nav-width", String(width))
+        },
         navWidth,
       )
       await openMoment(page, "verify")

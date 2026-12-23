@@ -13,12 +13,14 @@ import {
 } from "../../core/artifact/store.ts"
 import { readConfig } from "../../core/config.ts"
 import { answersFor } from "../../core/task/answers.ts"
+import type { Task } from "../../core/task/store.ts"
 import { trimEdgeCharacters } from "../../core/text-boundaries.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { packFolderPage } from "../../server/artifact-pack.ts"
 import { renderArtifacts, type ShotDiagnostics, type ShotSpec } from "../../server/render.ts"
 import { designHtml, isDesign } from "./artifact-design.ts"
 import type { ArtifactFlags, Where } from "./artifact-shared.ts"
+import { shownPage } from "./artifact-stop-page.ts"
 
 export type View = { width: number; theme: "light" | "dark" }
 export type TerminalShowView = { printed: string; picture?: string; guidance?: string }
@@ -67,6 +69,8 @@ export async function loadShotHtml(
   ctx: Ctx,
   entry: ArtifactFile,
   section?: string,
+  /** The task a stop's page belongs to: its pictures and proof rows are filled in. */
+  task: Task | null = null,
 ): Promise<Result<{ html: string; packing: PackOmission[] }>> {
   if (isDesign(entry)) {
     const html = await designHtml(entry, section)
@@ -76,9 +80,11 @@ export async function loadShotHtml(
   if (entry.folder !== undefined) {
     const packed = await packFolderPage(entry.folder.dir, basename(entry.path))
     if (!packed.ok) return packed
-    return ok({ html: packed.data.html, packing: packed.data.omissions })
+    const html = await shownPage(ctx, task, entry, packed.data.html)
+    return ok({ html, packing: packed.data.omissions })
   }
-  return ok({ html: await ctx.fs.readFile(entry.path), packing: [] })
+  const html = await shownPage(ctx, task, entry, await ctx.fs.readFile(entry.path))
+  return ok({ html, packing: [] })
 }
 
 export type ShotPathSpec = {

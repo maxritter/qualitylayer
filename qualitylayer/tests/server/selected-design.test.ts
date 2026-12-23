@@ -61,7 +61,6 @@ test.skipIf(!chrome)(
       await repo.cleanup()
     }
   },
-  45000,
 )
 test.skipIf(!chrome)(
   "a PDF holds what the scripts drew as text, and says when only a picture could",
@@ -96,7 +95,6 @@ test.skipIf(!chrome)(
     expect(blank.ok).toBe(false)
     if (!blank.ok) expect(blank.error.message).toContain("shows nothing")
   },
-  45000,
 )
 
 test("the viewer can identify the owning state of a nested section", async () => {

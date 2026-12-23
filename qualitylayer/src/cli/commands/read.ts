@@ -1,6 +1,10 @@
 import { join } from "node:path"
 import { agentFileOf, agentRoleOf, NAMES, roleOf, STEPS } from "../../core/docs/names.ts"
 import { schemaForTask } from "../../core/factory-runtime/task-schema.ts"
+import { filledStopPage } from "../../core/stop/fill.ts"
+import { pageMarkdown } from "../../core/stop/markdown.ts"
+import { finalStop, planStop } from "../../core/stop/stops.ts"
+import type { Task } from "../../core/task/store.ts"
 import { renderTerminal, textFence } from "../../core/terminal/render.ts"
 import { sketch } from "../../core/terminal/sketch.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
@@ -71,6 +75,18 @@ function resolveDocRole(
   return ok({ step, role, forAgents })
 }
 
+/** The words of the page the person decides on, with its rows of proof; null while none is drawn. */
+async function drawnWords(ctx: Ctx, task: Task, step: (typeof STEPS)[number]) {
+  const stop =
+    step === "plan"
+      ? await planStop(ctx, task)
+      : step === "verify"
+        ? await finalStop(ctx, task)
+        : null
+  const html = stop === null ? null : await filledStopPage(ctx, task, stop)
+  return html === null ? null : pageMarkdown(html) || null
+}
+
 async function readTaskDoc(
   ctx: Ctx,
   target: string,
@@ -86,13 +102,21 @@ async function readTaskDoc(
   const path = join(task.data.dir, target)
   if (!(await ctx.fs.exists(path))) return badArgs(`The task has no ${target} yet`)
   const markdown = await ctx.fs.readFile(path)
+  const lead = flags.lead === true && !forAgents
+  const drawn = lead ? await drawnWords(ctx, task.data, role) : null
+  if (drawn !== null)
+    return ok({
+      file: target,
+      path,
+      printed: await renderTerminal(drawn, { width, lead: false }),
+    })
   return ok({
     file: target,
     path,
-    // The step page leads with the people's file; the agents' file is read whole.
+    // Without a drawn page the document's own lead; the agents' file is read whole.
     printed: await renderTerminal(markdown, {
       width,
-      lead: flags.lead === true && !forAgents,
+      lead,
       schema: await schemaForTask(ctx, task.data, target),
     }),
   })

@@ -3,7 +3,7 @@
 // the App's answer and prints it exactly as Claude Code and Codex read it; a call that goes on, a turn
 // that ends or a stopped hook removes the card. Temp home, the real file system, no built binary.
 
-import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
+import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -19,8 +19,6 @@ import {
 import { keyOf } from "../../src/core/task/binding.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { memCtx } from "../helpers/memCtx.ts"
-
-setDefaultTimeout(60_000)
 
 const WINDOWS = process.platform === "win32"
 const SESSION = "approve-session-1"

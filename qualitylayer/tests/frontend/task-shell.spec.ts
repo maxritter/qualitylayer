@@ -101,7 +101,7 @@ test("the Files tab lists the three files with each state, one being written", a
   await geometry(page)
   await accessible(page)
 
-  await openMoment(page, "plan-work")
+  await openMoment(page, "plan-findings")
   const writing = await openFiles(page)
   await expect(
     writing.locator("[data-testid=document-row][data-step=plan]").getByText("01-plan.md"),
@@ -158,22 +158,6 @@ test("a wide window reads the whole Plan with On this page beside it, in place o
   await expect(column).toContainText("On this page")
   await expect(column.getByRole("button", { name: "Summary" })).toBeVisible()
   await expect(page.getByTestId("outline-button")).toBeHidden()
-})
-
-test("the step page draws a task's lead sections and leaves the working ones to the Reader", async ({
-  page,
-}) => {
-  await openMoment(page, "plan-approve", "01-plan.md")
-  const doc = page.getByTestId("step-page")
-  await expect(doc).toBeVisible()
-  // The engineering sections are closed folds under Technical; the working sections are the agents' file.
-  const decisions = doc.getByTestId("step-fold").filter({ hasText: "Engineering decisions" })
-  await expect(decisions.locator(":scope > summary")).toBeVisible()
-  await expect(decisions).not.toHaveAttribute("open")
-  await decisions.locator(":scope > summary").click()
-  await expect(decisions).toContainText("Count at the gateway, keyed by request id")
-  await expect(doc.getByRole("heading", { name: "Code to imitate" })).toHaveCount(0)
-  await geometry(page)
 })
 
 test("the cost popover has a row and a tint for each of the three steps", async ({ page }) => {

@@ -13,7 +13,6 @@ import { parseNotes, stripHtmlComments as stripNotesComments } from "../../src/c
 import { refusedExportSvg } from "../../src/ui/demo/pictures.ts"
 import { bodyOf } from "../../src/ui/step-page/sections.ts"
 import { stripFillComments, stripHtmlComments } from "../../src/ui/step-page/strip-comments.ts"
-import { prerequisiteTable } from "../../src/ui/steps/plan/BoundaryParts.tsx"
 
 describe("CodeQL #64: probe and probeSync execute directly without shell interpretation", () => {
   test("shell metacharacters in arguments are never executed by a shell", async () => {
@@ -80,19 +79,8 @@ describe("CodeQL #74/#69/#58/#57: UI iterative HTML and fill comment stripping",
     )
   })
 
-  test("bodyOf and prerequisiteTable resist crafted nested comments", () => {
+  test("bodyOf resists crafted nested comments", () => {
     expect(bodyOf("## Summary\n<!<!-- x -->-- hidden -->Clean body")).toBe("Clean body")
-    const table = prerequisiteTable(
-      [
-        "## Prerequisites",
-        "<!<!-- x -->-- hidden -->",
-        "| # | Prerequisite | Met by | Status |",
-        "| --- | --- | --- | --- |",
-        "| P1 | Plan approved | Person | granted |",
-      ].join("\n"),
-    )
-    expect(table).not.toBeNull()
-    expect(table?.rows).toHaveLength(1)
   })
 })
 

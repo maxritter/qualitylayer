@@ -140,7 +140,7 @@ test("the pull request poll starts a bounded number of gh processes: quiet pull 
     restoreSpawn()
     repo.cleanup()
   }
-}, 120_000)
+})
 
 /** Every file under a folder with its size: what the home holds. */
 function inventory(dir: string): { files: number; bytes: number } {
@@ -206,7 +206,7 @@ test.concurrent("an idle App server starts no process and sends no event, and a 
     const readAgain = async () => {
       if (taskId === "") return
       const id = encodeURIComponent(taskId)
-      for (const path of ["/api/tasks", `/api/tasks/${id}`, `/api/tasks/${id}/changes`]) {
+      for (const path of ["/api/tasks", `/api/tasks/${id}`, `/api/tasks/${id}/walkthrough`]) {
         reads.count++
         await (await server.api(path)).text()
       }
@@ -526,7 +526,7 @@ test.concurrent("a memory search answers, and the memory mcp server answers a se
     }
   }
   if (bodyFailure !== undefined) throw bodyFailure
-}, 120_000)
+})
 
 test("a timed-out memory RPC still reaps its owned process before fixture deletion", async () => {
   const root = mkdtempSync(join(tmpdir(), "ql-memory-timeout-"))
@@ -554,7 +554,7 @@ test("a timed-out memory RPC still reaps its owned process before fixture deleti
   expect(
     process.platform === "win32" ? windowsProcessBirth(child.pid) : nativeProcess(child.pid),
   ).toBeNull()
-}, 15_000)
+})
 
 test("the inbound factory scheduler performs zero active ticks or child spawns when no automation is locally enabled", async () => {
   const root = mkdtempSync(join(tmpdir(), "ql-inbound-budget-"))

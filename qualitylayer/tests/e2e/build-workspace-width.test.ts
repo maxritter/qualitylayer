@@ -258,4 +258,4 @@ test("the approved build dialog keeps every workspace choice readable and reacha
     await server.kill()
     fixture.cleanup()
   }
-}, 120_000)
+})

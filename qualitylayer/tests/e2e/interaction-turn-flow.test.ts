@@ -1,4 +1,4 @@
-import { afterAll, expect, setDefaultTimeout, test } from "bun:test"
+import { afterAll, expect, test } from "bun:test"
 import { join } from "node:path"
 import { findChrome, launchChrome } from "../helpers/chrome.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
@@ -6,7 +6,6 @@ import { planWithDoneMeans, writePlanBody } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 import { answerHereInstead, selectBatchQuestion } from "../release/person-actions.ts"
 
-setDefaultTimeout(120_000)
 // Every test prepares a repository and server of its own, so the three run side by side; the
 // file's end stops them all.
 const fixtures: { repo: TmpRepo; cockpit: Cockpit | null }[] = []
@@ -145,6 +144,15 @@ test.concurrent("browser batch answers reach the CLI, historical Change corrects
         await page.screenshot(),
       )
     await page.evaluate("window.fetch = window.__turnFetch")
+    // The draft the questions are about is there to read while they wait.
+    await page.click("[data-testid=batch-read-document]")
+    await page.waitFor(
+      "document.querySelector('[data-full-size=true] [data-testid=doc-reader]')?.textContent.includes('The version has no v prefix')",
+    )
+    await page.click('[data-testid=reader-bar] button[aria-label="Back to Plan"]')
+    await page.waitFor(
+      "document.querySelector('[data-testid=question-batch]')?.getBoundingClientRect().height>0",
+    )
     await selectBatchQuestion(page, "version-q3")
     await page.waitFor(
       "document.querySelector('[data-testid=batch-question] h3')?.textContent.includes('Where should the version be read')",
@@ -273,22 +281,22 @@ test.concurrent("browser batch answers reach the CLI, historical Change corrects
       .filter((line) => line.includes("Where should the version be read?"))
     expect(decidedRows).toHaveLength(1)
     expect(decidedRows[0]).toContain(corrected)
-    // The Plan page draws those decisions as bullets inside its Decided with you fold.
+    // The Plan's page holds those decisions in its Decided with you line, also while the agent writes on.
     const decided = "[data-testid=document-workspace] [data-testid=decided-with-you]"
     await page.waitFor(`document.querySelector('${decided}')`)
     if (!(await page.evaluate<boolean>(`document.querySelector('${decided}').open`)))
       await page.click(`${decided} > summary`)
     await page.waitFor(
-      `[...document.querySelectorAll('[data-testid=document-workspace] [data-testid=decided-rows] > ul > li')].some(row=>row.getBoundingClientRect().height>0 && row.textContent.includes('Where should the version be read?') && row.textContent.includes(${JSON.stringify(corrected)}))`,
+      `[...document.querySelectorAll('[data-testid=document-workspace] [data-testid=decided-with-you] .stop-decided-row')].some(row=>row.getBoundingClientRect().height>0 && row.textContent.includes('Where should the version be read?') && row.textContent.includes(${JSON.stringify(corrected)}))`,
     )
     expect(
       await page.evaluate<number>(
-        "[...document.querySelectorAll('[data-testid=document-workspace] [data-testid=decided-rows] > ul > li')].filter(row=>row.textContent.includes('Where should the version be read?')).length",
+        "[...document.querySelectorAll('[data-testid=document-workspace] [data-testid=decided-with-you] .stop-decided-row')].filter(row=>row.textContent.includes('Where should the version be read?')).length",
       ),
     ).toBe(1)
     expect(
       await page.evaluate<string>(
-        "[...document.querySelectorAll('[data-testid=document-workspace] [data-testid=decided-rows] > ul > li')].find(row=>row.textContent.includes('Where should the version be read?')).textContent",
+        "[...document.querySelectorAll('[data-testid=document-workspace] [data-testid=decided-with-you] .stop-decided-row')].find(row=>row.textContent.includes('Where should the version be read?')).textContent",
       ),
     ).toContain(corrected)
     if (process.env.QUALITYLAYER_TURN_SHOTS)
@@ -301,7 +309,7 @@ test.concurrent("browser batch answers reach the CLI, historical Change corrects
         ),
       )
     await page.waitFor(
-      "!document.querySelector('.ir-turn-pill') && !document.querySelector('[data-testid=question-batch]') && document.querySelector('[data-testid=doc-reader], [data-testid=step-page]')?.textContent.includes('Done means')",
+      "!document.querySelector('.ir-turn-pill') && !document.querySelector('[data-testid=question-batch]') && document.querySelector('[data-testid=step-page][data-step=plan]')?.textContent.includes('The Plan opens here when it is ready.')",
     )
     if (process.env.QUALITYLAYER_TURN_SHOTS)
       await Bun.write(
@@ -340,11 +348,6 @@ test.concurrent("browser batch answers reach the CLI, historical Change corrects
       `fetch('/api/tasks/${encodeURIComponent(id)}/interaction').then(r=>r.json()).then(r=>r.interaction.turn.receipts.some(receipt=>receipt.id.includes(':version-q3:') && receipt.state==='acted' && receipt.reply==='Recorded the answer in Done means 3.'))`,
     )
     progress("agent replies visible; sending document comment")
-    expect(
-      await page.evaluate<string>(
-        "document.querySelector('[data-testid=doc-reader], [data-testid=step-page]').textContent",
-      ),
-    ).toContain("The version has no v prefix")
     expect(
       await page.evaluate<number>(
         "[...document.querySelectorAll('[data-testid=done-means] button')].filter(button=>['Agree','Change','Looks right'].includes(button.textContent.trim())).length",

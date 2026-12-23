@@ -76,4 +76,4 @@ for (const agent of ["claude-code", "codex", "pi"] as const)
     } finally {
       await repo.cleanup()
     }
-  }, 120_000)
+  })

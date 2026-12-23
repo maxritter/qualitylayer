@@ -1,6 +1,6 @@
 {
   "name": "qualitylayer",
-  "version": "16.0.0-beta.1",
+  "version": "16.0.0-beta.2",
   "private": true,
   "type": "module",
   "qualitylayer": {
@@ -41,7 +41,7 @@
     "typecheck": "tsc --noEmit && bun scripts/unlocked.ts --optional tsc --noEmit -p tsconfig.private.json",
     "check:workflow-assets": "bun scripts/public/check-workflow.ts",
     "check:components": "bun scripts/public/check-components.ts",
-    "sync:components": "bun scripts/public/factory-components.ts --write-index",
+    "sync:components": "bun scripts/public/standard-stages.ts && bun scripts/public/factory-components.ts --write-index",
     "agent:check": "bun scripts/agent-checks.ts",
     "lint": "biome check . && bun scripts/check-css.ts && bun scripts/unlocked.ts --optional biome check --config-path=biome.private.json .",
     "check:css": "bun scripts/check-css.ts",

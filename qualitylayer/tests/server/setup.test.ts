@@ -326,7 +326,7 @@ describe("a server with no App folder (a machine installed with the command line
     expect(existsSync(join(ql, "bin", "qualitylayer"))).toBe(true)
     expect(existsSync(join(ql, "app.json"))).toBe(false)
     expect(existsSync(join(solo.home, ".claude", "skills", "ql-workflow", "SKILL.md"))).toBe(true)
-  }, 120_000)
+  })
 })
 
 describe("Grok Bot", () => {

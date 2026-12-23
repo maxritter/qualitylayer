@@ -94,6 +94,7 @@ export async function addBuildComment(
   task: Pick<Task, "runtimeDir">,
   anchor: BuildAnchor,
   remark: string,
+  stop?: string,
 ): Promise<Comment> {
   return ctx.fs.withLock(join(task.runtimeDir, "comments.lock"), async () => {
     const current = await readComments(ctx, task)
@@ -104,6 +105,7 @@ export async function addBuildComment(
       remark,
       created: ctx.clock.now(),
       build: anchor,
+      ...(stop ? { stop } : {}),
     }
     await writeComments(ctx, task, [...current, comment])
     return comment
@@ -111,13 +113,12 @@ export async function addBuildComment(
 }
 
 /**
- * Store a comment on an artifact, on a spot of it or on the whole page. It is sent at once: the agent
- * hears it with its next `comments take`, `artifact comments` or `next`. `holder` is the task, or the
+ * Store a comment on an artifact. Stop drafts wait for the decision. `holder` is the task, or the
  * project's artifacts folder for an artifact outside a task.
  */
 export async function addArtifactComment(
   ctx: Ctx,
-  holder: Pick<Task, "runtimeDir">,
+  holder: Pick<Task, "runtimeDir"> & { stop?: string },
   file: string,
   remark: string,
   spot?: ArtifactAnchor,
@@ -127,7 +128,8 @@ export async function addArtifactComment(
     const comment: Comment = {
       id: newId(ctx, current),
       doc: file,
-      quote: spot?.section ?? "",
+      quote: spot?.section || spot?.target?.text || "",
+      ...(holder.stop ? { stop: holder.stop } : {}),
       remark,
       created: ctx.clock.now(),
       ...(spot !== undefined ? { spot } : {}),
@@ -198,7 +200,10 @@ export async function artifactComments(
     const remote = (await readTeamComments(ctx, holder)).map((c) =>
       asComment(fresh.has(c.id) ? { ...c, taken: undefined } : c),
     )
-    const open = openArtifactRows([...current, ...remote], file)
+    const open = openArtifactRows(
+      [...current.filter((c) => !c.stop || (c.delivered && !c.answer)), ...remote],
+      file,
+    )
     if (open.some((c) => c.delivered !== true)) {
       const ids = new Set(open.map((c) => c.id))
       await writeComments(

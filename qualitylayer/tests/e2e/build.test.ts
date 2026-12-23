@@ -113,7 +113,7 @@ describe("build: Implement to shipped", () => {
     expect(expired.json.pull_request).toBeUndefined()
     expect((await readme(repo.repo, trace.taskSlug)).stage).toBe("shipped")
     expect(await repo.git(["rev-parse", "HEAD"])).toBe(closingHead)
-  }, 120_000)
+  })
 
   test("final approval never runs a closing commit or the repository's pre-commit hook", async () => {
     const trace = await prepared("final")
@@ -220,7 +220,9 @@ describe("build: Implement to shipped", () => {
     expect(description).toContain("## Why")
     expect(description).toContain("## What changed\n\n- `app --version` prints the version.\n")
     // What the reviewer passed, in the reader's words; the counts stay in QualityLayer's own file.
-    expect(description).toContain("## How it was proven\n\n- **The binary prints its version**\n")
+    expect(description).toMatch(
+      /## How it was proven\n\n\d+ of \d+ proven[^\n]*\n\n- \*\*The binary prints its version\*\*\n/,
+    )
     expect(description).toContain("- **An unknown flag still fails**\n")
     expect(description).not.toMatch(/points? pass|No run has passed yet/)
     const verified = await Bun.file(join(dir, "03-verify.md")).text()
@@ -294,7 +296,7 @@ describe("build: Implement to shipped", () => {
     expect(await repo.git(["diff", "--cached", "--name-status"])).toBe("")
     expect(await repo.git(["remote"])).toBe("")
     expect((await repo.run(["next"])).json.task).toBeNull()
-  }, 120_000)
+  })
 
   test("a new task reaches its final approval with exactly its three step files, and the final gate follows 03-verify.md", async () => {
     const trace = await prepared("final")
@@ -309,12 +311,12 @@ describe("build: Implement to shipped", () => {
     const description = join(dir, "03-verify.md")
     expect(realpathSync(String(trace.final.json.description_file))).toBe(realpathSync(description))
     // The review opens even when the agent stopped before filling its narrative.
-    expect(await Bun.file(description).text()).toContain("<!-- fill:")
+    expect(await Bun.file(description).text()).toContain('<!-- optional section "Why"')
     const opened = await repo.run(["gate", "open", "final"])
     expect(opened.json.ok).toBe(true)
     await fillVerify(trace.final.json)
     expect((await repo.run(["gate", "open", "final"])).json.ok).toBe(true)
-  }, 120_000)
+  })
 
   test("a red check and a failed judge reach the agent as quoted data, and the build still ships", async () => {
     const trace = await prepared("verify")
@@ -335,7 +337,7 @@ describe("build: Implement to shipped", () => {
     await red.write(green)
     const done = await carryOn(repo, trace, { build: true, verify: [false, true] })
     expect(done.final.json.done).toBe(true)
-  }, 120_000)
+  })
 
   test("one failed judge, then a pass: the build session fixed the gaps itself, iterations is 2", async () => {
     const trace = await fromVerify({ verify: [false, true] })
@@ -351,7 +353,7 @@ describe("build: Implement to shipped", () => {
       { source: "judge MISSING", subject: "dod T2", text: quotedBlock("the flag prints nothing") },
     ])
     expect(back?.result.json.helper).toBeUndefined()
-  }, 120_000)
+  })
 
   test("meaningful fixes can continue beyond the former cap and review still needs approval", async () => {
     const trace = await fromVerify({ verify: [false, false, false, false, true], stopAt: "final" })
@@ -380,7 +382,7 @@ describe("build: Implement to shipped", () => {
     expect(trace.final.json.done).toBeUndefined()
     expect((await approveInCockpit(repo)).json.target).not.toBe("final")
     expect((await readme(repo.repo, trace.taskSlug)).stage).toBe("verify")
-  }, 120_000)
+  })
 
   test("the agent can ask a specific scope decision when a failed path stops making progress", async () => {
     const trace = await fromVerify({ verify: [false, false, false], stopAt: "fix" })
@@ -401,7 +403,7 @@ describe("build: Implement to shipped", () => {
     expect((await repo.run(["verify", "keep-red"])).code).not.toBe(0)
     expect((await approveInCockpit(repo)).json.target).not.toBe("final")
     expect((await readme(repo.repo, trace.taskSlug)).stage).toBe("verify")
-  }, 120_000)
+  })
 
   test("an incomplete verification record is refused with verdicts-complete", async () => {
     const trace = await prepared("verify")
@@ -414,7 +416,7 @@ describe("build: Implement to shipped", () => {
     expect(reply.json.phase).toBe("verify")
     const rules = (reply.json.errors as { rule: string }[]).map((e) => e.rule)
     expect(new Set(rules)).toEqual(new Set(["verdicts-complete", "verification-assignment"]))
-  }, 120_000)
+  })
 
   test("an open box at Verify is the build session's call: the task stays at Verify, and doctor finds nothing to repair", async () => {
     const trace = await prepared("verify")
@@ -424,7 +426,7 @@ describe("build: Implement to shipped", () => {
     const doctor = await repo.run(["doctor"])
     expect((doctor.json.reports as { consistent: boolean }[])[0]?.consistent).toBe(true)
     expect((await readme(repo.repo, trace.taskSlug)).stage).toBe("verify")
-  }, 120_000)
+  })
 
   test("/ql implement in a git worktree copies the plan there and owns the task", async () => {
     const planned = await prepared("planned")
@@ -452,7 +454,7 @@ describe("build: Implement to shipped", () => {
     const error = elsewhere.json.error as Record<string, string>
     expect(error.code).toBe("wrong_checkout")
     expect(error.message).toContain(realpathSync(worktree))
-  }, 120_000)
+  })
 
   test("a linked worktree adopts the named Plan before considering any other handoff", async () => {
     repo = await tmpRepo()
@@ -530,7 +532,7 @@ describe("build: Implement to shipped", () => {
     expect(
       await Bun.file(join(taskFolder(boundTree, requested.taskSlug), "01-plan.md")).exists(),
     ).toBe(false)
-  }, 120_000)
+  })
 
   test("a plan the repository ignores is copied into the worktree the build starts in", async () => {
     repo = await tmpRepo()
@@ -544,5 +546,5 @@ describe("build: Implement to shipped", () => {
     expect(first.json.phase).toBe("implement")
     for (const doc of ["01-plan.md", "agents/01-plan.md"])
       expect(await Bun.file(join(taskFolder(worktree, planned.taskSlug), doc)).exists()).toBe(true)
-  }, 120_000)
+  })
 })

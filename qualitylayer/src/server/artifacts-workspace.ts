@@ -11,12 +11,13 @@ import {
   mutateArtifact,
   readArtifactSource,
 } from "../core/artifact/workspace.ts"
+import { isKeptCopy } from "../core/stop/record.ts"
 import { isArchived } from "../core/task/archive.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { locate } from "./api.ts"
 import { withBridge } from "./artifact-bridge.ts"
 import { findProject, projectHomes, taskHomes } from "./artifacts-list.ts"
-import { locateArtifact, workspaceHome } from "./artifacts-locate.ts"
+import { keptStopPage, locateArtifact, workspaceHome } from "./artifacts-locate.ts"
 import type { Thumbs } from "./thumbs.ts"
 
 /** A lasting design's page is its `design.json`; its history is the design workspace's own. */
@@ -47,7 +48,10 @@ export async function artifactWorkspaceRead(
   }
 }
 
-/** One kept revision as the App's frame draws it: with the files that sit beside the page today. */
+/**
+ * One kept revision as the App's frame draws it: with the files that sit beside the page today. A
+ * stop's page also has two by name, `approved` and `seen`, kept whole as the person read them.
+ */
 export async function artifactRevisionPage(
   ctx: Ctx,
   scope: "task" | "project",
@@ -55,6 +59,7 @@ export async function artifactRevisionPage(
   file: string,
   revision: string,
 ): Promise<Result<{ html: string }>> {
+  if (scope === "task" && isKeptCopy(revision)) return keptStopPage(ctx, id, file, revision)
   const home = await workspaceHome(ctx, scope, id, file)
   if (!home.ok) return home
   const page = await revisionPage(ctx, home.data, file, revision)

@@ -2,8 +2,10 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { hasReviewCandidate, selectedReviewCandidate } from "../review-candidate.ts"
 import { appendEvent, readmeFrontmatter, type Task } from "../task/store.ts"
 import { readAssignment } from "../verification.ts"
+import { decidedPage } from "./decided-page.ts"
 import { ensureFinalReviewUnlocked } from "./gate-final-review.ts"
 import { approvalPhase, headNow, reviewPhase } from "./gate-phase.ts"
+import { recordGateRound } from "./gate-record-round.ts"
 import {
   answersTo,
   FINAL,
@@ -14,7 +16,6 @@ import {
   type Recorded,
   type RecordOptions,
   readGate,
-  writeGate,
 } from "./gate-types.ts"
 
 /** Which earlier opening the approving page showed, when it was not the gate's own. */
@@ -113,12 +114,15 @@ async function approveDuringRecheck(
 ): Promise<Result<Recorded>> {
   const { settled: _invalidated, ...review } = gate
   const by = options.by ?? "chat"
-  await writeGate(ctx, task, {
+  const page = await decidedPage(ctx, task, gate, "approved", options)
+  if (!page.ok) return page
+  await recordGateRound(ctx, task, {
     ...review,
     decision: "approved",
     decided: ctx.clock.now(),
     by,
     approvedDuring: stage,
+    ...(page.data === undefined ? {} : { page: page.data }),
     ...(options.ship !== undefined ? { ship: options.ship } : {}),
     ...(options.origin !== undefined ? { origin: options.origin } : {}),
     ...(options.asked !== undefined ? { asked: options.asked } : {}),

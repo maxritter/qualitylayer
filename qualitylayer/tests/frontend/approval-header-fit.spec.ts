@@ -8,6 +8,7 @@ test("Verify's separate Pull request and Approve remain reachable when the heade
   const actions = page.getByTestId("review-approval-actions")
   // The pull request control reads "Request review on GitHub…" since v16; its test id stays.
   const pullRequest = actions.getByTestId("pull-request")
+  const changes = actions.getByTestId("stage-gate-changes")
   const approve = actions.getByRole("button", { name: "Approve", exact: true })
   await expect(actions.getByRole("button", { name: "Approval options", exact: true })).toHaveCount(
     0,
@@ -16,6 +17,7 @@ test("Verify's separate Pull request and Approve remain reachable when the heade
     await page.setViewportSize({ width, height: 900 })
     for (const [name, control] of [
       ["Pull request", pullRequest],
+      ["Request changes", changes],
       ["Approve", approve],
     ] as const) {
       await expect(control).toBeVisible()
@@ -35,7 +37,10 @@ test("Verify's separate Pull request and Approve remain reachable when the heade
     }
     await pullRequest.focus()
     await page.keyboard.press("Tab")
+    await expect(changes).toBeFocused()
+    await page.keyboard.press("Tab")
     await expect(approve).toBeFocused()
+    await page.keyboard.press("Shift+Tab")
     await page.keyboard.press("Shift+Tab")
     await expect(pullRequest).toBeFocused()
     await tooltipsSettled(page)

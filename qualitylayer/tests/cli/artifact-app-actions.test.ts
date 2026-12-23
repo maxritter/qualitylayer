@@ -86,7 +86,7 @@ test("an export holds the page, state or pages asked for, and never replaces a f
 
 test("an export refuses what it cannot make before it draws anything", async () => {
   const say = (...args: string[]) => refused(ctx, "export", "visits", ...args)
-  expect(await say("--format", "gif")).toContain("html, pdf or png")
+  expect(await say("--format", "gif")).toContain("html, pdf, png or markdown")
   expect(await say("--all-pages", "--page", "detail")).toContain("without --page")
   expect(await say("--format", "png", "--all-pages", "--out", "x.png")).toContain(".zip")
   expect(await say("--format", "html", "--page", "gone", "--out", "n.html")).toContain("no page")
@@ -103,7 +103,6 @@ test.skipIf(findChrome((name) => process.env[name]) === null)(
     await run(ctx, "export", "visits", "--format", "png", "--all-pages", "--out", "all.zip")
     expect((await file("all.zip").text()).startsWith("PK")).toBe(true)
   },
-  60_000,
 )
 
 test("an earlier version is read by its history id and nothing is restored", async () => {
@@ -225,7 +224,6 @@ test.skipIf(findChrome((name) => process.env[name]) === null)(
     expect(kept.reference).toBe(`<!-- ql:artifact ${kept.file} -->\n<!-- /ql:artifact -->` as never)
     expect(await Bun.file(join(task.dir, String(kept.file))).exists()).toBe(true)
   },
-  60_000,
 )
 
 test("an assigned agent may add a note where the request covers a whole view", () => {

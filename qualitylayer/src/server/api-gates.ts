@@ -1,9 +1,11 @@
+import { requestStage } from "../core/factory-runtime/person-request.ts"
 import { approvalWouldAskChanges, FINAL, readGate, record, settle } from "../core/gate/gate.ts"
 import { planReviewWork } from "../core/review/cross-handles.ts"
 import { listRuns } from "../core/run/registry.ts"
 import { belongsToTask, stopTaskRuns } from "../core/run/task-stop.ts"
 import { applyOverrides } from "../core/scaling.ts"
 import { clearShipRecord, type ShipChoice, writeShipRecord } from "../core/ship/choice.ts"
+import { seenPageOf } from "../core/stop/decision.ts"
 import { deleteTask, isArchived, setArchived } from "../core/task/archive.ts"
 import { appendEvent, patchReadme, type Task } from "../core/task/store.ts"
 import { intakeOf } from "../core/task-flow.ts"
@@ -159,6 +161,7 @@ async function finalizeGateRecord(input: FinalizeGateInput) {
   const gateId = (await readGate(ctx, task))?.id
   const { trigger, options } = buildGateWakeArgs(done.data.decision, target, {
     remark,
+    stage: await requestStage(ctx, task),
     handover,
     gateId,
     startFresh,
@@ -175,6 +178,8 @@ export async function postGate(
     remark?: unknown
     gateId?: unknown
     revision?: unknown
+    /** The version of the stop's page on the person's screen; null when no page was there. */
+    pageDigest?: unknown
     without?: unknown
     ship?: unknown
     force?: unknown
@@ -203,6 +208,7 @@ export async function postGate(
   const done = await record(ctx, task, body.decision, {
     gateId: typeof body.gateId === "string" ? body.gateId : undefined,
     revision: typeof body.revision === "string" ? body.revision : undefined,
+    page: seenPageOf(body.pageDigest),
     remark: typeof body.remark === "string" ? body.remark : undefined,
     by: "cockpit",
     ...(body.force === true ? { force: true } : {}),

@@ -1,25 +1,43 @@
 // The Create pull request sheet in the demo: the facts it shows and the three steps of its click, on
-// this memory only. No git, no GitHub. `?publish=files` in the address shows a change that is not
-// committed yet, so the sheet's commit block can be seen.
+// this memory only. No git, no GitHub. An approved change nobody committed yet lists its files.
 
+import { lineTotal } from "../../core/review/line-counts.ts"
 import type { PublishInput, PublishStep, StepResult } from "../../core/ship/publish.ts"
 import type { PublishFacts } from "../../core/ship/publish-facts.ts"
 import type { TaskDetail } from "../api.ts"
-import { openedPullRequest } from "./task/pull-request.ts"
-import { DEMO_WHY } from "./task/walkthrough.ts"
+import { isSmallChange, readTaskWalkthrough } from "./api-task-docs.ts"
+import { changesOf } from "./small-changes.ts"
+import { resultLead } from "./stop-description.ts"
+import type { StoryPath } from "./story-path.ts"
+import { tellsBilling } from "./story-place.ts"
 
 const HEAD = "7d2c1e0b4a9f3c58e1d62a07b9c4f8e3d5a1b2c6"
-const committed = new WeakSet<TaskDetail>()
 const pushed = new WeakSet<TaskDetail>()
 
-const asksForFiles = () =>
-  typeof location !== "undefined" && new URLSearchParams(location.search).get("publish") === "files"
+type PublishFile = PublishFacts["files"][number]
+
+const changeOf = (task: TaskDetail) => readTaskWalkthrough(task, null)
+const projectOf = (task: TaskDetail) =>
+  task.projectName.includes("/") ? task.projectName : `acme/${task.projectName}`
+
+/** The approved files no commit holds yet, each with what happened to it. */
+function waitingFiles(task: TaskDetail): PublishFile[] {
+  const added = new Set(
+    changeOf(task).slices.flatMap(({ files }) =>
+      files.filter(({ status }) => status === "A").map(({ path }) => path),
+    ),
+  )
+  return (task.landing?.uncommitted?.files ?? []).map((path) => ({
+    path,
+    status: added.has(path) ? "added" : "changed",
+  }))
+}
 
 const branchOf = (task: TaskDetail) => task.landing?.branch ?? task.branch ?? `feat/${task.slug}`
 
-export function demoPublishFacts(task: TaskDetail): PublishFacts {
-  const waits = asksForFiles() && !committed.has(task)
-  const project = task.projectName.includes("/") ? task.projectName : `acme/${task.projectName}`
+export async function demoPublishFacts(task: TaskDetail): Promise<PublishFacts> {
+  const files = waitingFiles(task)
+  const project = projectOf(task)
   return {
     revision: "demo",
     destination: {
@@ -36,19 +54,13 @@ export function demoPublishFacts(task: TaskDetail): PublishFacts {
     newBranch: false,
     remote: true,
     pushed: pushed.has(task),
-    commits: waits
-      ? []
-      : (task.timeline?.commits ?? []).map(({ sha, subject }) => ({ sha, subject })),
-    files: waits
-      ? [
-          { path: "src/metering/dedupe.ts", status: "added" },
-          { path: "src/metering/usage.ts", status: "changed" },
-          { path: "src/usage/empty-state.tsx", status: "changed" },
-          { path: "tests/metering/dedupe.test.ts", status: "added" },
-        ]
-      : [],
+    commits:
+      files.length > 0
+        ? []
+        : (task.timeline?.commits ?? []).map(({ sha, subject }) => ({ sha, subject })),
+    files,
     others: ["docs/notes.md"],
-    message: `${task.title}\n\n${DEMO_WHY}`,
+    message: `${task.title}\n\n${await resultLead(task)}`.trim(),
   }
 }
 
@@ -57,19 +69,36 @@ export function applyPublishStep(
   step: PublishStep,
   _input: PublishInput,
   onChange: () => void,
+  path: Pick<StoryPath, "opened">,
 ): StepResult {
   const branch = branchOf(task)
   const commit = task.landing?.approvedHead ?? HEAD
   if (step === "commit") {
-    committed.add(task)
+    if (task.landing) {
+      const { uncommitted: _taken, ...landing } = task.landing
+      task.landing = landing
+    }
     return { done: true, commit, subject: task.title, branch }
   }
   if (step === "push") {
     pushed.add(task)
     return { done: true, branch, commit }
   }
-  const request = openedPullRequest(Date.now())
-  task.pullRequest = { ...request, branch }
+  const { files } = changesOf(changeOf(task))
+  // Usage-based billing keeps the number its other moments have.
+  const number = tellsBilling(task.id) && !isSmallChange(task) ? 412 : 413
+  const url = `https://github.com/${projectOf(task)}/pull/${number}`
+  path.opened(task, {
+    url,
+    number,
+    branch,
+    stats: {
+      commits: 1,
+      files: files.length,
+      additions: lineTotal(files, "additions") ?? 0,
+      deletions: lineTotal(files, "deletions") ?? 0,
+    },
+  })
   onChange()
-  return { done: true, url: request.url, number: request.number }
+  return { done: true, url, number }
 }

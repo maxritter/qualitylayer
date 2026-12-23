@@ -1,4 +1,5 @@
 import { type RefObject, useLayoutEffect, useState } from "react"
+import { type StageGateHold, stageGateHold } from "../../core/factory-runtime/stage-hold.ts"
 import { flowStepOf } from "../../core/flow.ts"
 import { flattenItems } from "../../core/items.ts"
 import { STANDARD_FACTORY_ID } from "../../factory-contracts.ts"
@@ -49,6 +50,7 @@ export function computeTopBarGateState(
   task: TaskSurfaceProps["task"],
   view: string,
   turn: TurnSnapshot | null,
+  viewedStageId?: string,
 ) {
   const step = viewedStep(view)
   const openCount = attentionCount(task, view, turn)
@@ -70,6 +72,10 @@ export function computeTopBarGateState(
     step === "verify" &&
     !task.archived &&
     ((personVerify(task) && gate === "final") || factoryFinalPending)
+  // A factory's own stage is decided in the same place, while its page is the one shown.
+  const hold = activeTask ? stageGateHold(run) : null
+  const stageHold: StageGateHold | null =
+    hold !== null && (viewedStageId ?? run?.executingStageId) === hold.stage.id ? hold : null
   const openPlanItems = humanPlanItems(turn?.items ?? task.items ?? []).filter(
     (item) => item.state === "open",
   )
@@ -84,10 +90,14 @@ export function computeTopBarGateState(
     openPlanItems.every((item) => item.call !== undefined)
   const showGateRow =
     (step === flowStepOf(task.stage) && activeTask && (openCount > 0 || gate !== null)) ||
-    (activeTask && factoryFinalPending)
+    (activeTask && factoryFinalPending) ||
+    stageHold !== null
   const showTurnPill =
-    !reviewApproval && !callsChip && openCount > 0 && (!planApproval || planChoices > 0)
-  return { step, openCount, planApproval, reviewApproval, showGateRow, showTurnPill }
+    !reviewApproval &&
+    !callsChip &&
+    openCount > 0 &&
+    ((!planApproval && stageHold === null) || planChoices > 0)
+  return { step, openCount, planApproval, reviewApproval, stageHold, showGateRow, showTurnPill }
 }
 
 function resolveHeaderHost(head: HTMLElement | null) {

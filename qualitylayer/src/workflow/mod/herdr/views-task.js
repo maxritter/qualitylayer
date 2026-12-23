@@ -1,47 +1,57 @@
-// The workflow detail of the Herdr panel: a compact header with a clickable step rail, the
-// question card, the shown step's live body and the sticky gate footer.
+// The workflow detail of the Herdr panel: a compact header with a clickable rail of the task's stages,
+// the question card, the shown stage's live body and the sticky approval footer.
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import * as api from "./api.js";
-import { answerBody, gateBody, planPrimary, shownStep, stepStatus, takeAllBodies } from "./model.js";
-import { renderBuild, renderPlanBody, renderVerify, nowLine, note } from "./views-steps.js";
+import { answerBody, gateBody, planPrimary, railLabels, shownStage, takeAllBodies } from "./model.js";
+import { nowLine, note, renderStage } from "./views-steps.js";
 import { AGENT_COLOR, Button, Icon, IconButton, StatusDisc, TextArea, marks, statusColor, text } from "./ui.js";
 
-const STEPS = [
-  { key: "plan", label: "Plan", icon: "file-text" },
-  { key: "implement", label: "Implement", icon: "code-2" },
-  { key: "verify", label: "Verify", icon: "shield" },
-];
+/** What a stage is, by its kind; a factory may call it anything. */
+const STAGE_ICON = {
+  plan: "file-text",
+  build: "code-2",
+  checks: "list-todo",
+  reviews: "message-square-diff",
+  verify: "shield",
+  review: "message-square-diff",
+  stage: "circle-check",
+};
 
-/** Plan, Implement, Verify as three clickable columns: the shown step is filled, status colors sit on the bar. */
-function stepRail(t, view, panel, shown) {
+/** The task's stages as clickable columns: the shown one is filled, its status colors sit on the bar. */
+function stageRail(t, view, panel, shown) {
+  const labels = railLabels(view.stages, shown);
   return h_flex()
     .w_full()
     .gap(4)
     .children(
-      STEPS.map((step, i) => {
-        const status = stepStatus(view.now, i);
-        const color = statusColor(t, status);
+      view.stages.map((stage, i) => {
+        const color = statusColor(t, stage.mark);
+        const on = stage.id === shown?.id;
+        const fg = stage.mark === "next" ? t.muted : t.foreground;
         return v_flex()
-          .id(`ql-step-${step.key}`)
-          .flex_1()
-          .min_w(0)
+          .id(`ql-stage-${stage.id}`)
+          .when(labels[i] !== "", el => el.flex_1().min_w(0))
+          .when(labels[i] === "", el => el.flex_none().w(40))
           .rounded(6)
           .cursor_pointer()
-          .when(shown === step.key, el => el.bg(t.selected))
-          .when(shown !== step.key, el => el.hover(h => h.bg(t.hover)))
-          .on_click((_e, cx) => panel.browse(view.task.id, step.key, cx))
+          .tooltip(stage.label)
+          .accessibility_label(stage.label)
+          .when(on, el => el.bg(t.selected))
+          .when(!on, el => el.hover(h => h.bg(t.hover)))
+          .on_click((_e, cx) => panel.browse(view.task.id, stage.id, cx))
           .child(
             h_flex()
               .w_full()
               .items_center()
               .justify_center()
               .gap(5)
-              .py(6)
-              .child(status === "done" ? Icon("check", 13, color) : Icon(step.icon, 13, color))
-              .child(text(step.label, status === "next" ? t.muted : t.foreground, 12.5).font_medium().whitespace_nowrap()),
+              .px(4)
+              .h(30)
+              .child(Icon(stage.mark === "done" ? "check" : (STAGE_ICON[stage.surface] ?? "circle-check"), 13, color))
+              .when(labels[i] !== "", el => el.child(text(labels[i], fg, 12.5).font_medium().truncate().min_w(0))),
           )
-          .child(div().w_full().h(2).rounded(1).bg(status === "next" ? t.border : color));
+          .child(div().w_full().h(2).rounded(1).bg(stage.mark === "next" ? t.border : color));
       }),
     );
 }
@@ -94,7 +104,7 @@ export function taskHeader(t, view, panel, shown) {
         .child(div().size(7).rounded(4).flex_none().bg(AGENT_COLOR[view.task.agent] ?? t.muted))
         .child(text(meta, t.muted, 12).truncate().flex_1().min_w(0)),
     )
-    .child(stepRail(t, view, panel, shown));
+    .when(view.stages.length > 1, el => el.child(stageRail(t, view, panel, shown)));
 }
 
 function choiceRow(t, { view, q, panel, open, choice: c, index: i }) {
@@ -161,7 +171,8 @@ export function renderQuestion(t, view, panel) {
   const q = view.question;
   const m = marks(t);
   const open = panel.open ?? q.recommended;
-  const planOpen = panel.planOpen[view.task.id] === true;
+  const stageOpen = panel.stageOpen[view.task.id] === true;
+  const stage = shownStage(view.stages, undefined);
   return v_flex()
     .w_full()
     .gap(12)
@@ -173,17 +184,19 @@ export function renderQuestion(t, view, panel) {
         .child(StatusDisc(t, "you"))
         .child(text(q.count > 1 ? `${q.place} / ${q.count}` : "Question", m.amber, 12.5).font_medium().flex_none())
         .child(text(q.title ?? "", t.muted, 12.5).truncate().flex_1().min_w(0))
-        .child(
-          Button("ql-plan-under", {
-            label: planOpen ? "Hide Plan" : "Plan",
-            icon: planOpen ? "chevron-down" : "chevron-right",
-            variant: "ghost",
-            size: "sm",
-            onClick: (_e, cx) => {
-              panel.planOpen[view.task.id] = !planOpen;
-              cx.notify();
-            },
-          }),
+        .when(stage !== null, el =>
+          el.child(
+            Button("ql-stage-under", {
+              label: stageOpen ? `Hide ${stage.label}` : stage.label,
+              icon: stageOpen ? "chevron-down" : "chevron-right",
+              variant: "ghost",
+              size: "sm",
+              onClick: (_e, cx) => {
+                panel.stageOpen[view.task.id] = !stageOpen;
+                cx.notify();
+              },
+            }),
+          ),
         ),
     )
     .child(text(q.question, t.foreground, 15).font_semibold())
@@ -288,16 +301,15 @@ function feedbackButton(send, panel) {
 function planAction(view, primary, words, changes) {
   if (primary.move === "changes") return changes(words);
   if (primary.move === "build-here") {
-    return api.buildHere(view.task.id, { gateId: view.plan.gateId, agent: view.plan.buildHere.agent });
+    return api.buildHere(view.task.id, { gateId: view.gateId, agent: view.buildHere.agent });
   }
-  return api.decide(view.task.id, gateBody(view.plan.gateId, "approved"));
+  return api.decide(view.task.id, gateBody(view.gateId, "approved"));
 }
 
 export function planFooter(t, view, panel) {
-  const plan = view.plan;
   const words = panel.remark.value().trim();
-  const primary = planPrimary(plan, panel.feedback && words !== "");
-  const changes = remark => api.decide(view.task.id, gateBody(plan.gateId, "changes", remark));
+  const primary = planPrimary(view.buildHere, panel.feedback && words !== "");
+  const changes = remark => api.decide(view.task.id, gateBody(view.gateId, "changes", remark));
   return footer(
     t,
     [
@@ -316,8 +328,7 @@ export function planFooter(t, view, panel) {
 }
 
 export function verifyFooter(t, view, panel) {
-  const v = view.verify;
-  const decide = (decision, extra) => api.decide(view.task.id, { ...gateBody(v.gateId, decision), ...extra });
+  const decide = (decision, extra) => api.decide(view.task.id, { ...gateBody(view.gateId, decision), ...extra });
   return footer(
     t,
     [
@@ -341,35 +352,29 @@ export function verifyFooter(t, view, panel) {
   );
 }
 
-
-const STEP_BODIES = {
-  plan: renderPlanBody,
-  implement: renderBuild,
-  verify: renderVerify,
-};
-
 const TURN_FOOTERS = {
   plan: planFooter,
   verify: verifyFooter,
 };
 
-/** The step's live body; with a question open, the card comes first and the step shows on request. */
+/** The stage's live body; with a question open, the card comes first and the stage shows on request. */
 function taskBody(t, view, panel, shown) {
   const id = view.task.id;
   const line = nowLine(t, view);
   const asked = view.turn === "question" && Boolean(view.question);
-  const wantsStep = !asked || panel.planOpen[id] === true || panel.browsed[id] !== undefined;
-  const step = asked && panel.planOpen[id] === true && panel.browsed[id] === undefined ? "plan" : shown;
+  const wantsStage = !asked || panel.stageOpen[id] === true || panel.browsed[id] !== undefined;
   return v_flex()
     .w_full()
     .gap(14)
     .when(line !== null, el => el.child(line))
     .when(asked, el => el.child(renderQuestion(t, view, panel)))
-    .when(wantsStep, el => el.child((STEP_BODIES[step] ?? note)(t, view, panel)));
+    .when(wantsStage, el =>
+      el.child(shown === null ? note(t, "Open it in the App to read on.") : renderStage(t, view, panel, shown)),
+    );
 }
 
 export function renderTaskTab(t, view, panel) {
-  const shown = shownStep(view.now, panel.browsed[view.task.id]);
+  const shown = shownStage(view.stages, panel.browsed[view.task.id]);
   const footerFn = TURN_FOOTERS[view.turn] ?? null;
   return {
     header: taskHeader(t, view, panel, shown),

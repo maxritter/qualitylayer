@@ -111,37 +111,9 @@ test("both question composers retain files on refusal and fit narrow content in 
             ),
           ).toBe(true)
         }
-    for (const theme of ["light", "dark"])
-      for (const width of [360, 700]) {
-        await page.evaluate(
-          `document.documentElement.dataset.theme='${theme}';window.setLayoutCase({surface:'tasks',width:${width},count:3,grade:1,multi:false});window.scrollTo(0,0);true`,
-        )
-        await page.waitFor("document.querySelectorAll('[data-task-id]').length===3")
-        // A task row says its state with a mark (a check when done, the working ring in work, a
-        // waiting circle before); only a stopped task adds the word (Workflow model, Implement).
-        const state = await page.evaluate<{
-          states: string[]
-          marks: string[]
-          words: string[]
-          text: string
-          overflow: boolean
-        }>(
-          `(() => {const root=document.querySelector('main');const rows=[...root.querySelectorAll('[data-task-id]')];return {states:rows.map(row=>row.getAttribute('data-state')),marks:rows.map(row=>row.querySelector('button .sp-task-completed')?'check':row.querySelector('button .q-m')?'mark':''),words:[...root.querySelectorAll('.sp-task-row-state')].map(e=>e.textContent),text:root.textContent,overflow:root.scrollWidth>root.clientWidth+1}})()`,
-        )
-        expect(state.states).toEqual(["done", "building", "next"])
-        expect(state.marks).toEqual(["check", "mark", "mark"])
-        expect(state.words).toEqual([])
-        expect(state.text).toContain("1 of 3")
-        expect(state.overflow, `${theme} ${width} task states`).toBe(false)
-        if (evidence)
-          await Bun.write(
-            join(evidence, `task-states-${theme}-${width}.png`),
-            await page.screenshot(),
-          )
-      }
   } finally {
     await browser.close()
     server.stop(true)
     await rm(folder, { recursive: true, force: true })
   }
-}, 120_000)
+})

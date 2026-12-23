@@ -145,7 +145,7 @@ describe("the start the person copied", () => {
     ).toMatchObject({ effort: "xhigh", workers: "opus" })
     // QualityLayer hands out no slice helper: the build session builds the cards itself.
     expect((await firstHelpers(w)).filter((helper) => helper.role === "slice")).toEqual([])
-  }, 120_000)
+  })
 })
 
 describe("a build started without the App", () => {
@@ -157,7 +157,7 @@ describe("a build started without the App", () => {
 
   test("hands out no slice helper either: the build session builds the cards itself", async () => {
     expect((await firstHelpers(w)).filter((helper) => helper.role === "slice")).toEqual([])
-  }, 120_000)
+  })
 })
 
 describe("a copied start after approving the Plan in the App", () => {

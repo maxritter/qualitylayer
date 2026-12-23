@@ -17,8 +17,10 @@ export type Slot = { key: string; el: HTMLElement }
 export type Folds = { generated: boolean; documents: boolean }
 export const FOLDED: Folds = { generated: false, documents: false }
 
-/** The file's content stamp; a file the server could not stamp falls back to its counts. */
+/** The version a diff was read for; a file the server could not stamp falls back to its counts. */
 export const stampOf = (f: WalkFile) => f.stamp ?? `${f.additions}-${f.deletions}`
+/** What a Viewed mark holds: the file's text, which a commit of the same text leaves alone. */
+export const contentMark = (f: WalkFile) => f.content ?? stampOf(f)
 export const viewedKey = (taskId: string) => `ql:review-viewed:${taskId}`
 export const SPLIT_KEY = "ql:review-split"
 
@@ -38,9 +40,9 @@ export function writeViewed(taskId: string, next: Record<string, string>): void 
   }
 }
 
-/** The files the person reads by default: the code, without generated files and the task's documents. */
-export function readableFiles(view: ReviewFileGroups): number {
-  return filesOf(view).order.length
+/** The files the person reads: the code, without generated files unless there is nothing else. */
+export function filesInChange(view: ReviewFileGroups): number {
+  return filesOf(view).order.length || foldCounts(view).generated
 }
 
 /** How many generated files the tree folds, and how many documents stand apart from the code. */
@@ -51,10 +53,10 @@ export function foldCounts(view: ReviewFileGroups) {
   return { generated: generated.size, documents: view.documents?.length ?? 0 }
 }
 
-/** How many of the change's files this person marked viewed, unchanged since: the Review page's count. */
+/** How many of the change's files this person marked viewed, unchanged since. */
 export function viewedCount(taskId: string, view: ReviewFileGroups): number {
   const marks = readViewed(taskId)
-  return filesOf(view).order.filter((f) => marks[f.path] === stampOf(f)).length
+  return filesOf(view).order.filter((f) => marks[f.path] === contentMark(f)).length
 }
 
 /** A line's text as the patch shows it: what Replace with starts from and what the comment quotes. */
@@ -72,8 +74,18 @@ export function lineTextOf(diff: FileDiff | undefined, anchor: Anchor): string {
   return ""
 }
 
+/** The lines a loaded diff adds and removes, for a file whose counts were not read with the list. */
+export function countsOf(diffs: readonly FileDiff[]): { additions: number; deletions: number } {
+  const hunks = diffs.flatMap((diff) => diff.hunks)
+  return {
+    additions: hunks.reduce((sum, hunk) => sum + hunk.additionLines, 0),
+    deletions: hunks.reduce((sum, hunk) => sum + hunk.deletionLines, 0),
+  }
+}
+
 /** A finding that needs the person: kept against its reviewer, or open, and not yet handled. */
-export const needsYou = (f: LineFinding) => f.state !== "fixed" && f.disposition === undefined
+export const needsYou = (f: LineFinding) =>
+  (f.state === "open" || f.state === "kept") && f.disposition === undefined
 
 export const darkNow = () => document.documentElement.classList.contains("dark")
 export const slotKey = (path: string, side: Side, line: number) =>

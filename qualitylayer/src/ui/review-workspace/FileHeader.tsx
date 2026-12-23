@@ -3,6 +3,7 @@
 // Why it changed: the cards that wrote the file. Drawn into the viewer's custom header, so the height
 // is fixed (HEADER_PX) and the viewer lays the files out by it.
 
+import { ChevronRightIcon } from "lucide-react"
 import type { ReactNode } from "react"
 import { isGeneratedPath } from "../../core/review/generated.ts"
 import type { WalkFile } from "../../core/review/walkthrough.ts"
@@ -14,13 +15,18 @@ import { kindWord, type Why } from "./details.ts"
 /** The header's height: its line of 44 px and the Why it changed bar of 30 px (workspace.css). */
 export const HEADER_PX = 74
 
+/** Where the page shows what this file does, and the words for it. */
+export type ShownAt = { words: string; open: () => void }
+
 export function FileHeader({
   file,
   why,
+  shown,
   controls,
 }: {
   file: WalkFile
   why: Why
+  shown?: ShownAt | undefined
   /** Open, the line to comment on and Viewed, at the end of the first line. */
   controls: ReactNode
 }) {
@@ -43,6 +49,12 @@ export function FileHeader({
         </span>
         {kind !== "" ? <span className="rw-tag">{kind}</span> : null}
         {isGeneratedPath(file.path) ? <span className="rw-tag">generated</span> : null}
+        {shown !== undefined ? (
+          <button type="button" className="rw-tag pass rw-shown" onClick={shown.open}>
+            {shown.words}
+            <ChevronRightIcon size={12} aria-hidden="true" />
+          </button>
+        ) : null}
         <span className="rw-sp" />
         {controls}
       </div>
@@ -52,7 +64,7 @@ export function FileHeader({
           {why.tasks.map((t, i) => (
             <span key={t.id}>
               {i > 0 ? " · " : ""}
-              <code>{t.id}</code> {stripInlineCode(t.title)}
+              {stripInlineCode(t.title) || t.id}
             </span>
           ))}
           {why.note !== "" ? (

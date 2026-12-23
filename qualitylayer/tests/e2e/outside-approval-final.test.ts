@@ -206,4 +206,4 @@ test("a writer's approval of the sent commit settles the final review and ships 
   await writeGate(ctx, task, { ...opened, id: "the-next-review", decision: "pending" })
   await look()
   expect((await readGate(ctx, task))?.decision).toBe("pending")
-}, 60_000)
+})

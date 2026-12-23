@@ -74,7 +74,7 @@ function researchLabel(h: LabelInput): string {
 
 function sliceLabel(h: LabelInput): string {
   const n = Number(h.id.match(/^cs(\d+)-/)?.[1] ?? h.description?.match(/slice (\d+)/i)?.[1])
-  return Number.isFinite(n) ? `Slice ${n}` : "Slice"
+  return Number.isFinite(n) ? `Step ${n}` : "Step"
 }
 
 const LABELS: Partial<Record<HelperKind, (h: LabelInput) => string>> = {
@@ -122,7 +122,7 @@ function numberDuplicateLabels<H>(order: readonly H[], labels: Map<H, string>): 
 /**
  * The labels of a task's helpers, told apart: the parts of one judging run are numbered across
  * it ("Checking · part 2 of 3", a later run says so), and a helper that did the same work as an
- * earlier one ("Slice 3" restarted) says which run it is.
+ * earlier one ("Step 3" restarted) says which run it is.
  */
 export function labelHelpers<H extends LabelInput & { first: number | null }>(
   helpers: H[],
@@ -139,10 +139,10 @@ export function labelHelpers<H extends LabelInput & { first: number | null }>(
   for (const h of order) {
     labels.set(h, h.kind === "judge" ? judgeLabel(h, runs, runKeys) : helperLabel(h))
   }
-  const unnumbered = order.filter((h) => h.kind === "slice" && labels.get(h) === "Slice")
+  const unnumbered = order.filter((h) => h.kind === "slice" && labels.get(h) === "Step")
   if (unnumbered.length > 1)
     unnumbered.forEach((h, i) => {
-      labels.set(h, `Slice · part ${i + 1} of ${unnumbered.length}`)
+      labels.set(h, `Step · part ${i + 1} of ${unnumbered.length}`)
     })
   numberDuplicateLabels(order, labels)
   return helpers.map((h) => ({ ...h, label: labels.get(h) ?? helperLabel(h) }))

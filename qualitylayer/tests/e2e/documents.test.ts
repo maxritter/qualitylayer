@@ -176,4 +176,4 @@ test("a task: its files, an unconfirmed assumption, Open, a comment on the agent
   const mine = (await detailOf(id)).comments.find((c) => c.remark === REMARK)
   expect(mine).toMatchObject({ doc: "01-plan.md", answer: ANSWER })
   expect(trace.phases).toContain("stop:implement")
-}, 120_000)
+})

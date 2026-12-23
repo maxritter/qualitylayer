@@ -14,7 +14,6 @@ import { startCockpit } from "../helpers/cockpit.ts"
 import { runAgent } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 import { carryOn, ladder } from "../helpers/walkedRepo.ts"
-import { budget } from "../helpers/windowsBudget.ts"
 
 beforeAll(async () => {
   await ensureBuilt()
@@ -51,47 +50,39 @@ describe("build: the security review", () => {
     return walked.trace
   }
 
-  test(
-    "a severe finding is fixed and checked again before the project checks and the reviewer",
-    async () => {
-      const start = await atTheSecurityStep()
-      const trace = await carryOn(repo, start, { build: true, security: "severe" })
-      const verify = trace.steps
-        .filter((s) => s.command[0] !== "build")
-        .map((s) => s.result.json)
-        .filter((json) => json.phase === "verify")
-      const turns = verify.map(turn).filter((t, i, all) => t !== all[i - 1])
-      expect(turns).toEqual(["security", "fix S1", "recheck", "checks", "judge"])
-      const recheck = await helperBrief(verify.find((json) => turn(json) === "recheck")?.helper)
-      const findings = sectionText(unmarked(recheck), "Your findings")
-      // Handed over as quoted data, and only the finding that was fixed.
-      expect(findings).toMatch(
-        /^Quoted:[^\n]*\n<qualitylayer-found-([a-f0-9]{16})>\n- S1\n<\/qualitylayer-found-\1>$/,
-      )
-      // The review reads the findings from the Verify record: the fixed one and the listed one.
-      const verifyRecord = await Bun.file(
-        String(verify.find((json) => typeof json.record_in === "string")?.record_in),
-      ).text()
-      expect(verifyRecord).toMatch(/### Security[\s\S]*the version line keeps a local path/)
-      expect(verifyRecord).toContain("### Security re-check")
-      expect(trace.final.json.done).toBe(true)
-    },
-    budget(120_000),
-  )
+  test("a severe finding is fixed and checked again before the project checks and the reviewer", async () => {
+    const start = await atTheSecurityStep()
+    const trace = await carryOn(repo, start, { build: true, security: "severe" })
+    const verify = trace.steps
+      .filter((s) => s.command[0] !== "build")
+      .map((s) => s.result.json)
+      .filter((json) => json.phase === "verify")
+    const turns = verify.map(turn).filter((t, i, all) => t !== all[i - 1])
+    expect(turns).toEqual(["security", "fix S1", "recheck", "checks", "judge"])
+    const recheck = await helperBrief(verify.find((json) => turn(json) === "recheck")?.helper)
+    const findings = sectionText(unmarked(recheck), "Your findings")
+    // Handed over as quoted data, and only the finding that was fixed.
+    expect(findings).toMatch(
+      /^Quoted:[^\n]*\n<qualitylayer-found-([a-f0-9]{16})>\n- S1\n<\/qualitylayer-found-\1>$/,
+    )
+    // The review reads the findings from the Verify record: the fixed one and the listed one.
+    const verifyRecord = await Bun.file(
+      String(verify.find((json) => typeof json.record_in === "string")?.record_in),
+    ).text()
+    expect(verifyRecord).toMatch(/### Security[\s\S]*the version line keeps a local path/)
+    expect(verifyRecord).toContain("### Security re-check")
+    expect(trace.final.json.done).toBe(true)
+  })
 
-  test(
-    "without a trust boundary there is no security review: the project checks and the reviewer come straight",
-    async () => {
-      const start = await plain.at("verify")
-      repo = start.repo
-      const trace = await carryOn(repo, start.trace, { build: true })
-      const verify = trace.steps.map((s) => s.result.json).filter((json) => json.phase === "verify")
-      expect(verify.map(turn).at(-1)).toBe("judge")
-      expect(verify.map(turn)).not.toContain("security")
-      expect(trace.steps.some((s) => s.result.json.quality_step !== undefined)).toBe(false)
-    },
-    budget(120_000),
-  )
+  test("without a trust boundary there is no security review: the project checks and the reviewer come straight", async () => {
+    const start = await plain.at("verify")
+    repo = start.repo
+    const trace = await carryOn(repo, start.trace, { build: true })
+    const verify = trace.steps.map((s) => s.result.json).filter((json) => json.phase === "verify")
+    expect(verify.map(turn).at(-1)).toBe("judge")
+    expect(verify.map(turn)).not.toContain("security")
+    expect(trace.steps.some((s) => s.result.json.quality_step !== undefined)).toBe(false)
+  })
 
   test("the helper's brief holds the change to read", async () => {
     const trace = await atTheSecurityStep()
@@ -101,7 +92,7 @@ describe("build: the security review", () => {
     expect(await helperBrief(helper)).toContain("':(exclude)docs/plans/**'")
     // The Security review is the only quality helper: no Polish helper beside it.
     expect(JSON.stringify(trace.final.json.helpers ?? [])).not.toContain("polish")
-  }, 120_000)
+  })
 
   test("a helper the agent cannot start leaves the brief and its fallback in the instructions", async () => {
     repo = await tmpRepo()
@@ -118,7 +109,7 @@ describe("build: the security review", () => {
     })
     expect(trace.final.json.helper).toBeUndefined()
     expect(trace.final.json.helpers).toBeUndefined()
-  }, 120_000)
+  })
 })
 
 describe("build: open points are never accepted on the person's behalf", () => {

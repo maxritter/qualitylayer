@@ -62,4 +62,4 @@ test("refresh migrates owned legacy skills for every agent and keeps custom edit
   } finally {
     fixture.cleanup()
   }
-}, 30_000)
+})

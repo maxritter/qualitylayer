@@ -115,9 +115,6 @@
   padding: 24px;
   overflow: auto;
 }
-.ir-handback-work:has(> [data-testid="discuss-document"]) {
-  padding: 0;
-}
 .ir-handback-work > .page {
   padding: 0;
   min-height: 0;

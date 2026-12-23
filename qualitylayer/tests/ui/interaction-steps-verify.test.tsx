@@ -1,16 +1,11 @@
 import { afterAll, afterEach, expect, test } from "bun:test"
 import type { TaskSurfaceProps } from "../../src/ui/interaction/props.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
-import { stepTask } from "../helpers/stepPageFixture.ts"
-import { detail } from "../helpers/uiFixtures.ts"
 
 const rtl = await mountDom()
 const { StepWork } = await import("../../src/ui/steps/StepWork.tsx")
 const { setDocumentFullSize } = await import("../../src/ui/docs/mode.ts")
 const { api } = await import("../../src/ui/api.ts")
-const { StepPage } = await import("../../src/ui/step-page/StepPage.tsx")
-const { stepDocumentOf } = await import("../../src/ui/step-page/document.ts")
-const { stepState } = await import("../../src/ui/step-page/state.ts")
 afterEach(() => {
   rtl.cleanup()
   setDocumentFullSize(false)
@@ -36,49 +31,4 @@ test("a task's 03-verify.md in the Reader is the file alone: no proof list above
   )
   // The Reader draws the file's own proof where it stands; nothing is drawn above the file.
   expect(view.container.textContent).toBe(`The whole ${file}`)
-})
-
-test("a task's Verify work has no Also checked by agents bar above the lanes", () => {
-  const task = detail({
-    stage: "verify",
-    verifyMode: "checking",
-    pages: stepTask("verify").pages,
-    checklist: {
-      groups: [
-        {
-          id: "project",
-          title: "Project checks",
-          rows: [{ id: "test", label: "bun run test", state: "failed", text: "exit 1 · 565s" }],
-        },
-      ],
-      total: 1,
-      passed: 0,
-      failed: 1,
-      user: [],
-      minutes: { checks: 9, checking: 0 },
-      now: [],
-      rounds: 0,
-      agents: 0,
-      stale: [],
-    },
-  })
-  const props = {
-    task,
-    view: "verify",
-    live: { loadRecord: async () => "", loadEvidence: async () => ({}) },
-    onOpenDoc: () => {},
-    onOpen: () => {},
-    onSidebar: () => {},
-  } as unknown as TaskSurfaceProps
-  const doc = stepDocumentOf(task, "verify")
-  if (!doc) throw new Error("missing managed Verify page")
-  const view = rtl.render(
-    <StepWork {...props}>
-      <StepPage document={doc} state={stepState(task, doc)} mode="live" live={props.live} />
-      <p>Waiting point proofs</p>
-    </StepWork>,
-  )
-  expect(view.queryByTestId("check-line")).toBeNull()
-  expect(view.container.textContent).not.toContain("Also checked by agents")
-  expect(view.getByText("Waiting point proofs")).toBeTruthy()
 })

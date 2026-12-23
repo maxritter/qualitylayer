@@ -76,7 +76,7 @@ test("Ready to build is one card with the Plan's size, Start the build and Copy 
     </RunProvider>,
   )
   const card = view.getByRole("region", { name: "Ready to build" })
-  expect(card.textContent).toContain("Plan approved · 3 slices · 7 tasks")
+  expect(card.textContent).toContain("Plan approved · 3 steps · 7 tasks")
   expect(view.getByRole("button", { name: "Start the build" })).toBeTruthy()
   rtl.fireEvent.click(view.getByRole("button", { name: "Copy prompt" }))
   // The build sentence is copied byte for byte.

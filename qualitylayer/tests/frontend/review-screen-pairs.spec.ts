@@ -20,14 +20,22 @@ test("the actual Verify review screen keeps its name, switch and Open in card in
       node.style.width = "700px"
       node.style.maxWidth = "700px"
     })
-    const screens = review.getByRole("region", { name: "Interface", exact: true })
+    const screens = review.getByTestId("stop-screens")
+    // The second theme keeps the page, and with it the opened line.
+    if ((await screens.getAttribute("open")) === null)
+      await screens.locator(":scope > summary").click()
     const bar = screens.locator(".gal-fig-head").first()
     await expect(bar).toBeVisible()
-    // The row as the Plan's Interface draws it, for both pictures: the name on one line, every
+    // The row for both pictures: the name on one line, every
     // control inside the row, nothing scrolling sideways.
     const layoutOf = () =>
       bar.evaluate((node) => {
-        const name = node.querySelector(".gal-tab-label")
+        // Several screens are tabs, and the shown one's tab is its name.
+        const name =
+          node.querySelector(".gal-tab-label") ??
+          node
+            .closest('[data-testid="gallery-tabs"]')
+            ?.querySelector('[role="tab"][aria-selected="true"] .gal-tab-label')
         if (!name) throw new Error("The screen's row has no name")
         const text = document.createRange()
         text.selectNodeContents(name)
@@ -47,7 +55,7 @@ test("the actual Verify review screen keeps its name, switch and Open in card in
     const after = screens.getByRole("radio", { name: "After" })
     if (theme === "dark") await after.click()
     await expect(after).toBeChecked()
-    await expect(panel.getByRole("img", { name: "Built Account billing mode" })).toBeVisible()
+    await expect(panel.getByRole("img", { name: /^Built / }).first()).toBeVisible()
     expect(await layoutOf()).toEqual(fits)
     await bar.scrollIntoViewIfNeeded()
     await page.screenshot({ path: info.outputPath(`review-screen-built-${theme}.png`) })

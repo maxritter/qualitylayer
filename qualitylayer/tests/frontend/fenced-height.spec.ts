@@ -1,9 +1,10 @@
 import { expect, test } from "./fixtures.ts"
+import { ACCOUNT_WIREFRAME, mountDocument } from "./stop-document.ts"
 
 // Desktop width only: QualityLayer is not used on a phone (Max, 24 November 2026).
 for (const width of [1440]) {
   for (const theme of ["light", "dark"] as const) {
-    test(`the production Plan wireframe recovers an early measurement at ${width} ${theme}`, async ({
+    test(`a document's wireframe recovers an early measurement at ${width} ${theme}`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 900 })
@@ -58,15 +59,8 @@ for (const width of [1440]) {
         },
         { theme },
       )
-      await page.goto("/app-demo/?gallery=plan#/task/demo")
-      await expect(page.getByTestId("step-page").getByTestId("step-summary")).toBeVisible()
-      // The wireframe is one of the Interface tabs, named by its title.
-      await page
-        .getByRole("region", { name: "Interface", exact: true })
-        .getByRole("tab", { name: "Account billing mode" })
-        .click()
+      await mountDocument(page, { markdown: ACCOUNT_WIREFRAME, theme })
       const visual = page.getByTestId("wireframe").first()
-      await visual.scrollIntoViewIfNeeded()
       const frame = visual.locator("iframe")
       const content = frame.contentFrame()
       await expect(

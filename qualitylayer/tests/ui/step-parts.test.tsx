@@ -5,7 +5,6 @@ import { afterAll, afterEach, describe, expect, mock, test } from "bun:test"
 import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 
 const rtl: Rtl = await mountDom()
-const { FactRow } = await import("../../src/ui/step-page/bands/FactRow.tsx")
 const { factKind } = await import("../../src/ui/turn/fact-kind.ts")
 const { BatchStrip } = await import("../../src/ui/turn/BatchStrip.tsx")
 const { ReaderBar } = await import("../../src/ui/sidebar/ReaderBar.tsx")
@@ -18,26 +17,6 @@ afterEach(() => {
   document.body.innerHTML = ""
 })
 afterAll(() => unmountDom(rtl))
-
-describe("a fact is one chip with its sentence as the tooltip", () => {
-  test("an icon, the value and what it counts; no divider, no empty label", () => {
-    const view = rtl.render(
-      <FactRow
-        facts={[
-          { value: "≈11", label: "slices", icon: "slices", tip: "About 11 slices" },
-          { value: "Review", label: "", icon: "review", tip: "The gateway" },
-          { value: "Helpers", label: "the meter", icon: "helpers", tone: "danger" },
-        ]}
-      />,
-    )
-    const chips = [...view.getByTestId("fact-row").querySelectorAll("li")]
-    // The header shows two facts at most.
-    expect(chips.map((li) => li.getAttribute("title"))).toEqual(["About 11 slices", "The gateway"])
-    expect(chips.every((li) => li.querySelector("svg") !== null)).toBe(true)
-    // A value that says it all draws no empty label.
-    expect(chips[1]?.querySelector("span")).toBeNull()
-  })
-})
 
 describe("a choice's facts lead with their kind", () => {
   test("timing, what it adds, and why it holds are read from the line's own words", () => {

@@ -21,7 +21,7 @@ export const TASK_FOLDERS = [
   "research",
 ] as const
 
-export type FolderEntry = { name: string; dir: boolean }
+export type FolderEntry = { name: string; dir: boolean; recordedOutput?: boolean }
 
 /** How many of the three files exist once a task has reached a stage. */
 const FILES_AT: Record<string, number> = {
@@ -51,7 +51,7 @@ export function taskFilesCheck(
       if (!(folders as readonly string[]).includes(entry.name))
         problems.push(`unexpected folder ${entry.name}/`)
     } else if (entry.name.endsWith(".md")) {
-      if (!(files as readonly string[]).includes(entry.name))
+      if (!entry.recordedOutput && !(files as readonly string[]).includes(entry.name))
         problems.push(`unexpected document ${entry.name}`)
     } else problems.push(`unexpected file ${entry.name}`)
   }
@@ -164,10 +164,12 @@ export function taskVerdict(input: {
   stage: string
   entries: readonly FolderEntry[]
   events: readonly TaskEventRow[]
+  /** PR triage has the task identity file and stage outputs, with no build to document. */
+  reviewFixture?: boolean
   /** A factory's own stages stand on the three steps in its own order: `factoryWalk` reports them. */
   ownStages?: boolean
 }): Verdict {
-  const check = taskFilesCheck(input.entries, input.stage)
+  const check = taskFilesCheck(input.entries, input.reviewFixture ? "plan" : input.stage)
   const stages = stageReport(input.events)
   const problems = [
     ...check.problems.map((p) => `task files: ${p}`),
@@ -196,12 +198,13 @@ export function buildProgressProblems(input: {
   sessionLogs: readonly string[]
   finalReviewFiles: number | null
 }): string[] {
+  // Keep the counts from a refusal after the disposable transcript is gone.
+  const refused = input.sessionLogs.find((text) => text.includes(BUILD_NOT_READY))
+  const counts = refused?.match(
+    /The build is not ready for Verify: \d+ card\(s\) open, \d+ Done means step\(s\) never ran green\./,
+  )?.[0]
   return [
-    ...(input.sessionLogs.some((text) => text.includes(BUILD_NOT_READY))
-      ? [
-          "`build done` was refused for open cards or unproven steps: the build did not tick as it went",
-        ]
-      : []),
+    ...(refused ? [counts ?? "`build done` was refused for open cards or unproven steps"] : []),
     ...(input.finalReviewFiles === 0
       ? ["the final review's Code view listed no changed files"]
       : []),

@@ -1,9 +1,7 @@
-import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
+import { afterEach, expect, test } from "bun:test"
 import { writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
-
-setDefaultTimeout(60_000)
 
 let repo: TmpRepo
 afterEach(() => repo?.cleanup())

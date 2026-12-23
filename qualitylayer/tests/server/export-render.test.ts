@@ -50,7 +50,6 @@ test.skipIf(chrome === null)(
       await server.stop(true)
     }
   },
-  30_000,
 )
 
 test.skipIf(chrome === null)(
@@ -88,7 +87,6 @@ test.skipIf(chrome === null)(
       await rm(root, { recursive: true, force: true })
     }
   },
-  40_000,
 )
 
 test.skipIf(chrome === null)(
@@ -118,7 +116,6 @@ test.skipIf(chrome === null)(
       await rm(root, { recursive: true, force: true })
     }
   },
-  40_000,
 )
 
 test.skipIf(chrome === null)(
@@ -152,5 +149,4 @@ test.skipIf(chrome === null)(
       ).ok,
     ).toBe(true)
   },
-  40_000,
 )

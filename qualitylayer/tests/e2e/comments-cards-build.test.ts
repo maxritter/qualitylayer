@@ -64,7 +64,7 @@ test("quoted App feedback on a linked task reaches comments take in an outside t
   )[0]
   expect(comment?.quote).toBe(quote)
   expect(comment?.where).toMatchObject({ section: null, original: "questions" })
-}, 30000)
+})
 
 test("a comment on the cards reaches the build session's start and is answered", async () => {
   repo = await tmpRepo()
@@ -114,4 +114,4 @@ test("a comment on the cards reaches the build session's start and is answered",
   })
   expect(second.json.ok).toBe(true)
   expect(second.json.local_comments).toBeUndefined()
-}, 120_000)
+})

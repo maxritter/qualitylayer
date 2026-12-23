@@ -1,12 +1,10 @@
-// The Pictures strip of Verify (Workflow model: `.vstrip`): every picture the verdicts cite, latest run
-// first, in the kit's picture viewer, which steps through them and has an index by run. A picture is
-// named by the scenario it shows ("Scenario 5") or its acceptance step, never by the Done means points
-// it proves: that mapping stays in the record. The viewer also says how its run happened.
+// The pictures a task's verdicts cite, as Files lists them: a picture is named by the scenario it
+// shows ("Scenario 5") or its acceptance step, never by the Done means points it proves. That mapping
+// stays in the record.
 
-import { useMemo } from "react"
 import type { VerificationRun } from "../../../core/review/screen-evidence.ts"
-import { type Picture, PictureViewer } from "../../step-page/kit/PictureViewer.tsx"
-import { BLANK, type LoadEvidence, useEvidenceSources } from "../evidence-pictures.ts"
+import type { Picture } from "../../step-page/kit/PictureViewer.tsx"
+import { BLANK } from "../evidence-pictures.ts"
 
 /** "Second review" for the latest of two, "First review" for the earlier: the runs in the order they were taken. */
 const ORDINALS = ["First", "Second", "Third", "Fourth", "Fifth"]
@@ -50,29 +48,4 @@ export function picturesOf(
     }
   })
   return { pictures, files }
-}
-
-export function VerifyPictures({
-  runs,
-  loadEvidence,
-}: {
-  runs: readonly VerificationRun[]
-  loadEvidence: LoadEvidence | undefined
-}) {
-  // The strip shows the latest run's first pictures, so those load first.
-  const order = useMemo(() => picturesOf(runs, new Map()).files.slice().reverse(), [runs])
-  const sources = useEvidenceSources(order, loadEvidence)
-  const { pictures } = useMemo(() => picturesOf(runs, sources), [runs, sources])
-  if (pictures.length === 0) return null
-  // Newest first, in the strip and in the viewer alike: the first thumbnail is the viewer's first
-  // picture, so Next goes on from it (it used to open on the last one, with nowhere to go).
-  const newestFirst = [...pictures].reverse()
-  return (
-    <PictureViewer
-      pictures={newestFirst}
-      show={newestFirst.slice(0, 5).map((_, index) => index)}
-      more
-      latestFirst
-    />
-  )
 }

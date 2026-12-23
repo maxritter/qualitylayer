@@ -113,15 +113,6 @@
   background: var(--ql-amber-soft);
   color: var(--ql-amber-ink);
 }
-
-.team-tab-n {
-  color: var(--ql-text-dim);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-.team-tab-n.you {
-  color: var(--ql-amber-ink);
-}
 /* Quiet Home (5 November 2026, App Model home-quiet.html): All clear in place of two empty boxes, the unfinished
    New task request, and Recently finished folding from its header. */
 .hq-top {

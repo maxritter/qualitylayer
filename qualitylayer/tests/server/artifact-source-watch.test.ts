@@ -67,4 +67,4 @@ test("registered source dependencies and registry edits notify the mounted Artif
     await Bun.sleep(50)
     await w.cleanup()
   }
-}, 15_000)
+})

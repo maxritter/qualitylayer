@@ -191,18 +191,16 @@ test("a Plan approval turned into changes keeps Plan and cannot launch", async (
 for (const destination of ["another step", "another task", "unmount"] as const)
   test(`a late successful Plan approval does not navigate after ${destination}`, async () => {
     const release = Promise.withResolvers<void>()
-    let save: Api["gate"] | undefined
     const { view, gate, start, world } = await mount({
-      gate: async (...args) => {
+      gate: async () => {
+        // Only the answer: a task whose build now waits to start opens Implement by a rule of its own.
         await release.promise
-        if (!save) throw new Error("Missing fixture gate")
-        return save(...args)
+        return { target: "01-plan.md", decision: "approved" }
       },
       start: async () => {
         throw new Error("Synthetic native failure preserves this approved task")
       },
     })
-    save = world.api.gate
     rtl.fireEvent.click(view.getByRole("button", { name: "Approve Plan" }))
     await view.findByRole("dialog", { name: "Start the build" })
     rtl.fireEvent.click(view.getByRole("button", { name: "Approve & start" }))

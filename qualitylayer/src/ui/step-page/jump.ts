@@ -25,3 +25,6 @@ export function jumpTo(target: string | HTMLElement, section?: string): void {
   void el.offsetWidth
   el.classList.add("sp-landed")
 }
+
+/** The DOM id a jump lands on for an item. */
+export const jumpId = (id: string): string => `sp-${id.replace(/[^a-z0-9]+/gi, "-")}`

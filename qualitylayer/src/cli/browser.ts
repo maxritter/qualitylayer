@@ -76,6 +76,9 @@ function thisMachine(env: Env): Machine {
   }
 }
 
+/** Whether a link opens on this machine's screen at all. */
+export const opensHere = (ctx: Pick<Ctx, "env">): boolean => launcher(thisMachine(ctx.env)) !== null
+
 /** Open `url` with this machine's launcher; false when there is none or it cannot start. */
 export async function openInBrowser(env: Env, url: string): Promise<boolean> {
   const command = launcher(thisMachine(env))
@@ -149,25 +152,41 @@ function notifyDesktop(env: Env, title: string, body: string): void {
 }
 
 /**
- * A gate waits for the user: with no Cockpit page open, open one and say so on the desktop.
- * With a page open, that page shows the gate and raises its own browser notification.
+ * A question waits for the user: with no Cockpit page open, open one and say so on the desktop.
+ * With a page open, that page shows the question and raises its own browser notification.
  */
 export async function needsYou(
   ctx: Ctx,
   url: string,
   what: { title: string; body: string },
 ): Promise<OpenOutcome> {
-  const outcome = await openCockpit(ctx, url)
+  return told(ctx, await openCockpit(ctx, url), what)
+}
+
+/** A stop waits: its page opens for a task that is approved in its agent too, since it is read there. */
+export async function openStop(
+  ctx: Ctx,
+  url: string,
+  what: { title: string; body: string },
+): Promise<OpenOutcome> {
+  return told(ctx, await openPage(ctx, url), what)
+}
+
+function told(ctx: Ctx, outcome: OpenOutcome, what: { title: string; body: string }): OpenOutcome {
   if (outcome === "opened" || outcome === "just-opened")
     notifyDesktop(ctx.env, what.title, what.body)
   return outcome
 }
 
-/** When the user is needed (a task starts, a gate opens): the Cockpit, unless it is open already. */
+/** When a task starts or asks: the Cockpit, unless it is open already. */
 export async function openCockpit(ctx: Ctx, url: string): Promise<OpenOutcome> {
-  // A task asked wholly in its agent opens nothing; a split one opens for its App side.
+  // A task asked and approved wholly in its agent opens nothing before a stop's page.
   const task = await taskAtUrl(ctx, url)
   if (task !== null && asksInAgent(task) && approvesInAgent(task)) return "no-browser"
+  return openPage(ctx, url)
+}
+
+async function openPage(ctx: Ctx, url: string): Promise<OpenOutcome> {
   if (launcher(thisMachine(ctx.env)) === null) return "no-browser"
   const marker = join(ctx.home, "cockpit.opened")
   return openIfClosed(

@@ -27,11 +27,9 @@ beforeAll(async () => {
 })
 
 // A detached worker is a compiled program that starts, finds its task and runs the reviewer: a few
-// seconds on a Windows runner, where every call of the scripted agent is slow too. The limits wait
-// for the real outcome; the assertions after them are unchanged.
-const slow = process.platform === "win32"
-const REVIEW_TEST_MS = slow ? 180_000 : 60_000
-const UNTIL_POLLS = slow ? 1200 : 400
+// seconds on a Windows runner, where every call of the scripted agent is slow too. This is the
+// wait for the real outcome; the assertions after it are unchanged.
+const UNTIL_POLLS = process.platform === "win32" ? 1200 : 400
 
 const SYSTEM_PATH =
   process.platform === "win32"
@@ -263,204 +261,185 @@ async function decide(server: Cockpit, id: string, decision: string): Promise<Re
 }
 
 describe("independent review by the other agent", () => {
-  test(
-    "opening the Plan gate starts Codex's review at once; Approve waits for it and for the agent's re-check",
-    async () => {
-      await fakeCodex("hold")
-      const server = await startCockpit(repo)
-      repo.onCleanup(() => server.killSync())
-      const { folder } = await designed()
-      await Bun.write(join(folder, "artifacts", "builder-editor.html"), BUILDER_EDITOR_ARTIFACT)
-      const artifact = await Bun.file(join(folder, "01-plan.md")).text()
-      await Bun.write(
-        join(folder, "01-plan.md"),
-        artifact.replace(
-          "## Approach",
-          "## Interface\n\n<!-- ql:artifact builder-editor -->\n<!-- /ql:artifact -->\n\n## Approach",
-        ),
-      )
+  test("opening the Plan gate starts Codex's review at once; Approve waits for it and for the agent's re-check", async () => {
+    await fakeCodex("hold")
+    const server = await startCockpit(repo)
+    repo.onCleanup(() => server.killSync())
+    const { folder } = await designed()
+    await Bun.write(join(folder, "artifacts", "builder-editor.html"), BUILDER_EDITOR_ARTIFACT)
+    const artifact = await Bun.file(join(folder, "01-plan.md")).text()
+    await Bun.write(
+      join(folder, "01-plan.md"),
+      artifact.replace(
+        "## Approach",
+        "## Interface\n\n<!-- ql:artifact builder-editor -->\n<!-- /ql:artifact -->\n\n## Approach",
+      ),
+    )
 
-      // The gate opens without waiting: the stand-in is still blocked when this returns.
-      const opened = await repo.run(["gate", "open", "plan"])
-      expect(opened.json.ok).toBe(true)
-      const reviews = opened.json.reviews as Record<string, unknown>[]
-      expect(reviews[0]).toMatchObject({
-        point: "plan",
-        by: "codex",
-        state: "running",
-        // Outside the App the planner waits for the review with `gate wait`.
-        wait: "qualitylayer gate wait",
-      })
+    // The gate opens without waiting: the stand-in is still blocked when this returns.
+    const opened = await repo.run(["gate", "open", "plan"])
+    expect(opened.json.ok).toBe(true)
+    const reviews = opened.json.reviews as Record<string, unknown>[]
+    expect(reviews[0]).toMatchObject({
+      point: "plan",
+      by: "codex",
+      state: "running",
+      // Outside the App the planner waits for the review with `gate wait`.
+      wait: "qualitylayer gate wait",
+    })
 
-      // Started read-only on the setting's model, at high effort, with its documents named.
-      await until(
-        () => Bun.file(join(repo.root, "codex-args.txt")).exists(),
-        "the reviewer to start",
-      )
-      const args = (await Bun.file(join(repo.root, "codex-args.txt")).text()).split("\n")
-      expect(args.slice(0, 5)).toEqual([
-        "exec",
-        "-m",
-        "gpt-6.3-astra",
-        "-c",
-        'model_reasoning_effort="high"',
-      ])
-      expect(args).toContain("read-only")
-      await until(() => Bun.file(join(repo.root, "codex-brief.txt")).exists(), "the brief")
-      const brief = await Bun.file(join(repo.root, "codex-brief.txt")).text()
-      expect(brief).toContain("You are the independent reviewer from another agent")
-      expect(brief).toContain("01-plan.md")
-      // The brief names the file the way git spells the repository: on a Windows runner that is the
-      // long form of a temp path the test holds as `RUNNER~1`. Either spelling is the same file.
-      const mockup = join(folder, "artifacts", "builder-editor.html")
-      expect([mockup, realpathSync.native(mockup)].some((path) => brief.includes(path))).toBe(true)
+    // Started read-only on the setting's model, at high effort, with its documents named.
+    await until(() => Bun.file(join(repo.root, "codex-args.txt")).exists(), "the reviewer to start")
+    const args = (await Bun.file(join(repo.root, "codex-args.txt")).text()).split("\n")
+    expect(args.slice(0, 5)).toEqual([
+      "exec",
+      "-m",
+      "gpt-6.3-astra",
+      "-c",
+      'model_reasoning_effort="high"',
+    ])
+    expect(args).toContain("read-only")
+    await until(() => Bun.file(join(repo.root, "codex-brief.txt")).exists(), "the brief")
+    const brief = await Bun.file(join(repo.root, "codex-brief.txt")).text()
+    expect(brief).toContain("You are the independent reviewer from another agent")
+    expect(brief).toContain("01-plan.md")
+    // The brief names the file the way git spells the repository: on a Windows runner that is the
+    // long form of a temp path the test holds as `RUNNER~1`. Either spelling is the same file.
+    const mockup = join(folder, "artifacts", "builder-editor.html")
+    expect([mockup, realpathSync.native(mockup)].some((path) => brief.includes(path))).toBe(true)
 
-      // The Cockpit shows the review running with its latest tool call, and Approve locked.
-      await until(
-        async () =>
-          (await row(server)).helpers.find((helper) => helper.id === "review-plan")?.line ===
-          "running sed -n 1,40p 01-plan.md",
-        "the first progress line",
-      )
-      const running = await row(server)
-      expect(running.helpers.find((helper) => helper.id === "review-plan")).toMatchObject({
-        kind: "review",
-        label: "Codex review",
-        state: "running",
-      })
-      expect(running.gate?.locked).toStartWith(
-        "Approve unlocks when the Codex review is in (running ",
-      )
-      const early = await decide(server, running.id, "approved")
-      expect(early.status).toBe(409)
-      expect(JSON.stringify(await early.json())).toContain("review_pending")
+    // The Cockpit shows the review running with its latest tool call, and Approve locked.
+    await until(
+      async () =>
+        (await row(server)).helpers.find((helper) => helper.id === "review-plan")?.line ===
+        "running sed -n 1,40p 01-plan.md",
+      "the first progress line",
+    )
+    const running = await row(server)
+    expect(running.helpers.find((helper) => helper.id === "review-plan")).toMatchObject({
+      kind: "review",
+      label: "Codex review",
+      state: "running",
+    })
+    expect(running.gate?.locked).toStartWith(
+      "Approve unlocks when the Codex review is in (running ",
+    )
+    const early = await decide(server, running.id, "approved")
+    expect(early.status).toBe(409)
+    expect(JSON.stringify(await early.json())).toContain("review_pending")
 
-      // Each tool call replaces the line.
-      await Bun.write(join(repo.root, "step2"), "")
-      await until(
-        async () =>
-          (await row(server)).helpers.find((helper) => helper.id === "review-plan")?.line ===
-          "running grep -n gate src/main.ts",
-        "the second progress line",
-      )
+    // Each tool call replaces the line.
+    await Bun.write(join(repo.root, "step2"), "")
+    await until(
+      async () =>
+        (await row(server)).helpers.find((helper) => helper.id === "review-plan")?.line ===
+        "running grep -n gate src/main.ts",
+      "the second progress line",
+    )
 
-      // The review comes in: its findings are recorded, and Approve is still locked
-      // until the agent has read them and opened the gate again.
-      await Bun.write(join(repo.root, "release"), "")
-      const waited = await waitReview("plan")
-      expect(waited).toMatchObject({ state: "done", findings: 2 })
-      const reviewFile = join(folder, "reviews", "plan.md")
-      expect(await Bun.file(reviewFile).text()).toContain("REVISE: 2 items")
-      expect(
-        (await row(server)).helpers.find((helper) => helper.id === "review-plan"),
-      ).toMatchObject({
+    // The review comes in: its findings are recorded, and Approve is still locked
+    // until the agent has read them and opened the gate again.
+    await Bun.write(join(repo.root, "release"), "")
+    const waited = await waitReview("plan")
+    expect(waited).toMatchObject({ state: "done", findings: 2 })
+    const reviewFile = join(folder, "reviews", "plan.md")
+    expect(await Bun.file(reviewFile).text()).toContain("REVISE: 2 items")
+    expect((await row(server)).helpers.find((helper) => helper.id === "review-plan")).toMatchObject(
+      {
         state: "done",
         findings: 2,
-      })
-      expect((await row(server)).gate?.locked).toContain("the agent has read the Codex review")
-      expect((await decide(server, running.id, "approved")).status).toBe(409)
+      },
+    )
+    expect((await row(server)).gate?.locked).toContain("the agent has read the Codex review")
+    expect((await decide(server, running.id, "approved")).status).toBe(409)
 
-      const again = await repo.run(["gate", "open", "plan"])
-      expect(again.json.ok).toBe(true)
-      expect((again.json.reviews as { state: string }[])[0]?.state).toBe("done")
-      expect((await row(server)).gate?.locked).not.toBeNull()
-      expect((await decide(server, running.id, "approved")).status).toBe(409)
-      await Bun.write(
-        reviewFile,
-        (await Bun.file(reviewFile).text())
-          .replace("1. A.", "1. A.\n   Answer: Taken — addressed in the fixture Plan.")
-          .replace(
-            "2. B.",
-            "2. B.\n   Answer: Kept — existing behavior is intentional in this fixture.",
-          ),
-      )
-      expect((await repo.run(["gate", "open", "plan"])).json.ok).toBe(true)
-      expect((await row(server)).gate?.locked).toBeNull()
-      expect((await decide(server, running.id, "approved")).status).toBe(200)
-    },
-    REVIEW_TEST_MS,
-  )
+    const again = await repo.run(["gate", "open", "plan"])
+    expect(again.json.ok).toBe(true)
+    expect((again.json.reviews as { state: string }[])[0]?.state).toBe("done")
+    expect((await row(server)).gate?.locked).not.toBeNull()
+    expect((await decide(server, running.id, "approved")).status).toBe(409)
+    await Bun.write(
+      reviewFile,
+      (await Bun.file(reviewFile).text())
+        .replace("1. A.", "1. A.\n   Answer: Taken — addressed in the fixture Plan.")
+        .replace(
+          "2. B.",
+          "2. B.\n   Answer: Kept — existing behavior is intentional in this fixture.",
+        ),
+    )
+    expect((await repo.run(["gate", "open", "plan"])).json.ok).toBe(true)
+    expect((await row(server)).gate?.locked).toBeNull()
+    expect((await decide(server, running.id, "approved")).status).toBe(200)
+  })
 
-  test(
-    "opening a gate that still waits again is the same moment for the Cockpit, so it does not notify twice",
-    async () => {
-      await fakeCodex("instant")
-      const server = await startCockpit(repo)
-      repo.onCleanup(() => server.killSync())
-      await designed()
-      const openedAt = async () => ((await row(server)).gate as { opened?: number } | null)?.opened
-      await repo.run(["gate", "open", "plan"])
-      const first = await openedAt()
-      expect(first).toBeNumber()
-      await waitReview("plan")
-      const cost = (
-        await server.json(`/api/tasks/${encodeURIComponent((await row(server)).id)}/cost`)
-      ).cost as {
-        helpers: { kind: string; tokens: { input: number; cacheRead: number; output: number } }[]
-      }
-      expect(cost.helpers).toContainEqual(
-        expect.objectContaining({
-          kind: "cross-review",
-          tokens: expect.objectContaining({ input: 200, cacheRead: 800, output: 50 }),
-        }),
-      )
-      await Bun.sleep(5)
-      expect((await repo.run(["gate", "open", "plan"])).json.ok).toBe(true)
-      expect(await openedAt()).toBe(first)
+  test("opening a gate that still waits again is the same moment for the Cockpit, so it does not notify twice", async () => {
+    await fakeCodex("instant")
+    const server = await startCockpit(repo)
+    repo.onCleanup(() => server.killSync())
+    await designed()
+    const openedAt = async () => ((await row(server)).gate as { opened?: number } | null)?.opened
+    await repo.run(["gate", "open", "plan"])
+    const first = await openedAt()
+    expect(first).toBeNumber()
+    await waitReview("plan")
+    const cost = (
+      await server.json(`/api/tasks/${encodeURIComponent((await row(server)).id)}/cost`)
+    ).cost as {
+      helpers: { kind: string; tokens: { input: number; cacheRead: number; output: number } }[]
+    }
+    expect(cost.helpers).toContainEqual(
+      expect.objectContaining({
+        kind: "cross-review",
+        tokens: expect.objectContaining({ input: 200, cacheRead: 800, output: 50 }),
+      }),
+    )
+    await Bun.sleep(5)
+    expect((await repo.run(["gate", "open", "plan"])).json.ok).toBe(true)
+    expect(await openedAt()).toBe(first)
 
-      // A gate the user answered with changes is a new moment: it opens at its own time.
-      expect((await decide(server, (await row(server)).id, "changes")).status).toBe(200)
-      await Bun.sleep(5)
-      await repo.run(["gate", "open", "plan"])
-      expect(await openedAt()).toBeGreaterThan(first as number)
-    },
-    REVIEW_TEST_MS,
-  )
+    // A gate the user answered with changes is a new moment: it opens at its own time.
+    expect((await decide(server, (await row(server)).id, "changes")).status).toBe(200)
+    await Bun.sleep(5)
+    await repo.run(["gate", "open", "plan"])
+    expect(await openedAt()).toBeGreaterThan(first as number)
+  })
 
-  test(
-    "a review that never finishes is stopped at its hard stop, and the gate then opens for approval",
-    async () => {
-      await fakeCodex("hang")
-      // The fixture must still be running while a slower machine opens its approval window.
-      repo.env.QUALITYLAYER_REVIEW_TIMEOUT_MS = "5000"
-      const { folder } = await designed()
-      const opened = await repo.run(["gate", "open", "plan"])
-      expect(opened.json.ok).toBe(true)
-      // Locked while it runs.
-      const locked = await approveInCockpit(repo)
-      expect(locked.json.ok).toBe(false)
-      expect((locked.json.error as { code: string }).code).toBe("review_pending")
+  test("a review that never finishes is stopped at its hard stop, and the gate then opens for approval", async () => {
+    await fakeCodex("hang")
+    // The fixture must still be running while a slower machine opens its approval window.
+    repo.env.QUALITYLAYER_REVIEW_TIMEOUT_MS = "5000"
+    const { folder } = await designed()
+    const opened = await repo.run(["gate", "open", "plan"])
+    expect(opened.json.ok).toBe(true)
+    // Locked while it runs.
+    const locked = await approveInCockpit(repo)
+    expect(locked.json.ok).toBe(false)
+    expect((locked.json.error as { code: string }).code).toBe("review_pending")
 
-      const waited = await waitReview("plan")
-      expect(waited).toMatchObject({ state: "timed_out" })
-      const review = await Bun.file(join(folder, "reviews", "plan.md")).text()
-      expect(review).toContain("timed out after 5 s, no findings")
+    const waited = await waitReview("plan")
+    expect(waited).toMatchObject({ state: "timed_out" })
+    const review = await Bun.file(join(folder, "reviews", "plan.md")).text()
+    expect(review).toContain("timed out after 5 s, no findings")
 
-      // Still locked until the agent's next `gate open`, which does not start a second review.
-      expect((await approveInCockpit(repo)).json.ok).toBe(false)
-      const again = await repo.run(["gate", "open", "plan"])
-      expect((again.json.reviews as { state: string }[])[0]?.state).toBe("timed_out")
-      expect((await approveInCockpit(repo)).json.ok).toBe(true)
-    },
-    REVIEW_TEST_MS,
-  )
+    // Still locked until the agent's next `gate open`, which does not start a second review.
+    expect((await approveInCockpit(repo)).json.ok).toBe(false)
+    const again = await repo.run(["gate", "open", "plan"])
+    expect((again.json.reviews as { state: string }[])[0]?.state).toBe("timed_out")
+    expect((await approveInCockpit(repo)).json.ok).toBe(true)
+  })
 
-  test(
-    "a reviewer that fails is written down, and the review is advice, not a lock",
-    async () => {
-      await fakeCodex("fail")
-      const { folder } = await designed()
-      await repo.run(["gate", "open", "plan"])
-      const waited = await waitReview("plan")
-      expect(waited).toMatchObject({ state: "failed" })
-      const review = await Bun.file(join(folder, "reviews", "plan.md")).text()
-      expect(review).toContain("The review did not complete (exit 1)")
-      expect(review).toContain("reviewer failed on purpose")
-      expect((await repo.run(["gate", "open", "plan"])).json.ok).toBe(true)
-      expect((await approveInCockpit(repo)).json.ok).toBe(true)
-    },
-    REVIEW_TEST_MS,
-  )
+  test("a reviewer that fails is written down, and the review is advice, not a lock", async () => {
+    await fakeCodex("fail")
+    const { folder } = await designed()
+    await repo.run(["gate", "open", "plan"])
+    const waited = await waitReview("plan")
+    expect(waited).toMatchObject({ state: "failed" })
+    const review = await Bun.file(join(folder, "reviews", "plan.md")).text()
+    expect(review).toContain("The review did not complete (exit 1)")
+    expect(review).toContain("reviewer failed on purpose")
+    expect((await repo.run(["gate", "open", "plan"])).json.ok).toBe(true)
+    expect((await approveInCockpit(repo)).json.ok).toBe(true)
+  })
 
   /** The Plan's project check is `bun test`: the build needs bun on its PATH. */
   async function bunOnPath(): Promise<void> {
@@ -502,154 +481,126 @@ describe("independent review by the other agent", () => {
     expect(trace.final.json).toMatchObject({ ok: true, phase: "verify" })
   }
 
-  test(
-    "the Verify worker gives the reviewer the patch for an untracked-only change",
-    async () => {
-      await fakeCodex("instant", "APPROVE")
-      await Bun.write(join(repo.repo, "baseline.ts"), "previous work\n")
-      await repo.git(["add", "--", "baseline.ts"])
-      await repo.git(["commit", "-qm", "baseline"])
-      const { folder } = await designed(undefined, { risky: false })
-      const head = await repo.git(["rev-parse", "HEAD"])
-      await Bun.write(join(repo.repo, "src/new file.ts"), "export const added = true\n")
-      const result = await repo.run(["review", "verify", "--by", "codex", "--model", "gpt-6.1-sol"])
-      expect(result.json.ok).toBe(true)
-      const brief = await Bun.file(join(repo.root, "codex-brief.txt")).text()
-      expect(brief).toContain("reviews/verify-change.diff")
-      const patch = await Bun.file(join(folder, "reviews/verify-change.diff")).text()
-      expect(patch).toContain("+++ b/src/new file.ts")
-      expect(patch).toContain("+export const added = true")
-      expect(patch).not.toContain("baseline.ts")
-      expect(await repo.git(["rev-parse", "HEAD"])).toBe(head)
-    },
-    REVIEW_TEST_MS,
-  )
+  test("the Verify worker gives the reviewer the patch for an untracked-only change", async () => {
+    await fakeCodex("instant", "APPROVE")
+    await Bun.write(join(repo.repo, "baseline.ts"), "previous work\n")
+    await repo.git(["add", "--", "baseline.ts"])
+    await repo.git(["commit", "-qm", "baseline"])
+    const { folder } = await designed(undefined, { risky: false })
+    const head = await repo.git(["rev-parse", "HEAD"])
+    await Bun.write(join(repo.repo, "src/new file.ts"), "export const added = true\n")
+    const result = await repo.run(["review", "verify", "--by", "codex", "--model", "gpt-6.1-sol"])
+    expect(result.json.ok).toBe(true)
+    const brief = await Bun.file(join(repo.root, "codex-brief.txt")).text()
+    expect(brief).toContain("reviews/verify-change.diff")
+    const patch = await Bun.file(join(folder, "reviews/verify-change.diff")).text()
+    expect(patch).toContain("+++ b/src/new file.ts")
+    expect(patch).toContain("+export const added = true")
+    expect(patch).not.toContain("baseline.ts")
+    expect(await repo.git(["rev-parse", "HEAD"])).toBe(head)
+  })
 
-  test(
-    "at verify, the second opinion on the built change starts beside the judge",
-    async () => {
-      await fakeCodex("instant", "APPROVE")
-      await bunOnPath()
-      const trace = await runAgent(repo, "add a --version flag", {
-        build: true,
-        risky: true,
-        stopAt: "verify",
-      })
-      await reachedVerify(trace)
-      // The planning went through the Plan's review without the script asking for it: the draft
-      // started it, and the gate opened beside it (a review already in needs no wait).
-      expect(
-        trace.steps.some((s) =>
-          ((s.result.json.reviews ?? []) as { point: string }[]).some((r) => r.point === "plan"),
-        ),
-      ).toBe(true)
-      // The judge starts at once; the second opinion on the built change started beside `check all`
-      // (or beside the judge if still running), and wait confirms it finished.
-      const judged = await buildHelpers(() => repo).assignJudge()
-      expect(judged.helper).toMatchObject({ role: "judge" })
-      const verifyReviews = [
-        ...trace.steps.flatMap(
-          (s) => (s.result.json.reviews ?? []) as { point: string; by: string }[],
-        ),
-        ...((judged.reviews ?? []) as { point: string; by: string }[]),
-      ].filter((r) => r.point === "verify")
-      expect(verifyReviews[0]).toMatchObject({
-        point: "verify",
-        by: "codex",
-      })
-      await verifyReviewStarted()
-      expect(await waitReview("verify")).toMatchObject({ state: "done" })
-    },
-    REVIEW_TEST_MS * 2,
-  )
+  test("at verify, the second opinion on the built change starts beside the judge", async () => {
+    await fakeCodex("instant", "APPROVE")
+    await bunOnPath()
+    const trace = await runAgent(repo, "add a --version flag", {
+      build: true,
+      risky: true,
+      stopAt: "verify",
+    })
+    await reachedVerify(trace)
+    // The planning went through the Plan's review without the script asking for it: the draft
+    // started it, and the gate opened beside it (a review already in needs no wait).
+    expect(
+      trace.steps.some((s) =>
+        ((s.result.json.reviews ?? []) as { point: string }[]).some((r) => r.point === "plan"),
+      ),
+    ).toBe(true)
+    // The judge starts at once; the second opinion on the built change started beside `check all`
+    // (or beside the judge if still running), and wait confirms it finished.
+    const judged = await buildHelpers(() => repo).assignJudge()
+    expect(judged.helper).toMatchObject({ role: "judge" })
+    const verifyReviews = [
+      ...trace.steps.flatMap(
+        (s) => (s.result.json.reviews ?? []) as { point: string; by: string }[],
+      ),
+      ...((judged.reviews ?? []) as { point: string; by: string }[]),
+    ].filter((r) => r.point === "verify")
+    expect(verifyReviews[0]).toMatchObject({
+      point: "verify",
+      by: "codex",
+    })
+    await verifyReviewStarted()
+    expect(await waitReview("verify")).toMatchObject({ state: "done" })
+  })
 
-  test(
-    "an unavailable second opinion is recorded as failed without blocking the build handoff",
-    async () => {
-      // Codex is set up here but cannot start (exit 127, as a shell reports a command it cannot
-      // run). A machine without any Codex gets no review at all (`installedAgents`), so the
-      // stand-in keeps this case the same on a runner that has none.
-      const bin = join(repo.root, "bin")
-      await mkdir(bin, { recursive: true })
-      fakeExecutable(bin, "codex", "process.exit(127)")
-      repo.env.PATH = [bin, SYSTEM_PATH].join(delimiter)
-      const trace = await runAgent(repo, "add a --version flag", { risky: true })
-      expect(trace.final.json.stop).toBe("implement")
-      const drafted = trace.steps.find((s) => s.result.json.drafted === true)
-      expect(drafted?.result.json.reviews).toMatchObject([{ by: "codex", point: "plan" }])
-      expect(await waitReview("plan")).toMatchObject({ state: "failed" })
-      // At the Implement stop no review of the build is running yet.
-      expect(await waitReview("verify")).toBeNull()
-      expect(await Bun.file(join(repo.root, "codex-args.txt")).exists()).toBe(false)
-    },
-    REVIEW_TEST_MS,
-  )
+  test("an unavailable second opinion is recorded as failed without blocking the build handoff", async () => {
+    // Codex is set up here but cannot start (exit 127, as a shell reports a command it cannot
+    // run). A machine without any Codex gets no review at all (`installedAgents`), so the
+    // stand-in keeps this case the same on a runner that has none.
+    const bin = join(repo.root, "bin")
+    await mkdir(bin, { recursive: true })
+    fakeExecutable(bin, "codex", "process.exit(127)")
+    repo.env.PATH = [bin, SYSTEM_PATH].join(delimiter)
+    const trace = await runAgent(repo, "add a --version flag", { risky: true })
+    expect(trace.final.json.stop).toBe("implement")
+    const drafted = trace.steps.find((s) => s.result.json.drafted === true)
+    expect(drafted?.result.json.reviews).toMatchObject([{ by: "codex", point: "plan" }])
+    expect(await waitReview("plan")).toMatchObject({ state: "failed" })
+    // At the Implement stop no review of the build is running yet.
+    expect(await waitReview("verify")).toBeNull()
+    expect(await Bun.file(join(repo.root, "codex-args.txt")).exists()).toBe(false)
+  })
 
-  test(
-    "with the second opinion off for the task, the gate starts no review and tracks none",
-    async () => {
-      await fakeCodex("instant")
-      await designed("-second-opinion")
-      const opened = await repo.run(["gate", "open", "plan"])
-      expect(opened.json.ok).toBe(true)
-      expect(opened.json.reviews).toBeUndefined()
-    },
-    REVIEW_TEST_MS,
-  )
+  test("with the second opinion off for the task, the gate starts no review and tracks none", async () => {
+    await fakeCodex("instant")
+    await designed("-second-opinion")
+    const opened = await repo.run(["gate", "open", "plan"])
+    expect(opened.json.ok).toBe(true)
+    expect(opened.json.reviews).toBeUndefined()
+  })
 
-  test(
-    "a plan without risk gets no second opinion",
-    async () => {
-      await fakeCodex("instant")
-      await designed(undefined, { risky: false })
-      const opened = await repo.run(["gate", "open", "plan"])
-      expect(opened.json.ok).toBe(true)
-      expect(opened.json.reviews).toBeUndefined()
-      expect((await approveInCockpit(repo)).json.ok).toBe(true)
-    },
-    REVIEW_TEST_MS,
-  )
+  test("a plan without risk gets no second opinion", async () => {
+    await fakeCodex("instant")
+    await designed(undefined, { risky: false })
+    const opened = await repo.run(["gate", "open", "plan"])
+    expect(opened.json.ok).toBe(true)
+    expect(opened.json.reviews).toBeUndefined()
+    expect((await approveInCockpit(repo)).json.ok).toBe(true)
+  })
 
-  test(
-    "the worker runs the review its gate chose and does not decide again from its own look",
-    async () => {
-      await fakeCodex("instant")
-      // By the worker's own reading this Plan gets no second opinion; the gate that starts it has
-      // already decided, and says so on the worker's command line.
-      const { folder } = await designed(undefined, { risky: false })
-      const own = await repo.run(["review", "plan"])
-      expect(own.json.ok).toBe(false)
-      expect(
-        String(own.json.error ? (own.json.error as { message: string }).message : ""),
-      ).toContain("no review by the other agent is set for plan")
+  test("the worker runs the review its gate chose and does not decide again from its own look", async () => {
+    await fakeCodex("instant")
+    // By the worker's own reading this Plan gets no second opinion; the gate that starts it has
+    // already decided, and says so on the worker's command line.
+    const { folder } = await designed(undefined, { risky: false })
+    const own = await repo.run(["review", "plan"])
+    expect(own.json.ok).toBe(false)
+    expect(String(own.json.error ? (own.json.error as { message: string }).message : "")).toContain(
+      "no review by the other agent is set for plan",
+    )
 
-      const told = await repo.run(["review", "plan", "--by", "codex", "--model", "gpt-6.1-sol"])
-      expect(told.json).toMatchObject({ ok: true, state: "done", by: "codex" })
-      expect(await Bun.file(join(folder, "reviews", "plan.md")).text()).toContain("REVISE: 2 items")
-      const args = (await Bun.file(join(repo.root, "codex-args.txt")).text()).split("\n")
-      expect(args.slice(0, 3)).toEqual(["exec", "-m", "gpt-6.1-sol"])
+    const told = await repo.run(["review", "plan", "--by", "codex", "--model", "gpt-6.1-sol"])
+    expect(told.json).toMatchObject({ ok: true, state: "done", by: "codex" })
+    expect(await Bun.file(join(folder, "reviews", "plan.md")).text()).toContain("REVISE: 2 items")
+    const args = (await Bun.file(join(repo.root, "codex-args.txt")).text()).split("\n")
+    expect(args.slice(0, 3)).toEqual(["exec", "-m", "gpt-6.1-sol"])
 
-      await fakeCodex("instant", "APPROVE")
-      const repeated = await repo.run(["review", "plan", "--by", "codex", "--model", "gpt-6.1-sol"])
-      expect(repeated.json).toMatchObject({ ok: true, state: "done" })
-      expect(await waitReview("plan")).toMatchObject({
-        state: "done",
-        findings: 0,
-      })
-      expect(await Bun.file(join(folder, "reviews", "plan.md")).text()).toContain("APPROVE")
-    },
-    REVIEW_TEST_MS,
-  )
+    await fakeCodex("instant", "APPROVE")
+    const repeated = await repo.run(["review", "plan", "--by", "codex", "--model", "gpt-6.1-sol"])
+    expect(repeated.json).toMatchObject({ ok: true, state: "done" })
+    expect(await waitReview("plan")).toMatchObject({
+      state: "done",
+      findings: 0,
+    })
+    expect(await Bun.file(join(folder, "reviews", "plan.md")).text()).toContain("APPROVE")
+  })
 
-  test(
-    "a worker told to run a reviewer nobody knows refuses it by name",
-    async () => {
-      await fakeCodex("instant")
-      await designed()
-      const refused = await repo.run(["review", "plan", "--by", "unknown-reviewer", "--model", "x"])
-      expect(refused.json.ok).toBe(false)
-      expect((refused.json.error as { message: string }).message).toContain("--by")
-    },
-    REVIEW_TEST_MS,
-  )
+  test("a worker told to run a reviewer nobody knows refuses it by name", async () => {
+    await fakeCodex("instant")
+    await designed()
+    const refused = await repo.run(["review", "plan", "--by", "unknown-reviewer", "--model", "x"])
+    expect(refused.json.ok).toBe(false)
+    expect((refused.json.error as { message: string }).message).toContain("--by")
+  })
 })

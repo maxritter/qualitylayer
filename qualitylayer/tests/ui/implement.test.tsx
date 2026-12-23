@@ -7,7 +7,6 @@ import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 import { detail } from "../helpers/uiFixtures.ts"
 
 const rtl: Rtl = await mountDom()
-const { buildTiming } = await import("../../src/ui/steps/summary-facts.ts")
 const { tokensTimeline } = await import("../../src/ui/demo/timeline.ts")
 const { needsYou, stepLineFor, stageTabs } = await import("../../src/ui/model.ts")
 
@@ -31,21 +30,6 @@ const busy = {
   checkout: "/r",
 }
 const noop = () => {}
-
-describe("what the page reads out of the summary QualityLayer writes", () => {
-  const SUMMARY =
-    "14 of 28 tasks · 5 of 11 slices\nBuilding now: started 8 Oct, 09:12, 3 h 10 min so far."
-
-  test("the start and the time so far come from the state sentence, in the words recorded", () => {
-    expect(buildTiming(SUMMARY)).toEqual({ started: "8 Oct, 09:12", elapsed: "3 h 10 min so far" })
-    expect(buildTiming("Built: started 8 Oct, 09:12.")).toEqual({ started: "8 Oct, 09:12" })
-    expect(
-      buildTiming("Building now: started 16 Oct, 10:00 Europe/Berlin · 1 h 6 min so far."),
-    ).toEqual({ started: "16 Oct, 10:00 Europe/Berlin", elapsed: "1 h 6 min so far" })
-    for (const text of ["The build has not started.", "Built.", "Building now."])
-      expect(buildTiming(text)).toBeNull()
-  })
-})
 
 const item = (id: string, kind: Item["kind"], what: string, patch: Partial<Item> = {}): Item => ({
   id,
@@ -79,13 +63,6 @@ function together(): Timeline {
         tasks: second.tasks.map((t) => ({ ...t, id: `${t.id}b` })),
       },
     ],
-    columns: [
-      [{ n: 1, after: null }],
-      [
-        { n: 2, after: null },
-        { n: 3, after: null },
-      ],
-    ],
     builder: { task: "T6", line: "running views.test.tsx and team.test.ts", at: now },
     checks: 12,
   }
@@ -101,7 +78,7 @@ describe("building", () => {
     const line = stepLineFor(building([]), "checkpoint", 0, now)
     expect(line).toMatchObject({
       title: "Agents are building",
-      text: "Slice 2 runs. Nothing needs you.",
+      text: "Step 2 runs. Nothing needs you.",
     })
     expect(line.progress).toBeNull()
   })
@@ -220,24 +197,10 @@ describe("the step tabs' marks", () => {
   })
 })
 
-describe("a need in the build", () => {})
-
 describe("what the slice 4 review asked for", () => {
   test("the tab says 6/11 without a word after it, and a build that waits shows only the count", () => {
     const task = { ...building([]), progress: { total: 11, checked: 6, slices: 3 } }
     const tab = stageTabs(task, now).find((t) => t.step === "implement")
     expect(tab?.state).toMatch(/^\d+\/\d+$/)
   })
-})
-
-test("a finished build reads as its span: built from, to, and how long", async () => {
-  const { buildTiming } = await import("../../src/ui/steps/summary-facts.ts")
-  expect(
-    buildTiming("3 of 3 tasks · 1 of 1 slice\n\nBuilt 7 Nov, 09:22 to 09:28 · 6 min."),
-  ).toEqual({
-    started: "7 Nov, 09:22",
-    built: "built 7 Nov, 09:22 to 09:28",
-    elapsed: "6 min",
-  })
-  expect(buildTiming("Built: started 7 Nov, 09:22.")?.built).toBeUndefined()
 })

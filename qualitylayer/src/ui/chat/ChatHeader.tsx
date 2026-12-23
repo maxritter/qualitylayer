@@ -5,7 +5,8 @@ import { useTerminalLayout } from "../agent-window/layout.tsx"
 import type { Api, TaskDetail } from "../api.ts"
 import { BoardLinks } from "../board/BoardLinks.tsx"
 import type { Route } from "../hooks-route.ts"
-import { openReviewWorkspace, useCodeSummary } from "../review-workspace/open.ts"
+import { openReviewWorkspace } from "../review-workspace/open.ts"
+import { useTaskCode } from "../review-workspace/useTaskCode.ts"
 import type { AgentTabTerminal } from "../run/AgentTab.tsx"
 import { TaskListToggle } from "../shell/TaskListToggle.tsx"
 import { TaskActions } from "../shell/TaskTopBar.tsx"
@@ -49,8 +50,7 @@ export function ChatHeader({
 }) {
   const project = useProjectFacts(task)
   const layout = useTerminalLayout()
-  const changes = useCodeSummary(task.id)
-  const files = changes && changes.files > 0 ? changes.files : 0
+  const files = useTaskCode(task.id)?.files ?? 0
   return (
     <header className="q-chat-top" data-testid="chat-header">
       {menu ? (

@@ -12,14 +12,20 @@ The task folder holds the three step files, their agents' files and these folder
 | --- | --- |
 | `agents/` | The agents' file of each step, `agents/NN-step.md`: notes for later agents, never approved. |
 | `research/` | The research helpers' reports as written, `research/r1.md` …, linked one line each from the Plan's agents' file. |
-| `artifacts/` | The agent's HTML artifacts, one per changed surface. |
+| `artifacts/` | The pages the person decides on, one per stop (`page-<stop>.html`, or the folder `page-<stop>/`), and the agent's other HTML artifacts. |
 | `assets/` | Revision-named pictures linked by the human Plan. |
 | `reviews/` | The other agents' reviews, verbatim: `plan.md`, `verify.md`. Only those that ran exist. |
 | `records/` | Raw command output, and `pull-request-body.md`, the description the pull request is opened with. |
 | `evidence/` | Pictures and recordings. |
-| `original-plan.md` | The person's own plan, kept as given, when the task started from one. |
+| `original-plan.md` or `original-plan.html` | The person's own plan, kept as given, when the task started from one. |
 
 Supporting files add no workflow step or approval. The numbered documents remain the human-readable record; implementation notes grant no authority.
+
+## The page of a stop
+
+Wherever the person decides, they read one HTML page the agent draws: `artifacts/page-<stop>.html`, where `<stop>` is the factory's stage id (`plan`, `root-cause`, `reproduce`, `verify`, `findings`), the step's name for a task without a factory run, or `review` for a review-only task. How to draw it is one text for every factory, `src/workflow/phases/_page.md`; `src/core/factory-runtime/stage-text.ts` adds the stop's name, what the factory's gate asks the person to review, and the parts the factory always wants on it.
+
+The page tells the story; the step files stay the exact agreement and the exact record, and the plain documents a person reads when no page exists. The agent writes no result on the page: QualityLayer draws the rows of *How we prove it* from Done means and its own records. A missing page never holds a stop.
 
 ## Visual validation rules
 
@@ -35,8 +41,8 @@ The Plan (including a bug's) uses these shared rules wherever it contains visual
   `panel-size` warns above eight nodes per region and refuses more than twelve.
 - `fence-style-safe` refuses unsafe styles in either fence kind; `fence-size`
   refuses a body larger than 24 KB. Invalid fragments stay inert.
-- Mermaid is checked by `mermaid-parses` only. What makes a good picture is
-  guidance in the phase texts' *Pictures* (`_style.md`), not a validator rule;
+- Mermaid is checked by `mermaid-parses` only. What makes a good diagram is
+  one line of guidance in the phase texts (`_style.md`), not a validator rule;
   QualityLayer draws every Mermaid picture in one style
   (`src/core/docs/mermaid-style.ts`).
 
@@ -52,43 +58,36 @@ There are three kinds of writer. The **agent** is the planning or build session.
 
 ### `01-plan.md` and `agents/01-plan.md`: what you approve
 
-The shared [visual validation rules](#visual-validation-rules) also apply.
-
-Frontmatter is the CLI's: `title`, `type`, `stage`, `layout: three`, and the person's settings (`profile`, `answers`, `approvals`). The Plan is the human specification and the one approval before code. Summary, Done means and Approach are required; every other section is written only when it has something to say. Rules: `markers-owned` (QualityLayer's marker text stays its own), `plan-concise` (human lead sections stay concise and in plain language), `plan-artifact` (a changed surface has a `ql:artifact` marker and its file), `your-call-count` (a Your call has its options and a recommendation), `done-means-proof` (every Done means point has a step under it, and an `also` names a step that is written; a refusal names the point's number), `mermaid-parses` (each diagram parses), `prerequisites` (every row of *Prerequisites* met with its `records/` file, or granted), `deployed-state-checked` (a **Deployed state not checked:** finding is answered in *Prerequisites* or in the agents' file's *Risks*), `trust-boundary-line` (a **Trust boundary:** line), `project-checks` (a **Project checks:** line with commands, in the agents' file's *Checks*), `references-resolve` (every `path:line` names a real file), and the shared visual rules.
+Frontmatter is the CLI's: `title`, `type`, `stage`, `layout: three`, and the person's settings (`profile`, `answers`, `approvals`). The Plan is the exact agreement the build and Verify work from, approved together with the page. Summary, Done means and Scope are always there; the other sections are written only when they have something to say.
 
 | Section | File | Writer | Shows | Content |
 | --- | --- | --- | --- | --- |
 | Summary | people | agent | lead | What users get, in one or two lines, then the **Size:** and **Trust boundary:** lines. |
-| Success measure | people | agent | lead | Product tasks only. |
-| Problem | people | agent | lead | Who has it, what it costs, what is missing. Never a solution. |
-| Done means | people | agent | lead | `Runs as:` with the shared setup, then one `###` heading per point with one sentence on how it shows, opening with what will prove it (`By a test:`, `By a screenshot:` or `By you:`; the page shows it as a mark, and Verify shows it beside the proof it got), and its steps in a `\| Step \| Action \| Expected \|` table. Step ids `A1`, `A2` … run across the section and are never reused (`A<n>` in every later verdict, picture and Verify row); a step that proves two points sits under the first and is named under the second (`also A2`). |
-| Scope | people | agent | lead | In scope, Out of scope. |
-| First release | people | agent | lead (folded) | Product tasks only. |
-| Diagrams | people | agent | lead | One to three Mermaid diagrams, left to right, a caption each. |
-| Interface | people | agent | lead | UI tasks: one `ql:artifact` marker per changed surface. A contract a caller meets, such as an API or a command, is a tab here too. |
-| Approach | people | agent | lead | Chosen, Gives, Costs; then at most five bullets of what changes. |
-| Rollout and operations | people | agent | lead | Only when more than a normal deploy is needed. |
-| Must keep working, Decisions made for you, Prerequisites, Later, Launch, Worth it when, Reference | people | agent | lead (folded) | One bullet each with its reason; the P1… table of prerequisites. |
+| Done means | people | agent | lead | `Runs as:` with the shared setup, then one `###` heading per point, the row the person reads under *How we prove it*, with one sentence on how it shows, opening with what will prove it (`By a test:`, `By a load test:`, `By a screenshot:` or `By you:`), and its steps in a `\| Step \| Action \| Expected \|` table. Step ids `A1`, `A2` … run across the section and are never reused (`A<n>` in every later verdict, picture and Verify row); a step that proves two points sits under the first and is named under the second (`also A2`). |
+| Scope | people | agent | lead | In scope with every further checkout as a **Repository:** line, Out of scope. |
+| Approach | people | agent | lead | Only when no page can be drawn: how it works and what changes, as plain text. |
+| Prerequisites | people | agent | lead (folded) | The P1… table. |
 | Decided with you | people | QL `decided-by-you` | lead (folded) | One line per answer and Your call. |
 | Reviews | people | QL `reviews` | lead (folded) | The reviewer, its verdict and each finding with its answer, from `reviews/plan.md`. |
 | Added while building | people | QL | lead (folded) | The visible amendments, with their reason. The final approval lists them. |
-| Current system, Data and interfaces, Engineering decisions, Assumptions | people | agent | lead (folded) | The Technical folds: what a person has to agree with or live with. A decision marked `late` is a **Your call**. |
 | Your request | agents | agent | detail | The person's words in full as a blockquote, ticket ids included. Never trimmed. |
-| Read first, Constraints, Contracts, Code to imitate, Start and test, Rejected approaches, Risks, Pitfalls, Proven before the gate | agents | agent | detail | What the build needs. *Risks* holds each accepted risk with the test that guards it; no page labels anything risky. |
+| Read first, Constraints, Contracts, Decisions, Code to imitate, Start and test, Rejected approaches, Risks, Pitfalls, Proven before the gate | agents | agent | detail | What the build needs. *Contracts* holds what the cards build on, *Decisions* what the agent settled or assumed itself. *Risks* holds each accepted risk with the test that guards it; no page labels anything risky. |
 | Questions for helpers, Findings | agents | agent | detail | The helpers' questions, and one line per finding linking `research/rN.md#n`. |
 | Evidence behind the choices | agents | QL | detail | What the choices rest on. |
 | Checks | agents | agent | detail | The **Project checks:** line and the commands the build and Verify run. |
 
-A bug's Plan (`plan-bugfix.json`) holds Summary, What breaks, Why (the diagnosis, with the reproduction), Done means (a real red before the fix: rule `acceptance-before-fix`, its table `| Step | Action | Before the fix | After the fix |`), Scope, Approach (the fix) and the same folds; it drops `plan-artifact`. Its agents' file adds *Root cause in code*, *Investigation* and *Full reproduction output*. A Plan adopted from the person's own file (`plan-adopted.json`) is a short execution agreement: each Done means point cites the original's lines or is marked added, and the person approves it with the original's exact bytes. A small task writes the three required sections and the agents' *Checks*.
+A bug's Plan (`plan-bugfix.json`) holds Summary, What breaks, Why (the diagnosis, with the reproduction), Done means (a real red before the fix, its table `| Step | Action | Before the fix | After the fix |`) and Scope. Its agents' file adds *Root cause in code*, *Investigation* and *Full reproduction output*. A Plan adopted from the person's own plan (`plan-adopted.json`) is a short execution agreement: each Done means point cites the original's lines or section, or is marked added, *Left to you* names the steps that stay the person's, and the person approves it with the original's exact bytes.
+
+The research helpers' reports (`research.json`) hold Findings, Code references, Open questions and Goal-directed findings. Plans from before the drawn page have more sections (Problem, Diagrams, Interface, Engineering decisions and others); every reader still shows them.
 
 ### `02-implement.md` and `agents/02-implement.md`: the build
 
-No frontmatter in either file. QualityLayer creates both when Implement starts. The build session cuts the approved Plan into slices and task cards and builds them without a stop. The cards are the build's own: a card that needs another file is edited, never amended; only a change to the Plan is an amendment. Rule: `section-owned` (QualityLayer's marker text stays its own). The agents' file's rules: `every-task-has-labels`, `test-first-or-trivial`, `validation-tests-exist` (a test file a slice's Validation runs exists or is on a card's Files), `proof-order` (every step of the Plan's Done means has a line in *Proof order* naming a slice the cards have, and no line names a step the Plan lacks), `artifact-refs-resolve`, `unapproved-command` (a command that leaves the machine in a slice's Validation, a card's verify line or a Plan step's Action) and `files-are-source` (a card's Files never name a path under `docs/plans/<task>/`). The build never asks the person; the one thing that reaches them is a need only they can set, while the build goes on.
+No frontmatter in either file. QualityLayer creates both when Implement starts. The build session cuts the approved Plan into slices and task cards and builds them without a stop. The cards are the build's own: a card that needs another file is edited, never amended; only a change to the Plan is an amendment. The build never asks the person; the one thing that reaches them is a need only they can set, while the build goes on.
 
 | Section | File | Writer | Shows | Content |
 | --- | --- | --- | --- | --- |
 | Summary | people | QL `summary` | lead | Slices done and running, start time, time so far. |
-| Slices | people | QL `slices` | lead | Each slice's state and its tasks, as the board draws them. |
+| Slices | people | QL `slices` | lead | Each slice's state and its tasks. The App lists them as the build's steps. |
 | Decided while building | people | QL `decisions` | lead (folded) | One line per Plan amendment or build-order call, written once; a later amendment of the same cards stands for the earlier ones, which group under it. |
 | Known limits | people | QL `limits` | lead (folded) | One line per open limit from `qualitylayer limit add`; one outside the task is also a follow-up with its owner, under Notes. |
 | Program design | people | agent | lead (folded) | Signatures, data shapes, call trees and dependency seams. |
@@ -104,13 +103,13 @@ No frontmatter in either file. QualityLayer creates both when Implement starts. 
 
 ### `03-verify.md` and `agents/03-verify.md`: what was checked, and your review
 
-No frontmatter. QualityLayer creates both when Verify starts. Verify is one stage with a mode read from the record (checking, fixing, asked, yours, rechecking); its exit is the final approval, the second one. The people's file is the pull request description and the person's review: everything above *Ship* is exported as written to `records/pull-request-body.md` (`pullRequestBody()` in `src/core/ship/pr-body.ts`), with no pictures. Rules: `section-owned` (QualityLayer's marker text stays its own) and, in the agents' file, `verify-verdicts` (each Iteration names its judge and result, every Done means point has its verdict with evidence, and "mostly" is fail).
+No frontmatter. QualityLayer creates both when Verify starts. Verify is one stage with a mode read from the record (checking, fixing, asked, yours, rechecking); its exit is the final approval, the second one. The person reads the result page. The people's file is the same as a plain document, and the pull request's text when there is no page (`describeChange()` in `src/core/ship/pr-body.ts`), with no pictures.
 
 | Section | File | Writer | Shows | Content |
 | --- | --- | --- | --- | --- |
-| Why | people | agent | lead | One sentence on the request, then a release-note line for each change users see. |
-| Code | people | QL `code` | lead | The points that pass, the commits and the security counts, for the pull request; the page shows the code review row. |
-| Diagrams, Interface | people | agent | lead | When the change shows them: the diagrams, and each screen's Designed and Built. |
+| Why | people | agent | lead | Only when no page can be drawn: one sentence on the request, then a release-note line for each change users see. |
+| What changed | people | QL `page` | lead | Added once the result page is drawn: the page's own words, without its title and its proof, kept current with it. |
+| Code | people | QL `code` | lead | The points that pass, the checks that are open, the commits and the security counts, for the pull request. |
 | Done means | people | QL `acceptance` | lead | One line per point as it ran; the steps are read from the Plan. |
 | Checks | people | QL `stages` | lead (folded) | The four check stages as they ended. |
 | Changed from the Plan | people | QL | lead (folded) | The Plan's amendments, when there are any. |
@@ -156,8 +155,8 @@ A fence closes only with the same delimiter and at least the opening length, fol
 
 ## Local App mapping
 
-Named `wireframe` fences draw bounded changes to existing screens in the
-Plan's Interface. Headers are `name:`, `surface:` (browser, desktop, phone,
+Named `wireframe` fences draw bounded changes to existing screens in a
+document; a drawn page brings its own drawings. Headers are `name:`, `surface:` (browser, desktop, phone,
 popover or panel), optional `title:` and `state:`, then a blank line and
 safe HTML. Stable element `id` values keep pins attached to their controls.
 A new screen or interaction uses an artifact page.
@@ -170,9 +169,9 @@ Ordered messages stay in Mermaid. Both fence kinds reject scripts, external
 resources and executable links; unsupported HTML is reported by validation.
 Comment pins identify `el:<name>#<id>` or `el:<name>#<region>/<data-id>`.
 
-The server serves each document split into sections with their lead or detail flag, so the step page and the Reader are two renderings of one response. `src/core/pages/detail.ts` produces the section list, parsed markers, ordered text and marker blocks, problems and ownership flags. `src/ui/step-page/document.ts` is the UI adapter; `segments.ts` preserves document order. Reuse this boundary instead of discovering filenames, headings or state again in individual screens.
+The server serves each document split into sections with their lead or detail flag, so the plain document at a stop and the Reader are two renderings of one response. `src/core/pages/detail.ts` produces the section list, parsed markers, ordered text and marker blocks, problems and ownership flags. `src/ui/step-page/document.ts` is the UI adapter; `segments.ts` preserves document order. Reuse this boundary instead of discovering filenames, headings or state again in individual screens.
 
-- **Step page:** the lead sections as rich parts, the live cards (a question, a Your call, the start card, a need, the approval) and the closed folds.
+- **Stop:** the drawn page with the rows of proof under it, or without a page the lead sections as a plain document. The live cards (a question, a Your call, the start card, a need) stand above either.
 - **Reader:** the whole file in file order, with an *On this page* outline in which the detail sections are dimmed and tagged. It opens from the Files tab, the phone's step tab and every "Read the …" link.
 - **Files tab:** Documents (the three step files, their agents' files and their states), a collapsed group for Plan context and pictures when present, Artifacts, Reviews (only those that ran) and Records (`records/`, `research/` and `evidence/`).
 

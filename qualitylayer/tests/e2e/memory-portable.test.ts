@@ -140,4 +140,4 @@ test("compiled CLI explicitly restores A to B to C and reconciles concurrent por
       new Bun.Glob("projects/*/tasks/*").scan({ cwd: c.env.QUALITYLAYER_HOME }),
     ),
   ).toEqual([])
-}, 90_000)
+})

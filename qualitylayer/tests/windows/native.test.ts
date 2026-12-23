@@ -181,7 +181,7 @@ native("Windows lifecycle", () => {
     } finally {
       await handle.close()
     }
-  }, 60_000)
+  })
 
   test("USERPROFILE, spaces, skills, ql, running-executable update and uninstall", async () => {
     await isolatedHome()
@@ -250,7 +250,7 @@ native("Windows lifecycle", () => {
     expect(existsSync(join(repo.home, ".qualitylayer"))).toBe(false)
     for (const name of skillNames)
       expect(existsSync(join(repo.home, ".agents", "skills", name))).toBe(false)
-  }, 120_000)
+  })
 
   test("PowerShell bootstrap refuses a corrupt download after verifying its signed checksums", async () => {
     const args = await bootstrapArgs()
@@ -259,7 +259,7 @@ native("Windows lifecycle", () => {
     expect(refused.code).not.toBe(0)
     expect(refused.stderr).toContain("Checksum mismatch")
     expect(existsSync(join(repo.home, ".qualitylayer", "manifest.json"))).toBe(false)
-  }, 120_000)
+  })
 
   test("PowerShell bootstrap installs a valid signed release and its CLI uninstalls", async () => {
     const args = await bootstrapArgs()
@@ -273,7 +273,7 @@ native("Windows lifecycle", () => {
     const binary = join(repo.home, ".qualitylayer", "bin", "qualitylayer.exe")
     expect((await run(binary, ["--version"])).stdout.trim()).toBe(version)
     expect((await run(binary, ["uninstall", "--purge", "--json"])).code).toBe(0)
-  }, 120_000)
+  })
 
   test("npm shims pass arguments directly to Node without interpreting shell syntax", async () => {
     await isolatedHome()

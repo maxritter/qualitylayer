@@ -67,10 +67,10 @@ describe("red on the base too", () => {
     expect(await checkItems(f)).toEqual([])
     expect(await reviewSettled(f.ctx, task)).toBe(true)
     expect(await redProjectChecks(f.ctx, task)).toEqual([])
-    // The person's review stays open, and its checks row says red on the base instead of passing.
+    // The person's review stays open, and its checks row says red before this change instead of passing.
     expect(data(await verifyBrief(f.ctx, await f.reload())).phase).toBe("final")
     const lane = await checksLaneOf(f.ctx, task, await readCheckRecords(f.ctx, task))
-    expect(lane.result).toContain("1 red on the base")
+    expect(lane.result).toContain("1 red before this change")
     expect(lane.state).toBe("done")
   })
 
@@ -159,7 +159,7 @@ describe("only the tests that also fail on the base are excused", () => {
     const lane = await checksLaneOf(f.ctx, task, await readCheckRecords(f.ctx, task))
     expect(lane.state).toBe("fail")
     expect(lane.result).toContain(`1 new failure: ${BROKEN}`)
-    expect(lane.result).toContain("1 red on the base")
+    expect(lane.result).toContain("1 red before this change")
     // The reviewer's pass does not settle it: the reply names the new test and the moves.
     const reply = data(await f.judge(true, true, { recordChecks: false }))
     expect(reply.mode).toBe("fixing")

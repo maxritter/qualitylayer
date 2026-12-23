@@ -86,4 +86,4 @@ test("capture allows same-origin resources but blocks redirects, file requests a
     local.stop(true)
     other.stop(true)
   }
-}, 60_000)
+})

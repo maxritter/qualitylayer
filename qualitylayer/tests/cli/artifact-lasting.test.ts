@@ -62,7 +62,7 @@ describe("artifact new --on", () => {
     expect(await Bun.file(join(repo.repo, ARTIFACTS, "app-model/settings.html")).text()).toContain(
       "<title>Settings</title>",
     )
-  }, 120_000)
+  })
 
   test("a page of a lasting artifact becomes a draft that says where it came from", async () => {
     const { dir, slug } = await withTask()
@@ -99,7 +99,7 @@ describe("artifact new --on", () => {
     expect(Object.keys(config.draftOn.base).sort()).toEqual(["settings.html", "style.css"])
     // Copied artifacts stay out of git, like every draft.
     expect(await repo.git(["check-ignore", join(draft, "settings.html")])).toContain("settings")
-  }, 120_000)
+  })
 
   test("several pages, comma-separated, land in one draft; a missing page writes nothing", async () => {
     const { dir } = await withTask()
@@ -126,7 +126,7 @@ describe("artifact new --on", () => {
       "settings.html",
       "style.css",
     ])
-  }, 120_000)
+  })
 
   test("without a page it copies the whole artifact, files included", async () => {
     const { dir } = await withTask()
@@ -168,7 +168,7 @@ describe("artifact new --on", () => {
     })
     expect(lasting[1]).toMatchObject({ name: "broken", broken: true })
     expect(String(lasting[1]?.reason)).toContain("JSON")
-  }, 120_000)
+  })
 
   test("names the problem when it cannot draft on what was asked", async () => {
     await withTask()
@@ -192,7 +192,7 @@ describe("artifact new --on", () => {
     expect((await repo.run(["artifact", "new", "x", "--on", "app-model"])).json.ok).toBe(true)
     const again = await repo.run(["artifact", "new", "x", "--on", "app-model"])
     expect((again.json.error as { message: string }).message).toContain("already exists")
-  }, 120_000)
+  })
 
   test("outside a task --on creates a personal project copy without a workflow", async () => {
     repo = await tmpRepo()
@@ -213,7 +213,7 @@ describe("artifact new --on", () => {
     expect((listed.json.lasting_artifacts as { name: string }[]).map((d) => d.name)).toEqual([
       "app-model",
     ])
-  }, 120_000)
+  })
 })
 
 describe("artifact new --folder", () => {
@@ -272,7 +272,7 @@ describe("artifact new --folder", () => {
     expect((shot.json.error as { message: string }).message).toContain("no page nope.html")
     const bare = await repo.run(["artifact", "show", "board", "--page"])
     expect((bare.json.error as { message: string }).message).toContain("--page")
-  }, 120_000)
+  })
 
   test.skipIf(findChrome((n) => process.env[n]) === null)(
     "artifact shot draws the page it was given, named after it",
@@ -293,7 +293,6 @@ describe("artifact new --folder", () => {
       expect(String(shot.json.picture)).toMatch(/board-second-light-600\.png$/)
       expect(await Bun.file(String(shot.json.picture)).exists()).toBe(true)
     },
-    120_000,
   )
 })
 
@@ -337,7 +336,7 @@ describe("artifact keep", () => {
     const again = await repo.run(["artifact", "keep", "add-project"])
     expect(again.json.ok).toBe(false)
     expect((again.json.error as { message: string }).message).toContain("already exists")
-  }, 120_000)
+  })
 
   test("a single page keeps its own title and purpose, or only on this computer", async () => {
     const { dir } = await withTask()
@@ -361,7 +360,7 @@ describe("artifact keep", () => {
       JSON.parse(await Bun.file(join(repo.repo, ARTIFACTS, "sketch", "artifact.json")).text()),
     ).toMatchObject({ title: "Sketch", purpose: "The first sketch", entry: "index.html" })
     expect((await repo.run(["artifact", "keep", "ghost"])).json.ok).toBe(false)
-  }, 120_000)
+  })
 
   test("a project draft kept without a task names a commit, not a task's pull request", async () => {
     repo = await tmpRepo()
@@ -371,7 +370,7 @@ describe("artifact keep", () => {
     const message = String(kept.json.message)
     expect(message).toContain("when the person commits it")
     expect(message.replace("every task of the project", "")).not.toContain("task")
-  }, 120_000)
+  })
 })
 
 describe("the usage lines", () => {
@@ -388,5 +387,5 @@ describe("the usage lines", () => {
       "artifact shot <name> [--page <page>]",
     ])
       expect(message).toContain(part)
-  }, 60_000)
+  })
 })

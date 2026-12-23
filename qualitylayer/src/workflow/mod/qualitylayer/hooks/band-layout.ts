@@ -33,8 +33,8 @@ const prepareBandPieces = (
   let place = ''
   let extras = line.extras.filter(Boolean).map(oneLine)
   if (meta.bar) {
-    const [slice, ...rest] = message.split(' · ')
-    place = meta.narrow ? slice.replace(/^(\d+) of (\d+) slices$/, '$1/$2 slices') : slice
+    const [steps, ...rest] = message.split(' · ')
+    place = meta.narrow ? steps.replace(/^(\d+) of (\d+) steps$/, '$1/$2 steps') : steps
     extras = [...rest, ...extras]
     message = ''
   }

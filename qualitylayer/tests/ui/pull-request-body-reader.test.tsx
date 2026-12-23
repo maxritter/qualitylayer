@@ -11,10 +11,10 @@ const rtl: Rtl = await mountDom()
 const { RecordReader } = await import("../../src/ui/docs/RecordReader.tsx")
 const { generatedSections } = await import("../../src/ui/docs/RecordDocument.tsx")
 const { api, interactionApi } = await import("../../src/ui/api.ts")
-const { demoDescription, demoPullRequestBody } = await import(
-  "../../src/ui/demo/task/description.ts"
-)
+const { demoDescription } = await import("../../src/ui/demo/task/description.ts")
+const { pullRequestBody } = await import("../../src/core/ship/pr-text.ts")
 const { finalStages } = await import("../../src/ui/demo/task/verify.ts")
+const { DONE_MEANS } = await import("../../src/ui/demo/task/story-data.ts")
 
 /** A body as it was written before version 16: Verify's file above Ship, its markers included. */
 const olderBody = () => {
@@ -47,8 +47,9 @@ describe("which sections are generated", () => {
   })
 
   test("a body without them has none, and the agent's own sections are never among them", () => {
-    expect(demoPullRequestBody()).toContain("## How it was proven")
-    expect(generatedSections(demoPullRequestBody()).size).toBe(0)
+    const body = pullRequestBody(demoDescription(finalStages()))
+    expect(body).toContain("## How it was proven")
+    expect(generatedSections(body).size).toBe(0)
     expect(generatedSections(olderBody()).has("Why")).toBe(false)
   })
 
@@ -69,12 +70,13 @@ describe("the Reader shows the body with its outline", () => {
     const all = [...outline.querySelectorAll<HTMLElement>("li > button")]
     // Done means is one line per point as it ran (its steps are read from the Plan): sections only.
     const entries = all.filter((e) => !e.className.includes("pl-5"))
-    expect(all.length - entries.length).toBe(12)
+    expect(all.length - entries.length).toBe(DONE_MEANS.length)
     expect(entries.map((e) => e.getAttribute("title")?.split(" · ")[0])).toEqual([
       "Why",
       "Code",
       "Diagrams",
       "Interface",
+      "Before you merge",
       "Done means",
       "Checks",
       "Changed from the Plan",
@@ -96,11 +98,10 @@ describe("the Reader shows the body with its outline", () => {
     // The agent's sections and QualityLayer's, in the order the pull request gets them.
     const at = [
       "API customers pay for what they use",
-      "All 12 points pass",
+      `All ${DONE_MEANS.length} points pass`,
       "A request is counted once at the gateway",
-      "account-billing-mode",
       "Passed in a scripted run",
-      "12 of 12 points pass",
+      `${DONE_MEANS.length} of ${DONE_MEANS.length} results proven`,
     ].map((words) => page.indexOf(words))
     expect(at.every((n) => n >= 0)).toBe(true)
     expect(at).toEqual([...at].sort((a, b) => a - b))

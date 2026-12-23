@@ -2,18 +2,27 @@
 // The Security review cites `path:line`; the Second opinion and a reviewer asked from the workspace
 // do too where they can. A finding that names no line of a changed file stays where it is today, on
 // the Review page. Each says how it was settled: fixed by the fix helper, kept by the build against
-// its reviewer (a disagreement), or open; and what the person did with it: made it their change
-// request, or dismissed it with a reason, which becomes a project lesson.
+// its reviewer (a disagreement), open, or noted without stopping anything; and what the person did with
+// it: made it their change request, or dismissed it with a reason, which becomes a project lesson.
 
+import { createHash } from "node:crypto"
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import type {
+  ComponentCheckRecord,
+  QlCheckFinding,
+  ResolvedFactoryRun,
+} from "../../factory-contracts.ts"
 import { verifyLogPath } from "../docs/build-log.ts"
+import { readTaskFactoryRun } from "../factory-runtime/pin-store.ts"
+import { recordedChecks } from "../factory-runtime/recorded-checks.ts"
 import { parseQualityPass } from "../polish.ts"
 import { reviewFindings } from "../task/items.ts"
 import type { Task } from "../task/store.ts"
 import { reviewFile } from "./cross.ts"
 
-export type FindingState = "fixed" | "kept" | "open"
+/** `noted`: reported below what blocks, so nobody has to act on it. */
+export type FindingState = "fixed" | "kept" | "open" | "noted"
 
 export type FindingDisposition = {
   kind: "adopted" | "dismissed"
@@ -145,6 +154,69 @@ async function askedFindings(ctx: Ctx, task: Task): Promise<LineFinding[]> {
   )
 }
 
+/** One finding of a check through its rounds: as it was last named, and the record that named it. */
+type Followed = { id: string; label: string; check: string } & Named
+type Named = { finding: QlCheckFinding; record: ComponentCheckRecord }
+
+const sameWords = (a: QlCheckFinding, b: QlCheckFinding): boolean =>
+  a.file === b.file && a.message === b.message
+
+/**
+ * What each check and review reported on lines, through all rounds. A finding is known by its words and
+ * its line, or, where its line moved since the round before, by its words: a reviewer numbers its
+ * findings anew each round.
+ */
+function followed(run: ResolvedFactoryRun): (Followed & { latest: boolean })[] {
+  const all: Followed[] = []
+  const last = new Map<string, ComponentCheckRecord>()
+  for (const { record, check, label = record.stepId } of recordedChecks(run)) {
+    if (record.outcome === "not-needed" || record.outcome === "unavailable") continue
+    const before = last.get(check)
+    last.set(check, record)
+    const take = (finding: QlCheckFinding, moved: boolean): boolean => {
+      const known = all.find(
+        (each) =>
+          each.check === check &&
+          sameWords(each.finding, finding) &&
+          (moved ? each.record === before : each.finding.startLine === finding.startLine),
+      )
+      if (known) Object.assign(known, { finding, record })
+      return known !== undefined
+    }
+    for (const finding of record.findings.filter((each) => !take(each, false))) {
+      if (take(finding, true)) continue
+      const { file, message, startLine } = finding
+      let id = JSON.stringify([check, file, message, startLine])
+      // The one first named on this line moved on, and another came in its place.
+      while (all.some((each) => each.id === id)) id += "+"
+      all.push({ id, label, check, finding, record })
+    }
+  }
+  return all.map((each) => ({ ...each, latest: last.get(each.check) === each.record }))
+}
+
+/** What the factory's own checks and reviews found: open while it blocks, fixed once a later run is without it. */
+export function stageFindings(run: ResolvedFactoryRun, files: readonly string[]): LineFinding[] {
+  return followed(run).flatMap(({ id, label, finding, record, latest }): LineFinding[] => {
+    const { file: named, startLine: line } = finding
+    const file = named ? files.find((f) => f === named || f.endsWith(`/${named}`)) : undefined
+    if (!file || !line) return []
+    const blocked = record.outcome === "failed"
+    // Something small that a later run no longer names was never waited for: it needs no "fixed".
+    if (!latest && !blocked) return []
+    return [
+      {
+        id: `stage:${createHash("sha256").update(id).digest("hex").slice(0, 16)}`,
+        by: label,
+        file,
+        line,
+        what: clip(finding.message, 300),
+        state: latest ? (blocked ? "open" : "noted") : "fixed",
+      },
+    ]
+  })
+}
+
 /** Every finding on a line of the change, with what the person did with it. */
 export async function lineFindings(
   ctx: Ctx,
@@ -156,10 +228,12 @@ export async function lineFindings(
     dispositionsPath(task),
     {},
   )
+  const run = await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null)
   const found = [
     ...(await securityFindings(ctx, task, files)),
     ...(await secondOpinionFindings(ctx, task, files)),
     ...(await askedFindings(ctx, task)),
+    ...(run === null ? [] : stageFindings(run, files)),
   ]
   return found.map((f) => {
     const disposition = dispositions[f.id]

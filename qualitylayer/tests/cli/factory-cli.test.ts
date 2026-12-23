@@ -58,7 +58,7 @@ describe("qualitylayer factory CLI", () => {
   })
 
   test("a directory and an id report the same inherited page errors", async () => {
-    const ctx = await inheritedPage("# Verify\n\n## Release (tabel: Name, State)\n")
+    const ctx = await inheritedPage("# Verify\n\n## Release (only when needed)\n")
     const byId = await factoryCmd(ctx, ["validate", "team-flow"])
     const byPath = await factoryCmd(ctx, ["validate", ".qualitylayer/factories/team-flow"])
     expect(byId.ok).toBe(false)

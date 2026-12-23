@@ -20,6 +20,7 @@ import {
   additionsOf,
   makeStageTab,
   questionWaitingFor,
+  tabsOfAgent,
   verifyNote,
   verifyState,
 } from "./model-tabs-helpers.ts"
@@ -195,7 +196,7 @@ function buildImplementTab(task: TaskDetail, at: number, now: number): StageTab 
       ? { state: "start the build", tone: "you" }
       : { state: progress, tone: running ? "live" : reached }),
     enabled: at >= stepIndex("implement") || starting,
-    title: "The slices, the tasks and the checks",
+    title: "The steps, the tasks and the checks",
   })
 }
 
@@ -227,6 +228,5 @@ export function stageTabs(
   if (task.type === "review") return [reviewOnlyTab(task)]
   const own = ownFactoryTabs(task)
   const tabs = own.length > 0 ? own : standardTabs(task, now, turn)
-  if (task.live?.signals?.limit == null) return tabs
-  return tabs.map((t) => (t.tone === "live" ? { ...t, tone: "you", state: "usage limit" } : t))
+  return tabsOfAgent(task, tabs, now)
 }

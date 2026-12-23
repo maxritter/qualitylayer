@@ -63,7 +63,7 @@ x-qualitylayer:
     independentReview:
       type: enum
       label: Independent review
-      description: A fresh agent that never wrote the code proves each Done means point.
+      description: A fresh agent that never wrote the code proves each result you approved.
       choices:
         - { value: "off", label: "Off", icon: circle-off }
         - { value: auto, label: Auto, icon: sparkles }
@@ -243,10 +243,10 @@ blueprint:
       displayName: Plan
       worker: lead
       prompt: { file: stages/plan.md }
-      outputs: The Plan with its visuals and Done means, and the agents' file with the project checks.
+      outputs: The agreement with Done means, the page the person decides on, and the agents' file with the project checks.
       gates:
         plan:
-          prompt: Read the Plan, what will be built, its screens and diagrams and what Done means.
+          prompt: Review what will be built, what changes and for whom, how it works and how it will be proven.
           outputs: Approve, or request changes.
           x-qualitylayer:
             kind: approve
@@ -290,7 +290,7 @@ blueprint:
       outputs: Every Done means point proven or stated as unverified, with the record of what ran.
       gates:
         final:
-          prompt: Review the code, the screens and the proof of each Done means point.
+          prompt: Review what was built, what is different from the Plan and how it was proven.
           outputs: Approve, or give feedback for a fix.
           x-qualitylayer: { kind: approve, final: true }
         publish:

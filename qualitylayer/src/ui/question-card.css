@@ -32,21 +32,6 @@
       transform: rotate(360deg);
     }
   }
-  .aa-k {
-    padding: 2px 4px;
-    border: 1px solid var(--ql-border);
-    border-radius: 4px;
-    color: var(--ql-text-dim);
-    font: 500 11px / 1 var(--font-mono);
-    white-space: nowrap;
-  }
-  .q-btn .aa-k {
-    margin-left: 2px;
-  }
-  .q-btn.primary .aa-k {
-    border-color: rgb(255 255 255 / 40%);
-    color: var(--ql-text-on-accent);
-  }
   .fq-tag {
     padding: 0 6px;
     border: 1px solid var(--ql-accent-line);

@@ -116,6 +116,18 @@ const APPROVAL_PAGE: Partial<Record<TaskAttention["kind"], string>> = {
   "verify-approval": "verify",
 }
 
+/** On its own page a decision is the header's: a line that leads to it would only repeat it. */
+function decidedHere(
+  { kind, target }: TaskAttention,
+  viewed: string | null | undefined,
+  stage: string | null | undefined,
+): boolean {
+  if (kind !== "factory-gate")
+    return APPROVAL_PAGE[kind] !== undefined && APPROVAL_PAGE[kind] === viewed
+  if (target.surface === "factory-stage") return target.stageId === stage
+  return target.surface === "change-review" && viewed === "verify"
+}
+
 function wantsLine(approval: PendingApproval): string {
   if (approval.tool === "shell") return "run a command"
   if (approval.tool === "edit" || approval.tool === "write") return "edit a file"
@@ -313,10 +325,13 @@ export function AttentionBanner({
   waking = false,
   pendingApproval,
   viewed,
+  stage,
 }: {
   attention: TaskAttention | null
   /** The step on the page. */
   viewed?: string | null
+  /** The factory's stage on the page. */
+  stage?: string | null
   onAction: (attention: TaskAttention) => void
   waking?: boolean
   pendingApproval?: BannerPendingApproval | null
@@ -325,9 +340,7 @@ export function AttentionBanner({
     return <InlinePermissionBanner key={pendingApproval.approval.id} pending={pendingApproval} />
   }
   if (attention === null) return null
-  // On its own page an approval is the header's one main button.
-  const approvalPage = APPROVAL_PAGE[attention.kind]
-  if (approvalPage !== undefined && approvalPage === viewed) return null
+  if (decidedHere(attention, viewed, stage)) return null
   const meta = BANNER_META[attention.kind] ?? DEFAULT_META
   const tone = attention.urgent ?? meta.tone
   const { label, Icon } = meta

@@ -390,5 +390,5 @@ describe("the fix after a failed judge carries the second opinion's open finding
     // The judge's own gap is still there, and the build session fixes them all itself.
     expect(gaps.some((g) => g.source.startsWith("judge "))).toBe(true)
     expect(again.json.helper).toBeUndefined()
-  }, 120_000)
+  })
 })

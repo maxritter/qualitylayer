@@ -138,7 +138,7 @@ test("an idle session is told once; one someone typed in is left alone until the
     await stopHost(w)
     w.repo.cleanup()
   }
-}, 60_000)
+})
 
 test("a session the idle stop ended is resumed once for a failing check and then told", async () => {
   const w = await world()
@@ -166,7 +166,7 @@ test("a session the idle stop ended is resumed once for a failing check and then
     await stopHost(w)
     w.repo.cleanup()
   }
-}, 60_000)
+})
 
 test("a resumed session that cannot be told is stopped again, its restart kept, and the event is not woken", async () => {
   const w = await world()
@@ -202,7 +202,7 @@ test("a resumed session that cannot be told is stopped again, its restart kept, 
     await stopHost(w)
     w.repo.cleanup()
   }
-}, 60_000)
+})
 
 test("a person who types into the session while it is resumed keeps it; the event is told once they have been quiet", async () => {
   const w = await world()
@@ -259,4 +259,4 @@ test("a person who types into the session while it is resumed keeps it; the even
     await stopHost(w)
     w.repo.cleanup()
   }
-}, 60_000)
+})

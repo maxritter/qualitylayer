@@ -12,9 +12,11 @@ import {
   writeComments,
 } from "./comment-types.ts"
 
-/** A comment on an item of the build view or on an artifact is sent at once; saving drafts leaves it be. */
-function isKeptBeforeDrafts(c: Comment, doc: string): boolean {
+/** Only replace this document’s drafts, never what is settled. Page and build marks have their own save paths. */
+function isKeptBeforeDrafts(c: Comment, doc: string, stop?: string): boolean {
+  if (c.stop && c.stop !== stop) return true
   if (c.delivered === true || c.immediate || c.doc !== doc) return true
+  if (c.answer !== undefined || c.resolved !== undefined) return true
   return c.build !== undefined || isArtifactDoc(c.doc)
 }
 
@@ -46,14 +48,17 @@ function buildDraftComment(
   doc: string,
   draft: CommentInput,
   existing: Comment[],
-  isAnswer: boolean,
+  options: { isAnswer: boolean; stop?: string },
 ): Comment {
+  const { isAnswer, stop } = options
   return {
     id: draft.id !== undefined && draft.id !== "" ? draft.id : newId(ctx, existing),
     doc,
     quote: draft.quote ?? "",
     remark: draft.remark,
     created: ctx.clock.now(),
+    // A question on a line is answered at once: it never waits for the decision.
+    ...(stop && !isAnswer && !(draft.anchor && draft.ask === "question") ? { stop } : {}),
     ...optionalDraftFields(draft, isAnswer),
   }
 }
@@ -64,9 +69,10 @@ export async function putDrafts(
   task: Pick<Task, "runtimeDir">,
   doc: string,
   drafts: CommentInput[],
+  stop?: string,
 ): Promise<Comment[]> {
   return ctx.fs.withLock(join(task.runtimeDir, "comments.lock"), () =>
-    putDraftsUnlocked(ctx, task, doc, drafts),
+    putDraftsUnlocked(ctx, task, doc, drafts, stop),
   )
 }
 
@@ -75,9 +81,10 @@ async function putDraftsUnlocked(
   task: Pick<Task, "runtimeDir">,
   doc: string,
   drafts: CommentInput[],
+  stop?: string,
 ): Promise<Comment[]> {
   const current = await readComments(ctx, task)
-  const kept = current.filter((c) => isKeptBeforeDrafts(c, doc))
+  const kept = current.filter((c) => isKeptBeforeDrafts(c, doc, stop))
   const next = [...kept]
   const retained = new Set(kept.map((c) => c.id))
   const accepted: CommentInput[] = []
@@ -88,7 +95,8 @@ async function putDraftsUnlocked(
     const isAnswer = draft.item !== undefined && draft.item !== "" && draft.kind !== undefined
     if (draft.remark.trim() === "" && !isAnswer) continue
     accepted.push(draft)
-    const comment = buildDraftComment(ctx, doc, draft, next, isAnswer)
+    const comment = buildDraftComment(ctx, doc, draft, next, { isAnswer, stop })
+    retained.add(comment.id)
     const same = isAnswer && draft.item !== undefined ? answered.get(draft.item) : undefined
     if (same !== undefined) {
       next[same] = comment

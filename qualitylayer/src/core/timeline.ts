@@ -14,15 +14,13 @@ import {
   type Outline,
   parsePrerequisites,
   prerequisiteSettled,
-  type SliceColumn,
-  sliceColumns,
   type TestFirst,
   type TreeFile,
 } from "./docs/outline.ts"
 import { checkField, checkHeading, checkListItem } from "./docs/record-lines.ts"
 import { sectionRanges } from "./docs/rules/types.ts"
 import { buildBase } from "./git/base.ts"
-import { type BuildLine, buildLine, helperLines } from "./helpers.ts"
+import { type BuildLine, type BuildReport, buildLine, helperLines } from "./helpers.ts"
 import { cardReports } from "./live/progress.ts"
 import { type LandingArea, landingOf } from "./pages/landing.ts"
 import { finalChecksText } from "./review/final-checks.ts"
@@ -53,6 +51,8 @@ export type TimelineTask = {
   design: string[]
   owner: "User" | null
   userAction: string | null
+  /** When the build first reported on this card, while it is open. */
+  started?: number
   /** A bug's card role from the agents' file (`**Role:** reproduce` or `fix`); absent on other cards. */
   role?: string
 }
@@ -86,8 +86,6 @@ export type TryStep = {
 
 export type Timeline = {
   slices: TimelineSlice[]
-  /** The slices in the columns they can be built in, side by side within a column. */
-  columns: SliceColumn[][]
   notes: Note[]
   /** What the build session says it is doing, with its age. */
   builder: BuildLine | null
@@ -125,6 +123,7 @@ function cardOf(
   task: Outline["slices"][number]["tasks"][number],
   tree: TreeFile[],
   state: TaskState,
+  started: number | undefined,
 ): TimelineTask {
   const verify = task.dod.find((line) => /^verify:/i.test(line))
   const command = verify?.match(/`([^`]+)`/)?.[1] ?? null
@@ -141,6 +140,7 @@ function cardOf(
     design: task.design,
     owner: task.owner ?? null,
     userAction: task.userAction ?? null,
+    ...(started !== undefined && !task.checked ? { started } : {}),
     ...(task.role !== undefined && task.role !== "" ? { role: task.role } : {}),
   }
 }
@@ -217,6 +217,7 @@ function buildTimelineSlice(
   outline: Outline,
   commits: readonly CommitView[],
   stateOf: (t: Outline["slices"][number]["tasks"][number]) => TaskState,
+  reports: Readonly<Record<string, BuildReport>>,
 ): TimelineSlice {
   const ids = s.tasks.map((t) => t.id)
   const sliceCommits = commits.filter(
@@ -235,7 +236,7 @@ function buildTimelineSlice(
     ...(s.dependsReason ? { dependsReason: s.dependsReason } : {}),
     ...(touched.size > 0 ? { filesChanged: touched.size } : {}),
     commit: done && last !== undefined ? last.short : null,
-    tasks: s.tasks.map((t) => cardOf(t, s.tree, stateOf(t))),
+    tasks: s.tasks.map((t) => cardOf(t, s.tree, stateOf(t), reports[t.id]?.started)),
   }
 }
 
@@ -261,13 +262,14 @@ export async function timeline(
     if (verified.has(t.id)) return "verified"
     return reports[t.id] !== undefined ? "building" : "open"
   }
-  const slices = outline.slices.map((s) => buildTimelineSlice(s, outline, commits, stateOf))
+  const slices = outline.slices.map((s) =>
+    buildTimelineSlice(s, outline, commits, stateOf, reports),
+  )
   const judge = helpers.find((h) => /^j\d+-/.test(h.id))
   const checks = parseFinalChecks(await finalChecksText(ctx, task))
 
   return {
     slices,
-    columns: sliceColumns(outline),
     notes: parseNotes(logText),
     builder: await buildLine(ctx, task),
     judge:

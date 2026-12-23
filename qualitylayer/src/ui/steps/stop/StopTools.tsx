@@ -1,0 +1,221 @@
+// Copy and Export at the end of a stage's title row, for whatever the person reads there: the drawn
+// page (its words for Jira or Confluence, the page itself as HTML, PDF or picture), else the document.
+
+import { useEffect, useMemo, useState } from "react"
+import type { Artifact } from "../../../core/artifact/format.ts"
+import type { ProofRow, StopPage, StopView } from "../../../core/stop/types.ts"
+import type { Api, DocSections, TaskDetail } from "../../api.ts"
+import type { ArtifactHostValue } from "../../artifact/ArtifactPreview.tsx"
+import { ArtifactExport } from "../../export/ArtifactExport.tsx"
+import { ExportCard } from "../../export/ExportCard.tsx"
+import { pageFormatted } from "../../export/page-copy.ts"
+import { workflowExport, workflowFormatted } from "../../export/workflow-export.ts"
+import { CopyMenu } from "../../reader/CopyMenu.tsx"
+import { copyPictureBody } from "../../reader/copy-out.ts"
+import { toBlocks } from "../../reader/doc-blocks.ts"
+import { renderWithMermaid } from "../../reader/MermaidBlock.tsx"
+import { browserRasterise } from "../../reader/rasterise.ts"
+import type { StepDocument } from "../../step-page/document.ts"
+import type { StepLive } from "../../step-page/live.ts"
+import { StepTools } from "../../step-page/StepTools.tsx"
+import type { StageView } from "../stage-view.ts"
+import { headingOf } from "./ProofRows.tsx"
+import { pageWithRows } from "./page-with-rows.ts"
+import { IN_LINES, plainDocument } from "./plain-document.ts"
+
+const noArtifact = () => Promise.reject(new Error("This text has no artifacts to load"))
+
+/** Text the App holds as Markdown: a stage's own words, a saved review, the words of a drawn page. */
+function TextCopy({
+  body,
+  live,
+  path,
+  page,
+}: {
+  body: string
+  live: StepLive
+  path?: string
+  /** The drawn page these words are from: its formatted copy also holds pictures of what it draws. */
+  page?: { title: string; html: string; width: number }
+}) {
+  const blocks = useMemo(() => toBlocks(body), [body])
+  const { exportFile, loadArtifact, loadEvidence } = live
+  return (
+    <CopyMenu
+      labelled
+      body={body}
+      blocks={blocks}
+      theme={live.theme}
+      renderMermaid={renderWithMermaid}
+      loadArtifact={loadArtifact ?? noArtifact}
+      rasterise={browserRasterise}
+      prepareFormatted={
+        exportFile
+          ? () =>
+              page
+                ? pageFormatted(page, exportFile)
+                : workflowFormatted({ body, write: exportFile, loadArtifact, loadEvidence }).then(
+                    (made) => made.formatted,
+                  )
+          : undefined
+      }
+      prepareBlocks={async () => toBlocks(await copyPictureBody(body, loadEvidence))}
+      {...(path !== undefined
+        ? {
+            pathHint: path,
+            copyPath: () => void live.copy(`${live.dir}/${path}`, "Copied the path"),
+          }
+        : {})}
+      {...(live.copyDoc?.branch
+        ? {
+            branch: {
+              name: live.copyDoc.branch,
+              copy: () => void live.copy(live.copyDoc?.branch ?? "", "Copied the branch name"),
+            },
+          }
+        : {})}
+    />
+  )
+}
+
+/** The plain document in one text, with the headings the page shows. */
+const documentText = (markdown: string, proof: readonly ProofRow[]) =>
+  plainDocument(markdown, {
+    leaveOut: IN_LINES,
+    proof: false,
+    proofHeading: headingOf(proof),
+  }).before
+
+type Proven = Pick<StopView, "proof" | "facts">
+
+const signalOf = ({ proof, facts }: Proven) =>
+  [facts?.words, ...proof.map(({ point, state, words }) => `${point}${state}${words}`)].join()
+
+/**
+ * The page as it leaves the App, with the facts and proof rows the App draws around it, and its words;
+ * read again with each version. The parser loads with the first.
+ */
+function usePageText(host: ArtifactHostValue, page: StopPage, stop: Proven) {
+  const [read, setRead] = useState<{ html: string; words: string } | null>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a version of the page and its rows are what is read
+  useEffect(() => {
+    let live = true
+    void Promise.all([
+      host.load(page.file).then((shown) => pageWithRows(shown, stop)),
+      import("../../../core/stop/markdown.ts"),
+    ]).then(
+      ([html, { pageMarkdown }]) => {
+        if (live) setRead({ html, words: pageMarkdown(html) })
+      },
+      () => undefined,
+    )
+    return () => {
+      live = false
+    }
+  }, [page.file, page.revision, signalOf(stop)])
+  return read
+}
+
+function PageTools({
+  title,
+  page,
+  stop,
+  host,
+  live,
+  api,
+}: {
+  title: string
+  page: StopPage
+  stop: Proven
+  host: ArtifactHostValue
+  live: StepLive
+  api: Api | undefined
+}) {
+  const read = usePageText(host, page, stop)
+  const artifact: Artifact | null = host.artifacts.find((each) => each.file === page.file) ?? null
+  return (
+    <>
+      {read !== null && read.words !== "" ? (
+        <TextCopy
+          body={read.words}
+          live={live}
+          path={page.file}
+          page={{ title, html: read.html, width: artifact?.width ?? 1280 }}
+        />
+      ) : null}
+      <ArtifactExport
+        api={api}
+        artifact={artifact}
+        title={title}
+        html={read?.html ?? null}
+        pages={[]}
+        currentFile={page.file}
+      />
+    </>
+  )
+}
+
+export function StopTools({
+  task,
+  view,
+  title,
+  markdown,
+  document,
+  sections,
+  host,
+  live,
+  api,
+}: {
+  task: TaskDetail
+  view: StageView
+  /** The stage's name, for the exported file. */
+  title: string
+  markdown: string
+  document: StepDocument | null
+  sections: DocSections | null
+  host: ArtifactHostValue
+  live: StepLive | undefined
+  api: Api | undefined
+}) {
+  if (live === undefined) return null
+  const name = `${task.title} · ${title}`
+  const page = view.body === "page" ? view.stop?.page : null
+  if (page && view.stop)
+    return <PageTools title={name} page={page} stop={view.stop} host={host} live={live} api={api} />
+  if (document !== null && document.markdown.trim() !== "")
+    return (
+      <StepTools
+        doc={document}
+        cut={sections}
+        live={live}
+        outline={
+          view.body === "list" ? undefined : documentText(document.markdown, view.stop?.proof ?? [])
+        }
+      />
+    )
+  if (markdown.trim() === "") return null
+  const write = live.exportFile
+  return (
+    <>
+      <TextCopy body={markdown} live={live} />
+      <ExportCard
+        kind="document"
+        title={name}
+        write={write}
+        prepare={async (format, _scope, signal) => {
+          if (!write) throw new Error("Export is available in the App.")
+          return workflowExport({
+            body: markdown,
+            title: name,
+            format,
+            signal,
+            state: live.exportContext?.recordedDecision,
+            write,
+            loadArtifact: live.loadArtifact,
+            loadEvidence: live.loadEvidence,
+          })
+        }}
+      />
+    </>
+  )
+}

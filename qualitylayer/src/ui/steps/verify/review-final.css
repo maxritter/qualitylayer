@@ -1,9 +1,4 @@
 @layer components {
-  .review-code-progress > span {
-    display: block;
-    height: 100%;
-    background: var(--ql-accent);
-  }
   .review-approval-menu small {
     display: block;
     white-space: pre-wrap;
@@ -15,86 +10,6 @@
   .review-approval-copy {
     flex: 1;
     min-width: 0;
-  }
-  .review-final .bd-bands {
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-  }
-  .review-final h2 {
-    font-size: 16px;
-    line-height: 1.4;
-    margin: 0 0 12px;
-  }
-  .review-final h3 {
-    margin: 24px 0 8px;
-  }
-  .review-final h4 {
-    margin: 20px 0 6px;
-  }
-  /* The code review is one row: icon, what is viewed, the bar, the generated files and the way in. */
-  .review-final-code {
-    border: 1px solid var(--ql-border);
-    border-radius: 8px;
-    padding: 10px 12px;
-  }
-  .review-final-code > p {
-    margin: 8px 0 0;
-    font-size: 13px;
-    color: var(--ql-text-muted);
-  }
-  .review-final-code .review-code-entry {
-    display: flex;
-    align-items: center;
-    gap: 6px 12px;
-    min-width: 0;
-  }
-  .review-code-icon {
-    flex: none;
-    width: 16px;
-    height: 16px;
-    color: var(--ql-text-dim);
-  }
-  .review-final-code .review-code-entry > b {
-    flex: none;
-    font-size: 14px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .review-code-progress {
-    flex: 1 1 80px;
-    min-width: 48px;
-    height: 4px;
-    overflow: hidden;
-    background: var(--ql-border);
-    border-radius: 2px;
-  }
-  .review-code-generated {
-    flex: none;
-    font-size: 12.5px;
-    color: var(--ql-text-muted);
-    white-space: nowrap;
-  }
-  .review-final-code .review-code-entry > button {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    flex: none;
-    margin-left: auto;
-    white-space: nowrap;
-  }
-  @container bands (max-width: 560px) {
-    .review-final-code .review-code-entry {
-      flex-wrap: wrap;
-      gap: 8px 10px;
-    }
-    .review-final-code .review-code-entry > b {
-      font-size: 13.5px;
-    }
-    .review-code-progress {
-      order: 5;
-      flex: 1 0 100%;
-    }
   }
   /* Screens: one picture a tab, as the Plan's Interface. The Designed / Built switch stands in the
      tab row's end, before the design's Open in card. */
@@ -129,62 +44,7 @@
   .rvw-shot .visual-bar > .visual-note {
     display: none;
   }
-  .rvw-none {
-    margin: 0;
-    padding: 10px 12px;
-    border: 1px dashed var(--ql-border-strong);
-    border-radius: 8px;
-    font-size: 12.5px;
-    color: var(--ql-text-dim);
-  }
-  /* A passed acceptance row: the "checked by agents" check at the row's right (its colour is set on
-     the icon: the row's own tag rule is unlayered and would win here). */
-  .dsc-tag.rvw-pass {
-    display: inline-flex;
-  }
-  /* Approved, where Approve stood: the header's own chip (the read-time chip) in the green of a
-     pass (the person approved; violet stays the agents' recorded checks), quiet (no fill). */
-  .bd-read.rvw-approved {
-    border-color: var(--ql-pass-line);
-    color: var(--ql-pass);
-  }
-  .rvw-cap,
-  .rvw-how {
-    margin: 8px 0 0;
-    font-size: 12.5px;
-    color: var(--ql-text-dim);
-  }
-  /* A Done means point's steps under its picture or output (the Plan page's list shape). */
-  .pl-ssteps.rvw-ssteps {
-    margin-top: 8px;
-  }
   /* Under a step a recorded check proves: the command and its time, across both columns. */
-  .rvw-ssteps .rvw-checked {
-    grid-column: 1 / -1;
-    display: flex;
-    gap: 6px;
-    min-width: 0;
-    margin-top: -6px;
-    color: var(--ql-text-dim);
-    overflow-wrap: anywhere;
-  }
-  .rvw-ssteps .rvw-checked > svg {
-    flex: none;
-    margin-top: 3px;
-  }
-  .rvw-term {
-    margin: 0;
-    padding: 10px 12px;
-    max-height: 320px;
-    overflow: auto;
-    border: 1px solid var(--ql-line);
-    border-radius: 8px;
-    background: var(--ql-bg-sunken);
-    color: var(--ql-text-muted);
-    font: 12.5px / 1.5 var(--font-mono);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
   .review-header-actions {
     margin-left: auto;
     min-width: 0;
@@ -231,36 +91,6 @@
   }
 
   /* Change Stack ordered slice list under Code */
-  .rvw-stack {
-    list-style: none;
-    margin: 10px 0 0;
-    padding: 0;
-    border-top: 1px solid var(--ql-line);
-  }
-  .rvw-stack > li + li {
-    border-top: 1px solid var(--ql-line);
-  }
-  .rvw-stack-row {
-    display: grid;
-    grid-template-columns: 22px minmax(0, 1fr) auto;
-    gap: 4px 10px;
-    align-items: start;
-    width: 100%;
-    padding: 9px 4px;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-  .rvw-stack-row:hover {
-    background: var(--ql-bg-sunken);
-  }
-  .rvw-stack-row.viewed .rvw-stack-title > b {
-    color: var(--ql-text-muted);
-  }
   .rvw-stack-num {
     display: inline-grid;
     place-items: center;
@@ -278,44 +108,9 @@
     border-color: var(--ql-pass);
     color: var(--ql-bg);
   }
-  .rvw-stack-body {
-    min-width: 0;
-    display: grid;
-    gap: 2px;
-  }
-  .rvw-stack-title {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    font-size: 14px;
-  }
-  .rvw-stack-title > b {
-    font-weight: 500;
-  }
-  .rvw-stack-sum {
-    font-size: 12.5px;
-    color: var(--ql-text-muted);
-    overflow: hidden;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow-wrap: anywhere;
-  }
-  .rvw-stack-meta {
-    margin-top: 3px;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font: 400 12px var(--font-mono);
-    color: var(--ql-text-dim);
-    white-space: nowrap;
-  }
-  .rvw-stack-meta .plus,
   .rvw-flow .plus {
     color: var(--ql-pass);
   }
-  .rvw-stack-meta .minus,
   .rvw-flow .minus {
     color: var(--ql-danger);
   }
@@ -335,21 +130,6 @@
   .rvw-chip.pass {
     border-color: var(--ql-pass-line);
     color: var(--ql-pass);
-  }
-  .rvw-stack-more {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    margin-top: 8px;
-    font-size: 12.5px;
-  }
-  @container bands (max-width: 560px) {
-    .rvw-stack-row {
-      grid-template-columns: 22px minmax(0, 1fr);
-    }
-    .rvw-stack-meta {
-      grid-column: 2;
-    }
   }
 
   /* Shared SVG Bezier connector layer for left-to-right slice dependency graphs */

@@ -431,4 +431,4 @@ test("a pruned supplied runtime remains executable",async()=>{
   const reusedSaved = JSON.parse(await readFile(String(reusedReceipt), "utf8"))
   expect(reusedSaved.buildSource).toMatchObject({ mode: "provided-runtime", tests: "live-source" })
   expect(reusedSaved.runtime.sha256).toBe(expectedHash)
-}, 60_000)
+})

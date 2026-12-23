@@ -677,7 +677,6 @@ process.stdout.write("Ready\\r\\n");
         stop.close()
       }
     },
-    20000,
   )
 })
 

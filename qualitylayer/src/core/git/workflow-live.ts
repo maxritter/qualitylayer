@@ -8,7 +8,7 @@ import type { Task } from "../task/store.ts"
 import { readBuildStart } from "./build-start.ts"
 import { approvedCheckouts } from "./implement-repository.ts"
 import { ownEdits } from "./session-edits.ts"
-import { type Head, headEntries, ignoredPaths } from "./workflow-live-git.ts"
+import { blobOf, type Head, headEntries, ignoredPaths } from "./workflow-live-git.ts"
 import { type Budget, readCurrent, readLivePart, unchanged } from "./workflow-live-source.ts"
 import type { OwnedPart, PartSource } from "./workflow-parts.ts"
 import { workingPath } from "./working-capture.ts"
@@ -16,7 +16,7 @@ import { WORKING_VIEW_DIFFS_MAX } from "./working-limits.ts"
 import { digest, workingTaskKey } from "./working-records.ts"
 import { workFileState } from "./worktree-status.ts"
 
-export { partSourceText, readLivePart } from "./workflow-live-source.ts"
+export { partSourceText } from "./workflow-live-source.ts"
 
 export type Checkout = { root: string; id: string; prefix: string }
 
@@ -24,7 +24,14 @@ const LIVE_FILES_MAX = 200
 const UNREADABLE = "Working source is unavailable or exceeds the reading limit."
 
 /** `baseline`: the blob the build-start record stored for a file already changed then. */
-export type Candidate = { checkout: Checkout; path: string; head: Head | null; baseline?: string }
+export type Candidate = {
+  checkout: Checkout
+  path: string
+  head: Head | null
+  baseline?: string
+  /** An object name of the repository, for its hash format, where the file itself has none yet. */
+  like?: string
+}
 
 function beforeOf({ checkout, path, head, baseline }: Candidate): PartSource | null {
   if (!head) return null
@@ -48,8 +55,9 @@ async function livePart(
   const before = beforeOf(row)
   const text = await readCurrent(ctx, checkout.root, path, budget)
   if (await unchanged(ctx, task, before, text, budget)) return null
+  const blob = text === null ? "" : blobOf(text, row.head?.hash ?? row.like)
   const after: PartSource | null =
-    text === null ? null : { kind: "checkout", hash: digest(text), root: checkout.root, path }
+    text === null ? null : { kind: "checkout", hash: digest(text), blob, root: checkout.root, path }
   const stamp = digest(
     JSON.stringify([workingTaskKey(task), "live", checkout.root, path, before?.hash, after?.hash]),
   )
@@ -102,6 +110,7 @@ export async function liveCandidates(
   )
   const baseline = checkout.prefix === "" ? await readBuildStart(ctx, task) : null
   const rows: Candidate[] = []
+  const like = heads.values().next().value?.hash
   for (const path of paths) {
     if (ignored.has(path)) continue
     const head = heads.get(path) ?? null
@@ -109,7 +118,13 @@ export async function liveCandidates(
     const started = baseline?.state[path]
     if (started !== undefined && (await workFileState(checkout.root, path)) === started) continue
     const blob = baseline?.blobs?.[path]
-    rows.push({ checkout, path, head, ...(head && blob ? { baseline: blob } : {}) })
+    rows.push({
+      checkout,
+      path,
+      head,
+      ...(head && blob ? { baseline: blob } : {}),
+      ...(like ? { like } : {}),
+    })
   }
   return rows
 }

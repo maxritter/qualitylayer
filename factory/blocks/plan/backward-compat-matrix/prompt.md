@@ -10,5 +10,3 @@ For each row mark four cells `works`, `degraded`, `breaks` or `n/a`:
 - new stored data read by the old code (a rollback)
 
 A `breaks` cell needs a rollout order that avoids it, or the Plan must change. Name the test or contract that proves each row, then give the rollout order.
-
-Emit one `ql-data` JSON fence matching `data.schema.json`.

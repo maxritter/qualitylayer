@@ -334,7 +334,7 @@ export function FactoryInspector({
         <div className="fac-insp-actions">
           <Button size="sm" variant="outline" onClick={() => onPreviewStage(s)}>
             <EyeIcon size={13} aria-hidden="true" />
-            <span>{s.component ? "Preview stage" : "Stage details"}</span>
+            <span>Stage details</span>
           </Button>
           {s.promptFile ? (
             <Button

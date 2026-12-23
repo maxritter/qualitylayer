@@ -1,22 +1,25 @@
+// The step's whole record opens from the task's Files, over the page of that step, and Back returns to it.
 import { expect, test } from "./fixtures.ts"
+import { openFiles } from "./task-helpers.ts"
 
 const steps = [
-  { label: "Plan", moment: "plan-approve", file: "01-plan.md", read: "Read the Plan" },
-  { label: "Implement", moment: "now", file: "02-implement.md", read: "Build log" },
-  { label: "Verify", moment: "verify-fixing", file: "03-verify.md", read: "Read the record" },
+  { label: "Plan", moment: "plan-approve", file: "01-plan.md" },
+  { label: "Implement", moment: "now", file: "02-implement.md" },
+  { label: "Verify", moment: "verify-fixing", file: "03-verify.md" },
 ]
 
-for (const width of [1440, 390])
+for (const width of [1440, 1100])
   for (const step of steps)
-    test(`${step.label}: Read opens the whole Reader and Back restores the page at ${width}px`, async ({
+    test(`${step.label}: Files opens the whole Reader and Back restores the page at ${width}px`, async ({
       page,
       context,
     }) => {
       await page.setViewportSize({ width, height: 1000 })
       await context.grantPermissions(["clipboard-read", "clipboard-write"])
       await page.goto(`/app-demo/?moment=${step.moment}&story&run=plan-ready#/task/platform~demo`)
-      const read = page
-        .getByRole("button", { name: `${step.read} ${step.file}`, exact: true })
+      await expect(page.getByTestId("right-sidebar")).toBeVisible()
+      const read = (await openFiles(page))
+        .getByRole("button", { name: `${step.label} ${step.file}`, exact: true })
         .first()
       await expect(read).toBeVisible()
       await read.click()
@@ -24,7 +27,7 @@ for (const width of [1440, 390])
       await expect(reader).toBeVisible()
       const bar = page.getByTestId("reader-bar")
       await expect(bar).toContainText(step.file)
-      await expect(page.getByTestId("verify-board")).toHaveCount(0)
+      await expect(page.getByTestId("stage-list")).toHaveCount(0)
       const agents = reader.getByTestId("reader-agents")
       await expect(agents).toBeVisible()
       await agents.getByRole("button", { name: "Show", exact: true }).click()
@@ -45,10 +48,10 @@ for (const width of [1440, 390])
         .toContain("For agents")
       await bar.getByRole("button", { name: `Back to ${step.label}`, exact: true }).focus()
       await page.keyboard.press("Enter")
-      await expect(reader).toHaveCount(0)
+      await expect(bar).toHaveCount(0)
       await expect(read).toBeVisible()
       await read.focus()
       await page.keyboard.press("Enter")
-      await expect(reader).toBeVisible()
+      await expect(bar).toBeVisible()
       await expect(reader.getByTestId("reader-agents")).toBeVisible()
     })

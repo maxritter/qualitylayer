@@ -15,6 +15,7 @@ import {
 } from "../core/factory-runtime/component-data.ts"
 import { checkoutIdOf } from "../core/factory-runtime/paths.ts"
 import { readTaskFactoryRun } from "../core/factory-runtime/pin-store.ts"
+import { readSuiteProgress } from "../core/factory-runtime/suite-progress.ts"
 import { type Task, taskDocPath } from "../core/task/store.ts"
 import type { Ctx } from "../ctx.ts"
 import type { ComponentRef, ComponentRenderSpec, ResolvedFactoryRun } from "../factory-contracts.ts"
@@ -145,14 +146,16 @@ async function projectOneComponent(
 export async function readFactoryFields(
   ctx: Ctx,
   task: Task,
-): Promise<Pick<TaskDetail, "factoryRun" | "componentSections" | "pageBlocks">> {
+): Promise<Pick<TaskDetail, "factoryRun" | "suiteProgress" | "componentSections" | "pageBlocks">> {
   if (task.layout !== "factory-v1") return {}
   const factoryRun = await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null)
   if (factoryRun === null) return {}
+  const suiteProgress = await readSuiteProgress(ctx, task, factoryRun.executingAttemptId)
   const componentSections = await readComponentSections(ctx, task, factoryRun)
   const pageBlocks = await readPageBlocks(ctx, task, factoryRun)
   return {
     factoryRun,
+    ...(suiteProgress ? { suiteProgress } : {}),
     ...(componentSections ? { componentSections } : {}),
     ...(pageBlocks.length > 0 ? { pageBlocks } : {}),
   }

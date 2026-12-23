@@ -33,7 +33,7 @@ test("the sheet opens from the keyboard, previews sanitised text, saves and give
 }) => {
   await page.goto("/app-demo/#/settings/workflow")
   const row = page.getByTestId("instructions-row")
-  await expect(row.getByText("Your instructions")).toBeVisible()
+  await expect(row.getByText("Your instructions", { exact: true })).toBeVisible()
   await expect(row.getByText(/None yet/)).toBeVisible()
   await geometry(page)
   await accessible(page)

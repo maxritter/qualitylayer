@@ -110,7 +110,9 @@ export function createFileRunner(options: {
   let startedFiles = 0
   return async function runFile(file: string): Promise<Outcome> {
     const tempFolder = join(runRoot, "f", String(++startedFiles))
-    const timeout = "180000"
+    // The one limit a test has: it only ends a hang. A test that names a shorter one goes red on a slow
+    // machine with nothing wrong. A program starts several times slower on a Windows runner.
+    const timeout = process.platform === "win32" ? "600000" : "180000"
     const pattern = namePattern === null ? [] : ["--test-name-pattern", namePattern]
     const reportDirectory = process.env.QL_PRIVATE_COCKPIT_REPORT_DIR
     const cockpitReport =

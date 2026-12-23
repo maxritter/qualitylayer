@@ -23,7 +23,7 @@
   const FLOW = [
     { id: "plan", label: "Plan", icon: QL.STEP3_ICON.plan, who: "You answer and approve", you: true, steps: "The agent reads the code and asks; you approve what will be built, once, before any code." },
     { id: "implement", label: "Implement", icon: QL.STEP3_ICON.implement, who: "Agents build", agents: true, steps: "Agents cut it into slices and build it test first." },
-    { id: "verify", label: "Verify", icon: QL.STEP3_ICON.verify, who: "Agents check, you approve", you: true, steps: "Agents check the change; you review it with the evidence for each point, then approve." },
+    { id: "verify", label: "Verify", icon: QL.STEP3_ICON.verify, who: "Agents check, you approve", you: true, steps: "Agents check the change; you read the result page with its proof, look at the code beside it, then approve." },
   ];
   /** The tour follows one task from request to review, one control and one sentence per stop; Team adds Share.
       It ends on Home's Needs you and Running: after the tour the person mostly waits for agents, and that is
@@ -31,14 +31,14 @@
   const STOPS = [
     { id: "new", label: "New task", icon: QL.ICON["task.new"], place: "new-task", sel: "#new-task-dialog", text: "The + starts a Task to plan a feature or bug fix, or a Chat for free-form work with no steps." },
     { id: "questions", label: "Questions", icon: QL.ICON["step.discuss"], place: "discuss", sel: "#your-turn", text: "Answer your agent's first few questions right here." },
-    { id: "plan", label: "Plan", icon: QL.STEP3_ICON.plan, you: true, place: "plan", sel: ".sp-head", also: ".wnn-top-actions", text: "Read the Plan and approve it at the top before any code is written." },
+    { id: "plan", label: "Plan", icon: QL.STEP3_ICON.plan, you: true, place: "plan", sel: ".sp-head", also: ".wnn-top-actions", text: "Read one page: what will be built and how it will be proven. Comment on any part, then approve it at the top." },
     { id: "build", label: "Start the build", icon: QL.STEP3_ICON.implement, place: "build", sel: ".agent-dialog.launch-card[aria-label='Start the build']", text: "Choose the agent and where it builds, then start." },
     { id: "conversation", label: "Conversation", icon: QL.ICON["view.conversation"], place: "conversation", sel: ".agent-rail", text: "Follow the agent while it builds, and write to it here." },
     { id: "terminal", label: "Terminal", icon: QL.ICON["view.terminal"], place: "terminal", sel: ".agent-rail", text: "Switch to the terminal to see the same session on the agent's own screen." },
     { id: "files", label: "Files", icon: QL.ICON["tab.files"], place: "files", sel: ".agent-rail", text: "The Plan, artifacts, reviews and changed files of this task are all here." },
     { id: "feedback", label: "Ask agent", icon: QL.ICON.agent, place: "feedback", sel: ".agent-rail", text: "Select text in the Plan, a spot in an artifact or lines of code, and say what should change. It goes straight to this conversation." },
     { id: "report", label: "Report", icon: QL.ICON["data.reports"], place: "report", sel: "#reporting-flow > header", text: "Preview your bug or idea as a public GitHub issue before you send it." },
-    { id: "verify", label: "Verify", icon: QL.STEP3_ICON.verify, place: "verify", sel: ".sp-part:has(#sp-checked)", text: "Every point of the Plan gets checked, and the agent fixes what fails." },
+    { id: "verify", label: "Verify", icon: QL.STEP3_ICON.verify, place: "verify", sel: ".sp-part:has(#sp-checked)", text: "One short list shows the checks and reviews. The agent fixes what fails." },
     { id: "review", label: "Approve the change", icon: QL.ICON["step.review"], you: true, place: "review", sel: "#review-code", text: "Check the result, approve it, and merge when you are ready." },
     { id: "status", label: "Needs you", icon: QL.ICON["place.home"], place: "sidebar", sel: ".qh", text: "Anything that needs you shows up here first, so you can step away while agents work." },
   ];

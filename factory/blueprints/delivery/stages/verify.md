@@ -1,3 +1,3 @@
 # Verify & PR
 
-Present the complete diff, visual comparisons, deterministic check outcomes, and acceptance proof for the person's final approval. Draft the pull request separately for explicit per-run confirmation.
+The page says what the reviews found and what was done about it. The pull request waits for the person's confirmation in every run.

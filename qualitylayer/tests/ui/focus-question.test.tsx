@@ -237,7 +237,7 @@ describe("the question card", () => {
     // The passage it settles is one link.
     const settles = rtl.within(card).getByTestId("focus-settles")
     expect(settles.textContent).toContain("Settles")
-    expect(rtl.within(settles).getByRole("button").textContent).toBe("Done means · prorated")
+    expect(rtl.within(settles).getByRole("button").textContent).toBe("How we prove it · prorated")
     // The choices are buttons, the recommended one first, and they answer.
     const choices = rtl.within(card).getAllByTestId("focus-choice")
     expect(choices.map((c) => c.tagName)).toEqual(["BUTTON", "BUTTON"])
@@ -446,7 +446,7 @@ describe("a question batch", () => {
     expect(items[0]?.getAttribute("aria-label")).toContain("Answered: Drop it")
     expect(view.getByTestId("batch-strip-place").textContent).toBe("question 2 of 3")
     // What the batch settles is said once, on the meta line under the question.
-    expect(view.getByTestId("focus-settles").textContent).toContain("Done means")
+    expect(view.getByTestId("focus-settles").textContent).toContain("How we prove it")
     expect(view.getAllByTestId("focus-settles")).toHaveLength(1)
     // The question's own estimate gives way to the batch's line.
     expect(view.queryByTestId("focus-count")).toBeNull()

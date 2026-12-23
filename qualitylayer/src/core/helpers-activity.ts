@@ -139,7 +139,7 @@ function buildHelperActivityRow(
       ? {
           ms: file.minutes * 60_000,
           began: slice?.at ?? file.started,
-          name: `The ${helperRoleName(role)} helper${slice !== undefined ? ` for slice ${slice.n}` : ""}`,
+          name: `The ${helperRoleName(role)} helper${slice !== undefined ? ` for step ${slice.n}` : ""}`,
         }
       : undefined
   return {

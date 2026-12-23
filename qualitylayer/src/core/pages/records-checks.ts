@@ -28,7 +28,7 @@ function failedChecksLane(total: number, ours: readonly (RedStanding | undefined
     ...(unnamed > 0 || news.length === 0
       ? [`${unnamed || ours.length} of ${plural(total, "check")}`]
       : []),
-    ...(shared > 0 ? [`${shared} red on the base`] : []),
+    ...(shared > 0 ? [`${shared} red before this change`] : []),
   ]
   return { ...CHECKS_BASE, state: "fail", result: laneResult("fail", facts) }
 }
@@ -46,7 +46,7 @@ function passedChecksLane(
     ...CHECKS_BASE,
     state: "done",
     result: laneResult("done", [
-      ...(onBase > 0 ? [`${onBase} red on the base`] : []),
+      ...(onBase > 0 ? [`${onBase} red before this change`] : []),
       ...(kept > 0 ? [`${kept} kept red by you`] : []),
       plural(rows.length, "check"),
       ...(reused > 0 ? [`${reused} reused`] : []),

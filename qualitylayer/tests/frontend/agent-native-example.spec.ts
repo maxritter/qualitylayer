@@ -1,56 +1,32 @@
-import { mkdir } from "node:fs/promises"
-import { resolve } from "node:path"
 import { expect, geometry, test } from "./fixtures.ts"
 import { openFiles, openMoment } from "./task-helpers.ts"
 
-test("the published Plan gallery shows its Interface screen", async ({ page }) => {
+test("the published Plan gallery shows its drawn page with the results it promises", async ({
+  page,
+}) => {
   await page.goto("/app-demo/?gallery=plan#/task/demo")
-  // Parsed Plan sections replace the initial Markdown view: the Summary is the page's gist, and the
-  // billing screen stands in the Interface tabs.
-  await expect(page.getByTestId("step-page").getByTestId("step-summary")).toBeVisible()
-  const wireframe = page.getByTestId("artifact-slot").first()
-  await wireframe.scrollIntoViewIfNeeded()
-  await expect(wireframe).toBeVisible()
-  await expect(wireframe.locator("iframe")).toBeVisible()
+  const stop = page.getByTestId("step-page")
+  await expect(stop.getByTestId("artifact-page-frame")).toBeVisible()
+  await expect(
+    stop.getByTestId("artifact-page-frame").contentFrame().getByRole("heading").first(),
+  ).toBeVisible()
+  const proof = stop.getByRole("region", { name: "How we prove it", exact: true })
+  await proof.scrollIntoViewIfNeeded()
+  await expect(proof.getByRole("button")).toHaveCount(6)
   await geometry(page)
 })
 
-test("the example uses a pinned Plan design and a captured Verify pair", async ({ page }, info) => {
-  await openMoment(page, "plan-approve", "01-plan.md")
-  // The Plan's Interface shows its designs as working pages, each in its own card.
-  await expect(page.getByTestId("artifact-slot").first()).toBeVisible()
-  // Earlier remarks stay as read-only history under Files (the Feedback tab is gone).
-  const files = await openFiles(page)
-  const history = files.getByTestId("files-feedback-history")
-  await history.locator("summary").click()
-  await expect(
-    history.getByText("Ask for a reason on every switch; Finance's audit needs it.", {
-      exact: true,
-    }),
-  ).toBeVisible()
-  await geometry(page)
-  if (info.project.name === "desktop-light") {
-    const dir = resolve(
-      import.meta.dirname,
-      "../../../docs/plans/2026-10-14-agent-native-pattern-adoption/evidence",
-    )
-    await mkdir(dir, { recursive: true })
-    for (const width of [1360, 760]) {
-      await page.setViewportSize({ width, height: 1000 })
-      const design = page.getByTestId("artifact-slot").first()
-      await page.mouse.move(0, 0)
-      await geometry(page)
-      await design.screenshot({ path: resolve(dir, `slice-9-${width}.png`) })
-    }
-  }
+test("the example's result compares a captured screen with its design", async ({ page }) => {
   await openMoment(page, "verify")
-  // The person's turn on Verify is the approval beside the step track (Give feedback, Approve).
+  // The person's turn on Verify is the approval beside the step track.
   await expect(page.getByRole("group", { name: "Review actions", exact: true })).toBeVisible()
-  // The screens are a section of the page: the design you approved beside what was built.
-  const screens = page.getByRole("region", { name: "Interface" })
+  const screens = page.getByTestId("stop-screens")
+  await screens.locator(":scope > summary").click()
   await expect(screens.getByTestId("screen-compare")).toBeVisible()
-  await expect(
-    screens.getByRole("img", { name: "Built Account billing mode", exact: true }),
-  ).toBeVisible()
+  await expect(screens.getByRole("img", { name: /^Built / }).first()).toBeVisible()
   await geometry(page)
+  // Earlier remarks stay as read-only history under Files (the Feedback tab is gone).
+  const history = (await openFiles(page)).getByTestId("files-feedback-history")
+  await history.locator("summary").click()
+  await expect(history.locator("details")).toHaveAttribute("open", "")
 })

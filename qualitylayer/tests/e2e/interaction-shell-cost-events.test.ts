@@ -78,4 +78,4 @@ test("Home paints without reading aggregate or per-task costs and stays quiet wh
   } finally {
     await browser.close()
   }
-}, 120000)
+})

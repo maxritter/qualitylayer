@@ -1,5 +1,5 @@
 // The App Model's shared page frame: the head, parts and folds that the shell, Settings, Chat and the Existing plan pages draw with.
-// The three step pages are the Workflow model's (qualitylayer/artifacts/app/workflow/*.html); here QL.StepPages stands in for them.
+// A stage's page is the Workflow model's (qualitylayer/artifacts/app/workflow/*.html); here QL.StepPages stands in for it.
 (function () {
   const QL = (window.QL = window.QL || {});
   const { Icon, fmt } = QL;
@@ -90,17 +90,17 @@
   /**
    * A step's page in this model: one line, and a link to the Workflow model page that draws it. A task has three steps
    * (Plan, Implement, Verify); the model's finer moments open the page of the step they belong to: questions and
-   * research are Plan, the cards Implement, the person's review Verify. Verify is one page in two modes: the agents'
-   * board while they check, the review once it is yours.
+   * research are Plan, the cards Implement, the person's review Verify. Verify has two bodies: the list while agents
+   * check, the result page once it is yours.
    */
   const THREE = { discuss: "plan", research: "plan", plan: "plan", outline: "implement", implement: "implement", verify: "verify", review: "verify" };
-  const PAGE = { plan: ["Plan", "plan"], implement: ["Implement", "implement"], verify: ["Verify", "verify-checking"], review: ["Verify", "verify"] };
+  const PAGE = { plan: ["Plan", "plan"], implement: ["Implement", "implement"], verify: ["Verify", "implement"], review: ["Verify", "verify"] };
   const Elsewhere = (moment) => function StepElsewhere({ app }) {
     const step = THREE[moment];
     const [title, page] = PAGE[moment === "review" ? "review" : step];
     return (
       <Page step={step}>
-        <Gist app={app} title={title} meta={moment === "review" ? "Verify, once it is yours · drawn in the Workflow model" : step === "verify" ? "Verify, while the agents check · drawn in the Workflow model" : "The step page is drawn in the Workflow model"} />
+        <Gist app={app} title={title} meta={moment === "review" ? "The result page · drawn in the Workflow model" : step === "verify" ? "The list while agents check · drawn in the Workflow model" : "Drawn in the Workflow model"} />
         <p className="sp-prose"><a className="lnk" href={"../workflow/" + page + ".html"} target="_blank" rel="noreferrer">Open the {title} page</a></p>
       </Page>
     );

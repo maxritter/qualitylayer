@@ -1,23 +1,37 @@
-// The pull request's description of a task on disk: exported from its Verify file (pr-text.ts), with the
-// approved Plan's summary where nobody wrote a reason, and the file `gh --body-file` reads.
+// The pull request's description of a task on disk: its result page written out as text, or, where none
+// was drawn, its Verify file (pr-text.ts) with the approved Plan's summary where nobody wrote a reason.
+// Also the file `gh --body-file` reads.
 
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { RECORDS_DIR } from "../docs/names.ts"
 import { sectionRanges } from "../docs/rules/types.ts"
 import { withDataAsText } from "../factory-runtime/data-text.ts"
+import { filledStopPage } from "../stop/fill.ts"
+import { pageMarkdown, pageStory } from "../stop/markdown.ts"
+import { readStopPage } from "../stop/page.ts"
+import { stopProof } from "../stop/proof.ts"
+import { finalStop } from "../stop/stops.ts"
 import { readmePath, type Task } from "../task/store.ts"
-import { descriptionPath } from "./closing-record.ts"
-import { planSummary, pullRequestBody, section } from "./pr-text.ts"
+import { type ClosingPass, descriptionPath } from "./closing-pass.ts"
+import { pageBody, planSummary, pullRequestBody, section } from "./pr-text.ts"
 
 export { planSummary, pullRequestBody } from "./pr-text.ts"
 
-/** The description as it goes out: where Verify has no Why written, the approved Plan's summary says it. */
-export async function describeChange(ctx: Ctx, task: Task): Promise<string> {
+/**
+ * The description as it goes out: the result page's own words, else the Verify file's; where Verify has
+ * no Why written, the approved Plan's summary says it. `closing`: the pass as the approval being
+ * recorded reads it, whose own record is written after this text.
+ */
+export async function describeChange(ctx: Ctx, task: Task, closing?: ClosingPass): Promise<string> {
+  const stop = await finalStop(ctx, task)
+  const page = stop === null ? null : await filledStopPage(ctx, task, stop, closing)
+  if (page !== null && pageStory(page) !== "") return pageBody(pageMarkdown(page, { title: false }))
+  const proof = stop === null ? null : await stopProof(ctx, task, stop, { closing })
   const path = descriptionPath(task)
   const fs = ctx.fs.forPublication?.(task.repoRoot, task.dir) ?? ctx.fs
   const body = (await fs.exists(path))
-    ? pullRequestBody(await withDataAsText(ctx, task, await fs.readFile(path)))
+    ? pullRequestBody(await withDataAsText(ctx, task, await fs.readFile(path)), proof?.facts?.words)
     : ""
   if (sectionRanges(body).some(({ heading }) => heading === "Why")) return body
   const plan = await fs.readFile(readmePath(task)).catch(() => "")
@@ -41,14 +55,23 @@ export async function writeBodyFile(
     await ctx.fs.writeFile(file, body)
 }
 
+async function hasResultPage(ctx: Ctx, task: Task): Promise<boolean> {
+  const stop = await finalStop(ctx, task)
+  return stop !== null && (await readStopPage(ctx, task, stop.id)) !== null
+}
+
 /**
  * The file `gh pr create --body-file` reads: in a task the exported body, written beside the
  * records; in any other layout the description itself.
  */
-export async function pullRequestBodyFile(ctx: Ctx, task: Task): Promise<string> {
+export async function pullRequestBodyFile(
+  ctx: Ctx,
+  task: Task,
+  closing?: ClosingPass,
+): Promise<string> {
   const path = descriptionPath(task)
-  if (!(await ctx.fs.exists(path))) return path
+  if (!(await ctx.fs.exists(path)) && !(await hasResultPage(ctx, task))) return path
   const file = bodyFilePath(task)
-  await writeBodyFile(ctx, task, await describeChange(ctx, task))
+  await writeBodyFile(ctx, task, await describeChange(ctx, task, closing))
   return file
 }

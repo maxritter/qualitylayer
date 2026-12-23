@@ -64,7 +64,7 @@ export function workflowsBadge(counts) {
 
 const STEP_INDEX = { plan: 0, implement: 1, verify: 2, shipped: 3 };
 
-/** One step's status on the rail: done, working (agents), you (needs the person), stopped, or next. */
+/** One of the three discs of a workflow row: done, working (agents), you (needs the person), stopped, or next. */
 export function stepStatus(now, index) {
   const current = STEP_INDEX[now?.step] ?? 0;
   if (index < current) return "done";
@@ -73,10 +73,26 @@ export function stepStatus(now, index) {
   return now?.who === "stopped" ? "stopped" : "working";
 }
 
-/** The step whose body shows: the one the person browsed, else the current one (Shipped reads as Verify). */
-export function shownStep(now, browsed) {
-  if (browsed === "plan" || browsed === "implement" || browsed === "verify") return browsed;
-  return now?.step === "shipped" ? "verify" : (now?.step ?? "plan");
+/** The stage whose body shows: the one the person browsed, else the one the task stands at. */
+export function shownStage(stages, browsed) {
+  const list = Array.isArray(stages) ? stages : [];
+  return list.find(s => s.id === browsed) ?? list.find(s => s.current) ?? list[0] ?? null;
+}
+
+const LABELS_FIT = 3;
+/** The rail's names: up to three stages carry theirs, of more only the shown one (the others by icon). */
+export function railLabels(stages, shown) {
+  return stages.map(s => (stages.length <= LABELS_FIT || s.id === shown?.id ? s.label : ""));
+}
+
+/** The button that opens the stage in the App: a drawn page by that name. */
+export function openWords(stage) {
+  return stage.drawn ? "Open the page" : "Open in the App";
+}
+
+/** The App's Code side, as its switch names it. */
+export function codeWords(files) {
+  return `Code · ${files === 1 ? "1 file" : `${files} files`}`;
 }
 
 /** Focused project's rows first; each group keeps the server's order. */

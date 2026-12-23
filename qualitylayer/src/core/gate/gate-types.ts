@@ -8,6 +8,8 @@ import { readOptionalRecordBytes, writeRecordText } from "../records/files.ts"
 import type { ReviewHandle } from "../review/cross.ts"
 import type { PlanReviewCoverage } from "../review/plan-input.ts"
 import type { ShipChoice } from "../ship/choice.ts"
+import type { SeenPage } from "../stop/decision.ts"
+import type { PageStamp } from "../stop/page-stamp.ts"
 import { currentTaskRecordOwner } from "../task/answer-migration.ts"
 import { chatApproval } from "../task/prompts.ts"
 import type { SessionProof } from "../task/session-proof.ts"
@@ -76,10 +78,14 @@ export type GateFile = {
   by?: string
   /** The actual question/action receipt, when a question card or chat picker decided it. */
   origin?: GateDecisionOrigin
+  /** Exact drafts sent with this decision, so replay cannot take a later edit. */
+  commentIds?: string[]
   requestChanges?: FormalRequestChanges
   settled?: boolean
   /** When this gate decision was atomically committed as settled (epoch ms). */
   settledAt?: number
+  /** The drawn page as the person had it when they decided; null when they decided without one. */
+  page?: PageStamp | null
   /** Its task went back to the build after this approval, so the approval covers an earlier version. */
   reopened?: true
   /** True when the App settled an approved Plan gate before the planner's `wait` heard it. */
@@ -195,6 +201,8 @@ export type OpenResult = {
   target: string
   opened: number
   message: string
+  /** The page the person reads here, while something is left to do on it. */
+  page?: import("../stop/reply.ts").PageField["page"]
   then: string
   /** The other agent's review of this document, started with the gate. */
   reviews?: ReviewHandle[]
@@ -229,6 +237,8 @@ export type RecordOptions = {
   gateId?: string
   /** The final owned-code/scope revision displayed by the App. */
   revision?: string
+  /** The drawn page on the person's screen; absent for a decision made without one (chat, a command). */
+  page?: SeenPage
   origin?: GateDecisionOrigin
   /** The agent recorded it at the person's request: their words, as their last prompt holds them. */
   asked?: string

@@ -82,6 +82,7 @@ test.skipIf(!chrome)(
       await view.setContent(BUILDER_EDITOR_ARTIFACT)
       const regularPng = await view.locator("#saved").screenshot()
       await Bun.write(join(folder, regularPicture), regularPng)
+      expect((await repo.run(["gate", "open", "plan"])).json.ok).toBe(true)
       cockpit = await startCockpit(repo)
       const tasks = (await cockpit.json("/api/tasks")).tasks as { id: string }[]
       const id = tasks[0]?.id as string
@@ -157,7 +158,6 @@ test.skipIf(!chrome)(
       repo.cleanup()
     }
   },
-  45_000,
 )
 
 test.skipIf(!chrome)(
@@ -207,6 +207,7 @@ test.skipIf(!chrome)(
             .join("\n\n"),
         ),
       )
+      expect((await repo.run(["gate", "open", "plan"])).json.ok).toBe(true)
       server = await startCockpit(repo)
       const id = ((await server.json("/api/tasks")).tasks as { id: string }[])[0]?.id
       if (!id) throw Error("Missing task")
@@ -230,13 +231,11 @@ test.skipIf(!chrome)(
           .locator(selector)
           .click({ timeout: 1000 })
           .catch(() => {})
-      const gallery = view
-        .getByTestId("gallery-tabs")
-        .filter({ has: view.getByRole("tablist", { name: "Interface" }) })
-      await browserExpect(gallery.getByRole("tab")).toHaveCount(2)
-      for (const [index, [key, title, label]] of sections.entries()) {
-        await gallery.getByRole("tab").nth(index).click()
-        const preview = gallery.locator('[data-focus-section="' + key + '"]')
+      const screens = view.getByTestId("stop-document").getByTestId("artifact-preview")
+      await browserExpect(screens).toHaveCount(2)
+      for (const [key, title, label] of sections) {
+        const preview = screens.and(view.locator('[data-focus-section="' + key + '"]'))
+        await preview.scrollIntoViewIfNeeded()
         await browserExpect(preview.locator(".shot img")).toBeVisible({ timeout: 15000 })
         await browserExpect(preview.locator("iframe")).toHaveCount(0)
         const shot = preview.locator(".shot")
@@ -277,5 +276,4 @@ test.skipIf(!chrome)(
       repo.cleanup()
     }
   },
-  60000,
 )

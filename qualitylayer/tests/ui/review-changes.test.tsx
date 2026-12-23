@@ -13,7 +13,6 @@ const rtl = await mountDom()
 const { TaskView } = await import("../../src/ui/TaskView.tsx")
 const { RunProvider } = await import("../../src/ui/run-context.tsx")
 const { createDemoRunAdapter } = await import("../../src/ui/demo/agent-window.ts")
-const { StageGateCard } = await import("../../src/ui/steps/factory/StageGateCard.tsx")
 
 afterEach(() => {
   rtl.cleanup()
@@ -70,6 +69,20 @@ function waiting(surface: "plan" | "verify" | "stage", gateId: string): TaskDeta
   } as unknown as TaskDetail["factoryRun"]
 }
 
+/** The same run in a factory whose Plan comes after that stage, as Bugfix's does. */
+function beforeThePlan(run: TaskDetail["factoryRun"]): TaskDetail["factoryRun"] {
+  if (!run) return run
+  const { blueprint } = run.pinnedSpec
+  const plan = waiting("plan", "approve-plan")?.pinnedSpec.blueprint.stages ?? {}
+  return {
+    ...run,
+    pinnedSpec: {
+      ...run.pinnedSpec,
+      blueprint: { ...blueprint, stages: { ...blueprint.stages, ...plan } },
+    },
+  }
+}
+
 function show(step: "plan" | "verify", patch: Partial<TaskDetail>, doc?: string) {
   const world = stepPageApi(step, (task) => ({ ...task, question: null, batch: null, ...patch }))
   const go = mock()
@@ -90,14 +103,19 @@ function show(step: "plan" | "verify", patch: Partial<TaskDetail>, doc?: string)
   return { view, go }
 }
 
-test("Review changes on Verify opens the diff and takes the focus there", async () => {
-  const { view } = show("verify", {
+test("on Verify's own page the header decides and no bar repeats it; another page's bar opens the diff", async () => {
+  const patch: Partial<TaskDetail> = {
     stage: "verify",
     action: "final",
     verifyMode: "yours",
     gate: { ...pendingGate("final"), id: "g1" } as TaskDetail["gate"],
     factoryRun: waiting("verify", "final"),
-  })
+  }
+  const own = show("verify", patch)
+  expect(await own.view.findByTestId("review-approval-actions")).toBeTruthy()
+  expect(own.view.queryByTestId("attention-banner")).toBeNull()
+  own.view.unmount()
+  const { view } = show("verify", patch, "implement")
   const banner = await view.findByTestId("attention-banner")
   rtl.fireEvent.click(rtl.within(banner).getByRole("button", { name: "Review changes" }))
   const diff = await view.findByTestId("review-workspace")
@@ -121,26 +139,21 @@ test("a Plan that waits for its approval offers no change to review; another pag
   expect(other.go).toHaveBeenLastCalledWith(expect.objectContaining({ doc: "01-plan.md" }))
 })
 
-test("the bar of a factory's own stage takes the person to the decision already on the page", async () => {
-  const factoryRun = waiting("stage", "check-in")
-  const { view } = show("verify", {
+test("a factory's own stage is decided in the header; the bar leads there from another page only", async () => {
+  const patch: Partial<TaskDetail> = {
     stage: "implement",
     action: null,
     gate: null,
-    factoryRun,
-  })
-  rtl.render(
-    <StageGateCard
-      task={{ id: "p~t", files: [] } as unknown as TaskDetail}
-      run={factoryRun as NonNullable<typeof factoryRun>}
-      attemptId="att-1"
-    />,
-  )
-  const banner = await view.findByTestId("attention-banner")
+    factoryRun: beforeThePlan(waiting("stage", "check-in")),
+  }
+  const own = show("verify", patch, "stage:stage")
+  expect(await own.view.findByTestId("factory-stage-gate")).toBeTruthy()
+  expect(own.view.queryByTestId("attention-banner")).toBeNull()
+  own.view.unmount()
+  const other = show("verify", patch, "01-plan.md")
+  const banner = await other.view.findByTestId("attention-banner")
   rtl.fireEvent.click(rtl.within(banner).getByRole("button", { name: "Review Reproduce" }))
-  await rtl.waitFor(() =>
-    expect(document.activeElement?.getAttribute("data-testid")).toBe("factory-stage-gate"),
-  )
+  expect(other.go).toHaveBeenCalled()
 })
 
 const STOPPED = stoppedSentence("claude-code", { kind: "asked" })
@@ -208,8 +221,7 @@ test("a build that stopped early says why on the page, with one click to write t
   const banner = await view.findByTestId("attention-banner")
   expect(banner.textContent).toContain(STOPPED)
   expect(banner.getAttribute("data-tone")).toBe("neutral")
-  expect(await view.findByRole("heading", { name: "The build stopped" })).toBeTruthy()
-  expect(view.queryByText("Generating slices and tasks")).toBeNull()
+  expect(view.getByTestId("step-page").getAttribute("data-step")).toBe("implement")
   rtl.fireEvent.click(rtl.within(banner).getByRole("button", { name: "Send a message" }))
   expect(onRail).toHaveBeenLastCalledWith(true)
 })

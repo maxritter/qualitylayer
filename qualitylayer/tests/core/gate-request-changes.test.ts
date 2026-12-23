@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
+import { readComments } from "../../src/core/gate/comments.ts"
 import { readDecided, writeDecided } from "../../src/core/gate/decided.ts"
 import { open, readGate, record, settle } from "../../src/core/gate/gate.ts"
 import { served } from "../../src/core/next/reply.ts"
@@ -39,7 +40,7 @@ test("a real Plan change request retains its exact gate/native binding without c
     origin,
   })
   expect((await readDecided(w.ctx, w.task)).at(-1)?.requestChanges).toEqual(gate?.requestChanges)
-  expect(JSON.parse(await w.ctx.fs.readFile(join(w.task.runtimeDir, "comments.json")))).toEqual([])
+  expect(await readComments(w.ctx, w.task)).toEqual([])
   if (!gate) throw new Error("Missing change decision")
   const result = await settle(w.ctx, w.task, gate)
   expect(result.ok && result.data).toMatchObject({

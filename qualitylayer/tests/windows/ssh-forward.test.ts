@@ -91,7 +91,7 @@ describe.skipIf(!here)("ssh.exe's forward for a machine", () => {
       run.exited,
     ])
     expect({ code, out: out.trim(), errors }).toMatchObject({ code: 0, out: "reached" })
-  }, 60_000)
+  })
 
   test("it holds a forward on 127.0.0.2 that a request passes through, and 127.0.0.1 has no such port", async () => {
     const machine = Bun.serve({
@@ -124,7 +124,7 @@ describe.skipIf(!here)("ssh.exe's forward for a machine", () => {
     forward.kill()
     await forward.exited
     expect(await until(async () => !(await answers("127.0.0.2", local)), 5_000)).toBe(true)
-  }, 90_000)
+  })
 
   test("whether it accepts a socket file as the local end is written down, not required", async () => {
     const machine = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response("ok") })
@@ -143,5 +143,5 @@ describe.skipIf(!here)("ssh.exe's forward for a machine", () => {
       `ssh-forward: a socket file as the local end is ${accepted ? "accepted" : `refused (${said || "no message"})`}`,
     )
     expect(typeof accepted).toBe("boolean")
-  }, 60_000)
+  })
 })

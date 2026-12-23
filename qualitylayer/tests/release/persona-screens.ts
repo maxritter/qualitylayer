@@ -44,7 +44,8 @@ export type VisibleState = {
   turnControls: string[]
   questionCards: { kind: string; title: string; controls: string[]; width: number }[]
   dialogs: { name: string; controls: string[] }[]
-  reviewButton: boolean
+  /** The stage's switch offers its Code side. */
+  codeSide: boolean
   agentTabSelected: boolean
   agentTerminalText: string
 }
@@ -102,7 +103,7 @@ const VISIBLE_STATE = `(() => {
   const label = el => (el.getAttribute('aria-label') || el.innerText || el.value || '').trim().replace(/\\s+/g, ' ').slice(0, 80)
   const enabled = el => !el.disabled && el.getAttribute('aria-disabled') !== 'true'
   const view = document.querySelector('[data-testid="task-view"]') || document.body
-  const ACTION = /^(Approve|Approve Plan|Approve & start|Approve and start|Choose where to build|Start the build|Start the build on the Plan|Start planning|Review the code|Agree|Looks right|Yes|Send|Send changes|Continue|Answer|Answer in the terminal|Start|Copy prompt|Copy|Open the window|Restore|Resume|Try again|Retry|Ship|Merge|Open pull request|Done)\\b/i
+  const ACTION = /^(Approve|Approve Plan|Approve & start|Approve and start|Choose where to build|Start the build|Start the build on the Plan|Start planning|Code · \\d+|Agree|Looks right|Yes|Send|Send changes|Continue|Answer|Answer in the terminal|Start|Copy prompt|Copy|Open the window|Restore|Resume|Try again|Retry|Ship|Merge|Open pull request|Create pull request|Done)\\b/i
   const controls = [...view.querySelectorAll('button, [role="radio"], [role="option"], textarea, input[type="text"]')].filter(el => vis(el) && enabled(el))
   const turnControls = controls.filter(el => ACTION.test(label(el)) || el.closest('[data-testid="focus-card"], [data-testid="question-batch"], [data-testid=batch-question], [data-testid="interaction-now"], [data-testid="plan-turn"]') || /focus-choice|batch-choice/.test(el.getAttribute('data-testid') || '')).map(label)
   const cardSel = '[data-testid="focus-card"], [data-testid="question-batch"], [data-testid=batch-question], .cv-ask, [data-testid="asked-outside"], section[aria-label*="waiting for your answer"], [data-testid="need-card"]'
@@ -120,7 +121,7 @@ const VISIBLE_STATE = `(() => {
   const chip = [...document.querySelectorAll('button[aria-label^="Agent status ·"]')].find(vis)
   const composer = [...document.querySelectorAll('textarea[placeholder^="Message "]')].find(vis)
   const footer = [...document.querySelectorAll('.cv-session-meta')].find(vis)
-  const agentTab = [...document.querySelectorAll('[role="tab"]')].find(t => /^Agent\\b/.test(t.innerText.trim()) && vis(t))
+  const agentTab = [...document.querySelectorAll('#rs-tab-conversation, #rs-tab-terminal')].find(t => t.getAttribute('aria-selected') === 'true' && vis(t))
   const tree = [...document.querySelectorAll('[data-terminal-surface] .xterm-accessibility-tree, .xterm-accessibility-tree')].find(el => el.closest('[data-run-active="true"]') || vis(el))
   return {
     route: location.hash,
@@ -134,8 +135,8 @@ const VISIBLE_STATE = `(() => {
     turnControls,
     questionCards,
     dialogs,
-    reviewButton: [...document.querySelectorAll('button, a')].some(el => vis(el) && /^Review the code/.test(label(el))),
-    agentTabSelected: agentTab?.getAttribute('aria-selected') === 'true',
+    codeSide: [...document.querySelectorAll('button, a')].some(el => vis(el) && /^Code · \\d+ files?$/.test(label(el))),
+    agentTabSelected: Boolean(agentTab),
     agentTerminalText: tree ? [...tree.children].map(r => r.textContent ?? '').join('\\n').slice(-4000) : '',
   }
 })()`
@@ -161,34 +162,30 @@ async function axe(page: Page): Promise<ScreenRecord["axe"]> {
   }
 }
 
-/** Opens the Agent tab the way a person does: its tab, or the button that shows the side panel. */
+/** The agent's side of the panel: its conversation, or its terminal where there is no conversation. */
+const agentTabs = (page: Page) =>
+  page.locator("#rs-tab-conversation, #rs-tab-terminal").filter({ visible: true })
+
+/** Opens the agent beside the page the way a person does: its tab, or first the button that shows the side panel. */
 export async function openAgentTab(page: Page): Promise<boolean> {
-  const tab = page
-    .getByRole("tab", { name: /^Agent\b/ })
-    .filter({ visible: true })
-    .first()
-  if (await tab.isVisible().catch(() => false)) {
-    await tab.click().catch(() => {})
-    return true
+  const tabs = agentTabs(page)
+  if ((await tabs.count().catch(() => 0)) === 0) {
+    const toggle = page.getByTestId("sidebar-button").filter({ visible: true }).first()
+    if (!(await toggle.isVisible().catch(() => false))) return false
+    await toggle.click().catch(() => {})
+    await page.waitForTimeout(400)
   }
-  for (const name of [
-    /Agent, Files and Feedback/,
-    /^Show Files and Feedback/,
-    /Show the agent/,
-    /^Agent$/,
-  ]) {
-    const toggle = page.getByRole("button", { name }).filter({ visible: true }).first()
-    if (await toggle.isVisible().catch(() => false)) {
-      await toggle.click().catch(() => {})
-      await page.waitForTimeout(400)
-      if (await tab.isVisible().catch(() => false)) await tab.click().catch(() => {})
-      return true
-    }
-  }
-  return false
+  if ((await tabs.count().catch(() => 0)) === 0) return false
+  // One of the two already shows: the person sees the agent and presses nothing.
+  if ((await tabs.and(page.locator('[aria-selected="true"]')).count()) === 0)
+    await tabs
+      .first()
+      .click()
+      .catch(() => {})
+  return true
 }
 
-/** Every step: both window sizes, both themes, the task page and the Agent tab, each checked. */
+/** Every step: both window sizes, both themes, the task page and the agent, each checked. */
 export async function captureStep(
   page: Page,
   out: string,
@@ -198,11 +195,8 @@ export async function captureStep(
   const records: ScreenRecord[] = []
   const before = page.viewportSize() ?? { width: 1440, height: 900 }
   const stem = `${String(step).padStart(3, "0")}-${label.replace(/[^a-z0-9]+/gi, "-").slice(0, 48)}`
-  const selectedTab = await page
-    .evaluate(
-      `[...document.querySelectorAll('[role="tab"][aria-selected="true"]')].map(t => t.innerText.trim()).find(Boolean) ?? null`,
-    )
-    .catch(() => null)
+  const files = page.locator("#rs-tab-files").filter({ visible: true }).first()
+  const readFiles = (await files.getAttribute("aria-selected").catch(() => null)) === "true"
   for (const viewport of VIEWPORTS) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height })
     for (const theme of THEMES) {
@@ -229,15 +223,8 @@ export async function captureStep(
           ms: Date.now() - begun,
         })
       }
-      // Back to what the person had chosen, so the next size starts from the task page.
-      if (selectedTab && !/^Agent\b/.test(String(selectedTab))) {
-        const tab = page
-          .getByRole("tab", { name: String(selectedTab), exact: true })
-          .filter({ visible: true })
-          .first()
-        if (await tab.isVisible().catch(() => false))
-          await tab.click({ timeout: 1500 }).catch(() => {})
-      }
+      // Back to what the person had chosen, so the next size starts from the same panel.
+      if (readFiles) await files.click({ timeout: 1500 }).catch(() => {})
     }
   }
   await page.setViewportSize(before)

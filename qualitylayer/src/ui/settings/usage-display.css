@@ -52,7 +52,6 @@
   padding: 8px 0;
   color: var(--ql-text-muted);
 }
-.q-usage-select:focus-visible,
 .q-usage-readings input:focus-visible {
   outline: 2px solid var(--ql-accent);
   outline-offset: 2px;

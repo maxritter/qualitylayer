@@ -6,6 +6,7 @@ import {
   stoppedByPerson,
   stoppedReason,
 } from "../core/run/contracts.ts"
+import { drawsPage } from "../core/stop/drawing.ts"
 import type { TaskSummary } from "./api.ts"
 import { askingYou, autonomous, type ForYouItem, forYouIn } from "./model.ts"
 import type { RunWindow } from "./run-context.tsx"
@@ -27,7 +28,7 @@ function hasOpenTaskNeeds(task: TaskSummary): boolean {
 
 /** The person's own decision or answer waits: it comes before what became of the agent. */
 export function explicitAttention(task: TaskSummary): boolean {
-  if (autonomous(task)) return false
+  if (autonomous(task) || drawsPage(task, Date.now())) return false
   if (hasOpenTaskNeeds(task)) return true
   return task.gate?.decision === "pending" && !task.gate.settled
 }

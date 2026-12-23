@@ -1,4 +1,4 @@
-// `artifact export <name> --format html|pdf|png`: the App's Export, written to a file.
+// `artifact export <name> --format html|pdf|png|markdown`: the App's Export, written to a file.
 
 import { artifactMeta } from "../../core/artifact/format.ts"
 import type { LastingRead } from "../../core/artifact/lasting.ts"
@@ -6,6 +6,7 @@ import type { ArtifactFile } from "../../core/artifact/store.ts"
 import { failure } from "../../core/artifact/workspace.ts"
 import { artifactExportInput, preparePages } from "../../core/export/prepare.ts"
 import type { ExportFormat, ExportPage } from "../../core/export/types.ts"
+import type { Task } from "../../core/task/store.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { withoutNotice } from "../../workflow/notice.ts"
 import { designPages, isDesign } from "./artifact-design.ts"
@@ -17,9 +18,10 @@ import {
   pageOf,
   type Where,
 } from "./artifact-shared.ts"
+import { taskOfHome } from "./artifact-stop-page.ts"
 import { writeExport } from "./export-output.ts"
 
-const FORMATS: readonly string[] = ["html", "pdf", "png"]
+const FORMATS: readonly string[] = ["html", "pdf", "png", "markdown"]
 const APP_FLAGS = ["format", "all-pages", "state", "section"]
 
 /** Without any of the App's options, `artifact export` stays the one page's HTML it always was. */
@@ -31,7 +33,7 @@ type Asked = { format: ExportFormat; all: boolean; section?: string; state?: str
 function readAsked(flags: ArtifactFlags): Result<Asked> {
   const { format = "html", page, state, section, out } = flags
   if (typeof format !== "string" || !FORMATS.includes(format))
-    return badArgs("--format is html, pdf or png")
+    return badArgs("--format is html, pdf, png or markdown")
   if ([page, state, section, out].includes(true))
     return badArgs("--page, --state, --section and --out each need a value")
   const all = flags["all-pages"] !== undefined
@@ -56,6 +58,7 @@ async function htmlPages(
   title: string | undefined,
   flags: ArtifactFlags,
   asked: Asked,
+  task: Task | null,
 ): Promise<Result<Exported>> {
   const names = asked.all && entry.folder ? entry.folder.pages : [flags.page]
   const files: (ArtifactFile & { title: string })[] = []
@@ -71,7 +74,7 @@ async function htmlPages(
     files,
     async (file) => {
       const page = files.find((each) => each.file === file)
-      const read = page && (await loadShotHtml(ctx, page))
+      const read = page && (await loadShotHtml(ctx, page, undefined, task))
       if (read && !read.ok) throw Error(read.error.message)
       return read && withoutNotice(read.data.html)
     },
@@ -85,9 +88,10 @@ async function readPages(
   found: { entry: ArtifactFile; lasting?: LastingRead },
   flags: ArtifactFlags,
   asked: Asked,
+  task: Task | null,
 ): Promise<Result<Exported>> {
   const title = found.lasting?.config.title
-  if (!isDesign(found.entry)) return htmlPages(ctx, found.entry, title, flags, asked)
+  if (!isDesign(found.entry)) return htmlPages(ctx, found.entry, title, flags, asked, task)
   if (flags.page || asked.state)
     return badArgs("Name a design's screen with --section screen:<id>[:<variant>], or --all-pages")
   const pages = await designPages(found.entry, title ?? found.entry.name, asked)
@@ -105,7 +109,13 @@ export async function exportCmd(
   const found = await locateArtifact(ctx, at, name, flags.project === true)
   if (!found.ok) return found
   try {
-    const read = await readPages(ctx, found.data, flags, asked.data)
+    const read = await readPages(
+      ctx,
+      found.data,
+      flags,
+      asked.data,
+      taskOfHome(at, found.data.home),
+    )
     if (!read.ok) return read
     const { title, pages } = read.data
     const input = await artifactExportInput(title, asked.data.format, pages)

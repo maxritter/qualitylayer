@@ -247,7 +247,6 @@ test(
     await recordSliceCommit(f.ctx, f.task, (await f.repo.git(["rev-parse", "HEAD"])).trim())
     expect(await passStanding(ctx, await f.reload())).toEqual({ stands: true })
   }),
-  60_000,
 )
 
 /**
@@ -305,7 +304,6 @@ describe.each([
       })
       expect(approved.ok).toBe(true)
     }),
-    60_000,
   )
 
   test(
@@ -328,7 +326,6 @@ describe.each([
       expect(await why(f)).toContain("src/main.ts")
       expect(await phase(f)).toBe("rechecking")
     }),
-    60_000,
   )
 
   // One receipt form is enough here: the rule reads the commits' paths the same way in both.
@@ -347,7 +344,6 @@ describe.each([
       await commitProduction(f, "other: production")
       expect(await stands(f)).toBe(true)
     }),
-    60_000,
   )
 })
 
@@ -379,7 +375,6 @@ describe.each([
       expect(await why(f)).toContain("src/plugins/extra.ts")
       expect(await phase(f)).toBe("rechecking")
     }),
-    60_000,
   )
 })
 
@@ -421,7 +416,6 @@ describe("a command of the task's session that created no commit", () => {
       expect(await stands(f)).toBe(false)
       expect(await phase(f)).toBe("rechecking")
     }),
-    60_000,
   )
 
   // Review 8, F1, the scenario itself: A's yielded command commits C while B's successful call
@@ -466,7 +460,6 @@ describe("a command of the task's session that created no commit", () => {
       // The other task's record staying or going changes nothing, days on either.
       expect(await passStanding(daysOn(f, 9), await f.reload())).toMatchObject({ stands: false })
     }),
-    60_000,
   )
 
   test(
@@ -506,7 +499,6 @@ describe("a command of the task's session that created no commit", () => {
       expect(await stands(f)).toBe(true)
       expect(await phase(f)).toBe("yours")
     }),
-    60_000,
   )
 })
 
@@ -526,7 +518,6 @@ describe("a pass whose receipt says the task's sessions were observed", () => {
       expect(await passStanding(ctx, await f.reload())).toEqual({ stands: true })
       expect(await passStanding(daysOn(f, 400), await f.reload())).toEqual({ stands: true })
     }),
-    60_000,
   )
 
   test(
@@ -544,7 +535,6 @@ describe("a pass whose receipt says the task's sessions were observed", () => {
       expect(await stands(f)).toBe(true)
       expect(await phase(f)).toBe("yours")
     }),
-    60_000,
   )
 
   test(
@@ -561,7 +551,6 @@ describe("a pass whose receipt says the task's sessions were observed", () => {
       expect(await stands(f)).toBe(false)
       expect(await why(f)).toContain("src/main.ts")
     }),
-    60_000,
   )
 
   test(
@@ -577,7 +566,6 @@ describe("a pass whose receipt says the task's sessions were observed", () => {
         await f.ctx.fs.remove(join(edits(f), name))
       expect(await passStanding(daysOn(f, 30), await f.reload())).toMatchObject({ stands: false })
     }),
-    60_000,
   )
 
   test(
@@ -599,7 +587,6 @@ describe("a pass whose receipt says the task's sessions were observed", () => {
       const kept = await keptOwnChanges(f.ctx, f.task.runtimeDir)
       expect([kept.files.size, kept.commits.size, kept.generation]).toEqual([0, 0, handed.data.id])
     }),
-    60_000,
   )
 
   // Review 5, N1: an observer read the record under the old judge. A new judge is handed out
@@ -642,7 +629,6 @@ describe("a pass whose receipt says the task's sessions were observed", () => {
         await f.ctx.fs.remove(join(edits(f), name))
       expect(await passStanding(daysOn(f, 4), await f.reload())).toMatchObject({ stands: false })
     }),
-    60_000,
   )
 
   // Review 6, R2: a recorder read the OLD judge's receipt and paused. The new judge started its
@@ -693,7 +679,6 @@ describe("a pass whose receipt says the task's sessions were observed", () => {
         await f.ctx.fs.remove(join(edits(f), name))
       expect(await passStanding(daysOn(f, 4), await f.reload())).toMatchObject({ stands: false })
     }),
-    60_000,
   )
 
   // Review 3, N4: the kept record binds to the change, not to the path for ever.
@@ -733,7 +718,6 @@ describe("a pass whose receipt says the task's sessions were observed", () => {
         await f.repo.git(["commit", "--quiet", "-m", "other: takes it along"])
         expect(await stands(f)).toBe(false)
       })(),
-    60_000,
   )
 
   // Review 4, F1: a pass check reads the file back at the judged bytes; before it writes that
@@ -799,7 +783,6 @@ describe("a pass whose receipt says the task's sessions were observed", () => {
       expect(await stands(f)).toBe(false)
       expect(await why(f)).toContain("src/main.ts")
     }),
-    60_000,
   )
 
   // Review 3, old finding 7: what the pass knows of another task's unfinished edit is kept with
@@ -826,7 +809,6 @@ describe("a pass whose receipt says the task's sessions were observed", () => {
       await f.edit("src/main.ts", "// and one more line, unrecorded\n")
       expect(await stands(f)).toBe(false)
     }),
-    60_000,
   )
 
   // Review 3, N2: the mark exempts a change only where the evidence covers it.
@@ -851,7 +833,6 @@ describe("a pass whose receipt says the task's sessions were observed", () => {
       await claimedByAnotherTask(f, sha)
       expect(await stands(f)).toBe(false)
     }),
-    60_000,
   )
 
   test(
@@ -869,7 +850,6 @@ describe("a pass whose receipt says the task's sessions were observed", () => {
       await f.ctx.fs.remove(join(edits(f), "other-commits.json"))
       expect(await stands(f)).toBe(false)
     }),
-    60_000,
   )
 })
 
@@ -906,7 +886,6 @@ describe("a receipt without the mark: content and positive attribution decide, n
       })
       expect(await stands(f)).toBe(true)
     }),
-    60_000,
   )
 
   test(
@@ -923,7 +902,6 @@ describe("a receipt without the mark: content and positive attribution decide, n
       await observed(f, true)
       expect(await stands(f)).toBe(true)
     }),
-    60_000,
   )
 
   test(
@@ -942,7 +920,6 @@ describe("a receipt without the mark: content and positive attribution decide, n
       await claimedByAnotherTask(f, sha)
       expect([await stands(f), await later(4), await later(400)]).toEqual([false, false, false])
     }),
-    60_000,
   )
 })
 
@@ -960,7 +937,6 @@ describe("a change left uncommitted, with every commit as the judge read it", ()
       expect(await why(f)).toContain("src/main.ts")
       expect(await phase(f)).toBe("rechecking")
     }),
-    60_000,
   )
 
   test(
@@ -977,7 +953,6 @@ describe("a change left uncommitted, with every commit as the judge read it", ()
       expect(await stands(f)).toBe(false)
       expect(await why(f)).toContain("src/extra.ts")
     }),
-    60_000,
   )
 
   // No circling: the judge reads the working tree, so a file that was uncommitted when it was
@@ -1002,7 +977,6 @@ describe("a change left uncommitted, with every commit as the judge read it", ()
       await f.repo.git(["checkout", "--", "src/main.ts"])
       expect(await stands(f)).toBe(false)
     }),
-    60_000,
   )
 
   // Review finding 6: the judge read these bytes while they were uncommitted. Committing them, by
@@ -1033,7 +1007,6 @@ describe("a change left uncommitted, with every commit as the judge read it", ()
         expect(await page(f)).toBe(true)
         expect(await phase(f)).toBe("yours")
       })(),
-    60_000,
   )
 
   test(
@@ -1074,7 +1047,6 @@ describe("a change left uncommitted, with every commit as the judge read it", ()
       expect(more).toHaveLength(1)
       expect(await stands(f)).toBe(false)
     }),
-    60_000,
   )
 
   // Review 4, F5: the same through QualityLayer's own commit path. A registered commit of bytes
@@ -1112,7 +1084,6 @@ describe("a change left uncommitted, with every commit as the judge read it", ()
       )
       expect(await stands(f)).toBe(false)
     }),
-    60_000,
   )
 
   // Review 5, N6: the same with nobody looking in between. Whether a registered commit claims a
@@ -1152,7 +1123,6 @@ describe("a change left uncommitted, with every commit as the judge read it", ()
       )
       expect(await stands(f)).toBe(false)
     }),
-    60_000,
   )
 
   // Review 6, R4: the same for a file the judge read committed. Another session changes it, the
@@ -1178,7 +1148,6 @@ describe("a change left uncommitted, with every commit as the judge read it", ()
       // The first look at the pass comes only now.
       expect(await stands(f)).toBe(true)
     }),
-    60_000,
   )
 
   test(
@@ -1189,7 +1158,6 @@ describe("a change left uncommitted, with every commit as the judge read it", ()
       expect(await stands(f)).toBe(true)
       expect(await phase(f)).toBe("yours")
     }),
-    60_000,
   )
 
   test(
@@ -1216,6 +1184,5 @@ describe("a change left uncommitted, with every commit as the judge read it", ()
       await f.edit("src/main.ts", "// and one more line, unrecorded\n")
       expect(await stands(f)).toBe(false)
     }),
-    60_000,
   )
 })

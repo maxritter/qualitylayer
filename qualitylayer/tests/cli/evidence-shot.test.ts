@@ -133,17 +133,19 @@ for (const change of [
     ])
     expect(result.ok).toBe(true)
     if (!result.ok) throw new Error(result.error.message)
+    // What is not committed yet is the change as it stands: it is captured like any other.
+    const captured = change === "stable" || change.endsWith("before")
     expect(result.data).toMatchObject(
-      change === "stable"
+      captured
         ? { outcome: "captured", file: expect.stringMatching(/\.png$/) }
         : { outcome: expect.stringMatching(/^unavailable: /), file: null, shotDigest: null },
     )
-    expect(shot).toHaveBeenCalledTimes(change.endsWith("before") || change === "git-error" ? 0 : 1)
+    expect(shot).toHaveBeenCalledTimes(change === "git-error" ? 0 : 1)
     expect(JSON.stringify(result)).not.toContain("PRIVATE_GIT_")
     const rows = await Bun.file(join(task.dir, "records", "screens.json")).json()
     expect(rows).toHaveLength(1)
-    expect(rows[0].outcome === "captured").toBe(change === "stable")
-  }, 60_000)
+    expect(rows[0].outcome === "captured").toBe(captured)
+  })
 
 test("evidence shot records no-browser honestly for the exact planned surface", async () => {
   repo = await tmpRepo()
@@ -228,7 +230,33 @@ test("evidence shot records no-browser honestly for the exact planned surface", 
     { env: { QUALITYLAYER_CHROME: "none" } },
   )
   expect(invented.code).not.toBe(0)
-}, 60_000)
+})
+
+test("a Plan drawn as one page names no screens: any name for one is taken", async () => {
+  repo = await tmpRepo()
+  const ctx = realCtx({ env: repo.env, cwd: repo.repo })
+  const ref = await resolveRepo(ctx)
+  if (!ref.ok) throw new Error(ref.error.message)
+  const task = await createTask(ctx, ref.data, "Drawn plan", { type: "feature" })
+  await patchReadme(ctx, task, { base: (await repo.git(["rev-parse", "HEAD"])).trim() })
+  spyOn(render, "findChrome").mockReturnValue("fixture-chrome")
+  spyOn(render, "renderUrl").mockResolvedValue(capturePng())
+  const shot = (key: string) =>
+    evidenceCmd(ctx, [
+      "shot",
+      key,
+      "--url",
+      "http://127.0.0.1:1234",
+      "--run",
+      "r1",
+      "--mode",
+      "scripted",
+    ])
+  const taken = await shot("billing-page")
+  if (!taken.ok) throw new Error(taken.error.message)
+  expect(taken.data).toMatchObject({ key: "billing-page", outcome: "captured", width: 1280 })
+  expect((await shot("../billing")).ok).toBe(false)
+})
 
 test("evidence shot refuses a missing run or mode, and an unknown step, before recording anything", async () => {
   repo = await tmpRepo()
@@ -250,7 +278,7 @@ test("evidence shot refuses a missing run or mode, and an unknown step, before r
     expect(reply.code).not.toBe(0)
     expect(reply.stdout).toMatch(/--run|--mode|--step/)
   }
-}, 60_000)
+})
 
 test("evidence shot rejects non-loopback URLs before attempting Chrome", async () => {
   repo = await tmpRepo()
@@ -259,7 +287,7 @@ test("evidence shot rejects non-loopback URLs before attempting Chrome", async (
     expect(reply.code).not.toBe(0)
     expect(reply.stdout).toContain("loopback")
   }
-}, 60_000)
+})
 
 test.skipIf(chrome === null)(
   "two seeded routes keep their actual page keys, viewport, theme and selectors",
@@ -371,7 +399,6 @@ test.skipIf(chrome === null)(
       server.stop(true)
     }
   },
-  60_000,
 )
 
 test.skipIf(chrome === null)(
@@ -490,5 +517,4 @@ test.skipIf(chrome === null)(
       server.stop(true)
     }
   },
-  60_000,
 )

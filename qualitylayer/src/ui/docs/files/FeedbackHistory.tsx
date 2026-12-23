@@ -20,8 +20,11 @@ const when = (at: number) =>
 /** A remark the person wrote: an answer picked on an item without words is not feedback. */
 const said = (c: Comment) => c.remark.trim() !== "" && c.immediate !== true
 
-const placeOf = (c: Comment) =>
-  c.anchor ? `${c.anchor.file.replace(/^.*\//, "")}:${c.anchor.line}` : c.doc.replace(/^.*\//, "")
+const placeOf = ({ anchor, build, doc }: Comment) => {
+  const line = anchor?.line ?? build?.line
+  const file = (anchor?.file ?? build?.id ?? doc).replace(/^.*\//, "")
+  return line === undefined ? file : `${file}:${line}`
+}
 
 export function FilesFeedbackHistory({ task }: { task: Pick<TaskDetail, "comments"> }) {
   const earlier = task.comments.filter(said).sort((a, b) => a.created - b.created)

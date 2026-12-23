@@ -120,7 +120,7 @@ describe("install.sh", () => {
     const installed = join(repo.home, ".qualitylayer", "bin", "qualitylayer")
     expect(Bun.hash(await Bun.file(installed).bytes())).toBe(Bun.hash(binary))
     expect(await Bun.file(join(repo.home, ".qualitylayer", "manifest.json")).exists()).toBe(true)
-  }, 120_000)
+  })
 
   test("discovers and installs the new major through the signed release fixture", async () => {
     fixtureVersion = "13.0.0"
@@ -134,7 +134,7 @@ describe("install.sh", () => {
     const installed = join(repo.home, ".qualitylayer", "bin", "qualitylayer")
     expect(Bun.hash(await Bun.file(installed).bytes())).toBe(Bun.hash(binary))
     expect(await Bun.file(join(repo.home, ".qualitylayer", "manifest.json")).exists()).toBe(true)
-  }, 120_000)
+  })
 
   test("the public installer leaves Pilot Shell 11 installed alongside QualityLayer", async () => {
     repo = await v11Repo()
@@ -158,7 +158,7 @@ describe("install.sh", () => {
       expect(await Bun.file(join(repo.home, ".claude/skills", name, "SKILL.md")).exists()).toBe(
         true,
       )
-  }, 120_000)
+  })
 
   test("with Pilot Shell 11 installed, a tampered release still installs and removes nothing", async () => {
     repo = await v11Repo()
@@ -169,7 +169,7 @@ describe("install.sh", () => {
     expect(result.err).toContain("checksum mismatch")
     expect(result.err).toContain("nothing was installed")
     expect(diff(before, snapshot(repo.home))).toEqual([])
-  }, 60_000)
+  })
 
   test("`update` downloads, verifies, replaces and refreshes; a tampered release changes nothing", async () => {
     repo = await tmpRepo({ licence: "none" })
@@ -238,5 +238,5 @@ describe("install.sh", () => {
     })
     expect(result.code).toBe(0)
     expect(requests.some((path) => path.includes("releases"))).toBe(false)
-  }, 120_000)
+  })
 })

@@ -31,7 +31,7 @@ test("bounded regular reads refuse links, directories, excess bytes and named pi
   } finally {
     await rm(root, { recursive: true, force: true })
   }
-}, 5000)
+})
 
 test("Git source reads preserve an initial UTF-8 BOM for byte-bound source witnesses", async () => {
   const root = await mkdtemp(join(tmpdir(), "ql-git-bytes-"))

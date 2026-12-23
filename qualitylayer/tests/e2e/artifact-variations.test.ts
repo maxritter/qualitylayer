@@ -157,5 +157,4 @@ for (const theme of ["light", "dark"] as const)
         repo.cleanup()
       }
     },
-    120_000,
   )

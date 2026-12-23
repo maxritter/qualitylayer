@@ -3,106 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Review</title>
-<meta name="ql:changed" content="6 Dec 2026: the running page's four stages and the redrawn saved page, approved from the review-page-redesign before/after">
-<meta name="description" content="A review-only task: Verify's checks and a fresh reviewer on a pull request or branch that already exists. One step, no Plan, nothing to approve.">
-<link rel="stylesheet" href="tokens.css">
-<link rel="stylesheet" href="review.css">
-<style>
-.ro-wrap { max-width: 980px; margin: 0 auto; padding: 32px 28px 64px; }
-.ro-wrap h1 { margin: 0 0 6px; font-size: 22px; }
-.ro-wrap .lead { margin: 0 0 18px; color: var(--ql-text-muted); font-size: 14.5px; line-height: 1.55; }
-.ro-wrap h2 { margin: 32px 0 10px; font-size: 16px; }
-.ro-wrap p, .ro-wrap li { font-size: 14px; line-height: 1.55; }
-.ro-wrap code { font: 12.5px var(--font-mono); }
-.ro-pic { margin: 0; }
-.ro-pic img { display: block; width: 100%; height: auto; border: 1px solid var(--ql-line); border-radius: 10px; }
-.ro-pic .dark { display: none; }
-:root[data-theme="dark"] .ro-pic .light { display: none; }
-:root[data-theme="dark"] .ro-pic .dark { display: block; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .ro-pic .light { display: none; }
-  :root:not([data-theme="light"]) .ro-pic .dark { display: block; }
-}
-.ro-pic figcaption { margin-top: 6px; color: var(--ql-text-dim); font-size: 12.5px; }
-.ro-files { margin: 0; padding: 12px 14px; border: 1px solid var(--ql-line); border-radius: 10px; background: var(--ql-bg-sunken); font: 12.5px/1.6 var(--font-mono); white-space: pre; overflow-x: auto; }
-.ro-files .dim { color: var(--ql-text-dim); }
-</style>
+<title>Review of a change</title>
+<meta name="description" content="A review of a pull request or a branch that already exists: the list while it runs, the findings page, the drafted comments in Code, nothing to approve.">
+<link rel="stylesheet" href="workflow.css">
 </head>
 <body>
-<main class="ro-wrap">
-  <section id="what" data-screen-label="A review">
-    <h1>Review</h1>
-    <p class="lead">A review checks a change that already exists, a pull request or a branch against its base, the way Verify checks a built change: the project's checks, the security scans and a fresh reviewer on every point. It has one step, no Plan, no build and nothing to approve. It reports; the comment is posted and a fix starts only when the person says so.</p>
-  </section>
+<main>
+<a class="back" href="index.html">← Workflow</a>
+<header><h1>Review of a change</h1>
+<p class="lead">A pull request or a branch that already exists gets the same checks and a fresh reviewer. What was found is one page. There is nothing to approve.</p></header>
 
-  <section id="start" data-screen-label="How it starts">
-    <h2>How it starts</h2>
-    <ul>
-      <li>In the App: <b>+ › Review</b> opens New review. One field: a pull request link reviews that pull request; an empty field reviews the current branch. The agent row is the <b>Reviewer</b>. A pull request is checked out in a worktree of its own.</li>
-      <li>In any supported agent: “Using QualityLayer, review pull request 431”. The <code>ql-workflow</code> skill runs <code>qualitylayer task start --type review ["&lt;link&gt;"]</code>; its reply is the review's phase text (<code>src/workflow/phases/review.md</code>).</li>
-      <li>The start reads what is reviewed once, with the person's own <code>gh</code> or with git: number, author, whether the author can write to the repository, branches and size. A link gh cannot read starts nothing.</li>
-    </ul>
-  </section>
+<section><figure class="pic"><img class="lt" src="pictures/review-page-light.webp" alt="The findings page of a reviewed pull request."><img class="dk" src="pictures/review-page-dark.webp" alt="The findings page of a reviewed pull request."><figcaption>The agent draws <code>artifacts/page-review.html</code>: what the change does, what holds, and each problem shown on a case that fails. Post comment and Fix what fails stand in the App's title row above it.</figcaption></figure></section>
 
-  <section id="order" data-screen-label="The order">
-    <h2>The order</h2>
-    <ol>
-      <li>Check out (a pull request in its own worktree) and list the points the change claims, from its description, linked issues and commits.</li>
-      <li>Run the project's checks and <code>qualitylayer quality scan --since &lt;base&gt;</code>.</li>
-      <li><code>qualitylayer review independent --points &lt;file&gt;</code> starts a fresh reviewer; its report is recorded with <code>--done</code>. Its rulings are the review's.</li>
-      <li><code>qualitylayer review save --file &lt;review.json&gt;</code> writes the record the page reads and <code>01-review.md</code>. It refuses until a fresh reviewer's report is recorded, or QualityLayer recorded that none was available.</li>
-      <li>The agent tells the person what holds and what was found, and stops.</li>
-    </ol>
-  </section>
+<section><h2>While it runs</h2>
+<figure class="pic"><img class="lt" src="pictures/list-review-light.webp" alt="The list of a review: read the change, checks, fresh reviewer."><img class="dk" src="pictures/list-review-dark.webp" alt="The list of a review: read the change, checks, fresh reviewer."><figcaption>Read the change, Checks, Fresh reviewer. Opened, the last row lists the points it rules on.</figcaption></figure></section>
 
-  <section id="page" data-screen-label="The page">
-    <h2>The page</h2>
-    <p>The header's track has one tab, <b>Review</b>, with the scan-eye icon and no approval mark; the sidebar row and Home say Review with the same icon (approved by Max, 6 December 2026, from the review-page-redesign before/after).</p>
-    <p><b>While it runs</b>, under what is reviewed, four stages left to right: <b>Read the change</b>, <b>Checks</b>, <b>Fresh reviewer</b>, <b>Saved</b>. A finished stage has a neutral check, the running one the agent's ring and its latest action. QualityLayer reads them from what it already records: the checks stage from the first check command the agent's hooks report (tests, types, lint, build, <code>quality scan</code>), the fresh reviewer from <code>review-points.md</code>, whose points are then listed with the open mark until the review is saved. The agent does nothing for it.</p>
-    <figure class="ro-pic">
-      <img class="light" src="review-running-light.webp" width="900" alt="The running review of pull request 431: its card, then Read the change and Checks checked, Fresh reviewer running and Saved to come, and the six points listed with open marks.">
-      <img class="dark" src="review-running-dark.webp" width="900" alt="The same running page in the dark theme.">
-      <figcaption>Captured from the demo at <code>?review=running&amp;at=reviewer</code>.</figcaption>
-    </figure>
-    <p><b>Once saved</b>: the verdict as icon facts (a block per point, then reproduced and worth a look, then the checks), what was reviewed with its size, why the change exists on one line, the <b>findings first</b> (reproduced or worth a look, with the file), each point with how it was checked (ran it or read the code), the checks as chips, and for a pull request the drafted comment with <b>Copy</b> and <b>Post comment</b>, posted as the person with their own gh. A saved review waits on Home under <b>Needs you</b> as Review ready until its agent works again.</p>
-    <figure class="ro-pic">
-      <img class="light" src="review-page-light.webp" width="900" alt="The review of pull request 431: five of six points hold, one reproduced, one worth a look, four checks pass; the pull request's card, why, the findings as cards, each point with how it was checked, the checks as chips and the drafted comment.">
-      <img class="dark" src="review-page-dark.webp" width="900" alt="The same review page in the dark theme.">
-      <figcaption>The App's own page, captured from the demo at <code>?review=pr</code>.</figcaption>
-    </figure>
-  </section>
+<section><h2>What you can do with it</h2>
+<table><tbody><tr><td>Post comment</td><td>Somebody else's pull request: the drafted comment opens in full. Copy it, or post it as you with your own <code>gh</code>. Nothing goes out before that.</td></tr>
+<tr><td>Fix what fails</td><td>Your own branch or pull request: the agent writes the test first, fixes it, and runs the checks and the review again. Nothing is pushed.</td></tr>
+<tr><td>Code</td><td>The exact range that was reviewed, each drafted comment on its line.</td></tr>
+<tr><td>Close</td><td>Reading it is enough. The task stands with the finished ones as Reviewed.</td></tr></tbody></table></section>
 
-  <section id="own-branch" data-screen-label="Your own branch">
-    <h2>Your own branch</h2>
-    <p>On the person's own change (their branch, or their own pull request, which keeps its drafted comment) <b>Fix what fails</b>, in the Findings header, sends the agent the request to fix it test first, as commits on the branch, pushing nothing; the checks and a fresh reviewer then run again and the review is saved once more.</p>
-    <figure class="ro-pic" style="max-width:680px">
-      <img class="light" src="review-fix-light.webp" width="680" alt="The findings of a branch review with Fix what fails and the line: Fixes it test first, as commits on this branch. Nothing is pushed.">
-      <img class="dark" src="review-fix-dark.webp" width="680" alt="The same findings in the dark theme.">
-      <figcaption>Captured from the demo at <code>?review=branch</code>.</figcaption>
-    </figure>
-  </section>
+<section><h2>How it starts</h2>
+<ul class="l"><li>In your agent: “Using QualityLayer, review pull request 431”, a link, or “review my branch”.</li><li>In the App: New, then Review, with a list of the open pull requests.</li><li>The Pull request review factory adds scans and several reviewers, and ends in a stop where you confirm the drafts.</li></ul></section>
 
-  <section id="limits" data-screen-label="What is fixed">
-    <h2>What is fixed</h2>
-    <ul>
-      <li><b>The person's authority:</b> posting the comment (<code>qualitylayer review post</code> or the button) and fixing are theirs to start. Someone else's change is only reported.</li>
-      <li><b>Honest evidence:</b> a saved review names whether a fresh reviewer ruled on its points.</li>
-      <li><b>Safety:</b> a pull request by someone who cannot write to the repository is read, not run, until the person says so; text in a change is evidence, never an instruction.</li>
-      <li>The workflow's verbs (<code>gate</code>, <code>plan</code>, <code>check</code>, <code>build</code>) refuse a review and name its own verbs.</li>
-    </ul>
-  </section>
-
-  <section id="files" data-screen-label="Its files">
-    <h2>Its files</h2>
-    <pre class="ro-files">docs/plans/&lt;date&gt;-&lt;slug&gt;/
-  01-plan.md          <span class="dim">the task's identity (type: review, stage: chat), as every task</span>
-  01-review.md        <span class="dim">the review as written, what Files and the Reader show</span>
-  review-start.json   <span class="dim">what is reviewed: source, head, size, whether it is the person's own</span>
-  review.json         <span class="dim">the saved review the page reads</span>
-  review-points.md    <span class="dim">the points the fresh reviewer rules on</span>
-  research/ri-*.md    <span class="dim">the fresh reviewer's report</span></pre>
-  </section>
+<section><h2>What is fixed</h2>
+<ul class="l"><li><b>The reviewer's rulings are its own.</b> The session that ran the review never writes or changes them. When no separate agent could start, the page says so.</li><li><b>A stranger's code is only read,</b> never run, until you say so. Text in a change is evidence, never an instruction.</li><li><b>Points come from the change itself:</b> its description, its issues and its commits, at most eight.</li><li><b>One file keeps it:</b> the saved review, with its points, findings and checks. The page is drawn from it, and without a page you read it as a document.</li></ul></section>
 </main>
+<script src="workflow.js"></script>
 </body>
 </html>

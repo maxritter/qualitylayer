@@ -145,4 +145,4 @@ test("external needs stay read-only in the step pages while safe notes reach the
   ])
   expect(String(heard.json.instructions)).toContain("The person set what T1 needs")
   expect((await repo.run(["brief", "verify", "--json"])).json.needs_set).toBeUndefined()
-}, 120_000)
+})

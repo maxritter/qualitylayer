@@ -349,7 +349,7 @@ describe("Done means: every point in full", () => {
     expect(asked.uncounted).toBe(true)
     expect(openCount(first)).toBe(0)
     const done = byId(items, "plan:done:1")
-    expect(done.kindLabel).toBe("Done means · 3")
+    expect(done.kindLabel).toBe("How we prove it · 3")
     expect(done.children?.map((c) => c.what)).toEqual([
       "Links always open in the App",
       "A trial proves itself",

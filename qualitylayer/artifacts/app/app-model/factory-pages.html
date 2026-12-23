@@ -2,77 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Factory pages</title>
-  <meta name="ql:group" content="Factories">
-  <meta name="description" content="Where a stage page is edited: its sections on the stage, the editor beside a live preview, Add section, and the Page row on Standard and the built-in factories.">
-  <link rel="icon" href="data:,">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="ql:group" content="Factories">
+  <title>Factory page sections</title>
+  <meta name="description" content="The sections a stage's page always has: a title, a hint for the agent, an only-if and a building block. The agent chooses how each one looks, so there are no formats and no preview. The sections stand on the stage in the Studio; Edit page opens the list.">
+  <link rel="stylesheet" href="current-demo.css">
   <style>
-    body { margin: 0; font: 14px/1.55 system-ui, sans-serif; background: #fff; color: #171717; }
-    main { max-width: 1040px; margin: 0 auto; padding: 32px 28px 64px; }
-    h1 { margin: 0 0 6px; font-size: 22px; }
-    h2 { margin: 28px 0 10px; font-size: 16px; }
-    p, li { max-width: 72ch; }
-    .lead { color: #525252; }
-    .pics { display: grid; grid-template-columns: 260px minmax(0, 600px); gap: 24px; align-items: start; }
-    figure { margin: 0; }
-    figure img { display: block; width: 100%; height: auto; border: 1px solid #e5e5e5; border-radius: 10px; }
-    figcaption { margin-top: 6px; color: #737373; font-size: 12.5px; }
-    .dark { display: none; }
-    code { font: 12.5px ui-monospace, monospace; }
-    @media (prefers-color-scheme: dark) {
-      body { background: #0a0a0a; color: #ededed; }
-      .lead { color: #a1a1a1; }
-      figure img { border-color: #292929; }
-      .light { display: none; }
-      .dark { display: block; }
-    }
-    :root[data-theme="dark"] body { background: #0a0a0a; color: #ededed; }
-    :root[data-theme="dark"] .light { display: none; }
-    :root[data-theme="dark"] .dark { display: block; }
-    :root[data-theme="light"] body { background: #fff; color: #171717; }
-    :root[data-theme="light"] .light { display: block; }
-    :root[data-theme="light"] .dark { display: none; }
+    body { margin: 0; overflow: hidden }
+    #current-task, #current-demo-root { height: 100dvh }
   </style>
 </head>
-<body>
-<main>
-  <section id="stage" data-screen-label="Factory pages">
-    <h1>Factory pages</h1>
-    <p class="lead">Plan, Implement and Verify of a factory can have a page of their own, a Markdown outline. The stage names whose page it is and its file, and lists the sections: the mark of each format, a lock for what always stays, and when a section may be left out. <b>Edit page</b> opens the editor. The pages themselves are the Workflow model’s <code>own-page.html</code>.</p>
-    <figure style="margin-bottom:22px">
-      <img class="light" src="factory-page-stage-light.webp" alt="The Plan stage of acme-delivery selected in the Blueprint, its page sections listed under Page in Config.">
-      <img class="dark" src="factory-page-stage-dark.webp" alt="The same view in the dark theme.">
-      <figcaption>The sections of a page, from top to bottom.</figcaption>
-    </figure>
-  </section>
-  <section id="editor" data-screen-label="The editor">
-    <h2>The editor</h2>
-    <p class="lead">The outline on the left, the page with sample content on the right, drawn by the App’s own page parts. A mistake stands at its line in plain words and the preview keeps the last page that worked. Save writes the file; a file changed by someone else asks <b>Take the one on disk</b> or <b>Write mine over it</b>.</p>
-    <figure style="margin-bottom:22px">
-      <img class="light" src="factory-page-editor-light.webp" alt="The outline of pages/plan.md beside the Plan page it draws.">
-      <img class="dark" src="factory-page-editor-dark.webp" alt="The same view in the dark theme.">
-      <figcaption>The outline and its page.</figcaption>
-    </figure>
-  </section>
-  <section id="add" data-screen-label="Add section">
-    <h2>Add section</h2>
-    <p class="lead">Every format as a small picture, grouped by what it holds. Choosing one writes its heading after the section at the cursor, with the title selected.</p>
-    <figure style="margin-bottom:22px">
-      <img class="light" src="factory-page-add-light.webp" alt="The Add section menu with Words, Lists, Figures and tables, Pictures, Code and Your own.">
-      <img class="dark" src="factory-page-add-dark.webp" alt="The same view in the dark theme.">
-      <figcaption>Building blocks of the repository stand under Your own.</figcaption>
-    </figure>
-  </section>
-  <section id="standard" data-screen-label="Standard and the built-in factories">
-    <h2>Standard and the built-in factories</h2>
-    <p class="lead">They are read-only, so their <b>Page</b> row asks whose page it becomes: <b>For this repository</b> or <b>For me</b>, each with its file. The same menu removes it again.</p>
-    <figure style="margin-bottom:22px">
-      <img class="light" src="factory-page-standard-light.webp" alt="Standard’s Config with a Page row under Plan and its menu: For this repository, For me.">
-      <img class="dark" src="factory-page-standard-dark.webp" alt="The same view in the dark theme.">
-      <figcaption>Without a page of its own, the row says Standard’s sections.</figcaption>
-    </figure>
-  </section>
-</main>
+<body class="source-preview">
+  <div id="current-task" data-screen-label="Factory page sections" data-moment="plan-approve" data-route="#/factories/platform/acme-delivery" data-open="text*:The Plan with diagrams,text*:Edit page">
+    <div id="current-demo-root"></div>
+  </div>
+  <script>window.fetch = async () => new Response(null, {status: 503})</script>
+  <script src="current-demo.bundle.js"></script>
 </body>
 </html>

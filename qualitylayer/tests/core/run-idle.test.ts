@@ -181,7 +181,7 @@ test("idle deadline survives detachment but rechecks new turns and pending work 
     monitor.dispose()
     f.repo.cleanup()
   }
-}, 3000)
+})
 
 test("a task state change during eligibility inspection invalidates the locked idle reservation", async () => {
   const f = await fixture()
@@ -289,7 +289,7 @@ test("the 15-minute rule of a detached session stops it though its pull request 
     monitor.dispose()
     f.repo.cleanup()
   }
-}, 5000)
+})
 
 test("the planner is told only once nobody has typed for the whole quiet time, however late the last key came", async () => {
   const f = await fixture()
@@ -363,4 +363,4 @@ test("the planner is told only once nobody has typed for the whole quiet time, h
     clock.mockRestore()
     f.repo.cleanup()
   }
-}, 8000)
+})

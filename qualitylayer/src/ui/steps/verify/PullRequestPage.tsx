@@ -1,10 +1,8 @@
-// The pull request as a readable page (Workflow model: verify.html, Pull request): what changed and why
-// in the reviewer's own text, with its diagrams and screens, then each Done means with its evidence,
-// then the checks and comments. It reads the same before the pull request exists (what will be sent),
-// while it is open and after the merge. A section a person rewrote is shown as they wrote it.
+// The pull request as its reviewer reads it, opened from Files: the text, then its checks and
+// comments. It reads the same before the pull request exists (what will be sent), while it is open and
+// after the merge; its pictures stay on this computer, so the words stand alone here too.
 
 import {
-  BadgeCheckIcon,
   CopyIcon,
   ExternalLinkIcon,
   FileTextIcon,
@@ -12,42 +10,18 @@ import {
   GitPullRequestClosedIcon,
   GitPullRequestDraftIcon,
   GitPullRequestIcon,
-  ImageIcon,
-  LightbulbIcon,
-  ListChecksIcon,
-  type LucideIcon,
-  MessagesSquareIcon,
-  MonitorIcon,
-  WorkflowIcon,
 } from "lucide-react"
-import { type ReactNode, useLayoutEffect, useMemo, useRef } from "react"
-import { stepsProven } from "../../../core/proof-words.ts"
-import type { Walkthrough } from "../../../core/review/walkthrough.ts"
-import { isWaiting, type PullRequestLife, statsWords } from "../../../core/ship/pr-words.ts"
+import { useLayoutEffect, useMemo, useRef } from "react"
+import { type PullRequestLife, statsWords } from "../../../core/ship/pr-words.ts"
 import type { Api, TaskDetail } from "../../api.ts"
-import { Bands } from "../../step-page/bands/Bands.tsx"
-import { DocMarkdown } from "../../step-page/DocMarkdown.tsx"
-import { occurrenceKey } from "../../step-page/doc-markdown-parse.ts"
-import { stepDocumentOrPending } from "../../step-page/document.ts"
+import { DocReader } from "../../reader/DocReader.tsx"
 import type { StepLive } from "../../step-page/live.ts"
-import { useSelectionMark } from "../../step-page/StepPage.tsx"
-import { type StepState, stepState } from "../../step-page/state.ts"
-import { PullRequestTurn } from "../../turn/PullRequestTurn.tsx"
+import { useSelectionMark } from "../../step-page/step-page-hooks.ts"
 import { NoStepNote } from "../NoStepNote.tsx"
 import { PageSection } from "../PageSection.tsx"
-import { forgeNameOf, PullRequestActivity } from "./PullRequestCard.tsx"
-import { type PrSection, pullRequestSections, pullRequestText } from "./pull-request-view.ts"
-import { diagramsOf } from "./record.ts"
-import { AcceptanceTabs, ChangedTabs, ScreenTabs } from "./Sections.tsx"
-import { useWalkthrough } from "./use-walkthrough.ts"
-
-const ICONS: Record<string, LucideIcon> = {
-  Why: LightbulbIcon,
-  "What changed": ListChecksIcon,
-  Diagrams: WorkflowIcon,
-  Interface: ImageIcon,
-  "How it was proven": BadgeCheckIcon,
-}
+import { StageFrame } from "../StageFrame.tsx"
+import { forgeNameOf, PullRequestList } from "./PullRequestList.tsx"
+import { pullRequestSections, pullRequestText } from "./pull-request-view.ts"
 
 const STANDS = {
   none: { icon: GitPullRequestDraftIcon, words: "Not sent yet" },
@@ -62,97 +36,12 @@ const standOf = (life: PullRequestLife | undefined): keyof typeof STANDS => {
   return life.state === "open" && life.url === "" ? "opening" : life.state
 }
 
-/** The pictures and outputs are on this computer only: whoever reads it on the web has the words. */
-const StaysHere = ({ what }: { what: string }) => (
-  <span
-    className="prp-here"
-    title="The reviewer reads the words. The files behind them stay on this computer."
-  >
-    <MonitorIcon aria-hidden="true" />
-    {what} only here
-  </span>
-)
-
 /** "feat/usage-billing → main · 11 commits · 64 files · +1,204 −388" */
-function routeLine(
-  task: TaskDetail,
-  life: PullRequestLife | undefined,
-  walk: Walkthrough | null,
-): string {
-  const branch = life?.branch || walk?.ship.branch || task.branch
-  const base = life?.base || walk?.ship.base
+function routeLine(task: TaskDetail, life: PullRequestLife | undefined): string {
+  const branch = life?.branch || task.landing?.branch || task.branch
+  const base = life?.base || task.landing?.base
   const route = [...new Set([branch, base].filter(Boolean))].join(" → ")
-  const totals = walk?.totals
-  const counted =
-    totals === undefined || totals.additions === null || totals.deletions === null
-      ? null
-      : {
-          commits: totals.commits,
-          files: totals.files,
-          additions: totals.additions,
-          deletions: totals.deletions,
-        }
-  return [route, statsWords(life?.stats ?? counted)].filter(Boolean).join(" · ")
-}
-
-/** What the text says over its points: the commit they were checked on, when the code moved since. */
-function proofLeadOf(text: string): ReactNode {
-  const lead = text.startsWith("- ") ? "" : (text.split("\n\n")[0] ?? "")
-  return lead === "" ? null : <p className="rvw-cap">{lead}</p>
-}
-
-/** What the records show for a section made from them; null draws the section's own words. */
-function recordedPart(opts: {
-  section: PrSection
-  walk: Walkthrough | null
-  task: TaskDetail
-  state: StepState
-  live: StepLive
-  api: Api
-}): { body: ReactNode; here?: "Pictures" | "Evidence" } | null {
-  const { section, walk, task, state, live, api } = opts
-  if (!section.recorded) return null
-  if (section.heading === "Diagrams") {
-    const diagrams = diagramsOf(section.text)
-    return diagrams.length === 0
-      ? null
-      : { body: <ChangedTabs diagrams={diagrams} state={state} mode="live" live={live} /> }
-  }
-  if (section.heading === "Interface" && (walk?.screens?.length ?? 0) > 0)
-    return {
-      here: "Pictures",
-      body: (
-        <ScreenTabs
-          screens={walk?.screens ?? []}
-          loadEvidence={live.loadEvidence}
-          onOpen={live.openArtifact}
-        />
-      ),
-    }
-  // The text names only proven points: with one still open, the rows would say more than the reviewer reads.
-  if (
-    section.heading === "How it was proven" &&
-    walk &&
-    stepsProven(walk.acceptance, walk.acceptance.steps)
-  )
-    return {
-      here: "Evidence",
-      body: (
-        <>
-          {proofLeadOf(section.text)}
-          <AcceptanceTabs
-            acceptance={walk.acceptance}
-            pointsProven
-            bug={task.type === "bugfix"}
-            loadEvidence={live.loadEvidence}
-            api={api}
-            taskId={task.id}
-            checkout={task.checkout}
-          />
-        </>
-      ),
-    }
-  return null
+  return [route, statsWords(life?.stats)].filter(Boolean).join(" · ")
 }
 
 function PageActions({
@@ -209,80 +98,62 @@ export function PullRequestPage({
   const life = task.pullRequest
   const { title, body } = pullRequestText(task)
   const sections = useMemo(() => pullRequestSections(task), [task])
-  const keys = new Map<string, number>()
-  const state = stepState(task, stepDocumentOrPending(task, "verify"), { mode: "live" })
-  const view = useWalkthrough(api, task.id, JSON.stringify([body, task.gate?.revision]))
   const root = useRef<HTMLDivElement | null>(null)
-  useSelectionMark(root, state.closed ? undefined : live)
+  useSelectionMark(root, task.archived || task.stage === "shipped" ? undefined : live)
   // It shares the column with Verify: opened from the middle of that page, it still starts at its title.
   useLayoutEffect(() => {
     root.current?.closest("[data-scroll-root]")?.scrollTo({ top: 0 })
   }, [])
-  const waits = life !== undefined && life.state === "open" && isWaiting(life.waiting)
   return (
-    <div
-      className="sp-page review-final"
-      data-testid="pull-request-page"
-      data-state={standOf(life)}
-      ref={root}
+    <StageFrame
+      testId="pull-request-page"
+      rootRef={root}
+      icon={GitPullRequestIcon}
+      title={
+        <>
+          {title}
+          {life !== undefined && life.number !== null ? (
+            <span className="prp-number"> #{life.number}</span>
+          ) : null}
+        </>
+      }
+      meta={routeLine(task, life)}
+      actions={<PageActions life={life} body={body} live={live} />}
     >
-      <Bands
-        gist={{
-          title: (
-            <>
-              <GitPullRequestIcon className="bd-title-icon" aria-hidden="true" />
-              {title}
-              {life !== undefined && life.number !== null ? (
-                <span className="prp-number"> #{life.number}</span>
-              ) : null}
-            </>
-          ),
-          actions: <PageActions life={life} body={body} live={live} />,
-          meta: routeLine(task, life, view.data),
-        }}
-        core={
-          <>
-            {sections.length === 0 ? (
-              <NoStepNote>This pull request has no description.</NoStepNote>
-            ) : null}
-            {sections.map((section) => {
-              const drawn = recordedPart({ section, walk: view.data, task, state, live, api })
-              const words = (
-                <DocMarkdown markdown={section.text} state={state} first={false} live={live} />
-              )
-              // Someone may write one heading twice.
-              const key = occurrenceKey(section.heading, keys)
-              if (section.heading === "") return <div key={key}>{words}</div>
-              const Icon = ICONS[section.heading] ?? FileTextIcon
-              return (
-                <PageSection
-                  key={key}
-                  title={section.heading}
-                  icon={<Icon className="size-3.5" aria-hidden="true" />}
-                  {...(drawn?.here ? { action: <StaysHere what={drawn.here} /> } : {})}
-                >
-                  {drawn?.body ?? words}
-                </PageSection>
-              )
-            })}
-            <PageSection
-              title="Checks and comments"
-              icon={<MessagesSquareIcon className="size-3.5" aria-hidden="true" />}
-            >
-              {life === undefined ? (
-                <NoStepNote>They show here once the pull request is open.</NoStepNote>
-              ) : (
-                <>
-                  {waits ? <PullRequestTurn task={task} api={api} reload={reload} /> : null}
-                  <div className="pr-card" data-testid="pull-request-activity">
-                    <PullRequestActivity life={life} taskId={task.id} api={api} reload={reload} />
-                  </div>
-                </>
-              )}
-            </PageSection>
-          </>
-        }
-      />
-    </div>
+      {sections.length === 0 ? (
+        <NoStepNote>This pull request has no description.</NoStepNote>
+      ) : null}
+      {sections.map(({ heading, text }, at) => {
+        // Someone may write one heading twice.
+        const key = `${at}:${heading}`
+        const words = (
+          <div key={key} className="stop-document">
+            <DocReader
+              bare
+              unfolded
+              markdown={text}
+              theme={live.theme}
+              loadArtifact={live.loadArtifact}
+            />
+          </div>
+        )
+        return heading === "" ? (
+          words
+        ) : (
+          <PageSection
+            key={key}
+            title={heading}
+            icon={<FileTextIcon className="size-3.5" aria-hidden="true" />}
+          >
+            {words}
+          </PageSection>
+        )
+      })}
+      {life === undefined ? (
+        <NoStepNote>Checks and comments show here once the pull request is open.</NoStepNote>
+      ) : (
+        <PullRequestList task={task} api={api} reload={reload} />
+      )}
+    </StageFrame>
   )
 }

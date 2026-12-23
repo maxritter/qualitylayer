@@ -51,11 +51,9 @@ function show() {
       status: false,
       homeFacts: false,
       threads: false,
-      pointProof: true,
     },
     shell: { status: null, signals: null, agents: [], steps: [], nextForYou: null },
     docs: { documents: [], threads: [], artifacts: [] },
-    steps: { proof: [] },
     turn: {
       batch: null,
       questions: [],

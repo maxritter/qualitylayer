@@ -102,6 +102,7 @@ function statusIcon(result: Landed | null) {
 }
 
 function statusLabel(result: Landed | null, agentName: string) {
+  if (result?.status === "kept") return "Comment added · goes back with your decision"
   if (result === null) return `Sending to ${agentName}…`
   if (result.status === "queued") return `Queued · ${agentName} reads it after this step`
   if (result.status === "staged") return "Ready in the agent panel · Start sends it"
@@ -132,7 +133,7 @@ export function StatusLine({
     >
       {statusIcon(result)}
       <span>{statusLabel(result, agentName)}</span>
-      {result !== null && show ? (
+      {result !== null && result.status !== "kept" && show ? (
         <button
           type="button"
           className="q-link"

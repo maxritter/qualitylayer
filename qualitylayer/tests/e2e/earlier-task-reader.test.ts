@@ -251,5 +251,4 @@ test.skipIf(skip)(
       world.cleanup()
     }
   },
-  120_000,
 )

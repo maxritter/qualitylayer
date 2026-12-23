@@ -60,9 +60,9 @@ export function elapsed(since, now) {
 }
 
 /** The main button of a Plan approval: build in the agent's waiting session, Send changes, or approve. */
-export function planPrimary(plan, hasFeedback) {
+export function planPrimary(buildHere, hasFeedback) {
   if (hasFeedback) return { label: "Send changes", move: "changes" };
-  if (plan.buildHere) return { label: plan.buildHere.label, move: "build-here" };
+  if (buildHere) return { label: buildHere.label, move: "build-here" };
   return { label: "Approve Plan", move: "approve" };
 }
 
@@ -71,9 +71,12 @@ export {
   artifactKey,
   artifactOpenArgs,
   artifactRoute,
+  codeWords,
+  openWords,
   projectFirst,
   projectLabel,
-  shownStep,
+  railLabels,
+  shownStage,
   splitArtifacts,
   stepStatus,
   taskSlug,

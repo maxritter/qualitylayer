@@ -1,7 +1,5 @@
-// Verify's review in the browser on the demo adapter (Workflow model: verify.html): the code review
-// first, Why in one line, Diagrams as tabs, the Interface designed beside built, Done means with the
-// acceptance test as it ran, and the file row. Shared snapshots keep their separate tests in
-// task-team-review.spec.ts.
+// The result at Verify's stop, in the browser on the demo adapter: the line of facts, the page the agent
+// drew with the rows under it, the recorded screens beside their designs, and the state after the merge.
 
 import { expect, geometry, test } from "./fixtures.ts"
 import { accessibleWithin, goToStep, openMoment } from "./task-helpers.ts"
@@ -11,67 +9,74 @@ const REVIEW = '[data-testid="step-page"][data-step="verify"]'
 async function openReview(page: Parameters<typeof openMoment>[0], moment = "verify") {
   await openMoment(page, moment)
   await goToStep(page, /^Verify/)
-  if (moment === "pr-merged") await expect(page.getByTestId("review-code-row")).toHaveCount(0)
-  else await expect(page.getByTestId("review-code-row")).toBeVisible()
-  await expect(page.getByTestId("walkthrough")).toHaveCount(0)
-  await expect(page.locator(".review-queue")).toHaveCount(0)
+  await expect(page.locator(REVIEW).getByTestId("artifact-page-frame")).toBeVisible()
 }
 
-test("verify: Why, the code review, Diagrams, Interface and Done means", async ({ page }) => {
+test("verify: the facts, the drawn result and how each point was proven", async ({ page }) => {
   await openReview(page)
-  const names = await page
-    .locator(`${REVIEW} [data-testid="step-part"]`)
-    .evaluateAll((parts) => parts.map((part) => part.getAttribute("aria-label")))
-  expect(names).toEqual(["Why", "Code", "Diagrams", "Interface", "Done means"])
-  await expect(page.getByTestId("fact-row")).toContainText("Done means proven")
-  await expect(page.getByTestId("file-row")).toContainText("03-verify.md")
-  await expect(page.locator(REVIEW)).not.toContainText(/Look here|yours to confirm|Not finished/)
+  const review = page.locator(REVIEW)
+  const facts = review.getByTestId("stop-facts")
+  await expect(facts).toContainText("6 of 6")
+  await expect(facts).toContainText("proven")
+  await expect(facts).toContainText("All checks")
+  await expect(
+    review.getByTestId("artifact-page-frame").contentFrame().getByRole("heading").first(),
+  ).toBeVisible()
+  const proof = review.getByRole("region", { name: "How it was proven", exact: true })
+  await expect(proof.getByRole("button")).toHaveCount(6)
+  await expect(proof.getByRole("button", { name: /Proven$/ })).toHaveCount(6)
+  await expect(review).not.toContainText(/Look here|yours to confirm|Not finished/)
   await geometry(page)
   await accessibleWithin(page, REVIEW)
 })
 
-test("verify: Diagrams switches diagrams by tab and the keys", async ({ page }) => {
+test("verify: the facts open the checks behind them and lead to the rows", async ({ page }) => {
   await openReview(page)
-  const tabs = page.getByRole("region", { name: "Diagrams" }).getByRole("tab")
-  await expect(tabs).toHaveCount(2)
-  await tabs.first().focus()
-  await page.keyboard.press("ArrowRight")
-  await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true")
-  await expect(tabs.first()).toHaveAttribute("aria-selected", "false")
+  const review = page.locator(REVIEW)
+  const facts = review.getByTestId("stop-facts")
+  await facts.getByRole("button", { name: /All checks/ }).click()
+  await expect(review.getByTestId("stop-checks").getByTestId("stage-list")).toBeVisible()
+  await facts.getByRole("button", { name: /All checks/ }).click()
+  await expect(review.getByTestId("stop-checks")).toHaveCount(0)
+  await facts.getByRole("button", { name: /6 of 6/ }).click()
+  await expect(
+    review.getByRole("heading", { name: "How it was proven", exact: true }),
+  ).toBeInViewport()
 })
 
-test("verify: a screen shows what was built with the design a switch away, and the test says how it ran", async ({
-  page,
-}) => {
+test("verify: a row opens what was recorded for it", async ({ page }) => {
   await openReview(page)
-  // Interface looks like the Plan's Interface: one picture, the Before / Split / Side-by-Side /
-  // After switch in the row (ScreenTabs, v15), After shown first.
-  const screens = page.getByRole("region", { name: "Interface", exact: true })
+  await page
+    .getByTestId("stop-proof")
+    .getByRole("button", { name: /Finance can switch an account/ })
+    .click()
+  const dialog = page.getByTestId("proof-dialog")
+  await expect(dialog.getByRole("img").first()).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(dialog).toHaveCount(0)
+})
+
+test("verify: a screen shows what was built with the design a switch away", async ({ page }) => {
+  await openReview(page)
+  const screens = page.getByTestId("stop-screens")
+  await screens.locator(":scope > summary").click()
   const panel = screens.getByTestId("screen-compare")
   await expect(screens.getByRole("radio")).toHaveText(["Before", "Split", "Side-by-Side", "After"])
   await expect(screens.getByRole("radio", { name: "After" })).toBeChecked()
-  await expect(panel.getByRole("img", { name: "Built Account billing mode" })).toBeVisible()
+  await expect(panel.getByRole("img", { name: /^Built / }).first()).toBeVisible()
   await expect(panel.locator("figure, figcaption")).toHaveCount(0)
-  // The verdict line stands below the picture, in the Interface part.
+  // The verdict line stands below the picture.
   await expect(screens.getByTestId("screen-verdict")).toBeVisible()
   await expect(panel).not.toContainText(/840|scripted run|run it2|No comparison recorded/)
-  // The Interface tabs can redraw once the artifact titles load, which resets the switch to After.
+  // The screens can redraw once the artifact titles load, which resets the switch to After.
   await expect(async () => {
     await screens.getByRole("radio", { name: "Before" }).click()
     await expect(screens.getByRole("radio", { name: "Before" })).toBeChecked({ timeout: 1_000 })
   }).toPass()
   await expect(panel.getByTestId("artifact-preview")).toBeVisible()
-  await expect(panel.getByRole("img", { name: "Built Account billing mode" })).toHaveCount(0)
+  await expect(panel.getByRole("img", { name: /^Built / })).toHaveCount(0)
   await expect(screens.getByTestId("screen-verdict")).toHaveCount(0)
   await expect(screens.getByRole("button", { name: /in card$/ })).toBeVisible()
-  // A passed test says so on its rows and in the heading's mark: no sentence under the list.
-  await expect(page.getByTestId("acceptance-how")).toHaveCount(0)
-  // The acceptance test is a numbered list with its mark in the heading, no tabs.
-  const acceptance = page.getByRole("region", { name: "Done means" })
-  await expect(acceptance.getByRole("tab")).toHaveCount(0)
-  await expect(acceptance.getByTestId("acceptance-runs")).toHaveText("proven in a scripted run")
-  await expect(acceptance.getByTestId("numbered-row").first().locator(".dsc-no")).toHaveText("1")
-  await expect(acceptance.getByRole("img", { name: "Passed" }).first()).toBeVisible()
 })
 
 test("verify: nothing on the page scrolls sideways at the content width", async ({ page }) => {
@@ -81,7 +86,8 @@ test("verify: nothing on the page scrolls sideways at the content width", async 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 
-test("verify: once merged the code row is gone and the pull request leads", async ({ page }) => {
+test("verify: once merged the header says so, and the result stays readable", async ({ page }) => {
   await openReview(page, "pr-merged")
-  await expect(page.getByTestId("pull-request-top")).toBeVisible()
+  await expect(page.getByTestId("landing-line")).toContainText("Merged into main")
+  await expect(page.getByTestId("review-approval-actions")).toHaveCount(0)
 })

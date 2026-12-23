@@ -9,7 +9,6 @@ import {
   createContext,
   type MouseEvent,
   type ReactNode,
-  type RefObject,
   useContext,
   useLayoutEffect,
   useRef,
@@ -19,7 +18,7 @@ import { createPortal } from "react-dom"
 import type { Artifact } from "../../core/artifact/format.ts"
 import { parseArtifactReference } from "../../core/artifact/reference.ts"
 import type { Api } from "../api.ts"
-import { agoPhrase, useQuery } from "../hooks.ts"
+import { agoPhrase } from "../hooks.ts"
 import { useActionSlot } from "../kit/action-slot.ts"
 import type { ArtifactLayout } from "./ArtifactPageFrame.tsx"
 import { ArtifactPreviewBody, PlanPinnedEvidence } from "./ArtifactPreviewBody.tsx"
@@ -44,8 +43,6 @@ export type ArtifactHostValue = {
   identity?: string
   cache?: PreviewCache
   theme?: "light" | "dark"
-  /** The visible Plan gallery can ask for its choice images through the existing thumbnail reader. */
-  galleryThumbnails?: (references?: readonly string[]) => Promise<ReadonlyMap<string, string>>
   planStill?: (reference: string) => string
   /** Annotate in the preview: point at places and ask the task's planner at them. */
   ask?: PreviewAsk
@@ -88,23 +85,6 @@ export function useArtifactTitleLookup(): (key: string) => string | undefined {
 /** The fence's path as an artifact's file: `artifacts/x.html` as it is, a bare name under artifacts/. */
 export const artifactFileOf = (path: string): string =>
   parseArtifactReference(path)?.file ?? (path.startsWith("artifacts/") ? path : `artifacts/${path}`)
-
-export function useGalleryThumbnails(
-  ref: RefObject<HTMLElement | null>,
-  enabled: boolean,
-  references?: readonly string[],
-) {
-  const host = useContext(ArtifactHost)
-  const near = useNearViewport(ref)
-  const key = references?.join("\n")
-  return useQuery(
-    () =>
-      enabled && near && host?.galleryThumbnails
-        ? host.galleryThumbnails(references)
-        : Promise.resolve(null),
-    [enabled, near, host?.identity, host?.version, key],
-  ).data
-}
 
 export type ArtifactPreviewProps = {
   /** The artifact's name, as the Plan's `ql:artifact <name>` gives it: `artifacts/<name>.html`. */

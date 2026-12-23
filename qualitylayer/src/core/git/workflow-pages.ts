@@ -1,7 +1,7 @@
 import type { Ctx } from "../../ctx.ts"
 import type { WalkFile } from "../review/walkthrough.ts"
 import type { OwnedPart } from "./workflow-parts.ts"
-import { WORKING_VIEW_DIFFS_MAX } from "./working-limits.ts"
+import { WORKING_FILE_MAX_BYTES, WORKING_VIEW_DIFFS_MAX } from "./working-limits.ts"
 import { workingObjectPath } from "./working-records.ts"
 
 export type WorkflowPage = { diff: string; revision: string; next?: string }
@@ -44,6 +44,11 @@ export async function workflowPage(
 ): Promise<WorkflowPage> {
   const { revision, remaining } = validatePageRequest(file, request)
   const budget = { left: WORKING_READ_BYTES }
+  // A joined part reads its two sides, each up to the size of the largest file read.
+  const fits = async (part: OwnedPart) =>
+    part.net
+      ? budget.left >= 2 * WORKING_FILE_MAX_BYTES
+      : (await nativePartBytes(ctx, part)) <= budget.left
   const chunks: string[] = []
   let bytes = 0,
     consumed = 0,
@@ -52,7 +57,7 @@ export async function workflowPage(
     if (consumed >= WORKING_VIEW_DIFFS_MAX) return { diff: chunks.join("\n"), revision, next: last }
     const part = parts.get(descriptor.stamp)
     if (!part || part.unavailable) throw new Error("This saved file version is unavailable.")
-    if ((await nativePartBytes(ctx, part)) > budget.left && consumed > 0)
+    if (!(await fits(part)) && consumed > 0)
       return { diff: chunks.join("\n"), revision, next: last }
     const materialized = await read(part, budget)
     const length = Buffer.byteLength(materialized.patch)

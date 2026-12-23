@@ -7,6 +7,7 @@ import { ownStageName, promptStageOf } from "../factory-runtime/stage-hold.ts"
 import { isAutonomousBuildStage } from "../flow.ts"
 import { type Liveness, type LiveSignals, livenessOf, underWayWords } from "../live/liveness.ts"
 import { launchAgent, stagePrompt } from "../run/launch-spec.ts"
+import { drawsPage } from "../stop/drawing.ts"
 
 export type StatusInput = TaskSummary & Partial<Pick<TaskDetail, "question" | "outside">>
 
@@ -85,17 +86,6 @@ export function agentLiveness(task: StatusInput, signals: LiveSignals, now: numb
   return { state: "turn-end", at: life.at, last: life.last }
 }
 
-/**
- * Copilot's `errorOccurred` fires once per retry of one failed turn. When it is the latest hook and
- * came after the turn's end, it is not a sign of new work: the end stands, so the row does not
- * flicker back to Working on every retry.
- */
-export function calm(signals: LiveSignals | null): LiveSignals | null {
-  if (signals === null || signals.end === null || signals.hook?.event !== "errorOccurred")
-    return signals
-  return signals.hook.at > signals.end.at ? { ...signals, hook: null } : signals
-}
-
 /** "17:23" today, "Dec 2, 17:23" another day, in the person's own clock. */
 function resetClock(at: number, now: number): { time: string; day: string | null } {
   const date = new Date(at)
@@ -141,7 +131,7 @@ function implementDoingWords(task: StatusInput): string {
   const done = [`${p.done} of ${count(p.total, "task", "tasks")} done`, underWayWords(p.underWay)]
     .filter(Boolean)
     .join(" · ")
-  return p.slice !== null ? `slice ${p.slice.at} of ${p.slices} · ${done}` : done
+  return p.slice !== null ? `step ${p.slice.at} of ${p.slices} · ${done}` : done
 }
 
 const hasLiveSession = (task: StatusInput): boolean =>
@@ -167,7 +157,10 @@ function verifyDoingWords(task: StatusInput, helpers: number): string {
  * build's place counted over the whole build (the same totals the step page counts, no internal
  * task ids), the helpers reading the code for the Plan and the lanes running in Verify.
  */
-export function doingWords(task: StatusInput, now = Date.now()): string {
+export const doingWords = (task: StatusInput, now = Date.now()): string =>
+  drawsPage(task, now) ? "drawing the page" : stepWords(task, now)
+
+function stepWords(task: StatusInput, now: number): string {
   const helpers = runningHelpers(task, now).length
   const own = workEnded(task) ? null : ownStageName(task.factory)
   if (own !== null) return `working on ${own}`

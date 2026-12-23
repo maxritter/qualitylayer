@@ -279,5 +279,5 @@ describe.skipIf(process.platform !== "win32")("native Windows guarded Start", ()
         "Windows guarded Start cleanup failed; original failure retained",
       )
     if (failure !== undefined) throw failure
-  }, 45000)
+  })
 })

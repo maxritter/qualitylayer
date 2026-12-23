@@ -127,7 +127,7 @@ test("a committed lesson publishes within two seconds while the native event is 
   expect(lateNative).toBeDefined()
   expect(published.at(-1)?.counter).toBe(revision)
   expect(published.length).toBe(count)
-}, 15_000)
+})
 
 test("reads and index traffic stay quiet, a burst is paced, a replaced catalog is detected", async () => {
   fx = await fixture()
@@ -157,7 +157,7 @@ test("reads and index traffic stay quiet, a burst is paced, a replaced catalog i
   await copyFile(catalog, copy)
   await rename(copy, catalog)
   expect(await within(2000, () => published.length > 0)).toBe(true)
-}, 20_000)
+})
 
 test("stopping the watcher leaves no header check running", async () => {
   fx = await fixture()
@@ -210,4 +210,4 @@ test("an error, a rescan and a late error from a replaced watcher keep exactly o
   expect(published.length).toBe(count)
   expect(intervals.length).toBe(timers)
   expect(activeChecks()).toBe(0)
-}, 15_000)
+})

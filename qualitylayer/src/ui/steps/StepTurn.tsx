@@ -5,7 +5,6 @@ import type { TaskSurfaceProps } from "../interaction/props.ts"
 import { Disclosure } from "../kit/Fold.tsx"
 import { agentInfo, autonomous as agentsWork, fileOf, pendingGate, viewedStep } from "../model.ts"
 import { runsOutside } from "../outside.ts"
-import { CodeRow } from "../review-workspace/CodeRow.tsx"
 import { StepActions } from "../StepActions.tsx"
 import { NeedCard } from "../status/NeedCard.tsx"
 import { isFinalApprovalQuestion } from "../turn/ApproveCard.tsx"
@@ -240,11 +239,6 @@ export function StepTurn(props: TaskSurfaceProps) {
             : "Each answer is kept for the agent. Your approval comes after the items are settled."}
         </p>
       </header>
-      {gate ? (
-        <div className="ir-step-code" data-testid="review-turn-code">
-          <CodeRow taskId={task.id} />
-        </div>
-      ) : null}
       {question !== null ? (
         <FocusQuestion
           task={task}

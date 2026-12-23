@@ -40,6 +40,8 @@ describe("every helper's shared footer", () => {
     // The topic headings became one `## Rules` section; the messages rule is its list item.
     expect(TEMP_FILES).toContain("- Messages: none while you work")
     expect(TEMP_FILES).toContain("your last message is your report")
+    // A helper that can only return text still has a move.
+    expect(TEMP_FILES).toContain("the session records it")
     expect(judgeHelper(task, 1, "base", "git diff base", pkg, assignment).brief).toContain(
       "## Rules",
     )

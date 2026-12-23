@@ -37,11 +37,6 @@
   .q-ln.code.del {
     background: var(--ql-danger-soft);
   }
-  .rp-state {
-    margin-left: auto;
-    color: var(--ql-text-dim);
-    font-size: 12px;
-  }
 
   /* ── Evidence ─────────────────────────────────────────── */
   .q-see .side {

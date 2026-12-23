@@ -49,6 +49,7 @@ export function landingRepo(): void {
       dir,
       runtimeDir: join(repo.root, "runtime"),
       stage: "shipped",
+      overrides: [],
     } as unknown as Task
     ctx = realCtx({ env: repo.env, cwd: repo.repo })
   })

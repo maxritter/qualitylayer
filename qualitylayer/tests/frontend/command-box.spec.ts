@@ -276,7 +276,10 @@ test("⌘K, ⌘P and ⇧⌘N open above the Review workspace", async ({ page }, 
   test.skip(info.project.name !== "desktop-light", "one pass is enough")
   await page.goto("/app-demo/?moment=verify&in=app#/task/demo")
   await expect(page.getByTestId("task-view")).toBeVisible()
-  await page.getByRole("button", { name: "Review the code", exact: true }).click()
+  await page
+    .getByRole("button", { name: /^Code · / })
+    .first()
+    .click()
   const workspace = page.getByRole("dialog", { name: "Review the code" })
   await expect(workspace).toBeVisible()
   await page.keyboard.press("ControlOrMeta+k")

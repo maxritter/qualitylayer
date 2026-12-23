@@ -135,4 +135,4 @@ test("catalog writes reach the existing stream; repeated reads and index traffic
     await service.close()
     await rm(root, { recursive: true, force: true })
   }
-}, 15_000)
+})

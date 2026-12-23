@@ -6,7 +6,7 @@
 
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import { type Comment, markPullRequestNotes, readComments } from "../gate/comments.ts"
+import { type Comment, codeLine, markPullRequestNotes, readComments } from "../gate/comments.ts"
 import type { Task } from "../task/store.ts"
 import { isAncestor } from "./landing-git.ts"
 import { readRecord } from "./landing-record.ts"
@@ -15,7 +15,9 @@ import { run } from "./pull-request.ts"
 
 /** A comment on a line of the change that asks for something and waits for no one: a note now. */
 export function pullRequestNote(c: Comment): boolean {
-  if (c.doc !== "final" || c.anchor === undefined || c.ask === "question") return false
+  if (codeLine(c) === null || c.ask === "question") return false
+  // One the agents had while they worked, or that came back with a request for changes, is theirs.
+  if (c.build !== undefined && c.for !== "pull-request") return false
   // A message of a team review thread was said in that thread, not left for the pull request.
   if (c.source !== undefined || c.thread !== undefined) return false
   return c.answer === undefined && c.resolved === undefined && c.prNote === undefined
@@ -35,20 +37,24 @@ export function reviewOf(notes: readonly Comment[]) {
   return {
     event: "COMMENT",
     body: LEAD,
-    comments: notes.map((c) => ({
-      path: c.anchor?.file,
-      line: c.anchor?.line,
-      side: c.anchor?.side === "old" ? "LEFT" : "RIGHT",
-      body: noteBody(c),
-    })),
+    comments: notes.map((c) => {
+      const at = codeLine(c)
+      return {
+        path: at?.file,
+        line: at?.line,
+        side: at?.side === "old" ? "LEFT" : "RIGHT",
+        body: noteBody(c),
+      }
+    }),
   }
 }
 
 /** The same notes as one review's text, for a review GitHub would not take on its lines. */
 export function listedReviewOf(notes: readonly Comment[]) {
-  const listed = notes.map(
-    (c) => `- \`${c.anchor?.file}:${c.anchor?.line}\` ${noteBody(c).replace(/\n/g, "\n  ")}`,
-  )
+  const listed = notes.map((c) => {
+    const at = codeLine(c)
+    return `- \`${at?.file}:${at?.line}\` ${noteBody(c).replace(/\n/g, "\n  ")}`
+  })
   return { event: "COMMENT", body: [LEAD, "", ...listed].join("\n") }
 }
 

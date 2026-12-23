@@ -139,7 +139,6 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
       await browser.close()
     }
   },
-  120_000,
 )
 
 describe("build: checks and the build log", () => {
@@ -198,7 +197,7 @@ describe("build: checks and the build log", () => {
       join(taskFolder(repo.repo, trace.taskSlug), "records", "checks.md"),
     ).text()
     expect(log).toContain("`touch pwned` · not run by QualityLayer: changed after approval")
-  }, 120_000)
+  })
 
   // An expired token or a refused connection says nothing about the code: the record says
   // "environment", the command runs once more, and the reply says how to report it.

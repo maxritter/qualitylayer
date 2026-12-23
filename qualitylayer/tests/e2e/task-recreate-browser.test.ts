@@ -98,7 +98,7 @@ test("the real App opens a recreated request without reloading its deleted-task 
     await server.kill()
     fixture.cleanup()
   }
-}, 60_000)
+})
 
 test("archiving a running workflow task confirms Stop and archive, stops the run, and releases its lease", async () => {
   const fixture = await tmpRepo()
@@ -212,4 +212,4 @@ test("archiving a running workflow task confirms Stop and archive, stops the run
     await server.kill()
     fixture.cleanup()
   }
-}, 60_000)
+})

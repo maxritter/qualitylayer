@@ -9,6 +9,7 @@ import {
 import { loopbackUrl } from "./render-locate.ts"
 import {
   decodeAssetsScript,
+  LIGHT_GROUND_SCRIPT,
   PDF_IMAGE_PAGES_SCRIPT,
   RENDERED_DOM_SCRIPT,
   readySelectorScript,
@@ -210,6 +211,21 @@ async function probePageResponsive(evaluate: EvalFn): Promise<boolean> {
   ])
 }
 
+/** What only a drawn page can tell. False once it stopped answering: then nothing more can be asked. */
+async function probeAfterPicture(
+  evaluate: EvalFn,
+  spec: ShotSpec,
+  collector: ReturnType<typeof diagnosticsCollector>,
+): Promise<boolean> {
+  if (!spec.probeResponsive) return true
+  if (!(await probePageResponsive(evaluate))) {
+    collector.markUnresponsive()
+    return false
+  }
+  if (spec.theme === "dark" && (await evaluate<boolean>(LIGHT_GROUND_SCRIPT))) collector.markLight()
+  return true
+}
+
 async function navigateAndLoad(
   send: Send,
   sessionId: string,
@@ -285,10 +301,7 @@ export async function shootOne(
     if (spec.format === "pdf") return await capturePdf(send, sessionId, evaluate, spec.imagePages)
     const captured = await capturePng(send, sessionId, spec, box)
     clipped = captured.clipped
-    if (spec.probeResponsive && collector && !(await probePageResponsive(evaluate))) {
-      collector.markUnresponsive()
-      return captured.png
-    }
+    if (collector && !(await probeAfterPicture(evaluate, spec, collector))) return captured.png
     if (!(await stillHere())) throw new Error("The artifact navigated away during its picture")
     return captured.png
   } finally {

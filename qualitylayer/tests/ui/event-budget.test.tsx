@@ -109,6 +109,12 @@ test("the events name what they can change", () => {
   expect(topicsOf("update-changed")).toEqual(["update"])
   expect(topicsOf("licence-changed")).toEqual(["licence"])
   expect(topicsOf("artifact-changed")).toEqual(["artifacts"])
+  // A redrawn page of a stop is news of its task as well, on Windows paths too.
+  expect(topicsOf("artifact-changed", "/r/docs/plans/t/artifacts/page-plan.html")).toEqual([
+    "artifacts",
+    "files",
+  ])
+  expect(topicsOf("artifact-changed", "C:\\t\\artifacts\\page-plan\\index.html")).toContain("files")
   expect(topicsOf("run-changed")).toEqual(["runs"])
   expect(topicsOf("factory-draft-changed")).toEqual(["factories"])
   expect(topicsOf("turn-recorded")).toEqual(["turns"])

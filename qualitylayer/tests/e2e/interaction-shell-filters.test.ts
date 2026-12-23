@@ -84,4 +84,4 @@ test("the project filter scopes Home, navigation and the bell together", async (
     await server.kill()
     repo.cleanup()
   }
-}, 60_000)
+})

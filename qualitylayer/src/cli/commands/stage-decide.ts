@@ -11,6 +11,7 @@ import {
   standardSurface,
 } from "../../core/factory-runtime/stage-hold.ts"
 import { pinnedRunOf } from "../../core/factory-runtime/stage-text.ts"
+import { hasFeedback } from "../../core/gate/comment-round.ts"
 import { stagePublication } from "../../core/ship/publish-text.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
@@ -91,7 +92,7 @@ async function decideHold(
   const [verb = "", ...words] = args
   const approving = verb === "approve" || verb === "approved"
   const remark = words.join(" ").trim()
-  if (!approving && (verb !== "changes" || remark === ""))
+  if (!approving && (verb !== "changes" || (!remark && !(await hasFeedback(ctx, task, stage)))))
     return bad(
       'usage: qualitylayer gate decide approve | changes "<remark>" --asked "<the person\'s words>"',
     )
@@ -118,10 +119,10 @@ async function decideHold(
           },
           decision: approving ? "approved" : "changes-requested",
           decidedBy: "cli",
-          ...(approving ? {} : { remark }),
+          ...(approving || !remark ? {} : { remark }),
           wake,
         }),
-      lead: () => (approving ? `${label} is approved.` : `${label} goes back with the remark.`),
+      lead: () => (approving ? `${label} is approved.` : `${label} goes back with the feedback.`),
     },
   )
 }

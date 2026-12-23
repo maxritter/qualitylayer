@@ -51,6 +51,7 @@ export async function postBuildHere(
   body: {
     gateId?: unknown
     revision?: unknown
+    pageDigest?: unknown
     compact?: unknown
     agent?: unknown
     remark?: unknown
@@ -77,6 +78,7 @@ export async function postBuildHere(
     decision: "approved",
     gateId,
     ...(typeof body.revision === "string" ? { revision: body.revision } : {}),
+    pageDigest: body.pageDigest,
     ...(typeof body.remark === "string" ? { remark: body.remark } : {}),
   }).catch(async (cause: unknown) => {
     if (!(await approvedNow(ctx, task, gateId))) await dropRoute(ctx, task, gateId)

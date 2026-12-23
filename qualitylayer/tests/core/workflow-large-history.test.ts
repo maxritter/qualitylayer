@@ -51,9 +51,11 @@ test("349 owned edits across105paths stay readable as metadata without diff work
     const read = await workflowChanges(ctx, f.task, { page: { path: file.path, revision: stamp } })
     expect(read.page?.diff).toContain("+owned value")
     expect(read.page?.revision).toBe(stamp)
-    const apiRead = await taskFileDiff(ctx, f.id, file.path, { revision: stamp })
+    // The App reads one diff per file, under a version of its own.
+    const shown = apiInventory.data.files.find((row) => row.path === file.path)
+    const apiRead = await taskFileDiff(ctx, f.id, file.path, { revision: shown?.stamp })
     expect(apiRead.ok).toBe(true)
-    if (apiRead.ok) expect(apiRead.data.revision).toBe(stamp)
+    if (apiRead.ok) expect(apiRead.data.revision).toBe(shown?.stamp)
     const native = before.parts.get(file.parts![0]!.stamp)!
     const source = await workflowReviewSource(ctx, f.task, {
       path: file.path,

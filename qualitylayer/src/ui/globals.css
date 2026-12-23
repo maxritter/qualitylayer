@@ -270,13 +270,6 @@
   .mono {
     font-family: var(--font-mono);
   }
-
-  /* The pull request description renders like a plan */
-  .pr-description h1,
-  .pr-description h2,
-  .pr-description h3 {
-    margin-top: 18px;
-  }
 }
 
 /* The Implement start card: the build drawn as two nodes you set in place, one effort for both,

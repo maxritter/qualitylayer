@@ -154,10 +154,8 @@ export function useTaskApproval(context: ApprovalContext) {
     openBuildChoice,
     dismissImplementationChoice,
     confirmBuildStart,
-    prepareBuild,
     buildApproved,
     currentBuildApproved,
     takeDecisionFailure: gate.takeDecisionFailure,
-    resetBuildFailure: () => setBuildLaunchFailed(false),
   }
 }

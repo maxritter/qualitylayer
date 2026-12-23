@@ -249,7 +249,6 @@ describe("Windows paths", () => {
         rmSync(root, { recursive: true, force: true })
       }
     },
-    PROBE_MS + 30_000,
   )
 })
 

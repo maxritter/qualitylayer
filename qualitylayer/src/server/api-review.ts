@@ -98,7 +98,7 @@ async function requestFinding(
   task: Task,
   findingId: string,
 ): Promise<Result<unknown>> {
-  const scoped = await workflowProjection(ctx, task, { untraced: true })
+  const scoped = await workflowProjection(ctx, task, { metadata: true, untraced: true })
   if (!scoped.ok) return scoped
   const { files } = scoped.data
   const finding = (
@@ -197,7 +197,7 @@ async function validateReviewThreadAnchor(
       ? (await readReview(ctx, task)).threads.find((thread) => thread.id === body.thread)?.anchor
       : undefined
   if (sameReviewDiffAnchor(previous, anchor)) return ok(null)
-  const scoped = await workflowProjection(ctx, task, { untraced: true })
+  const scoped = await workflowProjection(ctx, task, { metadata: true, untraced: true })
   if (!scoped.ok) return scoped
   return anchor && ownsWorkflowAnchor(scoped.data, anchor)
     ? ok(null)

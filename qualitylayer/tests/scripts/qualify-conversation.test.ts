@@ -57,7 +57,6 @@ test.skipIf(!chrome)(
       await browser.close()
     }
   },
-  30_000,
 )
 
 test("native progress proof requires the same two named tasks to progress before completion", () => {

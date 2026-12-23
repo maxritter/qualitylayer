@@ -121,7 +121,7 @@ test("a terminal-preferred batch has live App controls before there is evidence 
   expect(view.queryByText("Waiting in your own agent")).toBeNull()
   expect(view.queryByText("Answer here instead")).toBeNull()
   expect(view.getAllByTestId("batch-choice")).toHaveLength(3)
-  expect(view.getByTestId("batch-settles").textContent).toContain("Done means 1")
+  expect(view.getByTestId("batch-settles").textContent).toContain("How we prove it, 1")
   expect(card.textContent).toContain(
     "The retry count decides how long a failing job holds the queue.",
   )
@@ -149,7 +149,7 @@ test("answers that arrive show as answered and the card moves to the next open q
   expect(receipt.textContent).toContain("Question 1 sent")
   expect(receipt.textContent).toContain("Three tries")
   expect(receipt.textContent).toContain("picked up by Codex")
-  expect(view.getByTestId("batch-settles").textContent).toContain("Done means 2")
+  expect(view.getByTestId("batch-settles").textContent).toContain("How we prove it, 2")
   expect(view.queryByText("Shown in Codex")).toBeNull()
 })
 
@@ -218,7 +218,7 @@ function reviewTask(props: Surface) {
   )
 }
 
-test("at the Verify review, a genuine terminal question keeps the single code entry and header approval", async () => {
+test("at the Verify review, a genuine terminal question keeps the header's approval", async () => {
   const { pendingGate } = await import("../helpers/uiFixtures.ts")
   const props = surface("terminal")
   props.task = {
@@ -234,14 +234,12 @@ test("at the Verify review, a genuine terminal question keeps the single code en
   })
   const view = reviewTask(props)
   expect(await view.findByTestId("question-batch")).toBeTruthy()
-  expect(await view.findByRole("region", { name: "Code review" })).toBeTruthy()
-  expect(view.getAllByRole("region", { name: "Code review" })).toHaveLength(1)
   expect(view.getAllByRole("button", { name: "Approve" })).toHaveLength(1)
   expect((view.getByRole("button", { name: "Approve" }) as HTMLButtonElement).disabled).toBe(false)
   expect(view.queryByText("Answer here instead")).toBeNull()
 })
 
-test("at the Verify review, a genuine App question leaves code review and final approval with their owners", async () => {
+test("at the Verify review, a genuine App question leaves the final approval in the header", async () => {
   const { pendingGate } = await import("../helpers/uiFixtures.ts")
   const props = surface("app")
   props.task = {
@@ -258,10 +256,6 @@ test("at the Verify review, a genuine App question leaves code review and final 
   const view = reviewTask(props)
   expect(await view.findByTestId("question-batch")).toBeTruthy()
   expect(view.queryByTestId("asked-outside")).toBeNull()
-  const code = await view.findByRole("region", { name: "Code review" })
-  const card = view.getByTestId("question-batch")
-  expect(card.contains(code)).toBe(false)
-  expect(view.getAllByRole("region", { name: "Code review" })).toHaveLength(1)
   expect(view.getAllByRole("button", { name: "Approve" })).toHaveLength(1)
   expect((view.getByRole("button", { name: "Approve" }) as HTMLButtonElement).disabled).toBe(false)
 })

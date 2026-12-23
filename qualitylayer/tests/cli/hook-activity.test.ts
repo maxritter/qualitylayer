@@ -292,7 +292,7 @@ describe("a Claude Code picker answer", () => {
     await writeClaudeAsk({ ...pick(), home: repo.home, cwd: repo.repo })
     await hook(repo, claudePayload(repo, pick()))
     expect(await gateOf(repo)).toMatchObject({ decision: "pending" })
-  }, 20_000)
+  })
 
   test("an App gate refuses a real but historical native pick after the question opens", async () => {
     const claimed = pick("Approve", "toolu_old")

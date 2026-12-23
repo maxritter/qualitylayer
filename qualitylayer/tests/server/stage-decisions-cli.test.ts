@@ -13,6 +13,7 @@ import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
 import type { ReducerInput } from "../../src/core/engine-client/contract.ts"
 import { readTaskFactoryRun } from "../../src/core/factory-runtime/pin-store.ts"
 import { stageBlocked, stageGateHold } from "../../src/core/factory-runtime/stage-hold.ts"
+import { readComments } from "../../src/core/gate/comments.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { readPendingWakes } from "../../src/core/run/pending-wake.ts"
 import { stagePublication } from "../../src/core/ship/publish-text.ts"
@@ -20,6 +21,7 @@ import { bindSession } from "../../src/core/task/binding.ts"
 import { advance } from "../../src/core/task/machine.ts"
 import { loadTask, registerProject, type Task } from "../../src/core/task/store.ts"
 import { type Result, realCtx } from "../../src/ctx.ts"
+import { postBuildComment } from "../../src/server/api-comments.ts"
 import { underItsAgent } from "../helpers/processesAbove.ts"
 
 const roots: string[] = []
@@ -152,7 +154,7 @@ test("a stage's gate takes the person's own words, and nothing else decides it",
   expect(run.attempts.flatMap((a) => a.gates).find((g) => g.state === "approved")?.decidedBy).toBe(
     "cli",
   )
-}, 30_000)
+})
 
 test("factory retry lets a stage out of fix rounds go on, only with the person's words", async () => {
   const f = await session("ql/hotfix")
@@ -181,7 +183,7 @@ test("factory retry lets a stage out of fix rounds go on, only with the person's
   const slug = (await f.read()).slug
   unwrap(await factoryCmd(f.ctx, ["retry", slug, "--asked", "run the checks again"]))
   expect((await f.run()).executingStageId).toBe("checks")
-}, 60_000)
+})
 
 test("ship skip leaves a publication, only with the person's words", async () => {
   const f = await session("ql/hotfix")
@@ -233,4 +235,30 @@ test("ship skip leaves a publication, only with the person's words", async () =>
     state: "declined",
     decidedBy: "cli",
   })
-}, 30_000)
+})
+
+test("the person's chat decision carries the marks without another remark, also on a plain stage", async () => {
+  const f = await session("ql/bugfix")
+  unwrap(await f.complete())
+  const task = await f.read()
+  const id = `${task.repoId}~${task.slug}`
+  const { comment } = unwrap(
+    await postBuildComment(f.ctx, id, {
+      kind: "diff",
+      id: "clock.ts",
+      line: 8,
+      hold: true,
+      remark: "Cover the winter date.",
+    }),
+  )
+  const words = "Please make the changes I marked."
+  expect((await gateCmd(f.ctx, ["decide", "changes", "--asked", words])).ok).toBe(false)
+  expect((await readComments(f.ctx, task))[0]?.delivered).not.toBe(true)
+  await f.types(words)
+  const reply = unwrap(await gateCmd(f.ctx, ["decide", "changes", "--asked", words])) as {
+    message: string
+  }
+  expect(reply.message).toContain(`${comment.id} (clock.ts:8): Cover the winter date.`)
+  expect((await readComments(f.ctx, task))[0]?.delivered).toBe(true)
+  expect(await readPendingWakes(f.ctx, task)).toEqual([])
+})

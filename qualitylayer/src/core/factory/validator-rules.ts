@@ -177,7 +177,7 @@ const RULE_FIX_HINTS: Readonly<Record<string, string>> = {
   "ql.sections":
     "Keep `done-means` when verify/checks/reviews exist, place section edits in one spot on a `plan` stage, and reference existing section anchors.",
   "ql.page":
-    "A page is an outline with one `## Title (format, options)` for each section; a plan, build or verify stage names it with `page: pages/<name>.md`.",
+    "Write one `## Title` per section, with a hint below it. On a plan, build or verify stage, set `page: pages/<name>.md`.",
   "ql.edge-gate":
     "Reference a declared gate on this stage, and only use `fact: gate.skipped` on gates that declare `skipWhen`.",
   "ql.surface-count": "Keep at most one `plan`, `build`, and `verify` stage per factory.",

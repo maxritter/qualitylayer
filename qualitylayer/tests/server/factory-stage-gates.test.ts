@@ -29,7 +29,6 @@ import { taskDecisionRoute } from "../../src/server/task-decision-route.ts"
 import { ownWords } from "../../src/ui/home-rows-helpers.ts"
 import { forYouIn } from "../../src/ui/model.ts"
 import { factoryStageDoc } from "../../src/ui/model-tabs.ts"
-import { planView } from "../../src/ui/step-page/state-plan.ts"
 
 const roots: string[] = []
 afterEach(async () => {
@@ -151,7 +150,8 @@ describe("Bugfix's Reproduce", () => {
 
     // The App's Plan page claims no approval, and Fix has one page whichever page it is opened from.
     const detail = unwrap(await taskDetail(f.ctx, id))
-    expect(planView(detail, null, {}, "live").approve.phase).toBe("writing")
+    expect(detail.stops?.reproduce?.state).toBe("working")
+    expect(detail.stops?.["root-cause"]?.state).toBe("none")
     const { stages } = run.pinnedSpec.blueprint
     expect(stages.fix && factoryStageDoc(detail, stages.fix)).toBe("checkpoint")
     expect(stages.reproduce && factoryStageDoc(detail, stages.reproduce)).toBeNull()
@@ -250,7 +250,7 @@ test("Verify's one line says FAIL and names the factory's check that failed", as
   expect(full).toMatchObject({ ok: false, suite: { fact: "suite.failed" } })
   expect(full.summary).toStartWith("FAIL (0 tokens")
   expect(full.summary).toContain("regression-test failed")
-}, 60_000)
+})
 
 test("blueprints that start at the Plan keep the Plan's start, moves and gate", async () => {
   for (const factory of ["ql/delivery", "ql/hotfix", "ql/migration-zero-downtime"]) {

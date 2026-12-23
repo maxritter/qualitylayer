@@ -85,4 +85,4 @@ test("a personal confirmation reaches the real CLI immediately and survives a la
     items: { id: string; state: string }[]
   }
   expect(after.items.find((i) => i.id === item?.id)?.state).toBe("settled")
-}, 120_000)
+})

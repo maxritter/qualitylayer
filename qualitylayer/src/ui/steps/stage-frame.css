@@ -1,0 +1,114 @@
+/* The frame of a stage: its header, then the page or the list. The page column uses the whole width the
+   task has, because a drawn page brings its own measure. */
+
+@layer components {
+  .stage-frame {
+    --sp-measure: 100%;
+  }
+  .stage-frame > .sp-doc {
+    gap: 20px;
+  }
+  .stage-frame .bd-gist {
+    gap: 4px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--ql-line);
+  }
+
+  /* ── Title and tools, on one row ─────────────────────────── */
+  .stage-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 16px;
+    min-width: 0;
+    min-height: 34px;
+  }
+  .stage-frame .stage-head > h1 {
+    flex: none;
+    max-width: 100%;
+    margin: 0;
+  }
+  .stage-head > .bd-gist-actions {
+    flex: none;
+    flex-wrap: nowrap;
+    max-width: none;
+  }
+  /* A pull request brings its own title, which may be a sentence. */
+  [data-testid="pull-request-page"] .stage-head > h1 {
+    flex: 1 1 0;
+  }
+  /* Each fold keeps what the ones before it gave up (StageFrame: `1 2 3`). */
+  .stage-head[data-fold~="1"] .fs-mem-words {
+    display: none;
+  }
+  .stage-head[data-fold~="1"] .fs-mem-pill::after {
+    content: attr(data-count);
+  }
+  /* A tool without its word keeps it for a screen reader, and in its tooltip. */
+  .stage-head[data-fold~="2"] .stop-word,
+  .stage-head[data-fold~="4"] .stop-word-last {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .stage-head[data-fold~="2"] :is([data-testid="copy-menu"], [data-testid="export-trigger"]) {
+    gap: 0;
+    font-size: 0;
+  }
+  .stage-head[data-fold~="2"] [data-testid="copy-menu"] > svg:last-child,
+  .stage-head[data-fold~="3"] .code-switch svg {
+    display: none;
+  }
+  .stage-head[data-fold~="3"] {
+    column-gap: 10px;
+  }
+  .stage-head[data-fold~="3"] > .bd-gist-actions {
+    gap: 4px;
+  }
+  .stage-head[data-fold~="3"] > .bd-gist-actions > button {
+    padding-inline: 7px;
+  }
+  .stage-head[data-fold~="3"] .code-switch button {
+    padding-inline: 8px;
+  }
+  .stage-head[data-fold~="5"],
+  .stage-head[data-fold~="5"] > .bd-gist-actions {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  /* ── The line under them ─────────────────────────────────── */
+  /* Everything in it is one flow: where the stage stands, the facts, then what a click opens. An opened
+     part takes the whole width under the line, so nothing in the line moves. */
+  .stage-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
+    min-width: 0;
+  }
+  .stage-line:empty {
+    display: none;
+  }
+  .stage-line > .bd-meta {
+    margin: 0;
+    line-height: 24px;
+  }
+  .stage-line > .bd-facts {
+    margin: 0;
+  }
+  .stage-line > .bd-facts li {
+    padding: 2px 10px;
+    font-size: 12.5px;
+  }
+
+  /* The header's own line ends it: the first part under it needs no second one. */
+  .stage-frame .bd-core > .bd-part:first-child > h2 {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+}

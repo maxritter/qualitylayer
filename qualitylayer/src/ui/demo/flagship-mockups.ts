@@ -35,14 +35,14 @@ export function planLimits(): string {
   label.sw{display:inline-flex;gap:8px;align-items:center;cursor:pointer}
   </style></head><body><header><h1>Plan and limits<small>acme/platform · Settings › Billing</small></h1><div class="modes"><button data-mode="default" aria-pressed="true">Form</button><button data-mode="loading" aria-pressed="false">Loading</button><button data-mode="error" aria-pressed="false">Error</button></div></header>
   <main id="default"><div class="row"><b>Plan</b><div class="seg" role="radiogroup" aria-label="Plan tier"><button data-tier aria-pressed="false">Starter</button><button data-tier aria-pressed="true">Growth</button><button data-tier aria-pressed="false">Scale</button></div><span class="note" id="tiernote">Growth applies from 1 November, the next cycle.</span></div>
-  <div class="fields"><label for="calls">API calls per month</label><input id="calls" inputmode="numeric" value="1000000"><span class="msg" id="callsmsg" hidden>Enter a whole number, at least 1.</span>
+  <div class="fields"><label for="calls">Requests per month</label><input id="calls" inputmode="numeric" value="150000"><span class="msg" id="callsmsg" hidden>Enter a whole number, at least 1.</span>
   <label for="seats">Seats</label><input id="seats" inputmode="numeric" value="15"><span class="msg" id="seatsmsg" hidden>Enter a whole number, at least 1.</span>
   <label for="storage">Storage in GB</label><input id="storage" inputmode="numeric" value="250"><span class="msg" id="storagemsg" hidden>Enter a whole number, at least 1.</span></div>
   <div class="row"><label class="sw"><input type="checkbox" id="alert" checked style="width:auto;min-height:0"> Alert me at</label><select id="at" aria-label="Alert threshold" style="width:auto"><option>70 %</option><option selected>80 %</option><option>90 %</option></select><span class="note">of any limit, by e-mail to billing@acme.test.</span></div>
   <div class="row"><button id="save" class="primary">Save limits</button><button id="cancel">Cancel</button><span class="note" id="saved" hidden>Saved. New limits apply within five minutes.</span></div></main>
   <p id="loading" class="loading" hidden>Loading your plan…</p><p id="error" class="error" hidden>Your plan could not be loaded. Nothing was changed; try again in a minute.</p>
   <script>${HEIGHT}document.querySelectorAll('[data-tier]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tier]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));document.getElementById('tiernote').textContent=b.textContent+' applies from 1 November, the next cycle.';height()});
-  const ids=['calls','seats','storage'],save=document.getElementById('save');function check(){let ok=true;ids.forEach(id=>{const v=document.getElementById(id),bad=!/^[1-9][0-9]*$/.test(v.value.trim());v.setAttribute('aria-invalid',String(bad));document.getElementById(id+'msg').hidden=!bad;if(bad)ok=false});save.disabled=!ok;document.getElementById('saved').hidden=true;height()}ids.forEach(id=>document.getElementById(id).oninput=check);save.onclick=()=>{document.getElementById('saved').hidden=false;height()};document.getElementById('cancel').onclick=()=>{ids.forEach((id,i)=>document.getElementById(id).value=['1000000','15','250'][i]);check()};</script></body></html>`
+  const ids=['calls','seats','storage'],save=document.getElementById('save');function check(){let ok=true;ids.forEach(id=>{const v=document.getElementById(id),bad=!/^[1-9][0-9]*$/.test(v.value.trim());v.setAttribute('aria-invalid',String(bad));document.getElementById(id+'msg').hidden=!bad;if(bad)ok=false});save.disabled=!ok;document.getElementById('saved').hidden=true;height()}ids.forEach(id=>document.getElementById(id).oninput=check);save.onclick=()=>{document.getElementById('saved').hidden=false;height()};document.getElementById('cancel').onclick=()=>{ids.forEach((id,i)=>document.getElementById(id).value=['150000','15','250'][i]);check()};</script></body></html>`
 }
 
 /**
@@ -125,15 +125,15 @@ function billingMode(): string {
   @media (max-width:900px){.cols{grid-template-columns:1fr}.kpis,.skel div{grid-template-columns:1fr 1fr}.audit,.top nav{display:none}.kpi .v{font-size:20px}.wrap{padding:16px}}
   @media (max-width:560px){.both{grid-template-columns:1fr}.me span{display:none}}
   </style></head><body><div class="top"><span class="brand"><i></i>Acme admin</span><nav><a>Accounts</a><a aria-current="page">Billing</a><a>Invoices</a><a>Refunds</a><a>Audit log</a></nav><span class="me"><span>Priya Shah · Finance</span><b class="av">PS</b></span></div>
-  <div class="wrap"><header><h1><span class="acct">NT</span><span>Northwind Traders<small>Account 42 · Growth tier · on seats since 2 August</small></span></h1><div class="modes"><button data-mode="default" aria-pressed="true">Default</button><button data-mode="loading" aria-pressed="false">Loading</button><button data-mode="error" aria-pressed="false">Error</button></div></header>
-  <main id="default"><div class="kpis"><div class="card kpi"><div class="k">Requests in October</div><div class="v">138,320</div><div class="d"><span class="up">▲ 18 %</span> on September</div></div>
+  <div class="wrap"><header><h1><span class="acct">NT</span><span>Northwind Traders<small>Account 42 · Growth plan</small></span></h1><div class="modes"><button data-mode="default" aria-pressed="true">Default</button><button data-mode="loading" aria-pressed="false">Loading</button><button data-mode="error" aria-pressed="false">Error</button></div></header>
+  <main id="default"><div class="kpis"><div class="card kpi"><div class="k">Billable requests, October</div><div class="v">138,320</div><div class="d"><span class="up">▲ 18 %</span> on September</div></div>
   <div class="card kpi"><div class="k">Seats in use</div><div class="v">14 of 15</div><div class="d">2 added on 3 October</div></div>
   <div class="card kpi"><div class="k">November on seats</div><div class="v">$826.00</div><div class="d">the invoice it gets today</div></div>
   <div class="card kpi"><div class="k">November on usage</div><div class="v">$1,184.40</div><div class="d"><span class="up">+$358.40</span> at October's volume</div></div></div>
   <div class="cols"><div class="stack"><section class="card"><div class="head"><h2>Requests per day</h2><span class="key"><i></i>weekdays<i class="we"></i>weekends<i class="avg"></i>${OCTOBER_AVERAGE.toLocaleString("en-US")} a day on average</span></div>${octoberChart()}</section>
   <section class="card"><div class="head"><h2>November, both ways</h2><span>priced at October's volume</span></div><div class="both">
   <div class="way" id="way-seats"><div class="wh"><b>Seats</b><span class="pill">today</span></div><div class="amt">$826.00</div><div class="meter"><i style="width:69.7%"></i></div><div class="line"><span>14 seats × $59</span><span>$826.00</span></div></div>
-  <div class="way pick" id="way-usage"><div class="wh"><b>Usage</b><span class="pill">from 1 November</span></div><div class="amt">$1,184.40</div><div class="meter"><i style="width:100%"></i></div><div class="line"><span>Starter, 10,000 requests</span><span>$0.00</span></div><div class="line"><span>Growth, 138,320 × $0.0080</span><span>$1,106.56</span></div><div class="line"><span>Platform fee</span><span>$77.84</span></div></div></div>
+  <div class="way pick" id="way-usage"><div class="wh"><b>Usage</b><span class="pill">from 1 November</span></div><div class="amt">$1,184.40</div><div class="meter"><i style="width:100%"></i></div><div class="line"><span>First 10,000 requests</span><span>free</span></div><div class="line"><span>138,320 × $0.0080</span><span>$1,106.56</span></div><div class="line"><span>Platform fee</span><span>$77.84</span></div></div></div>
   <p class="delta">October stays on seats. The first usage invoice covers November and goes out on 1 December.</p></section></div>
   <div class="stack"><section class="card"><div class="head"><h2>Billing mode</h2><span>Finance only</span></div><div class="seg" role="radiogroup" aria-label="Billing mode"><button id="seats" aria-pressed="false">Seats</button><button id="usage" aria-pressed="true">Usage</button></div>
   <ol class="when"><li><b>Until 31 October</b>seats, as today</li><li class="next"><b id="from">From 1 November</b><span id="fromnote">usage, priced by tier</span></li></ol>
@@ -141,9 +141,7 @@ function billingMode(): string {
   <div class="row"><button id="switch" class="primary" disabled>Switch to usage</button><span class="note">Every switch is audited: who, when and why.</span></div></section>
   <section class="card audit"><div class="head"><h2>Audit log</h2><span>account 42</span></div><ul class="log" id="log">
   <li><b class="av">PS</b><div><p><b>Priya Shah</b> added 2 seats <span>12 → 14</span></p><small>3 October · “two new analysts”</small></div></li>
-  <li><b class="av a">LB</b><div><p><b>Lena Brandt</b> raised the API limit <span>to 1M calls</span></p><small>12 September · support ticket 4471</small></div></li>
-  <li><b class="av g">DO</b><div><p><b>Dana Ortiz</b> switched usage to seats</p><small>2 August · “the usage pilot ended”</small></div></li>
-  <li><b class="av g">DO</b><div><p><b>Dana Ortiz</b> switched seats to usage</p><small>14 June · “a three-month usage pilot”</small></div></li></ul></section></div></div></main>
+  <li><b class="av a">LB</b><div><p><b>Lena Brandt</b> changed the billing contact</p><small>12 September · support ticket 4471</small></div></li></ul></section></div></div></main>
   <div id="loading" hidden><div class="skel"><div><i></i><i></i><i></i><i></i></div><i class="big"></i></div><p class="loading">Loading the account…</p></div>
   <div id="error" hidden><div class="card fail"><b>The billing service did not answer.</b><p>Nothing was changed: Northwind Traders stays on seats, and the audit log has no entry for this attempt.</p><button id="retry">Try again</button></div></div></div>
   <script>${HEIGHT}addEventListener('ql:artifact-mode',()=>{const current=window.QL_PREVIEW_QUERY;if(['loading','error'].includes(current))document.querySelector('[data-mode="'+current+'"]')?.click()});const r=document.getElementById('reason'),s=document.getElementById('switch');let mode='usage';r.oninput=()=>{s.disabled=mode==='seats'||r.value.trim()===''};
@@ -152,7 +150,7 @@ function billingMode(): string {
   document.getElementById('retry').onclick=()=>document.querySelector('[data-mode=default]').click();</script></body></html>`
 }
 
-/** The customer's November invoice with usage: seat lines unchanged, usage priced by tier, a late-event correction. */
+/** Northwind's December invoice on usage: free requests, the ones in its plan, the extra, and a correction. */
 function usageInvoice(): string {
   const { dark, css } = palette()
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>:root{${css};color-scheme:${dark ? "dark" : "light"}}${SHELL}
@@ -160,14 +158,14 @@ function usageInvoice(): string {
   table{width:100%;border-collapse:collapse;font-size:13px}td{padding:6px 0;border-bottom:1px solid var(--line)}td.n{text-align:right;font:12.5px ui-monospace,monospace}tr.sub td{color:var(--muted);font-size:12px;padding-top:2px}
   tr.total td{border-bottom:0;font-weight:600;padding-top:10px}.tag{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--line);border-radius:4px;color:var(--muted);font-size:11px}
   .note{color:var(--muted);font-size:12px;margin-top:10px}
-  </style></head><body><header><h1>Invoice<small>acme/platform · Northwind Traders · November</small></h1><div class="modes"><button data-mode="default" aria-pressed="true">Invoice</button><button data-mode="loading" aria-pressed="false">Loading</button><button data-mode="error" aria-pressed="false">Error</button></div></header>
-  <main id="default"><div class="inv"><div class="meta"><span>INV-2026-1142 · due 15 December</span><span>usage billing since 1 November</span></div>
-  <table><tr><td>Starter tier, first 10,000 requests</td><td class="n">$0.00</td></tr>
-  <tr><td>Growth tier, 138,320 requests × $0.0080</td><td class="n">$1,106.56</td></tr><tr class="sub"><td colspan="2">Each line opens the five-minute windows it bills</td></tr>
-  <tr><td>Overage past your limit, 12,400 requests × $0.0080<span class="tag">alert sent at 80 % and 100 %</span></td><td class="n">$99.20</td></tr>
-  <tr><td>Correction for 14 October, a late event<span class="tag">correction</span></td><td class="n">−$0.40</td></tr>
+  </style></head><body><header><h1>Invoice<small>acme/platform · Northwind Traders · December</small></h1><div class="modes"><button data-mode="default" aria-pressed="true">Invoice</button><button data-mode="loading" aria-pressed="false">Loading</button><button data-mode="error" aria-pressed="false">Error</button></div></header>
+  <main id="default"><div class="inv"><div class="meta"><span>INV-2026-1142 · due 15 January</span><span>usage billing since 1 November</span></div>
+  <table><tr><td>First 10,000 requests</td><td class="n">free</td></tr>
+  <tr><td>140,000 requests × $0.0080</td><td class="n">$1,120.00</td></tr><tr class="sub"><td colspan="2">Each line opens the five-minute totals behind it</td></tr>
+  <tr><td>12,400 requests past the limit × $0.0080<span class="tag">emails sent at 80 % and 100 %</span></td><td class="n">$99.20</td></tr>
+  <tr><td>Correction for 28 November<span class="tag">50 requests that arrived late</span></td><td class="n">$0.40</td></tr>
   <tr><td>Platform fee</td><td class="n">$77.84</td></tr>
-  <tr class="total"><td>Total</td><td class="n">$1,283.20</td></tr></table>
+  <tr class="total"><td>Total</td><td class="n">$1,297.44</td></tr></table>
   <p class="note">Seat customers keep the invoice they know; only accounts Finance moved to usage get these lines.</p></div></main>
   <p id="loading" class="loading" hidden>Loading the invoice…</p><p id="error" class="error" hidden>The invoice could not be loaded. Nothing was charged; try again in a minute.</p>
   <script>${HEIGHT}</script></body></html>`

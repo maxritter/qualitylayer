@@ -26,11 +26,6 @@ const {
 const { recheckLine } = await import("../../src/ui/steps/verify/approval-line.ts")
 const { TaskTopBar } = await import("../../src/ui/shell/TaskTopBar.tsx")
 const { api } = await import("../../src/ui/api.ts")
-const { ReviewStepPage } = await import("../../src/ui/steps/verify/ReviewPage.tsx")
-const { createDemoApi } = await import("../../src/ui/demo/api.ts")
-const { stepDocumentOf } = await import("../../src/ui/step-page/document.ts")
-const { stepState } = await import("../../src/ui/step-page/state.ts")
-const { taskSections, TASK_FILES, DEMO_TASK_ID } = await import("../../src/ui/demo/task/index.ts")
 
 afterEach(() => {
   rtl.cleanup()
@@ -362,68 +357,4 @@ test("an approved task offers no Approve button and no Your turn pill", () => {
   expect(view.queryByRole("button", { name: /Approve/ })).toBeNull()
   expect(view.queryByRole("button", { name: /Your turn/ })).toBeNull()
   expect(view.queryByTestId("review-approval-actions")).toBeNull()
-})
-
-async function reviewPage(patch: (task: Awaited<ReturnType<typeof load>>) => void) {
-  const task = await load()
-  patch(task)
-  const doc = stepDocumentOf(task, "verify")
-  if (!doc) throw new Error("Missing Verify")
-  const live = {
-    copy: () => {},
-    quote: () => {},
-    loadEvidence: async () => ({ kind: "text", text: "" }),
-  } as never
-  return rtl.render(
-    <ReviewStepPage
-      task={task}
-      document={doc}
-      sections={taskSections(TASK_FILES.verify) ?? null}
-      state={stepState(task, doc, { mode: "live" })}
-      mode="live"
-      live={live}
-      api={demo.api}
-    />,
-  )
-}
-const demo = createDemoApi(() => {}, "plan", {}, "verify")
-const load = () => demo.api.task(DEMO_TASK_ID)
-
-test("the Review header shows Approved once the approval is saved, and nothing before", async () => {
-  const before = await reviewPage(() => {})
-  await before.findByTestId("review-code-row")
-  expect(before.queryByTestId("review-approved")).toBeNull()
-  rtl.cleanup()
-  const after = await reviewPage((task) => {
-    task.gate = { ...approvedGate, opened: 1 }
-    task.branch = "dev"
-  })
-  await after.findByTestId("review-code-row")
-  const mark = after.getByTestId("review-approved")
-  expect(mark.textContent).toBe("Approved")
-  expect(after.getByTestId("step-gist").contains(mark)).toBe(true)
-  expect(after.queryByRole("button", { name: /Approve/ })).toBeNull()
-  // Everything was checked: the line is the header's normal facts, and the mark says approved once.
-  const meta = after.getByTestId("step-meta").textContent ?? ""
-  expect(meta).toContain("branch ")
-  expect(meta).not.toContain("approved")
-})
-
-test("an approval the agents had not finished checking shows the closing record's line", async () => {
-  const view = await reviewPage((task) => {
-    task.stage = "shipped"
-    task.closing = {
-      shipped: "2026-11-10",
-      slices: 2,
-      firstPass: true,
-      touched: [],
-      how: "approved",
-      pass: { stands: false, commit: "3f2a91c", after: 2 },
-    }
-  })
-  await view.findByTestId("review-code-row")
-  expect(view.getByTestId("review-approved").textContent).toBe("Approved")
-  expect(view.getByTestId("step-meta").textContent).toBe(
-    "checked up to 3f2a91c · 2 commits after it not rechecked",
-  )
 })

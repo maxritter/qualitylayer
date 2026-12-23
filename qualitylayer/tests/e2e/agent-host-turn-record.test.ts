@@ -118,18 +118,9 @@ async function journey(command: ThreeAgent, agent: "cursor" | "grok" | "antigrav
   }
 }
 
-test(
-  "Cursor with no hook: its transcript ends a turn and the idle session stops with its chat kept",
-  () => journey("cursor-agent", "cursor"),
-  20000,
-)
-test(
-  "Grok with no hook: turn_completed ends a turn and the idle session stops with its id kept",
-  () => journey("grok", "grok"),
-  20000,
-)
-test(
-  "Antigravity with no hook: its conversation is found and its answer ends a turn",
-  () => journey("agy", "antigravity"),
-  20000,
-)
+test("Cursor with no hook: its transcript ends a turn and the idle session stops with its chat kept", () =>
+  journey("cursor-agent", "cursor"))
+test("Grok with no hook: turn_completed ends a turn and the idle session stops with its id kept", () =>
+  journey("grok", "grok"))
+test("Antigravity with no hook: its conversation is found and its answer ends a turn", () =>
+  journey("agy", "antigravity"))

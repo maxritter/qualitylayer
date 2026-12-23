@@ -150,14 +150,14 @@ test("findings are listed, and settled only in the final review with the person'
       anchor: { file: "src/other.ts", side: "new", line: 1 },
     },
   ])
-}, 60_000)
+})
 
 test("ask refuses what it does not know and a file the change does not touch", async () => {
   const { ctx } = await built("asking")
   expect(text(await reviewCmd(ctx, ["ask", "--file", "README.md"]))).toContain("not in the change")
   expect(text(await reviewCmd(ctx, ["ask", "--everything"]))).toContain("usage")
   expect(text(await reviewCmd(ctx, ["ask", "src/main.ts"]))).toContain("usage")
-}, 60_000)
+})
 
 test("the built command starts a reviewer that answers after the command has ended", async () => {
   const f = await tmpRepo()
@@ -202,7 +202,7 @@ test("the built command starts a reviewer that answers after the command has end
   } finally {
     f.cleanup()
   }
-}, 60_000)
+})
 
 test("a build Verify lost track of: the reply names the commands, and the person picks the commit", async () => {
   const { repo, task, ctx } = await built("lost")
@@ -240,4 +240,4 @@ test("a build Verify lost track of: the reply names the commands, and the person
   expect(text(await reviewCmd(ctx, [...choose, ...asked]))).toContain("--shared")
   const chosen = await reviewCmd(ctx, [...choose, "--shared", ...asked])
   expect(chosen).toMatchObject({ ok: true, data: { selected: { head, state: "pending" } } })
-}, 60_000)
+})

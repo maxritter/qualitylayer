@@ -3,6 +3,8 @@
 // the page, and a small script, the frame's only way to speak, that tells the App the page's natural
 // size, its parts, the words selected and, once the person arms Feedback, the spot or area they marked.
 
+import { CODE_LINKS, PAGE_HEADINGS, PAGE_HEIGHT, PAGE_PLACES } from "./artifact-bridge-page.ts"
+
 /** What an artifact may load: nothing from anywhere; inline styles and scripts, `data:` pictures and fonts.
  * A form sends nothing: the App's frame refuses it, and so does the exported file. */
 export const ARTIFACT_PAGE_CSP =
@@ -24,7 +26,10 @@ export function withPolicy(html: string): string {
  * `kind: "mark"` with the spot or region marked while Feedback is armed, `kind: "key"` for the App's
  * own keys pressed inside the frame, and `kind: "page"` with the file name when the person follows a
  * link to another page of the same folder artifact (the click is stopped, the App switches the page).
- * It listens to its parent only, and only for the mode: marks offered, Feedback armed, theme, panning.
+ * A page shown at its full length also says its headings and the files it names, `kind: "code"` with the
+ * file whose part was opened, and `kind: "located"` with where the saved comments it was asked about
+ * stand now. It listens to its parent only, and only for the mode: marks offered, Feedback armed, theme,
+ * panning, full length, the files that open; and for the places to find.
  */
 export const BRIDGE = `(() => {
   const post = (data) => parent.postMessage(Object.assign({ type: "ql:artifact" }, data), "*");
@@ -111,13 +116,13 @@ export const BRIDGE = `(() => {
     if (right - left <= 0 || right - left >= box.width - 1) return null;
     return { left: Math.round(left + scrollX), width: Math.round(right - left) };
   };
-  let last = "";
+${PAGE_HEIGHT}${PAGE_HEADINGS}  let last = "";
   const report = () => {
     const root = document.documentElement, body = document.body;
     const declared = stateNames();
     // A frame inside a hidden tab has no viewport: its zero-sized parts would replace the real layout.
     if (root.clientWidth === 0 && root.clientHeight === 0) return;
-    const size = { width: Math.max(root.scrollWidth, body ? body.scrollWidth : 0), height: Math.max(root.scrollHeight, body ? body.scrollHeight : 0) };
+    const size = { width: Math.max(root.scrollWidth, body ? body.scrollWidth : 0), height: pageHeight() };
     const visibleChildren = (el) => el.children.length > 2048 ? [el] : Array.from(el.children).filter(child => !/^(SCRIPT|STYLE|LINK|META|TEMPLATE)$/.test(child.tagName) && child.getBoundingClientRect().height > 0);
     let content = body;
     for (let depth = 0; content && depth < 16; depth++) {
@@ -130,9 +135,10 @@ export const BRIDGE = `(() => {
       const bottom = Math.max(...(children.length ? children : [content]).map(el => el.getBoundingClientRect().bottom + scrollY));
       if (Number.isFinite(bottom) && bottom > 0) size.contentHeight = Math.min(size.height, Math.ceil(bottom + (parseFloat(getComputedStyle(content).paddingBottom) || 0)));
     }
-    const text = JSON.stringify(Object.assign({ size, sections: parts() }, declared.length ? { states: declared, state: shownState } : {}));
+    const text = JSON.stringify(Object.assign({ size, sections: parts() }, declared.length ? { states: declared, state: shownState } : {}, full ? { headings: headings(), code: codePlaces().map(({ path, top }) => ({ path, top })) } : {}));
     if (text === last) return;
     last = text;
+    try { answerPlaces(); } catch (_) {}
     post(Object.assign({ kind: "layout" }, JSON.parse(text)));
     if (!snapped) { snapped = true; try { snapshot(); } catch (_) {} }
     parent.postMessage({ type: "qualitylayer:height", height: size.height }, "*");
@@ -268,7 +274,7 @@ export const BRIDGE = `(() => {
     post({ kind: "snapshot", items });
   };
   addEventListener("load", snapSoon);
-  const describe = (raw) => {
+${PAGE_PLACES}  const describe = (raw) => {
     const el = pickTarget(raw);
     if (!el || !el.tagName) return null;
     const id = el.id ? flat(el.id, 160) : "";
@@ -566,6 +572,8 @@ export const BRIDGE = `(() => {
     const data = event.data;
     if (!data || data.type !== "ql:artifact") return;
     if (data.kind === "pins") { renderPins(data.pins); return; }
+    if (data.kind === "locate") { locate(data.places); return; }
+    if (data.kind === "heading") { focusHeading(data.at); return; }
     if (data.kind === "widen") {
       const at = chosen.find((c) => c.place === data.place);
       const to = at && at.el ? pathOf(at.el)[data.depth] : null;
@@ -581,6 +589,7 @@ export const BRIDGE = `(() => {
     if (data.kind === "drop") { chosen = chosen.filter((c) => c.place !== data.place); follow(); return; }
     if (data.kind === "clear") { chosen = []; addNext = false; unfollow(); return; }
     if (data.kind === "add") { addNext = true; return; }
+    if (data.kind === "focus-code") { focusCode(data.path); return; }
     if (data.kind !== "mode") return;
     marking = data.mark === true;
     selecting = data.select === true;
@@ -589,6 +598,8 @@ export const BRIDGE = `(() => {
     if (data.pins !== undefined) renderPins(data.pins);
     arm(marking && data.armed === true);
     panning = data.pan === true;
+    showFull(data.full === true);
+    setCodePaths(data.code);
     if (data.theme === "light" || data.theme === "dark") {
       document.documentElement.dataset.theme = data.theme;
       document.documentElement.classList.toggle("dark", data.theme === "dark");
@@ -629,7 +640,7 @@ export const BRIDGE = `(() => {
     if (section !== undefined && !/^[A-Za-z][A-Za-z0-9_-]{0,159}$/.test(section)) return;
     post(Object.assign({ kind: "page", page }, section ? { section } : {}));
   });
-  const canScroll = (target, x, y) => {
+${CODE_LINKS}  const canScroll = (target, x, y) => {
     let el = target instanceof Element ? target : null;
     for (let depth = 0; el && depth < 40; depth++, el = el.parentElement) {
       const root = el === document.documentElement || el === document.body;

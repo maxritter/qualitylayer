@@ -3,7 +3,6 @@
 // and offers one way in: Continue in QualityLayer, which opens the Agent sidebar where the task's
 // agent can be started in the App. Starting an App run moves the task's answers to "app".
 
-import { createContext, useContext } from "react"
 import { approvesInAgent, asksInAgent, inAgent } from "../core/task/sides.ts"
 
 /** A task payload's two sides; an older payload may lack them, which means the App's. */
@@ -24,10 +23,6 @@ export const approvesOutside = (task: Payload): boolean => approvesInAgent(sides
 
 /** Both sides are the App's: the task's planner and builder run in the App, not in an agent's chat. */
 export const runsInApp = (task: Payload): boolean => !inAgent(sides(task))
-
-/** True under a page of a task that runs in the terminal: its answer controls read, they do not act. */
-export const OutsideContext = createContext(false)
-export const useOutside = () => useContext(OutsideContext)
 
 const continueListeners = new Set<() => void>()
 

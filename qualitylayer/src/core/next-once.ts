@@ -20,6 +20,9 @@ export function stepPhaseText(task: Task, step: "plan" | "implement" | "verify")
   return phaseText(task.type === "bugfix" ? `${step}-bugfix` : step) ?? phaseText(step) ?? ""
 }
 
+/** What the text that hands out the reviewer opens with (phases/verify-judge.md). */
+const HAND_OUT_HEADING = "# Run the fresh reviewer"
+
 /** Whether the current session already received a brief for `step` on `task`. */
 export async function hasBriefBeenSeen(ctx: Ctx, task: Task, step: string): Promise<boolean> {
   const session = sessionKey(ctx.env) ?? "unbound"
@@ -86,8 +89,9 @@ export async function onceText(
   // dynamic recovery or status messages (e.g. judgeAtWork) must stay visible on every call.
   if (workflow === "" || !/(?:^|\n)# /.test(workflow)) return given
   const phase = String(given.phase ?? step)
-  // The task's factory adds its own words for the step after the workflow's.
-  const own = await stepText(ctx, task, phase)
+  // The factory's words and the page follow the step's text; the reviewer's hand-out comes after it
+  // and repeats neither.
+  const own = workflow.includes(HAND_OUT_HEADING) ? "" : await stepText(ctx, task, phase)
   const withOwn = (text: string) => (own === "" ? text : `${text.trimEnd()}\n\n${own}\n`)
   const said = withOwn(workflow)
   const baseText = options.baseText ? withOwn(options.baseText) : options.baseText

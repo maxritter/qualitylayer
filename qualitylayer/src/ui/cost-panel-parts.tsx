@@ -38,7 +38,7 @@ const stepLabel = (id: string) => FLOW_STEPS.find((s) => s.id === id)?.label ?? 
 const named = (h: CostHelper) => `${h.label} · ${h.modelLabel}`
 
 const GROUPS: { name: string; kinds: CostHelper["kind"][] }[] = [
-  { name: "Slices", kinds: ["slice"] },
+  { name: "Steps", kinds: ["slice"] },
   { name: "Checks", kinds: ["judge"] },
   { name: "Fixes", kinds: ["fix"] },
 ]

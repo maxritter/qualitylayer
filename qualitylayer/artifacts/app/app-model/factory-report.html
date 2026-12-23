@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="ql:group" content="Factories">
+  <title>Report of a scheduled run</title>
+  <meta name="description" content="The page a scheduled run drew, over the whole window: Copy, Export and Close, and the focus goes back to Open report. The first view is Runs with the button; ?state=open shows the report, copy its Copy menu, export its Export card.">
+  <link rel="stylesheet" href="current-demo.css">
+  <style>
+    body { margin: 0; overflow: hidden }
+    #current-task, #current-demo-root { height: 100dvh }
+  </style>
+</head>
+<body class="source-preview">
+  <div id="current-task" data-screen-label="Report of a scheduled run"
+    data-moment="plan-approve" data-route="#/factories/pay/pr-watcher" data-open="text:Runs"
+    data-open-open="text:Runs,text:Open report"
+    data-open-copy="text:Runs,text:Open report,wait:1200,text:Copy"
+    data-open-export="text:Runs,text:Open report,wait:1200,text:Export">
+    <div id="current-demo-root"></div>
+  </div>
+  <script>window.fetch = async () => new Response(null, {status: 503})</script>
+  <script src="current-demo.bundle.js"></script>
+</body>
+</html>

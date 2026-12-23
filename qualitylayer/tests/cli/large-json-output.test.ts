@@ -88,7 +88,7 @@ test("compiled artifact inspect pipes complete large Unicode JSON with its file 
   } finally {
     repo.cleanup()
   }
-}, 30_000)
+})
 
 test("a successful JSON consumer does not hide a failed inspect producer", async () => {
   const repo = await tmpRepo()
@@ -103,7 +103,7 @@ test("a successful JSON consumer does not hide a failed inspect producer", async
   } finally {
     repo.cleanup()
   }
-}, 30_000)
+})
 
 test("a JSON consumer failure remains visible beside a successful text producer", async () => {
   const repo = await tmpRepo()
@@ -118,4 +118,4 @@ test("a JSON consumer failure remains visible beside a successful text producer"
   } finally {
     repo.cleanup()
   }
-}, 30_000)
+})

@@ -1,18 +1,17 @@
-// What a stage's page outline makes of Standard's document: the schema its file follows, and the
-// words that tell the agent. The file's template, the page, the Reader and the terminal all read the
-// one schema. Pure and browser-safe.
+// Browser-safe. The Studio and the agent read the same sections from a pinned outline.
+// The plain documents keep their own schemas, including the markers QualityLayer writes.
 
 import type {
   FactorySpec,
   FactoryStageDef,
-  PlanCustomSectionFormat,
   ResolvedFactoryRun,
   StagePage,
 } from "../../factory-contracts.ts"
-import { agentFileOf, folderDoc, type Step } from "../docs/names.ts"
+import type { Step } from "../docs/names.ts"
 import type { DocSchema, SectionSpec } from "../docs/schema.ts"
-import type { PageFormat } from "./page-formats.ts"
+import { stopOf } from "../stop/names.ts"
 import {
+  drawingSections,
   type OutlineSection,
   type PageEntry,
   type PageOutline,
@@ -41,19 +40,9 @@ export type FactoryPageOutline = PageOutline & {
   entries: PageEntry[]
 }
 
-/** How the formats of `sections` in factory.yaml are written in an outline. */
-const FORMAT_OF: Record<PlanCustomSectionFormat, PageFormat> = {
-  text: "text",
-  "key-rows": "facts",
-  bullets: "bullets",
-  numbered: "steps",
-  table: "table",
-  gallery: "pictures",
-  fold: "text",
-}
-
 /** The Plan sections and blocks a factory without a page of its own adds to a shared page. */
 export function addedSections({ planSections: edits = [] }: FactoryStageDef): OutlineSection[] {
+  if (!edits.length) return []
   const hints = new Map(
     edits.flatMap((edit) => (edit.op === "add" ? [[edit.id, edit.hint ?? ""] as const] : [])),
   )
@@ -61,9 +50,6 @@ export function addedSections({ planSections: edits = [] }: FactoryStageDef): Ou
     .orderedSlots.filter((slot) => !slot.builtIn && !slot.omittedFromPrompt)
     .map((slot) => ({
       ...sectionAt(slot.title, 0),
-      format: FORMAT_OF[slot.format ?? "text"],
-      formatWritten: slot.format !== undefined,
-      folded: slot.format === "fold",
       block: slot.component ?? null,
       hint: hints.get(slot.id) ?? "",
     }))
@@ -100,214 +86,88 @@ export function pageOf(
   return stage === undefined ? null : stagePage(stage)
 }
 
-const listed = (names: readonly string[], as: (name: string) => string) =>
-  names.length < 2
-    ? names.map(as).join("")
-    : `${names.slice(0, -1).map(as).join(", ")} and ${as(names.at(-1) ?? "")}`
-const headings = (names: readonly string[]) => listed(names, (name) => `\`### ${name}\``)
-
-/** `{ named }` where the author names the parts, `{ free }` where the agent does. */
-function shape(names: readonly string[], named: string, free: string): string {
-  return names.length > 0 ? named : free
-}
-
-/** What the agent writes for a format; empty for plain text. */
-function formatWords(format: PageFormat, names: readonly string[]): string {
-  const each = names.length > 0 ? `, one for ${listed(names, (name) => name)}` : ""
-  switch (format) {
-    case "text":
-      return ""
-    case "note":
-    case "warning":
-      return "a few sentences"
-    case "tabs":
-      return shape(names, `one part each under ${headings(names)}`, "one `### Name` for each part")
-    case "bullets":
-      return "a list, each item opening in bold"
-    case "steps":
-      return "a numbered list, each step opening in bold"
-    case "checklist":
-      return "a list of `- [ ] item`"
-    case "columns":
-      return shape(names, `a list under ${headings(names)}`, "a list under each `### Name`")
-    case "cards":
-      return shape(
-        names,
-        `a line or a picture each under ${headings(names)}`,
-        "`### Title` and a line or a picture for each",
-      )
-    case "options":
-      return "`### Name` for each, `(chosen)` after the name of the one taken"
-    case "timeline":
-      return "a list of `- **When:** what`"
-    case "numbers":
-      return `a list of \`- **Label:** figure, a few words\`${each}`
-    case "facts":
-      return `a list of \`- **Label:** text\`${each}`
-    case "table":
-      return shape(names, `a table with the columns ${names.join(", ")}`, "a table")
-    case "diagram":
-      return "a Mermaid diagram with a title"
-    case "pictures":
-      return "`![What it shows](evidence/name.png)`, one a line"
-    case "artifact":
-      return "an artifact"
-    case "compare":
-      return "two pictures, before and after"
-    case "snippet":
-      return "a code fence that names the language, then the file"
-    case "diff":
-      return "a `diff` fence"
-    case "files":
-      return "a list of `` - `path` (new, changed or removed) why ``"
-  }
-}
-
 const onlyIf = (section: OutlineSection | null) =>
   section?.onlyIf == null ? null : `only if ${section.onlyIf}`
 
 /** A comment holds one line and cannot hold its own end mark. */
 const inComment = (text: string) => text.replaceAll("-->", "→").replace(/\s+/g, " ").trim()
 
-/** One of the outline's own sections, on Standard's when it carries the same heading. */
-function ownSpec(section: OutlineSection, standard: SectionSpec | undefined): SectionSpec {
-  const when = onlyIf(section)
-  const kept = section.formatWritten || section.block !== null ? undefined : standard
-  const words = section.block === null ? formatWords(section.format, section.names) : ""
-  const hint = [kept?.hint ?? words, section.hint]
-    .map(inComment)
-    .filter((each) => each !== "")
-    .join("; ")
-  return {
-    heading: section.title,
-    file: "people",
-    required: when === null,
-    show: section.folded || section.group?.folded ? "lead-folded" : "lead",
-    writer: "agent",
-    ...(hint === "" ? {} : { hint }),
-    ...(when === null ? {} : { when: inComment(when) }),
-    ...(kept?.skeleton === undefined ? {} : { skeleton: kept.skeleton }),
-  }
-}
-
-/** A part of QualityLayer's keeps its heading, its writer and its marker in the file. */
-function partSpec(spec: SectionSpec, section: OutlineSection | null): SectionSpec {
-  if (section === null) return spec
-  const when = onlyIf(section)
-  const hint = [spec.hint ?? "", inComment(section.hint)].filter((each) => each !== "").join("; ")
-  return {
-    ...spec,
-    show: section.folded ? "lead-folded" : "lead",
-    ...(hint === "" ? {} : { hint }),
-    ...(when === null ? {} : { required: false, when: inComment(when) }),
-  }
-}
-
-/** Sections of Standard's file that stay whatever the page shows, since QualityLayer reads them. */
-const stays = (section: SectionSpec) =>
-  section.writer === "ql" || ["Your request", "Prerequisites"].includes(section.heading)
-
-/**
- * Standard's schema of the step's file with the page's sections in place of its own, in their order.
- * What QualityLayer writes or reads there beside the page stays: before the page's sections when
- * Standard opens with it, else after them.
- */
+/** Older tasks may have these sections in Markdown. A drawing never requires them there. */
 export function pageSchema(standard: DocSchema, page: FactoryPageOutline): DocSchema {
-  const specOf = (title: string) =>
-    standard.sections.find((spec) => titleKey(spec.heading) === titleKey(title))
-  const sections = page.entries.flatMap((entry) => {
-    const spec = specOf(entry.part?.title ?? entry.title)
-    if (entry.part !== null) return spec === undefined ? [] : [partSpec(spec, entry.section)]
-    return entry.section === null ? [] : [ownSpec(entry.section, spec)]
-  })
-  const named = new Set(sections.map((spec) => spec.heading))
-  const first = standard.sections.findIndex((spec) => named.has(spec.heading))
-  const kept = standard.sections
-    .map((spec, at) => ({ spec, opens: at < first }))
-    .filter(({ spec }) => !named.has(spec.heading) && stays(spec))
-  return {
-    ...standard,
-    sections: [
-      ...kept.filter((each) => each.opens).map((each) => each.spec),
-      ...sections,
-      ...kept.filter((each) => !each.opens).map((each) => each.spec),
-    ],
-  }
+  const known = new Set(standard.sections.map(({ heading }) => titleKey(heading)))
+  const extra = page.sections
+    .filter((section) => !section.part && !known.has(titleKey(section.title)))
+    .map((section): SectionSpec => {
+      const when = onlyIf(section)
+      return {
+        heading: section.title,
+        file: "people",
+        required: false,
+        show: "lead",
+        writer: "agent",
+        ...(section.hint && { hint: inComment(section.hint) }),
+        ...(when && { when: inComment(when) }),
+      }
+    })
+  return extra.length ? { ...standard, sections: [...standard.sections, ...extra] } : standard
 }
 
-/** Parts the agent writes; QualityLayer fills the others between their markers. */
-const AGENT_PARTS: Record<PageSurface, ReadonlySet<string>> = {
-  plan: new Set(["summary", "done means"]),
-  build: new Set(),
-  verify: new Set(["why", "diagrams", "interface"]),
-}
+type PageRun = Pick<ResolvedFactoryRun, "pinnedTexts"> &
+  Partial<Pick<ResolvedFactoryRun, "pinnedSpec" | "attempts">>
 
-/** `- **Risks** (a table with the columns Risk, What we do; only if needed): six words an item.` */
-function sectionLine(entry: PageEntry, indent: string): string {
-  const { section, part } = entry
-  const how =
-    section === null || part !== null
-      ? ""
-      : section.block === null
-        ? section.formatWritten
-          ? formatWords(section.format, section.names)
-          : ""
-        : "as asked below"
-  const when = part?.when === undefined ? "" : `when ${part.when}`
-  const tags = [how, onlyIf(section) ?? when].filter((each) => each !== "").join("; ")
-  const hint = (section?.hint ?? "").replaceAll("\n", `\n${indent}  `)
-  return `${indent}- **${part?.title ?? entry.title}**${tags && ` (${tags})`}${hint && `: ${hint}`}`
-}
+export type StopSections = Pick<PageOutline, "intro" | "sections">
 
-function sectionLines(entries: readonly PageEntry[]): string[] {
-  let group: string | null = null
-  return entries.flatMap((entry) => {
-    const words = entry.section?.group?.hint ?? ""
-    const opens = words !== "" && words !== group
-    group = words
-    return [
-      ...(opens ? [`- ${words.replaceAll("\n", "\n  ").replace(/[.:]$/, "")}:`] : []),
-      sectionLine(entry, words === "" ? "" : "  "),
-    ]
-  })
-}
-
-/** What the page asks of the agent, as its stage's brief says it; the blocks ask for theirs below it. */
-export function pageText(run: Pick<ResolvedFactoryRun, "pinnedTexts">, stage: FactoryStageDef) {
+/** Only the sections the author named belong on the drawing. The rest are document markers. */
+function requested(stage: FactoryStageDef): StopSections {
   const page = stagePage(stage)
-  if (page === null) return ""
-  const step = PAGE_STEP[page.surface]
-  const entries = page.entries.filter(
-    ({ part, section }) =>
-      part === null || AGENT_PARTS[page.surface].has(part.id) || (section?.hint ?? "") !== "",
-  )
-  const own = page.entries.filter((entry) => entry.part === null)
-  const conditions = page.entries.some((entry) => onlyIf(entry.section) !== null)
-  const name = { plan: "Plan", build: "Implement", verify: "Verify" }[page.surface]
-  if (entries.length === 0) return page.intro && `**The ${name} page.** ${page.intro}`
-  return [
-    `**The ${name} page.** \`${folderDoc(step)}\` has these sections, in this order, in place of Standard's. Keep the headings.`,
-    page.intro,
-    sectionLines(entries).join("\n"),
-    [
-      conditions
-        ? `Leave out an *only if* section that does not apply, and say why in one line under \`## Left out\` in \`${agentFileOf(step)}\`.`
-        : "",
-      own.length > 0
-        ? `${conditions ? "Another" : "A"} section that does not apply says \`None:\` and the reason.`
-        : "",
-      entries.length < page.entries.length
-        ? "QualityLayer writes the sections this list does not name."
-        : "",
-      "Use a diagram or an artifact in any section where it says more than words. Add a section when the person needs one.",
+  if (page === null) return { intro: "", sections: addedSections(stage) }
+  return { intro: page.intro, sections: drawingSections(page, page.surface) }
+}
+
+/** A build can be followed by checks, reviews or a factory's own stages before anyone stops. */
+export function stopSections(stage: FactoryStageDef, run?: PageRun): StopSections {
+  const blueprint = run?.pinnedSpec?.blueprint
+  if (stage.surface === "build") return { intro: "", sections: [] }
+  const own = requested(stage)
+  if (!blueprint || stopOf(stage) === null) return own
+  // Follow the actual route on branches and retries. The Studio has no run yet.
+  const visits = run.attempts?.map(({ stageId }) => stageId)
+  const order = visits?.at(-1) === stage.id ? visits : blueprint.stageOrder
+  const index = order.lastIndexOf(stage.id)
+  for (let at = index - 1; at >= 0; at--) {
+    const earlier = blueprint.stages[order[at] ?? ""]
+    if (!earlier || earlier.id === stage.id) continue
+    if (earlier.surface === "build") {
+      const build = requested(earlier)
+      return {
+        intro: [own.intro, build.intro].filter(Boolean).join("\n\n"),
+        sections: [...own.sections, ...build.sections],
+      }
+    }
+    if (stopOf(earlier)) break
+  }
+  return own
+}
+
+function line(title: string, hint: string, indent = "", condition: string | null = null) {
+  const words = hint.replaceAll("\n", `\n${indent}  `)
+  return `${indent}- **${title}**${condition ? ` (${condition})` : ""}${words && `: ${words}`}`
+}
+
+export function pageText(stage: FactoryStageDef): string
+export function pageText(run: PageRun, stage: FactoryStageDef): string
+export function pageText(...args: [FactoryStageDef] | [PageRun, FactoryStageDef]): string {
+  const [run, stage] = args.length === 1 ? [undefined, args[0]] : args
+  const { intro, sections } = stopSections(stage, run)
+  const lines = sections.flatMap((section, at) => {
+    const { group, title, block, hint } = section
+    const condition = onlyIf(section)
+    const prompt = block ? run?.pinnedTexts?.[block]?.trim() || `block: ${block}` : ""
+    const indent = group ? "  " : ""
+    return [
+      ...(group && group !== sections[at - 1]?.group ? [line(group.title, group.hint)] : []),
+      line(title, [hint, prompt].filter(Boolean).join("\n"), indent, condition),
     ]
-      .filter((each) => each !== "")
-      .join(" "),
-    ...own.flatMap(({ title, section }) => {
-      const asked = section?.block ? (run.pinnedTexts?.[section.block]?.trim() ?? "") : ""
-      return asked === "" ? [] : [`### ${title}\n\n${asked}`]
-    }),
-  ]
-    .filter((each) => each !== "")
-    .join("\n\n")
+  })
+  return [intro, ...lines].filter(Boolean).join("\n")
 }

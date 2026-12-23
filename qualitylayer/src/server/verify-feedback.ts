@@ -2,8 +2,14 @@
 // Saves all staged built-screen pins and notes as one batch, reopens Verify cleanly, and wakes
 // the task's single build session on its task branch (never spawning parallel sessions on main).
 
+import { requestStage } from "../core/factory-runtime/person-request.ts"
+import { changesGoTo } from "../core/factory-runtime/stage-hold.ts"
+import { pinnedRunOf } from "../core/factory-runtime/stage-text.ts"
 import { addBuildComment } from "../core/gate/comments.ts"
+import { record } from "../core/gate/gate.ts"
 import { reopenVerify } from "../core/gate/gate-phase.ts"
+import { openGate } from "../core/gate/gate-types.ts"
+import type { Task } from "../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { locate } from "./api-locate.ts"
 import { wakeTaskSession } from "./task-wake.ts"
@@ -43,6 +49,17 @@ function parseAnnotations(raw: unknown): VerifyAnnotationInput[] {
     if (out.length >= 25) break
   }
   return out
+}
+
+/**
+ * Changes sent from the open review are the person's request for changes where the factory takes it up
+ * in an earlier stage; that stage's name, or undefined where Verify fixes them itself.
+ */
+async function sentBackTo(ctx: Ctx, task: Task): Promise<string | undefined> {
+  const gate = changesGoTo(await pinnedRunOf(ctx, task)) === null ? null : await openGate(ctx, task)
+  if (gate === null) return undefined
+  const sent = await record(ctx, task, "changes", { by: "cockpit", gateId: gate.id })
+  return sent.ok ? requestStage(ctx, task) : undefined
 }
 
 export async function postVerifyFeedback(
@@ -85,6 +102,11 @@ export async function postVerifyFeedback(
     commentIds.push(added.id)
   }
 
+  const stage = task.stage === "verify" ? await sentBackTo(ctx, task) : undefined
+  if (stage !== undefined) {
+    const wake = await wakeTaskSession(ctx, task, { kind: "gate-changes", target: "final", stage })
+    return ok({ count: commentIds.length, commentIds, wake })
+  }
   if (task.stage === "verify") {
     await reopenVerify(ctx, task).catch(() => {})
   }

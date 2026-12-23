@@ -189,16 +189,3 @@ export function workflowsTab(panel, t) {
   });
   return { header: null, body, footer: null };
 }
-
-export async function syncPictures(panel, cx) {
-  const view = panel.view;
-  if (view?.kind !== "task" || !view.plan) return;
-  for (const shot of view.plan.pictures) {
-    if (panel.pictures[shot.key] !== undefined) continue;
-    panel.pictures[shot.key] = null;
-    const path = await api.picture(view.task.id, shot);
-    if (path === null) delete panel.pictures[shot.key];
-    else panel.pictures[shot.key] = path;
-    cx.notify();
-  }
-}

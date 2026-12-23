@@ -95,6 +95,9 @@ const sourceText = (item: { label: string; href?: string }) =>
 /** The agents' files' heading for the evidence QualityLayer keeps of each answered choice. */
 export const EVIDENCE_HEADING = "Evidence behind the choices"
 
+/** The Verify file's heading for what the drawn result page says. */
+export const PAGE_HEADING = "What changed"
+
 function evidenceWho(choice: string | null, chosen: string): string {
   if (choice === null) return "Tell me more"
   return choice === chosen ? `${choice} (taken)` : choice

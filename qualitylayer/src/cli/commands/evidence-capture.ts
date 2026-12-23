@@ -13,8 +13,15 @@ import {
   isAcceptanceStep,
   isEvidenceMode,
   isRunId,
+  safeScreenKey,
 } from "../../core/review/screen-evidence.ts"
-import { recordEvidence } from "../../core/review/screens.ts"
+import {
+  checkedScreenPng,
+  recordEvidence,
+  recordScreen,
+  screenSurfaces,
+} from "../../core/review/screens.ts"
+import { imageSize } from "../../core/review/screens-png.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { parseArgs, requireTask } from "./shared.ts"
@@ -39,7 +46,7 @@ const GIT_ENV_KEYS = [
   "GIT_CONFIG_COUNT",
 ]
 
-export const ADD_USAGE = `usage: qualitylayer evidence add --run <id> --mode scripted|real-session [--step A<n>] <file>   (a PNG picture or a text output of that run; a task keeps its ${EVIDENCE_RUNS_KEPT} latest runs and the run that passed, so keep one run's pictures under one --run name)`
+export const ADD_USAGE = `usage: qualitylayer evidence add --run <id> --mode scripted|real-session [--step A<n>] [--screen <key> [--theme light|dark]] <file>   (a PNG picture or a text output of that run; a task keeps its ${EVIDENCE_RUNS_KEPT} latest runs and the run that passed, so keep one run's pictures under one --run name; --screen names the screen a picture shows, so it stands beside its planned drawing)`
 
 const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 
@@ -127,7 +134,10 @@ async function hashCaptureFiles(ctx: Ctx, head: string, paths: string[]): Promis
   return hash.digest("hex")
 }
 
-/** Stability of local inputs only; a loopback URL does not establish frontend source provenance. */
+/**
+ * What the task's files are right now, committed or not: the same before and after a picture means it
+ * shows one state of them. A loopback URL does not establish frontend source provenance.
+ */
 export async function captureSource(ctx: Ctx, task: Task): Promise<string> {
   const scope = revisionPaths(task.repoRoot, (await buildOwnPaths(ctx, task)) ?? ["."])
   const env = captureEnv(ctx)
@@ -140,20 +150,6 @@ export async function captureSource(ctx: Ctx, task: Task): Promise<string> {
       : []),
   ]
   const head = await textGit(["rev-parse", "--verify", "HEAD"])
-  if (
-    scope.local.length &&
-    (await textGit([
-      "status",
-      "--porcelain=v1",
-      "-z",
-      "--untracked-files=all",
-      "--",
-      ...selected,
-    ])) !== ""
-  )
-    throw new Error(
-      "Task source is uncommitted: evidence shot captures only committed source. Capture once it is committed, or record your own picture with qualitylayer evidence add --run <id> --mode scripted <file>",
-    )
   const listed = scope.local.length
     ? await textGit([
         "ls-files",
@@ -215,16 +211,68 @@ async function readEvidenceFile(ctx: Ctx, file: string): Promise<Result<Uint8Arr
   }
 }
 
-function parseAddArgs(args: string[]): Result<{ file: string; from: EvidenceSource }> {
-  const { positional, flags } = parseArgs(args, ["run", "step", "mode"])
+type AddArgs = {
+  file: string
+  from: EvidenceSource
+  screen?: { key: string; theme: "light" | "dark" }
+}
+
+const ADD_OPTIONS = ["run", "step", "mode", "screen", "theme"]
+
+/** The screen a picture shows; a string says what is wrong with the options. */
+function shownScreen(flags: Record<string, string | true>): AddArgs["screen"] | string {
+  const { screen, theme = "light" } = flags
+  if (screen === undefined)
+    return flags.theme === undefined ? undefined : "--theme says how a --screen was shown"
+  if (typeof screen !== "string" || !safeScreenKey(screen))
+    return "--screen names a screen as `evidence shot` does: page#section, or its name in letters, digits and dashes"
+  return theme === "light" || theme === "dark"
+    ? { key: screen, theme }
+    : "--theme must be light or dark"
+}
+
+function parseAddArgs(args: string[]): Result<AddArgs> {
+  const { positional, flags } = parseArgs(args, ADD_OPTIONS)
   const bad = (message: string) => err({ code: "bad_args" as const, message })
   const [, file] = positional
   // Named before the usage: an option that is not known leaves its value among the words.
-  const unknown = unknownEvidenceOption(flags, ["run", "step", "mode"], ADD_USAGE)
+  const unknown = unknownEvidenceOption(flags, ADD_OPTIONS, ADD_USAGE)
   if (unknown !== null) return bad(unknown)
   if (!file || positional.length !== 2) return bad(ADD_USAGE)
   const from = evidenceSource(flags)
-  return typeof from === "string" ? bad(from) : ok({ file, from })
+  if (typeof from === "string") return bad(from)
+  const screen = shownScreen(flags)
+  if (typeof screen === "string") return bad(screen)
+  return ok({ file, from, ...(screen ? { screen } : {}) })
+}
+
+/** A picture of a screen the agent took itself, kept like one `evidence shot` takes. */
+async function recordOwnScreen(
+  ctx: Ctx,
+  task: Task,
+  { from, screen }: AddArgs & { screen: NonNullable<AddArgs["screen"]> },
+  png: Uint8Array,
+) {
+  const planned = (await screenSurfaces(ctx, task)).find((each) => each.key === screen.key)
+  checkedScreenPng(png)
+  const { imageWidth, imageHeight } = imageSize(png)
+  // A record holds the window it was taken in; of a picture brought here only its own size is known.
+  const inWindow = (size: number) => Math.min(8000, Math.max(240, size))
+  return recordScreen(
+    ctx,
+    task,
+    {
+      ...from,
+      ...screen,
+      url: "",
+      width: inWindow(imageWidth),
+      height: inWindow(imageHeight),
+      outcome: "captured",
+      artifactDigest: planned?.artifactDigest ?? "",
+      buildRevision: await buildRevision(ctx, task),
+    },
+    png,
+  )
 }
 
 /** `evidence add`: copy a picture or an output into the task and record whose run it is. */
@@ -237,7 +285,14 @@ export async function addEvidenceCmd(ctx: Ctx, args: string[]): Promise<Result<u
   if (!read.ok) return read
   const bytes = read.data
   const kind = PNG_MAGIC.every((byte, i) => bytes[i] === byte) ? "picture" : "output"
+  const { screen } = parsed.data
+  if (screen && kind !== "picture")
+    return err({
+      code: "bad_args",
+      message: `--screen needs a PNG picture; ${parsed.data.file} is none`,
+    })
   try {
+    if (screen) return ok(await recordOwnScreen(ctx, found.data, { ...parsed.data, screen }, bytes))
     return ok(
       await recordEvidence(
         ctx,

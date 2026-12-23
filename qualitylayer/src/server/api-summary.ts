@@ -12,12 +12,19 @@ import { runTaskLeaseKey } from "../core/run/lease.ts"
 import { readPendingWakes } from "../core/run/pending-wake.ts"
 import { listRuns } from "../core/run/registry.ts"
 import { landingView } from "../core/ship/landing.ts"
+import { pageDueField } from "../core/stop/page-due.ts"
 import { isArchived, readArchivedAt } from "../core/task/archive.ts"
 import { readHandback } from "../core/task/handback.ts"
 import { taskItems } from "../core/task/items.ts"
 import { batchStrip, readBatch } from "../core/task/question-batch.ts"
 import { approvalsOf } from "../core/task/sides.ts"
-import { isCurrentLayout, isTerminal, readSession, type Task } from "../core/task/store.ts"
+import {
+  isCurrentLayout,
+  isTerminal,
+  readSession,
+  type Session,
+  type Task,
+} from "../core/task/store.ts"
 import { readVerifyMode } from "../core/task/verify-mode.ts"
 import { type Ctx, ok, type Result } from "../ctx.ts"
 import { listProjects, locate, projectTasks, taskBroken } from "./api-projects.ts"
@@ -106,6 +113,18 @@ function ticketOf(from: unknown): TaskSummary["ticket"] {
   return { kind: link.kind, label: `${KIND_LABEL[link.kind]} ${link.ref}`, url: link.url }
 }
 
+/** Since when the person's move is open: the gate's, the task's action, or the factory's own stage. */
+function waitingSinceOf(at: {
+  gate: TaskSummary["gate"]
+  pending: boolean
+  action: TaskSummary["action"]
+  session: Session | null
+  heldSince: number | null
+}): number | null {
+  if (at.pending && at.gate !== null) return at.gate.opened
+  return at.action !== null ? (at.session?.since ?? null) : at.heldSince
+}
+
 export async function summarise(
   ctx: Ctx,
   project: Project,
@@ -136,17 +155,13 @@ export async function summarise(
     (i) => !(i.children !== undefined && openCount(i.children) === 0),
   )
   const hold = stageGateHold(factoryRun) ?? stageBlocked(factoryRun)
-  const waitingSince =
-    pending && gate !== null
-      ? gate.opened
-      : action !== null
-        ? (session?.since ?? null)
-        : hold !== null
-          ? (factoryRun?.updatedAt ?? null)
-          : null
+  const heldSince = hold === null ? null : (factoryRun?.updatedAt ?? null)
+  const waitingSince = waitingSinceOf({ gate, pending, action, session, heldSince })
   const ticket = ticketOf(readme.from)
   const identity = factoryIdentityOf(task, factoryRun)
   const factorySummary = factorySummaryOf(task, factoryRun)
+  const extras = await buildSummaryExtras(ctx, task, action, pending, waiting)
+  const waits = pending || hold !== null
   return {
     ...identity,
     prPolicy: prRules(factoryRun),
@@ -180,7 +195,8 @@ export async function summarise(
     action,
     waitingSince,
     closing: await buildClosingSummary(ctx, task),
-    ...(await buildSummaryExtras(ctx, task, action, pending, waiting)),
+    ...extras,
+    ...(await pageDueField(ctx, task, { waits, session, signals: extras.live?.signals })),
   }
 }
 

@@ -105,6 +105,17 @@ async function sideTexts(ctx: Ctx, task: Task, part: OwnedPart, budget: Budget) 
   return texts
 }
 
+/** Git's patch between the texts on both sides of a part, each read again against its hash. */
+export async function readSides(
+  ctx: Ctx,
+  task: Task,
+  part: OwnedPart,
+  budget: Budget,
+): Promise<string> {
+  const texts = await sideTexts(ctx, task, part, budget)
+  return gitPatch(ctx, task, part.live?.root ?? task.repoRoot, texts)
+}
+
 async function gitPatch(ctx: Ctx, task: Task, root: string, texts: (string | null)[]) {
   const scratch = join(task.runtimeDir, "live-diff", randomUUID())
   try {
@@ -142,8 +153,7 @@ export async function readLivePart(
   if (!part.live) throw new Error("This file version is not read from its checkout")
   const cached = patches.get(part.view.stamp)
   if (cached) return { ...part, patch: cached.patch, view: { ...part.view, ...cached } }
-  const texts = await sideTexts(ctx, task, part, budget)
-  const patch = renamePatch(await gitPatch(ctx, task, part.live.root, texts), {
+  const patch = renamePatch(await readSides(ctx, task, part, budget), {
     path: part.view.path,
     before: part.before?.hash ?? null,
     after: part.after?.hash ?? null,

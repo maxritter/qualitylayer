@@ -9,7 +9,6 @@
 import { cn } from "cn"
 import { ChevronRightIcon } from "lucide-react"
 import { type DetailsHTMLAttributes, type HTMLAttributes, type ReactNode, useState } from "react"
-import { type Who, WhoMark } from "./WhoMark.tsx"
 
 type DisclosureProps = Omit<DetailsHTMLAttributes<HTMLDetailsElement>, "children"> & {
   /** What the summary row says after the chevron: a label, or the row's own parts. */
@@ -62,31 +61,13 @@ type Props = {
   name: string
   line: string
   children?: ReactNode
-  defaultOpen?: boolean
-  /** The mark before the name: a violet diamond for what the agents checked. */
-  mark?: Who
-  /** The mark turns while an agent works on what is inside. */
-  running?: boolean
-  /** Danger reddens the line: something inside failed. */
-  tone?: "danger"
 } & ({ count: number; plain?: false } | { plain: true; count?: undefined })
 
-export function Fold({
-  name,
-  count,
-  plain,
-  line,
-  children,
-  defaultOpen = false,
-  mark,
-  running = false,
-  tone,
-}: Props) {
-  const [open, setOpen] = useState(defaultOpen)
+export function Fold({ name, count, plain, line, children }: Props) {
+  const [open, setOpen] = useState(false)
   return (
-    <section className="q-fold" data-testid="fold" data-tone={tone}>
+    <section className="q-fold" data-testid="fold">
       <button type="button" aria-expanded={open} onClick={() => setOpen((was) => !was)}>
-        {mark !== undefined ? <WhoMark who={mark} running={running} /> : null}
         <b>{name}</b>
         {plain === true ? null : <span className="count">{count}</span>}
         <span className="line">{line}</span>

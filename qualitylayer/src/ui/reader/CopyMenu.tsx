@@ -275,7 +275,7 @@ export function CopyMenu(props: Props) {
           {labelled ? "Copy" : null}
           <ChevronDownIcon aria-hidden="true" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-72">
+        <DropdownMenuContent align="end" className="w-80">
           <Item
             testId="copy-markdown"
             icon={<HashIcon aria-hidden="true" />}

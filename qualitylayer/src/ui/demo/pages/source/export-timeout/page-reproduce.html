@@ -1,0 +1,27 @@
+<!-- title: Reproduced: exports time out for large accounts -->
+<!-- describe: What the first stop of the example bug shows: the bug, made to happen before anything is changed -->
+<header id="top" data-screen-label="The bug is real"><h1>A large export ends in an empty file</h1>
+<p class="lead">I made it happen on the code as it is today. Harbor Supply has 120,000 orders. Its export works for 30 seconds, is cut off, and the downloaded file is empty.</p>
+<dl class="meta"><dt>Your part</dt><dd>Say whether this is the bug you meant. Nothing has been changed yet.</dd></dl></header>
+
+<section id="screen" data-screen-label="What Harbor Supply sees"><h2>What Harbor Supply sees</h2><p class="sub">The page shows no error. People find out when they open the file.</p>
+<div class="two"><div><div class="cap"><b>Today</b><span>Screenshot</span></div>{{shot:export-before|The orders page after an export: orders.csv has 0 bytes and every cell is empty.}}</div>
+<div><div class="cap"><b>Expected</b><span>Drawing</span></div>{{part:export-expected}}</div></div></section>
+
+<section id="when" data-screen-label="When it happens"><h2>It depends on the number of orders</h2><p class="sub">Five exports, measured on the same computer. Time grows with every order, and at 30 seconds the export is cut off.</p>
+<div class="bars"><b>50 orders</b><div class="t"><i style="width:.3%"></i><em style="left:88%"></em></div><span class="v">0.1 s</span>
+<b>10,000</b><div class="t"><i style="width:8.5%"></i><em style="left:88%"></em></div><span class="v">2.9 s</span>
+<b>50,000</b><div class="t"><i style="width:41.4%"></i><em style="left:88%"></em></div><span class="v">14.1 s</span>
+<b>100,000</b><div class="t"><i style="width:82.4%"></i><em style="left:88%"></em></div><span class="v">28.1 s</span>
+<b>120,000</b><div class="t"><i class="cut" style="width:88%"></i><em style="left:88%"></em></div><span class="v" style="color:var(--bad)">cut off, empty file</span>
+<span></span><div class="axis"><span style="left:88%">30 s</span></div><span></span></div>
+<p class="note">So the limit is near 107,000 orders. Today only Harbor Supply is above it, and four more accounts have over 80,000.</p></section>
+
+<section id="proof" data-screen-label="The failing test"><h2>The test that fails today</h2><p class="sub">It asks for the same export and counts the lines in the file. It will tell us when the bug is gone.</p>
+<pre class="out"><span class="r">failed</span>  a 120,000-order export downloads completely
+        expected  120,000 orders
+        received  <span class="xl">0 orders</span>
+        <span class="d">the connection was closed after 30.0 s</span></pre></section>
+
+<section id="keep" data-screen-label="What has to stay"><h2>What has to stay as it is</h2><p class="sub">I will check both after the fix.</p>
+<ul class="l"><li><b>Small exports are instant.</b><small>50 orders take 0.1 s today.</small></li><li><b>The columns of the file and their order.</b><small>Customers feed this file into other programs.</small></li></ul></section>

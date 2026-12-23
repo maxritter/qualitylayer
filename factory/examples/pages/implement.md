@@ -1,15 +1,9 @@
 # Implement
 
-## Slices
+## How to try it
 
-## How to try it (steps)
+Give one example someone can try from a clean checkout.
 
-Commands from a clean checkout.
+## Where to look first
 
-## Where to look first (files)
-
-At most five, the ones that carry the change.
-
-## Known limits
-
-## Decided while building
+Name the part of the change worth reviewing first and explain why.

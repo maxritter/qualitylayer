@@ -3,349 +3,67 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Workflow in three steps</title>
-<meta name="description" content="How a QualityLayer task runs: Plan, Implement and Verify, who does what, the files of a task, the bug variant and how tasks from the earlier workflow open.">
-<link rel="stylesheet" href="tokens.css">
-<link rel="stylesheet" href="review.css">
-<style>
-/* Proposals of 9 Nov: one shape for folds and one for numbers. Page-local, so the shared review.css and the website export stay as they are. */
-.cmp-l { display: flex; align-items: center; gap: 6px; margin: 14px 0 6px; font-size: 12px; color: var(--ql-text-dim); }
-.cmp-l b { font-weight: 600; color: var(--ql-text-muted); }
-.cmp-l.new b { color: var(--ql-accent); }
-.fcards { display: flex; flex-direction: column; gap: 6px; }
-.fcard { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border: 1px solid var(--ql-border); border-radius: 10px; font-size: 13px; }
-.fcard .chev { color: var(--ql-text-dim); }
-.fcard .fi { color: var(--ql-text-dim); }
-.fcard b { font-weight: 600; white-space: nowrap; }
-.fcard .n { font: 500 11.5px var(--font-mono); color: var(--ql-text-dim); border: 1px solid var(--ql-border); border-radius: 999px; padding: 0 7px; }
-.fcard .g { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--ql-text-dim); }
-.fgroup { border: 1px solid var(--ql-border); border-radius: 10px; }
-.fgroup .fcard { border: 0; border-radius: 0; }
-.fgroup .fcard + .fcard { border-top: 1px solid var(--ql-line); }
-.fbox { border: 1px solid var(--ql-border); border-radius: 10px; }
-.fbox .row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; padding: 9px 12px; font-size: 13px; align-items: center; }
-.fbox .row + .row { border-top: 1px solid var(--ql-line); }
-.fbox .tag { height: 18px; padding: 0 7px; border: 1px solid var(--ql-border); border-radius: 999px; font-size: 11px; color: var(--ql-text-dim); display: inline-flex; align-items: center; }
-.rows-flat > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 8px 0; border-top: 1px solid var(--ql-line); font-size: 13.5px; }
-.rows-flat > li:first-child { border-top: 0; }
-.rows-flat .e { font-size: 12.5px; color: var(--ql-text-dim); }
-.rows-flat { list-style: none; margin: 0; padding: 0; }
-.numt { list-style: none; margin: 0; padding: 0; }
-.numt > li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--ql-line); font-size: 13.5px; }
-.numt > li:first-child { border-top: 0; }
-.numt .sq { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--ql-border); border-radius: 6px; font: 500 12px var(--font-mono); color: var(--ql-text-dim); }
-.numt .ci { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--ql-border-strong); border-radius: 50%; font: 500 12px var(--font-mono); color: var(--ql-text-dim); }
-.numt .ci.fill { background: var(--ql-text); border-color: var(--ql-text); color: var(--ql-bg); }
-.numt .pl { font: 500 12px var(--font-mono); color: var(--ql-text-dim); text-align: right; }
-.numt .st { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--ql-text-dim); }
-.numt .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ql-text); }
-.numt .dot.ring { background: none; border: 1.5px solid var(--ql-accent); }
-.numt .dot.todo { background: none; border: 1.5px solid var(--ql-border-strong); }
-.numt .lbl { font-size: 11.5px; color: var(--ql-text-dim); display: block; }
-/* Four-step draft, page-local. Everything else is the model's own tokens.css and review.css. */
-.task-h { gap: 8px; }
-.task-h > b { margin-right: auto; }
-.amk { flex: none; vertical-align: -2px; }
-.dm.at .how .dmhow { margin: 0 0 6px; font-size: 13px; color: var(--ql-muted); }
-/* The three steps, as the App's step bar draws them. */
-.conv { display: grid; gap: 10px; max-width: 980px; }
-.conv .appf { margin: 0; }
-.conv-l { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ql-text-dim); }
-.conv-l b { font-weight: 600; color: var(--ql-text-muted); }
-.conv-l.new b { color: var(--ql-accent); }
-.conv .appf-bar .steps { flex-wrap: wrap; }
-.four { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; max-width: 980px; }
-.four > li { display: grid; gap: 6px; align-content: start; padding: 12px 14px; border: 1px solid var(--ql-border); border-radius: 10px; font-size: 13px; }
-.four .st { display: flex; align-items: center; gap: 7px; font-size: 14.5px; font-weight: 600; }
-.four .st a { color: inherit; text-decoration: none; }
-.four .st a:hover { text-decoration: underline; }
-.four .who { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ql-text-dim); }
-.four .who.you { color: var(--ql-accent); }
-.four .was { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--ql-text-dim); }
-.four .was span { display: inline-flex; align-items: center; gap: 4px; }
-.four p { margin: 0; color: var(--ql-muted); }
-@media (max-width: 720px) { .four { grid-template-columns: minmax(0, 1fr); } }
-.tagline { margin: 0; padding: 12px 14px; border: 1px solid var(--ql-border); border-radius: 10px; max-width: 980px; display: grid; gap: 4px; font-size: 13.5px; }
-.tagline .old { color: var(--ql-text-dim); text-decoration: line-through; }
-.tagline .new { font-size: 15px; font-weight: 600; }
-/* A plain table of rows used for inventories (where each part went, the 13.1 list). */
-.inv3 { display: grid; gap: 0; border: 1px solid var(--ql-border); border-radius: 10px; overflow: hidden; max-width: 980px; }
-.inv3 > div { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.5fr) minmax(0, 0.7fr); gap: 4px 16px; padding: 9px 14px; font-size: 13.5px; }
-.inv3 > div + div { border-top: 1px solid var(--ql-line); }
-.inv3 > div.head { background: var(--ql-bg-sunken); color: var(--ql-text-dim); font-size: 12px; padding-block: 7px; }
-.inv3 > div.grp { background: var(--ql-bg-sunken); font-size: 12px; font-weight: 600; color: var(--ql-text-muted); padding-block: 6px; grid-template-columns: minmax(0, 1fr); }
-.inv3 b { font-weight: 600; }
-.inv3 .d { color: var(--ql-muted); }
-.inv3 .w { color: var(--ql-text-dim); font-size: 12.5px; }
-.inv3 .w a { color: var(--ql-accent); }
-@media (max-width: 640px) { .inv3 > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } .inv3 > div.head { display: none; } }
-/* Menus drawn open (the App's split-button menu, as on the Plan's Approving the Plan). */
-.menu { width: 320px; max-width: 100%; padding: 4px; border: 1px solid var(--ql-line); border-radius: 10px; background: var(--ql-bg); box-shadow: 0 6px 24px rgba(0, 0, 0, .14); }
-.menu .mi { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 2px 10px; align-items: start; padding: 8px 10px; border-radius: 7px; font-size: 13px; }
-.menu .mi.on { background: var(--ql-surface-2, var(--ql-line)); }
-.menu .mi svg { margin-top: 2px; color: var(--ql-text-dim); }
-.menu .mi b { font-weight: 500; }
-.menu .mi small { grid-column: 2 / -1; font-size: 12px; color: var(--ql-text-dim); }
-.menu .sep { height: 1px; margin: 4px 0; background: var(--ql-line); }
-.menurow { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; padding: 14px 16px 18px; }
-/* Outside approval: the chip and the record line under the header. */
-.ochip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border: 1px solid var(--ql-border); border-radius: 999px; font-size: 12px; color: var(--ql-muted); }
-.ochip.ok { border-color: color-mix(in srgb, var(--ql-check) 55%, var(--ql-border)); color: var(--ql-text); }
-.ochip.ok > svg.ic { color: var(--ql-check); }
-.orow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.hstates .hs .facts2 .ochip { font-weight: 400; }
-.stack { display: grid; gap: 14px; max-width: 980px; }
-pre.code.cmd { max-width: 980px; }
-.small-plan .sp { max-width: 640px; }
-.note2 { margin: 10px 0 0; max-width: 76ch; font-size: 12.5px; color: var(--ql-text-dim); }
-.tree { margin: 0; padding: 14px 16px; font: 12.5px/1.65 var(--font-mono); color: var(--ql-text); white-space: pre; overflow: auto; }
-.tree .dim { color: var(--ql-text-dim); }
-.tree .gone { color: var(--ql-text-dim); text-decoration: line-through; }
-.tree .new { color: var(--ql-accent); }
-.kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 0; font-size: 13.5px; max-width: 76ch; }
-.kv dt { color: var(--ql-muted); }
-.kv dd { margin: 0; }
-@media (max-width: 560px) { .kv { grid-template-columns: minmax(0, 1fr); gap: 0; } .kv dd { margin-bottom: 8px; } }
-/* A screen in its card, as the App's preview card frames it on the Plan: a bar with the screen's name and Open in card. */
-/* One figure card for diagrams and screens (Max, 11 Nov): the diagram view's own anatomy. A sunken card with one
-   line border; its name at the top left in the quiet label style; its actions at the top right; no line under
-   that row; the figure centred; the caption under the card, outside it. The diagram view is the App's and is
-   untouched; the screen card is brought to it, on the Plan (the App's preview card) and on Verify. */
-.pcard { margin-top: 10px; }
-.pcard-h, .dg-prv .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 40px; padding: 6px 8px 0 12px; border-bottom: 0; background: transparent; font: 400 13px var(--font-sans); color: var(--ql-text-muted); }
-.pcard-h { border: 1px solid var(--ql-line); border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--ql-bg-sunken); }
-.dg-prv { border-color: var(--ql-line); background: var(--ql-bg-sunken); }
-.dg-prv .bar > svg { width: 14px; height: 14px; color: var(--ql-text-dim); }
-.dg-prv .bar .preview-heading { flex: 1; min-width: 0; }
-.dg-prv .bar .preview-heading b { font-weight: 400; }
-.pcard-h > svg { color: var(--ql-text-dim); }
-.pcard-h b { font-weight: 400; }
-.pcard-h .grow { flex: 1; }
-/* The one action, top right: the diagram's square expand button. On a screen it opens the artifact in its card. */
-.pcard-h .q-btn.open, .dg-prv .bar .q-btn { display: inline-grid; place-items: center; width: 32px; height: 28px; min-height: 28px; padding: 0; font-size: 0; gap: 0; }
-.dg-prv .bar .q-btn svg:not(.fig) { display: none; }
-.dg-prv .bar .q-btn svg.fig { display: block; width: 14px; height: 14px; color: var(--ql-text); }
-.dg-prv .bar .q-btn { opacity: 1; }
-#sc-screens .pcard-b .gal-p { margin-top: 0; }
-#sc-screens .pcard-b .gal-p > .cmp { display: grid; justify-items: center; padding: 10px 12px 14px; border: 1px solid var(--ql-line); border-top: 0; border-radius: 0 0 10px 10px; background: var(--ql-bg-sunken); }
-#sc-screens .pcard-b .cap { margin: 8px 0 0; }
-.kv.appr { margin: 0 0 12px; padding-bottom: 12px; border-bottom: 1px solid var(--ql-line); max-width: none; }
-.kv.appr dt { font-size: 12.5px; padding-top: 1px; }
-/* Review, 11 Nov: the index's Your call list draws its own number; long mapping tables fold. */
-#your-call ol.dm { list-style: none; margin: 0; padding: 0; }
-details.tfold > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 1px solid var(--ql-line); border-radius: 8px; font: 400 13px var(--font-sans); color: var(--ql-text); cursor: pointer; list-style: none; }
-details.tfold > summary::-webkit-details-marker { display: none; }
-details.tfold[open] > summary { margin-bottom: 12px; }
-details.tfold[open] > summary .chev { transform: rotate(90deg); }
-
-</style>
+<title>Workflow</title>
+<meta name="description" content="How a QualityLayer task runs: a drawn page wherever you decide, a calm list while agents work, the code beside both, in every factory.">
+<link rel="stylesheet" href="workflow.css">
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-bot" viewBox="0 0 24 24"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></symbol>
-  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
-  <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></symbol>
-  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></symbol>
-  <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></symbol>
-  <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></symbol>
-  <symbol id="i-user" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></symbol>
-  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></symbol>
-  <symbol id="i-split" viewBox="0 0 24 24"><path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3"/><path d="m15 9 6-6"/></symbol>
-  <symbol id="i-cut" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></symbol>
-  <symbol id="i-one" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v8"/><path d="m10 10 2-2"/></symbol>
-  <symbol id="i-fold" viewBox="0 0 24 24"><path d="m7 20 5-5 5 5"/><path d="m7 4 5 5 5-5"/></symbol>
-  <symbol id="i-hash" viewBox="0 0 24 24"><path d="M4 9h16"/><path d="M4 15h16"/><path d="M10 3 8 21"/><path d="M16 3l-2 18"/></symbol>
-  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></symbol>
-  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></symbol>
-  <symbol id="i-head" viewBox="0 0 24 24"><path d="M4 12h8"/><path d="M4 18V6"/><path d="M12 18V6"/><path d="m17 12 3-2v8"/></symbol>
-  <symbol id="i-rows" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/></symbol>
-  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
-  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></symbol>
-  <symbol id="i-map" viewBox="0 0 24 24"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></symbol>
-  <symbol id="i-bug" viewBox="0 0 24 24"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6 13H2"/><path d="M22 13h-4"/></symbol>
-  <symbol id="s-discuss" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
-  <symbol id="s-research" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
-  <symbol id="s-plan" viewBox="0 0 24 24"><rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/></symbol>
-  <symbol id="s-outline" viewBox="0 0 24 24"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></symbol>
-  <symbol id="s-implement" viewBox="0 0 24 24"><path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/></symbol>
-  <symbol id="s-verify" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
-  <symbol id="s-review" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m9 15 2 2 4-4"/></symbol>
-  <symbol id="x-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></symbol>
-  <symbol id="x-ccheck" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
-  <symbol id="x-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
-  <symbol id="x-ucheck" viewBox="0 0 24 24"><path d="m16 11 2 2 4-4"/><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></symbol>
-  <symbol id="x-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></symbol>
-  <symbol id="x-term" viewBox="0 0 24 24"><path d="m4 17 6-6-6-6"/><path d="M12 19h8"/></symbol>
-  <symbol id="x-sliders" viewBox="0 0 24 24"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></symbol>
-  <symbol id="x-split" viewBox="0 0 24 24"><path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3"/><path d="m15 9 6-6"/></symbol>
-  <symbol id="x-msgq" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
-  <symbol id="x-bookopen" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
-  <symbol id="x-hand" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></symbol>
-  <symbol id="x-stamp" viewBox="0 0 24 24"><path d="m9 12 2 2 4-4"/><path d="M5 7c0-1.1.9-2 2-2h10a2 2 0 0 1 2 2v12H5V7Z"/><path d="M22 19H2"/></symbol>
-  <symbol id="x-list" viewBox="0 0 24 24"><path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/></symbol>
-  <symbol id="x-blocks" viewBox="0 0 24 24"><rect width="7" height="7" x="14" y="3" rx="1"/><path d="M10 21V8a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5a1 1 0 0 0-1-1H3"/></symbol>
-  <symbol id="x-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
-  <symbol id="x-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
-  <symbol id="x-mountain" viewBox="0 0 24 24"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></symbol>
-  <symbol id="x-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
-  <symbol id="x-flow" viewBox="0 0 24 24"><rect width="8" height="8" x="3" y="3" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect width="8" height="8" x="13" y="13" rx="2"/></symbol>
-  <symbol id="x-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
-  <symbol id="x-badge" viewBox="0 0 24 24"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path d="m9 12 2 2 4-4"/></symbol>
-  <symbol id="x-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
-  <symbol id="x-dashed" viewBox="0 0 24 24"><path d="M10.1 2.182a10 10 0 0 1 3.8 0"/><path d="M13.9 21.818a10 10 0 0 1-3.8 0"/><path d="M17.609 3.721a10 10 0 0 1 2.69 2.7"/><path d="M2.182 13.9a10 10 0 0 1 0-3.8"/><path d="M20.279 17.609a10 10 0 0 1-2.7 2.69"/><path d="M21.818 10.1a10 10 0 0 1 0 3.8"/><path d="M3.721 6.391a10 10 0 0 1 2.7-2.69"/><path d="M6.391 20.279a10 10 0 0 1-2.69-2.7"/></symbol>
-  <symbol id="x-layers" viewBox="0 0 24 24"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></symbol>
-  <symbol id="x-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
-  <symbol id="x-cog" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
-  <symbol id="x-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
-  <symbol id="o-server" viewBox="0 0 24 24"><rect width="20" height="8" x="2" y="2" rx="2"/><rect width="20" height="8" x="2" y="14" rx="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></symbol>
-  <symbol id="i-chevd" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
-  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></symbol>
-  <symbol id="i-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
-  <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
-  <symbol id="i-tree" viewBox="0 0 24 24"><path d="M21 12h-8"/><path d="M21 6H8"/><path d="M21 18h-8"/><path d="M3 6v4c0 1.1.9 2 2 2h3"/><path d="M3 10v6c0 1.1.9 2 2 2h3"/></symbol>
-  <symbol id="i-tri" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
-  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></symbol>
-  <symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
-  <symbol id="i-open" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
-  <symbol id="i-term" viewBox="0 0 24 24"><path d="m4 17 6-6-6-6"/><path d="M12 19h8"/></symbol>
-  <symbol id="i-text" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
-  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
-  <symbol id="i-list" viewBox="0 0 24 24"><path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/></symbol>
-  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
-  <symbol id="i-flow" viewBox="0 0 24 24"><rect width="8" height="8" x="3" y="3" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect width="8" height="8" x="13" y="13" rx="2"/></symbol>
-  <symbol id="i-blocks" viewBox="0 0 24 24"><rect width="7" height="7" x="14" y="3" rx="1"/><path d="M10 21V8a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5a1 1 0 0 0-1-1H3"/></symbol>
-  <symbol id="i-seq" viewBox="0 0 24 24"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></symbol>
-  <symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
-  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2"/><path d="M6.453 15h11.094"/><path d="M8.5 2h7"/></symbol>
-  <symbol id="i-msg" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
-  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></symbol>
-  <symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></symbol>
-  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></symbol>
-  <symbol id="i-braces" viewBox="0 0 24 24"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/></symbol>
-  <symbol id="i-ccheck" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
-  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
-  <symbol id="i-unfold" viewBox="0 0 24 24"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></symbol>
-  <symbol id="i-foldv" viewBox="0 0 24 24"><path d="M12 22v-6"/><path d="M12 8V2"/><path d="M4 12H2"/><path d="M10 12H8"/><path d="M16 12h-2"/><path d="M22 12h-2"/><path d="m15 19-3-3-3 3"/><path d="m15 5-3 3-3-3"/></symbol>
-  <symbol id="i-sqterm" viewBox="0 0 24 24"><path d="m7 11 2-2-2-2"/><path d="M11 13h4"/><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/></symbol>
-  <symbol id="i-sqplus" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M8 12h8"/><path d="M12 8v8"/></symbol>
-  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></symbol>
-  <symbol id="i-send" viewBox="0 0 24 24"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></symbol>
-  <symbol id="i-max2" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/></symbol>
-  <symbol id="i-gitpr" viewBox="0 0 24 24"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" x2="6" y1="9" y2="21"/></symbol>
-  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
-  <symbol id="i-link2" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
-  <symbol id="i-wand" viewBox="0 0 24 24"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/></symbol>
-  <symbol id="i-arrowr" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
-  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
-  <symbol id="i-coins" viewBox="0 0 24 24"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></symbol>
-  <symbol id="i-user1" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
-  <symbol id="i-bot1" viewBox="0 0 24 24"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></symbol>
-  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></symbol>
-  <symbol id="x-scope" viewBox="0 0 24 24"><path d="M5 3a2 2 0 0 0-2 2"/><path d="M19 3a2 2 0 0 1 2 2"/><path d="M21 19a2 2 0 0 1-2 2"/><path d="M5 21a2 2 0 0 1-2-2"/><path d="M9 3h1"/><path d="M9 21h1"/><path d="M14 3h1"/><path d="M14 21h1"/><path d="M3 9v1"/><path d="M21 9v1"/><path d="M3 14v1"/><path d="M21 14v1"/></symbol>
-  <symbol id="i-in" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
-  <symbol id="i-out" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/></symbol>
-</svg>
+<main>
+<header><h1>You read pages. Agents do the work between.</h1>
+<p class="lead">Wherever a factory needs you, the agent draws one page you understand in one read. Wherever agents work, you see a calm list. It works the same for three stages and for ten.</p></header>
 
-<div class="wrap">
+<section><div class="head"><div><h2>One task from start to end</h2><p class="sub">The billing example of the App's own demo, in the Standard factory.</p></div></div>
+<div class="seg" role="group" aria-label="Show"><button type="button" data-show="task:plan" aria-pressed="true">Plan</button><button type="button" data-show="task:implement" aria-pressed="false">Implement</button><button type="button" data-show="task:verify" aria-pressed="false">Verify</button><button type="button" data-show="task:code" aria-pressed="false">Verify: code</button></div>
+<figure class="pic" data-view="task:plan"><img class="lt" src="pictures/stop-plan-light.webp" alt="The Plan: one drawn page with Approve in the header."><img class="dk" src="pictures/stop-plan-dark.webp" alt="The Plan: one drawn page with Approve in the header."></figure>
+<figure class="pic" data-view="task:implement" hidden><img class="lt" src="pictures/list-build-light.webp" alt="Implement: four closed steps, one of them in work."><img class="dk" src="pictures/list-build-dark.webp" alt="Implement: four closed steps, one of them in work."></figure>
+<figure class="pic" data-view="task:verify" hidden><img class="lt" src="pictures/stop-result-light.webp" alt="Verify: the result page under the line of facts."><img class="dk" src="pictures/stop-result-dark.webp" alt="Verify: the result page under the line of facts."></figure>
+<figure class="pic" data-view="task:code" hidden><img class="lt" src="pictures/code-light.webp" alt="The Code side of the same stop, grouped by the steps of the Plan."><img class="dk" src="pictures/code-dark.webp" alt="The Code side of the same stop, grouped by the steps of the Plan."></figure></section>
 
-<section class="part" id="what-this-shows" data-screen-label="What this shows">
-  <h2>Workflow in three steps</h2>
-  <dl class="about">
-    <dt>Purpose</dt><dd>How a QualityLayer task runs. You plan and you verify; agents do everything between. Each step page shows what the App draws for a real task, the step's two files and who writes what.</dd>
-    <dt>Drawn from</dt><dd>The App's own parts (its diagram view, preview cards and task cards) and the files of two real tasks. Where a page makes something up, its Assumed line says so.</dd>
-    <dt>Checked</dt><dd><code>bun run check:models</code> compares this model's steps, approvals, files, exits and sections with the code and the schemas.</dd>
-  </dl>
-</section>
+<section><h2>Five rules, for every factory</h2><p class="sub">Nothing in the App depends on a stage being called Plan or Verify.</p>
+<ol class="s"><li><h3>Every stage shows its progress</h3><p>While agents work, you see one short list. It looks the same for building, checking, reviewing or a stage of your own.</p></li>
+<li><h3>A stage that needs you ends in a page</h3><p>The factory already says where it stops for you, and what you review there. That sentence is what the agent draws.</p></li>
+<li><h3>Once code has changed, every stage has a Code side</h3><p>Look into it from the first build step on, live. At a stop it stands beside the page, and one approval covers both.</p></li>
+<li><h3>What one page promises, later stages prove</h3><p>“How we prove it” is written before the build. Checks, reviews and the last stage fill in the results.</p></li>
+<li><h3>Facts come from QualityLayer</h3><p>Ticks, results, files and times are its own records. The agent draws the story, never the proof.</p></li></ol></section>
 
-<section class="part" id="steps" data-screen-label="Three steps">
-  <h2>Three steps</h2>
-  <div class="conv">
-    <div class="appf"><div class="appf-bar"><span class="steps"><span class="on"><svg class="ic"><use href="#s-plan"/></svg>Plan</span><span><svg class="ic"><use href="#s-implement"/></svg>Implement</span><span><svg class="ic"><use href="#s-verify"/></svg>Verify</span></span></div></div>
-  </div>
-  <ol class="four">
-    <li>
-      <span class="st"><svg class="ic s14"><use href="#s-plan"/></svg><a href="plan.html">Plan</a></span>
-      <span class="who you"><svg class="ic s12"><use href="#i-user1"/></svg>The agent prepares it, you answer and approve</span>
-      <p>The agent reads the code, asks what only you can answer and writes a visual Plan (<code>01-plan.md</code>, with <code>ql:artifact</code> mockups and Mermaid diagrams). Single primary approval CTA before code changes.</p>
-    </li>
-    <li>
-      <span class="st"><svg class="ic s14"><use href="#s-implement"/></svg><a href="implement.html">Implement</a></span>
-      <span class="who"><svg class="ic s12"><use href="#i-bot1"/></svg>Agents</span>
-      <p>The agent builds the approved Plan test first in structured <b>Slices</b> (List and Stack graph) — active-only expansion, no wait loops, and no auto-commits.</p>
-    </li>
-    <li>
-      <span class="st"><svg class="ic s14"><use href="#s-verify"/></svg><a href="verify.html">Verify</a></span>
-      <span class="who you"><svg class="ic s12"><use href="#i-user1"/></svg>Agents check it, then you review and ship</span>
-      <p>Deterministic 0-token <code>ql verify</code> runs checks and scans across committed, working-tree and untracked changes; then <a href="verify-checking.html">an independent reviewer checks</a> every point. The same page becomes <a href="verify.html">your review</a> with <b>Before / Split / Side-by-Side / After</b> visual compare and click-to-pin annotations.</p>
-    </li>
-  </ol>
-  <ul class="steps7" style="margin-top:16px">
-    <li><span class="no"><svg class="ic s14"><use href="#i-book"/></svg></span><span><a href="agent-files.html"><b>Files</b></a><span class="sub">Three people's files and three agents' files per task, each fact once, and who reads what</span></span></li>
-    <li><span class="no"><svg class="ic s14"><use href="#i-bug"/></svg></span><span><a href="bugfix.html"><b>Bug fix</b></a><span class="sub">The same three steps for a bug: what breaks, why and the fix on one Plan page, with a real red before the fix</span></span></li>
-    <li><span class="no"><svg class="ic s14"><use href="#i-check"/></svg></span><span><a href="review-only.html"><b>Review</b></a><span class="sub">One step for a pull request or branch that already exists: Verify's checks and a fresh reviewer, a report, nothing to approve</span></span></li>
-    <li><span class="no"><svg class="ic s14"><use href="#i-file"/></svg></span><span><a href="own-page.html"><b>A page of your own</b></a><span class="sub">Plan, Implement and Verify drawn from a Markdown outline a factory, a repository or a person writes</span></span></li>
-  </ul>
-</section>
+<section><h2>The pages of this model</h2><p class="sub">Each shows what the App draws, then the rules behind it.</p>
+<div class="go"><a href="plan.html"><b>A stop, before the build</b><span>The drawn page, the lines above it, the plain document, what the agent is told</span></a>
+<a href="implement.html"><b>While agents work</b><span>The closed list for every kind of stage, and what may ask for you</span></a>
+<a href="verify.html"><b>A stop, after the build</b><span>The result, the line of facts and how it was proven</span></a>
+<a href="code.html"><b>The Code side</b><span>Live from the first step on, still while you read</span></a>
+<a href="after-approval.html"><b>After you approve</b><span>One line and one button in the header, the pull request sheet</span></a>
+<a href="factories.html"><b>Every factory</b><span>Click through 11 factories; Bugfix, own stages and reports</span></a>
+<a href="own-page.html"><b>A factory's own sections</b><span>You name them, the agent chooses how each one looks</span></a>
+<a href="review-only.html"><b>Review of a change</b><span>Findings of a pull request or a branch, nothing to approve</span></a>
+<a href="agent-files.html"><b>Files of a task</b><span>What is written where, and who reads it</span></a></div></section>
 
-<section class="part" id="who" data-screen-label="Who does what">
-  <h2>Who does what</h2>
-  <ul class="princ">
-    <li><svg class="ic"><use href="#i-user1"/></svg><span><b>You come in twice.</b> On the Plan you answer the agent's questions and approve what will be built. On Verify you look at the code, the screens and each Done means point as it ran, then approve and ship.</span></li>
-    <li><svg class="ic"><use href="#i-bot1"/></svg><span><b>Agents do the rest.</b> They read the code, write the Plan, cut it into cards, build, check and fix. A question that only you can answer comes once, and the build runs on while it waits.</span></li>
-    <li><svg class="ic"><use href="#i-check"/></svg><span><b>Three hard limits.</b> Your two approvals, honest evidence (a pass needs a recorded check or verdict), and visible amendments to the approved Plan. Everything else is guidance the agent may adapt, saying why in the record.</span></li>
-  </ul>
-</section>
+<section><h2>Who does what</h2><p class="sub">You come in where a factory stops. In Standard that is twice.</p>
+<div class="three"><div><h3>You</h3><ul class="l"><li>Answer what only you can decide, before the page</li><li>Read a page and approve it, or ask for changes</li><li>Look at the code whenever you like; nothing waits for it</li></ul></div>
+<div><h3>Agents</h3><ul class="l"><li>Read the code, write the agreement, draw the pages</li><li>Build test first, check, review and fix</li><li>Leave the change in your working tree; they never commit unasked</li></ul></div>
+<div><h3>QualityLayer</h3><ul class="l"><li>Keeps the records and writes the facts and the proof rows</li><li>Runs the project's checks and the security scans</li><li>Holds three limits: your approvals, honest evidence, and no silent change to what you approved</li></ul></div></div></section>
 
-<section class="part" id="files" data-screen-label="A task's files">
-  <h2>A task's files</h2>
-  <p class="lead">One file per step for people, one in <code>agents/</code> for the agents; <code>gate.json</code> stays under <code>~/.qualitylayer/projects/</code>. Edit any file directly; QualityLayer reads what is on disk.</p>
-  <pre class="tree code">docs/plans/&lt;date&gt;-&lt;slug&gt;/
-  01-plan.md              <span class="dim">what you approve: goal, Done means, scope; mockups and diagrams inline</span>
-  02-implement.md         <span class="dim">the build's cards and their checks</span>
-  03-verify.md            <span class="dim">the review and pull request description</span>
-  agents/                 <span class="dim">each step's file for agents</span>
-  artifacts/ evidence/ records/ reviews/</pre>
-</section>
+<section><h2>When it doesn't go smoothly</h2><p class="sub">The cases that decide whether this works in real life.</p>
+<table><tbody><tr><td>A check fails in stage four of six</td><td>The task goes back to Implement and the header says “round 2”. You see that, but it doesn't call you. If the rounds the factory allows are used up, you get one question.</td></tr>
+<tr><td>You want something changed on a page</td><td>Comment on the spot, on the page or on a line of code. Everything goes back as one round, to the stage the factory names. Compare then shows what is new since you looked.</td></tr>
+<tr><td>The code changes after the page was drawn</td><td>A line says the page is older than the code, and the agent redraws what moved. You can still approve.</td></tr>
+<tr><td>The page says something the code doesn't do</td><td>The reviewer reads the page and the change side by side, and the author corrects the page. Built screens come only from recorded screenshots.</td></tr>
+<tr><td>The page and the agreement disagree</td><td>The page counts, because that is what you approved. One approval covers both, and a later edit to either shows as changed since your approval.</td></tr>
+<tr><td>Something is not proven, or a check did not run</td><td>The line of facts says so before you approve, for example “5 of 6 proven, 1 check not run”. A click shows which one.</td></tr>
+<tr><td>An agent can't draw a good page</td><td>You get the same content as a plain document. The stop, the code and the approval stay the same.</td></tr>
+<tr><td>You work in your own agent, not in the App</td><td>The App opens in your browser once the page stands or the agent hands over, and you approve in the chat. Over SSH and in CI the reply carries the link instead.</td></tr>
+<tr><td>You skip approvals, or it runs at night</td><td>Stops set to Skip don't hold anything up. Their pages are drawn anyway, so you can read them in the morning. The finished change still waits for you, and so do stops that can't be skipped: Reproduce in Bugfix, the Threat plan and the Schema plan.</td></tr>
+<tr><td>The change is tiny</td><td>The page is tiny too, and the checks run the short way they already have for small changes.</td></tr></tbody></table></section>
 
-<section class="part" id="bug" data-screen-label="A bug">
-  <h2>A bug</h2>
-  <p class="lead">A bug runs the same three steps. Its Plan says what breaks and why, with the reproduction, and its Done means start with a real red before the fix. Implement's cards carry Reproduce and Fix; Verify shows each step before the fix and after it. See <a href="bugfix.html">Bug fix</a>.</p>
-</section>
+<section><h2>Inside: few words, few reads</h2><p class="sub">What keeps a task fast where you don't look, and keeps agents from getting stuck.</p>
+<ul class="l"><li><b>One brief per step, served once per session.</b> A repeat points at its saved file. <code>build done</code> hands over Verify's first move, and <code>next</code> reads the current one.</li>
+<li><b>Reading by size.</b> No helper for a small task, one or two otherwise. Their reports stay short and are linked, never pasted.</li>
+<li><b>Only the agreement is amended.</b> A task card that needs another file is just edited; <code>plan amend</code> records a visible change to what you approved.</li>
+<li><b>What fails a judgement:</b> a Done means point, a critical or high security finding, a red project check, or lost data. A recheck judges what failed and the lines the fix changed.</li>
+<li><b>A page never holds a stop.</b> The gate opens without it, and the reply names the file and what it is for once more.</li></ul></section>
 
-<section class="part" id="inside" data-screen-label="Inside: few words, few reads">
-  <h2>Inside: few words, few reads</h2>
-  <p class="lead">What keeps a task fast and cheap where you don't look, and keeps agents from getting stuck.</p>
-  <ul class="princ">
-    <li><svg class="ic"><use href="#i-arrowr"/></svg><span><b>Two hand-overs.</b> The approved Plan goes to the build, the build goes to the checks. Each later reader carries the people's Plan, its Constraints and the task cards.</span></li>
-    <li><svg class="ic"><use href="#i-text"/></svg><span><b>One brief per step, served once per session.</b> Every workflow verb (<code>task start</code>, <code>build start</code>, <code>build done</code>, <code>verify</code>, <code>brief</code>) serves a step's text once per session; repeats point at its saved brief file. <code>build done</code> hands over Verify's first move directly, and <code>next</code> only reads state and open moves.</span></li>
-    <li><svg class="ic"><use href="#i-scan"/></svg><span><b>Reading by size.</b> No helper for a small task, one or two otherwise. Their reports stay short and are linked one line each, never pasted into a second file.</span></li>
-    <li><svg class="ic"><use href="#i-pen"/></svg><span><b>Only the Plan is amended.</b> A task card that needs another file is just edited; <code>plan amend</code> records a visible change to what you approved.</span></li>
-    <li><svg class="ic"><use href="#i-ccheck"/></svg><span><b>A judgement fails only on a Done means point,</b> a critical or high security finding, or lost data. A recheck judges only what failed and the lines the fix changed (without re-running whole-diff test authorship). <code>qualitylayer verdict finish</code> writes and validates the canonical iteration block from recorded verdicts.</span></li>
-    <li><svg class="ic"><use href="#i-user1"/></svg><span><b>Explicit review choices.</b> Task-local Extra planners are separate paid planning runs, not a global Plan-review panel setting. Independent review, Design review and the optional second opinion retain their own configured models; generated-file handling follows the current review contract.</span></li>
-  </ul>
-  <div class="from"><svg class="ic s14"><use href="#i-check"/></svg><span><b>What the checks keep:</b> the two approvals, a fresh judge that never wrote the code and rules on every Done means point, the project's checks and security scans, a security review when a trust boundary is crossed, and questions for decisions only the person can make.</span></div>
-</section>
-
-<section class="part" id="earlier" data-screen-label="Earlier tasks">
-  <h2>Earlier tasks</h2>
-  <p class="lead">Until 11 Nov 2026 a task ran seven steps: Discuss, Research, Plan, Outline, Implement, Verify and Review. Those tasks cannot be continued, approved or reopened.</p>
-  <ul class="princ">
-    <li><svg class="ic"><use href="#i-file"/></svg><span><b>They open as files.</b> An earlier task stays in the task list with the mark <i>earlier workflow</i> and opens its Markdown files as plain files in the Files view. It has no step page.</span></li>
-    <li><svg class="ic"><use href="#i-ban"/></svg><span><b>Nothing converts them.</b> Their folders and records stay on disk untouched. One check of the identity file (<code>01-plan.md</code> with <code>layout: three</code>) tells a task of this workflow from an earlier one.</span></li>
-  </ul>
-</section>
-
-<section class="part" id="v14-consolidation" data-screen-label="V15 radical minimalist workflow">
-  <h2>V15 workflow contract</h2>
-  <p class="lead">Ultra-clean, icon-forward Plan, Implement and Verify. No slices, no Risk/Complexity pills, no auto-commits, no wait loops, and no <code>ql-peer</code>.</p>
-  <ul class="princ">
-    <li><svg class="ic"><use href="#i-file"/></svg><span><b>Visual Plans.</b> Mockups (<code>ql:artifact</code> marker pairs) and fenced Mermaid diagrams render inline in <code>01-plan.md</code>; a plain <code>plan.md</code> folder still shows its sibling <code>.html</code> and <code>.mmd</code> files.</span></li>
-    <li><svg class="ic"><use href="#i-file"/></svg><span><b>Zero auto-commits.</b> You control Git commits and merges; 0-token <code>ql verify</code> and Review always read <code>git diff &lt;base&gt;...HEAD</code>, working tree edits and untracked files.</span></li>
-    <li><svg class="ic"><use href="#i-file"/></svg><span><b>Single-file atomic gate.</b> Approvals and answers settle once in <code>gate.json</code> from either the App or your agent's chat, with readable <b>Plan — Implement — Verify</b> labels and a single primary CTA.</span></li>
-  </ul>
-</section>
-
-</div>
-<script src="review.js"></script>
+<section><h2>Earlier tasks</h2><p class="sub">Tasks from before these pages stay readable, as plain documents.</p>
+<ul class="l"><li>A Plan or a result without a page shows its Markdown file. Approve, the facts and the code work as they do beside a page, also for a Plan that was open during the update.</li><li>Tasks from before 11 November 2026 ran seven steps. They open as plain files with the mark “earlier workflow” and cannot be continued.</li><li>A factory's page files with a format behind a section stay valid. The title and the hint count, the format is ignored.</li></ul></section>
+</main>
+<script src="workflow.js"></script>
 </body>
 </html>

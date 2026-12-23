@@ -128,7 +128,7 @@ for await (const path of new Bun.Glob("projects/*/tasks/*/needs.json").scan({ cw
       rmSync(runRoot, { recursive: true, force: true })
     fixture.cleanup()
   }
-}, 30_000)
+})
 
 test("a lost evaluation Cockpit fails without another agent continuation", async () => {
   const fixture = await tmpRepo()
@@ -190,4 +190,4 @@ await Bun.sleep(60_000)
       rmSync(runRoot, { recursive: true, force: true })
     fixture.cleanup()
   }
-}, 20_000)
+})

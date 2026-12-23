@@ -94,6 +94,7 @@ function validateUploadParts(form: FormData): UploadBatch | Response {
       size: part.size,
       type: part.type,
     })),
+    { plan: true },
   )
   return problem === null ? { parts, names } : bad(problem.replace("to a comment", "to a prompt"))
 }

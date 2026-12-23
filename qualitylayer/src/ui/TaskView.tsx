@@ -1,4 +1,5 @@
 import { useRecommendationReview } from "./steps/plan/RecommendationReview.tsx"
+import { stageOf } from "./steps/stage-view.ts"
 import { useFeedbackGuard } from "./steps/verify/FeedbackGuard.tsx"
 // One task: the header (title, the file chip, Cost, Archive and Delete), the three step tabs, the
 // step line of the step in view, the Needs you card, the document or view, and the right sidebar
@@ -24,7 +25,7 @@ import { factoryStageDoc } from "./model-tabs.ts"
 import { QuickAskHost } from "./quick-ask/QuickAsk.tsx"
 import { openQuickAsk } from "./quick-ask/store.ts"
 import { codeMark } from "./quick-ask/task-marks.ts"
-import { ReviewWorkspaceHost } from "./review-workspace/Host.tsx"
+import { type MarkRoute, ReviewWorkspaceHost } from "./review-workspace/Host.tsx"
 import { openReviewWorkspace } from "./review-workspace/open.ts"
 import type { CodeMark } from "./review-workspace/ReviewWorkspace.tsx"
 import { explicitAttention, stoppedBuildReason } from "./run-attention.ts"
@@ -378,7 +379,6 @@ function TaskViewContent(props: TaskViewProps) {
     onCopy,
     loadArtifact: c.loadArtifact,
     loadEvidence: c.loadEvidence,
-    handoff: c.handoff,
     ...(agentTabVisible ? {} : { onOpenAgent: c.sidebarState.showConversation }),
   })
   const renderMedia = (item: Item) =>
@@ -422,8 +422,10 @@ function TaskViewContent(props: TaskViewProps) {
     railOpen ? c.sidebarState.closeSidebar() : c.sidebarState.reopenSidebar()
   const onMarkCode =
     c.markTarget !== null && !c.derived.closed
-      ? (mark: CodeMark) =>
-          openQuickAsk(codeMark(c.task, c.markTarget as NonNullable<typeof c.markTarget>, mark))
+      ? (mark: CodeMark, route: MarkRoute) =>
+          openQuickAsk(
+            codeMark(c.task, c.markTarget as NonNullable<typeof c.markTarget>, mark, route),
+          )
       : undefined
   const sidebar = (
     <RightSidebar
@@ -475,7 +477,7 @@ function TaskViewContent(props: TaskViewProps) {
       key={c.task.id}
       task={c.task}
       api={api}
-      live={stepLive}
+      activity={c.slow}
       reload={reload}
       {...(onMarkCode ? { onMark: onMarkCode } : {})}
     />
@@ -623,6 +625,11 @@ function TaskViewContent(props: TaskViewProps) {
             waking={waking}
             pendingApproval={bannerApproval}
             viewed={viewedStep(c.view)}
+            stage={
+              c.task.factoryRun
+                ? (stageOf(c.task.factoryRun, c.view, props.viewedStageId)?.id ?? null)
+                : null
+            }
           />
           <TaskBanners
             task={c.task}
@@ -659,7 +666,7 @@ function TaskViewContent(props: TaskViewProps) {
                     ref={c.docState.setScroller}
                     data-testid="task-scroll"
                     data-scroll-root
-                    className="min-h-0 flex-1 overflow-auto @max-[680px]:[&_.page]:pr-5 max-[680px]:[&_.page]:pl-5 min-[681px]:@max-[680px]:[&_.page]:pl-12 min-[681px]:@max-[680px]:[&_.block-add]:opacity-100"
+                    className="min-h-0 flex-1 overflow-auto @max-[680px]:[&_.page]:pr-5 max-[680px]:[&_.page]:pl-5 min-[681px]:@max-[680px]:[&_.page]:pl-12"
                   >
                     <StepWork {...surfaceProps} documentReader={outlinedReader}>
                       <TaskStepControls

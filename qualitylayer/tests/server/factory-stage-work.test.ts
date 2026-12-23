@@ -29,7 +29,7 @@ import { resolveRepo } from "../../src/core/paths.ts"
 import { activeAutonomousStep } from "../../src/core/run/autonomous-step.ts"
 import { advance } from "../../src/core/task/machine.ts"
 import { showQuestion } from "../../src/core/task/question-store.ts"
-import { loadTask, registerProject, type Task, taskDocPath } from "../../src/core/task/store.ts"
+import { loadTask, registerProject, type Task } from "../../src/core/task/store.ts"
 import { type Ctx, type Result, realCtx } from "../../src/ctx.ts"
 import type {
   ComponentCheckRecord,
@@ -403,9 +403,9 @@ test("a stage's text, its worker's and the Plan's sections reach the agent from 
   const at = await built("ql/bugfix")
   const run = await at.run()
   expect(stageText(run, "reproduce")).toContain("Do not edit production code in this stage.")
-  expect(stageText(run, "reproduce")).toContain("You fix bugs reproduce-first.")
-  expect(stageText(run, "root-cause")).toContain("### Blast Radius Map")
-  expect(await at.ctx.fs.readFile(taskDocPath(at.task, "plan"))).toContain("## Reproduction")
+  expect(stageText(run, "reproduce")).toContain("You fix bugs reproduce-first")
+  expect(stageText(run, "root-cause")).toContain("**Blast Radius Map**")
+  expect(stageText(run, "root-cause")).toContain("**Reproduction**")
   const file = join(at.task.repoRoot, "repro.md")
   await at.ctx.fs.writeFile(file, "`sh check.sh` exits 1.")
   unwrap(await at.complete("--output", file))

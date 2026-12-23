@@ -71,9 +71,9 @@ for (const width of WIDTHS) {
       await expect(card).toBeInViewport()
       await expect(card.getByTestId("card-branch")).toHaveText("feat/usage-billing")
       await expect(card.getByTestId("card-pull-request-page")).toContainText("not sent yet")
-      await expect(card.getByTestId("changes-line")).toContainText("65 changed files")
-      await expect(card.getByTestId("changes-line")).toContainText("+1022")
-      await expect(card.getByTestId("changes-line")).toContainText("−71")
+      await expect(card.getByTestId("changes-line")).toContainText("61 changed files")
+      await expect(card.getByTestId("changes-line")).toContainText("+975")
+      await expect(card.getByTestId("changes-line")).toContainText("−65")
       await expect(card.locator(".chg-files button")).toHaveCount(3)
       // View changes stands on the branch row directly left of Open, the same height, whole inside the
       // card, and the card has no Details fold.
@@ -112,11 +112,10 @@ for (const width of WIDTHS) {
         )
       expect(clipped).toEqual([])
       await card.getByRole("button", { name: /^Show all/ }).click()
-      await expect(card.getByText("large file")).toBeVisible()
       await expect(card.getByRole("button", { name: "Show fewer" })).toBeVisible()
       expect(await wrapping(page, '[data-testid="changes-card"]')).toEqual([])
-      // 65 files do not stretch the card: about ten rows show and the rest scrolls inside the list.
-      await expect(card.locator(".chg-files button")).toHaveCount(65)
+      // 61 files do not stretch the card: about ten rows show and the rest scrolls inside the list.
+      await expect(card.locator(".chg-files button")).toHaveCount(61)
       const list = card.locator(".chg-files")
       const room = await list.evaluate((el) => ({ shown: el.clientHeight, all: el.scrollHeight }))
       expect(room.shown).toBeLessThanOrEqual(300)

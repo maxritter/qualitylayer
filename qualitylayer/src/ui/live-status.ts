@@ -6,6 +6,7 @@
 import { HELPER_FRESH_MS } from "../core/estimate.ts"
 import { agentLiveness, stoppedResume } from "../core/interaction-shell/status-helpers.ts"
 import { agentName, agoShort, type Liveness, QUIET_TOOL_MS } from "../core/live/liveness.ts"
+import { beforeCall } from "../core/stop/drawing.ts"
 import { askedInAgent } from "../core/task/sides.ts"
 import type { LiveReport } from "../server/api.ts"
 import type { TaskDetail, TaskSummary } from "./api.ts"
@@ -139,7 +140,8 @@ export function questionOf(task: StatusInput): NonNullable<LiveReport["question"
  * there: where its status says the person's move is a question, a gate or an item, the words add
  * " · in your own agent" so the row never offers an answer the App does not take.
  */
-export function statusOf(task: StatusInput, now = Date.now()): Status {
+export function statusOf(current: StatusInput, now = Date.now()): Status {
+  const task = beforeCall(current, now)
   const status = liveStatusOf(task, now)
   const question = questionOf(task)
   const there =

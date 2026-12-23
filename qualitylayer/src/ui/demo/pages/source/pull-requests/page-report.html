@@ -1,0 +1,15 @@
+<!-- title: Report: your open pull requests -->
+<!-- describe: What the hourly report of an example factory shows: which pull requests need their author -->
+<header id="top" data-screen-label="What needs you"><h1>One of your three pull requests needs you</h1>
+<p class="lead">Anna Keller asked a question on the webhook retries. Nobody can merge until you answer it. The other two wait for their checks and for a review.</p></header>
+
+<section id="needs" data-screen-label="Needs you" style="margin-top:32px"><div class="good"><h2>Webhook retries, number 417</h2><p>Anna writes on the retry schedule: “Does a customer’s own limit still count while we retry?”</p>
+<p class="note">Your code does check the limit first, in the delivery job. A short answer with that line would settle it.</p></div></section>
+
+<section id="waits" data-screen-label="Waits for others"><h2>Waits for others</h2><p class="sub">Nothing to do for you.</p>
+<table class="table"><thead><tr><th style="width:38%">Pull request</th><th style="width:34%">Waits for</th><th>Since</th></tr></thead><tbody>
+<tr><td>Cache invoice previews, number 419</td><td>Its last check, the browser tests</td><td>12 minutes</td></tr>
+<tr><td>Round invoice totals once, number 414</td><td>A review by Ben Ortiz</td><td>yesterday</td></tr></tbody></table></section>
+
+<section id="since" data-screen-label="Since the last hour"><h2>Since the last hour</h2><p class="sub">What changed between 09:13 and 10:13.</p>
+<ul class="l"><li>Number 419 was opened, and five of its six checks passed.</li><li>Number 417 got Anna’s question.</li><li>Number 411, the audit log filters, was merged by Chen Wu.</li></ul></section>

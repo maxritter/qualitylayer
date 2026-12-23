@@ -38,4 +38,4 @@ test("a commit whose raw inventory is over 1 MB is still read", async () => {
   } finally {
     await repo.cleanup?.()
   }
-}, 60_000)
+})

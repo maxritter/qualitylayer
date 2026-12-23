@@ -46,7 +46,7 @@ async function recordSettledItems(
       step: "plan",
       kind: "done",
       family: "decide",
-      kindLabel: "Done means",
+      kindLabel: "How we prove it",
       what: point.outcome,
       ...(point.how ? { why: point.how } : {}),
       state: "open",

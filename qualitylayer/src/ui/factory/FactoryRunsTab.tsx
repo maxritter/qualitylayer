@@ -2,6 +2,7 @@
 import { HistoryIcon, XIcon } from "lucide-react"
 import { type ReactElement, useState } from "react"
 import type { FactorySpec } from "../../factory-contracts.ts"
+import { ReportPage } from "../automations/ReportPage.tsx"
 import { FieldSelect } from "../kit/FieldSelect.tsx"
 import { PageEmpty, PageNoMatch } from "../kit/PageHead.tsx"
 import { InlineMarkdown } from "../reader/DocReader.tsx"
@@ -129,6 +130,7 @@ export function FactoryRunsTab({
               <div className="fac-card-row">
                 <InlineMarkdown text={run.title} />
               </div>
+              {run.hasPage ? <ReportPage run={run} /> : null}
               {run.prs.map((pr) => (
                 <div
                   key={`${pr.repository}#${pr.number}`}

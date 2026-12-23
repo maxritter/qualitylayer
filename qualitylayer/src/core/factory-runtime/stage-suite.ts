@@ -14,6 +14,7 @@ import type { Task } from "../task/store.ts"
 import type { DeterministicVerifyReport } from "../verify-deterministic.ts"
 import { checkoutIdOf } from "./paths.ts"
 import { keepOnAttempt, type StageChange, stageChange } from "./stage-reviews.ts"
+import { clearSuiteProgress, suiteWatch } from "./suite-progress.ts"
 import { runFactorySuite, type SuiteRunResult, suiteVerdict } from "./suite-runner.ts"
 
 /** The commit the suite compares with: the one it names, else where the change starts. */
@@ -109,6 +110,7 @@ export async function runStageSuite(
       )
       ?.checkRecords?.find((record) => record.point === "suite")?.outputs,
     ...(report ? { report } : {}),
+    ...(run.executingAttemptId ? { watch: suiteWatch(ctx, task, run.executingAttemptId) } : {}),
   })
   // Results of a suite the code changed under are kept to be read, and never count again.
   return ran.treeDrifted
@@ -116,12 +118,15 @@ export async function runStageSuite(
     : { ...ran, records: ran.records.map((record) => ({ ...record, inputsDigest })) }
 }
 
-export function keepSuite(
+/** Keeps the suite's results on the round; what the App showed of the run is over with them. */
+export async function keepSuite(
   ctx: Ctx,
   task: Task,
   attemptId: string,
   ran: { records: readonly ComponentCheckRecord[]; candidate: CandidateProofDigest },
 ): Promise<Result<ResolvedFactoryRun>> {
   const { records, candidate } = ran
-  return keepOnAttempt(ctx, task, attemptId, { records, candidate })
+  const kept = await keepOnAttempt(ctx, task, attemptId, { records, candidate })
+  await clearSuiteProgress(ctx, task)
+  return kept
 }

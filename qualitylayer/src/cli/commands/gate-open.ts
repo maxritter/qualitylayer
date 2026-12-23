@@ -11,11 +11,11 @@ import { withTaskComments } from "../../core/planning-comments.ts"
 import { inManagedTaskTerminal } from "../../core/run/bind.ts"
 import { aboutTask, personAsked } from "../../core/run/person-asked.ts"
 import { planPresentation } from "../../core/run/presentation.ts"
-import { approvalsOf, approvesInAgent } from "../../core/task/sides.ts"
+import { approvalsOf } from "../../core/task/sides.ts"
 import type { Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
-import { needsYou, openInBrowser } from "../browser.ts"
-import { taskCockpitUrl } from "./cockpit.ts"
+import { openInBrowser } from "../browser.ts"
+import { showStop } from "./stop-shown.ts"
 
 const OPEN_USAGE =
   'usage: qualitylayer gate open plan | final · gate open final --via github [--asked "<the person\'s words>"]'
@@ -158,23 +158,22 @@ async function presentLocalGate(
   }
   // The Plan is read beside its second opinion: the person is told now, with Approve locked.
   if (autonomousPlan || (waitingOnReview && target !== folderDoc("plan"))) return opened
-  // A human is needed now: make sure they have a window, and say where it is.
-  const cockpit = await taskCockpitUrl(ctx, task.slug)
-  if (approvesInAgent(task) || cockpit === undefined) return opened
-  // No App page open: one opens, and the desktop says a gate waits. Never a second page.
-  const shown = await needsYou(ctx, cockpit, {
-    title: "QualityLayer · needs you",
-    body: waitingOnReview
-      ? `${task.title}: read the Plan; Approve unlocks once its second opinion is in`
-      : `${task.title}: review ${target}`,
-  })
+  // The person is needed now: the page opens once, and the reply says where they read it.
+  const shown = await showStop(
+    ctx,
+    task,
+    waitingOnReview
+      ? "read the Plan; Approve asks whether to wait for its review"
+      : target === gate.FINAL
+        ? "review the finished change"
+        : "read the Plan",
+  )
   return {
     ok: true,
     data: {
       ...opened.data,
-      app: cockpit,
-      cockpit,
-      message: `${baseData.message} Review it in the QualityLayer App${shown === "opened" ? ", now open in the browser" : ""}.${externalWaitNote ? ` ${externalWaitNote}` : ""}`,
+      ...(shown.url === undefined ? {} : { app: shown.url, cockpit: shown.url }),
+      message: [baseData.message, shown.words, externalWaitNote].filter(Boolean).join(" "),
     },
   }
 }

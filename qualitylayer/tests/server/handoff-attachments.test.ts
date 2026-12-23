@@ -186,3 +186,15 @@ test("needs the key or a paired session, the page's own origin and a POST", asyn
   expect(read.status).toBe(405)
   expect(await saved()).toEqual([])
 })
+
+test("a copied start prompt keeps an HTML plan byte for byte and enforces the packed limit", async () => {
+  const page = "<h1>Preisübersicht</h1>\r\n"
+  const result = await upload([{ name: "usage.html", blob: note(page) }])
+  expect(result.status).toBe(200)
+  expect(await readFile(result.data.paths?.[0] ?? "", "utf8")).toBe(page)
+  const big = await upload([
+    { name: "usage.html", blob: new Blob([new Uint8Array(4 * 1024 * 1024 + 1)]) },
+  ])
+  expect(big.status).toBe(400)
+  expect(big.data.error?.message).toContain("4 MB")
+})

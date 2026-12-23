@@ -1,9 +1,6 @@
 import { createElement, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { DocReader } from "../../../src/ui/reader/DocReader.tsx"
-import { DocMarkdown } from "../../../src/ui/step-page/DocMarkdown.tsx"
-import { stepState } from "../../../src/ui/step-page/state.ts"
-import { detail } from "../../helpers/uiFixtures.ts"
 
 type Case = { surface: "plan" | "verify" | "reader"; width: number }
 const markdown = `A recorded terminal line, kept as it was printed.\n\n\`\`\`text\nSTART ${"a synthetic long terminal field ".repeat(16)} END-OF-LINE\nsecond line\n\`\`\``
@@ -11,10 +8,6 @@ const fixture = window as typeof window & { setDocumentCodeCase(value: Case): vo
 function Fixture() {
   const [value, setValue] = useState<Case>({ surface: "plan", width: 560 })
   fixture.setDocumentCodeCase = setValue
-  const state = {
-    ...stepState(detail(), null, { mode: "plain" }),
-    step: value.surface === "verify" ? ("verify" as const) : ("plan" as const),
-  }
   return (
     <main style={{ display: "flex", padding: 24, overflow: "hidden" }}>
       <section
@@ -26,8 +19,14 @@ function Fixture() {
           <DocReader markdown={markdown} theme="light" loadArtifact={async () => ""} unfolded />
         ) : (
           <div className="sp-doc bd-bands">
-            <div className="bd-core">
-              <DocMarkdown markdown={markdown} state={state} first={false} live={undefined} />
+            <div className="stop-document">
+              <DocReader
+                bare
+                unfolded
+                markdown={markdown}
+                theme="light"
+                loadArtifact={async () => ""}
+              />
             </div>
           </div>
         )}

@@ -2,17 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test"
 import * as rtl from "@testing-library/react"
 import { Window } from "happy-dom"
 import type { Walkthrough } from "../../src/core/review/walkthrough.ts"
-import { publishCodeSummary, useReviewWorkspaceOpener } from "../../src/ui/review-workspace/open.ts"
 import { ReviewWorkspace } from "../../src/ui/review-workspace/ReviewWorkspace.tsx"
-import type { BoardSlice } from "../../src/ui/step-page/state.ts"
-import { Board } from "../../src/ui/steps/implement/Board.tsx"
-import { StackGraph } from "../../src/ui/steps/implement/StackGraph.tsx"
-import {
-  PlanRevisionPanel,
-  PlanRevisionToggle,
-  sectionChangesSince,
-} from "../../src/ui/steps/plan/PlanRevisionDiff.tsx"
-import { CodeRow } from "../../src/ui/steps/verify/CodeRow.tsx"
 import { SliceFlowGraph } from "../../src/ui/steps/verify/SliceFlowGraph.tsx"
 
 const win = new Window({ url: "http://localhost/" })
@@ -39,7 +29,6 @@ for (const key of [
 afterEach(() => {
   rtl.cleanup()
   localStorage.clear()
-  publishCodeSummary(null)
 })
 
 const SAMPLE_WALK: Walkthrough = {
@@ -111,29 +100,7 @@ const SAMPLE_WALK: Walkthrough = {
   ship: { branch: "feat/handover", base: "main", pr: null, shipped: false },
 }
 
-describe("Change Stack UI across Verify, Code Workspace, Implement and Plan", () => {
-  test("Verify CodeRow renders ordered Change Stack, secondary Review button, and targets slice on click", () => {
-    publishCodeSummary({ taskId: "t-1", files: 2, read: 0, comments: 0 })
-    const opened: Array<{ file: string | null; slice: number | null }> = []
-    function Harness() {
-      useReviewWorkspaceOpener("t-1", (file, _checked, slice) =>
-        opened.push({ file, slice: slice ?? null }),
-      )
-      return (
-        <CodeRow
-          taskId="t-1"
-          view={{ data: SAMPLE_WALK, loading: false, error: null, reload: () => {} }}
-        />
-      )
-    }
-    const view = rtl.render(<Harness />)
-    const reviewBtn = view.getByRole("button", { name: "Review the code" })
-    expect(reviewBtn.classList.contains("primary")).toBe(false)
-    expect(view.getByTestId("review-change-stack")).toBeTruthy()
-    rtl.fireEvent.click(view.getByTestId("review-stack-slice-2"))
-    expect(opened).toEqual([{ file: "src/handoff.ts", slice: 2 }])
-  })
-
+describe("The change step by step in the code", () => {
   test("SliceFlowGraph renders wave columns, updates selected slice detail, and opens Code at slice", () => {
     const jumps: Array<{ slice: number; file?: string | null }> = []
     const view = rtl.render(
@@ -152,7 +119,7 @@ describe("Change Stack UI across Verify, Code Workspace, Implement and Plan", ()
     expect(jumps).toEqual([{ slice: 2, file: "src/handoff.ts" }])
   })
 
-  test("ReviewWorkspace supports initialSlice, SliceBanner, Focus mode, Round delta, and Slice flow toggle", () => {
+  test("ReviewWorkspace supports initialSlice, the step's banner, Focus, the round delta and Change flow", () => {
     const diffsAsked: Array<{ path: string; since?: string }> = []
     const view = rtl.render(
       <ReviewWorkspace
@@ -167,101 +134,32 @@ describe("Change Stack UI across Verify, Code Workspace, Implement and Plan", ()
           diffsAsked.push({ path, since })
           return `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -1 +1 @@\n+ok\n`
         }}
-        onClose={() => {}}
+        word="Result"
+        onClose={() => undefined}
       />,
     )
-    expect(view.getByTestId("review-slice-scope").textContent).toContain("Scoped to Slice 2")
+    expect(view.getByTestId("review-slice-scope").textContent).toContain("Only step 2")
     expect(view.getByTestId("review-slice-banner").textContent).toContain("Route handoff in next")
-    expect(view.getByTestId("review-slice-banner").textContent).toContain("DM 2")
+    expect(view.getByTestId("review-slice-banner").textContent).toContain("Builds on step 1")
+    // The page behind it names none of these files, so no way back to one is promised.
+    expect(view.queryByRole("button", { name: "Shown in the result" })).toBeNull()
 
     // Focus mode toggles .rw-focused cleanly
     const focusBtn = view.getByRole("button", { name: "Focus" })
     rtl.fireEvent.click(focusBtn)
     expect(view.getByTestId("review-workspace").classList.contains("rw-focused")).toBe(true)
 
-    // Inline Change flow view opens and jumps back to Slice 1
+    // Inline Change flow view opens and jumps back to step 1
     rtl.fireEvent.click(view.getByRole("button", { name: "Change flow" }))
     expect(view.getByTestId("review-diagrams-pane")).toBeTruthy()
     rtl.fireEvent.click(view.getByTestId("slice-flow-node-1"))
     rtl.fireEvent.click(view.getByRole("button", { name: "Open in Code" }))
     expect(view.queryByTestId("review-diagrams-pane")).toBeNull()
-    expect(view.getByTestId("review-slice-scope").textContent).toContain("Scoped to Slice 1")
+    expect(view.getByTestId("review-slice-scope").textContent).toContain("Only step 1")
 
     // Round delta control is present because SAMPLE_WALK has 2 rounds
     const sinceBtn = view.getByRole("button", { name: /Since R1/ })
     rtl.fireEvent.click(sinceBtn)
     expect(sinceBtn.getAttribute("aria-pressed")).toBe("true")
-  })
-
-  test("Implement StackGraph and Board jump to slice and open ReviewWorkspace via View diff", () => {
-    const slices: BoardSlice[] = [
-      {
-        n: 1,
-        title: "Route state",
-        summary: "Stores build target",
-        status: "done",
-        segs: ["d"],
-        tasks: 1,
-        filesChanged: 2,
-      },
-      {
-        n: 2,
-        title: "Handoff API",
-        summary: "Checks session",
-        status: "run",
-        segs: ["r"],
-        tasks: 1,
-        dependsOn: [1],
-        dependsReason: "reads saved route",
-      },
-    ]
-    const picked: number[] = []
-    const opened: Array<number | null> = []
-    function Harness() {
-      useReviewWorkspaceOpener("t-2", (_file, _checked, slice) => opened.push(slice ?? null))
-      return (
-        <>
-          <StackGraph
-            slices={slices}
-            columns={[[{ n: 1, after: null }], [{ n: 2, after: null }]]}
-            onSelect={(n) => picked.push(n)}
-          />
-          <Board slices={slices} taskId="t-2" />
-        </>
-      )
-    }
-    const view = rtl.render(<Harness />)
-    rtl.fireEvent.click(view.getByTestId("implement-graph-slice-2"))
-    expect(picked).toEqual([2])
-    rtl.fireEvent.click(view.getByTestId("implement-view-diff-1"))
-    expect(opened).toEqual([1])
-  })
-
-  test("Plan revision diff groups updated lines by section and toggles cleanly", () => {
-    const prev = "## Summary\n- First line\n\n## Done means\n1. Passes.\n"
-    const curr = "## Summary\n- Updated line\n\n## Done means\n1. Passes.\n2. New check.\n"
-    expect(sectionChangesSince(prev, curr)).toEqual([
-      { section: "Summary", added: ["Updated line"] },
-      { section: "Done means", added: ["2. New check."] },
-    ])
-    const history = {
-      current: 2,
-      count: 2,
-      previous: { n: 1, at: 1, label: "plan", markdown: prev },
-    }
-    let comparing = false
-    const view = rtl.render(
-      <>
-        <PlanRevisionToggle
-          history={history}
-          comparing={comparing}
-          onToggle={() => (comparing = !comparing)}
-        />
-        <PlanRevisionPanel history={history} currentMarkdown={curr} comparing />
-      </>,
-    )
-    expect(view.getByTestId("plan-rev-toggle").textContent).toContain("Compare rev 1")
-    expect(view.getByTestId("plan-revision-diff").textContent).toContain("Updated line")
-    expect(view.getByTestId("plan-revision-diff").textContent).toContain("2. New check.")
   })
 })

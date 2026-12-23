@@ -2,50 +2,22 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Task header actions</title>
-  <meta name="ql:group" content="Home and shell">
-  <meta name="description" content="Approved task header: Changes immediately before the agent, a divider before Cost, and no Engineering/Product selector in the header. Stored reading and the remaining actions stay; below 1200 px the rare actions fold into More, and Verify shows Stop checking and review as a button. Illustrative data.">
-  <meta name="ql:contract" content="task-header-contract.md">
-  <link rel="icon" href="data:,">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <link rel="stylesheet" href="model.css">
-  <link rel="stylesheet" href="onboarding.css">
-  <link rel="stylesheet" href="attention.css">
-  <link rel="stylesheet" href="agent.css">
-  <link rel="stylesheet" href="agent-conversation.css">
-  <link rel="stylesheet" href="artifact-agent.css">
-  <link rel="stylesheet" href="page-frame.css">
-  <link rel="stylesheet" href="question-choices.css">
-  <link rel="stylesheet" href="handoff-request.css">
-  <link rel="stylesheet" href="marks.css">
-  <link rel="stylesheet" href="usage.css">
-  <meta name="ql:ready-selector" content=".tb-header-proposal">
-  <link rel="stylesheet" href="review-workspace.css">
+  <meta name="ql:group" content="Home and shell">
+  <title>Task header actions</title>
+  <meta name="description" content="The App's own task header: title, factory, stages, Board, what needs you, the agent, Cost and More. Below 1200 px the rare actions fold into More.">
+  <meta name="ql:contract" content="task-header-contract.md">
+  <link rel="stylesheet" href="current-demo.css">
+  <style>
+    body { margin: 0; overflow: hidden }
+    #current-task, #current-demo-root { height: 100dvh }
+  </style>
 </head>
-<body style="margin:0">
-  <section id="task-header-actions" data-screen-label="Task header actions"><div id="root"></div></section>
-  <script>window.QL_LAUNCH_PREVIEW="task";window.QL_MOMENT_PREVIEW="impl-stopped";window.QL_HEADER_ACTIONS_PROPOSAL=true;window.QL_HEADER_LAYOUT_PROPOSAL=true;</script>
-  <script>window.module={exports:{}};</script>
-  <script type="text/babel" src="icons.jsx"></script>
-  <script type="text/babel" src="data.jsx"></script>
-  <script type="text/babel">const headerState=new URLSearchParams(window.QL_PREVIEW_QUERY??location.search).get("state");window.QL.data.task.title=headerState==="long"?"Move billing webhooks onto the job queue so retries survive deploys and never charge a customer twice":headerState==="zero"?"do a simple hello world":"Usage export includes archived accounts";window.QL.data.task.branch="main";if(headerState==="zero")Object.assign(window.QL.data.pr,{files:0,add:0,del:0});</script>
-  <script type="text/babel" src="artifact-documents.jsx"></script>
-  <script type="text/babel" src="task-details.jsx"></script>
-  <script type="text/babel" src="parts.jsx"></script>
-  <script type="text/babel" src="marks.jsx"></script>
-  <script type="text/babel" src="usage.jsx"></script>
-  <script type="text/babel" src="settings.jsx"></script>
-  <script type="text/babel" src="shell.jsx"></script>
-  <script type="text/babel" src="task.jsx"></script>
-  <script type="text/babel" src="page-frame.jsx"></script>
-  <script type="text/babel" src="pages.jsx"></script>
-  <script type="text/babel" src="onboarding.jsx"></script>
-  <script type="text/babel" src="attention.jsx"></script>
-  <script type="text/babel" src="agent.jsx"></script>
-  <script src="current-agent.js"></script>
-  <script type="text/babel" src="agent-conversation.jsx"></script>
-  <script type="text/babel" src="review-workspace.jsx"></script>
-  <script type="text/babel" src="App.jsx"></script>
-  <script type="text/babel">ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(module.exports.QLApp));</script>
+<body class="source-preview">
+  <div id="current-task" data-screen-label="Task header actions" data-moment="impl-stopped">
+    <div id="current-demo-root"></div>
+  </div>
+  <script>window.fetch = async () => new Response(null, {status: 503})</script>
+  <script src="current-demo.bundle.js"></script>
 </body>
 </html>

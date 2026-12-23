@@ -1,6 +1,5 @@
-// The card at the top of a shipped task's Review page, and the pull request's own card under it: the
-// calm line (open, merged, closed, not followed), the Your turn card with the threads, the failing
-// check and the command, and the two clicks it has, Leave them for now and Push the fix.
+// The card of an approved task whose pull request waits on the person: the threads, the failing check
+// and the command, and the two clicks it has, Leave them for now and Push the fix. Nothing waits, no card.
 
 import { afterAll, afterEach, describe, expect, mock, test } from "bun:test"
 import { fixWords, type PrFix, type PullRequestLife } from "../../src/core/ship/pr-words.ts"
@@ -9,7 +8,6 @@ import { detail } from "../helpers/uiFixtures.ts"
 
 const rtl: Rtl = await mountDom()
 const { PullRequestTurn, waitingTitle } = await import("../../src/ui/turn/PullRequestTurn.tsx")
-const { PullRequestCard } = await import("../../src/ui/steps/verify/PullRequestCard.tsx")
 
 import type { Api, TaskDetail } from "../../src/ui/api.ts"
 
@@ -139,82 +137,22 @@ describe("the title says what waits", () => {
   })
 })
 
-describe("the calm line", () => {
-  test("approved and open: where it was opened, what to expect, and duration without default dollars", () => {
-    const view = rtl.render(<PullRequestTurn task={task(life())} api={api()} reload={() => {}} />)
-    expect(view.getByRole("heading").textContent).toBe(
-      "Approved · pull request #412 opened on feature/version",
-    )
-    expect(view.getByTestId("pull-request-status").textContent).toContain(
-      "You are told when a review or a failing check needs you",
-    )
-    expect(view.getByTestId("pull-request-status").textContent).not.toContain("$12.50")
-    expect(view.getByTestId("pull-request-status").textContent).toContain("1 h 35 min")
-  })
-
-  test("priced and unpriced usage stay out of the default card while duration remains", () => {
-    const shipped = (cost: { usd: number | null; minutes: number | null; unpriced?: true }) => {
-      const t = task(life())
-      if (t.shipped) Object.assign(t.shipped, { cost })
-      return t
-    }
-    const partly = rtl.render(
-      <PullRequestTurn
-        task={shipped({ usd: 2.4, minutes: 30, unpriced: true })}
-        api={api()}
-        reload={() => {}}
-      />,
-    )
-    expect(partly.getByTestId("pull-request-status").textContent).not.toContain("$")
-    expect(partly.getByTestId("pull-request-status").textContent).toContain("30 min")
-    rtl.cleanup()
-    const none = rtl.render(
-      <PullRequestTurn
-        task={shipped({ usd: 0, minutes: 30, unpriced: true })}
-        api={api()}
-        reload={() => {}}
-      />,
-    )
-    expect(none.getByTestId("pull-request-status").textContent).toContain("Duration")
-    expect(none.getByTestId("pull-request-status").textContent).not.toContain("$0.00")
-  })
-
-  test("merged is one heading with no sentence; closed says closed", () => {
-    const merged = rtl.render(
-      <PullRequestTurn task={task(life({ state: "merged" }))} api={api()} reload={() => {}} />,
-    )
-    expect(merged.getByRole("heading").textContent).toBe("Merged into main · pull request #412")
-    expect(merged.getByTestId("pull-request-status").querySelector("header p")).toBeNull()
-    rtl.cleanup()
-    const closed = rtl.render(
-      <PullRequestTurn task={task(life({ state: "closed" }))} api={api()} reload={() => {}} />,
-    )
-    expect(closed.getByRole("heading").textContent).toBe(
-      "Pull request #412 was closed without a merge",
-    )
-  })
-
-  test("without gh the pull request is not followed, and the line says so", () => {
+test("nothing waits, no card: open, merged, closed, left for now, or a page that cannot act", () => {
+  const left = { ...waiting, waiting: { ...NOTHING, left: true } }
+  for (const [each, can] of [
+    [task(undefined), true],
+    [task(life()), true],
+    [task(life({ state: "merged" })), true],
+    [task(life({ state: "closed" })), true],
+    [task(left), true],
+    [task(waiting), false],
+  ] as const) {
     const view = rtl.render(
-      <PullRequestTurn task={task(life({ followed: false }))} api={api()} reload={() => {}} />,
+      <PullRequestTurn task={each} api={can ? api() : undefined} reload={() => {}} />,
     )
-    expect(view.getByTestId("pull-request-status").textContent).toContain(
-      "gh is not installed here, so the pull request is not followed",
-    )
-  })
-
-  test("a task with no pull request draws nothing, and an open one the share link cannot act on stays calm", () => {
-    const none = rtl.render(
-      <PullRequestTurn task={task(undefined)} api={api()} reload={() => {}} />,
-    )
-    expect(none.container.textContent).toBe("")
-    rtl.cleanup()
-    const plain = rtl.render(
-      <PullRequestTurn task={task(waiting)} api={undefined} reload={undefined} />,
-    )
-    expect(plain.queryByTestId("pull-request-turn")).toBeNull()
-    expect(plain.getByTestId("pull-request-status")).toBeTruthy()
-  })
+    expect(view.container.textContent).toBe("")
+    view.unmount()
+  }
 })
 
 describe("the Your turn card", () => {
@@ -332,178 +270,6 @@ describe("the Your turn card", () => {
   })
 })
 
-describe("the pull request's card", () => {
-  test("lists the failed check first, then the running ones, then what passed; a request for changes is a row", () => {
-    const view = rtl.render(
-      <PullRequestCard
-        life={life({
-          checks: [
-            { name: "Lint", result: "passed", detail: "success" },
-            { name: "App proof", result: "running", detail: "in progress" },
-            { name: "CI · macOS", result: "failed", detail: "failure" },
-          ],
-          changesRequested: true,
-        })}
-      />,
-    )
-    const rows = [...view.container.querySelectorAll(".pr-row[data-result]")].map((r) =>
-      r.getAttribute("data-result"),
-    )
-    expect(rows).toEqual(["failed", "running", "passed"])
-    expect(view.container.querySelector(".pr-row[data-kind=changes]")?.textContent).toContain(
-      "asked for changes",
-    )
-  })
-
-  test("a thread the person settled with their agent says so, not that it waits", () => {
-    const view = rtl.render(
-      <PullRequestCard
-        life={life({ ...waiting, waiting: { ...NOTHING, threads: 1, threadIds: ["T2"] } })}
-      />,
-    )
-    // The thread that waits stands in the Your turn card only; the settled one is listed here.
-    const rows = [...view.container.querySelectorAll(".pr-row[data-kind=thread]")]
-    expect(rows).toHaveLength(1)
-    expect(rows[0]?.getAttribute("data-settled")).toBe("true")
-    expect(rows[0]?.textContent).toContain("settled with your agent")
-  })
-
-  test("many checks fold after eight and open on a button; no checks says GitHub has reported none", () => {
-    const many = Array.from({ length: 12 }, (_, i) => ({
-      name: `Check ${i + 1}`,
-      result: "passed" as const,
-      detail: "success",
-    }))
-    const view = rtl.render(<PullRequestCard life={life({ checks: many })} />)
-    expect(view.container.querySelectorAll(".pr-row[data-result]")).toHaveLength(8)
-    rtl.fireEvent.click(view.getByRole("button", { name: "Show all 12 checks" }))
-    expect(view.container.querySelectorAll(".pr-row[data-result]")).toHaveLength(12)
-    rtl.cleanup()
-    const none = rtl.render(<PullRequestCard life={life({ checks: [] })} />)
-    expect(none.container.textContent).toContain("GitHub has reported no checks yet")
-  })
-
-  test("the last line says what QualityLayer does: follows, never merges; not followed without gh", () => {
-    const open = rtl.render(<PullRequestCard life={life()} />)
-    expect(open.container.querySelector(".pr-foot")?.textContent).toContain("never merges it")
-    rtl.cleanup()
-    const bare = rtl.render(<PullRequestCard life={life({ followed: false })} />)
-    expect(bare.container.querySelector(".pr-foot")?.textContent).toBe(
-      "The pull request is not followed here: gh is not installed.",
-    )
-    rtl.cleanup()
-    const merged = rtl.render(<PullRequestCard life={life({ state: "merged" })} />)
-    expect(merged.container.textContent).toContain("Merged into")
-    expect(merged.container.textContent).toContain("All checks passed")
-  })
-
-  test("a merged card keeps who approved and how many threads were settled; an open one draws reviewers, not this line", () => {
-    const approved: PullRequestLife["reviewers"] = [
-      { name: "Anna", state: "approved" },
-      { name: "Ben", state: "approved" },
-    ]
-    const merged = rtl.render(
-      <PullRequestCard life={life({ state: "merged", reviewers: approved, settled: 3 })} />,
-    )
-    const row = merged.container.querySelector(".pr-row[data-kind=outcome]")
-    expect(row?.textContent).toBe("Anna and Ben approved · 3 threads settled by your agent")
-    rtl.cleanup()
-    const one = rtl.render(
-      <PullRequestCard
-        life={life({
-          state: "merged",
-          reviewers: [{ name: "Anna", state: "approved" }],
-          settled: 1,
-        })}
-      />,
-    )
-    expect(one.container.querySelector(".pr-row[data-kind=outcome]")?.textContent).toBe(
-      "Anna approved · 1 thread settled by your agent",
-    )
-    rtl.cleanup()
-    // Nobody approved and nothing was settled: no line, as before.
-    const bare = rtl.render(<PullRequestCard life={life({ state: "merged" })} />)
-    expect(bare.container.querySelector(".pr-row[data-kind=outcome]")).toBeNull()
-    rtl.cleanup()
-    const open = rtl.render(<PullRequestCard life={life({ reviewers: approved, settled: 3 })} />)
-    expect(open.container.querySelector(".pr-row[data-kind=outcome]")).toBeNull()
-    expect(
-      [...open.container.querySelectorAll(".pr-row[data-kind=reviewer]")].map((r) => r.textContent),
-    ).toEqual(["Anna approved", "Ben approved"])
-  })
-
-  test("the header says commits, files and lines; a record from before they were kept says none", () => {
-    const view = rtl.render(
-      <PullRequestCard
-        life={life({ stats: { commits: 20, files: 58, additions: 1204, deletions: 388 } })}
-      />,
-    )
-    expect(view.container.querySelector(".pr-n")?.textContent).toBe(
-      "feature/version → main · 20 commits · 58 files · +1,204 −388",
-    )
-    rtl.cleanup()
-    const old = rtl.render(<PullRequestCard life={life()} />)
-    expect(old.container.querySelector(".pr-n")?.textContent).toBe("feature/version → main")
-  })
-
-  test("who was asked says so once, with no review yet; reviews are lines in the person's words", () => {
-    const asked = rtl.render(
-      <PullRequestCard
-        life={life({
-          reviewers: [
-            { name: "Anna", state: "asked" },
-            { name: "Ben", state: "asked" },
-          ],
-        })}
-      />,
-    )
-    const rows = [...asked.container.querySelectorAll(".pr-row[data-kind=reviewer]")]
-    expect(rows.map((r) => r.textContent)).toEqual(["Anna and Ben were asked · no review yet"])
-    rtl.cleanup()
-    const reviewed = rtl.render(
-      <PullRequestCard
-        life={life({
-          changesRequested: true,
-          reviewers: [
-            { name: "Cy", state: "approved" },
-            { name: "Ben", state: "changes" },
-            { name: "Anna", state: "asked" },
-          ],
-        })}
-      />,
-    )
-    expect(
-      [...reviewed.container.querySelectorAll(".pr-row[data-kind=reviewer]")].map(
-        (r) => r.textContent,
-      ),
-    ).toEqual(["Ben asked for changes", "Cy approved", "Anna was asked"])
-    // The named request is not said again as an unnamed one.
-    expect(reviewed.container.querySelector(".pr-row[data-kind=changes]")).toBeNull()
-  })
-
-  test("a failed check says what its run says, and keeps the link to the log", () => {
-    const view = rtl.render(
-      <PullRequestCard
-        life={life({
-          checks: [
-            {
-              name: "CI · macOS",
-              result: "failed",
-              detail: "https://ci.example/run/9",
-              summary: "1 test failed in tests/cli/wait.test.ts",
-            },
-            { name: "Lint", result: "failed", detail: "failure" },
-          ],
-        })}
-      />,
-    )
-    const [withRun, without] = [...view.container.querySelectorAll(".pr-row[data-result]")]
-    expect(withRun?.textContent).toContain("1 test failed in tests/cli/wait.test.ts")
-    expect(withRun?.querySelector("a")?.getAttribute("href")).toBe("https://ci.example/run/9")
-    expect(without?.textContent).toBe("Lint · failed")
-  })
-})
-
 describe("the Your turn card's details", () => {
   test("a thread opens its own line on GitHub; one without an address opens the pull request", () => {
     const view = rtl.render(<PullRequestTurn task={task(waiting)} api={api()} reload={() => {}} />)
@@ -538,62 +304,5 @@ describe("the Your turn card's details", () => {
       bare.getByTestId("pull-request-turn").querySelector(".pr-said[data-kind=check] p")
         ?.textContent,
     ).toContain("GitHub says this check failed")
-  })
-})
-
-describe("one place for what waits, checks as marks", () => {
-  test("a check is its mark and name; the words are for a screen reader, and only a failing one has its log", () => {
-    const view = rtl.render(<PullRequestCard life={waiting} />)
-    const [failed, passed] = [...view.container.querySelectorAll(".pr-row[data-result]")]
-    // Your turn above lists the failing check with its log: the card does not offer the log twice.
-    expect(failed?.querySelector("a")).toBeNull()
-    expect(passed?.querySelector("a")).toBeNull()
-    // With nothing waiting on the person the card is the one place that has it.
-    view.unmount()
-    const calm = rtl.render(<PullRequestCard life={{ ...waiting, waiting: NOTHING }} />)
-    expect(calm.container.querySelector(".pr-row[data-result=failed] a")?.textContent).toBe(
-      "Read the log",
-    )
-    expect(passed?.querySelector(".sr-only")?.textContent).toContain("passed")
-    // Neither the repeated result nor its detail ("success") is drawn.
-    expect(view.container.textContent).not.toContain("success")
-    expect(view.container.querySelectorAll(".pr-row[data-kind=thread]")).toHaveLength(0)
-  })
-
-  test("the Your turn card drops its paragraph and says one consequence in its foot", () => {
-    const view = rtl.render(<PullRequestTurn task={task(waiting)} api={api()} reload={() => {}} />)
-    const card = view.getByTestId("pull-request-turn")
-    expect(card.querySelector("header p")).toBeNull()
-    expect(card.querySelector(".pr-hint")?.textContent).toBe(
-      "Settled answers are posted on GitHub in your name.",
-    )
-  })
-
-  test("many threads show the first four, and the actions stay in the card", () => {
-    const threads = Array.from({ length: 12 }, (_, n) => ({
-      id: `T${n}`,
-      path: `src/file-${n}.ts`,
-      line: n + 1,
-      by: `reviewer-${n}`,
-      text: `Question ${n}`,
-      via: "github" as const,
-      url: "",
-      latest: null,
-    }))
-    const many = life({
-      threads,
-      waiting: { ...NOTHING, threads: 12, threadIds: threads.map((thread) => thread.id) },
-    })
-    const view = rtl.render(<PullRequestTurn task={task(many)} api={api()} reload={() => {}} />)
-    const card = view.getByTestId("pull-request-turn")
-    expect(card.querySelectorAll(".pr-said")).toHaveLength(2)
-    expect(view.getByRole("button", { name: "Leave them for now" })).toBeTruthy()
-    rtl.fireEvent.click(view.getByRole("button", { name: "Show all 12" }))
-    expect(card.querySelectorAll(".pr-said")).toHaveLength(12)
-  })
-
-  test("a merged pull request's card has no foot sentence", () => {
-    const view = rtl.render(<PullRequestCard life={life({ state: "merged" })} />)
-    expect(view.container.querySelector(".pr-foot")).toBeNull()
   })
 })

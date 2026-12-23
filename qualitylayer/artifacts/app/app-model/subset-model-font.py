@@ -7,7 +7,7 @@ model = Path(__file__).resolve().parent
 original = model.parents[2] / "src/ui/fonts/JetBrainsMonoNerdFontMono-Regular.woff2"
 characters = set(range(0x20, 0x100))
 for path in model.rglob("*"):
-    if path.suffix not in {".jsx", ".js", ".html", ".css", ".tsx"} or path.name.startswith("plan-preview-part-"):
+    if path.suffix not in {".jsx", ".js", ".html", ".css", ".tsx"}:
         continue
     text = path.read_text()
     characters.update(map(ord, text))

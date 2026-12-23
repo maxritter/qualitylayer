@@ -16,7 +16,9 @@ import { probeAccount } from "../../src/core/agents/account.ts"
 import { BINARY_VARIABLES } from "../../src/core/agents/binary.ts"
 import { type NativeAgent, validModelId } from "../../src/core/agents/ids.ts"
 import { nativeEffort } from "../../src/core/conversation/types.ts"
+import { machineIdentity } from "../../src/core/licensing-client/identity.ts"
 import { realCtx } from "../../src/ctx.ts"
+import { openAntigravityLogin } from "./antigravity-prompt.ts"
 import { installCandidateNative } from "./candidate-native-install.ts"
 
 export type ExtraAppAgent = "cursor" | "grok" | "antigravity" | "copilot"
@@ -188,6 +190,7 @@ function cursorAuth(home: string): CursorAuth {
 }
 
 export type ExtraNativeProfile = {
+  openLogin?: () => Disposable
   env: Record<string, string>
   permMode: string
   evidence: {
@@ -212,6 +215,7 @@ export async function prepareExtraNativeProfile(
     executable: string
     env: Record<string, string>
     permission: string
+    agyPrompt?: boolean
     minimumLifetimeMs: number
   },
   dependencies: {
@@ -265,6 +269,13 @@ export async function prepareExtraNativeProfile(
       ].includes(key)
     )
       delete env[key]
+  const agyPrompt = agent === "antigravity" && options.agyPrompt
+  if (agyPrompt) {
+    for (const key of Object.keys(env)) if (/^(AGY_|ANTIGRAVITY_)/.test(key)) delete env[key]
+    env.AGY_CLI_DISABLE_AUTO_UPDATE = "true"
+    env.QUALITYLAYER_NO_BROWSER = "1"
+    env.QUALITYLAYER_NO_COCKPIT = "1"
+  }
   env[BINARY_VARIABLES[agent]] = executable
   const root = join(
     owned,
@@ -336,12 +347,17 @@ export async function prepareExtraNativeProfile(
       const token = process.env.COPILOT_GITHUB_TOKEN
       if (token) env.COPILOT_GITHUB_TOKEN = token
     } else {
-      snapshot.source.push(
-        witness(join(sourceHome, ".gemini", "settings.json")),
-        witness(join(sourceHome, ".gemini", "antigravity-cli", "settings.json")),
-      )
+      if (!agyPrompt)
+        snapshot.source.push(
+          witness(join(sourceHome, ".gemini", "settings.json")),
+          witness(join(sourceHome, ".gemini", "antigravity-cli", "settings.json")),
+        )
       mkdirSync(join(root, "antigravity-cli"), { mode: 0o700 })
-      file(join(root, "antigravity-cli", "settings.json"), { trustedWorkspaces: [] })
+      file(join(root, "antigravity-cli", "settings.json"), {
+        trustedWorkspaces: agyPrompt ? [repo] : [],
+        // The small factory fixtures use Bun, often installed outside the sandbox in ~/.bun.
+        ...(agyPrompt ? { permissions: { allow: [`read_file(${process.execPath})`] } } : {}),
+      })
     }
     file(join(owned, "extra-native-auth-baseline.json"), {
       agent,
@@ -352,6 +368,19 @@ export async function prepareExtraNativeProfile(
     })
     stage = "candidate-native-install"
     await (dependencies.install ?? installCandidateNative)(agent, binary, owned, env)
+    const openLogin =
+      agyPrompt && process.platform === "darwin"
+        ? () => openAntigravityLogin(sourceHome, owned, executable, env)
+        : undefined
+    if (openLogin) {
+      stage = "agy-login-status"
+      // Auto mode cannot invoke ioreg. Use the same Mac's ID as the test trial
+      // (as in helpers/tmpRepo), only in memory. Shipped binaries ignore it.
+      delete env.QUALITYLAYER_HARDWARE_UUID
+      const uuid = await machineIdentity.macHardwareUuid()
+      if (uuid) env.QUALITYLAYER_HARDWARE_UUID = uuid
+    }
+    using _login = openLogin?.()
     stage = "native-account-preflight"
     const account = await (dependencies.account ?? probeAccount)(
       realCtx({ cwd: repo, env }),
@@ -377,13 +406,14 @@ export async function prepareExtraNativeProfile(
       accountState: accountState === "signed-in" ? "signed-in" : "unprobed",
       permission: options.permission,
       permMode,
-      auth:
-        agent === "antigravity" || agent === "copilot"
+      auth: openLogin
+        ? "macOS login keychain via temporary link; no credential copy"
+        : agent === "antigravity" || agent === "copilot"
           ? "native-system-keychain; no credential copy"
           : "selected OAuth copy; unchanged-only continuity; never copied back",
     }
     file(join(owned, "extra-native-profile.json"), evidence)
-    return { env, permMode, evidence }
+    return { env, permMode, evidence, openLogin }
   } catch {
     file(join(owned, "extra-native-profile.json"), {
       agent,

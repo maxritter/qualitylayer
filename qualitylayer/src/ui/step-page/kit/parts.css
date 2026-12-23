@@ -81,33 +81,6 @@
   .gal-p[hidden] {
     display: none;
   }
-  /* The file row: the whole file's name, one line, Read */
-  .fullplan {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 10px;
-    padding: 9px 12px;
-    border: 1px solid var(--ql-border);
-    border-radius: 10px;
-  }
-  .fullplan > svg {
-    flex: none;
-    color: var(--ql-text-dim);
-  }
-  .fullplan code {
-    min-width: 0;
-    font-size: 12.5px;
-    color: var(--ql-text);
-    overflow-wrap: anywhere;
-  }
-  /* Read stays at the row's end beside the agent panel; the line wraps first (model: `.fullplan`). */
-  .fullplan .what {
-    flex: 1 1 100px;
-    min-width: 0;
-    font-size: 12.5px;
-    color: var(--ql-text-dim);
-  }
 
   /* Pictures: the strip, the large step picture, the viewer and the index */
   .pv-strip {
@@ -164,32 +137,9 @@
     border-color: var(--ql-border-strong);
   }
   .pv-thumb:focus-visible,
-  .pv-wide:focus-visible,
   .pv-more:focus-visible {
     outline: 2px solid var(--ql-accent);
     outline-offset: 2px;
-  }
-  .pv-large {
-    display: grid;
-    gap: 10px;
-  }
-  .pv-wide {
-    display: inline-block;
-    justify-self: start;
-    max-width: 100%;
-    margin: 0;
-    padding: 0;
-    border: 1px solid var(--ql-border);
-    border-radius: 8px;
-    overflow: hidden;
-    background: transparent;
-    cursor: zoom-in;
-  }
-  .pv-wide img {
-    display: block;
-    width: auto;
-    max-width: 100%;
-    height: auto;
   }
   .pv-cap {
     display: grid;
@@ -343,112 +293,12 @@
 }
 
 @layer components {
-  .pl-part:has(.gal-collection) {
-    container: plan-gallery / inline-size;
-  }
-  .gal-collection {
-    display: grid;
-    min-width: 0;
-    gap: 10px;
-  }
-  .gal-collection > .gal-p {
-    min-width: 0;
-    margin: 0;
-  }
-  .gal-collection .gal-head,
-  .gal-collection .gal-tabs {
-    min-width: 0;
-  }
-  .gal-collection .gal-tabs {
-    display: grid;
-    gap: 7px;
-    width: 100%;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    background: none;
-  }
-  .gal-collection .gal-tabs > [role="tab"] {
-    height: auto;
-    min-height: 54px;
-    min-width: 0;
-    padding: 6px;
-    gap: 8px;
-    white-space: normal;
-    text-align: start;
-    color: var(--ql-text);
-  }
-  .gal-collection .gal-tabs > [role="tab"]:hover {
-    background: var(--ql-surface-2);
-  }
-  .gal-collection .gal-tabs > [role="tab"][aria-selected="true"] {
-    border-color: var(--ql-accent-line);
-    background: var(--ql-accent-soft);
-  }
-  .gal-collection .gal-tab-label {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-  .gal-collection .gal-thumb {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 38px;
-    height: 38px;
-    overflow: hidden;
-    border: 1px solid var(--ql-line);
-    border-radius: 4px;
-    background: var(--ql-bg);
-    color: var(--ql-text-muted);
-  }
-  .gal-collection .gal-thumb > svg {
-    width: 19px;
-    height: 19px;
-  }
-  .gal-picker {
-    width: 100%;
-    min-width: 0;
-    min-height: 44px;
-    padding-inline: 11px;
-    border: 1px solid var(--ql-border);
-    border-radius: 7px;
-    background: var(--ql-bg);
-    color: var(--ql-text);
-    font: inherit;
-  }
-  .gal-picker:focus-visible {
-    outline: 2px solid var(--ql-accent);
-    outline-offset: 1px;
-  }
-  .gal-collection .gal-fig-head {
-    flex-wrap: wrap;
-    align-items: center;
-    padding: 8px 10px 8px 14px;
-    border-bottom: 1px solid var(--ql-line);
-  }
   .gal-fig-head-actions-only {
     justify-content: flex-end;
     padding: 6px 10px;
   }
   .gal-fig-head-actions-only:has(> .gal-act:empty) {
     display: none;
-  }
-  .gal-figure-name {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    flex: 1 1 200px;
-    min-width: 0;
-  }
-  .gal-figure-name > svg {
-    flex: none;
-    color: var(--ql-text-dim);
-  }
-  .gal-figure-name h3 {
-    margin: 0;
-    color: var(--ql-text);
-    font: 600 14px / 1.32 var(--font-sans);
-    overflow-wrap: anywhere;
   }
   .gal-fig-below {
     margin-top: 6px;
@@ -458,118 +308,5 @@
     margin: 0;
     font-size: 12.5px;
     color: var(--ql-text-dim);
-  }
-  .gal-collection-diagrams .gal-fig > :not(.gal-fig-head) {
-    margin: 0;
-  }
-  .gal-collection-diagrams .gal-tabs {
-    display: none;
-  }
-  [data-diagram-gallery] {
-    position: relative;
-    margin: 0;
-    border-width: 1px 0 0;
-    border-radius: 0;
-  }
-  [data-diagram-gallery] .mermaid-body {
-    max-height: none;
-    padding: 50px 12px 14px;
-  }
-  .gal-full-figure {
-    position: absolute;
-    z-index: 1;
-    top: 6px;
-    right: 6px;
-    min-height: 44px;
-    padding-inline: 10px;
-    background: var(--ql-bg);
-  }
-  .gal-collection-artifacts .gal-tabs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .gal-collection-artifacts .gal-tabs > [role="tab"] {
-    border: 1px solid var(--ql-border);
-    border-radius: 8px;
-  }
-  .gal-collection-artifacts .gal-thumb {
-    width: 78px;
-    height: 44px;
-  }
-  .gal-thumb img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-  }
-  .gal-collection .gal-fig-head .preview-actions-row .q-btn {
-    display: inline-flex;
-    width: auto;
-    min-width: max-content;
-    min-height: 32px;
-    padding: 6px 9px;
-    gap: 6px;
-    font-size: 12px;
-    white-space: nowrap;
-  }
-  @container plan-gallery (max-width: 520px) {
-    .gal-collection-artifacts .gal-tabs > [role="tab"] {
-      flex-direction: column;
-      align-items: stretch;
-      gap: 5px;
-    }
-    .gal-collection-artifacts .gal-thumb {
-      width: 100%;
-    }
-  }
-  @container plan-gallery (min-width: 440px) {
-    /* Compact horizontal top tabs give Mermaid diagrams full reading width instead of a 27% rail. */
-    .gal-collection-diagrams[data-many="true"] {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .gal-collection-diagrams .gal-tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
-      width: fit-content;
-      max-width: 100%;
-      padding: 3px;
-      border: 1px solid var(--ql-border);
-      border-radius: 10px;
-      background: var(--ql-surface-2);
-    }
-    .gal-collection-diagrams .gal-tabs > [role="tab"] {
-      min-height: 30px;
-      height: 30px;
-      padding: 0 11px;
-      gap: 6px;
-      border: 1px solid transparent;
-      border-radius: 7px;
-      background: transparent;
-      color: var(--ql-text-muted);
-      white-space: nowrap;
-    }
-    .gal-collection-diagrams .gal-tabs > [role="tab"][aria-selected="true"] {
-      border-color: var(--ql-line);
-      background: var(--ql-bg);
-      color: var(--ql-text);
-    }
-    .gal-collection-diagrams .gal-thumb {
-      width: 16px;
-      height: 16px;
-      border: 0;
-      background: transparent;
-    }
-    .gal-collection-diagrams .gal-thumb > svg {
-      width: 14px;
-      height: 14px;
-    }
-    .gal-collection-diagrams .gal-picker {
-      display: none;
-    }
-    [data-diagram-gallery] .mermaid-body {
-      padding-block-start: 42px;
-    }
-    .gal-full-figure {
-      min-height: 32px;
-    }
   }
 }

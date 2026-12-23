@@ -1,7 +1,7 @@
 # App Model source
 
-This folder contains the executable App Model, Workflow model (the three step pages Plan, Implement and Verify, `model.json`, `coverage.json`
-and the `generator/` of its App parts and pictures), browser harness and their assets. The App's Artifacts library reads the source paths registered in
+This folder contains the executable App Model, Workflow model (the stops, the working stages and what stands around them, `model.json`, `coverage.json`,
+its `pictures/` from the App and the scripts in `sources/` that write them), browser harness and their assets. The App's Artifacts library reads the source paths registered in
 `.qualitylayer/artifacts/`.
 
 The current guide is [docs/artifacts/README.md](../../../docs/artifacts/README.md).

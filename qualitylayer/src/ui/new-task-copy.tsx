@@ -40,7 +40,7 @@ export const WHERE: { id: "app" | "terminal"; label: string; icon: ReactNode; hi
 
 export const EXISTING = {
   ask: "Paste the plan",
-  placeholder: "Paste here, or attach a .md or .txt file",
+  placeholder: "Paste here, choose an artifact or attach a .md, .txt or self-contained .html file",
   line: "Maps your plan onto the Plan. You still approve it before any code.",
   hint: "Implement a plan you already have. It is kept exactly as given; other attachments are context. The agent maps it onto what QualityLayer checks and asks only what it leaves open; you approve that Plan before any code.",
   need: "add a plan",
@@ -58,7 +58,7 @@ export const KINDS: Record<
     label: "Chat",
     ask: "What do you want to work on?",
     placeholder: "For example: why does the usage export skip archived accounts?",
-    hint: "A conversation with the agent, with no steps or approvals. Ask it to save a plan, build in slices or convert it to a task whenever you want.",
+    hint: "A conversation with the agent, with no steps or approvals. Ask it to save a plan, build it or convert it to a task whenever you want.",
     empty: "[describe what you want to work on]",
     noun: "work you want to do",
   },

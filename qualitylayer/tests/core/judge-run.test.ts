@@ -89,7 +89,7 @@ describe("verdict run", () => {
     } finally {
       f.repo.cleanup()
     }
-  }, 60_000)
+  })
 
   test("a command that could not be started is no evidence: nothing is recorded, and the reply names the checks as they run", async () => {
     const f = await judged()
@@ -122,5 +122,5 @@ describe("verdict run", () => {
     } finally {
       f.repo.cleanup()
     }
-  }, 60_000)
+  })
 })

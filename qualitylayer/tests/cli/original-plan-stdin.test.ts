@@ -48,4 +48,4 @@ test("over-limit stdin is refused and cancelled before an open producer closes",
   expect(cancelled).toBe(true)
   expect(pulls).toBeLessThanOrEqual(3)
   expect(stream.locked).toBe(false)
-}, 1000)
+})

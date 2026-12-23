@@ -4,6 +4,7 @@ import { parseFence } from "../docs/fragments.ts"
 import { withoutMarks } from "../docs/mermaid-style.ts"
 import { sectionRanges } from "../docs/rules/types.ts"
 import { type DocSchema, sectionMatches, sectionShow } from "../docs/schema.ts"
+import { EARLIER_SHOW } from "../docs/sections.ts"
 import { renderMindmap } from "./mindmap.ts"
 import { sketch } from "./sketch.ts"
 
@@ -55,8 +56,13 @@ function leadSections(markdown: string, schema: DocSchema | undefined): string {
   const lines = markdown.split("\n")
   for (const range of ranges.reverse()) {
     const spec = schema.sections.find((section) => sectionMatches(section, range.heading))
-    if (spec && spec.terminal_lead !== true && sectionShow(spec) !== "lead")
-      lines.splice(range.start - 1, range.end - range.start)
+    const show =
+      spec === undefined
+        ? EARLIER_SHOW[range.heading]
+        : spec.terminal_lead === true
+          ? "lead"
+          : sectionShow(spec)
+    if ((show ?? "lead") !== "lead") lines.splice(range.start - 1, range.end - range.start)
   }
   return lines.join("\n")
 }

@@ -1,16 +1,19 @@
 import { join } from "node:path"
 import { readBuildRecord } from "../core/docs/build-log.ts"
 import type { Changes } from "../core/git/changes.ts"
+import type { VerifyRange } from "../core/git/verify-range.ts"
 import {
   scopeWalkthrough,
   sliceFilesOf,
   workflowChangesView,
 } from "../core/git/workflow-changes.ts"
+import { forgetShown, rememberShown, shownPage } from "../core/git/workflow-recent.ts"
 import { forgetWorkingPatches } from "../core/git/working-patch-cache.ts"
 import { clearWorkingRecords } from "../core/git/working-records.ts"
 import { pageState } from "../core/pages/state.ts"
 import { reviewChangesOf } from "../core/review/detail.ts"
 import type { ReviewFileSource, SourceRequest } from "../core/review/file-source.ts"
+import { lineFindings } from "../core/review/findings.ts"
 import { inPersonReview } from "../core/review/in-review.ts"
 import { readWalkthrough, roundCommitsOf, type Walkthrough } from "../core/review/walkthrough.ts"
 import { type PlanRevisionHistory, readPlanRevisions } from "../core/task/plan-revisions.ts"
@@ -19,7 +22,8 @@ import { readOutline } from "../core/task-flow.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { locate } from "./api-projects.ts"
 import type { TaskChanges } from "./api-types.ts"
-import { checkedReviewRange, workflowProjection, workflowReviewSource } from "./workflow-review.ts"
+import { reviewedRange } from "./reviewed-range.ts"
+import { namedRange, workflowProjection, workflowReviewSource } from "./workflow-review.ts"
 
 const checkedChangeUnavailable = () =>
   err({ code: "bad_args", message: "The reviewed commit changed. Refresh Verify to read it." })
@@ -95,8 +99,10 @@ export async function taskFileDiff(
   const { task } = found.data
   const { checked, since, ...pageRequest } = continuation
   if (since !== undefined && since !== "") return roundDeltaDiff(ctx, task, path, since)
-  const review = checked ? await checkedReviewRange(ctx, task) : null
-  if (checked !== undefined && review?.range.head !== checked) return checkedChangeUnavailable()
+  const review = checked ? await namedRange(ctx, task, checked) : null
+  if (checked !== undefined && review === null) return checkedChangeUnavailable()
+  const known = await shownPage(ctx, review?.task ?? task, { path, ...pageRequest })
+  if (known) return ok(known)
   const scoped = await workflowProjection(ctx, review?.task ?? task, {
     page: { path, ...pageRequest },
     browse: true,
@@ -130,29 +136,60 @@ export async function taskWalkthrough(
   const found = await locate(ctx, id)
   if (!found.ok) return found
   const { task } = found.data
-  const review = checked ? await checkedReviewRange(ctx, task) : null
-  if (checked !== undefined && review?.range.head !== checked) return checkedChangeUnavailable()
+  const named = checked ? await namedRange(ctx, task, checked) : null
+  if (checked !== undefined && named === null) return checkedChangeUnavailable()
   // The HTTP reader already has the authoritative inventory. Avoid building a
   // second walkthrough and diffing every path in the checkout to group files.
   const [scoped, state, outline] = await Promise.all([
-    workflowProjection(ctx, review?.task ?? task, {
-      metadata: true,
-      browse: true,
-      untraced: true,
-      ...(review ? { range: review.range } : {}),
-    }),
+    readShownChange(ctx, task, named),
     pageState(ctx, task, { includeWalkthrough: false }),
     readOutline(ctx, task),
   ])
   if (!scoped.ok) return scoped
-  const projection = scoped.data
+  const { projection, range } = scoped.data
   const view = await readWalkthrough(ctx, task, {
     sources: state,
     ...(projection.history || projection.candidate
       ? { byTask: null }
       : { inventory: projection.files.filter((file) => !file.untraced) }),
   })
-  return ok(scopeWalkthrough(view, projection, sliceFilesOf(outline)))
+  const walk = scopeWalkthrough(view, projection, sliceFilesOf(outline))
+  const paths = projection.files.map((file) => file.path)
+  return ok({
+    ...walk,
+    ...(range && walk.changeScope
+      ? { changeScope: { ...walk.changeScope, range: range.head } }
+      : {}),
+    findings: await lineFindings(ctx, task, paths),
+  })
+}
+
+type NamedRange = NonNullable<Awaited<ReturnType<typeof namedRange>>>
+
+/** The paths of the files the App's Code shows for the task; null where its change cannot be read. */
+export async function codePaths(ctx: Ctx, task: Task): Promise<string[] | null> {
+  const shown = await readShownChange(ctx, task, null)
+  return shown.ok ? shown.data.projection.files.map(({ path }) => path) : null
+}
+
+/** The files the Code side shows: the commits asked for, the task's own change, or the reviewed one. */
+async function readShownChange(ctx: Ctx, task: Task, named: NamedRange | null) {
+  const read = async (from: Task, range?: VerifyRange) => {
+    const scoped = await workflowProjection(ctx, from, {
+      metadata: true,
+      browse: true,
+      untraced: true,
+      ...(range ? { range } : {}),
+    })
+    if (!scoped.ok) return scoped
+    rememberShown(ctx, from, scoped.data.files, scoped.data.parts)
+    return ok({ projection: scoped.data, range: range ?? null })
+  }
+  if (named) return read(named.task, named.range)
+  const own = await read(task)
+  if (!own.ok || own.data.projection.files.length > 0) return own
+  const reviewed = await reviewedRange(ctx, task)
+  return reviewed ? read(task, reviewed) : own
 }
 
 export async function clearTaskChanges(ctx: Ctx, id: string): Promise<Result<{ cleared: true }>> {
@@ -161,6 +198,7 @@ export async function clearTaskChanges(ctx: Ctx, id: string): Promise<Result<{ c
   try {
     await clearWorkingRecords(ctx, found.data.task)
     forgetWorkingPatches(found.data.task)
+    forgetShown(found.data.task)
     return ok({ cleared: true })
   } catch {
     return err({
@@ -189,7 +227,7 @@ export async function taskReviewFileSource(
   const found = await locate(ctx, id)
   if (!found.ok) return found
   const task = found.data.task
-  const review = checked ? await checkedReviewRange(ctx, task) : null
-  if (checked !== undefined && review?.range.head !== checked) return checkedChangeUnavailable()
+  const review = checked ? await namedRange(ctx, task, checked) : null
+  if (checked !== undefined && review === null) return checkedChangeUnavailable()
   return workflowReviewSource(ctx, review?.task ?? task, request, review?.range)
 }

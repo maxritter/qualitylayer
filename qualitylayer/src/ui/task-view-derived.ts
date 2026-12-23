@@ -198,6 +198,8 @@ export function deriveTaskViewState(opts: {
     (c) =>
       reviewed.includes(c.doc) &&
       c.delivered !== true &&
+      c.answer === undefined &&
+      c.resolved === undefined &&
       !(c.kind !== undefined && c.remark.trim() === ""),
   ).length
   const askingChanges = mainAction(

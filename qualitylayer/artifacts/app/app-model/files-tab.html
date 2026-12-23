@@ -2,46 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Files · branch and changes</title>
-  <meta name="ql:group" content="Agent and conversation">
-  <meta name="description" content="Files shows this workflow's changes and records. Checks opens the read-only check record, with earlier check lines for a task continued from an older version.">
-  <link rel="icon" href="data:,">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <link rel="stylesheet" href="model.css">
-  <link rel="stylesheet" href="onboarding.css">
-  <link rel="stylesheet" href="attention.css">
-  <link rel="stylesheet" href="agent.css">
-  <link rel="stylesheet" href="agent-conversation.css">
-  <link rel="stylesheet" href="artifact-agent.css">
-  <link rel="stylesheet" href="page-frame.css">
-  <link rel="stylesheet" href="question-choices.css">
-  <link rel="stylesheet" href="handoff-request.css">
-  <link rel="stylesheet" href="review-workspace.css">
-  <link rel="stylesheet" href="marks.css">
-  <link rel="stylesheet" href="usage.css">
+  <meta name="ql:group" content="Agent and conversation">
+  <title>Files</title>
+  <meta name="description" content="Files of a task: its pages and documents, the agents' files, records and changes. The page of a stop is listed as what it is, never as a draft design. ?state=earlier: a task of the earlier workflow lists its files by their full names, without an empty step rail.">
+  <link rel="stylesheet" href="current-demo.css">
+  <style>
+    body { margin: 0; overflow: hidden }
+    #current-task, #current-demo-root { height: 100dvh }
+  </style>
 </head>
-<body style="margin:0">
-  <div id="root"></div>
-  <script>window.QL_PAGE_PRESET={route:{view:'task',step:'implement'},navOpen:false,railOpen:true,railTab:'files',phoneTab:'files',moment:'now'};window.module={exports:{}};</script>
-  <script type="text/babel" src="icons.jsx"></script>
-  <script type="text/babel" src="data.jsx"></script>
-  <script type="text/babel" src="artifact-documents.jsx"></script>
-  <script type="text/babel" src="task-details.jsx"></script>
-  <script type="text/babel" src="parts.jsx"></script>
-  <script type="text/babel" src="marks.jsx"></script>
-  <script type="text/babel" src="usage.jsx"></script>
-  <script type="text/babel" src="settings.jsx"></script>
-  <script type="text/babel" src="shell.jsx"></script>
-  <script type="text/babel" src="task.jsx"></script>
-  <script type="text/babel" src="page-frame.jsx"></script>
-  <script type="text/babel" src="pages.jsx"></script>
-  <script type="text/babel" src="onboarding.jsx"></script>
-  <script type="text/babel" src="attention.jsx"></script>
-  <script type="text/babel" src="agent.jsx"></script>
-  <script src="current-agent.js"></script>
-  <script type="text/babel" src="agent-conversation.jsx"></script>
-  <script type="text/babel" src="review-workspace.jsx"></script>
-  <script type="text/babel" src="App.jsx"></script>
-  <script type="text/babel">ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(module.exports.QLApp));</script>
+<body class="source-preview">
+  <div id="current-task" data-screen-label="Files" data-moment="now" data-open="text:Files" data-route-earlier="#/task/ledger-export" data-open-earlier="text:Files">
+    <div id="current-demo-root"></div>
+  </div>
+  <script>window.fetch = async () => new Response(null, {status: 503})</script>
+  <script src="current-demo.bundle.js"></script>
 </body>
 </html>

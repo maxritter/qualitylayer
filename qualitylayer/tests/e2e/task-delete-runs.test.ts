@@ -206,5 +206,5 @@ for (const association of ["task", "allocated-planner", "task-terminal"] as cons
       await server.kill()
       fixture.cleanup()
     }
-  }, 60_000)
+  })
 }

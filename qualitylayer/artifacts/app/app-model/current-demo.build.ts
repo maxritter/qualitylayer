@@ -20,7 +20,18 @@ const stylesheet = result.outputs.find((file) => file.path.endsWith(".css"))
 if (!script || !stylesheet) throw new Error("The source App demo did not produce its local assets")
 const js = await script.text()
 const css = await inlineFonts(root, await stylesheet.text())
-await writeIfChanged(resolve(folder, "current-demo.bundle.js"), js)
+// An artifact file may hold 10 MiB and the App is larger, so the bundle is stored compressed and unpacked by the page.
+const packed = Buffer.from(Bun.gzipSync(js, { level: 9 })).toString("base64")
+await writeIfChanged(
+  resolve(folder, "current-demo.bundle.js"),
+  `void (async () => {
+  const bytes = Uint8Array.from(atob("${packed}"), (char) => char.charCodeAt(0))
+  const script = document.createElement("script")
+  script.textContent = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text()
+  document.body.append(script)
+})()
+`,
+)
 await writeIfChanged(resolve(folder, "current-demo.css"), css)
 
 // The artifact viewer switches local files without forwarding a relative link's query.

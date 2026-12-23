@@ -3,14 +3,12 @@
 // does its work. Observed with `hook approve`, whose work is a request left for the App to answer.
 // Temp home, the real file system, no built binary.
 
-import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
+import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { listPending, markViewing } from "../../src/core/conversation/approvals.ts"
 import { realCtx } from "../../src/ctx.ts"
-
-setDefaultTimeout(60_000)
 
 let root: string
 let qlHome: string

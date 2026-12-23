@@ -9,37 +9,25 @@ import { expect, geometry, test } from "./fixtures.ts"
 import { accessibleWithin, openMoment, openStartChoice } from "./task-helpers.ts"
 
 const STEP = "[data-testid=step-page]"
-const ADDED = "1 test added"
 
-test("verify-light: Security and the Second opinion do not run; one independent review checks and adds tests", async ({
+test("verify-light: Security and the Second opinion do not run; one independent review checks", async ({
   page,
 }) => {
   await openMoment(page, "verify-light")
-  const board = page.getByTestId("verify-board")
+  const board = page.getByTestId("stage-list")
   await expect(board).toBeVisible()
   await expect(board.getByText("Polish")).toHaveCount(0)
   // The lanes that do not apply to this plan are not run: no row for them.
   await expect(board.getByText("Security review")).toHaveCount(0)
   await expect(board.getByText("Second opinion")).toHaveCount(0)
   await expect(
-    board.getByTestId("board-check").filter({ hasText: "Project checks" }),
+    board.getByTestId("stage-item").filter({ hasText: "Project checks" }),
   ).toHaveAttribute("data-state", "done")
-  const judge = board.getByTestId("board-check").filter({ hasText: "Acceptance test and the diff" })
-  await expect(judge).toHaveAttribute("data-state", "running")
-  await expect(judge).toContainText(`point 2 of 3 · ${ADDED}`)
+  const judge = board.getByTestId("stage-item").filter({ hasText: "Independent review" })
+  await expect(judge).toHaveAttribute("data-state", "working")
   await expect(page.getByText("6 simplifications")).toHaveCount(0)
   await geometry(page)
   await accessibleWithin(page, STEP)
-})
-
-test("verify-checking: a full task has no Polish lane; the independent review reports the tests it added", async ({
-  page,
-}) => {
-  await openMoment(page, "verify-checking")
-  await expect(page.getByText("Polish")).toHaveCount(0)
-  await expect(
-    page.getByTestId("board-check").filter({ hasText: "Acceptance test and the diff" }),
-  ).toContainText("4 tests added")
 })
 
 test("impl-start-light: a small change starts its build session on Sonnet 5.6, with its subagents named", async ({

@@ -1,8 +1,7 @@
 // After the approval the chat stays open (App Model: review-approved, the landing states), on the demo
-// adapter: Approve leaves the task not merged yet, with Mark as merged on Verify and nothing asked in
-// the chat (merging is the person's, Max 11 Nov 2026); marking it merged ends the card and offers a
-// follow-up. With `?landing=changes` a commit came after the approval: Approve
-// change in the header, and the row under Needs you.
+// adapter: the header says the change is ready for a pull request and offers one, Mark as merged
+// waits in the More menu, and once it landed the header offers a follow-up. With `?landing=changes` a
+// commit came after the approval: View the change and Approve change, and the row under Needs you.
 
 import type { Page } from "@playwright/test"
 import { expect, openNavigation, test } from "./fixtures.ts"
@@ -13,10 +12,13 @@ const SHOTS = process.env.QUALITYLAYER_SHOTS
 const WIDTH = Number(process.env.QUALITYLAYER_SHOT_WIDTH) || 0
 if (WIDTH > 0) test.use({ viewport: { width: WIDTH, height: 900 } })
 
-/** Approves the demo's change. It holds one unsent review comment, so the App asks about that first. */
 async function approve(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Approve", exact: true }).click()
-  await page.getByRole("button", { name: "Discard notes and approve" }).click()
+}
+
+const mark = async (page: Page) => {
+  await page.getByTestId("task-more").click()
+  return page.getByRole("menuitem", { name: "Mark as merged" })
 }
 
 test("approve leaves the task landing; Mark as merged lands it and offers a follow-up", async ({
@@ -24,11 +26,12 @@ test("approve leaves the task landing; Mark as merged lands it and offers a foll
 }, info) => {
   await openMoment(page, "verify")
   await approve(page)
-  const card = page.getByTestId("landing-card")
-  await expect(card).toContainText("Not merged yet")
-  await expect(card.getByTestId("landing-hint")).toContainText("Pull main first")
-  for (const name of ["Merge into main and push", "Open a pull request", "Deploy to staging"])
-    await expect(card.getByRole("button", { name: new RegExp(`^${name}`) })).toHaveCount(0)
+  const line = page.getByTestId("landing-line")
+  // Agents never commit: the approved files wait for the pull request's commit.
+  await expect(line).toHaveText("Approved. Ready for a pull request.")
+  await expect(line).toHaveAttribute("title", /commit of your own counts too/)
+  await expect(page.getByTestId("status-pill")).toContainText("Claude Code")
+  await expect(page.getByRole("button", { name: "Create pull request" })).toBeVisible()
   // The conversation is not closed by the approval.
   await expect(page.getByText("This task is closed")).toHaveCount(0)
   await tooltipsSettled(page)
@@ -37,14 +40,10 @@ test("approve leaves the task landing; Mark as merged lands it and offers a foll
       path: `${SHOTS}/landing-${info.project.name}-${page.viewportSize()?.width}.png`,
     })
 
-  await card.getByRole("button", { name: "Mark as merged" }).click()
-  await expect(page.getByTestId("landing-card")).toContainText("Merged into main")
-  await expect(page.getByTestId("landing-card")).toContainText("Marked as merged at")
-  await expect(page.getByRole("button", { name: "Start a follow-up" })).toBeVisible()
-  if (SHOTS)
-    await page.screenshot({
-      path: `${SHOTS}/landed-${info.project.name}-${page.viewportSize()?.width}.png`,
-    })
+  await (await mark(page)).click()
+  await expect(line).toHaveText("Marked as merged")
+  await expect(await mark(page)).toHaveCount(0)
+  await page.keyboard.press("Escape")
   await page.getByRole("button", { name: "Start a follow-up" }).click()
   await expect(page.getByTestId("new-task")).toBeVisible()
   await expect(page.getByTestId("new-task").getByRole("textbox").first()).toHaveValue(
@@ -58,24 +57,19 @@ test("a commit after the approval waits for Approve change under Needs you", asy
   await page.goto("/app-demo/?moment=verify&landing=changes#/task/demo")
   await expect(page.getByTestId("task-view")).toBeVisible()
   await approve(page)
-  const changes = page.getByTestId("landing-changes")
-  await expect(changes).toContainText("1 change since your approval")
-  await expect(changes).toContainText("3f2a1c0")
-  await expect(changes.getByRole("button", { name: "View the change" })).toBeVisible()
+  const line = page.getByTestId("landing-line")
+  await expect(line).toHaveText("1 change since your approval")
   await expect(page.getByRole("button", { name: "Approve change" })).toBeVisible()
   await openNavigation(page)
   const row = page.getByTestId("task-item").filter({ hasText: "Usage-based billing" })
   await expect(row).toContainText("1 change since your approval")
   await tooltipsSettled(page)
-  if (SHOTS)
-    await page.screenshot({
-      path: `${SHOTS}/changes-${info.project.name}-${page.viewportSize()?.width}.png`,
-    })
 
-  // What Approve change approves is what View the change shows: the patch since the approval.
-  await changes.getByRole("button", { name: "View the change" }).click()
+  // What Approve change approves is what View the change shows: the commits and their patch.
+  await page.getByRole("button", { name: "View the change" }).click()
   const dialog = page.getByRole("dialog", { name: "Changes since your approval" })
   await expect(dialog).toBeVisible()
+  await expect(dialog.getByTestId("landing-since")).toContainText("3f2a1c0")
   await expect(dialog).toContainText("src/usage/empty-state.tsx")
   // The picture is taken once the dialog's open transition finished, never half-faded.
   await expect(dialog).toHaveCSS("opacity", "1")
@@ -87,7 +81,6 @@ test("a commit after the approval waits for Approve change under Needs you", asy
   await expect(dialog).toHaveCount(0)
 
   await page.getByRole("button", { name: "Approve change" }).click()
-  await expect(page.getByTestId("landing-changes")).toHaveCount(0)
-  await expect(page.getByTestId("landing-card")).toContainText("Not merged yet")
+  await expect(line).toHaveText("Approved. Not merged yet.")
   await expect(page.getByRole("button", { name: "Approve change" })).toHaveCount(0)
 })

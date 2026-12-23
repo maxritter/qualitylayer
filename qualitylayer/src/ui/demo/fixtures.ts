@@ -6,15 +6,10 @@ import type { Item } from "../../core/items.ts"
 import type { PullRequestLife } from "../../core/ship/pr-words.ts"
 import type { DocSections } from "../../server/doc-sections-split.ts"
 import type { Project, TaskDetail } from "../api.ts"
-import {
-  bugDocuments,
-  demoSlices,
-  PR_DESCRIPTION,
-  storyDocuments,
-  writtenSteps,
-} from "./documents.ts"
+import { bugAt } from "./bug-task.ts"
+import { demoSlices, PR_DESCRIPTION, storyDocuments, writtenSteps } from "./documents.ts"
 import { NO_FACTORY, ON_STANDARD } from "./identity.ts"
-import { BUG_TASK, type DemoVariant, SMALL_TASK } from "./items.ts"
+import { BUG_STATES, BUG_TASK, type DemoVariant, SMALL_TASK } from "./items.ts"
 import { exportReview, ME } from "./person.ts"
 import { demoTask, taskSections } from "./task/index.ts"
 import { stepPage } from "./task/page.ts"
@@ -182,38 +177,22 @@ const gate = (target: string, targets?: string[]) => ({
 })
 
 /**
- * The tasks the Plan states add to the list: a bug the agent is reproducing in Codex, and a
+ * The tasks `?state=` adds to the list: the export bug on the Bugfix factory at one of its stages, and a
  * change handed back as too small for a plan. Neither is there unless the address asks for it.
  */
 function extraTasks(variant: DemoVariant): TaskDetail[] {
-  if (variant.state === "bug") {
-    const found = task(BUG_TASK, "Exports time out for large accounts", {
-      project: "web",
-      stage: "plan",
-      type: "bugfix",
-      branch: "fix/export-timeout",
-    })
-    const text = bugDocuments()[NAMES.plan] ?? ""
+  const bug = BUG_STATES.find((state) => state === variant.state)
+  if (bug !== undefined)
     return [
-      {
-        ...found,
-        id: BUG_TASK,
-        docs: found.docs.map((d) =>
-          d.name === NAMES.plan ? { ...d, exists: true, status: "draft" } : d,
-        ),
-        files: found.files.map((f) => (f.role === "plan" ? { ...f, exists: true } : f)),
-        pages: STEPS.map((step) => stepPage(step, step === "plan" ? text : null)),
-        session: {
-          agent: "codex",
-          phase: "plan",
-          state: "busy",
-          heartbeat: Date.now(),
-          since: Date.now() - 6 * 60_000,
-          checkout: "/demo/acme/web",
-        },
-      },
+      bugAt(
+        task(BUG_TASK, "Exports time out for large accounts", {
+          project: "web",
+          type: "bugfix",
+          branch: "fix/export-timeout",
+        }),
+        bug,
+      ),
     ]
-  }
   if (variant.state === "long") {
     return [
       {
@@ -262,8 +241,8 @@ function extraTasks(variant: DemoVariant): TaskDetail[] {
 
 /** A pull request as the server's `pull-request.json` holds it, with what a case changes. */
 const pullRequest = (change: Partial<PullRequestLife>): PullRequestLife => ({
-  url: "https://github.com/acme/payments/pull/412",
-  number: 412,
+  url: "https://github.com/acme/payments/pull/411",
+  number: 411,
   state: "open",
   head: "9f3c1a7",
   base: "main",
@@ -298,8 +277,8 @@ const AUDIT_PULL_REQUEST = pullRequest({
 
 /** Shipped a few minutes ago, its pull request open with the checks still running. */
 const PREVIEWS_PULL_REQUEST = pullRequest({
-  url: "https://github.com/acme/payments/pull/431",
-  number: 431,
+  url: "https://github.com/acme/payments/pull/419",
+  number: 419,
   branch: "cache-invoice-previews",
   checks: [
     { name: "test", result: "running", detail: "in progress" },
@@ -593,7 +572,7 @@ export function makeTasks(variant: DemoVariant = {}): TaskDetail[] {
         slices: 3,
         firstPass: true,
         touched: ["audit/filters.ts", "tests/audit/filters.test.ts"],
-        how: "PR #412",
+        how: "PR #411",
       },
       session: null,
     }),
@@ -606,7 +585,7 @@ export function makeTasks(variant: DemoVariant = {}): TaskDetail[] {
         slices: 2,
         firstPass: true,
         touched: ["invoices/preview-cache.ts", "tests/invoices/preview-cache.test.ts"],
-        how: "PR #431",
+        how: "PR #419",
       },
       session: null,
     }),

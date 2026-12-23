@@ -4,18 +4,17 @@ import type { InteractionSnapshot } from "../interaction/contracts.ts"
 import { type TaskDetail, taskDetail } from "./api.ts"
 import { docsCapabilities, docsRoute, docsSnapshot } from "./interaction-docs.ts"
 import { shellCapabilities, shellRoute, shellSnapshot } from "./interaction-shell.ts"
-import { stepsCapabilities, stepsRoute, stepsSnapshot } from "./interaction-steps.ts"
+import { stepsRoute } from "./interaction-steps.ts"
 import { turnCapabilities, turnRoute, turnSnapshot } from "./interaction-turn.ts"
 
 export async function interactionSnapshot(
   task: TaskDetail,
   ctx: Ctx,
 ): Promise<InteractionSnapshot> {
-  const [turn, shell, docs, steps] = await Promise.all([
+  const [turn, shell, docs] = await Promise.all([
     turnSnapshot(task, ctx),
     shellSnapshot(task, ctx),
     docsSnapshot(task, ctx),
-    stepsSnapshot(task, ctx),
   ])
   return {
     version: 1,
@@ -24,12 +23,10 @@ export async function interactionSnapshot(
       ...turnCapabilities,
       ...shellCapabilities,
       ...docsCapabilities,
-      ...stepsCapabilities,
     },
     turn,
     shell,
     docs,
-    steps,
   }
 }
 export async function readInteraction(

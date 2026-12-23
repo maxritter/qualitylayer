@@ -123,6 +123,17 @@ export async function terminalSession(
     if (!question) throw new Error("fixture picker has no question")
     const answer = { answers: { [question.id ?? question.question]: [label] } }
     if (save) {
+      // What the agent's hook reports as it opens its question tool.
+      await repo.run(["hook", agent === "codex" ? "live" : "ask"], {
+        input: JSON.stringify({
+          hook_event_name: "PreToolUse",
+          session_id: session,
+          cwd: repo.repo,
+          tool_name: tool,
+          tool_use_id: id,
+          tool_input: input,
+        }),
+      })
       let rows: unknown[]
       if (agent === "codex")
         rows = [
@@ -217,6 +228,7 @@ export async function terminalSession(
     })
     const replay = () => repo.run(["hook", "activity"], { input: payload })
     await replay()
+    if (save && agent === "codex") await repo.run(["hook", "live"], { input: payload })
     return replay
   }
   return { repo, session, agent, user, picker, witnesses, ctx }

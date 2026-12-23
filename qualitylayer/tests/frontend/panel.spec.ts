@@ -54,12 +54,12 @@ async function openPanel(
               loadArtifact: async () => "",
               onQuote: quote,
             })
-          : React.createElement((await import(`${ui}/step-page/DocMarkdown.tsx`)).DocMarkdown, {
+          : React.createElement((await import(`${ui}/steps/stop/StopDocument.tsx`)).StopDocument, {
               markdown,
-              first: false,
-              live: { quote },
-              bare: true,
-              state: { closed: false, mode: "plain", step: "plan", headings: {} },
+              leaveOut: [],
+              proof: [],
+              onProof: () => {},
+              live: undefined,
             })
       createRoot(content).render(component)
     },
@@ -105,7 +105,7 @@ test("Mermaid and panel marks share the lens bar and the same readable legend", 
   ).toContain("line-through")
 })
 
-for (const reader of ["Reader", "step page"]) {
+for (const reader of ["Reader", "stop"]) {
   test(`panel regions fit the ${reader}`, async ({ page }, info) => {
     const theme = info.project.name.endsWith("dark") ? "dark" : "light"
     await openPanel(page, reader, SOURCE, theme)
@@ -168,7 +168,7 @@ test("panel desktop and narrow review evidence", async ({ page }, info) => {
   await mkdir(evidence, { recursive: true })
   for (const width of [1360, 760]) {
     await page.setViewportSize({ width, height: 1000 })
-    for (const reader of ["step page", "Reader"]) {
+    for (const reader of ["stop", "Reader"]) {
       await openPanel(page, reader)
       await expect(
         page

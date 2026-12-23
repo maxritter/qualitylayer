@@ -8,6 +8,8 @@ import { DONE_MEANS, proofList } from "./docs/acceptance.ts"
 import { parseDoc } from "./docs/frontmatter.ts"
 import { GUIDANCE_PREFIX } from "./docs/schema-template.ts"
 import { planIsUnwritten } from "./plan-written.ts"
+import { readStopPage } from "./stop/page.ts"
+import { planStop } from "./stop/stops.ts"
 import { type Task, taskDocPath } from "./task/store.ts"
 
 /** How a step is written, for whoever adds the first one. */
@@ -19,10 +21,17 @@ export async function planHasNoStep(ctx: Ctx, task: Pick<Task, "dir">): Promise<
   return (await proofOf(ctx, task)).steps.length === 0
 }
 
-/** For `gate open plan`: the approval is open and the file still holds only the template; else null. */
-export async function unwrittenNote(ctx: Ctx, task: Pick<Task, "dir">): Promise<string | null> {
-  const path = taskDocPath(task, "plan")
-  if (!(await ctx.fs.exists(path)) || !planIsUnwritten(await ctx.fs.readFile(path))) return null
+/** Whether nothing of the Plan is there yet: the file holds only its template and no page is drawn. */
+export async function planUnwritten(ctx: Ctx, task: Task): Promise<boolean> {
+  const markdown = await ctx.fs.readFile(taskDocPath(task, "plan")).catch(() => null)
+  if (markdown === null || !planIsUnwritten(markdown)) return false
+  const stop = await planStop(ctx, task)
+  return stop === null || (await readStopPage(ctx, task, stop.id)) === null
+}
+
+/** For `gate open plan`: the approval is open and nothing of the Plan is there yet; else null. */
+export async function unwrittenNote(ctx: Ctx, task: Task): Promise<string | null> {
+  if (!(await planUnwritten(ctx, task))) return null
   return "The Plan is not written yet, and the App says so: write it, then run `qualitylayer plan draft` and this command again."
 }
 

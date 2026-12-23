@@ -363,7 +363,7 @@ describe("task start --plan", () => {
       await stopRuns(server, world)
       await server.stop()
     }
-  }, 60_000)
+  })
 
   /** Every file under a folder, for a search of what was written. */
   function filesUnder(folder: string): string[] {
@@ -472,7 +472,7 @@ describe("task start --plan", () => {
       await stopRuns(server, world)
       await server.stop()
     }
-  }, 90_000)
+  })
 
   test("without --plan the server is not asked: no run exists", async () => {
     const world = await planningWorld()
@@ -487,7 +487,7 @@ describe("task start --plan", () => {
     } finally {
       await server.stop()
     }
-  }, 60_000)
+  })
 
   test("--agent picks another agent for the one call", async () => {
     const world = await planningWorld()
@@ -512,7 +512,7 @@ describe("task start --plan", () => {
       await stopRuns(server, world)
       await server.stop()
     }
-  }, 60_000)
+  })
 
   test("with no server to start, the task is still created and planning waits, with the reason", async () => {
     const world = await planningWorld()
@@ -523,7 +523,7 @@ describe("task start --plan", () => {
     expect(listRuns(homeOf(world))).toEqual([])
     const found = await world.run(["tasks", "--json"])
     expect((found.json.tasks as unknown[]).length).toBe(1)
-  }, 60_000)
+  })
 
   test("a server that refuses the start leaves the task created and says why", async () => {
     const world = await planningWorld()
@@ -545,7 +545,7 @@ describe("task start --plan", () => {
     } finally {
       await server.stop()
     }
-  }, 60_000)
+  })
 
   test("--model, --effort and --attach reach the planning agent as the App's New task sends them", async () => {
     const world = await planningWorld()
@@ -566,7 +566,7 @@ describe("task start --plan", () => {
       await stopRuns(server, world)
       await server.stop()
     }
-  }, 60_000)
+  })
 
   test("--worktree and --branch make the task where it will work, and leave this checkout alone", async () => {
     const world = await planningWorld()
@@ -603,11 +603,41 @@ describe("task start --plan", () => {
       ])
       expect(named.json, named.stdout).toMatchObject({ ok: true, planning: "started" })
       expect(listRuns(homeOf(world))).toHaveLength(3)
+      // Project drafts are local. Pack the source here, before the launch changes checkout.
+      const folder = join(world.repo, "docs/artifacts/billing")
+      mkdirSync(folder, { recursive: true })
+      writeFileSync(
+        join(folder, "index.html"),
+        '<section id="billing"><h1>Usage</h1><img src="meter.png"></section>',
+      )
+      writeFileSync(join(folder, "meter.png"), "meter")
+      const fromArtifact = await world.run([
+        "task",
+        "start",
+        "--from-plan",
+        "billing",
+        "--title",
+        "Meter usage",
+        "--plan",
+        "--worktree",
+        "--json",
+      ])
+      expect(fromArtifact.json, fromArtifact.stdout).toMatchObject({
+        ok: true,
+        planning: "started",
+      })
+      const path = join(
+        String(fromArtifact.json.worktree),
+        "docs/plans",
+        String(fromArtifact.json.task),
+        "original-plan.html",
+      )
+      expect(readFileSync(path, "utf8")).toContain("data:image/png;base64,bWV0ZXI=")
     } finally {
       await stopRuns(server, world)
       await server.stop()
     }
-  }, 90_000)
+  })
 
   test("a wrong choice is refused before a task or an agent exists", async () => {
     const world = await planningWorld()
@@ -630,7 +660,7 @@ describe("task start --plan", () => {
     const found = await world.run(["tasks", "--json"])
     expect((found.json.tasks as unknown[]).length).toBe(0)
     expect(listRuns(homeOf(world))).toEqual([])
-  }, 60_000)
+  })
 
   test("--agent takes an agent QualityLayer knows", async () => {
     const world = await planningWorld()
@@ -647,7 +677,7 @@ describe("task start --plan", () => {
     expect(started.json.ok).toBe(false)
     const found = await world.run(["tasks", "--json"])
     expect((found.json.tasks as unknown[]).length).toBe(0)
-  }, 60_000)
+  })
 })
 
 describe("what Home shows for a script's task", () => {

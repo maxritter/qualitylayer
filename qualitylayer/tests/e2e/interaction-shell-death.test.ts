@@ -75,4 +75,4 @@ test("an open App detects a dead fixture process without a new hook or manual re
   } finally {
     await browser.close()
   }
-}, 120000)
+})

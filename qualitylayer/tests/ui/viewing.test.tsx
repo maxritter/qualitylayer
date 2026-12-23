@@ -139,4 +139,4 @@ test("reader navigation reports real sections and leaving clears even after a fa
   } finally {
     clock.restore()
   }
-}, 20_000)
+})

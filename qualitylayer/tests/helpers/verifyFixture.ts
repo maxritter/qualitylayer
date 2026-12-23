@@ -401,8 +401,8 @@ export async function writeAgentVerify(
   let text = await f.ctx.fs.readFile(path)
   for (const [heading, body] of Object.entries(WALK_AGENT))
     text = text.replace(
-      new RegExp(`(## ${heading}\\n\\n)<!-- fill:[\\s\\S]*?-->`),
-      (_, head: string) => `${head}${body}`,
+      new RegExp(`<!-- optional section "${heading}"[^\\n]*-->`),
+      () => `## ${heading}\n\n${body}`,
     )
   text = text.replace("<!-- /ql:code -->", `<!-- /ql:code -->\n\n${WALK_START}`)
   text += extra

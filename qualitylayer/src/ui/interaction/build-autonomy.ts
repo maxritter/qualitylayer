@@ -1,5 +1,0 @@
-import { createContext, useContext } from "react"
-
-/** The live document keeps its evidence but defers human choices until Review. */
-export const BuildAutonomyContext = createContext(false)
-export const useBuildAutonomy = () => useContext(BuildAutonomyContext)

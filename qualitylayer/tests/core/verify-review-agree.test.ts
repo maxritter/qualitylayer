@@ -263,7 +263,7 @@ describe("a commit by the lead after a passing round, in a real repository", () 
     } finally {
       f.repo.cleanup()
     }
-  }, 60_000)
+  })
 
   test("the reviewer's own added tests, registered as a slice commit, keep the pass", async () => {
     const f = await reviewed()
@@ -279,7 +279,7 @@ describe("a commit by the lead after a passing round, in a real repository", () 
     } finally {
       f.repo.cleanup()
     }
-  }, 60_000)
+  })
 
   test("source code: the standing names the code, and the named command ends in a reviewer", async () => {
     const f = await reviewed()
@@ -303,7 +303,7 @@ describe("a commit by the lead after a passing round, in a real repository", () 
     } finally {
       f.repo.cleanup()
     }
-  }, 60_000)
+  })
 })
 
 // In a checkout shared with other sessions the judge reads the whole tree: its run is recorded
@@ -362,7 +362,7 @@ describe("a whole-tree pass (source: null) in a shared checkout", () => {
     } finally {
       f.repo.cleanup()
     }
-  }, 60_000)
+  })
 
   test("a commit of production code: not current, the standing names the move, Verify rechecks", async () => {
     const f = await reviewed()
@@ -381,7 +381,7 @@ describe("a whole-tree pass (source: null) in a shared checkout", () => {
     } finally {
       f.repo.cleanup()
     }
-  }, 60_000)
+  })
 
   test("after a tests-only commit, an uncommitted change to a production file is not covered", async () => {
     const f = await reviewed()
@@ -394,7 +394,7 @@ describe("a whole-tree pass (source: null) in a shared checkout", () => {
     } finally {
       f.repo.cleanup()
     }
-  }, 60_000)
+  })
 
   // Only the task's own changes withdraw its pass (verification.ts `movedByOthersOnly`): the
   // sessions' edit records say whose change a commit or an uncommitted edit is.
@@ -443,7 +443,7 @@ describe("a whole-tree pass (source: null) in a shared checkout", () => {
     } finally {
       f.repo.cleanup()
     }
-  }, 60_000)
+  })
 
   test("the same commit, but the task's session edited that file after the pass: withdrawn", async () => {
     const f = await reviewed()
@@ -457,7 +457,7 @@ describe("a whole-tree pass (source: null) in a shared checkout", () => {
     } finally {
       f.repo.cleanup()
     }
-  }, 60_000)
+  })
 
   test("a commit the task registered after the judged commit: withdrawn", async () => {
     const f = await reviewed()
@@ -471,7 +471,7 @@ describe("a whole-tree pass (source: null) in a shared checkout", () => {
     } finally {
       f.repo.cleanup()
     }
-  }, 60_000)
+  })
 
   test("a task with no edit records at all: withdrawn (the strict rule)", async () => {
     const f = await reviewed()
@@ -482,7 +482,7 @@ describe("a whole-tree pass (source: null) in a shared checkout", () => {
     } finally {
       f.repo.cleanup()
     }
-  }, 60_000)
+  })
 
   test("an uncommitted production edit no other task claims: withdrawn; claimed by another task's record: stands", async () => {
     const f = await reviewed()
@@ -507,7 +507,7 @@ describe("a whole-tree pass (source: null) in a shared checkout", () => {
     } finally {
       f.repo.cleanup()
     }
-  }, 60_000)
+  })
 
   // The cases that tell whose a change was, and where the evidence cannot say, are in
   // pass-rule-own-change.test.ts.
@@ -522,5 +522,5 @@ describe("a whole-tree pass (source: null) in a shared checkout", () => {
     } finally {
       f.repo.cleanup()
     }
-  }, 60_000)
+  })
 })

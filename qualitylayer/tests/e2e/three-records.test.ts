@@ -185,7 +185,9 @@ test("the Verify file opens the final gate, and the pull request body says why, 
     realpathSync(join(dir, "records", "pull-request-body.md")),
   )
   // The whole body: what QualityLayer counts, checks and ships stays in the Verify file.
-  expect(await Bun.file(String(shipped.description_file)).text()).toBe(
+  const body = await Bun.file(String(shipped.description_file)).text()
+  // Which checks did not run depends on the tools of this computer.
+  expect(body.replace(/^(2 of 2 proven).*$/m, "$1")).toBe(
     [
       "## Why",
       "",
@@ -196,6 +198,8 @@ test("the Verify file opens the final gate, and the pull request body says why, 
       "- `app --version` prints the version.",
       "",
       "## How it was proven",
+      "",
+      "2 of 2 proven",
       "",
       "- **The binary prints its version**",
       "  - Run the built binary with `--version` → it prints exactly the version in package.json and exits 0",

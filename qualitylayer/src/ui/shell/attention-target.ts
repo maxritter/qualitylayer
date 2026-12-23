@@ -3,6 +3,7 @@
 import type { TaskAttention } from "../../interaction/contracts.ts"
 import type { TaskDetail } from "../api.ts"
 import { stepView } from "../model.ts"
+import { revealNeed } from "../status/need-reveal.ts"
 
 export type AttentionActions = {
   taskId: string
@@ -45,6 +46,10 @@ export function openTarget(target: TaskAttention["target"], opts: AttentionActio
     case "step":
       opts.openStep(target.step === "plan" ? stepView(opts.visibleTask, "plan") : target.step)
       opts.onRevealTurn?.()
+      break
+    case "need":
+      revealNeed(opts.taskId)
+      opts.openStep(target.step)
       break
     case "factory-stage":
       opts.onOpenFactoryStage?.(target.stageId, target.attemptId)

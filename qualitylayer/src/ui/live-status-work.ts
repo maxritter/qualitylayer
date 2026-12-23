@@ -1,3 +1,4 @@
+import { drawsPage } from "../core/stop/drawing.ts"
 import type { Status, StatusInput, StatusMaker } from "./live-status.ts"
 import { agentsAtWork } from "./live-status.ts"
 import { environmentBlockedChecks, notesWorking, personVerify } from "./model.ts"
@@ -14,12 +15,12 @@ function implementWorkWords(task: StatusInput): {
   const progress = task.live?.progress ?? null
   const active = progress?.activeSlices ?? []
   if (active.length === 1) {
-    const at = `slice ${active[0]} of ${progress?.slices}`
+    const at = `step ${active[0]} of ${progress?.slices}`
     return { text: `building ${at}`, short: `Building ${at}`, meta: null }
   }
   if (active.length > 1) {
-    const slices = `slices ${active.join(", ")}`
-    return { text: `building ${slices}`, short: `Building ${slices}`, meta: null }
+    const steps = `steps ${active.join(", ")}`
+    return { text: `building ${steps}`, short: `Building ${steps}`, meta: null }
   }
   return { text: "building", short: "Building", meta: null }
 }
@@ -43,7 +44,7 @@ function verifyWorkWords(task: StatusInput): { text: string; short: string; meta
       short: "Running checks",
       meta: `${list.passed + list.failed} of ${list.total}`,
     }
-  return { text: "checking Done means", short: "Checking", meta: null }
+  return { text: "checking the result", short: "Checking", meta: null }
 }
 
 function personVerifyWorkWords(task: StatusInput): {
@@ -75,6 +76,8 @@ function planOrDefaultWorkWords(task: StatusInput): {
   return { text: "working", short: "Working", meta: null }
 }
 
+const DRAWING = { text: "drawing the page", short: "Drawing the page", meta: null }
+
 function workWords(task: StatusInput): { text: string; short: string; meta: string | null } {
   if (task.stage === "chat") {
     const text =
@@ -97,7 +100,7 @@ export function workingStatus(
   now: number,
   make: StatusMaker,
 ): Status {
-  const words = workWords(task)
+  const words = drawsPage(task, now) ? DRAWING : workWords(task)
   const agents = agentsAtWork(task, now)
   const since = task.session?.since ?? null
   const elapsed = since !== null && now - since >= MIN ? minutes(now - since) : null

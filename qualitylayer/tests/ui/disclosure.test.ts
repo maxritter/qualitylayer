@@ -13,7 +13,6 @@ const SHARED = "kit/Fold.tsx"
 
 const OWN_CHEVRON =
   "draws its own chevron in the row; moves onto the shared disclosure with its surface"
-const NO_MARKER = "a row grid or inline-flex summary that never showed the browser marker"
 
 /**
  * How many raw summaries a file may hold, and why it keeps them (reviewed 4 November 2026). Every
@@ -30,12 +29,6 @@ const ALLOWED: Record<string, { count: number; reason: string }> = {
   "kit/LimitsPanel.tsx": { count: 1, reason: OWN_CHEVRON },
   "settings/Rows.tsx": { count: 1, reason: OWN_CHEVRON },
   "shell/StatusPanelSections.tsx": { count: 1, reason: OWN_CHEVRON },
-  "step-page/bands/Fold.tsx": { count: 1, reason: `${NO_MARKER} (Row: lead, title, right)` },
-  "step-page/DocMarkdownParts.tsx": {
-    count: 1,
-    reason: `${OWN_CHEVRON} (allowlisted markdown <details>/<summary> in Plan/Verify prose)`,
-  },
-  "step-page/LeadFold.tsx": { count: 1, reason: OWN_CHEVRON },
   "step-page/OriginalRequest.tsx": { count: 1, reason: OWN_CHEVRON },
   "timeline/Walkthrough.tsx": { count: 1, reason: `${OWN_CHEVRON} (the walkthrough matrix)` },
 }

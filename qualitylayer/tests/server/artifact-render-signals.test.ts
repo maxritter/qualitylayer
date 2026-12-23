@@ -68,7 +68,6 @@ test.skipIf(chrome === null)(
     expect(pixel(light as Uint8Array, 300, 300)).toEqual([255, 255, 255])
     expect(pixel(dark as Uint8Array, 300, 300)).toEqual([0x10, 0x18, 0x20])
   },
-  60_000,
 )
 
 test.skipIf(chrome === null)(
@@ -119,7 +118,6 @@ test.skipIf(chrome === null)(
     expect(remote).toBeInstanceOf(Error)
     expect(seen[3]?.[0]?.blocked).toEqual(["https://example.com/remote.png"])
   },
-  60_000,
 )
 
 test.skipIf(chrome === null)(
@@ -159,5 +157,4 @@ test.skipIf(chrome === null)(
     expect(seen[0]?.unresponsive).toBe(true)
     expect(seen[1]).toEqual({ errors: [], blocked: [] })
   },
-  60_000,
 )

@@ -1,5 +1,6 @@
-// A task's Plan or Review exported by command. The App prepares the document in the person's browser;
-// here the same script does it on a page of its own in a headless one, handed what it would load.
+// A task's Plan or Review exported by command: the page the agent drew for it, or its document. The App
+// prepares the document in the person's browser; here the same script does it on a page of its own in a
+// headless one, handed what it would load.
 
 import { join } from "node:path"
 import { marked } from "marked"
@@ -8,17 +9,19 @@ import { type ArtifactReference, parseArtifactReference } from "../core/artifact
 import { artifactReferenceSource } from "../core/artifact/reference-source.ts"
 import { extractFences } from "../core/docs/fence-scanner.ts"
 import { parseMarkers } from "../core/docs/markers.ts"
-import { geistFromStylesheet } from "../core/docs/mermaid-style.ts"
 import { folderDoc } from "../core/docs/names.ts"
 import { DOCUMENT_RESULT, type DocumentJob } from "../core/export/document-job.ts"
-import { documentTitle, recordedDecision } from "../core/export/prepare.ts"
+import { artifactExportInput, documentTitle, recordedDecision } from "../core/export/prepare.ts"
 import type { ExportFormat, ExportInput } from "../core/export/types.ts"
 import { classicMermaid } from "../core/plan-export-picture.ts"
+import { filledStopPage } from "../core/stop/fill.ts"
+import { finalStop, planStop } from "../core/stop/stops.ts"
 import type { Task } from "../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { evidenceContent } from "./api-docs.ts"
 import { currentTaskGate } from "./api-summary-helpers.ts"
 import { exportFile } from "./export-files.ts"
+import { appFontFace } from "./page-font.ts"
 import { findChrome, NO_CHROME, renderArtifacts } from "./render.ts"
 
 const bad = (message: string) => err({ code: "bad_args", message })
@@ -80,10 +83,7 @@ async function documentPage(job: DocumentJob): Promise<string> {
   const assets = await import("./ui-assets.ts")
   const text = (path: string) => Bun.file(path).text()
   const inline = (script: string) => script.replaceAll("</script", "<\\/script")
-  const font = geistFromStylesheet(await text(assets.UI_CSS_PATH))
-  const face = font
-    ? `@font-face{font-family:Geist;font-weight:100 900;src:url(data:font/woff2;base64,${font}) format("woff2")}`
-    : ""
+  const face = await appFontFace()
   const mermaid = extractFences(job.markdown).some((fence) => fence.kind === "mermaid")
     ? classicMermaid(await text(assets.UI_MERMAID_PATH))
     : null
@@ -111,13 +111,25 @@ async function prepared(chrome: string, html: string): Promise<Result<ExportInpu
   return "error" in result ? bad(result.error) : ok(result.input)
 }
 
-/** What the App's Export hands to `exportFile` for this document. */
+/** The drawn page of the step, as the App shows it; null while there is none. */
+async function drawnPage(ctx: Ctx, task: Task, step: DocumentJob["step"]): Promise<string | null> {
+  const stop = await (step === "plan" ? planStop : finalStop)(ctx, task)
+  return stop === null ? null : filledStopPage(ctx, task, stop)
+}
+
+/** What the App's Export hands to `exportFile` for this step. */
 export async function documentExportInput(
   ctx: Ctx,
   task: Task,
   step: DocumentJob["step"],
   format: ExportFormat,
 ): Promise<Result<ExportInput>> {
+  const page = await drawnPage(ctx, task, step)
+  if (page !== null) {
+    const title = documentTitle(task.title, step)
+    const width = artifactMeta(page).width ?? 1280
+    return ok(await artifactExportInput(title, format, [{ title, html: page, width }]))
+  }
   const chrome = findChrome((name) => ctx.env.get(name))
   if (chrome === null) return bad(NO_CHROME)
   const path = join(task.dir, folderDoc(step))

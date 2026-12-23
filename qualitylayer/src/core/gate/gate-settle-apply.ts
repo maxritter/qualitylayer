@@ -4,14 +4,14 @@ import { parseDoc, patchFrontmatter } from "../docs/frontmatter.ts"
 import { refreshPages } from "../pages/refresh.ts"
 import { readShipRecord, writeShipRecord } from "../ship/choice.ts"
 import { closeTask, publishClosingRecord } from "../ship/closing-record.ts"
-import { advance } from "../task/machine.ts"
+import { advance, returnForChanges } from "../task/machine.ts"
 import { loadTask, patchReadme, type Task } from "../task/store.ts"
-import { addComment, deliver, readComments } from "./comments.ts"
+import { recordRequestComment } from "./comment-round.ts"
 import { planApprovalLock } from "./gate-late.ts"
 import { approvalPhase } from "./gate-phase.ts"
 import { stampApprovedDocuments } from "./gate-settle-stamp.ts"
 import { passAtClosing } from "./gate-standing.ts"
-import { FINAL, type GateFile, gateStageConverged, isDocument } from "./gate-types.ts"
+import { FINAL, type GateFile, gateKey, gateStageConverged, isDocument } from "./gate-types.ts"
 import { reviewTargets } from "./revision.ts"
 
 /**
@@ -22,11 +22,7 @@ async function requestAsComment(ctx: Ctx, task: Task, gate: GateFile): Promise<v
   const text = gate.requestChanges?.text.trim()
   if (!text) return
   const doc = reviewTargets(gate.target, task)[0] ?? gate.target
-  const known = await readComments(ctx, task)
-  if (known.some((c) => c.doc === doc && c.remark.trim() === text && c.resolved === undefined))
-    return
-  await addComment(ctx, task, { doc, remark: text })
-  await deliver(ctx, task, doc)
+  await recordRequestComment(ctx, task, gateKey(gate), doc, text)
 }
 
 async function prepareFinalApprovalClosing(ctx: Ctx, task: Task, gate: GateFile): Promise<void> {
@@ -104,6 +100,7 @@ export async function applyApprovedDecision(
   return gate.target === FINAL ? publishFinalClosing(ctx, advanced.data) : ok(undefined)
 }
 
+/** The person's request, applied: their words are a comment and the task is where the factory fixes it. */
 export async function applyChangesDecision(ctx: Ctx, task: Task, gate: GateFile): Promise<void> {
   await patchReadme(ctx, task, { gate: null })
   if (isDocument(gate.target)) {
@@ -116,4 +113,5 @@ export async function applyChangesDecision(ctx: Ctx, task: Task, gate: GateFile)
     }
   }
   await requestAsComment(ctx, task, gate)
+  await returnForChanges(ctx, task, gate)
 }

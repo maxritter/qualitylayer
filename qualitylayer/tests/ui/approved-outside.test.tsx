@@ -28,7 +28,7 @@ test("the compact route shows the recorded size and copies the existing approved
     />,
   )
   expect(view.getByRole("heading", { name: "Compact, then build" })).toBeTruthy()
-  expect(view.getByText(/Plan approved.*1 slice, 2 tasks/)).toBeTruthy()
+  expect(view.getByText(/Plan approved.*1 step, 2 tasks/)).toBeTruthy()
   rtl.fireEvent.click(view.getByRole("button", { name: "Read the Plan" }))
   expect(read).toHaveBeenCalledTimes(1)
   const fold = view.getByText("Other ways to build").closest("details")

@@ -54,4 +54,4 @@ test("seven artifact pages retain push updates without blocking ordinary HTTP re
     await server.kill()
     repo.cleanup()
   }
-}, 90_000)
+})

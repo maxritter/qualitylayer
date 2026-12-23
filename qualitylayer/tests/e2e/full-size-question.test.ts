@@ -72,4 +72,4 @@ test("a pending question keeps its choice label, badge and own-answer field usab
     await server.kill()
     repo.cleanup()
   }
-}, 60000)
+})

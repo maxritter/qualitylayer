@@ -11,16 +11,13 @@ import { ciWorkflows } from "../ci-parity.ts"
 import { sectionText } from "../docs/build-log.ts"
 import { parseDoc, withFrontmatter } from "../docs/frontmatter.ts"
 import { agentFileOf, folderDoc, RESEARCH_QUESTIONS } from "../docs/names.ts"
-import { GUIDANCE_PREFIX, templateFrom } from "../docs/schema.ts"
-import { withFactorySections } from "../factory/plan-template.ts"
-import { pinnedRunOf } from "../factory-runtime/stage-text.ts"
-import { schemaOfRun } from "../factory-runtime/task-schema.ts"
+import { GUIDANCE_PREFIX, schemaForDoc, templateFrom } from "../docs/schema.ts"
 import { wasDrafted } from "../gate/draft.ts"
 import { outsideApp } from "../gate/outside-wait.ts"
 import { staff } from "../helper-staff.ts"
 import { helperResults, startHelpers } from "../helpers.ts"
 import { handleOf, readRun } from "../review/cross.ts"
-import { isAdopted, originalPath } from "../task/adoption.ts"
+import { isAdopted, originalFile, originalPageContext, originalPath } from "../task/adoption.ts"
 import { type Task, withoutBareSlots } from "../task/store.ts"
 import { taskFlow } from "../task-flow.ts"
 import {
@@ -95,20 +92,14 @@ export const planText = (task: Task): string =>
 const writtenPlan = (text: string): boolean =>
   !text.includes(GUIDANCE_PREFIX) && /^## Done means\s*$/m.test(text)
 
-/** Plan template preserving the existing YAML front matter from `01-plan.md` so writing it never drops task identity. */
-async function planTemplate(
-  ctx: Ctx,
-  task: Task,
-  planContent: string,
-): Promise<string | undefined> {
-  const run = await pinnedRunOf(ctx, task)
-  const schema = schemaOfRun(folderDoc("plan"), task, run)
+/**
+ * The agreement's template with the front matter `01-plan.md` has, so writing it never drops the task's
+ * identity. It is the same in every factory: what a factory wants shown stands on the page.
+ */
+function planTemplate(task: Task, planContent: string): string | undefined {
+  const schema = schemaForDoc(folderDoc("plan"), task)
   if (schema === undefined) return undefined
-  const skeleton = withoutBareSlots(templateFrom(schema))
-  const body =
-    run === null
-      ? skeleton
-      : withFactorySections(skeleton, run, task.type === "bugfix" ? "bugfix" : "feature")
+  const body = withoutBareSlots(templateFrom(schema))
   const { frontmatter } = parseDoc(planContent)
   return frontmatter !== null ? withFrontmatter(frontmatter, body) : body
 }
@@ -127,7 +118,7 @@ export async function planPayload(
   const exists = await ctx.fs.exists(plan)
   const planContent = exists ? await ctx.fs.readFile(plan) : ""
   const flow = await taskFlow(ctx, task)
-  const adopted = isAdopted(task)
+  const original = isAdopted(task) ? await originalFile(ctx, task) : null
   const drafted = await wasDrafted(ctx, task)
   const review = drafted ? await readRun(ctx, task, "plan") : null
   const research = await researchStart(ctx, task)
@@ -150,10 +141,11 @@ export async function planPayload(
     // (an adopted plan's file starts with the request alone, no section yet).
     ...(exists && writtenPlan(planContent)
       ? { existing: true }
-      : { template: await planTemplate(ctx, task, planContent) }),
+      : { template: planTemplate(task, planContent) }),
     ...(await agentsFields(ctx, task, "plan", `Plan: ${task.title}`)),
     ci_workflows: await ciWorkflows(ctx, task.repoRoot),
-    context: await contextOf(ctx, "plan", task, adopted ? [originalPath(task)] : []),
+    context: await contextOf(ctx, "plan", task, original ? [originalPath(task, original)] : []),
+    ...(original === "original-plan.html" ? await originalPageContext(ctx, task) : {}),
     ...(task.ui ? await artifactToolsField(ctx, task) : {}),
     ...flowFields(flow),
     ...(review !== null ? { reviews: [handleOf(task, review, outsideApp(ctx, task))] } : {}),

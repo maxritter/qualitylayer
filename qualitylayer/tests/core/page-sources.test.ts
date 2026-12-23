@@ -15,7 +15,6 @@ import {
   loadFactoryForCheckout,
   pinFactoryClosureForCheckout,
 } from "../../src/core/factory/index.ts"
-import { PAGE_FORMATS } from "../../src/core/factory/page-formats.ts"
 import { pageOf } from "../../src/core/factory/page-schema.ts"
 import { readFactoryPin, stageFactoryPin } from "../../src/core/factory-runtime/pin-store.ts"
 import { schemaOfRun } from "../../src/core/factory-runtime/task-schema.ts"
@@ -93,7 +92,7 @@ describe("a factory's own page", () => {
     })
     expect(spec.components).toHaveProperty("ql/plan/threat-matrix")
     const run = await at.pin()
-    expect(run.pinnedTexts?.["ql/plan/threat-matrix"]).toContain("ql-data ql/plan/threat-matrix")
+    expect(run.pinnedTexts?.["ql/plan/threat-matrix"]).toContain("trust boundary")
   })
 
   test("an error names the file and the line, and the factory does not start", async () => {
@@ -191,7 +190,7 @@ describe("the pages a repository and a person give every factory", () => {
 
   test("a page with an error, a missing block or a link out of its folder is left for the next", async () => {
     const at = await repository({
-      ".qualitylayer/pages/plan.md": "# Plan\n\n## Scope (colums: In, Out)\n",
+      ".qualitylayer/pages/plan.md": "# Plan\n\n## Scope (only when needed)\n",
       "~/.qualitylayer/pages/plan.md": "## Person\n",
       ".qualitylayer/pages/implement.md": "## Lineage (block: local/lineage)\n",
       "elsewhere/verify.md": "## Linked\n",
@@ -208,7 +207,7 @@ describe("the pages a repository and a person give every factory", () => {
       {
         file: ".qualitylayer/pages/plan.md",
         line: 3,
-        message: `"colums: In, Out" is not a format. Did you mean "columns: In, Out"?`,
+        message: `Write "only if needed" in place of "only when needed".`,
       },
       {
         file: ".qualitylayer/pages/implement.md",
@@ -252,13 +251,12 @@ describe("the pages a repository and a person give every factory", () => {
       "Rollout",
     ])
     expect(page?.entries.find(({ title }) => title === "Rollback")?.section).toMatchObject({
-      format: "steps",
       hint: "how to undo it",
     })
   })
 
   test("a task keeps the page it started with, through its pin on disk", async () => {
-    const at = await repository({ ".qualitylayer/pages/plan.md": "## First\n" })
+    const at = await repository({ ".qualitylayer/pages/plan.md": "## First (table: A, B)\n" })
     const run = await at.pin("ql/standard")
     const { stagingDir } = await stageFactoryPin(at.ctx, run)
     await at.write(".qualitylayer/pages/plan.md", "## Second\n")
@@ -291,7 +289,9 @@ describe("the commands", () => {
     for (const args of [["validate", "ql/standard"], ["validate"]]) {
       const checked = await factoryCmd(at.ctx, args)
       expect(checked.ok ? null : checked.error).toMatchObject({
-        errors: [{ line: 1, rule: "ql.page", message: expect.stringContaining(`write "snippet"`) }],
+        errors: [
+          { line: 1, rule: "ql.page", message: expect.stringContaining(`is not on this page`) },
+        ],
       })
     }
     const shown = await factoryCmd(at.ctx, ["show"])
@@ -328,10 +328,6 @@ describe("the commands", () => {
   })
 })
 
-test("the schema and the authoring skill know every format", async () => {
+test("the schema accepts factory page paths", () => {
   expect(getSchemaText("x-qualitylayer")?.text).toContain('"pattern": "^pages/')
-  const skill = await Bun.file(
-    join(import.meta.dir, "../../../factory/skills/factory-authoring/SKILL.md"),
-  ).text()
-  for (const format of PAGE_FORMATS) expect(skill, format).toMatch(new RegExp(`\`${format}[\`:]`))
 })

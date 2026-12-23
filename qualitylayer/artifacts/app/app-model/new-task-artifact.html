@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="ql:group" content="Task steps">
+  <title>A task from an artifact</title>
+  <meta name="description" content="New task, Existing plan: paste a plan, attach a file, or choose an artifact of the project. The task keeps it as it was given.">
+  <link rel="stylesheet" href="current-demo.css">
+  <style>
+    body { margin: 0; overflow: hidden }
+    #current-task, #current-demo-root { height: 100dvh }
+  </style>
+</head>
+<body class="source-preview">
+  <div id="current-task" data-screen-label="A task from an artifact" data-moment="now" data-route="#/" data-open="new-task-button,text*:Feature or bug fix,text:Existing plan">
+    <div id="current-demo-root"></div>
+  </div>
+  <script>window.fetch = async () => new Response(null, {status: 503})</script>
+  <script src="current-demo.bundle.js"></script>
+</body>
+</html>

@@ -28,6 +28,8 @@ import {
   planReviewCoverage,
   planReviewCoverageNote,
 } from "../review/plan-input.ts"
+import { notedPage } from "../stop/reply.ts"
+import { planStop } from "../stop/stops.ts"
 import { appendEvent, type Task } from "../task/store.ts"
 import { taskFlow } from "../task-flow.ts"
 import { lockPath } from "./lock.ts"
@@ -108,8 +110,20 @@ async function validateDraftPlan(
   // `ql:` marker the App could not show.
   const plan = await ctx.fs.readFile(join(task.dir, document))
   const markers = parseMarkers(plan).problems
+  const page = await notedPage(ctx, task, await planStop(ctx, task), { agentOnly: true })
   return ok([
     ...planProofWarnings(plan),
+    ...(page?.state === "missing"
+      ? [
+          {
+            line: 1,
+            rule: "page-missing",
+            message: "the page the person decides on is not drawn yet",
+            fix_hint: page.words,
+            severity: "warning" as const,
+          },
+        ]
+      : []),
     ...report.data.errors.filter((e) => e.severity === "warning"),
     ...markers.map(
       (p): ValidationError => ({

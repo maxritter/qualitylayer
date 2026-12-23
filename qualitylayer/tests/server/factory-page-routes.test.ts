@@ -105,7 +105,7 @@ test("a page that changed on disk is not written over", async () => {
 
 test("an error names its line and nothing is written", async () => {
   const { read, write } = await shop()
-  const refused = await write(page({ text: "# Plan\n\n## Scope (colums: In, Out)\n" }))
+  const refused = await write(page({ text: "# Plan\n\n## Scope (only when needed)\n" }))
   expect(refused.status).toBe(422)
   expect((refused.body.error as { message: string }).message).toStartWith("Line 3: ")
   const block = await write(page({ text: "# Plan\n\n## Levels (block: local/none)\n" }))

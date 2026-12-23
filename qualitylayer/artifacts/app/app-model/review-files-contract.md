@@ -10,9 +10,11 @@ Project checks are evidence on the uncommitted diff. A source or base change exp
 
 Opening a step reads the latest check results. Only failing checks need a revision comparison for exceptions. A finished task displays its recorded approval without comparing unrelated changes made since then. Verify uses the same scoped file inventory as Files for the walkthrough. Opening a step does not calculate the full checkout patch.
 
-## Opening from Verify
+## Opening from a stage
 
-Review the code and each change group open the existing workspace immediately with the task and file versions already displayed in Verify. The tree and Exit are available while ReadStatus reports file progress. Each diff and source read retains its version checks. A checked commit always uses its own inventory. No second walkthrough is needed for the displayed change.
+Approved by Max on 23 December 2026; the Workflow model's `code.html` shows it. As soon as a file has changed, every stage carries a switch: Progress and Code while agents work, Result and Code at a stop. The same switch stands in this viewer's header, and its left side returns to the stage. One read of the change serves the switch, the list and the viewer. The file the person opened stays as it was; a line names how many files have a newer version, with Show newest. A read that finds a changed revision takes the newest one instead of failing again. A file shows one difference from the start of the task to now; another person's or session's edit in between stays its own part. A commit of the same text keeps the Viewed mark.
+
+A comment on a line goes to the builder at once while agents work and is kept for its next step. At a stop it waits and goes back with the decision. For a reviewed pull request the viewer reads the exact reviewed range, with each drafted comment on its line.
 
 ## Large saved histories
 
@@ -20,7 +22,7 @@ The Files card and Review inventory read owned file/version metadata without gen
 
 Opening a file reads its exact immutable parts in bounded pages. Each page retains the existing 128-diff-process and 4 MiB saved-source-read limits; the next page binds the same file revision and resumes after its last part. A changed revision asks for a fresh read rather than mixing versions. A single file with more than 128 versions remains readable through these pages. No whole-branch fallback, dropped old history, new poller or global cap increase is introduced.
 
-The checking page's View changes opens the same reader for an assigned whole-tree review. Its file list and source use the reviewed commit and build base, and the grouping reads Changed files. The reader is read-only in this entry. The Files tab and final Review keep their task-owned parts and line feedback.
+An assigned whole-tree review reads the reviewed commit and build base, and the grouping reads Changed files.
 
 ## Approved task-change tracking · 26 October 12.4
 
@@ -109,3 +111,9 @@ The actual-source independent judgment is recorded in review-ux/actual-app-opus-
 While a task is in Implement, the task’s Commit timing control can change when its next changes are committed. Already recorded commits stay with the task. Any open diff decision is cleared until the agent runs the checks and prepares the next change.
 
 Project check results and the paths outside a precommit review use the App's shared disclosure with its chevron and native keyboard behavior.
+
+## From the page to its code and back · 23 December 2026
+
+A part of a drawn page that names a changed file carries a Code tag with the file's name; a click opens that file here. The file's header leads back with Shown in the result, or Shown on the page before the result exists (`stop-states.html?state=code`).
+
+An open finding reads "agents are on it" while agents work on the change, "needs you" where a decision takes it and "open" where nobody works on it (`?state=fixing`, `?state=finding`).

@@ -724,38 +724,6 @@
   min-height: 0;
 }
 
-.fac-insp-tabs {
-  display: grid;
-  width: 100%;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--ql-border);
-  border-radius: 8px;
-  background: var(--ql-bg-sunken);
-}
-
-.fac-insp-tab {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  height: 26px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--ql-text-muted);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.fac-insp-tab[aria-selected="true"] {
-  background: var(--ql-bg);
-  color: var(--ql-text);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
-}
-
 .fac-insp-body {
   flex: 1;
   min-height: 0;
@@ -952,12 +920,6 @@
 .fac-param-label {
   font-size: 13px;
   font-weight: 500;
-}
-
-.fac-param-id {
-  color: var(--ql-text-dim);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 11.5px;
 }
 
 .fac-param-reset {
@@ -1398,98 +1360,6 @@
   background: #ffffff;
   color: #171717;
   border-color: #e6e6e6;
-}
-
-/* ── Author Drawer & Modals ── */
-.fac-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  display: flex;
-  justify-content: flex-end;
-}
-
-.fac-overlay-backdrop {
-  position: fixed;
-  inset: 0;
-  border: 0;
-  padding: 0;
-  background: rgb(0 0 0 / 28%);
-  cursor: default;
-}
-
-.fac-overlay[data-center="true"] {
-  justify-content: center;
-  align-items: center;
-  padding: 20px;
-}
-
-.fac-drawer {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  width: min(580px, 100%);
-  height: 100%;
-  border-left: 1px solid var(--ql-border);
-  background: var(--ql-bg);
-  box-shadow: var(--ql-shadow-window);
-}
-
-.fac-modal {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  width: min(860px, 100%);
-  max-height: min(84vh, 760px);
-  border: 1px solid var(--ql-border);
-  border-radius: 12px;
-  background: var(--ql-bg);
-  box-shadow: var(--ql-shadow-window);
-  overflow: hidden;
-}
-
-.fac-modal-head {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--ql-line);
-}
-
-.fac-modal-head h2 {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.fac-modal-body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 14px;
-  min-height: 0;
-  padding: 16px;
-  overflow: auto;
-}
-
-.fac-modal-foot {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 16px;
-  border-top: 1px solid var(--ql-line);
-  background: var(--ql-bg-sunken);
-  font-size: 12px;
-  color: var(--ql-text-dim);
 }
 
 .fac-diff-pre {
@@ -2604,8 +2474,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
-.fac-detail h4,
-.fac-outline h4 {
+.fac-detail h4 {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -2614,8 +2483,7 @@
   font-size: 12.5px;
   font-weight: 600;
 }
-.fac-detail ul,
-.fac-outline ul {
+.fac-detail ul {
   display: grid;
   gap: 5px;
   margin: 0;
@@ -2712,18 +2580,7 @@
   color: var(--ql-text-muted);
   font-size: 12.5px;
 }
-.fac-outline {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-}
-.fac-preview-md {
-  margin: 0;
-  white-space: pre-wrap;
-  font: 12.5px / 1.5 var(--font-mono, ui-monospace, monospace);
-}
-
-/* ── A stage's own page: its sections in Config, and the outline beside the page ── */
+/* A stage's sections in Config and in the stage dialog. */
 .fac-pgs {
   display: grid;
   margin: 0;
@@ -2751,31 +2608,16 @@
   font-weight: 600;
 }
 
-.fac-pgs-ic {
-  display: grid;
-  flex: none;
-  place-items: center;
-  color: var(--ql-text-dim);
-}
-
 .fac-pgs-name {
-  flex: none;
-  max-width: 60%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-weight: 500;
+  overflow-wrap: anywhere;
 }
-
 .fac-pgs-if {
-  min-width: 0;
   margin-left: auto;
-  overflow: hidden;
-  color: var(--ql-text-dim);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: var(--ql-text-muted);
+  overflow-wrap: anywhere;
+  text-align: right;
 }
-
 .fac-pgs-from {
   display: grid;
   gap: 2px;
@@ -2798,128 +2640,122 @@
   min-width: 0;
 }
 
-/* The Add section menu: one row a group, a small picture and its word an item. */
-.fac-add {
-  display: grid;
-  gap: 6px;
-  width: 560px;
-  max-width: min(560px, var(--available-width));
-  padding: 8px;
-}
-
-.fac-add-group {
-  display: grid;
-  grid-template-columns: 84px repeat(5, minmax(0, 1fr));
-  gap: 0 2px;
-}
-
-.fac-add-group + .fac-add-group {
-  padding-top: 6px;
-  border-top: 1px solid var(--ql-line);
-}
-
-/* Two rows, so a longer group's second row stands under its first, not under the name. */
-.fac-add-group > [data-slot="dropdown-menu-label"] {
-  grid-row: 1 / span 2;
-  padding: 8px 4px 0 6px;
-}
-
-.fac-add-item {
-  display: grid;
-  justify-items: center;
-  gap: 5px;
-  min-width: 0;
-  padding: 7px 4px 5px;
-  font-size: 12.5px;
-  text-align: center;
-}
-
-.fac-add-item > span {
-  max-width: 100%;
-}
-
-.fac-fmt {
-  width: 48px;
-  height: 28px;
-  color: var(--ql-text-dim);
-  fill: currentColor;
-}
-
-.fac-fmt .o {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1;
-  opacity: 0.7;
-}
-
-.fac-fmt .s {
-  stroke-width: 1.5;
-  opacity: 1;
-}
-
-.fac-fmt .q {
-  opacity: 0.45;
-}
-
 .fac-pge {
-  display: grid;
+  display: flex;
   flex: 1;
-  grid-template-columns: minmax(360px, 5fr) minmax(0, 8fr);
+  flex-direction: column;
   min-height: 0;
   overflow: hidden;
 }
-
-.fac-pge-side,
-.fac-pge-page {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+.fac-pge > .fac-yaml-textarea {
+  flex: 1;
   min-height: 0;
 }
-
-/* Beside a wide page the outline's bar keeps one line: Start from Standard is its mark alone. */
-.fac-pge-side {
-  container: outline / inline-size;
-}
-
-@container outline (max-width: 520px) {
-  .fac-pge-std > span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-}
-
-.fac-pge-page {
-  border-left: 1px solid var(--ql-line);
-}
-
 .fac-pge-scroll {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  overflow: auto;
 }
-
-.fac-pge-key {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--ql-text-dim);
+.fac-pge-content {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 28px 32px;
 }
-
-.fac-yaml-lnum[data-wrong="true"] {
-  color: var(--ql-danger);
+.fac-pge-content h2 {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+.fac-section-intro {
+  margin-top: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.fac-section-list {
+  margin: 18px 0 14px;
+  padding: 0;
+  list-style: none;
+  border-bottom: 1px solid var(--ql-line);
+}
+.fac-section-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(200px, 2fr) auto;
+  align-items: start;
+  gap: 6px 12px;
+  padding: 7px 0;
+  border-top: 1px solid var(--ql-line);
+}
+.fac-section-group {
+  padding: 22px 6px 10px;
+  color: var(--ql-text-muted);
+  overflow-wrap: anywhere;
+}
+.fac-section-group b {
+  margin-right: 12px;
+  color: var(--ql-text);
+}
+.fac-section-row :is(input, textarea, select) {
+  min-width: 0;
+  min-height: 30px;
+  padding: 5px 7px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font: inherit;
+  line-height: 1.45;
+  color: var(--ql-text);
+}
+.fac-section-row .fac-section-title {
   font-weight: 600;
 }
-
-.fac-pge-text {
-  overflow-x: auto;
+.fac-section-row textarea {
+  field-sizing: content;
+  resize: none;
+  color: var(--ql-text-muted);
 }
-
+.fac-section-row :is(input, textarea)::placeholder {
+  color: var(--ql-text-dim);
+}
+.fac-section-row :is(input, textarea, select):hover {
+  border-color: var(--ql-line);
+}
+.fac-section-row :is(input, textarea, select):focus {
+  outline: 2px solid var(--ql-accent);
+  color: var(--ql-text);
+}
+.fac-section-options {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-column: 1 / 3;
+  gap: 16px;
+  padding-left: 8px;
+  color: var(--ql-text-muted);
+  font-size: 12.5px;
+}
+.fac-section-options label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  white-space: nowrap;
+}
+.fac-section-options :is(input, select) {
+  flex: 1;
+  border-color: var(--ql-line);
+  background: var(--ql-bg-sunken);
+}
+.fac-section-tools {
+  display: flex;
+  gap: 4px;
+  padding-top: 3px;
+  color: var(--ql-text-muted);
+}
+.fac-section-tools button[aria-expanded="true"] {
+  background: var(--ql-bg-sunken);
+  color: var(--ql-text);
+}
 .fac-pge-problems {
-  flex: none;
+  max-height: 150px;
+  overflow: auto;
   padding: 10px 12px;
   border-top: 1px solid var(--ql-line);
 }

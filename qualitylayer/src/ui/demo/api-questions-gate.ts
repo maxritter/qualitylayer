@@ -5,6 +5,7 @@ import { needsOf } from "../../core/needs.ts"
 import type { Question } from "../../core/task/question.ts"
 import { recommendedIndices, recommendedLabel } from "../../interaction/question-recommendations.ts"
 import type { Api, TaskDetail } from "../api.ts"
+import type { StoryPath } from "./story-path.ts"
 import { advanceBatch } from "./task/batch.ts"
 import { TASK_FILES } from "./task/documents.ts"
 import { demoMore, demoMulti } from "./task/question-more.ts"
@@ -73,7 +74,12 @@ function settleCallItem(
   task.needs = needsOf(task.items ?? [])
 }
 
-export function handleAnswerQuestion(task: TaskDetail, body: AnswerBody, onChange: () => void) {
+export function handleAnswerQuestion(
+  task: TaskDetail,
+  body: AnswerBody,
+  onChange: () => void,
+  path: Pick<StoryPath, "answered">,
+) {
   const open = task.question
   if (open == null || open.id !== body.id) throw new Error("That question is not open any more")
   if ("more" in body) {
@@ -93,6 +99,7 @@ export function handleAnswerQuestion(task: TaskDetail, body: AnswerBody, onChang
     task.openItems = openCount(task.items)
   }
   demoMulti(task)
+  path.answered(task)
   onChange()
   return { answered }
 }

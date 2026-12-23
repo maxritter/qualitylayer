@@ -30,6 +30,7 @@ import {
   readHookPayload,
   readPrompt,
 } from "./hook-shared.ts"
+import { makeHeldCall } from "./stop-shown.ts"
 
 /** Why an agent's own question tool is refused while the build runs. */
 export const ASK_DENIED =
@@ -166,6 +167,7 @@ async function runAskHook(ctx: Ctx): Promise<void> {
     const at = inDirectory(ctx, payload.cwd)
     const task = await hookTask(at, payload)
     if (task === null || !(await autonomousNow(at, task))) {
+      if (task !== null) await makeHeldCall(at, task).catch(() => {})
       if (payload.tool_name === "AskUserQuestion") {
         const answer = await awaitPicker(at, payload)
         if (answer) console.log(JSON.stringify(answer))

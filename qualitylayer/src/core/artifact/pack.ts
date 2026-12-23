@@ -91,7 +91,16 @@ export async function packArtifactPage(
   const loaded = await readEntryPage(dir, page, publicationRead)
   if (!loaded.ok) return loaded
   const { packer, source } = loaded.data
-  const body = await packHtmlPage(packer, clean(source))
+  return packPageSource(packer, clean(source), runtime)
+}
+
+/** A caller adopting a plan already has its validated bytes, even for an arbitrary file name. */
+export async function packPageSource(
+  packer: Packer,
+  source: string,
+  runtime: PackRuntime,
+): Promise<Result<Packed>> {
+  const body = await packHtmlPage(packer, source)
   const doctype = body.match(/^\s*<!doctype[^>]*>/i)?.[0] ?? ""
   const charset = /<meta\b[^>]*\bcharset\s*=/i.test(body) ? "" : '<meta charset="utf-8">'
   const react = packer.usesReact ? `<script>${scriptText(await runtime())}</script>` : ""

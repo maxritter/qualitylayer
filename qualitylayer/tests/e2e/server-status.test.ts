@@ -89,4 +89,4 @@ test("an idle App reports its stopped server and follows a restarted server with
     await app.kill()
     repo.cleanup()
   }
-}, 60000)
+})

@@ -153,5 +153,4 @@ for (const persistent of [false, true])
         removeOwnedFixtureDirectory(parent)
       }
     },
-    10_000,
   )

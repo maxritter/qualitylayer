@@ -170,7 +170,7 @@ test.concurrent("Home separates attention and running without showing recorded p
     await server.kill()
     repo.cleanup()
   }
-}, 60_000)
+})
 
 test.concurrent("the reviewed Home and copied New/Start controls fit desktop and phone", async () => {
   await ensureBuilt()
@@ -395,7 +395,7 @@ test.concurrent("the reviewed Home and copied New/Start controls fit desktop and
     await server.kill()
     repo.cleanup()
   }
-}, 120_000)
+})
 
 test.concurrent("Home clears a saved Shipped filter and the selected Implement task stays visible", async () => {
   await ensureBuilt()
@@ -538,7 +538,7 @@ test.concurrent("Home clears a saved Shipped filter and the selected Implement t
     await server.kill()
     repo.cleanup()
   }
-}, 120_000)
+})
 
 test.concurrent("at 200px the sidebar keeps its logo and Feedback icon inside the column", async () => {
   await ensureBuilt()
@@ -582,4 +582,4 @@ test.concurrent("at 200px the sidebar keeps its logo and Feedback icon inside th
     await server.kill()
     repo.cleanup()
   }
-}, 120_000)
+})

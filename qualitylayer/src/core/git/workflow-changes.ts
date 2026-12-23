@@ -1,22 +1,15 @@
 import type { Ctx } from "../../ctx.ts"
+import { lineTotal } from "../review/line-counts.ts"
 import type { ChangeHistory, WalkFile } from "../review/walkthrough.ts"
 import type { Task } from "../task/store.ts"
 import type { VerifyRange } from "./verify-range.ts"
 import { nativeCoverage, type SourceReads } from "./workflow-coverage.ts"
-import { liveBeside, readLivePart } from "./workflow-live.ts"
+import { liveBeside } from "./workflow-live.ts"
+import { netFiles, readNetPart } from "./workflow-net.ts"
 import { type PageRequest, type WorkflowPage, workflowPage } from "./workflow-pages.ts"
-import {
-  candidateParts,
-  committedParts,
-  type OwnedPart,
-  readCommittedPart,
-} from "./workflow-parts.ts"
-import {
-  localPart,
-  materializeWorkingParts,
-  savedPart,
-  WORKFLOW_BYTE_BUDGET,
-} from "./workflow-saved.ts"
+import { candidateParts, committedParts, type OwnedPart } from "./workflow-parts.ts"
+import { partReader } from "./workflow-recent.ts"
+import { localPart, materializeWorkingParts, WORKFLOW_BYTE_BUDGET } from "./workflow-saved.ts"
 import { addUnattributed, markCurrent } from "./workflow-unattributed.ts"
 import { untracedFiles } from "./workflow-untraced.ts"
 import { groupFiles } from "./workflow-view.ts"
@@ -52,6 +45,8 @@ type WorkflowOptions = {
   current?: boolean
   /** Also the checkout's changed files no record ties to a task, marked `untraced` (the code review). */
   untraced?: boolean
+  /** One diff per file where its versions follow each other (the App); each version on its own without. */
+  net?: boolean
   /** Committed sources an earlier pass of this same request read; set by a page's own recheck. */
   reads?: SourceReads
   range?: VerifyRange
@@ -142,19 +137,13 @@ async function readRequestedPage(
   if (!options.page) return undefined
   const requested = files.find((file) => file.path === options.page?.path)
   if (!requested) throw new Error("This path is not part of this workflow’s change.")
-  const page = await workflowPage(ctx, requested, parts, options.page, async (part, budget) => {
-    if (part.live) return readLivePart(ctx, task, part, budget)
-    if (!part.native) return readCommittedPart(ctx, task, part)
-    const read = await savedPart(ctx, task, part.native.id, part.native.operation, budget)
-    read.view.kind = part.view.kind
-    read.view.label = part.view.label
-    return read
-  })
+  const page = await workflowPage(ctx, requested, parts, options.page, partReader(ctx, task))
   const current = await workflowChanges(ctx, task, {
     metadata: true,
     current: false,
     browse: options.browse === true,
     untraced: options.untraced === true,
+    net: options.net === true,
     reads,
   })
   if (current.files.find((file) => file.path === options.page?.path)?.stamp !== page.revision)
@@ -174,6 +163,33 @@ async function withUntraced(
   const untraced = await untracedFiles(ctx, task, traced, state.pending, { patches })
   for (const part of untraced.parts) state.parts.set(part.view.stamp, part)
   return [...traced, ...untraced.files]
+}
+
+/** The joined parts with their patches and counts, for a read that returns whole patches. */
+async function materializeNet(
+  ctx: Ctx,
+  task: Task,
+  files: WalkFile[],
+  parts: Map<string, OwnedPart>,
+  pending: Map<string, string>,
+) {
+  const budget = { left: WORKFLOW_BYTE_BUDGET }
+  for (const file of files) {
+    for (const [index, view] of (file.parts ?? []).entries()) {
+      const part = parts.get(view.stamp)
+      if (!part?.net || !file.parts) continue
+      try {
+        const read = await readNetPart(ctx, task, part, budget)
+        parts.set(view.stamp, read)
+        file.parts[index] = read.view
+      } catch {
+        pending.set(file.path, "Saved source is unavailable or exceeds the reading limit.")
+      }
+    }
+    if (!file.parts?.some((view) => parts.get(view.stamp)?.net)) continue
+    file.additions = lineTotal(file.parts, "additions")
+    file.deletions = lineTotal(file.parts, "deletions")
+  }
 }
 
 /** One authoritative inventory for Files, the global entry and workflow Code Review. */
@@ -221,10 +237,14 @@ export async function workflowChanges(
     ],
     history,
   )
-  const files =
+  const all =
     options.untraced && !history
       ? await withUntraced(ctx, task, traced, { parts, pending }, options)
       : traced
+  // Registered history is shown as it was recorded, commit by commit.
+  const files = options.net && !history ? await netFiles(ctx, task, all, parts) : all
+  if (options.net && !options.metadata && !options.page)
+    await materializeNet(ctx, task, files, parts, pending)
   if (options.current !== false) await markCurrent(ctx, task, files, parts)
   const page = await readRequestedPage(ctx, task, { files, parts, options, reads })
   return {
@@ -262,7 +282,7 @@ async function candidateChanges(
   if (request && !file) throw new Error("This path is not part of the reviewed commit.")
   const page =
     request && file
-      ? await workflowPage(ctx, file, parts, request, (part) => readCommittedPart(ctx, task, part))
+      ? await workflowPage(ctx, file, parts, request, partReader(ctx, task))
       : undefined
   return {
     candidate: true,

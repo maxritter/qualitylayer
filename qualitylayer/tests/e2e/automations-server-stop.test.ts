@@ -1,7 +1,7 @@
 // A local server that wrote an event itself (the App's archive) stays stopped once it is stopped:
 // it sends its own events and never starts another server on its way out.
 
-import { afterAll, expect, setDefaultTimeout, test } from "bun:test"
+import { afterAll, expect, test } from "bun:test"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { pidAlive } from "../../src/core/self.ts"
@@ -9,8 +9,6 @@ import { realCtx } from "../../src/ctx.ts"
 import { liveLock } from "../../src/server/lock.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
-
-setDefaultTimeout(120_000)
 
 let world: Awaited<ReturnType<typeof tmpRepo>>
 const lockFile = () => join(world.env.QUALITYLAYER_HOME as string, "cockpit.lock")

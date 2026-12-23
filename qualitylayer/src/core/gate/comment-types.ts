@@ -24,9 +24,16 @@ export type BuildKind = (typeof BUILD_KINDS)[number]
 /**
  * What a comment on the build is about: a slice, a task, a picture, a subagent at
  * work, or a line of the diff (the file, the line and the line's text, so a later commit that moves
- * the line does not lose it).
+ * the line does not lose it). Several lines end at `end`; `side` says that they are the removed ones.
  */
-export type BuildAnchor = { kind: BuildKind; id: string; quote?: string; line?: number }
+export type BuildAnchor = {
+  kind: BuildKind
+  id: string
+  quote?: string
+  line?: number
+  end?: number
+  side?: "old"
+}
 
 /** The document name of a comment on the build view, which is no document. */
 export const BUILD_DOC = "build"
@@ -39,7 +46,8 @@ export type ReviewAsk = "question" | "change" | "replace"
 export type Comment = {
   authorityDigest?: string
   recordAttachments?: RuntimeAttachment[]
-  for?: "agent" | "person"
+  /** `pull-request`: left open on a line at the final approval, so a note there and no work (ship/pr-notes.ts). */
+  for?: "agent" | "person" | "pull-request"
   originQuestion?: { id: string; number: number; pick: string; receipt: string }
   /** A per-item answer reaches the agent before the step's approval. */
   immediate?: true
@@ -96,7 +104,11 @@ export type Comment = {
   answer?: string
   answered?: number
   teamReplies?: ThreadReply[]
-  /** Set once a `changes` decision handed the comment to the agent. */
+  /** A draft for this stop. Only the decision releases it, except for Plan feedback. */
+  stop?: string
+  /** The gate or factory attempt that took it, independent of later page and code versions. */
+  round?: { id: string; decision: "approved" | "changes" }
+  /** Handed to the agent, either while working or with a decision. */
   delivered?: boolean
   /** A comment on the running build: the task the build had just reported on when it picked the comment up. */
   pickedAfter?: string
@@ -136,7 +148,7 @@ export type CommentInput = {
 }
 
 export const COMMENT_PLACEMENT_THEN =
-  "Apply a passage comment only where it uniquely matches. If where.section is null for a quoted passage, reply naming where.original and ask the person to point again; change nothing on a guess."
+  "Use spot for a page and anchor or build for code. Apply a document passage comment only where it uniquely matches. If where.section is null for a quoted passage, reply naming where.original and ask the person to point again; change nothing on a guess."
 
 /** What the agent does with the person's questions on the change while the final review waits. */
 export const REVIEW_QUESTIONS_THEN =
@@ -208,7 +220,8 @@ export function diffAnchor(value: unknown): DiffAnchor | undefined {
 /** A well-formed build anchor from untrusted input, or undefined. */
 export function buildAnchor(value: unknown): BuildAnchor | undefined {
   if (typeof value !== "object" || value === null) return undefined
-  const { kind, id, quote, line } = value as Record<string, unknown>
+  const { kind, id, quote, line, end, side } = value as Record<string, unknown>
+  const last = typeof line === "number" && typeof end === "number" && end > line ? end : undefined
   if (!(BUILD_KINDS as readonly unknown[]).includes(kind)) return undefined
   if (typeof id !== "string" || id === "" || id.length > 1000) return undefined
   return {
@@ -216,7 +229,16 @@ export function buildAnchor(value: unknown): BuildAnchor | undefined {
     id,
     ...(typeof quote === "string" && quote !== "" ? { quote: quote.slice(0, 2000) } : {}),
     ...(typeof line === "number" && Number.isInteger(line) && line >= 0 ? { line } : {}),
+    ...(last !== undefined && Number.isInteger(last) ? { end: last } : {}),
+    ...(side === "old" ? { side } : {}),
   }
+}
+
+/** The line of the code a comment is on, wherever it was written; null for any other comment. */
+export function codeLine({ anchor, build }: Pick<Comment, "anchor" | "build">): DiffAnchor | null {
+  if (anchor !== undefined) return anchor
+  if (build?.kind !== "diff" || build.line === undefined) return null
+  return { file: build.id, side: build.side ?? "new", line: build.end ?? build.line }
 }
 
 const isUnansweredOwn = (c: Comment): boolean =>
@@ -230,7 +252,7 @@ const isPlainPassageComment = (c: Comment): boolean =>
  * or noted it, and no helper failed it. The session reads it at its next reply; if it does not, a helper.
  */
 export function openDocComment(c: Comment): boolean {
-  if (!agentActionable(c, "resolve") || !helperDoc(c.doc)) return false
+  if (c.stop || !agentActionable(c, "resolve") || !helperDoc(c.doc)) return false
   if (!isPlainPassageComment(c) || !isUnansweredOwn(c)) return false
   return c.ask === undefined && c.noAnswer === undefined && c.helperNote === undefined
 }
@@ -241,7 +263,7 @@ export function openDocComment(c: Comment): boolean {
  */
 export function openReviewQuestion(c: Comment): boolean {
   // Still open while the session or the helper holds it: "resolve" leaves delivered ones in.
-  if (!agentActionable(c, "resolve") || c.doc !== "final") return false
+  if (c.stop || !agentActionable(c, "resolve") || c.doc !== "final") return false
   if (c.ask !== "question" || c.anchor === undefined) return false
   return isUnansweredOwn(c) && c.noAnswer === undefined
 }

@@ -24,6 +24,7 @@ import {
   settlePendingPrompt,
 } from "./hook-shared.ts"
 import { planningAnswerContext, type StopHookOutcome, stopHook } from "./hook-stop.ts"
+import { makeHeldCall } from "./stop-shown.ts"
 
 async function checkPreToolDenial(
   ctx: Ctx,
@@ -36,13 +37,12 @@ async function checkPreToolDenial(
   if (!task) return false
   // Codex's, Grok's, Copilot's and Antigravity's own question tool, refused while the build runs
   // as `hook ask` does.
-  if (
-    typeof payload.tool_name === "string" &&
-    LIVE_ASKING_TOOLS.has(payload.tool_name) &&
-    (await buildRefuses(at, task, payload))
-  ) {
-    console.log(JSON.stringify(toolRefusal(detectAgent(ctx.env), ASK_DENIED, pending)))
-    return true
+  if (typeof payload.tool_name === "string" && LIVE_ASKING_TOOLS.has(payload.tool_name)) {
+    if (await buildRefuses(at, task, payload)) {
+      console.log(JSON.stringify(toolRefusal(detectAgent(ctx.env), ASK_DENIED, pending)))
+      return true
+    }
+    await makeHeldCall(at, task).catch(() => {})
   }
   if (shellWriteTool(payload.tool_name)) {
     const reason = await shellWriteDenial(at, task, payload.tool_name, payload.tool_input)
@@ -101,6 +101,7 @@ async function finishLiveEvent(
     console.log(JSON.stringify(stopContinuation(agent, reason, note)))
     return
   }
+  if (ended && !ended.held) await makeHeldCall(at, ended.task).catch(() => {})
   // The guard gave up: the person is told in the agent's own window too.
   if (ended?.halt?.kind === "unfinished" && TELLS_PERSON.has(agent)) {
     const systemMessage = `QualityLayer: ${stoppedSentence(agent, ended.halt)}`

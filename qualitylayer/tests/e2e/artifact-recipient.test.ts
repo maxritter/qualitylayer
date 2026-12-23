@@ -115,4 +115,4 @@ test("the actual App keeps the standalone choice on sibling pages and the unsent
     await cockpit?.stop()
     fixture.cleanup()
   }
-}, 35_000)
+})

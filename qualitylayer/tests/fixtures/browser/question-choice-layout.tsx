@@ -3,18 +3,11 @@ import { createRoot } from "react-dom/client"
 import type { Question } from "../../../src/core/task/question.ts"
 import type { TurnSnapshot } from "../../../src/interaction/contracts.ts"
 import { ChangeCard, FocusQuestion } from "../../../src/ui/FocusQuestion.tsx"
-import { Gist } from "../../../src/ui/step-page/bands/Gist.tsx"
-import { stepDocumentOf } from "../../../src/ui/step-page/document.ts"
-import { TaskCards } from "../../../src/ui/step-page/RecordDrawer.tsx"
-import { stepState } from "../../../src/ui/step-page/state.ts"
-import { headerOf } from "../../../src/ui/steps/implement/progress.ts"
-import { YourCall } from "../../../src/ui/steps/plan/parts.tsx"
 import { QuestionBatch } from "../../../src/ui/turn/QuestionBatch.tsx"
-import { AT, stepTask } from "../../helpers/stepPageFixture.ts"
 import { detail } from "../../helpers/uiFixtures.ts"
 
 export type LayoutCase = {
-  surface: "batch" | "focus" | "change" | "call" | "tasks"
+  surface: "batch" | "focus" | "change"
   width: number
   count: number
   grade: 1 | 2 | 3
@@ -49,44 +42,6 @@ const fixtureWindow = window as typeof window & {
   sent: unknown
   filesSent?: string[]
   rejectSend?: boolean
-}
-function Progress() {
-  const task = stepTask("implement")
-  const doc = stepDocumentOf(task, "implement")
-  if (!doc) throw new Error("Missing Implement document")
-  const slices = stepState(task, doc, { mode: "live", now: AT }).implement?.slices
-  const slice = slices?.find((value) => value.cards?.length)
-  const base = slice?.cards?.[0]
-  if (!slice || !base) throw new Error("Missing saved task cards")
-  const cards = (["done", "building", "next"] as const).map((state, i) => ({
-    ...base,
-    id: `T${i + 1}`,
-    title:
-      [
-        "Return usage per meter and plan limit",
-        "Save limits on the Plan and limits page",
-        "Apply a saved limit within five minutes",
-      ][i] ?? "Task",
-    state,
-  }))
-  return (
-    <div className="sp-page">
-      <div className="sp-doc bd-bands">
-        <Gist
-          title="How the build is going"
-          meta="started 19 Oct, 10:15 · 28 min so far"
-          facts={
-            headerOf({
-              slices: [{ ...slice, tasks: 3, segs: ["d", "r", ""], status: "run" }],
-              failing: [],
-              decisions: [],
-            }).facts
-          }
-        />
-        <TaskCards cards={cards} />
-      </div>
-    </div>
-  )
 }
 function Fixture() {
   const [value, setValue] = useState<LayoutCase>({
@@ -147,25 +102,7 @@ function Fixture() {
       data-testid="layout-column"
       data-case={JSON.stringify(value)}
     >
-      {value.surface === "tasks" ? (
-        <Progress />
-      ) : value.surface === "call" ? (
-        <YourCall
-          card={{
-            id: "call",
-            kind: "decision",
-            kindLabel: "Decision",
-            state: "open",
-            what: "Where should this choice be made?",
-            target: "call",
-            pins: 0,
-            options: [],
-            call: { options: [labels[4] ?? "", labels[5] ?? ""], recommended: 0 },
-          }}
-          mode="plain"
-          live={undefined}
-        />
-      ) : value.surface === "batch" ? (
+      {value.surface === "batch" ? (
         <QuestionBatch
           key={question.id}
           turn={turn}

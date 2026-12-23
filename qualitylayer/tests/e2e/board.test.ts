@@ -117,4 +117,4 @@ test("CLI → App → native planning session → Plan review releases the next 
     await server.stop()
     f.cleanup()
   }
-}, 45000)
+})

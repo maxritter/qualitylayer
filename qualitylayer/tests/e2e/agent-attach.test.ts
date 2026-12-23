@@ -121,7 +121,7 @@ test.concurrent("public attach reports a cleaned-up ended run without hiding a l
     await server.stop()
     fixture.cleanup()
   }
-}, 30000)
+})
 test.concurrent("a window on a host that died with its machine shows the ended run instead of a dead socket", async () => {
   const fixture = await tmpRepo()
   const home = fixture.env.QUALITYLAYER_HOME as string
@@ -186,7 +186,7 @@ test.concurrent("a window on a host that died with its machine shows the ended r
     await server.stop()
     fixture.cleanup()
   }
-}, 30000)
+})
 
 function ptyInput(events: string) {
   const bytes = readFileSync(events, "utf8")
@@ -325,7 +325,7 @@ test.concurrent("real host attach requires cookie and exact present Origin, repl
     await server.stop()
     fixture.cleanup()
   }
-}, 30000)
+})
 
 test.concurrent("browser receiver preserves ordered replay sizes, resets UTF-8 at replay begin and deduplicates live output", async () => {
   const reference = await createHeadlessTerminal({ cols: 12, rows: 4 })
@@ -666,7 +666,7 @@ test.concurrent("real attach enforces current capability, one controller, phone 
     await server.stop()
     fixture.cleanup()
   }
-}, 30000)
+})
 
 test.concurrent("a silent terminal attachment closes at its persisted session expiry while its host keeps running", async () => {
   const fixture = await tmpRepo()
@@ -739,7 +739,7 @@ test.concurrent("a silent terminal attachment closes at its persisted session ex
     await server.stop()
     fixture.cleanup()
   }
-}, 20000)
+})
 
 test("the public control sender addresses its exact live socket and clears after reconnect, revoke and disposal", async () => {
   const fixture = await tmpRepo()
@@ -847,4 +847,4 @@ test("the public control sender addresses its exact live socket and clears after
     await server.stop()
     fixture.cleanup()
   }
-}, 30000)
+})

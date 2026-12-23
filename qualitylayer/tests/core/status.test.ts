@@ -58,7 +58,7 @@ describe("qualitylayer status", () => {
     const both = await repo.run(["status"])
     expect(both.json.task).toMatchObject({ stage: "plan" })
     expect(both.json).not.toHaveProperty("asks_for_you")
-  }, 60_000)
+  })
 
   test("at the stop after the Plan the task is at Implement and the user's move is to start the build", async () => {
     repo = await tmpRepo()
@@ -68,7 +68,7 @@ describe("qualitylayer status", () => {
     expect(status.json.task).toMatchObject({ stage: "implement", kind: "Feature" })
     // Past the Plan nothing is open in the task's items: the band says no items need the person.
     expect(status.json.open_items).toBe(0)
-  }, 90_000)
+  })
 
   test("documentary proposals do not count as attention; a genuine question does", async () => {
     repo = await tmpRepo()
@@ -152,5 +152,5 @@ describe("qualitylayer status", () => {
       { id: "version-scope", choice: "Every subcommand" },
     ])
     expect((await repo.run(["question", "poll"])).json.answered_meanwhile ?? []).toEqual([])
-  }, 90_000)
+  })
 })

@@ -6,6 +6,7 @@ import {
   CoinsIcon,
   CopyIcon,
   FileDiffIcon,
+  FlagIcon,
   FolderOpenIcon,
   MessageSquareIcon,
   MoreHorizontalIcon,
@@ -22,7 +23,8 @@ import {
 } from "@/components/ui/dropdown-menu"
 import type { Api, TaskDetail } from "../api.ts"
 import { offersHostActions } from "../machines/framed.ts"
-import { openReviewWorkspace, useCodeSummary } from "../review-workspace/open.ts"
+import { openReviewWorkspace } from "../review-workspace/open.ts"
+import { useTaskCode } from "../review-workspace/useTaskCode.ts"
 
 /** The panels the header opens over the page; the menu names the ones it can start. */
 export type MenuPanel = "cost" | "delete"
@@ -104,6 +106,7 @@ export function TaskMoreMenu({
   onCopy,
   onPanel,
   onArchive,
+  onMarkMerged,
   onAgent,
 }: {
   task: Pick<TaskDetail, "id" | "branch" | "stage" | "archived">
@@ -121,10 +124,12 @@ export function TaskMoreMenu({
   onCopy: (text: string, note: string) => void
   onPanel: (panel: MenuPanel) => void
   onArchive: () => void
+  /** Offered while an approved change waits for its merge: Git cannot see a squash merge. */
+  onMarkMerged?: (() => void) | undefined
   onAgent?: (() => void) | undefined
 }) {
   const { branch } = task
-  const known = useCodeSummary(task.id)
+  const known = useTaskCode(task.id)
   if (!phone && !changesOverflow && !fold) return null
   const full = phone || fold
   const filesSuffix = known && known.files > 0 ? ` · ${known.files} files` : ""
@@ -172,6 +177,11 @@ export function TaskMoreMenu({
             onPick={() => void showTaskFolder(api, task.id)}
           >
             Show task folder
+          </MenuAction>
+        ) : null}
+        {onMarkMerged ? (
+          <MenuAction icon={<FlagIcon aria-hidden="true" />} disabled={busy} onPick={onMarkMerged}>
+            Mark as merged
           </MenuAction>
         ) : null}
         {phone ? <DropdownMenuSeparator /> : null}

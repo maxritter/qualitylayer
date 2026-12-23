@@ -98,7 +98,7 @@ const SUB_USAGE = {
   pull: "qualitylayer artifact pull <name> --out <html> [--project] [--page <page>] [--revision <history id>]",
   import: "qualitylayer artifact import <name> --from <html> --if-match <revision|0> [--project]",
   export:
-    "qualitylayer artifact export <name> --out <html> [--project] [--page <page>] · artifact export <name> --format html|pdf|png [--page <page>] [--section <id>] [--state <name>] [--out <file>] · artifact export <name> --format html|pdf|png --all-pages [--out <file>] (several PNG pages become one .zip; pdf and png need Chrome)",
+    "qualitylayer artifact export <name> --out <html> [--project] [--page <page>] · artifact export <name> --format html|pdf|png|markdown [--page <page>] [--section <id>] [--state <name>] [--out <file>] · artifact export <name> --format html|pdf|png|markdown --all-pages [--out <file>] (several PNG pages become one .zip; pdf and png need Chrome)",
   copy: "qualitylayer artifact copy <name> --to <name> --if-match <revision> [--project]",
   rename: "qualitylayer artifact rename <name> --to <name> --if-match <revision> [--project]",
   delete:

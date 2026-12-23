@@ -38,69 +38,6 @@
   color: var(--ql-text);
 }
 
-/* A record's row: its name, what was found, and the result in words at the end. */
-.fs-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--ql-text);
-}
-
-.dsc-head > .dsc-tag.fs-end {
-  display: flex;
-  flex: 1 1 0;
-  align-items: baseline;
-  gap: 12px;
-  min-width: 0;
-  margin-left: 0;
-  font-size: 12.5px;
-}
-
-.fs-gist {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--ql-text-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dsc-head .fs-end b {
-  flex: none;
-  margin-left: auto;
-  color: var(--ql-text-muted);
-  font-weight: 500;
-}
-
-.dsc-head .fs-end[data-failed] b {
-  color: var(--ql-danger);
-}
-
-/* What a stage wrote, at reading size; a command's output keeps its lines. */
-.fs-output {
-  min-width: 0;
-  color: var(--ql-text);
-}
-
-.fs-output .q-reader > :first-child {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
-}
-
-.fs-output .q-reader :is(h1, h2, h3) {
-  font-size: 15px;
-  line-height: 1.4;
-}
-
-.fs-output .q-reader pre,
-.fs-gate-record .q-reader pre {
-  padding: 10px 12px;
-  border: 1px solid var(--ql-border);
-  border-radius: 8px;
-  background: var(--ql-bg-sunken);
-  font-size: 12.5px;
-}
-
 /* A pull request review's drafts: where they go, the summary, then each comment on its lines. */
 .fs-draft-use {
   display: flex;
@@ -244,37 +181,6 @@
 .fs-mem-pill:hover {
   border-color: var(--ql-border-strong);
   color: var(--ql-text);
-}
-
-.fs-findings {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.fs-finding {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  color: var(--ql-text);
-  font-size: 13.5px;
-  line-height: 1.5;
-}
-
-.fs-finding-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.fs-finding-loc {
-  color: var(--ql-text-muted);
-  font-size: 12px;
-  overflow-wrap: anywhere;
 }
 
 .fs-chip {
@@ -650,24 +556,7 @@
   margin-left: auto;
 }
 
-.fs-gate-record {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-
 /* The section's own heading stands under the card's title, never above it. */
-.fs-gate-record .q-reader h2 {
-  font-size: 13.5px;
-  line-height: 1.4;
-}
-
-.fs-gate-note {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
 
 .fs-gate-actions {
   display: flex;

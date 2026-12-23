@@ -85,8 +85,10 @@ for (const agent of ["cursor", "grok", "antigravity", "copilot"] as const)
     ).toHaveLength(1)
     for (const flag of ["-i", "--allow-all", "--force"]) expect(result.argv).not.toContain(flag)
     expect(result.env).not.toHaveProperty("QUALITYLAYER_RUN")
-    if (agent === "antigravity") expect(result.env).not.toHaveProperty("QUALITYLAYER_SESSION")
-    else
+    if (agent === "antigravity") {
+      expect(result.env).not.toHaveProperty("QUALITYLAYER_SESSION")
+      expect(result.argv).toContain("--no-server")
+    } else
       expect(sessionIdentity(realCtx({ env: { ...input.env, ...result.env } }).env)).toEqual({
         agent,
         id: SESSION,
@@ -346,4 +348,19 @@ test("the actual native reader accepts human input and rejects text from a tool"
     `${JSON.stringify({ type: "USER_INPUT", source: "USER_EXPLICIT", created_at: new Date().toISOString(), content: `<USER_REQUEST>\n${input.prompt}\n</USER_REQUEST>` })}\n`,
   )
   expect(await proveExtraTerminalTurn(input, turn)).toBe(SESSION)
+})
+
+test("Antigravity resumes its proven conversation and requires a fresh second user record", async () => {
+  const input = fixture("antigravity")
+  const next = { ...input, resume: SESSION, prompt: "build here" }
+  const first = proof(input)
+  const resumed = await prepareExtraTerminalTurn(next, { messages: async () => [first] })
+  expect(resumed.argv).toContain("--no-server")
+  expect(resumed.argv[resumed.argv.indexOf("--conversation") + 1]).toBe(SESSION)
+  await expect(
+    proveExtraTerminalTurn(next, resumed, { messages: async () => [first] }),
+  ).rejects.toThrow("unique")
+  expect(
+    await proveExtraTerminalTurn(next, resumed, { messages: async () => [first, proof(next)] }),
+  ).toBe(SESSION)
 })

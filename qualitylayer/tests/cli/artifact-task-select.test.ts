@@ -109,7 +109,7 @@ test("show, check and list select the named task's drafts, leave the session unb
   } finally {
     await w.cleanup()
   }
-}, 60_000)
+})
 
 test("artifact comments --task lists, adds and resolves that task's comments from an unbound session", async () => {
   const { w, repo, a, b } = await setup()
@@ -185,7 +185,7 @@ test("artifact comments --task lists, adds and resolves that task's comments fro
   } finally {
     await w.cleanup()
   }
-}, 60_000)
+})
 
 test("artifact export keeps the page's scripts and warns of nothing", async () => {
   const { w, repo, a } = await setup()
@@ -209,7 +209,7 @@ test("artifact export keeps the page's scripts and warns of nothing", async () =
   } finally {
     await w.cleanup()
   }
-}, 60_000)
+})
 
 test("--task refuses an unknown task and a task of another repository, for every selecting subcommand", async () => {
   const { w, repo, a } = await setup()
@@ -243,7 +243,7 @@ test("--task refuses an unknown task and a task of another repository, for every
   } finally {
     await w.cleanup()
   }
-}, 60_000)
+})
 
 test("--task with --project is refused; --project alone and --task alone still work", async () => {
   const { w, repo, a } = await setup()
@@ -266,7 +266,7 @@ test("--task with --project is refused; --project alone and --task alone still w
   } finally {
     await w.cleanup()
   }
-}, 60_000)
+})
 
 test("--task selects an archived task by name, as the environment variable does", async () => {
   const { w, repo, a } = await setup()
@@ -278,7 +278,7 @@ test("--task selects an archived task by name, as the environment variable does"
   } finally {
     await w.cleanup()
   }
-}, 60_000)
+})
 
 for (const state of ["archived", "shipped", "abandoned"] as const) {
   test.each(["new", "add", "resolve"] as const)(
@@ -350,6 +350,5 @@ for (const state of ["archived", "shipped", "abandoned"] as const) {
         await w.cleanup()
       }
     },
-    60_000,
   )
 }

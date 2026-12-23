@@ -151,4 +151,4 @@ for (const planningWorks of ["branch", "worktree"] as const)
       } finally {
         await w.cleanup()
       }
-    }, 30_000)
+    })

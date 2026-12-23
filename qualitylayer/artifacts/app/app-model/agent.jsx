@@ -1054,7 +1054,7 @@
   // names it: #318 · open, or #318 · update once the code moved; its menu opens it. A review sees commits only: with
   // files not committed yet, or the change on its base branch, the dialog says so and pushes nothing. Comments come back
   // to the fixing agents; an approving review by a writer on the pushed commit settles the gate. After the approval the
-  // header offers Create pull request… instead (App.jsx; its sheet is the Workflow model's verify.html).
+  // header offers Create pull request instead (App.jsx; its sheet is the Workflow model's after-approval.html).
   // ?pr=none|pushed|waiting|update|refused shows each state.
   function GetApproval({ ready }) {
     const asked = new URLSearchParams(window.QL_PREVIEW_QUERY || location.search).get("pr");
@@ -1086,7 +1086,7 @@
           <h3 id="request-review-h">Request review on GitHub</h3>
           <p>Pushes the current branch to GitHub{state === "update" ? " to update #" + n : " and opens the comparison page"}. Approval here stays separate.</p>
           <p><b>acme/api</b><br /><code>{branch}</code>{asked === "refused" ? null : <><br /><span className="muted">{state === "update" ? "Sends 63bdc6e Preview both invoices to github.com/acme/api" : "Sends 2 commits (63bdc6e, 2f81ac9) to github.com/acme/api"}</span></>}</p>
-          {asked === "refused" ? <p role="alert">3 changed files are not committed yet, so a push would leave them out. Approve it here first; then <b>Create pull request…</b> commits and pushes it for you.</p> : null}
+          {asked === "refused" ? <p role="alert">3 changed files are not committed yet, so a push would leave them out. Approve it here first; then <b>Create pull request</b> commits and pushes it for you.</p> : null}
           <div className="acts"><Btn onClick={() => setAsking(false)}>Cancel</Btn><Btn pri disabled={asked === "refused"} onClick={push}>{state === "update" ? "Push branch and update PR" : "Push branch and open GitHub"}</Btn></div>
         </div>
       </div>, shell) : null}

@@ -76,120 +76,112 @@ async function waitForHostExit(host: RunRecord["host"]) {
   }
 }
 
-test(
-  "startup recovery resumes two conversations in their existing checkout, retaining planning authority and branch-change guards",
-  async () => {
-    const { repo, ctx, run } = await fixture()
-    const branch = (await repo.git(["branch", "--show-current"])).trim()
-    updateRun(ctx.home, run.id, 1, { branch })
-    const other = createRun(ctx.home, {
+test("startup recovery resumes two conversations in their existing checkout, retaining planning authority and branch-change guards", async () => {
+  const { repo, ctx, run } = await fixture()
+  const branch = (await repo.git(["branch", "--show-current"])).trim()
+  updateRun(ctx.home, run.id, 1, { branch })
+  const other = createRun(ctx.home, {
+    agent: run.agent,
+    cwd: run.cwd,
+    purpose: { kind: "task", task: "synthetic~other", phase: "planning" },
+    nativeSession: "saved-other",
+    idempotencyKey: "other-recovery",
+    settings: run.settings,
+  })
+  updateRun(ctx.home, other.id, 1, { branch, status: "running", host: run.host })
+  const deadHost = await Bun.file(join(ctx.home, "runs", run.id, "host.json")).json()
+  writeHost(ctx.home, other.id, { ...deadHost, run: other.id })
+  writeFileSync(
+    join(repo.home, ".claude", "projects", "synthetic", "saved-other.jsonl"),
+    "synthetic saved session\n",
+  )
+  const binary = fakePtyAgent(repo.root)
+  let preparations = 0
+  await acquireRunLeases(ctx, run, {
+    checkout: run.cwd,
+    task: "synthetic~task",
+    session: run.nativeSession,
+  })
+  await acquireRunLeases(ctx, other, {
+    checkout: run.cwd,
+    task: "synthetic~other",
+    session: other.nativeSession,
+  })
+  const options = {
+    prepareResume: async (current: RunRecord) => {
+      preparations++
+      const spec = launchSpec({
+        agent: current.agent,
+        purpose: current.purpose,
+        stage: "plan",
+        resume: true,
+        continue: true,
+        session: current.nativeSession,
+        managed: true,
+      })
+      return {
+        binary: { path: binary, version: "synthetic" },
+        launch: {
+          argv: [binary, ...spec.args],
+          cwd: repo.repo,
+          env: { ...repo.env, QUALITYLAYER_RUN: current.id },
+          cols: 80,
+          rows: 24,
+          colors: { fg: 0, bg: 0xffffff, cursor: 0 },
+        },
+      }
+    },
+    hostCommand: (id: string) => [BINARY, "agent-host", "--run", id],
+  }
+  try {
+    await Promise.all([recoverInterruptedRuns(ctx, options), recoverInterruptedRuns(ctx, options)])
+    await recoverInterruptedRuns(ctx, options)
+    const resumed = readRun(ctx.home, run.id) as RunRecord
+    expect(resumed).toMatchObject({
+      id: run.id,
+      generation: 2,
+      status: "running",
+      nativeSession: "saved-native",
+      purpose: run.purpose,
+      recovery: { generation: 1, state: "attempted" },
+    })
+    expect(preparations).toBe(2)
+    expect(readRun(ctx.home, other.id)).toMatchObject({
+      generation: 2,
+      status: "running",
+      nativeSession: "saved-other",
+      branch,
+    })
+    expect(readLaunch(ctx.home, run.id).argv).toContain("--resume")
+    expect(readLaunch(ctx.home, run.id).argv.at(-1)).toBe(
+      "Using QualityLayer, continue planning task synthetic~task",
+    )
+    const leases = await Bun.file(join(ctx.home, "runs", "leases.json")).json()
+    expect(leases).toHaveLength(2)
+    expect(
+      leases.every(
+        (row: { branch: boolean; generation: number }) =>
+          row.branch === false && row.generation === 2,
+      ),
+    ).toBe(true)
+    const changing = createRun(ctx.home, {
       agent: run.agent,
       cwd: run.cwd,
-      purpose: { kind: "task", task: "synthetic~other", phase: "planning" },
-      nativeSession: "saved-other",
-      idempotencyKey: "other-recovery",
-      settings: run.settings,
+      purpose: { kind: "new-task", request: "change branch" },
+      idempotencyKey: "change-branch",
     })
-    updateRun(ctx.home, other.id, 1, { branch, status: "running", host: run.host })
-    const deadHost = await Bun.file(join(ctx.home, "runs", run.id, "host.json")).json()
-    writeHost(ctx.home, other.id, { ...deadHost, run: other.id })
-    writeFileSync(
-      join(repo.home, ".claude", "projects", "synthetic", "saved-other.jsonl"),
-      "synthetic saved session\n",
-    )
-    const binary = fakePtyAgent(repo.root)
-    let preparations = 0
-    await acquireRunLeases(ctx, run, {
-      checkout: run.cwd,
-      task: "synthetic~task",
-      session: run.nativeSession,
-    })
-    await acquireRunLeases(ctx, other, {
-      checkout: run.cwd,
-      task: "synthetic~other",
-      session: other.nativeSession,
-    })
-    const options = {
-      prepareResume: async (current: RunRecord) => {
-        preparations++
-        const spec = launchSpec({
-          agent: current.agent,
-          purpose: current.purpose,
-          stage: "plan",
-          resume: true,
-          continue: true,
-          session: current.nativeSession,
-          managed: true,
-        })
-        return {
-          binary: { path: binary, version: "synthetic" },
-          launch: {
-            argv: [binary, ...spec.args],
-            cwd: repo.repo,
-            env: { ...repo.env, QUALITYLAYER_RUN: current.id },
-            cols: 80,
-            rows: 24,
-            colors: { fg: 0, bg: 0xffffff, cursor: 0 },
-          },
-        }
-      },
-      hostCommand: (id: string) => [BINARY, "agent-host", "--run", id],
+    await expect(
+      acquireRunLeases(ctx, changing, { checkout: run.cwd, branch: true }),
+    ).rejects.toThrow("branch cannot change")
+  } finally {
+    for (const id of [run.id, other.id]) {
+      const current = readRun(ctx.home, id)
+      if (current?.status === "running")
+        await controlRun(ctx, current, { action: "stop", generation: current.generation })
     }
-    try {
-      await Promise.all([
-        recoverInterruptedRuns(ctx, options),
-        recoverInterruptedRuns(ctx, options),
-      ])
-      await recoverInterruptedRuns(ctx, options)
-      const resumed = readRun(ctx.home, run.id) as RunRecord
-      expect(resumed).toMatchObject({
-        id: run.id,
-        generation: 2,
-        status: "running",
-        nativeSession: "saved-native",
-        purpose: run.purpose,
-        recovery: { generation: 1, state: "attempted" },
-      })
-      expect(preparations).toBe(2)
-      expect(readRun(ctx.home, other.id)).toMatchObject({
-        generation: 2,
-        status: "running",
-        nativeSession: "saved-other",
-        branch,
-      })
-      expect(readLaunch(ctx.home, run.id).argv).toContain("--resume")
-      expect(readLaunch(ctx.home, run.id).argv.at(-1)).toBe(
-        "Using QualityLayer, continue planning task synthetic~task",
-      )
-      const leases = await Bun.file(join(ctx.home, "runs", "leases.json")).json()
-      expect(leases).toHaveLength(2)
-      expect(
-        leases.every(
-          (row: { branch: boolean; generation: number }) =>
-            row.branch === false && row.generation === 2,
-        ),
-      ).toBe(true)
-      const changing = createRun(ctx.home, {
-        agent: run.agent,
-        cwd: run.cwd,
-        purpose: { kind: "new-task", request: "change branch" },
-        idempotencyKey: "change-branch",
-      })
-      await expect(
-        acquireRunLeases(ctx, changing, { checkout: run.cwd, branch: true }),
-      ).rejects.toThrow("branch cannot change")
-    } finally {
-      for (const id of [run.id, other.id]) {
-        const current = readRun(ctx.home, id)
-        if (current?.status === "running")
-          await controlRun(ctx, current, { action: "stop", generation: current.generation })
-      }
-      repo.cleanup()
-    }
-    // Two real hosts start in it: 27 s on a Windows runner, which allows 30 s elsewhere.
-  },
-  process.platform === "win32" ? 90_000 : 30_000,
-)
+    repo.cleanup()
+  }
+})
 
 test("explicit Stop cancels automatic recovery after passive checkout cleanup", async () => {
   const { repo, ctx, run } = await fixture()
@@ -402,7 +394,7 @@ test("raw shells, Other, intentional stops and paused intent never restart autom
       repo.cleanup()
     }
   }
-}, 30000)
+})
 
 test("missing transcript, preparation and host failures stay recoverable without startup retry", async () => {
   for (const failure of ["missing", "prepare", "host"] as const) {

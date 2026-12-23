@@ -2,13 +2,12 @@
 // disk) must not cost the agent its end-of-turn hook: past the hook's limit the agent kills it, and
 // the turn ends with nothing recorded.
 
-import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
+import { afterEach, expect, test } from "bun:test"
 import { chmod, mkdir } from "node:fs/promises"
 import { delimiter, join } from "node:path"
 import { runAgent } from "../helpers/scriptedAgent.ts"
 import { type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
-setDefaultTimeout(60_000)
 let repo: TmpRepo
 afterEach(() => repo?.cleanup())
 

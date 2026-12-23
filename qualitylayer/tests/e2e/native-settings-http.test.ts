@@ -230,4 +230,4 @@ for (const unknown of [false, true])
       await server.stop()
       f.cleanup()
     }
-  }, 30_000)
+  })

@@ -470,6 +470,33 @@ test("an open brief saves against the revision from Edit, even after a refresh",
   })
 })
 
+test("reading the product again after a save keeps what the person typed on another tab", async () => {
+  let reads = 0
+  let answer = () => {}
+  const client = {
+    getProduct: () => {
+      reads++
+      if (reads === 1) return Promise.resolve(initializedData())
+      return new Promise((resolve) => {
+        answer = () => resolve(initializedData())
+      })
+    },
+    updateProductDoc: async () => ({}),
+    syncAgentDocs: async () => ({}),
+    compareMakekit: mock(),
+  } as unknown as ProductDesignClient
+  const props = { projects: PROJECTS, routeProject: "stays-web", go: mock(), client }
+  const view = rtl.render(<ProductPage {...props} routeTab="brief" />)
+  rtl.fireEvent.click(await view.findByText("Edit brief"))
+  rtl.fireEvent.click(view.getByText("Save brief"))
+  await rtl.waitFor(() => expect(reads).toBe(2))
+  view.rerender(<ProductPage {...props} routeTab="makekit" />)
+  const folder = () => view.getByLabelText("MakeKit folder path") as HTMLInputElement
+  rtl.fireEvent.change(folder(), { target: { value: "/tmp/booking" } })
+  await rtl.act(async () => answer())
+  expect(folder().value).toBe("/tmp/booking")
+})
+
 test("a failed brief write keeps the text available to retry", async () => {
   const client = {
     updateProductDoc: async () => {

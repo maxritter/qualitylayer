@@ -93,7 +93,9 @@ export async function writeTemporaryLaunchFiles(
   const temporary = join(directory, `.launch-files-${randomUUID()}`)
   await mkdir(temporary, { mode: 0o700 })
   try {
-    const saved = await saveAttachments(ctx, { runtimeDir: temporary }, "files", files)
+    const saved = await saveAttachments(ctx, { runtimeDir: temporary }, "files", files, {
+      plan: true,
+    })
     // saveAttachments nests under attachments; the final folder is intentionally self-contained.
     await rename(join(temporary, "attachments", "files"), join(temporary, "files"))
     await rm(join(temporary, "attachments"), { recursive: true })

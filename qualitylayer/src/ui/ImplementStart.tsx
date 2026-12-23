@@ -6,12 +6,7 @@ import { CodeXmlIcon, WalletIcon } from "lucide-react"
 import { BuildScheduleControl } from "./BuildScheduleControl.tsx"
 import { type BuildLaunchSelection, updateBuildPicks } from "./implement-start-actions.ts"
 import { type ImplementStartProps, useImplementStartModel } from "./implement-start-model.ts"
-import {
-  BuildArtifactFiles,
-  type BuildArtifacts,
-  BuildExplain,
-  BuildRoleLine,
-} from "./implement-start-parts.tsx"
+import { BuildArtifactFiles, BuildExplain, BuildRoleLine } from "./implement-start-parts.tsx"
 import { AgentLaunchFields } from "./run/AgentLaunchFields.tsx"
 import { LaunchAttachments } from "./run/LaunchAttachments.tsx"
 import { LaunchBranch } from "./run/LaunchBranch.tsx"
@@ -22,7 +17,7 @@ import { runStatusText } from "./runs-api.ts"
 import "./implement-start.css"
 import "./start-model.css"
 
-export type { BuildArtifacts, BuildLaunchSelection }
+export type { BuildLaunchSelection }
 
 function ImplementStartAppPanel({ m }: { m: ReturnType<typeof useImplementStartModel> }) {
   return (

@@ -251,7 +251,6 @@ test.skipIf(process.platform === "win32")(
       expect(passed.output).toContain(category)
     expect(passed.output).toContain("preflight passed")
   },
-  60_000,
 )
 
 test("a release version without GitHub draft notes fails before qualification", () => {
@@ -445,7 +444,6 @@ test.skipIf(process.platform === "win32")(
       calls(serialEvents).filter((call) => !call.startsWith("bun:run lint")),
     )
   },
-  30_000,
 )
 
 test.skipIf(process.platform === "win32")(
@@ -480,7 +478,6 @@ test.skipIf(process.platform === "win32")(
     expect(events.filter((event) => event.kind === "start")).toHaveLength(12)
     expect(events.every((event) => event.workers === "1" && event.serial === "1")).toBe(true)
   },
-  30_000,
 )
 
 test.skipIf(process.platform === "win32")(

@@ -39,7 +39,6 @@ import { markSeen, useSeenArtifacts } from "./seen.ts"
 import {
   DraftRelationBadge,
   defaultArtifactTitle,
-  galleryThumbnails,
   openArtifactInBrowser,
   resolveDraftBase,
   TaskArtifactMoreItems,
@@ -125,22 +124,6 @@ export function useTaskArtifacts(
     cache,
     theme,
     version,
-    galleryThumbnails: async (references = []) => {
-      if (api.artifactSource)
-        return new Map(
-          references
-            .slice(0, 4)
-            .map((reference) => [reference, planStillUrl(task.id, reference, version)]),
-        )
-      const thumbs = galleryThumbnails((await api.taskArtifacts(task.id)).task, where)
-      const matched = new Map<string, string>()
-      for (const ref of references) {
-        const file = parseArtifactReference(ref)?.file
-        const thumb = file ? thumbs.get(file) : null
-        if (thumb) matched.set(ref, thumb)
-      }
-      return matched
-    },
     planStill: api.artifactSource
       ? (reference) => planStillUrl(task.id, reference, version)
       : undefined,

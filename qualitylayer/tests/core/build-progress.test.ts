@@ -34,10 +34,10 @@ function plan() {
 }
 
 describe("build progress", () => {
-  test("slice 3 of 10 · task 4 of 7 (T10): the task the builder named, counted within its slice", () => {
+  test("step 3 of 10 · task 4 of 7 (T10): the task the builder named, counted within its slice", () => {
     const p = buildProgressOf({ slices: plan(), current: "T10" })
-    expect(placeWords(p)).toBe("slice 3 of 10 · task 4 of 7 (T10)")
-    expect(progressWords(p)).toEqual({ place: "slice 3 of 10 · task 4 of 7 (T10)" })
+    expect(placeWords(p)).toBe("step 3 of 10 · task 4 of 7 (T10)")
+    expect(progressWords(p)).toEqual({ place: "step 3 of 10 · task 4 of 7 (T10)" })
     expect(p.slice).toEqual({ n: 3, at: 3 })
     expect(p.task).toEqual({ id: "T10", at: 4, of: 7 })
     expect(p.done).toBe(9)
@@ -47,10 +47,8 @@ describe("build progress", () => {
 
   test("the cards under way follow the place, and say nothing when there are none", () => {
     const p = buildProgressOf({ slices: plan(), current: "T10" })
-    expect(placeWords({ ...p, underWay: 3 })).toBe(
-      "slice 3 of 10 · task 4 of 7 (T10) · 3 under way",
-    )
-    expect(placeWords({ ...p, underWay: 0 })).toBe("slice 3 of 10 · task 4 of 7 (T10)")
+    expect(placeWords({ ...p, underWay: 3 })).toBe("step 3 of 10 · task 4 of 7 (T10) · 3 under way")
+    expect(placeWords({ ...p, underWay: 0 })).toBe("step 3 of 10 · task 4 of 7 (T10)")
     const none = buildProgressOf({
       slices: [{ n: 1, tasks: [{ id: "T1", checked: true }] }],
       current: null,
@@ -69,7 +67,7 @@ describe("build progress", () => {
     }))
     const p = buildProgressOf({ slices, current: "T23" })
     expect(p.slice).toEqual({ n: 12, at: 12 })
-    expect(placeWords(p)).toBe("slice 12 of 12 · task 1 of 2 (T23)")
+    expect(placeWords(p)).toBe("step 12 of 12 · task 1 of 2 (T23)")
     expect(p.done).toBe(2)
   })
 
@@ -87,7 +85,7 @@ describe("build progress", () => {
     expect(placeWords(p)).toBe("1 of 1 tasks done")
   })
 
-  test("a one-slice plan reads slice 1 of 1", () => {
+  test("a one-slice plan reads step 1 of 1", () => {
     const slices = [
       {
         n: 1,
@@ -98,7 +96,7 @@ describe("build progress", () => {
       },
     ]
     expect(placeWords(buildProgressOf({ slices, current: null }))).toBe(
-      "slice 1 of 1 · task 2 of 2 (T2)",
+      "step 1 of 1 · task 2 of 2 (T2)",
     )
   })
 })

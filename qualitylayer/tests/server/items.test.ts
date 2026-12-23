@@ -98,7 +98,7 @@ test("Home does not ask for settled point groups while a Plan is still being wri
   } finally {
     w.repo.cleanup()
   }
-}, 120000)
+})
 
 describe("a Plan that waits for approval", () => {
   let w: World

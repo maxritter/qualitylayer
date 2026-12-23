@@ -2,7 +2,7 @@
 // leave none of the old ones running. Two builds are told apart by `QUALITYLAYER_BUILD_ID` (the
 // same binary under two identities, as the suites do), a temp HOME holds each lock.
 
-import { beforeAll, test as bunTest, describe, expect, setDefaultTimeout } from "bun:test"
+import { beforeAll, test as bunTest, describe, expect } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
 import {
   chmodSync,
@@ -23,7 +23,6 @@ import { killTree } from "../helpers/processTree.ts"
 import { BINARY, ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 import { budget } from "../helpers/windowsBudget.ts"
 
-setDefaultTimeout(30_000)
 beforeAll(ensureBuilt)
 
 // Every test has a repository and home of its own, so the tests share nothing and run side by
@@ -170,7 +169,7 @@ describe("a server of another build", () => {
     // handle is closed: the fixture folder cannot be removed with the file still locked.
     await stubborn.exited
     expect(ensured.json.pid).not.toBe(stubborn.pid)
-  }, 30_000)
+  })
 
   test("a lock whose pid now belongs to another program is cleared, and that program left alone", async () => {
     const innocent = Bun.spawn([process.execPath, "-e", "setInterval(()=>{},1000)"], {
@@ -259,43 +258,35 @@ describe("install --app", () => {
     return folder
   }
 
-  test(
-    "stops the server of another build and the ones running from the replaced App",
-    async () => {
-      const folder = appFolder("App")
-      const cli = join(folder, `qualitylayer-cli${process.platform === "win32" ? ".exe" : ""}`)
-      // The one the lock names, of an older build; and one from the App's own program in another
-      // home that holds a lock of its own (the day-old servers of the bug).
-      const other = join(repo.root, "other-home")
-      mkdirSync(other, { recursive: true })
-      const named = await serverOf(BINARY, "build-a")
-      const hidden = await serverOf(cli, "build-a", other)
+  test("stops the server of another build and the ones running from the replaced App", async () => {
+    const folder = appFolder("App")
+    const cli = join(folder, `qualitylayer-cli${process.platform === "win32" ? ".exe" : ""}`)
+    // The one the lock names, of an older build; and one from the App's own program in another
+    // home that holds a lock of its own (the day-old servers of the bug).
+    const other = join(repo.root, "other-home")
+    mkdirSync(other, { recursive: true })
+    const named = await serverOf(BINARY, "build-a")
+    const hidden = await serverOf(cli, "build-a", other)
 
-      const installed = await repo.run(["install", "--app", folder], {
-        env: { QUALITYLAYER_BUILD_ID: "build-b" },
-      })
+    const installed = await repo.run(["install", "--app", folder], {
+      env: { QUALITYLAYER_BUILD_ID: "build-b" },
+    })
 
-      expect(installed.code).toBe(0)
-      expect(await untilGone(named.pid)).toBe(true)
-      expect(await untilGone(hidden.pid)).toBe(true)
-      // Nothing was left that needs the App's next start to clean it.
-      expect(await readLock()).toBeNull()
-      // Two server starts and the install itself: 16 to 24 s of a hosted Windows runner's 30.
-    },
-    budget(30_000),
-  )
+    expect(installed.code).toBe(0)
+    expect(await untilGone(named.pid)).toBe(true)
+    expect(await untilGone(hidden.pid)).toBe(true)
+    // Nothing was left that needs the App's next start to clean it.
+    expect(await readLock()).toBeNull()
+    // Two server starts and the install itself: 16 to 24 s of a hosted Windows runner's 30.
+  })
 
-  test(
-    "leaves a server of the same build that runs from elsewhere",
-    async () => {
-      const folder = appFolder("App")
-      const mine = await serverOf(BINARY, "build-b")
-      const installed = await repo.run(["install", "--app", folder], {
-        env: { QUALITYLAYER_BUILD_ID: "build-b" },
-      })
-      expect(installed.code).toBe(0)
-      expect(pidAlive(mine.pid)).toBe(true)
-    },
-    budget(30_000),
-  )
+  test("leaves a server of the same build that runs from elsewhere", async () => {
+    const folder = appFolder("App")
+    const mine = await serverOf(BINARY, "build-b")
+    const installed = await repo.run(["install", "--app", folder], {
+      env: { QUALITYLAYER_BUILD_ID: "build-b" },
+    })
+    expect(installed.code).toBe(0)
+    expect(pidAlive(mine.pid)).toBe(true)
+  })
 })

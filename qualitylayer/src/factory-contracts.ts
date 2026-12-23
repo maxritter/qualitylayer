@@ -935,6 +935,7 @@ export type FactoryReviewAssignment = {
 }
 
 export type AutomationRun = FactoryRef & {
+  hasPage?: true
   dispatchMode: "run-log"
   runId: string
   automationId: string

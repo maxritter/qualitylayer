@@ -37,75 +37,78 @@ function startupFailure(
 
 for (const failure of ["stderr", "stdout", "missing"] as const) {
   const missing = failure === "missing"
-  test(missing
-    ? "a detached reviewer spawn failure is recorded without an unhandled error"
-    : `an early detached reviewer crash preserves private ${failure} without holding its parent`, async () => {
-    const root = mkdtempSync(join(tmpdir(), "ql-review-startup-"))
-    const ctx = realCtx({ env: { HOME: root }, cwd: root })
-    const task = { slug: "startup", runtimeDir: join(root, "runtime"), repoRoot: root } as Task
-    const step = {
-      point: "plan",
-      by: "codex",
-      name: "Codex",
-      model: "fixture",
-      file: join(root, "plan.md"),
-    } as const
-    const spawn = childProcess.spawn
-    let child: childProcess.ChildProcess | undefined
-    let exit: Promise<unknown> | undefined
-    const replace = (
-      _program: string,
-      _args: readonly string[],
-      options: childProcess.SpawnOptions = {},
-    ) => {
-      const started = missing
-        ? spawn(join(root, "does-not-exist.exe"), [], options)
-        : spawn(
-            process.execPath,
-            [
-              "-e",
-              `${failure === "stdout" ? "console.log(JSON.stringify({ok:false,error:{code:'bad_args',message:'stdout-startup-refusal'}}))" : "console.error('early-startup-marker')"};while(!require('node:fs').existsSync(${JSON.stringify(join(root, "release"))})) await Bun.sleep(10);process.exit(73)`,
-            ],
-            options,
+  test(
+    missing
+      ? "a detached reviewer spawn failure is recorded without an unhandled error"
+      : `an early detached reviewer crash preserves private ${failure} without holding its parent`,
+    async () => {
+      const root = mkdtempSync(join(tmpdir(), "ql-review-startup-"))
+      const ctx = realCtx({ env: { HOME: root }, cwd: root })
+      const task = { slug: "startup", runtimeDir: join(root, "runtime"), repoRoot: root } as Task
+      const step = {
+        point: "plan",
+        by: "codex",
+        name: "Codex",
+        model: "fixture",
+        file: join(root, "plan.md"),
+      } as const
+      const spawn = childProcess.spawn
+      let child: childProcess.ChildProcess | undefined
+      let exit: Promise<unknown> | undefined
+      const replace = (
+        _program: string,
+        _args: readonly string[],
+        options: childProcess.SpawnOptions = {},
+      ) => {
+        const started = missing
+          ? spawn(join(root, "does-not-exist.exe"), [], options)
+          : spawn(
+              process.execPath,
+              [
+                "-e",
+                `${failure === "stdout" ? "console.log(JSON.stringify({ok:false,error:{code:'bad_args',message:'stdout-startup-refusal'}}))" : "console.error('early-startup-marker')"};while(!require('node:fs').existsSync(${JSON.stringify(join(root, "release"))})) await Bun.sleep(10);process.exit(73)`,
+              ],
+              options,
+            )
+        child = started
+        if (!missing) exit = once(started, "exit")
+        return started
+      }
+      const spy = spyOn(childProcess, "spawn").mockImplementation(
+        replace as typeof childProcess.spawn,
+      )
+      try {
+        const run = await startReview(ctx, task, step)
+        if (missing) {
+          expect(run.state).toBe("failed")
+          expect(run.line).toContain("ENOENT")
+          expect((await readRun(ctx, task, "plan"))?.state).toBe("failed")
+        } else {
+          expect(run.state).toBe("running")
+          expect(child?.exitCode).toBeNull()
+          const log = join(task.runtimeDir, `review-plan-${run.started}-startup.log`)
+          expectPrivateFile(log)
+          await Bun.write(join(root, "release"), "exit now")
+          await exit
+          const failed = await readRun(ctx, task, "plan")
+          expect(failed?.state).toBe("failed")
+          expect(failed?.line).toContain(
+            failure === "stdout" ? "stdout-startup-refusal" : "early-startup-marker",
           )
-      child = started
-      if (!missing) exit = once(started, "exit")
-      return started
-    }
-    const spy = spyOn(childProcess, "spawn").mockImplementation(
-      replace as typeof childProcess.spawn,
-    )
-    try {
-      const run = await startReview(ctx, task, step)
-      if (missing) {
-        expect(run.state).toBe("failed")
-        expect(run.line).toContain("ENOENT")
-        expect((await readRun(ctx, task, "plan"))?.state).toBe("failed")
-      } else {
-        expect(run.state).toBe("running")
-        expect(child?.exitCode).toBeNull()
-        const log = join(task.runtimeDir, `review-plan-${run.started}-startup.log`)
-        expectPrivateFile(log)
-        await Bun.write(join(root, "release"), "exit now")
-        await exit
-        const failed = await readRun(ctx, task, "plan")
-        expect(failed?.state).toBe("failed")
-        expect(failed?.line).toContain(
-          failure === "stdout" ? "stdout-startup-refusal" : "early-startup-marker",
-        )
-        expect(spy).toHaveBeenCalledTimes(1)
-        expect((await startReview(ctx, task, step)).state).toBe("failed")
-        expect(spy).toHaveBeenCalledTimes(1)
+          expect(spy).toHaveBeenCalledTimes(1)
+          expect((await startReview(ctx, task, step)).state).toBe("failed")
+          expect(spy).toHaveBeenCalledTimes(1)
+        }
+      } finally {
+        spy.mockRestore()
+        if (child?.pid && child.exitCode === null) {
+          child.kill("SIGKILL")
+          await exit
+        }
+        rmSync(root, { recursive: true, force: true })
       }
-    } finally {
-      spy.mockRestore()
-      if (child?.pid && child.exitCode === null) {
-        child.kill("SIGKILL")
-        await exit
-      }
-      rmSync(root, { recursive: true, force: true })
-    }
-  }, 15_000)
+    },
+  )
 }
 
 for (const available of [true, false]) {
@@ -245,5 +248,5 @@ for (const available of [true, false]) {
         else process.env[name] = value
       rmSync(root, { recursive: true, force: true })
     }
-  }, 15_000)
+  })
 }

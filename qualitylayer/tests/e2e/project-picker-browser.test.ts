@@ -100,4 +100,4 @@ test("project folder menu bounds long paths and supports search, keyboard select
     await server.stop(true)
     await rm(dir, { recursive: true, force: true })
   }
-}, 30_000)
+})

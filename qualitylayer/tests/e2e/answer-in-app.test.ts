@@ -3,13 +3,11 @@
 // the card does; the agent's command returns with the answer. The complete Plan is approved
 // through the App's gate endpoint after genuine explicit questions are answered. Temp HOME.
 
-import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
+import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { writePlanBody } from "../helpers/scriptedAgent.ts"
 import { TASK_PLAN, TASK_PLAN_AGENTS } from "../helpers/taskDocs.ts"
 import { BINARY, ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
-
-setDefaultTimeout(90_000)
 
 let repo: TmpRepo
 let cockpit: Cockpit

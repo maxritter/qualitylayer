@@ -660,38 +660,28 @@ test.describe("Factory Studio", () => {
     await expect(page.getByRole("button", { name: "Auto" })).toHaveAttribute("aria-pressed", "true")
   })
 
-  test("a stage's page is edited beside its preview: a section added, a mistake at its line, saved", async ({
-    page,
-  }) => {
+  test("a page section can be added, corrected, moved and saved", async ({ page }) => {
     await page.goto("/app-demo/?demo#/factories/acme-delivery?project=platform")
     await page.locator('[data-bp-node="plan"]').click()
     const list = page.getByTestId("factory-page-sections")
     await expect(list).toContainText("API changes")
     await list.getByRole("button", { name: "Edit page" }).click()
     const editor = page.getByTestId("factory-page-editor")
-    const outline = editor.getByRole("textbox", { name: "Outline of the Plan page" })
-    await expect(editor.locator('[data-section="API changes"]')).toContainText("Endpoints")
-
-    // Add section writes the heading after the cursor's section, its title ready to be typed over.
-    await outline.press("ControlOrMeta+End")
     await editor.getByRole("button", { name: "Add section" }).click()
-    await page.getByRole("menuitem", { name: "timeline" }).click()
-    await expect(outline).toBeFocused()
-    await page.keyboard.type("When it ships")
-    await expect(outline).toHaveValue(/## When it ships \(timeline\)\n$/)
-    await expect(editor.locator('[data-section="When it ships"] .pg-time')).toBeVisible()
-
-    // A mistake names its line and holds the save; the line is one click away.
-    const text = await outline.inputValue()
-    await outline.fill(text.replace("columns: In, Out", "colums: In, Out"))
+    const title = editor.locator(".fac-section-title").last()
+    await expect(title).toBeFocused()
+    await page.keyboard.type("Summary")
     await expect(editor.getByRole("button", { name: "Save" })).toBeDisabled()
-    await editor.getByRole("button", { name: /^Line \d+$/ }).click()
-    expect(
-      await outline.evaluate((el: HTMLTextAreaElement) =>
-        el.value.slice(el.selectionStart, el.selectionEnd),
-      ),
-    ).toBe("## Scope (colums: In, Out)")
-    await outline.fill(text)
+    await expect(editor.getByRole("alert")).toContainText("already used")
+    await title.fill("When it ships")
+    await editor.getByLabel("Hint for When it ships").fill("Give the date.")
+    await editor.getByRole("button", { name: "Options for When it ships" }).click()
+    await editor.getByLabel("Only if for When it ships").fill("the date is known")
+    await editor.getByRole("button", { name: "Move When it ships up" }).click()
+    await editor.getByRole("button", { name: "Edit Markdown" }).click()
+    await expect(editor.getByRole("textbox")).toHaveValue(
+      /## When it ships \(only if the date is known\)\n\nGive the date\.\n+## Rollout/,
+    )
     await editor.getByRole("button", { name: "Save" }).click()
     await expect(editor.getByText("Unsaved")).toHaveCount(0)
   })
@@ -701,7 +691,7 @@ test.describe("Factory Studio", () => {
   }) => {
     await page.goto("/app-demo/?demo#/factories/ql%2Fstandard?project=platform")
     const row = page.getByTestId("standard-page-row").first()
-    await expect(row).toContainText("Standard's sections.")
+    await expect(row).toContainText("The agent chooses the sections.")
     const choose = async (name: RegExp) => {
       await row.getByRole("button", { name: "Edit page" }).click()
       await page.getByRole("menuitem", { name }).click()
@@ -712,7 +702,7 @@ test.describe("Factory Studio", () => {
     ] as const) {
       await choose(place)
       const editor = page.getByTestId("factory-page-editor")
-      await expect(editor.locator(".fac-pge-side code")).toHaveText(file)
+      await expect(editor.locator(".fac-yaml-bar code")).toHaveText(file)
       await editor.getByRole("button", { name: "Save" }).click()
       await expect(editor.getByText("Unsaved")).toHaveCount(0)
       await editor.getByRole("button", { name: "Back to Blueprint" }).click()
@@ -722,6 +712,6 @@ test.describe("Factory Studio", () => {
     await choose(/Remove this repository's page/)
     await expect(row).toContainText("Your page. New tasks use it.")
     await choose(/Remove my page/)
-    await expect(row).toContainText("Standard's sections.")
+    await expect(row).toContainText("The agent chooses the sections.")
   })
 })

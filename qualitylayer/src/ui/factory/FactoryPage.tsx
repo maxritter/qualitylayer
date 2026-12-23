@@ -1057,7 +1057,6 @@ function Studio({
           onChange={(text) => pages.onChange(pages.editing ?? "", text)}
           onSave={() => pages.onSave(pages.editing ?? "")}
           onClose={() => pages.onEdit(null)}
-          preview={pages.preview}
         />
       ) : tab === "blueprint" ? (
         <div
@@ -1240,11 +1239,8 @@ function Studio({
 
       {previewStage ? (
         <FactoryStagePreviewModal
-          scope={scope}
           stage={previewStage}
           {...(spec ? { spec } : {})}
-          componentsApi={api.components}
-          renderComponent={renderComponent}
           onClose={() => setPreviewStage(null)}
         />
       ) : null}

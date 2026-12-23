@@ -145,7 +145,6 @@ export function ReadingControls({
   format,
   onFormat,
   modified,
-  mobileFileTree,
   focus,
   onFocus,
   rounds,
@@ -168,7 +167,6 @@ export function ReadingControls({
   format: MarkdownMode
   onFormat: (format: MarkdownMode) => void
   modified: boolean
-  mobileFileTree?: { open: boolean; toggle: () => void }
   focus?: boolean
   onFocus?: () => void
   rounds?: readonly WalkRound[]
@@ -180,16 +178,6 @@ export function ReadingControls({
 }) {
   return (
     <div className="rw-reading-controls">
-      {mobileFileTree && (
-        <button
-          type="button"
-          className="rw-btn rw-mobile-file-toggle"
-          aria-expanded={mobileFileTree.open}
-          onClick={mobileFileTree.toggle}
-        >
-          <ListTreeIcon size={13} aria-hidden="true" /> Files ({count})
-        </button>
-      )}
       <FocusToggle focus={focus} onFocus={onFocus} />
       <div className="rw-navigation">
         <button

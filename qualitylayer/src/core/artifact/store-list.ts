@@ -1,6 +1,7 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { type Comment, isArtifactDoc } from "../gate/comments.ts"
+import { reservedPages } from "../stop/stops.ts"
 import {
   type Artifact,
   type ArtifactMeta,
@@ -209,7 +210,9 @@ export async function listArtifacts(
   const shownInPlan = artifactsInPlan(options.plan ?? "")
   const { open, openIn } = countOpenComments(options.comments)
   const artifacts: Artifact[] = []
+  const reserved = home.scope === "task" ? await reservedPages(ctx, home) : new Set<string>()
   for (const entry of await artifactFiles(ctx, home)) {
+    if (reserved.has(entry.name)) continue
     const item = await buildArtifactItem(ctx, home, entry, options, { shownInPlan, open, openIn })
     if (item !== null) artifacts.push(item)
   }

@@ -304,7 +304,7 @@ describe.skipIf(process.platform === "win32")("install.sh", () => {
     expect(output.match(/qualitylayer quality setup/g)).toHaveLength(1)
     expect(manifestOf(repo).kind).toBe("standalone")
     expect(existsSync(join(repo.home, "Applications"))).toBe(false)
-  }, 120_000)
+  })
 
   test("a Linux machine with a display gets the AppImage and an App install", async () => {
     repo = await tmpRepo({ licence: "none" })
@@ -314,7 +314,7 @@ describe.skipIf(process.platform === "win32")("install.sh", () => {
     expect(result.first).toContain("Linux x64, with a screen")
     expect(statSync(appImageAt(repo)).mode & 0o111).not.toBe(0)
     expect(manifestOf(repo).kind).toBe("app")
-  }, 120_000)
+  })
 
   test("--with-app installs the App over SSH, and --cli-only keeps a desktop to the command line", async () => {
     // What the installer chose is what it called the command line with: the real program's own

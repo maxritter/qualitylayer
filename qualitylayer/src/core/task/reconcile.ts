@@ -7,8 +7,7 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { renderModFiles } from "../../workflow/mod-files.ts"
 import { implementLogPath, lastIteration, readBuildRecord } from "../docs/build-log.ts"
 import { agentFileOf, type DocRole, folderDoc } from "../docs/names.ts"
-import { agentsTemplateFor, templateFrom, verifyTemplate } from "../docs/schema.ts"
-import { schemaForTask } from "../factory-runtime/task-schema.ts"
+import { agentsTemplateFor, schemaForDoc, templateFrom, verifyTemplate } from "../docs/schema.ts"
 import { movedSinceApproval } from "../gate/plan-moved.ts"
 import { approvalCurrent, driftedDocuments } from "../gate/revision.ts"
 import { modFolder } from "../install/agent-settings.ts"
@@ -132,7 +131,7 @@ export async function ensureBuildLog(ctx: Ctx, task: Task): Promise<boolean> {
   const path = implementLogPath(task)
   if (await ctx.fs.exists(path)) return false
   // The build record is the Implement document, with the sections of that document.
-  const schema = await schemaForTask(ctx, task, folderDoc("implement"))
+  const schema = schemaForDoc(folderDoc("implement"), task)
   if (schema === undefined) throw new Error("build schema missing from the build")
   await ctx.fs.mkdir(dirname(path))
   await ctx.fs.writeFile(path, templateFrom(schema, `${task.title} · the build`))
@@ -145,9 +144,8 @@ export async function ensureBuildLog(ctx: Ctx, task: Task): Promise<boolean> {
 export async function ensureVerifyLog(ctx: Ctx, task: Task): Promise<void> {
   const path = join(task.dir, folderDoc("verify"))
   if (!(await ctx.fs.exists(path))) {
-    const schema = await schemaForTask(ctx, task, folderDoc("verify"))
     await ctx.fs.mkdir(dirname(path))
-    await ctx.fs.writeFile(path, verifyTemplate(task, `${task.title} · what was checked`, schema))
+    await ctx.fs.writeFile(path, verifyTemplate(task, `${task.title} · what was checked`))
   }
   await writeAgentsFile(ctx, task, "verify", `${task.title} · what was checked`)
 }

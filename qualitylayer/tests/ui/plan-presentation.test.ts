@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test"
 import { approvalLockReason, stageTabs } from "../../src/ui/model.ts"
-import { byYouRows } from "../../src/ui/steps/plan/plan-model.ts"
 import { detail, pendingGate } from "../helpers/uiFixtures.ts"
 
 const question = {
@@ -77,12 +76,4 @@ test("the current turn overrides a stale batch and a locked review is agent work
   expect(approvalLockReason(plan)).toBe("Review needs attention")
   if (plan.gate) plan.gate.locked = null
   expect(approvalLockReason(plan)).toBeNull()
-})
-
-test("managed decisions preserve complete multiline answers and reject ambiguous top-level records", () => {
-  const answer = `Keep the full text.\n\n  - Keep this authored nested item.\n  - Keep this qualification too.`
-  expect(byYouRows(`- Plan · Which behavior? — ${answer}`)?.[0]?.answer).toBe(answer)
-  expect(
-    byYouRows("- Plan · Which behavior? — Saved answer\n- An irregular top-level item"),
-  ).toBeNull()
 })

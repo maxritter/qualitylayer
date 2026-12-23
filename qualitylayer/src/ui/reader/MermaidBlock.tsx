@@ -2,7 +2,6 @@
 // themed from the Cockpit tokens. A render failure shows the parser's message
 // and the source instead of an empty box.
 
-import { Maximize2Icon } from "lucide-react"
 import { type ReactNode, type RefObject, useMemo, useRef, useState } from "react"
 import { describe, type Pinned } from "./diagram-pins.ts"
 import {
@@ -15,7 +14,6 @@ import { useDiagramBodyFit, useDiagramPins, useMermaidRender } from "./mermaid-h
 import { fitToDrawing, type Placed, sizeThumbnail } from "./mermaid-layout.ts"
 import {
   diagramKind,
-  diagramTheme,
   endLifelines,
   type KindCaption,
   kindCaption,
@@ -30,7 +28,6 @@ import { VisualLegend } from "./VisualLegend.tsx"
 
 export {
   diagramKind,
-  diagramTheme,
   endLifelines,
   fitToDrawing,
   kindCaption,
@@ -57,8 +54,6 @@ type Props = {
   kind?: string
   caption?: string
   enlarge?: boolean
-  gallery?: "natural" | "fit"
-  title?: string
 }
 
 function MermaidCanvas({
@@ -67,7 +62,6 @@ function MermaidCanvas({
   svg,
   zoom,
   enlarge,
-  gallery,
   named,
   pins,
   placed,
@@ -81,7 +75,6 @@ function MermaidCanvas({
   svg: string
   zoom: number
   enlarge: boolean
-  gallery?: "natural" | "fit"
   named: KindCaption
   pins: readonly DiagramPin[]
   placed: readonly Placed[]
@@ -97,7 +90,6 @@ function MermaidCanvas({
       <div
         tabIndex={enlarge ? undefined : 0}
         role="group"
-        aria-label={gallery ? "Diagram drawing" : undefined}
         className={zoom > 1 ? "mermaid-body zoomed" : "mermaid-body"}
         ref={place}
         onClick={(e) => {
@@ -135,18 +127,7 @@ function MermaidCanvas({
   )
 }
 
-function diagramAriaLabel(
-  gallery: Props["gallery"],
-  enlarge: boolean,
-  title: string | undefined,
-  word: string,
-): string | undefined {
-  if (gallery) return title
-  return enlarge ? `${word} diagram` : "Diagram: + and − zoom, 0 fits"
-}
-
 function MermaidHeaderBar({
-  gallery,
   enlarge,
   drawn,
   caption,
@@ -160,7 +141,6 @@ function MermaidHeaderBar({
   onToggleSource,
   onOpenFullscreen,
 }: {
-  gallery: Props["gallery"]
   enlarge: boolean
   drawn: boolean
   caption?: string
@@ -174,14 +154,6 @@ function MermaidHeaderBar({
   onToggleSource: () => void
   onOpenFullscreen: () => void
 }) {
-  if (gallery) {
-    return drawn ? (
-      <button type="button" className="q-btn sm gal-full-figure" onClick={onOpenFullscreen}>
-        <Maximize2Icon aria-hidden="true" />
-        Open full size
-      </button>
-    ) : null
-  }
   if (enlarge) return null
   return (
     <MermaidBar
@@ -210,7 +182,6 @@ function MermaidExtras({
   full,
   onCloseFull,
   named,
-  title,
 }: {
   source: string
   svg: string | null
@@ -221,7 +192,6 @@ function MermaidExtras({
   full: boolean
   onCloseFull: () => void
   named: ReturnType<typeof kindCaption>
-  title?: string
 }) {
   return (
     <>
@@ -232,13 +202,7 @@ function MermaidExtras({
         </pre>
       ) : null}
       {svg !== null ? (
-        <DiagramFullscreen
-          svg={svg}
-          open={full}
-          onClose={onCloseFull}
-          caption={named}
-          title={title}
-        />
+        <DiagramFullscreen svg={svg} open={full} onClose={onCloseFull} caption={named} />
       ) : null}
     </>
   )
@@ -257,8 +221,6 @@ export function MermaidBlock({
   kind,
   caption,
   enlarge = false,
-  gallery,
-  title,
 }: Props) {
   const { svg, error } = useMermaidRender(source, theme, render)
   const [showSource, setShowSource] = useState(false)
@@ -269,7 +231,6 @@ export function MermaidBlock({
   const drawn = svg !== null && error === null
   const marks = useMemo(() => (svg === null ? [] : svgMarks(svg)), [svg])
   const named = kindCaption(source, kind)
-  const interactive = !enlarge && !gallery
   const { placed, opened, setOpened } = useDiagramPins({
     wrap,
     drawn,
@@ -285,16 +246,14 @@ export function MermaidBlock({
       className="visual"
       data-testid="mermaid"
       data-enlarge={enlarge ? "true" : undefined}
-      data-diagram-gallery={gallery}
       role="group"
-      aria-label={diagramAriaLabel(gallery, enlarge, title, named.word)}
-      tabIndex={interactive ? 0 : undefined}
+      aria-label={enlarge ? `${named.word} diagram` : "Diagram: + and − zoom, 0 fits"}
+      tabIndex={enlarge ? undefined : 0}
       onKeyDown={(e) => {
-        if (interactive && e.currentTarget.contains(e.target as Node)) view.onKeyDown(e)
+        if (!enlarge && e.currentTarget.contains(e.target as Node)) view.onKeyDown(e)
       }}
     >
       <MermaidHeaderBar
-        gallery={gallery}
         enlarge={enlarge}
         drawn={drawn}
         caption={caption}
@@ -316,7 +275,6 @@ export function MermaidBlock({
           svg={svg}
           zoom={view.zoom}
           enlarge={enlarge}
-          gallery={gallery}
           named={named}
           pins={pins}
           placed={placed}
@@ -336,7 +294,6 @@ export function MermaidBlock({
         full={full}
         onCloseFull={() => setFull(false)}
         named={named}
-        title={title}
       />
     </div>
   )

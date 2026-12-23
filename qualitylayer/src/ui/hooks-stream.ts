@@ -65,6 +65,9 @@ export function topicsOf(type: string, path = ""): EventTopic[] {
     return /(?:^|[\\/])(?:project|config)\.json$/.test(path) ? ["files", "home"] : ["files"]
   if (type === "live-changed")
     return /[\\/](?:approvals|pickers)[\\/]/.test(path) ? ["live", "runs"] : ["live"]
+  // The page of a stop belongs to the task: which version is there now is part of what the task says.
+  if (type === "artifact-changed" && /[\\/]artifacts[\\/]page-/.test(path))
+    return ["artifacts", "files"]
   const fixed = STATIC_TOPIC_MAP[type]
   return fixed ? [...fixed] : [...ALL_TOPICS]
 }

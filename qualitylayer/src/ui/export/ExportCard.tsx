@@ -22,7 +22,7 @@ export type ExportWriter = (input: ExportInput, signal?: AbortSignal) => Promise
 export type ExportScope = "current" | "all"
 type Props = {
   title: string
-  kind: "artifact" | "plan" | "review"
+  kind: "artifact" | "plan" | "review" | "document"
   pages?: number
   /** What one of `pages` is called: a design's are screens. */
   unit?: "page" | "screen"
@@ -38,7 +38,7 @@ const formats = {
   markdown: { title: "Markdown", hint: "With pictures", Icon: HashIcon },
 }
 
-const kindLabels = { plan: "Plan", review: "Review" } as const
+const kindLabels = { plan: "Plan", review: "Review", document: "Document" } as const
 
 function exportFilename(title: string, format: ExportFormat, scope: ExportScope, pages: number) {
   const isZip = format === "markdown" || (format === "png" && scope === "all" && pages > 1)
@@ -288,7 +288,7 @@ export function ExportCard({
     if (runner.done) again.current?.focus()
   }, [runner.done])
   const choices: ExportFormat[] =
-    kind === "artifact" ? ["html", "pdf", "png"] : ["html", "pdf", "markdown"]
+    kind === "artifact" ? ["html", "pdf", "png", "markdown"] : ["html", "pdf", "markdown"]
   const selected = formats[format]
   const filename = exportFilename(title, format, scope, pages)
   const changeOpen = (next: boolean) => {
@@ -303,7 +303,7 @@ export function ExportCard({
             variant="outline"
             size="sm"
             disabled={disabled || !write}
-            title={!write ? "Export is available in the App" : undefined}
+            title={write ? "Export as a file" : "Export is available in the App"}
             data-testid="export-trigger"
           />
         }

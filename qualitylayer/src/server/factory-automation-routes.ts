@@ -1,7 +1,9 @@
 // `/api/factories/automations*`: a factory's triggers on this machine, their switch and a dry run.
 
+import { reportPage } from "../core/automations/report-page.ts"
 import { canonicalFactoryId } from "../core/factory/discovery.ts"
 import { factoryEngine } from "../core/factory/index.ts"
+import { readReportPage } from "../core/factory-runtime/automation-runs.ts"
 import {
   listAutomationRuntimeStates,
   setAutomationLocallyEnabled,
@@ -17,6 +19,15 @@ import {
 } from "./factory-helpers.ts"
 import type { FactoryRouteDeps } from "./factory-routes.ts"
 import { body } from "./http-result.ts"
+
+export async function handleAutomationReport(deps: FactoryRouteDeps, url: URL) {
+  const checkout = await resolveCheckout(deps.ctx, url.searchParams.get("projectId") ?? "")
+  const page =
+    checkout &&
+    (await readReportPage(deps.ctx, checkout.projectId, url.searchParams.get("runId") ?? ""))
+  if (!page) return errJson(404, "not_found", "Report unavailable. The summary is still in Runs.")
+  return okJson({ html: reportPage(page) })
+}
 
 export async function handleAutomationsList(deps: FactoryRouteDeps, url: URL): Promise<Response> {
   const rawRef = parseFactoryRefFromParams(url)

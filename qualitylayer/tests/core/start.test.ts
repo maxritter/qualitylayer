@@ -24,7 +24,6 @@ describe("the orchestrator", () => {
     const readme = readFileSync(new URL("../../../README.md", import.meta.url), "utf8")
     const quickStart = readme.split("### Quick start")[1]?.split("<details>")[0] ?? ""
     expect(quickStart).toContain("**+ New → Task**")
-    expect(quickStart).toContain("approve the plan, then review the diff and screenshots.")
     expect(quickStart).toContain("Retry failed webhooks up to three times.")
     expect(quickStart).toContain("Using QualityLayer, retry failed webhooks up to three times.")
     expect(readme).not.toMatch(/(?:\/ql|\$ql) retry failed webhooks/)

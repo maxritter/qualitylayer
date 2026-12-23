@@ -5,6 +5,11 @@ import { lastingHome } from "../core/artifact/lasting-home.ts"
 import { type ArtifactHome, artifactPath } from "../core/artifact/store.ts"
 import { artifactAnchor, readArtifactSource, safeArtifactPath } from "../core/artifact/workspace.ts"
 import { isArtifactDoc } from "../core/gate/comments.ts"
+import { showStopPage } from "../core/stop/decision.ts"
+import { pageForFrame } from "../core/stop/fill.ts"
+import { versionMark } from "../core/stop/page-stamp.ts"
+import { type KeptCopy, readPageCopy } from "../core/stop/record.ts"
+import { stopOfFile } from "../core/stop/stops.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { withoutNotice } from "../workflow/notice.ts"
 import { locate, type Project } from "./api.ts"
@@ -115,7 +120,22 @@ async function folderPage(
     })
   }
   const packed = await packFolderPage(dir, page)
-  return packed.ok ? ok({ html: withBridge(packed.data.html) }) : packed
+  return packed.ok ? ok({ html: packed.data.html }) : packed
+}
+
+/**
+ * The page of one of the task's stops: its recorded pictures filled in, and the version it is, which a
+ * decision on it names. Null for any other artifact.
+ */
+async function stopPage(ctx: Ctx, id: string, file: string): Promise<string | null> {
+  const located = await locate(ctx, id)
+  if (!located.ok) return null
+  const { task } = located.data
+  const stop = await stopOfFile(ctx, task, file)
+  const shown = stop === null ? null : await showStopPage(ctx, task, stop)
+  if (stop === null || shown?.page.file !== file) return null
+  const html = await pageForFrame(ctx, task, stop, shown.html)
+  return `${withBridge(html)}${versionMark(shown.page.digest)}`
 }
 
 /** One artifact's page for the App's frame: the policy first, the bridge last. Never served as a page. */
@@ -127,13 +147,42 @@ export async function artifactPage(
 ): Promise<Result<{ html: string }>> {
   const found = await locateArtifact(ctx, scope, id, file)
   if (!found.ok) return found
+  const own = scope === "task" ? await stopPage(ctx, id, file) : null
+  if (own !== null) return ok({ html: own })
+  const page = await wholePage(ctx, found.data, file)
+  return page.ok ? ok({ html: withBridge(page.data.html) }) : page
+}
+
+async function wholePage(
+  ctx: Ctx,
+  found: Located,
+  file: string,
+): Promise<Result<{ html: string }>> {
   const named = folderArtifactOf(file)
-  if (named !== null) return folderPage(ctx, found.data, named.page)
-  const read = await readArtifactSource(ctx, found.data.home, file)
-  if (!read.ok) return read
+  if (named !== null) return folderPage(ctx, found, named.page)
+  const read = await readArtifactSource(ctx, found.home, file)
   // Only the known agent instruction preamble is removed; artifact copy stays intact.
-  const html = withoutNotice(read.data.html)
-  return ok({ html: withBridge(html) })
+  return read.ok ? ok({ html: withoutNotice(read.data.html) }) : read
+}
+
+/**
+ * An earlier version of a stop's page as the person read it, packed and filled in then: the one they
+ * approved or the one they sent back.
+ */
+export async function keptStopPage(
+  ctx: Ctx,
+  id: string,
+  file: string,
+  copy: KeptCopy,
+): Promise<Result<{ html: string }>> {
+  const located = await locate(ctx, id)
+  if (!located.ok) return located
+  const { task } = located.data
+  const stop = await stopOfFile(ctx, task, file)
+  const html = stop === null ? null : await readPageCopy(ctx, task, stop.id, copy)
+  return html === null
+    ? err({ code: "no_task", message: "No earlier version of this page is kept." })
+    : ok({ html: withBridge(html) })
 }
 
 export async function workspaceHome(

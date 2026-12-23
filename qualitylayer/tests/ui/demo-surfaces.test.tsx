@@ -253,35 +253,25 @@ describe("the Conversation's demo sessions", () => {
   // turn's files to fold.
   const scenes = ["plan", "implement", "artifact"]
 
-  test("Verify settles every agreed point, person-only checks included, and the example has no unfinished points", async () => {
+  test("Verify ends with every result proven and nothing left open", async () => {
     const { galleryConversation } = await import("../../src/ui/demo/gallery-conversation.ts")
     for (const scene of ["verify", "billing-verify"]) {
       const snapshot = galleryConversation(scene)
       const text = JSON.stringify(snapshot?.events)
       expect(snapshot?.state).toBe("idle")
-      expect(text).toContain("ready for your review and approval")
-      expect(text).toContain("illustrative")
-      expect(text).not.toMatch(/unverified|remains unverified|live account check in Review/)
+      expect(text).toContain("All six results are proven")
+      expect(text).not.toMatch(/unverified|live account check in Review/)
     }
   })
 
-  test("a recheck's existing Conversation shows the active recheck and withholds readiness", async () => {
+  test("a recheck's Conversation says what is checked again and withholds readiness", async () => {
     const { galleryConversation } = await import("../../src/ui/demo/gallery-conversation.ts")
-    const before = Object.getOwnPropertyDescriptor(globalThis, "location")
-    Object.defineProperty(globalThis, "location", {
-      configurable: true,
-      value: { search: "?moment=verify-rechecking" },
-    })
-    try {
-      const snapshot = galleryConversation("billing-verify")
-      expect(snapshot?.state).toBe("working")
-      const text = JSON.stringify(snapshot?.events)
-      expect(text).toContain("Approval waits for the recheck")
-      expect(text).not.toMatch(/ready for code review|unverified/)
-    } finally {
-      if (before) Object.defineProperty(globalThis, "location", before)
-      else Reflect.deleteProperty(globalThis, "location")
-    }
+    const { storyScene } = await import("../../src/ui/demo/gallery-conversation.ts")
+    const snapshot = galleryConversation(storyScene("verify-rechecking") ?? "")
+    expect(snapshot?.state).toBe("working")
+    const text = JSON.stringify(snapshot?.events)
+    expect(text).toContain("The reviewer is checking that result again")
+    expect(text).not.toMatch(/All six results are proven|unverified/)
   })
 
   test("a gallery session ends its first turn at the time its changes name, so that turn folds with its files", async () => {
@@ -293,7 +283,9 @@ describe("the Conversation's demo sessions", () => {
       const [turn] = galleryTurnChanges(scene)
       const ended = events.find((event) => event.kind === "turn-end")
       expect(turn && "files" in turn ? turn.files.length : 0).toBeGreaterThan(0)
-      expect(ended?.kind === "turn-end" ? ended.at : undefined).toBe(turn?.at)
+      // A scene that still works has no end to fold at yet.
+      if (galleryConversation(scene)?.state === "idle")
+        expect(ended?.kind === "turn-end" ? ended.at : undefined).toBe(turn?.at)
       const first = events.find((event) => event.kind === "user")
       const began = first?.kind === "user" ? Date.parse(first.at ?? "") : Number.NaN
       expect(began).toBeGreaterThanOrEqual(Date.parse(turn?.since ?? ""))
@@ -304,7 +296,7 @@ describe("the Conversation's demo sessions", () => {
   test("the answers name files and commits in code, which the Conversation draws as chips", async () => {
     const { galleryConversation } = await import("../../src/ui/demo/gallery-conversation.ts")
     const { chipOf } = await import("../../src/ui/agent-window/conversation/chips.ts")
-    for (const scene of scenes) {
+    for (const scene of ["implement", "artifact"]) {
       const answer = galleryConversation(scene)?.events.find((event) => event.kind === "assistant")
       const spans = answer?.kind === "assistant" ? [...answer.text.matchAll(/`([^`]+)`/g)] : []
       expect(spans.map((span) => chipOf(span[1] ?? "")).filter(Boolean).length).toBeGreaterThan(0)
@@ -314,11 +306,13 @@ describe("the Conversation's demo sessions", () => {
 
 describe("the Files card's counts", () => {
   test("a file of the gallery's billing change shows the lines its own diff adds and removes", async () => {
-    const { websiteGalleryApi } = await import("../../src/ui/demo/website-gallery.ts")
-    const gallery = websiteGalleryApi(createDemoApi().api, "pull-request")
-    const walk = await gallery.walkthrough?.(DEMO_TASK_ID)
-    const files = walk?.slices.flatMap((slice) => slice.files) ?? []
-    expect(files.length).toBe(7)
+    const { websiteGalleryApi, websiteMoment } = await import(
+      "../../src/ui/demo/website-gallery.ts"
+    )
+    const { api } = createDemoApi(() => {}, undefined, undefined, websiteMoment("pull-request"))
+    const gallery = websiteGalleryApi(api, "pull-request")
+    const change = await gallery.changes(DEMO_TASK_ID)
+    const files = change.files
     const stats = (await gallery.task(DEMO_TASK_ID)).pullRequest?.stats
     expect(stats?.files).toBe(files.length)
     expect(stats?.additions).toBe(
@@ -327,7 +321,6 @@ describe("the Files card's counts", () => {
         return sum + file.additions
       }, 0),
     )
-    expect(walk?.totals.additions).toBe(stats?.additions)
     for (const file of files) {
       const lines = (await gallery.fileDiff(DEMO_TASK_ID, file.path)).split("\n")
       expect(file.additions).toBe(

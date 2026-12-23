@@ -8,6 +8,7 @@ import { splitPath } from "../files/changes-card.ts"
 import { FileIcon } from "../kit/marks/index.ts"
 import { stripInlineCode } from "../step-page/graph-edges.tsx"
 import type { rowsOf } from "../timeline/Walkthrough.tsx"
+import type { LineCounts } from "./ReviewWorkspace.tsx"
 
 /** The room beside the name a folder needs to be worth showing: about five characters and the slash. */
 const MIN_FOLDER_PX = 44
@@ -132,11 +133,12 @@ function FileRow({
   file,
   notes,
   unread,
+  newer,
   current,
   isViewed,
   onGo,
   onViewed,
-}: TreeRowCallbacks & { file: WalkFile; notes: number; unread: boolean }) {
+}: TreeRowCallbacks & { file: WalkFile; notes: number; unread: boolean; newer: boolean }) {
   return (
     <div
       className={cn("rw-row", file.path === current && "on", isViewed(file) && "viewed")}
@@ -157,6 +159,11 @@ function FileRow({
       >
         <TreeName path={file.path} />
         <span className="rw-ct">
+          {newer ? (
+            <span className="rw-new" title="A newer version is there">
+              <span className="sr-only">Newer version</span>
+            </span>
+          ) : null}
           {notes > 0 ? <span className="rw-cdot">{notes}</span> : null}
           {unread ? <span className="rw-bad">unavailable</span> : null}
           {file.additions !== null ? <span className="plus">+{file.additions}</span> : null}
@@ -170,7 +177,7 @@ function FileRow({
 }
 
 const groupName = (group: ReturnType<typeof rowsOf>[number]) =>
-  group.n !== null ? `Slice ${group.n} · ${stripInlineCode(group.title)}` : group.title
+  group.n !== null ? `${group.n} · ${stripInlineCode(group.title)}` : group.title
 
 export function TreeGroup({
   group,
@@ -178,6 +185,8 @@ export function TreeGroup({
   activeSlice,
   comments,
   unreadable,
+  counts,
+  newer,
   onSelectSlice,
   row,
 }: {
@@ -186,6 +195,8 @@ export function TreeGroup({
   activeSlice?: number | null
   comments: ReadonlyMap<string, number>
   unreadable: readonly string[]
+  counts?: LineCounts
+  newer: readonly string[]
   onSelectSlice?: (slice: number | null) => void
   row: TreeRowCallbacks
 }) {
@@ -205,7 +216,7 @@ export function TreeGroup({
           <button
             type="button"
             className={cn("rw-gh-btn", scopedSlice && "on")}
-            title={`${label} — click to scope this slice`}
+            title={scopedSlice ? "Show every step" : `Show only ${label}`}
             aria-pressed={scopedSlice}
             onClick={() => onSelectSlice(scopedSlice ? null : group.n)}
           >
@@ -221,7 +232,8 @@ export function TreeGroup({
       {shown.map((file) => (
         <FileRow
           key={file.path}
-          file={file}
+          file={file.additions === null ? { ...file, ...counts?.get(file.path) } : file}
+          newer={newer.includes(file.path)}
           notes={comments.get(file.path) ?? 0}
           unread={unreadable.includes(file.path)}
           {...row}

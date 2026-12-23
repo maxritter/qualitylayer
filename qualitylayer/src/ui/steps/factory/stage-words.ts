@@ -4,7 +4,6 @@
 
 import type {
   ComponentCheckRecord,
-  FactoryStageDef,
   ResolvedFactoryRun,
   StageAttemptRecord,
 } from "../../../factory-contracts.ts"
@@ -26,20 +25,6 @@ function labelOf(spec: Spec, stepId: string): string | undefined {
 /** A check or review as a person knows it: the factory's own label, else what it looks at. */
 export function checkName(spec: Spec, { stepId, component }: NamedRecord): string {
   return labelOf(spec, stepId) ?? blockName(component?.startsWith("ql/") ? component : stepId)
-}
-
-/** The checks a stage will run, before it has recorded any. */
-export function plannedChecks(spec: Spec, stage: FactoryStageDef): { id: string; name: string }[] {
-  const suite = stage.suite ? spec.suites?.[stage.suite] : undefined
-  return (suite?.steps ?? [])
-    .filter((step) => step.enabled !== false)
-    .map((step) => ({
-      id: step.id,
-      name: checkName(spec, {
-        stepId: step.id,
-        component: step.kind === "component" ? step.component : null,
-      }),
-    }))
 }
 
 /** `Runs only when riskyChange is true.` names the switch as New task does. */

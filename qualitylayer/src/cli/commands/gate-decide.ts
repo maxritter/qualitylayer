@@ -1,5 +1,7 @@
 // `qualitylayer gate decide approve | changes "<remark>" [--asked "<the person's words>"]`.
 
+import { taskRequest } from "../../core/factory-runtime/person-request.ts"
+import { gateStop, hasFeedback } from "../../core/gate/comment-round.ts"
 import * as gate from "../../core/gate/gate.ts"
 import { foreignBuildLead } from "../../core/handoff/outside.ts"
 import { foreignLeadRefusal } from "../../core/handoff/outside-actions.ts"
@@ -29,8 +31,11 @@ async function alreadyDecidedReply(
   currentGate: Awaited<ReturnType<typeof gate.readGate>>,
 ): Promise<Result<unknown> | null> {
   if (currentGate === null || currentGate.decision === "pending") return null
+  // A request for changes may have sent the task back from Verify already.
+  const sentBack = currentGate.decision === "changes" && task.stage === "implement"
   const stageMatchesTarget =
-    (currentGate.target === "final" && (task.stage === "verify" || task.stage === "shipped")) ||
+    (currentGate.target === "final" &&
+      (task.stage === "verify" || task.stage === "shipped" || sentBack)) ||
     (currentGate.target !== "final" && (task.stage === "plan" || task.stage === "implement"))
   if (currentGate.settled === true && !stageMatchesTarget) return null
   if (currentGate.settled !== true) {
@@ -82,20 +87,36 @@ async function verifyAskedWords(
 async function recordChangesDecision(
   ctx: Ctx,
   task: Task,
-  args: string[],
-  caller: Caller,
-  after: number,
+  current: gate.GateFile | null,
+  input: { args: string[]; caller: Caller; asked?: string },
 ): Promise<Result<unknown>> {
+  const { args, caller, asked: words } = input
   const remark = args.slice(1).join(" ").trim()
+  const after = current?.opened ?? Number.NEGATIVE_INFINITY
   if (approvesInAgent(task) && !isPerson(caller)) {
     if (!caller.ok) return caller
-    if (!(await responseAsked(ctx, task, caller.data?.session ?? null, remark, after)))
+    if (
+      !(await responseAsked(
+        ctx,
+        task,
+        caller.data?.session ?? null,
+        remark || (words ?? ""),
+        after,
+      ))
+    )
       return err({ code: "bad_args", message: NOT_THEIRS })
   }
-  if (remark === "") {
+  if (
+    !remark &&
+    (!current || !(await hasFeedback(ctx, task, await gateStop(ctx, task, current.target))))
+  ) {
     return err({ code: "bad_args", message: 'usage: qualitylayer gate decide changes "<remark>"' })
   }
-  return gate.record(ctx, task, "changes", { remark })
+  const recorded = await gate.record(ctx, task, "changes", { remark })
+  if (!recorded.ok || recorded.data.target !== gate.FINAL) return recorded
+  const asked = await taskRequest(ctx, task)
+  const reply = { ...recorded.data, ...(asked === null ? {} : { message: asked }) }
+  return ok(gate.withFollowUpCommand(reply, "qualitylayer next"))
 }
 
 async function recordApproval(
@@ -145,13 +166,7 @@ async function applyGateDecision(
     return recordApproval(ctx, task, { theirs: verified.data, asked, atTerminal })
   }
   if (decision === "changes") {
-    return recordChangesDecision(
-      ctx,
-      task,
-      args,
-      caller,
-      currentGate?.opened ?? Number.NEGATIVE_INFINITY,
-    )
+    return recordChangesDecision(ctx, task, currentGate, input)
   }
   return err({
     code: "bad_args",

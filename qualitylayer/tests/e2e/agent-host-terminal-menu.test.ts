@@ -127,4 +127,4 @@ test("a message waits while a menu is open in the terminal, then goes to the com
     stop.close()
     fixture.cleanup()
   }
-}, 30000)
+})

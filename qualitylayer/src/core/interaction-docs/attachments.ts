@@ -7,7 +7,12 @@ import type { Ctx } from "../../ctx.ts"
 import { sniffImage } from "../image-sniff.ts"
 import type { Task } from "../task/store.ts"
 
-import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS, TEXT_EXTENSIONS } from "./attachment-rules.ts"
+import {
+  MAX_ATTACHMENT_BYTES,
+  MAX_ATTACHMENTS,
+  PLAN_ATTACHMENT,
+  TEXT_EXTENSIONS,
+} from "./attachment-rules.ts"
 
 export { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS } from "./attachment-rules.ts"
 
@@ -55,10 +60,16 @@ function sniffBinaryAttachment(bytes: Uint8Array): AttachmentType | null {
 }
 
 /** The type the file's own bytes name, or null: its name or the browser's type is not believed. */
-export function attachmentType(name: string, bytes: Uint8Array): AttachmentType | null {
+export function attachmentType(
+  name: string,
+  bytes: Uint8Array,
+  plan = false,
+): AttachmentType | null {
   const binary = sniffBinaryAttachment(bytes)
   if (binary !== null) return binary
-  const hasTextExt = (TEXT_EXTENSIONS as readonly string[]).includes(extname(name).toLowerCase())
+  const hasTextExt =
+    (plan && PLAN_ATTACHMENT.test(name)) ||
+    (TEXT_EXTENSIONS as readonly string[]).includes(extname(name).toLowerCase())
   return hasTextExt && isUtf8Text(bytes) ? "text/plain" : null
 }
 
@@ -83,14 +94,14 @@ export function safeName(name: string): string {
 /** Why these files cannot be attached, in a sentence for the person, or null. */
 export function attachmentProblem(
   files: Incoming[],
-  options: { allowAnyType?: boolean } = {},
+  options: { allowAnyType?: boolean; plan?: boolean } = {},
 ): string | null {
   if (files.length > MAX_ATTACHMENTS) return `Attach at most ${MAX_ATTACHMENTS} files to a comment.`
   for (const file of files) {
     if (file.bytes.length > MAX_ATTACHMENT_BYTES)
       return `${safeName(file.name)} is larger than 10 MB.`
     if (file.bytes.length === 0) return `${safeName(file.name)} is empty.`
-    if (!options.allowAnyType && attachmentType(file.name, file.bytes) === null)
+    if (!options.allowAnyType && attachmentType(file.name, file.bytes, options.plan) === null)
       return `${safeName(file.name)} is not an image, a PDF or a text file (${TEXT_EXTENSIONS.join(" ")}).`
   }
   return null
@@ -105,8 +116,9 @@ export async function saveAttachments(
   task: Pick<Task, "runtimeDir">,
   comment: string,
   files: Incoming[],
+  options: { plan?: boolean } = {},
 ): Promise<Attachment[]> {
-  const problem = attachmentProblem(files)
+  const problem = attachmentProblem(files, options)
   if (problem !== null) throw new Error(problem)
   if (files.length === 0) return []
   const dir = attachmentDir(task, comment)
@@ -123,7 +135,7 @@ export async function saveAttachments(
     await writeFile(path, file.bytes, { flag: "wx" })
     saved.push({
       name,
-      type: attachmentType(file.name, file.bytes) as AttachmentType,
+      type: attachmentType(file.name, file.bytes, options.plan) as AttachmentType,
       size: file.bytes.length,
       path,
     })

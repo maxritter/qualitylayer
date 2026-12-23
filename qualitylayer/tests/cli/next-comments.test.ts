@@ -80,7 +80,7 @@ test("a mid-build App comment reaches the next reply until the agent takes it", 
     }),
   ])
   expect((await repo.run(["brief", "implement"], { env })).json.local_comments).toBeUndefined()
-}, 90_000)
+})
 
 test("sent Verify document notes reach the agent while final approval and draft answers stay pending", async () => {
   const trace = await at("final")
@@ -112,7 +112,7 @@ test("sent Verify document notes reach the agent while final approval and draft 
     decision: "pending",
   })
   expect((await repo.run(["comments", "take", "--task", trace.taskSlug])).json.comments).toEqual([])
-}, 90_000)
+})
 
 test("a bound Change resolved without prose preserves its thread and lets the Plan be drafted and the gate reopen", async () => {
   const trace = await at("plan")
@@ -184,7 +184,7 @@ test("a bound Change resolved without prose preserves its thread and lets the Pl
     expect(drafted.data.comments).toBeUndefined()
   }
   expect((await open(ctx, task, "01-plan.md")).ok).toBe(true)
-}, 90_000)
+})
 
 test("answered Plan comments keep their threads and let the agent go on to the Plan draft", async () => {
   const trace = await at("plan")
@@ -236,4 +236,4 @@ test("answered Plan comments keep their threads and let the agent go on to the P
   expect(String((refused.json.error as Record<string, unknown>).message)).toContain(change.id)
   await resolveComments(ctx, task, [change.id], "Updated the success message wording")
   expect((await repo.run(["gate", "open", "plan"])).json.ok).toBe(true)
-}, 90_000)
+})

@@ -6,10 +6,12 @@ import { parseDoc } from "../docs/frontmatter.ts"
 import { withoutMarkerText } from "../docs/markers.ts"
 import { folderDoc } from "../docs/names.ts"
 import { PLAN_GATE_DOCS } from "../docs/schema.ts"
+import { PAGE_FIELD, type PageStamp } from "../stop/page-stamp.ts"
 import {
   isAdopted,
   ORIGINAL_FILE,
   originalDigest,
+  originalFile,
   originalIntact,
   readAdoption,
 } from "../task/adoption.ts"
@@ -58,6 +60,8 @@ const STATE_FIELDS = new Set([
   "review_digest",
   "review_basis",
   "review_shape",
+  // The page the approval covers: its digest is bound beside the document (doc-artifacts.ts).
+  PAGE_FIELD,
   "stage",
   "gate",
   "iterations",
@@ -86,13 +90,16 @@ const STATE_FIELDS = new Set([
  * approved by a build that still counted `answers` and `startup_owner` keeps the digest it was
  * stamped with, so a task approved then is never refused when a newer build opens it: every value
  * derived from that digest (the Plan's basis, a judge's receipt, a check's proof) stays as it was.
- * `legacy` asks for that older digest outright.
+ * `legacy` asks for that older digest outright, `page` for the one with this page of the Plan (null:
+ * without one) instead of the page on disk.
  */
+type RevisionOptions = { legacy?: boolean; page?: PageStamp | null | undefined }
+
 export async function documentRevision(
   ctx: Ctx,
   task: Task,
   name: string,
-  legacy = false,
+  { legacy = false, page }: RevisionOptions = {},
 ): Promise<string> {
   const path = join(task.dir, name)
   if (!(await ctx.fs.exists(path))) return "missing"
@@ -102,7 +109,12 @@ export async function documentRevision(
     Object.entries(frontmatter ?? {})
       .filter(([key]) => !skip(key))
       .sort(([a], [b]) => a.localeCompare(b))
-  const artifacts = await documentArtifacts(ctx, task, name, markdown, body)
+  const artifacts = await documentArtifacts(ctx, task, name, {
+    markdown,
+    body,
+    fields: frontmatter ?? {},
+    page,
+  })
   // Progress ticks do not rewrite the approved task contract; a block a later
   // stage added belongs to that stage's approval, not to this document's own. The
   // text QualityLayer writes between markers comes from the other documents and the answers: it
@@ -138,7 +150,7 @@ export async function gateRevision(
   ctx: Ctx,
   task: Task,
   target: string,
-  legacy = false,
+  options: RevisionOptions = {},
 ): Promise<string> {
   if (target === "final") {
     const log = implementAgentsPath(task)
@@ -155,15 +167,14 @@ export async function gateRevision(
   }
   const values: unknown[] = []
   const names = reviewTargets(target, task)
-  for (const name of names) values.push([name, await documentRevision(ctx, task, name, legacy)])
+  for (const name of names) values.push([name, await documentRevision(ctx, task, name, options)])
   const added = target === folderDoc("plan") ? await addedBy(ctx, task, names, "plan") : []
   if (target === folderDoc("plan")) values.push(["answers", await answersDigest(ctx, task)])
-  if (target === folderDoc("plan") && isAdopted(task))
-    values.push([
-      ORIGINAL_FILE,
-      await originalDigest(ctx, task),
-      (await readAdoption(ctx, task))?.original.sha256 ?? "unrecorded",
-    ])
+  if (target === folderDoc("plan") && isAdopted(task)) {
+    const original = (await readAdoption(ctx, task))?.original
+    const file = original?.file ?? ORIGINAL_FILE
+    values.push([file, await originalDigest(ctx, task, file), original?.sha256 ?? "unrecorded"])
+  }
   return digest(JSON.stringify(added.length > 0 ? [...values, ["added", added]] : values))
 }
 
@@ -217,7 +228,7 @@ export async function planApprovalMatches(
   const target = folderDoc("plan")
   return (
     recorded === (revision ?? (await gateRevision(ctx, task, target))) ||
-    recorded === (await gateRevision(ctx, task, target, true))
+    recorded === (await gateRevision(ctx, task, target, { legacy: true }))
   )
 }
 
@@ -226,8 +237,9 @@ export async function approvalFields(
   ctx: Ctx,
   task: Task,
   name: string,
+  page?: PageStamp | null,
 ): Promise<{ review_basis: string }> {
-  return { review_basis: await gateRevision(ctx, task, name) }
+  return { review_basis: await gateRevision(ctx, task, name, { page }) }
 }
 
 /**
@@ -245,7 +257,7 @@ export async function driftedDocuments(ctx: Ctx, task: Task, target: string): Pr
   }
   // The original carries no stamp (it is never written to): it drifts when it no longer matches its record.
   if (target === folderDoc("plan") && isAdopted(task) && !(await originalIntact(ctx, task)))
-    drifted.push(ORIGINAL_FILE)
+    drifted.push(await originalFile(ctx, task))
   return drifted
 }
 

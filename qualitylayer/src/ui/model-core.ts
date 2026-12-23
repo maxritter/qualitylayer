@@ -129,6 +129,10 @@ export function viewedStep(view: string): FlowStepId | null {
   return null
 }
 
+/** The step a view's cards belong to: a factory's own stage stands on the one the task is at. */
+export const standingStep = (task: Pick<TaskSummary, "stage">, view: string): FlowStepId | null =>
+  viewedStep(view) ?? (view.startsWith("stage:") ? flowStepOf(task.stage) : null)
+
 export type StepPhase = "past" | "now" | "future"
 
 export function stepPhase(task: TaskSummary, view: string): StepPhase {

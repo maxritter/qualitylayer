@@ -152,4 +152,4 @@ test("the selected task retains its title and separate status at every supported
     await server.kill()
     repo.cleanup()
   }
-}, 120_000)
+})

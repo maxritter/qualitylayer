@@ -878,7 +878,7 @@ describe("the final gate of a task", () => {
   test("the review remains approvable when the agent stopped before replacing document guidance", async () => {
     const { f, task } = await inReview(false)
     const file = join(task.dir, "03-verify.md")
-    expect(await f.ctx.fs.readFile(file)).toContain("<!-- fill:")
+    expect(await f.ctx.fs.readFile(file)).toContain('<!-- optional section "Why"')
     const refused = await open(f.ctx, task, "final")
     expect(refused.ok).toBe(true)
     await writeAgentVerify(f)

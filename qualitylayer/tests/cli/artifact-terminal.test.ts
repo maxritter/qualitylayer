@@ -68,7 +68,6 @@ test.skipIf(!chrome)(
     expect(read.code).toBe(0)
     expect(read.json.printed).toContain("( Pay invoice ) [pay]")
   },
-  30_000,
 )
 
 test("a project artifact takes no typed comment: standalone feedback is retired", async () => {

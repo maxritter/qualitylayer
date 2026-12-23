@@ -2,11 +2,12 @@
 // GitHub: why, what changed, the diagrams, and how each point was proven. What only means something in
 // QualityLayer stays in the file: the counts and stages of the checks, the Plan's scope, *Ship*, notes
 // for the agents, and links into the task's folder, which nobody there can open. A part nobody wrote,
-// or a point no run has proven, is left out rather than named empty.
+// or a point no run has proven, is left out rather than named empty. A result page the agent drew is
+// written out instead (`pageBody`): it already leaves QualityLayer's own work out.
 
 import { proseLines, sectionRanges } from "../docs/rules/types.ts"
 import { forReaders } from "../integrations/for-readers.ts"
-import { type ReadStep, readJudgedOn, readProof } from "../proof-words.ts"
+import { type ReadStep, readProof } from "../proof-words.ts"
 
 /** Sections that report QualityLayer's own work, not the change. */
 const INTERNAL: ReadonlySet<string> = new Set(["Code", "Checks", "Changed from the Plan"])
@@ -110,29 +111,35 @@ function proven(text: string): string {
     .join("\n")
 }
 
-function partsOf(heading: string, text: string, earlier: string | null): string[] {
+function partsOf(heading: string, text: string, facts: string): string[] {
   if (INTERNAL.has(heading)) return []
   if (heading === "Why") return whyAndWhat(text)
   if (heading !== "Done means") return [section(heading, text)]
   const shown = proven(text)
-  return [section("How it was proven", shown && earlier ? `${earlier}\n\n${shown}` : shown)]
+  return [section("How it was proven", shown && facts ? `${facts}\n\n${shown}` : shown)]
 }
 
-/** The description of a task's pull request, from its Verify file; empty when nothing in it is written. */
-export function pullRequestBody(review: string): string {
-  // Cleaned between two passes: a heading that held only a comment or a drawn artifact goes with it.
-  const text = forReaders(forGitHub(forReaders(review)))
+/** Cleaned between two passes: a heading that held only a comment or a drawn artifact goes with it. */
+const forPublic = (markdown: string): string => forReaders(forGitHub(forReaders(markdown)))
+
+/** The result page's text (core/stop/markdown.ts) as a pull request's description. */
+export const pageBody = (text: string): string => forPublic(text)
+
+/**
+ * The description of a task's pull request, from its Verify file; empty when nothing in it is written.
+ * `facts`: the facts line (`StopFacts.words`), over what was proven.
+ */
+export function pullRequestBody(review: string, facts = ""): string {
+  const text = forPublic(review)
   const lines = text.split("\n")
   const sections = sectionRanges(text)
   if (sections.length === 0) return `${text.trim()}\n`
   const textOf = ({ start, end }: { start: number; end: number }) =>
     lines.slice(start, end - 1).join("\n")
-  const code = sections.find(({ heading }) => heading === "Code")
-  const earlier = code === undefined ? null : readJudgedOn(textOf(code))
   const parts: string[] = []
   for (const found of sections) {
     if (found.heading === "Ship") break
-    parts.push(...partsOf(found.heading, textOf(found), earlier))
+    parts.push(...partsOf(found.heading, textOf(found), facts))
   }
   return `${parts.filter(Boolean).join("\n\n")}\n`
 }

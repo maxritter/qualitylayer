@@ -6,8 +6,6 @@ import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 const rtl: Rtl = await mountDom()
 const { ArtifactPreviewDialog } = await import("../../src/ui/artifact/ArtifactPreviewDialog.tsx")
 const { AttentionBanner } = await import("../../src/ui/shell/AttentionBanner.tsx")
-const { interfaceOf } = await import("../../src/ui/steps/plan/plan-items.ts")
-const { ScopeColumns } = await import("../../src/ui/steps/plan/Scope.tsx")
 const { JiraSyncCard } = await import("../../src/ui/steps/verify/JiraSyncCard.tsx")
 const { BuiltScreenAnnotator, roundPairOf, SideBySideCompare } = await import(
   "../../src/ui/steps/verify/ScreenAnnotator.tsx"
@@ -182,57 +180,4 @@ test("ArtifactPreviewDialog forwards iframe wheel scroll events to the dialog vi
   )
   await rtl.waitFor(() => expect(scrolled.length).toBeGreaterThan(0))
   expect(body.scrollTop).toBeGreaterThan(0)
-})
-
-test("interfaceOf decodes HTML entities and disambiguates duplicate artifact section titles", () => {
-  const md = [
-    "## Interface",
-    "",
-    "<!-- ql:artifact artifacts/feedback.html#report-toolbar -->",
-    "<!-- /ql:artifact -->",
-    "",
-    "<!-- ql:artifact artifacts/feedback.html#export-modal -->",
-    "<!-- /ql:artifact -->",
-  ].join("\n")
-  const items = interfaceOf(md, () => "Feedback Reports UI — Before &amp; After")
-  expect(items).toHaveLength(2)
-  expect(items[0]?.title).toBe("Report toolbar")
-  expect(items[1]?.title).toBe("Export modal")
-  expect(items.every((i) => !i.title.includes("&amp;"))).toBe(true)
-
-  const single = interfaceOf(
-    "## Interface\n\n<!-- ql:artifact artifacts/feedback.html -->\n<!-- /ql:artifact -->",
-    () => "Feedback Reports UI — Before &amp;amp; After",
-  )
-  expect(single[0]?.title).toBe("Feedback Reports UI — Before & After")
-})
-
-test("ScopeColumns renders Repository chips and hairline NumberedRows with In/Out toggle", () => {
-  const view = rtl.render(
-    <ScopeColumns
-      title="Scope"
-      scope={{
-        inScope: [
-          "**Repository:** `/Users/max/repos/billing-api`",
-          "Item 1",
-          "Item 2",
-          "Item 3",
-          "Item 4",
-          "Item 5",
-          "Item 6",
-          "Item 7",
-        ],
-        outOfScope: ["Deferred admin console"],
-      }}
-      raw=""
-      live={undefined}
-    />,
-  )
-  expect(view.getByTestId("scope-repos").textContent).toContain("billing-api")
-  expect(
-    view.getByTestId("scope-in-rows").querySelectorAll('[data-testid="numbered-row"]'),
-  ).toHaveLength(5)
-  expect(view.getByTestId("show-all").textContent).toContain("Show all 7")
-  rtl.fireEvent.click(view.getByRole("radio", { name: /Out of scope \(1\)/ }))
-  expect(view.getByTestId("scope-out-rows").textContent).toContain("Deferred admin console")
 })

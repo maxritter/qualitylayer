@@ -14,9 +14,9 @@ A scoped recheck may carry an earlier acceptance pass only through the existing 
 
 A small task can go from a green deterministic check to final review only when Independent review is off or Auto skips it. When review is due, the check leaves the verdict to the reviewer. In either case the author fills Why before handing the result to the person.
 
-Code health is part of the deterministic pass. It fails on a Qlty finding the change added or worsened against its base, and the fix round takes it. Where Qlty cannot run (not installed, turned off, too slow, broken), the result does not depend on it: the reply and the record say it was not checked and why, never that it passed. Security scans follow the same rule: a scan that did not run is counted and named ("2 scans not run: not installed", with the setup command), never as nothing found, and the Checks fold says so in place of "all passed". Findings match by path, rule and function, so older debt in a touched file is only counted. An agent clears a finding only as a Qlty misreading (`--false-positive`), and the independent reviewer checks each reason. Keeping new debt is the person's decision, by command in their own terminal. The turn-end check in Implement works the same way against the code before the turn and speaks only to the agent. No step page shows either.
+Code health is part of the deterministic pass. It fails on a Qlty finding the change added or worsened against its base, and the fix round takes it. Where Qlty cannot run (not installed, turned off, too slow, broken), the result does not depend on it: the reply and the record say it was not checked and why, never that it passed. Security scans follow the same rule: a scan that did not run is counted and named ("2 scans not run: not installed", with the setup command), never as nothing found, and the line of facts says so in place of "all checks passed". Findings match by path, rule and function, so older debt in a touched file is only counted. An agent clears a finding only as a Qlty misreading (`--false-positive`), and the independent reviewer checks each reason. Keeping new debt is the person's decision, by command in their own terminal. The turn-end check in Implement works the same way against the code before the turn and speaks only to the agent. No step page shows either.
 
-The existing Verify lanes, sections and layout stay. No acknowledgment, new lookup command, extra review round or duplicate execution is required to make the projection complete.
+The rows a person reads under a stop's page, and the line of facts above it, are this projection (`stop-page-contract.md`). Outside the App the line of facts stands over the rows, under How it was proven: in every export and in the pull request's text ("6 of 6 proven · all checks passed", or what is open: "5 of 6 proven, 1 check not run"). Before the build there is no such line, and without agreed points there are no rows to stand over. No acknowledgment, new lookup command, extra review round or duplicate execution is required to make it complete.
 
 The deterministic pass that takes a small task to final review is recorded like any other, with its reason: Independent review is off in Settings, or the change is small. The final page then reads as ready for review. Where no reviewer is due, the build's own `check step A<n>` proves a step: its latest run is green, on the code as it stands, for the step as the Plan words it now. A red run, a run on older code and a run of a step amended since prove nothing. The point then counts as proven, and its opened row names the check's command and time and says that no reviewer judged it. `verify`, `next` and the pull request description read the same proof; `verify` and `next` name each step that still lacks one, with the command that proves it. “No fresh reviewer judged these steps” stands only while a step has neither. Where a reviewer is due, only its verdict proves a step. After the approval the proof is read on the approved code, whatever is committed later. When the code moves before that, `next` asks for `verify` again instead of calling any point passed.
 
@@ -28,7 +28,7 @@ A verdict record names its judge. Without a name it says “fresh helper” only
 
 ## Section navigation
 
-Choosing a section from On this page scrolls to and focuses its heading. Done means uses the same section anchor with or without a run-type mark. The next Tab continues from that heading to the next control. Pointer and keyboard selection share this behavior.
+Choosing a section from On this page scrolls to and focuses its heading, on a drawn page and in a plain document. The next Tab continues from that heading to the next control. Pointer and keyboard selection share this behavior.
 
 ## Fix rounds and rechecks
 
@@ -44,7 +44,7 @@ A recheck names each outstanding service need by its card and recorded state. Th
 
 ## Task attribution and branch context
 
-When Verify assigns a whole-tree review, its Code row and View changes show the committed difference from the build's base to that assignment's commit. The count and file reader use the same checkout and commit. Security and the second opinion use that scope when the existing review admission calls for the whole tree. Working edits remain separately visible in Files, and slice attribution still follows the task's ownership records.
+When Verify assigns a whole-tree review, its Code side shows the committed difference from the build's base to that assignment's commit. The count and file reader use the same checkout and commit. Security and the second opinion use that scope when the existing review admission calls for the whole tree. Working edits remain separately visible in Files, and slice attribution still follows the task's ownership records.
 
 The task's walkthrough and fix facts use the existing positive ownership records. Its scoped file inventory also bounds the outside-card and dependency facts. A commit made after feedback is a fix only when this task's recorded commit set contains it; a date, branch range, Plan path or note cannot supply ownership. Mixed-file parts and pending or unavailable proof retain their existing meaning. Pending attribution cannot support “As planned” merely because no attributed deviation remains; positively known facts still show, and the existing pending details stay available.
 
@@ -52,13 +52,17 @@ When the task’s agent sent no edit hooks, or nothing was traced, Code also lis
 
 Shipping a shared branch still discloses its complete source change separately from those task facts. A task-only summary cannot stand in for what the push or merge carries. Create pull request, Push the fix, Request review on GitHub and an approval that also opens the request each send only what the person was shown, to the place they were shown; if either moved, nothing is pushed. The two approvals, current-head and revision checks, landing authority and source records keep their owners. This adds no bookkeeping or permission. An answer to a question asked before the branch or the place moved still approves the change and sends nothing. When a commit is refused, the approved files are put back, and a version saved meanwhile is kept beside them; the answer says where.
 
-The generated “Changed from the Plan” section excludes routine manifests and lock files covered by the task cards. Their dependency facts and source diffs remain intact; an outside-card dependency or recorded amendment stays visible. A complete, unchanged scope reads “As planned.” Incomplete attribution retains its existing pending treatment.
+`03-verify.md` holds the result page as text under What changed, right before Code. QualityLayer writes it between `<!-- ql:page -->` and `<!-- /ql:page -->` once the page is drawn and follows every redraw: headings, paragraphs, lists, tables and code, never what an agent wrote in place of the proof rows. The section stays when the page's file is gone, so the pull request can still tell the story. Without a drawn page there is no such section, and the agent writes Why as plain text.
+
+*Code* in that file is one line from the records: the points that pass, then the open checks in the words of the line of facts (failed, not run, red before this change, kept red by the person), the task's own commits and the security counts. When the code or the Plan moved since the pass, the points name the commit they were judged on. In the App the same facts stand above the page.
+
+What is different from the Plan stands first on the result page, in the agent's words. The generated “Changed from the Plan” section of `03-verify.md` excludes routine manifests and lock files covered by the task cards. Their dependency facts and source diffs remain intact; an outside-card dependency or recorded amendment stays visible. A complete, unchanged scope reads “As planned.” Incomplete attribution retains its existing pending treatment.
 
 Each judge records the verdict kinds named in its assignment. A diff-only share cites applicable project check receipts in its review. The judge can validate the agents’ Verify document with the standalone document validator.
 
 ## Invariant and law verification
 
-When a task defines or changes a rule, parser, policy, or state transition, Plan stays code-free and states both when the contract holds and when it refuses (converses and boundaries) in Done means and `agents/01-plan.md` Contracts, settling obvious defaults in Decisions made for you and asking only genuine product trade-offs. Plan review checks those plain-English promises for missing converses and breaking inputs.
+When a task defines or changes a rule, parser, policy, or state transition, Plan stays code-free and states both when the contract holds and when it refuses (converses and boundaries) in Done means and `agents/01-plan.md` Contracts, settling obvious defaults under Decisions in `agents/01-plan.md` and asking only genuine product trade-offs. Plan review checks those plain-English promises for missing converses and breaking inputs.
 
 Implement writes the executable check first in the repository’s existing test runner (no extra test dependency or lockfile churn): an exhaustive table sweep, a seeded multi-step event sequence against a small independent reference model, or a property test that mixes valid prefixes/states with adversarial inputs, seen red before green (or rejecting a broken output when covering existing behavior) so a stub cannot pass.
 
@@ -74,7 +78,7 @@ A result belongs to the code it ran on. A file already in the change stays an in
 
 For a reviews stage `qualitylayer verify judge` hands each review whose mode and condition hold to a fresh reviewer, and the verdict it records is the result. One that is switched off is "Not needed" with its reason. A verdict counts for the code its reviewer was given. After a recorded fix round only what failed is reviewed again, unless the factory asks for the whole review; code that changed without one is reviewed again in full.
 
-Any other stage hands over what it produced as a Markdown file, and its page shows that above the person's decision. One that follows checks or reviews starts from everything they found, also what blocks nothing.
+Any other stage hands over what it produced as a Markdown file. At a stop the person reads the page the agent drew from it, or that file where no page was drawn. One that follows checks or reviews starts from everything they found, also what blocks nothing.
 
 In Verify the factory's suite runs with `qualitylayer verify`, and its extra reviews start beside the Independent review. Both hold the person's page until they are settled on that code; a check that could not run does not.
 

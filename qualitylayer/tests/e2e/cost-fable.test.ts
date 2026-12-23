@@ -89,4 +89,4 @@ test("What it cost prices a Fable 5.1 session in dollars, with no unpriced token
     await server.kill()
     repo.cleanup()
   }
-}, 90_000)
+})

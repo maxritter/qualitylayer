@@ -23,8 +23,7 @@ import {
   IDENTITY_FILE,
   LAYOUT,
 } from "../docs/names.ts"
-import { agentsTemplateFor, docTypeOf, templateFrom } from "../docs/schema.ts"
-import { withFactorySections } from "../factory/plan-template.ts"
+import { agentsTemplateFor, docTypeOf, schemaForDoc, templateFrom } from "../docs/schema.ts"
 import {
   bindStagedFactoryPin,
   readTaskFactoryRun,
@@ -32,14 +31,12 @@ import {
 } from "../factory-runtime/pin-store.ts"
 import { advanceFactoryRun } from "../factory-runtime/reducer.ts"
 import { standardDecides } from "../factory-runtime/stage-hold.ts"
-// Type-only import: store must not import machine values (machine imports store).
-import { schemaOfRun } from "../factory-runtime/task-schema.ts"
-import { readGate } from "../gate/gate-types.ts"
 import { projectRuntimeDir, type RepoRef, taskDir, taskRuntimeDir } from "../paths.ts"
 import { answerModeStamp, approvalModeStamp } from "./answer-mode.ts"
 import { placeFor } from "./answers.ts"
 import { factoryTaskType, resolveTaskLaunch } from "./factory-start.ts"
 import { isOneStepType } from "./kinds.ts"
+// Type-only import: store must not import machine values (machine imports store).
 import type { Stage } from "./machine.ts"
 import { TERMINAL_STAGES } from "./stages.ts"
 import { claimTaskReservation } from "./store-reservation.ts"
@@ -254,7 +251,6 @@ async function writeNewTaskFiles(
   frontmatter: Frontmatter,
   request: string,
   plain: boolean,
-  run: ResolvedFactoryRun | undefined,
 ): Promise<void> {
   const quoted = quoteRequest(request)
   const withRequest = (text: string): string =>
@@ -262,15 +258,11 @@ async function writeNewTaskFiles(
       /(## Your request\n)(?:\n<!-- fill: [\s\S]*? -->)?/,
       (_match, heading: string) => `${heading}\n${quoted}\n`,
     )
-  const schema = plain ? undefined : schemaOfRun(folderDoc("plan"), { type: task.type }, run)
-  const skeleton =
+  const schema = plain ? undefined : schemaForDoc(folderDoc("plan"), { type: task.type })
+  const body =
     schema === undefined
       ? `# ${task.title}\n\n## Your request\n`
       : withoutBareSlots(templateFrom(schema, task.title))
-  const body =
-    schema === undefined || run === undefined
-      ? skeleton
-      : withFactorySections(skeleton, run, task.type === "bugfix" ? "bugfix" : "feature")
   await ctx.fs.writeFile(readmePath(task), withFrontmatter(frontmatter, withRequest(body)))
   const agents = plain ? undefined : agentsTemplateFor(folderDoc("plan"), task, task.title)
   if (agents !== undefined) {
@@ -387,7 +379,7 @@ export async function createTask(
       : {}),
   }
   const plain = oneStep || options.origin === "existing-plan"
-  await writeNewTaskFiles(ctx, task, frontmatter, request, plain, run)
+  await writeNewTaskFiles(ctx, task, frontmatter, request, plain)
   if (staged !== null) {
     const bound = await bindStagedFactoryPin(ctx, repo.id, staged.launchId, { taskSlug: slug })
     const started = await advanceFactoryRun(ctx, runtimeDir, {
@@ -457,46 +449,22 @@ export async function readmeFrontmatter(ctx: Ctx, task: Pick<Task, "dir">): Prom
   return parseDoc(await ctx.fs.readFile(path)).frontmatter ?? {}
 }
 
+/**
+ * The Plan's or the final gate opened: the run waits at it too. The person's decision reaches the run
+ * through machine.ts, which moves the task with it. A stage's own gate is never opened here.
+ */
 async function syncFactoryGate(ctx: Ctx, runtimeDir: string, value: unknown) {
+  if (typeof value !== "string") return
   const run = await readTaskFactoryRun(ctx, runtimeDir)
   const active = run?.attempts.find((a) => a.attemptId === run.executingAttemptId)
   const gate = active?.gates.find((g) => g.state === "pending")
   const stage = active ? run?.pinnedSpec.blueprint.stages[active.stageId] : undefined
-  // The task's Plan or final gate maps onto the Plan's or Verify's gate, never a stage's own one.
-  if (!run || !active || !stage || gate?.kind !== "approve" || !standardDecides(stage, gate)) return
-  const attemptId = active.attemptId
-  if (typeof value === "string" && run.status === "running") {
-    const waiting = await advanceFactoryRun(ctx, runtimeDir, {
-      expectedRevision: run.revision,
-      inputId: `gate-open:${attemptId}`,
-      event: { type: "stage.completed", attemptId },
-    })
-    if (!waiting.ok) throw new Error(waiting.message)
-  } else if (value === null && run.status === "waiting-human") {
-    const decision = await readGate(ctx, { runtimeDir })
-    if (decision?.decision !== "changes") return
-    if (
-      !stage.to.some(
-        (edge) => edge.stage === active.stageId && edge.fact === "gate.changes-requested",
-      )
-    )
-      return
-    const changed = await advanceFactoryRun(ctx, runtimeDir, {
-      expectedRevision: run.revision,
-      inputId: `changes:${attemptId}`,
-      event: {
-        type: "gate.decided",
-        decision: "changes-requested",
-        decidedBy: decision.requestChanges?.by === "cockpit" ? "app" : "cli",
-        gateKey: {
-          runId: run.runId,
-          attemptId,
-          gateId: gate.gateId,
-          revisionDigest: gate.revisionDigest,
-          candidateDigest: active.candidate?.combinedDigest ?? null,
-        },
-      },
-    })
-    if (!changed.ok) throw new Error(changed.message)
-  }
+  if (run?.status !== "running" || !active || !stage) return
+  if (gate?.kind !== "approve" || !standardDecides(stage, gate)) return
+  const waiting = await advanceFactoryRun(ctx, runtimeDir, {
+    expectedRevision: run.revision,
+    inputId: `gate-open:${active.attemptId}`,
+    event: { type: "stage.completed", attemptId: active.attemptId },
+  })
+  if (!waiting.ok) throw new Error(waiting.message)
 }

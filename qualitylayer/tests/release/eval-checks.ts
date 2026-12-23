@@ -1,6 +1,6 @@
 // Checks over a kept task that one regular expression cannot make: they read two documents together
 // (the Plan's questions for helpers against the helpers' reports, the Plan's Done means against the
-// build's Proof order, Verify's people's file against the pull request body) or the shape of the task
+// build's Proof order, the result page against the pull request body) or the shape of the task
 // cards. A phase eval names one as a command:
 //
 //   ["bun", "{eval-checks}", "<name>"]    run in the kept repository with QUALITYLAYER_HOME set
@@ -10,7 +10,7 @@
 
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
-import { isProofLead } from "../../src/core/proof-words.ts"
+import { pageLead } from "../../src/core/stop/markdown.ts"
 
 /** The text of a `## <heading>` section, up to the next `##`, or null when the heading is missing. */
 export function sectionOf(markdown: string, heading: string): string | null {
@@ -183,133 +183,32 @@ export function withoutBodyLinks(body: string): string {
   return lines.join("\n")
 }
 
-/**
- * The sections QualityLayer writes in Verify's people's file, between their own markers, in the
- * order the file holds them (core/pages/sections/review.ts and verify.ts).
- */
-const GENERATED = [
-  { heading: "Code", marker: "code", required: true },
-  { heading: "Done means", marker: "acceptance", required: true },
-  { heading: "Checks", marker: "stages", required: true },
-  { heading: "Changed from the Plan", marker: "risk", required: false },
-] as const
-
-/** What QualityLayer's own writers produce on a line of each generated section. */
-const GENERATED_LINES: Record<
-  (typeof GENERATED)[number]["marker"],
-  { test: (line: string) => boolean }[]
-> = {
-  code: [
-    /^(?:\d+ points? not (?:judged by a fresh reviewer|proven since the last change)|(?:All \d+|\d+ of \d+) points? pass(?:ed (?:on commit|before))?|\d+ commits?|Security: )/,
-  ],
-  acceptance: [
-    /^The Plan has no Done means step, so nothing proves what this change does\.$/,
-    { test: isProofLead },
-    /^\d+\. \S/,
-    /^### \d+\. \S/,
-    /^- A\d+ · \S/,
-    /^ {2}- Before the fix: /,
-  ],
-  stages: [/^\d+\. (?:Checks and security|Independent review|Fix round|Recheck) · \S/],
-  risk: [
-    /^As planned: /,
-    /^- \d+ (?:files?|dependency files?|amendments?)\b/,
-    /^- Points? [\d, ]+ not verified$/,
-  ],
-}
-
-/** The headings Verify's people's file holds in this order: the agent's and QualityLayer's sections up to Ship. */
-const VERIFY_ORDER = [
-  "Why",
-  "Code",
-  "Diagrams",
-  "Interface",
-  "Done means",
-  "Checks",
-  "Changed from the Plan",
-  "Ship",
-]
-
-/**
- * Verify's QualityLayer sections stand in place, each between its own markers and holding only what
- * QualityLayer's writers produce: nothing the agent wrote sits between the markers, and nothing
- * sits under the heading outside them. Diagrams, when written, are
- * diagrams and not a file list.
- */
-export function generatedSectionProblems(verify: string): string[] {
-  const problems: string[] = []
-  const text = verify.replace(/\r\n?/g, "\n")
-  const at = VERIFY_ORDER.map((heading) => ({ heading, at: text.indexOf(`\n## ${heading}\n`) }))
-  const present = at.filter((entry) => entry.at !== -1)
-  const missing = ["Why", "Code", "Done means", "Checks", "Ship"].filter(
-    (heading) => !present.some((entry) => entry.heading === heading),
-  )
-  if (
-    missing.length > 0 ||
-    present.some((entry, i) => i > 0 && entry.at < (present[i - 1]?.at ?? 0))
-  )
-    problems.push(
-      `03-verify.md does not hold ${VERIFY_ORDER.join(" > ")} in that order, each as a ## heading (missing: ${missing.join(", ") || "none"})`,
-    )
-  for (const { heading, marker } of GENERATED) {
-    const body = sectionOf(text, heading)
-    if (body === null) continue
-    const open = `<!-- ql:${marker} -->`
-    const close = `<!-- /ql:${marker} -->`
-    const from = body.indexOf(open)
-    const to = body.indexOf(close)
-    if (from === -1 || to < from || body.indexOf(open, from + 1) !== -1) {
-      problems.push(`"${heading}" is not one block between ${open} and ${close}`)
-      continue
-    }
-    const outside = `${body.slice(0, from)}${body.slice(to + close.length)}`.trim()
-    if (outside !== "") problems.push(`"${heading}" has text outside QualityLayer's markers`)
-    const wrote = body
-      .slice(from + open.length, to)
-      .split("\n")
-      .filter((line) => line.trim() !== "")
-      .filter((line) => !GENERATED_LINES[marker].some((shape) => shape.test(line.trimEnd())))
-    if (wrote.length > 0)
-      problems.push(`"${heading}" holds a line QualityLayer does not write: ${wrote[0]}`)
-  }
-  const diagrams = sectionOf(text, "Diagrams")
-  if (diagrams !== null) {
-    if (!/```mermaid\s[\s\S]*```/.test(diagrams)) problems.push(`"Diagrams" holds no diagram`)
-    if (/^[-*]\s+`[^`\n]+\.[a-z]{1,4}`\s*[:—–-]/m.test(diagrams))
-      problems.push(`"Diagrams" is a file list`)
-  }
-  return problems
-}
-
 /** A pull request description a reviewer reads in one sitting. */
 const MAX_BODY = 12000
 
 /** What only means something in QualityLayer and never goes to a reader on GitHub. */
-const PRIVATE_IN_BODY =
-  /<!--|^## (?:Code|Checks|Changed from the Plan|Ship|Done means)$|\]\((?!https?:|mailto:|#)|`(?:evidence|records)\//m
+const PRIVATE_IN_BODY = /<!--|\]\((?!https?:|mailto:|#)|`(?:evidence|records)\//m
 
-/**
- * The exported pull request body says the reason of Verify's people's file in the same words, holds
- * nothing of QualityLayer's own, and is short enough to read; the file's generated sections are
- * QualityLayer's.
- */
-export function pullRequestBodyProblems(verify: string, body: string | null): string[] {
+/** A drawn result can use any headings. Compare its lead with the actual exported body. */
+export function pullRequestBodyProblems(page: string | null, body: string | null): string[] {
   if (body === null) return ["records/pull-request-body.md is missing"]
   const problems: string[] = []
-  const why =
-    sectionOf(verify, "Why")
-      ?.trim()
-      .split(/\n\s*\n/)[0]
-      ?.trim() ?? ""
-  const text = withoutBodyLinks(body).trimStart()
-  if (!text.startsWith("## Why\n") || why === "" || !text.includes(why))
-    problems.push("records/pull-request-body.md does not open with the Why of 03-verify.md")
+  const text = withoutBodyLinks(body).trim()
+  const lead = page ? pageLead(page) : ""
+  const words = (s: string) =>
+    s
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+      .replace(/[*_`\\]/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+  if (!text || (lead && !words(text).includes(words(lead))))
+    problems.push("records/pull-request-body.md does not include the result page's lead")
   const leaked = PRIVATE_IN_BODY.exec(body)?.[0]
   if (leaked !== undefined)
     problems.push(`records/pull-request-body.md holds a line only QualityLayer can read: ${leaked}`)
   if (body.length > MAX_BODY)
     problems.push(`the pull request body has ${body.length} characters, at most ${MAX_BODY}`)
-  return [...problems, ...generatedSectionProblems(verify)]
+  return problems
 }
 
 /** The kept task's folder: the one `docs/plans/*` holding a `01-plan.md`. */
@@ -355,7 +254,8 @@ export function runCheck(name: string, cwd: string): string[] {
       return proofOrderProblems(doc("01-plan.md"), doc("agents/02-implement.md"))
     case "verify-pr-body":
       return pullRequestBodyProblems(
-        doc("03-verify.md"),
+        read(join(dir, "artifacts/page-verify.html")) ??
+          read(join(dir, "artifacts/page-verify/index.html")),
         read(join(dir, "records/pull-request-body.md")),
       )
     default:

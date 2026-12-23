@@ -2,21 +2,12 @@
 // this HOME, so a folder it cannot watch or make costs live updates for that folder, never the
 // server: a server that dies after its lock leaves a stale lock and a start that reports nothing.
 
-import {
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  setDefaultTimeout,
-  test,
-} from "bun:test"
+import { afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
-setDefaultTimeout(30_000)
 beforeAll(ensureBuilt)
 
 let repo: TmpRepo

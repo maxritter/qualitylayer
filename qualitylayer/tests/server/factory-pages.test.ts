@@ -11,6 +11,7 @@ import { planCmd } from "../../src/cli/commands/plan.ts"
 import { readCmd } from "../../src/cli/commands/read.ts"
 import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
 import { scaffoldComponentDraft } from "../../src/core/factory/authoring.ts"
+import { pinnedRunOf, stageText } from "../../src/core/factory-runtime/stage-text.ts"
 import { schemaForTask } from "../../src/core/factory-runtime/task-schema.ts"
 import { PULL_REQUEST_BODY_RECORD, readRecord } from "../../src/core/interaction-docs/records.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
@@ -166,24 +167,27 @@ Runs as: a script
 <!-- /ql:reviews -->
 `
 
-test("the files, the brief and every reader follow the repository's pages", async () => {
+test("pinned outlines reach the right stop while the files keep the agreement and old blocks", async () => {
   const at = await started(PAGES)
   const { ctx, task } = at
   const plan = await at.read("01-plan.md")
-  const order = [
-    "Summary",
-    "Scope",
-    "Threats",
-    "Done means",
-    "Decided with you",
-    "Reviews",
-    "Rollback",
-  ]
-  expect(headingsOf(plan).slice(0, order.length)).toEqual(order)
-  expect(headingsOf(String(at.reply.template)).slice(0, order.length)).toEqual(order)
-  // The agents' file is Standard's.
-  expect(headingsOf(await at.read("agents/01-plan.md"))).toEqual(["Your request", "Checks"])
-
+  const run = await pinnedRunOf(ctx, task)
+  if (!run) throw new Error("Missing pinned run")
+  const brief = stageText(run, "plan")
+  expect(brief).toContain("**Goal**")
+  expect(brief).toContain("**Risks** (only if needed)")
+  expect(brief).toContain("**Operations**")
+  expect(brief).toContain("**Rollback**")
+  expect(brief).not.toContain("table: Risk")
+  expect(stageText(run, "implement")).not.toContain("**For support**")
+  const result = stageText(run, "verify")
+  expect(result).toContain("**For support**")
+  expect(result).toContain("**What a customer notices**")
+  expect(result).toContain("**Reason**")
+  expect(headingsOf(plan)).toContain("Done means")
+  expect(headingsOf(plan)).not.toContain("Rollback")
+  expect(headingsOf(String(at.reply.template))).toContain("Summary")
+  expect(headingsOf(await at.read("agents/01-plan.md"))).toContain("Checks")
   await at.write("01-plan.md", written(/^---\n[\s\S]*?\n---\n/.exec(plan)?.[0] ?? ""))
   unwrap(await planCmd(ctx, ["draft"]))
   // Rollback is not written: the gate opens all the same.
@@ -196,7 +200,7 @@ test("the files, the brief and every reader follow the repository's pages", asyn
     Screens: "lead-folded",
   })
   const { printed } = unwrap(await readCmd(ctx, ["plan", "--structure"])) as { printed: string }
-  expect(printed).toContain("Rollback: required · lead · agent · missing")
+  expect(printed).toContain("Rollback: optional · lead · agent · missing")
   expect(printed).toContain("not in the schema: Screens")
 
   expect((await planItems(ctx, task)).filter(({ kind }) => kind === "mockup")).toHaveLength(1)
@@ -213,16 +217,10 @@ test("the files, the brief and every reader follow the repository's pages", asyn
   ])
 
   await ensureBuildLog(ctx, task)
-  expect(headingsOf(await at.read("02-implement.md"))).toEqual([
-    "Summary",
-    "For support",
-    "Slices",
-    "Known limits",
-    "Decided while building",
-  ])
+  expect(headingsOf(await at.read("02-implement.md"))).not.toContain("For support")
   await ensureVerifyLog(ctx, task)
   const verify = await at.read("03-verify.md")
-  expect(headingsOf(verify).slice(0, 3)).toEqual(["What a customer notices", "Why", "Code"])
+  expect(headingsOf(verify)).toContain("Done means")
   expect(headingsOf(await ensureDraftDescription(ctx, task))).toEqual(headingsOf(verify))
 })
 
@@ -230,13 +228,12 @@ test("the pull request takes the Verify page's own sections, and Why once", asyn
   const at = await started(PAGES)
   await ensureVerifyLog(at.ctx, at.task)
   const verify = await at.read("03-verify.md")
-  const filled = verify
-    .replace(/(## What a customer notices\n\n)<!-- fill[^\n]*/, "$1Orders load at once.")
-    .replace(/(## Why\n\n)<!-- fill[^\n]*/, "$1Support asked for it.")
-    .replace(
-      /<!-- optional section "Threats"[^\n]*/,
-      '## Threats\n\n```ql-data ql/plan/threat-matrix\n{ "summary": "Only admins read it.", "threats": [] }\n```',
-    )
+  const filled = [
+    "## What a customer notices\n\nOrders load at once.",
+    "## Why\n\nSupport asked for it.",
+    '## Threats\n\n```ql-data ql/plan/threat-matrix\n{ "summary": "Only admins read it.", "threats": [] }\n```',
+    verify.slice(verify.indexOf("## Code")),
+  ].join("\n\n")
   await at.write("03-verify.md", filled)
   const body = await describeChange(at.ctx, at.task)
   expect(headingsOf(body)).toEqual(["What a customer notices", "Why", "Threats"])
@@ -254,7 +251,7 @@ test("a changed block cannot reinterpret a running task in the App or pull reque
   const folder = join(task.repoRoot, ".qualitylayer/components/contracts")
   const data = await ctx.fs.readFile(join(folder, "example.json"))
   const section = `## Contracts\n\n\`\`\`ql-data local/contracts\n${data}\`\`\`\n`
-  await at.write("01-plan.md", (await at.read("01-plan.md")).replace("## Contracts", section))
+  await at.write("01-plan.md", `${await at.read("01-plan.md")}\n${section}`)
   await at.write("03-verify.md", section)
   const check = async (expected: string) => {
     const detail = unwrap(await taskDetail(ctx, at.id))
@@ -286,12 +283,12 @@ test("the unsent record includes the proposal's Plan summary and rendered Verify
 })
 
 test("the start says which page an error kept from applying, and Standard's applies", async () => {
-  const at = await started({ "plan.md": "# Plan\n\n## Risks (tabel: Risk)\n" })
+  const at = await started({ "plan.md": "# Plan\n\n## Risks (only when needed)\n" })
   const line =
-    '.qualitylayer/pages/plan.md, line 3, has an error, so this page is not used: "tabel: Risk" is not a format. Did you mean "table: Risk"?'
+    '.qualitylayer/pages/plan.md, line 3, has an error, so this page is not used: Write "only if needed" in place of "only when needed".'
   expect(at.reply.warnings).toEqual([line])
   expect(String(at.reply.instructions)).toStartWith(`Tell the person: ${line}`)
-  expect(headingsOf(await at.read("01-plan.md"))).toContain("Approach")
+  expect(headingsOf(await at.read("01-plan.md"))).toContain("Done means")
 })
 
 test("on Standard a screen outside Interface is no design to compare, and no reader sees a page", async () => {
@@ -305,5 +302,5 @@ test("on Standard a screen outside Interface is no design to compare, and no rea
   expect(unwrap(await taskDetail(at.ctx, at.id))).not.toHaveProperty("pageBlocks")
   expect(
     (await schemaForTask(at.ctx, at.task, "01-plan.md"))?.sections.map((s) => s.heading),
-  ).toContain("Engineering decisions")
+  ).toContain("Scope")
 })

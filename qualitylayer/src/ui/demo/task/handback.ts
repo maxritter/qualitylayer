@@ -9,7 +9,7 @@ import type { Moment } from "./moments.ts"
 import { stepPage } from "./page.ts"
 
 const REQUEST = "Rename the heading Links to Opening links in README.md"
-const WHY = "One heading in one file — too small for a Plan"
+const WHY = "One heading in one file, too small for a Plan"
 const PROMPT =
   "In README.md, rename the heading Links to Opening links. Check the rendered heading."
 
@@ -53,7 +53,7 @@ export const handback: Area = {
     return {
       ...task,
       title: REQUEST,
-      session: null,
+      session: task.session && { ...task.session, state: "waiting" },
       handedBack: { reason: WHY, prompt: PROMPT, words: REQUEST },
       items: [item()],
       openItems: 0,

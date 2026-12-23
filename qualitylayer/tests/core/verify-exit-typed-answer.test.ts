@@ -119,6 +119,7 @@ describe("words that name no choice", () => {
     for (const [said, words] of [
       ["1, Done means only the API", "Done means only the API"],
       [`${EXIT_AMEND}: print the commit too`, "print the commit too"],
+      ["Change what Done means: print the commit too", "print the commit too"],
     ]) {
       const f = await verifyFixture()
       await typed(f, await atTheCap(f), said as string, "chat")

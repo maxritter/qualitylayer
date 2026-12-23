@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>After you approve</title>
+<meta name="description" content="The header after the approval in every state, the pull request sheet, and the last list of a task.">
+<link rel="stylesheet" href="workflow.css">
+</head>
+<body>
+<main>
+<a class="back" href="index.html">← Workflow</a>
+<header><h1>After you approve</h1>
+<p class="lead">One line in the header says what the change still lacks, and one button does the next thing. Committing belongs to Git, so QualityLayer does not explain it with a list of files.</p></header>
+
+<section><figure class="pic"><img class="lt" src="pictures/after-approved-light.webp" alt="Verify after the approval: the line and Create pull request stand where Approve was."><img class="dk" src="pictures/after-approved-dark.webp" alt="Verify after the approval: the line and Create pull request stand where Approve was."><figcaption>The line stands where Approve was, on every stage of the task.</figcaption></figure></section>
+
+<section><h2>Every state of the header</h2>
+<table class="after"><tbody>
+<tr><td>Approved, not committed</td><td><div class="hdr"><span>Approved. Ready for a pull request.</span><i class="on">Create pull request</i></div></td><td>A commit of your own counts too</td></tr>
+<tr><td>Committed on a branch</td><td><div class="hdr"><span>Approved. Not merged yet.</span><i class="on">Create pull request</i></div></td><td>Merged on the web? Pull main first</td></tr>
+<tr><td>Committed on main</td><td><div class="hdr"><span>Approved. Not pushed yet.</span></div></td><td>Ends when origin/main has it</td></tr>
+<tr><td>Changed since your approval</td><td><div class="hdr"><span>2 changes since your approval</span><i>View the change</i><i class="on">Approve change</i></div></td><td>The change opens in place, with its commits</td></tr>
+<tr><td>Branch rewritten</td><td><div class="hdr"><span>Rewritten since your approval</span><i>View the change</i><i class="on">Approve change</i></div></td><td>After an amend, a rebase or a force push</td></tr>
+<tr><td>Approved files gone</td><td><div class="hdr"><span>Approved. The approved files are gone.</span></div></td><td>No commit holds them</td></tr>
+<tr><td>Nothing changed</td><td><div class="hdr"><span>Approved. Nothing to merge.</span></div></td><td></td></tr>
+<tr><td>Pull request open</td><td><div class="hdr"><span>Pull request #412 · checks running</span><i>Open on GitHub</i></div></td><td>Names what waits for you first</td></tr>
+<tr><td>Pull request closed</td><td><div class="hdr"><span>Pull request #412 was closed without a merge</span></div></td><td></td></tr>
+<tr><td>Merged or pushed</td><td><div class="hdr"><span>Merged into main</span><i>Start a follow-up</i></div></td><td>QualityLayer sees it in Git and closes the task</td></tr></tbody></table>
+<p class="note">Home and the sidebar use the same words. For the rare merge Git can't show, Mark as merged is in the More menu while nothing is open on GitHub; in a terminal it is <code>qualitylayer pr merged --asked</code>. Nothing here ever pushes, merges or commits by itself.</p></section>
+
+<section><h2>Create pull request</h2><p class="sub">Nothing happens before the click, and the button names every step it takes.</p>
+<div class="seg" role="group" aria-label="Show"><button type="button" data-show="sheet:sheet" aria-pressed="true">The sheet</button><button type="button" data-show="sheet:main" aria-pressed="false">On the base branch</button><button type="button" data-show="sheet:hook" aria-pressed="false">A step that stops</button><button type="button" data-show="sheet:since" aria-pressed="false">Commits made after</button><button type="button" data-show="sheet:changed" aria-pressed="false">Files changed</button></div>
+<figure class="pic" data-view="sheet:sheet"><img class="lt" src="pictures/pr-sheet-light.webp" alt="The sheet with the text, the files it commits and where it pushes."><img class="dk" src="pictures/pr-sheet-dark.webp" alt="The sheet with the text, the files it commits and where it pushes."><figcaption>The text comes from the result page. Edit it before it goes out. The files stand here, where they matter.</figcaption></figure>
+<figure class="pic" data-view="sheet:main" hidden><img class="lt" src="pictures/pr-sheet-main-light.webp" alt="The sheet creates a branch first."><img class="dk" src="pictures/pr-sheet-main-dark.webp" alt="The sheet creates a branch first."><figcaption>Built on the base branch: the click creates a branch first. The base gets no commit and no push.</figcaption></figure>
+<figure class="pic" data-view="sheet:hook" hidden><img class="lt" src="pictures/pr-sheet-hook-light.webp" alt="The sheet after a failed hook."><img class="dk" src="pictures/pr-sheet-hook-dark.webp" alt="The sheet after a failed hook."><figcaption>A failed hook, signature or push shows what Git printed and puts everything back. Trying again takes only the open steps.</figcaption></figure>
+<figure class="pic" data-view="sheet:since" hidden><img class="lt" src="pictures/pr-sheet-since-light.webp" alt="The sheet names commits made after the approval."><img class="dk" src="pictures/pr-sheet-since-dark.webp" alt="The sheet names commits made after the approval."><figcaption>It names the new commits and sends nothing until you approve them.</figcaption></figure>
+<figure class="pic" data-view="sheet:changed" hidden><img class="lt" src="pictures/pr-sheet-changed-light.webp" alt="The sheet refuses files that changed since the approval."><img class="dk" src="pictures/pr-sheet-changed-dark.webp" alt="The sheet refuses files that changed since the approval."><figcaption>It never commits something you have not seen.</figcaption></figure>
+<ul class="l" style="margin-top:18px"><li>It commits only the files you approved, with your hooks, signing and author. Other changed or staged files stay as they are.</li><li>Without a remote, or with <code>gh</code> missing or signed out, it says why and offers Copy draft.</li></ul></section>
+
+<section><h2>The last list</h2><p class="sub">While the pull request is open, its checks and comments are the task's last list. The agent fixes what it can.</p>
+<figure class="pic"><img class="lt" src="pictures/list-pr-light.webp" alt="The open pull request as a list: the agent&#x27;s watch, GitHub&#x27;s checks and the comments."><img class="dk" src="pictures/list-pr-dark.webp" alt="The open pull request as a list: the agent&#x27;s watch, GitHub&#x27;s checks and the comments."></figure>
+<table style="margin-top:22px"><tbody><tr><td>It needs you</td><td>A card above the list, only while something waits: a check the agent gave up on, or a comment it can't settle.</td></tr>
+<tr><td>Words from outside</td><td>A comment by someone who can't write to the repository is held. Its row says so. The agent neither reads it nor is woken by it until you choose Hand to agent.</td></tr>
+<tr><td>A fix waits to go out</td><td>One line names the commits and the place, with Push the fix. If either moved since, nothing is pushed.</td></tr>
+<tr><td>The pull request as a page</td><td>In Files, as the reviewer reads it. No button on the result page.</td></tr></tbody></table>
+<figure class="pic"><img class="lt" src="pictures/pr-push-fix-light.webp" alt="The line that offers to push a fix."><img class="dk" src="pictures/pr-push-fix-dark.webp" alt="The line that offers to push a fix."></figure></section>
+</main>
+<script src="workflow.js"></script>
+</body>
+</html>

@@ -14,7 +14,7 @@ test("the body says why and what proved each point, and has none of QualityLayer
   // The file itself keeps them, for the person and the agents.
   expect(text).toContain("<!-- ql:code -->")
   expect(text).toContain("## Checks")
-  const body = pullRequestBody(text)
+  const body = pullRequestBody(text, "3 of 3 proven")
   const headings = [...body.matchAll(/^## (.+)$/gm)].map((m) => m[1])
   // The reviewer passed two points; the person confirmed the one only they can judge.
   expect(headings).toEqual(["Why", "How it was proven"])
@@ -164,13 +164,14 @@ test("a picture's lead goes with the picture, and a script on this computer is n
   )
 })
 
-test("points proven on an earlier commit than the one that goes out say so", () => {
-  const verify = (code: string) =>
-    `# T\n\n## Why\n\nBecause.\n\n## Code\n\n<!-- ql:code -->\nAll 1 point ${code}\n<!-- /ql:code -->\n\n## Done means\n\nPassed in a scripted run (run 1).\n1. It adds\n\n## Ship\n\nx\n`
-  expect(pullRequestBody(verify("passed on commit 1a2b3c4; the code changed since"))).toContain(
-    "## How it was proven\n\nChecked on commit 1a2b3c4; the code changed since.\n\n- It adds\n",
+test("the facts line stands over what was proven, and alone it is no section", () => {
+  const verify = (proof: string) =>
+    `# T\n\n## Why\n\nBecause.\n\n## Done means\n\n${proof}\n\n## Ship\n\nx\n`
+  const facts = "1 of 1 proven, the code changed since commit 1a2b3c4"
+  expect(pullRequestBody(verify("Passed in a scripted run (run 1).\n1. It adds"), facts)).toContain(
+    `## How it was proven\n\n${facts}\n\n- It adds\n`,
   )
-  expect(pullRequestBody(verify("pass"))).toContain("## How it was proven\n\n- It adds\n")
+  expect(pullRequestBody(verify("No run has passed yet."), facts)).toBe("## Why\n\nBecause.\n")
 })
 
 test("nothing written gives no text: template comments and unproven points never go out", () => {

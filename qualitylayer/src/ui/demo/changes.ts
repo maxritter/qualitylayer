@@ -1,9 +1,7 @@
-// The change of a task in the demo, as the Files tab's card and the Changes page read it: the billing task's
-// own files, the audit task's two, and a small change for any other. Illustrative content only.
+// The change of a task in the demo, as the Files tab's card and the Changes page read it: the audit
+// task's two files, and a small change for any other. The stories with code of their own read it from there. Illustrative content only.
 
 import type { Changes } from "../api.ts"
-import { DEMO_TASK_ID } from "./task/index.ts"
-import { demoChanges } from "./task/walkthrough.ts"
 
 const AUDIT: Changes = {
   base: "demo-base",
@@ -32,5 +30,4 @@ const EXPORT_LIMIT: Changes = {
   diff: "diff --git a/src/export/limit.ts b/src/export/limit.ts\n--- a/src/export/limit.ts\n+++ b/src/export/limit.ts\n@@ -1,1 +1,2 @@\n-export const exportReport = handler\n+export const exportReport = withAccountLimit(handler)\n+// Return Retry-After when the limit is reached\n",
 }
 
-export const demoTaskChanges = (id: string): Changes =>
-  id === DEMO_TASK_ID ? demoChanges() : id === "audit" ? AUDIT : EXPORT_LIMIT
+export const demoTaskChanges = (id: string): Changes => (id === "audit" ? AUDIT : EXPORT_LIMIT)

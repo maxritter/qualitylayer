@@ -137,8 +137,8 @@ export const hold =
   }
 
 const RAIL = "[data-testid=right-sidebar]"
-/** Verify's status board: the four stages of checks and the verdicts they gather. */
-const PROOF = "[data-testid=verify-board]"
+/** The list of a working stage: Verify's checks and reviewers with where each stands. */
+const PROOF = "[data-testid=stage-list]"
 
 export const STOPS: TourStop[] = [
   {
@@ -198,9 +198,9 @@ export const STOPS: TourStop[] = [
     you: true,
     sel: "[data-testid=step-gist]",
     also: ".ir-header-decisions",
-    // Under Approve Plan, clear of the summary, which starts at the left.
+    // Under Approve Plan, clear of the title, which starts at the left.
     card: "end",
-    text: "Inspect the plan, diagrams and interactive mockups, pin feedback, then approve.",
+    text: "Read the Plan as one page your agent drew. Click a spot to comment on it, then approve.",
     enter: hold({ nav: false, rail: false }),
   },
   {
@@ -255,7 +255,7 @@ export const STOPS: TourStop[] = [
     label: "Verify",
     icon: ShieldCheckIcon,
     sel: PROOF,
-    text: "Deterministic checks, security scans and independent review verify your working tree; evidence stays here.",
+    text: "Checks, security scans and independent reviewers go through the change. Open a row to see what it found.",
     // The agent's session in its Terminal stays beside the checks, the same on Next and on Back from
     // Approve the change (its Conversation tab would offer to start a verification agent instead).
     enter: (host) => {
@@ -270,8 +270,9 @@ export const STOPS: TourStop[] = [
     label: "Approve the change",
     icon: BadgeCheckIcon,
     you: true,
-    sel: "[data-testid=review-code-row]",
-    text: "Compare Before/After visuals, pin inline feedback, then approve or open a pull request.",
+    // The page's head: what waits, and the switch to the code.
+    sel: "[data-testid=step-gist]",
+    text: "See the result and how each point was proven, switch to Code for the change, then approve or open a pull request.",
     card: "right",
     enter: hold({ nav: false, rail: false }),
   },

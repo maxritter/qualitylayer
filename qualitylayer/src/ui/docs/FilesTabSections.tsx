@@ -260,6 +260,8 @@ export function FilesDocumentsSection({
       <ol className="ir-docs-steps">
         {(earlierDocs ?? []).map((doc) => {
           const active = selectedName === doc.name && recordPath === null
+          // Many earlier files have no name but their file's.
+          const names = [...new Set([doc.label, doc.name])]
           return (
             <li
               key={doc.name}
@@ -272,7 +274,7 @@ export function FilesDocumentsSection({
                 className="ir-doc-step"
                 data-testid="document-row"
                 aria-current={active ? "page" : undefined}
-                aria-label={`${doc.label} ${doc.name}`}
+                aria-label={names.join(" ")}
                 title={fullPathOf(task, doc.name)}
                 onClick={() => {
                   setDocumentRecord(null)
@@ -282,7 +284,9 @@ export function FilesDocumentsSection({
               >
                 <span className="ir-doc-step-l">
                   <b className="ir-doc-step-t">{doc.label}</b>
-                  <span>{doc.name}</span>
+                  {names.slice(1).map((name) => (
+                    <span key={name}>{name}</span>
+                  ))}
                 </span>
               </button>
             </li>

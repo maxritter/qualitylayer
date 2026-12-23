@@ -195,7 +195,7 @@ describe("CPU counter sampling intervals", () => {
       child.kill()
       await child.exited
     }
-  }, 15_000)
+  })
 })
 
 describe("one meaning of memory and CPU per system", () => {

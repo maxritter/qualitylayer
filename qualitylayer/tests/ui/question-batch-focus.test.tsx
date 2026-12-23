@@ -142,7 +142,7 @@ test("the meta line says what the question settles and who waits", () => {
     <QuestionBatch turn={sixOfWhichTwoAnswered()} send={() => true} theme="light" />,
   )
   const settles = view.getByTestId("batch-settles")
-  expect(settles.textContent).toBe("SettlesDone means 1")
+  expect(settles.textContent).toBe("SettlesHow we prove it, 1")
   expect(view.getByTestId("batch-live").textContent).toBe("Claude Code waits")
 })
 

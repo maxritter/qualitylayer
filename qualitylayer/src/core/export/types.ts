@@ -18,6 +18,8 @@ export type ExportInput = {
   markdown?: string
   assets?: ExportAsset[]
   revision?: string
+  /** With `markdown`: the text for the clipboard, formatted and with its pictures inside, not a file. */
+  copy?: true
 }
 export type ExportFile = {
   name: string

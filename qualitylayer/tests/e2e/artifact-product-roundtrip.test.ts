@@ -351,6 +351,8 @@ test.skipIf(!chrome || !makekit)(
             "| A1 | Open the Confirmed booking and select Compare departures | The approved Compare departures action remains available |",
           ),
       )
+      const asked = await repo.run(["gate", "open", "plan"])
+      expect(asked.json.ok, JSON.stringify(asked.json).slice(0, 900)).toBe(true)
       const appRoute = (fragment: string) => `${cockpit?.base}/?in=app#${taskRoute}/${fragment}`
       await page.goto(appRoute("01-plan.md"))
       const planEvidence = page.getByRole("region", { name: "Product evidence" })
@@ -499,8 +501,10 @@ test.skipIf(!chrome || !makekit)(
       await page.goto(appRoute("03-verify.md"))
       const verify = page.getByTestId("screen-compare")
       const backToVerify = chip(page, "Back to Verify")
-      await backToVerify.or(verify).first().waitFor()
+      await backToVerify.or(page.getByTestId("stop-screens")).first().waitFor()
       if (await backToVerify.isVisible()) await backToVerify.click()
+      // The recorded screen stands beside its design, one click below the page's facts.
+      await page.getByTestId("stop-screens").locator("summary").first().click()
 
       await webExpect(verify.getByRole("region", { name: "Product evidence" })).toContainText(
         planClaim,
@@ -545,7 +549,6 @@ test.skipIf(!chrome || !makekit)(
       repo.cleanup()
     }
   },
-  120000,
 )
 
 test.skipIf(!chrome)(
@@ -648,5 +651,4 @@ test.skipIf(!chrome)(
       repo.cleanup()
     }
   },
-  45_000,
 )

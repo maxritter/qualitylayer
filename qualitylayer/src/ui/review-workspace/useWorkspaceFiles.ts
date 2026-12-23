@@ -1,11 +1,11 @@
 // Derives filtered file groups, active order, slices, and look-first lists for ReviewWorkspace.
 
 import { useMemo } from "react"
-import type { LineFinding } from "../../core/review/findings.ts"
 import type { Walkthrough } from "../../core/review/walkthrough.ts"
 import type { Comment } from "../api.ts"
 import type { ReviewFileGroups } from "../timeline/Walkthrough.tsx"
 import { factsOf, titlesOf } from "./details.ts"
+import type { LineNote } from "./line-notes.ts"
 import type { ReadingMode } from "./ReadingControls.tsx"
 import type { ChoiceState } from "./useWorkspaceViewer.ts"
 import {
@@ -17,10 +17,14 @@ import {
 } from "./workspace-files-model.ts"
 import { type Folds, filesOf, foldCounts } from "./workspace-model.ts"
 
+const NO_NOTES: readonly LineNote[] = []
+
 export function useWorkspaceFiles(params: {
   view: ReviewFileGroups & Pick<Partial<Walkthrough>, "columns" | "rounds">
   comments: readonly Comment[]
-  findings: readonly LineFinding[] | undefined
+  notes: readonly LineNote[] | undefined
+  deciding: boolean
+  oneFile: boolean
   folds: Folds
   sinceRound: string | null
   activeSlice: number | null
@@ -32,7 +36,9 @@ export function useWorkspaceFiles(params: {
   const {
     view,
     comments,
-    findings,
+    notes = NO_NOTES,
+    deciding,
+    oneFile,
     folds,
     sinceRound,
     activeSlice,
@@ -76,16 +82,21 @@ export function useWorkspaceFiles(params: {
         order,
         initialFile,
         explicit,
+        oneFile,
         sinceRound,
         activeSlice,
         mode,
         versionChoice,
       }),
-    [order, initialFile, explicit, sinceRound, activeSlice, mode, versionChoice],
+    [order, initialFile, explicit, oneFile, sinceRound, activeSlice, mode, versionChoice],
   )
   const feedback = useMemo(
-    () => deriveFeedbackMaps(comments, findings, selection.allParts, allReadableOrder),
-    [comments, findings, selection.allParts, allReadableOrder],
+    () =>
+      deriveFeedbackMaps(comments, notes, selection.allParts, {
+        files: allReadableOrder,
+        deciding,
+      }),
+    [comments, notes, selection.allParts, allReadableOrder, deciding],
   )
   const sliceState = useMemo(
     () =>

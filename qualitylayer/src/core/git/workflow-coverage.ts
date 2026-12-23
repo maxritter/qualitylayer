@@ -18,7 +18,8 @@ const COMMITTED_READS_KEPT = 20_000
 const committedReads = new Map<string, { bytes: number; hash: string; fits: number }>()
 const ancestries = new Map<string, boolean>()
 
-async function sourceHash(ctx: Ctx, task: Task, source: PartSource | null, budget: Budget) {
+/** The digest of a recorded side's text; undefined when it is over the budget left. */
+export async function sourceHash(ctx: Ctx, task: Task, source: PartSource | null, budget: Budget) {
   if (source === null) return null
   if (source.kind !== "git") return source.hash
   if (budget.left <= 0) return undefined

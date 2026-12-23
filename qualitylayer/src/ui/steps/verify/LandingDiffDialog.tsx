@@ -1,10 +1,11 @@
-// "View the change" on the Review card of a shipped task: what git says changed between the commit
+// "View the change" in the header of an approved task: what git says changed between the commit
 // the person approved and the head waiting for Approve change, whoever made the commits. It reads
 // the server's own diff, never the build receipts, so nothing the header approves is out of sight.
 
 import { cn } from "cn"
 import { useEffect, useState } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import type { LandingCommit } from "../../../core/ship/landing.ts"
 import type { Api } from "../../api.ts"
 import { parseDiff } from "../../parse-diff.ts"
 
@@ -88,8 +89,8 @@ function Body({ taskId, api }: { taskId: string; api: Api }) {
           <li key={file.path} className="flex items-baseline justify-between gap-3">
             <span className="min-w-0 break-all font-mono">{file.path}</span>
             <span className="shrink-0 tabular-nums">
-              <span className="ld-add">+{file.added}</span>{" "}
-              <span className="ld-del">−{file.removed}</span>
+              <span className="text-[color:var(--ql-check)]">+{file.added}</span>{" "}
+              <span className="text-danger">−{file.removed}</span>
             </span>
           </li>
         ))}
@@ -102,14 +103,31 @@ function Body({ taskId, api }: { taskId: string; api: Api }) {
   )
 }
 
+/** The commits made since, newest first: whose work the diff below adds up. */
+function Commits({ commits }: { commits: readonly LandingCommit[] }) {
+  if (commits.length === 0) return null
+  return (
+    <ul className="m-0 grid list-none gap-0.5 p-0 text-[13px]" data-testid="landing-since">
+      {commits.map((commit) => (
+        <li key={commit.sha} className="min-w-0 break-words">
+          <code className="text-xs text-muted-foreground">{commit.sha.slice(0, 7)}</code>{" "}
+          {commit.subject}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export function LandingDiffDialog({
   taskId,
   api,
+  commits = [],
   open,
   onOpenChange,
 }: {
   taskId: string
   api: Api
+  commits?: readonly LandingCommit[]
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
@@ -124,6 +142,7 @@ export function LandingDiffDialog({
           <DialogTitle>Changes since your approval</DialogTitle>
         </DialogHeader>
         <div className="flex min-h-0 flex-col gap-3 overflow-hidden">
+          <Commits commits={commits} />
           <Body taskId={taskId} api={api} />
         </div>
       </DialogContent>

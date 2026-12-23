@@ -64,4 +64,4 @@ test("native CLI imports, reads, edits, copies, exports, deletes and restores ar
   const restored = await run("inspect", "welcome", "--project")
   expect(String(restored.html)).toContain("Begin here")
   expect(await repo.git(["status", "--porcelain"])).not.toContain("docs/artifacts")
-}, 120_000)
+})

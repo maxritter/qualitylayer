@@ -1,5 +1,5 @@
 // What a file's header in the Review workspace says besides its path: why it changed (the cards that
-// wrote it, or in words when no card did) and its tags (new, risky with its slice). Read from the
+// wrote it, or in words when no card did) and its tags. Read from the
 // walkthrough the App already has; nothing here is written by an agent.
 
 import type { ChangePart, WalkFile } from "../../core/review/walkthrough.ts"
@@ -10,11 +10,11 @@ export type FileRole = "slice" | "decided" | "fix" | "document"
 
 export type FileFacts = {
   role: FileRole
-  /** The slice that built it; null for a file outside every slice. */
+  /** The step that built it; null for a file outside every step. */
   slice: number | null
 }
 
-/** How each file of the change stands: its role, its slice and its slice. */
+/** How each file of the change stands: its role and the step that built it. */
 export function factsOf(view: ReviewFileGroups): Map<string, FileFacts> {
   const facts = new Map<string, FileFacts>()
   for (const s of view.slices)
@@ -69,15 +69,15 @@ export function whyOf(
       note: treeNote !== "" ? `${treeNote} · the agent's choice` : "the agent's choice",
     }
   if (treeNote !== "") return { tasks, note: treeNote }
-  return { tasks, note: tasks.length === 0 ? "No card names it" : "" }
+  return { tasks, note: tasks.length === 0 ? "No step names it" : "" }
 }
 
-/** Where a version of a file stands says nothing of why it changed; only a commit or a saved edit is named. */
-const WORKING_TREE = "Working tree"
+/** Where a file's text was recorded says nothing of why it changed; one version of several is named. */
+const WHOLE = ["Working tree", "All edits"]
 
 /** Why one version of a file changed: the file's own reason, then the commit or edit it is. */
 export function whyOfPart(why: Why, part: Pick<ChangePart, "kind" | "label">): Why {
-  if (part.label === WORKING_TREE) return why
+  if (WHOLE.includes(part.label)) return why
   const version = part.kind === "commit" ? `commit ${part.label}` : part.label.toLowerCase()
   return { ...why, note: why.note === "" ? version : `${why.note} · ${version}` }
 }

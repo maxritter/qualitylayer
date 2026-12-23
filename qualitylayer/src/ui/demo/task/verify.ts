@@ -5,12 +5,14 @@
 
 import type { VerificationRun } from "../../../core/review/screen-evidence.ts"
 import type { TaskDetail } from "../../api.ts"
-import { applyVerifyVariant } from "../verify.ts"
+import { screenFile } from "../recorded-screens.ts"
 import { setVerifyMode, verifyModeField } from "../verify-mode.ts"
 import type { Area } from "./area.ts"
 import { agentFilesThrough, TASK_AGENT_FILES, TASK_FILES } from "./documents.ts"
-import { MOMENTS, type Moment } from "./moments.ts"
+import { isLight, MOMENTS, type Moment } from "./moments.ts"
 import { stepPage } from "./page.ts"
+import { billingRows, checklistOf, OPEN_WORDS } from "./proof.ts"
+import { toldMoment } from "./told.ts"
 import {
   demoLanes,
   demoVerifyAgents,
@@ -25,12 +27,7 @@ export { demoLanes, demoVerifyAgents, demoVerifyDocument, finalStages, type Veri
 
 type Mode = VerifyDemoMode
 
-/** Long on purpose: a command with a path never fits one line of a phone's column. */
-const REUSED_CHECKS = [
-  "npm run typecheck",
-  "npm run lint",
-  "cd services/billing && npx vitest run src/pricing.test.ts src/outbox.test.ts",
-]
+const REUSED_CHECKS = ["npm run typecheck", "npm run lint", "npm test"]
 
 const MINUTE = 60_000
 
@@ -51,16 +48,17 @@ function demoCheckReceipt(mode: Mode): NonNullable<TaskDetail["verifyActivity"]>
   }
 }
 
-/** The question the fix rounds' exit asks at `verify-asked`: how Verify goes on with point 3 open. */
+/** The question the fix rounds' exit asks at `verify-asked`: how Verify goes on with one result open. */
 const exitQuestion = (now: number): NonNullable<TaskDetail["question"]> => ({
   id: "verify-exit-2-1",
   number: 9,
   asked: now - 5 * MINUTE,
-  question: "Point 3 needs a decision about what Done means. How should Verify go on?",
+  question:
+    "The email at 100 % can come after the next five-minute total. How should Verify go on?",
   choices: [
     {
-      label: "Change what Done means",
-      detail: "Say what point 3 promises for a downgrade; the checks run again against it.",
+      label: "Change the agreed result",
+      detail: "Say how late the email may be; the checks run again against that.",
       words: true,
     },
     {
@@ -69,13 +67,13 @@ const exitQuestion = (now: number): NonNullable<TaskDetail["question"]> => ({
     },
     {
       label: "Keep it red and review it",
-      detail: "Point 3 stays failed in the review; you decide there.",
+      detail: "The result stays open in the review; you decide there.",
     },
     { label: "Stop the task", detail: "End the task here. Its files stay." },
   ],
   recommended: 1,
   grade: 1,
-  why: "1 point is open after 2 fix rounds.",
+  why: `One result is open after two fix rounds: ${OPEN_WORDS}.`,
 })
 
 /** The events of Verify at one mode, laid over the moment's task. */
@@ -94,7 +92,7 @@ function verifyEvents(task: TaskDetail, mode: Mode): Record<string, unknown>[] {
   ]
   if (mode === "fixing") events.push(failed(40))
   if (mode === "asked")
-    events.push(failed(100), failed(60), failed(20), {
+    events.push(failed(70), failed(30), {
       event: "verify_exit",
       reason: "person_needed",
       ts: at(5),
@@ -109,74 +107,59 @@ function verifyEvents(task: TaskDetail, mode: Mode): Record<string, unknown>[] {
   return events
 }
 
-/** The pictures the verdicts cite at a mode, latest run first: the review's run, then the recheck's. */
+/** The screens the reviewer recorded in the run that passed: the ones the result page shows. */
 export function demoVerificationRuns(moment: Moment): VerificationRun[] {
   const mode = modeOf(moment)
-  if (MOMENTS[moment].stage === "shipped") return [SECOND_RUN, FIRST_RUN]
-  if (mode === null) return []
-  return reading(mode) || mode === "fixing" ? [FIRST_RUN] : [SECOND_RUN, FIRST_RUN]
+  const passed = MOMENTS[moment].stage === "shipped" || mode === "yours" || mode === "rechecking"
+  if (!passed || moment === "verify-light-ready") return []
+  return [
+    {
+      run: "it2",
+      mode: "scripted",
+      at: Date.now() - 30 * MINUTE,
+      passed: true,
+      files: (["account-built", "account-support"] as const).map((shot) => ({
+        file: screenFile(shot),
+        kind: "picture" as const,
+        cites: "Done means 6, A6",
+        at: Date.now() - 31 * MINUTE,
+        step: "A6",
+      })),
+    },
+  ]
 }
 
-const hex = (n: number) => n.toString(16).padStart(24, "0")
-const pictureFile = (n: number, cites: string, step?: string) => ({
-  file: `evidence/screen-${hex(n)}.png`,
-  kind: "picture" as const,
-  cites,
-  at: 1_700_000_000_000 + n,
-  ...(step === undefined ? {} : { step }),
-})
-const FIRST_RUN: VerificationRun = {
-  run: "it1",
-  mode: "scripted",
-  at: 1_700_000_000_000,
-  passed: false,
-  files: [
-    pictureFile(1, "Done means 1"),
-    pictureFile(2, "Done means 2, A3"),
-    pictureFile(3, "Done means 4"),
-    pictureFile(4, "A5"),
-    pictureFile(5, "Done means 6"),
-    pictureFile(6, "A7"),
-  ],
-}
-const SECOND_RUN: VerificationRun = {
-  run: "it2",
-  mode: "real-session",
-  at: 1_700_000_900_000,
-  passed: true,
-  files: [
-    pictureFile(11, "Done means 3", "A1"),
-    pictureFile(12, "A4", "A2"),
-    pictureFile(13, "Done means 8"),
-    pictureFile(14, "A9"),
-  ],
-}
-
-let at: Moment = "verify-checking"
+/** The task's pages with Verify's file as it reads in this mode. */
+const withVerifyPage = (task: TaskDetail, mode: VerifyDemoMode, light: boolean) =>
+  task.pages?.map((page) =>
+    page.step === "verify" ? stepPage("verify", demoVerifyDocument(mode, light)) : page,
+  )
 
 export const verify: Area = {
   documents: {
+    // Past Verify (approved, its pull request) the file is the one the person approved.
     get [TASK_FILES.verify]() {
-      return demoVerifyDocument(modeOf(at) ?? "checking", at === "verify-light")
+      return demoVerifyDocument(modeOf(toldMoment()) ?? "yours", isLight(toldMoment()))
     },
     get [TASK_AGENT_FILES.verify]() {
-      return demoVerifyAgents(modeOf(at) ?? "checking", at === "verify-light")
+      return demoVerifyAgents(modeOf(toldMoment()) ?? "yours", isLight(toldMoment()))
     },
   },
   patch: (task: TaskDetail, moment: Moment): TaskDetail => {
-    at = moment
     const mode = modeOf(moment)
-    if (mode === null) return task
-    const light = moment === "verify-light"
+    if (mode === null)
+      return MOMENTS[moment].stage === "shipped"
+        ? { ...task, pages: withVerifyPage(task, "yours", false) }
+        : task
+    const light = isLight(moment)
     const displayedMode = mode === "red" ? "checking" : mode
-    if (reading(mode) || mode === "fixing" || mode === "asked") applyVerifyVariant(task, "live")
-    if (mode === "rechecking") applyVerifyVariant(task, "unsettled")
     setVerifyMode(task, displayedMode)
     return {
       ...task,
-      pages: task.pages?.map((page) =>
-        page.step === "verify" ? stepPage("verify", demoVerifyDocument(mode, light)) : page,
-      ),
+      pages: withVerifyPage(task, mode, light),
+      checklist: checklistOf(billingRows(moment), {
+        rounds: reading(mode) ? 0 : mode === "asked" ? 3 : 1,
+      }),
       verifyLanes: demoLanes(mode, light),
       ...(reading(mode) && !light ? { verifyActivity: demoCheckReceipt(mode) } : {}),
       events: verifyEvents(task, mode),
@@ -190,7 +173,9 @@ export const verify: Area = {
       ],
       agents: agentFilesThrough("verify"),
       reusedChecks: REUSED_CHECKS,
-      evidence: ["it1-retries.png", "it2-ledger.png", "it2-invoice.png"],
+      evidence: (["account-built", "account-support"] as const).map((shot) =>
+        screenFile(shot).slice("evidence/".length),
+      ),
     }
   },
 }

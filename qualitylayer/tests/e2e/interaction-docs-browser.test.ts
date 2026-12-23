@@ -300,7 +300,6 @@ for (const width of [1280, 1024])
           await browser.close()
         }
       }),
-      120000,
     )
 
 test.concurrent(
@@ -342,7 +341,6 @@ test.concurrent(
       await browser.close()
     }
   }),
-  120000,
 )
 
 test.concurrent(
@@ -502,7 +500,6 @@ test(
       await browser.close()
     }
   }),
-  120000,
 )
 
 test.concurrent(
@@ -555,13 +552,13 @@ test.concurrent(
         `${server.base}/?token=${server.token}#/task/${encodeURIComponent(id)}/01-plan.md`,
       )
       await page.waitFor(
-        "document.querySelector('[data-testid=step-page] [data-section=\"Done means\"]')?.textContent.includes('The binary prints its semantic version')",
+        "document.querySelector('[data-testid=step-page] [data-testid=stop-proof]')?.textContent.includes('The binary prints its semantic version')",
       )
-      // The Plan draws Done means as rows on its step page: the revised point in place beside the
+      // The Plan's page draws its points as rows: the revised point in place beside the
       // earlier agreement.
       expect(
         await page.evaluate<string>(
-          "document.querySelector('[data-testid=step-page] [data-section=\"Done means\"]').textContent",
+          "document.querySelector('[data-testid=step-page] [data-testid=stop-proof]').textContent",
         ),
       ).toContain("The help names the flag")
       expect(
@@ -600,7 +597,6 @@ test.concurrent(
       await browser.close()
     }
   }),
-  120000,
 )
 
 test.concurrent(
@@ -668,5 +664,4 @@ test.concurrent(
       await browser.close()
     }
   }),
-  120000,
 )

@@ -150,88 +150,91 @@ test("an absent publication is refused at the unchanged three-second deadline", 
 })
 
 for (const occupied of [false, true])
-  test(occupied
-    ? "an occupied requested port publishes the fallback listener and keeps pairing guarded"
-    : "port zero publishes the actual loopback listener and keeps pairing guarded", async () => {
-    const root = await mkdtemp(join(tmpdir(), "ql-serve-bound-port-"))
-    const home = join(root, "home")
-    const state = join(root, "state")
-    await mkdir(home)
-    await mkdir(state)
-    const ctx = realCtx({
-      cwd: root,
-      env: {
-        HOME: home,
-        QUALITYLAYER_HOME: state,
-        QUALITYLAYER_BUILD_ID: "serve-bound-port-fixture",
-        QUALITYLAYER_ORPHAN_CHECK_MS: "10",
-        PATH: "/usr/bin:/bin",
-      },
-    })
-    expect(ctx.home).toBe(state)
-    expect(ctx.env.cwd()).toBe(root)
-    ctx.admission = ADMITTED
-    const taken = occupied
-      ? Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response("occupied") })
-      : null
-    const bind = Bun.serve.bind(Bun)
-    let listener: ReturnType<typeof Bun.serve> | undefined
-    const capture = spyOn(Bun, "serve").mockImplementation((options) => {
-      const server = bind(options)
-      listener = server
-      return server
-    })
-    const serving = serve(ctx, { port: taken?.port ?? 0 })
-    try {
-      // A server started with a port waits up to PORT_WAIT_MS for it before its own fallback runs
-      // (src/server/port-wait.ts), so the lock of a server whose port stays held comes that much later.
-      const lock = await publishedLock(ctx, occupied ? PORT_WAIT_MS + 3000 : 3000)
-      expect(listener).toBeDefined()
-      expect(lock.port).toBeGreaterThan(0)
-      expect(lock.port).toBe(listener?.port ?? 0)
-      if (taken !== null) expect(lock.port).not.toBe(taken.port)
-      expect(listener?.hostname).toBe("127.0.0.1")
-      const base = `http://127.0.0.1:${lock.port}`
-      const pair = await fetch(`${base}/api/pair`, {
-        method: "POST",
-        headers: { origin: base, "x-qualitylayer-token": lock.token },
-        body: JSON.stringify({ remember: false }),
+  test(
+    occupied
+      ? "an occupied requested port publishes the fallback listener and keeps pairing guarded"
+      : "port zero publishes the actual loopback listener and keeps pairing guarded",
+    async () => {
+      const root = await mkdtemp(join(tmpdir(), "ql-serve-bound-port-"))
+      const home = join(root, "home")
+      const state = join(root, "state")
+      await mkdir(home)
+      await mkdir(state)
+      const ctx = realCtx({
+        cwd: root,
+        env: {
+          HOME: home,
+          QUALITYLAYER_HOME: state,
+          QUALITYLAYER_BUILD_ID: "serve-bound-port-fixture",
+          QUALITYLAYER_ORPHAN_CHECK_MS: "10",
+          PATH: "/usr/bin:/bin",
+        },
       })
-      expect(pair.status).toBe(200)
-      const { code } = (await pair.json()) as { code: string }
-      expect(typeof code).toBe("string")
-      const redeemed = await fetch(`${base}/pair/${code}`, { redirect: "manual" })
-      expect(redeemed.status).toBe(302)
-      const cookie = redeemed.headers.get("set-cookie")?.split(";")[0]
-      expect(cookie).toBeDefined()
-      const authorized = await fetch(`${base}/api/viewers`, {
-        headers: { origin: base, cookie: cookie as string },
+      expect(ctx.home).toBe(state)
+      expect(ctx.env.cwd()).toBe(root)
+      ctx.admission = ADMITTED
+      const taken = occupied
+        ? Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response("occupied") })
+        : null
+      const bind = Bun.serve.bind(Bun)
+      let listener: ReturnType<typeof Bun.serve> | undefined
+      const capture = spyOn(Bun, "serve").mockImplementation((options) => {
+        const server = bind(options)
+        listener = server
+        return server
       })
-      expect(authorized.status).toBe(200)
-      expect(await authorized.json()).toMatchObject({ ok: true, tabs: 0 })
-      const wrongOrigin = await fetch(`${base}/api/viewers`, {
-        headers: { origin: "http://127.0.0.1:1", cookie: cookie as string },
-      })
-      expect(wrongOrigin.status).toBe(403)
-      expect(await wrongOrigin.text()).toBe("foreign origin")
-      const unpaired = await fetch(`${base}/api/viewers`, { headers: { origin: base } })
-      expect(unpaired.status).toBe(401)
-      await ctx.fs.remove(lockPath(ctx))
-      const result = await serving
-      expect(result).toEqual({ ok: true, data: { url: cockpitUrl(lock) } })
-      expect(await readLock(ctx)).toBeNull()
-      await expect(
-        fetch(`${base}/api/viewers`, { signal: AbortSignal.timeout(1000) }),
-      ).rejects.toThrow()
-    } finally {
-      capture.mockRestore()
-      await ctx.fs.remove(lockPath(ctx))
+      const serving = serve(ctx, { port: taken?.port ?? 0 })
       try {
-        await serving
+        // A server started with a port waits up to PORT_WAIT_MS for it before its own fallback runs
+        // (src/server/port-wait.ts), so the lock of a server whose port stays held comes that much later.
+        const lock = await publishedLock(ctx, occupied ? PORT_WAIT_MS + 3000 : 3000)
+        expect(listener).toBeDefined()
+        expect(lock.port).toBeGreaterThan(0)
+        expect(lock.port).toBe(listener?.port ?? 0)
+        if (taken !== null) expect(lock.port).not.toBe(taken.port)
+        expect(listener?.hostname).toBe("127.0.0.1")
+        const base = `http://127.0.0.1:${lock.port}`
+        const pair = await fetch(`${base}/api/pair`, {
+          method: "POST",
+          headers: { origin: base, "x-qualitylayer-token": lock.token },
+          body: JSON.stringify({ remember: false }),
+        })
+        expect(pair.status).toBe(200)
+        const { code } = (await pair.json()) as { code: string }
+        expect(typeof code).toBe("string")
+        const redeemed = await fetch(`${base}/pair/${code}`, { redirect: "manual" })
+        expect(redeemed.status).toBe(302)
+        const cookie = redeemed.headers.get("set-cookie")?.split(";")[0]
+        expect(cookie).toBeDefined()
+        const authorized = await fetch(`${base}/api/viewers`, {
+          headers: { origin: base, cookie: cookie as string },
+        })
+        expect(authorized.status).toBe(200)
+        expect(await authorized.json()).toMatchObject({ ok: true, tabs: 0 })
+        const wrongOrigin = await fetch(`${base}/api/viewers`, {
+          headers: { origin: "http://127.0.0.1:1", cookie: cookie as string },
+        })
+        expect(wrongOrigin.status).toBe(403)
+        expect(await wrongOrigin.text()).toBe("foreign origin")
+        const unpaired = await fetch(`${base}/api/viewers`, { headers: { origin: base } })
+        expect(unpaired.status).toBe(401)
+        await ctx.fs.remove(lockPath(ctx))
+        const result = await serving
+        expect(result).toEqual({ ok: true, data: { url: cockpitUrl(lock) } })
+        expect(await readLock(ctx)).toBeNull()
+        await expect(
+          fetch(`${base}/api/viewers`, { signal: AbortSignal.timeout(1000) }),
+        ).rejects.toThrow()
       } finally {
-        await listener?.stop(true)
-        await taken?.stop(true)
-        await rm(root, { recursive: true, force: true })
+        capture.mockRestore()
+        await ctx.fs.remove(lockPath(ctx))
+        try {
+          await serving
+        } finally {
+          await listener?.stop(true)
+          await taken?.stop(true)
+          await rm(root, { recursive: true, force: true })
+        }
       }
-    }
-  }, 20_000)
+    },
+  )

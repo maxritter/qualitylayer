@@ -1,10 +1,9 @@
-import { afterAll, afterEach, expect, mock, test } from "bun:test"
+import { afterAll, afterEach, expect, test } from "bun:test"
 import { FileTextIcon } from "lucide-react"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
 
 const rtl = await mountDom()
 const { GalleryTabs } = await import("../../src/ui/step-page/kit/GalleryTabs.tsx")
-const { FileRow } = await import("../../src/ui/step-page/kit/FileRow.tsx")
 const { PictureViewer, groupByRun } = await import("../../src/ui/step-page/kit/PictureViewer.tsx")
 afterEach(() => rtl.cleanup())
 afterAll(() => unmountDom(rtl))
@@ -77,17 +76,6 @@ test("three tabs and a fourth: four tabs add a More tab that lists the rest", as
   await rtl.waitFor(() => expect(visible(view)).toEqual(["panel e"]))
   expect(view.getByRole("tab", { name: /More/ }).getAttribute("aria-selected")).toBe("true")
   expect(view.getByRole("tab", { name: "a" }).getAttribute("aria-selected")).toBe("false")
-})
-
-test("the file row names the file, says one line and reads the whole file", () => {
-  const onRead = mock(() => {})
-  const view = rtl.render(<FileRow file="01-discuss.md" text="the whole file" onRead={onRead} />)
-  expect(view.container.querySelector("code")?.textContent).toBe("01-discuss.md")
-  expect(view.container.textContent).toContain("the whole file")
-  const read = view.getByRole("button", { name: "Read 01-discuss.md" })
-  expect(read.textContent).toBe("Read")
-  rtl.fireEvent.click(read)
-  expect(onRead).toHaveBeenCalledTimes(1)
 })
 
 const shot = (n: number, run: string, runLabel: string, mode: "scripted" | "real-session") => ({

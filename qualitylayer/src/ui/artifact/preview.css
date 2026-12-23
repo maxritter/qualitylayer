@@ -291,22 +291,8 @@
     color: var(--ql-text-muted);
     font-size: 13px;
   }
-  .sp-mk + .sp-mk,
   .dg-prv + .dg-prv,
-  .sp-part:has(> .sp-mk) + .sp-part:has(> .sp-mk),
   .page .block:has(> .dg-prv) + .block:has(> .dg-prv) {
     margin-top: 24px;
-  }
-  .sp-page[data-step="plan"] .bd-sec[data-section="Interface"] {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    min-width: 0;
-  }
-  .sp-page[data-step="plan"]
-    .bd-sec[data-section="Interface"]
-    > .sp-part[data-part="artifact"]
-    + .sp-part[data-part="artifact"] {
-    margin-top: 12px;
   }
 }

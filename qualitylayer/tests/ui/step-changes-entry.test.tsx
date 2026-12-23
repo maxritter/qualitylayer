@@ -1,24 +1,14 @@
-import { afterAll, afterEach, describe, expect, mock, test } from "bun:test"
-import type { Api, TaskDetail } from "../../src/ui/api.ts"
+import { afterAll, afterEach, expect, mock, test } from "bun:test"
+import type { TaskDetail } from "../../src/ui/api.ts"
 import type { TaskSurfaceProps } from "../../src/ui/interaction/props.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
 import { detail } from "../helpers/uiFixtures.ts"
 
 const rtl = await mountDom()
 const { TaskTopBar } = await import("../../src/ui/shell/TaskTopBar.tsx")
-const { publishCodeSummary, useReviewWorkspaceOpener } = await import(
-  "../../src/ui/review-workspace/open.ts"
-)
-const { ImplementStepPage } = await import("../../src/ui/steps/implement/Page.tsx")
-const { VerifyStepPage } = await import("../../src/ui/steps/verify/Page.tsx")
-const { stepDocumentOf } = await import("../../src/ui/step-page/document.ts")
-const { stepState } = await import("../../src/ui/step-page/state.ts")
-const { demoTask, taskSections, TASK_FILES } = await import("../../src/ui/demo/task/index.ts")
+const { useReviewWorkspaceOpener } = await import("../../src/ui/review-workspace/open.ts")
 
-afterEach(() => {
-  rtl.cleanup()
-  publishCodeSummary(null)
-})
+afterEach(() => rtl.cleanup())
 afterAll(() => unmountDom(rtl))
 
 function Header({
@@ -83,93 +73,4 @@ test("an unknown branch and archived task have no copy icon in the header and ke
   expect(view.queryByRole("button", { name: "Copy branch name" })).toBeNull()
   expect(view.queryByRole("button", { name: /^View changes/ })).toBeNull()
   expect(open).not.toHaveBeenCalled()
-})
-
-for (const step of ["implement", "verify"] as const)
-  test(`${step}: actual page reads no checkout, including historical and plain views, and Implement has no entry`, async () => {
-    const task = demoTask(step === "implement" ? "impl-stopped" : "verify-checking")
-    const document = stepDocumentOf(task, step)
-    if (!document) throw new Error("Missing document fixture")
-    const changes = mock(async () => {
-      throw new Error("Removed per-phase reader")
-    })
-    const Component = step === "implement" ? ImplementStepPage : VerifyStepPage
-    const props = {
-      task,
-      document,
-      sections: taskSections(TASK_FILES[step]) ?? null,
-      state: stepState(task, document, { mode: "live" }),
-      mode: "live" as const,
-      live: { copy: () => {}, quote: () => {}, answer: () => {} } as never,
-      api: { changes } as unknown as Api,
-    }
-    const view = rtl.render(<Component {...props} />)
-    await rtl.act(async () => {})
-    expect(view.queryByTestId("view-changes")).toBeNull()
-    expect(changes).not.toHaveBeenCalled()
-    view.rerender(<Component {...props} mode="plain" />)
-    await rtl.act(async () => {})
-    expect(changes).not.toHaveBeenCalled()
-  })
-
-describe("Verify's way into the changed files", () => {
-  const verifyProps = (task: TaskDetail) => {
-    const document = stepDocumentOf(task, "verify")
-    if (!document) throw new Error("Missing document fixture")
-    // Nothing else is offered: a read of the checkout or of the walkthrough would throw.
-    return {
-      task,
-      document,
-      sections: taskSections(TASK_FILES.verify) ?? null,
-      state: stepState(task, document, { mode: "live" }),
-      mode: "live" as const,
-      live: { copy: () => {}, quote: () => {}, answer: () => {} } as never,
-      api: {} as unknown as Api,
-    }
-  }
-
-  test("a Code row after Checks opens the code viewer without advancing and reads nothing itself", async () => {
-    const task = demoTask("verify-checking")
-    const open = mock((_file: string | null) => {})
-    function Page() {
-      useReviewWorkspaceOpener(task.id, open)
-      return <VerifyStepPage {...verifyProps(task)} />
-    }
-    const view = rtl.render(<Page />)
-    await rtl.act(async () => {})
-    const parts = [...view.getAllByTestId("step-part")].map((part) =>
-      part.getAttribute("aria-label"),
-    )
-    expect(parts.slice(0, 2)).toEqual(["Checks", "Code"])
-    const row = view.getByTestId("verify-code-row")
-    // The review's row in the same frame, with the quiet button: nothing waits for the person here.
-    expect(row.closest(".review-final-code")).not.toBeNull()
-    const button = view.getByRole("button", { name: "View changes" })
-    expect(button.className).not.toContain("primary")
-    expect(row.querySelector('[role="progressbar"]')).toBeNull()
-    expect(row.textContent).toContain("Changed files")
-    rtl.fireEvent.click(button)
-    expect(open).toHaveBeenCalledWith(null, undefined)
-    expect(task.stage).toBe("verify")
-  })
-
-  test("the count is the one the Files card published, and goes when it does", async () => {
-    const task = demoTask("verify-checking")
-    const view = rtl.render(<VerifyStepPage {...verifyProps(task)} />)
-    await rtl.act(async () => {})
-    rtl.act(() => publishCodeSummary({ taskId: task.id, files: 61, read: 0, comments: 0 }))
-    expect(view.getByTestId("verify-code-row").textContent).toContain("61 changed files")
-    expect(view.getByTestId("verify-code-row").textContent).not.toContain("viewed")
-    // Another task's count is not this page's.
-    rtl.act(() => publishCodeSummary({ taskId: "another", files: 3, read: 0, comments: 0 }))
-    expect(view.getByTestId("verify-code-row").textContent).toContain("Changed files")
-    rtl.act(() => publishCodeSummary(null))
-  })
-
-  test("a shared or historical snapshot has no row to open the local checkout", async () => {
-    const task = demoTask("verify-checking")
-    const view = rtl.render(<VerifyStepPage {...verifyProps(task)} mode="plain" />)
-    await rtl.act(async () => {})
-    expect(view.queryByTestId("verify-code-row")).toBeNull()
-  })
 })

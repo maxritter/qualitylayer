@@ -11,9 +11,4 @@ terminal font is not subset. Regenerate after adding model characters:
 
 ```
 uv run --isolated --with 'fonttools[woff]' python qualitylayer/artifacts/app/app-model/subset-model-font.py
-bun qualitylayer/artifacts/app/app-model/build-plan-previews.ts
 ```
-
-The two preview example pages use this same subset in memory. Preview JavaScript
-is gzip-compressed before fragmentation and inflated by the browser. This reduces
-duplicate example assets without changing the artifact sharing or packing limits.

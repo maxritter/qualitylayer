@@ -65,7 +65,6 @@ test.skipIf(!isUnlocked())(
     expect(bare.code).not.toBe(0)
     expect(bare.stderr + bare.stdout).toContain("licence_")
   },
-  60_000,
 )
 
 test("an option without its folder is refused", async () => {

@@ -1,14 +1,17 @@
 import { expect, test } from "./fixtures.ts"
 import { animationsSettled, openMoment } from "./task-helpers.ts"
 
-// The demo diff's first two files: the gateway middleware an existing file changed for T1, and the new window.ts of T2.
+// The demo diff's first two files: the gateway middleware an existing file changed in place, and the new window.ts.
 const FIRST = "services/gateway/src/middleware.ts"
 const NEW_FILE = "services/aggregator/src/window.ts"
 const RISKY = "services/gateway/src/meter.ts"
 
 async function openWorkspace(page: import("@playwright/test").Page) {
   await openMoment(page, "verify")
-  await page.getByRole("button", { name: "Review the code", exact: true }).click()
+  await page
+    .getByRole("button", { name: /^Code · / })
+    .first()
+    .click()
   const workspace = page.getByRole("dialog", { name: "Review the code" })
   await expect(workspace).toBeVisible()
   return workspace
@@ -23,18 +26,18 @@ test("review workspace: each file says why it changed and carries its tags", asy
   const workspace = await openWorkspace(page)
   const first = headerOf(workspace, FIRST)
   await expect(first).toBeVisible()
-  // The cards that wrote the file, under the file's own line.
+  // The work that wrote the file, in its own words and without its number, under the file's own line.
   await expect(first.locator(".rw-fwhy")).toContainText("Why it changed")
-  await expect(first.locator(".rw-fwhy code")).toHaveText(["T1"])
-  await expect(first.locator(".rw-fwhy")).toContainText("Emit a meter event per billable request")
+  await expect(first.locator(".rw-fwhy code")).toHaveCount(0)
+  await expect(first.locator(".rw-fwhy")).toContainText("Count a request at the gateway")
   // A file the card changed in place carries no tag; the one it added is tagged new.
   await expect(first.locator(".rw-tag")).toHaveCount(0)
   const added = headerOf(workspace, NEW_FILE)
-  await expect(added.locator(".rw-fwhy code")).toHaveText(["T2"])
-  await expect(added.locator(".rw-fwhy")).toContainText("Close usage windows every five minutes")
+  await expect(added.locator(".rw-fwhy code")).toHaveCount(0)
+  await expect(added.locator(".rw-fwhy")).toContainText("Add up usage every five minutes")
   await expect(added.locator(".rw-tag")).toHaveText(["new"])
 
-  // meter.ts sits in the slice the Plan called risky: no page labels anything risky, so its header
+  // meter.ts sits in the step the Plan called risky: no page labels anything risky, so its header
   // carries only why it changed.
   const tree = workspace.getByRole("navigation", { name: "Changed files" })
   // The tree stays beside the diff at every width (a window under 1100 px keeps it at 30 %).
@@ -42,7 +45,7 @@ test("review workspace: each file says why it changed and carries its tags", asy
   await tree.locator(`.rw-file-go[title="${RISKY}"]`).click()
   const risky = headerOf(workspace, RISKY)
   await expect(risky).toBeVisible()
-  await expect(risky.locator(".rw-fwhy code")).toHaveText(["T4"])
+  await expect(risky.locator(".rw-fwhy code")).toHaveCount(0)
   await expect(risky.locator(".rw-tag")).toHaveCount(0)
   await expect(risky).not.toContainText("risky")
 
@@ -90,6 +93,7 @@ test("review workspace: the file list ends with what it folds, and Show draws it
 
 test("code review applies the saved syntax palette to highlighted tokens", async ({ page }) => {
   await page.addInitScript(() => {
+    if (window !== window.top) return
     const custom = {
       format: "qualitylayer-theme",
       version: 1,

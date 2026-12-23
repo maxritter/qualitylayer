@@ -19,12 +19,13 @@ export const PACKAGE_ROOT = resolve(import.meta.dir, "../..")
 const PHASE_INPUTS: Record<string, string[]> = {
   "artifact-authoring": ["artifact-authoring"],
   "artifact-check": ["artifact-check"],
-  plan: ["plan", "_style", "_pictures"],
-  "plan-bugfix": ["plan", "plan-bugfix", "_style", "_pictures"],
+  plan: ["plan", "_style"],
+  "plan-bugfix": ["plan", "plan-bugfix", "_style"],
   "plan-adopted": ["plan-adopted", "_style"],
   "research-helper": ["research-helper"],
   "cross-review": ["cross-review"],
   "cross-review-round": ["cross-review-round"],
+  page: ["_page"],
   implement: ["implement"],
   "implement-bugfix": ["implement", "implement-bugfix"],
   handback: ["handback"],
@@ -91,7 +92,7 @@ export const ASSET_DEFINITIONS: readonly AssetDefinition[] = [
       sources: [`src/workflow/schemas/${name}.json`],
     }),
   ),
-  ...["artifact", "wireframe"].map(
+  ...["artifact", "page", "wireframe"].map(
     (name): AssetDefinition => ({
       id: `template:${name}`,
       transform: "verbatim",

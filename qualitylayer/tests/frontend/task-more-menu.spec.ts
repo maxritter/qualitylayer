@@ -151,7 +151,7 @@ for (const width of WIDTHS) {
     }
     const files = await openFiles(page)
     await expect(files.getByTestId("card-branch")).toHaveText("feat/usage-billing")
-    await expect(files.getByTestId("changes-line")).toBeVisible()
+    await expect(files.getByTestId("changes-card")).toBeVisible()
     await page.screenshot({ path: test.info().outputPath(`header-${width}-long-sidebar.png`) })
   })
 }

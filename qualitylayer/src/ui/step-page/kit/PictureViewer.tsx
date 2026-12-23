@@ -133,61 +133,6 @@ function RunIndex({
   )
 }
 
-function LargeStrip({
-  pictures,
-  shown,
-  onOpen,
-}: {
-  pictures: readonly Picture[]
-  shown: readonly number[]
-  onOpen: (index: number, from: HTMLElement | null) => void
-}) {
-  return (
-    <div className="pv-large">
-      {shown.map((index) => {
-        const item = pictures[index]
-        if (!item) return null
-        return (
-          <button
-            key={index}
-            type="button"
-            className="pv-wide"
-            aria-label={`Open picture: ${sizeOf(item)}`}
-            onClick={(event) => onOpen(index, event.currentTarget)}
-          >
-            {/* biome-ignore lint/performance/noImgElement: raster capture served from task evidence */}
-            <img src={item.src} alt="" loading="lazy" decoding="async" />
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
-function CaptionedGrid({
-  pictures,
-  onOpen,
-}: {
-  pictures: readonly Picture[]
-  onOpen: (index: number, from: HTMLElement | null) => void
-}) {
-  return (
-    <div className="pv-grid">
-      {pictures.map((picture, index) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: a document's pictures in order
-        <figure key={`${index}:${picture.caption}`}>
-          <Thumb
-            picture={picture}
-            label={`Open picture: ${sizeOf(picture)}`}
-            onOpen={(button) => onOpen(index, button)}
-          />
-          <figcaption>{picture.caption}</figcaption>
-        </figure>
-      ))}
-    </div>
-  )
-}
-
 function ThumbStrip({
   pictures,
   shown,
@@ -381,8 +326,6 @@ function ViewerDialog({
 export function PictureViewer({
   pictures,
   show,
-  large = false,
-  captions = false,
   more = show === undefined,
   latestFirst = false,
 }: {
@@ -392,10 +335,6 @@ export function PictureViewer({
   latestFirst?: boolean
   /** The pictures drawn as thumbnails, by index. Default: the first eight, then "+N". */
   show?: readonly number[]
-  /** Draw each shown picture at its own width, as an acceptance step does, not as a thumbnail. */
-  large?: boolean
-  /** Draw every picture with its caption, as a gallery in a document. */
-  captions?: boolean
   /** Draw the "+N" tile for the pictures not shown; on by default only when `show` is not given. */
   more?: boolean
 }) {
@@ -422,13 +361,7 @@ export function PictureViewer({
   if (pictures.length === 0) return null
   return (
     <div className="pv" data-testid="picture-viewer">
-      {captions ? (
-        <CaptionedGrid pictures={pictures} onOpen={open} />
-      ) : large ? (
-        <LargeStrip pictures={pictures} shown={shown} onOpen={open} />
-      ) : (
-        <ThumbStrip pictures={pictures} shown={shown} rest={rest} onOpen={open} />
-      )}
+      <ThumbStrip pictures={pictures} shown={shown} rest={rest} onOpen={open} />
       {at !== null && picture ? (
         <ViewerDialog
           pictures={pictures}

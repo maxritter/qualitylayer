@@ -68,32 +68,10 @@ export function updateDiagramOverflow(body: HTMLDivElement | null) {
   body.dataset.more = remaining > 4 ? "right" : ""
 }
 
-function galleryWidth(svg: SVGSVGElement, width: number, room: number): number {
-  const labels = svg.querySelectorAll(
-    "text, foreignObject .nodeLabel, foreignObject .edgeLabel, foreignObject span, foreignObject p, foreignObject div",
-  )
-  let smallest = Number.POSITIVE_INFINITY
-  for (const label of labels) {
-    if (!label.textContent?.trim()) continue
-    // Skip wrapper divs that only contain nested label elements so we measure actual text nodes.
-    if (label.tagName === "DIV" && label.children.length > 0) continue
-    const font = Number.parseFloat(getComputedStyle(label).fontSize)
-    if (font > 0) smallest = Math.min(smallest, font)
-  }
-  const baseFont = Number.isFinite(smallest) ? Math.max(smallest, 11) : 14
-  const readable = width * Math.max(MIN_SCALE, Math.min(1, 9.5 / baseFont))
-  return Math.min(width, Math.ceil(Math.max(room, readable)))
-}
-
 function fitReaderDrawing(body: HTMLDivElement, svg: SVGSVGElement, width: number): void {
-  const gallery = body.closest<HTMLElement>("[data-diagram-gallery]")?.dataset.diagramGallery
-  const room = body.clientWidth - (gallery ? 24 : 36)
-  if (gallery === "natural" || room <= 0 || width <= room) return
-  const drawn =
-    gallery === "fit"
-      ? galleryWidth(svg, width, room)
-      : Math.max(room, Math.ceil(width * MIN_SCALE))
-  svg.setAttribute("width", String(drawn))
+  const room = body.clientWidth - 36
+  if (room <= 0 || width <= room) return
+  svg.setAttribute("width", String(Math.max(room, Math.ceil(width * MIN_SCALE))))
   svg.removeAttribute("height")
 }
 

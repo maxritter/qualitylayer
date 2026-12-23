@@ -5,10 +5,19 @@
 import type { Ctx, Result } from "../../ctx.ts"
 import type { FactoryStageDef, ResolvedFactoryRun } from "../../factory-contracts.ts"
 import { flowStepOf } from "../flow.ts"
+import { roundFeedback } from "../gate/comment-listing.ts"
 import type { Move } from "../next/moves.ts"
+import { stopOf, stopPageName } from "../stop/names.ts"
 import type { Task } from "../task/store.ts"
 import { foundBlock } from "./found-block.ts"
-import { lastStageRemark, ownStageRunning, stageBlocked, stageGateHold } from "./stage-hold.ts"
+import { chatRequestMove, personRequest } from "./person-request.ts"
+import {
+  ownStageRunning,
+  requestOf,
+  sentBackByPerson,
+  stageBlocked,
+  stageGateHold,
+} from "./stage-hold.ts"
 import { reviewLabel } from "./stage-reviews.ts"
 import { pinnedRunOf, stageText } from "./stage-text.ts"
 
@@ -45,7 +54,7 @@ function stageMoves(stage: FactoryStageDef, attemptId: string): Move[] {
   moves.push({
     command: `qualitylayer factory complete --attempt ${attemptId}${says ? " --output <file>" : ""}`,
     does: says
-      ? `complete ${stage.displayName}; the Markdown file holds what it produced, as its page shows it to the person`
+      ? `complete ${stage.displayName}; the Markdown file holds what it found: the next stages read it, and the person where there is no page`
       : `complete ${stage.displayName}`,
     by: "agent",
   })
@@ -111,15 +120,17 @@ export function stageCompassOf(run: ResolvedFactoryRun): StageCompass | null {
   if (own === null) return null
   const { stage, attempt } = own
   const label = stage.displayName
-  const remark = attempt.visit > 1 ? lastStageRemark(run, stage.id) : null
+  const sent = sentBackByPerson(run)
+  // A request from another stage's review comes with its comments (person-request.ts).
+  const remark = sent?.stageId === stage.id ? requestOf(sent)?.remark : undefined
   const found = foundBefore(run, stage)
   const lines = [
     `${label}${attempt.visit > 1 ? ` (round ${attempt.visit})` : ""}: ${stage.outputs?.trim() || `the ${label} stage's work`}`,
-    remark !== null ? `The person sent it back: "${remark}"` : "",
+    remark ? `The person sent it back: "${remark}"` : "",
     ...stageWork(run, stage),
     found ? `What the checks and reviews before this stage found:\n${found}` : "",
-    stage.gateOrder.length > 0
-      ? `Complete it when that is recorded; the person reviews ${label} before the task goes on.`
+    stopOf(stage) !== null
+      ? `Draw its page, \`artifacts/${stopPageName(stage.id)}.html\`, then complete it: the person reads the page and decides before the task goes on.`
       : "",
   ]
   return {
@@ -163,7 +174,9 @@ export async function ownStagePayload(
   if (!run || own === null) return null
   const stageId = run.executingStageId ?? ""
   const label = run.pinnedSpec.blueprint.stages[stageId]?.displayName ?? stageId
-  const message = [lead, own.message].filter(Boolean).join(lead.includes("\n") ? "\n\n" : " ")
+  const asked = own.waiting_for ? null : await personRequest(ctx, task, run)
+  const before = [lead, asked].filter(Boolean).join("\n\n")
+  const message = [before, own.message].filter(Boolean).join(before.includes("\n") ? "\n\n" : " ")
   const text = own.waiting_for ? "" : stageText(run, stageId)
   return {
     task: task.slug,
@@ -199,17 +212,29 @@ export async function factoryStartPayload(
 
 /**
  * A compass reply for a factory's task: its own stage's message and moves in place of the Standard
- * ones, and, back in a Standard step, what the checks or reviews found that sent the change back.
+ * ones, and what sent the change back here: the person's request, or what the checks or reviews found.
  */
 export async function withFactoryStage<
-  T extends { moves: Move[]; message: string; brief?: string; waiting_for?: string },
+  T extends {
+    moves: Move[]
+    message: string
+    mode?: string
+    brief?: string
+    waiting_for?: string
+  },
 >(ctx: Ctx, task: Task, reply: Result<T>): Promise<Result<T>> {
   if (!reply.ok) return reply
   const run = await pinnedRunOf(ctx, task)
-  if (run === null) return reply
-  const own = stageCompassOf(run)
+  const own = run ? stageCompassOf(run) : null
+  const asked = run ? await personRequest(ctx, task, run) : await roundFeedback(ctx, task)
   if (own === null) {
-    const found = sentBack(run)
+    const change = reply.data.mode === "yours" ? chatRequestMove(run) : null
+    if (change !== null) {
+      const { command, does, words } = change
+      const moves: Move[] = [...reply.data.moves, { command, does, by: "person" }]
+      return { ok: true, data: { ...reply.data, moves, message: `${reply.data.message} ${words}` } }
+    }
+    const found = asked ?? (run && sentBack(run))
     if (found === null) return reply
     return { ok: true, data: { ...reply.data, message: `${found}\n\n${reply.data.message}` } }
   }
@@ -218,7 +243,7 @@ export async function withFactoryStage<
     ok: true,
     data: {
       ...rest,
-      message: own.message,
+      message: [own.waiting_for ? null : asked, own.message].filter(Boolean).join("\n\n"),
       moves: own.moves,
       ...(own.waiting_for ? { waiting_for: own.waiting_for } : { brief: "qualitylayer brief" }),
     } as T,

@@ -92,6 +92,6 @@ describe("QualityLayer and Pilot Shell coexist", () => {
       await preserved(before, settings, codex)
       expect((await repo.run(["uninstall", "--keep-data"])).json.ok).toBe(true)
       await preserved(before, settings, codex)
-    }, 120_000)
+    })
   }
 })

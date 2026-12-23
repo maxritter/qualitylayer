@@ -14,34 +14,30 @@ for (const [name, options, width, height] of [
     812,
   ],
 ] as const)
-  test.skipIf(skip)(
-    `Chrome applies exact phone dimensions with ${name}`,
-    async () => {
-      const server = Bun.serve({
-        hostname: "127.0.0.1",
-        port: 0,
-        fetch: () =>
-          new Response(
-            '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><p>Phone viewport</p>',
-            { headers: { "Content-Type": "text/html" } },
-          ),
+  test.skipIf(skip)(`Chrome applies exact phone dimensions with ${name}`, async () => {
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch: () =>
+        new Response(
+          '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><p>Phone viewport</p>',
+          { headers: { "Content-Type": "text/html" } },
+        ),
+    })
+    const browser = await launchChrome(chrome as string, options)
+    try {
+      const page = await browser.open(server.url.href)
+      await page.waitFor("document.body?.innerText.includes('Phone viewport')")
+      const dimensions = await page.evaluate<{ width: number; height: number }>(
+        "({ width: innerWidth, height: innerHeight })",
+      )
+      expect(dimensions).toEqual({
+        width,
+        height,
       })
-      const browser = await launchChrome(chrome as string, options)
-      try {
-        const page = await browser.open(server.url.href)
-        await page.waitFor("document.body?.innerText.includes('Phone viewport')")
-        const dimensions = await page.evaluate<{ width: number; height: number }>(
-          "({ width: innerWidth, height: innerHeight })",
-        )
-        expect(dimensions).toEqual({
-          width,
-          height,
-        })
-        expect(page.errors).toEqual([])
-      } finally {
-        await browser.close()
-        server.stop(true)
-      }
-    },
-    60_000,
-  )
+      expect(page.errors).toEqual([])
+    } finally {
+      await browser.close()
+      server.stop(true)
+    }
+  })

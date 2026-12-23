@@ -61,4 +61,4 @@ test("the prompt hook run with QUALITYLAYER_TASK and the agent's session keeps t
   } finally {
     repo.cleanup()
   }
-}, 120_000)
+})

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Code side</title>
+<meta name="description" content="The change beside every stage from the first build step on, still while you read, with comments, findings and what you viewed.">
+<link rel="stylesheet" href="workflow.css">
+</head>
+<body>
+<main>
+<a class="back" href="index.html">← Workflow</a>
+<header><h1>The Code side</h1>
+<p class="lead">As soon as a file has changed, every stage has a second side: Progress and Code while agents work, Result and Code at a stop.</p></header>
+
+<section><div class="seg" role="group" aria-label="Show"><button type="button" data-show="code:stop" aria-pressed="true">At a stop</button><button type="button" data-show="code:live" aria-pressed="false">While it is built</button></div>
+<figure class="pic" data-view="code:stop"><img class="lt" src="pictures/code-light.webp" alt="Code at the last stop: files grouped by the steps of the Plan, viewed marks, one split diff."><img class="dk" src="pictures/code-dark.webp" alt="Code at the last stop: files grouped by the steps of the Plan, viewed marks, one split diff."><figcaption>The whole window for the change. Result brings you back to the page; Finish code review closes it.</figcaption></figure>
+<figure class="pic" data-view="code:live" hidden><img class="lt" src="pictures/code-live-light.webp" alt="Code during the build: the file you read stays, a line offers the newest version."><img class="dk" src="pictures/code-live-dark.webp" alt="Code during the build: the file you read stays, a line offers the newest version."><figcaption>You can look from the first changed file on. Nothing waits for it.</figcaption></figure></section>
+
+<section><h2>Four people read this change</h2>
+<div class="two"><div><h3>You, while it is built</h3><p>Switch over whenever you like. A comment on a line goes to the builder at once, or is waiting when it takes its next step. The answer comes back to the line.</p></div>
+<div><h3>Agents, before you</h3><p>Independent review, security review and second opinion run while you are away. What blocks is fixed before you come. What they left stands on its line, with the reason.</p></div>
+<div><h3>You, at the stop</h3><p>Start with the page, then read as much code as you want. Your comments are kept and go back with your decision, together with those on the page.</p></div>
+<div><h3>Colleagues, on GitHub</h3><p>The pull request opens with your result page as text. Their comments come back into the task.</p></div></div></section>
+
+<section><h2>What you can rely on</h2>
+<table><tbody><tr><td>It holds still</td><td>The file you opened stays as you opened it. One line says “Newer version of 3 files” with Show newest. Another file you open is the newest one.</td></tr>
+<tr><td>One difference for each file</td><td>From the start of the task to now, however many edits lie between. Someone else's edit in between stays its own part.</td></tr>
+<tr><td>Viewed stays viewed</td><td>Unless the text changed. A commit of the same text keeps the mark.</td></tr>
+<tr><td>Grouped by step</td><td>In the order and the words of the Plan. What belongs to no step stands under its own title; files another session changed stand apart and count nowhere.</td></tr>
+<tr><td>Since the last round</td><td>After a fix round, a switch shows only what is new since the one before.</td></tr>
+<tr><td>Change flow</td><td>How the steps of the change connect, one click away.</td></tr>
+<tr><td>From a step</td><td>The file count on a finished row of the list opens Code at that step.</td></tr>
+<tr><td>From the page and back</td><td>A part of the page that names a changed file opens it here. The file's header then says Shown in the result, or Shown on the page, and leads back to that part.</td></tr></tbody></table></section>
+
+<section><h2>Somebody else's pull request</h2><p class="sub">The same stop: the page shows the findings, and Code shows each drafted comment on its line.</p>
+<p class="note">The range is the exact one that was reviewed. When it can't be read here any more, the drafts stand in a list with the lines they are about. See <a href="review-only.html">Review of a change</a>.</p></section>
+
+<section><h2>What it reads</h2>
+<ul class="l"><li>One read for the whole task page, shared by the switch, the list and the viewer. It follows the agent's own signs, at most every few seconds, and stops while the window is hidden or nobody works.</li><li>Committed, staged, unstaged and new files. An agent that reports no edits still gets its code shown, read from the checkout.</li><li>Generated files and the task's own documents are folded, each with Show.</li></ul></section>
+</main>
+<script src="workflow.js"></script>
+</body>
+</html>

@@ -61,7 +61,8 @@ export async function changesRequested(
   _gate: GateFile | null,
   comments?: Comment[],
 ): Promise<ChangesRequested | null> {
-  if (task.stage !== "verify") return null
+  // The factory may take the request up in its build stage.
+  if (task.stage !== "verify" && task.stage !== "implement") return null
   const decisions = (await readEvents(ctx, task)).filter(
     (e) => e.event === "gate_decided" && e.target === "final" && typeof e.ts === "number",
   )

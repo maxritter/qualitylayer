@@ -9,11 +9,11 @@ import type { WalkFile, WalkSlice, Walkthrough } from "../../../core/review/walk
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
 import { GraphViewport } from "../../step-page/GraphViewport.tsx"
 import {
-  compactDmLabel,
   dependencyEdgesOf,
   type GraphEdge,
   GraphEdges,
   lineageOf,
+  provesLabel,
   stripInlineCode,
 } from "../../step-page/graph-edges.tsx"
 
@@ -35,7 +35,7 @@ function waveColumnsOf(walk: Pick<Walkthrough, "slices" | "columns">): WalkSlice
 }
 
 function NodeMeta({ slice, readable }: { slice: WalkSlice; readable: readonly WalkFile[] }) {
-  const dm = slice.points?.length ? compactDmLabel(slice.points) : null
+  const proves = slice.points?.length ? provesLabel(slice.points) : null
   const add = slice.additions ?? 0
   const del = slice.deletions ?? 0
   const countLabel =
@@ -51,9 +51,9 @@ function NodeMeta({ slice, readable }: { slice: WalkSlice; readable: readonly Wa
       <span>{countLabel}</span>
       {add > 0 ? <span className="plus">+{add}</span> : null}
       {del > 0 ? <span className="minus">−{del}</span> : null}
-      {dm ? (
-        <span className="rvw-chip" title={dm.title}>
-          {dm.label}
+      {proves ? (
+        <span className="rvw-chip" title={proves.title}>
+          {proves.label}
         </span>
       ) : null}
     </span>
@@ -148,7 +148,7 @@ function SliceFlowFiles({
         )
       })}
       {files.length > 6 ? (
-        <li className="rvw-flow-more">+{files.length - 6} more files in this slice</li>
+        <li className="rvw-flow-more">+{files.length - 6} more files in this step</li>
       ) : null}
     </ul>
   )
@@ -167,18 +167,18 @@ function SliceFlowDetail({
 }) {
   const activeFiles = readableOf(active)
   const deps = active.dependsOn ?? []
-  const dm = active.points?.length ? compactDmLabel(active.points) : null
+  const proves = active.points?.length ? provesLabel(active.points) : null
   const hasLinks = deps.length > 0 || unlocks.length > 0 || Boolean(active.dependsReason)
   return (
     <div className="rvw-flow-detail" data-testid="slice-flow-detail">
       <div className="rvw-flow-detail-h">
         <div className="rvw-flow-detail-title">
           <b>
-            Slice {active.n} · {active.title}
+            Step {active.n} · {active.title}
           </b>
-          {dm ? (
-            <span className="rvw-chip pass" title={dm.title}>
-              {dm.label}
+          {proves ? (
+            <span className="rvw-chip pass" title={proves.title}>
+              {proves.label}
             </span>
           ) : null}
         </div>
@@ -200,12 +200,12 @@ function SliceFlowDetail({
         <div className="rvw-flow-links">
           {deps.map((n) => (
             <button key={`dep-${n}`} type="button" className="rvw-jump" onClick={() => onSelect(n)}>
-              After S{n}
+              After step {n}
             </button>
           ))}
           {unlocks.map((n) => (
             <button key={`un-${n}`} type="button" className="rvw-jump" onClick={() => onSelect(n)}>
-              Unlocks S{n}
+              Before step {n}
             </button>
           ))}
           {active.dependsReason ? (
@@ -246,7 +246,7 @@ function SliceFlowCanvas({
       {visibleWaves.map(({ wave, index: waveIndex }) => (
         <div key={waveIndex} className="rvw-flow-col" data-testid="slice-flow-wave">
           <span className="rvw-flow-col-h">
-            {totalWaves > 1 ? `Wave ${waveIndex + 1} · ${wave.length}` : "Slices"}
+            {totalWaves > 1 ? `Wave ${waveIndex + 1} · ${wave.length}` : "Steps"}
           </span>
           {wave.map((slice) => {
             const readable = readableOf(slice)
@@ -309,7 +309,7 @@ export function SliceFlowGraph({
   }
 
   const waveFilters = showWaveBar ? (
-    <fieldset className="rvw-flow-waves" aria-label="Filter slice waves">
+    <fieldset className="rvw-flow-waves" aria-label="Show one wave">
       <button
         type="button"
         className="rvw-flow-wave-btn"
@@ -348,7 +348,7 @@ export function SliceFlowGraph({
   return (
     <div className="rvw-flow" data-testid="slice-flow-graph">
       <GraphViewport
-        title={`Slice flow · ${walk.slices.length} ${walk.slices.length === 1 ? "slice" : "slices"}`}
+        title={`Change flow · ${walk.slices.length} ${walk.slices.length === 1 ? "step" : "steps"}`}
         contentKey={contentKey}
         barTestId="slice-flow-bar"
         filters={waveFilters}

@@ -230,7 +230,7 @@ test("a planned restart is no failure however long it takes, and a later drop st
     expect(page.halves.second.failed).toBeGreaterThan(0)
     await page.close()
   }
-}, 30_000)
+})
 
 test("a home over 400 MB fails", () => {
   const verdict = judgeSoak(build(10, { homeBytes: 401 * MB }), 1_200)

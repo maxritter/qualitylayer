@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import { OriginalFrame } from "./adoption/OriginalPage.tsx"
 import type { ContextDraftTarget } from "./agent-window/conversation/context-draft.ts"
 import type { Api, Evidence, TaskDetail } from "./api.ts"
 import { ArtifactHostProvider } from "./artifact/ArtifactPreview.tsx"
@@ -96,6 +97,8 @@ function buildDocReaderNode(opts: BuildDocReadersOpts, sectionTools: ReactNode):
     back,
   } = opts
   if (!isDoc || contentData === null) return null
+  if (view === "original-plan.html" && task.original?.file === view)
+    return <OriginalFrame html={contentData.markdown} inline />
   const isPlanFile = view === fileOf(task, "plan")
   const stepFile =
     docState.fileRole !== undefined

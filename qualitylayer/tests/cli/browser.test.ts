@@ -10,13 +10,14 @@ import {
   notifier,
   openCockpit,
   openIfClosed,
+  openStop,
 } from "../../src/cli/browser.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { createTask } from "../../src/core/task/store.ts"
 import { fakeExecutable } from "../helpers/fakeExecutable.ts"
 import { memCtx } from "../helpers/memCtx.ts"
 
-test("Terminal task URLs suppress both automatic open boundaries before contacting the App", async () => {
+test("A task asked and approved in its agent opens nothing for a start or a question", async () => {
   const { ctx } = memCtx()
   const repo = await resolveRepo(ctx)
   if (!repo.ok) throw new Error("fixture repo missing")
@@ -26,7 +27,25 @@ test("Terminal task URLs suppress both automatic open boundaries before contacti
   expect(await needsYou(ctx, url, { title: "Your turn", body: "Read the Plan" })).toBe("no-browser")
 })
 
-// Where a launcher exists, a split task reaches the App check: with no App running it is unknown.
+// Where a launcher exists, both reach the App check: with no App running it is unknown.
+test.skipIf(process.platform !== "darwin")(
+  "A stop's page opens for a task approved in its agent: it is read in the browser",
+  async () => {
+    const { ctx } = memCtx()
+    const repo = await resolveRepo(ctx)
+    if (!repo.ok) throw new Error("fixture repo missing")
+    const task = await createTask(ctx, repo.data, "Terminal task", { answers: "terminal" })
+    const url = `http://127.0.0.1:1/#/task/${encodeURIComponent(`${repo.data.id}~${task.slug}`)}`
+    expect(await openStop(ctx, url, { title: "Your turn", body: "Read the Plan" })).toBe("unknown")
+  },
+)
+
+test("No page opens where the browser is switched off", async () => {
+  const { ctx } = memCtx({ env: { QUALITYLAYER_NO_BROWSER: "1" } })
+  const what = { title: "Your turn", body: "Read the Plan" }
+  expect(await openStop(ctx, "http://127.0.0.1:1/#/task/x", what)).toBe("no-browser")
+})
+
 test.skipIf(process.platform !== "darwin")(
   "A task answered in its agent but approved in the App still opens the App for its approvals",
   async () => {

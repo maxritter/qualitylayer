@@ -38,7 +38,7 @@ test("Copilot in the person's own terminal goes on when it stops mid-build", asy
   } finally {
     repo.cleanup()
   }
-}, 120_000)
+})
 
 test("a terminal-started Copilot session's hooks find the task its commands bound under the pane", async () => {
   await ensureBuilt()
@@ -81,7 +81,7 @@ test("a terminal-started Copilot session's hooks find the task its commands boun
   } finally {
     repo.cleanup()
   }
-}, 120_000)
+})
 
 test("the prompt hook gives Copilot its lines as additionalContext and other agents plain text", async () => {
   await ensureBuilt()
@@ -115,4 +115,4 @@ test("the prompt hook gives Copilot its lines as additionalContext and other age
   } finally {
     repo.cleanup()
   }
-}, 120_000)
+})

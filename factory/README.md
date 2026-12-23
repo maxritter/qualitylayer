@@ -7,6 +7,21 @@ Software factories as code. Pick a blueprint, snap building blocks into its stag
   <img src="../docs/docusaurus/static/img/diagrams/factory-blueprint-light.svg" alt="A factory blueprint: Start, Plan with your approval, Implement, Checks and reviews with a way back for fixes, Verify with your approval, then the pull request." width="960">
 </picture>
 
+## You read pages, agents do the work between
+
+Wherever a factory stops for you, your agent draws one page for that stop, and the gate's `prompt` says what the page is for:
+
+```yaml
+blueprint:
+  stages:
+    plan:
+      gates:
+        plan:
+          prompt: Review the root cause, the fix and how it will be proven.
+```
+
+Between the stops you see a short list. This works the same for three stages and for ten. To name sections a page must always have, see [`examples/pages/`](examples/pages/).
+
 ## One factory, features and bug fixes
 
 Most repositories need one factory. `when:` rules decide per change which stages, checks and reviews run, so the same file handles a feature and a bug fix. In a copy of **Feature delivery** (`delivery`), this list replaces the pre-PR checks. Keep the entries you still need.
@@ -57,7 +72,7 @@ Reach for a specialised blueprint when the shape of the work differs, not just t
 
 ## Continuous automation
 
-An `automation` factory runs on a schedule while QualityLayer runs. The two built in only read: an agent (Codex or Claude Code) gets the pull requests that changed and writes down what changed and what needs you, in the factory's **Runs** tab. They push, post and merge nothing, and open no Task. `dispatchMode: task` opens a Task per change instead, for work items such as a flaky test.
+An `automation` factory runs on a schedule while QualityLayer runs. The two built in only read: an agent (Codex or Claude Code) gets the pull requests that changed and writes down what changed and what needs you, in the factory's **Runs** tab. The hourly report ends in a page; the five-minute watcher keeps its short lines, so it stays fast and cheap. They push, post and merge nothing, and open no Task. `dispatchMode: task` opens a Task per change instead, for work items such as a flaky test.
 
 ```yaml
 x-qualitylayer:
@@ -76,17 +91,17 @@ A review factory starts when you name it: `qualitylayer task start "<pull reques
 
 | Family | Ref | Blocks |
 | :--- | :--- | :--- |
-| [Plan blocks](blocks/plan/) | `ql/plan/*` | 7 Plan sections: blast radius, compatibility matrix, observability, threat matrix, performance budget, migration and rollback, release notes |
+| [Plan blocks](blocks/plan/) | `ql/plan/*` | 7 blocks for the Plan page: blast radius, compatibility matrix, observability, threat matrix, performance budget, migration and rollback, release notes |
 | [Checks](checks/) | `ql/check/*` | 19 zero-token checks: OpenAPI breaking diff, license compliance, translation key parity, dead code, `qlty`, `betterleaks`, `osv-scanner`, `sonar` … |
 | [Reviews](reviews/) | `ql/review/*` | 12 agent reviews: concurrency and races, SQL query plans, prompt injection, accessibility, security, API breaking … |
 
-[Stages](stages/) (`ql/stage/*`) and [skills](skills/) (`ql/skill/*`) are reusable too. [`examples/`](examples/) shows custom blocks and [pages](examples/pages/) for Plan, Implement and Verify, [`schemas/`](schemas/) pins Open Factory Spec v0.2.0 and the `x-qualitylayer` profile, and [`protocol/PROTOCOL.md`](protocol/PROTOCOL.md) defines the component protocol.
+[Stages](stages/) (`ql/stage/*`) and [skills](skills/) (`ql/skill/*`) are reusable too. [`examples/`](examples/) shows custom blocks, [`schemas/`](schemas/) pins Open Factory Spec v0.2.0 and the `x-qualitylayer` profile, and [`protocol/PROTOCOL.md`](protocol/PROTOCOL.md) defines the component protocol.
 
 ## Add your own block
 
 | You want | Create | Must contain |
 | :--- | :--- | :--- |
-| A Plan section | `blocks/plan/<name>/` | `component.yaml`, `prompt.md`, `data.schema.json`, `example.json` |
+| Something the Plan page must show | `blocks/plan/<name>/` | `component.yaml`, `prompt.md`, `data.schema.json`, `example.json` |
 | A zero-token check | `checks/<name>/` | `component.yaml`, a script that prints `ql-check-result/v1` JSON, `example-result.json` |
 | A review lens | `reviews/<name>/` | `component.yaml`, `brief.md` |
 | A whole workflow | `blueprints/<name>/` | `component.yaml`, `factory.yaml`, `stages/`, `workers/` |

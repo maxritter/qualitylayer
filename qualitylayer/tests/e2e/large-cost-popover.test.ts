@@ -146,4 +146,4 @@ test("expanded real usage stays scrollable in the Cost dialog at desktop and pho
     await server.kill()
     repo.cleanup()
   }
-}, 60000)
+})

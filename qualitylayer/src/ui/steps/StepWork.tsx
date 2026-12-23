@@ -23,7 +23,7 @@ export function StepWork({ task, view, children, onOpenDoc, onStartBuild }: Task
           <StepQuiet
             step="implement"
             kind="future"
-            line="The build session cuts the approved Plan into slices, then builds here."
+            line="The build session cuts the approved Plan into steps, then builds here."
             back={null}
             action={
               onStartBuild

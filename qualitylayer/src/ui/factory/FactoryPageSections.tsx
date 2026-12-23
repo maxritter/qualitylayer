@@ -1,21 +1,21 @@
-// A stage's page in the Studio's Config: its sections in order, each with the mark of its format, its
-// condition and a lock where the part always stays. Edit page opens the outline beside the page; a
-// stage without a page of its own offers one for this repository or for this person alone.
-
 import {
   CheckIcon,
   ChevronDownIcon,
   FactoryIcon,
   FileTextIcon,
   FolderGit2Icon,
-  LockIcon,
   type LucideIcon,
   PenLineIcon,
   RotateCcwIcon,
   UserIcon,
 } from "lucide-react"
 import { Fragment, useContext } from "react"
-import { type PageEntry, pageEntries, parsePageOutline } from "../../core/factory/page-outline.ts"
+import {
+  drawingSections,
+  type OutlineSection,
+  type PageSurface,
+  parsePageOutline,
+} from "../../core/factory/page-outline.ts"
 import { Button } from "../components/ui/button.tsx"
 import {
   DropdownMenu,
@@ -24,7 +24,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../components/ui/dropdown-menu.tsx"
-import { sectionIcon } from "../step-page/page/formats.ts"
 import {
   type FactoryPageFile,
   type FactoryPages,
@@ -32,28 +31,7 @@ import {
   type PagePlace,
   type PageSource,
 } from "./factory-pages.ts"
-
-function SectionRow({ entry }: { entry: PageEntry }) {
-  const { section, part } = entry
-  const Icon = part === null && section !== null ? sectionIcon(section) : LockIcon
-  const word = part === null ? (section?.block ?? section?.format) : "Always there"
-  const onlyIf = section?.onlyIf
-  const when = onlyIf ? `only if ${onlyIf}` : part?.when ? `when ${part.when}` : null
-  return (
-    <li className="fac-pgs-row">
-      <span className="fac-pgs-ic" title={word}>
-        <Icon size={13} aria-hidden="true" />
-        <span className="sr-only">{word}: </span>
-      </span>
-      <span className="fac-pgs-name">{entry.title}</span>
-      {when === null ? null : (
-        <span className="fac-pgs-if" title={when}>
-          {when}
-        </span>
-      )}
-    </li>
-  )
-}
+import { sectionTitle } from "./standard-pages.ts"
 
 const PLACES: Record<PagePlace, { icon: LucideIcon; label: string }> = {
   factory: { icon: FactoryIcon, label: "In this factory" },
@@ -121,19 +99,32 @@ const FROM: Record<PagePlace, string> = {
 }
 const placeUsed = (page: FactoryPageFile) => PLACE_ORDER.find((place) => place === page.from)
 
-function PageList({ entries }: { entries: readonly PageEntry[] }) {
+export function PageList({
+  sections,
+  surface,
+}: {
+  sections: OutlineSection[]
+  surface: PageSurface
+}) {
   return (
     <ol className="fac-pgs">
-      {entries.map((entry, at) => {
-        const group = entry.section?.group ?? null
-        const opens = group !== null && entries[at - 1]?.section?.group !== group
-        return (
-          <Fragment key={entry.title}>
-            {opens ? <li className="fac-pgs-group">{group.title}</li> : null}
-            <SectionRow entry={entry} />
-          </Fragment>
-        )
-      })}
+      {sections.map(({ title, group, onlyIf, hint, line }, at) => (
+        <Fragment key={`${title}:${line}`}>
+          {group && sections[at - 1]?.group !== group && (
+            <li className="fac-pgs-group">{group.title}</li>
+          )}
+          <li className="fac-pgs-row">
+            <span className="fac-pgs-name" title={hint}>
+              {sectionTitle(title, surface)}
+            </span>
+            {onlyIf && (
+              <span className="fac-pgs-if" title={onlyIf}>
+                only if {onlyIf}
+              </span>
+            )}
+          </li>
+        </Fragment>
+      ))}
     </ol>
   )
 }
@@ -160,7 +151,9 @@ export function StandardPageRow({ stageId }: { stageId: string }) {
         </span>
       </div>
       <span className="fac-cfg-hint">
-        {used === undefined ? "Standard's sections." : `${FROM[used]}. New tasks use it.`}
+        {used === undefined
+          ? "The agent chooses the sections."
+          : `${FROM[used]}. New tasks use it.`}
       </span>
     </div>
   )
@@ -183,7 +176,7 @@ export function FactoryPageSections({
   return (
     <div className="fac-insp-section-body" data-testid="factory-page-sections">
       {used === undefined ? (
-        <p className="fac-note">Standard's sections.</p>
+        <p className="fac-note">The agent chooses the sections.</p>
       ) : (
         <>
           <p className="fac-pgs-from">
@@ -196,8 +189,11 @@ export function FactoryPageSections({
               Line {problem.line}: {problem.message} New tasks do not use this page.
             </p>
           )}
-          <PageList entries={pageEntries(outline, page.surface)} />
+          <PageList sections={drawingSections(outline, page.surface)} surface={page.surface} />
         </>
+      )}
+      {page.surface === "build" && (
+        <p className="fac-note">Your sections appear at the next stop.</p>
       )}
       {places === null ? (
         <Button size="xs" variant="outline" onClick={() => onEdit()}>

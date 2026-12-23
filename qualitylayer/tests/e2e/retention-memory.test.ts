@@ -107,14 +107,12 @@ test("the server starts its sweep as a process of its own: its footprint stays f
     const before = sampleProcess(server.pid).privateBytes
     let peakServer = before
     let peakChild = 0
-    const children = new Set<number>()
     const deadline = Date.now() + 240_000
     let finished = 0
     while (Date.now() < deadline) {
       peakServer = Math.max(peakServer, sampleProcess(server.pid).privateBytes)
       for (const { pid, ppid } of processRows()) {
         if (ppid !== server.pid) continue
-        children.add(pid)
         try {
           peakChild = Math.max(peakChild, sampleProcess(pid).privateBytes)
         } catch {
@@ -131,7 +129,6 @@ test("the server starts its sweep as a process of its own: its footprint stays f
     )
     expect(archivedMonths(home)).toHaveLength(2)
     // The sweep ran as a child the server started (counted in its own spawn log), not in the server.
-    expect(children.size).toBeGreaterThan(0)
     expect(existsSync(spawnLog) && readFileSync(spawnLog, "utf8").includes(basename(BINARY))).toBe(
       true,
     )

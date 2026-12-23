@@ -2,12 +2,11 @@
 // terminal's folder, or Home's Needs you and Running rows. The panel only draws this view and sends the
 // person's moves to the App's own routes (question answers, gate, build-here, comments); every rule
 // stays here and in the App's server.
-import { readFile } from "node:fs/promises"
 import { AGENT_NAMES } from "../core/agents/ids.ts"
 import { readLedger } from "../core/board/store.ts"
 import { readGate } from "../core/gate/gate-types.ts"
-import { mockupShots } from "../core/review/mockup-shots.ts"
 import { type BoardRow, collectBoard, partOf, readBoard } from "../core/status/board.ts"
+import { stopLead } from "../core/stop/lead.ts"
 import type { Question } from "../core/task/question-types.ts"
 import type { Task } from "../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
@@ -16,19 +15,12 @@ import { listAllTasks, listProjects, type TaskDetail, type TaskSummary, taskDeta
 import { locate } from "./api-locate.ts"
 import { herdrArtifacts } from "./herdr-view-artifacts.ts"
 import { herdrMemory } from "./herdr-view-memory.ts"
-import { planDiagram, planGist, projectForFolder, taskForFolder } from "./herdr-view-model.ts"
+import { projectForFolder, taskForFolder } from "./herdr-view-model.ts"
 import {
-  buildViewOf,
-  type HerdrBuild,
-  type HerdrShipped,
+  type HerdrStage,
   type HerdrStep,
-  type HerdrStepNow,
-  type HerdrVerifyDetail,
-  planCountsOf,
-  shippedViewOf,
-  stepNowOf,
+  stagesOf,
   stepOfStage,
-  verifyViewOf,
   viewRevision,
 } from "./herdr-view-steps.ts"
 import { json } from "./http-result.ts"
@@ -45,7 +37,7 @@ export type HerdrQuestion = {
   id: string
   batch: string | null
   revision: string | null
-  /** The batch's topic ("Scope and what done means") and its strip: this question's place in it. */
+  /** The batch's topic ("Scope and limits") and its strip: this question's place in it. */
   title: string | null
   place: number
   count: number
@@ -57,22 +49,6 @@ export type HerdrQuestion = {
   /** Every open question of the batch takes its recommendation in one move. */
   takeAll: { id: string; choice: number; revision: string | null }[]
 }
-
-export type HerdrPicture = { artifact: string; key: string; width: number; height: number }
-
-export type HerdrPlan = {
-  gateId: string | null
-  gist: string[]
-  diagram: { label: string; note: string | null }[] | null
-  pictures: HerdrPicture[]
-  /** Approving builds in the planning session waiting in the agent's terminal, when there is one. */
-  buildHere: { agent: string | null; label: string } | null
-  doneCount: number
-  decisions: number
-  approvedAt: number | null
-}
-
-export type HerdrVerify = HerdrVerifyDetail
 
 export type HerdrTask = {
   id: string
@@ -105,16 +81,19 @@ export type HerdrView =
       task: HerdrTask
       /** What the person can do now; `agents` while the agents work. */
       turn: "question" | "plan" | "verify" | "agents"
-      now: HerdrStepNow
       words: string
       /** The App lists it under Needs you: a move of the person's, here or in the App. */
       needsYou: boolean
       counts: { needs: number; running: number }
       question: HerdrQuestion | null
-      plan: HerdrPlan | null
-      build: HerdrBuild | null
-      verify: HerdrVerify | null
-      shipped: HerdrShipped | null
+      /** The task's stages as the App's track shows them, each with what the panel draws for it. */
+      stages: HerdrStage[]
+      /** The approval that waits, for the panel's own buttons. */
+      gateId: string | null
+      /** Approving builds in the planning session waiting in the agent's terminal, when there is one. */
+      buildHere: { agent: string | null; label: string } | null
+      /** How many files the change holds. */
+      files: number
       rev: string
     }
 
@@ -169,74 +148,40 @@ function questionOf(
   }
 }
 
-const pngSize = (png: Uint8Array) => {
-  const view = new DataView(png.buffer, png.byteOffset, png.byteLength)
-  return png.byteLength >= 24 ? { width: view.getUint32(16), height: view.getUint32(20) } : null
-}
-
-const pngDimensionCache = new Map<string, { width: number; height: number }>()
-
-async function cachedPngSize(
-  path: string,
-  mtimeMs: number,
-): Promise<{ width: number; height: number } | null> {
-  const key = `${path}:${Math.round(mtimeMs)}`
-  const hit = pngDimensionCache.get(key)
-  if (hit !== undefined) return hit
-  const bytes = new Uint8Array(await readFile(path).catch(() => new Uint8Array()))
-  const size = pngSize(bytes)
-  if (size !== null) {
-    if (pngDimensionCache.size > 256) pngDimensionCache.clear()
-    pngDimensionCache.set(key, size)
-  }
-  return size
-}
-
-async function picturesOf(ctx: Ctx, locatedTask: Task | null): Promise<HerdrPicture[]> {
-  if (!locatedTask) return []
-  const out: HerdrPicture[] = []
-  for (const shot of await mockupShots(ctx, locatedTask)) {
-    if (shot.desktop === null) continue
-    const stat = await ctx.fs.stat?.(shot.desktop)
-    const mtime = stat?.mtimeMs ?? 0
-    const size = await cachedPngSize(shot.desktop, mtime)
-    if (size === null) continue
-    out.push({
-      artifact: shot.artifact,
-      key: `${shot.artifact}-${Math.round(mtime)}`,
-      ...size,
-    })
-  }
-  return out.slice(0, 4)
-}
-
-async function planOf(
+async function buildHereOf(
   ctx: Ctx,
   detail: TaskDetail,
   agent: string | null,
-  locatedTask: Task | null,
-  includePictures: boolean,
-): Promise<HerdrPlan | null> {
-  const body = detail.pages?.find((p) => p.step === "plan")?.body ?? ""
-  if (!body && detail.stage !== "plan") return null
-  const gate = locatedTask ? await readGate(ctx, locatedTask) : null
-  const here = gate?.session
-    ? {
-        agent: detail.session?.agent ?? null,
-        label: agent ? `Build in ${agent} · your agent` : "Build in your own agent",
-      }
-    : null
-  const counts = planCountsOf(body)
+  task: Task | null,
+): Promise<{ agent: string | null; label: string } | null> {
+  const gate = task ? await readGate(ctx, task) : null
+  if (!gate?.session) return null
   return {
-    gateId: detail.gate?.id ?? null,
-    gist: planGist(body),
-    diagram: planDiagram(body),
-    pictures: includePictures ? await picturesOf(ctx, locatedTask) : [],
-    buildHere: here,
-    doneCount: counts.doneCount,
-    decisions: counts.decisions,
-    approvedAt: detail.gate?.decision === "approved" ? (detail.gate.decided ?? null) : null,
+    agent: detail.session?.agent ?? null,
+    label: agent ? `Build in ${agent} · your agent` : "Build in your own agent",
   }
+}
+
+const LEADS_KEPT = 64
+/** A page's opening words by its digest: the panel asks every few seconds, a page changes rarely. */
+const leadCache = new Map<string, string>()
+
+async function leadsOf(
+  ctx: Ctx,
+  detail: TaskDetail,
+  task: Task | null,
+): Promise<Map<string, string>> {
+  const leads = new Map<string, string>()
+  if (task === null) return leads
+  for (const [stop, { page }] of Object.entries(detail.stops ?? {})) {
+    if (page === null) continue
+    const key = `${detail.id}:${stop}:${page.revision}`
+    const lead = leadCache.get(key) ?? (await stopLead(ctx, task, stop))
+    if (leadCache.size >= LEADS_KEPT) leadCache.clear()
+    leadCache.set(key, lead)
+    leads.set(stop, lead)
+  }
+  return leads
 }
 
 function turnOf(
@@ -288,7 +233,6 @@ async function taskView(
   summary: TaskSummary,
   now: number,
   counts: { needs: number; running: number },
-  parts: string | null = null,
 ): Promise<Result<HerdrView>> {
   const read = await taskDetail(ctx, summary.id)
   if (!read.ok) return err(read.error)
@@ -308,7 +252,6 @@ async function taskView(
   const locatedTask = found.ok ? found.data.task : null
   const projectName = detail.projectName ?? detail.project
   const needsYou = own.needs.some((r) => r.id === detail.id)
-  const includePictures = detail.stage === "plan" || step === "plan" || parts === "plan"
   const body = {
     kind: "task" as const,
     project: { id: detail.project, name: projectName },
@@ -323,15 +266,19 @@ async function taskView(
       watch: locatedTask?.runtimeDir ?? null,
     },
     turn: step,
-    now: stepNowOf(detail, needsYou),
     words: row?.words ?? "",
     needsYou,
     counts,
     question,
-    plan: await planOf(ctx, detail, agent, locatedTask, includePictures),
-    build: buildViewOf(detail),
-    verify: verifyViewOf(detail, step === "verify"),
-    shipped: shippedViewOf(detail),
+    stages: stagesOf(detail, {
+      now,
+      needsYou,
+      turn,
+      leads: await leadsOf(ctx, detail, locatedTask),
+    }),
+    gateId: detail.gate?.id ?? null,
+    buildHere: await buildHereOf(ctx, detail, agent, locatedTask),
+    files: detail.changedFiles?.length ?? detail.checkedChange?.files ?? 0,
   }
   return ok({ ...body, rev: viewRevision(body) })
 }
@@ -344,7 +291,6 @@ export async function herdrView(
   ctx: Ctx,
   folder: string | null,
   taskId: string | null = null,
-  parts: string | null = null,
   list = false,
 ): Promise<Result<HerdrView>> {
   const tasks = await listAllTasks(ctx)
@@ -356,29 +302,7 @@ export async function herdrView(
   const summary = opened ?? here
   if (list || summary === null) return boardView(ctx, folder, tasks, here?.id ?? null)
   const live = collectBoard(tasks, { now, port: null, watchPullRequests: false })
-  return taskView(
-    ctx,
-    summary,
-    now,
-    { needs: live.needs.length, running: live.running.length },
-    parts,
-  )
-}
-
-/** One of the Plan's pictures, base64 PNG, for the panel to cache in its own folder. */
-export async function herdrPicture(
-  ctx: Ctx,
-  taskId: string,
-  artifact: string,
-): Promise<Result<{ png: string; width: number; height: number }>> {
-  const found = await locate(ctx, taskId)
-  if (!found.ok) return found
-  const shot = (await mockupShots(ctx, found.data.task)).find((s) => s.artifact === artifact)
-  if (!shot?.desktop) return err({ code: "bad_args", message: "No picture of that artifact yet." })
-  const bytes = new Uint8Array(await readFile(shot.desktop))
-  const size = pngSize(bytes)
-  if (size === null) return err({ code: "bad_args", message: "No picture of that artifact yet." })
-  return ok({ png: Buffer.from(bytes).toString("base64"), ...size })
+  return taskView(ctx, summary, now, { needs: live.needs.length, running: live.running.length })
 }
 
 type HerdrHandler = (ctx: Ctx, params: URLSearchParams) => Promise<Result<unknown>>
@@ -387,23 +311,13 @@ const HERDR_ROUTES = new Map<string, HerdrHandler>([
   [
     "/api/herdr/view",
     (ctx, params) =>
-      herdrView(
-        ctx,
-        params.get("folder"),
-        params.get("task"),
-        params.get("parts"),
-        params.get("list") === "1",
-      ),
-  ],
-  [
-    "/api/herdr/picture",
-    (ctx, params) => herdrPicture(ctx, params.get("task") ?? "", params.get("artifact") ?? ""),
+      herdrView(ctx, params.get("folder"), params.get("task"), params.get("list") === "1"),
   ],
   ["/api/herdr/artifacts", (ctx, params) => herdrArtifacts(ctx, params.get("folder"))],
   ["/api/herdr/memory", (ctx, params) => herdrMemory(ctx, params.get("folder"))],
 ])
 
-/** Read-only Herdr Desktop routes: `/api/herdr/{view,picture,artifacts,memory}`. */
+/** Read-only Herdr Desktop routes: `/api/herdr/{view,artifacts,memory}`. */
 export async function herdrRoute(ctx: Ctx, request: Request, url: URL): Promise<Response | null> {
   if (request.method !== "GET") return null
   const handler = HERDR_ROUTES.get(url.pathname)

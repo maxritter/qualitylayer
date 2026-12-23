@@ -17,7 +17,7 @@ import { useQuery } from "../hooks.ts"
 import { FileIcon } from "../kit/marks/index.ts"
 import { offersHostActions } from "../machines/framed.ts"
 import { PULL_REQUEST_VIEW } from "../model-core.ts"
-import { openReviewWorkspace, publishCodeSummary } from "../review-workspace/open.ts"
+import { openReviewWorkspace } from "../review-workspace/open.ts"
 import { branchOf, type PrFacts, prFacts } from "../sidebar/row-facts.ts"
 import { hasPullRequestPage } from "../steps/verify/pull-request-view.ts"
 import { plural } from "../timeline/parts.tsx"
@@ -289,34 +289,12 @@ export function ChangesCard({
   const card = useRef<HTMLElement>(null)
   // The version the card last saw while it was on screen: the read waits for the person to come back.
   const seen = useRef(version)
-  const readVersion = useRef<number | null>(null)
   const onScreen = useOnScreen(card)
   if (onScreen) seen.current = version
-  const readingVersion = seen.current
   const changes = useQuery(
-    () =>
-      api.changes(task.id, { preview: false }).then((data) => {
-        readVersion.current = readingVersion
-        return data
-      }),
+    () => api.changes(task.id, { preview: false }),
     [task.id, api, seen.current],
   )
-  useEffect(() => {
-    // The review page publishes its own summary of the code.
-    const reviewing =
-      task.stage === "shipped" || task.verifyMode === "yours" || task.verifyMode === "rechecking"
-    if (!changes.data?.changeScope || reviewing) return
-    const current =
-      readVersion.current === version &&
-      !changes.loading &&
-      changes.error === null &&
-      changes.data.error === undefined
-    const files = current ? summarizeChanges(changes.data).rows.length : 0
-    publishCodeSummary(
-      current && files > 0 ? { taskId: task.id, files, read: 0, comments: 0 } : null,
-    )
-    return () => publishCodeSummary(null)
-  }, [changes.data, changes.loading, changes.error, task.id, task.stage, task.verifyMode, version])
   const { editor, choose } = useEditor(api)
   const open = (place: Editor) => void openInEditor(api, task.id, place, ".")
   const summary = changes.data !== null ? summarizeChanges(changes.data) : null

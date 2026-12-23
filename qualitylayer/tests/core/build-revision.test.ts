@@ -179,7 +179,7 @@ test("the cached CLI streams both patches and keeps the previous revision exactl
   expect(await buildRevision({ ...ctx, git }, task)).toBe(expected)
   expect(streamed).toHaveLength(2)
   for (const count of streamed) expect(count).toBeGreaterThan(1)
-}, 20000)
+})
 
 test("a failed stream never saves a partial revision", async () => {
   const ctx = realCtx({ env: repo.env, cwd: repo.repo })

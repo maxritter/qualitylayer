@@ -36,9 +36,10 @@ export const MARKER_ARGS: Record<string, RegExp> = {
   slices: /^(live)?$/,
   decisions: /^$/,
   limits: /^$/,
-  // Verify's people's file: the Code line, Done means as it ran, the stage lines, Changed from the
+  // Verify's people's file: what the result page says, the Code line, Done means as it ran, the stage lines, Changed from the
   // Plan and Ship; its agents' file: the fix round, the proof, the findings, the commands and the
   // fix rounds.
+  page: /^$/,
   code: /^$/,
   acceptance: /^$/,
   stages: /^$/,
@@ -74,15 +75,6 @@ function outsideFences(lines: string[], visit: (raw: string, index: number) => v
     if (fences.some((f) => index + 1 >= f.line && index + 1 <= f.endLine)) return
     visit(raw, index)
   })
-}
-
-/** Hide control comments in prose, keeping fallback text, literal code and line positions. */
-export function withoutMarkerComments(markdown: string): string {
-  const lines = markdown.split(/\r?\n/)
-  outsideFences(lines, (raw, index) => {
-    if (/^[ \t]*<!--[ \t]*\/?ql:[^>]*-->[ \t]*$/i.test(raw)) lines[index] = ""
-  })
-  return lines.join("\n")
 }
 
 /** The marker's name and arguments, as one key: `decide d1`, `slices live`. */

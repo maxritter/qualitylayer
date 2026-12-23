@@ -6,9 +6,6 @@ import { stepPageApi } from "../helpers/stepPageApi.ts"
 const rtl = await mountDom()
 const { TaskView } = await import("../../src/ui/TaskView.tsx")
 const { stepView } = await import("../../src/ui/model.ts")
-const { StepPage } = await import("../../src/ui/step-page/StepPage.tsx")
-const { stepDocumentOf } = await import("../../src/ui/step-page/document.ts")
-const { stepState } = await import("../../src/ui/step-page/state.ts")
 const { publishServerTurn, resetTurnProjection } = await import("../../src/ui/turn/projection.ts")
 
 afterEach(() => {
@@ -146,7 +143,7 @@ test("Your turn opens an initial Plan's question from an artifact and Enter answ
   await view.findByTestId("artifact-page-frame")
   rtl.fireEvent.click(await view.findByRole("button", { name: "Your turn · 1" }))
   await view.findByText(question.question)
-  expect(view.getByTestId("step-quiet").textContent).toContain(
+  expect(view.getByTestId("step-page").textContent).toContain(
     "The Plan opens here when it is ready.",
   )
   const card = view.getByTestId("focus-card")
@@ -158,38 +155,4 @@ test("Your turn opens an initial Plan's question from an artifact and Enter answ
     { id: question.id, choice: 0 },
     undefined,
   ])
-})
-
-test("a scaffold-only calm core preserves passed live controls", () => {
-  const world = stepPageApi("plan", (task) => ({
-    ...task,
-    gate: null,
-    question: null,
-    items: [],
-    answeredQuestions: [],
-    parts: { plan: { inScope: [], outOfScope: [], decided: [], assumptions: [] } },
-    pages: task.pages?.map((page) =>
-      page.step === "plan"
-        ? { ...page, body: "# Plan\n\n## Summary\n", markers: [], blocks: [], problems: [] }
-        : page,
-    ),
-  }))
-  const doc = stepDocumentOf(world.task(), "plan")
-  if (!doc) throw new Error("Missing Plan fixture")
-  const open = mock()
-  const view = rtl.render(
-    <StepPage
-      document={doc}
-      state={stepState(world.task(), doc)}
-      mode="live"
-      yourMove={
-        <button type="button" onClick={open}>
-          Continue
-        </button>
-      }
-    />,
-  )
-  expect(view.getByTestId("step-quiet")).toBeTruthy()
-  rtl.fireEvent.click(view.getByRole("button", { name: "Continue" }))
-  expect(open).toHaveBeenCalledTimes(1)
 })

@@ -274,5 +274,4 @@ test.skipIf(linuxCi)(
       repo.cleanup()
     }
   },
-  120000,
 )

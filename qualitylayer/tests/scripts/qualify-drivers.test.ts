@@ -1191,7 +1191,6 @@ Write-Output 'bounded activation and observed IME mode'
       expect(stdout).toBe("bounded activation and observed IME mode\n")
     })
   },
-  15000,
 )
 test("native driver output diagnostics preserve identity without response bodies or credentials", () => {
   const secret = "private-source-and-pairing-token-日本語"

@@ -13,12 +13,14 @@ import type {
 import { type Missing, refused } from "../next/refusal.ts"
 import { quotedBlock } from "../quoted.ts"
 import { consumePendingWakes, readPendingWakes } from "../run/pending-wake.ts"
+import { notedPage } from "../stop/reply.ts"
+import { currentStop } from "../stop/stops.ts"
 import { advance } from "../task/machine.ts"
 import type { Task } from "../task/store.ts"
 import { computeCandidateProofDigest } from "./candidate-digest.ts"
 import { changedLine, foundBlock } from "./found-block.ts"
 import type { ReducerEvent, SuiteFact } from "./reducer.ts"
-import { standardSurface } from "./stage-hold.ts"
+import { stageGateHold, standardSurface } from "./stage-hold.ts"
 import {
   keepOnAttempt,
   type ReviewStanding,
@@ -238,6 +240,8 @@ export type CompletedStage = {
   stage: FactoryStageDef
   /** The stage's own results, for the reply. */
   records: readonly ComponentCheckRecord[]
+  /** What is left to do on the page the person reads now, in words; absent when nothing is. */
+  page?: string
 }
 
 export async function completeStage(
@@ -252,6 +256,7 @@ export async function completeStage(
     const kept = await keepOnAttempt(ctx, task, attempt.attemptId, { output: given.output })
     if (!kept.ok) return kept
   }
+  const stop = await currentStop(ctx, task)
   const event = await resultEvent(ctx, task, found.data, given.notRun)
   if (!event.ok) return event
   // The suite may have kept its results on the run meanwhile: the move is made on the run as it is.
@@ -264,5 +269,8 @@ export async function completeStage(
   if (!moved.ok) return bad(moved.message)
   await decisionHeard(ctx, task, moved.run.runId)
   const records = "records" in event.data ? (event.data.records ?? []) : []
-  return ok({ run: moved.run, stage, records })
+  // The stage ends with or without its page; a stage that went back is redrawn later.
+  const ended = stageGateHold(moved.run) !== null || event.data.type === "stage.completed"
+  const page = await notedPage(ctx, task, ended ? stop : null)
+  return ok({ run: moved.run, stage, records, ...(page?.words ? { page: page.words } : {}) })
 }

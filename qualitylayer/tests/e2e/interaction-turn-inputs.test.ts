@@ -138,4 +138,4 @@ test("More, literal own words and the recommended row work independently in a na
     await cockpit?.kill()
     repo.cleanup()
   }
-}, 120_000)
+})

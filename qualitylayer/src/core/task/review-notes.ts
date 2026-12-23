@@ -132,11 +132,11 @@ export function changedAfter(text: string, commits: LaterCommit[] | null): (numb
   return [...slices].sort((a, b) => (a ?? Number.MAX_SAFE_INTEGER) - (b ?? Number.MAX_SAFE_INTEGER))
 }
 
-/** "changed in slice 40", "changed in slices 40 and 41", "changed after checking". */
+/** "changed in step 40", "changed in steps 40 and 41", "changed after checking". */
 export function changedWords(slices: (number | null)[]): string | null {
   if (slices.length === 0) return null
   const numbered = slices.filter((s): s is number => s !== null)
   if (numbered.length === 0) return "changed after checking"
-  if (numbered.length === 1) return `changed in slice ${numbered[0]}`
-  return `changed in slices ${numbered.slice(0, -1).join(", ")} and ${numbered.at(-1)}`
+  if (numbered.length === 1) return `changed in step ${numbered[0]}`
+  return `changed in steps ${numbered.slice(0, -1).join(", ")} and ${numbered.at(-1)}`
 }

@@ -44,7 +44,7 @@ test("an overflow-check build failure reports the compiler's rejected source and
   expect(output).toContain("main.tsx")
   expect(output).toMatch(/Unexpected|Expected|Unterminated|Syntax Error/i)
   expect(output.length).toBeLessThan(8_000)
-}, 150_000)
+})
 
 /** Runs the script in `cwd` (the checkout, or a copy with a changed coverage file) and returns its output. */
 async function runScript(args: string[], cwd = join(import.meta.dir, "../..")) {

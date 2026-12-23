@@ -2,6 +2,8 @@ import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { isArtifactDoc } from "../artifact/format.ts"
 import { helperDoc } from "../comment-handling.ts"
+import { folderDoc } from "../docs/names.ts"
+import { planStop } from "../stop/stops.ts"
 import type { Task } from "../task/store.ts"
 import { agentActionable } from "../team/comments.ts"
 import {
@@ -40,7 +42,7 @@ async function pickSessionComments(
 }
 
 function isFreshPassageComment(c: Comment, docs: readonly string[]): boolean {
-  if (!agentActionable(c) || c.delivered === true) return false
+  if (!agentActionable(c) || c.delivered === true || c.stop) return false
   if (c.kind !== undefined || c.immediate || c.build !== undefined) return false
   if (c.source !== undefined || c.answer !== undefined || c.resolved !== undefined) return false
   return docs.includes(c.doc) && !isArtifactDoc(c.doc)
@@ -55,10 +57,15 @@ function isFreshPassageComment(c: Comment, docs: readonly string[]): boolean {
  */
 export async function takeFresh(
   ctx: Ctx,
-  task: Pick<Task, "runtimeDir">,
+  task: Task | Pick<Task, "runtimeDir">,
   docs: readonly string[],
 ): Promise<Comment[]> {
-  return pickSessionComments(ctx, task, (c) => isFreshPassageComment(c, docs))
+  const plan =
+    docs.includes(folderDoc("plan")) && "stage" in task ? await planStop(ctx, task) : null
+  return pickSessionComments(ctx, task, (c) => {
+    if (!plan || c.stop !== plan.id) return isFreshPassageComment(c, docs)
+    return !c.build && !c.anchor && agentActionable(c)
+  })
 }
 
 /**

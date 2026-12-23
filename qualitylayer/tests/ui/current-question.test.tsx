@@ -808,7 +808,14 @@ test("Verify lists owner requests and opens evidence without turning a need into
   ]
   const set = mock(async (_id: string, _note: string) => true)
   const view = rtl.render(
-    <OwnerRequests needs={needs} question={null} answered={[]} agent="Claude Code" onSet={set} />,
+    <OwnerRequests
+      taskId="t"
+      needs={needs}
+      question={null}
+      answered={[]}
+      agent="Claude Code"
+      onSet={set}
+    />,
   )
   expect(view.getByText("T35 · Decision needed")).toBeTruthy()
   expect(view.getByText("T32 · Evidence needed")).toBeTruthy()
@@ -836,6 +843,7 @@ test("Verify lists owner requests and opens evidence without turning a need into
   }
   view.rerender(
     <OwnerRequests
+      taskId="t"
       needs={needs}
       question={null}
       answered={[saved]}

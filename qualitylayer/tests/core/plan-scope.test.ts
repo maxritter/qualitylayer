@@ -6,7 +6,6 @@ import { scopeText } from "../../src/core/docs/scope.ts"
 import { approvedRepositoriesFromPlan } from "../../src/core/git/implement-repository.ts"
 import { notDoingOf } from "../../src/core/review/walkthrough-parts.ts"
 import { planLists } from "../../src/core/task/items-plan-parts.ts"
-import { scopeOf } from "../../src/ui/steps/plan/scope-model.ts"
 
 const repo = (name: string) => `- **Repository:** \`/work/${name}\``
 const plan = (...scope: string[]) =>
@@ -66,16 +65,12 @@ test("an indented heading ends the list, a heading in a comment or a fence does 
   ).toEqual([])
 })
 
-test("the page, the review and the items read the short headings as the long ones", () => {
+test("the review and the items read the short headings as the long ones", () => {
   const short = plan("### In", "- Orders", "### Later", "- Search", "### Out", "- SMS")
   const long = short.replace("### In", "### In scope").replace("### Out", "### Out of scope")
   for (const text of [short, long]) {
     expect(planLists(text)).toMatchObject({ inScope: ["Orders"], outOfScope: ["SMS"] })
     expect(notDoingOf(text)).toEqual(["SMS"])
-    expect(scopeOf(text.slice(text.indexOf("## Scope"), text.indexOf("## Approach")))).toEqual({
-      inScope: ["Orders"],
-      outOfScope: ["SMS"],
-    })
   }
   expect(scopeText("- One\n- Two")).toEqual({ headed: false, in: "", out: "" })
 })

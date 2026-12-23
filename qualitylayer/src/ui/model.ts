@@ -20,6 +20,7 @@ export {
   personVerify,
   resumeCommand,
   reviewGate,
+  standingStep,
   stepLabel,
   stepPhase,
   stepView,

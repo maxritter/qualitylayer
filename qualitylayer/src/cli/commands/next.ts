@@ -21,11 +21,20 @@ export type { NextPayload }
 /** The flags an older `next` took, each with the verb that does what it did. */
 const OLD_FLAGS: Record<string, string> = {
   "--implement": "qualitylayer build start",
-  "--from-plan": "qualitylayer task start --from-plan <file|->",
+  "--from-plan": "qualitylayer task start --from-plan <artifact|file|->",
 }
 
 /** Flags of an older `next` that took a value: the value is no word of the request. */
 const VALUED = new Set(["--from-plan", "--title", "--prompt", "--report", "--type"])
+
+/** The person's comments that wait stand first among the moves. */
+function withComments(read: Compass, count: number): Compass {
+  const does = `read ${count === 1 ? "the comment" : `the ${count} comments`} the person left, apply and answer`
+  return {
+    ...read,
+    moves: [{ command: "qualitylayer comments take", does, by: "agent" }, ...read.moves],
+  }
+}
 
 /** `next [words]`: where the task is and the moves open now. Reads only. */
 export async function nextCmd(ctx: Ctx, args: string[]): Promise<Result<Compass>> {
@@ -48,7 +57,9 @@ export async function nextCmd(ctx: Ctx, args: string[]): Promise<Result<Compass>
   // A factory's own stage (its work, or the person's decision at its gate) answers inside compass().
   const read = await compass(ctx, words.join(" "))
   if (!read.ok) return read
-  return ok(meant !== null ? { ...read.data, meant } : read.data)
+  const local = current.ok ? await waitingComments(ctx, current.data) : 0
+  const data = local > 0 ? withComments(read.data, local) : read.data
+  return ok(meant !== null ? { ...data, meant } : data)
 }
 
 /** The raw bytes piped to the CLI, undecoded: a pasted plan is kept exactly as it was sent. */
@@ -90,16 +101,20 @@ function commentsSurfaceNow(gate: Awaited<ReturnType<typeof readGate>>): boolean
   )
 }
 
+/** How many of the person's comments the agent can take now. */
+async function waitingComments(ctx: Ctx, current: LoadedTask): Promise<number> {
+  if (!commentsSurfaceNow(await readGate(ctx, current))) return 0
+  return (await readComments(ctx, current)).filter(
+    (c) => !c.stop && c.source === undefined && agentActionable(c) && c.remark.trim() !== "",
+  ).length
+}
+
 async function attachLocalComments(
   ctx: Ctx,
   current: LoadedTask,
   data: NextPayload,
 ): Promise<NextPayload> {
-  const gate = await readGate(ctx, current)
-  if (!commentsSurfaceNow(gate)) return data
-  const local = (await readComments(ctx, current)).filter(
-    (c) => c.source === undefined && agentActionable(c) && c.remark.trim() !== "",
-  ).length
+  const local = await waitingComments(ctx, current)
   if (local === 0) return data
   const line = `${local} ${local === 1 ? "comment from the person waits" : "comments from the person wait"}: run \`qualitylayer comments take\`, apply each request, and answer it with \`qualitylayer comments resolve <id> --answer "<what changed>"\` before continuing.`
   return {

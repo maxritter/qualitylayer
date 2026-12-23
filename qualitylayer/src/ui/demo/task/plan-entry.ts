@@ -107,11 +107,17 @@ export function demoPlanEntry(task: TaskDetail): TaskDetail {
   const fixture = new URLSearchParams(globalThis.location?.search ?? "").get("plan-entry")
   if (task.id !== DEMO_TASK_ID || task.stage !== "plan" || !task.gate || !fixture) return task
   if (fixture === "long-answer")
-    return withPlanMarker(
-      task,
-      "decided-by-you",
-      `- Plan · Which behavior must stay? — ${PLAN_LONG_ANSWER}`,
-    )
+    return {
+      ...task,
+      answeredQuestions: [
+        {
+          number: 1,
+          question: "Which behavior must stay?",
+          choice: PLAN_LONG_ANSWER,
+          at: Date.now() - 3_600_000,
+        },
+      ],
+    }
   const spec = REVIEW_FIXTURES[fixture as ReviewFixture]
   if (spec === undefined) return task
   const shown = spec.panel

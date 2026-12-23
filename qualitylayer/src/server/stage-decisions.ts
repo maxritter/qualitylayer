@@ -2,7 +2,12 @@
 // a gate, let a stage that used up its fix rounds go on, or leave a publication. `wake` tells the
 // task's agent to go on; the session that records the person's words itself needs no wake.
 
+import type { ReducerResult } from "../core/engine-client/contract.ts"
+import { withCommentRound } from "../core/gate/comment-round.ts"
 import { finishedClosing } from "../core/ship/publish-gate.ts"
+import { decidedVersion, keepDecidedPage, type SeenPage } from "../core/stop/decision.ts"
+import type { PageStamp } from "../core/stop/page-stamp.ts"
+import { type Stop, taskStops } from "../core/stop/stops.ts"
 import { advance } from "../core/task/machine.ts"
 import type { Task } from "../core/task/store.ts"
 import type { Ctx } from "../ctx.ts"
@@ -19,14 +24,52 @@ export async function decideStageGate(
     decision: "approved" | "changes-requested"
     decidedBy: "app" | "cli"
     remark?: string
+    /** The drawn page on the person's screen; absent for a decision made without one. */
+    pageDigest?: SeenPage
   },
-) {
-  const { expectedRevision, inputId, wake, ...decided } = input
-  const res = await advance(ctx, task, {
-    expectedRevision,
-    inputId,
-    event: { type: "gate.decided", ...decided },
-  })
+): Promise<ReducerResult> {
+  const { expectedRevision, inputId, wake, pageDigest, ...decided } = input
+  const { run, stops } = await taskStops(ctx, task)
+  const stageId = run?.attempts.find((a) => a.attemptId === input.gateKey.attemptId)?.stageId
+  const stop = stops.find((each) => each.id === stageId) ?? null
+  const save = () =>
+    advance(ctx, task, {
+      expectedRevision,
+      inputId,
+      event: { type: "gate.decided", ...decided },
+    })
+  const atStop = stop !== null && stop.gate === input.gateKey.gateId
+  let decidedOn: PageStamp | null = null
+  /** Looked at right before the decision is saved: what is drawn from then on is a later version. */
+  const saveOnPage = async (at: Stop): Promise<ReducerResult> => {
+    const { version, moved } = await decidedVersion(ctx, task, at, pageDigest)
+    // Only an approval is of the page that is there; what is sent back is the version they read.
+    if (moved !== null && input.decision === "approved")
+      return {
+        ok: false,
+        code: "conflict",
+        message: moved,
+        ...(run === null ? {} : { currentRevision: run.revision }),
+      }
+    decidedOn = version
+    return save()
+  }
+  const res = atStop
+    ? await withCommentRound(ctx, task, {
+        stop,
+        round: {
+          id: input.gateKey.attemptId,
+          decision: input.decision === "approved" ? "approved" : "changes",
+        },
+        save: () => saveOnPage(stop),
+        accepted: (result) => result.ok && result.applied && !result.duplicate,
+      })
+    : await save()
+  if (atStop && res.ok && res.applied && !res.duplicate)
+    await keepDecidedPage(ctx, task, stop, {
+      copy: input.decision === "approved" ? "approved" : "seen",
+      version: decidedOn,
+    })
   if (wake && res.ok && res.applied && !res.duplicate)
     await wakeForStageGate(ctx, task, res.run, input)
   return res
@@ -45,7 +88,7 @@ async function wakeForStageGate(
 ): Promise<void> {
   const stageId = run.attempts.find((a) => a.attemptId === gateKey.attemptId)?.stageId
   const gate = stageId ? run.pinnedSpec.blueprint.stages[stageId]?.gates[gateKey.gateId] : undefined
-  if (!stageId || !gate || gate.final) return
+  if (!stageId || !gate || (gate.final && decision === "approved")) return
   await wakeTaskSession(ctx, task, {
     kind: "factory-gate",
     runId: run.runId,

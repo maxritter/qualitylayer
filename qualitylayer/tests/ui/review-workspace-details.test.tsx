@@ -93,7 +93,8 @@ describe("a file's header names why it changed", () => {
     await open(view())
     const why = header("src/core/wait.ts").querySelector<HTMLElement>(".rw-fwhy")
     expect(why?.textContent).toContain("Why it changed")
-    expect(why?.querySelector("code")?.textContent).toBe("T1")
+    // The step's words say it; a card's number means nothing to a reader.
+    expect(why?.textContent).not.toContain("T1")
     expect(why?.textContent).toContain("Add the wait command")
     // A file two cards wrote names both.
     const two = view((v) => {
@@ -103,8 +104,8 @@ describe("a file's header names why it changed", () => {
     rtl.cleanup()
     FakeCodeView.last = null
     await open(two)
-    const both = header("src/cli/commands/gate.ts").querySelectorAll(".rw-fwhy code")
-    expect([...both].map((c) => c.textContent)).toEqual(["T1", "T2"])
+    const both = header("src/cli/commands/gate.ts").querySelector(".rw-fwhy-t")
+    expect(both?.querySelectorAll(":scope > span")).toHaveLength(2)
   })
 
   test("a file the agent decided on, one changed after the review and one with no card say so in words", async () => {
@@ -128,12 +129,11 @@ describe("a file's header names why it changed", () => {
     expect(header("src/chosen.ts").querySelector(".rw-fwhy")?.textContent).toContain(
       "the agent's choice",
     )
-    expect(header("src/chosen.ts").querySelector(".rw-fwhy code")?.textContent).toBe("T2")
     expect(header("src/fixed.ts").querySelector(".rw-fwhy")?.textContent).toContain(
       "Changed after your review",
     )
     expect(header("src/core/wait.ts").querySelector(".rw-fwhy")?.textContent).toContain(
-      "No card names it",
+      "No step names it",
     )
   })
 })

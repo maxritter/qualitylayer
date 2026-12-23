@@ -82,3 +82,11 @@ The bar over a task's page always ends in something the person sees. **Review ch
 ## Archiving a running workflow task · approved 5 December 2026
 
 Max approved Option A (from `archive-running-task`, folded into this model and deleted) for GitHub #277: archiving a workflow task whose managed agent session is still running asks **"Stop and archive?"** (`The agent is still running.` / `Keep working` / `Stop and archive`), matching Chat's confirmation dialog, from the task header, task delete dialog ("Archive it instead"), and sidebar context menu. Confirming stops the task's managed session(s) and releases their checkout/task leases on the server (`PUT /api/tasks/:id/archive`) before marking the task archived and refreshing the running-session list, so Home, Usage ("sessions running"), and New task checkout leases stay consistent. If stopping fails, the error stays visible in the dialog and the task remains unarchived. Tasks with no live managed session keep one-click archiving with no dialog.
+
+## After the approval · 23 December 2026
+
+Max approved one line with one button where Approve stood (the Workflow model's `after-approval.html` holds every state; code `landingHeader` in `shell/lines.ts` and `LandingActions.tsx`). The sentence shortens before the button does. Mark as merged is in More, only while the change has not landed and no pull request is open. The card with its file list is gone. Every stop is decided in this header: the Plan, the finished change, and the gate of a factory's own stage with Request changes and Approve, or Leave it and Create pull request.
+
+## Many stages · 23 December 2026
+
+A factory with four or more stages has its own row under the header (`steps-in-header.html?state=stages`). Names shorten first, each keeping its marks and at least nine characters; the stage in view keeps its whole name. A shortened name is whole in its tooltip, its spoken name and All stages. Only then does the row scroll, with the stage in view brought into it (`?state=stages-last`).

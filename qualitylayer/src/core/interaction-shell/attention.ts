@@ -9,6 +9,7 @@ import { flowStepOf, type GateMode } from "../flow.ts"
 import { livenessOf } from "../live/liveness.ts"
 import { stoppedByPerson } from "../run/contracts.ts"
 import { STARTUP_PROMPT_LINES, type StartupPrompt } from "../run/startup-prompt.ts"
+import { drawsPage } from "../stop/drawing.ts"
 import { shellStatus } from "./shell-status.ts"
 import { PLAN_UNWRITTEN, planUnwritten, type StatusInput } from "./status-helpers.ts"
 
@@ -199,15 +200,11 @@ function workflowAttention(task: AttentionTaskInput, now: number): TaskAttention
 function verifyOrRecoveryAttention(task: AttentionTaskInput, now: number): TaskAttention | null {
   const openNeeds = (task.live?.needs ?? []).filter((n) => n.state === "open").length
   if (openNeeds > 0) {
-    const step = flowStepOf(task.stage)
     return {
       kind: "verify-need",
       summary: openNeeds === 1 ? "1 prerequisite needs you" : `${openNeeds} prerequisites need you`,
       actionLabel: "Review need",
-      target:
-        step === "implement"
-          ? { surface: "step", step: "implement" }
-          : { surface: "verify-review" },
+      target: { surface: "need", step: flowStepOf(task.stage) ?? "verify" },
       urgent: "amber",
       since: sinceOf(task, now),
     }
@@ -338,9 +335,9 @@ export function resolveTaskAttention(
     }
     return null
   }
+  const first = terminalAttention(task, now) ?? undeliveredWakeAttention(task, now)
+  if (first !== null || drawsPage(task, now)) return first
   return (
-    terminalAttention(task, now) ??
-    undeliveredWakeAttention(task, now) ??
     unwrittenPlanAttention(task, now) ??
     factoryAttention(task, now) ??
     workflowAttention(task, now) ??

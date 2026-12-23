@@ -228,7 +228,7 @@ export function ChatPage({
           />
         ) : null}
       </ConversationActionsContext>
-      <ReviewWorkspaceHost task={task} api={api} live={undefined} reload={reload} />
+      <ReviewWorkspaceHost task={task} api={api} activity={version} reload={reload} />
       <ArchiveConfirmDialog
         open={archive.confirm}
         busy={archive.busy}

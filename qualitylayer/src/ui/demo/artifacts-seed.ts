@@ -42,7 +42,6 @@ export type DemoArtifactsOptions = {
   now?: () => number
   markOf: (id: string) => TaskMark | undefined
   projects: () => Project[]
-  reviewing?: { task: string; project: string }
   story?: boolean
 }
 
@@ -431,7 +430,7 @@ const STORY_PAGES: Record<string, () => string> = {
 
 const AUDIT_ROW = "Every switch is audited: who, when and why.</span></div>"
 const LAST_SWITCH =
-  '<div class="last" id="last-switch"><b class="av g">DO</b><span><b>Last switch</b> · Dana Ortiz, Finance · 2 August · usage to seats, “the usage pilot ended”</span></div>'
+  '<div class="last" id="last-switch"><b class="av g">NT</b><span><b>Last switch</b> · none yet, this account has always been on seats</span></div>'
 
 export function storyPage(artifact: string, page: string, changed: boolean): string | null {
   const html = STORY_PAGES[`${artifact}/${page}`]?.()
@@ -467,11 +466,7 @@ function simpleLasting(spec: SimpleLastingSpec, now: number): DemoLasting {
   }
 }
 
-export function seedDemoArtifacts(
-  now: number,
-  reviewing?: { task: string; project: string },
-  story = false,
-) {
+export function seedDemoArtifacts(now: number, story = false) {
   if (story) return storySeed(now)
   const lasting: DemoLasting[] = [
     {
@@ -589,25 +584,6 @@ export function seedDemoArtifacts(
       changes: [],
     },
   ]
-  if (reviewing !== undefined)
-    drafts.push({
-      project: reviewing.project,
-      task: reviewing.task,
-      name: "app-model-review",
-      title: "Settings and Verify with groups",
-      purpose: "Groups on Settings and Verify, and a page for the group sync.",
-      pages: [
-        { page: "settings.html", title: "Settings" },
-        { page: "verify.html", title: "Verify" },
-        { page: "groups.html", title: "Groups" },
-      ],
-      draftOn: { artifact: "app-model", project: reviewing.project },
-      changes: [
-        { page: "settings.html", status: "changed" },
-        { page: "verify.html", status: "changed" },
-        { page: "groups.html", status: "new" },
-      ],
-    })
   return { lasting, drafts }
 }
 

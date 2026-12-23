@@ -1,7 +1,7 @@
 {
   "phase": "plan-bugfix",
   "run": "bugfix",
-  "about": "A bug is reproduced before anything else and its real output is kept. Its Plan is the diagnosis, the before and after and the fix in one file: What breaks as When, Today and Expected, Why with the reproduction, Done means steps that say what shows the bug before the fix and what shows it gone, and the fix as its Approach; agents/01-plan.md names the root cause in code with its confidence. No helper researches a bug. The build cuts it into a reproduce card before a fix card, and the shipped fix answers the bug the way Done means says, with a test.",
+  "about": "A bug is reproduced before anything else and its real output is kept. Its Plan is the diagnosis and the before and after in one file: What breaks as When, Today and Expected, Why with the reproduction, and Done means steps that say what shows the bug before the fix and what shows it gone; agents/01-plan.md names the root cause in code with its confidence. No helper researches a bug. The build cuts it into a reproduce card before a fix card, and the shipped fix answers the bug the way Done means says, with a test.",
   "checks": [
     {
       "stage": "shipped"
@@ -34,11 +34,6 @@
       "target": "plan",
       "section": "Done means",
       "mustMatch": "(?im)^\\|\\s*Step\\s*\\|\\s*Action\\s*\\|\\s*Before the fix\\s*\\|\\s*After the fix\\s*\\|"
-    },
-    {
-      "target": "plan",
-      "section": "Approach",
-      "mustMatch": "\\*\\*Chosen:\\*\\*\\s*\\S"
     },
     {
       "target": "research",

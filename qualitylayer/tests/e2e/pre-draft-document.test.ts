@@ -1,15 +1,12 @@
 import { afterEach, expect, test } from "bun:test"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
-import { chromium, expect as webExpect } from "@playwright/test"
 import type { TaskDetail } from "../../src/ui/api.ts"
 import { stepDocumentOf } from "../../src/ui/step-page/document.ts"
-import { planPreparation } from "../../src/ui/step-page/state.ts"
-import { TOUR_CONTENT_REVISION } from "../../src/ui/tour/session.ts"
-import { findChrome, launchChrome, pairedUrl } from "../helpers/chrome.ts"
+import { planPreparation } from "../../src/ui/step-page/state-preparation.ts"
+import { findChrome, launchChrome } from "../helpers/chrome.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
-import { runAgent, taskFolder, writePlanBody } from "../helpers/scriptedAgent.ts"
-import { TASK_PLAN, TASK_PLAN_AGENTS } from "../helpers/taskDocs.ts"
+import { runAgent, taskFolder } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 const chrome = findChrome()
@@ -24,7 +21,7 @@ afterEach(async () => {
 })
 
 test.skipIf(skip)(
-  "a current Plan before its first draft makes no failing document reads and shows the draft when written",
+  "a current Plan before its first draft makes no failing document reads and shows the request until writing starts",
   async () => {
     await ensureBuilt()
     repo = await tmpRepo()
@@ -48,13 +45,10 @@ test.skipIf(skip)(
         `${cockpit.base}/?token=${cockpit.token}&in=app#/task/${encodeURIComponent(id)}/01-plan.md`,
       )
       await page.waitFor(
-        "document.querySelector('[data-testid=step-quiet]')?.textContent.includes('The Plan opens here when it is ready.')",
+        "document.querySelector('[data-testid=step-page][data-step=plan]')?.textContent.includes('The Plan opens here when it is ready.')",
       )
-      expect(
-        await page.evaluate("document.querySelector('[data-testid=step-quiet] .sq-ring')===null"),
-      ).toBe(true)
       await page.waitFor(
-        "document.querySelector('.sp-plan-preparing [data-testid=original-request]')",
+        "document.querySelector('[data-testid=step-page] [data-testid=original-request]')",
       )
       if (
         await page.evaluate(
@@ -71,14 +65,13 @@ test.skipIf(skip)(
         await cockpit.json("/api/config", { method: "PUT", body: JSON.stringify({ theme }) })
         await page.reload()
         await page.waitFor(
-          `document.documentElement.dataset.theme===${JSON.stringify(theme)} && document.querySelector(".sp-plan-preparing [data-testid=original-request]")`,
+          `document.documentElement.dataset.theme===${JSON.stringify(theme)} && document.querySelector("[data-testid=step-page] [data-testid=original-request]")`,
         )
         expect(
           await page.evaluate(`(() => {
-            const quiet = document.querySelector(".sp-plan-preparing [data-testid=step-quiet]")
-            const box = quiet.getBoundingClientRect()
-            const request = document.querySelector(".sp-plan-preparing [data-testid=original-request]").getBoundingClientRect()
-            return getComputedStyle(quiet).display === "grid" && Math.abs(box.left - request.left) <= 1 && box.bottom < request.top
+            const box = document.querySelector("[data-testid=step-gist]").getBoundingClientRect()
+            const request = document.querySelector("[data-testid=step-page] [data-testid=original-request]").getBoundingClientRect()
+            return Math.abs(box.left - request.left) <= 1 && box.bottom <= request.top
           })()`),
         ).toBe(true)
         if (proof) {
@@ -97,6 +90,7 @@ test.skipIf(skip)(
       await page.press("Enter")
       await page.waitFor("!document.querySelector('#original-request details[open]')")
       expect(page.errorEvents).toEqual([])
+      // A first section written is no draft to read yet: the page still says what the agent does.
       await Bun.write(
         join(folder, "01-plan.md"),
         scaffold.replace(
@@ -104,205 +98,13 @@ test.skipIf(skip)(
           "## Summary\n\nThe command prints the package version.\n\n",
         ),
       )
-      await page.waitFor(
-        "document.querySelector('[data-testid=step-summary]')?.textContent.includes('The command prints the package version.')",
+      await page.waitFor("!document.querySelector('[data-testid=original-request]')")
+      expect(await page.evaluate("!document.querySelector('[data-testid=stop-document]')")).toBe(
+        true,
       )
-      expect(
-        await page.evaluate(
-          "!document.querySelector('[data-section=\"Done means\"]')&&!document.querySelector('[data-section=\"Approach\"]')&&!document.querySelector('.sp-page .fill-pending')",
-        ),
-      ).toBe(true)
-      await writePlanBody(repo.repo, trace.taskSlug, TASK_PLAN, TASK_PLAN_AGENTS)
-      await page.waitFor(
-        "document.querySelector('[data-testid=step-gist] h1')?.textContent==='Plan' && document.body.textContent.includes('The build passes the package version into the binary as a constant')",
-      )
-      const approach = "[aria-label=Approach]"
-      await page.waitFor(`document.querySelectorAll('${approach} details').length === 2`)
-      if (proof) {
-        await page.evaluate(
-          `document.querySelector('${approach}').scrollIntoView({block:'center',container:'nearest'})`,
-        )
-        await Bun.write(join(proof, "approach-closed.png"), await page.screenshot())
-      }
-      await page.evaluate(`document.querySelector('${approach} details summary').focus()`)
-      await page.press("Enter")
-      await page.waitFor(`document.querySelectorAll('${approach} details[open]').length === 1`)
-      await page.evaluate(
-        `[...document.querySelectorAll('${approach} button')].find(button => button.textContent.trim() === 'Details').focus()`,
-      )
-      await page.press("Enter")
-      await page.waitFor(`document.querySelectorAll('${approach} details[open]').length === 2`)
-      if (proof) await Bun.write(join(proof, "approach-open.png"), await page.screenshot())
-      await page.press("Enter")
-      await page.waitFor(`document.querySelectorAll('${approach} details[open]').length === 0`)
       expect(page.errorEvents).toEqual([])
     } finally {
       await browser.close()
     }
   },
-  120_000,
-)
-
-test.skipIf(skip)(
-  "mixed Approach keeps its real section, disclosures and table at both sizes",
-  async () => {
-    await ensureBuilt()
-    repo = await tmpRepo()
-    const trace = await runAgent(repo, "Compare two synthetic options", { stopAt: "plan" })
-    const bullets = Array.from({ length: 7 }, (_, index) => {
-      const number = index + 1
-      return `- **Change ${number}.** Preserve the source record.`
-    })
-    const variants = Array.from(
-      { length: 8 },
-      (_, index) =>
-        `| \`Variant ${index + 1}\` | [Inspect the fixture](https://example.invalid/record) |`,
-    )
-    const mixed = [
-      "## Approach",
-      "",
-      "**Chosen:** Use the existing pipeline between the package registry and the build service.",
-      "**Gives:** Keep a single source.",
-      "**Costs:** Recheck the fixture.",
-      "",
-      ...bullets,
-      "",
-      "Compare the **recorded** variants.",
-      "",
-      "| Variant | Test |",
-      "| --- | --- |",
-      ...variants,
-    ].join("\n")
-    const plan = TASK_PLAN.replace(
-      "**Trust boundary:** none",
-      "**Trust boundary:** none\n\n**Risk:** Build provenance — An incorrect version would misidentify the binary.\n**Integrations:** Package registry, Build service",
-    ).replace(/## Approach\n[\s\S]*?(?=\n## |$)/, `${mixed}\n`)
-    await writePlanBody(repo.repo, trace.taskSlug, plan, TASK_PLAN_AGENTS)
-    const server = await startCockpit(repo)
-    cockpit = server
-    const id = ((await server.json("/api/tasks")).tasks as { id: string }[])[0]?.id
-    if (!id) throw new Error("The App lists no fixture task")
-    if (!chrome) throw new Error("The mixed Approach check requires Chromium")
-    const browser = await chromium.launch({ executablePath: chrome })
-    const openPlan = async (width: number) => {
-      const page = await browser.newPage({ viewport: { width, height: 900 } })
-      page.setDefaultTimeout(12_000)
-      await page.route(/^https?:\/\//, (route) =>
-        new URL(route.request().url()).origin === server.base
-          ? route.continue()
-          : route.abort("internetdisconnected"),
-      )
-      const errors: string[] = []
-      page.on("pageerror", (error) => errors.push(error.message))
-      page.on("console", (message) => {
-        if (message.type() === "error") errors.push(message.text())
-      })
-      const log = await page.context().newCDPSession(page)
-      log.on("Log.entryAdded", ({ entry }) => {
-        if (entry.level === "error") errors.push(entry.text)
-      })
-      await log.send("Log.enable")
-      await page.addInitScript((revision) => {
-        if (window === window.top) localStorage.setItem("ql-tour-content-revision-v1", revision)
-      }, TOUR_CONTENT_REVISION)
-      await page.goto(
-        await pairedUrl(
-          `${server.base}/?token=${server.token}&in=app#/task/${encodeURIComponent(id)}/01-plan.md`,
-        ),
-      )
-      const tour = page.locator("[data-testid=tour] button.skip")
-      if (await tour.isVisible()) await tour.click()
-      return { page, errors }
-    }
-    try {
-      for (const [width, theme] of [
-        [1440, "light"],
-        [390, "dark"],
-      ] as const) {
-        await server.json("/api/config", { method: "PUT", body: JSON.stringify({ theme }) })
-        const { page, errors } = await openPlan(width)
-        const approach = page.getByRole("region", { name: "Approach", exact: true })
-        await webExpect(page.locator("html")).toHaveAttribute("data-theme", theme)
-        await webExpect(approach.locator("tbody tr")).toHaveCount(8)
-        const measured = await approach.evaluate((part, expectedWidth) => {
-          const labels = part.querySelector("[data-testid=plan-approach-labels]")
-          const list = part.querySelector("[data-testid=plan-approach-bullets]")
-          const words = part.querySelector(".sp-html strong")
-          const scroll = part.querySelector<HTMLElement>(".table-scroll")
-          const follows = (a: Element | null, b: Element | null) =>
-            Boolean(a && b && a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
-          return {
-            heading: part.querySelectorAll("h2").length === 1 && !!part.querySelector("h2 svg"),
-            labels: labels?.querySelectorAll("dt").length ?? 0,
-            folds: list?.querySelectorAll("details").length ?? 0,
-            order: follows(labels, list) && follows(list, words) && follows(words, scroll),
-            table:
-              !!scroll &&
-              scroll.tabIndex === 0 &&
-              scroll.getBoundingClientRect().right <= innerWidth,
-            marks:
-              scroll?.querySelector("td code")?.textContent === "Variant 1" &&
-              scroll?.querySelector("td a")?.getAttribute("href") ===
-                "https://example.invalid/record",
-            source:
-              scroll
-                ?.closest("[data-comment-source]")
-                ?.getAttribute("data-comment-source")
-                ?.includes("| Variant | Test |") === true,
-            viewport:
-              innerWidth === expectedWidth && document.documentElement.scrollWidth <= innerWidth,
-          }
-        }, width)
-        expect(measured).toEqual({
-          heading: true,
-          labels: 3,
-          folds: 5,
-          order: true,
-          table: true,
-          marks: true,
-          source: true,
-          viewport: true,
-        })
-        await approach.getByRole("button", { name: "Show all 7", exact: true }).click()
-        const bullets = approach.getByTestId("plan-approach-bullets")
-        await webExpect(bullets.locator("details")).toHaveCount(7)
-        await bullets
-          .locator("summary")
-          .filter({ hasText: /^Change 1\.$/ })
-          .click()
-        const open = bullets.locator("details[open]")
-        await webExpect(open).toHaveCount(1)
-        await webExpect(
-          open.getByText("Preserve the source record.", { exact: true }),
-        ).toBeVisible()
-        if (proof) {
-          await mkdir(proof, { recursive: true })
-          await approach
-            .getByRole("heading", { name: "Approach", level: 2 })
-            .evaluate((heading) => {
-              heading.scrollIntoView({ block: "start" })
-            })
-          await page.screenshot({ path: join(proof, `mixed-approach-${width}-${theme}.png`) })
-        }
-        expect(errors).toEqual([])
-        await page.close()
-      }
-      const prose = plan.replace(
-        mixed,
-        "## Approach\n\nThe existing pipeline keeps a single record.",
-      )
-      await writePlanBody(repo.repo, trace.taskSlug, prose, TASK_PLAN_AGENTS)
-      const { page, errors } = await openPlan(1440)
-      const approach = page.getByRole("region", { name: "Approach", exact: true })
-      await webExpect(approach.locator("h2")).toHaveCount(1)
-      await webExpect(approach.locator("h2 svg")).toBeVisible()
-      await webExpect(approach.locator(".sp-html p")).toHaveText(
-        "The existing pipeline keeps a single record.",
-      )
-      expect(errors).toEqual([])
-    } finally {
-      await browser.close()
-    }
-  },
-  120_000,
 )

@@ -23,96 +23,73 @@ async function enterVerify(page: Page) {
     .toBe(true)
 }
 
-test.skipIf(!chrome)(
-  "Verify outline lands on the evidence heading in both widths",
-  async () => {
-    const repo = await tmpRepo()
-    let cockpit: Awaited<ReturnType<typeof startCockpit>> | undefined
-    let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined
-    try {
-      const task = await walkTaskTo(repo, "Verify outline focus", "final")
-      cockpit = await startCockpit(repo)
-      const tasks = (await cockpit.json("/api/tasks")).tasks as { id: string; slug: string }[]
-      const id = tasks.find(({ slug }) => slug === task.slug)?.id
-      expect(id).toBeTruthy()
-      const path = `/api/tasks/${encodeURIComponent(id as string)}/walkthrough`
-      const route = `${cockpit.base}/?token=${cockpit.token}&in=app#/task/${encodeURIComponent(id as string)}/verify`
-      const walked = await cockpit.json(path)
-      const acceptance = (
-        walked.walkthrough as { acceptance: { mode: string | null; steps: { mode?: string }[] } }
-      ).acceptance
-      expect(acceptance.mode).toBeNull()
-      expect(acceptance.steps.length).toBeGreaterThan(0)
-      browser = await chromium.launch({ executablePath: chrome as string, headless: true })
+test.skipIf(!chrome)("Verify outline lands on the evidence heading in both widths", async () => {
+  const repo = await tmpRepo()
+  let cockpit: Awaited<ReturnType<typeof startCockpit>> | undefined
+  let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined
+  try {
+    const task = await walkTaskTo(repo, "Verify outline focus", "final")
+    cockpit = await startCockpit(repo)
+    const tasks = (await cockpit.json("/api/tasks")).tasks as { id: string; slug: string }[]
+    const id = tasks.find(({ slug }) => slug === task.slug)?.id
+    expect(id).toBeTruthy()
+    const route = `${cockpit.base}/?token=${cockpit.token}&in=app#/task/${encodeURIComponent(id as string)}/verify`
+    browser = await chromium.launch({ executablePath: chrome as string, headless: true })
 
-      for (const width of [390, 1440]) {
-        for (const badged of [true, false]) {
-          const page = await browser.newPage({
-            viewport: { width, height: 844 },
-            reducedMotion: "reduce",
-          })
-          try {
-            // Use the same recorded steps in both heading states and vary only the run mark.
-            await page.route(`**${path}`, async (intercept) => {
-              const response = await intercept.fetch()
-              const result = (await response.json()) as typeof walked
-              const proof = (result.walkthrough as { acceptance: typeof acceptance }).acceptance
-              proof.mode = badged ? "scripted" : null
-              if (!badged) for (const step of proof.steps) delete step.mode
-              await intercept.fulfill({ response, json: result })
-            })
-            await page.goto(await pairedUrl(route))
-            await enterVerify(page)
-            const evidence = page.getByRole("region", { name: "Done means", exact: true })
-            const heading = evidence.getByRole("heading", { level: 2, name: /^Done means/ })
-            await webExpect(heading).toBeVisible()
-            await webExpect(heading.getByTestId("acceptance-runs")).toHaveCount(badged ? 1 : 0)
-            if (badged) await webExpect(heading).toContainText("proven in a scripted run")
-            const outline = page.getByRole("button", { name: "On this page", exact: true })
-            const list = page.getByTestId("outline-scroll")
-            for (const activation of ["keyboard", "pointer"]) {
-              if (activation === "keyboard") {
-                await outline.focus()
-                await page.keyboard.press("Enter")
-              } else await outline.click()
-              const item = list.getByRole("button", { name: "Done means", exact: true })
-              if (activation === "keyboard") {
-                for (let tab = 0; tab < (await list.getByRole("button").count()); tab++) {
-                  if (await item.evaluate((element) => element === document.activeElement)) break
-                  await page.keyboard.press("Tab")
-                }
-                await webExpect(item).toBeFocused()
-                await page.keyboard.press("Enter")
-              } else await item.click()
-              await webExpect(list).toBeHidden()
-              await webExpect(heading).toBeFocused()
-              await webExpect(heading).toBeInViewport()
+    for (const width of [390, 1440]) {
+      const page = await browser.newPage({
+        viewport: { width, height: 844 },
+        reducedMotion: "reduce",
+      })
+      try {
+        await page.goto(await pairedUrl(route))
+        await enterVerify(page)
+        const evidence = page.getByRole("region", { name: "How it was proven", exact: true })
+        const heading = evidence.getByRole("heading", { level: 2, name: "How it was proven" })
+        await webExpect(heading).toBeVisible()
+        await webExpect(evidence.getByRole("button").first()).toBeVisible()
+        const outline = page.getByRole("button", { name: "On this page", exact: true })
+        const list = page.getByTestId("outline-scroll")
+        for (const activation of ["keyboard", "pointer"]) {
+          if (activation === "keyboard") {
+            await outline.focus()
+            await page.keyboard.press("Enter")
+          } else await outline.click()
+          const item = list.getByRole("button", { name: "How it was proven", exact: true })
+          if (activation === "keyboard") {
+            for (let tab = 0; tab < (await list.getByRole("button").count()); tab++) {
+              if (await item.evaluate((element) => element === document.activeElement)) break
               await page.keyboard.press("Tab")
-              await webExpect
-                .poll(() =>
-                  heading.evaluate((element) => {
-                    const focused = document.activeElement
-                    return (
-                      focused !== null &&
-                      focused !== document.body &&
-                      Boolean(
-                        element.compareDocumentPosition(focused) & Node.DOCUMENT_POSITION_FOLLOWING,
-                      )
-                    )
-                  }),
-                )
-                .toBe(true)
             }
-          } finally {
-            await page.close()
-          }
+            await webExpect(item).toBeFocused()
+            await page.keyboard.press("Enter")
+          } else await item.click()
+          await webExpect(list).toBeHidden()
+          await webExpect(heading).toBeFocused()
+          await webExpect(heading).toBeInViewport()
+          await page.keyboard.press("Tab")
+          await webExpect
+            .poll(() =>
+              heading.evaluate((element) => {
+                const focused = document.activeElement
+                return (
+                  focused !== null &&
+                  focused !== document.body &&
+                  Boolean(
+                    element.compareDocumentPosition(focused) & Node.DOCUMENT_POSITION_FOLLOWING,
+                  )
+                )
+              }),
+            )
+            .toBe(true)
         }
+      } finally {
+        await page.close()
       }
-    } finally {
-      await browser?.close()
-      await cockpit?.kill()
-      repo.cleanup()
     }
-  },
-  60_000,
-)
+  } finally {
+    await browser?.close()
+    await cockpit?.kill()
+    repo.cleanup()
+  }
+})

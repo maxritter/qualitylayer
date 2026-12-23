@@ -83,7 +83,7 @@ export function agentActionable(
     doc: string
     quote: string
     source?: "team" | "link"
-    for?: "person" | "agent"
+    for?: Comment["for"]
     taken?: number
     delivered?: boolean
     resolved?: number
@@ -91,7 +91,7 @@ export function agentActionable(
   },
   operation: "queue" | "resolve" = "queue",
 ): boolean {
-  if (c.for === "person" || personNote(c) !== null) return false
+  if (c.for === "person" || c.for === "pull-request" || personNote(c) !== null) return false
   if (c.source !== undefined && isStructured({ ...c, source: c.source })) return false
   if (operation === "resolve") return true
   if (c.taken !== undefined || c.delivered === true) return false

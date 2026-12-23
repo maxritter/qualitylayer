@@ -10,7 +10,6 @@ import type { Evidence } from "../api.ts"
 import type { ExportWriter } from "../export/ExportCard.tsx"
 import { workflowFormatted } from "../export/workflow-export.ts"
 import { useClaimReaderBar, useReaderBarSlot } from "../sidebar/ReaderBar.tsx"
-import { LeadFold } from "../step-page/LeadFold.tsx"
 import { useSectionViewing } from "../viewing.tsx"
 import { AGENTS_SLUG, AgentsPart } from "./AgentsPart.tsx"
 import { CopyMenu } from "./CopyMenu.tsx"
@@ -22,19 +21,13 @@ import {
   stepCopy,
 } from "./copy-out.ts"
 import { type Block, type PlainBlock, toBlocks } from "./doc-blocks.ts"
-import {
-  detailKeysOf,
-  jumpsTo,
-  leadFoldsOf,
-  rangeOfQuote,
-  readerDimmed,
-  withLeadFolds,
-} from "./doc-folds.ts"
+import { detailKeysOf, jumpsTo, rangeOfQuote, readerDimmed } from "./doc-folds.ts"
 import { markdownRenderer, neutralise, sanitize, stripFrontmatter } from "./doc-markdown.ts"
 import { FoldButtons } from "./FoldedParts.tsx"
 import { type Fold, foldDocument, glanceKind, withoutSections } from "./folding.ts"
 import { type Renderer, renderWithMermaid } from "./MermaidBlock.tsx"
 import {
+  type ArtifactDrawing,
   ReaderBlock,
   type ReaderMark,
   useReaderBackHighlight,
@@ -46,7 +39,6 @@ import { browserRasterise } from "./rasterise.ts"
 export { passageSection } from "./selected-passage.ts"
 export {
   type Block,
-  leadFoldsOf,
   type PlainBlock,
   type ReaderMark,
   rangeOfQuote,
@@ -54,7 +46,6 @@ export {
   sanitize,
   stripFrontmatter,
   toBlocks,
-  withLeadFolds,
 }
 
 /**
@@ -91,9 +82,10 @@ type Props = {
   unfolded?: boolean
   tools?: React.ReactNode
   dimmed?: ReadonlySet<string>
-  folded?: ReadonlySet<string>
-  artifacts?: { open?: ((name: string) => void) | undefined }
+  artifacts?: ArtifactDrawing
   stepFile?: StepFile
+  /** Without the tools row: the page around the document has its own Copy and Export. */
+  bare?: boolean
 }
 
 function useReaderBarHost(page: React.RefObject<HTMLDivElement | null>) {
@@ -197,35 +189,20 @@ function DocReaderTools({
 
 function DocReaderContent({
   blocks,
-  leadFolds,
   folds,
   foldOpen,
   onToggleFold,
   renderBlock,
 }: {
   blocks: readonly Block[]
-  leadFolds: ReturnType<typeof leadFoldsOf>
   folds: Fold[]
   foldOpen: (id: string) => boolean
   onToggleFold: (id: string) => void
   renderBlock: (block: Block) => React.ReactNode
 }) {
-  const visible = blocks.filter((b) => b.fold === undefined)
   return (
     <>
-      {withLeadFolds(visible, leadFolds).map((group) =>
-        group.kind === "one" ? (
-          renderBlock(group.block)
-        ) : (
-          <LeadFold
-            key={group.id}
-            whole={group.whole}
-            diagram={group.blocks.some((b) => b.kind === "mermaid")}
-          >
-            {group.blocks.map(renderBlock)}
-          </LeadFold>
-        ),
-      )}
+      {blocks.filter((b) => b.fold === undefined).map(renderBlock)}
       {folds.length > 0 ? (
         <FoldButtons folds={folds} isOpen={foldOpen} toggle={onToggleFold} />
       ) : null}
@@ -252,11 +229,11 @@ export function DocReader({
   unfolded = false,
   tools,
   dimmed,
-  folded,
   artifacts,
   stepFile,
   loadEvidence,
   exportFile,
+  bare = false,
 }: Props) {
   const drawsArtifacts = artifacts !== undefined
   const plain = useMemo(
@@ -279,7 +256,6 @@ export function DocReader({
       : foldDocument(shown)
   }, [markdown, plain, hide, unfolded])
   const detailKeys = useMemo(() => detailKeysOf(blocks, dimmed), [blocks, dimmed])
-  const leadFolds = useMemo(() => leadFoldsOf(blocks, folded), [blocks, folded])
   const passageSections = useMemo(() => passageSectionsOf(plain), [plain])
   const page = useRef<HTMLDivElement>(null)
   const { bar, barHost } = useReaderBarHost(page)
@@ -302,7 +278,7 @@ export function DocReader({
       theme={theme}
       renderMermaid={renderMermaid}
       loadArtifact={loadArtifact}
-      artifactsOpen={artifacts?.open}
+      artifacts={artifacts}
       at={at}
     />
   )
@@ -326,7 +302,7 @@ export function DocReader({
 
   return (
     <div className="page" ref={page} data-testid="doc-reader">
-      {barHost !== null ? (
+      {bare ? null : barHost !== null ? (
         createPortal(toolRow, barHost)
       ) : (
         <div className="doc-tools" data-testid="doc-tools">
@@ -335,7 +311,6 @@ export function DocReader({
       )}
       <DocReaderContent
         blocks={blocks}
-        leadFolds={leadFolds}
         folds={folds}
         foldOpen={foldOpen}
         onToggleFold={(id) => setChosen({ ...chosen, [id]: !foldOpen(id) })}

@@ -6,4 +6,4 @@ x-qualitylayer:
   allowOverride: true
 ---
 
-You lead a security hardening task. Every trust boundary in the Plan gets a mitigation and a test that proves it. Fix findings at the root; never silence a scanner.
+You lead a security hardening task. Every trust boundary in the Plan gets a mitigation and a test that proves it. Never disable, narrow or baseline-away a scanner rule to get green.

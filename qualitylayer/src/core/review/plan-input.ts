@@ -4,28 +4,36 @@ import type { Ctx } from "../../ctx.ts"
 import { parseDoc } from "../docs/frontmatter.ts"
 import { withoutMarkerText } from "../docs/markers.ts"
 import { agentFileOf, folderDoc } from "../docs/names.ts"
+import { pageForReader } from "../stop/readers.ts"
 import type { Task } from "../task/store.ts"
 
 const planFile = folderDoc("plan")
 const agentsFile = agentFileOf("plan")
 
-async function planDocuments(ctx: Ctx, task: Task) {
+type PlanDocuments = {
+  documents: ReadonlyMap<string, string>
+  /** The drawn page, as a reviewer reads it: the person decides on it, so its claims are reviewed too. */
+  page: { path: string; digest: string; html: string } | null
+}
+
+async function planDocuments(ctx: Ctx, task: Task): Promise<PlanDocuments> {
   const documents = new Map<string, string>()
   for (const name of [planFile, agentsFile]) {
     const path = join(task.dir, name)
     if (await ctx.fs.exists(path)) documents.set(name, await ctx.fs.readFile(path))
   }
-  return documents
+  return { documents, page: await pageForReader(ctx, task, "plan").catch(() => null) }
 }
 
 // The Plan's generated sections and task metadata can change simply because the gate opens.
-function digestOf(documents: ReadonlyMap<string, string>): string {
+function digestOf({ documents, page }: PlanDocuments): string {
   const plan = documents.get(planFile)
   return createHash("sha256")
     .update(
       JSON.stringify([
         plan === undefined ? null : withoutMarkerText(parseDoc(plan).body),
         documents.get(agentsFile) ?? null,
+        ...(page === null ? [] : [page.digest]),
       ]),
     )
     .digest("hex")
@@ -52,18 +60,28 @@ export const planReviewCoverageNote = (coverage: PlanReviewCoverage | undefined)
 
 /** Give every seat and retry the same Plan files even when the planner keeps editing. */
 export async function capturePlanReviewInput(ctx: Ctx, task: Task): Promise<PlanReviewInput> {
-  const documents = await planDocuments(ctx, task)
+  const found = await planDocuments(ctx, task)
   const directory = join(task.runtimeDir, `plan-review-${randomUUID()}`)
   const close = () => ctx.fs.remove(directory)
   const files = new Map<string, string>()
   try {
-    for (const [name, content] of documents) {
+    const inputs = [
+      ...[...found.documents].map(([name, content]) => ({
+        path: join(task.dir, name),
+        name,
+        content,
+      })),
+      ...(found.page === null
+        ? []
+        : [{ path: found.page.path, name: "page.html", content: found.page.html }]),
+    ]
+    for (const { path, name, content } of inputs) {
       const file = join(directory, name)
       await ctx.fs.mkdir(dirname(file), { mode: 0o700 })
       await ctx.fs.writeFile(file, content, { mode: 0o400, exclusive: true })
-      files.set(join(task.dir, name), file)
+      files.set(path, file)
     }
-    return { digest: digestOf(documents), files, close }
+    return { digest: digestOf(found), files, close }
   } catch (cause) {
     await close()
     throw cause

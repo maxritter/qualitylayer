@@ -1,7 +1,7 @@
 // Workflow handoff and Chat run-adapter wrappers for the demo API (api.ts).
 
 import type { Api } from "../api.ts"
-import type { RunWindow } from "../run-context.tsx"
+import type { RunStart, RunWindow } from "../run-context.tsx"
 import type { DemoRunAdapter } from "./agent-window.ts"
 import {
   type TooLong,
@@ -120,6 +120,28 @@ function buildWorkflowRuns(runs: DemoRunAdapter, promoteChat: Api["promoteChat"]
   }
 }
 
+/** Tells the demo's tasks what the person started and sent, so the story goes on. */
+function listening(
+  runs: DemoRunAdapter,
+  onMessage: (task: string, text: string) => void,
+  onStart: (request: RunStart) => void,
+): DemoRunAdapter {
+  return {
+    ...runs,
+    start: async (request, files) => {
+      const run = await runs.start(request, files)
+      onStart(request)
+      return run
+    },
+    attach: (run, options) => {
+      const view = runs.attach(run, options)
+      const task = run.task ?? (run.purpose.kind === "task" ? run.purpose.task : undefined)
+      if (task !== undefined) view.onInput((text) => onMessage(task, text))
+      return view
+    },
+  }
+}
+
 function resolveChatPickerAnswer(
   params: URLSearchParams,
   answer: Record<string, unknown>,
@@ -202,9 +224,16 @@ export function wrapDemoRuns(
     params: URLSearchParams
     promoteChat: Api["promoteChat"]
     onChange: () => void
+    /** An agent was started, on a task or for something else. */
+    onStart: (request: RunStart) => void
+    /** What the person sent into a task's session. */
+    onMessage: (task: string, text: string) => void
   },
 ): DemoRunAdapter {
-  const workflowRuns = buildWorkflowRuns(runs, opts.promoteChat)
+  const workflowRuns = buildWorkflowRuns(
+    listening(runs, opts.onMessage, opts.onStart),
+    opts.promoteChat,
+  )
   if (!opts.chatFixture) return workflowRuns
   return buildChatRuns(runs, workflowRuns, {
     chatFixture: opts.chatFixture,

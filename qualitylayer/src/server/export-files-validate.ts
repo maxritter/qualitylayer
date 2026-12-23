@@ -96,8 +96,12 @@ export function parseExportInput(value: unknown): ExportInput {
   for (const page of value.pages as unknown[]) validatePage(page)
   if (value.markdown !== undefined && typeof value.markdown !== "string")
     throw new Error("Invalid Markdown document")
-  if (value.format === "markdown" && (typeof value.markdown !== "string" || !value.markdown.trim()))
+  // Without a document of their own, the pages are written out as text.
+  const written = typeof value.markdown === "string" && value.markdown.trim() !== ""
+  if (value.format === "markdown" && !written && (value.pages as unknown[]).length === 0)
     throw new Error("The export has no Markdown document")
+  if (value.copy !== undefined && (value.copy !== true || value.format !== "markdown" || written))
+    throw new Error("Only a page is copied as formatted text")
   if (
     value.revision !== undefined &&
     (typeof value.revision !== "string" || !/^[a-f0-9]{64}$/.test(value.revision))

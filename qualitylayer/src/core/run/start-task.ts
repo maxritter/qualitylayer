@@ -74,7 +74,8 @@ type NewTaskRun = RunRecord & { purpose: Extract<RunRecord["purpose"], { kind: "
 
 /** The person's own plan as the launch carries it: pasted bytes or a file. */
 async function planSource(startup: Ctx, original: { name: string; path: string }) {
-  if (original.name !== PASTED_PLAN_FILE) return { kind: "file" as const, path: original.path }
+  if (original.name !== PASTED_PLAN_FILE)
+    return { kind: "file" as const, path: original.path, uploaded: true }
   const bytes = startup.fs.readBytes
     ? await startup.fs.readBytes(original.path)
     : new TextEncoder().encode(await startup.fs.readFile(original.path))

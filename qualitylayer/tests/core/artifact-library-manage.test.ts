@@ -259,4 +259,4 @@ test("the project cap counts archived and recoverable deleted artifacts and refu
   expect(!result.ok && result.error.message).toContain("1000 Library artifacts")
   expect((await readLasting(repo.dir, "overflow")).ok).toBe(false)
   expect((await readLasting(repo.dir, "model")).ok).toBe(true)
-}, 15000)
+})

@@ -1,8 +1,9 @@
 import "./claude-terminal.css"
 
-type Scene = "questions" | "artifact" | "plan" | "implement"
+export type TerminalScene = "questions" | "artifact" | "plan"
 
-type SceneMeta = {
+/** What the band and the footer of the session name. */
+export type TerminalMeta = {
   repo: string
   step: string
   task: string
@@ -10,7 +11,7 @@ type SceneMeta = {
   branch: string
 }
 
-const SCENE_META: Record<Scene, SceneMeta> = {
+export const TERMINAL_META: Record<TerminalScene, TerminalMeta> = {
   questions: {
     repo: "notifications",
     step: "Plan",
@@ -30,13 +31,6 @@ const SCENE_META: Record<Scene, SceneMeta> = {
     step: "Plan",
     task: "· Usage-based billing",
     status: "Waits for your approval",
-    branch: "feat/usage-billing",
-  },
-  implement: {
-    repo: "billing",
-    step: "Implement",
-    task: "· Usage-based billing",
-    status: "Slice 6 of 11 · T16",
     branch: "feat/usage-billing",
   },
 }
@@ -69,8 +63,7 @@ function appendTranscript(transcript: HTMLElement, text: string): void {
 }
 
 /** Illustrative task data in Claude Code's transcript and native footer arrangement. */
-export function renderClaudeTerminal(root: HTMLElement, text: string, scene: Scene): void {
-  const meta = SCENE_META[scene]
+export function renderClaudeTerminal(root: HTMLElement, text: string, meta: TerminalMeta): void {
   const terminal = el("div", "cc-demo")
   terminal.setAttribute("aria-label", "Illustrative Claude Code session with QualityLayer")
 

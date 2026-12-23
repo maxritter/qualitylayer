@@ -20,7 +20,7 @@ function slicesWords(slices: number[], capital = false): string {
     slices.length <= 1
       ? String(slices[0] ?? "")
       : `${slices.slice(0, -1).join(", ")} and ${slices.at(-1)}`
-  return `${capital ? "Slice" : "slice"}${slices.length === 1 ? "" : "s"} ${list}`
+  return `${capital ? "Step" : "step"}${slices.length === 1 ? "" : "s"} ${list}`
 }
 
 function implementRunningStep(task: TaskDetail, now: number, base: NextStep): NextStep {
@@ -29,7 +29,7 @@ function implementRunningStep(task: TaskDetail, now: number, base: NextStep): Ne
     built.length === 0
       ? "The build is under way"
       : built.length === 1
-        ? `Slice ${built[0]} runs`
+        ? `Step ${built[0]} runs`
         : `${slicesWords(built, true)} run side by side`
   const picked = (task.comments ?? [])
     .filter(

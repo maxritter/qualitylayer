@@ -113,4 +113,4 @@ test("actual sandbox reports its first synchronous error, reloads, and JS-owned 
     await server?.stop(true)
     await rm(root, { recursive: true, force: true })
   }
-}, 60_000)
+})

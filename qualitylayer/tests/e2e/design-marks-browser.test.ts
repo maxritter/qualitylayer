@@ -138,4 +138,4 @@ test("marks and a one-row header at 1024 and 1440 wide, light and dark", async (
   } finally {
     await browser.close()
   }
-}, 60_000)
+})

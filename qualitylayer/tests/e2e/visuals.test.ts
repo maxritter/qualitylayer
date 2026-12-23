@@ -54,7 +54,7 @@ describe("a UI task's Plan", () => {
 
     await writePlanBody(repo.repo, trace.taskSlug, withInterface("settings"), TASK_PLAN_AGENTS)
     expect((await repo.run(["gate", "open", "plan"])).json.ok).toBe(true)
-  }, 60_000)
+  })
 
   test("`artifact new` makes an artifact at any step, once per name", async () => {
     repo = await tmpRepo()
@@ -64,7 +64,7 @@ describe("a UI task's Plan", () => {
     expect((await repo.run(args)).json.ok).toBe(true)
     expect(await Bun.file(join(dir, "artifacts", "settings.html")).exists()).toBe(true)
     expect((await repo.run(args)).json.ok).toBe(false)
-  }, 60_000)
+  })
 
   test("the App hands an artifact out as JSON, never as a page of its own origin", async () => {
     const { trace } = await planning()
@@ -94,5 +94,5 @@ describe("a UI task's Plan", () => {
       `${cockpit.base}/docs/plans/${trace.taskSlug}/artifacts/flow.html?token=${cockpit.token}`,
     )
     expect(await direct.text()).toContain('<div id="root">')
-  }, 60_000)
+  })
 })

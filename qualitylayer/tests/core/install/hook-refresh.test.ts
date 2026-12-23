@@ -1,13 +1,12 @@
 // Install and update bring QualityLayer's own hooks to today's shape in the place they have, and
 // leave every other hook, and a hook the person took out, as it is.
 
-import { expect, setDefaultTimeout, test } from "bun:test"
+import { expect, test } from "bun:test"
 import { createHash } from "node:crypto"
 import { configureAgents, revertAgentSettings } from "../../../src/core/install/agent-settings.ts"
 import { withCurrentHook } from "../../../src/core/install/agent-settings-hook-list.ts"
 import { memCtx } from "../../helpers/memCtx.ts"
 
-setDefaultTimeout(20_000)
 const HOME = "/home/u"
 const CLI = `${HOME}/.qualitylayer/bin/qualitylayer`
 const ACTIVITY = `${CLI} hook activity`

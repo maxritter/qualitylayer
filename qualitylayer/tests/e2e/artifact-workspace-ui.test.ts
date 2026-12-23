@@ -29,11 +29,10 @@ const inItsOwnFixture = (body: () => Promise<unknown>) => async () => {
   }
 }
 const caseTest = Object.assign(
-  (name: string, body: () => Promise<unknown>, timeout?: number) =>
-    test.concurrent(name, inItsOwnFixture(body), timeout),
+  (name: string, body: () => Promise<unknown>) => test.concurrent(name, inItsOwnFixture(body)),
   {
-    skipIf: (skipped: boolean) => (name: string, body: () => Promise<unknown>, timeout?: number) =>
-      test.concurrent.skipIf(skipped)(name, inItsOwnFixture(body), timeout),
+    skipIf: (skipped: boolean) => (name: string, body: () => Promise<unknown>) =>
+      test.concurrent.skipIf(skipped)(name, inItsOwnFixture(body)),
   },
 )
 const board = (title: string) =>
@@ -120,7 +119,6 @@ caseTest.skipIf(skip)(
       await browser.close()
     }
   },
-  120_000,
 )
 
 for (const width of [1440, 390])
@@ -203,5 +201,4 @@ for (const width of [1440, 390])
           await browser.close()
         }
       },
-      120_000,
     )

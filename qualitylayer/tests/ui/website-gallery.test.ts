@@ -14,6 +14,12 @@ afterAll(() => unmountDom(rtl))
 
 import { mountDom, unmountDom } from "../helpers/dom.ts"
 
+const PEOPLE_FILES: Record<string, true> = {
+  "01-plan.md": true,
+  "02-implement.md": true,
+  "03-verify.md": true,
+}
+
 describe("website screenshot fixtures", () => {
   test("the public local artifact uses operations screens without changing the ordinary demo", async () => {
     const clock = spyOn(Date, "now").mockReturnValue(1792180000000)
@@ -92,14 +98,12 @@ describe("website screenshot fixtures", () => {
       const gallery = websiteGalleryApi(api, scene)
       const task = await gallery.task(DEMO_TASK_ID)
       const rows = await gallery.tasks()
-      const docs = await Promise.all(
-        (task.pages ?? []).map((page) => gallery.doc(task.id, page.name)),
-      )
+      const written = task.docs.filter((doc) => doc.exists && doc.name in PEOPLE_FILES)
+      const docs = await Promise.all(written.map((doc) => gallery.doc(task.id, doc.name)))
       expect(JSON.stringify({ task, rows, docs })).not.toMatch(
         /beta[. -]?2[67]|Stop hook keeps|qualitylayer wait/i,
       )
       expect(rows.length).toBeGreaterThan(5)
-      expect(docs).toHaveLength(3)
       expect(docs.every((doc) => doc.markdown.length > 100)).toBe(true)
     }
   })
@@ -170,33 +174,17 @@ test("the public Verify review opts into the current decision layout with matchi
   expect(gallery.currentTurnLayout).toBe(true)
   expect(turnLayoutFor("03-verify.md", gallery)).toBe(true)
   expect(turnLayoutFor("03-verify.md", api)).toBe(true)
-  expect(task.items?.map((item) => item.kind)).toEqual(["result", "confirm"])
-  expect(task.items?.find((item) => item.kind === "confirm")).toMatchObject({
-    state: "settled",
-    answer: { kind: "confirm", note: expect.stringContaining("Illustrative confirmation") },
-  })
-  expect(
-    task.answeredQuestions?.find((answer) => answer.id === "demo-finance-confirmation")?.choice,
-  ).toContain("Illustrative confirmation")
-  const walkthrough = await gallery.walkthrough?.(task.id)
-  expect(walkthrough?.points).toHaveLength(8)
-  expect(
-    walkthrough?.points.filter(
-      (point) => point.status !== "passed" && point.status !== "confirmed by you",
-    ),
-  ).toEqual([])
-  expect(walkthrough?.points.find((point) => point.n === 7)?.proof).toContain(
-    "Illustrative confirmation",
-  )
-  const { demoWalkthrough } = await import("../../src/ui/demo/task/walkthrough.ts")
-  expect(demoWalkthrough().points).toHaveLength(12)
-  const result = task.items?.[0]
-  if (result?.media?.kind !== "screenshot") throw new Error("missing Review picture")
-  const evidence = await gallery.evidence(task.id, result.media.name)
-  expect(evidence.kind).toBe("image")
-  if (evidence.kind !== "image") throw new Error("missing image")
-  expect(evidence.type).toBe("image/png")
-  expect([...Buffer.from(evidence.base64, "base64").subarray(0, 8)]).toEqual([
-    137, 80, 78, 71, 13, 10, 26, 10,
-  ])
+  expect(task.items?.filter((item) => item.state === "open")).toEqual([])
+  const proof = task.stops?.verify?.proof ?? []
+  expect(proof.length).toBeGreaterThan(0)
+  expect(proof.filter((row) => row.state !== "proven")).toEqual([])
+  // Every row opens what was recorded for it.
+  for (const { file, kind } of proof.flatMap((row) => row.evidence)) {
+    if (kind === "output") {
+      expect(await gallery.record(task.id, file), file).not.toBe("")
+      continue
+    }
+    const evidence = await gallery.evidence(task.id, file.replace(/^evidence\//, ""))
+    expect(evidence.kind, file).toBe("image")
+  }
 })

@@ -4,10 +4,10 @@ import { screenSize, type WalkScreen } from "../../core/review/screen-pairs.ts"
 import type { WalkFile, Walkthrough as WalkthroughView } from "../../core/review/walkthrough.ts"
 import type { LoadEvidence } from "./parts.tsx"
 
-/** One row of the change: a slice of the build, or what stands outside the slices. */
+/** One row of the change: a step of the build, or what stands outside the steps. */
 export type Row = {
   key: string
-  /** The slice's number; null for a row of its own kind. */
+  /** The step's number; null for a row of its own kind. */
   n: number | null
   title: string
   summary: string
@@ -40,9 +40,7 @@ export function rowsOf(view: ReviewFileGroups, owner?: string): Row[] {
     rows.push({
       key: "plan",
       n: null,
-      title: view.changeScope?.candidate
-        ? "Changed files"
-        : "Decided on the way, outside any slice",
+      title: view.slices.length === 0 ? "Changed files" : "Outside the steps",
       summary: "",
       tasks: [],
       decisions: view.planDecisions,

@@ -1,10 +1,9 @@
 // The small change and the verification rounds in the browser, on the demo adapter: no intake row on
 // a full task (plan-q), the rounds count while Verify checks (verify-checking) and the review once a
 // comment reopened a pass (verify-rechecking). The intake row itself is checked in
-// tests/ui/small-change-parts.test.tsx: the demo's plan-small shows the calm "Writing the Plan" state
-// (calm-working-states-contract.md), and the App Model keeps its intake page as a historical
-// prototype (coverage.json: historical-discuss-small.html). At desktop and small desktop, light and
-// dark.
+// tests/ui/small-change-parts.test.tsx, and the demo's plan-light shows it above the drawn page. The App
+// Model keeps its intake page as a historical prototype (coverage.json: historical-discuss-small.html).
+// At desktop and small desktop, light and dark.
 
 import { expect, geometry, test } from "./fixtures.ts"
 import { accessibleWithin, openMoment } from "./task-helpers.ts"
@@ -16,16 +15,13 @@ test("plan-q: a full task shows no row, the choice is not open", async ({ page }
   await expect(page.getByTestId("intake-row")).toHaveCount(0)
 })
 
-test("verify-checking: the round is one fact of the counts row above the board, and no minutes", async ({
+test("verify-checking: the first round is not named, and the header has no counts row", async ({
   page,
 }) => {
   await openMoment(page, "verify-checking")
-  const facts = page.getByTestId("fact-row")
-  await expect(facts).toContainText("Done means proven")
-  await expect(facts).toContainText("round 1")
-  const factsTop = (await facts.boundingBox())?.y ?? 0
-  const boardTop = (await page.getByTestId("verify-board").boundingBox())?.y ?? 0
-  expect(factsTop).toBeLessThan(boardTop)
+  await expect(page.getByTestId("stage-list")).toBeVisible()
+  await expect(page.getByTestId("step-meta")).not.toContainText("round")
+  await expect(page.getByTestId("fact-row")).toHaveCount(0)
   await geometry(page)
   await accessibleWithin(page, STEP)
 })
@@ -35,7 +31,7 @@ test("verify-rechecking: the review opens with the page of the model and no roun
 }) => {
   await openMoment(page, "verify-rechecking")
   const gist = page.getByTestId("step-gist")
-  await expect(gist).toContainText("passed at")
+  await expect(gist).toContainText("rechecking")
   await expect(page.getByTestId("review-unverified")).toHaveCount(0)
   await expect(page.getByTestId("rounds-meter")).toHaveCount(0)
   await geometry(page)

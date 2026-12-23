@@ -207,7 +207,17 @@ for (const Surface of [AgentTurn, StepsAgentTurn])
     const view = rtl.render(<Surface {...props({ task, view: "verify" })} />)
     expect(view.queryByText("Recorded checks")).toBeNull()
   })
-test("a stopped agent still shows its card on the Verify step of a task", () => {
+/** The banner says this first, so the page's own line says that the agent stopped. */
+const OPEN_NEED = {
+  for: "T1",
+  what: "A Stripe test key",
+  kind: "secret",
+  steps: [],
+  state: "open",
+  opened: 1,
+} as unknown as Need
+
+test("a stopped agent shows its card while the banner says something else, on the Verify step of a task", () => {
   const task = detail({
     stage: "verify",
     action: null,
@@ -233,7 +243,7 @@ test("a stopped agent still shows its card on the Verify step of a task", () => 
         end: null,
         agents: [],
       },
-      needs: [],
+      needs: [OPEN_NEED],
       question: null,
       refusal: null,
       progress: null,
@@ -271,7 +281,7 @@ test("a stopped line carries a quiet Continue only while the Agent sidebar is cl
         end: null,
         agents: [],
       },
-      needs: [],
+      needs: [OPEN_NEED],
       question: null,
       refusal: null,
       progress: null,
@@ -419,7 +429,7 @@ test("nine completed slices and all parallel running slices stay visible without
   expect(view.getByText(/Slice 1 · Real slice 1/)).toBeTruthy()
   expect(view.getByText(/Slice 10 · Real slice 10/)).toBeTruthy()
   expect(view.getByText(/Slice 11 · Real slice 11/)).toBeTruthy()
-  expect(view.queryByRole("button", { name: /9 slices done/ })).toBeNull()
+  expect(view.queryByRole("button", { name: /9 steps done/ })).toBeNull()
   expect(view.getByText(/Slice 1 · Real slice 1/)).toBeTruthy()
 })
 function props(patch: Partial<TaskSurfaceProps> = {}): TaskSurfaceProps {
@@ -662,7 +672,7 @@ for (const Surface of [StepTurn, AgentTurn])
           end: null,
           agents: [],
         },
-        needs: [],
+        needs: [OPEN_NEED],
         question: null,
         refusal: null,
         progress: null,
@@ -706,7 +716,7 @@ function stoppedTask(agent: string, sessionId: string | null) {
         end: null,
         agents: [],
       },
-      needs: [],
+      needs: [OPEN_NEED],
       question: null,
       refusal: null,
       progress: { slice: { n: 3, at: 1 } } as never,
@@ -820,7 +830,7 @@ for (const Surface of [AgentTurn, StepTurn])
     const task = stoppedTask("claude-code", "claude-session")
     const p = props({ task })
     const view = rtl.render(<Surface {...p} />)
-    expect(view.getByRole("heading").textContent).toBe("Claude Code stopped in slice 3")
+    expect(view.getByRole("heading").textContent).toBe("Claude Code stopped in step 3")
     expect(view.getByText("2 of 4 tasks done · work kept")).toBeTruthy()
     // The Agent sidebar owns Continue and the terminal prompt.
     expect(view.queryByRole("button")).toBeNull()
@@ -838,7 +848,7 @@ for (const Surface of [AgentTurn, StepTurn])
       ),
     }
     const view = rtl.render(<Surface {...props({ task })} />)
-    expect(view.getByRole("heading").textContent).toBe("Claude Code stopped in slice 3")
+    expect(view.getByRole("heading").textContent).toBe("Claude Code stopped in step 3")
     expect(view.getByText("work kept")).toBeTruthy()
     expect(view.queryByText("2 of 4 tasks done · work kept")).toBeNull()
     view.rerender(<Surface {...props({ task: stoppedTask("claude-code", "claude-session") })} />)
@@ -871,8 +881,8 @@ test("Verify's review turn counts only decisions; the judges' notes fold to one 
       id: "verify:open:a",
       kindLabel: "Decide · still open after checking",
       what: "Scenario 1 fails: Setup asks the level and Settings shows it",
-      why: "It was changed in slice 41 after the judges looked; no judge has checked it again.",
-      tag: "changed in slice 41 · not re-checked",
+      why: "It was changed in step 41 after the judges looked; no judge has checked it again.",
+      tag: "changed in step 41 · not re-checked",
       details: "**Round 3:** Step 3 fails. Settings shows Engineering.",
       answers: {
         options: ["fix", "accept"],
@@ -885,7 +895,7 @@ test("Verify's review turn counts only decisions; the judges' notes fold to one 
       kindLabel: "Found while checking",
       what: `Note ${n} in plain words`,
       details: `The judge's words for ${n} in \`src/core/next.ts\``,
-      tag: n === "one" ? "changed in slice 40" : "follow-up",
+      tag: n === "one" ? "changed in step 40" : "follow-up",
       uncounted: true as const,
       answers: { options: ["fix", "accept"] as ("fix" | "accept")[] },
     })),
@@ -897,7 +907,7 @@ test("Verify's review turn counts only decisions; the judges' notes fold to one 
   )
   const decision = view.container.querySelector('.ir-step-item[data-item-id="verify:open:a"]')
   expect(decision?.querySelector(".ir-step-tag")?.textContent).toBe(
-    "changed in slice 41 · not re-checked",
+    "changed in step 41 · not re-checked",
   )
   expect(decision?.querySelector("details summary")?.textContent).toBe(
     "Details · the judge's words",

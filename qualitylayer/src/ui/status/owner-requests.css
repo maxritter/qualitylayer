@@ -16,7 +16,10 @@
 .q-owner-requests p {
   margin: 0;
 }
-.q-owner-requests h2 {
+/* The page's own h2 rule would draw a line above it. */
+.q-owner-requests .q-owner-requests-head h2 {
+  padding: 0;
+  border: 0;
   font-size: 16px;
   font-weight: 600;
 }

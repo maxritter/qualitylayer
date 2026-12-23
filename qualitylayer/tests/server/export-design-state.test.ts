@@ -30,7 +30,6 @@ test.skipIf(findChrome() === null)(
     expect(failed).toBe(await png(html, "Failed"))
     expect(failed).not.toBe(await png(html, "Ready"))
   },
-  60_000,
 )
 
 const STATES = `<!doctype html><title>Route</title><body><h1>Route</h1><div data-ql-state="Ready" hidden>Ready now</div><div data-ql-state="Failed"><section id="retry">Offline</section></div></body>`
@@ -65,7 +64,6 @@ test.skipIf(findChrome() === null)(
     expect(none).not.toEqual(failed)
     expect(part).toBeInstanceOf(Uint8Array)
   },
-  60_000,
 )
 
 test.skipIf(findChrome() === null)(
@@ -105,7 +103,6 @@ test.skipIf(findChrome() === null)(
       await rm(root, { recursive: true, force: true })
     }
   },
-  60_000,
 )
 
 test("a static section's default state matches its normalized name", async () => {

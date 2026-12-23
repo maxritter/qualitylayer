@@ -369,7 +369,7 @@ test("first task, connected tour, real approval/build and retained return", asyn
   await expect(page.getByTestId("feedback-sheet")).toHaveCount(0)
   await expect(page.getByTestId("shell")).toHaveAttribute("data-nav", "closed")
   await ready()
-  const verify = await shown(page, "[data-testid=verify-board]")
+  const verify = await shown(page, "[data-testid=stage-list]")
   if (!verify.ring) throw new Error("The Verify stop has no ring")
   // A unit taller than the page is scrolled to its top and only the visible part is ringed.
   expect(verify.ring.y + verify.ring.h).toBeLessThanOrEqual(verify.window.h)
@@ -378,9 +378,9 @@ test("first task, connected tour, real approval/build and retained return", asyn
   await expect(tip.getByRole("heading")).toHaveText("Approve the change")
   await expect(tip).toContainText("You approve")
   await ready()
-  await expect(page.getByTestId("review-code-row")).toBeVisible()
-  // The page keeps its right edge free: the card sits beside the Review code row and covers none of it.
-  const review = await shown(page, "[data-testid=review-code-row]")
+  await expect(page.getByTestId("step-gist")).toBeVisible()
+  // The page keeps its right edge free: the card sits beside the page's head and covers none of it.
+  const review = await shown(page, "[data-testid=step-gist]")
   if (!review.ring || !review.card || !review.unit)
     throw new Error("The Review stop has no geometry")
   expect(review.card.x).toBeGreaterThanOrEqual(review.ring.x + review.ring.w)

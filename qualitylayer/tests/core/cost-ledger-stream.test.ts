@@ -112,7 +112,7 @@ test("reads over several chunks give a plain read's answers, for every task and 
   expect(Object.values(archive.tasks).reduce((sum, t) => sum + t.calls, 0)).toBe(inSept.length)
   expect(archive.tasks[taskDir(0)]?.calls).toBe(inSept.filter((r) => r.task === taskDir(0)).length)
   expect(await fs.exists(`${HOME}/cost/2026-09.ndjson`)).toBe(false)
-}, 60_000)
+})
 
 test("a torn row cut inside a character loses no row that follows it, in a read or in the archive", async () => {
   // The same 30,000 rows on a real file system, once whole and once with a torn row among them: an
@@ -146,7 +146,7 @@ test("a torn row cut inside a character loses no row that follows it, in a read 
   const whole = await archived(false)
   expect(whole.calls).toBe(30_000)
   expect(await archived(true)).toEqual(whole)
-}, 60_000)
+})
 
 test("indexing the sessions decodes no row of the ledger to compare it, and counts the rows it wrote", async () => {
   const { ctx, fs } = chunked()

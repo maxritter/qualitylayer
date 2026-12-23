@@ -31,6 +31,8 @@ export type QuickAskResult =
   | { status: "queued"; where: "conversation" | "terminal" }
   /** No agent runs yet: the words wait in its panel, where starting it sends them. */
   | { status: "staged"; where: "panel" }
+  /** Kept as a comment at a stop: it goes back with the person's decision, not now. */
+  | { status: "kept"; where: "page" }
   | { status: "failed"; reason: string }
 
 type Receive = (draft: MessageDraft) => Promise<QuickAskResult>

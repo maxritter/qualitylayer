@@ -222,7 +222,9 @@ describe("a task's pull request", () => {
     const [created] = calls
     expect(created?.body).toContain("## Why")
     // The reviewer passed this fixture's points; QualityLayer's own sections stay in its file.
-    expect(created?.body).toContain("## How it was proven\n\n- **The binary prints its version**\n")
+    expect(created?.body).toContain(
+      "## How it was proven\n\n3 of 3 proven\n\n- **The binary prints its version**\n",
+    )
     expect(created?.body).not.toMatch(/## (?:Ship|Code|Checks)|<!--/)
     expect(created?.body).not.toMatch(/!\[|data:image/)
     expect(created?.body).not.toContain("Reviewed in QualityLayer")

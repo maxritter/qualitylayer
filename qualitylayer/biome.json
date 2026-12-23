@@ -6,6 +6,8 @@
       "src/**",
       "!src/workflow/mod",
       "!src/memory-embed/assets",
+      "!src/ui/demo/pages/**/*.html",
+      "!src/ui/demo/pages/source/*.css",
       "tests/**",
       "!tests/fixtures/website-preview",
       "scripts/**",

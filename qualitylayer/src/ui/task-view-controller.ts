@@ -150,13 +150,7 @@ function useTaskApprovalAndHandoff(
     answers: m.answers,
     flush: m.flush,
     reload,
-    approval: {
-      prepareBuild: approval.prepareBuild,
-      confirmBuildStart: approval.confirmBuildStart,
-      buildApproved: approval.buildApproved,
-      openBuildChoice: approval.openBuildChoice,
-      resetBuildFailure: approval.resetBuildFailure,
-    },
+    approval,
   })
   const openBuildChoiceRef = useRef(approval.openBuildChoice)
   openBuildChoiceRef.current = approval.openBuildChoice

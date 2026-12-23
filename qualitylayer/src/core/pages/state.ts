@@ -16,6 +16,9 @@ import { isPersonMode } from "../review/in-review.ts"
 import { passOf } from "../ship/closing-pass.ts"
 import { storedUrl } from "../ship/pull-request.ts"
 import { proofByChecks } from "../step-proof.ts"
+import { stopStory } from "../stop/lead.ts"
+import { stopProof } from "../stop/proof.ts"
+import { finalStop } from "../stop/stops.ts"
 import { planningQuestionAnswers } from "../task/planning-answers.ts"
 import type { VerifyMode } from "../task/stages.ts"
 import { readmeFrontmatter, type Task, taskDocPath } from "../task/store.ts"
@@ -51,6 +54,19 @@ async function passedEarlier(
   if (mode !== "rechecking") return {}
   const pass = await passOf(ctx, task)
   return pass.stands ? {} : { passedOn: { commit: pass.commit, code: pass.code } }
+}
+
+/** What the person's review shows of the result: the facts over its proof, and its page in words. */
+async function shownResult(
+  ctx: Ctx,
+  task: Task,
+): Promise<Pick<PageState, "facts" | "resultStory">> {
+  const stop = await finalStop(ctx, task)
+  if (stop === null) return {}
+  const { facts } = await stopProof(ctx, task, stop)
+  // Its headings stand below the second-level one of the file's own section.
+  const story = await stopStory(ctx, task, stop.id, 2)
+  return { ...(facts ? { facts } : {}), ...(story ? { resultStory: story } : {}) }
 }
 
 /**
@@ -150,7 +166,7 @@ export async function pageState(
     // The Plan: its review and the answers it rests on.
     byYou: await decidedByYou(ctx, task, plan, decides, asked),
     ...(await planReviews(ctx, task)),
-    ...(walkthrough !== undefined ? { walkthrough } : {}),
+    ...(walkthrough !== undefined ? { walkthrough, ...(await shownResult(ctx, task)) } : {}),
     ship,
   }
 }

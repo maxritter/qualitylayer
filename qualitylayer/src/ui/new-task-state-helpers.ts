@@ -70,8 +70,8 @@ export function resumeRequest(task: string, session: { agent: string; id: string
 
 /** A plan pasted into New task travels under this name; the server reads it as pasted text (task/adoption.ts). */
 export const PASTED_PLAN_FILE = "pasted-plan.md"
-/** The files that can be an original plan: one Markdown or text document. Pictures and PDFs stay context. */
-export const PLAN_FILE = /\.(md|txt)$/i
+/** The files that can be an original plan: one HTML, Markdown or text document. Pictures and PDFs stay context. */
+export const PLAN_FILE = /\.(md|markdown|txt|html)$/i
 
 /** What the App's server is asked to start for a new task. */
 export function startRequest(choice: {

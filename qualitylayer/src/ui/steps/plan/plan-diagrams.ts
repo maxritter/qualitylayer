@@ -1,14 +1,4 @@
-import {
-  bodyTokens,
-  cutItems,
-  type InterfaceItem,
-  interfaceOf,
-  itemsOf,
-  plainText,
-  reproductionOf,
-} from "./plan-items.ts"
-
-export { bodyTokens, cutItems, type InterfaceItem, interfaceOf, plainText, reproductionOf }
+import { itemsOf } from "./plan-items.ts"
 
 export type DiagramKind = "before-after" | "flow" | "sequence" | "state"
 

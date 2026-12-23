@@ -1,8 +1,8 @@
 // The pages of a factory's stages, as the Studio reads and edits them (use-factory-pages.tsx). Without
 // a provider the Studio shows no page part.
 
-import { createContext, type ReactNode } from "react"
-import type { PageEntry, PageOutline, PageSurface } from "../../core/factory/page-outline.ts"
+import { createContext } from "react"
+import type { PageSurface } from "../../core/factory/page-outline.ts"
 import type { StagePage } from "../../factory-contracts.ts"
 
 /** Where a page is kept, the nearest first: the factory, the repository, the person. */
@@ -25,8 +25,6 @@ export type PageNotice = { text: string; reload?: () => void; keep?: () => void 
 
 export type PageBlock = { ref: string; title: string }
 
-export type PreviewLight = { lit: string | null; onLight: (title: string | null) => void }
-
 export type FactoryPages = {
   page: (stageId: string) => FactoryPageFile | null
   /** The files a stage without a page of its own can take one from; null when it has its own. */
@@ -43,13 +41,6 @@ export type FactoryPages = {
   standard: string
   /** The building blocks a page of this factory can use. */
   blocks: readonly PageBlock[]
-  /** The page with sample content, drawn by the parts a task's page uses. */
-  preview: (
-    page: FactoryPageFile,
-    outline: PageOutline,
-    entries: readonly PageEntry[],
-    light: PreviewLight,
-  ) => ReactNode
 }
 
 export const FactoryPagesContext = createContext<FactoryPages | null>(null)

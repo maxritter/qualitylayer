@@ -5,6 +5,7 @@ import { hasReviewCandidate, selectedReviewCandidate } from "../review-candidate
 import { currentTaskRecordOwner } from "../task/answer-migration.ts"
 import { appendEvent, loadTask, type Task, touchSession } from "../task/store.ts"
 import { asComment, takenSince } from "../team/comments.ts"
+import { recoverRound } from "./comment-round.ts"
 import { delivered, takeImmediate } from "./comments.ts"
 import { planApprovalLock } from "./gate-late.ts"
 import { applyApprovedDecision, applyChangesDecision } from "./gate-settle-apply.ts"
@@ -12,6 +13,7 @@ import {
   FINAL,
   type GateFile,
   type GateOutcome,
+  gateKey,
   gateOpenCommand,
   gateStageConverged,
   PLAN_APPROVED_RULE,
@@ -41,15 +43,17 @@ async function buildSettledOutcome(
   const targets = reviewTargets(gate.target, task)
   const owner = await currentTaskRecordOwner(ctx, task)
   const open = (owner ? await takeImmediate(ctx, task) : await delivered(ctx, task)).filter(
-    (c) => targets.includes(c.doc) && c.answer === undefined && c.resolved === undefined,
+    (c) =>
+      (c.round ? c.round.id === gateKey(gate) : targets.includes(c.doc)) &&
+      c.answer === undefined &&
+      c.resolved === undefined,
   )
   if (gate.decision === "approved") {
-    const notes = gate.target === FINAL ? open.filter((c) => c.anchor === undefined) : open
     return ok({
       decision: "approved",
       next: "qualitylayer next",
       ...(gate.target === PLAN_TARGET ? { afterApproval: PLAN_APPROVED_RULE } : {}),
-      ...(notes.length > 0 ? { notes, then: NOTES_THEN } : {}),
+      ...(open.length > 0 ? { notes: open, then: NOTES_THEN } : {}),
     })
   }
   return ok({
@@ -83,13 +87,15 @@ async function commitAndApplyGate(
         ...(planUnheard ? { settledByApp: true as const } : {}),
       }
     : gate
+  // A request for changes is applied first, and can be applied again: a task cut off on its way back
+  // to the stage that fixes it still has its decision to take up.
+  if (needsCommit && committed.decision === "changes")
+    await applyChangesDecision(ctx, task, committed)
   // Atomic single-file commit in gate.json BEFORE derived document/stage projections.
   if (needsCommit) await writeGate(ctx, task, committed)
   if (committed.decision === "approved") {
     const applied = await applyApprovedDecision(ctx, task, committed, { alreadyCommitted: true })
     if (!applied.ok) return applied
-  } else if (needsCommit) {
-    await applyChangesDecision(ctx, task, committed)
   }
   if (committed.target === FINAL) await ctx.fs.remove(join(task.runtimeDir, "closing-pending"))
   if (needsCommit) {
@@ -112,6 +118,7 @@ async function settleUnlocked(
 ): Promise<Result<GateOutcome>> {
   if (gate.decision === "pending")
     return err({ code: "no_gate", message: "the gate has no decision to settle" })
+  await recoverRound(ctx, task, gate)
   const converged = gate.decision === "approved" && gateStageConverged(task, gate)
   const needsCommit = gate.settled !== true
   const needsConverge = gate.decision === "approved" && !converged

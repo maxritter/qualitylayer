@@ -105,11 +105,12 @@ test("an explicit Plan question survives a fresh browser with its unchanged Done
     expect(await Bun.file(join(repo.repo, "docs/plans", slug, "01-plan.md")).text()).toContain(
       "### 1. Teams recovers.\n\nUnanswered questions survive restart.",
     )
-    expect(
-      await fresh.evaluate<string>(
-        "document.querySelector('[data-testid=document-workspace]').textContent",
-      ),
-    ).toContain("Unanswered questions survive restart.")
+    // The answer stands on the Plan's page while the agent writes on.
+    const decided = await fresh.evaluate<string>(
+      "document.querySelector('[data-testid=decided-with-you]').textContent",
+    )
+    expect(decided).toContain(question)
+    expect(decided).toContain("Preserve unanswered questions")
     const delivered = await repo.run(["question", "poll", "--task", slug])
     expect(delivered.json.ok).toBe(true)
     expect(delivered.json.answered_meanwhile).toContainEqual(
@@ -127,4 +128,4 @@ test("an explicit Plan question survives a fresh browser with its unchanged Done
     await server.kill()
     repo.cleanup()
   }
-}, 60_000)
+})

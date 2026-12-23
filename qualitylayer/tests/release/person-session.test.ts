@@ -32,4 +32,4 @@ test("a missing isolated login records a failed result without launching the age
   } finally {
     fixture.cleanup()
   }
-}, 120_000)
+})

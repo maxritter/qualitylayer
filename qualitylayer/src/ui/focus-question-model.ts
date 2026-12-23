@@ -12,6 +12,7 @@ import type { ArtifactPreviewProps } from "./artifact/ArtifactPreview.tsx"
 import { aheadWords, ordered, useQuestionCard } from "./focus-question-hooks.ts"
 import { useNow } from "./hooks.ts"
 import { agentInfo, fileOf, viewedStep } from "./model.ts"
+import { sectionWords } from "./section-words.ts"
 import { stripAnswered } from "./turn/members.ts"
 
 export { aheadWords, ordered, useQuestionCard }
@@ -158,7 +159,8 @@ export function settlesWords(task: TaskDetail, about: QuestionAbout | undefined,
     if (found !== undefined) return `${found.kindLabel.split(" · ")[0]} · ${found.what}`
   }
   if (about?.section === undefined) return null
-  return about.quote !== undefined ? `${about.section} · ${about.quote}` : about.section
+  const section = sectionWords(about.section)
+  return about.quote !== undefined ? `${section} · ${about.quote}` : section
 }
 
 export function reviewCount(task: TaskDetail, question: Asked): string {

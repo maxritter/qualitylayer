@@ -33,17 +33,17 @@ describe("the approved Plan and QualityLayer's bookkeeping", () => {
       await w.write(
         name,
         patchFrontmatter(await w.read(name), {
-          review_digest: await documentRevision(w.ctx, w.task, name, true),
-          review_basis: await gateRevision(w.ctx, w.task, name, true),
+          review_digest: await documentRevision(w.ctx, w.task, name, { legacy: true }),
+          review_basis: await gateRevision(w.ctx, w.task, name, { legacy: true }),
         }),
       )
     const planStamp = (await w.read("01-plan.md")).match(/^review_digest: (\S+)/m)?.[1]
-    expect(planStamp).toBe(await documentRevision(w.ctx, w.task, "01-plan.md", true))
+    expect(planStamp).toBe(await documentRevision(w.ctx, w.task, "01-plan.md", { legacy: true }))
     expect((await reconcile(w.ctx, w.task)).ok).toBe(true)
     expect(await driftedDocuments(w.ctx, w.task, "01-plan.md")).toEqual([])
     // Nothing derived from the stamp moves: the Plan's basis is the one the earlier build recorded.
     const basis = await gateRevision(w.ctx, w.task, "01-plan.md")
-    expect(basis).toBe(await gateRevision(w.ctx, w.task, "01-plan.md", true))
+    expect(basis).toBe(await gateRevision(w.ctx, w.task, "01-plan.md", { legacy: true }))
     // A real edit of an old stamp still refuses.
     await w.write(
       "01-plan.md",
@@ -85,8 +85,8 @@ describe("the approved Plan and QualityLayer's bookkeeping", () => {
       await w.write(
         name,
         patchFrontmatter(await w.read(name), {
-          review_digest: await documentRevision(w.ctx, w.task, name, true),
-          review_basis: await gateRevision(w.ctx, w.task, name, true),
+          review_digest: await documentRevision(w.ctx, w.task, name, { legacy: true }),
+          review_basis: await gateRevision(w.ctx, w.task, name, { legacy: true }),
         }),
       )
     expect((await reconcile(w.ctx, w.task)).ok).toBe(true)

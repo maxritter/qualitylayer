@@ -7,7 +7,7 @@
 //   task-verify-page verify-checking, verify-red, verify, the Records row
 //   task-shell       the step track at every stage, Files Documents, the Reader, Cost
 //
-// This one adds the Implement moments (now, impl-stopped, impl-checks, impl-need, impl-quiet), the
+// This one adds the Implement moments (now, impl-stopped, impl-need, impl-quiet), the
 // status chip's panel at the moments that give it rows (plan-q, plan-work, plan-approve,
 // impl-start), Home's lines, Files' Reviews, the "More in this document" strip, Settings and the
 // first-run page with its three steps.
@@ -64,13 +64,13 @@ test.describe("Implement", () => {
     await expect(
       doc.getByRole("heading", { name: "Implement", level: 1, exact: true }),
     ).toBeVisible()
-    await expect(doc.getByTestId("board")).toBeVisible()
+    await expect(doc.getByTestId("stage-list")).toBeVisible()
     await chipState(page, "working")
     const panel = await openStatus(page)
     await expect(panel.locator(".sc-role")).toHaveText("Lead · Implement")
     // The helper the lead started is at work, so the panel says that first; the build's place follows.
     await expect(panel.getByTestId("agent-now")).toContainText("1 helper working")
-    await expect(panel.getByTestId("agent-now")).toContainText("Slice 6 of 11")
+    await expect(panel.getByTestId("agent-now")).toContainText("Step 3 of 4")
     await expect(panel.getByTestId("agent-details")).not.toHaveAttribute("open", "")
     await geometry(page)
     await tooltipsSettled(page)
@@ -82,38 +82,16 @@ test.describe("Implement", () => {
   }) => {
     await openMoment(page, "impl-stopped")
     await chipState(page, "stopped")
-    const card = page.getByTestId("interaction-agent-turn")
-    await expect(card).toBeVisible()
-    await expect(card.getByRole("heading")).toContainText("stopped")
-    // The card is one status line: where it stopped, the tasks done and that the work is kept.
-    await expect(card).toContainText("work kept")
+    // The banner says it once and continues it; the page under it does not repeat it.
+    const banner = page.getByTestId("attention-banner")
+    await expect(banner).toContainText("Claude Code stopped")
+    await expect(banner.getByRole("button", { name: "Resume" })).toBeVisible()
+    await expect(page.getByTestId("interaction-agent-turn")).toHaveCount(0)
     const panel = await openStatus(page)
     const details = await openStatusDetails(panel)
     await expect(
       details.getByText("Stopped · your answers are kept", { exact: true }),
     ).toBeVisible()
-    await geometry(page)
-    await tooltipsSettled(page)
-    await accessible(page)
-    // The card has no controls; continuing is the Agent tab's (Start here or Continue).
-    await page.keyboard.press("Escape")
-    await expect(panel).toBeHidden()
-    await expect(card.getByRole("button")).toHaveCount(0)
-  })
-
-  test("impl-checks: the page opens on its document; the running checks' progress is in the status panel", async ({
-    page,
-  }) => {
-    await openMoment(page, "impl-checks")
-    await expect(page.getByTestId("step-page")).toBeVisible()
-    await expect(page.getByTestId("interaction-agent-turn")).toHaveCount(0)
-    await expect(page.getByTestId("check-progress")).toHaveCount(0)
-    const panel = await openStatus(page)
-    const progress = panel.getByTestId("check-progress")
-    await expect(progress).toBeVisible()
-    await expect(progress.getByRole("progressbar")).toBeVisible()
-    await expect(progress).toContainText("test files")
-    await expect(progress).toContainText("failed")
     await geometry(page)
     await tooltipsSettled(page)
     await accessible(page)
@@ -125,13 +103,13 @@ test.describe("Implement", () => {
     await openMoment(page, "impl-need")
     // The external need stands on the slice that owns it; the page has no Look here band.
     await expect(page.getByTestId("look-here")).toHaveCount(0)
-    await expect(page.getByTestId("board")).toBeVisible()
+    await expect(page.getByTestId("stage-list")).toBeVisible()
     await expect(page.getByTestId("need-note")).toHaveCount(0)
     await expect(page.getByRole("button", { name: /^It's set/ })).toHaveCount(0)
     await expect(page.getByRole("button", { name: "Later", exact: true })).toHaveCount(0)
     await geometry(page)
     await page.reload()
-    await expect(page.getByTestId("board")).toBeVisible()
+    await expect(page.getByTestId("stage-list")).toBeVisible()
     await expect(page.getByTestId("need-note")).toHaveCount(0)
     await tooltipsSettled(page)
     await accessible(page)
@@ -142,7 +120,9 @@ test.describe("Implement", () => {
     await chipState(page, "quiet")
     const panel = await openStatus(page)
     await expect(panel.getByTestId("agent-now")).toContainText("Quiet for 7 min")
-    await expect(panel.getByTestId("agent-now")).toContainText("Last: Edit the limits form")
+    await expect(panel.getByTestId("agent-now")).toContainText(
+      "Last: Save a limit on the Plan and limits page",
+    )
     await geometry(page)
     await tooltipsSettled(page)
     await accessible(page)
@@ -168,17 +148,11 @@ test.describe("the status chip's panel", () => {
     await accessible(page)
   })
 
-  test("plan-work: the helper at work leads the panel and the Plan reviewer opens in session details", async ({
-    page,
-  }) => {
+  test("plan-work: what the agent does now leads the panel", async ({ page }) => {
     await openMoment(page, "plan-work")
     const panel = await openStatus(page)
-    // While a helper works, the headline counts it (tests/ui/compact-status.test.tsx).
-    await expect(panel.getByTestId("agent-now")).toContainText("1 helper working")
-    const details = await openStatusDetails(panel)
-    await expect(
-      details.getByText("Plan · reviewed by a second reader", { exact: true }),
-    ).toBeVisible()
+    await expect(panel.getByTestId("agent-now")).toContainText("Draw the page")
+    await geometry(page)
     await tooltipsSettled(page)
     await accessible(page)
   })
@@ -242,7 +216,7 @@ test.describe("the status chip's panel", () => {
 
 test.describe("Home", () => {
   for (const [moment, line] of [
-    ["plan-choices", /Plan.*Answer 3 questions/s],
+    ["plan-choices", /Plan.*asks you in the chat/s],
     ["impl-start", /Plan approved · nothing builds until you start it.*Start the build/s],
   ] as const) {
     test(`${moment}: Home says what is asked of you, in the step's words`, async ({ page }) => {
@@ -272,7 +246,7 @@ test.describe("Home", () => {
     await expect(row).not.toContainText("only you can set")
     await expect(row).not.toContainText("Your turn")
     await row.click()
-    await expect(page.getByTestId("board")).toBeVisible()
+    await expect(page.getByTestId("stage-list")).toBeVisible()
     await geometry(page)
     // The board's content fades in; axe reads its colours mid-fade.
     await animationsSettled(page)
@@ -312,55 +286,16 @@ test.describe("Files", () => {
     await expect(files.getByTestId("review-row")).toContainText("Second opinion on the Plan")
   })
 
-  test("impl-need: the Records row reveals records/, evidence/ and agents/ with one control each", async ({
+  test("verify: the Records row reveals records/, evidence/ and agents/ with one control each", async ({
     page,
   }) => {
-    await openMoment(page, "impl-need")
+    await openMoment(page, "verify")
     const files = await openFiles(page)
     const row = files.getByTestId("records-row")
     await expect(row.getByRole("button", { name: "Reveal records/" })).toBeEnabled()
     await expect(row.getByRole("button", { name: "Reveal evidence/" })).toBeEnabled()
     await expect(row.getByRole("button", { name: "Reveal agents/" })).toBeEnabled()
     await geometry(page)
-  })
-})
-
-test.describe("The file row", () => {
-  for (const [moment, step, button] of [
-    ["plan-approve", "plan", "Read the Plan"],
-    ["now", "implement", "Build log"],
-  ] as const) {
-    test(`${step}: the page ends with its file and a button that opens the Reader on it`, async ({
-      page,
-    }) => {
-      await openMoment(page, moment)
-      const row = page.getByTestId("file-row")
-      await expect(row).toBeVisible()
-      await row.getByRole("button", { name: new RegExp(`^${button}`) }).click()
-      await expect(page.getByTestId("doc-reader")).toBeVisible()
-      await geometry(page)
-      await tooltipsSettled(page)
-      await animationsSettled(page)
-      await accessible(page)
-    })
-  }
-
-  test("verify: the code row comes first and the file row opens the whole record", async ({
-    page,
-  }) => {
-    await openMoment(page, "verify")
-    const code = page.getByRole("region", { name: "Code review", exact: true })
-    await expect(code.getByRole("button", { name: "Review the code", exact: true })).toBeVisible()
-    await expect(page.getByTestId("more-in-document")).toHaveCount(0)
-    await page
-      .getByTestId("file-row")
-      .getByRole("button", { name: /^Read the record/ })
-      .click()
-    await expect(page.getByTestId("doc-reader")).toBeVisible()
-    await geometry(page)
-    await tooltipsSettled(page)
-    await animationsSettled(page)
-    await accessible(page)
   })
 })
 

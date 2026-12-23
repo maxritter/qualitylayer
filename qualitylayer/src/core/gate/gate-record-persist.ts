@@ -1,11 +1,12 @@
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type { DecidedItem, FormalRequestChanges } from "../items.ts"
 import { readShipRecord, writeShipRecord } from "../ship/choice.ts"
+import type { PageStamp } from "../stop/page-stamp.ts"
 import { appendEvent, type Task } from "../task/store.ts"
-import { takeTeam } from "../team/comments.ts"
-import { type Comment, deliver } from "./comments.ts"
+import type { Comment } from "./comments.ts"
 import { writeDecided } from "./decided.ts"
 import { approvedHeadOf, approvedOnOf } from "./gate-record-resolve.ts"
+import { recordGateRound } from "./gate-record-round.ts"
 import {
   FINAL,
   type GateFile,
@@ -13,30 +14,9 @@ import {
   PLAN_TARGET,
   type Recorded,
   type RecordOptions,
-  writeGate,
 } from "./gate-types.ts"
 import { snapshotPlan } from "./plan-diff.ts"
 import { gateRevision } from "./revision.ts"
-
-export async function deliverCommentsForDecision(input: {
-  ctx: Ctx
-  task: Task
-  decision: "approved" | "changes"
-  targets: string[]
-  fromApp: boolean
-  unsent: Comment[]
-}): Promise<number | undefined> {
-  const { ctx, task, decision, targets, fromApp, unsent } = input
-  if (decision === "changes") {
-    for (const target of targets) await deliver(ctx, task, target)
-    return unsent.length + (await takeTeam(ctx, task, targets)).length
-  }
-  if (fromApp && unsent.length > 0) {
-    for (const target of targets) await deliver(ctx, task, target)
-    return unsent.length
-  }
-  return undefined
-}
 
 function buildRequestChanges(
   gate: GateFile,
@@ -116,11 +96,14 @@ export async function persistRecordedDecision(input: {
   decision: "approved" | "changes"
   options: RecordOptions
   approvedRevision: string | undefined
-  handed: number | undefined
+  /** The page the decision covers (decided-page.ts). */
+  page: PageStamp | null | undefined
+  answers: Comment[]
   covered: Record<string, DecidedItem> | null
   turned: boolean
 }): Promise<Result<Recorded>> {
-  const { ctx, task, gate, decision, options, approvedRevision, handed, covered, turned } = input
+  const { ctx, task, gate, decision, options, approvedRevision, page, answers, covered, turned } =
+    input
   if (
     decision === "approved" &&
     gate.target === FINAL &&
@@ -134,8 +117,9 @@ export async function persistRecordedDecision(input: {
     approvedRevision !== (await gateRevision(ctx, task, PLAN_TARGET))
   )
     return err({ code: "review_pending", message: PLAN_INVALID })
-  await writeGate(ctx, task, {
+  const recorded: GateFile = {
     ...gate,
+    ...(page === undefined ? {} : { page }),
     ...(approvedRevision !== undefined ? { revision: approvedRevision } : {}),
     decision,
     decided: decidedAt,
@@ -149,7 +133,8 @@ export async function persistRecordedDecision(input: {
       : {}),
     ...approvedOnOf(gate, decision, options),
     ...(await approvedHeadOf(ctx, task, gate, decision)),
-  })
+  }
+  const handed = await recordGateRound(ctx, task, recorded, answers)
   await writeDecisionSideRecords({
     ctx,
     task,

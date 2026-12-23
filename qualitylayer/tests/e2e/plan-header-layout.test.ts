@@ -94,70 +94,66 @@ describe("the Plan page's header row", () => {
   const executable = findChrome()
   const skip = executable === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1"
   for (const width of [1360, 760])
-    test.skipIf(skip)(
-      `at ${width} px the task actions and both toggles stay visible`,
-      async () => {
-        const seen = await planPage(
-          executable as string,
-          width,
-          "gate",
-          async (page) => {
-            const result = await page.evaluate<{
-              actions: string[]
-              menu: boolean
-              left: boolean
-              right: boolean
-              overflow: number
-              reading: string | null
-            }>(`(() => {
+    test.skipIf(skip)(`at ${width} px the task actions and both toggles stay visible`, async () => {
+      const seen = await planPage(
+        executable as string,
+        width,
+        "gate",
+        async (page) => {
+          const result = await page.evaluate<{
+            actions: string[]
+            menu: boolean
+            left: boolean
+            right: boolean
+            overflow: number
+            reading: string | null
+          }>(`(() => {
           const visible = (el) => { const r = el?.getBoundingClientRect(); return !!r && r.width > 0 && r.height > 0 && getComputedStyle(el).opacity !== '0' }
           const actions = [...document.querySelectorAll('[data-testid="task-header-actions"] button')].filter(visible).map(el => el.getAttribute('aria-label') || el.textContent.trim())
           const left = document.querySelector('[aria-label^="Show the task list"], [aria-label="Expand the task list"], [aria-label="Hide the task list"], [aria-label^="Menu"]')
           return { actions, menu: visible(document.querySelector('[data-testid="task-header-actions"] [aria-label="More"]')), left: visible(left), right: visible(document.querySelector('[data-testid="sidebar-button"]')), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, reading: visible(document.querySelector('.q-pick-pill')) ? document.querySelector('.q-pick-pill').getAttribute('aria-label') : null }
         })()`)
-            // Actions fold according to their measured space, including the actual title width.
-            const reachable = [...result.actions]
-            if (result.menu) {
-              await page.click('[data-testid="task-header-actions"] [aria-label="More"]')
-              await page.waitFor("document.querySelector('[role=menu] [role=menuitem]')")
-              const entries = await page.evaluate<string[]>(
-                "[...document.querySelectorAll('[role=menu] [role=menuitem]')].map(el=>el.textContent.trim())",
-              )
-              reachable.push(...entries)
-              expect(entries).not.toContain("View changes")
-              expect(entries).not.toContain("Change task role")
-              await page.press("Escape")
-            }
-            expect(reachable).toEqual(
-              expect.arrayContaining(["Cost", "Show task folder", "Archive", "Delete…"]),
+          // Actions fold according to their measured space, including the actual title width.
+          const reachable = [...result.actions]
+          if (result.menu) {
+            await page.click('[data-testid="task-header-actions"] [aria-label="More"]')
+            await page.waitFor("document.querySelector('[role=menu] [role=menuitem]')")
+            const entries = await page.evaluate<string[]>(
+              "[...document.querySelectorAll('[role=menu] [role=menuitem]')].map(el=>el.textContent.trim())",
             )
-            expect(reachable.some((name) => name === "Cost" || name === "What it cost")).toBe(true)
-            expect(
-              await page.evaluate<boolean>(`(() => {
+            reachable.push(...entries)
+            expect(entries).not.toContain("View changes")
+            expect(entries).not.toContain("Change task role")
+            await page.press("Escape")
+          }
+          expect(reachable).toEqual(
+            expect.arrayContaining(["Cost", "Show task folder", "Archive", "Delete…"]),
+          )
+          expect(reachable.some((name) => name === "Cost" || name === "What it cost")).toBe(true)
+          expect(
+            await page.evaluate<boolean>(`(() => {
               const host=document.querySelector('[data-testid="task-header-actions"]').getBoundingClientRect();
               return [...document.querySelectorAll('[data-testid="task-header-actions"] button')].every(el=>{
                 const box=el.getBoundingClientRect();return !box.width || (box.left>=host.left-1 && box.right<=innerWidth+1 && box.top>=host.top-1 && box.bottom<=host.bottom+1);
               });
             })()`),
-            ).toBe(true)
-            if (process.env.QUALITYLAYER_SLICE_13_SHOTS)
-              await Bun.write(
-                `${process.env.QUALITYLAYER_SLICE_13_SHOTS}/slice-13-${width}.png`,
-                await page.screenshot(),
-              )
-            return result
-          },
-          false,
-        )
-        expect({
-          left: seen.left,
-          right: seen.right,
-          overflow: seen.overflow,
-        }).toEqual({ left: true, right: true, overflow: 0 })
-        expect(seen.reading).toBeNull()
-      },
-      120_000,
-    )
+          ).toBe(true)
+          if (process.env.QUALITYLAYER_SLICE_13_SHOTS)
+            await Bun.write(
+              `${process.env.QUALITYLAYER_SLICE_13_SHOTS}/slice-13-${width}.png`,
+              await page.screenshot(),
+            )
+          return result
+        },
+        false,
+      )
+      expect({
+        left: seen.left,
+        right: seen.right,
+        overflow: seen.overflow,
+      }).toEqual({ left: true, right: true, overflow: 0 })
+      expect(seen.reading).toBeNull()
+    })
 
   for (const stopAt of ["gate", "implement"] as const) {
     test.skipIf(skip)(
@@ -194,7 +190,6 @@ describe("the Plan page's header row", () => {
         expect(seen.title).not.toBeNull()
         expect(intersects(seen.copy as Box, seen.title as Box)).toBe(false)
       },
-      120_000,
     )
   }
 
@@ -258,6 +253,5 @@ describe("the Plan page's header row", () => {
         await page.waitFor("!document.querySelector('[data-testid=quick-ask]')")
       })
     },
-    120_000,
   )
 })

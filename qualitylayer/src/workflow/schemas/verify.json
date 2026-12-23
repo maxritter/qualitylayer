@@ -1,6 +1,6 @@
 {
   "type": "verify",
-  "_comment": "Verify's two files. The people's file (03-verify.md) is the pull request description and the person's review: everything above Ship is exported as written (core/ship/pr-body.ts), with no pictures. The agent writes Why and, when the change shows them, Diagrams and Interface; QualityLayer writes between its markers: the Code count and the security line, Done means as it ran (one line per point; the steps are read from the Plan), the checks' four stages as they ended, what changed from the Plan and Ship. The agents' file (agents/03-verify.md) holds everything the agents fix from and the judges record: what the fix round needs, Done means with its proof, the findings, the project check commands, the security review, the second opinion, the fix rounds and the judges' iterations (per round: what did not pass, and `Passed: N`), then the ship steps, the fixes during the person's review, the follow-ups, the lessons and the drafts to delete. QualityLayer creates both when Verify starts. No frontmatter. The iteration grammar is parsed by core/docs/build-log.ts.",
+  "_comment": "Verify's two files. The person reads the result page the agent draws (phases/_page.md); the people's file (03-verify.md) is the same as a plain document, for a task without one. The agent writes Why only then; QualityLayer writes between its markers: what the result page says, the Code count with the checks that are open and the security line, Done means as it ran (one line per point; the steps are read from the Plan), the checks as they ended, what changed from the Plan and Ship. The agents' file (agents/03-verify.md) holds everything the agents fix from and the judges record: what the fix round needs, Done means with its proof, the findings, the project check commands, the security review, the second opinion, the fix rounds and the judges' iterations (per round: what did not pass, and `Passed: N`), then the ship steps, the fixes during the person's review, the follow-ups, the lessons and the drafts to delete. QualityLayer creates both when Verify starts. No frontmatter. The iteration grammar is parsed by core/docs/build-log.ts.",
   "frontmatter": {
     "required": [],
     "template": null,
@@ -11,10 +11,20 @@
     {
       "heading": "Why",
       "file": "people",
-      "required": true,
+      "required": false,
       "show": "lead",
       "writer": "agent",
-      "hint": "exactly one sentence: the problem it solves and what becomes possible once it ships; then one `- ` release-note line per change the user sees, none when nothing visible changes"
+      "hint": "one sentence: the problem it solves and what becomes possible once it ships; then one `- ` release-note line per change the user sees",
+      "when": "as plain text, only when no page can be drawn"
+    },
+    {
+      "heading": "What changed",
+      "file": "people",
+      "required": false,
+      "show": "lead",
+      "writer": "ql",
+      "hint": "QualityLayer adds this once the result page is drawn: the page's own words, kept current with it",
+      "skeleton": ["<!-- ql:page -->", "<!-- /ql:page -->"]
     },
     {
       "heading": "Code",
@@ -22,25 +32,8 @@
       "required": true,
       "show": "lead",
       "writer": "ql",
-      "hint": "QualityLayer writes this section between its markers: the points that pass, the task's own commits and the security counts",
+      "hint": "QualityLayer writes this section between its markers: the points that pass, the checks that are open, the task's own commits and the security counts",
       "skeleton": ["<!-- ql:code -->", "<!-- /ql:code -->"]
-    },
-    {
-      "heading": "Diagrams",
-      "file": "people",
-      "required": false,
-      "show": "lead",
-      "writer": "agent",
-      "when": "whenever the change crosses parts of the system",
-      "hint": "Give each Mermaid diagram of the built change a descriptive ### heading. Choose the orientation for readability and caption the detail to notice."
-    },
-    {
-      "heading": "Interface",
-      "file": "people",
-      "required": false,
-      "show": "lead",
-      "writer": "agent",
-      "hint": "when the change shows a screen: each screen the Plan showed, as built, between `<!-- ql:artifact <reference> -->` and `<!-- /ql:artifact -->`"
     },
     {
       "heading": "Done means",
@@ -192,7 +185,5 @@
     }
   ],
   "markers": ["code", "acceptance", "stages", "ship"],
-  "rules": ["section-owned"],
-  "agentMarkers": ["fix-round", "proof", "findings", "checks", "reviews", "fix-rounds"],
-  "agentRules": ["section-owned", "verify-verdicts"]
+  "agentMarkers": ["fix-round", "proof", "findings", "checks", "reviews", "fix-rounds"]
 }

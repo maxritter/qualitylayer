@@ -498,12 +498,7 @@ test("a ready owner Review can be approved in the App while the agent stays outs
     return { props, onSidebar }
   }
   const outside = reviewSurface("terminal")
-  // The walkthrough has counted the change: the code can be read before approving, as in the App.
-  const { publishCodeSummary } = await import("../../src/ui/review-workspace/open.ts")
-  rtl.act(() => publishCodeSummary({ taskId: "review-terminal", files: 3, read: 1, comments: 0 }))
   const view = rtl.render(<StepTurn {...outside.props} />)
-  expect(view.getByTestId("review-code-row").textContent).toContain("1 of 3")
-  expect(view.getByRole("button", { name: "Review the code" })).toBeTruthy()
   const bar = view.getByTestId("review-approval-outside")
   expect(bar.textContent).toContain("without moving the agent")
   expect((view.getByRole("button", { name: "Approve" }) as HTMLButtonElement).disabled).toBe(false)
@@ -516,5 +511,4 @@ test("a ready owner Review can be approved in the App while the agent stays outs
   const inApp = rtl.render(<StepTurn {...reviewSurface("app").props} />)
   expect(inApp.queryByTestId("review-approval-outside")).toBeNull()
   expect(inApp.getByRole("button", { name: "Approve" })).toBeTruthy()
-  rtl.act(() => publishCodeSummary(null))
 })

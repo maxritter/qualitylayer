@@ -14,7 +14,7 @@ function sixFrames(): string {
   }).join("\n\n")
 }
 
-for (const reader of ["Reader", "step page"]) {
+for (const reader of ["Reader", "stop"]) {
   test(`six near-24 KB frames record the ${reader}'s memory and layout`, async ({ page }, info) => {
     test.skip(info.project.name !== "desktop-light", "record one reproducible desktop measurement")
     await page.goto("/app-demo/")
@@ -52,13 +52,10 @@ for (const reader of ["Reader", "step page"]) {
                 theme: "light",
                 loadArtifact: async () => "",
               })
-            : React.createElement((await import(`${ui}/step-page/DocMarkdown.tsx`)).DocMarkdown, {
-                markdown,
-                first: false,
-                live: undefined,
-                bare: true,
-                state: { closed: false, mode: "plain", step: "plan", headings: {} },
-              })
+            : React.createElement(
+                (await import(`${ui}/steps/stop/StopDocument.tsx`)).StopDocument,
+                { markdown, leaveOut: [], proof: [], onProof: () => {}, live: undefined },
+              )
         root.render(content)
         ;(window as unknown as { clearFenceFixture: () => void }).clearFenceFixture = () => {
           root.unmount()

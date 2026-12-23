@@ -2,10 +2,9 @@ import type { Project, TaskDetail } from "../api.ts"
 import { setBranchApi } from "../start-branch.ts"
 import type { WalkthroughApi } from "../timeline/walkthrough-api.ts"
 import { DEMO_TASK_ID } from "./identity.ts"
+import { withDescription } from "./stop-description.ts"
 import { taskSections } from "./task/index.ts"
-import { websiteBillingDiff } from "./website-diffs.ts"
 import {
-  agentDocumentsFor,
   DEMO_NAMES,
   documentsFor,
   HOMES,
@@ -19,15 +18,10 @@ import {
   websiteMoment,
   websiteScene,
 } from "./website-gallery-data.ts"
-import {
-  buildArtifactOverrides,
-  galleryEvidence,
-  wrapGalleryProxy,
-} from "./website-gallery-overrides.ts"
-import { billingWalkthrough, websiteTask } from "./website-gallery-task.ts"
+import { buildArtifactOverrides, wrapGalleryProxy } from "./website-gallery-overrides.ts"
+import { websiteTask } from "./website-gallery-task.ts"
 
 export {
-  agentDocumentsFor,
   documentsFor,
   WEBSITE_FOLDED,
   WEBSITE_LOOKS,
@@ -58,12 +52,6 @@ function installGalleryBranch(slug: string): void {
   })
 }
 
-async function galleryWalkthrough(api: WalkthroughApi, scene: WebsiteScene, id: string) {
-  if (id === DEMO_TASK_ID) return billingWalkthrough(scene === "verify" || scene === "pull-request")
-  if (api.walkthrough) return api.walkthrough(id)
-  throw new Error("This demo task has no recorded walkthrough")
-}
-
 async function gallerySections(
   api: WalkthroughApi,
   documents: Record<string, string>,
@@ -88,10 +76,6 @@ export function websiteGalleryApi(
   installGalleryBranch(task.slug)
   const gallery: WalkthroughApi = {
     ...api,
-    fileDiff: async (id, path) =>
-      (id === DEMO_TASK_ID ? websiteBillingDiff(path) : undefined) ?? api.fileDiff(id, path),
-    ...(scene === "verify" ? { currentTurnLayout: true as const } : {}),
-    evidence: (id, name) => galleryEvidence(api, scene, id, name),
     projects: async () =>
       WORLD.map(
         ({ id, name }): Project => ({ id, name, paths: [`/workspace/${name}`], lastSeen: 0 }),
@@ -101,8 +85,7 @@ export function websiteGalleryApi(
         .filter((row) => HOMES[row.id] !== null)
         .map((row) => rehomeRow(row.id === DEMO_TASK_ID ? task : row)),
     task: async (id) =>
-      id === DEMO_TASK_ID ? structuredClone(task) : rehomeRow(await api.task(id)),
-    walkthrough: (id) => galleryWalkthrough(api, scene, id),
+      id === DEMO_TASK_ID ? withDescription(structuredClone(task)) : rehomeRow(await api.task(id)),
     doc: async (id, name) =>
       id === DEMO_TASK_ID && documents[name]
         ? { name, markdown: documents[name], validation: { valid: true, errors: [] } }

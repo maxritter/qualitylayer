@@ -2,6 +2,7 @@
 
 import { backgroundAgents, shellStatus } from "../core/interaction-shell/status.ts"
 import { taskRuntimeDir } from "../core/paths.ts"
+import { beforeCall } from "../core/stop/drawing.ts"
 import { readBatch } from "../core/task/question-batch.ts"
 import type { Ctx } from "../ctx.ts"
 import type { ShellSnapshot } from "../interaction/contracts.ts"
@@ -17,9 +18,10 @@ import {
 export const shellCapabilities = { status: true, homeFacts: true }
 
 export async function shellSnapshot(
-  task: TaskSummary & Partial<Pick<TaskDetail, "question">>,
+  current: TaskSummary & Partial<Pick<TaskDetail, "question">>,
   ctx: Ctx,
 ): Promise<ShellSnapshot> {
+  const task = beforeCall(current, ctx.clock.now())
   const batch = await readBatch(ctx, { runtimeDir: taskRuntimeDir(ctx, task.project, task.slug) })
   const status = shellStatus(
     { ...task, openItems: batch?.questions.length || task.openItems },

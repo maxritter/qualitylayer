@@ -1,3 +1,4 @@
+import type { Walkthrough } from "../core/review/walkthrough.ts"
 import { type Ctx, ok, type Result } from "../ctx.ts"
 import * as api from "./api.ts"
 import type { ArtifactBrowser } from "./artifacts.ts"
@@ -23,6 +24,10 @@ export type TaskReadDeps = {
     key: string,
     fn: () => Promise<Result<api.TaskChanges>>,
   ) => Promise<Result<api.TaskChanges>>
+  walkthroughs: (
+    key: string,
+    fn: () => Promise<Result<Walkthrough>>,
+  ) => Promise<Result<Walkthrough>>
   openArtifactBrowser: (request: Request) => ArtifactBrowser
 }
 
@@ -97,10 +102,10 @@ const TASK_GET_HANDLERS: Record<string, TaskGetHandler> = {
   },
   changes: handleTaskChangesGet,
   walkthrough: async (deps, id, _parts, url) => {
-    const view = await api.taskWalkthrough(
-      deps.ctx,
-      id,
-      url.searchParams.get("checked") ?? undefined,
+    const checked = url.searchParams.get("checked") ?? undefined
+    // Every open page of a task reads it as agents write: one computation serves them all.
+    const view = await deps.walkthroughs(`${id}:${checked ?? ""}`, () =>
+      api.taskWalkthrough(deps.ctx, id, checked),
     )
     return json(view.ok ? ok({ walkthrough: view.data }) : view)
   },

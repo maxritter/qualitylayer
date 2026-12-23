@@ -76,11 +76,6 @@ for (const theme of ["light", "dark"] as const)
         let active = false
         let stopped = false
         let verification: LaneRow[] | undefined
-        // Lanes an agent reports while the Verify file is half written: served only together with the
-        // server's own problem marker for that file, as a real partial write arrives.
-        let partialVerification: LaneRow[] | undefined
-        let screen: { file: string; label: string } | undefined
-        let screenReads = 0
         let responseCount = 0
         let starts = 0
         const proof = output ? join(output, `${theme}-${width}`) : undefined
@@ -99,26 +94,6 @@ for (const theme of ["light", "dark"] as const)
           const cards = join(folder, "agents", "02-implement.md")
           const person = join(folder, "02-implement.md")
           const verifyFile = join(folder, "03-verify.md")
-          await page.route(`**${path}/screens`, async (route) => {
-            screenReads++
-            await route.fulfill({
-              json: {
-                ok: true,
-                screens: [],
-                runs: screen
-                  ? [
-                      {
-                        run: "it1",
-                        mode: "scripted",
-                        at: 1,
-                        passed: true,
-                        files: [{ file: screen.file, kind: "picture", cites: screen.label, at: 1 }],
-                      },
-                    ]
-                  : [],
-              },
-            })
-          })
           await page.route(`**${path}`, async (route) => {
             const response = await route.fetch()
             const body = await response.json()
@@ -143,10 +118,7 @@ for (const theme of ["light", "dark"] as const)
                 },
               }
             }
-            const verifyBroken =
-              (current.pages?.find((entry) => entry.step === "verify")?.problems.length ?? 0) > 0
-            const lanes =
-              partialVerification !== undefined && verifyBroken ? partialVerification : verification
+            const lanes = verification
             if (lanes !== undefined) {
               current.verifyLanes = lanes
               current.checkProgress = []
@@ -234,12 +206,13 @@ for (const theme of ["light", "dark"] as const)
           active = true
           expect((await repo.run(["build", "start", "--task", trace.taskSlug])).json.ok).toBe(true)
           await update(() => Bun.write(cards, scaffold))
-          await webExpect(quiet).toContainText("Generating slices and tasks")
-          await webExpect(page.getByTestId("board")).toHaveCount(0)
+          await webExpect(page.getByTestId("stage-list-empty")).toBeVisible()
+          await webExpect(page.getByTestId("stage-list")).toHaveCount(0)
           await capture("initial-scaffold")
           await update(() => Bun.write(cards, namedCards))
-          const board = page.getByTestId("board")
-          await webExpect(board).toContainText(namedTask)
+          const list = page.getByTestId("stage-list")
+          await list.getByRole("button").first().click()
+          await webExpect(list).toContainText(namedTask)
           await capture("named-board")
           const filesTab = page.getByRole("tab", { name: "Files", exact: true })
           if (!(await filesTab.isVisible())) await page.getByTestId("sidebar-button").click()
@@ -263,44 +236,14 @@ for (const theme of ["light", "dark"] as const)
           await page
             .locator('nav[aria-label="The task’s steps"] button[data-step="implement"]')
             .click()
-          await webExpect(board).toContainText(namedTask)
-          for (const row of await board.locator(".sp-task-row").all()) await row.click()
-          for (const toggle of await board
-            .getByRole("button", { name: /^(Files|Done when)/ })
-            .all())
-            await toggle.click()
+          await webExpect(list.getByTestId("stage-item").first()).toBeVisible()
+          const closed = list.locator('button.sl-head[aria-expanded="false"]')
+          while ((await closed.count()) > 0) await closed.first().click()
+          await webExpect(list).toContainText(namedTask)
           await capture("named-board-expanded")
           const workingDocument = await Bun.file(person).text()
-          const limitsBlock = /<!-- ql:limits -->[\s\S]*?<!-- \/ql:limits -->/
-          const withLimit = (text: string) => {
-            const block = `<!-- ql:limits -->\n${text}\n<!-- /ql:limits -->`
-            return limitsBlock.test(workingDocument)
-              ? workingDocument.replace(limitsBlock, block)
-              : `${workingDocument}\n\n## Known limits\n\n${block}\n`
-          }
-          await update(() =>
-            Bun.write(person, withLimit("- T12 · Fixture limit from the build record.")),
-          )
-          const knownLimits = page.locator("details[data-fold='Known limits']")
-          await webExpect(knownLimits.locator("summary")).toBeVisible()
-          await webExpect(
-            knownLimits.getByText("Fixture limit from the build record."),
-          ).toBeHidden()
-          await knownLimits.scrollIntoViewIfNeeded()
-          await capture("known-limits-closed")
-          await knownLimits.locator("summary").press("Enter")
-          await webExpect(
-            knownLimits.getByText("Fixture limit from the build record."),
-          ).toBeVisible()
-          await capture("known-limits-open")
-          await knownLimits.locator("summary").press("Enter")
-          await webExpect(
-            knownLimits.getByText("Fixture limit from the build record."),
-          ).toBeHidden()
-          await update(() => Bun.write(person, withLimit("None left.")))
-          await webExpect(knownLimits).toHaveCount(0)
-          await capture("known-limits-quiet")
-          await update(() => Bun.write(person, workingDocument))
+          // A low window, so a short list scrolls too: a held refresh must not move the page.
+          await page.setViewportSize({ width, height: 420 })
           await page.getByTestId("task-scroll").evaluate((root) => {
             root.scrollTop = 120
           })
@@ -311,14 +254,13 @@ for (const theme of ["light", "dark"] as const)
             await Bun.write(person, "# Implement\n\n<!-- ql:slices -->\n")
             await Bun.write(cards, scaffold)
           })
-          await webExpect(board).toContainText(namedTask)
-          await webExpect(board.locator(".ib-segs .r")).toHaveCount(0)
-          await webExpect(page.getByTestId("interaction-agent-turn")).not.toContainText(
-            /\d+ of \d+ tasks done/,
-          )
+          await webExpect(list).toContainText(namedTask)
+          await webExpect(list.locator('[data-state="working"]')).toHaveCount(0)
+          await webExpect(page.getByTestId("interaction-agent-turn")).toHaveCount(0)
           expect(await page.getByTestId("task-scroll").evaluate((root) => root.scrollTop)).toBe(
             scroll,
           )
+          await page.setViewportSize({ width, height: 900 })
           await capture("retained-board-stopped")
           stopped = false
           await Bun.write(cards, namedCards)
@@ -330,73 +272,14 @@ for (const theme of ["light", "dark"] as const)
           expect(((await server.json(path)).task as TaskDetail).stage).toBe("verify")
           await page.goto(`${server.base}/#/task/${encodeURIComponent(task.id)}/verify`)
           await dismissWelcome(page)
-          await webExpect(quiet).toContainText("Preparing verification")
+          await webExpect(page.getByTestId("stage-list-empty")).toBeVisible()
           await capture("verify-initial")
           verification = [
             { id: "checks", who: "QualityLayer", state: "done", result: "Fixture checks pass" },
           ]
           await update(() => Bun.write(verifyFile, "# Verify\n\n## Checks\n\nRecorded checks.\n"))
-          await webExpect(page.getByTestId("verify-board")).toContainText("Fixture checks pass")
+          await webExpect(page.getByTestId("stage-list")).toContainText("Fixture checks pass")
           await capture("verify-board")
-          partialVerification = [
-            {
-              id: "checks",
-              who: "Partial replacement runner",
-              state: "done",
-              result: "Partial replacement",
-            },
-          ]
-          await update(() =>
-            Bun.write(verifyFile, "# Verify\n\n<!-- ql:checks -->\nPartial replacement\n"),
-          )
-          await webExpect(page.getByTestId("verify-board")).toContainText("Fixture checks pass")
-          await webExpect(page.getByTestId("verify-board")).not.toContainText(
-            "Partial replacement runner",
-          )
-          await capture("verify-retained")
-          partialVerification = undefined
-          const picture = Buffer.from(
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jL1sAAAAASUVORK5CYII=",
-            "base64",
-          )
-          const firstPicture = "evidence/screen-aaaaaaaaaaaaaaaaaaaaaaaa.png"
-          screen = {
-            file: firstPicture,
-            label: "Fixture first capture",
-          }
-          await update(() => Bun.write(join(folder, firstPicture), picture))
-          await page.getByRole("button", { name: "Open picture: Fixture first capture" }).click()
-          const viewer = page.getByTestId("picture-dialog")
-          await webExpect(viewer).toBeVisible()
-          await webExpect
-            .poll(() =>
-              viewer
-                .locator(".pv-view img")
-                .evaluate((node) => (node as HTMLImageElement).naturalWidth),
-            )
-            .toBe(1)
-          await capture("verify-recorded-picture")
-          await page.keyboard.press("Escape")
-          await webExpect(viewer).toHaveCount(0)
-          const replacementPicture = "evidence/screen-bbbbbbbbbbbbbbbbbbbbbbbb.png"
-          screen = {
-            file: replacementPicture,
-            label: "Fixture replacement capture",
-          }
-          await update(() => Bun.write(join(folder, replacementPicture), picture))
-          const replacement = page.getByRole("button", {
-            name: "Open picture: Fixture replacement capture",
-          })
-          await webExpect(replacement).toBeVisible()
-          await webExpect(
-            page.getByRole("button", { name: "Open picture: Fixture first capture" }),
-          ).toHaveCount(0)
-          await replacement.focus()
-          await page.keyboard.press("Enter")
-          await webExpect(viewer).toContainText("Fixture replacement capture")
-          await page.keyboard.press("Escape")
-          expect(screenReads).toBeGreaterThanOrEqual(3)
-          await capture("verify-replacement-picture")
           verification = [
             {
               id: "checks",
@@ -407,20 +290,16 @@ for (const theme of ["light", "dark"] as const)
           ]
           await update(() => Bun.write(verifyFile, "# Verify\n\n## Checks\n\nRunning check.\n"))
           await webExpect(
-            page.locator('[data-testid="board-check"][data-state="running"]'),
+            page.locator('[data-testid="stage-item"][data-state="working"]'),
           ).toHaveCount(1)
           stopped = true
           await update(() =>
             Bun.write(verifyFile, "# Verify\n\n<!-- ql:checks -->\nPartial stopped refresh\n"),
           )
           await webExpect(
-            page.locator('[data-testid="board-check"][data-state="running"]'),
+            page.locator('[data-testid="stage-item"][data-state="working"]'),
           ).toHaveCount(0)
-          await webExpect(
-            page.locator('[data-testid="board-stage"][data-state="running"]'),
-          ).toHaveCount(0)
-          await webExpect(page.locator(".vb-segs .w")).toHaveCount(0)
-          await webExpect(page.getByTestId("verify-board")).toContainText("Fixture check running")
+          await webExpect(page.getByTestId("stage-list")).toContainText("Project checks")
           await capture("verify-stopped-retained")
           expect(errors).toEqual([])
           expect(starts).toBe(0)
@@ -435,7 +314,6 @@ for (const theme of ["light", "dark"] as const)
                   starts,
                   captures,
                   scroll,
-                  screenReads,
                   seen,
                   mode: "Actual compiled App with real CLI-approved Plan, build start and files; synthetic live signals and Verify lane API fixture; no native provider ran",
                 },
@@ -477,5 +355,4 @@ for (const theme of ["light", "dark"] as const)
           repo.cleanup()
         }
       },
-      120_000,
     )

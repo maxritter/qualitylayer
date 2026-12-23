@@ -128,4 +128,4 @@ for (const agent of ["pi", "opencode"] as const)
       await server.stop()
       fixture.cleanup()
     }
-  }, 45000)
+  })

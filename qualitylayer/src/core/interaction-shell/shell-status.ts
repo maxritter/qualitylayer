@@ -1,19 +1,20 @@
 import type { AgentStatus } from "../../interaction/contracts.ts"
 import {
   agentName,
+  calm,
   type Liveness,
   type LiveSignals,
   lastSign,
   QUIET_TOOL_MS,
 } from "../live/liveness.ts"
 import { STARTUP_PROMPT_LINES, type StartupPrompt } from "../run/startup-prompt.ts"
+import { beforeCall } from "../stop/drawing.ts"
 import { buildsNextLine } from "../task/builds-next.ts"
 import {
   agentIdOf,
   agentLiveness,
   autonomousTask,
   awaitsApproval,
-  calm,
   doingWords,
   invokeOf,
   limitWords,
@@ -142,15 +143,16 @@ function activeStatus(params: {
   base: ShellBase
   helperCount: number
   verifying: boolean
-  outsideChat: boolean
   life: Liveness["state"] | null
   now: number
 }): AgentStatus {
-  const { task, base, helperCount, verifying, outsideChat, life, now } = params
+  const { task, base, helperCount, verifying, life, now } = params
   const doing = doingWords(task, now)
   if (helperCount > 0) return { ...base, state: "working", doing }
-  if ((verifying || outsideChat) && life === "turn-end") {
-    return { ...base, state: "quiet", blocked: false, doing: "No active turn" }
+  // A Chat and a review are one step: when the agent's turn is over, nothing runs in them.
+  if ((verifying || task.stage === "chat") && life === "turn-end") {
+    const over = task.reviewReady === true ? "Reviewed" : "No active turn"
+    return { ...base, state: "quiet", blocked: false, doing: over }
   }
   const quietAfter =
     base.signals?.modelWaiting === true || base.signals?.tool != null
@@ -163,7 +165,8 @@ function activeStatus(params: {
 }
 
 /** One signal projection shared by Home, navigation and the task header. */
-export function shellStatus(task: ShellTask, now = Date.now()): AgentStatus {
+export function shellStatus(current: ShellTask, now = Date.now()): AgentStatus {
+  const task = beforeCall(current, now)
   const signals = calm(task.live?.signals ?? null)
   const last = signals === null ? null : lastSign(signals)
   const lastActivity = last?.at ?? task.session?.heartbeat ?? null
@@ -219,7 +222,6 @@ export function shellStatus(task: ShellTask, now = Date.now()): AgentStatus {
     base,
     helperCount: helpers.length,
     verifying,
-    outsideChat,
     life,
     now,
   })

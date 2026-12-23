@@ -1,10 +1,6 @@
 import { afterAll, afterEach, describe, expect, spyOn, test } from "bun:test"
 import type { PublishFacts } from "../../src/core/ship/publish-facts.ts"
-import type {
-  FactoryStageDef,
-  ResolvedFactoryRun,
-  StageAttemptRecord,
-} from "../../src/factory-contracts.ts"
+import type { ResolvedFactoryRun } from "../../src/factory-contracts.ts"
 import type { MemoryApi } from "../../src/memory-contracts.ts"
 import type { Api, TaskDetail } from "../../src/ui/api.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
@@ -17,10 +13,6 @@ const { MemoryRecord } = await import("../../src/ui/docs/MemoryRecord.tsx")
 const { ReviewApproval } = await import("../../src/ui/steps/verify/ReviewApproval.tsx")
 const { CreatePrSheet } = await import("../../src/ui/steps/verify/CreatePrSheet.tsx")
 const { PageBoundary } = await import("../../src/ui/kit/PageBoundary.tsx")
-const { ChecksStagePage } = await import("../../src/ui/steps/factory/ChecksStagePage.tsx")
-const { ReviewsStagePage } = await import("../../src/ui/steps/factory/ReviewsStagePage.tsx")
-const { applyFactoryPlanOrder } = await import("../../src/ui/steps/plan/views.tsx")
-const { StepPage } = await import("../../src/ui/steps/StepPage.tsx")
 
 const originalFetch = globalThis.fetch
 
@@ -29,9 +21,6 @@ afterEach(() => {
   globalThis.fetch = originalFetch
 })
 afterAll(() => unmountDom(rtl))
-
-const runWith = (spec: object) =>
-  ({ pinnedSpec: spec, attempts: [], bindings: {} }) as unknown as ResolvedFactoryRun
 
 function sampleTask(overrides: Partial<TaskDetail> = {}): TaskDetail {
   return {
@@ -270,6 +259,12 @@ describe("StepTrack multi-stage strip & Live jump pill", () => {
 
     expect(view.getByTestId("factory-step-strip")).toBeTruthy()
     expect(view.getByTestId("all-stages-trigger")).toBeTruthy()
+    // Every stage keeps its name on the row, and the whole of it where a long one is shortened.
+    const long = view.getByRole("button", { name: /^Pre-PR Checks/ })
+    expect(long.querySelector(".ir-track-name")?.textContent).toBe("Pre-PR Checks")
+    expect(long.getAttribute("title")).toBe("Pre-PR Checks · running")
+    expect(long.style.minWidth).toContain("ch")
+    expect(view.getByRole("button", { name: "Simplify" }).style.minWidth).toBe("max-content")
     const livePill = view.getByTestId("live-stage-pill")
     expect(livePill.textContent).toContain("Live · Pre-PR Checks R2")
     rtl.fireEvent.click(livePill)
@@ -426,367 +421,6 @@ describe("Verify Approve vs CreatePrSheet separation", () => {
 })
 
 describe("Custom factory stage surfaces & Plan section ordering", () => {
-  const baseStage: FactoryStageDef = {
-    id: "checks",
-    displayName: "Pre-PR Checks",
-    worker: "shell",
-    gates: {},
-    gateOrder: [],
-    to: [],
-    surface: "checks",
-    stepProjection: "verify",
-    runner: "ql/local-shell",
-    questions: "off",
-    session: { start: "inherit", writes: "none" },
-    loop: { maxRounds: 2, onBlocked: "handback" },
-    memory: "off",
-  }
-
-  test("ChecksStagePage says how each check ended and why one did not run", () => {
-    const attempt: StageAttemptRecord = {
-      attemptId: "att-c2",
-      scopeFrameId: "root",
-      stageId: "checks",
-      stageLabel: "Pre-PR Checks",
-      surface: "checks",
-      visit: 2,
-      status: "blocked-recovery",
-      workerId: "shell",
-      resolvedAgent: null,
-      resolvedModel: "",
-      sessionId: null,
-      sessionMode: "shell-only",
-      startedAt: 1,
-      endedAt: null,
-      durationMs: null,
-      candidate: {
-        baseSha: "1111111",
-        headSha: "2222222",
-        indexDigest: "i",
-        workingTreeDigest: "w",
-        untrackedDigest: "u",
-        toolConfigDigest: "t",
-        combinedDigest: "c2digest",
-      },
-      gates: [],
-      telemetry: {
-        inputTokens: 0,
-        outputTokens: 0,
-        estimatedUsd: 0,
-        checkOutcomes: {},
-        memoryLessonHits: [],
-        unambiguousFindings: 0,
-        ambiguousFindings: 0,
-      },
-      evidenceRefs: [],
-      checkRecords: [
-        {
-          stepId: "qlty",
-          component: "ql/check/qlty",
-          componentDigest: "d",
-          point: "suite",
-          resultFormat: "ql-check-result/v1",
-          outcome: "passed",
-          exitCode: 0,
-          summary: "0 issues",
-          durationMs: 300,
-          findings: [],
-          findingsDropped: 0,
-          notChecked: [],
-          candidateDigest: "c1digest",
-        },
-        {
-          stepId: "osv",
-          component: "ql/check/osv-scanner",
-          componentDigest: "d",
-          point: "suite",
-          resultFormat: "ql-check-result/v1",
-          outcome: "not-needed",
-          exitCode: 0,
-          summary: "No changed lockfile",
-          durationMs: 40,
-          findings: [],
-          findingsDropped: 0,
-          notChecked: [],
-          candidateDigest: "c2digest",
-        },
-        {
-          stepId: "sonar",
-          component: "ql/check/sonar",
-          componentDigest: "d",
-          point: "suite",
-          resultFormat: "ql-check-result/v1",
-          outcome: "unavailable",
-          reason: "Sonar server :9019 unreachable",
-          exitCode: null,
-          summary: "Tool unavailable",
-          durationMs: 100,
-          findings: [],
-          findingsDropped: 0,
-          notChecked: [],
-          candidateDigest: "c2digest",
-        },
-        {
-          stepId: "tests",
-          component: "ql/check/project-checks",
-          componentDigest: "d",
-          point: "suite",
-          resultFormat: "ql-check-result/v1",
-          outcome: "failed",
-          exitCode: 1,
-          summary: "1 test failed",
-          reason: "expected 2, received 3",
-          durationMs: 1200,
-          findings: [],
-          findingsDropped: 0,
-          notChecked: [],
-          candidateDigest: "c2digest",
-        },
-        {
-          stepId: "custom",
-          component: "local/audit",
-          componentDigest: "d",
-          point: "suite",
-          resultFormat: "ql-check-result/v1",
-          outcome: "unverified",
-          reason: "Partial run",
-          exitCode: 0,
-          summary: "Unverified",
-          durationMs: 80,
-          findings: [],
-          findingsDropped: 0,
-          notChecked: [{ reason: "Skipped tests" }],
-          candidateDigest: "c2digest",
-        },
-      ],
-    }
-
-    const view = rtl.render(
-      <ChecksStagePage
-        task={sampleTask()}
-        run={runWith({})}
-        stage={baseStage}
-        attempt={attempt}
-        attempts={[attempt]}
-      />,
-    )
-
-    // A person reads what each check looks at, never its id, its component or a commit.
-    expect(view.container.textContent).toContain("Code health")
-    expect(view.container.textContent).toContain("Dependencies")
-    expect(view.container.textContent).not.toMatch(/ql\/check|osv|c1diges|model tokens/)
-    // What failed is open; what passed is one line.
-    const open = view
-      .getAllByTestId("factory-check-row")
-      .map((row) => row.querySelector("details[open]"))
-    expect(open.filter(Boolean)).toHaveLength(1)
-    expect(view.container.textContent).toContain("1 failed")
-    expect(view.container.textContent).toContain("1 not needed")
-    expect(view.container.textContent).not.toContain("1 of 5 passed")
-    expect(view.container.textContent).toContain("2 not run")
-    expect(view.container.textContent).toContain("Sonar server :9019 unreachable")
-    expect(view.container.textContent).not.toMatch(/recovery/)
-  })
-
-  test("ReviewsStagePage guards undefined line numbers and never invents checkmarks for unrun lanes", () => {
-    const revAttempt: StageAttemptRecord = {
-      attemptId: "att-r2",
-      scopeFrameId: "root",
-      stageId: "reviews",
-      stageLabel: "Parallel Reviews",
-      surface: "reviews",
-      visit: 1,
-      status: "passed",
-      workerId: "reviewer",
-      resolvedAgent: "claude-code",
-      resolvedModel: "claude-sonnet",
-      sessionId: "shared-sess",
-      sessionMode: "cold-start",
-      startedAt: 1,
-      endedAt: 2,
-      durationMs: 1000,
-      candidate: null,
-      gates: [],
-      telemetry: {
-        inputTokens: 0,
-        outputTokens: 0,
-        estimatedUsd: null,
-        checkOutcomes: {},
-        memoryLessonHits: [],
-        unambiguousFindings: 0,
-        ambiguousFindings: 1,
-      },
-      evidenceRefs: [],
-      checkRecords: [
-        {
-          stepId: "code-review",
-          component: "ql/review/independent",
-          componentDigest: "d",
-          point: "review",
-          resultFormat: "ql-check-result/v1",
-          outcome: "passed",
-          exitCode: 0,
-          summary: "0 blocking",
-          durationMs: 500,
-          findingsDropped: 0,
-          notChecked: [],
-          candidateDigest: "c1",
-          findings: [
-            {
-              id: "f-no-line",
-              file: "src/foo.ts",
-              startLine: undefined as unknown as null,
-              endLine: null,
-              severity: "low",
-              classification: "ambiguous",
-              message: "Prefer helper?",
-            },
-          ],
-        },
-      ],
-    }
-
-    const revTask = sampleTask({
-      factoryRun: {
-        pinnedSpec: {
-          reviews: {
-            "code-review": {
-              id: "code-review",
-              label: "Code review",
-              worker: "reviewer",
-              component: "ql/review/independent",
-            },
-            "sec-review": {
-              id: "sec-review",
-              label: "Security review",
-              worker: "reviewer",
-              component: "ql/review/security",
-            },
-          },
-        },
-      } as unknown as ResolvedFactoryRun,
-    })
-
-    const revView = rtl.render(
-      <ReviewsStagePage
-        task={revTask}
-        run={revTask.factoryRun as ResolvedFactoryRun}
-        stage={{
-          ...baseStage,
-          id: "reviews",
-          displayName: "Parallel Reviews",
-          surface: "reviews",
-          parallel: ["code-review", "sec-review"],
-        }}
-        attempt={revAttempt}
-        attempts={[revAttempt]}
-      />,
-    )
-
-    expect(revView.container.textContent).not.toContain(":undefined")
-    expect(revView.container.textContent).toContain("src/foo.ts")
-    const lanes = revView.getAllByTestId("factory-review-lane")
-    expect(lanes[0]?.textContent).toContain("0 blocking")
-    expect(lanes[1]?.textContent).toContain("Not started")
-  })
-
-  test("ReviewsStagePage lists each review's findings", () => {
-    const simpAttempt: StageAttemptRecord = {
-      attemptId: "att-s1",
-      scopeFrameId: "root",
-      stageId: "simplify",
-      stageLabel: "Simplify",
-      surface: "stage",
-      visit: 1,
-      status: "passed",
-      workerId: "builder",
-      resolvedAgent: "claude-code",
-      resolvedModel: "claude-sonnet",
-      sessionId: "sess-1",
-      sessionMode: "reused-live",
-      startedAt: 1,
-      endedAt: 2,
-      durationMs: 1000,
-      candidate: null,
-      gates: [],
-      telemetry: {
-        inputTokens: 0,
-        outputTokens: 0,
-        estimatedUsd: null,
-        checkOutcomes: {},
-        memoryLessonHits: [],
-        unambiguousFindings: 0,
-        ambiguousFindings: 0,
-      },
-      evidenceRefs: [],
-    }
-
-    const revAttempt: StageAttemptRecord = {
-      ...simpAttempt,
-      attemptId: "att-r1",
-      stageId: "reviews",
-      stageLabel: "Parallel Reviews",
-      surface: "reviews",
-      workerId: "reviewer",
-      checkRecords: [
-        {
-          stepId: "independent",
-          component: "ql/review/independent",
-          componentDigest: "d",
-          point: "review",
-          resultFormat: "ql-check-result/v1",
-          outcome: "failed",
-          exitCode: 1,
-          summary: "2 findings",
-          durationMs: 2000,
-          findingsDropped: 0,
-          notChecked: [],
-          candidateDigest: "c1",
-          findings: [
-            {
-              id: "f1",
-              file: "src/a.ts",
-              startLine: 10,
-              endLine: 10,
-              severity: "high",
-              classification: "unambiguous",
-              message: "Null dereference",
-            },
-            {
-              id: "f2",
-              file: "src/b.ts",
-              startLine: 20,
-              endLine: 20,
-              severity: "medium",
-              classification: "ambiguous",
-              message: "Should empty rows hide or show dash?",
-            },
-          ],
-        },
-      ],
-    }
-
-    const revView = rtl.render(
-      <ReviewsStagePage
-        task={sampleTask()}
-        run={runWith({})}
-        stage={{
-          ...baseStage,
-          id: "reviews",
-          displayName: "Parallel Reviews",
-          surface: "reviews",
-          parallel: ["independent"],
-        }}
-        attempt={revAttempt}
-        attempts={[revAttempt]}
-      />,
-    )
-    const lane = revView.getByTestId("factory-review-lane").textContent
-    expect(lane).toContain("src/a.ts:10")
-    expect(lane).toContain("Null dereference")
-    expect(lane).toContain("Should empty rows")
-  })
-
   test("a page that cannot be drawn says so and draws again; the page around it stays", () => {
     let broken = true
     const Page = () => {
@@ -809,87 +443,6 @@ describe("Custom factory stage surfaces & Plan section ordering", () => {
     broken = false
     rtl.fireEvent.click(view.getByRole("button", { name: "Try again" }))
     expect(view.container.textContent).toContain("Drawn")
-  })
-
-  test("applyFactoryPlanOrder protects unomittable slots", () => {
-    const sections = [{ title: "Summary" }, { title: "Scope" }, { title: "Approach" }]
-    const ordered = applyFactoryPlanOrder(sections, null, [
-      { op: "omit", target: "summary" },
-      { op: "omit", target: "scope" },
-    ])
-    // Summary is unomittable; Scope is optional and omitted cleanly.
-    expect(ordered.map((s) => s.title)).toEqual(["Summary", "Approach"])
-  })
-})
-
-describe("custom factory stage pages load with the stage, not the App", () => {
-  test("a task's step page opens a custom stage after its page code loads", async () => {
-    const stage = {
-      id: "audit",
-      displayName: "Licence audit",
-      description: "Checks every new dependency's licence.",
-      worker: "ql/builder",
-      gates: {},
-      gateOrder: [],
-      to: [],
-      surface: "stage",
-      stepProjection: null,
-      runner: "ql/local-cli",
-      questions: "off",
-      session: { start: "fresh", writes: "none" },
-      loop: { maxRounds: null, onBlocked: "handback" },
-    } as unknown as FactoryStageDef
-    const run = {
-      pinnedSpec: { blueprint: { stages: { audit: stage } } },
-      attempts: [],
-      bindings: {},
-    } as unknown as ResolvedFactoryRun
-    const view = rtl.render(
-      <StepPage
-        {...({
-          task: sampleTask({ stage: "verify", factoryRun: run }),
-          viewedStageId: "audit",
-          document: { step: "verify", markdown: "" },
-        } as unknown as Parameters<typeof StepPage>[0])}
-      />,
-    )
-    const page = await view.findByTestId("factory-stage-generic")
-    expect(page.getAttribute("data-stage")).toBe("audit")
-    expect(page.textContent).toContain("Licence audit")
-    expect(page.textContent).toContain("Checks every new dependency's licence.")
-    view.unmount()
-
-    // A panel the Plan asked for stays on the Plan: this stage has none of its own.
-    const passed = {
-      attemptId: "a1",
-      stageId: "audit",
-      visit: 1,
-      status: "passed",
-      gates: [],
-      telemetry: { memoryLessonHits: [] },
-    }
-    const done = rtl.render(
-      <StepPage
-        {...({
-          task: sampleTask({
-            stage: "verify",
-            factoryRun: { ...run, attempts: [{ ...passed, endedAt: 1 }] },
-            componentSections: [
-              {
-                component: "ql/plan/blast-radius-map",
-                componentDigest: "d1",
-                title: "Blast radius",
-                render: { tier: 1, tree: [{ as: "callout", text: "Reach of the change" }] },
-              },
-            ],
-          } as unknown as Parameters<typeof sampleTask>[0]),
-          viewedStageId: "audit",
-          document: { step: "verify", markdown: "" },
-        } as unknown as Parameters<typeof StepPage>[0])}
-      />,
-    )
-    const after = await done.findByTestId("factory-stage-generic")
-    expect(after.textContent).toBe("Licence auditdoneThis stage wrote nothing down.")
   })
 })
 
@@ -954,7 +507,7 @@ test("task badge opens the pinned snapshot for Standard, repository and Classic 
     const badge = view.getByTestId("task-factory-chip")
     expect(badge.textContent).toContain(label)
     if (id) expect(badge.title).toBe("")
-    else expect(badge.title).toContain("made before version 16, or started as a chat or review")
+    else expect(badge.title).toContain("made before version 16, or started as a chat")
     rtl.fireEvent.click(badge)
     await rtl.waitFor(() =>
       expect(view.getByLabelText("Factory snapshot").textContent).toContain(
@@ -965,6 +518,13 @@ test("task badge opens the pinned snapshot for Standard, repository and Classic 
     expect(view.getByRole("link").getAttribute("href")).toContain("#/factories")
     rtl.cleanup()
   }
+})
+
+test("a review on its own shows no factory badge", async () => {
+  const { TaskFactoryBadge } = await import("../../src/ui/shell/TaskTopBar.tsx")
+  const task = sampleTask({ type: "review", isClassic: true, factoryId: null })
+  const view = rtl.render(<TaskFactoryBadge task={task} />)
+  expect(view.container.textContent).toBe("")
 })
 
 test("request review waits for a separate publishing click", async () => {

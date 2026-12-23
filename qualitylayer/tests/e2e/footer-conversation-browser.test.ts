@@ -138,7 +138,7 @@ test("compact footer fits both contexts/themes; child is read-only and navigatio
     await server.stop(true)
     await rm(dir, { recursive: true, force: true })
   }
-}, 120_000)
+})
 
 test("all eight agents keep tool context and full Working status at 320, 360 and 440 pixels in both themes", async () => {
   const chrome = findChrome()
@@ -262,4 +262,4 @@ test("all eight agents keep tool context and full Working status at 320, 360 and
     await server.stop(true)
     await rm(dir, { recursive: true, force: true })
   }
-}, 120_000)
+})

@@ -187,7 +187,7 @@ test.concurrent("a long task folds helper histories, scrolls their actual rows a
     await server.kill()
     repo.cleanup()
   }
-}, 120_000)
+})
 
 test.concurrent("full-size long Discuss and an Implement artifact in Phone reserve the visible icon rail", async () => {
   await ensureBuilt()
@@ -371,4 +371,4 @@ test.concurrent("full-size long Discuss and an Implement artifact in Phone reser
     await server.kill()
     repo.cleanup()
   }
-}, 120_000)
+})

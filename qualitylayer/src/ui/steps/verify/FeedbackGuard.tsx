@@ -3,7 +3,15 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import type { Api, TaskDetail } from "../../api.ts"
 import { draftsOf } from "../../review-workspace/line-drafts.ts"
+import { stageView } from "../stage-view.ts"
+import { pageComments } from "../stop/page-comments.ts"
 import { discardPins, pendingPins, sendPins } from "./review-drafts.ts"
+
+/** The comments on the result's page and on lines of the code that wait for the final decision. */
+export function waitingComments(task: TaskDetail) {
+  const file = stageView(task, "verify")?.stop?.page?.file
+  return { lines: draftsOf(task), page: file === undefined ? [] : pageComments(task, file), file }
+}
 
 export function useFeedbackGuard(
   task: TaskDetail,
@@ -14,7 +22,8 @@ export function useFeedbackGuard(
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
-  const comments = draftsOf(task)
+  const waiting = waitingComments(task)
+  const comments = [...waiting.lines, ...waiting.page]
   const pins = pendingPins(task.id)
   const count = pins.count + comments.length
   const confirm = () => {
@@ -31,10 +40,13 @@ export function useFeedbackGuard(
       const current = pendingPins(task.id)
       if (current.sending) throw new Error("Wait for the feedback to finish sending.")
       if (approve) {
-        if (comments.length) {
+        if (waiting.lines.length) {
           if (!api?.putComments) throw new Error("Open the review to remove the pending comments.")
           await api.putComments(task.id, "final", [])
         }
+        if (waiting.file !== undefined)
+          for (const { id } of waiting.page)
+            await api?.artifactResolve({ scope: "task", id: task.id }, waiting.file, id)
         discardPins(task.id)
         setOpen(false)
         await approve()

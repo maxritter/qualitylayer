@@ -31,6 +31,8 @@ export type AttentionTarget =
   | { surface: "terminal" }
   | { surface: "conversation" }
   | { surface: "step"; step: FlowStepId }
+  /** A prerequisite only the person can meet, on the step that waits for it. */
+  | { surface: "need"; step: FlowStepId }
   | { surface: "verify-review" }
   | { surface: "change-review" }
   | { surface: "wake" }
@@ -248,28 +250,11 @@ export type DocsSnapshot = {
   threads: CommentThread[]
   artifacts: Artifact[]
 }
-export type PointProof = {
-  point: number
-  text: string
-  state: "waiting" | "checking" | "fixing" | "passed" | "failed" | "accepted"
-  expected: string | null
-  happened: string | null
-  tried: string[]
-  evidence: string[]
-  files: string[]
-  slices: number[]
-  /** Task-wide fallback when the records cannot link changed files to this point. */
-  filesScope?: "point" | "task"
-  filesUnavailable?: boolean
-  confirmation?: { at: number; by: string; text: string }
-}
-export type StepsSnapshot = { proof: PointProof[] }
 export type InteractionCapabilities = {
   batches: boolean
   status: boolean
   homeFacts: boolean
   threads: boolean
-  pointProof: boolean
 }
 export type InteractionSnapshot = {
   version: 1
@@ -278,5 +263,4 @@ export type InteractionSnapshot = {
   turn: TurnSnapshot
   shell: ShellSnapshot
   docs: DocsSnapshot
-  steps: StepsSnapshot
 }

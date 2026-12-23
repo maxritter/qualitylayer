@@ -159,4 +159,4 @@ process.stdout.write("Ready\\r\\n");
     }
     fixture.cleanup()
   }
-}, 15000)
+})

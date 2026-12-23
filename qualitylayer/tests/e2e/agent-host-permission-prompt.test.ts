@@ -82,5 +82,5 @@ process.stdin.on("data",b=>{
       }
       fixture.cleanup()
     }
-  }, 30000)
+  })
 }

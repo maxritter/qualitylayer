@@ -43,7 +43,7 @@ describe("artifact shot --matrix", () => {
       expect((refused.json.error as { code: string }).code).toBe("bad_args")
       expect((refused.json.error as { message: string }).message).toContain("--matrix")
     }
-  }, 60_000)
+  })
 
   test.skipIf(!hasChrome)(
     "reports the height of a capped shot and can capture its final section",
@@ -70,7 +70,6 @@ describe("artifact shot --matrix", () => {
       expect(last.json.ok).toBe(true)
       expect(last.json.clipped).toBeUndefined()
     },
-    120_000,
   )
 
   test.skipIf(!hasChrome)(
@@ -114,7 +113,6 @@ describe("artifact shot --matrix", () => {
       expect(stdout).toContain("written:\n")
       for (const file of files) expect(stdout).toContain(file)
     },
-    120_000,
   )
 
   test.skipIf(!hasChrome)(
@@ -133,7 +131,6 @@ describe("artifact shot --matrix", () => {
       expect((single.json.errors as string[]).join("\n")).toContain("boom on load")
       expect(single.json.blocked).toEqual([])
     },
-    120_000,
   )
 
   test.skipIf(!hasChrome)(
@@ -153,7 +150,6 @@ describe("artifact shot --matrix", () => {
       const darkBytes = await Bun.file(String(dark.json.picture)).bytes()
       expect(Buffer.compare(lightBytes, darkBytes)).not.toBe(0)
     },
-    120_000,
   )
 
   test.skipIf(!hasChrome)(
@@ -178,7 +174,6 @@ describe("artifact shot --matrix", () => {
       expect(stdout).toContain(`written: ${outText}`)
       expect(existsSync(outText)).toBe(true)
     },
-    120_000,
   )
 })
 
@@ -207,7 +202,6 @@ describe("artifact check --render", () => {
       expect(source.json.valid).toBe(true)
       expect(source.json.verification).toBe("source only")
     },
-    120_000,
   )
 
   test.skipIf(!hasChrome)(
@@ -230,21 +224,16 @@ describe("artifact check --render", () => {
         ),
       ).toBe(true)
     },
-    120_000,
   )
 
-  test.skipIf(!hasChrome)(
-    "a clean page is valid after source and render",
-    async () => {
-      repo = await tmpRepo()
-      await artifactWith("clean", page("<h1>Clean</h1><p>Nothing goes wrong</p>"))
-      const checked = await repo.run(["artifact", "check", "clean", "--render"])
-      expect(checked.json.findings).toEqual([])
-      expect(checked.json.valid).toBe(true)
-      expect(checked.json.verification).toBe("source and render")
-    },
-    120_000,
-  )
+  test.skipIf(!hasChrome)("a clean page is valid after source and render", async () => {
+    repo = await tmpRepo()
+    await artifactWith("clean", page("<h1>Clean</h1><p>Nothing goes wrong</p>"))
+    const checked = await repo.run(["artifact", "check", "clean", "--render"])
+    expect(checked.json.findings).toEqual([])
+    expect(checked.json.valid).toBe(true)
+    expect(checked.json.verification).toBe("source and render")
+  })
 
   test.skipIf(!hasChrome)(
     "names a desktop page's own widths, and after a render only what is left to do",
@@ -276,7 +265,6 @@ describe("artifact check --render", () => {
         }
       }
     },
-    120_000,
   )
 
   test("--json prints one JSON object, for one page and for several", async () => {
@@ -293,7 +281,7 @@ describe("artifact check --render", () => {
       expect(checked.stdout.trim().startsWith("{")).toBe(true)
       expect(checked.stdout.trim().split("\n")).toHaveLength(1)
     }
-  }, 60_000)
+  })
 
   test("without Chrome it stays a source check and says rendering needs Chrome", async () => {
     repo = await tmpRepo()
@@ -305,7 +293,7 @@ describe("artifact check --render", () => {
     expect(checked.json.valid).toBe(true)
     expect(checked.json.verification).toBe("source only")
     expect((checked.json.notes as string[]).join(" ")).toContain("needs Chrome or Chromium")
-  }, 60_000)
+  })
 
   test("refuses flags it does not know", async () => {
     repo = await tmpRepo()
@@ -313,5 +301,5 @@ describe("artifact check --render", () => {
     const refused = await repo.run(["artifact", "check", "clean", "--matrix"])
     expect(refused.json.ok).toBe(false)
     expect((refused.json.error as { message: string }).message).toContain("[--render]")
-  }, 60_000)
+  })
 })

@@ -178,7 +178,7 @@ describe("the Plan's gate", () => {
     expect((await open(mem.ctx, task, PLAN_DOC)).ok).toBe(true)
     const gate = await readGate(mem.ctx, task)
     if (!gate) throw Error("gate missing")
-    gate.revision = await gateRevision(mem.ctx, task, PLAN_DOC, true)
+    gate.revision = await gateRevision(mem.ctx, task, PLAN_DOC, { legacy: true })
     await mem.ctx.fs.writeFile(join(task.runtimeDir, "gate.json"), JSON.stringify(gate))
     expect((await record(mem.ctx, task, "approved", { by: "cockpit" })).ok).toBe(true)
     expect((await settle(mem.ctx, task, gate)).ok).toBe(true)

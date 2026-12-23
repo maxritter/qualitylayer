@@ -12,7 +12,7 @@ import { parseProductStoryLink } from "../../core/product/story-link.ts"
 import { plannerSpec } from "../../core/review/planners.ts"
 import type { RunPurpose } from "../../core/run/contracts.ts"
 import { branchPrefix, worktreeName } from "../../core/run/worktree-plan.ts"
-import { PASTED_PLAN_FILE } from "../../core/task/adoption.ts"
+import { checkOriginal, PASTED_PLAN_FILE, planInput } from "../../core/task/adoption.ts"
 import { resolveTaskLaunch } from "../../core/task/factory-start.ts"
 import { registerProject, type Task } from "../../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
@@ -30,11 +30,17 @@ type NewTask = Extract<RunPurpose, { kind: "new-task" }>
 const EXISTING_PLAN = "Implement the existing plan I attached."
 
 /** The person's own plan as the launch file the server adopts it from. */
-async function planFile(ctx: Ctx, source: ParsedTaskStart["source"]): Promise<Result<Incoming[]>> {
+async function planFile(
+  ctx: Ctx,
+  repo: RepoRef,
+  source: ParsedTaskStart["source"],
+): Promise<Result<Incoming[]>> {
   if (source === undefined) return ok([])
-  if (source.kind === "pasted") return ok([{ name: PASTED_PLAN_FILE, bytes: source.bytes }])
-  if (!/\.(md|txt)$/i.test(source.path)) return bad("The plan is one Markdown or text file.")
-  return launchFiles(ctx, [source.path])
+  const read = await planInput(ctx, repo, source)
+  if (!read.ok) return read
+  const checked = checkOriginal(read.data.bytes, read.data.name)
+  if (!checked.ok) return checked
+  return ok([{ name: read.data.name ?? PASTED_PLAN_FILE, bytes: read.data.bytes }])
 }
 
 /** The factory and parameters named on the command line; the saved default needs none. */
@@ -93,7 +99,7 @@ async function newPlaceRequest(ctx: Ctx, input: ParsedTaskStart, chosen: Chosen)
   const { agent, config, linked } = chosen
   const repo = await resolveBoundRepo(ctx)
   if (!repo.ok) return repo
-  const plan = await planFile(ctx, input.source)
+  const plan = await planFile(ctx, repo.data, input.source)
   if (!plan.ok) return plan
   const purpose = purposeOf(input, linked, plan.data[0] && basename(plan.data[0].name))
   const place = launchPlace(input.launch, {

@@ -7,6 +7,7 @@
 import { Dialog, DialogContent, DialogDescription } from "@/components/ui/dialog"
 import { Disclosure } from "./kit/Fold.tsx"
 import { InfoHint } from "./kit/InfoHint.tsx"
+import { NewTaskArtifact } from "./NewTaskArtifact.tsx"
 import { NewTaskLaunchSection } from "./NewTaskLaunch.tsx"
 import { NewTaskFooter, NewTaskHeader, RequestField } from "./NewTaskParts.tsx"
 import { ReviewSource } from "./NewTaskReview.tsx"
@@ -44,6 +45,15 @@ function NewTaskKindControls({ m }: { m: NewTaskModel }) {
         options={STARTS.map((option) => ({ ...option, disabled: busy }))}
         onChange={m.setStartMode}
       />
+      {m.existing && !m.pasted && !m.planFile ? (
+        <NewTaskArtifact
+          key={m.target?.path}
+          project={m.target?.project.id}
+          disabled={busy || (m.inApp && !m.canStart)}
+          onError={m.setProblem}
+          onPick={(file) => m.addFiles([file])}
+        />
+      ) : null}
     </>
   )
 }
@@ -117,7 +127,7 @@ export function NewTask(props: NewTaskProps) {
     // Esc, a press on the dimmed page and the close button all close it; a menu open inside closes first.
     <Dialog open onOpenChange={(open) => !open && props.onClose()}>
       <DialogContent
-        className="q-nt top-[6vh] flex max-h-[88vh] w-[720px] translate-y-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-[720px]"
+        className={`q-nt top-[6vh] flex max-h-[88vh] translate-y-0 flex-col gap-0 overflow-hidden p-0 ${m.existing ? "w-[820px] sm:max-w-[820px]" : "w-[720px] sm:max-w-[720px]"}`}
         overlayClassName="bg-black/35 supports-backdrop-filter:backdrop-blur-none"
         data-testid="new-task"
         data-agent={m.agent}
@@ -143,6 +153,7 @@ export function NewTask(props: NewTaskProps) {
           >
             <LaunchAttachments
               scope="New task"
+              plan={m.existing}
               files={m.files}
               disabled={m.starting || m.copying || (m.inApp && !m.canStart)}
               onChange={(next) => {

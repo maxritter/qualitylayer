@@ -3,6 +3,7 @@
 
 import { isNativeAgent } from "../../core/agents/ids.ts"
 import type { Comment, interactionApi, TaskDetail } from "../api.ts"
+import type { RunStart } from "../run-context.tsx"
 import { createMemoryLookApi } from "../sidebar/look-api.ts"
 import { setBranchApi } from "../start-branch.ts"
 import type { ScreenEvidenceApi } from "../steps/verify/screens-api.ts"
@@ -17,14 +18,9 @@ import { buildLifecycleRoutes } from "./api-lifecycle-routes.ts"
 import { handleAnswerQuestion, handleChangeAnswer } from "./api-questions-gate.ts"
 import { wrapDemoRuns } from "./api-runs-wrap.ts"
 import { buildSettingsRoutes } from "./api-settings-routes.ts"
+import { Stories } from "./api-story.ts"
 import { buildTaskReadRoutes } from "./api-task-routes.ts"
-import {
-  allocateDemoTask,
-  applyReviewLimits,
-  buildDemoTasks,
-  chatLive,
-  initDemoTasks,
-} from "./api-tasks-init.ts"
+import { allocateDemoTask, buildDemoTasks, chatLive, initDemoTasks } from "./api-tasks-init.ts"
 import { createDemoArtifacts, type DemoArtifacts } from "./artifacts.ts"
 import { createDemoAutomations } from "./automations.ts"
 import { createDemoBoard } from "./board.ts"
@@ -39,7 +35,6 @@ import { createDemoSessions } from "./sessions.ts"
 import { focusMember } from "./task/batch.ts"
 import { demoBranch } from "./task/branch.ts"
 import { DEMO_TASK_ID, type Moment } from "./task/index.ts"
-import { atReview } from "./task/moments.ts"
 import { demoCancelMore } from "./task/question-more.ts"
 
 export { DEMO_LOOKS }
@@ -73,7 +68,9 @@ function findDemoTask(tasks: readonly TaskDetail[], id: string, chatRunning: boo
     throw new Error(
       "This illustrative task is no longer in the demo. Choose another task or reset the demo.",
     )
-  if (found.session && !QUIET_TASKS.has(found.id)) found.session.heartbeat = Date.now()
+  // Only an agent at work gives a sign of life: one that waits or has finished keeps its last one.
+  if (found.session?.state === "busy" && !QUIET_TASKS.has(found.id) && found.stage !== "shipped")
+    found.session.heartbeat = Date.now()
   if (chatRunning && found.id === DEMO_TASK_ID) found.live = chatLive(Date.now())
   return found
 }
@@ -111,6 +108,25 @@ function storyAgentChange(
   }
 }
 
+async function factoryRunOf(task: TaskDetail) {
+  const { factoryRun } = (await import("./bug-run.ts")).withBugRun(task)
+  if (!factoryRun) throw new Error("This illustrative task has no factory run.")
+  return factoryRun
+}
+
+function cancelMore(task: TaskDetail, onChange: () => void) {
+  demoCancelMore(task)
+  onChange()
+  return { question: task.question }
+}
+
+function fileAway(tasks: readonly TaskDetail[], id: string, archived: boolean): void {
+  const task = tasks.find((t) => t.id === id)
+  if (!task) return
+  task.archived = archived
+  task.archivedAt = archived ? Date.now() : undefined
+}
+
 /** `?before`: the billing task does not exist yet, so the Board has no card of it (story-world.ts). */
 const boardTasks = (tasks: TaskDetail[], params: URLSearchParams) =>
   params.has("before") ? tasks.filter((task) => task.id !== DEMO_TASK_ID) : tasks
@@ -135,7 +151,6 @@ export function createDemoApi(...args: DemoApiArgs) {
   const params = new URLSearchParams(search)
   const chatFixture = params.get("chat") ?? (tourScene === "chat" ? "running" : null)
   const chatRunning = chatFixture === "running"
-  const limitsMode = params.get("review-limits")
   const storyDemo = params.has("story")
 
   // Board cards and direct links can open tasks that the calm Home leaves out.
@@ -146,6 +161,24 @@ export function createDemoApi(...args: DemoApiArgs) {
   ).get("project-folders")
   const folderProjects = initFolderProjects(folderFixture, variant)
   addDemoBoardPlans(tasks, folderProjects)
+  const stories = new Stories({
+    moment,
+    variant,
+    params,
+    chat: chatFixture !== null,
+    still: sharedRuns !== undefined || params.has("tour"),
+    onChange: () => {
+      runs.retell()
+      onChange()
+    },
+    find: (id) => tasks.find((task) => task.id === id),
+  })
+  const { path } = stories
+  const startTask = (request: RunStart): string => {
+    const id = allocateDemoTask(tasks, folderProjects, request)
+    stories.begin(id, request)
+    return id
+  }
   showTasksInRuns(() => tasks)
 
   const demoSessions = createDemoSessions()
@@ -156,7 +189,7 @@ export function createDemoApi(...args: DemoApiArgs) {
       resolveRunMoment(search, chatFixture, initialRun),
       onChange,
       DEMO_TASK_ID,
-      (request) => allocateDemoTask(tasks, folderProjects, request),
+      startTask,
     )
   setBranchApi(branch.api)
 
@@ -164,13 +197,7 @@ export function createDemoApi(...args: DemoApiArgs) {
     projects: () => folderProjects,
     changeTask(id, op) {
       if (op === "delete-task") tasks = tasks.filter((t) => t.id !== id)
-      else {
-        const task = tasks.find((t) => t.id === id)
-        if (task) {
-          task.archived = op === "archive-task"
-          task.archivedAt = task.archived ? Date.now() : undefined
-        }
-      }
+      else fileAway(tasks, id, op === "archive-task")
       onChange()
     },
     tasks: () => boardTasks(tasks, params),
@@ -178,7 +205,7 @@ export function createDemoApi(...args: DemoApiArgs) {
     start(project, card) {
       const location = folderProjects.find((item) => item.id === project)?.paths[0]
       if (!location) throw new Error("Choose a registered project.")
-      const id = allocateDemoTask(tasks, folderProjects, {
+      const id = startTask({
         purpose: { kind: "new-task", type: "feature", request: card.title, title: card.title },
         agent: isNativeAgent(card.agent) ? card.agent : "codex",
         cwd: location,
@@ -194,7 +221,6 @@ export function createDemoApi(...args: DemoApiArgs) {
   const artifactsDemo = createDemoArtifacts({
     markOf: (id) => taskMarkFor(tasks, id),
     projects: () => folderProjects,
-    ...(atReview(moment) ? { reviewing: { task: DEMO_TASK_ID, project: "web" } } : {}),
     story: storyDemo,
   })
   const lastingNotes: Comment[] = []
@@ -209,8 +235,17 @@ export function createDemoApi(...args: DemoApiArgs) {
   })
 
   const gate: WalkthroughApi["gate"] = async (...gateArgs) => {
-    const [id, requested, _remark, gateId, ship, options] = gateArgs
-    return handleDemoGate({ task: get(id), requested, gateId, ship, options, limitsMode, onChange })
+    const [id, requested, remark, gateId, ship, options] = gateArgs
+    return handleDemoGate({
+      task: get(id),
+      requested,
+      remark,
+      gateId,
+      ship,
+      options,
+      onChange,
+      path,
+    })
   }
 
   const taskReadRoutes = buildTaskReadRoutes({
@@ -254,17 +289,18 @@ export function createDemoApi(...args: DemoApiArgs) {
     }),
     putComments: async (id, doc, drafts) => savePutComments(get(id), doc, drafts, onChange),
     gate,
-    answerQuestion: async (id, body) => handleAnswerQuestion(get(id), body, onChange),
+    // Confirming the reproduction starts the next stage, as the factory's own edge does.
+    factoryGate: async (id, input) => {
+      const task = get(id)
+      stories.decided(task, input.decision)
+      return { ok: true, applied: true, duplicate: false, run: await factoryRunOf(task) }
+    },
+    answerQuestion: async (id, body) => handleAnswerQuestion(get(id), body, onChange, path),
     focusQuestion: async (id, question) => {
       focusMember(get(id), question)
       onChange()
     },
-    cancelMore: async (id) => {
-      const task = get(id)
-      demoCancelMore(task)
-      onChange()
-      return { question: task.question }
-    },
+    cancelMore: async (id) => cancelMore(get(id), onChange),
     homeQuestions: async () => [],
     homeQuestion: async () => ({}),
     changeAnswer: async (id, body) => handleChangeAnswer(get(id), body, onChange),
@@ -277,6 +313,7 @@ export function createDemoApi(...args: DemoApiArgs) {
       onChange,
       nextId: () => nextId++,
       gate,
+      path,
     }),
     ...buildSettingsRoutes({ storyDemo, onChange, runs, demoSessions }),
   }
@@ -288,8 +325,14 @@ export function createDemoApi(...args: DemoApiArgs) {
     runs: wrapDemoRuns(runs, {
       chatFixture,
       params,
-      promoteChat: taskReadRoutes.promoteChat,
+      promoteChat: async (id, type) => {
+        const promoted = await taskReadRoutes.promoteChat(id, type)
+        path.begun(get(id), "billing", get(id).session?.agent)
+        return promoted
+      },
+      onStart: (request) => stories.launched(request),
       onChange,
+      onMessage: (id, text) => stories.heard(id, text),
     }),
     artifactAgentChange: (file: string) =>
       storyAgentChange(storyDemo, artifactsDemo, onChange, file),
@@ -302,9 +345,9 @@ export function createDemoApi(...args: DemoApiArgs) {
       runs.reset()
       demoSessions.reset()
       branch.reset()
+      stories.open()
       tasks = buildDemoTasks(moment, askedMoment, taskVariant)
       addDemoBoardPlans(tasks, folderProjects)
-      applyReviewLimits(tasks, limitsMode)
       onChange()
     },
   }

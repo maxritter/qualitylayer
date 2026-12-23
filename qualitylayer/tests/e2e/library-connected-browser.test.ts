@@ -249,5 +249,5 @@ for (const width of [1440, 1024])
         await cockpit.kill()
         repo.cleanup()
       }
-    }, 120_000)
+    })
   }

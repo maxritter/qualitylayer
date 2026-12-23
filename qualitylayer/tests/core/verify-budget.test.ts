@@ -38,6 +38,15 @@ describe("deliveryOf", () => {
     expect(deliveryOf([ev(7, "work_deferred", "implement", "verify")])).toBe(7)
   })
 
+  test("a request that sends the change back to the build starts its own delivery", () => {
+    const events = [
+      ev(10, "tasks_complete", "implement", "verify"),
+      ev(15, "gate.decided", "verify", "implement"),
+    ]
+    expect(deliveryOf(events)).toBeNull()
+    expect(deliveryOf([...events, ev(30, "tasks_complete", "implement", "verify")])).toBe(30)
+  })
+
   test("a follow-up on the shipped task starts its own delivery", () => {
     const events = [
       ev(10, "tasks_complete", "implement", "verify"),

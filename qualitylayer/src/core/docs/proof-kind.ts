@@ -33,6 +33,30 @@ export function withoutPromise(how: string): string {
   return sentence(how.replace(OPENING, ""))
 }
 
+const KIND_LABEL: Record<ProofKind, string> = {
+  test: "Test",
+  screenshot: "Screenshot",
+  you: "You",
+}
+/** An opening longer than this says which test, not what kind: its kind's word stands for it. */
+const LABEL_WORDS = 3
+
+/** How a point is proven, in a word or two: the opening's own words (`Load test`), else its kinds. */
+export function promisedLabel(how: string): string {
+  const words = (OPENING.exec(how)?.[1] ?? "").replace(/`[^`]*`/g, "").replace(/\s+/g, " ")
+  const kinds = promisedKinds(how)
+  const own = words
+    .split(/,|\band\b/i)
+    .map((part) => part.trim().replace(/^(?:an?|the)\s+/i, ""))
+    .filter((part) => part !== "")
+    .map((part) => (kindOf(part) === "you" ? "you" : part))
+  const short = own.length > 0 && own.every((part) => part.split(" ").length <= LABEL_WORDS)
+  if (short) return sentence(own.join(" and "))
+  return kinds.length > 0
+    ? sentence(kinds.map((kind) => KIND_LABEL[kind].toLowerCase()).join(" and "))
+    : "Check"
+}
+
 /** The evidence a verdict cites after its words. */
 const CITED = / (?:[—–-] )?`(?:evidence|records)\/[^`]+`/g
 const INSTEAD = /\b[Ii]nstead of ([^:.]{1,40}):\s*(\S.*?)(?=[.!?](?:\s+\P{Ll}|$)|$)/u

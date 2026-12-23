@@ -13,7 +13,10 @@ import { NAMES } from "./docs/names.ts"
 import { approvalCurrent } from "./gate/revision.ts"
 import { Exporter } from "./plan-export-exporter.ts"
 import { transformPlanMarkdown } from "./plan-export-transform.ts"
-import { isAdopted, ORIGINAL_FILE, originalPath } from "./task/adoption.ts"
+import { filledStopPage } from "./stop/fill.ts"
+import { stopPageName } from "./stop/names.ts"
+import { planStop } from "./stop/stops.ts"
+import { isAdopted, originalFile, originalPath } from "./task/adoption.ts"
 import type { Task } from "./task/store.ts"
 
 export type Approval = "approved-current" | "approved-changed" | "not-approved"
@@ -140,8 +143,15 @@ export async function exportPlan(
   const written = new Map<string, string | Uint8Array>([
     [NAMES.plan, await transformPlanMarkdown(plan, exporter)],
   ])
-  if (isAdopted(task) && (await ctx.fs.exists(originalPath(task))))
-    written.set(ORIGINAL_FILE, await ctx.fs.readFile(originalPath(task)))
+  // The page the person reads, whole in one file: what they approve stands on it.
+  const stop = await planStop(ctx, task)
+  const page = stop === null ? null : await filledStopPage(ctx, task, stop)
+  if (stop !== null && page !== null) written.set(`${stopPageName(stop.id)}.html`, page)
+  if (isAdopted(task)) {
+    const file = await originalFile(ctx, task)
+    const path = originalPath(task, file)
+    if (await ctx.fs.exists(path)) written.set(file, await ctx.fs.readFile(path))
+  }
   for (const [name, content] of exporter.files) written.set(name, content)
   const files = [...written].map(([name, content]) => ({ name, sha256: sha256(content) }))
   // Complete means every referenced asset is in the folder: a link refused for safety (outside the

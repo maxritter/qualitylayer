@@ -806,4 +806,4 @@ for (const theme of ["light", "dark"] as const)
         database.close()
         fixture.cleanup()
       }
-    }, 90_000)
+    })

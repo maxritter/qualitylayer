@@ -13,7 +13,7 @@ import { readNeeds } from "../core/need/need.ts"
 import type { LaneRow } from "../core/pages/lanes.ts"
 import { readVerifyLanes } from "../core/pages/record.ts"
 import { checksLaneOf } from "../core/pages/records.ts"
-import { planIsUnwritten } from "../core/plan-written.ts"
+import { planUnwritten } from "../core/plan-proof.ts"
 import { lockReason, readRun } from "../core/review/cross.ts"
 import { type CheckoutBusy, checkoutBusy } from "../core/run/checkout-busy.ts"
 import { listRuns } from "../core/run/registry.ts"
@@ -22,7 +22,7 @@ import { type PullRequestLife, pullRequestLife } from "../core/ship/pr-life.ts"
 import { readPullRequestRecord } from "../core/ship/pr-record.ts"
 import { ghInstalled } from "../core/ship/pull-request.ts"
 import { openQuestion, type Question, questionsAhead } from "../core/task/question.ts"
-import { isCurrentLayout, readSession, type Task, taskDocPath } from "../core/task/store.ts"
+import { isCurrentLayout, readSession, type Task } from "../core/task/store.ts"
 import type { Ctx } from "../ctx.ts"
 import type { LiveReport, TaskSummary } from "./api-types.ts"
 
@@ -66,8 +66,7 @@ export async function planGateWritten(
 ): Promise<{ unwritten?: true }> {
   if (gate.decision !== "pending" || gate.settled === true || gate.target !== folderDoc("plan"))
     return {}
-  const plan = await ctx.fs.readFile(taskDocPath(task, "plan")).catch(() => null)
-  return plan !== null && planIsUnwritten(plan) ? { unwritten: true } : {}
+  return (await planUnwritten(ctx, task)) ? { unwritten: true } : {}
 }
 
 export async function closedHow(ctx: Ctx, task: Task): Promise<string> {

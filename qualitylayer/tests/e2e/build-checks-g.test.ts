@@ -53,7 +53,7 @@ describe("build: the judge's records and the build log", () => {
     ).toHaveLength(1)
     expect(dir).toContain(trace.taskSlug)
     expect((await repo.run(["verify", "recheck"])).json.phase).toBe("verify")
-  }, 120_000)
+  })
 
   test("a verdict citing evidence that is not there is refused, and passes once it is", async () => {
     const trace = await at("verify")
@@ -74,7 +74,7 @@ describe("build: the judge's records and the build log", () => {
     ])
     await Bun.write(join(dir, "evidence", "it1-oracle.txt"), "1.4.0\n")
     expect((await repo.run(["verify", "judge"])).json.phase).toBe("final")
-  }, 120_000)
+  })
 
   test("a judge's evidence citations with line numbers resolve on the real CLI", async () => {
     await at("verify")
@@ -95,7 +95,7 @@ describe("build: the judge's records and the build log", () => {
     const passed = await repo.run(["verify", "judge"])
     expect(passed.json.errors).toBeUndefined()
     expect(passed.json.phase).toBe("final")
-  }, 120_000)
+  })
 
   test("a judge's absent-evidence statement is counted as an honest failure on the real CLI", async () => {
     const trace = await at("verify")
@@ -116,7 +116,7 @@ describe("build: the judge's records and the build log", () => {
     expect(failed.json.helper).toBeUndefined()
     expect(failed.json.gaps).toBeDefined()
     expect((await readme(repo.repo, trace.taskSlug)).iterations).toBe("1")
-  }, 120_000)
+  })
 
   test("an invalid judge record names the iteration and recovers without spending another run", async () => {
     const trace = await at("verify")
@@ -144,7 +144,7 @@ describe("build: the judge's records and the build log", () => {
     expect(passed.json.assignment).toBeUndefined()
     expect((await readme(repo.repo, trace.taskSlug)).iterations).toBe("1")
     expect((await Bun.file(join(runtime, "verification.json")).json()).id).toBe(assigned.assignment)
-  }, 120_000)
+  })
 
   test("a judge record with another assignment asks for a new one on the real CLI", async () => {
     const trace = await at("verify")
@@ -164,12 +164,12 @@ describe("build: the judge's records and the build log", () => {
     await Bun.write(record, prefix ?? "")
     await recordJudge(repo, again)
     expect((await repo.run(["verify", "judge"])).json.phase).toBe("final")
-  }, 120_000)
+  })
 
   test("the final approval stays pending while its draft description is read and filled", async () => {
     const trace = await at("final")
     const final = trace.final.json
-    expect(final.description as string).toContain("<!-- fill:")
+    expect(final.description as string).toContain('<!-- optional section "Why"')
     const opened = await repo.run(["gate", "open", "final"])
     expect(opened.json.ok, JSON.stringify(opened.json)).toBe(true)
     const gatePath = join(await runtimeDir(repo, trace.taskSlug), "gate.json")
@@ -179,5 +179,5 @@ describe("build: the judge's records and the build log", () => {
     expect((await repo.run(["gate", "open", "final"])).json.ok).toBe(true)
     expect(await Bun.file(gatePath).json()).toMatchObject({ target: "final", decision: "pending" })
     expect((await readme(repo.repo, trace.taskSlug)).stage).toBe("verify")
-  }, 120_000)
+  })
 })

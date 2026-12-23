@@ -12,8 +12,9 @@ The reply names what you review (`start.source`), its head commit and its size.
 2. **Points.** Read the change's description, the issues it links and its commits, and write what it claims to do as short checkable points (P1, P2, …), at most eight. When there is no description, take them from the commits and say so.
 3. **Checks.** Run the project's own checks (tests, types, lint, build) in the checkout, and `qualitylayer quality scan --since <base>` there for secrets, dependencies, workflows and risky code. Keep each result with its name and one line.
 4. **Fresh reviewer.** Save the points to a file and run `qualitylayer review independent --points <file> --checkout <dir>`. Start the returned helper as a separate agent, as the reply says, and record its own report with `qualitylayer review independent --done --id <id> --report <file>`. Its rulings are the review's; never write or rewrite them yourself. When no separate agent can start, run `qualitylayer review independent --unavailable --why "<reason>"`, rule on the points yourself, and the review says so.
-5. **Save** a JSON file and run `qualitylayer review save --file <file>`. Its fields: `why` (one line on why the change exists), `from` (where the points come from, e.g. "from the pull request and issue #428"), `points` (`id`, `text`, `state` holds or fails, `how` ran or read, `seen` for a failing point), `findings` (`id`, `kind` bug when reproduced or note when only read, `text`, `path`, `line`, `proof`), `checks` (`name`, `result` passed or failed, `detail`), and for a pull request `comment`: what you would post, in the person's voice ("I"), a few lines: the commit reviewed, how many points hold, each failing point with `file:line` and how to reproduce it, the notes worth a look, the checks.
-6. **Tell the person** in a few lines what holds and what was found, and stop.
+5. **Draw the findings page** as *Draw the page* below says: what the change does, what holds and what is wrong with it, each problem shown on a case that fails.
+6. **Save** a JSON file and run `qualitylayer review save --file <file>`. Its fields: `why` (one line on why the change exists), `from` (where the points come from, e.g. "from the pull request and issue #428"), `points` (`id`, `text`, `state` holds or fails, `how` ran or read, `seen` for a failing point), `findings` (`id`, `kind` bug when reproduced or note when only read, `text`, `path`, `line`, `proof`), `checks` (`name`, `result` passed or failed, `detail`), and for a pull request `comment`: what you would post, in the person's voice ("I"), a few lines: the commit reviewed, how many points hold, each failing point with `file:line` and how to reproduce it, the notes worth a look, the checks.
+7. **Tell the person** in a few lines what holds and what was found, and stop.
 
 ## Someone else's change
 
@@ -23,4 +24,4 @@ Someone else's change is only reported: post the comment with `qualitylayer revi
 
 ## The person's own change
 
-Their branch, or their own pull request (`mine: true`). Fix nothing before the person asks. When they ask for a fix, write the test first and fix it in the change's working tree. Leave the changes uncommitted and push nothing. Rerun the checks and the fresh review, then save the review again.
+Their branch, or their own pull request (`mine: true`). Fix nothing before the person asks. When they ask for a fix, write the test first and fix it in the change's working tree. Leave the changes uncommitted and push nothing. Rerun the checks and the fresh review, correct the page, then save the review again.

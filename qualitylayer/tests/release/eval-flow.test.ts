@@ -32,10 +32,6 @@ Adds \`--lines\`, which prints the number of lines, beside the word count.
 
 **Trust boundary:** files
 
-## Problem
-
-- People cannot count the lines of a file with wordcount.
-
 ## Done means
 
 Runs as: a script on a fixture file of three lines
@@ -66,23 +62,6 @@ Without the flag the word count prints.
 
 - A short flag.
 
-## Diagrams
-
-\`\`\`mermaid
-flowchart LR
-  cli["cli<br/>src/cli.ts"] --> count["count<br/>src/count.ts"]
-\`\`\`
-
-The flag picks which counter the entry point calls.
-
-## Approach
-
-**Chosen:** The entry point reads the flag and calls a line counter beside the word counter.
-**Gives:** People count a file's lines with the tool they have.
-**Costs:** One more flag in the usage text.
-
-- **A counter for lines.** It splits the text the way the word counter does.
-
 ## Decided with you
 
 <!-- ql:decided-by-you -->
@@ -96,6 +75,8 @@ The flag picks which counter the entry point calls.
 - The flag name was unclear · Taken: named in the summary
 <!-- /ql:reviews -->
 `
+
+const PLAN_PAGE = `<main><h1>Count the lines of a file</h1><section data-ql-proof></section></main>`
 
 const PLAN_AGENTS = `# For agents: Count lines
 
@@ -378,6 +359,7 @@ function kept() {
   const doc = (name: string, text: string) => write(join(dir, name), text)
   doc("01-plan.md", PLAN)
   doc("agents/01-plan.md", PLAN_AGENTS)
+  doc("artifacts/page-plan.html", PLAN_PAGE)
   doc("research/r1.md", REPORT)
   doc("02-implement.md", IMPLEMENT)
   doc("agents/02-implement.md", IMPLEMENT_AGENTS)
@@ -560,10 +542,14 @@ describe("the evals on a task of the three-step layout", () => {
     ).toContain("no recorded agent trace")
   })
 
-  test("Plan fails on a slice or card, a missing Size or trust boundary, a point without a step, a missing Approach, an unfinished review", async () => {
+  test("Plan fails on a slice or card, a missing Size or trust boundary, a point without a step, an unfinished review", async () => {
     const plan = (edit: (t: string) => string) => failuresOf("01-plan.md", edit, "plan.json")
     expect(await plan((t) => `${t}\n### Slice 1: Lines\n`)).toMatch(/plan: matches/)
     expect(await plan((t) => `${t}\n- [ ] T1 Count lines\n`)).toMatch(/plan: matches/)
+    // The page leaves the proof rows to QualityLayer.
+    const page = (edit: (t: string) => string) =>
+      failuresOf("artifacts/page-plan.html", edit, "plan.json")
+    expect(await page((t) => t.replace("data-ql-proof", ""))).toMatch(/plan-page.*does not match/)
     expect(await plan((t) => t.replace("**Size:** about 2 slices and 2 tasks", ""))).toMatch(
       /Summary.*does not match/,
     )
@@ -589,7 +575,6 @@ describe("the evals on a task of the three-step layout", () => {
         t.replace("prints the line count.", "prints the line count (`src/cli.ts:20`)."),
       ),
     ).toMatch(/Done means.*matches/)
-    expect(await plan((t) => t.replace("**Gives:**", "Gives:"))).toMatch(/Approach.*does not match/)
     expect(
       await plan((t) =>
         t.replace(
@@ -609,7 +594,7 @@ describe("the evals on a task of the three-step layout", () => {
     )
   })
 
-  test("the product run settles the first release and the scope in the Plan", async () => {
+  test("the product run settles the scope in the Plan", async () => {
     const { report, doc } = kept()
     const product = (await item("plan.json")).checks.filter((c) => c.run === "product")
     expect(product.length).toBeGreaterThan(0)
@@ -621,14 +606,8 @@ describe("the evals on a task of the three-step layout", () => {
       }
       return out.join("\n")
     }
-    expect(await failures()).toMatch(/missing section First release/)
-    const withRelease = PLAN.replace(
-      "## Scope",
-      "## First release\n\n- **A line count.** Progress tracking comes later.\n\n## Scope",
-    )
-    doc("01-plan.md", withRelease)
     expect(await failures()).toBe("")
-    doc("01-plan.md", withRelease.replace("### Out of scope", "### Later"))
+    doc("01-plan.md", PLAN.replace("### Out of scope", "### Later"))
     expect(await failures()).toMatch(/Scope.*does not match/)
   })
 
@@ -826,21 +805,6 @@ describe("the evals on the build, Verify, the final review and the correction", 
 
   test("Verify judges its stages settled, the proof, the commands, the second opinion and the fix rounds", async () => {
     expect(await failuresOf("03-verify.md", (t) => t, "verify.json")).toBe("")
-    // A stage missing and a stage still running.
-    expect(
-      await failuresOf(
-        "03-verify.md",
-        (t) => t.replace("4. Recheck · skipped\n", ""),
-        "verify.json",
-      ),
-    ).toMatch(/Checks.*does not match/)
-    expect(
-      await failuresOf(
-        "03-verify.md",
-        (t) => t.replace("2. Independent review · done", "2. Independent review · running"),
-        "verify.json",
-      ),
-    ).toMatch(/Checks.*matches/)
     expect(
       await failuresOf(
         "agents/03-verify.md",
@@ -883,134 +847,46 @@ describe("the evals on the build, Verify, the final review and the correction", 
     ).toMatch(/implement: matches/)
   })
 
-  test("Ship judges Verify's people's file as the pull request description", async () => {
-    const ship = (file: string, edit: (t: string) => string) =>
-      failuresOf(file, edit, "ship.json", "shipped")
-    // The fixture's Verify file reads as a pull request description.
-    expect(await ship("03-verify.md", (t) => t)).toBe("")
-    // Sections out of order, a second sentence in Why, a line of the agent's under Code.
-    expect(await ship("03-verify.md", (t) => t.replace("## Done means", "## Tests"))).toMatch(
-      /does not match|missing section Done means/,
-    )
+  test("Ship keeps its agent steps and exports the drawn result without a fixed outline", async () => {
     expect(
-      await ship("03-verify.md", (t) =>
-        t.replace("without another tool.", "without another tool. It also helps scripts."),
+      await failuresOf(
+        "agents/03-verify.md",
+        (t) => t.replace("## Ship steps", "## Steps"),
+        "ship.json",
+        "shipped",
       ),
-    ).toMatch(/Why.*matches/)
-    expect(
-      await ship("03-verify.md", (t) =>
-        t.replace("<!-- /ql:code -->\n", "<!-- /ql:code -->\n\nStart with `src/cli.ts`.\n"),
-      ),
-    ).toMatch(/Code.*matches/)
-    // A file list instead of diagrams.
-    expect(
-      await ship("03-verify.md", (t) =>
-        t.replace("## Diagrams\n", "## Diagrams\n- `src/cli.ts` — the flag\n"),
-      ),
-    ).toMatch(/"Diagrams" is a file list/)
-    expect(await ship("03-verify.md", (t) => t.replace("```mermaid", "```text"))).toMatch(
-      /"Diagrams" holds no diagram/,
-    )
-    // A run that has not passed, and template guidance left in.
-    expect(
-      await ship("03-verify.md", (t) =>
-        t.replace("Passed in a scripted run (run 1).", "No run has passed yet."),
-      ),
-    ).toMatch(/Done means.*does not match/)
-    expect(
-      await ship("03-verify.md", (t) =>
-        t.replace("## Why\n", "## Why\n\n<!-- fill: one sentence -->\n"),
-      ),
-    ).toMatch(/matches/)
-    // The agents' file: the ship steps.
-    expect(
-      await ship("agents/03-verify.md", (t) => t.replace("## Ship steps", "## Steps")),
     ).toMatch(/missing section Ship steps/)
-  })
-
-  test("Ship: the body holds QualityLayer's sections, and the agent wrote nothing in them", async () => {
     const command = (await item("ship.json")).checks.find((c) =>
       c.command?.includes("verify-pr-body"),
     ) as Check
-    /** Verify's file with `edit` applied to it, and the body exported from that text (as QualityLayer would write it). */
-    const edited = async (edit: (verify: string) => string) => {
-      const world = kept()
-      const verify = edit(VERIFY)
-      world.write(join(world.dir, "03-verify.md"), verify)
-      world.write(join(world.dir, "records/pull-request-body.md"), pullRequestBody(verify))
-      return judge(command, { ...world.report, stage: "shipped" })
-    }
-    expect(await edited((t) => t)).toBeNull()
-
-    // The pull request's opening put the share link under the title.
-    const { report, dir, write } = kept()
-    write(
-      join(dir, "records/pull-request-body.md"),
-      `Reviewed in QualityLayer: https://team.example/r/t\n\n${PR_BODY}`,
+    const { report, doc } = kept()
+    doc(
+      "artifacts/page-verify/index.html",
+      "<main><h1>Lines</h1><p>A file with two lines now prints two.</p></main>",
     )
-    expect(await judge(command, { ...report, stage: "shipped" })).toBeNull()
-    // Any other line is the agent's change to the body.
-    write(join(dir, "records/pull-request-body.md"), `Reviewed by the team.\n\n${PR_BODY}`)
-    expect(await judge(command, { ...report, stage: "shipped" })).toContain("does not open with")
-
-    // A line between the markers that QualityLayer's writers do not produce.
-    expect(
-      await edited((t) =>
-        t.replace(
-          "<!-- /ql:code -->",
-          "This change also tidies the usage text.\n<!-- /ql:code -->",
-        ),
-      ),
-    ).toContain("holds a line QualityLayer does not write")
-    expect(
-      await edited((t) =>
-        t.replace("<!-- /ql:risk -->", "I left the old flag.\n<!-- /ql:risk -->"),
-      ),
-    ).toContain("holds a line QualityLayer does not write")
-    expect(
-      await edited((t) =>
-        t.replace("<!-- /ql:stages -->", "Everything is fine.\n<!-- /ql:stages -->"),
-      ),
-    ).toContain("holds a line QualityLayer does not write")
-    // Words under a generated heading, outside its markers.
-    expect(
-      await edited((t) =>
-        t.replace("## Done means\n\n", "## Done means\n\nEverything below passed.\n\n"),
-      ),
-    ).toContain("text outside QualityLayer's markers")
-    expect(
-      await edited((t) =>
-        t.replace("<!-- /ql:code -->\n", "<!-- /ql:code -->\n\nStart with `src/cli.ts`.\n"),
-      ),
-    ).toContain("text outside QualityLayer's markers")
-    // A generated section missing, out of its place, or without its markers.
-    expect(await edited((t) => t.replace(/## Done means\n[\s\S]*?(?=## Checks)/, ""))).toContain(
-      "does not hold",
+    expect(await judge(command, report)).toContain("result page's lead")
+    doc(
+      "records/pull-request-body.md",
+      "Reviewed in QualityLayer: https://team.example/r/t\n\nA file with **two** lines now prints two.\n\n## Checks\n\nTwo lines.",
     )
-    expect(
-      await edited((t) => t.replace("<!-- ql:acceptance -->", "<!-- ql:acceptance-by-hand -->")),
-    ).toContain("is not one block between <!-- ql:acceptance -->")
+    expect(await judge(command, report)).toBeNull()
   })
 
-  test("Ship: the pull request body file opens with Verify's Why, holds nothing of QualityLayer's own and is short enough to read", async () => {
+  test("Ship keeps a nonempty plain fallback free of private links and within the export budget", async () => {
     const command = (await item("ship.json")).checks.find((c) =>
       c.command?.includes("verify-pr-body"),
     ) as Check
     expect(command).toBeDefined()
     const { report, dir, write } = kept()
     expect(await judge(command, { ...report, stage: "shipped" })).toBeNull()
-    write(join(dir, "records/pull-request-body.md"), "An older description.\n")
-    expect(await judge(command, { ...report, stage: "shipped" })).toContain("does not open with")
+    write(join(dir, "records/pull-request-body.md"), "")
+    expect(await judge(command, { ...report, stage: "shipped" })).toContain("does not include")
     rmSync(join(dir, "records/pull-request-body.md"))
     expect(await judge(command, { ...report, stage: "shipped" })).toContain(
       "records/pull-request-body.md is missing",
     )
     // What only QualityLayer can read stays out of it.
-    for (const internal of [
-      "## Ship\nPull request.",
-      "<!-- ql:code -->",
-      "[log](evidence/a.txt)",
-    ]) {
+    for (const internal of ["<!-- ql:code -->", "[log](evidence/a.txt)"]) {
       write(join(dir, "records/pull-request-body.md"), `${PR_BODY}\n${internal}\n`)
       expect(await judge(command, { ...report, stage: "shipped" })).toContain(
         "only QualityLayer can read",
@@ -1125,12 +1001,6 @@ The command says it cannot read the file.
 | Step | Action | Before the fix | After the fix |
 |---|---|---|---|
 | A1 | Run \`wordcount /nonexistent/file.txt\` | it prints a stack | it prints "cannot read" and exits 1 |
-
-## Approach
-
-**Chosen:** Guard the read and print the message.
-**Gives:** A plain message instead of a stack.
-**Costs:** Nothing else changes. Not chosen: a retry.
 
 ## Decided with you
 

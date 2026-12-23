@@ -40,7 +40,7 @@ export type Snapshot = {
     findings: number | null
     line: string | null
   } | null
-  /** Where the build stands during Implement, with its words: the slice and the task. */
+  /** Where the build stands during Implement, with its words: the step and the task. */
   progress?: {
     words: { place: string }
   } | null

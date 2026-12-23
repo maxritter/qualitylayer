@@ -1,0 +1,278 @@
+// The page the agent drew for a stop, at its full length in the task's own scroller: no box and no
+// second scrollbar. Annotate or selected words open the quick field on the spot.
+
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react"
+import { shownVersion } from "../../../core/stop/page-stamp.ts"
+import { FeedbackHint, SelectionChip } from "../../artifact/ArtifactFeedback.tsx"
+import {
+  type ArtifactColumn,
+  type ArtifactLayout,
+  type ArtifactMark,
+  ArtifactPageFrame,
+  type ArtifactPinOverlay,
+  type ArtifactPlace,
+  type LocatedPlace,
+} from "../../artifact/ArtifactPageFrame.tsx"
+import type { ArtifactHostValue } from "../../artifact/ArtifactPreview.tsx"
+import { useViewportRoom } from "../../artifact/artifact-preview-hooks.ts"
+import { PREVIEW_SURFACE, previewDelivery } from "../../artifact/use-preview-ask.ts"
+import { LoadingState } from "../../kit/LoadingState.tsx"
+import { QuickAskHost } from "../../quick-ask/QuickAsk.tsx"
+import { type PageJumps, pageJumps, readAt, scrollerOf } from "./page-jumps.ts"
+import { inAppLook, PAGE_BLEED, usePageLook } from "./page-look.ts"
+import { type DrawnVersion, useDrawnPage } from "./use-drawn-page.ts"
+import { type KeepComment, usePageAsk } from "./use-page-ask.ts"
+import { useVersionLayouts } from "./use-version-layouts.ts"
+
+/** Scrolled this far past the top of the page, the person reads and nothing moves by itself. */
+const READING_FROM = 48
+/** Room for a page whose length is not known yet. */
+const UNKNOWN_LENGTH = 640
+
+/** What the frame above the page can do with it: jump to a heading, switch Annotate. */
+export type DrawnPageHandle = PageJumps & {
+  annotate: { on: boolean; toggle: () => void } | null
+  layout: ArtifactLayout | null
+  /** Where the page's content stands in the App's column, for the rows that go on under it. */
+  column: ArtifactColumn | null
+  /** A version drawn since the person began to read. */
+  newer: (() => void) | null
+  /** Nothing of the page could be read: reads it again. */
+  failed: (() => void) | null
+}
+
+/** The words selected on the page. Their chip stands where they were: once they scroll away, it goes. */
+function useSelectedWords(box: RefObject<HTMLDivElement | null>) {
+  const state = useState<ArtifactMark | null>(null)
+  const [selection, setSelection] = state
+  useEffect(() => {
+    if (selection === null) return
+    const scroller = scrollerOf(box.current)
+    const clear = () => setSelection(null)
+    scroller?.addEventListener("scroll", clear, { once: true, passive: true })
+    return () => scroller?.removeEventListener("scroll", clear)
+  }, [selection, box])
+  return state
+}
+
+/** While Annotate is on, how to choose a place; for selected words, the way to comment on them. */
+function AskHere({
+  ask,
+  selection,
+  clear,
+}: {
+  ask: ReturnType<typeof usePageAsk>
+  selection: ArtifactMark | null
+  clear: () => void
+}) {
+  const { onMark } = ask
+  if (ask.armed)
+    return (
+      <FeedbackHint places={ask.places} adding={ask.adding} onCancel={() => ask.handleEscape()} />
+    )
+  if (selection === null || onMark === undefined) return null
+  return (
+    <SelectionChip
+      selection={selection}
+      onMark={(words) => {
+        clear()
+        onMark(words)
+      }}
+    />
+  )
+}
+
+const annotateOf = (ask: ReturnType<typeof usePageAsk>, shown: DrawnVersion | null) =>
+  ask.canAsk && shown !== null ? { on: ask.armed, toggle: () => ask.setArmed(!ask.armed) } : null
+
+/** Before the page is there. */
+function Opening({ error, retry }: { error: string | null; retry: () => void }) {
+  return (
+    <LoadingState
+      kind="artifact"
+      what="Opening the page"
+      {...(error === null
+        ? {}
+        : {
+            error: new Error(error),
+            failedTitle: "This page didn't open",
+            onRetry: retry,
+          })}
+    />
+  )
+}
+
+/** The page's own column as it stands in the App's: the frame reaches past it on both sides. */
+const inApp = (column: ArtifactColumn | null) =>
+  column && { ...column, left: Math.max(0, column.left - PAGE_BLEED) }
+
+type FrameProps = Parameters<typeof ArtifactPageFrame>[0]
+
+/** One version of the page. Only the one in front hears the person; another is laid out behind it. */
+function VersionFrame({
+  version,
+  front,
+  worn,
+  own,
+  ...frame
+}: Pick<FrameProps, "title" | "width" | "height" | "theme" | "onLayout"> & {
+  version: DrawnVersion
+  front: boolean
+  worn: NonNullable<ReturnType<typeof usePageLook>>
+  own: Partial<FrameProps>
+}) {
+  return (
+    <div className="stop-frame" data-behind={!front || undefined} aria-hidden={!front || undefined}>
+      <ArtifactPageFrame
+        {...frame}
+        html={inAppLook(version.html, worn.first)}
+        look={worn.look}
+        scale={1}
+        full
+        multi
+        select
+        {...(front ? own : {})}
+      />
+    </div>
+  )
+}
+
+export function DrawnPage({
+  host,
+  file,
+  title,
+  signal,
+  written,
+  code,
+  keep,
+  places,
+  pins: savedPins,
+  onLocated,
+  handleRef,
+  onHandle,
+  onSeen,
+}: {
+  host: ArtifactHostValue
+  file: string
+  title: string
+  signal: string
+  /** The same content stands under this as a document, so a page that did not open says nothing here. */
+  written: boolean
+  /** The files the page names whose parts open the code. */
+  code: { files: readonly string[]; open: (path: string) => void }
+  keep?: KeepComment | undefined
+  /** The saved comments to find on the page, and their pins once found. */
+  places: readonly ArtifactPlace[]
+  pins: readonly ArtifactPinOverlay[]
+  onLocated: (places: LocatedPlace[]) => void
+  handleRef: RefObject<DrawnPageHandle | null>
+  /** Told when what the handle offers changed. */
+  onHandle: () => void
+  /** Told which version stands on the screen, each time another one does. */
+  onSeen: (version: string | undefined) => void
+}) {
+  const box = useRef<HTMLDivElement | null>(null)
+  const width = useViewportRoom(box)
+  const worn = usePageLook(box)
+  const [column, setColumn] = useState<ArtifactColumn | null>(null)
+  const writing = useRef(false)
+  const page = useDrawnPage({
+    host,
+    file,
+    signal,
+    isReading: () => writing.current || (readAt(box.current)?.y ?? 0) > READING_FROM,
+  })
+  const { shown, next, newer, promote, showNewer } = page
+  const html = shown?.html
+  useEffect(() => {
+    if (html !== undefined) onSeen(shownVersion(html))
+  }, [html, onSeen])
+  const ask = usePageAsk({
+    ask: host.ask ?? undefined,
+    keep,
+    file,
+    title,
+    html: shown?.html ?? "",
+  })
+  writing.current = ask.armed || ask.places > 0
+  const [selection, setSelection] = useSelectedWords(box)
+  const pins = useMemo(() => [...savedPins, ...ask.pins], [ask.pins, savedPins])
+  const { layout, layouts, laidOut } = useVersionLayouts({
+    box,
+    cache: host.cache,
+    shown,
+    next,
+    onSwap: (n) => {
+      setSelection(null)
+      promote(n)
+    },
+  })
+
+  const failed = shown === null && page.error !== null ? page.retry : null
+  handleRef.current = {
+    ...pageJumps(box, layout, (data) => ask.tellRef.current?.(data)),
+    failed,
+    annotate: annotateOf(ask, shown),
+    layout,
+    column: inApp(column),
+    newer: newer === null ? null : showNewer,
+  }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: these are what the handle offers
+  useEffect(onHandle, [ask.armed, ask.canAsk, layout, newer, column, failed, shown === null])
+
+  const height = layout?.height ?? host.cache?.shape(file)?.height ?? UNKNOWN_LENGTH
+  const versions = [shown, next].filter((version) => version !== null)
+  return (
+    <div
+      className="stop-drawn"
+      ref={box}
+      data-testid="stop-page"
+      data-armed={ask.armed || undefined}
+    >
+      <AskHere ask={ask} selection={selection} clear={() => setSelection(null)} />
+      {shown === null && !(written && failed !== null) ? (
+        <Opening error={page.error} retry={page.retry} />
+      ) : null}
+      {width > 0 && versions.length > 0 && worn !== null ? (
+        <div className="stop-frames" style={{ height }}>
+          {versions.map((version) => (
+            <VersionFrame
+              key={version.n}
+              version={version}
+              front={version === shown}
+              worn={worn}
+              title={title}
+              width={width + 2 * PAGE_BLEED}
+              height={layouts[version.n]?.height ?? height}
+              theme={host.theme}
+              onLayout={(said) => laidOut(version, said)}
+              own={{
+                armed: ask.armed,
+                tellRef: ask.tellRef,
+                pins,
+                places,
+                onLocated,
+                onColumn: setColumn,
+                code: code.files,
+                onCode: code.open,
+                onSelection: setSelection,
+                onKey: (key) => {
+                  if (key === "Escape" && writing.current) ask.handleEscape()
+                },
+                ...(ask.onMark !== undefined ? { onMark: ask.onMark } : {}),
+              }}
+            />
+          ))}
+        </div>
+      ) : null}
+      {host.ask ? (
+        <QuickAskHost
+          task={host.ask.task}
+          agentName={host.ask.agentName}
+          surface={PREVIEW_SURFACE}
+          deliver={previewDelivery(host.ask, () => file)}
+        />
+      ) : null}
+    </div>
+  )
+}

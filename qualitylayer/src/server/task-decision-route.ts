@@ -3,6 +3,7 @@ import { WorkflowStateBusy } from "../core/lock-busy.ts"
 import { readReviewCandidates, selectReviewCandidate } from "../core/review-candidate.ts"
 import { publishStep, publishStepOf } from "../core/ship/publish.ts"
 import { publishFacts } from "../core/ship/publish-facts.ts"
+import { seenPageOf } from "../core/stop/decision.ts"
 import type { Task } from "../core/task/store.ts"
 import { type Ctx, err, ok } from "../ctx.ts"
 import type { GateKey } from "../factory-contracts.ts"
@@ -53,6 +54,7 @@ async function factoryGateDecision(ctx: Ctx, task: Task, request: Request): Prom
     decision,
     decidedBy: "app",
     ...(typeof raw.remark === "string" ? { remark: raw.remark } : {}),
+    pageDigest: seenPageOf(raw.pageDigest),
     wake: true,
   })
   if (!res.ok) {

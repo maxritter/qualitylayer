@@ -230,7 +230,7 @@ test("create at a factory's publish step tells the run its pull request exists",
   expect(
     (await run()).attempts.flatMap((each) => each.gates).find((gate) => gate.kind === "publish"),
   ).toMatchObject({ state: "done" })
-}, 60_000)
+})
 
 test("pr leave and pr merged record the person's decision and nothing without their words", async () => {
   await writePullRequestRecord(ctx, task, {

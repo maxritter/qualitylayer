@@ -59,6 +59,5 @@ describe("a shell with umask 002", () => {
       expect(brief.code).toBe(0)
       expect(writableByOthers(join(repo.home, ".qualitylayer"))).toEqual([])
     },
-    120_000,
   )
 })

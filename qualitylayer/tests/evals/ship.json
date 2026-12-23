@@ -1,7 +1,7 @@
 {
   "phase": "ship",
   "run": "spec",
-  "about": "The task ships with a closing record and a short, finished 03-verify.md that is the pull request description. It holds, in order, Why (one sentence), Code (QualityLayer's counts alone), Diagrams when written (diagrams, not a file list), Done means as it ran, Checks and Ship. The pull request body is everything of it above Ship, as written and at most 12,000 characters, with QualityLayer's sections between their markers and nothing of the agent's inside them. The agent's Ship steps are in agents/03-verify.md.",
+  "about": "The task ships with a closing record and a short, finished 03-verify.md, which QualityLayer writes. It holds, in order, Code (QualityLayer's counts alone), Done means as it ran, Checks and Ship. The pull request body is made from the result page the person approved. The agent's Ship steps are in agents/03-verify.md.",
   "checks": [
     {
       "stage": "shipped"
@@ -16,13 +16,7 @@
     },
     {
       "target": "verify",
-      "mustMatch": "(?s)\n## Why\n.*\n## Code\n.*\n## Done means\n.*\n## Checks\n.*\n## Ship\n"
-    },
-    {
-      "target": "verify",
-      "section": "Why",
-      "mustMatch": "\\S",
-      "mustNotMatch": "[.!?][\"')\\]]*\\s+[A-Z`]"
+      "mustMatch": "(?s)\n## Code\n.*\n## Done means\n.*\n## Checks\n.*\n## Ship\n"
     },
     {
       "target": "verify",

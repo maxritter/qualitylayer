@@ -5,6 +5,7 @@ import type { Api, TaskDetail } from "../api.ts"
 import { clone } from "./api-config.ts"
 import { answerInDemo } from "./api-docs-comments.ts"
 import { applyPublishStep, demoPublishFacts } from "./publish.ts"
+import type { StoryPath } from "./story-path.ts"
 
 export type DemoLifecycleDeps = {
   get: (id: string) => TaskDetail
@@ -13,6 +14,7 @@ export type DemoLifecycleDeps = {
   onChange: () => void
   nextId: () => number
   gate: Api["gate"]
+  path: StoryPath
 }
 
 const LANDING_PATCH = [
@@ -266,7 +268,7 @@ export function buildLifecycleRoutes(deps: DemoLifecycleDeps) {
       }
       task.comments = [...task.comments, comment]
       onChange()
-      return clone(comment)
+      return { comment: clone(comment) }
     },
     answerItem: async (_id: string, body: Parameters<Api["answerItem"]>[1]) => {
       onChange()
@@ -285,7 +287,7 @@ export function buildLifecycleRoutes(deps: DemoLifecycleDeps) {
     pushFix: async (id: string) => applyPushFix(get(id), onChange),
     publishFacts: async (id: string) => demoPublishFacts(get(id)),
     publishStep: async (...[id, step, input]: Parameters<NonNullable<Api["publishStep"]>>) =>
-      applyPublishStep(get(id), step, input, onChange),
+      applyPublishStep(get(id), step, input, onChange, deps.path),
     markMerged: async (id: string) => applyMarkMerged(get(id), onChange),
     landingDiff: async (id: string) => readLandingDiff(get(id)),
     approveChange: async (id: string, sha: string) => applyApproveChange(get(id), sha, onChange),

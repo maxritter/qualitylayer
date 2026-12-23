@@ -1,8 +1,8 @@
-// What a reader hears of the same proof, wherever they look: `next`, the Verify page, 03-verify.md and
+// What a reader hears of the same proof, wherever they look: `next`, the rows on the Verify page, 03-verify.md and
 // the pull request's description. Each case is walked over all four, so a new kind of proof cannot
 // reach one of them and miss another.
 
-import { afterAll, afterEach, describe, expect, test } from "bun:test"
+import { afterEach, describe, expect, test } from "bun:test"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -12,14 +12,11 @@ import { compass } from "../../src/core/next/compass.ts"
 import { refreshPages } from "../../src/core/pages/refresh.ts"
 import { pageState } from "../../src/core/pages/state.ts"
 import { readWalkthrough } from "../../src/core/review/walkthrough.ts"
-import { pullRequestBody } from "../../src/core/ship/pr-body.ts"
+import { describeChange } from "../../src/core/ship/pr-body.ts"
 import { stepRunsPath } from "../../src/core/step-proof.ts"
+import { proofRows } from "../../src/core/stop/proof-rows.ts"
 import { standingCode } from "../../src/core/verification-receipt.ts"
-import { mountDom, unmountDom } from "../helpers/dom.ts"
 import { pointsBlock, verifyFixture, writeAgentVerify } from "../helpers/verifyFixture.ts"
-
-const rtl = await mountDom()
-const { AcceptanceTabs } = await import("../../src/ui/steps/verify/AcceptanceTabs.tsx")
 
 type Fixture = Awaited<ReturnType<typeof verifyFixture>>
 
@@ -28,10 +25,8 @@ const CHECK = "bun test version"
 const roots: string[] = []
 
 afterEach(async () => {
-  rtl.cleanup()
   for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true })
 })
-afterAll(() => unmountDom(rtl))
 
 /** A task its fresh reviewer ruled on. */
 async function judged(block = pointsBlock): Promise<Fixture> {
@@ -90,25 +85,14 @@ async function everywhere(f: Fixture) {
   const reply = await compass(f.ctx, task.slug)
   const walk = await readWalkthrough(f.ctx, task, { sources: await pageState(f.ctx, task) })
   const passing = walk.points.filter(({ status }) => /^(?:passed|confirmed by you)$/.test(status))
-  const page = rtl.render(
-    <AcceptanceTabs
-      acceptance={walk.acceptance}
-      pointsProven={passing.length === walk.points.length}
-      bug={false}
-      loadEvidence={undefined}
-      api={undefined}
-      taskId={task.slug}
-    />,
-  )
-  const body = pullRequestBody(file)
+  const rows = await proofRows(f.ctx, task, "result")
+  const body = await describeChange(f.ctx, task)
   return {
     next: reply.ok ? reply.data.message : reply.error.message,
     counted: passing.map(({ outcome }) => outcome),
-    ticked: page
-      .queryAllByTestId("step-row")
-      .filter((row) => row.querySelector('[aria-label="Passed"]') !== null)
-      .map((row) => row.querySelector("b")?.textContent ?? ""),
-    open: page.queryByTestId("acceptance-how")?.textContent ?? null,
+    ticked: rows
+      .filter(({ state }) => state === "proven" || state === "confirmed")
+      .map(({ title }) => title),
     code: written("code"),
     lead: written("acceptance").split("\n")[0],
     listed: [...body.matchAll(/^- \*\*(.+)\*\*$/gm)].map((match) => match[1]),
@@ -123,8 +107,6 @@ type Case = {
   next: string
   code: string
   lead: string
-  /** The page's line where a step is still open; the file's lead says the same. */
-  open?: true
   body?: string
 }
 
@@ -142,7 +124,6 @@ const CASES: Record<string, Case> = {
     next: "Done means 2 is the person's to judge",
     code: "1 of 2 points pass",
     lead: "The independent review passed 1 of 2 steps.",
-    open: true,
   },
   "judged, one point confirmed by the person": {
     make: confirmed,
@@ -166,7 +147,6 @@ const CASES: Record<string, Case> = {
     next: "No green check proves A2 on this code",
     code: "1 of 2 points pass",
     lead: "No fresh reviewer judged these steps: the change is small.",
-    open: true,
     body: `checked with \`${CHECK}\``,
   },
   "not judged": {
@@ -175,7 +155,6 @@ const CASES: Record<string, Case> = {
     next: "No green check proves A1 and A2 on this code",
     code: "2 points not judged by a fresh reviewer",
     lead: "No fresh reviewer judged these steps: the change is small.",
-    open: true,
   },
   "checked, then the code moved": {
     make: () => moved(checked("A1", "A2")),
@@ -183,7 +162,6 @@ const CASES: Record<string, Case> = {
     next: "changed since the checks passed",
     code: "2 points not proven since the last change",
     lead: "The code or the Plan changed since the recorded checks passed.",
-    open: true,
   },
   "passed on an earlier commit": {
     make: () => moved(judged()),
@@ -191,7 +169,7 @@ const CASES: Record<string, Case> = {
     next: "the code or the Plan changed since the pass",
     code: "All 2 points passed on commit head; the code changed since",
     lead: "Passed the independent review on the evidence it cited.",
-    body: "Checked on commit head; the code changed since.",
+    body: "2 of 2 proven, the code changed since commit head\n",
   },
 }
 
@@ -202,7 +180,6 @@ describe("next, the Verify page, 03-verify.md and the pull request say the same"
       expect(said.next).toContain(want.next)
       expect(said.code).toBe(want.code)
       expect(said.lead).toBe(want.lead)
-      expect(said.open).toBe(want.open ? want.lead : null)
       expect(said.counted).toEqual(want.proven)
       expect(said.ticked).toEqual(want.proven)
       expect(said.listed).toEqual(want.proven)
@@ -210,5 +187,5 @@ describe("next, the Verify page, 03-verify.md and the pull request say the same"
       expect(said.body).toContain(want.body ?? "")
       // The counts and leads are QualityLayer's own; a reader of the pull request gets the steps.
       expect(said.body).not.toMatch(/points? pass|No run has passed|fresh reviewer|evidence\//)
-    }, 30_000)
+    })
 })

@@ -1,3 +1,3 @@
 # Plan
 
-Draft a clear, concise Plan covering the problem, approach, visual previews where applicable, scope, Done means, and deterministic verification commands. Settle every real fork with the person before opening the Plan gate.
+Settle every real fork with the person before you draw the page and open the Plan gate, so Implement runs without open questions.

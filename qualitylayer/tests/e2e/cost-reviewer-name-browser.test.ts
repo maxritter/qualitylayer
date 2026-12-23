@@ -85,4 +85,4 @@ test("the Cost panel names the agent that reviewed the Plan", async () => {
     await server.kill()
     repo.cleanup()
   }
-}, 60000)
+})

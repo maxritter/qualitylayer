@@ -100,7 +100,7 @@ test("a malformed rich-choice diagram stays inside the Your turn panel", async (
     await server.kill()
     fixture.cleanup()
   }
-}, 120_000)
+})
 
 test.skipIf(linuxCi)(
   "person-test batch selectors answer in reverse order, undo, and reach CLI pickup individually",
@@ -266,15 +266,6 @@ test.skipIf(linuxCi)(
         String(made.json.task),
         "## Problem\n\nTeams must work alongside Slack.\n\n## Done means\n\n1. **Teams recovers.** Unanswered questions survive restart.\n2. **Slack stays available.** Existing answers still arrive.\n",
       )
-      await openPlan(page)
-      await page.waitFor(
-        "document.querySelector('[data-testid=document-workspace]').textContent.includes('Teams recovers.')",
-      )
-      expect(
-        await page.evaluate<boolean>(
-          "document.querySelector('[data-testid=done-means-skim]')===null",
-        ),
-      ).toBe(true)
       // Proposals do not invent consent controls. Only the explicit follow-up asks for a choice.
       expect(
         (
@@ -297,6 +288,12 @@ test.skipIf(linuxCi)(
           ])
         ).code,
       ).toBe(0)
+      // The draft the question is about is there to read while it waits.
+      await page.click("[data-testid=batch-read-document]")
+      await page.waitFor(
+        "document.querySelector('[data-testid=document-workspace] [data-testid=doc-reader]')?.textContent.includes('Teams recovers.')",
+      )
+      await page.click('[data-testid=reader-bar] button[aria-label="Back to Plan"]')
       await selectBatchQuestion(page, "q4")
       await page.click(RECOMMENDED)
       await page.waitFor(
@@ -374,5 +371,4 @@ test.skipIf(linuxCi)(
       fixture.cleanup()
     }
   },
-  120_000,
 )

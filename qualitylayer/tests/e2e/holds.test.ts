@@ -90,7 +90,7 @@ describe("an addition to the cards", () => {
     const next = await repo.run(["brief", "implement"])
     expect(next.json.phase).toBe("implement")
     expect(next.json.amend_waiting).toBeUndefined()
-  }, 120_000)
+  })
 })
 
 const seeds = new Map<string, AgentTrace>()
@@ -148,7 +148,7 @@ describe("failed fix rounds end Verify at one question", () => {
     expect(trace.final.json.exit).toMatchObject({ reason: "environment", rounds: { done: 0 } })
     const question = trace.final.json.question as { choices: { label: string }[] }
     expect(question.choices.map((choice) => choice.label)).toEqual([
-      "Change what Done means",
+      "Change the agreed result",
       "One more fix round",
       "Stop the task",
     ])

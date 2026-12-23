@@ -290,6 +290,25 @@ describe("Bugfix's regression test", () => {
 })
 
 describe("a factory's check suite", () => {
+  test("says as each check starts and how it ended", async () => {
+    const f = await makeRepo()
+    try {
+      const said: string[] = []
+      const steps = [custom("lint", "echo ok"), custom("types", "exit 1")]
+      await runFactorySuite(
+        f.ctx,
+        suiteInput(f, steps, {
+          watch: async (id, outcome) => {
+            said.push(`${id} ${outcome ?? "started"}`)
+          },
+        }),
+      )
+      expect(said).toEqual(["lint started", "lint passed", "types started", "types failed"])
+    } finally {
+      await f.cleanup()
+    }
+  })
+
   test("a repository factory's own commands run only once a person allowed them", async () => {
     const f = await makeRepo()
     try {

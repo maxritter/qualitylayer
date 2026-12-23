@@ -73,7 +73,7 @@ process.stdin.on("data",b=>{
     }
     fixture.cleanup()
   }
-}, 30000)
+})
 
 test("a run that has taken its first prompt is never read for a question", async () => {
   const fixture = await tmpRepo()
@@ -114,4 +114,4 @@ process.stdin.on("data",b=>{if(b.includes(3))process.exit(0)});
     stop.close()
     fixture.cleanup()
   }
-}, 30000)
+})

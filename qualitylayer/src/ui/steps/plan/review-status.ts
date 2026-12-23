@@ -1,12 +1,11 @@
 // Pure parsing helpers for Plan review status pills, reviewer identity, and finding stances.
 
 import { AGENT_NAMES } from "../../../core/agents/ids.ts"
-import type { ReviewView } from "./plan-model.ts"
+import type { ReviewView } from "./plan-reviews.ts"
 
 export type ReviewStatus = {
   tone: "running" | "waiting" | "done" | "muted"
   label: string
-  needsWake: boolean
 }
 
 export type FindingStance = "taken" | "kept" | "ask" | "pending"
@@ -73,7 +72,7 @@ export function reviewStatusOf(
 ): ReviewStatus {
   const summary = review.summary.trim()
   if (running) {
-    return { tone: "running", label: "Reviewing…", needsWake: false }
+    return { tone: "running", label: "Reviewing…" }
   }
   const tally = review.findings.length ? { taken: 0, kept: 0, asked: 0 } : reviewTally(summary)
   let pending = 0
@@ -84,18 +83,17 @@ export function reviewStatusOf(
   }
   if (pending)
     return working
-      ? { tone: "running", label: "Incorporating…", needsWake: false }
-      : { tone: "waiting", label: `${pending} pending`, needsWake: false }
+      ? { tone: "running", label: "Incorporating…" }
+      : { tone: "waiting", label: `${pending} pending` }
   const answeredTotal = tally.taken + tally.kept + tally.asked
   if (review.findings.length === 0 && /\b(nothing found|approved?)\b/i.test(summary)) {
-    return { tone: "done", label: "Passed", needsWake: false }
+    return { tone: "done", label: "Passed" }
   }
   if (answeredTotal > 0) {
     return {
       tone: "done",
       label: resolvedLabel(Math.max(review.findings.length, answeredTotal), tally),
-      needsWake: false,
     }
   }
-  return { tone: "muted", label: summary || "Recorded", needsWake: false }
+  return { tone: "muted", label: summary || "Recorded" }
 }

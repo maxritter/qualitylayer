@@ -1,9 +1,9 @@
 // Synchronizes items, line marking, and scroll tracking for ReviewWorkspace's CodeView.
 
 import { type MutableRefObject, useEffect, useLayoutEffect, useRef } from "react"
-import type { LineFinding } from "../../core/review/findings.ts"
 import type { WalkFile } from "../../core/review/walkthrough.ts"
 import { HEADER_PX } from "./FileHeader.tsx"
+import type { LineNote } from "./line-notes.ts"
 import { type FilePart, fileParts } from "./parts.ts"
 import type { ReadingMode } from "./ReadingControls.tsx"
 import type { CodeMark } from "./ReviewWorkspace.tsx"
@@ -119,10 +119,9 @@ export function useViewerSync(params: {
   activeOrder: readonly WalkFile[]
   selectedFile: WalkFile | undefined
   selectedPart: FilePart | undefined
-  selectedPartsCount: number
   source: ReviewSource | undefined
   loaded: ReadonlyMap<string, readonly FileDiff[]>
-  findingsByFile: ReadonlyMap<string, LineFinding[]>
+  notes: ReadonlyMap<string, LineNote[]>
   partsById: ReadonlyMap<string, FilePart>
   isViewed: (file: WalkFile) => boolean
   reading: MutableRefObject<{ mode: ReadingMode; rendered: boolean; side: Side }>
@@ -147,10 +146,9 @@ export function useViewerSync(params: {
     activeOrder,
     selectedFile,
     selectedPart,
-    selectedPartsCount,
     source,
     loaded,
-    findingsByFile,
+    notes,
     partsById,
     isViewed,
     reading,
@@ -173,15 +171,14 @@ export function useViewerSync(params: {
             file: selectedFile,
             content: source,
             selectedPart,
-            selectedPartsCount,
             rendered,
-            findingsByFile,
+            notes,
             versions: versions.current,
           })
         : buildDiffViewerItems({
             activeOrder,
             loaded,
-            findingsByFile,
+            notes,
             isViewed,
             only,
             versions: versions.current,
@@ -191,13 +188,12 @@ export function useViewerSync(params: {
     viewer,
     activeOrder,
     loaded,
-    findingsByFile,
+    notes,
     isViewed,
     only,
     mode,
     selectedFile,
     selectedPart,
-    selectedPartsCount,
     source,
     rendered,
     taskId,

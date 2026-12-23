@@ -98,7 +98,7 @@ test("POST agent-runs allocates Chat and launches its conversation without workf
     await server.stop()
     fixture.cleanup()
   }
-}, 15000)
+})
 
 test("a finished Codex Chat says it is the person's turn, and resumes as a Chat", async () => {
   const fixture = await tmpRepo()
@@ -176,7 +176,7 @@ process.stdout.write("Ready\\r\\n")
     await server.stop()
     fixture.cleanup()
   }
-}, 60000)
+})
 
 test("the CLI's key header alone starts a task's planning and no unapproved build or other session; without the key nothing starts", async () => {
   const fixture = await tmpRepo()
@@ -256,7 +256,7 @@ test("the CLI's key header alone starts a task's planning and no unapproved buil
     await server.stop()
     fixture.cleanup()
   }
-}, 60000)
+})
 
 type PtyEvent = { event: string; bytes?: number[] }
 const fakeInput = (events: PtyEvent[]) =>
@@ -527,7 +527,7 @@ test("managed planner receipt failure retains its owned producer import, exit an
     await child.exited
     fixture.cleanup()
   }
-}, 30000)
+})
 
 test("bound native launches expose only generated briefs and refuse client directory grants", async () => {
   for (const agent of ["claude-code", "codex"] as const) {
@@ -647,7 +647,7 @@ test("bound native launches expose only generated briefs and refuse client direc
       fixture.cleanup()
     }
   }
-}, 60000)
+})
 
 test("failed start keeps its created branch and the same idempotency key retries it without switching again", async () => {
   const fixture = await tmpRepo()
@@ -734,7 +734,7 @@ test("failed start keeps its created branch and the same idempotency key retries
     await server.stop()
     fixture.cleanup()
   }
-}, 30000)
+})
 
 test("an approved Plan starts with the Implement prompt and archived tasks refuse a start", async () => {
   const fixture = await tmpRepo()
@@ -793,7 +793,7 @@ test("an approved Plan starts with the Implement prompt and archived tasks refus
     await server.stop()
     fixture.cleanup()
   }
-}, 30000)
+})
 
 test("an approved managed planner hands off to a fresh builder without surrendering its session", async () => {
   const fixture = await tmpRepo()
@@ -953,7 +953,7 @@ test("an approved managed planner hands off to a fresh builder without surrender
     await server.stop()
     fixture.cleanup()
   }
-}, 30000)
+})
 
 test("a live terminal in another task blocks branch switching until the person's Start anyway retry", async () => {
   const fixture = await tmpRepo()
@@ -1032,7 +1032,7 @@ test("a live terminal in another task blocks branch switching until the person's
     await server.stop()
     fixture.cleanup()
   }
-}, 30000)
+})
 
 test("current global typing policy governs HTTP controls and protected overrides never promote another paired browser", async () => {
   const fixture = await tmpRepo()
@@ -1099,7 +1099,7 @@ test("current global typing policy governs HTTP controls and protected overrides
     await server.stop()
     fixture.cleanup()
   }
-}, 30000)
+})
 
 test("Start runs the real detached host, records phase and scrubbed argv/environment, retries idempotently, Stop remains global", async () => {
   const fixture = await tmpRepo()
@@ -1212,7 +1212,7 @@ test("Start runs the real detached host, records phase and scrubbed argv/environ
     await server.stop()
     fixture.cleanup()
   }
-}, 30000)
+})
 
 test("Another agent never receives an automatic request and explicit Send request is once only", async () => {
   const fixture = await tmpRepo()
@@ -1268,7 +1268,7 @@ test("Another agent never receives an automatic request and explicit Send reques
     await server.stop()
     fixture.cleanup()
   }
-}, 30000)
+})
 
 test("New terminal opens Codex with the person's arguments and no prompt, and a shell as a login shell", async () => {
   const fixture = await tmpRepo()
@@ -1415,7 +1415,7 @@ test("New terminal opens Codex with the person's arguments and no prompt, and a 
     await server.stop()
     fixture.cleanup()
   }
-}, 30000)
+})
 
 test("Start refuses unknown checkout, invalid size, task stage and unconfirmed bypass before launch", async () => {
   const fixture = await tmpRepo()
@@ -1620,4 +1620,4 @@ test("an agent turned off in Settings cannot be started and is not listed, until
     await server.stop()
     fixture.cleanup()
   }
-}, 30000)
+})

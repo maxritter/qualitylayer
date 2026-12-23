@@ -122,7 +122,7 @@ console.log(${JSON.stringify(JSON.stringify(pullJson()))})
       observe.mockRestore()
     }
   }
-}, 30_000)
+})
 
 test("caching an answer again for the same task does not grow the cache", () => {
   dropPullRequestCache()

@@ -1,29 +1,6 @@
-import { proseLines } from "../../../core/docs/rules/types.ts"
 import { verdictWords } from "../../../core/pages/sections/plan.ts"
-import {
-  disagreement,
-  gapTail,
-  isCallLine,
-  reviewHead,
-  reviewItem,
-  verdictLength,
-} from "./plan-scan.ts"
-
-export type ByYouRow = { step: string; what: string; answer: string }
-
-/** The lines of *Decided with you* (`- Plan · what — answer`); null when the section says there are none. */
-export function byYouRows(fallback: string): ByYouRow[] | null {
-  const rows: ByYouRow[] = []
-  for (const raw of fallback.split(/\r?\n/)) {
-    const row = raw.match(/^\s*-\s+([A-Z][a-z]+)\s·\s(.+?)\s[—–]\s(.*)$/)
-    if (row) rows.push({ step: row[1] ?? "", what: row[2] ?? "", answer: row[3] ?? "" })
-    else if (rows.length > 0 && !/^[-*+]\s/.test(raw) && !/^\s*-\s+[A-Z][a-z]+\s·/.test(raw)) {
-      const previous = rows[rows.length - 1]
-      if (previous) previous.answer += `\n${raw}`
-    } else if (raw.trim()) return null
-  }
-  return rows.length > 0 ? rows.map((row) => ({ ...row, answer: row.answer.trim() })) : null
-}
+import { disagreement, gapTail, reviewHead, reviewItem } from "./plan-scan.ts"
+import { verdictLength } from "./plan-scan-core.ts"
 
 /** Who backs a panel's finding: the backers, each objector with its reason, and what else the line says. */
 export type Backing = {
@@ -147,32 +124,9 @@ export function reviewMeta(
   return settledReviewMeta(did, review.summary, before)
 }
 
-/** How many findings the review gave: the verdict's own count when it states one, else the rows. */
-export function reviewTotal(review: ReviewView | null): number | undefined {
-  if (review === null) return undefined
-  const stated = /asked for (\d+)\s+change/i.exec(review.summary)?.[1]
-  const n = stated !== undefined ? Number(stated) : review.findings.length
-  return n > 0 ? n : undefined
-}
-
-/** "9 findings": the verdict's own count when it gives one, else the findings the section lists. */
-export function reviewCount(review: ReviewView | null): string | undefined {
-  const n = reviewTotal(review)
-  return n !== undefined ? `${n} ${n === 1 ? "finding" : "findings"}` : undefined
-}
-
 /** The slug the Reader scrolls to for a heading. */
 export const slugOf = (heading: string): string =>
   heading
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
-
-/** The lines that only describe a Your call (`late: true`, its options and recommendation): the call itself draws them. */
-export function withoutCallLines(markdown: string): string {
-  const prose = new Set(proseLines(markdown).map((l) => l.line))
-  return markdown
-    .split("\n")
-    .filter((line, index) => !prose.has(index + 1) || !isCallLine(line))
-    .join("\n")
-}

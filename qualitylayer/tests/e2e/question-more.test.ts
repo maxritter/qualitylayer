@@ -1,13 +1,12 @@
 // Through the built binary: a bound session works on its batch from outside the repository, answers
 // Tell me more with `question more`, and a multi answer goes through the App's answer route.
-import { afterEach, beforeAll, expect, setDefaultTimeout, test } from "bun:test"
+import { afterEach, beforeAll, expect, test } from "bun:test"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
-setDefaultTimeout(120_000)
 let repo: TmpRepo
 let app: Cockpit | undefined
 let outside: string | undefined

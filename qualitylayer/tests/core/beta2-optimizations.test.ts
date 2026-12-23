@@ -139,6 +139,11 @@ describe("15.0.0-beta.2 optimizations", () => {
       if (res.ok && "fast_path" in res.data) {
         expect(res.data.fast_path).toBe("small")
         expect(res.data.next).toBe("qualitylayer gate open final")
+        // The checks passed, so the page tells what is true; it comes before the hand-over.
+        expect(res.data).toMatchObject({ page: { file: "artifacts/page-verify.html" } })
+        expect(String(res.data.note)).toMatch(
+          /Draw the result page while `page` asks .* Then run qualitylayer gate/,
+        )
       }
       const events = await readEvents(ctx, task)
       expect(verifyModeOf(events, false)).toBe("yours")

@@ -1,11 +1,11 @@
-// The big diagram card (a Plan diagram, opened with Open full size) in a real browser: it opens
+// The big diagram card (a diagram of the Plan, opened fullscreen from the Reader) in a real browser: it opens
 // fitted and centred; a left drag pans it (and never selects text); the wheel and a pinch zoom around the
 // pointer; the arrow keys pan; the buttons and + − zoom around the centre and 0 fits. Max reported a
 // card that cut the diagram off at 125 % and could not be moved at all (9 November 2026).
 
 import type { Locator, Page } from "@playwright/test"
 import { expect, test } from "./fixtures.ts"
-import { goToStep, openMoment } from "./task-helpers.ts"
+import { TASK_DEMO } from "./task-helpers.ts"
 
 type Box = { x: number; y: number; width: number; height: number }
 
@@ -17,12 +17,12 @@ async function box(locator: Locator): Promise<Box> {
 
 /** Open a diagram of the Plan in the big card. */
 async function openBig(page: Page) {
-  await openMoment(page, "plan-work")
-  await goToStep(page, /^Plan/)
+  await page.goto(`/app-demo/?moment=plan-approve#/task/${TASK_DEMO}/01-plan.md/diagrams`)
   await page
-    .getByRole("region", { name: "Diagrams", exact: true })
-    .getByRole("button", { name: "Open full size", exact: true })
+    .getByTestId("mermaid")
+    .filter({ hasText: "Gateway and service" })
     .first()
+    .getByRole("button", { name: "Open the diagram fullscreen", exact: true })
     .click()
   const dialog = page.getByTestId("diagram-fullscreen")
   await expect(dialog).toBeVisible()

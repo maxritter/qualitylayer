@@ -90,7 +90,7 @@ const demo = withHomeDay(
 )
 // The tour brings its own example Board (tour/board.ts); the demo's would replace it.
 const touring = new URLSearchParams(window.location.search).has("tour")
-installDemoFetch(window.location.search, touring ? undefined : demo.board)
+installDemoFetch(window.location.search, touring ? undefined : demo.board, demo.api)
 const runDemo = demo.runs
 const runAdapter = createDemoRunAdapter(runDemo)
 

@@ -8,8 +8,8 @@ import type { Activity } from "../../../core/helpers.ts"
 import type { Area } from "./area.ts"
 import type { Moment } from "./moments.ts"
 
-const REVIEWING: ReadonlySet<Moment> = new Set(["plan-work", "plan-findings"])
-const REVIEWED: ReadonlySet<Moment> = new Set(["plan-decide", "plan-approve"])
+const REVIEWING: ReadonlySet<Moment> = new Set(["plan-findings"])
+const REVIEWED: ReadonlySet<Moment> = new Set(["plan-approve", "plan-capped"])
 
 /** The Plan review at a moment: reading the draft, or back with 18 findings the planner took. */
 function planReview(moment: Moment, now: number): Activity | null {

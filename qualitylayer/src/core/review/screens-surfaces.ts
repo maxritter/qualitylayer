@@ -10,6 +10,8 @@ import { artifactsInPlan } from "../artifact/store.ts"
 import { safeArtifactPath } from "../artifact/workspace.ts"
 import { parseMarkers } from "../docs/markers.ts"
 import { folderDoc } from "../docs/names.ts"
+import { stopPageOfFile } from "../stop/names.ts"
+import { reservedPages } from "../stop/stops.ts"
 import type { Task } from "../task/store.ts"
 import { namedPlanFences } from "./mockup-shots.ts"
 import { safeScreenKey } from "./screen-evidence.ts"
@@ -103,7 +105,10 @@ async function loadTaskSurfaces(
   references: readonly ArtifactReference[],
 ): Promise<ScreenSurface[]> {
   const out: ScreenSurface[] = []
+  // A stop's page is what the person reads, no screen the build has to show.
+  const reserved = await reservedPages(ctx, task)
   for (const name of collectTaskArtifactNames(source, references)) {
+    if (reserved.has(stopPageOfFile(name) ?? "")) continue
     const key = name.includes("/") ? name : name.replace(/\.html$/, "")
     if (!safeScreenKey(key)) continue
     const html = await loadTaskSurfaceHtml(ctx, task, key)

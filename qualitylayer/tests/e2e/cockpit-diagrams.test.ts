@@ -36,7 +36,7 @@ afterEach(async () => {
 })
 
 describe("the Cockpit's diagrams", () => {
-  test("the Plan gallery names legacy diagrams and keeps a tall flow readable on desktop and phone", async () => {
+  test("the plain document draws an older Plan's diagrams and keeps a tall flow readable", async () => {
     const executablePath = findChrome()
     if (!executablePath) {
       expect(process.env.QUALITYLAYER_REQUIRE_RENDER).not.toBe("1")
@@ -97,20 +97,13 @@ flowchart LR
       )
       const tour = page.locator("[data-testid=tour] button.skip")
       if (await tour.isVisible()) await tour.click()
-      const gallery = page.locator(".gal-collection-diagrams")
-      const choices = gallery.getByRole("tablist", { name: "Diagrams" })
-      const overview = choices.getByRole("tab", { name: "Routing overview" })
-      await overview.focus().catch(async (cause) => {
-        throw new Error(
-          `No diagram choices at ${new URL(page.url()).hash}: ${(await page.locator("body").innerText()).slice(-2500)}`,
-          { cause },
-        )
-      })
-      await overview.press("ArrowDown")
-      const title = "When an order lookup is allowed"
-      const panel = gallery.getByRole("tabpanel", { name: title })
-      await panel.waitFor()
-      expect(await choices.getByRole("tab", { name: "Flow 3" }).count()).toBe(1)
+      // The plain document draws every diagram in its place, one under the other.
+      const written = page.getByTestId("stop-document")
+      const figures = written.getByTestId("block").filter({ has: page.locator(".mermaid-body") })
+      await figures.nth(2).waitFor()
+      expect(await figures.count()).toBe(3)
+      const panel = figures.nth(1)
+      await panel.scrollIntoViewIfNeeded()
       const drawing = panel.locator(".mermaid-body svg.flowchart")
       await drawing.waitFor()
       const geometry = () =>
@@ -135,8 +128,8 @@ flowchart LR
       expect((await geometry()).minLabel).toBeGreaterThanOrEqual(12)
       const evidence = process.env.QUALITYLAYER_FOCUSED_EVIDENCE
       if (evidence) await page.screenshot({ path: join(evidence, "compiled-diagram-desktop.png") })
-      await panel.getByRole("button", { name: "Open full size" }).click()
-      const dialog = page.getByRole("dialog", { name: title })
+      await panel.getByRole("button", { name: "Open the diagram fullscreen" }).click()
+      const dialog = page.getByRole("dialog")
       await dialog.waitFor()
       await dialog.getByRole("button", { name: "Zoom in" }).click()
       await page.waitForFunction(
@@ -144,21 +137,18 @@ flowchart LR
       )
       await dialog.getByRole("button", { name: "Close fullscreen" }).click()
       await dialog.waitFor({ state: "hidden" })
-      await page.setViewportSize({ width: 390, height: 844 })
-      const picker = gallery.getByRole("combobox", { name: "Choose a diagram" })
-      await picker.waitFor()
-      expect(await choices.isVisible()).toBe(false)
-      expect(await picker.inputValue()).toBe("d2")
+      // A small window: the words keep their size, and a drawing wider than its box scrolls in it.
+      await page.setViewportSize({ width: 760, height: 844 })
+      await panel.scrollIntoViewIfNeeded()
       expect((await geometry()).minLabel).toBeGreaterThanOrEqual(12)
-      if (evidence) await page.screenshot({ path: join(evidence, "compiled-diagram-phone.png") })
-      const body = panel.getByRole("group", { name: "Diagram drawing" })
-      expect(await body.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
-      await picker.selectOption("d3")
-      await gallery.getByRole("tabpanel", { name: "Flow 3" }).waitFor()
+      if (evidence) await page.screenshot({ path: join(evidence, "compiled-diagram-small.png") })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      )
     } finally {
       await browser.close()
     }
-  }, 120_000)
+  })
 
   test("the page's script leaves Mermaid out, keeps it cached, and an artifact's diagram still draws", async () => {
     repo = await tmpRepo()
@@ -255,5 +245,5 @@ title: Bundle grammar fixture
     } finally {
       await browser.close()
     }
-  }, 120_000)
+  })
 })

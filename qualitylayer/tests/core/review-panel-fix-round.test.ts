@@ -9,7 +9,7 @@ import { planSections } from "../../src/core/pages/sections/plan.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { type MemberAnswer, type PanelSeat, runPanel } from "../../src/core/review/panel.ts"
 import { createTask } from "../../src/core/task/store.ts"
-import { reviewOf } from "../../src/ui/steps/plan/plan-model.ts"
+import { reviewOf } from "../../src/ui/steps/plan/plan-reviews.ts"
 import { memCtx } from "../helpers/memCtx.ts"
 
 const CODEX: PanelSeat = { by: "codex", name: "Codex", model: "gpt-6.1-sol" }

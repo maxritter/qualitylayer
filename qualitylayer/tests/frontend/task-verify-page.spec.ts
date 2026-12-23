@@ -1,63 +1,34 @@
-// The Verify page in the browser on the demo adapter (Workflow model: verify.html): the header with the
-// rounds and points, the board of four stages, the pictures the verdicts cite in the picture viewer,
-// and the file row. The agents check and fix on their own, so the page asks nothing; the one decision
-// is a question above it.
+// Verify in the browser on the demo adapter (Workflow model: verify-checking.html): the list of its
+// checks and reviewers while agents work, every row closed. The agents check and fix on their own, so
+// the page asks nothing; the one decision is a question above it.
 
 import { expect, geometry, test } from "./fixtures.ts"
-import { accessibleWithin, goToStep, openFiles, openMoment } from "./task-helpers.ts"
+import { accessibleWithin, openFiles, openMoment } from "./task-helpers.ts"
 
 const STEP = "[data-testid=step-page]"
 
-test("verify-checking: the board lists four stages, the check in work is a chip, nothing asks the person", async ({
+test("verify-checking: the checks and reviewers are closed rows and nothing asks the person", async ({
   page,
 }) => {
   await openMoment(page, "verify-checking")
-  const board = page.getByTestId("verify-board")
-  await expect(board).toBeVisible()
-  await expect(board.getByTestId("board-stage")).toHaveCount(4)
-  await expect(board.getByTestId("board-check").first()).toContainText("Project checks")
-  await expect(page.getByTestId("fact-now")).toContainText("Done means")
-  await expect(page.getByTestId("fact-row")).toContainText("Done means proven")
+  const rows = page.getByTestId("stage-list").getByTestId("stage-item")
+  await expect(rows.first()).toContainText("Project checks")
+  await expect(rows.filter({ hasText: "Independent review" })).toHaveAttribute(
+    "data-state",
+    "working",
+  )
+  for (const row of await rows.all()) await expect(row).toHaveAttribute("data-open", "false")
+  await expect(page.getByTestId("step-meta")).toContainText("you are not needed")
   await expect(page.locator(STEP)).not.toContainText(/Look here|Open items|yours to confirm/)
+  await rows.first().getByRole("button").first().click()
+  await expect(rows.first().getByTestId("check-receipt")).toBeVisible()
   await geometry(page)
   await accessibleWithin(page, STEP)
 })
 
-test("verify: a Code row after Checks opens the code viewer, whose Exit closes it", async ({
-  page,
-}) => {
-  await openMoment(page, "verify-checking")
-  const row = page.getByTestId("verify-code-row")
-  await expect(row).toBeVisible()
-  // The count is the one the Files card published; the row opens the same viewer as the card's line.
-  await expect(row).toContainText("changed files")
-  const order = await page
-    .locator("[data-testid=step-part]")
-    .evaluateAll((parts) => parts.map((part) => part.getAttribute("aria-label")))
-  expect(order.slice(0, 2)).toEqual(["Checks", "Code"])
-  await row.getByRole("button", { name: "View changes" }).click()
-  const viewer = page.getByRole("dialog", { name: "Review the code" })
-  await expect(viewer).toBeVisible()
-  // No back link; Exit follows the viewed count and is the header's one filled button.
-  await expect(viewer.getByRole("button", { name: "The change" })).toHaveCount(0)
-  const exit = viewer.getByRole("button", { name: "Exit" })
-  await expect(exit).toBeVisible()
-  const after = await exit.evaluate((button) => {
-    const progress = document.querySelector('[data-testid="review-progress"]')
-    return (
-      progress !== null &&
-      progress.getBoundingClientRect().right <= button.getBoundingClientRect().left
-    )
-  })
-  expect(after, "Exit sits to the right of the viewed count").toBe(true)
-  await exit.click()
-  await expect(viewer).toHaveCount(0)
-  await expect(row.getByRole("button", { name: "View changes" })).toBeFocused()
-})
-
 test("verify: nothing on the page is wider than the content column", async ({ page }) => {
   await openMoment(page, "verify-checking")
-  await expect(page.getByTestId("verify-board")).toBeVisible()
+  await expect(page.getByTestId("stage-list")).toBeVisible()
   const wide = await page.evaluate(() => {
     const column = document.querySelector("[data-testid=step-page]")
     if (column === null) return ["no step page"]
@@ -75,76 +46,38 @@ test("verify: nothing on the page is wider than the content column", async ({ pa
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 
-test("the pictures open in the viewer, step with the keys and return focus", async ({ page }) => {
-  await openMoment(page, "verify-rechecking")
-  await goToStep(page, /^Verify/)
-  // The pictures sit inside the folded rows of the checks that cite them; open those rows first.
-  // Each opened row leaves the selector, so the first folded one is opened until none is left.
-  const folded = page.locator("details:not([open]):has([data-testid=picture-viewer]) > summary")
-  for (let left = 6; left > 0 && (await folded.count()) > 0; left--) await folded.first().click()
-  await expect(folded).toHaveCount(0)
-  // The row with the real agent session's pictures is the last one.
-  const thumb = page.getByTestId("picture-viewer").last().getByRole("button").first()
-  await thumb.focus()
-  await thumb.press("Enter")
-  const dialog = page.getByTestId("picture-dialog")
-  await expect(dialog).toBeVisible()
-  await expect(dialog).toContainText("real agent session")
-  await dialog.press("ArrowRight")
-  await expect(dialog).toContainText("2 of")
-  await dialog.getByRole("button", { name: "All pictures" }).click()
-  await expect(page.getByTestId("picture-index").getByRole("heading").first()).toContainText(
-    "Second review",
-  )
-  await page.keyboard.press("Escape")
-  await expect(dialog).toHaveCount(0)
-  await expect(thumb).toBeFocused()
-})
-
-/** The failed row's result colour, and the theme's alert red, as the browser paints them. */
-async function failTone(page: import("@playwright/test").Page) {
-  return page.getByTestId("verify-board").evaluate((board) => {
-    const result = board.querySelector('[data-testid=board-check][data-state="fail"] .vb-lr')
+/** A row's badge colour by its state, and the theme's alert red, as the browser paints them. */
+async function badgeTone(page: import("@playwright/test").Page, state: string) {
+  return page.getByTestId("stage-list").evaluate((list, of) => {
+    const badge = list.querySelector(`[data-state="${of}"] .sl-no`)
     const probe = document.createElement("span")
     probe.style.color = "var(--ql-danger)"
-    board.append(probe)
+    list.append(probe)
     const danger = getComputedStyle(probe).color
     probe.remove()
-    return {
-      tone: board.getAttribute("data-tone"),
-      result: result === null ? null : getComputedStyle(result).color,
-      danger,
-      alerts: board.querySelectorAll(".vb-tm.fail, .sp-state.fail").length,
-    }
-  })
+    return { badge: badge === null ? null : getComputedStyle(badge).color, danger }
+  }, state)
 }
 
-test("a failure the agents are still fixing reads calm; the same failure turns red once they stop", async ({
+test("a check red before this change says so and stays calm; a failure left to the person turns red", async ({
   page,
 }) => {
-  // verify-red: a project check failed while the Independent review still runs.
+  // verify-red: a project check failed before the change too, so nobody is fixing it.
   await openMoment(page, "verify-red")
-  const working = await failTone(page)
-  expect(working.tone).toBe("fixing")
-  expect(working.result).not.toBeNull()
-  expect(working.result).not.toBe(working.danger)
-  expect(working.alerts).toBe(0)
-  await expect(
-    page.getByTestId("verify-board").getByRole("img", { name: "being fixed" }).first(),
-  ).toBeVisible()
+  const list = page.getByTestId("stage-list")
+  await expect(list.getByTestId("stage-item").first()).toContainText("1 red before this change")
+  await expect(list.locator("[data-state=fixing], [data-state=failed]")).toHaveCount(0)
   // verify-asked: the fix rounds stopped on a point only the person can settle.
   await openMoment(page, "verify-asked")
-  const stopped = await failTone(page)
-  expect(stopped.tone).toBe("settled")
-  expect(stopped.result).toBe(stopped.danger)
-  expect(stopped.alerts).toBeGreaterThan(0)
+  await expect(list.locator("[data-state=failed]").first()).toContainText("Failed")
+  const red = await badgeTone(page, "failed")
+  expect(red.badge).toBe(red.danger)
 })
 
 test("the one decision stands as a question above the page", async ({ page }) => {
   await openMoment(page, "verify-asked")
-  await expect(page.getByTestId("step-meta")).toContainText("one decision for you")
+  await expect(page.getByTestId("step-meta")).toContainText("Waits for you")
   await expect(page.getByText("How should Verify go on?")).toBeVisible()
-  await expect(page.getByTestId("fact-row")).toHaveCount(0)
 })
 
 test("the Files tab holds one Records row that reveals records/, evidence/ and agents/", async ({
@@ -155,7 +88,7 @@ test("the Files tab holds one Records row that reveals records/, evidence/ and a
   const row = files.getByTestId("records-row")
   await expect(row).toBeVisible()
   await expect(row).toContainText("records · evidence · agents")
-  await expect(row).toContainText("4 · 3 · 3 files")
+  await expect(row).toContainText("4 · 2 · 3 files")
   await expect(row).toHaveAttribute("title", "records/, evidence/ and agents/ in the task folder")
   // One row, three entries: each reveals its own folder. agents/ is only counted, never listed.
   await expect(row.getByRole("button", { name: "Reveal records/" })).toBeEnabled()

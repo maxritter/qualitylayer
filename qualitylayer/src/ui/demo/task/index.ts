@@ -1,25 +1,20 @@
-import { DEMO_TASK_ID } from "../identity.ts"
 // The demo's task at any of its moments: Plan, Implement and Verify. It is reached with
 // `?moment=<id>` on the demo address and `#/task/demo`; without `?moment=` the demo has no such
 // task, so the existing demo pages and checks are unchanged.
 //
-// This module lays the task's shape (stage, Verify's mode, files, gate, session, pages) from
-// `moments.ts` and the documents from `documents.ts`; the areas (`research.ts`, `batch.ts`,
-// `plan.ts`, `cards.ts`, `implement.ts`, `verify.ts`, `review.ts`) add their own content through
-// `Area`, each in its own file.
+// This module lays the task's shape (stage, Verify's mode, files, gate, session) from `base.ts` and
+// `moments.ts`; the areas (`story.ts`, `research.ts`, `batch.ts`, `plan.ts`, `implement.ts`, `verify.ts`,
+// `review.ts`, `stops.ts` and the rest) add their own content through `Area`, each in its own file.
 
-import { type DocRole, STEPS, type Step, taskFiles } from "../../../core/docs/names.ts"
+import { type DocRole, STEPS, type Step } from "../../../core/docs/names.ts"
 import { FLOW_STEPS, flowStepOf } from "../../../core/flow.ts"
-import type { Item } from "../../../core/items.ts"
 import { type DocSections, splitSections } from "../../../server/doc-sections-split.ts"
 import type { TaskDetail } from "../../api.ts"
-import { flagshipTask } from "../flagship.ts"
 import { verifyModeField } from "../verify-mode.ts"
 import type { Area } from "./area.ts"
+import { billingBase, implementStart } from "./base.ts"
 import { batch } from "./batch.ts"
 import { budget as budgetArea } from "./budget.ts"
-import { cards as cardsArea } from "./cards.ts"
-import { demoPullRequestBody } from "./description.ts"
 import {
   TASK_AGENT_DOCUMENTS,
   TASK_AGENT_FILES,
@@ -39,36 +34,47 @@ import { research as researchArea } from "./research.ts"
 import { review as reviewArea } from "./review.ts"
 import { BUG_RULES, RULES } from "./sections.ts"
 import { status as statusArea } from "./status.ts"
+import { stops as stopsArea } from "./stops.ts"
 import { story as storyArea } from "./story.ts"
+import { aside, tellFrom } from "./told.ts"
 import { verify as verifyArea } from "./verify.ts"
 
 export { DEMO_TASK_ID } from "../identity.ts"
 export { MOMENT_IDS, type Moment, TASK_AGENT_FILES, TASK_FILES }
 
-const SLUG = "usage-based-billing"
-const PROJECT = "acme/platform"
+const pagesArea: Area = {
+  patch: (task, moment) => {
+    const written = writtenSteps(moment)
+    const text = (step: Step) =>
+      written.has(step) ? (taskDocument(TASK_FILES[step]) ?? null) : null
+    return { ...task, pages: STEPS.map((step) => stepPage(step, text(step))) }
+  },
+}
 
 /** The areas, in the order they patch a task. */
 const AREAS: Area[] = [
+  // First: the four steps, so what follows can say who is on which.
+  storyArea,
   researchArea,
   batch,
   questionMore,
   planArea,
-  cardsArea,
+  // The Plan says what the moment makes of it: its pages are cut once it knows.
+  pagesArea,
   implementArea,
   verifyArea,
   reviewArea,
   pullRequestArea,
   statusArea,
-  // Last: the model's usage-billing story over what the flagship base brought.
-  storyArea,
-  // After the story: a light task changes what makes it light, over the billing task.
+  // A small change differs from the billing task in what makes it small.
   budgetArea,
   lightArea,
   // A change handed back as too small: closed at Plan, no agent at work.
   handbackArea,
-  // Last: a build outside the App sets the lead and the live signals the Agent tab follows.
+  // A build outside the App sets the lead and the live signals the Agent tab follows.
   outsideArea,
+  // Last: what the person reads at each stop, over everything the others said.
+  stopsArea,
 ]
 
 /** The moment the address asks for: `?moment=plan-approve`. */
@@ -105,25 +111,6 @@ export function taskSections(
   const role = Object.entries(TASK_FILES).find(([, file]) => file === name)?.[0] ?? null
   const rules = (type === "bugfix" ? BUG_RULES[name] : undefined) ?? RULES[name] ?? []
   return { name, role, ...splitSections(markdown, rules) }
-}
-
-/** A question of a batch, open: just enough for the track and the Files tab; the batch area replaces it. */
-const openQuestion = (n: number): Item => ({
-  id: `plan:ask:${n}`,
-  step: "plan",
-  family: "answer",
-  kind: "question",
-  kindLabel: "Question",
-  what: `Question ${n}`,
-  answers: { options: ["reply"] },
-  blocking: true,
-  state: "open",
-})
-
-/** The flagship's task as the closest finished-in-shape base: its timeline, slices and cost-free fields. */
-function baseFor(stage: string): TaskDetail {
-  const at = stage === "implement" ? "implement" : stage === "verify" ? "verify" : "plan"
-  return structuredClone(flagshipTask(at))
 }
 
 type MomentShape = (typeof MOMENTS)[Moment]
@@ -171,53 +158,54 @@ function docEntriesFor(where: MomentShape, written: Set<Step>): TaskDetail["docs
   })
 }
 
-export function demoTask(moment: Moment, now = Date.now()): TaskDetail {
+/** How long ago the task was started, in minutes, by the step it has reached. */
+const STARTED_AGO = { plan: 55, implement: 110, verify: 240, shipped: 465 }
+
+/**
+ * The task as it is at a moment. `cap` says whether a visitor's own Plan had the cap on the extra when they approved
+ * it. Drawing it does not move the story its files tell: `tellFrom` does.
+ */
+export const demoTask = (moment: Moment, now = Date.now(), cap?: boolean): TaskDetail =>
+  aside(() => {
+    tellFrom(moment, cap)
+    return drawTask(moment, now)
+  })
+
+function drawTask(moment: Moment, now: number): TaskDetail {
   const where = MOMENTS[moment]
   const written = writtenSteps(moment)
-  const base = baseFor(where.stage === "shipped" ? "verify" : where.stage)
-  const built = ["implement", "verify", "shipped"].includes(where.stage)
+  const built = where.stage !== "plan"
   const inReview = where.mode === "yours" || where.mode === "rechecking"
-  const files = taskFiles(PROJECT, SLUG, "feature", (role: DocRole) => written.has(role))
-  const items = Array.from({ length: where.stage === "plan" ? (where.open ?? 0) : 0 }, (_, i) =>
-    openQuestion(i + 1),
-  )
   const task: TaskDetail = {
-    ...base,
-    id: DEMO_TASK_ID,
-    title: "Usage-based billing",
-    slug: SLUG,
-    answers: "app",
-    projectName: PROJECT,
-    files,
+    ...billingBase((role: DocRole) => written.has(role as Step), now),
     docs: docEntriesFor(where, written),
     stage: where.stage,
     ...verifyModeField(where.mode ?? null),
     iterations: inReview ? 2 : 0,
     gate: gateFor(where, now),
     action: actionFor(where),
+    created:
+      now -
+      STARTED_AGO[
+        where.stage === "implement" || where.stage === "verify" || where.stage === "shipped"
+          ? where.stage
+          : "plan"
+      ] *
+        60_000,
     session: {
       agent: "claude-code",
       phase: where.stage,
       state: where.session === "waiting" ? "waiting" : "busy",
-      heartbeat: where.session === "quiet" ? now - 7 * 60_000 : now,
+      // The agent's work ends with the approval: it reported last before it.
+      heartbeat:
+        now - (where.stage === "shipped" ? 25 : where.session === "quiet" ? 7 : 0) * 60_000,
       since: now - 40 * 60_000,
       checkout: "/demo/acme/platform",
     },
-    progress: built ? base.progress : null,
-    comments: [],
-    items,
-    openItems: items.length,
-    timeline: built ? base.timeline : null,
-    slices: built ? base.slices : [],
-    implementStart:
-      where.starting === true || built ? flagshipTask("implement").implementStart : null,
-    buildLog: built ? base.buildLog : null,
-    quality: built ? base.quality : [],
-    verification: built ? base.verification : [],
-    prDescription: inReview ? demoPullRequestBody() : null,
-    pages: STEPS.map((step) =>
-      stepPage(step, written.has(step) ? (taskDocument(TASK_FILES[step]) ?? null) : null),
-    ),
+    items: [],
+    openItems: 0,
+    implementStart: where.starting === true || built ? implementStart() : null,
+    prDescription: null,
   }
   return AREAS.reduce((t, area) => area.patch?.(t, moment) ?? t, task)
 }

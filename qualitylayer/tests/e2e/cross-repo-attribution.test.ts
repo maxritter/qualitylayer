@@ -204,7 +204,7 @@ test("the real CLI refuses full active binding storage before publishing a build
   )
   expect(await Bun.file(join(runtime, "session.json")).text()).toBe(before)
   expect(await Bun.file(join(runtime, "cost-sessions.json")).text()).not.toContain(fresh)
-}, 30_000)
+})
 
 test.skipIf(process.platform === "win32")(
   "a native CLI hook from A captures the Plan bound to a registered Git alias in B",
@@ -266,7 +266,6 @@ test.skipIf(process.platform === "win32")(
       await actor.close()
     }
   },
-  30_000,
 )
 
 for (const fresh of [false, true])
@@ -530,9 +529,12 @@ for (const fresh of [false, true])
           "Building in Claude Code outside the App",
         )
         await webExpect(page.getByTestId("task-agent-launch")).toHaveCount(0)
-        const card = page.getByRole("button", { name: /^T1: Embed the version at build time$/ })
-        if ((await card.getAttribute("aria-expanded")) !== "true") await card.click()
-        await webExpect(page.getByTestId("task-line")).toContainText(progress)
+        // The step of the build T1 belongs to works; opened, it says what T1's agent does.
+        const step = page.locator('[data-testid="stage-item"][data-state="working"]')
+        await webExpect(step).toHaveCount(1)
+        await step.getByRole("button", { expanded: false }).click()
+        const part = step.getByTestId("stage-item-part").filter({ hasText: progress })
+        await webExpect(part).toContainText("Embed the version at build time")
 
         phase = "file attribution"
         const observer = realCtx({ env: repo.env, cwd: a })
@@ -778,5 +780,4 @@ process.exitCode = await child.exited;`,
         repo.cleanup()
       }
     },
-    120_000,
   )

@@ -1,152 +1,17 @@
-// Walkthrough and task builders for the website gallery scenes (website-gallery.ts).
+// The open task of each website picture (website-gallery.ts): the demo's usage-billing task as it is, with its
+// drawn pages, except for the two scenes that show other work.
 
 import { STEPS } from "../../core/docs/names.ts"
-import type { WalkPoint, WalkSlice, Walkthrough } from "../../core/review/walkthrough.ts"
 import type { TaskDetail } from "../api.ts"
-import { flagshipTask } from "./flagship.ts"
-import { flagshipEvidenceSvg } from "./pictures.ts"
 import { demoTask, TASK_FILES } from "./task/index.ts"
 import { stepPage } from "./task/page.ts"
-import { FINANCE_CONFIRMATION } from "./task/story.ts"
-import { demoWalkthrough } from "./task/walkthrough.ts"
-import { BILLING_PATHS, websiteBillingCounts, websiteBillingTotals } from "./website-diffs.ts"
 import {
   BILLING,
-  billingChecklist,
   documentsFor,
   EXAMPLE,
   MOMENT,
-  OUTCOMES,
-  reviewLaneRows,
-  SCENARIOS,
-  SLICE_NAMES,
-  SUMMARY,
   type WebsiteScene,
-  YOURS_WHAT,
 } from "./website-gallery-data.ts"
-import reviewPictures from "./website-review-pictures.json"
-
-function buildWalkthroughScreens(): Walkthrough["screens"] {
-  const theme =
-    typeof document !== "undefined" &&
-    getComputedStyle(document.documentElement).colorScheme === "dark"
-      ? "dark"
-      : "light"
-  return Object.entries(reviewPictures.pictures).map(([name, variants]) => {
-    const picture = variants[theme]
-    const beforeSvg = flagshipEvidenceSvg(
-      name === "billing" ? "it2-billing-mode.png" : "plan-and-limits.png",
-    )
-    return {
-      key: name === "billing" ? "account-billing-mode" : "plan-and-limits",
-      width: picture.width,
-      height: picture.height,
-      theme,
-      outcome: "captured" as const,
-      stale: false,
-      image: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(beforeSvg)}`,
-      built: picture.uri,
-      verdict:
-        name === "billing"
-          ? "The invoice preview keeps the current cycle unchanged and records the reason."
-          : "An invalid limit shows its error beside the field and disables Save.",
-    }
-  })
-}
-
-function buildWalkthroughPoints(template: WalkPoint, confirmed: boolean): WalkPoint[] {
-  return OUTCOMES.map((outcome, index) => {
-    const scenario = SCENARIOS.find((s) => s.point === index + 1)
-    if (scenario !== undefined) {
-      return {
-        ...template,
-        n: index + 1,
-        outcome,
-        status: "passed" as const,
-        proof: "Checked in the example integration environment",
-        evidence: null,
-      }
-    }
-    return {
-      ...template,
-      n: index + 1,
-      outcome,
-      status: confirmed ? ("confirmed by you" as const) : ("yours to confirm" as const),
-      proof: confirmed ? FINANCE_CONFIRMATION : "",
-      evidence: null,
-      onlyYou: {
-        what: YOURS_WHAT,
-        confirmed: confirmed
-          ? { by: "you" as const, at: Date.UTC(2026, 9, 10, 15), text: FINANCE_CONFIRMATION }
-          : null,
-      },
-    }
-  })
-}
-
-function buildWalkthroughSlices(template: WalkSlice): WalkSlice[] {
-  return SLICE_NAMES.map((title, index) => {
-    const path = BILLING_PATHS[index]
-    if (path === undefined)
-      throw new Error(`The billing walkthrough needs a path for slice ${index + 1}`)
-    const { additions, deletions } = websiteBillingCounts(path)
-    return {
-      ...template,
-      n: index + 1,
-      title,
-      summary: "The approved billing contract is implemented and its example checks pass.",
-      tasks: [{ id: `T${index + 1}`, title, done: true }],
-      decisions: [],
-      files: [{ path, status: "M", additions, deletions, tasks: [`T${index + 1}`] }],
-      additions,
-      deletions,
-      commits: 1,
-    }
-  })
-}
-
-export function billingWalkthrough(confirmed: boolean): Walkthrough {
-  const view = structuredClone(demoWalkthrough())
-  const point = view.points[0]
-  const slice = view.slices[0]
-  if (point === undefined || slice === undefined) {
-    throw new Error("The billing walkthrough needs a point and slice template")
-  }
-  view.screens = buildWalkthroughScreens()
-  view.why = {
-    sentence:
-      "API customers need usage-based billing without changing seat accounts or slowing the gateway.",
-  }
-  view.changed = SUMMARY
-  view.points = buildWalkthroughPoints(point, confirmed)
-  view.slices = buildWalkthroughSlices(slice)
-  view.totals = { ...websiteBillingTotals(), slices: view.slices.length, tasks: 23 }
-  view.planDecisions = []
-  view.decided = []
-  view.fixes = []
-  view.notDoing = {
-    plan: ["Seat pricing, currencies and tax calculation stay as they are."],
-    otherFiles: [],
-    otherCommits: [],
-  }
-  view.checked = {
-    ...view.checked,
-    lanes: view.checked.lanes.map((lane, index) => ({
-      ...lane,
-      ...reviewLaneRows[index],
-      state: "done",
-    })),
-  }
-  view.ship = { branch: "feat/usage-billing", base: "main", pr: null, shipped: false }
-  return view
-}
-
-const SAMPLE_STAGE: Partial<Record<WebsiteScene, "verify-checking" | "verify" | "implement">> = {
-  "verify-checking": "verify-checking",
-  verify: "verify",
-  "pull-request": "verify",
-  implement: "implement",
-}
 
 const GALLERY_ARTIFACT_COMMENTS: TaskDetail["comments"] = [
   {
@@ -174,46 +39,6 @@ const GALLERY_ARTIFACT_COMMENTS: TaskDetail["comments"] = [
     remark: "Show the jobs behind this dead-letter count.",
     created: Date.UTC(2026, 9, 10, 11) + 9 * 60_000,
     spot: { x: 430, y: 462 },
-  },
-]
-
-const GALLERY_VERIFY_ITEMS: NonNullable<TaskDetail["items"]> = [
-  {
-    id: "verify:result:billing",
-    step: "verify",
-    family: "look",
-    kind: "result",
-    kindLabel: "Look at the result",
-    what: "Account billing at the next renewal",
-    why: "Browser capture of the fictional billing project. Check the invoice preview, effective date and recorded reason.",
-    media: {
-      kind: "screenshot",
-      name: "evidence/gallery-account-billing.png",
-      caption: "Captured billing screen · next-cycle invoice preview",
-    },
-    answers: {
-      options: ["agree", "change"],
-      labels: { agree: "Looks right", change: "Change" },
-    },
-    blocking: true,
-    state: "open",
-  },
-  {
-    id: "verify:confirm:finance",
-    step: "verify",
-    family: "confirm",
-    kind: "confirm",
-    kindLabel: "Only you can confirm",
-    what: OUTCOMES[6] ?? "Finance controls billing mode",
-    why: YOURS_WHAT,
-    answers: { options: ["confirm", "record"] },
-    blocking: true,
-    state: "settled",
-    answer: {
-      kind: "confirm",
-      note: FINANCE_CONFIRMATION,
-      at: Date.UTC(2026, 9, 10, 15),
-    },
   },
 ]
 
@@ -248,58 +73,38 @@ function applyGalleryTurnState(task: TaskDetail, scene: WebsiteScene): void {
     }
     return
   }
-  task.items = scene === "verify" ? structuredClone(GALLERY_VERIFY_ITEMS) : []
-  task.openItems = task.items.filter((item) => item.state === "open").length
   task.batch = null
   task.question = null
-  if (scene !== "verify" && scene !== "pull-request") task.answeredQuestions = []
+  task.answeredQuestions = []
 }
 
+/** The usage-billing task in the pictures' own project. */
+const billingTask = (scene: WebsiteScene): TaskDetail => ({
+  ...demoTask(MOMENT[scene]),
+  project: BILLING.id,
+  projectName: BILLING.name,
+  dir: `/workspace/${BILLING.name}/docs/plans/usage-based-billing`,
+})
+
 export function websiteTask(scene: WebsiteScene): TaskDetail {
-  const documents = documentsFor(scene)
   const example = scene in EXAMPLE ? EXAMPLE[scene as keyof typeof EXAMPLE] : undefined
-  const base = demoTask(MOMENT[scene])
-  const sample = flagshipTask(SAMPLE_STAGE[scene] ?? "plan")
-  const projectName = example?.name ?? BILLING.name
-  const slug = example?.slug ?? "usage-based-billing"
+  if (example === undefined) return billingTask(scene)
+  const documents = documentsFor(scene)
   const task: TaskDetail = {
-    ...base,
-    title: example?.title ?? "Usage-based billing",
-    slug,
-    answers: "app",
-    project: example?.project ?? BILLING.id,
-    projectName,
-    dir: `/workspace/${projectName}/docs/plans/${slug}`,
-    branch: `feat/${example?.slug ?? "usage-billing"}`,
+    ...billingTask(scene),
+    title: example.title,
+    slug: example.slug,
+    project: example.project,
+    projectName: example.name,
+    dir: `/workspace/${example.name}/docs/plans/${example.slug}`,
+    branch: `feat/${example.slug}`,
     helpers: [],
-    timeline: sample.timeline,
-    slices: sample.slices,
-    quality: sample.quality,
-    verification: sample.verification,
-    buildLog: sample.buildLog,
-    implementStart: scene === "implement-start" ? base.implementStart : sample.implementStart,
-    prDescription: sample.prDescription,
-    review: sample.review,
     comments: scene === "artifact" ? structuredClone(GALLERY_ARTIFACT_COMMENTS) : [],
     events: [],
-    evidence: [],
-    showMe: [],
+    // This work has a document and no drawn page.
+    stops: undefined,
     pages: STEPS.map((step) => stepPage(step, documents[TASK_FILES[step]] ?? null)),
   }
-  if (task.pullRequest) task.pullRequest = { ...task.pullRequest, stats: websiteBillingTotals() }
-  if (scene === "verify-checking" && task.checklist)
-    task.checklist = billingChecklist(task.checklist)
-  if (task.live?.progress) {
-    task.live.progress = {
-      ...task.live.progress,
-      slices: 7,
-      slice: { n: 3, at: 3 },
-      task: { id: "T12", at: 3, of: 4 },
-      done: 11,
-      total: 23,
-      words: { place: "slice 3 of 7 · task 3 of 4 (T12)" },
-    }
-  }
   applyGalleryTurnState(task, scene)
-  return JSON.parse(JSON.stringify(task)) as TaskDetail
+  return task
 }

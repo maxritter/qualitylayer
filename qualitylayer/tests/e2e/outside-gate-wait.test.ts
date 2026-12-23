@@ -61,7 +61,7 @@ test("gate wait returns when the Plan's review is in; next names it while it run
   const ready = await repo.run(["gate", "wait", "--wait-seconds", "30", "--task", task.slug])
   expect(ready.json.decision).toBe("review-ready")
   expect(Date.now() - started).toBeLessThan(25_000)
-}, 60_000)
+})
 
 test("gate wait returns when the review worker is killed outright", async () => {
   writeGate({ waitsFor: "plan" })
@@ -73,7 +73,7 @@ test("gate wait returns when the review worker is killed outright", async () => 
   expect((await waiting).json.waiting).not.toBe(true)
   const review = JSON.parse(readFileSync(join(task.runtimeDir, "review-plan.json"), "utf8"))
   expect(review).toMatchObject({ state: "failed", reason: "Codex stopped before it answered" })
-}, 60_000)
+})
 
 test("the open gate waits with gate wait outside the App and with next in an App run", async () => {
   writeGate({})
@@ -82,4 +82,4 @@ test("the open gate waits with gate wait outside the App and with next in an App
   expect(String(outside.json.message)).toContain("qualitylayer gate wait")
   const inApp = await repo.run(["next", "--task", task.slug], { env: { QUALITYLAYER_RUN: "r1" } })
   expect(commands(inApp.json)[0]).toBe("qualitylayer next")
-}, 60_000)
+})

@@ -3,11 +3,24 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import { smallProblems } from "./page-fixtures.ts"
+
 export function releaseTaskFixture(input: {
   kind: "feature" | "bugfix"
   fixture?: string
   problem?: string
 }) {
+  if (input.fixture === "backend" || input.fixture === "migration" || input.fixture === "review") {
+    return {
+      fixture: input.fixture,
+      problem: input.problem ?? smallProblems[input.fixture],
+      bugfixOracle: false,
+    }
+  }
+  if (input.fixture === "bug")
+    input = { kind: "bugfix", ...(input.problem ? { problem: input.problem } : {}) }
+  if (input.fixture && !["ui", "wiring"].includes(input.fixture))
+    throw new Error(`Unknown --fixture ${input.fixture}`)
   if (input.kind === "bugfix" && input.fixture && !input.problem)
     throw new Error("A custom Bugfix fixture needs --problem describing its existing defect")
   const fixture =

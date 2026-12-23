@@ -4,10 +4,8 @@
 
 import { join } from "node:path"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
-import { folderDoc } from "../docs/names.ts"
 import { cardsPath, readCards } from "../docs/outline-files.ts"
 import { verifyTemplate } from "../docs/schema.ts"
-import { schemaForTask } from "../factory-runtime/task-schema.ts"
 import { buildBase } from "../git/base.ts"
 import { changes } from "../git/changes.ts"
 import { currentBranch } from "../git/repo.ts"
@@ -29,7 +27,7 @@ export {
   type ClosingPass,
   closingReadyPath,
   descriptionPath,
-  passedCommit,
+  judgedOn,
   readClosedPass,
 } from "./closing-pass.ts"
 
@@ -74,15 +72,12 @@ export async function publishClosingRecord(ctx: Ctx, task: Task): Promise<void> 
   })
 }
 
-const draftDescription = async (ctx: Ctx, task: Task): Promise<string> =>
-  verifyTemplate(task, task.title, await schemaForTask(ctx, task, folderDoc("verify")))
-
 /** Write the draft for the final gate, unless a description is there already. */
 export async function ensureDraftDescription(ctx: Ctx, task: Task): Promise<string> {
   const path = descriptionPath(task)
   if (await ctx.fs.exists(path)) return ctx.fs.readFile(path)
-  // Its markers QualityLayer fills (core/pages/refresh.ts); its Why the agent writes.
-  const text = await draftDescription(ctx, task)
+  // Its markers QualityLayer fills (core/pages/refresh.ts).
+  const text = verifyTemplate(task, task.title)
   await ctx.fs.writeFile(path, text)
   return text
 }
@@ -107,7 +102,7 @@ async function reuseExistingClosing(ctx: Ctx, task: Task): Promise<ClosingRecord
   // A close taken up again: the Verify file may have been refreshed in between.
   if (previous.pass?.stands === false) {
     await nameJudgedCommit(ctx, task, previous.pass)
-    await pullRequestBodyFile(ctx, task)
+    await pullRequestBodyFile(ctx, task, previous.pass)
   }
   return previous.closing
 }
@@ -158,11 +153,11 @@ export async function closeTask(
   // reached it without one gets the generated text.
   if (!(await ctx.fs.exists(descriptionPath(task)))) {
     await ctx.fs.mkdir(task.runtimeDir)
-    await ctx.fs.writeFile(descriptionPath(task), await draftDescription(ctx, task))
+    await ctx.fs.writeFile(descriptionPath(task), verifyTemplate(task, task.title))
   }
   if (!pass.stands) await nameJudgedCommit(ctx, task, pass)
   // The description and closing record stay on disk; committing them is the person's choice.
-  await pullRequestBodyFile(ctx, task)
+  await pullRequestBodyFile(ctx, task, pass)
 
   // What the approval covers, for the landing state after it. Bookkeeping: it never fails the close,
   // but a failure is kept in the task's events, since without the record the task reads as closed.
@@ -184,7 +179,7 @@ export async function closeTask(
       record.status = "approved"
       await patchReadme(ctx, task, { status: record.status })
       await nameJudgedCommit(ctx, task, now)
-      await pullRequestBodyFile(ctx, task)
+      await pullRequestBodyFile(ctx, task, now)
     }
   }
 

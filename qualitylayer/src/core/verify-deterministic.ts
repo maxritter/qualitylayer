@@ -5,6 +5,7 @@
 import { existsSync } from "node:fs"
 import { join } from "node:path"
 import type { Ctx } from "../ctx.ts"
+import { keepCodeHealth } from "./code-health-record.ts"
 import { runQualityProcess } from "./code-quality/engine.ts"
 import { securityWords, shortReason } from "./code-quality/scanners/not-run.ts"
 import { type ScanKind, type ScanResult, scanChanges } from "./code-quality/scanners/scan.ts"
@@ -197,6 +198,8 @@ export async function runDeterministicVerify(
   ])
 
   if (task?.stage === "verify" && !securityOff) await keepVerifyScans(ctx, task, security)
+  if (task?.stage === "verify" && options.includeQlty !== false)
+    await keepCodeHealth(ctx, task, qlty)
   const checksOk = checks.every((item) => item.passed)
   const securityOk = security.every((scan) => scan.findings.length === 0)
   const formalOk = formal.status !== "failed"

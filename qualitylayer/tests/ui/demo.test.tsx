@@ -105,8 +105,7 @@ describe("the demo's flagship task: usage-based billing, the three-step task", (
   test("each demo task reads its own documents, and the others fall back to the shared ones", async () => {
     const world = createDemoApi(undefined, "plan")
     const own = await world.api.doc(DEMO_TASK_ID, "01-plan.md")
-    expect(own.markdown).toContain("```mermaid")
-    expect(own.markdown).toContain("A retry storm or a Kafka outage never changes the count")
+    expect(own.markdown).toContain("The same request sent five times is billed once")
     const shared = await world.api.doc("queue", "01-plan.md")
     expect(shared.markdown).not.toContain("Kafka")
   })
@@ -115,9 +114,7 @@ describe("the demo's flagship task: usage-based billing, the three-step task", (
     const world = createDemoApi(undefined, "plan")
     open("#/task/platform~demo/01-plan.md")
     const view = rtl.render(<App api={world.api} events={false} />)
-    expect(
-      await view.findByText(/A retry storm or a Kafka outage never changes the count/),
-    ).toBeDefined()
+    expect(await view.findByText(/The same request sent five times is billed once/)).toBeDefined()
     expect(view.queryByText(/Move job producers to the new queue client/)).toBeNull()
   })
 

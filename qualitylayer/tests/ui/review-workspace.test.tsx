@@ -1,5 +1,5 @@
 // The Review workspace (review-workspace/ReviewWorkspace.tsx) with a stand-in diff viewer: the tree
-// lists the change's files slice by slice, the progress counts what this person marked viewed (kept
+// lists the change's files step by step, the progress counts what this person marked viewed (kept
 // per task, unread again when a file changes), a viewed file folds, j / k / v work, Esc closes, a file
 // whose diff cannot be read says so, and a viewer that cannot load says what to do instead.
 
@@ -14,6 +14,7 @@ const { ReviewWorkspace, viewedCount } = await import(
   "../../src/ui/review-workspace/ReviewWorkspace.tsx"
 )
 const { loadDiffsFrom } = await import("../../src/ui/review-workspace/load.ts")
+const { findingNotes } = await import("../../src/ui/review-workspace/line-notes.ts")
 afterEach(() => {
   rtl.cleanup()
   document.body.innerHTML = ""
@@ -51,12 +52,13 @@ async function open(props: Partial<Parameters<typeof ReviewWorkspace>[0]> = {}) 
 const rows = () => [...document.querySelectorAll<HTMLButtonElement>(".rw-row")]
 
 describe("the tree and the progress", () => {
-  test("the files stand slice by slice, each with its +/−, and nothing is viewed yet", async () => {
+  test("the files stand step by step, each with its +/−, and nothing is viewed yet", async () => {
     const { files } = await open()
     expect(rtl.screen.getByRole("dialog", { name: "Review the code" })).toBeTruthy()
     expect(rows().map((r) => r.querySelector<HTMLButtonElement>(".rw-file-go")?.title)).toEqual(
       files.map((f) => f.path),
     )
+    expect(document.querySelector(".rw-gh")?.textContent).toMatch(/^1 · /)
     expect(rows()[0]?.textContent).toContain(`+${files[0]?.additions}`)
     expect(rtl.screen.getByTestId("review-progress").textContent).toContain(
       `0 of ${files.length} viewed`,
@@ -91,7 +93,20 @@ describe("the tree and the progress", () => {
     expect(viewedCount("t-1", view)).toBe(0)
   })
 
-  test("a fix that edits a line in place unmarks the file: the mark holds its content stamp, not its counts", async () => {
+  test("a commit of the same text keeps the mark, though the version read is another one", async () => {
+    const view = walkthroughView()
+    const file = view.slices[0]?.files[0]
+    if (file === undefined) throw new Error("no file")
+    Object.assign(file, { stamp: "working", content: "blob-1" })
+    localStorage.setItem("ql:review-viewed:t-1", JSON.stringify({ [file.path]: "blob-1" }))
+    expect(viewedCount("t-1", view)).toBe(1)
+    file.stamp = "committed"
+    expect(viewedCount("t-1", view)).toBe(1)
+    file.content = "blob-2"
+    expect(viewedCount("t-1", view)).toBe(0)
+  })
+
+  test("a fix that edits a line in place unmarks the file: the mark holds its content, not its counts", async () => {
     const view = walkthroughView()
     const file = view.slices[0]?.files[0]
     if (file === undefined) throw new Error("no file")
@@ -229,7 +244,7 @@ describe("what the agents found, on the lines", () => {
   test("each finding is a thread on its line; disagreements and open ones are in Look first", async () => {
     const view = walkthroughView()
     const path = view.slices[0]?.files[0]?.path as string
-    await open({ view, findings: findingsOn(path) })
+    await open({ view, notes: findingNotes(findingsOn(path)), onFinding: async () => {} })
     const threads = await rtl.screen.findAllByTestId("finding-thread")
     expect(threads.map((t) => t.querySelector(".rw-ftag")?.textContent)).toEqual([
       "fixed",
@@ -245,7 +260,7 @@ describe("what the agents found, on the lines", () => {
     const view = walkthroughView()
     const path = view.slices[0]?.files[0]?.path as string
     const onFinding = mock(async (..._args: unknown[]) => {})
-    await open({ view, findings: findingsOn(path), onFinding })
+    await open({ view, notes: findingNotes(findingsOn(path)), onFinding })
     await rtl.screen.findAllByTestId("finding-thread")
     rtl.fireEvent.click(rtl.screen.getByRole("button", { name: "Agree with the build" }))
     await rtl.waitFor(() => expect(onFinding).toHaveBeenCalledTimes(1))
@@ -268,12 +283,77 @@ describe("what the agents found, on the lines", () => {
     expect(onFinding.mock.calls[2]?.slice(1)).toEqual(["adopted", undefined])
   })
 
-  test("the manual reviewer action is absent while existing automated findings remain readable", async () => {
+  test("while agents work, findings only say where they stand and ask nothing of the person", async () => {
     const view = walkthroughView()
     const path = view.slices[0]?.files[0]?.path as string
-    await open({ view, findings: findingsOn(path) })
-    expect(rtl.screen.queryByRole("button", { name: "Ask another reviewer" })).toBeNull()
-    expect(await rtl.screen.findAllByTestId("finding-thread")).toHaveLength(3)
+    const noted = { ...findingsOn(path)[2], id: "small", line: 5, state: "noted" as const }
+    const notes = findingNotes([...findingsOn(path), noted as never])
+    const tags = (threads: HTMLElement[]) =>
+      threads.map((t) => t.querySelector(".rw-ftag")?.textContent)
+    await open({ view, deciding: false, fixing: true, notes })
+    const threads = await rtl.screen.findAllByTestId("finding-thread")
+    expect(tags(threads)).toEqual(["fixed", "agents are on it", "agents are on it", "noted"])
+    for (const thread of threads) expect(thread.querySelector("button")).toBeNull()
+    expect(document.querySelector(".rw-gh.look")).toBeNull()
+    // Nobody fixes a finished review's findings: they are open.
+    rtl.cleanup()
+    await open({ view, deciding: false, notes })
+    expect(tags(await rtl.screen.findAllByTestId("finding-thread"))).toEqual([
+      "fixed",
+      "open",
+      "open",
+      "noted",
+    ])
+  })
+
+  test("a file the page names leads back to it; for any other file nothing is offered", async () => {
+    const view = walkthroughView()
+    const path = view.slices[0]?.files[0]?.path as string
+    const show = mock((_path: string) => undefined)
+    const onClose = mock(() => undefined)
+    await open({ view, word: "Result", shown: { files: [path], show }, onClose })
+    const back = await rtl.screen.findAllByRole("button", { name: "Shown in the result" })
+    expect(back).toHaveLength(1)
+    rtl.fireEvent.click(back[0] as HTMLElement)
+    expect(onClose).toHaveBeenCalledTimes(1)
+    await rtl.waitFor(() => expect(show).toHaveBeenCalledWith(path))
+  })
+
+  test("a file in two parts shows a finding on its newest text, once", async () => {
+    const view = walkthroughView()
+    const file = view.slices[0]?.files[0]
+    if (file === undefined) throw new Error("no file")
+    const part = (id: string) => ({
+      id,
+      stamp: id,
+      path: file.path,
+      status: "M",
+      additions: 1,
+      deletions: 0,
+      kind: "commit" as const,
+      label: id,
+    })
+    file.parts = [part("one"), part("two")]
+    rtl.render(
+      <ReviewWorkspace
+        taskId="t-1"
+        title="x"
+        view={view}
+        comments={[]}
+        notes={findingNotes([findingsOn(file.path)[2] as never])}
+        deciding
+        loadDiff={async (path) =>
+          path === file.path ? patchOf(path) + patchOf(path) : patchOf(path)
+        }
+        file={null}
+        onClose={() => {}}
+      />,
+    )
+    await rtl.waitFor(() =>
+      expect(FakeCodeView.last?.items.map((item) => item.annotations?.length ?? 0)).toContain(1),
+    )
+    const annotated = FakeCodeView.last?.items.filter((item) => item.annotations?.length)
+    expect(annotated?.map((item) => item.id)).toEqual([JSON.stringify([file.path, "two"])])
   })
 })
 
@@ -335,6 +415,14 @@ describe("the header's way out", () => {
     expect(onClose).toHaveBeenCalledTimes(1)
     rtl.fireEvent.keyDown(window, { key: "Escape" })
     expect(onClose).toHaveBeenCalledTimes(2)
+  })
+
+  test("the switch names the stage's other side and leads back to it", async () => {
+    const { onClose, files } = await open({ word: "Result" })
+    const code = rtl.screen.getByRole("button", { name: `Code · ${files.length} files` })
+    expect(code.getAttribute("aria-pressed")).toBe("true")
+    rtl.fireEvent.click(rtl.screen.getByRole("button", { name: "Result" }))
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 
   test("while a decision waits Finish code review is the exit: the one filled button, no second Exit", async () => {

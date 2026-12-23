@@ -50,7 +50,7 @@ describe("the Herdr Desktop panel", () => {
     expect(report.herdr).toBe(panel())
     for (const file of HERDR_FILES)
       expect(await Bun.file(join(panel(), file.path)).text()).not.toContain(HERDR_HOME_PLACEHOLDER)
-  }, 120_000)
+  })
 
   test("is not placed, and Herdr's home is not created, where Herdr is not installed", async () => {
     await machine(false)
@@ -58,7 +58,7 @@ describe("the Herdr Desktop panel", () => {
     expect(report.herdr).toBeNull()
     expect(existsSync(defaultHome())).toBe(false)
     expect(existsSync(join(real(), ".config"))).toBe(false)
-  }, 120_000)
+  })
 
   test("follows HERDR_APP_HOME", async () => {
     await machine(false)
@@ -68,7 +68,7 @@ describe("the Herdr Desktop panel", () => {
     await installed()
     expectPlaced(panel(custom))
     expect(existsSync(defaultHome())).toBe(false)
-  }, 120_000)
+  })
 
   test("an update places the shipped files again, over an edit", async () => {
     await machine()
@@ -78,7 +78,7 @@ describe("the Herdr Desktop panel", () => {
     await Bun.write(main, "// edited\n")
     await installed(["install", "--refresh"])
     expect(await Bun.file(main).text()).toBe(shipped)
-  }, 120_000)
+  })
 
   test("uninstall removes the panel and its cached pictures: HOME is byte-identical", async () => {
     await machine()
@@ -89,7 +89,7 @@ describe("the Herdr Desktop panel", () => {
     expect(removed.json.ok).toBe(true)
     expect(existsSync(panel())).toBe(false)
     expect(diff(before, snapshot(repo.home))).toEqual([])
-  }, 120_000)
+  })
 
   test("uninstall keeps a panel file the person edited, and reports it", async () => {
     await machine()
@@ -102,7 +102,7 @@ describe("the Herdr Desktop panel", () => {
     expect(removed.json.kept).toContain(ui)
     expect(await Bun.file(ui).text()).toBe("// mine\n")
     expect(existsSync(join(panel(), "main.js"))).toBe(false)
-  }, 120_000)
+  })
 
   test("herdr off removes the panel at once and install places none; on places it again", async () => {
     await machine()
@@ -139,7 +139,7 @@ describe("the Herdr Desktop panel", () => {
   test("herdr takes only on or off", async () => {
     await machine()
     expect((await run(["settings", "set", "herdr", "maybe"])).json.ok).toBe(false)
-  }, 120_000)
+  })
 
   test("HERDR_FILES embeds every mod file and icon, and mod.json exposes the Workflows and Artifacts palette actions", () => {
     const modDir = join(import.meta.dir, "../../../src/workflow/mod/herdr")
@@ -260,5 +260,5 @@ describe("the Herdr Desktop panel", () => {
     expect(removed.json.ok).toBe(true)
     expect(existsSync(qlLayoutPath)).toBe(false)
     expect(diff(before, snapshot(repo.home))).toEqual([])
-  }, 120_000)
+  })
 })

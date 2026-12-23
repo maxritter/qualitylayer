@@ -5,7 +5,7 @@
 // which holds the build. Any other picker call is still refused, and asking again returns a
 // different reply. Source modules, temp home, real git.
 
-import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test"
+import { afterAll, describe, expect, test } from "bun:test"
 import { join } from "node:path"
 import {
   BUILD_ALREADY_IN_CHAT,
@@ -19,8 +19,6 @@ import { answerQuestion } from "../../src/core/task/question.ts"
 import { createTask, patchReadme, type Task } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { type World, world } from "../helpers/lastingWorld.ts"
-
-setDefaultTimeout(60_000)
 
 const worlds: World[] = []
 afterAll(async () => {

@@ -228,7 +228,7 @@ test("a new task starts through the API after a shipped task left incomplete dea
     process.argv[1] = entry
     f.api.dispose()
   }
-}, 20000)
+})
 
 test("an existing task at its Plan starts its planner before the Plan is approved and hands off only after approval", async () => {
   const f = await fixture("plan-planning", false)

@@ -59,7 +59,7 @@ test("the points file is read as the agent wrote it: list marks, bold ids and se
 })
 
 test("the running stage says the agent's latest action, a shell line by its first command only", async () => {
-  const { activityOf } = await import("../../src/ui/steps/verify/ReviewRunning.tsx")
+  const { activityOf } = await import("../../src/ui/steps/progress/review-only-items.ts")
   const live = (tool: string | null, hook: string | null) =>
     ({
       live: {

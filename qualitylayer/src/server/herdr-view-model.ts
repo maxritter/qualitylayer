@@ -1,10 +1,16 @@
-// The pure parts of the Herdr panel's view: which task a folder works on, and the Plan's gist and
-// diagram in the few words and boxes a side panel can show. No reads here, so they test on their own.
+// The pure parts of the Herdr panel's view: which task a folder works on, and what the Plan says first
+// in the few words a side panel can show. No reads here, so they test on their own.
 import { normalize } from "node:path"
 import type { Project, TaskSummary } from "./api-types.ts"
-import { plain } from "./herdr-view-diagram.ts"
 
-export { planDiagram } from "./herdr-view-diagram.ts"
+/** A line of Markdown as plain words: the panel draws no markup. */
+export const plain = (text: string): string =>
+  text
+    .replace(/\[([^[\]]*)\]\([^()]*\)/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\*([^*]+)\*/g, "$1")
+    .trim()
 
 const ENDED = new Set(["shipped", "abandoned"])
 
@@ -41,19 +47,6 @@ export function projectForFolder(
     }
   }
   return best?.project ?? null
-}
-
-/** When a shipped task finished, in epoch milliseconds, or null when no timestamp is recorded. */
-export function shippedAt(task: TaskSummary): number | null {
-  const raw = task.closing?.shipped
-  if (typeof raw === "string" && raw.trim() !== "") {
-    const parsed = Date.parse(raw)
-    if (Number.isFinite(parsed)) return parsed
-  }
-  if (typeof task.gate?.decided === "number" && Number.isFinite(task.gate.decided))
-    return task.gate.decided
-  if (typeof task.created === "number" && Number.isFinite(task.created)) return task.created
-  return null
 }
 
 /**

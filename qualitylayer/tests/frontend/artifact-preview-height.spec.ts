@@ -1,25 +1,26 @@
-// A step page's artifact preview stays compact (Plan decision d14, kept by Max on 5 November 2026):
-// a short page shows whole; a tall page fits the 320 px cap at rest with no scroll inside it, and
-// Enlarge opens the whole page. The product task's Plan carries a short wireframe and a tall page,
-// one Interface tab each.
+// A document's artifact preview stays compact (Plan decision d14, kept by Max on 5 November 2026): a short
+// page shows whole; a tall page fits the 320 px cap at rest with no scroll inside it, and Enlarge opens
+// the whole page. A stop without a drawn page shows them in its document, one under the other.
 
 import type { Locator, Page } from "@playwright/test"
+import { PRODUCT_TALL_PAGE, PRODUCT_WIREFRAME } from "../../src/ui/demo/fixtures.ts"
 import { expect, test } from "./fixtures.ts"
+import { mountDocument } from "./stop-document.ts"
 import { accessibleWithin, tooltipsSettled } from "./task-helpers.ts"
 
-const PRODUCT_TASK = "product-brief"
+const MARKDOWN = ["short", "tall"]
+  .map((name) => `<!-- ql:artifact ${name} -->\n<!-- /ql:artifact -->`)
+  .join("\n\n")
 
-/** The Plan's Interface with the short page's tab or the tall page's tab shown, and that tab's preview. */
+/** The document with both screens, and the preview of the short or the tall one. */
 async function open(page: Page, which: "short" | "tall"): Promise<Locator> {
-  await page.goto(`/app-demo/?moment=now#/task/${PRODUCT_TASK}`)
-  const part = page.getByTestId("step-page").getByRole("region", { name: "Interface", exact: true })
-  await expect(part).toBeVisible()
-  const tabs = part.getByRole("tab")
-  await expect(tabs).toHaveCount(2)
-  if (which === "tall") await tabs.nth(1).click()
-  const preview = part.getByTestId("artifact-preview").filter({ visible: true })
-  await expect(preview).toHaveCount(1)
-  return preview
+  await mountDocument(page, {
+    markdown: `## Interface\n\n${MARKDOWN}\n`,
+    artifacts: { short: PRODUCT_WIREFRAME, tall: PRODUCT_TALL_PAGE },
+  })
+  const previews = page.getByTestId("stop-document").getByTestId("artifact-preview")
+  await expect(previews).toHaveCount(2)
+  return previews.nth(which === "short" ? 0 : 1)
 }
 
 const view = (preview: Locator) => preview.getByTestId("artifact-preview-viewport")
@@ -120,7 +121,7 @@ test("clicking a preview still enlarges it, and the cue and frame are accessible
   const tall = await open(page, "tall")
   await drawn(tall, "#top")
   await tooltipsSettled(page)
-  await accessibleWithin(page, "[data-testid=step-page] [data-testid=artifact-preview]")
+  await accessibleWithin(page, "[data-testid=stop-document] [data-testid=artifact-preview]")
   await tall.getByRole("button", { name: /^Enlarge/ }).click()
   await expect(page.getByTestId("artifact-preview-overlay")).toBeVisible()
   await page.keyboard.press("Escape")

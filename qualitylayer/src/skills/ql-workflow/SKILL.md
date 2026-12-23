@@ -11,7 +11,7 @@ When the project has a Product, use its rules, stories, components and evidence 
 
 The binary: `{{QUALITYLAYER_BIN}}`. Use it wherever a reply says `qualitylayer`.
 
-Three steps carry a task: **Plan** (read code, ask only what the person must decide, show visuals/diagrams, get one approval before code), **Implement** (build in the working tree cleanly without auto-committing), **Verify** (0-token deterministic checks/scans + fresh reviewer on `git diff <base>...HEAD` + working tree + untracked files, then the person reviews, approves and ships).
+Three steps carry a task: **Plan** (read code, ask only what the person must decide, draw the page they decide on, get one approval before code), **Implement** (build in the working tree cleanly without auto-committing), **Verify** (0-token deterministic checks/scans + fresh reviewer on `git diff <base>...HEAD` + working tree + untracked files, then the person reviews, approves and ships).
 
 ## Thin idempotent primitives
 
@@ -40,7 +40,7 @@ When asked to plan without naming QualityLayer and `qualitylayer settings get of
    - New task: `qualitylayer task start --json "<request>" --title "<short name>"` (`--type bug` for bugs, `--type review` for PR/branch review, `--from-plan <file>` for an existing plan, `--terminal` when headless, `--factory <id>` when they name a factory (`qualitylayer factory list`), `--gates two-gates|verify-only|autonomous` to set this task's approvals instead of Settings).
    - Continue / handle feedback: `qualitylayer next --json --task <task>` or `qualitylayer inbox show <task>`.
    - Build an approved Plan: `qualitylayer build start --json --task <task>`.
-2. **Scale to size & write visual-first:** small single-module tasks keep `01-plan.md` ultra-lean; larger tasks embed mockups (between `<!-- ql:artifact <name> -->` and `<!-- /ql:artifact -->`), fenced `mermaid` diagrams, and parallel helpers as needed. Use **big pictures and little words without withholding key details**: lead with mockups/diagrams and concrete outcomes in terse jargon-free bullets that never repeat what visuals or diffs show.
+2. **Scale to size, draw what the person decides on:** `01-plan.md` stays a short, exact agreement. Wherever the person decides, they read one HTML page you draw for them; the reply says what it is for and how. A small change gets a small page.
 3. **Never auto-commit:** work in the selected checkout's working tree. Verify and Review always inspect `git diff <base>...HEAD` + staged/unstaged working tree + untracked files. Commit, push, rebase, or switch branches only when the person asks.
 4. **Event-driven waiting (no polling loops):** when waiting on the person for an approval or answer, announce what is ready in one crisp line. If the reply names a `wait` command (`gate wait`, `question poll --wait`), run it (in the background if your harness wakes on completion); otherwise end your turn and QualityLayer wakes you. Never write your own sleep or polling loop.
 5. **Asking and approving:** use native pickers for `chat_questions` / `chat_review` when present, or the App Inbox. Both App and chat accept decisions interchangeably (atomic single-file gate — first answer wins, replays are idempotent). Record typed chat approvals only from the person's explicit words (`qualitylayer gate decide approve --asked "<their words>"`).

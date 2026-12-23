@@ -114,7 +114,6 @@ test.skipIf(chrome === null)(
       server.stop(true)
     }
   },
-  60_000,
 )
 
 /** Opens exported files in one browser; `run` gets the page of each. */
@@ -176,7 +175,6 @@ test.skipIf(!chrome)(
       )
     })
   },
-  60_000,
 )
 
 test.skipIf(!chrome)(
@@ -208,7 +206,6 @@ test.skipIf(!chrome)(
     )
     expect(sent.filter((path) => path === "/sent")).toEqual([])
   },
-  60_000,
 )
 
 test("a switch comes only with a dark look the page leaves to others", async () => {
@@ -281,7 +278,6 @@ test.skipIf(!chrome)(
       bodies(long.replace("<script>", "<canvas width=9 height=9></canvas><script>")),
     ).rejects.toThrow("too large")
   },
-  60_000,
 )
 
 test.skipIf(!chrome)(
@@ -300,7 +296,6 @@ test.skipIf(!chrome)(
       await tabs.waitFor("window.said[0] === 'rgb(255, 255, 255)'")
     })
   },
-  60_000,
 )
 
 test.skipIf(!chrome)(
@@ -339,5 +334,4 @@ test.skipIf(!chrome)(
       })
     }
   },
-  60_000,
 )

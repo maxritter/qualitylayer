@@ -5,8 +5,6 @@
 // a dialog with no invisible stop; text a card cuts names itself.
 
 import type { Page } from "@playwright/test"
-import { taskDocument } from "../../src/ui/demo/task/index.ts"
-import { stepCopy, toMarkdown } from "../../src/ui/reader/copy-out.ts"
 import { expect, openNavigation, test } from "./fixtures.ts"
 import { accessibleWithin, animationsSettled, taskMore, tooltipsSettled } from "./task-helpers.ts"
 
@@ -128,14 +126,12 @@ for (const width of WIDTHS) {
       await expect(trigger).toBeFocused()
       await trigger.press("Enter")
       await copy.getByRole("menuitem", { name: /^Copy as Markdown/ }).click()
-      const markdown = taskDocument("01-plan.md")
-      if (markdown === undefined) throw new Error("the personal task fixture has no Plan")
-      const body = markdown.replace(/^---\n[\s\S]*?\n---\n/, "")
-      const expected = toMarkdown(
-        stepCopy(body, { step: "plan", task: "usage-based-billing" }),
-        true,
-      )
-      await expect.poll(() => copied).toEqual([expected])
+      // The words of the drawn page, with the results under it: nothing of its HTML.
+      await expect.poll(() => copied.length).toBe(1)
+      expect(copied[0]).toContain("# Bill API customers for what they use")
+      expect(copied[0]).toContain("## How we prove it")
+      expect(copied[0]).toContain("The same request sent five times is billed once")
+      expect(copied[0]).not.toMatch(/<\/?(?:div|section|style|script|svg)\b/)
       await expect(copy).toBeHidden()
       await page.goto("/app-demo/#/artifacts")
       const more = page.locator("button.lib-more").first()

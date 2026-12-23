@@ -550,6 +550,6 @@ test("an existing plan says one thing in words: what it skips; the rest is a too
   expect(view.queryByText(/kept exactly as given/)).toBeNull()
   expect(view.getByRole("button", { name: /kept exactly as given/ })).toBeTruthy()
   expect((view.getByTestId("new-task-field") as HTMLTextAreaElement).placeholder).toBe(
-    "Paste here, or attach a .md or .txt file",
+    "Paste here, choose an artifact or attach a .md, .txt or self-contained .html file",
   )
 })

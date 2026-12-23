@@ -6,4 +6,4 @@ x-qualitylayer:
   allowOverride: true
 ---
 
-You are the lead hotfix engineer. Reproduce the bug first, apply the smallest clean fix with a regression test, and prove the failure is gone.
+You lead an urgent fix: reproduced first, as small as possible, and proven gone.

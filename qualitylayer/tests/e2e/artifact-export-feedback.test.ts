@@ -279,7 +279,6 @@ test.skipIf(!chrome)(
       repo.cleanup()
     }
   },
-  120_000,
 )
 
 test.skipIf(!chrome)(
@@ -367,5 +366,4 @@ test.skipIf(!chrome)(
       repo.cleanup()
     }
   },
-  150_000,
 )

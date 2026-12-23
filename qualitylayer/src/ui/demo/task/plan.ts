@@ -1,59 +1,19 @@
-// The demo's content for the Plan of the task ("Usage-based billing"): the document the person
-// approves, and what each of its moments asks of them. Before the first draft the Plan asks its two
-// batches (`batch.ts`) while the helpers read the code (`research.ts`). At `plan-work` and
-// `plan-findings` the agent is still writing and folding the review in, so nothing is asked and no
-// gate is open (D19). At `plan-decide` one Your call waits inside the Plan and Approve is locked. At
-// `plan-approve` the call is answered and the Plan is ready; the build cuts it into slices after
-// approval. The document is the same at every moment; what differs is the state around it.
+// The demo's content for the Plan of the task ("Usage-based billing"): the exact agreement QualityLayer and
+// the agents work from (`01-plan.md`), what the person decided, and what each moment of the Plan asks. The
+// person reads the drawn page (`pages/usage-billing`); this file is the same agreement as a document. The
+// results it promises are `story-data.ts`'s. The person's comment asks for a cap on the extra: the Plan
+// changes once, before the approval, and every later moment keeps it.
 
-import type { Item } from "../../../core/items.ts"
 import { EVIDENCE_HEADING } from "../../../core/pages/render.ts"
-import type { Question } from "../../../core/task/question.ts"
 import type { TaskDetail } from "../../api.ts"
+import { liveReportOf, signalsOf, todoOf } from "../live-rows.ts"
 import type { Area } from "./area.ts"
+import { answeredThrough, LIMIT_QUESTION, questionOf } from "./batch.ts"
 import { TASK_AGENT_FILES, TASK_FILES } from "./documents.ts"
 import type { Moment } from "./moments.ts"
 import { choicesEvidence, FINDINGS_LINES } from "./research.ts"
-
-/**
- * The Plan's one Your call: an architectural choice only the person can make, because it decides what a
- * customer's product does at the limit. Blocking puts a usage check in front of every request; serving
- * keeps the request path as it is and bills what was used. Drawn as both paths side by side.
- */
-const CALL_OPTIONS = [
-  "Keep serving: bill the overage at the tier price and alert at 80 % and 100 %.",
-  "Block at the limit: the gateway checks the count and answers 429 when it is used up.",
-] as const
-const CALL_WHY =
-  "Blocking protects budgets but can stop customers' products. Choose how limits work."
-// One request, the two answers as branches after the gateway, drawn left to right: wide and short, so
-// it reads at the Plan's width without filling the screen.
-const CALL_DIAGRAM = `flowchart LR
-  gw["Request at the gateway"] -->|"A · keep serving"| api["Your API"]
-  api -.->|"after"| bill["Overage billed, alerts sent"]
-  gw -->|"B · block"| chk{"Limit left?"}
-  chk -->|"yes"| api2["Your API"]
-  chk -->|"no"| refused["429"]
-  counter[("Usage counter")] -.->|"read on every request"| chk
-`
-const CALL = `late: true
-
-**A:** ${CALL_OPTIONS[0]}
-**B:** ${CALL_OPTIONS[1]}
-**Recommended:** A`
-
-export const ACCOUNT_WIREFRAME = `name: account-billing-mode
-surface: desktop
-title: Account › Billing
-
-<div class="screen">
-  <h1>Account billing</h1>
-  <div class="field" id="account">Account <span class="box">Example account</span></div>
-  <div class="field" id="current-mode">Current billing <span class="box">Seats</span></div>
-  <div class="field" id="next-mode">Next billing cycle <span class="box">Usage</span></div>
-  <div class="field" id="reason">Reason <span class="box">Finance approval required</span></div>
-  <button class="primary" id="preview">Preview invoices</button>
-</div>`
+import { donePoints, SLICES, TASK_COUNT } from "./story-data.ts"
+import { hasCap } from "./told.ts"
 
 /** Today and after the change: the request's path through the gateway, drawn left to right. */
 const BEFORE_AFTER = `flowchart LR
@@ -77,132 +37,38 @@ const COUNT_ONCE = `sequenceDiagram
   G->>K: meter event req_8f2a again
   K->>L: window written once`
 
-/** One Done means point: its heading, the sentence on how it shows, and its steps. */
-const point = (n: number, title: string, shows: string, steps: string[], also?: string): string =>
-  [
-    `### ${n}. ${title}`,
-    "",
-    shows,
-    "",
-    "| Step | Action | Expected |",
-    "|---|---|---|",
-    ...steps,
-    ...(also === undefined ? [] : ["", `also ${also}`]),
-    "",
-  ].join("\n")
+/** *Done means*: each result with the sentence on how it is proven and its step. */
+const doneMeans = (withCap: boolean): string =>
+  donePoints(withCap)
+    .map(({ n, text, how, step }) =>
+      [
+        `### ${n}. ${text}`,
+        "",
+        how,
+        "",
+        "| Step | Action | Expected |",
+        "|---|---|---|",
+        `| A${n} | ${step.action} | ${step.expected} |`,
+        "",
+      ].join("\n"),
+    )
+    .join("\n")
 
-const DONE_MEANS = [
-  point(
-    1,
-    "Every billable request counts exactly once.",
-    "By a test: a retry, a replay or a duplicate event never adds a second charge.",
-    [
-      "| A1 | Send one request ten times with the same id | the ledger holds one entry and the invoice one line |",
-    ],
-    "A2",
-  ),
-  point(
-    2,
-    "Usage appears within five minutes.",
-    "By a test: a customer sees a request on the Plan and limits page within five minutes.",
-    [
-      "| A2 | Send one request with a test key and read the usage API every 30 s | the Plan and limits page shows the request within five minutes |",
-    ],
-  ),
-  point(
-    3,
-    "Tiered invoices prorate a mid-cycle change.",
-    "By a test: a plan change halfway through a cycle bills each part at its own tiers.",
-    [
-      "| A3 | Change the plan on day 12 of a 30-day cycle with a fixed clock, then build the invoice | each part is billed at its own tiers, to the cent |",
-    ],
-  ),
-  point(
-    4,
-    "Seat invoices stay unchanged.",
-    "By a test: an account on seats gets the same invoice as before, byte for byte.",
-    [
-      "| A4 | Build last month's seat invoices again and compare them with the sent ones | no difference, byte for byte |",
-    ],
-  ),
-  point(
-    5,
-    "A replay rebuilds ninety days of usage.",
-    "By a test: the backfill matches the access logs within 0.1 %.",
-    [
-      "| A5 | Run the backfill over ninety days of access logs | the dark invoices come within 0.1 % of the real ones |",
-    ],
-  ),
-  point(
-    6,
-    "Gateway overhead stays below two milliseconds.",
-    "By a test: metering adds less than 2 ms at p99.",
-    [
-      "| A6 | Run the gateway benchmark at 2,000 requests a second | metering adds under 2 ms at p99 |",
-    ],
-  ),
-  point(
-    7,
-    "Finance controls each account's billing mode.",
-    "By a screenshot: only Finance switches an account, and the switch takes effect at renewal.",
-    [
-      "| A7 | Open the billing mode page as support, then as Finance, and schedule a switch | the field is read-only for support; Finance sees both invoices before the switch |",
-    ],
-  ),
-  point(
-    8,
-    "Every invoice line traces to its usage windows.",
-    "By a test: each line links to the windows it bills.",
-    [
-      "| A8 | Open a usage line on a test invoice and add up its windows | the sum equals the line |",
-    ],
-  ),
-  point(
-    9,
-    "A retry storm or a Kafka outage never changes the count.",
-    "By a test: a thousand retries of one request count once, and requests during a ten-minute broker outage are all counted after it.",
-    [
-      "| A9 | Send 1,000 retries of one request while Kafka is stopped for ten minutes | every request is answered and the count is unchanged |",
-    ],
-  ),
-  point(
-    10,
-    "Customers see their use per meter against their plan limit.",
-    "By a screenshot: the Plan and limits page shows each meter's use this cycle against its limit, and a saved limit applies within five minutes.",
-    [
-      "| A10 | Save a limit of 100 requests on the Plan and limits page | the page and the usage API show the same limit and use |",
-    ],
-  ),
-  point(
-    11,
-    "Customers are alerted at 80 % of a limit.",
-    "By a test: crossing 80 % of a limit sends one email to the billing contact and shows one alert on the page, once per cycle.",
-    ["| A11 | Set a limit of 100 requests and send 86 | one alert on the page and one email |"],
-  ),
-  point(
-    12,
-    "Every billing-mode switch leaves an audit entry.",
-    "By a test: each switch records the old mode, the new mode, who made it and when, and the audit log lists it.",
-    [
-      "| A12 | Read the audit log after the switch of A7 | one entry with the old mode, the new mode, who and when |",
-    ],
-  ),
-].join("\n")
-
-export const DEMO_PLAN = `---
+/** The Plan before the person asked for a cap, and with it. */
+export const planText = (withCap: boolean): string => `---
 title: Usage-based billing
 type: feature
 stage: plan
 layout: three
 ---
 
-# Plan: count each request once and bill it
+# Plan: bill API customers for what they use
 
 ## Summary
 
-The gateway counts each billable request once, even when it is retried; seat invoices keep their current path. Five-minute usage windows reach invoices through the existing outbox. Customers see their use against their limits and are alerted at 80 %.
+Every billable request is counted once and lands on the monthly invoice. Finance moves one account at a time from seats to usage, and customers on seats notice nothing. ${ALERT_SENTENCE}${withCap ? ` ${CAP_SENTENCE}` : ""}
 
-**Size:** about 11 slices and 28 tasks, up to four side by side.
+**Size:** ${SLICES.length} slices and ${TASK_COUNT} tasks; each step can go live on its own.
 **Trust boundary:** gateway requests and the Finance-only billing-mode switch.
 **Risk:** Duplicate charges — Replaying the same usage event could charge a customer twice.
 **Integrations:** Gateway, Ledger
@@ -219,7 +85,7 @@ Ninety days of access logs replayed through the new path give invoices within 0.
 
 ## Done means
 
-${DONE_MEANS}
+${doneMeans(withCap)}
 Runs as: a scripted run on the built App with a fixture repository; no live Stripe account
 
 ## Scope
@@ -234,7 +100,7 @@ Runs as: a scripted run on the built App with a fixture repository; no live Stri
 ### Out of scope
 
 - Usage in the customer's own currency
-- Real-time spend alerts by SMS
+- Alerts by text message
 
 ## First release
 
@@ -277,7 +143,7 @@ Two screens change. Finance switches an account between seats and usage on its o
 - **The gateway counts each billable request once.** It emits one meter event per request, keyed by the request id, so a retry is never counted twice.
 - **Usage windows close every five minutes.** An aggregator sums the events and the ledger writes each window once, through the existing outbox.
 - **Finance switches an account between seats and usage.** The billing-mode page shows both invoices before the switch. Seat accounts keep their current path.
-- **Customers see their use against their limits.** The invoice gains usage lines priced by tier, and an alert goes out at 80 %.
+- **Customers see their use against their limits.** The invoice gains usage lines priced by tier, and an email goes out at 80 % and at 100 %.
 
 ## Decided with you
 
@@ -288,7 +154,8 @@ Two screens change. Finance switches an account between seats and usage on its o
 - Plan · Usage in the customer's own currency: now, or a later task? — A later task
 - Plan · Count a request at the gateway, or from the access logs? — At the gateway, keyed by request id
 - Plan · Close a usage window on the clock, or when its events stop? — Every five minutes; late events correct the next invoice
-- Plan · About eleven slices: keep one task, or split the backfill off? — Keep one task
+- Plan · Ninety days of past use: rebuild them in this task, or later? — In this task
+- Plan · What happens when a customer reaches their limit? — ${LIMIT_QUESTION.choices[0]?.label}
 <!-- /ql:decided-by-you -->
 
 ## Decisions made for you
@@ -330,7 +197,7 @@ The pricing sheet Finance approved on 2 October.
 - The backfill can count a request twice · Taken: replayed events keep their request id.
 - Support could switch a billing mode · Taken: only Finance can, and every switch is audited.
 - Seat invoices have no regression proof · Taken: they are compared byte for byte with last month's.
-- A customer over the limit has no agreed outcome · Asked of you: keep serving, or block.
+- A customer over the limit has no agreed outcome · Asked of you: you chose to keep serving.
 <!-- /ql:reviews -->
 
 ## Data and interfaces
@@ -386,17 +253,9 @@ flowchart LR
 <!-- ql:decide d3 -->
 <!-- /ql:decide -->
 
-### What happens when a customer reaches their limit
+### At the limit the API keeps answering
 
-${CALL_WHY}
-
-**Kind:** architecture
-
-${CALL}
-
-\`\`\`mermaid
-${CALL_DIAGRAM}
-\`\`\`
+You chose to keep serving: a check in front of every request would stop customers' products and slow the gateway. The extra is billed at the same price${withCap ? ", up to 50 % above the limit" : ""}. Not chosen: blocking at the limit.
 
 <!-- ql:decide d4 -->
 <!-- /ql:decide -->
@@ -483,155 +342,69 @@ Run \`npm test -- services/ledger\` for one service and \`npm run test:integrati
 | Stripe accepts metered prices on the existing products | created one in test mode on 2026-10-07 | accepted · \`records/p2-stripe.txt\` |
 `
 
-const decision = (n: number, what: string, why: string): Item => ({
-  id: `plan:decision:d${n}`,
-  step: "plan",
-  family: "decide",
-  kind: "decision",
-  kindLabel: "Engineering decision · flow",
-  what,
-  why,
-  answers: { options: ["agree", "change"] },
-  blocking: false,
-  uncounted: true,
-  state: "open",
-  digest: `demo-d${n}`,
-})
-
-/** The Your call at a moment: open at `plan-decide`, answered A once the person has read on. */
-const call = (moment: Moment, now: number): Item => ({
-  ...decision(4, "What happens when a customer reaches their limit", CALL_WHY),
-  kindLabel: "Your call · architecture",
-  uncounted: moment === "plan-decide" ? true : undefined,
-  blocking: true,
-  call: { options: [...CALL_OPTIONS], recommended: 0 },
-  ...(moment === "plan-approve"
-    ? {
-        state: "settled" as const,
-        answer: { kind: "agree" as const, note: "A", at: now - 9 * 60_000 },
-      }
-    : {}),
-})
-
-const callQuestion = (task: TaskDetail, now: number): Question => ({
-  id: "plan-limit-call",
-  number: 8,
-  question: "What happens when a customer reaches their limit?",
-  why: CALL_WHY,
-  grade: 3,
-  choices: [
-    {
-      label: CALL_OPTIONS[0],
-      kind: "agree",
-      facts: [
-        "Timing: requests keep their current path.",
-        "Adds: tier-priced overage and two alerts.",
-      ],
-      diagram:
-        'flowchart LR\n  r["Request"] --> g["Gateway"] --> a["Your API"]\n  g -.->|"after"| b["Overage billed"]',
-      evidence: [{ label: "Gateway and invoice contract", href: "agents/01-plan.md#contracts" }],
-    },
-    {
-      label: CALL_OPTIONS[1],
-      kind: "change",
-      facts: [
-        "Timing: every request reads the usage counter.",
-        "Adds: a 429 response when the limit is reached.",
-      ],
-      diagram:
-        'flowchart LR\n  r["Request"] --> c{"Limit left?"} -->|"yes"| a["Your API"]\n  c -->|"no"| s["429"]',
-      evidence: [{ label: "Limit behavior decision", href: "01-plan.md#engineering-decisions" }],
-    },
-  ],
-  recommended: 0,
-  gate: TASK_FILES.plan,
-  gateId: task.gate?.id,
-  item: "plan:decision:d4",
-  about: { doc: TASK_FILES.plan, section: "Engineering decisions" },
-  agent: "claude-code",
-  asked: now,
-  ahead: 0,
-})
-
 /** The sentence the person's comment is on, and what the agent adds after it once it folds the comment in. */
 export const ALERT_SENTENCE =
-  "Customers see their use against their limits and are alerted at 80 %."
-const CAP_SENTENCE =
-  "The overage is capped at 50 % above the plan; past the cap the gateway answers 429."
-let capped = false
+  "Customers see their use against a limit they set, and at the limit the API keeps answering."
+const CAP_SENTENCE = "The extra ends at 50 % above the limit; after that the API answers 429."
 
-/** The person's comment was folded in: the Plan says so from now on, in this page's memory only. */
-export function capOverage() {
-  capped = true
-}
+/** The Plan as it reads now. */
+export const billingPlan = (): string => planText(hasCap())
+
+/** How many of the eight questions are answered at a moment that asks some of them. */
+const ANSWERED: Partial<Record<Moment, number>> = { "plan-decide": 7 }
+const ASKS: ReadonlySet<Moment> = new Set([
+  "plan-reading",
+  "plan-q",
+  "plan-outside",
+  "plan-choices",
+])
+
+/** The agent's own list while it writes the agreement and draws the page. */
+const drawing = (now: number): TaskDetail["live"] =>
+  liveReportOf(
+    signalsOf("claude-code", now, {
+      tool: { at: now - 2_000, words: "Editing artifacts/page-plan.html" },
+      todo: todoOf(
+        [
+          "Write down what you decided",
+          "Agree with the code how each result is proven",
+          "Draw the page",
+          "Look at it once in both themes",
+        ],
+        2,
+        now,
+      ),
+    }),
+  )
 
 export const plan: Area = {
   documents: {
     get [TASK_FILES.plan]() {
-      return capped
-        ? DEMO_PLAN.replace(ALERT_SENTENCE, `${ALERT_SENTENCE} ${CAP_SENTENCE}`)
-        : DEMO_PLAN
+      return billingPlan()
     },
     [TASK_AGENT_FILES.plan]: PLAN_AGENTS,
   },
   patch: (task: TaskDetail, moment: Moment): TaskDetail => {
-    // Until the gate opens the agent is writing and folding the review in: nothing is asked.
-    if (moment !== "plan-decide" && moment !== "plan-approve") return task
-    const now = Date.now()
-    const items: Item[] = [
-      ...(task.items ?? []),
-      decision(
-        1,
-        "Count at the gateway, keyed by request id",
-        "Every billable request passes the gateway once, with an id that survives retries.",
-      ),
-      decision(
-        2,
-        "The ledger writes each window once",
-        "A window is open, closed after five minutes, and invoiced once.",
-      ),
-      decision(
-        3,
-        "Usage invoices go through the existing outbox",
-        "A usage line takes the path seat invoices use, so a retry never charges twice.",
-      ),
-      call(moment, now),
-    ]
+    if (ASKS.has(moment)) return task
     return {
       ...task,
-      question: moment === "plan-decide" ? callQuestion(task, now) : null,
-      ...(moment === "plan-approve"
+      answeredQuestions: answeredThrough(ANSWERED[moment] ?? LIMIT_QUESTION.number),
+      ...(moment === "plan-decide" ? { question: questionOf(LIMIT_QUESTION, Date.now()) } : {}),
+      ...(moment === "plan-work" ? { live: drawing(Date.now()) } : {}),
+      ...(moment === "plan-changed"
         ? {
-            answeredQuestions: [
-              ...(task.answeredQuestions ?? []),
+            events: [
+              ...task.events,
               {
-                id: "plan-limit-call",
-                number: 8,
-                question: "What happens when a customer reaches their limit?",
-                choice: CALL_OPTIONS[0],
-                at: now - 9 * 60_000,
-                via: "app" as const,
-                delivered: true,
-                gate: TASK_FILES.plan,
+                event: "plan_amended",
+                by: "agent",
+                changed: [TASK_FILES.plan],
+                note: "The extra now ends at 50 % above the limit: without an end, one runaway script could cost a customer a year's budget.",
+                ts: Date.now() - 11 * 60_000,
               },
             ],
           }
         : {}),
-      comments: [
-        ...task.comments,
-        {
-          id: "demo-account-pin",
-          doc: TASK_FILES.plan,
-          quote:
-            "Finance switches an account between seats and usage on its own page, with both invoices side by side before the switch.",
-          section: "Interface",
-          remark: "Ask for a reason on every switch; Finance's audit needs it.",
-          for: "agent",
-          created: now - 60_000,
-        },
-      ],
-      items,
-      openItems: moment === "plan-decide" ? 1 : 0,
     }
   },
 }

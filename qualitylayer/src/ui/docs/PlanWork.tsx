@@ -1,5 +1,4 @@
 import type { TaskSurfaceProps } from "../interaction/props.ts"
-import { PlanNowContext } from "./context.ts"
 import { useDocumentFullSize } from "./mode.ts"
 
 /** The complete Plan as its step page draws it; a task handed back shows its ready prompt instead. */
@@ -16,5 +15,5 @@ export function PlanWork(props: TaskSurfaceProps) {
         </pre>
       </div>
     )
-  return <PlanNowContext value={true}>{props.documentReader ?? props.children}</PlanNowContext>
+  return props.documentReader ?? props.children
 }

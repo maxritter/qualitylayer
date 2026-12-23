@@ -184,4 +184,4 @@ test("the preview's words go to the planner; with no session open they stay as t
   // Files cannot ride along as feedback: the field keeps them and says why.
   const withFile = await deliver({ ...draft, files: [new File(["x"], "a.png")] })
   expect(withFile.status).toBe("failed")
-}, 10_000)
+})

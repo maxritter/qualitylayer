@@ -100,4 +100,4 @@ test("the first message of a plain session brings the lessons, once, and session
   const search = await repo.run(["memory", "search", "migrations hang"], { env: { PATH: path } })
   expect(search.json.ok).toBe(true)
   expect((search.json.memories as { id: string }[]).map((m) => m.id)).toContain(id)
-}, 120_000)
+})

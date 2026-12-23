@@ -7,21 +7,23 @@ import type { Comment } from "../../core/gate/comments.ts"
 import {
   type DecidedGate,
   type Item,
-  KIND_LABEL,
   resolveItem,
   type StepChecks,
   type StepParts,
 } from "../../core/items.ts"
 import { item } from "./story.ts"
 
+/** The export bug at each stop of the Bugfix factory, and while its fix is built (`bug-task.ts`). */
+export const BUG_STATES = ["bug", "bug-cause", "bug-fix", "bug-verify"] as const
+export type BugState = (typeof BUG_STATES)[number]
+
 /**
- * The states the demo shows besides the plain first look, asked for in the address:
- * `?state=bug` (a bug the agent is reproducing in Codex) and `?state=small` (a change handed back as
- * too small for a plan), and `?state=long` (a project and a task with names far longer than a row
- * has room for, to see how every list holds them).
+ * The states the demo shows besides the plain first look, asked for in the address: `?state=bug` and the
+ * bug's later stages, `?state=small` (a change handed back as too small for a plan) and `?state=long` (a
+ * project and a task with names far longer than a row has room for, to see how every list holds them).
  */
 export type DemoVariant = {
-  state?: "bug" | "small" | "long"
+  state?: BugState | "small" | "long"
   /**
    * The demo as a visitor first meets it (Max, 10 November 2026): Home holds three things that need
    * you and three running tasks. The other tasks and asks are kept; `?tasks=all` lists them.
@@ -29,7 +31,7 @@ export type DemoVariant = {
   home?: "calm"
 }
 
-const STATES = ["bug", "small", "long"] as const
+const STATES = [...BUG_STATES, "small", "long"] as const
 
 /** What the agents proved at Plan, for its violet line. */
 const checks = (plan: string[]): StepChecks => ({ plan })
@@ -70,52 +72,6 @@ const stamp = (items: Item[]): Item[] =>
     }
   })
 
-/** A bug's Plan: When, Today, Expected, Must keep working, then Done means. */
-const BUG_ITEMS = (): Item[] => [
-  item(
-    "plan:asked:1",
-    "plan",
-    "asked",
-    "An export of more than 100,000 rows times out after 30 seconds",
-    {
-      family: "decide",
-      kindLabel: "Is this the bug?",
-      answers: { options: ["agree", "change"], labels: { agree: "Yes", change: "Not quite" } },
-      media: {
-        kind: "facts",
-        rows: [
-          { label: "When", value: "An account with 120,000 rows exports to CSV" },
-          {
-            label: "Today",
-            value: "The request times out after 30 s; the user gets an empty file",
-          },
-          { label: "Expected", value: "The export finishes and downloads, at any size" },
-          {
-            label: "Must keep working",
-            value: "Small exports stay instant; the CSV columns and order do not change",
-          },
-        ],
-      },
-    },
-  ),
-  item("plan:done:1", "plan", "done", "The checks the fix must pass", {
-    family: "decide",
-    kindLabel: `${KIND_LABEL.done} · 3`,
-    count: 3,
-    answers: { options: ["agree"] },
-    children: [
-      "A 120,000-row export finishes and downloads",
-      "A test reproduces the timeout first and passes after the fix",
-      "A 50-row export is as fast as before",
-    ].map((outcome, index) =>
-      item(`plan:done:1:${index + 1}`, "plan", "done", outcome, {
-        family: "decide",
-        answers: { options: [] },
-      }),
-    ),
-  }),
-]
-
 /** The two extra tasks the Plan states add: a bug at Plan, and a change handed back as too small. */
 export const BUG_TASK = "export-timeout"
 export const SMALL_TASK = "rename-heading"
@@ -126,15 +82,6 @@ export function extraTask(
   comments: Comment[],
 ): { items: Item[]; parts: StepParts; checked: StepChecks } | null {
   const env = { comments, decided: [] as DecidedGate[] }
-  if (id === BUG_TASK)
-    return {
-      items: stamp(BUG_ITEMS()).map((it) => resolveItem(it, env)),
-      parts: {},
-      checked: checks([
-        "reproduced the timeout with 120,000 rows",
-        "cause: one database query per row",
-      ]),
-    }
   if (id === SMALL_TASK)
     return {
       items: stamp(SMALL_ITEMS()).map((it) => resolveItem(it, env)),

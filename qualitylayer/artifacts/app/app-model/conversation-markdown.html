@@ -3,16 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Conversation formatting</title>
   <meta name="ql:group" content="Agent and conversation">
-  <meta name="description" content="The current production App and Conversation renderer with illustrative Markdown records: tables, headings, code, safe links and a loose recorded checklist with a long file path. No message is sent, agent started or command run. Source comparisons cover narrow panes and both themes; installed qualification is separate.">
+  <title>Conversation formatting</title>
+  <meta name="description" content="The App's Conversation with illustrative Markdown records: tables, headings, code, safe links and a recorded checklist with a long file path. No message is sent, agent started or command run.">
   <meta name="ql:ready-selector" content=".cv-say .cv-task-list">
-  
-  <style>html,body,#root{height:100%;margin:0}</style>
+  <meta name="ql:contract" content="conversation-markdown-contract.md">
+  <link rel="stylesheet" href="current-demo.css">
+  <style>
+    body { margin: 0; overflow: hidden }
+    #current-task, #current-demo-root { height: 100dvh }
+  </style>
 </head>
-<body>
-  <div id="root" data-screen-label="Conversation formatting">Opening the preview…</div>
-  <script>const query=new URLSearchParams(window.QL_PREVIEW_QUERY??location.search);query.set("scene","checklist");window.QL_PREVIEW_QUERY=query.toString();</script>
-  <script src="plan-preview-part-01.js"></script><script src="plan-preview-part-02.js"></script><script src="plan-preview-part-03.js"></script><script src="plan-preview-part-04.js"></script><script src="plan-preview-part-05.js"></script><script src="plan-preview-part-06.js"></script><script src="plan-preview-part-07.js"></script><script src="plan-preview-part-08.js"></script><script src="plan-preview-part-09.js"></script><script src="plan-preview-part-10.js"></script><script src="plan-previews.js"></script>
+<body class="source-preview">
+  <div id="current-task" data-screen-label="Conversation formatting" data-moment="verify" data-conversation="formatting">
+    <div id="current-demo-root"></div>
+  </div>
+  <script>window.fetch = async () => new Response(null, {status: 503})</script>
+  <script src="current-demo.bundle.js"></script>
 </body>
 </html>

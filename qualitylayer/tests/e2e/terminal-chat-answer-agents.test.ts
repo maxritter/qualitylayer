@@ -151,7 +151,7 @@ for (const fixture of FIXTURES) {
     } finally {
       repo.cleanup()
     }
-  }, 60_000)
+  })
 }
 
 const APPROVE_PLAN = {
@@ -228,7 +228,7 @@ for (const fixture of FIXTURES) {
     } finally {
       plan.repo.cleanup()
     }
-  }, 120_000)
+  })
 
   test.concurrent(`${fixture.agent}: gate decide approved --asked takes the typed Approve from the chat's own record`, async () => {
     const plan = await atPlanApproval(fixture)
@@ -248,7 +248,7 @@ for (const fixture of FIXTURES) {
     } finally {
       plan.repo.cleanup()
     }
-  }, 120_000)
+  })
 
   test.concurrent(`${fixture.agent}: the option number and the exact label approve the Plan as typed`, async () => {
     for (const typed of ["1", "Approve Plan"]) {
@@ -262,7 +262,7 @@ for (const fixture of FIXTURES) {
         plan.repo.cleanup()
       }
     }
-  }, 120_000)
+  })
 
   test.concurrent(`${fixture.agent}: a typed Give feedback does not approve the Plan`, async () => {
     const plan = await atPlanApproval(fixture)
@@ -274,5 +274,5 @@ for (const fixture of FIXTURES) {
     } finally {
       plan.repo.cleanup()
     }
-  }, 120_000)
+  })
 }

@@ -1,4 +1,5 @@
 import { afterAll, afterEach, expect, mock, spyOn, test } from "bun:test"
+import { resolveTaskAttention } from "../../src/core/interaction-shell/attention.ts"
 import type { BatchAnswer, TurnSnapshot } from "../../src/interaction/contracts.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
 
@@ -177,12 +178,11 @@ test("future implementation names Plan as the actual prerequisite step", () => {
   expect(open).toHaveBeenCalledWith("01-plan.md")
 })
 
-// The Plan's open decision is a Your call, asked as a question (the question card, layout A): its two
-// options, A (recommended, agrees with the Plan) and B (changes it), are answered through the API's
-// answerQuestion, which the demo's local adapter settles with the option's letter. The old toast
-// and its Undo are gone: the card becomes the receipt of the click.
-for (const kind of ["agree", "change"] as const)
-  test(`the source demo's Your call ${kind} is answered by letter through its local answer adapter`, async () => {
+// The last decision before the page is drawn is one question with two options, the first recommended.
+// Either is answered through the API's answerQuestion, which the demo's local adapter settles; the card
+// becomes the receipt of the click.
+for (const pick of ["recommended", "other"] as const)
+  test(`the source demo's open question takes the ${pick} option through its local answer adapter`, async () => {
     const fetch = spyOn(globalThis, "fetch").mockRejectedValue(new Error("No live API in demo"))
     try {
       const demo = createDemoApi(() => {}, "plan", {}, "plan-decide").api
@@ -190,9 +190,7 @@ for (const kind of ["agree", "change"] as const)
       const api = { ...demo, answerQuestion } as typeof demo
       const task = await api.task(DEMO_TASK_ID)
       const question = task.question
-      const item = task.items?.find((row) => row.id === question?.item)
-      if (!question || !item) throw new Error("The Plan fixture must contain its open decision")
-      expect(item.call?.options).toHaveLength(2)
+      if (!question) throw new Error("The Plan fixture must contain its open decision")
       expect(question.choices).toHaveLength(2)
       const props = {
         task,
@@ -215,25 +213,23 @@ for (const kind of ["agree", "change"] as const)
       expect(rows).toHaveLength(2)
       const [first, second] = rows as [HTMLElement, HTMLElement]
       expect(rtl.within(first).getByRole("button", { name: /^1\s*Recommended/ })).toBeTruthy()
-      if (kind === "change")
+      if (pick === "other")
         rtl.fireEvent.click(rtl.within(second).getByRole("button", { name: /^2\s*/ }))
       rtl.fireEvent.click(
-        await rtl.within(kind === "agree" ? first : second).findByTestId("focus-choice-choose"),
+        await rtl
+          .within(pick === "recommended" ? first : second)
+          .findByTestId("focus-choice-choose"),
       )
       await rtl.waitFor(() => expect(answerQuestion).toHaveBeenCalledTimes(1))
       expect(answerQuestion.mock.calls[0]?.[0]).toBe(DEMO_TASK_ID)
       expect(answerQuestion.mock.calls[0]?.[1]).toEqual({
         id: question.id,
-        choice: kind === "agree" ? 0 : 1,
+        choice: pick === "recommended" ? 0 : 1,
       })
       const answered = await api.task(DEMO_TASK_ID)
       expect(answered.question).toBeNull()
-      expect(answered.items?.find((row) => row.id === item.id)).toMatchObject({
-        state: "settled",
-        answer: { kind, note: kind === "agree" ? "A" : "B" },
-      })
       // The card is the receipt of the click, naming the option that was chosen.
-      const label = question.choices[kind === "agree" ? 0 : 1]?.label ?? ""
+      const label = question.choices[pick === "recommended" ? 0 : 1]?.label ?? ""
       expect(rendered.getByTestId("focus-answered").textContent).toContain(
         `Question ${question.number} sent`,
       )
@@ -422,7 +418,7 @@ test("reused and running checks draw no turn card; the header panel shows the ru
   expect(panel.container.textContent).not.toContain("reused: nothing changed")
 })
 
-test("a stopped agent still gets its resume card, without the reused commands", () => {
+test("the page does not repeat that the agent stopped: the banner says it and continues it", () => {
   const task = detail({
     stage: "implement",
     action: null,
@@ -444,10 +440,8 @@ test("a stopped agent still gets its resume card, without the reused commands", 
       refusal: null,
       progress: null,
     },
-    reusedChecks: ["bun run typecheck"],
   })
+  expect(resolveTaskAttention(task)?.kind).toBe("session-stalled")
   const card = rtl.render(<AgentTurn {...turnProps(task)} />)
-  expect(card.getByRole("heading").textContent).toContain("stopped")
-  expect(card.container.querySelector(".q-cmdline")).toBeNull()
-  expect(card.container.textContent).not.toContain("reused: nothing changed")
+  expect(card.container.textContent).toBe("")
 })

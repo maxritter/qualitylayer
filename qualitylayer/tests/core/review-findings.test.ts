@@ -11,8 +11,10 @@ import {
   anotherRunsPath,
   disposeFinding,
   lineFindings,
+  stageFindings,
 } from "../../src/core/review/findings.ts"
 import type { Task } from "../../src/core/task/store.ts"
+import type { ComponentCheckRecord, ResolvedFactoryRun } from "../../src/factory-contracts.ts"
 import { memCtx } from "../helpers/memCtx.ts"
 
 const files = ["services/gateway/src/meter.ts", "src/core/config.ts"]
@@ -183,6 +185,76 @@ describe("the findings on lines", () => {
       "dismissed",
       "Lists are never empty here.",
     ])
+  })
+})
+
+describe("what a factory's checks found", () => {
+  const found = (stepId: string, outcome: string, ...at: [number, string][]) =>
+    ({
+      stepId,
+      point: "suite",
+      outcome,
+      findings: at.map(([startLine, message], n) => ({
+        id: `finding-${n + 1}`,
+        file: "src/core/config.ts",
+        startLine,
+        message,
+      })),
+    }) as unknown as ComponentCheckRecord
+  const runWith = (...rounds: [string, ...ComponentCheckRecord[]][]) =>
+    ({
+      pinnedSpec: {
+        blueprint: { stages: { checks: { suite: "a" }, more: { suite: "b" } } },
+        suites: {
+          a: { steps: [{ id: "lint", label: "Types" }] },
+          b: { steps: [{ id: "lint", label: "Style" }] },
+        },
+        reviews: {},
+      },
+      attempts: rounds.map(([stageId, ...checkRecords]) => ({ stageId, checkRecords })),
+    }) as unknown as ResolvedFactoryRun
+  const shown = (run: ResolvedFactoryRun) =>
+    stageFindings(run, files).map(({ line, state, by }) => [line, state, by])
+  const SAME = "Missing return"
+
+  test("the same words on two lines are two findings, each with its own name", () => {
+    const run = runWith(["checks", found("lint", "failed", [2, SAME], [10, SAME])])
+    expect(shown(run)).toEqual([
+      [2, "open", "Types"],
+      [10, "open", "Types"],
+    ])
+    expect(new Set(stageFindings(run, files).map(({ id }) => id)).size).toBe(2)
+  })
+
+  test("the fixed one says so, and the other keeps its name while its line moves", () => {
+    const first = runWith(["checks", found("lint", "failed", [2, SAME], [10, SAME])])
+    const names = stageFindings(first, files).map(({ id }) => id)
+    // The reviewer numbers its findings anew each round: the number names nothing.
+    const later = runWith(
+      ["checks", found("lint", "failed", [2, SAME], [10, SAME])],
+      ["checks", found("lint", "failed", [10, SAME])],
+      ["checks", found("lint", "failed", [12, SAME])],
+    )
+    expect(shown(later)).toEqual([
+      [2, "fixed", "Types"],
+      [12, "open", "Types"],
+    ])
+    expect(stageFindings(later, files).map(({ id }) => id)).toEqual(names)
+    // One more where the moved one first stood is a finding of its own.
+    const more = runWith(
+      ["checks", found("lint", "failed", [10, SAME])],
+      ["checks", found("lint", "failed", [12, SAME])],
+      ["checks", found("lint", "failed", [10, SAME], [12, SAME])],
+    )
+    expect(new Set(stageFindings(more, files).map(({ id }) => id)).size).toBe(2)
+  })
+
+  test("a check of the same name in another suite settles nothing here", () => {
+    expect(
+      shown(
+        runWith(["checks", found("lint", "failed", [2, SAME])], ["more", found("lint", "passed")]),
+      ),
+    ).toEqual([[2, "open", "Types"]])
   })
 })
 

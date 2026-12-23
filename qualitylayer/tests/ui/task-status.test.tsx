@@ -239,16 +239,10 @@ describe("the status chip's rows at the moments", () => {
   test("plan-q: research helpers remain available in the one closed details fold", () => {
     const view = panel(demoTask("plan-q"))
     expect(view.queryByTestId("early-research")).toBeNull()
-    expect(text(view.getByTestId("helper-history"))).toContain("Research · questions 1, 2")
-    expect((view.getByTestId("agent-details") as HTMLDetailsElement).open).toBe(false)
-  })
-
-  test("plan-work: the Plan review remains an active helper in session details", () => {
-    const view = panel(demoTask("plan-work"))
-    expect(text(view.getByTestId("helper-history"))).toContain("Plan · reviewed by a second reader")
-    expect(view.getByTestId("agent-details").querySelector("summary")?.textContent).toContain(
-      "1 helper active",
+    expect(text(view.getByTestId("helper-history"))).toContain(
+      "Research · Reads the gateway and the message queue",
     )
+    expect((view.getByTestId("agent-details") as HTMLDetailsElement).open).toBe(false)
   })
 
   test("plan-findings: still folding in, so the review is still running", () => {

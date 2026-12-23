@@ -45,13 +45,9 @@ const PLAIN: Record<string, { question: string; why: string; choices: string[] }
     ],
   },
   r3: {
-    question: "The work is about eleven slices: ship it as one task, or as two?",
-    why: "Rebuilding past usage is three slices. Split off, the rest ships a day sooner, but invoices start without history.",
-    choices: [
-      "One task",
-      "Two tasks: billing first, past usage after",
-      "Skip rebuilding past usage",
-    ],
+    question: "Count the last ninety days again now, or in a task of its own?",
+    why: "It shows that the new count gives the invoices customers really got. Left for later, the first real invoice is the first proof.",
+    choices: ["Now", "In a later task", "Not at all"],
   },
 }
 

@@ -1,25 +1,8 @@
-// Preview a stage. A stage with a component renders its example through the injected renderer, in
-// a Light or Dark preview whose text and surface tokens belong to the preview theme (P1-38).
-// A native stage has no sample to render, so the action is "Stage details": what the stage shows,
-// checks and stops for, read from its definition (P1-24). No theme switch there.
-import {
-  BlocksIcon,
-  CircleCheckIcon,
-  EyeIcon,
-  HandIcon,
-  ListChecksIcon,
-  MoonIcon,
-  ScaleIcon,
-  SunIcon,
-} from "lucide-react"
-import { type ReactElement, useEffect, useState } from "react"
-import type {
-  ComponentBrowserApi,
-  ComponentScope,
-  ComponentSectionView,
-  FactorySpec,
-  FactoryStageDef,
-} from "../../factory-contracts.ts"
+import { EyeIcon } from "lucide-react"
+import { useContext } from "react"
+import { stopSections } from "../../core/factory/page-schema.ts"
+import { stopOf } from "../../core/stop/names.ts"
+import type { FactorySpec, FactoryStageDef } from "../../factory-contracts.ts"
 import { Button } from "../components/ui/button.tsx"
 import {
   Dialog,
@@ -28,192 +11,69 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../components/ui/dialog.tsx"
-import { renderPreview } from "../components-protocol/index.ts"
-import { humanGateLabel } from "./factory-helpers.ts"
+import { PageList } from "./FactoryPageSections.tsx"
+import { type FactoryPages, FactoryPagesContext } from "./factory-pages.ts"
 
-export type FactoryStagePreviewModalProps = {
-  scope: ComponentScope
-  stage: FactoryStageDef
-  spec?: FactorySpec
-  componentsApi: ComponentBrowserApi
-  renderComponent?: (section: ComponentSectionView) => ReactElement | null
-  onClose: () => void
-}
-
-function appTheme(): "light" | "dark" {
-  return typeof document !== "undefined" && document.documentElement.classList.contains("dark")
-    ? "dark"
-    : "light"
-}
-
-function humanBlock(ref: string): string {
-  const tail = ref.split("/").pop() ?? ref
-  return tail.replace(/[-_]+/g, " ").replace(/^./, (c) => c.toUpperCase())
-}
-
-/** What a native stage shows and does, in the order a person meets it. */
-export function stageOutline(
-  stage: FactoryStageDef,
-  spec?: FactorySpec,
-): ReadonlyArray<{ title: string; items: readonly string[] }> {
-  const out: Array<{ title: string; items: readonly string[] }> = []
-  const sections = (stage.planSections ?? []).map((edit) =>
-    edit.op === "add"
-      ? edit.title
-      : edit.op === "component"
-        ? (edit.title ?? humanBlock(edit.component))
-        : humanBlock(edit.target),
-  )
-  if (sections.length > 0) out.push({ title: "Sections", items: sections })
-  const build = (stage.buildBlocks ?? []).map(humanBlock)
-  if (build.length > 0) out.push({ title: "While building", items: build })
-  const suite = stage.suite ? spec?.suites[stage.suite] : undefined
-  const checks = suite
-    ? suite.steps.map((step) =>
-        humanBlock(
-          step.kind === "component" ? step.component : step.kind === "builtin" ? step.use : step.id,
-        ),
-      )
-    : []
-  if (checks.length > 0) out.push({ title: "Checks", items: checks })
-  const reviews = (stage.parallel ?? []).map((id) => spec?.reviews[id]?.label ?? humanBlock(id))
-  if (reviews.length > 0) out.push({ title: "Reviews", items: reviews })
-  const gates = stage.gateOrder.map((id) => humanGateLabel(id, Boolean(stage.gates[id]?.final)))
-  if (gates.length > 0) out.push({ title: "Stops for you", items: gates })
-  return out
-}
-
-const OUTLINE_ICONS: Readonly<Record<string, typeof ListChecksIcon>> = {
-  Sections: ListChecksIcon,
-  "While building": BlocksIcon,
-  Checks: CircleCheckIcon,
-  Reviews: ScaleIcon,
-  "Stops for you": HandIcon,
+function withPages(spec: FactorySpec, pages: FactoryPages | null) {
+  const stages = { ...spec.blueprint.stages }
+  for (const stage of Object.values(stages)) {
+    const file = pages?.page(stage.id)
+    if (file && file.from !== "standard" && file.saved !== null)
+      stages[stage.id] = { ...stage, page: { file: file.file, from: file.from, text: file.saved } }
+  }
+  return { ...spec, blueprint: { ...spec.blueprint, stages } }
 }
 
 export function FactoryStagePreviewModal({
-  scope,
   stage,
   spec,
-  componentsApi,
-  renderComponent,
   onClose,
-}: FactoryStagePreviewModalProps): ReactElement {
-  const [theme, setTheme] = useState<"light" | "dark">(appTheme)
-  const [section, setSection] = useState<ComponentSectionView | null>(null)
-  const [loading, setLoading] = useState(Boolean(stage.component))
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    let active = true
-    if (!stage.component) {
-      setSection(null)
-      setLoading(false)
-      return
-    }
-    const ref = stage.component
-    setLoading(true)
-    setError(null)
-    componentsApi
-      .get(scope, ref)
-      .then((info) => componentsApi.preview(scope, ref, info.example ?? {}))
-      .then((view) => {
-        if (!active) return
-        setSection(view)
-        setLoading(false)
-      })
-      .catch((err) => {
-        if (!active) return
-        setError(err instanceof Error ? err.message : "Could not load stage preview.")
-        setLoading(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [componentsApi, scope, stage.component])
-
-  const rendered = section
-    ? (renderComponent?.(section) ?? renderPreview(section, { theme }))
-    : null
-  const outline = stageOutline(stage, spec)
-
+}: {
+  stage: FactoryStageDef
+  spec?: FactorySpec
+  onClose: () => void
+}) {
+  const pages = useContext(FactoryPagesContext)
+  const stop = stopOf(stage)
+  const pinnedSpec = spec && withPages(spec, pages)
+  const page = stop && stopSections(pinnedSpec?.blueprint.stages[stage.id] ?? stage, { pinnedSpec })
   return (
-    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
       <DialogContent
-        className="fac-sheet sm:max-w-[720px]"
+        className="fac-sheet sm:max-w-[600px]"
         data-testid="factory-stage-preview-modal"
       >
         <DialogHeader>
           <DialogTitle className="fac-dlg-title">
             <EyeIcon size={16} />
-            {stage.component ? `Preview · ${stage.displayName}` : `${stage.displayName} · details`}
+            {stage.displayName}
           </DialogTitle>
           <DialogDescription>
-            {stage.description ??
-              (stage.component
-                ? "Rendered from the component's example data."
-                : "What this stage shows and checks, and where it stops for you.")}
+            {stop
+              ? stop.prompt
+                  .replace(/each Done means point/gi, "each agreed result")
+                  .replace(/Done means/g, "How we prove it") || "Review this stage’s page."
+              : "A live list shows what the agents are working on."}
           </DialogDescription>
         </DialogHeader>
-        <div className="fac-dlg-body">
-          {stage.component ? (
-            <>
-              <fieldset className="fac-mode-pill" aria-label="Preview theme">
-                <button
-                  type="button"
-                  className="fac-mode-btn"
-                  aria-pressed={theme === "light"}
-                  onClick={() => setTheme("light")}
-                >
-                  <SunIcon size={12} aria-hidden="true" />
-                  <span>Light</span>
-                </button>
-                <button
-                  type="button"
-                  className="fac-mode-btn"
-                  aria-pressed={theme === "dark"}
-                  onClick={() => setTheme("dark")}
-                >
-                  <MoonIcon size={12} aria-hidden="true" />
-                  <span>Dark</span>
-                </button>
-              </fieldset>
-              {error ? <div className="fac-error">{error}</div> : null}
-              {loading ? <p className="fac-note">Loading preview…</p> : null}
-              <div className="fac-preview-surface" data-theme={theme}>
-                {rendered ??
-                  (section ? (
-                    <pre className="fac-preview-md">
-                      {section.fallbackMarkdown || "This component has no example yet."}
-                    </pre>
-                  ) : null)}
-              </div>
-            </>
-          ) : (
-            <div className="fac-outline" data-testid="stage-outline">
-              {outline.length === 0 ? (
-                <p className="fac-note">This stage runs with its default sections and checks.</p>
-              ) : (
-                outline.map((group) => {
-                  const Icon = OUTLINE_ICONS[group.title] ?? ListChecksIcon
-                  return (
-                    <section key={group.title}>
-                      <h4>
-                        <Icon size={13} aria-hidden="true" />
-                        {group.title}
-                      </h4>
-                      <ul>
-                        {group.items.map((item) => (
-                          <li key={item}>{item}</li>
-                        ))}
-                      </ul>
-                    </section>
-                  )
-                })
-              )}
-            </div>
-          )}
-        </div>
+        {page && (
+          <div className="fac-dlg-body" data-testid="stage-outline">
+            {page.intro && <p>{page.intro}</p>}
+            {page.sections.length ? (
+              <PageList
+                sections={page.sections}
+                surface={stage.surface === "plan" ? "plan" : "verify"}
+              />
+            ) : (
+              <p className="fac-note">The agent chooses the sections.</p>
+            )}
+          </div>
+        )}
         <div className="fac-sheet-go">
           <Button size="sm" variant="outline" onClick={onClose}>
             Done

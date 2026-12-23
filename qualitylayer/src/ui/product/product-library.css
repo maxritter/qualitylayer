@@ -3,7 +3,6 @@
 }
 .ql-library-bar,
 .ql-library-section-head,
-.ql-library-actions,
 .ql-library-search,
 .ql-library-meta,
 .ql-library-meta > span,
@@ -15,11 +14,6 @@
   display: flex;
   align-items: center;
   gap: 9px;
-}
-.ql-library-actions {
-  flex-wrap: wrap;
-  gap: 6px;
-  justify-content: flex-end;
 }
 /* Its arrow lines up with the page's edge. */
 .ql-library-back {

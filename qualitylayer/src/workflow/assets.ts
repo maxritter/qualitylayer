@@ -7,8 +7,9 @@ import manageSkill from "../skills/ql-manage/SKILL.md" with { type: "text" }
 import qualitySkill from "../skills/ql-quality/SKILL.md" with { type: "text" }
 import skill from "../skills/ql-workflow/SKILL.md" with { type: "text" }
 import artifactTemplate from "./artifacts/artifact.html.tmpl" with { type: "text" }
+import pageTemplate from "./artifacts/page.html.tmpl" with { type: "text" }
 import wireframeTemplate from "./artifacts/wireframe.html.tmpl" with { type: "text" }
-import pictures from "./phases/_pictures.md" with { type: "text" }
+import page from "./phases/_page.md" with { type: "text" }
 import style from "./phases/_style.md" with { type: "text" }
 import anotherReview from "./phases/another-review.md" with { type: "text" }
 import artifactAuthoring from "./phases/artifact-authoring.md" with { type: "text" }
@@ -64,16 +65,17 @@ const phases: Record<string, string> = {
   "artifact-authoring": join(artifactAuthoring),
   "artifact-check": join(artifactCheck),
   // The Plan: understand, read, ask, write, draft and gate, in one text for the whole step.
-  // The steps that draw carry the picture rules (_pictures.md).
-  plan: join(plan, style, pictures),
-  "plan-bugfix": join(plan, planBugfix, style, pictures),
+  plan: join(plan, style),
+  "plan-bugfix": join(plan, planBugfix, style),
   // A task started from an existing plan: the Plan maps the person's original.
   "plan-adopted": join(planAdopted, style),
   "research-helper": join(researchHelper),
   "cross-review": join(crossReview),
   "cross-review-round": join(crossReviewRound),
-  // Implement cuts the Plan into slices and cards, then builds them; it asks the person nothing
-  // and has no Diagrams section, so it omits _style.md and _pictures.md.
+  // How to draw the page of a stop, for every stage of every factory that ends in the person's
+  // decision; core/factory-runtime/stage-text.ts names the page and adds what the factory asks for.
+  page: join(page),
+  // Implement cuts the Plan into slices and cards, then builds them; it asks the person nothing.
   implement: join(implement),
   "implement-bugfix": join(implement, implementBugfix),
   handback: join(handback),
@@ -113,6 +115,7 @@ const schemas: Record<string, unknown> = {
 
 const templates: Record<string, string> = {
   artifact: artifactTemplate,
+  page: pageTemplate,
   wireframe: wireframeTemplate,
 }
 
@@ -121,7 +124,7 @@ export const phaseText = (name: string): string | undefined => phases[name]
 /** One document schema as JSON text. */
 export const schemaText = (name: string): string | undefined =>
   schemas[name] === undefined ? undefined : JSON.stringify(schemas[name])
-/** One page template (`artifact` or `wireframe`). */
+/** One page template: `artifact`, `wireframe`, or `page` for the page of a stop. */
 export const templateText = (name: string): string | undefined => templates[name]
 export const skillText = (): string => skill
 export const artifactSkillText = (): string => artifactSkill

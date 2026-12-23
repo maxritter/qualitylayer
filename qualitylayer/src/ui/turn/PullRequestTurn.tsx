@@ -1,4 +1,5 @@
-// The Review page's top card after the approval.
+// The card of an approved task whose pull request waits on the person: threads, failing checks, a
+// request for changes, a conflict, or a fix to push. It stands only while something does.
 
 import { useState } from "react"
 import { toast } from "sonner"
@@ -6,7 +7,7 @@ import { launchAgent, stagePrompt } from "../../core/run/launch-spec.ts"
 import { fixWords, isWaiting, type PrFix, type PullRequestLife } from "../../core/ship/pr-words.ts"
 import type { Api, TaskDetail } from "../api.ts"
 import { ContinueCommand } from "./ContinueCommand.tsx"
-import { buildWaitingEntries, PullRequestCalm } from "./PullRequestTurnParts.tsx"
+import { buildWaitingEntries } from "./PullRequestTurnParts.tsx"
 import { TurnLabel } from "./TurnLabel.tsx"
 
 const SAID_FITS = 4
@@ -203,23 +204,19 @@ function Waiting({
   )
 }
 
-/**
- * The card at the top of a shipped task's Review page. Nothing is drawn for a task with no pull
- * request, or one this page cannot act on (a page without `api`).
- */
 export function PullRequestTurn({
   task,
   api,
   reload,
 }: {
   task: TaskDetail
+  /** Without it (a page that only shows) there is nothing to act with, and no card. */
   api: Api | undefined
   reload: (() => void) | undefined
 }) {
   const life = task.pullRequest
-  if (task.stage !== "shipped" || life === undefined) return null
-  const waits = life.state === "open" && isWaiting(life.waiting)
-  if (waits && api !== undefined)
-    return <Waiting task={task} life={life} api={api} reload={reload} />
-  return <PullRequestCalm task={task} life={life} />
+  if (task.stage !== "shipped" || life?.state !== "open" || api === undefined) return null
+  return isWaiting(life.waiting) ? (
+    <Waiting task={task} life={life} api={api} reload={reload} />
+  ) : null
 }

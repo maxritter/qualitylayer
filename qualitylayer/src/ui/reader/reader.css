@@ -248,46 +248,6 @@
   .block {
     position: relative;
   }
-  /* The + is a shadcn Button; here only its place in the gutter and its reveal. */
-  .block-add {
-    position: absolute;
-    left: -34px;
-    top: 2px;
-    opacity: 0;
-    transition: opacity 120ms var(--ql-ease);
-  }
-  .block:hover .block-add,
-  .block-add:focus-visible {
-    opacity: 1;
-  }
-  /* A phone has no hover and no room for a gutter: the words keep the page's width, and a tapped
-     block (or a + reached by keyboard) shows "+ Comment" under its words at a 44 px target. Hidden,
-     the button is clipped away rather than removed, so Tab still reaches it. The word is drawn by
-     CSS, so a block's text stays its own words (its name is the button's label). */
-  @media (max-width: 680px) {
-    .block .block-add {
-      left: 0;
-      top: 0;
-      clip-path: inset(50%);
-      pointer-events: none;
-    }
-    .block.tapped > .block-add,
-    .block .block-add:focus-visible {
-      position: relative;
-      opacity: 1;
-      clip-path: none;
-      pointer-events: auto;
-      min-width: max-content;
-      gap: 6px;
-      margin-top: 6px;
-      padding: 0 12px;
-      font-size: 13px;
-    }
-    .block.tapped > .block-add::after,
-    .block .block-add:focus-visible::after {
-      content: "Comment";
-    }
-  }
   /* A comment marks the words it quotes (the ql-quote highlight), never the whole block. */
   ::highlight(ql-quote) {
     background: var(--ql-coral-soft);
@@ -299,13 +259,6 @@
   .block.commented-fallback {
     background: var(--ql-coral-soft);
     border-radius: 6px;
-  }
-  .block-badge {
-    position: absolute;
-    right: -24px;
-    top: 3px;
-    color: var(--ql-coral);
-    font: 600 11px var(--font-mono);
   }
   /* A later finding written into an earlier document: a callout in the action blue */
   .amend {
@@ -335,55 +288,6 @@
   }
   .amend > div > :last-child {
     margin-bottom: 0;
-  }
-  /* A comment under the passage it is about; dashed once the passage has changed */
-  .inline-comment {
-    display: grid;
-    gap: 2px;
-    margin: 6px 0 12px;
-    padding: 6px 10px;
-    border: 1px solid var(--ql-line);
-    border-radius: 6px;
-    background: var(--ql-bg-sunken);
-    font-size: 12.5px;
-    line-height: 1.5;
-  }
-  .inline-comment.moved {
-    border-style: dashed;
-  }
-  .inline-comment b {
-    color: var(--ql-text);
-  }
-  .inline-comment b.agent {
-    margin-top: 4px;
-    color: var(--ql-accent);
-  }
-  .inline-comment .thread-acts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 12px;
-    margin-top: 2px;
-  }
-  .inline-comment q {
-    color: var(--ql-text-muted);
-    quotes: none;
-    border-left: 2px solid var(--ql-border-strong);
-    padding-left: 8px;
-  }
-  .selection-add {
-    position: fixed;
-    z-index: 30;
-    transform: translate(-50%, -130%);
-  }
-  /* More than one thing to do with the words: one small bar holds the buttons. */
-  .selection-actions {
-    display: flex;
-    gap: 2px;
-    padding: 3px;
-    border: 1px solid var(--ql-line);
-    border-radius: calc(var(--radius) + 2px);
-    background: var(--ql-surface);
-    box-shadow: var(--ql-shadow-window);
   }
 
   /* Rendered visuals: Mermaid and sandboxed artifacts */

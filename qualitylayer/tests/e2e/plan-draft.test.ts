@@ -246,14 +246,14 @@ describe("plan draft", () => {
                   description: "Clears this revision for building.",
                 },
                 { label: "Give feedback", description: "Say what should change first." },
-                { label: "Show the Plan", description: "Print the Plan’s opening here." },
+                { label: "Show the Plan", description: "Print the Plan here." },
               ]),
             },
           ],
         },
       ],
     })
-  }, 60_000)
+  })
 
   test("a bug task gives the prerequisite heading and batch choice rules in the CLI", async () => {
     const fresh = await tmpRepo()
@@ -293,7 +293,7 @@ describe("plan draft", () => {
     } finally {
       fresh.cleanup()
     }
-  }, 60_000)
+  })
 
   test("the second opinion keeps its Plan input while the planner edits, without another review", async () => {
     await withCodex()
@@ -331,7 +331,7 @@ describe("plan draft", () => {
     expect((await row(cockpit)).gate?.reviewedBefore).toBe(true)
 
     expect((await approveInCockpit(repo, { slug })).json.ok).toBe(true)
-  }, 60_000)
+  })
 
   test("an explicit review replaces the earlier report and covers the revised Plan", async () => {
     await withCodex()
@@ -350,7 +350,7 @@ describe("plan draft", () => {
     expect(current.json.ok).toBe(true)
     expect(current.json.message).not.toContain("reviewed an earlier Plan")
     expect(current.json.message).not.toContain("qualitylayer review plan")
-  }, 60_000)
+  })
 
   test("validates the Plan and starts the second opinion; the person is not told, and Approve is not theirs yet", async () => {
     await withCodex()
@@ -418,7 +418,7 @@ describe("plan draft", () => {
       throw new Error(
         `Drafting again started another review: first ${JSON.stringify(stamp(reviews))}, then ${JSON.stringify(stamp(again.json.reviews))}`,
       )
-  }, 60_000)
+  })
 
   test("is for a task at its Plan only", async () => {
     // A repository with no task yet: there is no Plan to draft.
@@ -427,7 +427,7 @@ describe("plan draft", () => {
     await prepare(repo)
     const refused = await repo.run(["plan", "draft"])
     expect(refused.json.ok).toBe(false)
-  }, 60_000)
+  })
 })
 
 describe("the gate after the draft", () => {
@@ -445,7 +445,7 @@ describe("the gate after the draft", () => {
     expect(opened.json.ok).toBe(true)
     expect((opened.json.reviews as { state: string }[])[0]?.state).toBe("running")
     expect(String(opened.json.message)).toContain("the person can read it now")
-    expect(String(opened.json.message)).toContain("Review it in the QualityLayer App")
+    expect(String(opened.json.message)).toContain("review it in the QualityLayer App")
     const locked = await row(server)
     expect(locked.gate?.locked).toStartWith("Approve unlocks when the Codex review is in (running ")
     expect(locked.action).toBeNull()
@@ -477,7 +477,7 @@ describe("the gate after the draft", () => {
     expect(told.gate?.locked).toBeNull()
     expect(told.action).toBe("review")
     expect((await approveInCockpit(repo, { slug })).json.ok).toBe(true)
-  }, 90_000)
+  })
 
   test("a gate opened without a draft starts the review itself and locks Approve", async () => {
     await withCodex()
@@ -496,7 +496,7 @@ describe("the gate after the draft", () => {
       "Approve unlocks when the Codex review is in",
     )
     await Bun.write(join(repo.root, "release"), "")
-  }, 60_000)
+  })
 
   test("a Plan with no slices opens its gate: the slices are the cards'", async () => {
     await atPlan(PLAN("none"))
@@ -504,7 +504,7 @@ describe("the gate after the draft", () => {
     expect(opened.json.ok).toBe(true)
     expect(opened.json.reviews).toBeUndefined()
     expect((await approveInCockpit(repo)).json.ok).toBe(true)
-  }, 60_000)
+  })
 
   test("the Plan names its next step: draft first, the gate after", async () => {
     await withCodex()
@@ -517,7 +517,7 @@ describe("the gate after the draft", () => {
     const after = await repo.run(["brief", "plan"])
     expect(String(after.json.then)).toBe("qualitylayer gate open plan")
     expect((after.json.reviews as { point: string }[])[0]?.point).toBe("plan")
-  }, 60_000)
+  })
 
   test("while the Plan's second opinion runs, the reply names who runs it and how to wait for it", async () => {
     await withCodex()
@@ -532,7 +532,7 @@ describe("the gate after the draft", () => {
       state: "running",
       wait: "qualitylayer gate wait",
     })
-  }, 60_000)
+  })
 })
 
 describe("the settings of the second opinion", () => {
@@ -553,7 +553,7 @@ describe("the settings of the second opinion", () => {
     await writePlanBody(repo.repo, slug, PLAN("a new local endpoint the App calls"))
     const risky = await repo.run(["plan", "draft"])
     expect((risky.json.reviews as { point: string }[])[0]?.point).toBe("plan")
-  }, 60_000)
+  })
 
   test("a task that asks for no second opinion on the Plan gets none, whatever the setting says", async () => {
     await withCodex()
@@ -564,7 +564,7 @@ describe("the settings of the second opinion", () => {
     expect(drafted.json.reviews).toEqual([])
     const opened = await repo.run(["gate", "open", "plan"])
     expect(opened.json.reviews).toBeUndefined()
-  }, 60_000)
+  })
 
   test("Automatic reads a risky Plan even when retired per-step fields disagree", async () => {
     await withCodex()
@@ -580,7 +580,7 @@ describe("the settings of the second opinion", () => {
       point: "plan",
       by: "codex",
     })
-  }, 60_000)
+  })
 })
 
 describe("with one agent installed", () => {
@@ -627,7 +627,7 @@ describe("with one agent installed", () => {
     expect(reviewed).toContain("Plan review · Opus 5.6 (fresh session)")
     expect(reviewed).toContain("The size is off.")
     expect(slug).toBeString()
-  }, 60_000)
+  })
 
   test("the other vendor's name goes under Reviewed by when it read the Plan", async () => {
     await withCodex()
@@ -648,7 +648,7 @@ describe("with one agent installed", () => {
     expect(reviewed).not.toContain("(fresh session)")
     expect(reviewed).toContain("Answer-check step, A2 and build guidance C3.")
     expect(reviewed).toContain("Taken")
-  }, 60_000)
+  })
 })
 
 // --- a Plan review that cannot run (D19) ------------------------------------------------------
@@ -742,7 +742,7 @@ describe("a Plan review that cannot run", () => {
     const reviewed = reviewedBy(await Bun.file(join(folder, "01-plan.md")).text())
     expect(reviewed).toContain("Plan review · Opus 5.6")
     expect(reviewed).not.toContain("could not run")
-  }, 60_000)
+  })
 
   test("a reviewer of the working agent's own vendor is started once more when it fails once", async () => {
     // Only Claude Code is set up: its fresh reviewer fails on the first start and answers on the next.
@@ -752,7 +752,7 @@ describe("a Plan review that cannot run", () => {
     const waited = await waitPlanReview()
     expect(waited).toMatchObject({ state: "done", findings: 1 })
     expect(await attemptsOf("claude")).toBe(2)
-  }, 60_000)
+  })
 
   test("when the retry fails too, the Plan says so on Reviewed by, the gate reply tells the agent to say so, and nothing passes silently", async () => {
     await withCodex()
@@ -783,5 +783,5 @@ describe("a Plan review that cannot run", () => {
     const reviewed = reviewedBy(await Bun.file(join(folder, "01-plan.md")).text())
     expect(reviewed).toContain(`**The Plan review could not run:** ${reason}.`)
     expect((await approveInCockpit(repo, { slug })).json.ok).toBe(true)
-  }, 60_000)
+  })
 })

@@ -9,12 +9,13 @@ import { digest, workingTaskKey } from "./working-records.ts"
 
 /**
  * `root` names the checkout a Git blob is read from when it is not the task's own (an approved
- * second checkout). `checkout` is a file as the working tree held it, re-read and re-hashed on use.
+ * second checkout). `checkout` is a file as the working tree held it, re-read and re-hashed on use;
+ * its `blob` is the name Git would store that text under.
  */
 export type PartSource =
   | { kind: "git"; hash: string; path: string; mode: string; root?: string }
   | { kind: "working"; hash: string }
-  | { kind: "checkout"; hash: string; root: string; path: string }
+  | { kind: "checkout"; hash: string; blob?: string; root: string; path: string }
 
 export type OwnedPart = {
   commit?: string
@@ -24,6 +25,8 @@ export type OwnedPart = {
   native?: { id: string; operation: WorkingOperation }
   /** A file this task's sessions edited, read from its checkout because no exact edit was saved. */
   live?: { root: string; path: string }
+  /** The versions this part stands for, first to last (`workflow-net.ts`); its patch is their sum. */
+  net?: OwnedPart[]
   view: ChangePart
   patch: string
   before: PartSource | null

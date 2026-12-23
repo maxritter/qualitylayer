@@ -471,7 +471,7 @@ describe("Session rules", () => {
     const states = view
       .getAllByTestId("session-row")
       .map((row) => row.querySelector(".q-se-state")?.textContent)
-    expect(states).toEqual(["Implement 6/11", "Implement 4/9", "Plan", "Verify"])
+    expect(states).toEqual(["Implement 3/4", "Implement 4/9", "Plan", "Verify"])
   })
 
   test("each rule writes its own key", async () => {

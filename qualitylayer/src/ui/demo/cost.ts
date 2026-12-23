@@ -2,8 +2,8 @@ import type { CostHelper, CostStep, TaskCost } from "../../core/cost/labels.ts"
 import { modelLabel } from "../../core/cost/labels.ts"
 import { PRICE_NOTE } from "../../core/cost/prices.ts"
 import type { FlowStepId } from "../../core/flow.ts"
-import { DEMO_TASK_ID } from "./identity.ts"
 import { MIN } from "./story.ts"
+import { tellsBilling } from "./story-place.ts"
 
 const opus = "claude-opus-5-6"
 const sonnet = "claude-sonnet-5-6"
@@ -204,7 +204,7 @@ const OTHERS: Record<string, [FlowStepId, number, number][]> = {
  * story, never another task's.
  */
 export function demoCost(id: string, stage = "verify"): TaskCost {
-  if (id === DEMO_TASK_ID) return demoTaskCost(stage)
+  if (tellsBilling(id)) return demoTaskCost(stage)
   if (id === "export") return exportCost()
   return plain(OTHERS[id] ?? [["plan", 5, 0.6]])
 }

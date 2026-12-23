@@ -25,7 +25,6 @@ test.skipIf(findChrome((name) => process.env[name]) === null)(
       await rm(home, { recursive: true, force: true })
     }
   },
-  45_000,
 )
 
 test.skipIf(findChrome((name) => process.env[name]) === null)(
@@ -53,5 +52,4 @@ test.skipIf(findChrome((name) => process.env[name]) === null)(
     expect(ready).toBeInstanceOf(Uint8Array)
     expect(normal).toBeInstanceOf(Uint8Array)
   },
-  45_000,
 )

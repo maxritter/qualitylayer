@@ -1,30 +1,10 @@
-import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures.ts"
-import { TASK_DEMO } from "./task-helpers.ts"
+import { ACCOUNT_WIREFRAME, mountDocument } from "./stop-document.ts"
 
-// The Plan's Interface names the task's artifacts in the demo's moments; the published Plan gallery
-// (`?gallery=plan`) is the one whose Interface section draws a ```wireframe fence. On the step page
-// the fence is one of the Interface tabs, named by its title; the Reader draws it in place.
-async function openWireframe(page: Page, file?: string): Promise<void> {
-  if (file !== undefined) {
-    await page.goto(`/app-demo/?gallery=plan#/task/${TASK_DEMO}/${file}/interface`)
-    // The gallery builds its scene before the Reader opens.
-    await expect(page.getByTestId("doc-reader")).toBeVisible({ timeout: 15_000 })
-  } else {
-    await page.goto(`/app-demo/?gallery=plan#/task/${TASK_DEMO}`)
-    await expect(page.getByTestId("step-page").getByTestId("step-summary")).toBeVisible()
-    await page
-      .getByRole("region", { name: "Interface", exact: true })
-      .getByRole("tab", { name: "Account billing mode" })
-      .click()
-  }
-}
-
-for (const file of [undefined, "01-plan.md"]) {
-  test(`a safe wireframe fits ${file === undefined ? "the step page" : "the Reader"} and pins its exact box`, async ({
-    page,
-  }) => {
-    await openWireframe(page, file)
+// A document that draws a ```wireframe fence keeps it: at a stop without a page, and in the Reader.
+for (const place of ["stop", "Reader"] as const) {
+  test(`a safe wireframe fits the ${place} and pins its exact box`, async ({ page }) => {
+    await mountDocument(page, { markdown: ACCOUNT_WIREFRAME, place })
     const visual = page.getByTestId("wireframe").first()
     await expect(visual).toBeVisible()
     const frame = visual.locator("iframe")

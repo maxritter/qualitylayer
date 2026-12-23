@@ -1,0 +1,26 @@
+<!-- title: Plan: invoice dates in the customer's time zone -->
+<!-- describe: What the Plan of a small example change shows: invoices carry the customer's own date -->
+<header id="top" data-screen-label="What changes"><h1>Invoices show the customer’s own date</h1>
+<p class="lead">Sakura Foods in Tokyo got an invoice on 1 November that says 31 October. We print the date in UTC, the world’s reference time. After this change we print the date where the customer is.</p></header>
+
+<section id="places" data-screen-label="One invoice, three places"><div class="head"><div><h2>One invoice, three places</h2><p class="sub">Try it: the same invoice for a customer elsewhere.</p></div><div style="display:flex;gap:12px;flex-wrap:wrap"><div class="seg" role="group" aria-label="Where the customer is" data-zones><button type="button" aria-pressed="true" data-zone="1 Nov 2026">Tokyo</button><button type="button" aria-pressed="false" data-zone="31 Oct 2026">Berlin</button><button type="button" aria-pressed="false" data-zone="31 Oct 2026 (UTC)">No time zone set</button></div><div class="seg" role="group" aria-label="Before or after" data-switch="dates"><button type="button" data-to="before" aria-pressed="false">Before</button><button type="button" data-to="after" aria-pressed="true">After</button></div></div></div>
+<div class="three cards" data-view="dates:before" data-ql-view="Before" hidden><div><div class="cap"><b>Page</b></div>{{part:date-page:before}}</div><div><div class="cap"><b>PDF</b></div>{{part:date-pdf:before}}</div><div><div class="cap"><b>Email</b></div>{{part:date-email:before}}</div></div>
+<div class="three cards mark" data-view="dates:after" data-ql-view="After"><div><div class="cap"><b>Page</b></div>{{part:date-page:tokyo}}</div><div><div class="cap"><b>PDF</b></div>{{part:date-pdf:tokyo}}</div><div><div class="cap"><b>Email</b></div>{{part:date-email:tokyo}}</div></div>
+<p class="note" data-zone-note>Tokyo is nine hours ahead of UTC.</p></section>
+
+<section id="moment" data-screen-label="Why the dates differ"><h2>Why the dates differ</h2><p class="sub">The invoice was made at one moment. In Tokyo the new day had already begun.</p>
+<div class="clock"><b style="grid-row:1">UTC</b><div class="day" style="grid-row:1"><span style="width:75%">31 October</span><span class="next" style="width:25%">1 November</span></div><b style="grid-row:2">Tokyo</b><div class="day" style="grid-row:2"><span style="width:37.5%">31 October</span><span class="next" style="width:62.5%">1 November</span></div><em aria-hidden="true"></em><div class="at"><span>Invoice made: 20:00 UTC, 5:00 in Tokyo</span></div></div></section>
+
+<section id="scope" data-screen-label="What stays"><div class="two"><div><h2>What stays</h2><ul class="l"><li>Invoice numbers, amounts and due dates</li><li>Invoices we already sent<small>Their PDF stays as the customer has it.</small></li></ul></div><div><h2>Not in this change</h2><ul class="l"><li>Asking customers for their time zone<small>We use the one in their account. Without one we show UTC and say so.</small></li></ul></div></div></section>
+
+<section id="prove" data-ql-proof></section>
+<style>.mark [data-date]{background:var(--new);box-shadow:0 0 0 3px var(--new);border-radius:2px;color:var(--ink)!important}.mark .paper [data-date]{background:#e9f2ff;box-shadow:0 0 0 3px #e9f2ff}.clock{position:relative;display:grid;grid-template-columns:max-content 1fr;gap:8px 16px;align-items:center}.clock b{font-size:14px}.day{display:flex;gap:3px}.day span{background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:7px 12px;font-size:14px;color:var(--mute);white-space:nowrap}.day .next{background:var(--new);border-color:var(--new-line);color:var(--ink)}.clock em{grid-area:1/2/4/3;justify-self:start;align-self:stretch;margin-left:58.3%;border-left:2px dashed var(--ink)}.clock .day{grid-column:2}.clock .at{grid-column:2;grid-row:3;padding-left:calc(58.3% + 10px);font-size:13.5px;color:var(--mute);padding-top:4px}@media(max-width:820px){.clock .at{padding-left:0;text-align:right;padding-right:calc(41.7% + 10px)}}</style>
+<script>
+for (const button of all("[data-zone]"))
+  button.onclick = () => {
+    press(all("[data-zone]"), button)
+    for (const view of all('[data-view^="dates:"]'))
+      for (const el of all("[data-date]", view)) el.textContent = view.dataset.view === "dates:after" ? button.dataset.zone : "31 Oct 2026"
+    document.querySelector("[data-zone-note]").textContent = { Tokyo: "Tokyo is nine hours ahead of UTC.", Berlin: "Berlin is one hour ahead, so the date is the same as before." }[button.textContent] || "Without a time zone the date stays in UTC and says so."
+  }
+</script>

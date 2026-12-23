@@ -176,11 +176,10 @@ test("an artifact's right sidebar button has the step page's box", async ({ page
   expect(onArtifact).toEqual(onStep)
 })
 
-// The demo's product task (`?moment=` adds it beside the demo task): its Plan after the first batch,
-// with the wireframe drawn under Interface, so the page shows it as a person meets it.
+// The demo's product task (`?moment=` adds it beside the demo task): its Plan is still being written.
 const PRODUCT_TASK = "product-brief"
 
-test("a product task opens on its Plan with its wireframe under Interface", {
+test("a product task opens on its Plan while it is written", {
   tag: "@every-project",
 }, async ({ page }) => {
   await page.goto(`/app-demo/?moment=now#/task/${PRODUCT_TASK}`)
@@ -188,18 +187,8 @@ test("a product task opens on its Plan with its wireframe under Interface", {
   // One way of working: the header has no level switch.
   await expect(page.getByRole("combobox", { name: "Level" })).toHaveCount(0)
   await expect(stepTrack(page)).toBeVisible()
-  const current = stepTrack(page).locator("[aria-current=step]")
-  await expect(current).toContainText("Plan")
-  const document = page.getByTestId("step-page")
-  await expect(document).toBeVisible()
-  // The wireframe stands inside the Interface part of the Plan.
-  const part = document.getByRole("region", { name: "Interface", exact: true })
-  await expect(part).toBeVisible()
-  const artifact = part.getByTestId("artifact-preview").first()
-  await expect(artifact).toBeVisible()
-  // The drawing is the wireframe: two screens, none of the product's colour.
-  const frame = page.frameLocator("[data-testid=artifact-preview] iframe").first()
-  await expect(frame.locator("[data-screen-label]").first()).toBeAttached()
+  await expect(stepTrack(page).locator("[aria-current=step]")).toContainText("Plan")
+  await expect(page.getByTestId("step-page").getByTestId("step-meta")).toContainText("Writing")
   await geometry(page)
   await tooltipsSettled(page)
   await accessible(page)

@@ -1,12 +1,13 @@
-// The Review workspace's tree: the change's files slice by slice, each with its mark, the folder it is in,
-// its name and its counts. Files with a finding that needs the person come first. A filter narrows the
+// The Review workspace's tree: the change's files by the step that built them, each with its mark, the
+// folder it is in, its name and its counts. Files with a finding that needs the person come first. A filter narrows the
 // list by words in a path.
 
 import { CheckCheckIcon, RotateCcwIcon, SearchIcon } from "lucide-react"
-import { type ReactNode, useState } from "react"
+import { type ReactNode, useEffect, useRef, useState } from "react"
 import type { WalkFile } from "../../core/review/walkthrough.ts"
 import { splitPath } from "../files/changes-card.ts"
 import type { rowsOf } from "../timeline/Walkthrough.tsx"
+import type { LineCounts } from "./ReviewWorkspace.tsx"
 import {
   type Fold,
   handleTreeKeyDown,
@@ -44,10 +45,14 @@ export type TreeProps = {
   /** How many comments each file holds. */
   comments: ReadonlyMap<string, number>
   unreadable: readonly string[]
+  /** Lines added and removed, where a file's list entry has no counts of its own. */
+  counts?: LineCounts
+  /** Files with a newer version than the one shown. */
+  newer?: readonly string[]
   /** The generated files and the task's documents, folded until the person asks. */
   folds?: { generated: Fold; documents: Fold }
   details?: ReactNode
-  /** When scoped to one slice, highlights its group header and offers clearing back to all slices. */
+  /** When scoped to one step, highlights its group header and offers clearing back to all steps. */
   activeSlice?: number | null
   onSelectSlice?: (slice: number | null) => void
 } & TreeRowCallbacks
@@ -58,6 +63,8 @@ export function Tree({
   files,
   comments,
   unreadable,
+  counts,
+  newer = [],
   folds,
   details,
   activeSlice,
@@ -69,9 +76,15 @@ export function Tree({
   const matches = (path: string) => words === "" || path.toLowerCase().includes(words)
   const look = lookFirst.filter(([path]) => matches(path))
   const scoped = [...files.values()].filter((file) => matches(file.path))
+  const tree = useRef<HTMLElement | null>(null)
+  // The file being read stays in sight here too, also when a part of the page opened it far down.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another current file is what moves it
+  useEffect(() => {
+    tree.current?.querySelector("[aria-current]")?.scrollIntoView?.({ block: "nearest" })
+  }, [row.current])
 
   return (
-    <nav className="rw-tree" aria-label="Changed files" onKeyDown={handleTreeKeyDown}>
+    <nav ref={tree} className="rw-tree" aria-label="Changed files" onKeyDown={handleTreeKeyDown}>
       {files.size > 0 ? (
         <label className="rw-filter">
           <SearchIcon className="size-3.5" aria-hidden="true" />
@@ -109,9 +122,9 @@ export function Tree({
       </fieldset>
       {activeSlice !== null && activeSlice !== undefined && onSelectSlice ? (
         <div className="rw-slice-scope" data-testid="review-slice-scope">
-          <span>Scoped to Slice {activeSlice}</span>
+          <span>Only step {activeSlice}</span>
           <button type="button" className="rw-lnk" onClick={() => onSelectSlice(null)}>
-            All slices
+            All steps
           </button>
         </div>
       ) : null}
@@ -124,6 +137,8 @@ export function Tree({
           activeSlice={activeSlice}
           comments={comments}
           unreadable={unreadable}
+          counts={counts}
+          newer={newer}
           onSelectSlice={onSelectSlice}
           row={row}
         />

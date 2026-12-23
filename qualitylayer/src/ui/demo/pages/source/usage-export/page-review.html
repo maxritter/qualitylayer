@@ -1,0 +1,28 @@
+<!-- title: Review: usage export as CSV -->
+<!-- describe: What the review page of an example pull request shows: what works, two findings and the comments to post -->
+<header id="top" data-screen-label="The result"><h1>The usage export works, except for an account without usage</h1>
+<p class="lead"><!--theirs-->The pull request by dana-k lets<!--own:Your branch lets--> Finance download one account’s usage for a month as a CSV file. Five of its six promises hold. <!--theirs-->I would ask for one fix before you merge it.<!--own:I would fix one thing before you open a pull request.--></p>
+<table class="table" style="margin-top:22px"><tbody><tr><td style="width:2em">1</td><td style="font-weight:600">An account without usage gets an error instead of a file</td><td style="text-align:right"><span class="verdict bad">Fix before merge</span></td></tr><tr><td>2</td><td style="font-weight:600">The month follows our server’s clock, not the customer’s</td><td style="text-align:right"><span class="verdict">Worth a look</span></td></tr></tbody></table></header>
+
+<section id="does" data-screen-label="What it does"><h2>What it does</h2><p class="sub">The account page gets a new button. Until now it had no export. I ran it for Northwind Traders, and this is the file it gave.</p>
+{{shot:usage-export@apps/admin/src/accounts/ExportUsage.tsx|The account page of Northwind Traders with the new Export usage button and the file it downloads: a line for each day and meter, then the daily average.}}</section>
+
+<section id="error" data-screen-label="1. Error without usage"><h2>1. An account without usage gets an error</h2><p class="sub">Fresh Start signed up and has not sent a request yet. Finance asks for its November.</p>
+<div class="two"><div><div class="cap"><b>Now</b><span>Screenshot</span></div>{{shot:usage-error@src/billing/export/totals.ts|The account page of Fresh Start after the export: Something went wrong, error 500.}}</div><div><div class="cap"><b>Promised</b><span>The first line alone</span></div>{{part:usage-export:empty}}</div></div>
+<p style="margin-top:18px;max-width:46em"><b>Why:</b> the last line of the file is the average for a day. To get it, the code divides by the number of lines. Here that number is zero.</p>
+<!--theirs--><div class="post"><small>Comment to post, on the line that divides</small><p>An account with no usage answers 500 instead of a file with only the header, because this divides by the row count. I tried it with an account that has no November usage.</p></div><!--own:--></section>
+
+<section id="clock" data-screen-label="2. The month and the clock"><h2>2. The month follows our server’s clock</h2><p class="sub">Read in the code, not tried. It matters for customers far away from UTC, the time our server uses. In Auckland, November starts 13 hours earlier.</p>
+<div class="span"><b>November in Auckland</b><div class="row"><i class="lost">13 hours missing</i><i class="ok">In the file</i><u></u></div><b>What the file covers</b><div class="row"><u></u><i class="ok">In the file</i><i class="extra">13 hours of December</i></div></div>
+<p class="note">Not to scale.</p>
+<!--theirs--><div class="post"><small>Comment to post, on the line that reads the month</small><p>This reads the month in the server’s time zone, not the account’s. An account in Auckland would miss the first 13 hours of its month and get 13 hours of the next one.</p></div><!--own:--></section>
+
+<section id="promises" data-screen-label="The six promises"><h2>The six promises</h2><p class="sub">Taken from <!--theirs-->the description and issue 428<!--own:your commits and issue 428-->.</p>
+<table class="table"><thead><tr><th>Promise</th><th style="width:21%">How I checked</th><th style="width:18%">Result</th></tr></thead><tbody>
+<tr><td style="font-weight:500">One line for each meter and day of the month</td><td>Ran it</td><td class="yes">Holds</td></tr>
+<tr><td style="font-weight:500">Amounts match the invoice to the cent</td><td>Ran it</td><td class="yes">Holds</td></tr>
+<tr><td style="font-weight:500">Only an account’s owner or Finance can export</td><td>Ran it</td><td class="yes">Holds</td></tr>
+<tr><td style="font-weight:500">An account without usage gets the first line alone</td><td>Ran it</td><td class="no">Does not hold</td></tr>
+<tr><td style="font-weight:500">A month that is still open is refused with a clear message</td><td>Ran it</td><td class="yes">Holds</td></tr>
+<tr><td style="font-weight:500">The invoice exports we have stay as they are</td><td>Read the code</td><td class="yes">Holds</td></tr></tbody></table></section>
+<style>.span{display:grid;grid-template-columns:max-content 1fr;gap:8px 18px;align-items:center}.span b{font-weight:500}.span .row{display:grid;grid-template-columns:22% 1fr 22%;gap:3px}.span i{font-style:normal;font-size:14px;padding:8px 12px;border-radius:6px;border:1px solid var(--line);background:var(--soft);white-space:nowrap}.span .lost{border:1px dashed var(--bad);background:none;color:var(--bad)}.span .ok{background:var(--new);border-color:var(--new-line)}.span .extra{background:var(--warn-soft);border-color:var(--warn);color:var(--warn)}@media(max-width:820px){.span{grid-template-columns:1fr}.span .row{grid-template-columns:26% 1fr 26%}.span i{padding:8px 8px;font-size:13px}}</style>

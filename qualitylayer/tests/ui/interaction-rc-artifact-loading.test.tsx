@@ -71,7 +71,7 @@ test("a page's artifact opens before the artifact list finishes loading", async 
   }
   window.history.replaceState(null, "", `/#/task/proj~${SLUG}/01-plan.md`)
   const view = rtl.render(<App api={api} events={false} />)
-  const slot = await view.findByTestId("artifact-slot")
+  const slot = await view.findByTestId("artifact-preview")
   await rtl.waitFor(() => expect(slot.querySelector("iframe")?.getAttribute("srcdoc")).toBeTruthy())
   await rtl.waitFor(() =>
     expect(
@@ -89,7 +89,7 @@ test("coming back from full size puts the Plan where it was scrolled", async () 
   const world = stepPageApi("plan")
   window.history.replaceState(null, "", `/#/task/proj~${SLUG}/01-plan.md`)
   const view = rtl.render(<App api={world.api} events={false} />)
-  await view.findByTestId("artifact-slot")
+  await view.findByTestId("artifact-preview")
   const scroller = () => document.querySelector<HTMLElement>("[data-scroll-root]")
   const kept = () =>
     Array.from({ length: localStorage.length }, (_, i) =>
@@ -113,7 +113,7 @@ test("coming back from full size puts the Plan where it was scrolled", async () 
   const there = scroller()
   if (there !== null) there.scrollTop = 0
   rtl.fireEvent.click(view.getByRole("button", { name: "Back to the Plan" }))
-  await view.findAllByTestId("artifact-slot")
+  await view.findAllByTestId("artifact-preview")
   await rtl.waitFor(() => expect(scroller()?.scrollTop).toBe(640))
 })
 

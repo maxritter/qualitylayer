@@ -231,7 +231,7 @@ describe("deciding in the task view", () => {
     const actions = view.getByRole("group", { name: "Review actions" })
     await rtl.waitFor(() =>
       expect(rtl.within(actions).getByRole("status").textContent).toBe(
-        "Approval not saved. Review kept.",
+        "Not saved. Your review is kept.",
       ),
     )
     expect(rtl.within(actions).getByRole("button", { name: "Try again" })).toBeDefined()
@@ -272,7 +272,7 @@ describe("deciding in the task view", () => {
       ReturnType<typeof detail>["live"]
     >
     const view = render(api, verifying, "verify")
-    await rtl.waitFor(() => expect(view.getByTestId("verify-board")).toBeTruthy())
+    await rtl.waitFor(() => expect(view.getByTestId("stage-list")).toBeTruthy())
     expect(view.getAllByTestId("owner-requests")).toHaveLength(1)
     expect(view.queryByTestId("need-card")).toBeNull()
     // 13.0 removed Stop checking and review with its accept panel (app-model coverage.json, Max,
@@ -309,7 +309,7 @@ describe("deciding in the task view", () => {
         onRail={() => {}}
       />,
     )
-    expect(view.getByTestId("verify-board")).toBeTruthy()
+    expect(view.getByTestId("stage-list")).toBeTruthy()
     expect(view.getAllByTestId("owner-requests")).toHaveLength(1)
     const saved = view.getByRole("region", { name: "Owner requests" })
     expect(saved.textContent).toContain("Answer saved")

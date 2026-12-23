@@ -1387,22 +1387,20 @@ test.skipIf(process.platform !== "darwin")(
   },
 )
 
-test(
-  "compiled existing hooks capture, fold, wait and bind through a real detached host",
-  async () => {
-    const repo = await tmpRepo()
-    const home = repo.env.QUALITYLAYER_HOME as string
-    const replyFile = join(repo.root, "hook-reply.json")
-    const run = createRun(home, {
-      agent: "codex",
-      cwd: repo.repo,
-      purpose: { kind: "new-task", request: "start feature: compiled binding" },
-      idempotencyKey: "compiled-binding",
-    })
-    const program = fakeExecutable(
-      repo.root,
-      "binding-agent",
-      `
+test("compiled existing hooks capture, fold, wait and bind through a real detached host", async () => {
+  const repo = await tmpRepo()
+  const home = repo.env.QUALITYLAYER_HOME as string
+  const replyFile = join(repo.root, "hook-reply.json")
+  const run = createRun(home, {
+    agent: "codex",
+    cwd: repo.repo,
+    purpose: { kind: "new-task", request: "start feature: compiled binding" },
+    idempotencyKey: "compiled-binding",
+  })
+  const program = fakeExecutable(
+    repo.root,
+    "binding-agent",
+    `
     import {writeFileSync,renameSync} from "node:fs";
     process.stdin.setRawMode(true);
     let pending="";
@@ -1422,159 +1420,148 @@ test(
     });
     setInterval(()=>{},1000);
   `,
-    )
-    writeLaunch(home, run.id, {
-      argv: [program, "--no-daemon"],
-      cwd: repo.repo,
-      env: { ...repo.env, QUALITYLAYER_RUN: run.id },
-      cols: 80,
-      rows: 24,
-      colors: { fg: 0xffffff, bg: 0, cursor: 0xffffff },
+  )
+  writeLaunch(home, run.id, {
+    argv: [program, "--no-daemon"],
+    cwd: repo.repo,
+    env: { ...repo.env, QUALITYLAYER_RUN: run.id },
+    cols: 80,
+    rows: 24,
+    colors: { fg: 0xffffff, bg: 0, cursor: 0xffffff },
+  })
+  let connection: Awaited<ReturnType<typeof connectHost>> | undefined
+  let nonce = 0
+  await bindingProof(async () => {
+    await startHost(home, run.id, [BINARY, "agent-host", "--run", run.id])
+    await until(() => readHost(home, run.id)?.status === "running")
+    connection = await connectHost(home, run.id)
+    let attached = false
+    connection.onFrame((frame) => {
+      if (frame.type === "replay-end") attached = true
     })
-    let connection: Awaited<ReturnType<typeof connectHost>> | undefined
-    let nonce = 0
-    await bindingProof(async () => {
-      await startHost(home, run.id, [BINARY, "agent-host", "--run", run.id])
-      await until(() => readHost(home, run.id)?.status === "running")
-      connection = await connectHost(home, run.id)
-      let attached = false
-      connection.onFrame((frame) => {
-        if (frame.type === "replay-end") attached = true
+    connection.send({ type: "attach", generation: 1 })
+    await until(() => attached)
+    async function command(args: string[], input = "", session = "lead-session") {
+      const next = ++nonce
+      connection?.send({
+        type: "input",
+        data: new TextEncoder().encode(
+          `${JSON.stringify({ nonce: next, args, input, session })}\n`,
+        ),
       })
-      connection.send({ type: "attach", generation: 1 })
-      await until(() => attached)
-      async function command(args: string[], input = "", session = "lead-session") {
-        const next = ++nonce
-        connection?.send({
-          type: "input",
-          data: new TextEncoder().encode(
-            `${JSON.stringify({ nonce: next, args, input, session })}\n`,
-          ),
-        })
-        await until(
-          () => existsSync(replyFile) && JSON.parse(readFileSync(replyFile, "utf8")).nonce === next,
-        )
-        return JSON.parse(readFileSync(replyFile, "utf8")) as {
-          code: number
-          stdout: string
-          stderr: string
-        }
-      }
-      const payload = (event: string, fields: Record<string, unknown> = {}) =>
-        JSON.stringify({
-          session_id: "lead-session",
-          cwd: repo.repo,
-          hook_event_name: event,
-          ...fields,
-        })
-      expect(
-        (await command(["hook", "live"], payload("SessionStart", { source: "startup" }))).code,
-      ).toBe(0)
-      expect(requiredRun(home, run.id).nativeSession).toBe("lead-session")
-      expect(
-        (
-          await command(
-            ["hook", "prompt"],
-            payload("UserPromptSubmit", { prompt: "continue", turn_id: "first" }),
-          )
-        ).code,
-      ).toBe(0)
-      expect(requiredRun(home, run.id).firstPromptAt).toBeDefined()
-      expect(
-        (
-          await command(
-            ["hook", "live"],
-            payload("PermissionRequest", { permission_mode: "on-request", turn_id: "first" }),
-          )
-        ).code,
-      ).toBe(0)
-      const waiting = requiredRun(home, run.id)
-      expect(waiting.waitSince).toBeDefined()
-      expect(runAttention(waiting, Date.parse(waiting.waitSince ?? "") + 2999)).toBe("clear")
-      expect(runAttention(waiting, Date.parse(waiting.waitSince ?? "") + 3000)).toBe("waiting")
-      await command(["hook", "live"], payload("PreToolUse", { turn_id: "first" }))
-      expect(requiredRun(home, run.id).waitSince).toBeUndefined()
-      await command(["hook", "stop"], payload("Stop", { turn_id: "first" }))
-      expect(acceptedTurnBoundary(requiredRun(home, run.id))).toBe(true)
-      const helper = await command(
-        ["task", "start", "--json", "helper cannot create", "--title", "Helper"],
-        "",
-        "helper-session",
+      await until(
+        () => existsSync(replyFile) && JSON.parse(readFileSync(replyFile, "utf8")).nonce === next,
       )
-      expect(helper.code).not.toBe(0)
-      expect(requiredRun(home, run.id).task).toBeUndefined()
-      expect(acceptedTurnBoundary(requiredRun(home, run.id))).toBe(false)
-      const next = await command([
-        "task",
-        "start",
-        "--json",
-        "compiled binding",
-        "--title",
-        "Bound",
-      ])
-      if (next.code !== 0)
-        throw new Error(`compiled task start refused: ${next.stderr} ${next.stdout}`)
-      expect(requiredRun(home, run.id).task).toBeDefined()
-      expect(requiredRun(home, run.id).taskRuntimeDir).toStartWith(home)
-      expect(
-        requiredRun(home, run.id).runEvents?.some((event) => event.caller.ownerHash !== undefined),
-      ).toBe(false)
-      const shown = await command([
-        "question",
-        "show",
-        JSON.stringify({
-          id: "pending",
-          question: "Which fixture?",
-          choices: ["One", "Two"],
-          recommended: 0,
-          grade: 1,
-          why: "Choose the fixture.",
-        }),
-      ])
-      if (shown.code !== 0)
-        throw new Error(`compiled question refused: ${shown.stderr} ${shown.stdout}`)
-      const ctx = realCtx({ env: repo.env, cwd: repo.repo })
-      const ref = await resolveRepo(ctx)
-      const bound = requiredRun(home, run.id).task?.split("~").at(-1)
-      const task = ref.ok && bound ? await loadTask(ctx, ref.data, bound) : null
-      if (!task) throw new Error("Compiled planning task missing")
-      const pending = await openQuestion(ctx, task)
-      expect(pending?.id).toBe("pending")
-      const stopped = await command(["hook", "stop"], payload("Stop", { turn_id: "first" }))
-      expect(stopped.code).toBe(0)
-      expect(stopped.stdout).not.toContain('"decision":"block"')
-      expect(acceptedTurnBoundary(requiredRun(home, run.id))).toBe(true)
-      expect(await openQuestion(ctx, task)).toEqual(pending)
-    }, [
-      async () => {
-        if (readRun(home, run.id)?.host)
-          await stopFixtureHost(home, run.id, run.generation, connection)
-      },
-      () => connection?.close(),
-      async () => {
-        if (readRun(home, run.id)?.host) await finishedHost(home, run.id)
-      },
-      () => removeFinishedFixture(repo, home, run.id),
+      return JSON.parse(readFileSync(replyFile, "utf8")) as {
+        code: number
+        stdout: string
+        stderr: string
+      }
+    }
+    const payload = (event: string, fields: Record<string, unknown> = {}) =>
+      JSON.stringify({
+        session_id: "lead-session",
+        cwd: repo.repo,
+        hook_event_name: event,
+        ...fields,
+      })
+    expect(
+      (await command(["hook", "live"], payload("SessionStart", { source: "startup" }))).code,
+    ).toBe(0)
+    expect(requiredRun(home, run.id).nativeSession).toBe("lead-session")
+    expect(
+      (
+        await command(
+          ["hook", "prompt"],
+          payload("UserPromptSubmit", { prompt: "continue", turn_id: "first" }),
+        )
+      ).code,
+    ).toBe(0)
+    expect(requiredRun(home, run.id).firstPromptAt).toBeDefined()
+    expect(
+      (
+        await command(
+          ["hook", "live"],
+          payload("PermissionRequest", { permission_mode: "on-request", turn_id: "first" }),
+        )
+      ).code,
+    ).toBe(0)
+    const waiting = requiredRun(home, run.id)
+    expect(waiting.waitSince).toBeDefined()
+    expect(runAttention(waiting, Date.parse(waiting.waitSince ?? "") + 2999)).toBe("clear")
+    expect(runAttention(waiting, Date.parse(waiting.waitSince ?? "") + 3000)).toBe("waiting")
+    await command(["hook", "live"], payload("PreToolUse", { turn_id: "first" }))
+    expect(requiredRun(home, run.id).waitSince).toBeUndefined()
+    await command(["hook", "stop"], payload("Stop", { turn_id: "first" }))
+    expect(acceptedTurnBoundary(requiredRun(home, run.id))).toBe(true)
+    const helper = await command(
+      ["task", "start", "--json", "helper cannot create", "--title", "Helper"],
+      "",
+      "helper-session",
+    )
+    expect(helper.code).not.toBe(0)
+    expect(requiredRun(home, run.id).task).toBeUndefined()
+    expect(acceptedTurnBoundary(requiredRun(home, run.id))).toBe(false)
+    const next = await command(["task", "start", "--json", "compiled binding", "--title", "Bound"])
+    if (next.code !== 0)
+      throw new Error(`compiled task start refused: ${next.stderr} ${next.stdout}`)
+    expect(requiredRun(home, run.id).task).toBeDefined()
+    expect(requiredRun(home, run.id).taskRuntimeDir).toStartWith(home)
+    expect(
+      requiredRun(home, run.id).runEvents?.some((event) => event.caller.ownerHash !== undefined),
+    ).toBe(false)
+    const shown = await command([
+      "question",
+      "show",
+      JSON.stringify({
+        id: "pending",
+        question: "Which fixture?",
+        choices: ["One", "Two"],
+        recommended: 0,
+        grade: 1,
+        why: "Choose the fixture.",
+      }),
     ])
-  },
-  budget(30000),
-)
+    if (shown.code !== 0)
+      throw new Error(`compiled question refused: ${shown.stderr} ${shown.stdout}`)
+    const ctx = realCtx({ env: repo.env, cwd: repo.repo })
+    const ref = await resolveRepo(ctx)
+    const bound = requiredRun(home, run.id).task?.split("~").at(-1)
+    const task = ref.ok && bound ? await loadTask(ctx, ref.data, bound) : null
+    if (!task) throw new Error("Compiled planning task missing")
+    const pending = await openQuestion(ctx, task)
+    expect(pending?.id).toBe("pending")
+    const stopped = await command(["hook", "stop"], payload("Stop", { turn_id: "first" }))
+    expect(stopped.code).toBe(0)
+    expect(stopped.stdout).not.toContain('"decision":"block"')
+    expect(acceptedTurnBoundary(requiredRun(home, run.id))).toBe(true)
+    expect(await openQuestion(ctx, task)).toEqual(pending)
+  }, [
+    async () => {
+      if (readRun(home, run.id)?.host)
+        await stopFixtureHost(home, run.id, run.generation, connection)
+    },
+    () => connection?.close(),
+    async () => {
+      if (readRun(home, run.id)?.host) await finishedHost(home, run.id)
+    },
+    () => removeFinishedFixture(repo, home, run.id),
+  ])
+})
 
-test(
-  "compiled other-agent host reports OSC and BEL attention and clears on real input",
-  async () => {
-    const repo = await tmpRepo()
-    const home = repo.env.QUALITYLAYER_HOME as string
-    const run = createRun(home, {
-      agent: "other",
-      cwd: repo.repo,
-      purpose: { kind: "new-task", request: "attention" },
-      idempotencyKey: "other-attention",
-    })
-    const program = fakeExecutable(
-      repo.root,
-      "attention-agent",
-      `process.stdin.setRawMode(true);process.stdout.write("\\x1b]777;notify;Fixture;Answer here\\x07");
+test("compiled other-agent host reports OSC and BEL attention and clears on real input", async () => {
+  const repo = await tmpRepo()
+  const home = repo.env.QUALITYLAYER_HOME as string
+  const run = createRun(home, {
+    agent: "other",
+    cwd: repo.repo,
+    purpose: { kind: "new-task", request: "attention" },
+    idempotencyKey: "other-attention",
+  })
+  const program = fakeExecutable(
+    repo.root,
+    "attention-agent",
+    `process.stdin.setRawMode(true);process.stdout.write("\\x1b]777;notify;Fixture;Answer here\\x07");
 let pending="", answers=0;
 process.stdin.on("data",bytes=>{
   pending+=bytes.toString();
@@ -1583,213 +1570,200 @@ process.stdin.on("data",bytes=>{
     process.stdout.write(command==="osc9"?"\\x1b]9;Answer here\\x1b\\\\":command==="bel"?"\\x07":command==="answer"?"accepted answer "+(++answers)+"\\r\\n":"unexpected command\\r\\n");
   }
 });setInterval(()=>{},1000);`,
-    )
-    writeLaunch(home, run.id, {
-      argv: [program],
-      cwd: repo.repo,
-      env: { ...repo.env, QUALITYLAYER_RUN: run.id },
-      cols: 80,
-      rows: 24,
-      colors: { fg: 0xffffff, bg: 0, cursor: 0xffffff },
+  )
+  writeLaunch(home, run.id, {
+    argv: [program],
+    cwd: repo.repo,
+    env: { ...repo.env, QUALITYLAYER_RUN: run.id },
+    cols: 80,
+    rows: 24,
+    colors: { fg: 0xffffff, bg: 0, cursor: 0xffffff },
+  })
+  let connection: Awaited<ReturnType<typeof connectHost>> | undefined
+  await bindingProof(async () => {
+    await startHost(home, run.id, [BINARY, "agent-host", "--run", run.id])
+    await until(() => requiredRun(home, run.id).attention === "attention")
+    await until(() => readHost(home, run.id)?.status === "running")
+    expect(runAttention(requiredRun(home, run.id))).toBe("attention")
+    expect(requiredRun(home, run.id).waitSince).toBeUndefined()
+    connection = await connectHost(home, run.id)
+    const seen: string[] = []
+    let output = ""
+    let attached = false
+    connection.onFrame((frame) => {
+      if (frame.type === "attention") seen.push(frame.kind)
+      if (frame.type === "output") output += new TextDecoder().decode(frame.data)
+      if (frame.type === "replay-end") attached = true
     })
-    let connection: Awaited<ReturnType<typeof connectHost>> | undefined
-    await bindingProof(async () => {
-      await startHost(home, run.id, [BINARY, "agent-host", "--run", run.id])
-      await until(() => requiredRun(home, run.id).attention === "attention")
-      await until(() => readHost(home, run.id)?.status === "running")
-      expect(runAttention(requiredRun(home, run.id))).toBe("attention")
+    connection.send({ type: "attach", generation: 1 })
+    await until(() => attached)
+    connection.send({ type: "input", data: new TextEncoder().encode("answer\n") })
+    await until(
+      () =>
+        requiredRun(home, run.id).attention === "clear" &&
+        seen.includes("clear") &&
+        output.includes("accepted answer 1"),
+    )
+    expect(runAttention(requiredRun(home, run.id))).toBe("clear")
+    for (const [index, signal] of ["osc9", "bel"].entries()) {
+      const notices = seen.filter((value) => value === "attention").length
+      connection.send({ type: "input", data: new TextEncoder().encode(signal.slice(0, 1)) })
+      connection.send({ type: "input", data: new TextEncoder().encode(`${signal.slice(1)}\n`) })
+      await until(
+        () =>
+          requiredRun(home, run.id).attention === "attention" &&
+          seen.filter((value) => value === "attention").length > notices,
+      )
       expect(requiredRun(home, run.id).waitSince).toBeUndefined()
-      connection = await connectHost(home, run.id)
-      const seen: string[] = []
-      let output = ""
-      let attached = false
-      connection.onFrame((frame) => {
-        if (frame.type === "attention") seen.push(frame.kind)
-        if (frame.type === "output") output += new TextDecoder().decode(frame.data)
-        if (frame.type === "replay-end") attached = true
-      })
-      connection.send({ type: "attach", generation: 1 })
-      await until(() => attached)
+      const clears = seen.filter((value) => value === "clear").length
       connection.send({ type: "input", data: new TextEncoder().encode("answer\n") })
       await until(
         () =>
           requiredRun(home, run.id).attention === "clear" &&
-          seen.includes("clear") &&
-          output.includes("accepted answer 1"),
+          seen.filter((value) => value === "clear").length > clears &&
+          output.includes(`accepted answer ${index + 2}`),
       )
-      expect(runAttention(requiredRun(home, run.id))).toBe("clear")
-      for (const [index, signal] of ["osc9", "bel"].entries()) {
-        const notices = seen.filter((value) => value === "attention").length
-        connection.send({ type: "input", data: new TextEncoder().encode(signal.slice(0, 1)) })
-        connection.send({ type: "input", data: new TextEncoder().encode(`${signal.slice(1)}\n`) })
-        await until(
-          () =>
-            requiredRun(home, run.id).attention === "attention" &&
-            seen.filter((value) => value === "attention").length > notices,
-        )
-        expect(requiredRun(home, run.id).waitSince).toBeUndefined()
-        const clears = seen.filter((value) => value === "clear").length
-        connection.send({ type: "input", data: new TextEncoder().encode("answer\n") })
-        await until(
-          () =>
-            requiredRun(home, run.id).attention === "clear" &&
-            seen.filter((value) => value === "clear").length > clears &&
-            output.includes(`accepted answer ${index + 2}`),
-        )
+    }
+    expect(output).not.toContain("unexpected command")
+  }, [
+    async () => {
+      if (readRun(home, run.id)?.host)
+        await stopFixtureHost(home, run.id, run.generation, connection)
+    },
+    () => connection?.close(),
+    async () => {
+      if (readRun(home, run.id)?.host) await finishedHost(home, run.id)
+    },
+    () => removeFinishedFixture(repo, home, run.id),
+  ])
+})
+
+test("compiled fixture finalizes its exact owned host after a failure before connection", async () => {
+  const repo = await tmpRepo()
+  const home = repo.env.QUALITYLAYER_HOME as string
+  const run = createRun(home, {
+    agent: "other",
+    cwd: repo.repo,
+    purpose: { kind: "new-task", request: "connection failure cleanup" },
+    idempotencyKey: "connection-failure-cleanup",
+  })
+  writeLaunch(home, run.id, {
+    argv: [fakeExecutable(repo.root, "unconnected-agent", "setInterval(()=>{},1000)")],
+    cwd: repo.repo,
+    env: repo.env,
+    cols: 80,
+    rows: 24,
+    colors: { fg: 0, bg: 0xffffff, cursor: 0 },
+  })
+  const primary = new Error("injected connection setup failure")
+  const evidence: {
+    owned?: NonNullable<ReturnType<typeof processIdentity>>
+    lead?: NonNullable<ReturnType<typeof processIdentity>>
+    socket?: string
+  } = {}
+  let failure: unknown
+  try {
+    await bindingProof(async () => {
+      await startHost(home, run.id, [BINARY, "agent-host", "--run", run.id])
+      await until(() => readHost(home, run.id)?.status === "running")
+      evidence.owned = requiredRun(home, run.id).host
+      evidence.lead = readHost(home, run.id)?.lead
+      evidence.socket = readHost(home, run.id)?.socket
+      const host = readHost(home, run.id)
+      if (!host) throw new Error("missing unconnected fixture host")
+      writeHost(home, run.id, { ...host, generation: run.generation + 1 })
+      try {
+        await expect(stopFixtureHost(home, run.id, run.generation)).rejects.toThrow("tuple changed")
+        if (!evidence.owned) throw new Error("missing original host ownership")
+        expect(identityState(evidence.owned)).toBe("live")
+      } finally {
+        writeHost(home, run.id, host)
       }
-      expect(output).not.toContain("unexpected command")
+      throw primary
+    }, [
+      () => stopFixtureHost(home, run.id, run.generation),
+      () => finishedHost(home, run.id),
+      () => removeFinishedFixture(repo, home, run.id),
+    ])
+  } catch (cause) {
+    failure = cause
+  }
+  expect(failure).toBe(primary)
+  expect(preciseStart(evidence.owned)).toBeTruthy()
+  expect(preciseStart(evidence.lead)).toBeTruthy()
+  if (!evidence.owned || !evidence.lead || !evidence.socket)
+    throw new Error("missing unconnected fixture ownership evidence")
+  expect(identityState(evidence.owned)).toBe("dead")
+  expect(identityState(evidence.lead)).toBe("dead")
+  expect(existsSync(evidence.socket)).toBe(false)
+  expect(existsSync(join(home, "runs", run.id, "token"))).toBe(false)
+  expect(existsSync(repo.root)).toBe(false)
+})
+
+test("compiled binding preserves body and teardown failures while finalizing the owned host", async () => {
+  const repo = await tmpRepo()
+  const home = repo.env.QUALITYLAYER_HOME as string
+  const run = createRun(home, {
+    agent: "other",
+    cwd: repo.repo,
+    purpose: { kind: "new-task", request: "injected binding failures" },
+    idempotencyKey: "binding-error-preservation",
+  })
+  const program = fakeExecutable(repo.root, "error-agent", "setInterval(()=>{},1000)")
+  writeLaunch(home, run.id, {
+    argv: [program],
+    cwd: repo.repo,
+    env: { ...repo.env, QUALITYLAYER_RUN: run.id },
+    cols: 80,
+    rows: 24,
+    colors: { fg: 0xffffff, bg: 0, cursor: 0xffffff },
+  })
+  const primary = new Error("injected binding body failure")
+  const teardown = new Error("injected Stop assertion failure")
+  let connection: Awaited<ReturnType<typeof connectHost>> | undefined
+  const evidence: { owned?: NonNullable<ReturnType<typeof processIdentity>>; socket?: string } = {}
+  let finalized = false
+  let failure: unknown
+  try {
+    await bindingProof(async () => {
+      await startHost(home, run.id, [BINARY, "agent-host", "--run", run.id])
+      await until(() => readHost(home, run.id)?.status === "running")
+      evidence.owned = requiredRun(home, run.id).host
+      evidence.socket = readHost(home, run.id)?.socket
+      connection = await connectHost(home, run.id)
+      throw primary
     }, [
       async () => {
-        if (readRun(home, run.id)?.host)
-          await stopFixtureHost(home, run.id, run.generation, connection)
+        if (!connection) throw new Error("injected fixture never connected")
+        connection.send({ type: "control", generation: 1, action: "stop" })
+        await until(() => requiredRun(home, run.id).status === "stopped", 12000)
+        expect(requiredRun(home, run.id).cleanup?.complete).toBe(true)
+        throw teardown
       },
       () => connection?.close(),
       async () => {
-        if (readRun(home, run.id)?.host) await finishedHost(home, run.id)
+        await finishedHost(home, run.id)
+        finalized = true
       },
       () => removeFinishedFixture(repo, home, run.id),
     ])
-  },
-  budget(30000),
-)
-
-test(
-  "compiled fixture finalizes its exact owned host after a failure before connection",
-  async () => {
-    const repo = await tmpRepo()
-    const home = repo.env.QUALITYLAYER_HOME as string
-    const run = createRun(home, {
-      agent: "other",
-      cwd: repo.repo,
-      purpose: { kind: "new-task", request: "connection failure cleanup" },
-      idempotencyKey: "connection-failure-cleanup",
-    })
-    writeLaunch(home, run.id, {
-      argv: [fakeExecutable(repo.root, "unconnected-agent", "setInterval(()=>{},1000)")],
-      cwd: repo.repo,
-      env: repo.env,
-      cols: 80,
-      rows: 24,
-      colors: { fg: 0, bg: 0xffffff, cursor: 0 },
-    })
-    const primary = new Error("injected connection setup failure")
-    const evidence: {
-      owned?: NonNullable<ReturnType<typeof processIdentity>>
-      lead?: NonNullable<ReturnType<typeof processIdentity>>
-      socket?: string
-    } = {}
-    let failure: unknown
-    try {
-      await bindingProof(async () => {
-        await startHost(home, run.id, [BINARY, "agent-host", "--run", run.id])
-        await until(() => readHost(home, run.id)?.status === "running")
-        evidence.owned = requiredRun(home, run.id).host
-        evidence.lead = readHost(home, run.id)?.lead
-        evidence.socket = readHost(home, run.id)?.socket
-        const host = readHost(home, run.id)
-        if (!host) throw new Error("missing unconnected fixture host")
-        writeHost(home, run.id, { ...host, generation: run.generation + 1 })
-        try {
-          await expect(stopFixtureHost(home, run.id, run.generation)).rejects.toThrow(
-            "tuple changed",
-          )
-          if (!evidence.owned) throw new Error("missing original host ownership")
-          expect(identityState(evidence.owned)).toBe("live")
-        } finally {
-          writeHost(home, run.id, host)
-        }
-        throw primary
-      }, [
-        () => stopFixtureHost(home, run.id, run.generation),
-        () => finishedHost(home, run.id),
-        () => removeFinishedFixture(repo, home, run.id),
-      ])
-    } catch (cause) {
-      failure = cause
-    }
-    expect(failure).toBe(primary)
-    expect(preciseStart(evidence.owned)).toBeTruthy()
-    expect(preciseStart(evidence.lead)).toBeTruthy()
-    if (!evidence.owned || !evidence.lead || !evidence.socket)
-      throw new Error("missing unconnected fixture ownership evidence")
-    expect(identityState(evidence.owned)).toBe("dead")
-    expect(identityState(evidence.lead)).toBe("dead")
-    expect(existsSync(evidence.socket)).toBe(false)
-    expect(existsSync(join(home, "runs", run.id, "token"))).toBe(false)
-    expect(existsSync(repo.root)).toBe(false)
-  },
-  budget(30000),
-)
-
-test(
-  "compiled binding preserves body and teardown failures while finalizing the owned host",
-  async () => {
-    const repo = await tmpRepo()
-    const home = repo.env.QUALITYLAYER_HOME as string
-    const run = createRun(home, {
-      agent: "other",
-      cwd: repo.repo,
-      purpose: { kind: "new-task", request: "injected binding failures" },
-      idempotencyKey: "binding-error-preservation",
-    })
-    const program = fakeExecutable(repo.root, "error-agent", "setInterval(()=>{},1000)")
-    writeLaunch(home, run.id, {
-      argv: [program],
-      cwd: repo.repo,
-      env: { ...repo.env, QUALITYLAYER_RUN: run.id },
-      cols: 80,
-      rows: 24,
-      colors: { fg: 0xffffff, bg: 0, cursor: 0xffffff },
-    })
-    const primary = new Error("injected binding body failure")
-    const teardown = new Error("injected Stop assertion failure")
-    let connection: Awaited<ReturnType<typeof connectHost>> | undefined
-    const evidence: { owned?: NonNullable<ReturnType<typeof processIdentity>>; socket?: string } =
-      {}
-    let finalized = false
-    let failure: unknown
-    try {
-      await bindingProof(async () => {
-        await startHost(home, run.id, [BINARY, "agent-host", "--run", run.id])
-        await until(() => readHost(home, run.id)?.status === "running")
-        evidence.owned = requiredRun(home, run.id).host
-        evidence.socket = readHost(home, run.id)?.socket
-        connection = await connectHost(home, run.id)
-        throw primary
-      }, [
-        async () => {
-          if (!connection) throw new Error("injected fixture never connected")
-          connection.send({ type: "control", generation: 1, action: "stop" })
-          await until(() => requiredRun(home, run.id).status === "stopped", 12000)
-          expect(requiredRun(home, run.id).cleanup?.complete).toBe(true)
-          throw teardown
-        },
-        () => connection?.close(),
-        async () => {
-          await finishedHost(home, run.id)
-          finalized = true
-        },
-        () => removeFinishedFixture(repo, home, run.id),
-      ])
-    } catch (error) {
-      failure = error
-    }
-    expect(failure).toBeInstanceOf(AggregateError)
-    const aggregate = failure as AggregateError
-    expect(aggregate.errors).toEqual([primary, teardown])
-    expect(aggregate.message).toContain(primary.message)
-    expect(aggregate.message).toContain(teardown.message)
-    expect(finalized).toBe(true)
-    expect(preciseStart(evidence.owned)).toBeDefined()
-    if (!evidence.owned || !evidence.socket)
-      throw new Error("injected fixture has no precise host evidence")
-    expect(identityState(evidence.owned)).toBe("dead")
-    expect(existsSync(evidence.socket)).toBe(false)
-    expect(existsSync(join(home, "runs", run.id, "token"))).toBe(false)
-    expect(existsSync(repo.root)).toBe(false)
-  },
-  budget(30000),
-)
+  } catch (error) {
+    failure = error
+  }
+  expect(failure).toBeInstanceOf(AggregateError)
+  const aggregate = failure as AggregateError
+  expect(aggregate.errors).toEqual([primary, teardown])
+  expect(aggregate.message).toContain(primary.message)
+  expect(aggregate.message).toContain(teardown.message)
+  expect(finalized).toBe(true)
+  expect(preciseStart(evidence.owned)).toBeDefined()
+  if (!evidence.owned || !evidence.socket)
+    throw new Error("injected fixture has no precise host evidence")
+  expect(identityState(evidence.owned)).toBe("dead")
+  expect(existsSync(evidence.socket)).toBe(false)
+  expect(existsSync(join(home, "runs", run.id, "token"))).toBe(false)
+  expect(existsSync(repo.root)).toBe(false)
+})
 
 test("explicit interruption clears a native permission wait without accepting a turn", async () => {
   const { repo, run, ctx } = await fixture()

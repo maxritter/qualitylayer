@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Every factory</title>
+<meta name="description" content="Every shipped factory, stage by stage: where it stops, what you read there, what runs before, and where the task goes next. Bugfix, own stages and reports.">
+<link rel="stylesheet" href="workflow.css">
+<style>
+.fx { display: grid; grid-template-columns: 200px 1fr; gap: 26px; align-items: start; }
+.fl { display: grid; gap: 2px; }
+.fl button, .track button { color: var(--ink); font: inherit; cursor: pointer; }
+.fl button { padding: 7px 12px; border: 1px solid transparent; border-radius: 7px; background: none; font-size: 14.5px; text-align: left; }
+.fl button:hover { background: var(--soft); }
+.fl button[aria-pressed="true"] { border-color: var(--blue); background: var(--new); font-weight: 600; }
+.fr { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.track { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); background: var(--soft); }
+.track button { display: inline-flex; gap: 6px; align-items: center; padding: 6px 11px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); font-size: 13.5px; }
+.track button.at { border-color: var(--blue); font-weight: 600; }
+.track svg { width: 14px; height: 14px; fill: none; stroke: currentcolor; stroke-width: 1.4; }
+.track button[aria-pressed="true"] { border-color: var(--blue); background: var(--blue); color: var(--blue-ink); }
+#panel { min-height: 420px; padding: 20px 22px 24px; }
+.ph { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.ph h3 { margin: 0; font-size: 19px; }
+.fake { display: inline-flex; gap: 8px; }
+.fake span { padding: 5px 12px; border: 1px solid var(--line); border-radius: 7px; font-size: 13.5px; }
+.fake .on { border-color: var(--blue); background: var(--blue); color: var(--blue-ink); font-weight: 600; }
+#panel .chips { margin-top: 12px; }
+.ask { margin-top: 16px; padding: 16px 20px; border: 1px solid var(--blue); border-radius: 10px; background: var(--new); }
+.ask p { font-size: 17px; font-weight: 600; line-height: 1.45; }
+.ask small, .lbl { color: var(--mute); font-size: 13.5px; }
+.lbl { margin: 18px 0 8px; }
+.why { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 20px 0 0; font-size: 14.5px; }
+.why dt { font-weight: 600; }
+.why dd { margin: 0; color: var(--mute); }
+@media (max-width: 900px) { .fx { grid-template-columns: 1fr; } .fl { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="index.html">← Workflow</a>
+<header><h1>Every factory</h1>
+<p class="lead">No factory needs a setting for its pages. Each stop already says what you review there, and that sentence is what the agent draws.</p></header>
+
+<section><h2>Click through any factory</h2><p class="sub">Read from the shipped factory files. The mark shows where a factory stops for you.</p>
+<div class="fx"><div class="fl" role="group" aria-label="Factory" id="fl"></div><div class="fr"><div class="track" id="track" role="group" aria-label="Stages"></div><div id="panel"></div></div></div>
+<noscript>Switch on JavaScript to click through the stages.</noscript></section>
+
+<section><h2>Bugfix: three stops for one bug</h2><p class="sub">The demo's bug: exports time out for large accounts.</p>
+<div class="seg" role="group" aria-label="Show"><button type="button" data-show="bug:reproduce" aria-pressed="true">Reproduce</button><button type="button" data-show="bug:cause" aria-pressed="false">Root cause</button><button type="button" data-show="bug:verify" aria-pressed="false">Verify</button></div>
+<figure class="pic" data-view="bug:reproduce"><img class="lt" src="pictures/bug-reproduce-light.webp" alt="The Reproduce stop: the bug shown on a real case, with Approve in the header."><img class="dk" src="pictures/bug-reproduce-dark.webp" alt="The Reproduce stop: the bug shown on a real case, with Approve in the header."><figcaption>You confirm that this is your bug, before any code changes. A failing test or command proves it. If the agent is not sure, it asks first.</figcaption></figure>
+<figure class="pic" data-view="bug:cause" hidden><img class="lt" src="pictures/bug-root-cause-light.webp" alt="The Root cause stop: why it happens and what the fix changes."><img class="dk" src="pictures/bug-root-cause-dark.webp" alt="The Root cause stop: why it happens and what the fix changes."><figcaption>Why it happens, the smallest fix, and how it will be proven.</figcaption></figure>
+<figure class="pic" data-view="bug:verify" hidden><img class="lt" src="pictures/bug-verify-light.webp" alt="The last stop of a bug: before and after the fix."><img class="dk" src="pictures/bug-verify-dark.webp" alt="The last stop of a bug: before and after the fix."><figcaption>The same case before the fix and after it. The test was red first, and is green now.</figcaption></figure>
+<table style="margin-top:22px"><thead><tr><th>Moment</th><th>You see</th><th>Your agent gets</th></tr></thead><tbody>
+<tr><td>Reproduce runs</td><td>The stage by its name, with its list. Nothing says that a Plan is approved or a build can start</td><td>The stage's own text and one move: complete it</td></tr>
+<tr><td>It stops for you</td><td>The page, with Request changes and Approve in the header. Home says Review Reproduce</td><td>A wait. No build or Plan command is offered</td></tr>
+<tr><td>You ask for changes</td><td>The next round, with your words above the page</td><td>Your words and your comments on the page</td></tr>
+<tr><td>You approve</td><td>Reproduce done, Root cause at work</td><td>The next stage, with the reproduction in it</td></tr></tbody></table>
+<p class="note">A bug in Standard keeps three stages. Its Plan opens with What breaks and Why, and its first proof is a real red before the fix.</p></section>
+
+<section><h2>A stage of your own</h2>
+<ul class="l"><li><b>With a gate it is a stop.</b> The gate's <code>prompt</code> is what the page is for. The page is <code>artifacts/page-&lt;stage&gt;.html</code>, and the decision stands in the header like every other.</li>
+<li><b>Without a gate it is a list,</b> with the agent's own to-do items. What it wrote stays readable as a document.</li>
+<li><b>Questions work there too.</b> A question card takes the page over, as in the Plan.</li>
+<li><b>It may end in a pull request.</b> Then the header offers Create pull request and Leave it. Either one ends the task.</li>
+<li><b>Rounds stay readable.</b> A stage that ran more than once lists its rounds beside the title, each with its page and results.</li></ul></section>
+
+<section><h2>Scheduled factories</h2><p class="sub">They have no stop. What a run found is in the factory's Runs, and on Home when it needs you.</p>
+<div class="two"><div><h3>Pull request report, every hour</h3><p>Ends each run in a page: what changed on each open pull request, and what needs you first. It opens from the run and can't load anything from the network.</p></div>
+<div><h3>Pull request watcher, every five minutes</h3><p>Keeps its short lines, so it stays fast and cheap. Which of the two a factory does is said in its own words, not in a setting.</p></div></div></section>
+</main>
+<script src="workflow.js"></script>
+<script src="factories.js"></script>
+<script>
+const ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5h7l3 3v10H3z M5.5 7h5 M5.5 9.5h5"/></svg>'
+const text = (value) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;")
+const byId = (id) => document.getElementById(id)
+let at = Math.max(0, FACTORIES.findIndex((factory) => /migration/.test(factory.name)))
+let on = 0
+
+const agentRows = (stages, index) => {
+  const { surface, kind, rows } = stages[index]
+  const first = index === 0 || (kind === "stop" && !stages.slice(0, index).some((stage) => stage.surface === "build"))
+  if (surface === "plan" || (kind === "stop" && first)) return ["Reads the code", "Asks what only you can decide", "Draws the page", ...rows]
+  if (surface === "build") return ["First step of the Plan", "Second step", "Third step", "Last step"]
+  if (surface === "verify") return [...rows, "Draws the result page"]
+  if (kind === "report") return ["Reads the open pull requests", "Writes the report"]
+  return rows.length > 0 ? rows : ["The agent works on this stage"]
+}
+const list = (stages, index) => {
+  const rows = agentRows(stages, index)
+  const together = stages[index].surface === "reviews"
+  const now = together ? (rows.length > 2 ? 1 : 0) : Math.min(2, rows.length - 1)
+  return `<ul class="rows">${rows
+    .map((row, i) =>
+      i < now
+        ? `<li class="done"><span class="m">✓</span><span>${text(row)}</span><span></span></li>`
+        : i === now || (together && i > now)
+          ? `<li class="now"><span class="m">${i + 1}</span><b>${text(row)}</b><span>working</span></li>`
+          : `<li><span class="m">${i + 1}</span><span>${text(row)}</span><span></span></li>`,
+    )
+    .join("")}</ul>`
+}
+function moves(stages, index) {
+  const stage = stages[index]
+  const back = stage.back.filter((name) => name !== stage.name).map(text).join(" or ")
+  const later = stages[index + 1]
+  const nextStop = stages.slice(index + 1).find((each) => each.kind === "stop")
+  if (stage.kind === "report") return [["It needs you", "Then it also stands on Home."]]
+  if (stage.kind === "stop") {
+    const asked = back ? `It goes back to ${back}, then comes back here.` : stage.surface === "verify" ? "The agent fixes it, the checks run again, then you get the updated page." : "The agent redraws this page."
+    const approved = stage.publishes ? "One button: Create pull request." : later ? `Next is ${text(later.name)}.${stage.skips ? " You can also set this stop to Skip." : ""}` : "The task is done. Copy the comments you want to post."
+    return [["You ask for changes", asked], ["You approve", approved]]
+  }
+  const builds = stages.some((each) => each.surface === "build")
+  const rounds = stage.rounds ? `, at most ${stage.rounds} rounds. Then you get one question.` : "."
+  const found = builds ? (back ? `It goes back to ${back} by itself${rounds}` : "The agent fixes it here.") : "It goes on the findings page. Nobody changes the pull request."
+  return [[builds ? "Something fails" : "Something is found", found], ["It needs you", `Only for a question nobody else can answer.${nextStop ? ` Your next page is ${text(nextStop.name)}.` : ""}`]]
+}
+function draw() {
+  const { stages } = FACTORIES[at]
+  const stage = stages[on]
+  const code = stages.slice(0, on).some((each) => each.surface === "build") || stage.surface === "build"
+  const stop = stage.kind === "stop"
+  byId("fl").innerHTML = FACTORIES.map((factory, i) => `<button type="button" aria-pressed="${i === at}">${text(factory.name)}</button>`).join("")
+  byId("track").innerHTML = stages.map((each, i) => `<button type="button" class="${each.kind === "work" ? "" : "at"}" aria-pressed="${i === on}">${each.kind === "work" ? "" : ICON}${text(each.name)}</button>`).join("")
+  const sides = code ? `<span class="fake"><span class="on">${stop ? "Result" : "Progress"}</span><span>Code</span></span>` : ""
+  const decide = stop ? '<span class="fake"><span>Request changes</span><span class="on">Approve</span></span>' : ""
+  const facts = stop && code ? '<div class="chips"><span><b>6 of 6</b> proven</span><span><b>All checks</b> passed</span></div>' : ""
+  const page = stage.kind === "work" ? "" : `<div class="ask"><small>${stop ? "When it needs you, the agent draws" : "What a run leaves"}</small><p>${text(stage.ask)}</p>${stage.always.length > 0 ? `<small>Always on it: ${stage.always.map(text).join(", ")}</small>` : ""}</div>`
+  byId("panel").innerHTML = `<div class="ph"><h3>${text(stage.name)}</h3>${sides}${decide}</div>${facts}${page}<p class="lbl">${stage.kind === "work" ? text(stage.ask) : "Until then you see"}</p>${list(stages, on)}<dl class="why">${moves(stages, on).map(([when, then]) => `<dt>${when}</dt><dd>${then}</dd>`).join("")}</dl>`
+  byId("fl").querySelectorAll("button").forEach((button, i) => button.addEventListener("click", () => { at = i; on = 0; draw(); byId("fl").querySelectorAll("button")[i].focus() }))
+  byId("track").querySelectorAll("button").forEach((button, i) => button.addEventListener("click", () => { on = i; draw(); byId("track").querySelectorAll("button")[i].focus() }))
+}
+draw()
+</script>
+</body>
+</html>

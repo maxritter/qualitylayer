@@ -188,7 +188,8 @@ function useNewTaskFields(
 }
 
 function addLaunchFiles(opts: {
-  picked: FileList
+  plan: boolean
+  picked: FileList | File[]
   files: File[]
   blocked: boolean
   setProblem: (p: string | null) => void
@@ -197,7 +198,8 @@ function addLaunchFiles(opts: {
 }): void {
   if (opts.blocked || !opts.picked.length) return
   const next = [...opts.files, ...Array.from(opts.picked)]
-  const found = pickProblem(next)?.replace("to a comment", "to this launch") ?? null
+  const found =
+    pickProblem(next, { plan: opts.plan })?.replace("to a comment", "to this launch") ?? null
   opts.setProblem(found)
   if (!found) {
     opts.setFiles(next)
@@ -215,9 +217,10 @@ function useNewTaskCallbacks(opts: {
   setProblem: (p: string | null) => void
 }) {
   const { fields, computed, canStart, starting, copying, onTarget, setProblem } = opts
-  const addFiles = (picked: FileList) =>
+  const addFiles = (picked: FileList | File[]) =>
     addLaunchFiles({
       picked,
+      plan: computed.existing,
       files: fields.files,
       blocked: starting || copying || (computed.inApp && !canStart),
       setProblem,

@@ -459,7 +459,7 @@ export function QuestionBatch({
   shortcut.current = onKey
 
   const points = turn.links.find((l) => l.questionId === question.id)?.points ?? []
-  const pointWords = points.length ? `Done means ${points.join(", ")}` : "your request"
+  const pointWords = points.length ? `How we prove it, ${points.join(", ")}` : "your request"
   const stepLabel = FLOW_STEPS.find((step) => step.id === batch.step)?.label ?? "Plan"
   const left = turn.questions.length
 

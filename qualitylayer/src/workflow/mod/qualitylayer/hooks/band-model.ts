@@ -27,16 +27,15 @@ export const planReviewWords = (snap: Snapshot): string | null => {
 }
 
 /**
- * The build's place: how many slices are finished, as the App's Implement page counts them ("2 of 10
- * slices"), then the task in work in the report's own words ("task 4 of 7 (T13)").
+ * The build's place: how many steps are finished, as the App's list counts them ("2 of 10 steps"), then the task in work in the report's own words ("task 4 of 7 (T13)").
  */
 export const buildPlace = (snap: Snapshot): string => {
   const slices = snap.build?.slices ?? []
   const words = snap.progress?.words
-  if (slices.length === 0) return words?.place ?? 'slice 0 of 0'
+  if (slices.length === 0) return words?.place ?? 'step 0 of 0'
   const finished = slices.filter(s => s.total > 0 && s.done >= s.total).length
   const task = words?.place.split(' · ').slice(1).join(' · ') ?? ''
-  const count = `${finished} of ${slices.length} slices`
+  const count = `${finished} of ${slices.length} steps`
   return task === '' ? count : `${count} · ${task}`
 }
 

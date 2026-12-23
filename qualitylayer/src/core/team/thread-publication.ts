@@ -12,7 +12,7 @@ function isPersonNoteHead(
 export function personNote(c: {
   doc: string
   quote: string
-  for?: "person" | "agent"
+  for?: "person" | "agent" | "pull-request"
 }): { doc: string; quote: string; before?: string; after?: string; section?: string } | null {
   if (c.doc !== "review") return c.for === "person" ? c : null
   try {

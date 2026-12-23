@@ -1,6 +1,6 @@
 // Renders every page of the Workflow model in headless Chrome, light and dark (the pages' own data-theme),
 // at 1440, 1024 and 390, and writes full-page screenshots to artifacts/app/.shots/. It fails on a page error,
-// a diagram, preview or card the App's parts did not draw, or a page that scrolls sideways at a desktop width.
+// a page with no body, or a page that scrolls sideways at a desktop width.
 //
 //   bun artifacts/app/check/workflow-check.ts            from qualitylayer/ (starts its own model server)
 //   MODEL_URL=http://127.0.0.1:8766/workflow bun artifacts/app/check/workflow-check.ts   against a running one
@@ -33,9 +33,7 @@ try {
     }
     await page.goto(`${base}/${name}.html`)
     try {
-      // Drawn: the page, and every part the App mounts into it (diagrams, previews, task cards).
-      await page.waitFor("document.readyState === 'complete' && document.querySelector('.wrap')", 60_000)
-      await page.waitFor("[...document.querySelectorAll('.app-part')].every((el) => el.childElementCount > 0)", 60_000)
+      await page.waitFor("document.readyState === 'complete' && document.querySelector('main')", 60_000)
     } catch (error) {
       failures.push(`${name}: ${(error as Error).message}`)
       continue

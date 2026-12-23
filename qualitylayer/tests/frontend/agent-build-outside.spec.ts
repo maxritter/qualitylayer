@@ -33,10 +33,10 @@ for (const [moment, heading, state, words] of cases)
     const facts = lead.locator("dl")
     await expect(facts).toContainText("Your own agent · Codex")
     await expect(facts).toContainText("In Claude Code · App")
-    await expect(facts).toContainText("Implement · slice 6 of 11")
+    await expect(facts).toContainText("Implement · step 3 of 4")
     // Working, the status names the build's place in its slices, as the App's own build does.
     if (state === "working")
-      await expect(lead.getByRole("status")).toContainText("slice 6 of 11 · task 2 of 3 (T16)")
+      await expect(lead.getByRole("status")).toContainText("step 3 of 4 · task 2 of 8 (T14)")
     // Nothing here speaks for, interrupts or stops the outside session.
     await expect(page.getByTestId("task-agent-launch")).toHaveCount(0)
     await expect(page.getByRole("textbox", { name: /Message/ })).toHaveCount(0)
@@ -126,26 +126,16 @@ test("terminal-preferred questions can be answered directly in the App", async (
   )
 })
 
-test("the stopped card on the Implement page stands in the content column and continues the build here", async ({
+test("the banner says that the outside build stopped, once, and leads to continuing it here", async ({
   page,
 }, info) => {
   await openMoment(page, "impl-outside-stopped")
-  const card = page.getByTestId("interaction-agent-turn")
-  await expect(card.getByRole("heading")).toHaveText("Codex stopped in slice 6")
-  await expect(card.getByRole("heading")).toHaveCSS("font-weight", "600")
-  const [box, column] = await Promise.all([
-    card.boundingBox(),
-    page.getByTestId("step-gist").first().boundingBox(),
-  ])
-  // Inset to the page's own column, not edge to edge across the stage.
-  expect(Math.abs((box?.x ?? 0) - (column?.x ?? 0))).toBeLessThanOrEqual(8)
-  expect(box?.width ?? 0).toBeLessThanOrEqual(728)
-  // The card is one status line; where to continue is the Agent tab's lead card. The rail opens on
-  // Files for an outside build, so the line carries one quiet Continue that opens that tab.
-  await expect(card).toContainText("work kept")
-  await expect(card.getByRole("button")).toHaveCount(1)
-  await page.screenshot({ path: info.outputPath("stopped-card.png") })
-  await card.getByRole("button", { name: "Continue", exact: true }).click()
+  const banner = page.getByTestId("attention-banner")
+  await expect(banner).toContainText("Codex stopped")
+  await expect(page.getByTestId("interaction-agent-turn")).toHaveCount(0)
+  await page.screenshot({ path: info.outputPath("stopped-banner.png") })
+  // The rail opens on Files for an outside build: the banner opens where it continues.
+  await banner.getByRole("button", { name: "Resume" }).click()
   await expect(page.getByTestId("outside-lead")).toContainText(
     "start Codex again in your own agent",
   )
@@ -157,7 +147,7 @@ test("the stopped card on the Implement page stands in the content column and co
   await expect(page.getByRole("button", { name: "Resuming Codex here…" })).toBeVisible()
 })
 
-test("at Verify, the terminal agent keeps owner approval and Review the code in the App", async ({
+test("at Verify, the terminal agent keeps owner approval and the code in the App", async ({
   page,
 }, info) => {
   await openMoment(page, "verify-outside")
@@ -167,15 +157,14 @@ test("at Verify, the terminal agent keeps owner approval and Review the code in 
   const lead = page.getByTestId("outside-lead")
   await expect(lead).toContainText("Codex outside the App")
   await expect(lead).toContainText("The Verify is ready for your decision.")
-  await expect(page.getByRole("button", { name: "Review the code" })).toBeVisible()
   const approve = page.getByRole("button", { name: "Approve", exact: true })
   await expect(approve).toBeVisible()
   // Nothing open holds the owner's approval.
   await expect(approve).toBeEnabled()
   await expect(page.getByTestId("asked-outside")).toHaveCount(0)
   await expect(page.getByTestId("outside-lead")).toBeVisible()
-  // The decision is in the header; code review is the first row of the page under it.
-  await expect(page.getByTestId("review-code-row")).toBeVisible()
+  // The decision is in the header, with the switch to the code.
+  await expect(page.getByTestId("code-switch").first()).toBeVisible()
   await animationsSettled(page)
   await geometry(page)
   await accessible(page)

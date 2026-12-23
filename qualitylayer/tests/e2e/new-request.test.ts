@@ -82,6 +82,6 @@ describe("the App follows a new request, not an existing task", () => {
         const status = await repo.run(["status"], { env: owner })
         expect((status.json.task as { slug: string }).slug).toBe(oldSlug)
       }
-    }, 60_000)
+    })
   }
 })

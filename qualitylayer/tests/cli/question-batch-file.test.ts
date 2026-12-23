@@ -1,13 +1,12 @@
 // `question ask --batch --file <json>` publishes a batch from a file, `-` reads it from stdin, and the
 // older `--batch-file` keeps working: a long batch with diagrams needs no inline quoting. Built
 // binary, temp repository, temp HOME.
-import { afterEach, beforeAll, expect, setDefaultTimeout, test } from "bun:test"
+import { afterEach, beforeAll, expect, test } from "bun:test"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
-setDefaultTimeout(120_000)
 let repo: TmpRepo | undefined
 let scratch: string | undefined
 beforeAll(ensureBuilt)

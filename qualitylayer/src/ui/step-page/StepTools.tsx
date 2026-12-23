@@ -135,10 +135,13 @@ export function StepTools({
   doc,
   cut,
   live,
+  outline,
 }: {
   doc: StepDocument
   cut: DocSections | null | undefined
   live: StepLive | undefined
+  /** The document as the page shows it, for the places to jump to; none where it shows no text of it. */
+  outline?: string | undefined
 }) {
   const file = doc.file
   const tools = useRef<HTMLSpanElement | null>(null)
@@ -156,7 +159,10 @@ export function StepTools({
     [doc.markdown, doc.step, task],
   )
   const blocks = useMemo(() => toBlocks(plain), [plain])
-  const entries = useMemo(() => sectionsOf(doc.markdown, cut), [doc.markdown, cut])
+  const entries = useMemo(
+    () => (outline === undefined ? [] : sectionsOf(outline, cut)),
+    [outline, cut],
+  )
   const exportFile = live?.exportFile
   const prepareFormatted = exportFile
     ? () =>

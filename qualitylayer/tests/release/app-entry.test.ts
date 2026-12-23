@@ -14,7 +14,7 @@ import {
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { type Browser, expect as browserExpect, chromium, type Page } from "@playwright/test"
 import type { GateFile } from "../../src/core/gate/gate.ts"
 import type { RunSettings, StartRequest } from "../../src/core/run/contracts.ts"
@@ -352,20 +352,17 @@ test("approval traces distinguish the direct Plan action, alternate Plan card an
 test("the simulated reviewer leaves a Verify template alone and approves its written handoff once", async () => {
   const browser = await ownBrowser()
   const page = await browser.newPage()
-  const fixture = await tmpRepo()
+  const root = mkdtempSync(join(tmpdir(), "review-handoff-"))
   const run = {
-    repo: fixture.repo,
-    state: fixture.env.QUALITYLAYER_HOME as string,
+    repo: join(root, "repo"),
+    state: join(root, "state"),
     slug: "handoff",
   }
   const dir = join(run.repo, "docs/plans", run.slug)
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, "01-plan.md"), "---\nlayout: three\n---\n# Count lines\n")
-  // QualityLayer writes Changed from the Plan, the counts under Code, Done means and Ship before the
-  // agent writes anything; the agent's handoff is Why.
-  const quality = (marker: string, text: string) =>
-    `<!-- ql:${marker} -->\n${text}\n<!-- /ql:${marker} -->`
-  const template = `# Verify\n\n## Changed from the Plan\n\n${quality("risk", "As planned: built inside the task cards, no dependency file changed, no amendment.")}\n\n## Why\n\n<!-- fill: one sentence -->\n\n## Code\n\n${quality("code", "All 1 point pass · 1 commit")}\n\n## Diagrams\n\n<!-- fill: one to three diagrams -->\n\n## Done means\n\n${quality("acceptance", "Passed in a scripted run (run 1).\n\n1. **Lines print.** Run it.")}\n\n## Ship\n\n${quality("ship", "Pull request.")}\n`
+  const template =
+    "# Verify\n\n<!-- fill: outcome -->\n\n<!-- ql:code -->\nAll checks passed.\n<!-- /ql:code -->\n"
   const path = join(dir, "03-verify.md")
   const observed: string[] = []
   try {
@@ -394,17 +391,13 @@ test("the simulated reviewer leaves a Verify template alone and approves its wri
     expect(await attempt()).toBe(false)
     expect(observed).toEqual([])
     await browserExpect(page.locator("output")).toHaveText("0")
-    // The agent's Why and a diagram written: the handoff is ready once it was handed over.
+    const result = join(dir, "artifacts", "page-verify.html")
+    mkdirSync(dirname(result), { recursive: true })
     writeFileSync(
-      path,
-      template
-        .replace("<!-- fill: one sentence -->", "Count lines as well as words.")
-        .replace(
-          "<!-- fill: one to three diagrams -->",
-          "The CLI selects the line counter with --lines.\n\n```mermaid\nflowchart LR\n  flag --> count\n```",
-        ),
+      result,
+      "<main><h1>Count lines</h1><p>The flag counts lines.</p><section data-ql-proof></section></main>",
     )
-    handoffAt = Math.floor(statSync(path).mtimeMs) - 1
+    handoffAt = Math.floor(statSync(result).mtimeMs) - 1
     expect(await attempt()).toBe(false)
     await browserExpect(page.locator("output")).toHaveText("0")
     handoffAt++
@@ -414,7 +407,7 @@ test("the simulated reviewer leaves a Verify template alone and approves its wri
     await browserExpect(page.locator("output")).toHaveText("1")
   } finally {
     await page.close()
-    fixture.cleanup()
+    rmSync(root, { recursive: true, force: true })
   }
 })
 
@@ -477,7 +470,7 @@ test("a diagnostic picture that never resolves has an independent bounded missin
   expect(await appEntryPicture(page as Pick<Page, "screenshot">, "/private/pending.png", 10)).toBe(
     "CaptureDeadline",
   )
-}, 1000)
+})
 /**
  * Bun's event loop answers a Playwright call that is the only thing it waits for about a second
  * late, so a short timer runs while the file's browser is open (a page operation then takes
@@ -1909,7 +1902,7 @@ test("compiled App terminal padding and screen clicks keep the editable native f
     await server.kill()
     repo.cleanup()
   }
-}, 30000)
+})
 
 test("App entry records a refused native launch after public Start and preserves its request", async () => {
   const began = performance.now()
@@ -2011,7 +2004,7 @@ test("App entry records a refused native launch after public Start and preserves
     repo.cleanup()
     stamp("fixture removed")
   }
-}, 20000)
+})
 
 test("App entry rejects an invalid build choice before account or provider setup", async () => {
   const repo = await tmpRepo()
@@ -2132,20 +2125,14 @@ setInterval(() => {}, 1000)
 // over when the journey begins is that case without the wait: the setup still runs, the Start is
 // accepted, and the loop's first pass never happens. It takes a few seconds and runs alone, before
 // the journeys that run side by side.
-test(
-  "App entry names the missing prompt hook when its deadline ends before the first pass over the run",
-  () => rejectsTerminalOnlySuccess(-1, "external-terminal-only-late"),
-  30000,
-)
+test("App entry names the missing prompt hook when its deadline ends before the first pass over the run", () =>
+  rejectsTerminalOnlySuccess(-1, "external-terminal-only-late"))
 
 // The terminal-only journey waits out its deadline and the Codex one waits on its own processes, each
 // with a repository, a server, a home and a browser page of its own, so those two run side by side.
 // The Claude Code journey runs after them; the tests before these time a response or a click and run alone.
-test.concurrent(
-  "App entry rejects an external agent's terminal-only success and cleans its actual App run",
-  () => rejectsTerminalOnlySuccess(8000, "external-terminal-only"),
-  30000,
-)
+test.concurrent("App entry rejects an external agent's terminal-only success and cleans its actual App run", () =>
+  rejectsTerminalOnlySuccess(8000, "external-terminal-only"))
 
 for (const [agent, buildSession] of [
   ["codex", "fresh"],
@@ -2672,6 +2659,5 @@ setInterval(()=>{},1000);
       if (cleanupErrors.length)
         throw new AggregateError(cleanupErrors, "App entry fixture cleanup failed")
     },
-    120000,
   )
 }

@@ -94,7 +94,7 @@ test("Claude and Codex prompt hooks report only their bound fresh App heading", 
       repo.cleanup()
     }
   }
-}, 120_000)
+})
 
 /** What the agent pipes to its hook when the person sends a message. */
 const typed = async (
@@ -296,7 +296,7 @@ test("later native rows settle typed approvals through the activity hook", async
       isolated.cleanup()
     }
   }
-}, 120_000)
+})
 
 test("forged prompt hooks record no approval or reusable words in either answer mode", async () => {
   const { realCtx } = await import("../../src/ctx.ts")
@@ -331,7 +331,7 @@ test("forged prompt hooks record no approval or reusable words in either answer 
       isolated.cleanup()
     }
   }
-}, 120_000)
+})
 
 /** Whether a sweep this file's binary started is still running (POSIX; Windows has no listing here). */
 async function sweepRunning(): Promise<boolean> {

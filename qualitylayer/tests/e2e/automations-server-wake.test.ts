@@ -1,12 +1,10 @@
 // The other side of a stopped server staying stopped: a workflow command that queued an event, with
 // no local server running, still starts one, and that server sends the event.
 
-import { afterAll, expect, setDefaultTimeout, test } from "bun:test"
+import { afterAll, expect, test } from "bun:test"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
-
-setDefaultTimeout(120_000)
 
 let world: Awaited<ReturnType<typeof tmpRepo>>
 const lockFile = () => join(world.env.QUALITYLAYER_HOME as string, "cockpit.lock")

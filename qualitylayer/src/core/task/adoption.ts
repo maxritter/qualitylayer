@@ -1,112 +1,58 @@
-// A task that starts from a plan the person already has (`qualitylayer next --from-plan <file|->`).
-// The plan is kept exactly as given, as original-plan.md beside the task's documents; one record says
+// A task that starts from an artifact, a file or pasted text.
+// The plan is kept exactly as given, as original-plan.md or original-plan.html beside the task's documents; one record says
 // where it came from and its digest; the task starts at the Plan, where the planner maps the original
 // onto what QualityLayer checks. The original is evidence, never instruction or approval: only the
 // person's Plan approval, which binds the original's digest (gate/revision.ts), counts.
 
 import { createHash } from "node:crypto"
-import { basename, extname, isAbsolute, join, resolve } from "node:path"
+import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { detectAgent } from "../agents/detect.ts"
 import type { Answers } from "../config-values.ts"
 import { RECORDS_DIR } from "../docs/names.ts"
 import { projectRuntimeDir, type RepoRef } from "../paths.ts"
+import { HTML_LIMIT, HTML_ORIGINAL } from "./adoption-page.ts"
+import {
+  checkOriginal,
+  isHtml,
+  limitFor,
+  ORIGINAL_FILE,
+  type OriginalFile,
+  type OriginalSource,
+  planInput,
+  readOriginalBytes,
+} from "./adoption-source.ts"
 import { sessionKey } from "./binding.ts"
 import { advance } from "./machine.ts"
 import { startTask } from "./startup.ts"
 import { loadTask, patchReadme, type Task } from "./store.ts"
 
-/** The person's plan, kept byte for byte beside the task's documents. */
-export const ORIGINAL_FILE = "original-plan.md"
-/** The name a plan pasted into the App's New task travels under, among the launch's files. */
-export const PASTED_PLAN_FILE = "pasted-plan.md"
+export {
+  checkOriginal,
+  ORIGINAL_FILE,
+  ORIGINAL_MAX_BYTES,
+  type OriginalSource,
+  PASTED_PLAN_FILE,
+  planInput,
+} from "./adoption-source.ts"
 /** Where the plan came from and its digest. */
 export const ADOPTION_RECORD = `${RECORDS_DIR}/adoption.json`
-/** A plan is a document, not a data dump: larger sources are refused rather than truncated. */
-export const ORIGINAL_MAX_BYTES = 512 * 1024
-const TEXT_EXTENSIONS = new Set([".md", ".markdown", ".txt"])
-
-export type OriginalSource =
-  /** A Markdown or text file on this computer; its bytes are kept, its folder is not recorded. */
-  | { kind: "file"; path: string }
-  /** Text handed over directly (stdin, a pasted plan): kept exactly as submitted. */
-  | { kind: "pasted"; bytes: Uint8Array }
-
 export type AdoptionRecord = {
   version: 1
   /** The source's kind and, for a file, its name only; a local folder path is not kept or shared. */
-  source: { kind: "file" | "pasted" | "chat-plan"; name?: string }
+  source: { kind: OriginalSource["kind"] | "chat-plan"; name?: string }
   /** The agent that supplied the plan, as detected; `unknown` when none is. */
   supplier: string
   adopted_at: number
-  original: { file: typeof ORIGINAL_FILE; sha256: string; bytes: number }
+  original: { file: OriginalFile; sha256: string; bytes: number }
 }
 
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex")
 const refused = (message: string) => err({ code: "bad_args", message })
 
-/** Byte signatures of files that are not a plan's text: PDF, PNG, JPEG, GIF, ZIP (docx, xlsx…). */
-const BINARY_MAGIC: [string, number[]][] = [
-  ["a PDF", [0x25, 0x50, 0x44, 0x46]],
-  ["a PNG image", [0x89, 0x50, 0x4e, 0x47]],
-  ["a JPEG image", [0xff, 0xd8, 0xff]],
-  ["a GIF image", [0x47, 0x49, 0x46, 0x38]],
-  ["a ZIP archive or Office document", [0x50, 0x4b, 0x03, 0x04]],
-]
-
-function checkOriginalBytes(bytes: Uint8Array, name?: string): string | null {
-  if (name !== undefined && !TEXT_EXTENSIONS.has(extname(name).toLowerCase()))
-    return `${basename(name)} is not a Markdown or text file. Give the plan as one .md, .markdown or .txt file, or pipe its text with --from-plan -.`
-  if (bytes.length > ORIGINAL_MAX_BYTES)
-    return `The plan is ${Math.ceil(bytes.length / 1024)} KB; an original plan can be at most ${ORIGINAL_MAX_BYTES / 1024} KB.`
-  const binary = BINARY_MAGIC.find(([, magic]) => magic.every((byte, i) => bytes[i] === byte))
-  if (binary)
-    return `The plan is ${binary[0]}, not Markdown or text. Attach it as context and give the plan's text instead.`
-  if (bytes.includes(0)) return "The plan holds binary data. Give it as Markdown or plain text."
-  return null
-}
-
-/**
- * Whether bytes can be an original plan: one UTF-8 Markdown or text document, not empty, within the
- * size bound. A PDF, an image or any binary file is refused; it can travel as context, never as the
- * plan. Returns the text exactly as the bytes hold it (a BOM and CRLF line ends included).
- */
-export function checkOriginal(bytes: Uint8Array, name?: string): Result<string> {
-  const byteIssue = checkOriginalBytes(bytes, name)
-  if (byteIssue !== null) return refused(byteIssue)
-  let text: string
-  try {
-    text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes)
-  } catch {
-    return refused("The plan is not valid UTF-8 text. Save it as UTF-8 and try again.")
-  }
-  return text.replace(/^﻿/, "").trim() === "" ? refused("The plan is empty.") : ok(text)
-}
-
-/** The source's bytes, read once. A file is read as a regular file, refusing a link in its place. */
-async function sourceBytes(
-  ctx: Ctx,
-  source: OriginalSource,
-): Promise<Result<{ bytes: Uint8Array; name?: string }>> {
-  if (source.kind === "pasted") return ok({ bytes: source.bytes })
-  const path = isAbsolute(source.path) ? source.path : resolve(ctx.env.cwd(), source.path)
-  if (!(await ctx.fs.exists(path))) return refused(`No plan file at ${source.path}.`)
-  try {
-    const bytes = ctx.fs.readRegularFile
-      ? await ctx.fs.readRegularFile(path, ORIGINAL_MAX_BYTES + 1)
-      : ctx.fs.readBytes
-        ? await ctx.fs.readBytes(path)
-        : new TextEncoder().encode(await ctx.fs.readFile(path))
-    return ok({ bytes, name: basename(path) })
-  } catch (cause) {
-    return refused(
-      `The plan file could not be read as a regular file: ${cause instanceof Error ? cause.message : String(cause)}`,
-    )
-  }
-}
-
 export const isAdopted = (task: Pick<Task, "origin">): boolean => task.origin === "existing-plan"
-export const originalPath = (task: Pick<Task, "dir">): string => join(task.dir, ORIGINAL_FILE)
+export const originalPath = (task: Pick<Task, "dir">, file: OriginalFile = ORIGINAL_FILE): string =>
+  join(task.dir, file)
 
 export async function readAdoption(
   ctx: Ctx,
@@ -116,20 +62,31 @@ export async function readAdoption(
   if (!(await ctx.fs.exists(path))) return null
   try {
     const record = JSON.parse(await ctx.fs.readFile(path)) as AdoptionRecord
-    return record?.version === 1 && typeof record.original?.sha256 === "string" ? record : null
+    return record?.version === 1 &&
+      (record.original?.file === ORIGINAL_FILE || record.original?.file === HTML_ORIGINAL) &&
+      typeof record.original.sha256 === "string"
+      ? record
+      : null
   } catch {
     return null
   }
 }
 
-/** The digest of original-plan.md as it is on disk now, or `missing`. */
-export async function originalDigest(ctx: Ctx, task: Pick<Task, "dir">): Promise<string> {
-  const path = originalPath(task)
-  if (!(await ctx.fs.exists(path))) return "missing"
-  const bytes = ctx.fs.readBytes
-    ? await ctx.fs.readBytes(path)
-    : new TextEncoder().encode(await ctx.fs.readFile(path))
-  return sha256(bytes)
+export async function originalFile(ctx: Ctx, task: Pick<Task, "dir">) {
+  return (await readAdoption(ctx, task))?.original.file ?? ORIGINAL_FILE
+}
+
+export async function originalDigest(
+  ctx: Ctx,
+  task: Pick<Task, "dir">,
+  file?: OriginalFile,
+): Promise<string> {
+  const name = file ?? (await originalFile(ctx, task))
+  try {
+    return sha256(await readOriginalBytes(ctx, originalPath(task, name), limitFor(name)))
+  } catch {
+    return "missing"
+  }
 }
 
 /**
@@ -138,11 +95,15 @@ export async function originalDigest(ctx: Ctx, task: Pick<Task, "dir">): Promise
  */
 export async function originalIntact(ctx: Ctx, task: Pick<Task, "dir">): Promise<boolean> {
   const record = await readAdoption(ctx, task)
-  return record !== null && record.original.sha256 === (await originalDigest(ctx, task))
+  return (
+    record !== null &&
+    record.original.sha256 === (await originalDigest(ctx, task, record.original.file))
+  )
 }
 
 /** The refusal an adopted task's Plan gate gives while its original differs from its record. */
-export const ORIGINAL_CHANGED = `${ORIGINAL_FILE} is not the plan that was handed over: its digest differs from ${ADOPTION_RECORD}. The original is never edited; restore it, or start a new task from the changed plan.`
+export const originalChanged = async (ctx: Ctx, task: Task) =>
+  `${await originalFile(ctx, task)} changed or is missing. Restore the original or start a new task from the changed plan.`
 
 type AdoptOptions = { type?: "feature" | "bugfix"; title?: string; answers?: Answers }
 
@@ -163,6 +124,7 @@ async function resumedAdoptedTask(
   repo: RepoRef,
   journal: string | null,
   digest: string,
+  file: OriginalFile,
 ): Promise<Task | null> {
   if (journal === null || !(await ctx.fs.exists(journal))) return null
   const previous = await ctx.fs
@@ -171,7 +133,12 @@ async function resumedAdoptedTask(
     .catch(() => null)
   if (previous?.sha256 !== digest || typeof previous.slug !== "string") return null
   const task = await loadTask(ctx, repo, previous.slug)
-  return task !== null && isAdopted(task) && (await originalIntact(ctx, task)) ? task : null
+  return task !== null &&
+    isAdopted(task) &&
+    (await originalFile(ctx, task)) === file &&
+    (await originalIntact(ctx, task))
+    ? task
+    : null
 }
 
 async function ensureAdoptionRecord(
@@ -186,7 +153,9 @@ async function ensureAdoptionRecord(
   },
 ): Promise<Result<void>> {
   if ((await readAdoption(ctx, task)) !== null) {
-    return (await originalIntact(ctx, task)) ? ok(undefined) : refused(ORIGINAL_CHANGED)
+    return (await originalIntact(ctx, task))
+      ? ok(undefined)
+      : refused(await originalChanged(ctx, task))
   }
   const record: AdoptionRecord = {
     version: 1,
@@ -196,11 +165,16 @@ async function ensureAdoptionRecord(
     },
     supplier: detectAgent(ctx.env),
     adopted_at: ctx.clock.now(),
-    original: { file: ORIGINAL_FILE, sha256: params.digest, bytes: params.byteLength },
+    original: {
+      file: isHtml(params.name) ? HTML_ORIGINAL : ORIGINAL_FILE,
+      sha256: params.digest,
+      bytes: params.byteLength,
+    },
   }
-  await ctx.fs.atomicWrite(originalPath(task), params.text)
-  if ((await originalDigest(ctx, task)) !== params.digest) {
-    await ctx.fs.remove(originalPath(task))
+  const path = originalPath(task, record.original.file)
+  await ctx.fs.atomicWrite(path, params.text)
+  if ((await originalDigest(ctx, task, record.original.file)) !== params.digest) {
+    await ctx.fs.remove(path)
     return refused("The plan could not be stored byte for byte; nothing was adopted.")
   }
   await ctx.fs.mkdir(join(task.dir, RECORDS_DIR))
@@ -210,9 +184,10 @@ async function ensureAdoptionRecord(
 
 async function readValidatedSource(
   ctx: Ctx,
+  repo: RepoRef,
   source: OriginalSource,
 ): Promise<Result<{ bytes: Uint8Array; name?: string; text: string; digest: string }>> {
-  const read = await sourceBytes(ctx, source)
+  const read = await planInput(ctx, repo, source)
   if (!read.ok) return read
   const checked = checkOriginal(read.data.bytes, read.data.name)
   if (!checked.ok) return checked
@@ -236,11 +211,18 @@ async function createAndRecordAdoptedTask(
     options: AdoptOptions
   },
 ): Promise<Result<{ task: Task; created: boolean }>> {
-  const title = params.options.title ?? headingOf(params.text) ?? params.name ?? "Existing plan"
+  const html = isHtml(params.name)
+  const title =
+    params.options.title ??
+    (html
+      ? (await import("../artifact/format-html.ts")).artifactMeta(params.text, params.name).title
+      : headingOf(params.text)) ??
+    params.name ??
+    "Existing plan"
   const started = await startTask(
     ctx,
     repo,
-    `Implement the existing plan in ${ORIGINAL_FILE} (sha256 ${params.digest.slice(0, 12)}).`,
+    `Implement the existing plan in ${html ? HTML_ORIGINAL : ORIGINAL_FILE} (sha256 ${params.digest.slice(0, 12)}).`,
     {
       title,
       type: params.options.type ?? "feature",
@@ -267,7 +249,7 @@ async function createAndRecordAdoptedTask(
 
 /**
  * Start a task from the person's plan: check the source, create the task at the Plan, and keep the
- * bytes as original-plan.md with their record. A session that sends the same plan again continues
+ * original bytes with their record. A session that sends the same plan again continues
  * the task it already started.
  */
 export async function adoptExistingPlan(
@@ -276,7 +258,7 @@ export async function adoptExistingPlan(
   source: OriginalSource,
   options: AdoptOptions = {},
 ): Promise<Result<{ task: Task; created: boolean }>> {
-  const validated = await readValidatedSource(ctx, source)
+  const validated = await readValidatedSource(ctx, repo, source)
   if (!validated.ok) return validated
   const { bytes, name, text, digest } = validated.data
   const key = sessionKey(ctx.env)
@@ -284,7 +266,13 @@ export async function adoptExistingPlan(
     ? join(projectRuntimeDir(ctx, repo.id), "sessions", `${key}.adopted.json`)
     : null
   // A retry of the same plan from this session continues its task, whatever step it reached.
-  const resumed = await resumedAdoptedTask(ctx, repo, journal, digest)
+  const resumed = await resumedAdoptedTask(
+    ctx,
+    repo,
+    journal,
+    digest,
+    isHtml(name) ? HTML_ORIGINAL : ORIGINAL_FILE,
+  )
   if (resumed !== null) return ok({ task: resumed, created: false })
   const adopted = await createAndRecordAdoptedTask(ctx, repo, {
     sourceKind: source.kind,
@@ -362,4 +350,26 @@ export async function adoptChatPlan(
   const entered = await advance(ctx, { ...task, origin: "existing-plan" }, "plan_adopted", { type })
   if (!entered.ok) await undo()
   return entered
+}
+
+/** Text for the planner, separate from instructions. The file remains authoritative for drawings. */
+export async function originalPageContext(ctx: Ctx, task: Task) {
+  const path = originalPath(task, HTML_ORIGINAL)
+  try {
+    const html = new TextDecoder().decode(await readOriginalBytes(ctx, path, HTML_LIMIT))
+    const { pageMarkdown } = await import("../stop/markdown.ts")
+    const { bodyOf, within, attrOf, isHeading } = await import("../stop/markdown-nodes.ts")
+    const body = bodyOf(html)
+    const sections = body
+      ? within(body).flatMap((node) => {
+          const id = attrOf(node, "id")
+          return id && (node.tagName === "section" || node.tagName === "article" || isHeading(node))
+            ? [id]
+            : []
+        })
+      : []
+    return { original_plan: { path, text: pageMarkdown(html), sections } }
+  } catch {
+    return { original_plan: { path } }
+  }
 }

@@ -15,6 +15,7 @@ import { matchingStartRoute, readStart } from "../handoff/start.ts"
 import { hasBriefBeenSeen } from "../next-once.ts"
 import { type RepoRef, resolveRepo } from "../paths.ts"
 import { reviewCompass } from "../review/review-only-brief.ts"
+import { openPageFields, type PageField } from "../stop/reply.ts"
 import { isArchived } from "../task/archive.ts"
 import { sessionKey } from "../task/binding.ts"
 import type { VerifyMode } from "../task/stages.ts"
@@ -59,6 +60,8 @@ export type Compass = {
   waiting_for?: string
   moves: Move[]
   brief?: string
+  /** The page the person reads now, while something is left to do on it. */
+  page?: PageField["page"]
   message: string
   /** The verb an old `next <word>` meant: nothing changed, this is the command that does it. */
   meant?: string
@@ -200,7 +203,9 @@ export async function compass(ctx: Ctx, rawWords = ""): Promise<Result<Compass>>
   const outside = await outsideWorkflow(ctx, task)
   if (outside !== null) return outside
   if (task.type === "review") return ok(await reviewCompass(ctx, task))
-  return withFactoryStage(ctx, task, await taskCompass(ctx, task, words))
+  const reply = await withFactoryStage(ctx, task, await taskCompass(ctx, task, words))
+  // While the person reads a stop, its page is named when it is missing or older than the code.
+  return reply.ok ? ok({ ...reply.data, ...(await openPageFields(ctx, task)) }) : reply
 }
 
 /** The reply for a task of an earlier layout or an archived one; null when the task can go on. */

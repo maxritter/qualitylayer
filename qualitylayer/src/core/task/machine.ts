@@ -11,8 +11,9 @@ import {
   type ReducerInput,
   type ReducerResult,
 } from "../factory-runtime/reducer.ts"
-import { standardDecides } from "../factory-runtime/stage-hold.ts"
+import { changesEdge, standardDecides } from "../factory-runtime/stage-hold.ts"
 import { recordCards } from "../gate/baseline.ts"
+import type { GateFile } from "../gate/gate-types.ts"
 import { reopenWorkingRecords } from "../git/working-records.ts"
 import { originalIntact } from "./adoption.ts"
 import { clearTaskBindings } from "./binding.ts"
@@ -224,6 +225,53 @@ function transitionInput(
   }
   if (gate || active.surface === "checks" || active.surface === "reviews") return null
   return input({ type: "stage.completed", attemptId })
+}
+
+/** How often a request reads the run again when a result was saved on it meanwhile. */
+const REQUEST_TRIES = 5
+
+/**
+ * The person asked for changes at the Plan's or the final gate: the run takes the way back its pinned
+ * factory names. Standard's final review stays in Verify; Bugfix's goes back to its fix, and the stages
+ * between run again. Without a run at that gate, or without such a way, the task stays where it is.
+ * Repeating it moves nothing.
+ */
+export async function returnForChanges(
+  ctx: Ctx,
+  task: Task,
+  { id, opened, target, by, requestChanges }: GateFile,
+): Promise<void> {
+  if (task.layout !== "factory-v1") return
+  const surface = target === "final" ? "verify" : "plan"
+  const remark = requestChanges?.text
+  for (let tries = 1; ; tries++) {
+    const run = await readTaskFactoryRun(ctx, task.runtimeDir)
+    const attempt = run?.attempts.find((a) => a.attemptId === run.executingAttemptId)
+    const stage = attempt ? run?.pinnedSpec.blueprint.stages[attempt.stageId] : undefined
+    const gate = attempt?.gates.find((g) => g.state === "pending")
+    if (!run || run.runId !== task.factory?.runId || !attempt || !stage) return
+    if (stage.surface !== surface || gate?.kind !== "approve") return
+    if (!standardDecides(stage, gate) || changesEdge(stage, gate.gateId) === null) return
+    const moved = await advance(ctx, task, {
+      expectedRevision: run.revision,
+      inputId: `changes:${id ?? opened}`,
+      event: {
+        type: "gate.decided",
+        decision: "changes-requested",
+        decidedBy: by === "cockpit" ? "app" : "cli",
+        ...(remark ? { remark } : {}),
+        gateKey: {
+          runId: run.runId,
+          attemptId: attempt.attemptId,
+          gateId: gate.gateId,
+          revisionDigest: gate.revisionDigest,
+          candidateDigest: attempt.candidate?.combinedDigest ?? null,
+        },
+      },
+    })
+    if (moved.ok) return
+    if (moved.code !== "conflict" || tries >= REQUEST_TRIES) throw new Error(moved.message)
+  }
 }
 
 // The reducer owns attempts. Persist the task projection only after it accepts the input,

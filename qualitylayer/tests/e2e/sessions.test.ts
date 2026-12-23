@@ -11,12 +11,6 @@ beforeAll(async () => {
   await ensureBuilt()
 })
 
-// Each of these tests runs up to ten commands of the compiled program, one after another. On a
-// Windows runner a start of it takes about six seconds (the CI log of the first test was at its
-// ninth command of ten at the 60 s limit, and the two others took 44 s and 21 s), so the limit
-// counts commands, not a fixed minute. The assertions are unchanged.
-const SESSION_TEST_MS = process.platform === "win32" ? 180_000 : 60_000
-
 let repo: TmpRepo
 beforeEach(async () => {
   repo = await tmpRepo()
@@ -50,82 +44,67 @@ const claudeB = { CLAUDE_CODE_SESSION_ID: "bbbbbbbb-0000-4000-8000-000000000002"
 const codexC = { CODEX_THREAD_ID: "cccccccc-0000-4000-8000-000000000003" }
 
 describe("parallel sessions", () => {
-  test(
-    "two sessions on one branch each keep their own task, in the CLI and in status",
-    async () => {
-      const alpha = await run(
-        ["task", "start", "--title", "Alpha flag", "add a --alpha flag"],
-        claudeA,
-      )
-      const beta = await run(
-        ["task", "start", "--title", "Beta flag", "add a --beta flag"],
-        claudeB,
-      )
-      const alphaSlug = alpha.task as string
-      const betaSlug = beta.task as string
-      expect(alphaSlug).not.toBe(betaSlug)
+  test("two sessions on one branch each keep their own task, in the CLI and in status", async () => {
+    const alpha = await run(
+      ["task", "start", "--title", "Alpha flag", "add a --alpha flag"],
+      claudeA,
+    )
+    const beta = await run(["task", "start", "--title", "Beta flag", "add a --beta flag"], claudeB)
+    const alphaSlug = alpha.task as string
+    const betaSlug = beta.task as string
+    expect(alphaSlug).not.toBe(betaSlug)
 
-      // Beta is newer, but session A resumes its own task.
-      expect((await run(["next"], claudeA)).task).toBe(alphaSlug)
-      expect((await run(["next"], claudeB)).task).toBe(betaSlug)
+    // Beta is newer, but session A resumes its own task.
+    expect((await run(["next"], claudeA)).task).toBe(alphaSlug)
+    expect((await run(["next"], claudeB)).task).toBe(betaSlug)
 
-      // `status` shows each session its own task; a fresh session sees none.
-      expect(await shown(claudeA)).toBe("Alpha flag")
-      expect(await shown(claudeB)).toBe("Beta flag")
-      expect(
-        await shown({ CLAUDE_CODE_SESSION_ID: "dddddddd-0000-4000-8000-000000000004" }),
-      ).toBeNull()
+    // `status` shows each session its own task; a fresh session sees none.
+    expect(await shown(claudeA)).toBe("Alpha flag")
+    expect(await shown(claudeB)).toBe("Beta flag")
+    expect(
+      await shown({ CLAUDE_CODE_SESSION_ID: "dddddddd-0000-4000-8000-000000000004" }),
+    ).toBeNull()
 
-      // A Codex thread is a session too, and a fresh one leaves claimed tasks alone.
-      const gamma = await run(
-        ["task", "start", "--title", "Gamma flag", "add a --gamma flag"],
-        codexC,
-      )
-      expect((await run(["next"], codexC)).task).toBe(gamma.task)
-      expect((await run(["next"], claudeA)).task).toBe(alphaSlug)
-    },
-    SESSION_TEST_MS,
-  )
+    // A Codex thread is a session too, and a fresh one leaves claimed tasks alone.
+    const gamma = await run(
+      ["task", "start", "--title", "Gamma flag", "add a --gamma flag"],
+      codexC,
+    )
+    expect((await run(["next"], codexC)).task).toBe(gamma.task)
+    expect((await run(["next"], claudeA)).task).toBe(alphaSlug)
+  })
 
-  test(
-    "a new session picks a task up by naming it, then keeps to it",
-    async () => {
-      const alpha = await run(
-        ["task", "start", "--title", "Alpha flag", "add a --alpha flag"],
-        claudeA,
-      )
-      await run(["task", "start", "--title", "Beta flag", "add a --beta flag"], claudeB)
-      const slug = alpha.task as string
-      // The handoff's goal names the plan folder: a fresh session takes that task, not the newest.
-      // `next` only reads; the step's brief, asked for that task, binds the session to it.
-      const fresh = { CLAUDE_CODE_SESSION_ID: "eeeeeeee-0000-4000-8000-000000000005" }
-      expect((await run(["brief", "plan", "--task", slug], fresh)).task).toBe(slug)
-      expect((await run(["next"], fresh)).task).toBe(slug)
-      expect(await shown(fresh)).toBe("Alpha flag")
-    },
-    SESSION_TEST_MS,
-  )
+  test("a new session picks a task up by naming it, then keeps to it", async () => {
+    const alpha = await run(
+      ["task", "start", "--title", "Alpha flag", "add a --alpha flag"],
+      claudeA,
+    )
+    await run(["task", "start", "--title", "Beta flag", "add a --beta flag"], claudeB)
+    const slug = alpha.task as string
+    // The handoff's goal names the plan folder: a fresh session takes that task, not the newest.
+    // `next` only reads; the step's brief, asked for that task, binds the session to it.
+    const fresh = { CLAUDE_CODE_SESSION_ID: "eeeeeeee-0000-4000-8000-000000000005" }
+    expect((await run(["brief", "plan", "--task", slug], fresh)).task).toBe(slug)
+    expect((await run(["next"], fresh)).task).toBe(slug)
+    expect(await shown(fresh)).toBe("Alpha flag")
+  })
 
-  test(
-    "a session in a worktree on the task's branch sees that task",
-    async () => {
-      const alpha = await run(
-        ["task", "start", "--title", "Alpha flag", "add a --alpha flag"],
-        claudeA,
-      )
-      const slug = alpha.task as string
-      // The handoff commits the plan, so a worktree has it.
-      await repo.git(["add", "docs"])
-      await repo.git(["commit", "--quiet", "-m", "plan"])
-      const tree = join(repo.root, "tree")
-      await repo.git(["worktree", "add", "--quiet", "-b", "alpha-work", tree])
-      // Session A moves into the worktree: its own task, from the shared runtime state.
-      const resumed = await run(["next"], claudeA, tree)
-      expect(resumed.task, JSON.stringify(resumed).slice(0, 400)).toBe(slug)
-      expect(await shown(claudeA, tree)).toBe("Alpha flag")
-      // Without a session id the branch decides, as before.
-      expect(await shown({}, tree)).toBe("Alpha flag")
-    },
-    SESSION_TEST_MS,
-  )
+  test("a session in a worktree on the task's branch sees that task", async () => {
+    const alpha = await run(
+      ["task", "start", "--title", "Alpha flag", "add a --alpha flag"],
+      claudeA,
+    )
+    const slug = alpha.task as string
+    // The handoff commits the plan, so a worktree has it.
+    await repo.git(["add", "docs"])
+    await repo.git(["commit", "--quiet", "-m", "plan"])
+    const tree = join(repo.root, "tree")
+    await repo.git(["worktree", "add", "--quiet", "-b", "alpha-work", tree])
+    // Session A moves into the worktree: its own task, from the shared runtime state.
+    const resumed = await run(["next"], claudeA, tree)
+    expect(resumed.task, JSON.stringify(resumed).slice(0, 400)).toBe(slug)
+    expect(await shown(claudeA, tree)).toBe("Alpha flag")
+    // Without a session id the branch decides, as before.
+    expect(await shown({}, tree)).toBe("Alpha flag")
+  })
 })

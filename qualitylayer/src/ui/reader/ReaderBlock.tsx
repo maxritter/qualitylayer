@@ -14,22 +14,36 @@ export {
   useReaderSelectionEffect,
 } from "./use-reader-effects.ts"
 
+/** How a document's artifacts are drawn. */
+export type ArtifactDrawing = {
+  open?: ((name: string) => void) | undefined
+  /** By the pictures kept with an approved Plan, where there are some: an old Plan shows what was approved. */
+  stills?: boolean
+}
+
 function ArtifactReaderBlock({
   path,
   loadArtifact,
-  artifactsOpen,
+  artifacts,
 }: {
   path: string
   loadArtifact: (name: string) => Promise<string>
-  artifactsOpen?: (name: string) => void
+  artifacts?: ArtifactDrawing | undefined
 }) {
+  const open = artifacts?.open
   const openProp =
-    artifactsOpen !== undefined && path.startsWith("artifacts/")
-      ? { onOpen: () => artifactsOpen(path.replace(/^artifacts\/|\.html$/g, "")) }
+    open !== undefined && path.startsWith("artifacts/")
+      ? { onOpen: () => open(path.replace(/^artifacts\/|\.html$/g, "")) }
       : {}
   return (
     <NamedScreen name={referenceName(path)}>
-      <ArtifactPreview path={path} load={loadArtifact} loadScope={loadArtifact} {...openProp} />
+      <ArtifactPreview
+        path={path}
+        load={loadArtifact}
+        loadScope={loadArtifact}
+        {...(artifacts?.stills ? { planReference: path } : {})}
+        {...openProp}
+      />
     </NamedScreen>
   )
 }
@@ -70,14 +84,14 @@ function ReaderBlockContent({
   theme,
   renderMermaid,
   loadArtifact,
-  artifactsOpen,
+  artifacts,
   at,
 }: {
   block: Block
   theme: string
   renderMermaid: Renderer
   loadArtifact: (name: string) => Promise<string>
-  artifactsOpen?: (name: string) => void
+  artifacts?: ArtifactDrawing | undefined
   at?: string
 }) {
   if (block.kind === "mermaid") {
@@ -92,11 +106,7 @@ function ReaderBlockContent({
   }
   if (block.kind === "artifact") {
     return (
-      <ArtifactReaderBlock
-        path={block.path}
-        loadArtifact={loadArtifact}
-        artifactsOpen={artifactsOpen}
-      />
+      <ArtifactReaderBlock path={block.path} loadArtifact={loadArtifact} artifacts={artifacts} />
     )
   }
   return <TextOrDataBlock block={block} at={at} />
@@ -109,7 +119,7 @@ export function ReaderBlock({
   theme,
   renderMermaid,
   loadArtifact,
-  artifactsOpen,
+  artifacts,
   at,
 }: {
   block: Block
@@ -118,7 +128,7 @@ export function ReaderBlock({
   theme: string
   renderMermaid: Renderer
   loadArtifact: (name: string) => Promise<string>
-  artifactsOpen?: (name: string) => void
+  artifacts?: ArtifactDrawing | undefined
   at?: string
 }) {
   return (
@@ -135,7 +145,7 @@ export function ReaderBlock({
         theme={theme}
         renderMermaid={renderMermaid}
         loadArtifact={loadArtifact}
-        artifactsOpen={artifactsOpen}
+        artifacts={artifacts}
         at={at}
       />
     </div>

@@ -1,7 +1,7 @@
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { validateDoc } from "../docs/validate.ts"
 import { missingCheckError, missingFromPlan } from "../required-lines.ts"
-import { isAdopted, ORIGINAL_CHANGED, originalIntact } from "../task/adoption.ts"
+import { isAdopted, originalChanged, originalIntact } from "../task/adoption.ts"
 import { currentTaskRecordOwner } from "../task/answer-migration.ts"
 import type { Task } from "../task/store.ts"
 import { type Comment, delivered, resolveComments } from "./comments.ts"
@@ -47,7 +47,7 @@ export async function validateOpenStageAndDocs(
   const stageCheck = checkOpenStageTarget(task, target)
   if (!stageCheck.ok) return stageCheck
   if (target === PLAN_TARGET && isAdopted(task) && !(await originalIntact(ctx, task)))
-    return err({ code: "validation_failed", message: ORIGINAL_CHANGED, errors: [] })
+    return err({ code: "validation_failed", message: await originalChanged(ctx, task), errors: [] })
   if (isDocument(target)) {
     const docsOk = await validateGateDocuments(ctx, task, target)
     if (!docsOk.ok) return docsOk

@@ -363,7 +363,8 @@ export function ProductScrollBody({
           </div>
         ) : null}
 
-        {loading ? (
+        {/* A product read again stays on the page: the tab keeps what the person typed there. */}
+        {loading && !data ? (
           <p className="text-sm text-muted-foreground">Loading Product workspace…</p>
         ) : (
           (customTab ??

@@ -105,5 +105,4 @@ test.skipIf(findChrome() === null)(
     expect(plan).toContain(`![Usage meter](${shipped?.file})`)
     expect(plan).toContain("The meter shows this month's requests against the plan limit.")
   },
-  60_000,
 )

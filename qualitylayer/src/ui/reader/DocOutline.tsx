@@ -28,7 +28,8 @@ export {
 type ListProps = {
   entries: OutlineEntry[]
   active: string | null
-  onJump: (slug: string) => void
+  /** `false` says the section is gone, so the list's button keeps the focus. */
+  onJump: (slug: string) => boolean | void
 }
 
 function entryTitle(entry: OutlineEntry): string {
@@ -165,9 +166,8 @@ export function OutlineButton({
           <OutlineList
             {...props}
             onJump={(slug) => {
-              jumped.current = true
+              jumped.current = props.onJump(slug) !== false
               setOpen(false)
-              props.onJump(slug)
             }}
           />
         </div>

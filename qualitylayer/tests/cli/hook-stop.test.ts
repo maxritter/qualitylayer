@@ -1,10 +1,9 @@
-import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
+import { afterEach, expect, test } from "bun:test"
 import { join } from "node:path"
 import { runInAgent } from "../helpers/agentProcess.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
-setDefaultTimeout(60_000)
 let repo: TmpRepo
 afterEach(() => repo?.cleanup())
 const session = "11111111-aaaa-4bbb-8ccc-000000000001"
@@ -159,7 +158,7 @@ test("a need the person sets in the App is picked up and resolved", async () => 
   } finally {
     await app.kill()
   }
-}, 140_000)
+})
 
 test("a helper check or its end does not force the lead to start another wait", async () => {
   repo = await tmpRepo()

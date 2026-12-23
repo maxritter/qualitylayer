@@ -81,7 +81,7 @@ test("Move stops the real owned host, releases its lease and keeps the native se
     await server.stop()
     repo.cleanup()
   }
-}, 30000)
+})
 
 test("Resume refuses a missing native session before changing generation or settings", async () => {
   const repo = await tmpRepo()
@@ -280,7 +280,7 @@ test("Resume preserves purpose/session, retires old leases and clears generation
       await controlRun(ctx, current, { action: "stop", generation: current.generation })
     repo.cleanup()
   }
-}, 30000)
+})
 
 test("Restart refuses silence, interrupted/blocked Stop, helper activity and a turn that starts during preparation", async () => {
   const repo = await tmpRepo()
@@ -677,4 +677,4 @@ test("real App API Move, open Resume, stage continuation and confirmed Restart k
     await server.stop()
     repo.cleanup()
   }
-}, 60000)
+})

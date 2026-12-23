@@ -123,13 +123,13 @@ describe("the stops", () => {
       "The + starts a Task to plan a feature or fix, run by Standard or a factory you pick, or a free-form Chat.",
       "Rank ideas and feedback, start each as a task, and follow it until it ships.",
       "For a planned change, answer your agent's first few questions right here.",
-      "Inspect the plan, diagrams and interactive mockups, pin feedback, then approve.",
+      "Read the Plan as one page your agent drew. Click a spot to comment on it, then approve.",
       "Choose the lead, its helpers and workspace, then start the build.",
       "Read the agent's conversation, or switch to Terminal to see the same session.",
       "The Plan, artifacts, reviews and changed files of this task are all here.",
       "Preview your bug or idea as a public GitHub issue before you send it.",
-      "Deterministic checks, security scans and independent review verify your working tree; evidence stays here.",
-      "Compare Before/After visuals, pin inline feedback, then approve or open a pull request.",
+      "Checks, security scans and independent reviewers go through the change. Open a row to see what it found.",
+      "See the result and how each point was proven, switch to Code for the change, then approve or open a pull request.",
       "Work in full-screen Chat, follow the agent's task list, or convert it to a task when you want a planned change.",
       "Keep reusable designs and documents in the Artifacts library, grouped by project.",
       "Open an artifact at full size, change its page, and click a spot to ask your agent about it.",
@@ -144,15 +144,15 @@ describe("the stops", () => {
     for (const id of ["session", "files"]) expect(sel(id)).toBe("[data-testid=right-sidebar]")
     expect(sel("questions")).toBe("[data-testid=focus-card]")
     // Review's code comes first; Needs you is ringed alone, not with Running.
-    expect(sel("review")).toBe("[data-testid=review-code-row]")
+    expect(sel("review")).toBe("[data-testid=step-gist]")
     expect(sel("status")).toBe("[data-testid=needs-you]")
     expect(sel("report")).toBe("[data-testid=feedback-sheet]")
     // The Board's four columns, the agents on this computer, and the plan limits.
     expect(sel("board")).toBe(".bb-columns")
     expect(sel("settings")).toBe("[data-testid=agent-health]")
     expect(sel("usage")).toBe("[data-testid=plan-limits]")
-    // Verify's status board: the stages of checks and the verdicts they gather.
-    expect(sel("verify")).toBe("[data-testid=verify-board]")
+    // Verify's list: the checks and reviewers with where each stands.
+    expect(sel("verify")).toBe("[data-testid=stage-list]")
     const plan = STOPS.find((s) => s.id === "plan")
     expect([plan?.sel, plan?.also]).toEqual(["[data-testid=step-gist]", ".ir-header-decisions"])
   })

@@ -1,257 +1,198 @@
-// Stage-independent projections (Implement slices, Verify lanes, Plan metadata, step status,
-// payload revision) for the Herdr Desktop side panel, derived from TaskDetail with zero extra IO.
+// The stages of one task for the Herdr Desktop side panel, in the App's own words: at a stop the facts
+// line and the rows of proof, in a working stage the App's list of what agents do. Derived from
+// TaskDetail with the App's own rules (stage tabs, stage view, stage list), so both say the same.
 
 import { createHash } from "node:crypto"
-import { withoutStateWord } from "../core/pages/lanes.ts"
+import { NAMES } from "../core/docs/names.ts"
+import { flowStepOf } from "../core/flow.ts"
+import { PROOF_HEADING } from "../core/stop/proof-section.ts"
+import type { ProofRow, StopFacts, StopView } from "../core/stop/types.ts"
+import type { StageSurface } from "../factory-contracts.ts"
+import type { TurnSnapshot } from "../interaction/contracts.ts"
+import { type StageTab, stageTabs, type TabTone } from "../ui/model-tabs.ts"
+import { doneWords, endWords, type StageItemState } from "../ui/steps/progress/items.ts"
+import { stageItemsOf } from "../ui/steps/progress/stage-items.ts"
+import { type StageView, stageView } from "../ui/steps/stage-view.ts"
 import type { TaskDetail } from "./api-types.ts"
-import { planGist, shippedAt } from "./herdr-view-model.ts"
+import { plain, planGist } from "./herdr-view-model.ts"
 
 export type HerdrStep = "plan" | "implement" | "verify" | "shipped"
 
-export type HerdrStepNow = {
-  step: HerdrStep
-  who: "you" | "agents" | "stopped"
-}
+/** Green done, blue agents at work, amber the person's move, red stopped or failed, a ring to come. */
+export type HerdrMark = "done" | "working" | "you" | "stopped" | "next"
 
-export type HerdrBuildTask = {
-  id: string
+export type HerdrLine = { key: string; title: string; words: string; mark: HerdrMark }
+
+/** The rows under a heading, each with the smaller rows it opens to. */
+export type HerdrRows = {
   title: string
-  checked: boolean
-  active: boolean
+  count: string
+  rows: (HerdrLine & { parts: HerdrLine[] })[]
 }
 
-export type HerdrBuildSlice = {
-  n: number
-  title: string
-  done: number
-  total: number
-  state: "done" | "active" | "next"
-  tasks: HerdrBuildTask[]
-}
-
-export type HerdrBuild = {
-  done: number
-  total: number
-  currentSlice: number
-  totalSlices: number
-  slices: HerdrBuildSlice[]
-  files: number
-}
-
-export type HerdrVerifyLane = {
+export type HerdrStage = {
   id: string
   label: string
-  state: string
-  value: string
-  items: { label: string; state: string; value?: string }[]
+  surface: StageSurface | "review"
+  mark: HerdrMark
+  /** The task stands here. */
+  current: boolean
+  /** The App's address of this stage. */
+  route: string
+  kind: "stop" | "list"
+  /** What the page says first. */
+  lead: string[]
+  facts: { words: string; mark: HerdrMark } | null
+  rows: HerdrRows | null
+  /** A page is drawn for this stop; without one the App shows the plain document. */
+  drawn: boolean
 }
 
-export type HerdrVerifyDetail = {
-  gateId: string | null
-  final: boolean
-  round: number
-  summary: string | null
-  doneMeans: { proven: number; total: number } | null
-  rows: { label: string; value: string; state: string }[]
-  lanes: HerdrVerifyLane[]
-  files: number
+const TAB_MARK: Record<TabTone, HerdrMark> = {
+  done: "done",
+  live: "working",
+  you: "you",
+  bad: "stopped",
+  todo: "next",
 }
 
-export type HerdrShipped = {
-  at: number | null
-  pr: { number: number | null; url: string | null } | null
+const ITEM_MARK: Record<StageItemState, HerdrMark> = {
+  waiting: "next",
+  working: "working",
+  done: "done",
+  // Failed with agents on it: theirs, so it is no alarm.
+  fixing: "working",
+  failed: "stopped",
+  "not-needed": "next",
+  "not-run": "next",
 }
 
-const LANE_LABEL: Record<string, string> = {
-  checks: "Checks",
-  scans: "Scans",
-  security: "Security",
-  judge: "Judge",
-  second: "Second opinion",
-  fix: "Fix round",
+const PROOF_MARK: Record<ProofRow["state"], HerdrMark> = {
+  planned: "next",
+  checking: "working",
+  proven: "done",
+  confirmed: "done",
+  failed: "stopped",
+  "not-run": "next",
+  yours: "you",
 }
 
-const cleanInline = (raw: string): string =>
-  raw
-    .replace(/`([^`]+)`/g, "$1")
-    .replace(/\*\*([^*]+)\*\*/g, "$1")
-    .trim()
-
-/** The panel's step of a task stage; every stage before Implement reads as Plan. */
+/** The place in the three steps a workflow row draws; every stage before Implement reads as Plan. */
 export const stepOfStage = (stage: string): HerdrStep =>
   stage === "implement" || stage === "verify" || stage === "shipped" ? stage : "plan"
 
-/** Semantic current stage and who owns it (strict DESIGN.md color semantics). */
-export function stepNowOf(detail: TaskDetail, needsYou: boolean): HerdrStepNow {
-  const stage = detail.stage
-  const step = stepOfStage(stage)
-  if (needsYou) return { step, who: "you" }
-  // A task the agent handed back for the person's move is `needsYou` above; any other hand-back means it stopped.
-  const stopped = detail.handedBack !== undefined && stage !== "shipped"
-  return { step, who: stopped ? "stopped" : "agents" }
+function factsOf(facts: StopFacts | null): HerdrStage["facts"] {
+  if (facts === null) return null
+  const failed = (facts.points?.failed ?? 0) + (facts.checks?.failed ?? 0) > 0
+  // The rest is worth knowing before an approval, and no failure.
+  const open = facts.notRun.length > 0 || facts.red.length > 0 || facts.moved
+  return { words: facts.words, mark: failed ? "stopped" : open ? "you" : "done" }
 }
 
-function activeTaskIdOf(detail: TaskDetail): string | null {
-  const fromProgress = detail.taskProgress?.task
-  if (typeof fromProgress === "string" && fromProgress !== "") return fromProgress
-  const firstOpen = detail.slices.flatMap((s) => s.tasks).find((t) => !t.checked)
-  return firstOpen?.id ?? null
-}
-
-/** Implement slices & child tasks projection for the Herdr panel. */
-export function buildViewOf(detail: TaskDetail): HerdrBuild | null {
-  if (!Array.isArray(detail.slices) || detail.slices.length === 0) return null
-  const activeId = activeTaskIdOf(detail)
-  const activeSlice =
-    detail.slices.find((s) => s.tasks.some((t) => t.id === activeId && !t.checked)) ??
-    detail.slices.find((s) => s.tasks.some((t) => !t.checked))
-  let done = 0
-  let total = 0
-  const slices: HerdrBuildSlice[] = detail.slices.map((slice) => {
-    const tasks = slice.tasks.map((t) => ({
-      id: t.id,
-      title: cleanInline(t.title),
-      checked: t.checked,
-      active: t.id === activeId && !t.checked,
-    }))
-    const sDone = tasks.filter((t) => t.checked).length
-    const sTotal = tasks.length
-    done += sDone
-    total += sTotal
-    const isDone = sTotal > 0 && sDone === sTotal
-    const isActive = !isDone && slice.n === activeSlice?.n
-    const state: HerdrBuildSlice["state"] = isDone ? "done" : isActive ? "active" : "next"
-    return { n: slice.n, title: cleanInline(slice.title), done: sDone, total: sTotal, state, tasks }
-  })
-  const files = detail.changedFiles?.length ?? detail.checkedChange?.files ?? 0
+function proofRowsOf(proof: readonly ProofRow[]): HerdrRows | null {
+  if (proof.length === 0) return null
+  const planned = proof.every((row) => row.state === "planned")
   return {
-    done,
-    total,
-    currentSlice: activeSlice?.n ?? slices.length,
-    totalSlices: slices.length,
-    slices,
-    files,
+    title: PROOF_HEADING[planned ? "planned" : "result"],
+    count: "",
+    rows: proof.map((row) => ({
+      key: `point-${row.point}`,
+      title: plain(row.title),
+      words: planned ? row.label : row.words,
+      mark: PROOF_MARK[row.state],
+      parts: [],
+    })),
   }
 }
 
-const LANE_WORDS: Record<string, string> = {
-  running: "Running",
-  waiting: "Waiting",
-  done: "Done",
-  fail: "Failed",
-  you: "Needs you",
-}
-
-function compactLaneValue(state: string, result: string): string {
-  const clean = withoutStateWord(result).trim()
-  if (!clean) return LANE_WORDS[state] ?? "Skipped"
-  const first = clean.split(" · ")[0] ?? clean
-  return first.length > 22 ? `${first.slice(0, 21)}…` : first
-}
-
-function laneItemsOf(
-  id: string,
-  detail: TaskDetail,
-): { label: string; state: string; value?: string }[] {
-  const groups = detail.checklist?.groups ?? []
-  if (id === "checks") {
-    const checks = groups.find((g) => /project checks/i.test(g.title))
-    return (checks?.rows ?? []).slice(0, 8).map((r) => ({
-      label: r.label.replace(/^bun run --cwd \S+\s+/, ""),
-      state: r.state,
-      ...(r.text ? { value: r.text.replace(/^exit 0 · /, "") } : {}),
-    }))
-  }
-  if (id === "judge") {
-    const done = groups.find((g) => /done means/i.test(g.title))
-    return (done?.rows ?? []).slice(0, 8).map((r, i) => ({
-      label: `A${i + 1} ${cleanInline(r.label)}`,
-      state: r.state,
-    }))
-  }
-  return []
-}
-
-/** Verify lanes, Done means progress, and check rows (populated even while Verify is running). */
-export function verifyViewOf(detail: TaskDetail, isFinalGate: boolean): HerdrVerifyDetail | null {
-  const groups = detail.checklist?.groups ?? []
-  const rawLanes = detail.verifyLanes ?? []
-  if (
-    detail.stage !== "verify" &&
-    detail.stage !== "shipped" &&
-    groups.length === 0 &&
-    rawLanes.length === 0
-  ) {
-    return null
-  }
-  const done = groups.find((g) => /done means/i.test(g.title))
-  const rows = groups
-    .filter((g) => g !== done)
-    .flatMap((g) => g.rows)
-    .slice(0, 6)
-    .map((r) => ({ label: r.label, value: r.text ?? r.state, state: r.state }))
-  const lanes: HerdrVerifyLane[] = rawLanes
-    .filter((lane) => lane.state !== "skipped")
-    .map((lane) => ({
-      id: lane.id,
-      label:
-        lane.id === "judge" && detail.iterations > 1
-          ? `Judge · R${detail.iterations}`
-          : (LANE_LABEL[lane.id] ?? lane.id),
-      state: lane.state,
-      value: compactLaneValue(lane.state, lane.result),
-      items: laneItemsOf(lane.id, detail),
-    }))
-  const body = detail.pages?.find((p) => p.step === "plan")?.body ?? ""
-  const files = detail.changedFiles?.length ?? detail.checkedChange?.files ?? 0
+function listRowsOf(detail: TaskDetail, view: StageView, now: number): HerdrRows | null {
+  const { title, items } = stageItemsOf(detail, view, now)
+  if (items.length === 0) return null
   return {
-    gateId: detail.gate?.id ?? null,
-    final: isFinalGate,
-    round: Math.max(1, detail.iterations || 1),
-    summary: planGist(body)[0] ?? null,
-    doneMeans: done
-      ? { proven: done.rows.filter((r) => r.state === "passed").length, total: done.rows.length }
-      : null,
-    rows,
-    lanes,
-    files,
+    title,
+    count: doneWords(items),
+    rows: items.map((item) => ({
+      key: item.key,
+      title: plain(item.title),
+      words: endWords(item, now),
+      mark: ITEM_MARK[item.state],
+      parts: (item.detail?.parts ?? []).map((part) => ({
+        key: part.key,
+        title: plain(part.title),
+        words: "",
+        mark: ITEM_MARK[part.state],
+      })),
+    })),
   }
 }
 
-function sectionLines(body: string, heading: string): string[] {
-  const target = heading.toLowerCase()
-  const lines = body.split(/\r?\n/)
-  const start = lines.findIndex((line) => {
-    const trimmed = line.trim()
-    return trimmed.startsWith("## ") && trimmed.slice(3).trim().toLowerCase() === target
-  })
-  if (start < 0) return []
-  const collected: string[] = []
-  for (let i = start + 1; i < lines.length; i++) {
-    const line = lines[i] ?? ""
-    if (line.startsWith("## ")) break
-    collected.push(line)
-  }
-  return collected
+/** The stage's address: the task opens on the stage it stands at; an earlier one by its step. */
+function routeOf(detail: TaskDetail, view: StageView, current: boolean): string {
+  const step = { plan: "plan", build: "implement", verify: "verify" }[view.surface as string]
+  return current || step === undefined ? `task/${detail.id}` : `step/${detail.id}/${step}`
 }
 
-/** Counts Done means items and settled decisions from Plan markdown without re-parsing ASTs. */
-export function planCountsOf(body: string): { doneCount: number; decisions: number } {
-  const doneLines = sectionLines(body, "Done means")
-  const doneHeadings = doneLines.filter((line) => /^###\s+\d+\./.test(line)).length
-  const doneBullets = doneLines.filter((line) => line.startsWith("- ")).length
-  const decidedLines = sectionLines(body, "Decided with you")
-  const decisions = decidedLines.filter((line) => line.startsWith("- ")).length
-  return { doneCount: doneHeadings || doneBullets, decisions }
+/** What agents still work on reads as working whatever the tab says of a hand-over in between. */
+function markOf(tab: StageTab, current: boolean, who: { needsYou: boolean; stopped: boolean }) {
+  if (!current || tab.tone === "bad") return TAB_MARK[tab.tone]
+  if (who.needsYou) return "you"
+  return who.stopped ? "stopped" : TAB_MARK[tab.tone]
 }
 
-export function shippedViewOf(detail: TaskDetail): HerdrShipped | null {
-  if (detail.stage !== "shipped") return null
-  const pr = detail.pullRequest
+function isCurrent(detail: TaskDetail, tab: StageTab): boolean {
+  if (tab.review) return true
+  return tab.stageId === undefined
+    ? tab.step === flowStepOf(detail.stage)
+    : (tab.executing ?? false)
+}
+
+export type StageReading = {
+  now: number
+  needsYou: boolean
+  turn?: TurnSnapshot | null
+  /** The opening words of the drawn pages, by stop. */
+  leads?: ReadonlyMap<string, string>
+}
+
+const planBody = (detail: TaskDetail): string =>
+  detail.pages?.find((page) => page.step === "plan")?.body ?? ""
+
+function leadOf(detail: TaskDetail, view: StageView, drawn: string | undefined): string[] {
+  if (drawn) return [drawn]
+  return view.surface === "plan" ? planGist(planBody(detail)) : []
+}
+
+function stageOf(detail: TaskDetail, tab: StageTab, at: StageReading): HerdrStage | null {
+  const step = tab.step === "plan" ? NAMES.plan : tab.step
+  const view = stageView(detail, tab.stageId ? `stage:${tab.stageId}` : step)
+  if (view === null) return null
+  const current = isCurrent(detail, tab)
+  const stop: StopView | null = view.stop
+  const kind = view.body === "list" ? "list" : "stop"
+  const stopped = detail.handedBack !== undefined && detail.stage !== "shipped"
   return {
-    at: shippedAt(detail),
-    pr: pr ? { number: pr.number ?? null, url: pr.url ?? null } : null,
+    id: view.key,
+    label: tab.label,
+    surface: view.surface,
+    mark: markOf(tab, current, { needsYou: at.needsYou, stopped }),
+    current,
+    route: routeOf(detail, view, current),
+    kind,
+    lead: kind === "stop" ? leadOf(detail, view, at.leads?.get(view.key)) : [],
+    facts: kind === "stop" ? factsOf(stop?.facts ?? null) : null,
+    rows: kind === "stop" ? proofRowsOf(stop?.proof ?? []) : listRowsOf(detail, view, at.now),
+    drawn: kind === "stop" && stop?.page != null,
   }
+}
+
+/** The task's stages in the App's order and words; none for a Chat. */
+export function stagesOf(detail: TaskDetail, at: StageReading): HerdrStage[] {
+  if (detail.type === "chat") return []
+  const stages = stageTabs(detail, at.now, at.turn).flatMap((tab) => stageOf(detail, tab, at) ?? [])
+  // A finished factory run stands nowhere: its last stage is the one to read.
+  const last = stages.at(-1)
+  if (last && !stages.some((stage) => stage.current)) last.current = true
+  return stages
 }
 
 /** Short deterministic revision digest so the Herdr panel skips redundant redraws on unchanged polls. */

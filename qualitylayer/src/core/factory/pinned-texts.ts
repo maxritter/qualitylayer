@@ -54,15 +54,9 @@ function namedComponents(spec: FactorySpec): ComponentRef[] {
 /** What one component asks for: its prompt or review brief, or its own description. */
 function componentText(component: ParsedComponent): string {
   const file = component.rawFiles["prompt.md"] ?? component.rawFiles["brief.md"]
-  const asked = file
+  return file
     ? bodyOf(file.content)
     : (component.planBlock?.hint ?? component.descriptor.description ?? "")
-  const example = component.rawFiles["example.json"]
-  if (component.descriptor.kind !== "plan-block" || !example) return asked
-  return [
-    asked,
-    `Write it as this fence, with your own data in the same shape:\n\n\`\`\`ql-data ${component.descriptor.ref}\n${example.content.trim()}\n\`\`\``,
-  ].join("\n\n")
 }
 
 /**

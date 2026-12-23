@@ -192,7 +192,7 @@ describe("the build timeline", () => {
     expect(view.builder?.line).toBe("red: bun test tests/cli.test.ts")
   })
 
-  test("slices that share nothing stand in one column, and the latest report is the builder's line", async () => {
+  test("cards built side by side keep their own start, and the latest report is the builder's line", async () => {
     const { mem, task } = await building()
     const outline = parseAuthored(
       outlineOfSlices([{}, {}, { depends: "Slice 2" }, { depends: "Slice 2" }])
@@ -209,11 +209,9 @@ describe("the build timeline", () => {
     const view = await timeline(mem.ctx, task, outline, "")
     expect(view.builder).toMatchObject({ task: "T3", line: "bun test tests/b.test.ts" })
     expect(view.builder?.at).toBe(began + 70_000)
-    // The plan map's columns put the two together; slices that share nothing stand together too.
-    expect(view.columns.map((c) => c.map((s) => s.n))).toEqual([
-      [1, 2],
-      [3, 4],
-    ])
+    // An open card keeps the time of its first report; one that is done has none.
+    const cards = view.slices.flatMap((slice) => slice.tasks)
+    expect(cards.map((card) => card.started)).toEqual([undefined, undefined, began, began + 65_000])
   })
 
   test("a reopened card shows the current report, not a historical one", async () => {

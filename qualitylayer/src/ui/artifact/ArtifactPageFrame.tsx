@@ -5,7 +5,7 @@ import type { CanvasRequest } from "../../core/artifact/canvas-assignment-types.
 // and the App's keys pressed inside it, accepted from this frame's own window only.
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react"
-import type { ArtifactElementRef } from "../../core/artifact/format.ts"
+import type { ArtifactElementRef, ArtifactRect } from "../../core/artifact/format.ts"
 import { type BridgeMessage, onScreen, readBridge } from "./artifact-frame-bridge.ts"
 import { buildFrameSource } from "./artifact-frame-source.ts"
 
@@ -29,10 +29,28 @@ export type ArtifactLayout = {
   height: number
   contentHeight?: number
   parts: ArtifactPart[]
+  /** The page's own headings, said by a page shown at its `full` length. */
+  headings?: ArtifactHeading[]
+  /** The files the page names as the code behind a part of it, each where it is first shown. */
+  code?: ArtifactCodePlace[]
   /** The states the page declares with `data-ql-state`, in page order, and the one it shows. */
   states?: string[]
   state?: string
 }
+export type ArtifactHeading = { text: string; level: 1 | 2 | 3; top: number }
+export type ArtifactCodePlace = { path: string; top: number }
+/** A saved comment to find on the page as it is now; `target`, `section` and `quote` as it was marked. */
+export type ArtifactPlace = {
+  key: string
+  y: number
+  section?: string
+  target?: ArtifactElementRef
+  quote?: string
+}
+/** Where a saved comment stands now, in page pixels: on its element, only in its section, or nowhere. */
+export type LocatedPlace =
+  | { key: string; how: "gone" }
+  | { key: string; how: "element" | "section"; box: ArtifactRect; hidden?: true }
 /** One part the page shows, for telling what a revision changed (`artifact-change-marks.ts`). */
 export type ArtifactSnapshotItem = {
   key: string
@@ -86,6 +104,8 @@ export type ArtifactPinOverlay = {
   height: number
   active?: boolean
 }
+/** From the frame's left edge, in page pixels. */
+export type ArtifactColumn = { left: number; width: number }
 export type ArtifactScroll = { x: number; y: number; unit: 0 | 1 | 2 | 3 }
 
 type FrameHandlers = {
@@ -98,6 +118,12 @@ type FrameHandlers = {
   onAnchor?: (position: { x: number; y: number }) => void
   onPage?: (page: string, section?: string) => void
   onRuntimeError?: (message: string) => void
+  /** The person opened a part of the page that names one of the `code` files. */
+  onCode?: (path: string) => void
+  /** Where the saved comments of `places` stand, again whenever the page moves one. */
+  onLocated?: (places: LocatedPlace[]) => void
+  /** The column the page sets its content in, said by a page dressed in the App's `look`. */
+  onColumn?: (column: ArtifactColumn) => void
 }
 
 type Props = FrameHandlers & {
@@ -134,7 +160,20 @@ type Props = FrameHandlers & {
    * autofocuses its own controls never moves the page around it. Cards and full size stay interactive.
    */
   still?: boolean
+  /**
+   * The page is shown at its full length: give the frame the height `onLayout` says. The page then
+   * takes the heights of an ordinary window, so it can also get shorter, and says its headings.
+   */
+  full?: boolean
+  /** The App's colours, for a page dressed in them (steps/stop/page-look.ts), again when they change. */
+  look?: Readonly<Record<string, string>> | undefined
+  /** Saved comments to find on this page (`onLocated`); a stable array, or it is asked again. */
+  places?: readonly ArtifactPlace[]
+  /** The files whose parts open (`onCode`), as the page names them; a stable array. */
+  code?: readonly string[]
 }
+
+const NO_CODE: readonly string[] = []
 
 /** The margin of the dotted canvas around the page's card, in px (`.dg-cvs` pads by the same). */
 export const CANVAS_PAD = 24
@@ -174,7 +213,7 @@ function dispatchBridgeMessage(
   said: BridgeMessage,
   frame: HTMLIFrameElement,
   handlers: FrameHandlers,
-  live: { marking: boolean; armed: boolean },
+  live: { marking: boolean; armed: boolean; code: readonly string[] },
 ) {
   switch (said.kind) {
     case "layout":
@@ -204,6 +243,40 @@ function dispatchBridgeMessage(
     case "snapshot":
       handlers.onSnapshot?.(said.items)
       break
+    case "code":
+      if (live.code.includes(said.path)) handlers.onCode?.(said.path)
+      break
+    case "located":
+      handlers.onLocated?.(said.places)
+      break
+    case "column":
+      handlers.onColumn?.(said.column)
+      break
+  }
+}
+
+type Mode = Pick<Props, "state" | "theme" | "look" | "pins"> &
+  Record<"marking" | "armed" | "multi" | "select" | "pan" | "full", boolean> & {
+    code: readonly string[]
+  }
+
+/** What the page may do and how it looks, as the bridge hears it. Nothing is armed without marks. */
+function modeMessage({ marking, armed, multi, select, pan, full, code, ...said }: Mode) {
+  const { state, theme, look, pins } = said
+  return {
+    type: "ql:artifact",
+    kind: "mode",
+    mark: marking,
+    armed: marking && armed,
+    multi: marking && multi,
+    select: marking && select,
+    ...(state !== undefined ? { state } : {}),
+    theme,
+    pan,
+    full,
+    code,
+    ...(look !== undefined ? { look } : {}),
+    ...(pins !== undefined ? { pins } : {}),
   }
 }
 
@@ -229,9 +302,16 @@ export function ArtifactPageFrame({
   onAnchor,
   onPage,
   onRuntimeError,
+  onCode,
+  onLocated,
+  onColumn,
   className,
   theme,
   still = false,
+  full = false,
+  look,
+  places,
+  code = NO_CODE,
 }: Props) {
   const frame = useRef<HTMLIFrameElement | null>(null)
   const initialTheme = useRef(theme)
@@ -248,6 +328,9 @@ export function ArtifactPageFrame({
     onAnchor,
     onPage,
     onRuntimeError,
+    onCode,
+    onLocated,
+    onColumn,
     onMark,
     onSelection,
   })
@@ -259,14 +342,17 @@ export function ArtifactPageFrame({
     onAnchor,
     onPage,
     onRuntimeError,
+    onCode,
+    onLocated,
+    onColumn,
     onMark,
     onSelection,
   }
   const marking = onMark !== undefined
   // Marks the page reports are only heard while they are offered: a stray message after Feedback
   // was cancelled opens nothing.
-  const live = useRef({ marking, armed })
-  live.current = { marking, armed }
+  const live = useRef({ marking, armed, code })
+  live.current = { marking, armed, code }
   // Listening from layout, not a passive effect, so a page that reports before effects flush is still heard.
   useLayoutEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -280,24 +366,34 @@ export function ArtifactPageFrame({
   // The mode is said to the page whenever it changes, and again whenever the page reloads.
   const tell = () =>
     frame.current?.contentWindow?.postMessage(
-      {
-        type: "ql:artifact",
-        kind: "mode",
-        mark: marking,
-        armed: marking && armed,
-        multi: marking && multi,
-        select: marking && select,
-        ...(state !== undefined ? { state } : {}),
+      modeMessage({
+        marking,
+        armed,
+        multi,
+        select,
+        state,
         theme,
         pan: onScroll !== undefined,
-        ...(pins !== undefined ? { pins } : {}),
-      },
+        full,
+        code,
+        look,
+        pins,
+      }),
       "*",
     )
   // biome-ignore lint/correctness/useExhaustiveDependencies: the mode and pins are what is said
   useLayoutEffect(() => {
     tell()
-  }, [armed, marking, multi, select, state, theme, pins])
+  }, [armed, marking, multi, select, state, theme, pins, full, code, look])
+  const findPlaces = () => {
+    if (places !== undefined)
+      frame.current?.contentWindow?.postMessage(
+        { type: "ql:artifact", kind: "locate", places },
+        "*",
+      )
+  }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the places are what is asked
+  useLayoutEffect(() => findPlaces(), [places])
   useLayoutEffect(() => {
     if (!tellRef) return
     tellRef.current = (data) =>
@@ -318,7 +414,10 @@ export function ArtifactPageFrame({
       sandbox="allow-scripts"
       referrerPolicy="no-referrer"
       srcDoc={source}
-      onLoad={tell}
+      onLoad={() => {
+        tell()
+        findPlaces()
+      }}
       style={{ width, height, transform: `scale(${scale})` }}
       data-testid="artifact-page-frame"
       data-theme={theme}

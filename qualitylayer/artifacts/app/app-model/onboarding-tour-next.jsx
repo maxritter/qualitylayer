@@ -34,14 +34,14 @@
     : <Home app={app} />;
   // The App's tour has no Ask agent stop (marks reach the agent from every page) and ends at Usage.
   const workflow = current.filter(stop => !["status", "settings", "feedback"].includes(stop.id)).map(stop => stop.id === "review" ? {
-    ...stop, sel: "#review-code", card: "right",
-    text: "Compare Before/After visuals, pin inline feedback, then approve or open a pull request.",
+    ...stop, sel: "[data-testid=step-gist]", card: "right",
+    text: "See the result and how each point was proven, switch to Code for the change, then approve or open a pull request.",
   } : stop.id === "verify" ? {
-    ...stop, sel: "[data-testid=verify-board]",
-    text: "Deterministic checks, security scans and independent review verify your working tree; evidence stays here.",
+    ...stop, sel: "[data-testid=stage-list]",
+    text: "Checks, security scans and independent reviewers go through the change. Open a row to see what it found.",
   } : stop.id === "plan" ? {
-    // The Plan's gist at the top of the page; the card sits under Approve Plan, clear of the summary.
-    ...stop, card: "end", text: "Inspect the plan, diagrams and interactive mockups, pin feedback, then approve.",
+    // The page's head; the card sits under Approve Plan, clear of the title.
+    ...stop, card: "end", text: "Read the Plan as one page your agent drew. Click a spot to comment on it, then approve.",
   } : stop.id === "build" ? {
     ...stop, text: "Choose the lead, its helpers and workspace, then start the build.",
   } : stop.id === "questions" ? {

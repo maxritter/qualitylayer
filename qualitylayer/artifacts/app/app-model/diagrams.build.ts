@@ -250,7 +250,7 @@ const out: Record<string, Record<string, string>> = {}
   const appCss = Bun.file(join(root, "src/server/ui/app.css.bundle"))
   if (!(await appCss.exists())) throw new Error("build the App's stylesheet first: bun run build --ui")
 
-  // One file, gzipped the way the Plan previews pack theirs (build-plan-previews.ts): the App's whole
+  // One file, gzipped: the App's whole
   // stylesheet and 32 drawings would otherwise take about 2.5 MB of the model's shared pack.
   const packed = (text: string) => Buffer.from(Bun.gzipSync(text)).toString("base64")
   const parts = { css: await appCss.text(), data, page: await js.text() }

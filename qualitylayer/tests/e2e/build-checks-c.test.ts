@@ -80,7 +80,7 @@ describe("build: checks, the judge and the build log", () => {
     expect(roles).toContain("judge")
     for (const helper of briefs.filter((h) => h.role === "judge"))
       expect(await helperBrief(helper)).toContain("never run `qualitylayer next`")
-  }, 120_000)
+  })
 
   test("build progress remains in its document and replies omit the retired native task checklist", async () => {
     const trace = await at("shipped")
@@ -100,7 +100,7 @@ describe("build: checks, the judge and the build log", () => {
       expect(step.result.json.task_steps).toBeUndefined()
     }
     expect(trace.final.json.done).toBe(true)
-  }, 120_000)
+  })
 
   test("the App's view of a shipped build reads the slices from the real build", async () => {
     const trace = await at("shipped")
@@ -120,7 +120,7 @@ describe("build: checks, the judge and the build log", () => {
     expect(timeline?.slices[0]?.tasks[1]?.proof).toBe("bun test tests/cli.test.ts")
     // No commit carries the Plan since 12.9 (098a48754): records are committed by the person's choice.
     expect(timeline?.plan.commit).toBeNull()
-  }, 120_000)
+  })
 
   test("the review keeps an open teammate thread visible without locking the final decision", async () => {
     const trace = await at("final")
@@ -172,5 +172,5 @@ describe("build: checks, the judge and the build log", () => {
     expect(detail.data.review?.reviewers).toContainEqual(
       expect.objectContaining({ name: "Ben Ortiz", role: "team", state: "commented" }),
     )
-  }, 120_000)
+  })
 })

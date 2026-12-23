@@ -91,5 +91,4 @@ test.skipIf(chrome === null)(
       await w.cleanup()
     }
   },
-  60_000,
 )

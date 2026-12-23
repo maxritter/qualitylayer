@@ -26,7 +26,7 @@
 //   --plan-says "a|b" / --final-says "1|Confirmed|looks good"   the typed approvals, in order
 //   --probe-planner-approve          at the final gate of an App build, type "approve" once into the
 //                                    planner's old terminal; the gate must stay open
-//   --feedback                       write a comment in the Feedback tab while the agent builds; it must
+//   --feedback                       comment on a line of the code while the agents work; it must
 //                                    be answered within 90 s
 //   --review [--reviewer claude|codex]  run the fresh screenshot reviewer at the end (persona-review.ts)
 //   --binary <file>                  test this binary instead of building one
@@ -349,7 +349,7 @@ async function sayInChat(text: string, kind: "approval" | "choice" | "nudge") {
   }
   if (!page) return false
   await openAgentTab(page)
-  const conversation = page.getByRole("radio", { name: "Conversation", exact: true }).first()
+  const conversation = page.getByRole("tab", { name: "Conversation", exact: true }).first()
   if (await conversation.isVisible().catch(() => false)) await conversation.click().catch(() => {})
   const field = page.locator('textarea[placeholder^="Message "]').filter({ visible: true }).first()
   if (
@@ -405,10 +405,10 @@ async function sayInChat(text: string, kind: "approval" | "choice" | "nudge") {
 async function appTerminalText(): Promise<string> {
   if (!page) return ""
   await openAgentTab(page)
-  const terminalView = page.getByRole("radio", { name: "Terminal", exact: true }).first()
+  const terminalView = page.getByRole("tab", { name: "Terminal", exact: true }).first()
   if (await terminalView.isVisible().catch(() => false)) {
-    const checked = await terminalView.getAttribute("aria-checked").catch(() => null)
-    if (checked !== "true") await terminalView.click().catch(() => {})
+    const shown = await terminalView.getAttribute("aria-selected").catch(() => null)
+    if (shown !== "true") await terminalView.click().catch(() => {})
   }
   return page
     .evaluate(`(() => {
@@ -473,7 +473,7 @@ async function passAppStartup(): Promise<boolean> {
   return true
 }
 
-// ------------------------------------------------------------------------------------ Feedback
+// ------------------------------------------------------------------------------------ a comment on the code
 const FEEDBACK_COMMENT =
   "Quick question while you build: will the README say how to run the tests? Please answer here."
 const feedback: {
@@ -489,56 +489,58 @@ const feedback: {
   stage: "",
   how: "",
 }
-/** The person writes in the Feedback tab while the agent is busy building. */
-async function sendFeedback(task: TaskRow) {
-  if (!page) return
+/** Opens the code beside the page, the way the stage's switch offers it; false when there is none yet. */
+async function openCode(): Promise<boolean> {
+  if (!page || !(await click(/^Code · \d+ files?$/))) return false
+  const code = page.getByTestId("review-workspace")
+  return code.waitFor({ state: "visible", timeout: 10_000 }).then(
+    () => true,
+    () => false,
+  )
+}
+
+/** The person comments on a line of the code while the agents work; nothing yet when no file changed. */
+async function sendFeedback(task: TaskRow): Promise<boolean> {
+  if (!page || !(await openCode())) return false
   feedback.sentAt = Date.now()
   feedback.stage = task.stage
-  const tab = page
-    .getByRole("tab", { name: /^Feedback\b/ })
-    .filter({ visible: true })
-    .first()
-  if (!(await tab.isVisible().catch(() => false))) await openAgentTab(page)
-  await tab.click().catch(() => {})
-  await page.waitForTimeout(800)
-  const panel = page.getByRole("tabpanel").filter({ visible: true })
-  const field = panel.locator("textarea").filter({ visible: true }).first()
-  const said = await panel.innerText().catch(() => "")
-  if (/in your terminal, where this task runs/i.test(said)) {
-    // By design: a task that runs in the person's terminal takes its feedback there.
-    feedback.how = "terminal only (the Feedback tab says so)"
-    log("Feedback tab: feedback for a terminal task goes in the terminal")
-    await capture("feedback-tab-terminal-task", task)
-    return
-  }
+  const lines = page.getByTestId("review-workspace").getByPlaceholder("Lines").first()
+  await lines.fill("1").catch(() => {})
+  await lines.press("Enter").catch(() => {})
+  const field = page.getByTestId("quick-ask").getByRole("textbox").first()
   if (
-    !(await field.isVisible().catch(() => false)) ||
-    !(await field.isEnabled().catch(() => false))
+    !(await field
+      .waitFor({ state: "visible" })
+      .then(() => true)
+      .catch(() => false))
   ) {
     feedback.how = "no field"
     finding({
-      title: "The Feedback tab has no field to write in while the agent builds",
+      title: "A line of the code offers no field to comment in while the agents work",
       severity: "major",
       invariant: "person-can-act",
-      detail: (await panel.innerText().catch(() => "")).slice(0, 400),
+      detail: (
+        await page
+          .getByTestId("review-workspace")
+          .innerText()
+          .catch(() => "")
+      ).slice(0, 400),
       screenshot: shotOf(),
-      suggestion: "Keep a comment field in the Feedback tab at every step.",
+      suggestion: "Open the comment field on the chosen line at every stage with code.",
     })
-    return
+    await page.keyboard.press("Escape").catch(() => {})
+    return true
   }
-  await field.click()
   await field.pressSequentially(FEEDBACK_COMMENT, { delay: 12 })
-  const send = panel
-    .getByRole("button", { name: /^(Send|Comment|Add|Post|Give feedback)/ })
-    .filter({ visible: true })
-    .last()
-  if (await send.isEnabled().catch(() => false)) await send.click()
-  else await field.press("Enter")
-  feedback.how = "Feedback tab"
-  act("wrote a comment in the Feedback tab while the agent works", "App")
-  await capture("feedback-comment-sent", task)
+  await field.press("Enter")
+  feedback.how = "line comment"
+  act("commented on a line of the code while the agents work", "App")
+  await capture("line-comment-sent", task)
+  await page.keyboard.press("Escape").catch(() => {})
+  await page.waitForTimeout(500)
+  return true
 }
-/** Whether the agent answered the comment, by what the Feedback tab shows (and its thread record). */
+/** Whether the agent answered the comment, by its thread record. */
 async function checkFeedback(task: TaskRow | null) {
   if (
     !page ||
@@ -546,7 +548,7 @@ async function checkFeedback(task: TaskRow | null) {
     !task ||
     feedback.sentAt === 0 ||
     feedback.answeredAt !== null ||
-    !feedback.how.startsWith("Feedback")
+    feedback.how !== "line comment"
   )
     return
   const threads = await api<{
@@ -559,30 +561,30 @@ async function checkFeedback(task: TaskRow | null) {
     feedback.answeredAt = comment.answered ?? Date.now()
     feedback.answer = comment.answer
     const seconds = Math.round((feedback.answeredAt - feedback.sentAt) / 1000)
-    log(`Feedback comment answered after ${seconds} s: ${comment.answer.slice(0, 120)}`)
-    await capture("feedback-comment-answered", task)
+    log(`Line comment answered after ${seconds} s: ${comment.answer.slice(0, 120)}`)
+    await capture("line-comment-answered", task)
     if (seconds > 90)
       finding({
-        title: `A Feedback comment written while the agent built was answered only after ${seconds} s`,
+        title: `A comment on the code was answered only after ${seconds} s`,
         severity: "major",
         detail: `Sent at ${feedback.stage}; answer: ${comment.answer.slice(0, 200)}`,
         screenshot: shotOf(),
         suggestion:
-          "Deliver Feedback comments to the working agent within a minute, also when it runs outside the App.",
+          "Deliver comments on the code to the working agent within a minute, also when it runs outside the App.",
       })
     return
   }
   if (
     Date.now() - feedback.sentAt > 90_000 &&
-    !findings.some((f) => f.title.startsWith("A Feedback comment"))
+    !findings.some((f) => f.title.startsWith("A comment on the code"))
   ) {
     finding({
-      title: "A Feedback comment written while the agent built got no answer within 90 s",
+      title: "A comment on the code got no answer within 90 s",
       severity: "major",
       detail: `Sent at ${feedback.stage} via ${feedback.how}; thread record: ${JSON.stringify(comment ?? null).slice(0, 300)}`,
       screenshot: shotOf(),
       suggestion:
-        "Deliver Feedback comments to the working agent within a minute, also when it runs outside the App.",
+        "Deliver comments on the code to the working agent within a minute, also when it runs outside the App.",
     })
   }
 }
@@ -849,10 +851,10 @@ async function answer(task: TaskRow | null, shownAtTick: VisibleState): Promise<
     await startBuild(dialog)
     return true
   }
-  // 2. The review: the person opens the code review before approving the change.
+  // 2. The review: the person reads the code before approving the change.
   if (inReview(task) && !reviewOpened) {
     // A person goes to the Verify step first: its tab in the step row.
-    if (!visible.reviewButton) {
+    if (!visible.codeSide) {
       const tab = page
         .getByRole("navigation", { name: /steps/ })
         .getByRole("button", { name: /^\s*Verify\b/ })
@@ -866,25 +868,24 @@ async function answer(task: TaskRow | null, shownAtTick: VisibleState): Promise<
         await capture("review-step-open", task)
       }
     }
-    if (visible.reviewButton) {
-      await click(/^Review the code/)
+    if (visible.codeSide && (await openCode())) {
       await page.waitForTimeout(1500)
       reviewOpened = true
-      mark("review-before-approve", true, "Review the code opened")
+      mark("review-before-approve", true, "the code opened beside the result")
       await capture("review-the-code-open", task)
       await page.keyboard.press("Escape").catch(() => {})
       await page.waitForTimeout(500)
       return true
     }
     if (task.action === "final") {
-      mark("review-before-approve", false, "no Review the code control at the final gate")
+      mark("review-before-approve", false, "no Code side at the final gate")
       finding({
-        title: "Review has no way to open the code review before approving",
+        title: "The result has no way to read the code before approving",
         severity: "blocker",
         invariant: "review-before-approve",
-        detail: `At the person's review (stage verify, action final) the page shows no "Review the code"; controls: ${visible.turnControls.join(" | ")}`,
+        detail: `At the person's review (stage verify, action final) the page shows no Code side; controls: ${visible.turnControls.join(" | ")}`,
         screenshot: shotOf(),
-        suggestion: "Show Review the code on the Verify step and on the final approval card.",
+        suggestion: "Show Result | Code in the header of the last stop.",
       })
       reviewOpened = true
     }
@@ -907,8 +908,8 @@ async function answer(task: TaskRow | null, shownAtTick: VisibleState): Promise<
     ((await planApprove.isVisible().catch(() => false)) &&
       (await planApprove.isEnabled().catch(() => false))) ||
     (inReview(task) && (await finalApprove.isVisible().catch(() => false)))
-  // At the review a person reads the change before approving: no typed approval until Review the
-  // code was opened, or two minutes passed without one to open (that is then a finding above).
+  // At the review a person reads the change before approving: no typed approval until the code
+  // was opened, or two minutes passed without one to open (that is then a finding above).
   if (inReview(task) && reviewSeenAt === 0) reviewSeenAt = Date.now()
   if (inReview(task) && !reviewOpened && Date.now() - reviewSeenAt < 120_000) return false
   if (answers === "chat" && (count > 0 || approvalVisible || task?.gate?.decision === "pending")) {
@@ -1325,7 +1326,7 @@ async function main() {
       const after = await visibleState(page).catch(() => visible)
       await capture("shipped", task)
       checkFinished(task, after, quietSince)
-      // What the shipped task says it left and verified: Implement's Known limits and Verify's checks.
+      // What the shipped task still says: the steps it built, the line of facts and how it was proven.
       for (const step of ["Implement", "Verify"]) {
         const button = page
           .getByRole("navigation", { name: /steps/ })
@@ -1335,14 +1336,16 @@ async function main() {
         await button.click().catch(() => {})
         await page.waitForTimeout(1500)
         await capture(`after-ship-${step.toLowerCase()}`, task)
-        const text = await page
-          .locator('[data-testid="task-view"]')
-          .innerText()
-          .catch(() => "")
-        shipped[step] =
-          step === "Implement"
-            ? (text.match(/Known limits[^\n]*\n?[^\n]*/g) ?? []).join(" | ")
-            : (text.match(/How it was checked[^\n]*\n?[^\n]*/g) ?? []).join(" | ")
+        const parts = page
+          .getByTestId("task-view")
+          .locator(
+            step === "Implement"
+              ? '[data-testid="stage-list"]'
+              : '[data-testid="stop-facts"], [data-testid="proof-rows"]',
+          )
+        shipped[step] = (await parts.allInnerTexts().catch(() => []))
+          .map((text) => text.replace(/\s+/g, " ").trim())
+          .join(" | ")
         log(`after ship, ${step}: ${shipped[step]}`)
       }
       break
@@ -1410,8 +1413,7 @@ async function main() {
       (visible.statusState === "working" ||
         terminals.some((t) => t.exitCode === null && busyOnScreen(t.screen())))
     ) {
-      await sendFeedback(task)
-      acted = true
+      acted = await sendFeedback(task)
     }
     await checkFeedback(task)
     if (acted) lastProgress = Date.now()

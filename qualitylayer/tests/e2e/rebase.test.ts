@@ -148,7 +148,7 @@ describe("the build's commits follow its branch, not the commit it started on", 
       const onNewMain = await buildRevision(realCtx({ cwd: repo.repo, env: repo.env }), task)
       await startedAt(task, recorded)
       expect(revision).toBe(onNewMain)
-    }, 120_000)
+    })
   }
 
   test("the README records the branch the build started from beside its commit", async () => {
@@ -159,5 +159,5 @@ describe("the build's commits follow its branch, not the commit it started on", 
     expect(readme).toMatch(/^base: [0-9a-f]{40}$/m)
     expect(readme).toMatch(/^base_ref: main$/m)
     expect(readme).toMatch(/^branch: feature$/m)
-  }, 120_000)
+  })
 })

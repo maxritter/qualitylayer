@@ -88,7 +88,7 @@ test("a turn end continues the agent in its own shape and tells the person nothi
   } finally {
     await rm(root, { recursive: true, force: true })
   }
-}, 30_000)
+})
 
 test("with an open workflow question the continuation still reaches the agent, and only the agent", async () => {
   const repo = await tmpRepo()
@@ -119,4 +119,4 @@ test("with an open workflow question the continuation still reaches the agent, a
   } finally {
     repo.cleanup()
   }
-}, 20_000)
+})

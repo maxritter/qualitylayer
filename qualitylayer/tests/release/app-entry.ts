@@ -41,6 +41,7 @@ import {
   readToken,
   runDir,
 } from "../../src/core/run/registry.ts"
+import { readStopPage } from "../../src/core/stop/page.ts"
 import type { AnsweredQuestion, Question } from "../../src/core/task/question.ts"
 import { readSession } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"
@@ -66,27 +67,24 @@ export async function approveWrittenReview(
   handedOff: (writtenAt: number) => boolean | Promise<boolean>,
   approve: (sha256: string) => Promise<boolean>,
 ): Promise<boolean> {
-  const documents = new EvalDocuments()
-  // What the agent writes in Verify's people's file: Why. QualityLayer's sections, Code among
-  // them, are not its handoff.
-  const written = (heading: string): boolean => {
-    try {
-      documents.task(run)
-      const section = documents
-        .read({ file: `docs/plans/{slug}/${folderDoc("verify")}`, section: heading }, run)
-        .texts[0]?.replace(/<!-- ql:(\w+) -->[\s\S]*?<!-- \/ql:\1 -->/g, "")
-        .replace(/<!--[\s\S]*?-->/g, "")
-      return (section ?? "")
-        .split(/\r?\n/)
-        .filter((line) => !/^\s*(?:#{1,6}\s|`{3,}|~{3,})/.test(line))
-        .some((line) => /\S/.test(line))
-    } catch {
-      return false
-    }
+  try {
+    new EvalDocuments().task(run)
+  } catch {
+    return false
   }
-  if (!written("Why")) return false
-  const path = join(run.repo, "docs/plans", run.slug, folderDoc("verify"))
-  const markdown = readFileSync(path, "utf8")
+  const ctx = realCtx({ cwd: run.repo, env: { QUALITYLAYER_HOME: run.state } })
+  const dir = join(run.repo, "docs/plans", run.slug)
+  const page = await readStopPage(ctx, { dir }, "verify")
+  if (page) return (await handedOff(Math.floor(page.drawnAt))) && approve(page.digest)
+  // Older tasks hand over a plain document. A template or generated records alone are not a handoff.
+  const path = join(dir, folderDoc("verify"))
+  const markdown = await Bun.file(path)
+    .text()
+    .catch(() => "")
+  const written = markdown
+    .replace(/<!-- ql:([\w-]+) -->[\s\S]*?<!-- \/ql:\1 -->/g, "")
+    .replace(/<!--[\s\S]*?-->/g, "")
+  if (!written.split(/\r?\n/).some((line) => /^(?!#|`{3}|~{3})\S/.test(line.trim()))) return false
   const writtenAt = Math.floor(statSync(path).mtimeMs)
   if (!(await handedOff(writtenAt))) return false
   return approve(createHash("sha256").update(markdown).digest("hex"))

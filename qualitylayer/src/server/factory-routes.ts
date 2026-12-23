@@ -14,6 +14,7 @@ import {
 } from "../factory-contracts.ts"
 import { handleDraftRead, handleDraftWrite } from "./factory-ask-routes.ts"
 import {
+  handleAutomationReport,
   handleAutomationsList,
   handleAutomationTest,
   handleAutomationToggle,
@@ -280,6 +281,7 @@ const FACTORY_ROUTES: Readonly<
   "PUT /api/factories/pages": (deps, req) => handleWriteSharedPage(deps, req),
   "POST /api/factories/copy-or-eject": (deps, req) => handleCopyOrEject(deps, req),
   "GET /api/factories/runs": (deps, _req, url) => handleRuns(deps, url),
+  "GET /api/factories/runs/report": (deps, _req, url) => handleAutomationReport(deps, url),
   "GET /api/factories/automations": (deps, _req, url) => handleAutomationsList(deps, url),
   "PUT /api/factories/automations/enabled": (deps, req) => handleAutomationToggle(deps, req),
   "POST /api/factories/automations/test": (deps, req) => handleAutomationTest(deps, req),

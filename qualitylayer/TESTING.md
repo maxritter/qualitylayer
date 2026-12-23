@@ -198,7 +198,7 @@ Keep late qualification focused on release fixes rather than new features or gen
 Run a paid workflow benchmark only under an explicit, finite measurement request.
 
 Tests assert behaviour, not wall-clock time or CPU/memory budgets (Max, 10 November 2026). A test
-that needs a deadline to detect a hang uses a generous one. A test that only measures speed or
+names no limit of its own below the runner's: 180 seconds, 600 on Windows, which only ends a hang. A test that only measures speed or
 resource use is deleted, not tuned or retried.
 
 What the suite may cost is written down. `scripts/test-tiers.ts` holds the working run's per-file

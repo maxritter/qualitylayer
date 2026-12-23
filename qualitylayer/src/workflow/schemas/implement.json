@@ -145,15 +145,5 @@
       "hint": "retained in older tasks; new check results go in records/checks.md"
     }
   ],
-  "markers": ["summary", "slices", "decisions", "limits"],
-  "rules": ["section-owned"],
-  "agentRules": [
-    "every-task-has-labels",
-    "test-first-or-trivial",
-    "validation-tests-exist",
-    "proof-order",
-    "artifact-refs-resolve",
-    "unapproved-command",
-    "files-are-source"
-  ]
+  "markers": ["summary", "slices", "decisions", "limits"]
 }

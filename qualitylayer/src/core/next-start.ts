@@ -15,7 +15,7 @@ import { onceText } from "./next-brief.ts"
 import type { RepoRef } from "./paths.ts"
 import { reviewBrief } from "./review/review-only-brief.ts"
 import { startReviewTask } from "./review/review-only-start.ts"
-import { adoptExistingPlan, ORIGINAL_FILE, type OriginalSource } from "./task/adoption.ts"
+import { adoptExistingPlan, type OriginalSource, originalFile } from "./task/adoption.ts"
 import { startTask } from "./task/startup.ts"
 import type { Task, TaskType } from "./task/store.ts"
 
@@ -50,7 +50,7 @@ export async function startFromPlan(
   if (!adopted.ok) return adopted
   const { task, created } = adopted.data
   const payload = await planPayload(ctx, task)
-  const message = `${created ? "Started a new task" : "Continuing the task"} from your existing plan: ${task.slug}. The plan is kept exactly as given in ${ORIGINAL_FILE}; the Plan maps it.`
+  const message = `${created ? "Started a new task" : "Continuing the task"} from your existing plan: ${task.slug}. The plan is kept exactly as given in ${await originalFile(ctx, task)}; the Plan maps it.`
   const raw = {
     ...payload,
     ...(created ? { created: true } : { already: true }),

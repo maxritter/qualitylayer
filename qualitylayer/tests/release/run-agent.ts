@@ -4,17 +4,17 @@
 // (the user's move at the Implement stop), and the App makes the final approval;
 // the checks and the independent review run by themselves.
 //
-//   bun run release-gate --agent claude-code|codex [--model <m>] [--keep]
+//   bun run release-gate --agent claude-code|codex|antigravity [--model <m>] [--keep]
 //   QUALITYLAYER_RELEASE_CODEX=/absolute/native/codex selects a native Codex under the empty HOME.
-//                        [--plan-only] [--fixture ui|wiring] [--problem "<text>"] [--report <file>]
+//                        [--plan-only] [--fixture ui|backend|bug|migration|review|wiring] [--problem "<text>"] [--report <folder|file.json>]
 //                        [--strict-stop] [--plan-read-seconds <n>]
 //                        [--resume-planner] [--factory <built-in id | folder>] [--pages <folder>]
 //
 // --factory: the person names this factory when they ask for the task, and approves its own stages as
 // they approve the Plan. A folder is copied to `.qualitylayer/factories/<id>/`. --pages: the folder is
 // the repository's `.qualitylayer/pages/`. The report then holds `factory` (the stages walked, the ways
-// back, each approval) and `pages` (what the agent wrote for each section an outline asks for).
-// --send-back "<words>": the first of the factory's own stages is sent back once with these words.
+// back, each approval) and `pages` (one reading per stop and visit).
+// --send-back [words]: request changes once on the final page and a code line, then verify the return.
 //
 // --resume-planner: at the Implement stop the build continues the planner's own conversation with "build here"
 // (its session is resumed), as the 9 Nov task did, instead of the default fresh session with the harness's
@@ -32,10 +32,9 @@
 // a pull request": the run ends at a real pull request. The repository must be empty, one per run.
 // It reads the token `gh auth token` holds.
 //
-// The agent runs as the user normally runs it (its own login and settings);
-// everything QualityLayer writes goes to a temp QUALITYLAYER_HOME, and the skill is
-// installed into the temp repository only. Nothing in the
-// real HOME's ~/.qualitylayer, ~/.claude/skills or ~/.agents/skills is touched.
+// The agent uses its own login. QualityLayer state lives in a temporary QUALITYLAYER_HOME.
+// Antigravity prompt runs keep settings and history in a disposable HOME and load the
+// candidate's skills and hooks from the fixture repository alone.
 //
 // The beta smoke run (beta-smoke.ts) drives the same flow on a published release:
 //   --binary <file>       a published release binary, instead of the development build
@@ -96,6 +95,7 @@ import { locate } from "../../src/server/api.ts"
 import { TerminalReceiver } from "../../src/ui/agent-window/transport.ts"
 import { entitleState } from "../helpers/entitled.ts"
 import { BINARY, ensureBuilt } from "../helpers/tmpRepo.ts"
+import { placeAntigravityIntegration } from "./antigravity-prompt.ts"
 import { preflightCopilotReviewer } from "./copilot-preflight.ts"
 import { EvalDocuments } from "./eval-documents.ts"
 import { fileSha256 } from "./native-file.ts"
@@ -130,6 +130,8 @@ import {
 export { codexConfig } from "./native-profile.ts"
 
 import { pinnedRunOf } from "../../src/core/factory-runtime/stage-text.ts"
+import { beforeCall } from "../../src/core/stop/drawing.ts"
+import type { TaskDetail, TaskSummary } from "../../src/server/api-types.ts"
 import {
   admitExtraApp,
   extraAppAgent,
@@ -149,9 +151,8 @@ import {
   factoryProblems,
   factoryWalk,
   factoryWords,
-  type PageReport,
-  pageReports,
   placeFactory,
+  recordedOutput,
   type StageDecision,
   stageGateResponder,
 } from "./factory-run.ts"
@@ -177,6 +178,16 @@ import {
 } from "./native-approval.ts"
 import { prepareNativeAuth, reconcileNativeAuth } from "./native-auth.ts"
 import { prepareNativeScanners } from "./native-scanners.ts"
+import { pageCosts } from "./page-cost.ts"
+import { observeJudge, reportLocation } from "./page-evidence.ts"
+import {
+  makeReviewBranch,
+  migrationFactory,
+  prepareSmallProject,
+  proposedShipping,
+  reviewFoundBoundary,
+} from "./page-fixtures.ts"
+import { PageJourney } from "./page-journey.ts"
 import { prepareClaudeAccount } from "./person-login.ts"
 import { lineCountOracle, releaseTaskFixture, reproducedLineBug } from "./task-fixture.ts"
 
@@ -1296,7 +1307,8 @@ type FixtureApprovalTask = {
   stage: string
   action: string | null
   gate?:
-    | (Pick<GateFile, "id" | "revision" | "target" | "opened" | "decision" | "settled"> & {
+    | (Pick<GateFile, "id" | "revision" | "target" | "opened" | "settled"> & {
+        decision: string
         locked?: string | null
       })
     | null
@@ -1405,6 +1417,13 @@ export function assertFixtureApiApproval(
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2)
+  const sendAt = args.indexOf("--send-back")
+  if (sendAt >= 0 && (!args[sendAt + 1] || args[sendAt + 1]?.startsWith("--")))
+    args.splice(
+      sendAt + 1,
+      0,
+      "Please add a one-sentence summary near the top explaining who is affected and who is unaffected.",
+    )
   const flag = (name: string) => {
     const i = args.indexOf(`--${name}`)
     return i === -1 ? undefined : args[i + 1]
@@ -1464,8 +1483,8 @@ async function main(): Promise<void> {
       continue
     }
     console.error(
-      "usage: bun run release-gate --agent claude-code|codex|pi|opencode [--model <m>] [--keep] [--plan-only]\n" +
-        '       [--fixture ui|wiring] [--fixture-dir <folder>] [--problem "<text>"] [--report <file>]\n' +
+      "usage: bun run release-gate --agent claude-code|codex|antigravity|pi|opencode [--model <m>] [--keep] [--plan-only]\n" +
+        '       [--fixture ui|backend|bug|migration|review|wiring] [--fixture-dir <folder>] [--problem "<text>"] [--report <folder|file.json>]\n' +
         "       [--timeout-minutes <n>]\n" +
         "       [--binary <file>] [--state <dir>]\n" +
         "       [--strict-stop] [--plan-read-seconds <n>] [--app-approves]\n" +
@@ -1476,17 +1495,30 @@ async function main(): Promise<void> {
         "       [--terminal-mode --interview] (native conversation answers; no App answer or gate writes)\n" +
         '       [--resume-planner]   (at the Implement stop, continue the planner\'s own conversation with "build here"\n' +
         "                            instead of starting a fresh session; default: a fresh session)\n" +
-        '       [--factory <built-in id | folder>] [--pages <folder>] [--send-back "<words>"]\n' +
-        "       (a factory for the task; pages for the repository; what the person sends its first own stage back with)",
+        "       [--factory <built-in id | folder>] [--pages <folder>] [--send-back [words]]\n" +
+        "       (a factory for the task; pages for the repository; request changes at the last stop with page and line comments)",
     )
     process.exit(2)
   }
   const agent = (flag("agent") ?? "claude-code") as AgentName
   const executionPolicy: ProfilePolicy = "qualification"
   const explicitModel = flag("model")
-  const model = explicitModel ?? workflowTestModel(agent)
   const planDocument = "01-plan.md"
-  const taskKind = (flag("task-kind") ?? "feature") as "feature" | "bugfix"
+  const sendBack = flag("send-back")
+  const askedFactory = flag("factory") ?? (sendBack ? "standard" : undefined)
+  const factoryId = askedFactory?.replace(/^ql\//, "")
+  const requestedFixture =
+    flag("fixture") ??
+    (
+      {
+        bugfix: "bug",
+        "migration-zero-downtime": "migration",
+        "pr-review-triage": "review",
+      } as Record<string, string>
+    )[factoryId ?? ""]
+  const taskKind = (flag("task-kind") ?? (requestedFixture === "bug" ? "bugfix" : "feature")) as
+    | "feature"
+    | "bugfix"
   const publishedBinary = flag("binary")
   const preparedState = flag("state")
   const configPatch = flag("config")
@@ -1512,7 +1544,9 @@ async function main(): Promise<void> {
   const continuationProof = args.includes("--continuation-proof")
   const appPermission = (flag("app-permission") ??
     (agent === "pi" ? "own" : "fewer")) as RunSettings["perm"]
-  if (extraAppAgent(agent)) {
+  const agyPrompt = agent === "antigravity" && !startInApp && !terminalMode
+  const model = explicitModel ?? (agyPrompt ? "gemini-4-neon-high" : workflowTestModel(agent))
+  if (extraAppAgent(agent) && !agyPrompt) {
     if (terminalMode) admitExtraTerminal(agent, keep, appPermission)
     else admitExtraApp(agent, newTaskInApp, keep, appPermission)
   }
@@ -1600,7 +1634,7 @@ async function main(): Promise<void> {
   // --fixture wiring builds the reference problem in a copy whose documented entry point runs a stale build.
   const fixtureCase = releaseTaskFixture({
     kind: taskKind,
-    fixture: flag("fixture"),
+    fixture: requestedFixture,
     problem: flag("problem"),
   })
   const fixture = fixtureCase.fixture
@@ -1615,7 +1649,29 @@ async function main(): Promise<void> {
   const pagesDir = flag("pages")
   let factory: ReturnType<typeof factoryChoice> | null = null
   try {
-    const asked = flag("factory")
+    const asked = askedFactory
+    if (
+      sendAt >= 0 &&
+      (!sendBack?.trim() ||
+        !flag("report") ||
+        planOnly ||
+        appApproves ||
+        correction ||
+        startInApp ||
+        remote ||
+        preparedState)
+    )
+      throw new Error(
+        "--send-back needs a full local factory run with --report and harness approvals",
+      )
+    if (requestedFixture === "review" && (factoryId !== "pr-review-triage" || remote || fixtureDir))
+      throw new Error(
+        "The review fixture requires --factory pr-review-triage in its disposable local repository",
+      )
+    if (agyPrompt && (preparedState || remote || appApproves))
+      throw new Error(
+        "Antigravity prompt runs require disposable local state and harness approvals",
+      )
     factory = asked === undefined ? null : factoryChoice(asked)
     if (pagesDir !== undefined && !existsSync(pagesDir))
       throw new Error(`--pages: there is no folder ${pagesDir}`)
@@ -1640,13 +1696,22 @@ async function main(): Promise<void> {
   // ---------------------------------------------------------------------------- setup
   if (publishedBinary === undefined) await ensureBuilt()
   // CLI cwd is physical; use the same identity for strict-stop's runtime lookup on macOS.
+  const location = flag("report") ? reportLocation(flag("report") as string) : null
+  const pageRun = factory !== null && !!location && !appApproves && !startInApp
   const root = realpathSync(mkdtempSync(join(tmpdir(), `qualitylayer-gate-${agent}-`)))
+  const disposable = (pageRun || agyPrompt) && !keep && !preparedState
+  if (disposable) process.once("exit", () => rmSync(root, { recursive: true, force: true }))
+  if (fixture === "migration" && factory?.id === "ql/migration-zero-downtime" && !fixtureDir)
+    factory = migrationFactory(root)
+  const reviewFixture = fixture === "review" && !fixtureDir
   const project =
     fixtureDir !== undefined
       ? basename(fixtureDir)
       : fixture === "reference-ui"
         ? "taskboard"
-        : "wordcount"
+        : fixture.startsWith("reference-")
+          ? "wordcount"
+          : fixture
   const repo = join(root, project)
   // Inside the agent's HOME, as a person's: QualityLayer installs its scanners nowhere else.
   const state = preparedState ?? join(root, "home", "state")
@@ -1679,6 +1744,8 @@ async function main(): Promise<void> {
       recursive: true,
       filter: (source) => !/(^|\/)(\.git|node_modules)(\/|$)/.test(relative(fixtureDir, source)),
     })
+  else if (fixture === "backend" || fixture === "migration" || fixture === "review")
+    prepareSmallProject(repo, fixture)
   else cpSync(join(import.meta.dir, fixture), repo, { recursive: true })
   placeFactory(repo, factory, pagesDir)
   // A run owns an immutable executable; another development build cannot replace it.
@@ -1695,6 +1762,7 @@ async function main(): Promise<void> {
     ...(process.env as Record<string, string>),
     PATH: `${bin}:${process.env.PATH ?? ""}`,
     QUALITYLAYER_HOME: state,
+    ...(pageRun || agyPrompt ? { PORT: "0", TMPDIR: root, GIT_CONFIG_GLOBAL: "/dev/null" } : {}),
     POLAR_API_BASE: "http://127.0.0.1:9",
     QUALITYLAYER_API_BASE: "http://127.0.0.1:9",
     QUALITYLAYER_TELEMETRY: "0",
@@ -1748,6 +1816,7 @@ async function main(): Promise<void> {
   // keychain that is not there, and macOS asks about it on screen.
   const agentHome = join(root, "home")
   await mkdir(agentHome, { recursive: true })
+  if (agyPrompt) env.HOME = agentHome
   const codexHome = join(agentHome, ".codex")
   let selectedSet: Awaited<ReturnType<typeof prepareNativeProfileSet>> | null = null
   let selectedContinuity: { unchanged: boolean; retained: boolean } | null = null
@@ -1789,6 +1858,7 @@ async function main(): Promise<void> {
     ? await prepareExtraNativeProfile({
         agent,
         home: agentHome,
+        agyPrompt,
         sourceHome:
           process.env.QUALITYLAYER_EXTRA_NATIVE_SOURCE_HOME ??
           process.env.HOME ??
@@ -1799,6 +1869,21 @@ async function main(): Promise<void> {
         env,
         permission: appPermission,
         minimumLifetimeMs: SESSION_MS + 60_000,
+      }).catch((cause) => {
+        if (!agyPrompt || !location) throw cause
+        const receipt = join(agentHome, "extra-native-profile.json")
+        const evidence = existsSync(receipt) ? JSON.parse(readFileSync(receipt, "utf8")) : {}
+        const reason =
+          "Antigravity isolated profile failed at " +
+          (evidence.stage ?? "setup") +
+          " (" +
+          (evidence.accountState ?? "unknown account state") +
+          "). No prompt sent."
+        writeFileSync(
+          location.file,
+          `${JSON.stringify({ ok: false, agent, fixture, reason, pages: [] }, null, 2)}\n`,
+        )
+        throw new Error(reason)
       })
     : null
   const agentEnv: Record<string, string> = extraProfile
@@ -1956,11 +2041,18 @@ async function main(): Promise<void> {
     }
   }
 
+  if (reviewFixture)
+    await makeReviewBranch(repo, async (args) => {
+      const r = await sh(["git", ...args], repo, env)
+      if (r.code !== 0) throw new Error(`Could not prepare the local review branch: ${r.err}`)
+    })
   const unrelatedNote = "Unrelated local note: keep this outside the task commit."
   if (mixedOwnership) {
     const readme = join(repo, "README.md")
     writeFileSync(readme, `${readFileSync(readme, "utf8").trimEnd()}\n\n${unrelatedNote}\n`)
   }
+
+  if (agyPrompt) placeAntigravityIntegration(agentHome, repo)
 
   // The skills install writes, `qualitylayer` and its short form `ql`, in this repository
   // only, for both agents; kept out of git status.
@@ -2088,6 +2180,7 @@ async function main(): Promise<void> {
     resume: string | null = null,
     sessionModel: string | undefined = model,
   ): Promise<string | null> {
+    if (cockpitFailure) throw new Error(cockpitFailure)
     if (startInApp && interrupted) throw new Error("App gate interrupted")
     selectedSet?.assertContinuity()
     const sessionBudget = terminalMode ? SESSION_MS - (Date.now() - started) : SESSION_MS
@@ -2105,7 +2198,7 @@ async function main(): Promise<void> {
     const sessionStarted = new Date().toISOString()
     const initialPiId = agent === "pi" && resume === null ? crypto.randomUUID() : null
     const extraInput: ExtraTerminalInput | null =
-      terminalMode && extraAppAgent(agent)
+      (terminalMode || agyPrompt) && extraAppAgent(agent)
         ? {
             agent,
             executable: extraProfile?.evidence.executable ?? "",
@@ -2120,6 +2213,7 @@ async function main(): Promise<void> {
         : null
     const extraTurn = extraInput ? await prepareExtraTerminalTurn(extraInput) : null
     const [command, ...rest] = extraTurn?.argv ?? agentCommand(prompt, resume, sessionModel)
+    using _login = extraProfile?.openLogin?.()
     const out = Bun.file(join(logs, `${name}.jsonl`)).writer()
     if (initialPiId) rest.unshift("--session-id", initialPiId)
     const child = spawn(command as string, rest, {
@@ -2287,6 +2381,7 @@ async function main(): Promise<void> {
         const waitMs = appApproves ? 600_000 : 120_000
         let seen: Row = row
         for (let waited = 0; ; waited += 3000) {
+          if (cockpitFailure) throw new Error(cockpitFailure)
           const next = finalGateTurn(seen, waited, waitMs, finalRefusal, finalRelayed)
           if (next.kind === "stuck") throw new Error(`${name}: ${next.reason}`)
           if (next.kind === "relay") {
@@ -2305,7 +2400,13 @@ async function main(): Promise<void> {
         // would: it is woken once the person decided, never re-prompted while they read.
         const readUntil = Date.now() + PLAN_READ_MS + 120_000
         let reading = false
-        while (!appApproves && row && planBeingRead(row) && Date.now() < readUntil) {
+        while (
+          !appApproves &&
+          !cockpitFailure &&
+          row &&
+          planBeingRead(row) &&
+          Date.now() < readUntil
+        ) {
           if (!reading) log(`${name}: Plan open; waiting while the person reads it`)
           reading = true
           await Bun.sleep(5000)
@@ -2313,11 +2414,15 @@ async function main(): Promise<void> {
         }
         // A factory's own stage waits for the person in the same way, and they say so when they decided.
         const stageUntil = Date.now() + PLAN_READ_MS + 120_000
-        while (row?.factory?.gate && Date.now() < stageUntil) {
+        while (row?.factory?.gate && !cockpitFailure && Date.now() < stageUntil) {
           await Bun.sleep(3000)
           row = (await task()) ?? row
         }
-        if (stageDecisions.length > decided)
+        if (cockpitFailure) throw new Error(cockpitFailure)
+        if (journey?.trip && !journey.trip.returned)
+          reply =
+            "I requested changes in the App. Read my page and line comments, follow the factory back and redraw the page."
+        else if (stageDecisions.length > decided)
           reply = "I decided in the App. Please carry on with the QualityLayer task."
       }
       // Approved while the planner's turn was over: the build starts as the person starts it.
@@ -2470,11 +2575,13 @@ async function main(): Promise<void> {
     setupFailure = cause instanceof Error ? cause : new Error(String(cause))
   }
 
+  const judge =
+    pageRun && !setupFailure ? observeJudge(root, runBinary, agentEnv, repo) : () => null
   // Provider discovery must see the completed owned profile, never create the install target first.
   const cockpitLog = openSync(join(logs, "cockpit.log"), "a")
   const cockpit = setupFailure
     ? null
-    : Bun.spawn([runBinary, "serve", "--port", String(45000 + Math.floor(Math.random() * 5000))], {
+    : Bun.spawn([runBinary, "serve", "--port", "0"], {
         cwd: repo,
         // The App reads the run's cost from the agent's own transcripts: a Codex run's live in its CODEX_HOME.
         env: observerEnvironment(agent, startInApp, agentEnv, env),
@@ -2517,7 +2624,11 @@ async function main(): Promise<void> {
       lock = null
     }
   }
-  if (lock === null && cockpit !== null) throw new Error("the Cockpit did not start")
+  if (lock === null && cockpit !== null) {
+    cockpit.kill()
+    await cockpit.exited
+    throw new Error("the Cockpit did not start")
+  }
   const base = `http://127.0.0.1:${lock?.port ?? 0}`
   function failCockpit(message: string): never {
     cockpitFailure = message
@@ -2609,7 +2720,7 @@ async function main(): Promise<void> {
   const approvalCtx = realCtx({ env, cwd: repo })
   async function ownedApproval(taskId: string) {
     const detail = (await (await api(`/api/tasks/${encodeURIComponent(taskId)}`)).json()) as {
-      task: FixtureApprovalTask
+      task: TaskDetail
     }
     const selected = detail.task
     if (!selected || selected.id !== taskId || taskId !== `${fixtureProject.id}~${selected.slug}`)
@@ -2621,10 +2732,34 @@ async function main(): Promise<void> {
       !realpathSync(owned.runtimeDir).startsWith(`${realpathSync(state)}${sep}`)
     )
       return failCockpit("API approval escaped its disposable fixture state")
-    return { task: selected, gate: await readGate(approvalCtx, owned) }
+    return { owned, task: selected, gate: await readGate(approvalCtx, owned) }
   }
   const stageDecisions: StageDecision[] = []
-  const decideStage = stageGateResponder(api, PLAN_READ_MS, flag("send-back"))
+  const journey =
+    pageRun && location && lock
+      ? new PageJourney(
+          {
+            location,
+            ctx: approvalCtx,
+            app: { base, token: lock.token },
+            judge,
+            check: (name, slug) =>
+              sh(
+                [runBinary, "artifact", "check", name, "--task", slug, "--render", "--json"],
+                repo,
+                agentEnv,
+              ),
+          },
+          api,
+          ownedApproval,
+          sendBack,
+        )
+      : null
+  const decideStage = stageGateResponder(
+    api,
+    PLAN_READ_MS,
+    async (id, run) => journey?.before(id, run) ?? {},
+  )
   const factoryRunOf = async (slug: string) => {
     const owned = await loadTask(approvalCtx, fixtureProject, slug)
     return owned === null ? null : pinnedRunOf(approvalCtx, owned)
@@ -2646,8 +2781,10 @@ async function main(): Promise<void> {
     while (watching) {
       try {
         const listed = (await (await api("/api/tasks")).json()) as {
-          tasks: Row[]
+          tasks: TaskSummary[]
         }
+        // A raw gate may open before the App calls the person to read the page.
+        if (journey) listed.tasks = listed.tasks.map((task) => beforeCall(task, Date.now()))
         // An Approve that stays locked (a review that is not in, an Ask nobody answers) is waited for.
         const stuck = locks.observe(listed.tasks, Date.now())
         if (stuck !== null) failCockpit(stuck)
@@ -2683,6 +2820,17 @@ async function main(): Promise<void> {
             }
             if (decision !== null) {
               stageDecisions.push(decision)
+              if (decision.decision === "approved" || decision.decision === "sent back") {
+                await journey?.after(task.id, decision.decision)
+                if (
+                  reviewFixture &&
+                  decision.decision === "approved" &&
+                  decision.gate === "final"
+                ) {
+                  approvedInCockpit = true
+                  finalApprovals++
+                }
+              }
               log(
                 `${decision.stage} (round ${decision.visit}) ${decision.gate}: ${decision.decision}`,
               )
@@ -2697,7 +2845,9 @@ async function main(): Promise<void> {
         // reading it while the planner writes the Outline. A locked Approve has no action: it waits.
         const planningReview = appApproves
           ? undefined
-          : listed.tasks.find((t) => planApprovalDue(t, Date.now(), PLAN_READ_MS))
+          : listed.tasks.find(
+              (t) => !t.gate?.locked && planApprovalDue(t, Date.now(), PLAN_READ_MS),
+            )
         if (appApproves) {
           const decided = listed.tasks.find(
             (t) => t.gate?.decision === "approved" && t.gate.settled,
@@ -2708,6 +2858,7 @@ async function main(): Promise<void> {
           }
         }
         if (planningReview) {
+          await journey?.before(planningReview.id)
           const before = await ownedApproval(planningReview.id)
           const expected = fixtureApiApproval(
             fixtureProject.id,
@@ -2745,8 +2896,10 @@ async function main(): Promise<void> {
             } catch (cause) {
               failCockpit(String(cause))
             }
+            await journey?.after(planningReview.id, "approved")
             planningReviewsApproved++
           }
+          if (decision === "changes") await journey?.after(planningReview.id, "sent back")
           const message = body?.error?.message
           const last = planApprovals.at(-1)
           if (
@@ -2849,6 +3002,7 @@ async function main(): Promise<void> {
           log(
             `final gate open; the diff touches ${(changes.changes?.files ?? []).map((f) => f.path).join(", ")}`,
           )
+          const reading = await journey?.before(waiting.id)
           const before = await ownedApproval(waiting.id)
           const expected = fixtureApiApproval(
             fixtureProject.id,
@@ -2859,7 +3013,11 @@ async function main(): Promise<void> {
           )
           const reply = await api(`/api/tasks/${encodeURIComponent(waiting.id)}/gate`, {
             method: "POST",
-            body: JSON.stringify(expected.body),
+            body: JSON.stringify(
+              reading?.changes
+                ? { decision: "changes", gateId: expected.gateId, revision: expected.revision }
+                : expected.body,
+            ),
           })
           const responseAt = Date.now()
           const body = await reply
@@ -2867,6 +3025,12 @@ async function main(): Promise<void> {
             .json()
             .catch(() => null)
           approvedInCockpit = false
+          if (reading?.changes) {
+            if (!reply.ok || body?.decision !== "changes")
+              failCockpit(`Final changes refused: HTTP ${reply.status}`)
+            await journey?.after(waiting.id, "sent back")
+            continue
+          }
           if (reply.ok) {
             const after = await ownedApproval(waiting.id)
             try {
@@ -2885,6 +3049,7 @@ async function main(): Promise<void> {
             } catch (cause) {
               failCockpit(String(cause))
             }
+            await journey?.after(waiting.id, "approved")
             approvedInCockpit = true
           }
           finalApprovals++
@@ -2903,6 +3068,11 @@ async function main(): Promise<void> {
       } catch (cause) {
         if (cockpitFailure !== null) {
           log(cockpitFailure)
+          return
+        }
+        if (journey) {
+          cockpitFailure = String(cause)
+          running?.kill("SIGTERM")
           return
         }
         log(`Cockpit observation failed: ${String(cause)}`)
@@ -2938,7 +3108,10 @@ async function main(): Promise<void> {
         )
       : undefined
 
-  const planningRequest = `Using QualityLayer${terminalMode ? " in the terminal" : factoryWords(factory)}, ${taskKind === "bugfix" ? "fix this bug:" : "plan"} ${PROBLEM}${terminalMode ? ". Before settling the behavior, ask me whether empty input should count as 0 lines or 1 empty line, recommending 0 lines." : ""}`
+  const planningRequest =
+    pageRun && factory
+      ? `Using QualityLayer with --factory ${factory.id} --app, ${reviewFixture ? "" : taskKind === "bugfix" ? "fix this bug: " : "plan this change: "}${PROBLEM} Use the App for my decisions. Keep everything local. Do not push, publish or merge.`
+      : `Using QualityLayer${terminalMode ? " in the terminal" : factoryWords(factory)}, ${taskKind === "bugfix" ? "fix this bug:" : "plan"} ${PROBLEM}${terminalMode ? ". Before settling the behavior, ask me whether empty input should count as 0 lines or 1 empty line, recommending 0 lines." : ""}`
   let result: { ok: boolean; reason: string } = { ok: false, reason: "not run" }
   let authReconciliation = { updated: 0, conflicts: 0, failed: 0 }
   let extraAuthContinuity: ReturnType<typeof extraNativeContinuity> | undefined
@@ -3149,7 +3322,9 @@ async function main(): Promise<void> {
     watching = false
     await approver
     if (cockpitFailure !== null) throw new Error(cockpitFailure)
-    const tests = await referenceTests({ repo, env, agentEnv })
+    const tests = reviewFixture
+      ? await sh(["git", "diff", "--exit-code", "HEAD", "--", "src"], repo, env)
+      : await referenceTests({ repo, env, agentEnv })
     const bugfixResult =
       fixtureCase.bugfixOracle && fixtureDir === undefined ? lineCountOracle(repo, agentEnv) : null
     if (bugfixResult) {
@@ -3214,7 +3389,7 @@ async function main(): Promise<void> {
         terminalPure &&
         terminalDecisions &&
         (!directFixtureApi || apiApprovalsComplete),
-      reason: `stage ${row?.stage}; final approved via ${approvalPath}: ${terminalMode ? terminalReplies.some((reply) => reply.kind === "approval" && reply.stage === "verify") : approvedInCockpit} (${terminalMode ? terminalReplies.filter((reply) => reply.kind === "approval").length : finalApprovals}×); reference tests: ${tests.code === 0 ? "pass" : "fail"}${terminalMode ? `; native question and both approvals: ${terminalDecisions ? "covered" : "incomplete"}` : ""}${directFixtureApi ? `; exact API approvals: ${apiApprovalsComplete ? "covered" : "incomplete"}` : ""}${continuationProof ? `; continuation proof: ${provedContinuation ? "pass" : "not established"}` : ""}`,
+      reason: `stage ${row?.stage}; final approved via ${approvalPath}: ${terminalMode ? terminalReplies.some((reply) => reply.kind === "approval" && reply.stage === "verify") : approvedInCockpit} (${terminalMode ? terminalReplies.filter((reply) => reply.kind === "approval").length : finalApprovals}×); ${reviewFixture ? "reviewed source unchanged" : "reference tests"}: ${tests.code === 0 ? "pass" : "fail"}${terminalMode ? `; native question and both approvals: ${terminalDecisions ? "covered" : "incomplete"}` : ""}${directFixtureApi ? `; exact API approvals: ${apiApprovalsComplete ? "covered" : "incomplete"}` : ""}${continuationProof ? `; continuation proof: ${provedContinuation ? "pass" : "not established"}` : ""}`,
     }
     if (bugfixResult)
       result.reason += `; independent Bugfix CLI: ${bugfixResult.ok ? "pass" : "fail"}`
@@ -3314,20 +3489,44 @@ async function main(): Promise<void> {
   }
   const factoryTask = slug ? await loadTask(approvalCtx, fixtureProject, slug) : null
   const factoryRun = factoryTask === null ? null : await pinnedRunOf(approvalCtx, factoryTask)
-  let pages: PageReport[] = []
-  if (factoryTask !== null && factoryRun !== null)
-    pages = pageReports(factoryRun, factoryTask, (file) => {
-      const path = join(taskFolder, file)
-      return existsSync(path) ? readFileSync(path, "utf8") : null
+  const pages = journey?.pages ?? []
+  const pageFailures = journey?.problems(factoryRun) ?? []
+  if (reviewFixture && factoryRun?.status === "completed") {
+    const draft = factoryRun.attempts.findLast((a) => a.stageId === "findings")?.output ?? ""
+    const branch = await sh(["git", "show", "shipping-rate:src/shipping.ts"], repo, env)
+    const ok = branch.code === 0 && branch.out === proposedShipping && reviewFoundBoundary(draft)
+    smokeChecks.push({
+      name: "Free shipping at exactly 5000 cents, drafted on src/shipping.ts line 4",
+      ok,
+      detail: draft,
     })
+    if (!ok)
+      pageFailures.push("The review did not identify the shipping boundary on the unchanged branch")
+  }
+  if (fixture === "migration" && factoryRun?.status === "completed") {
+    const dryRun = factoryRun.attempts
+      .findLast((a) => a.stageId === "dry-run")
+      ?.checkRecords?.find((r) => r.stepId === "dry-run")
+    const ok = dryRun?.outcome === "passed"
+    smokeChecks.push({
+      name: "Apply, roll back and reapply on SQLite",
+      ok,
+      detail: dryRun?.summary ?? "Missing dry run",
+    })
+    if (!ok) pageFailures.push("The migration lacks a successful dry run")
+  }
+  if (pageFailures.length)
+    result = { ok: false, reason: `${result.reason}; ${pageFailures.join("; ")}` }
   const verdict = taskVerdict({
     ownStages: factory !== null,
+    reviewFixture,
     stage: finalStage,
     entries:
       slug && existsSync(taskFolder)
         ? readdirSync(taskFolder, { withFileTypes: true }).map((e) => ({
             name: e.name,
             dir: e.isDirectory(),
+            recordedOutput: e.isFile() && recordedOutput(factoryRun, join(taskFolder, e.name)),
           }))
         : [],
     events: taskEvents,
@@ -3421,8 +3620,9 @@ async function main(): Promise<void> {
     log(
       `the planner ended its turn before the person decided the Plan: ${plannerEarlyEnds.map((e) => `${e.session} at ${e.stage}`).join(", ")}`,
     )
-  log(`logs: ${logs}`)
-  const reportPath = flag("report")
+  if (!disposable) log(`logs: ${logs}`)
+  if (location) log(`report: ${location.file}`)
+  const reportPath = location?.file
   if (reportPath !== undefined) {
     const committedReadme = mixedOwnership
       ? await sh(["git", "show", "HEAD:README.md"], repo, env)
@@ -3437,8 +3637,7 @@ async function main(): Promise<void> {
       `${JSON.stringify(
         {
           ...result,
-          ...report,
-          logs,
+          ...(disposable ? { slug: report.slug, stage: report.stage } : { ...report, logs }),
           agent,
           startInApp,
           continuationProof,
@@ -3498,6 +3697,14 @@ async function main(): Promise<void> {
           minutes: Math.round((endedAt - started) / 6000) / 10,
           factory: factoryRun === null ? null : factoryWalk(factoryRun),
           stageDecisions,
+          fixture,
+          requestedFactory: askedFactory,
+          request: planningRequest,
+          ...(pageRun
+            ? { judgeObserver: "PATH and private installed launcher", appPort: lock?.port }
+            : {}),
+          sendBack: journey?.trip ?? null,
+          pageCosts: await pageCosts(approvalCtx, root, agent, pages),
           pages,
           stageTimes: verdict.stages.stageTimes,
           stageMinutes: verdict.stages.stageMinutes,
@@ -3518,7 +3725,7 @@ async function main(): Promise<void> {
       )}\n`,
     )
   }
-  if (!keep && result.ok && !authReconciliation.conflicts) {
+  if (!disposable && !keep && result.ok && !authReconciliation.conflicts) {
     // Keep the passing run's evidence before removing its temporary root.
     keepRun(root, { binary: runBinary, state, repo })
     rmSync(root, { recursive: true, force: true })

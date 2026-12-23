@@ -278,5 +278,4 @@ printf 'Fixture installer completed on %s\\n' "$HOME"
       }
     }
   },
-  60_000,
 )

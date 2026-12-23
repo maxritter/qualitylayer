@@ -58,4 +58,4 @@ test("task artifacts remain visible and readable when the agent drew them in ano
   } finally {
     repo.cleanup()
   }
-}, 60_000)
+})

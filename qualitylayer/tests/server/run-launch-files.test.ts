@@ -127,3 +127,42 @@ test("launch attachment storage rejects symlink redirection and invalid content 
     await w.cleanup()
   }
 })
+
+test("HTML task launches carry a packed original as text and retain its exact bytes on retry", async () => {
+  const w = await world()
+  try {
+    const repo = await w.repo("html-launch")
+    const purpose = {
+      kind: "new-task",
+      type: "feature",
+      request: "Existing plan",
+      fromPlan: "plan.html",
+    } as const
+    const run = createRun(w.home, {
+      agent: "codex",
+      cwd: repo.dir,
+      purpose,
+      idempotencyKey: "plan",
+    })
+    const page = incoming("plan.html", "<h1>Überblick</h1>\r\n")
+    const form = new FormData()
+    form.set("request", JSON.stringify({ purpose }))
+    form.append("file", new Blob([page.bytes]), page.name)
+    const { files } = await readLaunchBody(
+      new Request("http://localhost/api/agent-runs", { method: "POST", body: form }),
+      (r) => r.json(),
+    )
+    const launchFiles = await keepLaunchFiles(repo.ctx, run, files)
+    expect(launchFiles[0]?.type).toBe("text/plain")
+    const saved = { ...run, launchFiles }
+    const copy = await readLaunchFiles(repo.ctx, saved)
+    expect(Array.from(copy.files[0]?.bytes ?? [])).toEqual(Array.from(page.bytes))
+    const { allocatePlanningTask } = await import("../../src/core/run/start-task.ts")
+    const task = await allocatePlanningTask(repo.ctx, saved, repo.dir)
+    expect(await readFile(join(task.dir, "original-plan.html"), "utf8")).toBe(
+      "<h1>Überblick</h1>\r\n",
+    )
+  } finally {
+    await w.cleanup()
+  }
+})

@@ -86,7 +86,7 @@ export function OutsideStatusCard({
         <dt>Step</dt>
         <dd>
           {stepLabel(chosen ? "implement" : task.stage)}
-          {slice !== null ? ` · slice ${slice.at} of ${slice.of}` : ""}
+          {slice !== null ? ` · step ${slice.at} of ${slice.of}` : ""}
         </dd>
         <dt>Runs in</dt>
         <dd>Your own agent · {name}</dd>

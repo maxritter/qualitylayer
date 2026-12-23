@@ -16,15 +16,15 @@ describe("schemaForDoc", () => {
   test("resolves the flow's documents, by type, and rejects the rest", () => {
     const plan = schemaForDoc("01-plan.md", facts())
     expect(plan?.type).toBe("plan")
-    // Every Plan requires its Summary, Done means and Approach; QualityLayer writes the other two.
+    // Every Plan has its Summary, Done means and Scope; QualityLayer writes the other two.
     expect(plan?.sections.filter((s) => s.required).map((s) => s.heading)).toEqual([
       "Summary",
       "Done means",
-      "Approach",
+      "Scope",
       "Decided with you",
       "Reviews",
     ])
-    // A bug's Plan holds its diagnosis: what breaks and why, then the fix as its Approach.
+    // A bug's Plan holds its diagnosis: what breaks and why.
     expect(
       schemaForDoc("01-plan.md", facts("bugfix"))
         ?.sections.filter((s) => s.required)
@@ -34,7 +34,7 @@ describe("schemaForDoc", () => {
       "What breaks",
       "Why",
       "Done means",
-      "Approach",
+      "Scope",
       "Decided with you",
       "Reviews",
     ])
@@ -74,9 +74,8 @@ describe("schemaForDoc", () => {
     ])
     expect(headings("03-verify.md")).toEqual([
       "Why",
+      "What changed",
       "Code",
-      "Diagrams",
-      "Interface",
       "Done means",
       "Checks",
       "Changed from the Plan",

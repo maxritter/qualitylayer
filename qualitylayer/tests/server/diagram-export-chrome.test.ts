@@ -64,5 +64,4 @@ test.skipIf(findChrome() === null || bundle === null)(
         await writeFile(join(out, `${Object.keys(SOURCES)[index]}.png`), picture as Uint8Array)
     }
   },
-  60_000,
 )

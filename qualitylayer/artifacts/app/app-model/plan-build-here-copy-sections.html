@@ -2,48 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Step Sections open</title>
-  <meta name="ql:group" content="Task steps">
-  <meta name="description" content="Plan step page with the Sections outline open: the file and its headings">
-  <link rel="icon" href="data:,">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <!-- The ready element follows the state: the header's split button before approval, the approved
-       build card at ?moment=impl-start (A8), where the split rightly no longer exists. -->
-  <script>(function(){var m=document.createElement("meta");m.name="ql:ready-selector";m.content=new URLSearchParams(location.search).get("moment")==="impl-start"?".launch-build-inline":".plan-approve-split";document.head.appendChild(m);})();</script>
-  <link rel="stylesheet" href="model.css">
-  <link rel="stylesheet" href="onboarding.css">
-  <link rel="stylesheet" href="attention.css">
-  <link rel="stylesheet" href="agent.css">
-  <link rel="stylesheet" href="agent-conversation.css">
-  <link rel="stylesheet" href="artifact-agent.css">
-  <link rel="stylesheet" href="page-frame.css">
-  <link rel="stylesheet" href="question-choices.css">
-  <link rel="stylesheet" href="handoff-request.css">
-  <link rel="stylesheet" href="marks.css">
-  <link rel="stylesheet" href="usage.css">
-  <link rel="stylesheet" href="handover.css">
+  <meta name="ql:group" content="Task steps">
+  <title>Sections of a stop</title>
+  <meta name="description" content="The sections of the drawn page, or of the plain document, from its title row. Choosing one scrolls to it.">
+  <link rel="stylesheet" href="current-demo.css">
+  <style>
+    body { margin: 0; overflow: hidden }
+    #current-task, #current-demo-root { height: 100dvh }
+  </style>
 </head>
-<body style="margin:0">
-  <div id="root"></div>
-  <script>window.QL_STEP_COPY="sections";window.module={exports:{}};window.QL_LAUNCH_PREVIEW="task";window.QL_MOMENT_PREVIEW="plan-approve";(function(){var q=new URLSearchParams(location.search),p=q.get("planner")||"idle";window.QL_PAGE_PRESET=q.get("moment")==="impl-start"?{railOpen:true,taskWhere:"app"}:{railOpen:true,railTab:"agent",run:{id:"model-plan",agent:"claude",model:"Opus 5.6",effort:"High",phase:"planning",title:"Usage-based billing",state:p==="stopped"||p==="ended"?"stopped":"running",perm:"own",canResume:p!=="ended"},taskWhere:p==="terminal"?"terminal":"app"};})();</script>
-  <script type="text/babel" src="icons.jsx"></script>
-  <script type="text/babel" src="data.jsx"></script>
-  <script type="text/babel" src="artifact-documents.jsx"></script>
-  <script type="text/babel" src="task-details.jsx"></script>
-  <script type="text/babel" src="parts.jsx"></script>
-  <script type="text/babel" src="marks.jsx"></script>
-  <script type="text/babel" src="usage.jsx"></script>
-  <script type="text/babel" src="settings.jsx"></script>
-  <script type="text/babel" src="shell.jsx"></script>
-  <script type="text/babel" src="task.jsx"></script>
-  <script type="text/babel" src="page-frame.jsx"></script>
-  <script type="text/babel" src="pages.jsx"></script>
-  <script type="text/babel" src="onboarding.jsx"></script>
-  <script type="text/babel" src="attention.jsx"></script>
-  <script type="text/babel" src="agent.jsx"></script>
-  <script src="current-agent.js"></script>
-  <script type="text/babel" src="agent-conversation.jsx"></script>
-  <script type="text/babel" src="App.jsx"></script>
-  <script type="text/babel">ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(module.exports.QLApp));</script>
+<body class="source-preview">
+  <div id="current-task" data-screen-label="Sections of a stop" data-moment="plan-approve" data-open="label:On this page">
+    <div id="current-demo-root"></div>
+  </div>
+  <script>window.fetch = async () => new Response(null, {status: 503})</script>
+  <script src="current-demo.bundle.js"></script>
 </body>
 </html>

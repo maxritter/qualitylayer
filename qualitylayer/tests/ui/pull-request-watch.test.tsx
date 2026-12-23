@@ -1,17 +1,11 @@
-// The pull request card shows the agent's watch: that it is watching the checks, which check it
-// fixes on which attempt, that it resolves conflicts, that the checks pass, and that it stopped after
-// three attempts and what still fails. The words are the ones the sidebar's line uses.
+// The agent's watch of the open pull request, in the words the sidebar and the list share: which check
+// it fixes on which attempt, that it resolves conflicts, that the checks pass, that it stopped after
+// three attempts and what still fails, and whether QualityLayer woke it.
 
-import { afterAll, afterEach, describe, expect, test } from "bun:test"
+import { describe, expect, test } from "bun:test"
 import type { PrWatch, PullRequestLife } from "../../src/core/ship/pr-words.ts"
-import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
-
-const rtl: Rtl = await mountDom()
-const { PullRequestCard } = await import("../../src/ui/steps/verify/PullRequestCard.tsx")
-const { pullRequestLine } = await import("../../src/ui/shell/lines.ts")
-
-afterEach(() => rtl.cleanup())
-afterAll(() => unmountDom(rtl))
+import { pullRequestLine } from "../../src/ui/shell/lines.ts"
+import { pullRequestItems } from "../../src/ui/steps/progress/pull-request-items.ts"
 
 const watch = (over: Partial<PrWatch> = {}): PrWatch => ({
   url: "https://github.com/acme/web/pull/412",
@@ -51,94 +45,39 @@ const life = (over: Partial<PullRequestLife> = {}): PullRequestLife => ({
   ...over,
 })
 
-const line = () => rtl.screen.getByTestId("pr-watch")
+describe("the watch in the list", () => {
+  const first = (over: Partial<PrWatch>) => {
+    const [item] = pullRequestItems(life({ watch: watch(over) }))
+    return `${item?.title}: ${item?.state}`
+  }
 
-describe("the watch on the pull request card", () => {
-  test("a card without a watch shows no watch line", () => {
-    rtl.render(<PullRequestCard life={life()} />)
-    expect(rtl.screen.queryByTestId("pr-watch")).toBeNull()
-    rtl.cleanup()
-    rtl.render(<PullRequestCard life={life({ watch: null })} />)
-    expect(rtl.screen.queryByTestId("pr-watch")).toBeNull()
-  })
-
-  test("watching", () => {
-    rtl.render(<PullRequestCard life={life({ watch: watch() })} />)
-    expect(line().textContent).toContain("Agent is watching checks")
-    expect(line().getAttribute("data-state")).toBe("watching")
-    expect(line().querySelector("[data-who='agent']")?.getAttribute("data-running")).toBe("true")
-  })
-
-  test("fixing names the check and the attempt", () => {
-    rtl.render(
-      <PullRequestCard
-        life={life({ watch: watch({ state: "fixing", attempt: 2, failing: ["test"] }) })}
-      />,
+  test("each state of the watch", () => {
+    expect(first({})).toBe("Agent is watching checks: working")
+    expect(first({ state: "fixing", attempt: 2, failing: ["test"] })).toBe(
+      "Fixing test · attempt 2 of 3: working",
     )
-    expect(line().textContent).toContain("Fixing test · attempt 2 of 3")
-    expect(line().querySelector("[data-who='agent']")?.getAttribute("data-running")).toBe("true")
+    expect(first({ state: "fixing", attempt: 1, failing: ["test", "types", "lint"] })).toBe(
+      "Fixing test and 2 more · attempt 1 of 3: working",
+    )
+    expect(first({ state: "resolving", attempt: 1 })).toBe("Resolving conflicts: working")
+    expect(first({ state: "green" })).toBe("Checks pass: done")
+    expect(first({ state: "gave-up", attempt: 3, failing: ["test"] })).toBe(
+      "Stopped after 3 attempts: test still fails: failed",
+    )
+    expect(first({ state: "gave-up", attempt: 3, files: ["src/a.ts"] })).toBe(
+      "Stopped after 3 attempts: conflicts still remain: failed",
+    )
   })
 
-  test("fixing several checks names the first and counts the rest", () => {
-    rtl.render(
-      <PullRequestCard
-        life={life({
-          watch: watch({ state: "fixing", attempt: 1, failing: ["test", "types", "lint"] }),
-        })}
-      />,
-    )
-    expect(line().textContent).toContain("Fixing test and 2 more · attempt 1 of 3")
-  })
-
-  test("resolving conflicts", () => {
-    rtl.render(
-      <PullRequestCard
-        life={life({ watch: watch({ state: "resolving", attempt: 1, files: ["src/a.ts"] }) })}
-      />,
-    )
-    expect(line().textContent).toContain("Resolving conflicts")
-  })
-
-  test("checks pass", () => {
-    rtl.render(
-      <PullRequestCard
-        life={life({
-          checks: [{ name: "test", result: "passed", detail: "success" }],
-          watch: watch({ state: "green", attempt: 1 }),
-        })}
-      />,
-    )
-    expect(line().textContent).toContain("Checks pass")
-    expect(line().querySelector("[data-who='check']")).not.toBeNull()
-  })
-
-  test("stopped after three attempts says what still fails and has no turning mark", () => {
-    rtl.render(
-      <PullRequestCard
-        life={life({
-          watch: watch({ state: "gave-up", attempt: 3, failing: ["test"] }),
-        })}
-      />,
-    )
-    expect(line().textContent).toContain("Stopped after 3 attempts: test still fails")
-    expect(line().querySelector("[data-who='stop']")).not.toBeNull()
-    expect(line().querySelector("[data-running='true']")).toBeNull()
-  })
-
-  test("stopped on a conflict says the conflict remains", () => {
-    rtl.render(
-      <PullRequestCard
-        life={life({ watch: watch({ state: "gave-up", attempt: 3, files: ["src/a.ts"] }) })}
-      />,
-    )
-    expect(line().textContent).toContain("Stopped after 3 attempts: conflicts still remain")
-  })
-
-  test("a merged pull request shows no watch", () => {
-    rtl.render(
-      <PullRequestCard life={life({ state: "merged", watch: watch({ state: "green" }) })} />,
-    )
-    expect(rtl.screen.queryByTestId("pr-watch")).toBeNull()
+  test("a wake-up says what it was about, and why there was none", () => {
+    const wake = (over: object) =>
+      pullRequestItems(
+        life({ wake: { at: 1, what: "failing checks (test)", ...over } as never }),
+      )[0]
+    expect(wake({ state: "woken" })?.title).toBe("Agent woken about failing checks (test)")
+    const skipped = wake({ state: "skipped", reason: "Already woken 3 times in the last 24 hours" })
+    expect(skipped?.title).toBe("Agent not woken about failing checks (test)")
+    expect(skipped?.detail?.text).toBe("Already woken 3 times in the last 24 hours")
   })
 })
 
@@ -167,52 +106,5 @@ describe("the sidebar's pull request line says the same", () => {
 
   test("with no watch the line is what it was", () => {
     expect(sidebar(life())).toBe("Pull request · open")
-  })
-})
-
-describe("the wake-up on the pull request card", () => {
-  test("a woken agent and one that was not, with the reason, under Agent", () => {
-    rtl.render(
-      <PullRequestCard
-        life={life({
-          wake: { state: "woken", at: 1, what: "failing checks (test)" },
-        })}
-      />,
-    )
-    const woken = rtl.screen.getByTestId("pr-wake")
-    expect(woken.textContent).toBe("Agent woken about failing checks (test)")
-    expect(woken.getAttribute("data-state")).toBe("woken")
-    rtl.cleanup()
-    rtl.render(
-      <PullRequestCard
-        life={life({
-          wake: {
-            state: "skipped",
-            at: 1,
-            what: "failing checks (test)",
-            reason: "Already woken 3 times in the last 24 hours",
-          },
-        })}
-      />,
-    )
-    expect(rtl.screen.getByTestId("pr-wake").textContent).toBe(
-      "Agent not woken about failing checks (test) · Already woken 3 times in the last 24 hours",
-    )
-  })
-
-  test("no wake-up decision, no line; a watch and a wake-up sit together", () => {
-    rtl.render(<PullRequestCard life={life()} />)
-    expect(rtl.screen.queryByTestId("pr-wake")).toBeNull()
-    rtl.cleanup()
-    rtl.render(
-      <PullRequestCard
-        life={life({
-          watch: watch(),
-          wake: { state: "woken", at: 1, what: "a conflict with main" },
-        })}
-      />,
-    )
-    expect(rtl.screen.getByTestId("pr-watch")).toBeTruthy()
-    expect(rtl.screen.getByTestId("pr-wake")).toBeTruthy()
   })
 })

@@ -136,7 +136,7 @@ export type ExitReason =
   | "red_check"
 
 /** The three answers, as the question words them. The labels are how an answer is recognised. */
-export const EXIT_AMEND = "Change what Done means"
+export const EXIT_AMEND = "Change the agreed result"
 export const EXIT_ROUND = "One more fix round"
 export const EXIT_STOP = "Stop the task"
 /** Offered when a red project check is open: the person's own authority to review the change with it red. */

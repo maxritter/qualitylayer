@@ -5,6 +5,7 @@ import {
   type HeadlessRunner,
   maySuggest,
   readAutomationRuns,
+  readReportPage,
 } from "../../src/core/factory-runtime/automation-runs.ts"
 import {
   fetchForgePrDelta,
@@ -136,6 +137,7 @@ test("cron + two forges use one isolated worker, show PRs and decisions in Runs,
     expect(tasks).toBe(0)
     expect(await listTasks(ctx, repo.data)).toHaveLength(0)
     const record = (await readAutomationRuns(ctx, ref.projectId)).at(-1)
+    expect(record?.hasPage).toBeUndefined()
     expect(record?.denied).toEqual(["team/panel #42 merge"])
     expect(record?.prs.map((p) => p.build)).toEqual(["passed", "failed"])
     const url = new URL("http://localhost/api/factories/runs?factoryId=local/watch")
@@ -161,7 +163,7 @@ test("cron + two forges use one isolated worker, show PRs and decisions in Runs,
   } finally {
     await f.cleanup()
   }
-}, 30000)
+})
 
 test("head, comments, builds and approval each invalidate the same PR cursor", async () => {
   const row = {
@@ -210,7 +212,14 @@ set -eu
 [ -f .git ]
 [ -z "${"$"}{GH_TOKEN:-}" ]
 grep -q "Read this fixture" 
-printf '%s' '{"summary":"Reviewed in detached worktree"}'
+cat <<'REPORT'
+\`\`\`json
+{"summary":"Reviewed in detached worktree"}
+\`\`\`
+\`\`\`html
+<style>p { color: red }</style><p>Needs review</p>
+\`\`\`
+REPORT
 `,
       { mode: 0o700 },
     )
@@ -236,6 +245,11 @@ printf '%s' '{"summary":"Reviewed in detached worktree"}'
     }
     const result = await executeRunLog(ctx, input, [], "Read this fixture")
     expect(result.title).toBe("Reviewed in detached worktree")
+    expect(result.hasPage).toBe(true)
+    expect(await readReportPage(ctx, "repo", result.runId)).toBe(
+      "<style>p { color: red }</style><p>Needs review</p>",
+    )
+    expect(JSON.stringify(await readAutomationRuns(ctx, "repo"))).not.toContain("Needs review")
     let dir = "",
       cancelled = false
     const timed = await executeRunLog(
@@ -263,7 +277,7 @@ printf '%s' '{"summary":"Reviewed in detached worktree"}'
   } finally {
     f.cleanup()
   }
-}, 10000)
+})
 
 test("the person's own pull requests are known by their login, read once", async () => {
   const asked: string[][] = []
@@ -343,5 +357,76 @@ test("a plan nobody can read does not hold a run back; one below the reserve doe
     expect(await tick(9)).toMatchObject({ status: "paused", title: "Below the plan reserve" })
   } finally {
     await f.cleanup()
+  }
+})
+
+test("report pages are optional, bounded, inert and expire with their run", async () => {
+  const { executeRunLog } = await import("../../src/core/factory-runtime/automation-runs.ts")
+  const { factoryRunsDir } = await import("../../src/core/factory-runtime/paths.ts")
+  const f = await tmpRepo()
+  try {
+    const ctx = realCtx({ env: f.env, cwd: f.repo })
+    const repo = await resolveRepo(ctx)
+    if (!repo.ok) throw Error(repo.error.message)
+    const projectId = repo.data.id
+    const dir = projectRuntimeDir(ctx, projectId)
+    await ctx.fs.mkdir(dir)
+    await ctx.fs.writeFile(
+      join(dir, "project.json"),
+      JSON.stringify({ name: "report", paths: [f.repo] }),
+    )
+    const tick = (html: string) =>
+      executeRunLog(
+        ctx,
+        {
+          ref: { projectId, checkoutId: "default", factoryId: "local/report" },
+          checkoutRoot: f.repo,
+          automation: {
+            id: "report",
+            enabledInDefinition: true,
+            target: { kind: "stage", stage: "triage" },
+            triggers: [],
+            overlap: "skip",
+            missed: "coalesce",
+            taskMode: "none",
+            grants: [],
+            automationFile: "automation.md",
+          },
+          runner: async () => ({ summary: "Short lines", html }),
+        },
+        [],
+        "",
+      )
+    const report = await tick(
+      '<p>Review</p><script>void 0</script><img src="https://example.invalid/a"><a href="https://example.invalid/">Link</a>',
+    )
+    expect(report.title).toBe("Short lines")
+    const file = join(factoryRunsDir(ctx, projectId), "pages", `${report.runId}.html`)
+    expect(existsSync(file)).toBe(true)
+    const url = new URL("http://localhost/api/factories/runs/report")
+    url.search = new URLSearchParams({ projectId, runId: report.runId }).toString()
+    const get = () =>
+      factoryRoute({ ctx, mayChange: false, humanSessionId: null }, new Request(url), url)
+    const res = await get()
+    expect(res?.status).toBe(200)
+    if (!res) throw Error("missing report route")
+    const page = (await res.json()).html
+    expect(page).toContain("<p>Review</p>")
+    expect(page).toContain("default-src 'none'")
+    expect(page).not.toContain("<script")
+    expect(page).not.toContain("example.invalid")
+    const log = join(factoryRunsDir(ctx, projectId), "automation-runs.jsonl")
+    const fill = Array.from({ length: 249 }, () =>
+      JSON.stringify({ ...report, hasPage: undefined, runId: crypto.randomUUID() }),
+    )
+    await ctx.fs.writeFile(log, [JSON.stringify(report), ...fill].join("\n"))
+    const oversized = await tick("🍏".repeat(132000))
+    expect(oversized.title).toBe("Short lines")
+    expect(oversized.hasPage).toBeUndefined()
+    expect(existsSync(file)).toBe(false)
+    expect((await get())?.status).toBe(404)
+    expect(await readAutomationRuns(ctx, projectId)).toHaveLength(250)
+  } finally {
+    f.cleanup()
   }
 })

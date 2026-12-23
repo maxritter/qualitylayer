@@ -111,7 +111,7 @@ async function guestCounts(view: Page) {
 }
 
 test.skipIf(!chrome)(
-  "A11 measures the real App with 24 linked frames, keyboard rails and an idle Plan gallery",
+  "A11 measures the real App with 24 linked frames, keyboard rails and an idle Plan document",
   async () => {
     const repo = await tmpRepo()
     let cockpit: Awaited<ReturnType<typeof startCockpit>> | undefined
@@ -141,6 +141,7 @@ test.skipIf(!chrome)(
           `<section id="section-${i + 1}" data-screen-label="Booking step ${i + 1}"><h2>Review booking step ${i + 1}</h2><p>Check that the appointment details remain visible.</p></section>`,
       ).join("\n")
       await Bun.write(join(folder, file), design.replace("</main>", `</main>${planSources}`))
+      expect((await repo.run(["gate", "open", "plan"])).json.ok).toBe(true)
       cockpit = await startCockpit(repo)
       const id = ((await cockpit.json("/api/tasks")).tasks as { id: string }[])[0]?.id
       if (!id) throw new Error("The fixture task is missing")
@@ -277,31 +278,19 @@ test.skipIf(!chrome)(
       const closed = { guests: await guestCounts(view), metrics: await metrics() }
       const planStarted = performance.now()
       await view.goto(link("/01-plan.md"))
-      const gallery = view.getByTestId("gallery-tabs")
-      await webExpect(gallery).toHaveCount(1)
-      const currentPreview = () => gallery.getByRole("tabpanel").getByTestId("artifact-preview")
-      await webExpect(currentPreview()).toHaveAttribute("data-focus-resolved", "true", {
-        timeout: 20_000,
-      })
+      // The document draws a screen only once it is near the view.
+      const screens = view.getByTestId("stop-document").getByTestId("artifact-preview")
+      await webExpect(screens).toHaveCount(24)
+      const resolved = (at: number) =>
+        webExpect(screens.nth(at)).toHaveAttribute("data-focus-resolved", "true", {
+          timeout: 20_000,
+        })
+      await screens.first().scrollIntoViewIfNeeded()
+      await resolved(0)
       const planMs = milliseconds(planStarted)
-      const tabs = gallery.getByRole("tab")
-      const more = gallery.getByRole("tab", { name: "More", exact: true })
-      const visibleTabs = await tabs.count()
-      if (await more.isVisible()) {
-        await more.focus()
-        await view.keyboard.press("Enter")
-        await webExpect(view.getByRole("menuitem")).toHaveCount(24 - visibleTabs + 1)
-        await view.keyboard.press("Escape")
-      } else {
-        expect(visibleTabs).toBe(24)
-      }
-      await tabs.first().focus()
-      await view.keyboard.press("ArrowRight")
-      await webExpect(tabs.nth(1)).toHaveAttribute("aria-selected", "true")
-      await webExpect(currentPreview()).toHaveAttribute("data-focus-section", "section-2")
-      await webExpect(currentPreview()).toHaveAttribute("data-focus-resolved", "true", {
-        timeout: 20_000,
-      })
+      await webExpect(screens.last()).toHaveAttribute("data-focus-resolved", "false")
+      await screens.last().scrollIntoViewIfNeeded()
+      await resolved(23)
       const plan = { guests: await guestCounts(view), metrics: await metrics() }
       const stats = {
         artifactMs,
@@ -331,5 +320,4 @@ test.skipIf(!chrome)(
       repo.cleanup()
     }
   },
-  120_000,
 )

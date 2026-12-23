@@ -1,6 +1,7 @@
 import { toast } from "sonner"
 import type { Api, TaskDetail } from "../api.ts"
 import { reviewGate } from "../model.ts"
+import { seenAtGate } from "../steps/stop/seen-page.ts"
 import { turnedMessage } from "./errors.ts"
 
 export type BuildApprovalRecord = {
@@ -99,15 +100,20 @@ export async function submitGateDecision({
   handover?: "continue" | "fresh" | "manual"
 }) {
   const review = reviewGate(task)
+  const seen = seenAtGate(task)
   const needsDisclosure =
     decision === "approved" &&
     review?.target === "final" &&
     !review.settled &&
     review.decision === "pending"
   if (needsDisclosure) {
-    return api.gate(task.id, decision, remark, review.id, ship, { revision: review.revision })
+    return api.gate(task.id, decision, remark, review.id, ship, {
+      revision: review.revision,
+      ...seen,
+    })
   }
-  const options = handover !== undefined ? { handover } : undefined
+  const options =
+    handover !== undefined ? { handover, ...seen } : "pageDigest" in seen ? seen : undefined
   if (ship === undefined && options === undefined)
     return api.gate(task.id, decision, remark, review?.id)
   return api.gate(task.id, decision, remark, review?.id, ship, options)

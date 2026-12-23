@@ -5,7 +5,8 @@ import { renderPage } from "./view.ts"
 
 const port = Number(process.env.PORT ?? 3100)
 
-Bun.serve({
+const server = Bun.serve({
+  hostname: "127.0.0.1",
   port,
   async fetch(request) {
     const url = new URL(request.url)
@@ -16,4 +17,4 @@ Bun.serve({
     return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } })
   },
 })
-console.log(`taskboard on http://localhost:${port}`)
+console.log(`taskboard on http://localhost:${server.port}`)

@@ -32,7 +32,7 @@ function capturePassage(selection: Selection, quoteLimit: number): PassageSelect
   const node = range.commonAncestorContainer
   const element = node instanceof Element ? node : node.parentElement
   const root = element?.closest('[data-testid="doc-reader"], [data-testid="step-page"]')
-  const block = element?.closest("[data-block-key], .sp-comment-block")
+  const block = element?.closest("[data-block-key]")
   if (!root || !block?.contains(range.startContainer) || !block.contains(range.endContainer))
     return null
   const start = range.cloneRange()
@@ -42,10 +42,7 @@ function capturePassage(selection: Selection, quoteLimit: number): PassageSelect
   if (!quote) return null
   const words = (node: Node) => {
     const copy = node.cloneNode(true) as Element | DocumentFragment
-    for (const control of copy.querySelectorAll?.(
-      ".inline-comment, .block-badge, .block-add, button, .sp-gutter-comment",
-    ) ?? [])
-      control.remove()
+    for (const control of copy.querySelectorAll?.("button") ?? []) control.remove()
     return passageText(copy.textContent ?? "")
   }
   const leading = words(start.cloneContents())

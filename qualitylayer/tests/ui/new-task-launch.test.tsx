@@ -959,3 +959,49 @@ test("the only project there is stands ready; of several the person picks", () =
   expect(view.getByRole("combobox", { name: "Project / folder" }).textContent).toContain("/r/a")
   expect(view.queryByTestId("new-task-note")).toBeNull()
 })
+
+test("Existing plan accepts an HTML file up to 4 MB, independent of the context file limit", async () => {
+  const { view, start } = card({}, { prompt: "" })
+  rtl.fireEvent.click(radio(view, "Existing plan"))
+  const pick = view.getByLabelText("Attach files")
+  expect(pick.getAttribute("accept")).toContain(".html")
+  expect(view.getByRole("button", { name: "Choose artifact" })).toBeTruthy()
+  rtl.fireEvent.change(pick, {
+    target: { files: [new File([new Uint8Array(4 * 1024 * 1024 + 1)], "large.html")] },
+  })
+  expect(view.getByRole("alert").textContent).toContain("4 MB")
+  const page = new File(["<h1>Rules</h1>"], "rules.html", { type: "text/html" })
+  rtl.fireEvent.change(pick, { target: { files: [page] } })
+  rtl.fireEvent.click(view.getByRole("button", { name: "Start from this plan" }))
+  await rtl.waitFor(() => expect(start).toHaveBeenCalledTimes(1))
+  expect(start.mock.calls[0]?.[0].purpose).toMatchObject({ fromPlan: "rules.html" })
+  expect(start.mock.calls[0]?.[1]).toEqual([page])
+})
+
+test("an artifact offers each page and keeps project and task addresses distinct", async () => {
+  const { planChoices } = await import("../../src/ui/NewTaskArtifact.tsx")
+  const pages = ["index.html", "cost.html"].map((page) => ({
+    page,
+    file: `docs/artifacts/usage/${page}`,
+  }))
+  const items = planChoices({
+    personal: [{ name: "usage", title: "Usage", pages }],
+    lasting: [
+      { name: "gone", broken: true },
+      {
+        name: "keep",
+        title: "Keep",
+        pages: [{ page: "main.html", file: ".qualitylayer/artifacts/keep/main.html" }],
+      },
+    ],
+    drafts: [{ name: "draft", file: "artifacts/draft.html", task: { id: "a~draft" } }],
+  } as never)
+  expect(items.map((i) => i.name)).toEqual([
+    "usage-index.html",
+    "usage-cost.html",
+    "keep.html",
+    "draft.html",
+  ])
+  expect(items[1]?.file).toBe("docs/artifacts/usage/cost.html")
+  expect(items[3]?.task).toBe("a~draft")
+})

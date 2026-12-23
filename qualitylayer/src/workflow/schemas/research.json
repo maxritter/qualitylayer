@@ -31,6 +31,5 @@
       "required": false,
       "hint": "a feature only, after the blind findings are in: what they mean for the task, one line each, so the Plan can use them"
     }
-  ],
-  "rules": ["references-resolve", "mermaid-parses"]
+  ]
 }

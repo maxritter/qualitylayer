@@ -203,9 +203,10 @@ async function walk(scenario: Scenario) {
       continue
     }
     // Sent back and untouched: the page is not the person's again until the request is answered.
-    const answer = /sent the review back[\s\S]*comments resolve (\S+) --answer/.exec(
-      String(d.instructions ?? ""),
-    )?.[1]
+    const answer =
+      /sent the review back[\s\S]*?\n- ([^\s:]+)[^\n]*\n[\s\S]*comments resolve <id> --answer/.exec(
+        String(d.instructions ?? ""),
+      )?.[1]
     if (answer !== undefined && runs.held === 0) {
       runs.held++
       expect(mode).not.toBe("yours")

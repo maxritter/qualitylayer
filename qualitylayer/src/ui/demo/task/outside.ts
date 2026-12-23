@@ -67,7 +67,7 @@ export const outsideArea: Area = {
           number: 1,
           asked: now - 60_000,
           gate: "final",
-          why: "Every Done means point is proved and the checks pass.",
+          why: "Every result is proven and the checks pass.",
           choices: [{ label: "Approve" }, { label: "Request changes" }],
           recommended: 0,
         } as TaskDetail["question"],

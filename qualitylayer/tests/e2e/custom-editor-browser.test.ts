@@ -149,9 +149,7 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
       }
       await page.setViewportSize({ width: 1280, height: 900 })
       await page.goto(`${app.base}/?in=app#/task/${encodeURIComponent(id)}/verify`)
-      const changes = page
-        .getByTestId("verify-code-row")
-        .getByRole("button", { name: "View changes" })
+      const changes = page.getByRole("button", { name: /^Code · / }).first()
       await changes.click()
       const viewer = page.getByTestId("review-workspace")
       const firstOpen = viewer.getByRole("button", { name: /^Open .+ in Custom editor$/ }).first()
@@ -186,5 +184,4 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
       repo.cleanup()
     }
   },
-  60_000,
 )

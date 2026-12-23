@@ -152,7 +152,7 @@ test("all three actual App steps keep common headings before person-only attenti
     ["plan", "plan-work"],
     ["plan", "plan-approve"],
     ["implement", "impl-start"],
-    ["implement", "impl-checks"],
+    ["implement", "now"],
     ["verify", "verify-checking"],
     ["verify", "verify"],
   ] as const
@@ -218,7 +218,7 @@ test("all three actual App steps keep common headings before person-only attenti
                 })
                 await during("quiet-implement-ready", () => heading.waitFor({ timeout: 8000 }))
                 const headingText = await heading.textContent()
-                expect(await page.getByTestId("step-bands").count()).toBe(0)
+                expect(await page.getByTestId("step-gist").count()).toBe(0)
                 const startBuild = quiet.getByRole("button", {
                   name: "Start the build",
                   exact: true,
@@ -265,31 +265,18 @@ test("all three actual App steps keep common headings before person-only attenti
                   `${step}/${moment}/${theme}/${width} heading missing: ${JSON.stringify({ faults, body: (await page.locator("body").innerText()).slice(0, 1600) })}`,
                 )
               }
-              // Name the step when its page draws no bands, instead of waiting out the evaluate's 30 s.
-              await during("bands-ready", () =>
-                page
-                  .getByTestId("step-bands")
-                  .waitFor({ timeout: 8_000 })
-                  .catch(() => {
-                    throw new Error(
-                      `${step}/${moment}/${theme}/${width}: the page draws no step-bands`,
-                    )
-                  }),
-              )
-              const state = await during("inspect-bands", () =>
-                page.getByTestId("step-bands").evaluate((bands) => ({
-                  order: [...bands.children].map((child) => child.getAttribute("data-testid")),
-                  contentWidth: bands.getBoundingClientRect().width,
-                  heading: bands.querySelector("h1")?.textContent,
+              const state = await during("inspect-frame", () =>
+                page.getByTestId("step-page").evaluate((frame) => ({
+                  contentWidth: frame.getBoundingClientRect().width,
+                  heading: frame.querySelector("h1")?.textContent,
                   font: Number.parseFloat(
-                    getComputedStyle(bands.querySelector("h1") as Element).fontSize,
+                    getComputedStyle(frame.querySelector("h1") as Element).fontSize,
                   ),
                 })),
               )
               expect(state.heading?.trim()).toBeTruthy()
               expect(state.contentWidth).toBeLessThan(width)
-              if (state.order.includes("your-move")) expect(state.order[0]).toBe("your-move")
-              expect(state.order).not.toContain("look-here")
+              expect(await page.getByTestId("look-here").count()).toBe(0)
               sizes.push(state.font)
               await during("scroll-gist", () => gist.scrollIntoViewIfNeeded())
               expect(
@@ -327,16 +314,9 @@ test("all three actual App steps keep common headings before person-only attenti
                   waitUntil: "domcontentloaded",
                 }),
               )
-              await during("need-ready", () => page.getByTestId("board").waitFor())
+              await during("need-ready", () => page.getByTestId("stage-list").waitFor())
               expect(await page.getByTestId("look-line").count()).toBe(0)
-              const order = await during("inspect-bands", () =>
-                page
-                  .getByTestId("step-bands")
-                  .evaluate((bands) =>
-                    [...bands.children].map((child) => child.getAttribute("data-testid")),
-                  ),
-              )
-              expect(order).not.toContain("look-here")
+              expect(await page.getByTestId("look-here").count()).toBe(0)
               await during("scroll-gist", () =>
                 page.getByTestId("step-gist").scrollIntoViewIfNeeded(),
               )
@@ -353,9 +333,9 @@ test("all three actual App steps keep common headings before person-only attenti
                 width,
                 durationMs: Math.round(performance.now() - caseStarted),
               })
-              for (const [asking, moment, read] of [
-                ["plan", "plan-q", null],
-                ["plan", "plan-approve", "Read the Plan 01-plan.md"],
+              for (const [asking, moment, shows] of [
+                ["plan", "plan-q", "step-quiet"],
+                ["plan", "plan-approve", "stop-page"],
               ] as const) {
                 const askedStarted = performance.now()
                 scene = { step: asking, moment, theme, width }
@@ -366,22 +346,10 @@ test("all three actual App steps keep common headings before person-only attenti
                     waitUntil: "domcontentloaded",
                   }),
                 )
-                const row = page.getByTestId("file-row")
-                if (read === null) {
-                  const quiet = page.getByTestId("step-quiet")
-                  await during("draft-ready", () => quiet.waitFor({ timeout: 8_000 }))
-                  expect((await quiet.locator("h1").innerText()).trim()).toBeTruthy()
-                  expect(await row.count()).toBe(0)
-                } else {
-                  await during("document-row", () => row.waitFor({ timeout: 8_000 }))
-                  const button = row.getByRole("button", { name: read, exact: true })
-                  expect(await button.isVisible()).toBe(true)
-                  expect(await page.getByTestId("step-gist").locator("h1").isVisible()).toBe(true)
-                  await during("read-document", () => button.click())
-                  await during("reader-ready", () =>
-                    page.getByTestId("doc-reader").waitFor({ timeout: 8_000 }),
-                  )
-                }
+                await during("page-ready", () =>
+                  page.getByTestId(shows).waitFor({ timeout: 8_000 }),
+                )
+                expect((await page.locator("main h1").first().innerText()).trim()).toBeTruthy()
                 await timing({
                   event: "case-complete",
                   step: asking,
@@ -409,4 +377,4 @@ test("all three actual App steps keep common headings before person-only attenti
     await cleanup()
   }
   // The browser cases share one launch; macOS CI can take longer to render them.
-}, 90_000)
+})

@@ -64,7 +64,7 @@ describe("plan amend --for", () => {
       "- T2 (amended): the Files/Feedback/sidebar journey preserves the draft",
     )
     expect((await validated()).json).toMatchObject({ ok: true })
-  }, 120_000)
+  })
 
   test("a repeated --for records one entry that names every task, in the log and in its amendment block", async () => {
     await editPlan()
@@ -93,7 +93,7 @@ describe("plan amend --for", () => {
     expect(String(amended.json.message)).toContain("T2, T3")
     // The line is one the build log's own check accepts.
     expect((await validated()).json).toMatchObject({ ok: true })
-  }, 120_000)
+  })
 
   test("a comma separated list works the same, and a task named twice is recorded once", async () => {
     await editPlan()
@@ -113,7 +113,7 @@ describe("plan amend --for", () => {
     const log = await build()
     expect(log.match(/^- .*\(amended\).*$/gm)).toEqual(["- T2, T3 (amended): both changed"])
     expect(log).not.toContain("· amended")
-  }, 120_000)
+  })
 
   // The build log's check allows a decision line of at most 200 characters, task names included.
   const forThree = ["--for", "T1", "--for", "T2", "--for", "T3"]
@@ -132,7 +132,7 @@ describe("plan amend --for", () => {
     expect(amended.json.ok).toBe(true)
     expect(await build()).toContain(`${prefix}${note}`)
     expect((await validated()).json).toMatchObject({ ok: true })
-  }, 120_000)
+  })
 
   test("one task that is not a card refuses the whole amend and records nothing", async () => {
     await editPlan()
@@ -151,7 +151,7 @@ describe("plan amend --for", () => {
     expect(refused.json.ok).toBe(false)
     expect(JSON.stringify(refused.json)).toContain("T99")
     expect(await build()).not.toContain("(amended)")
-  }, 120_000)
+  })
 
   // A Done means step written for the Plan as approved can name what the cards changed since.
   test("an amend flags the Done means steps that no longer match the cards", async () => {
@@ -200,14 +200,14 @@ describe("plan amend --for", () => {
       expect.objectContaining({ step: "A3", problem: expect.stringContaining("slice 3") }),
     )
     expect(String(amended.json.message)).toContain("step A3")
-  }, 120_000)
+  })
 
   test("without --for the entry belongs to the plan", async () => {
     await editPlan()
     const amended = await repo.run(["plan", "amend", "--by", "agent", "--note", "wording"])
     expect(amended.json.ok).toBe(true)
     expect(await build()).toContain("- Plan (amended): wording")
-  }, 120_000)
+  })
 
   test("amending again with nothing changed is a quiet success that changes nothing", async () => {
     await editPlan()
@@ -238,7 +238,7 @@ describe("plan amend --for", () => {
     expect(again.json.changed).toEqual([])
     expect(String(again.json.message)).toContain("Nothing in the approved Plan changed")
     expect((await build()).match(/\(amended\)/g)).toHaveLength(1)
-  }, 120_000)
+  })
 
   test("a card changed alone is no amendment, and --add-file is gone", async () => {
     const cards = join(folder, agentFileOf("implement"))
@@ -266,5 +266,5 @@ describe("plan amend --for", () => {
       "the guide names the flag",
     ])
     expect(removed.json.ok).toBe(false)
-  }, 120_000)
+  })
 })

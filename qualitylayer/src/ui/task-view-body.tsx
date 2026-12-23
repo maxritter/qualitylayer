@@ -1,7 +1,7 @@
-import type { ReactElement, ReactNode } from "react"
-import { pageAhead, stageGateHold } from "../core/factory-runtime/stage-hold.ts"
+import type { ReactNode } from "react"
+import { pageAhead } from "../core/factory-runtime/stage-hold.ts"
 import type { ItemAnswer } from "../core/items.ts"
-import { STANDARD_FACTORY_ID, type StageSurface } from "../factory-contracts.ts"
+import { STANDARD_FACTORY_ID } from "../factory-contracts.ts"
 import type { DocSections } from "../server/doc-sections-split.ts"
 import type { Api, TaskDetail } from "./api.ts"
 import { ArtifactHostProvider } from "./artifact/ArtifactPreview.tsx"
@@ -16,14 +16,11 @@ import { StartSay } from "./StartSay.tsx"
 import { useBuildSchedules } from "./schedules-api.ts"
 import type { StepDocument } from "./step-page/document.ts"
 import type { StepLive } from "./step-page/live.ts"
-import { stepState } from "./step-page/state.ts"
-import { LazyFactoryStageRouter } from "./steps/factory/LazyFactoryStageRouter.tsx"
 import { ApprovedOutside } from "./steps/implement/ApprovedOutside.tsx"
-import { stepActivity, stepIsWorking } from "./steps/readiness.ts"
-import { StepPage } from "./steps/StepPage.tsx"
-import { StepQuiet, stoppedWords } from "./steps/StepQuiet.tsx"
+import { StagePage } from "./steps/StagePage.tsx"
+import { StepQuiet } from "./steps/StepQuiet.tsx"
+import { type StageView, stageView } from "./steps/stage-view.ts"
 import { PullRequestPage } from "./steps/verify/PullRequestPage.tsx"
-import { ReviewOnlyPage } from "./steps/verify/ReviewOnlyPage.tsx"
 import type { DerivedTaskViewState } from "./task-view-derived.ts"
 import { FutureStepQuiet } from "./turn/YourTurn.tsx"
 
@@ -39,19 +36,6 @@ function TaskUnopenedBody({
   derived: DerivedTaskViewState
   open: (next: string) => void
 }) {
-  if (derived.writingQuiet !== null) {
-    const back = derived.writingQuiet.back
-    const now = Date.now()
-    return (
-      <StepQuiet
-        step={derived.writingQuiet.step}
-        kind={stepIsWorking(task, now) ? "writing" : "draft"}
-        {...stoppedWords(task)}
-        activity={stepActivity(task, now)}
-        back={back === null ? null : { label: back.label, open: () => open(back.to) }}
-      />
-    )
-  }
   if (derived.writingStep !== null) {
     const before = derived.writingBefore
     return (
@@ -209,8 +193,8 @@ function renderBuiltInStepFallback(opts: {
   }
   return (
     <p className="q-body q-dim m-0" data-testid="implement-start-note">
-      The agents build the Plan slice by slice, every task test first. Each slice, what it decided
-      on its own and what changed shows here as it goes.
+      The agents build the Plan step by step, every task test first. Each step, what it decided on
+      its own and what changed shows here as it goes.
     </p>
   )
 }
@@ -320,50 +304,24 @@ type TaskPrimaryBodyProps = {
   onSelectAttempt?: (attemptId: string) => void
 }
 
-const STAGE_PAGE_SURFACES: ReadonlySet<StageSurface> = new Set(["checks", "reviews", "stage"])
+const STEP_SURFACES = new Set<StageView["surface"]>(["plan", "build", "verify"])
 
-/** The custom factory's stage this view shows. Standard still reads the task documents. */
-function customStageOf({
-  task,
-  view,
-  viewedStageId,
-}: Pick<TaskPrimaryBodyProps, "task" | "view" | "viewedStageId">) {
-  const run = task.factoryRun
-  // A custom stage only owns its own route.
-  const routed = viewedStageId || view === "verify" || view.startsWith("stage:")
-  if (!run || run.factoryId === STANDARD_FACTORY_ID || !routed) return null
-  const { stages } = run.pinnedSpec.blueprint
-  const verifyId =
-    view === "verify" ? Object.values(stages).find((s) => s.surface === "verify")?.id : undefined
-  const stageId = viewedStageId ?? verifyId ?? run.executingStageId
-  const stage = stageId ? stages[stageId] : undefined
-  return stageId && stage ? { run, stageId, stage } : null
-}
-
-/** A custom stage's own page, or null where the task's documents show it. */
-function customStageBody(opts: TaskPrimaryBodyProps): ReactElement | null {
-  const { task, open, api, reload, stepLive } = opts
-  const shown = customStageOf(opts)
+/**
+ * The stage this address shows as a page, or null where the task's own words stand instead: a step it
+ * has not reached, a file opened in the reader.
+ */
+function pagedStage(opts: TaskPrimaryBodyProps): StageView | null {
+  const { task, view, steady, derived, viewedStageId, viewedAttemptId } = opts
+  const shown = stageView(task, view, { stageId: viewedStageId, attemptId: viewedAttemptId })
   if (shown === null) return null
-  const { run, stageId, stage } = shown
-  if (stage.surface === "build" && pageAhead(run, "build"))
-    return <FutureStepQuiet props={{ task, onOpen: open }} step="implement" />
-  // A gate a factory puts on its build stage: the build page has no place to decide it.
-  const gateHeld = () => stageGateHold(run)?.stage.id === stage.id
-  if (!STAGE_PAGE_SURFACES.has(stage.surface) && !gateHeld()) return null
-  return (
-    <LazyFactoryStageRouter
-      task={task}
-      run={run}
-      stageId={stageId}
-      attemptId={opts.viewedAttemptId}
-      theme={stepLive.theme === "dark" ? "dark" : "light"}
-      approvalActive={opts.approvalActive}
-      onSelectAttempt={opts.onSelectAttempt}
-      api={api}
-      reload={reload}
-    />
-  )
+  if (shown.surface === "review") return view === "verify" ? shown : null
+  // A step the agent is writing has no document yet: its list says what happens.
+  if (steady.doc !== null || derived.writingQuiet !== null) return shown
+  // A stage of the factory's own has no document: its route alone is its page.
+  const custom = shown.run !== null && shown.run.factoryId !== STANDARD_FACTORY_ID
+  const routed = Boolean(viewedStageId) || view === "verify" || view.startsWith("stage:")
+  if (!custom || !routed) return null
+  return !STEP_SURFACES.has(shown.surface) || shown.hold !== null ? shown : null
 }
 
 export function TaskPrimaryBody(opts: TaskPrimaryBodyProps) {
@@ -382,8 +340,6 @@ export function TaskPrimaryBody(opts: TaskPrimaryBodyProps) {
     open,
     onCopy,
     onBuildHere,
-    viewedStageId,
-    viewedAttemptId,
     approvalActive,
     onSelectAttempt,
   } = opts
@@ -395,11 +351,9 @@ export function TaskPrimaryBody(opts: TaskPrimaryBodyProps) {
         <PullRequestPage task={task} api={api} live={stepLive} reload={reload} />
       </ArtifactHostProvider>
     )
-  const customStage = customStageBody(opts)
-  if (customStage !== null) return customStage
-  // A review has one page and no step document: what it checked and found.
-  if (task.type === "review" && view === "verify")
-    return <ReviewOnlyPage task={task} api={api} reload={reload} />
+  const stage = pagedStage(opts)
+  if (stage?.surface === "build" && task.factoryRun && pageAhead(task.factoryRun, "build"))
+    return <FutureStepQuiet props={{ task, onOpen: open }} step="implement" />
   if (
     viewedStep(view) === "implement" &&
     task.action === "implement" &&
@@ -423,25 +377,24 @@ export function TaskPrimaryBody(opts: TaskPrimaryBodyProps) {
       />
     )
   }
-  if (steady.doc !== null) {
+  if (stage !== null)
     return (
       <ArtifactHostProvider value={artifacts.host}>
-        <StepPage
-          task={task}
+        <StagePage
+          key={`${task.id}:${stage.key}`}
+          task={visibleTask}
+          view={stage}
           document={steady.doc}
           sections={steady.sections}
-          state={stepState(visibleTask, steady.doc, { answers, mode: "live" })}
-          mode="live"
+          answers={answers}
+          host={artifacts.host}
           live={stepLive}
           api={api}
           reload={reload}
-          viewedStageId={viewedStageId}
-          viewedAttemptId={viewedAttemptId}
           approvalActive={approvalActive}
           onSelectAttempt={onSelectAttempt}
         />
       </ArtifactHostProvider>
     )
-  }
   return <TaskFallbackOrDocBody {...opts} />
 }

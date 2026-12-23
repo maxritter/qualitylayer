@@ -4,7 +4,6 @@
 import { describe, expect, test } from "bun:test"
 import { createHash } from "node:crypto"
 import { checkAppCoverage, pageDependencies } from "../../scripts/models/app-coverage.ts"
-import { checkGenerator } from "../../scripts/models/generator.ts"
 import { checkWebsite, staleSource, websiteFindings } from "../../scripts/models/website.ts"
 import { checkWorkflow, compareSections } from "../../scripts/models/workflow.ts"
 import { memoryTree } from "../helpers/memory-tree.ts"
@@ -304,117 +303,6 @@ export const agentFileOf = (role: keyof typeof NAMES) => "agents/" + NAMES[role]
     expect(ids(findings)).toEqual([])
     expect(ids(findings, "planned")).toEqual(["workflow/coverage/planned/plan.html"])
     expect(ids(await checkWorkflow(covered({})))).toEqual(["workflow/coverage/unlisted/plan.html"])
-  })
-})
-
-describe("Workflow generated files", () => {
-  const G = "qualitylayer/artifacts/app/workflow/"
-  const sha = (text: string) => createHash("sha256").update(text).digest("hex")
-  const files = (extra: Record<string, string> = {}, overrides: Record<string, unknown> = {}) => {
-    const base: Record<string, string> = {
-      [`${G}generator/inputs/plan/a.md`]: "a",
-      [`${G}review-pics.js`]: "pics",
-      [`${G}app-parts-01.js`]: "parts",
-      "qualitylayer/src/ui/reader/MermaidBlock.tsx": "block",
-      ...extra,
-    }
-    const manifest = {
-      inputs: { "plan/a.md": { sha256: sha("a"), bytes: 1 } },
-      outputs: {
-        "review-pics.js": { sha256: sha("pics"), bytes: 4 },
-        "app-parts-01.js": { sha256: sha("parts"), bytes: 5 },
-      },
-      packedSource: { "qualitylayer/src/ui/reader/MermaidBlock.tsx": sha("block") },
-      ...overrides,
-    }
-    return memoryTree({ ...base, [`${G}generator/manifest.json`]: JSON.stringify(manifest) })
-  }
-
-  test("inputs and outputs that match the manifest are in sync", () => {
-    expect(checkGenerator(files())).toEqual([])
-  })
-
-  test("an input on the private path list may be missing from the public tree", () => {
-    const manifest = {
-      inputs: {
-        "plan/a.md": { sha256: sha("a"), bytes: 1 },
-        "plan/private.md": { sha256: sha("p"), bytes: 1 },
-      },
-      outputs: {},
-    }
-    const tree = (list: string) =>
-      memoryTree({
-        [`${G}generator/inputs/plan/a.md`]: "a",
-        [`${G}generator/manifest.json`]: JSON.stringify(manifest),
-        ".github/private-paths.txt": list,
-      })
-    expect(checkGenerator(tree(`# private\n${G}generator/inputs/plan/private.md\n`))).toEqual([])
-    expect(checkGenerator(tree("docs/video/**\n")).map((finding) => finding.id)).toEqual([
-      "workflow/generator/input/plan/private.md",
-    ])
-  })
-
-  test("a changed input, an edited output, a missing output and an unlisted input are drift", () => {
-    const found = checkGenerator(
-      files({
-        [`${G}generator/inputs/plan/a.md`]: "changed",
-        [`${G}review-pics.js`]: "edited",
-        [`${G}generator/inputs/plan/new.md`]: "new",
-      }),
-    )
-    expect(ids(found).sort()).toEqual([
-      "workflow/generator/input/plan/a.md",
-      "workflow/generator/input/plan/new.md",
-      "workflow/generator/output/review-pics.js",
-    ])
-    const missing = checkGenerator(
-      memoryTree({
-        [`${G}generator/manifest.json`]: JSON.stringify({
-          inputs: {},
-          outputs: { "x.js": { sha256: "0", bytes: 0 } },
-        }),
-      }),
-    )
-    expect(ids(missing)).toEqual(["workflow/generator/output/x.js"])
-  })
-
-  test("an output over 2 MB, outputs over 3 MB together and changed packed App source are reported", () => {
-    const big = "x".repeat(2 * 1024 * 1024 + 1)
-    const found = checkGenerator(
-      files(
-        { [`${G}review-pics.js`]: big },
-        {
-          outputs: {
-            "review-pics.js": { sha256: sha(big), bytes: big.length },
-            "app-parts-01.js": { sha256: sha("parts"), bytes: 5 },
-          },
-        },
-      ),
-    )
-    expect(ids(found)).toEqual(["workflow/generator/size/review-pics.js"])
-    const total = checkGenerator(
-      files(
-        { [`${G}review-pics.js`]: big, [`${G}app-parts-01.js`]: big },
-        {
-          outputs: {
-            "review-pics.js": { sha256: sha(big), bytes: big.length },
-            "app-parts-01.js": { sha256: sha(big), bytes: big.length },
-          },
-        },
-      ),
-    )
-    expect(ids(total)).toContain("workflow/generator/size/total")
-    const stale = checkGenerator(
-      files({ "qualitylayer/src/ui/reader/MermaidBlock.tsx": "new block" }),
-    )
-    expect(ids(stale)).toEqual([])
-    expect(ids(stale, "warn")).toEqual([
-      "workflow/generator/source/qualitylayer/src/ui/reader/MermaidBlock.tsx",
-    ])
-  })
-
-  test("a missing manifest is drift", () => {
-    expect(ids(checkGenerator(memoryTree({})))).toEqual(["workflow/generator/manifest"])
   })
 })
 

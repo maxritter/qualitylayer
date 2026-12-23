@@ -405,130 +405,133 @@ setInterval(()=>{},1000);
       await readHostErrors
       fixture.cleanup()
     }
-  }, 60000)
+  })
 
   for (const mode of ["stop", "crash", "denied", "lead-exit"] as const)
-    test(mode === "lead-exit"
-      ? "natural lead exit cleans a silent reparented Job descendant"
-      : mode === "denied"
-        ? "denied native handles cannot report cleanup success"
-        : mode === "crash"
-          ? "host crash kills inherited tree without sentinel"
-          : "Stop acknowledges full tree cleanup without killing sentinel", async () => {
-      await ensureBuilt()
-      const fixture = await tmpRepo()
-      const run = createRun(fixture.home, {
-        agent: "other",
-        cwd: fixture.repo,
-        purpose: { kind: "new-task", request: "Job lifecycle" },
-        idempotencyKey: "job",
-      })
-      const marker = join(fixture.root, "members.json")
-      const script = join(fixture.root, "family.js")
-      const grandchildScript = join(fixture.root, "grandchild.js")
-      const grandchildMarker = join(fixture.root, "grandchild.json")
-      const release = join(fixture.root, "release-lead")
-      const nativeModule = pathToFileURL(
-        join(import.meta.dir, "../../src/core/run/windows.ts"),
-      ).href
-      const hostFile = join(fixture.home, "runs", run.id, "host.json")
-      const firstStep = `import {renameSync} from 'node:fs';import {windowsJobMembers} from ${JSON.stringify(nativeModule)};const scope=(await Bun.file(${JSON.stringify(hostFile)}).json()).windowsJob;const member=windowsJobMembers(scope).some(p=>p.pid===process.pid);async function publish(path,value){await Bun.write(path+'.tmp',JSON.stringify(value));renameSync(path+'.tmp',path)}`
-      writeFileSync(
-        grandchildScript,
-        `${firstStep}await publish(${JSON.stringify(grandchildMarker)},{pid:process.pid,member});setInterval(()=>{},1000)`,
-      )
-      writeFileSync(
-        script,
-        `${firstStep}const child=Bun.spawn([process.execPath,${JSON.stringify(grandchildScript)}],{stdin:'ignore',stdout:'ignore',stderr:'ignore'});const deadline=Date.now()+10000;while(!(await Bun.file(${JSON.stringify(grandchildMarker)}).exists())){if(Date.now()>deadline)throw Error('grandchild first-step evidence missing');await Bun.sleep(25)}const grandchild=await Bun.file(${JSON.stringify(grandchildMarker)}).json();await publish(${JSON.stringify(marker)},{pids:[process.pid,child.pid],firstStep:[member,grandchild.member]});setInterval(async()=>{if(await Bun.file(${JSON.stringify(release)}).exists())process.exit(0)},25)`,
-      )
-      const sentinel = Bun.spawn([process.execPath, "-e", "setInterval(()=>{},1000)"], {
-        env: fixture.env,
-        stdin: "ignore",
-        stdout: "ignore",
-        stderr: "ignore",
-      })
-      writeLaunch(fixture.home, run.id, {
-        argv: [process.execPath, script],
-        cwd: fixture.repo,
-        env: fixture.env,
-        cols: 80,
-        rows: 24,
-        colors: { fg: 0xffffff, bg: 0, cursor: 0xffffff },
-      })
-      const host = Bun.spawn([BINARY, "agent-host", "--run", run.id], {
-        env: { ...fixture.env, QUALITYLAYER_HOME: fixture.home },
-        cwd: fixture.repo,
-        stdin: "ignore",
-        stdout: "ignore",
-        stderr: "pipe",
-      })
-      let connection: Awaited<ReturnType<typeof connectHost>> | undefined
-      let restoreDebugPrivilege: (() => void) | undefined
-      try {
-        await until(
-          () => existsSync(marker) && readHost(fixture.home, run.id)?.status === "running",
+    test(
+      mode === "lead-exit"
+        ? "natural lead exit cleans a silent reparented Job descendant"
+        : mode === "denied"
+          ? "denied native handles cannot report cleanup success"
+          : mode === "crash"
+            ? "host crash kills inherited tree without sentinel"
+            : "Stop acknowledges full tree cleanup without killing sentinel",
+      async () => {
+        await ensureBuilt()
+        const fixture = await tmpRepo()
+        const run = createRun(fixture.home, {
+          agent: "other",
+          cwd: fixture.repo,
+          purpose: { kind: "new-task", request: "Job lifecycle" },
+          idempotencyKey: "job",
+        })
+        const marker = join(fixture.root, "members.json")
+        const script = join(fixture.root, "family.js")
+        const grandchildScript = join(fixture.root, "grandchild.js")
+        const grandchildMarker = join(fixture.root, "grandchild.json")
+        const release = join(fixture.root, "release-lead")
+        const nativeModule = pathToFileURL(
+          join(import.meta.dir, "../../src/core/run/windows.ts"),
+        ).href
+        const hostFile = join(fixture.home, "runs", run.id, "host.json")
+        const firstStep = `import {renameSync} from 'node:fs';import {windowsJobMembers} from ${JSON.stringify(nativeModule)};const scope=(await Bun.file(${JSON.stringify(hostFile)}).json()).windowsJob;const member=windowsJobMembers(scope).some(p=>p.pid===process.pid);async function publish(path,value){await Bun.write(path+'.tmp',JSON.stringify(value));renameSync(path+'.tmp',path)}`
+        writeFileSync(
+          grandchildScript,
+          `${firstStep}await publish(${JSON.stringify(grandchildMarker)},{pid:process.pid,member});setInterval(()=>{},1000)`,
         )
-        const record = readHost(fixture.home, run.id)
-        if (!record?.windowsJob) throw new Error("Host did not persist its Windows Job")
-        const observed = JSON.parse(readFileSync(marker, "utf8")) as {
-          pids: number[]
-          firstStep: boolean[]
-        }
-        expect(observed.firstStep).toEqual([true, true])
-        const pids = observed.pids
-        const members = windowsJobMembers(record.windowsJob)
-        expect(members.map((p) => p.pid)).toEqual(expect.arrayContaining([host.pid, ...pids]))
-        const identities = pids.map((pid) => {
-          const identity = processIdentity(pid, "descendant")
-          if (!identity) throw new Error("Missing native child creation identity")
-          return identity
+        writeFileSync(
+          script,
+          `${firstStep}const child=Bun.spawn([process.execPath,${JSON.stringify(grandchildScript)}],{stdin:'ignore',stdout:'ignore',stderr:'ignore'});const deadline=Date.now()+10000;while(!(await Bun.file(${JSON.stringify(grandchildMarker)}).exists())){if(Date.now()>deadline)throw Error('grandchild first-step evidence missing');await Bun.sleep(25)}const grandchild=await Bun.file(${JSON.stringify(grandchildMarker)}).json();await publish(${JSON.stringify(marker)},{pids:[process.pid,child.pid],firstStep:[member,grandchild.member]});setInterval(async()=>{if(await Bun.file(${JSON.stringify(release)}).exists())process.exit(0)},25)`,
+        )
+        const sentinel = Bun.spawn([process.execPath, "-e", "setInterval(()=>{},1000)"], {
+          env: fixture.env,
+          stdin: "ignore",
+          stdout: "ignore",
+          stderr: "ignore",
         })
-        const first = identities[0]
-        if (!first) throw new Error("No immediate child was observed")
-        const changed = { ...first, processStart: "1", nativeStart: "1" }
-        expect(identityState(changed)).toBe("dead")
-        expect(signalOwned({ ...changed, windowsJob: record.windowsJob }, "SIGKILL")).toBe(false)
-        const sentinelIdentity = processIdentity(sentinel.pid, "descendant")
-        if (!sentinelIdentity) throw new Error("Missing sentinel creation identity")
-        expect(() =>
-          signalOwned({ ...sentinelIdentity, windowsJob: record.windowsJob }, "SIGKILL"),
-        ).toThrow("membership cannot be verified")
-        connection = await connectHost(fixture.home, run.id)
-        let acknowledged = false,
-          attached = false
-        connection.onFrame((frame) => {
-          if (frame.type === "exit") acknowledged = frame.cleanupComplete
-          if (frame.type === "replay-end") attached = true
+        writeLaunch(fixture.home, run.id, {
+          argv: [process.execPath, script],
+          cwd: fixture.repo,
+          env: fixture.env,
+          cols: 80,
+          rows: 24,
+          colors: { fg: 0xffffff, bg: 0, cursor: 0xffffff },
         })
-        connection.send({ type: "attach", generation: run.generation })
-        await until(() => attached)
-        if (mode === "denied") {
-          restoreDebugPrivilege = disableDebugPrivilege()
-          denyOwnedProcessQuery(first.pid)
-          expect(identityState(first)).toBe("unverified")
-          const cleanup = await cleanupOwned(record.lead, record.descendants)
-          expect(cleanup.complete).toBe(false)
-          expect(cleanup.errors.length).toBeGreaterThan(0)
-          expect(cleanup.unverified.some((identity) => identity.pid === first.pid)).toBe(true)
-          expect(host.exitCode).toBeNull()
-          host.kill("SIGKILL")
-        } else if (mode === "crash") host.kill("SIGKILL")
-        else if (mode === "lead-exit") writeFileSync(release, "exit")
-        else connection.send({ type: "control", action: "stop", generation: run.generation })
-        await until(() => identities.every((identity) => identityState(identity) === "dead"))
-        await host.exited
-        if (mode === "stop" || mode === "lead-exit") {
-          expect(acknowledged).toBe(true)
-          expect(readHost(fixture.home, run.id)?.cleanup?.complete).toBe(true)
+        const host = Bun.spawn([BINARY, "agent-host", "--run", run.id], {
+          env: { ...fixture.env, QUALITYLAYER_HOME: fixture.home },
+          cwd: fixture.repo,
+          stdin: "ignore",
+          stdout: "ignore",
+          stderr: "pipe",
+        })
+        let connection: Awaited<ReturnType<typeof connectHost>> | undefined
+        let restoreDebugPrivilege: (() => void) | undefined
+        try {
+          await until(
+            () => existsSync(marker) && readHost(fixture.home, run.id)?.status === "running",
+          )
+          const record = readHost(fixture.home, run.id)
+          if (!record?.windowsJob) throw new Error("Host did not persist its Windows Job")
+          const observed = JSON.parse(readFileSync(marker, "utf8")) as {
+            pids: number[]
+            firstStep: boolean[]
+          }
+          expect(observed.firstStep).toEqual([true, true])
+          const pids = observed.pids
+          const members = windowsJobMembers(record.windowsJob)
+          expect(members.map((p) => p.pid)).toEqual(expect.arrayContaining([host.pid, ...pids]))
+          const identities = pids.map((pid) => {
+            const identity = processIdentity(pid, "descendant")
+            if (!identity) throw new Error("Missing native child creation identity")
+            return identity
+          })
+          const first = identities[0]
+          if (!first) throw new Error("No immediate child was observed")
+          const changed = { ...first, processStart: "1", nativeStart: "1" }
+          expect(identityState(changed)).toBe("dead")
+          expect(signalOwned({ ...changed, windowsJob: record.windowsJob }, "SIGKILL")).toBe(false)
+          const sentinelIdentity = processIdentity(sentinel.pid, "descendant")
+          if (!sentinelIdentity) throw new Error("Missing sentinel creation identity")
+          expect(() =>
+            signalOwned({ ...sentinelIdentity, windowsJob: record.windowsJob }, "SIGKILL"),
+          ).toThrow("membership cannot be verified")
+          connection = await connectHost(fixture.home, run.id)
+          let acknowledged = false,
+            attached = false
+          connection.onFrame((frame) => {
+            if (frame.type === "exit") acknowledged = frame.cleanupComplete
+            if (frame.type === "replay-end") attached = true
+          })
+          connection.send({ type: "attach", generation: run.generation })
+          await until(() => attached)
+          if (mode === "denied") {
+            restoreDebugPrivilege = disableDebugPrivilege()
+            denyOwnedProcessQuery(first.pid)
+            expect(identityState(first)).toBe("unverified")
+            const cleanup = await cleanupOwned(record.lead, record.descendants)
+            expect(cleanup.complete).toBe(false)
+            expect(cleanup.errors.length).toBeGreaterThan(0)
+            expect(cleanup.unverified.some((identity) => identity.pid === first.pid)).toBe(true)
+            expect(host.exitCode).toBeNull()
+            host.kill("SIGKILL")
+          } else if (mode === "crash") host.kill("SIGKILL")
+          else if (mode === "lead-exit") writeFileSync(release, "exit")
+          else connection.send({ type: "control", action: "stop", generation: run.generation })
+          await until(() => identities.every((identity) => identityState(identity) === "dead"))
+          await host.exited
+          if (mode === "stop" || mode === "lead-exit") {
+            expect(acknowledged).toBe(true)
+            expect(readHost(fixture.home, run.id)?.cleanup?.complete).toBe(true)
+          }
+          expect(sentinel.exitCode).toBeNull()
+        } finally {
+          connection?.close()
+          if (host.exitCode === null) host.kill("SIGKILL")
+          if (sentinel.exitCode === null) sentinel.kill("SIGKILL")
+          await Promise.all([host.exited, sentinel.exited])
+          restoreDebugPrivilege?.()
+          fixture.cleanup()
         }
-        expect(sentinel.exitCode).toBeNull()
-      } finally {
-        connection?.close()
-        if (host.exitCode === null) host.kill("SIGKILL")
-        if (sentinel.exitCode === null) sentinel.kill("SIGKILL")
-        await Promise.all([host.exited, sentinel.exited])
-        restoreDebugPrivilege?.()
-        fixture.cleanup()
-      }
-    }, 25000)
+      },
+    )
 })

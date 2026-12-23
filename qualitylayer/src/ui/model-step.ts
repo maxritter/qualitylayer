@@ -63,7 +63,7 @@ function revisionSettledLine(
   const extra = settled.find((item) => item.kind === "extra-review")
   if (extra !== undefined)
     kept.push(extra.what.startsWith("None") ? "no extra review" : "the extra review")
-  if (settled.some((item) => item.kind === "done")) kept.push("Done means")
+  if (settled.some((item) => item.kind === "done")) kept.push("how we prove it")
   if (
     items.some((item) => item.state === "settled" && item.kindLabel.startsWith("Decided with you"))
   )

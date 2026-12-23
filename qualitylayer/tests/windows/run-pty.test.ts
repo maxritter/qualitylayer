@@ -171,5 +171,5 @@ describe.skipIf(process.platform !== "win32")("native Windows ConPTY", () => {
       await host.exited
       fixture.cleanup()
     }
-  }, 30000)
+  })
 })

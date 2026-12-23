@@ -14,13 +14,13 @@ export function stripInlineCode(text: string): string {
 }
 
 /** Compact Done means badge text (caps long point lists like 10+ points on large builds). */
-export function compactDmLabel(points: readonly number[]): { label: string; title: string } {
+export function provesLabel(points: readonly number[]): { label: string; title: string } {
   const full = points.join(", ")
-  if (points.length <= 3) return { label: `DM ${full}`, title: `Done means ${full}` }
+  if (points.length <= 3) return { label: `Proves ${full}`, title: `Proves points ${full}` }
   const shown = points.slice(0, 2).join(", ")
   return {
-    label: `DM ${shown} +${points.length - 2}`,
-    title: `Done means ${full}`,
+    label: `Proves ${shown} +${points.length - 2}`,
+    title: `Proves points ${full}`,
   }
 }
 

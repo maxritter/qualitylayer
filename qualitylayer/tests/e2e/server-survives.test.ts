@@ -190,7 +190,7 @@ describe("a broken task", () => {
       expect(lines).toHaveLength(2)
       expect(lines[1]).toMatch(/EACCES|EPERM/)
     }
-  }, 60_000)
+  })
 })
 
 describe("a stray rejection", () => {
@@ -206,7 +206,7 @@ describe("a stray rejection", () => {
     expect(lines[0]).toContain("Error: test rejection …")
     expect(lines[0]).not.toContain("abc123")
     await stillServing(world, running, ids)
-  }, 60_000)
+  })
 })
 
 describe("a route that throws", () => {
@@ -227,7 +227,7 @@ describe("a route that throws", () => {
     const lines = crashLines(world.repo)
     expect(lines).toHaveLength(1)
     expect(lines[0]).toContain(" request v")
-  }, 60_000)
+  })
 })
 
 describe("a git that dies mid-read", () => {
@@ -247,7 +247,7 @@ describe("a git that dies mid-read", () => {
     expect(world.gitDeaths()).toBeGreaterThan(0)
     await stillServing(world, running, ids)
     expect((await running.server.api(`/api/tasks/${ids.broken}`)).status).toBeLessThan(500)
-  }, 60_000)
+  })
 })
 
 describe("an uncaught exception", () => {
@@ -279,5 +279,5 @@ describe("an uncaught exception", () => {
     const lines = crashLines(world.repo)
     expect(lines).toHaveLength(1)
     expect(lines[0]).toContain(" exception v")
-  }, 60_000)
+  })
 })

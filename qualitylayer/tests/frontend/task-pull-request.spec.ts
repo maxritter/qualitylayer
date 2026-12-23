@@ -1,10 +1,9 @@
-// The Verify page after the approval, and the places that say what the pull request holds (App Model
-// draft: pr-open, pr-threads, pr-merged), in the browser on the demo adapter: the calm card with the
-// cost, the pull request's card with its checks and the thread held from someone who cannot write to
-// the repository, the Your turn card with the failing check, the command and Leave them for now, the
-// change under them, the track's Verify label, and Home's and the sidebar's rows for it. In the demo
-// the person and the agent work alone: no reviewer is asked. An approved task nobody has to act on is
-// filed with the shipped ones, its pull request open or not (Max, 10 November 2026).
+// The task after the approval, and the places that say what the pull request holds (App Model: pr-open,
+// pr-threads, pr-merged), in the browser on the demo adapter: the header's one line with Open on GitHub,
+// the list of its checks and comments with the ones held from someone who cannot write to the
+// repository, the Your turn card with the failing check, the command and Leave them for now, the track's
+// Verify label, and Home's and the sidebar's rows for it. An approved task nobody has to act on is filed
+// with the shipped ones, its pull request open or not (Max, 10 November 2026).
 
 import type { Page } from "@playwright/test"
 import { accessible, expect, geometry, openNavigation, test } from "./fixtures.ts"
@@ -19,9 +18,8 @@ import {
 } from "./task-helpers.ts"
 
 const SLUG = "usage-based-billing"
-const CARD = "[data-testid=pull-request-card]"
+const LIST = "[data-testid=pull-request-top] [data-testid=stage-list]"
 const TURN = "[data-testid=pull-request-turn]"
-const STATUS = "[data-testid=pull-request-status]"
 
 async function showCost(page: Page) {
   const opener = await openTaskAction(page, "Cost", "What it cost")
@@ -34,7 +32,7 @@ async function showCost(page: Page) {
 async function openReview(page: Page, moment: string) {
   await openMoment(page, moment)
   await goToStep(page, /^Verify/)
-  await expect(page.getByTestId("pull-request-top")).toBeVisible()
+  await expect(page.getByTestId("landing-line")).toBeVisible()
 }
 
 /** Nothing of a card is wider than its own box. */
@@ -50,78 +48,25 @@ async function sidebarRow(page: Page) {
 }
 
 test.describe("pr-open: approved, checks running", () => {
-  test("the calm card says what happened and its duration; cost opens on request and checks running come first", async ({
+  test("the header says where the request stands; its checks are closed rows, running ones first", async ({
     page,
   }) => {
     await openReview(page, "pr-open")
-    const calm = page.locator(STATUS)
-    await expect(calm.getByRole("heading")).toHaveText(
-      "Approved · pull request #412 opened on feat/usage-billing",
-    )
-    await expect(calm).toContainText("You are told when a review or a failing check needs you")
-    await expect(calm).not.toContainText("$")
-    await expect(calm).toContainText("7 h 40 min")
-    await expect(page.locator(TURN)).toHaveCount(0)
-
-    const card = page.locator(CARD)
-    await expect(card.getByRole("heading", { name: "Pull request #412", level: 2 })).toBeVisible()
-    await expect(card).toContainText("feat/usage-billing → main")
-    await expect(card.getByRole("link", { name: "Open on GitHub" })).toHaveAttribute(
+    await expect(page.getByTestId("landing-line")).toHaveText("Pull request #412 · checks running")
+    await expect(page.getByTestId("open-pull-request")).toHaveAttribute(
       "href",
       "https://github.com/acme/platform/pull/412",
     )
-    const rows = card.locator(".pr-row[data-result]")
+    await expect(page.locator(TURN)).toHaveCount(0)
+    const rows = page.locator(LIST).getByTestId("stage-item")
     await expect(rows).toHaveCount(4)
     await expect(rows.nth(0)).toContainText("CI · macOS")
     await expect(rows.nth(0)).toContainText("running")
     await expect(rows.nth(2)).toContainText("CI · Linux")
-    await expect(rows.nth(2)).toContainText("passed")
-    await expect(card).toContainText("QualityLayer follows the pull request and never merges it")
+    await expect(rows.nth(2)).toHaveAttribute("data-state", "done")
     await geometry(page)
-    await contained(page, CARD)
-    await contained(page, STATUS)
+    await contained(page, LIST)
     await showCost(page)
-  })
-
-  test("the card's header counts the change, and draws no Reviews while nobody reviews", async ({
-    page,
-  }) => {
-    await openReview(page, "pr-open")
-    const card = page.locator(CARD)
-    await expect(card.locator(".pr-n")).toHaveText(
-      "feat/usage-billing → main · 11 commits · 64 files · +1,204 −388",
-    )
-    await expect(card.getByRole("heading", { name: "Checks", level: 3 })).toBeVisible()
-    await expect(card.getByRole("heading", { name: "Reviews", level: 3 })).toHaveCount(0)
-    await expect(card.locator(".pr-row[data-kind=reviewer]")).toHaveCount(0)
-    await geometry(page)
-    await contained(page, CARD)
-  })
-
-  test("the approved, unmerged change keeps its code review under its PR cards", async ({
-    page,
-  }) => {
-    await openReview(page, "pr-open")
-    // Approved is not merged: the code stays open to read, with its viewed progress, until the merge.
-    await expect(page.getByRole("region", { name: "Code review", exact: true })).toBeVisible()
-    await expect(page.getByTestId("review-code-row")).toContainText("viewed")
-    // Cards first, the code after them.
-    const order = await page.evaluate(() => {
-      const at = (selector: string) => {
-        const el = document.querySelector(selector)
-        return el === null ? -1 : [...document.querySelectorAll("*")].indexOf(el)
-      }
-      return {
-        status: at("[data-testid=pull-request-status]"),
-        card: at("[data-testid=pull-request-card]"),
-        code: at('[aria-label="Code review"]'),
-      }
-    })
-    expect(order.status).toBeGreaterThan(0)
-    expect(order.card).toBeGreaterThan(order.status)
-    expect(order.code).toBeGreaterThan(order.card)
-    await expect(page.getByTestId("walkthrough")).toHaveCount(0)
-    await geometry(page)
   })
 
   test("the track says Verify is approved with its pull request open, not running", async ({
@@ -185,44 +130,33 @@ test.describe("pr-threads: a failing check waits on you, a thread is held", () =
     await contained(page, TURN)
   })
 
-  test("the pull request's card puts the failed check first and holds the outside thread under Reviews", async ({
+  test("the list puts the failed check first and holds what an outsider wrote", async ({
     page,
   }) => {
     await openReview(page, "pr-threads")
-    const card = page.locator(CARD)
-    const checks = card.locator(".pr-row[data-result]")
-    await expect(checks.first()).toContainText("CI · macOS shard 2")
-    await expect(checks.first()).toContainText("failed")
-    // Your turn explains the failure above the card; the card does not say it again.
-    await expect(checks.first()).not.toContainText(
-      "a window closed at midnight UTC was written twice",
-    )
-    // The log is in Your turn above; the card does not offer it twice.
-    await expect(checks.first().getByRole("link", { name: "Read the log" })).toHaveCount(0)
-    await expect(card.getByRole("heading", { name: "Reviews", level: 3 })).toBeVisible()
-    // A thread from someone who cannot write to the repository is held from the agent: it stands
-    // under Reviews with its line on GitHub, until the person hands it over.
-    const held = card.locator(".pr-row[data-kind=thread]")
-    await expect(held).toHaveCount(1)
-    await expect(held).toContainText("0xmallory")
-    await expect(held).toContainText("metering/dedupe.ts:57")
-    await expect(held).toContainText("cannot write to this repository")
-    await expect(held.getByRole("link", { name: /^Open the line/ })).toHaveAttribute(
+    const rows = page.locator(LIST).getByTestId("stage-item")
+    await expect(rows.first()).toContainText("CI · macOS shard 2")
+    await expect(rows.first()).toContainText("Failed")
+    // A thread from someone who cannot write to the repository is held from the agent, until the
+    // person hands it over.
+    const held = rows.filter({ hasText: /dedupe\.ts:12/ })
+    await expect(held).toContainText("held for you")
+    await held.getByRole("button").first().click()
+    await expect(held).toContainText("0xmallory cannot write to this repository")
+    await expect(held.getByRole("link", { name: "Open the line" })).toHaveAttribute(
       "href",
-      "https://github.com/acme/platform/pull/412#discussion_r57",
+      "https://github.com/acme/platform/pull/412#discussion_r12",
     )
     await expect(held.getByRole("button", { name: "Hand to agent" })).toBeVisible()
-    // A comment outside the threads is held the same way; handed over, it leaves the card.
-    const remark = card.locator(".pr-row[data-kind=remark]")
-    await expect(remark).toContainText("kit-lowe cannot write to this repository")
-    await expect(remark.getByRole("link", { name: /^Open the comment/ })).toBeVisible()
+    // A comment outside the threads is held the same way; handed over, it leaves the list.
+    const remark = rows.filter({ hasText: "kit-lowe commented" })
+    await remark.getByRole("button").first().click()
+    await expect(remark.getByRole("link", { name: "Open the comment" })).toBeVisible()
     await remark.getByRole("button", { name: "Hand to agent" }).click()
     await expect(remark).toHaveCount(0)
     await expect(held).toHaveCount(1)
-    await expect(card.locator(".pr-row[data-kind=reviewer]")).toHaveCount(0)
-    await expect(card.locator(".pr-n")).toContainText("11 commits · 64 files · +1,204 −388")
     await geometry(page)
-    await contained(page, CARD)
+    await contained(page, LIST)
   })
 
   test("the cards' links are reached with Tab, in the order they read, and each says where it goes", async ({
@@ -244,16 +178,14 @@ test.describe("pr-threads: a failing check waits on you, a thread is held", () =
     await geometry(page)
   })
 
-  test("Leave them for now quiets the card from the keyboard; the cards say the rest is on GitHub", async ({
-    page,
-  }) => {
+  test("Leave them for now quiets the card from the keyboard; the list stays", async ({ page }) => {
     await openReview(page, "pr-threads")
     const leave = page.getByRole("button", { name: "Leave them for now" })
     await leave.focus()
     await expect(leave).toBeFocused()
     await page.keyboard.press("Enter")
     await expect(page.locator(TURN)).toHaveCount(0)
-    await expect(page.locator(STATUS)).toBeVisible()
+    await expect(page.locator(LIST)).toBeVisible()
     // Nothing waits any more, so the task is filed with the shipped ones.
     const row = await sidebarRow(page)
     await expect(row).toHaveAttribute("data-group", "shipped")
@@ -300,27 +232,19 @@ test.describe("pr-threads: a failing check waits on you, a thread is held", () =
     await tooltipsSettled(page)
     await accessible(page)
     await accessibleWithin(page, TURN)
-    await accessibleWithin(page, CARD)
+    await accessibleWithin(page, LIST)
   })
 })
 
 test.describe("pr-merged: the task is closed", () => {
-  test("Shipped says merged without dollars; cost opens on request and all checks passed", async ({
+  test("the header says where it went and offers a follow-up; the list is gone", async ({
     page,
   }) => {
     await openReview(page, "pr-merged")
-    const calm = page.locator(STATUS)
-    await expect(calm.getByRole("heading")).toHaveText("Merged into main · pull request #412")
-    await expect(calm.locator("header p")).toHaveCount(0)
-    await expect(calm).not.toContainText("$")
-    await expect(calm).toContainText("7 h 40 min")
-    const card = page.locator(CARD)
-    await expect(card.getByRole("heading", { name: "Merged", level: 3 })).toBeVisible()
-    await expect(card).toContainText("Merged into main")
-    await expect(card).toContainText("All checks passed")
+    await expect(page.getByTestId("landing-line")).toHaveText("Merged into main")
+    await expect(page.getByRole("button", { name: "Start a follow-up" })).toBeVisible()
     await expect(page.locator(TURN)).toHaveCount(0)
-    // Merged Verify has no code row; Files keeps the branch and read-only code entry point.
-    await expect(page.getByRole("region", { name: "Code review", exact: true })).toHaveCount(0)
+    await expect(page.locator(LIST)).toHaveCount(0)
     await expect(page.getByTestId("task-branch")).toHaveCount(0)
     const files = await openFiles(page)
     await expect(files.getByTestId("card-branch")).toHaveText("feat/usage-billing")
@@ -330,7 +254,6 @@ test.describe("pr-merged: the task is closed", () => {
     await page.keyboard.press("Escape")
     await expect(code).toBeHidden()
     await geometry(page)
-    await contained(page, CARD)
     await showCost(page)
   })
 

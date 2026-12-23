@@ -130,7 +130,7 @@ describe("when a round is due", () => {
     } finally {
       stop()
     }
-  }, 20_000)
+  })
 })
 
 describe("what a round keeps and does", () => {

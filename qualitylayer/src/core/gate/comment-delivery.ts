@@ -1,28 +1,9 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { PLANNING_DOC } from "../comment-handling.ts"
-import { currentAnswerViews, currentTaskRecordOwner } from "../task/answer-migration.ts"
 import type { Task } from "../task/store.ts"
 import { agentActionable } from "../team/comments.ts"
 import { type Comment, readComments, writeComments } from "./comment-types.ts"
-
-/** Hand every comment on a document the gate decides on to the agent. */
-export async function deliver(
-  ctx: Ctx,
-  task: Pick<Task, "runtimeDir">,
-  doc: string,
-): Promise<Comment[]> {
-  const owner = await currentTaskRecordOwner(ctx, task)
-  if (owner) return (await currentAnswerViews(ctx, owner)).filter((answer) => answer.doc === doc)
-  return ctx.fs.withLock(join(task.runtimeDir, "comments.lock"), async () => {
-    const current = await readComments(ctx, task)
-    const next = current.map((c) =>
-      c.doc === doc && agentActionable(c, "resolve") ? { ...c, delivered: true } : c,
-    )
-    await writeComments(ctx, task, next)
-    return next.filter((c) => c.doc === doc && agentActionable(c, "resolve"))
-  })
-}
 
 function isRecoverablePlanningComment(c: Comment): boolean {
   return !c.immediate && c.build === undefined && c.source === undefined && PLANNING_DOC.test(c.doc)
@@ -31,11 +12,13 @@ function isRecoverablePlanningComment(c: Comment): boolean {
 function isWaitingToTake(c: Comment): boolean {
   if (!agentActionable(c, "resolve") || c.resolved !== undefined || c.answer !== undefined)
     return false
+  if (c.round) return true
+  if (c.stop) return false
   return c.delivered !== true || isRecoverablePlanningComment(c)
 }
 
 /**
- * Hand over fresh comments, plus unanswered planning comments previously included in a reply.
+ * Hand over fresh comments, plus unanswered decision and planning comments included in a reply.
  * Automatic delivery can be truncated before the words are read; an explicit take recovers them
  * until the agent answers or resolves the thread. Build and immediate answers remain one-shot.
  * `pickedAfter` is the task the build had just reported on.
@@ -52,11 +35,11 @@ export async function take(
     const picked = (c: Comment): Comment => ({
       ...c,
       delivered: true,
-      ...(c.build !== undefined || c.immediate
+      ...(c.pickedAt === undefined && (c.build !== undefined || c.immediate)
         ? { pickedAt: at, ...(pickedAfter !== undefined ? { pickedAfter } : {}) }
         : {}),
     })
-    if (fresh.length > 0) {
+    if (fresh.some((c) => !c.delivered || (c.build && c.pickedAt === undefined))) {
       await writeComments(
         ctx,
         task,

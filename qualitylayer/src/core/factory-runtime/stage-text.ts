@@ -1,15 +1,12 @@
-// What a factory adds to a stage's brief: the stage's own text, who the agent is there, the blocks
-// it names and the sections its page asks for. All of it is read from the version pinned to the task,
-// and it follows the workflow's own text; it never replaces it.
+// What follows the workflow's own text in a stage's brief: the factory's words for the stage (its text,
+// who the agent is there, the blocks it names), read from the version pinned to the task, and, at every
+// stage that ends in the person's decision, how to draw the page they read.
 
+import { phaseText } from "#workflow"
 import type { Ctx } from "../../ctx.ts"
-import type {
-  FactoryStageDef,
-  PlanSectionEdit,
-  ResolvedFactoryRun,
-} from "../../factory-contracts.ts"
+import type { FactoryStageDef, ResolvedFactoryRun, StageSurface } from "../../factory-contracts.ts"
 import { pageText } from "../factory/page-schema.ts"
-import { resolvePlanLayout } from "../factory/plan-sections.ts"
+import { stopOf, stopPageName } from "../stop/names.ts"
 import type { Task } from "../task/store.ts"
 import { readTaskFactoryRun } from "./pin-store.ts"
 import { standardSurface } from "./stage-hold.ts"
@@ -22,38 +19,39 @@ export function workerText(run: ResolvedFactoryRun, workerId: string | undefined
   return textOf(run, workerId && run.pinnedSpec.workers[workerId]?.instructionsFile)
 }
 
-/** One line per section the factory adds or leaves out, and a component section's own prompt. */
-function sectionLines(run: ResolvedFactoryRun, edits: readonly PlanSectionEdit[]): string[] {
-  const titles = new Map(
-    resolvePlanLayout({
-      taskType: "feature",
-      edits,
-      verifyProvesAcceptance: true,
-    }).orderedSlots.map((slot) => [slot.component ?? slot.id, slot.title]),
-  )
-  const lines = edits.flatMap((edit) => {
-    if (edit.op === "add") return [`- **${edit.title}:** ${edit.hint ?? "fill it for this task."}`]
-    if (edit.op === "omit") return [`- Leave out **${titles.get(edit.target) ?? edit.target}**.`]
-    return []
-  })
-  const prompts = edits.flatMap((edit) =>
-    edit.op === "component"
-      ? [`### ${titles.get(edit.component) ?? edit.component}\n\n${textOf(run, edit.component)}`]
-      : [],
-  )
-  return [
-    ...(lines.length > 0 ? [`The Plan's sections in this factory:\n\n${lines.join("\n")}`] : []),
-    ...prompts,
-  ]
-}
-
 function blockLines(run: ResolvedFactoryRun, stage: FactoryStageDef): string[] {
   const refs = [...(stage.buildBlocks ?? []), ...(stage.verifyBlocks ?? [])]
   const lines = refs.map((ref) => textOf(run, ref)).filter((text) => text !== "")
   return lines.length > 0 ? [lines.map((text) => `- ${text}`).join("\n")] : []
 }
 
-/** The factory's own words for one stage, as a section of its brief; empty when it adds none. */
+/** What a stop is for where no factory says it: a task without a run, and a gate without a prompt. */
+const ASK: Partial<Record<StageSurface, string>> = {
+  plan: "Review what will be built, what changes and for whom, how it works and how it will be proven.",
+  verify: "Review what was built, what is different from the Plan and how it was proven.",
+}
+
+/** What the person reviews at a stage's stop, in the factory's own sentence; null for a stage without one. */
+export function stopAsk(
+  stage: Pick<FactoryStageDef, "gates" | "gateOrder" | "surface">,
+): string | null {
+  const gate = stopOf(stage)
+  if (gate === null) return null
+  return gate.prompt.trim() || (ASK[stage.surface] ?? "Review what this stage found.")
+}
+
+/** How to draw the page of `stop`, and what its factory always wants on it. */
+export function drawPage(stop: string, ask: string, always = ""): string {
+  const text = (phaseText("page") ?? "")
+    .trimEnd()
+    .replaceAll("{page}", stopPageName(stop))
+    .replace("{ask}", () => ask)
+  return always === ""
+    ? text
+    : `${text}\n\n**This factory wants these parts on the page,** in the form that shows them best. One for the proof is the empty section above. Leave out an *only if* that does not apply.\n\n${always}`
+}
+
+/** One stage's brief beside the workflow's own text: the factory's words for it, then its page. */
 export function stageText(run: ResolvedFactoryRun, stageId: string): string {
   const stage = run.pinnedSpec.blueprint.stages[stageId]
   if (!stage) return ""
@@ -64,15 +62,13 @@ export function stageText(run: ResolvedFactoryRun, stageId: string): string {
     textOf(run, stage.component),
     told ? "" : workerText(run, stage.worker),
     ...blockLines(run, stage),
-    ...(stage.page !== undefined
-      ? [pageText(run, stage)]
-      : stage.surface === "plan"
-        ? sectionLines(run, stage.planSections ?? [])
-        : []),
   ].filter((part) => part !== "")
-  return parts.length === 0
-    ? ""
-    : [`## ${stage.displayName} in the ${run.factoryName} factory`, ...parts].join("\n\n")
+  const ask = stopAsk(stage)
+  return [
+    ...(parts.length > 0 ? [`## ${stage.displayName} in the ${run.factoryName} factory`] : []),
+    ...parts,
+    ...(ask === null ? [] : [drawPage(stage.id, ask, pageText(run, stage))]),
+  ].join("\n\n")
 }
 
 const SURFACE_OF = { plan: "plan", implement: "build", verify: "verify" } as const
@@ -84,14 +80,18 @@ export async function pinnedRunOf(ctx: Ctx, task: Task): Promise<ResolvedFactory
   return run !== null && run.runId === task.factory?.runId ? run : null
 }
 
-/** What the factory adds to Standard's text for `step`, while its stage for that step is at work. */
+/** What follows the workflow's text for `step`: the factory's words while its stage is at work, and the page. */
 export async function stepText(ctx: Ctx, task: Task, step: string): Promise<string> {
   if (!Object.hasOwn(SURFACE_OF, step)) return ""
   const run = await pinnedRunOf(ctx, task)
-  const stage = run?.executingStageId
+  if (run === null) {
+    const ask = ASK[SURFACE_OF[step as keyof typeof SURFACE_OF]]
+    return ask === undefined ? "" : drawPage(step, ask)
+  }
+  const stage = run.executingStageId
     ? run.pinnedSpec.blueprint.stages[run.executingStageId]
     : undefined
-  return run && stage?.surface === SURFACE_OF[step as keyof typeof SURFACE_OF]
+  return stage?.surface === SURFACE_OF[step as keyof typeof SURFACE_OF]
     ? stageText(run, stage.id)
     : ""
 }

@@ -731,6 +731,28 @@ test("Escape keeps the words for the next mark; a send uses them up", async () =
   view.unmount()
 })
 
+test("a comment kept for the decision leaves no pin of the field's own: its saved pin shows it", async () => {
+  const settled: string[] = []
+  const view = rtl.render(<QuickAskHost task={TASK} agentName="Claude Code" />)
+  rtl.act(() =>
+    openQuickAsk({
+      kind: "passage",
+      place: "Result page",
+      quote: "6 of 6 proven",
+      at: { x: 40, y: 80 },
+      context: async () => request(),
+      keep: async () => ({ status: "kept", where: "page" }),
+      onSettled: (outcome) => settled.push(outcome),
+    }),
+  )
+  const field = (await view.findByRole("textbox")) as HTMLTextAreaElement
+  rtl.fireEvent.change(field, { target: { value: "Say who it affects" } })
+  rtl.fireEvent.keyDown(field, { key: "Enter" })
+  await rtl.waitFor(() => expect(settled).toEqual(["staged"]))
+  expect(view.getByTestId("quick-ask-status").textContent).toContain("Comment added")
+  view.unmount()
+})
+
 test("leaving the page closes its field: the next page never shows the old place", async () => {
   function Open() {
     return <span data-testid="open">{useQuickAskMark() ? "open" : "closed"}</span>

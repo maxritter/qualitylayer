@@ -19,17 +19,28 @@ import {
   closeQuickAskOn,
   dropDraft,
   type QuickAskMark,
+  type SendOutcome,
   useQuickAskMark,
 } from "./store.ts"
 import "./quick-ask.css"
 
 function deliveredAnnouncement(result: Landed, agentName: string): string {
+  if (result.status === "kept") return "Comment added. It goes back with your decision"
   if (result.status === "queued") return `Queued for ${agentName}`
   if (result.status === "staged") return "Ready in the agent panel"
   return result.where === "terminal"
     ? `Typed into ${agentName}’s terminal`
     : `In ${agentName}’s conversation`
 }
+
+const notDelivered = (from: QuickAskMark, agentName: string): string =>
+  from.keep
+    ? "The comment was not saved. Your words are kept."
+    : `${agentName} did not get it. Your words and files are kept.`
+
+/** What the place hears. A comment kept for the decision shows its own saved pin: no second one. */
+const outcomeOf = ({ status }: Landed): SendOutcome =>
+  status === "staged" || status === "kept" ? "staged" : "sent"
 
 /**
  * Inside a dialog the field is drawn in the dialog (its focus stays there), whose own transform would
@@ -77,8 +88,12 @@ function deliverDraft(
     show?: () => void
     deliver?: (draft: MessageDraft) => Promise<QuickAskResult>
     start: ArtifactStart
+    keep?: QuickAskMark["keep"]
+    send?: QuickAskMark["send"]
   },
 ): Promise<QuickAskResult> {
+  const own = via.keep ?? via.send
+  if (own) return own(draft)
   if (via.start) return via.start.send(draft)
   if (via.deliver) return via.deliver(draft)
   return sendQuickAsk(via.task, draft, { show: via.show })
@@ -139,17 +154,18 @@ export function QuickAskHost({
   const send = async (from: QuickAskMark, draft: MessageDraft) => {
     setFailed(null)
     setStatus({ kind: "sending", at: from.at })
-    setAnnounce(`Sending to ${agentName}`)
+    if (!from.keep) setAnnounce(`Sending to ${agentName}`)
     // The field steps aside while the words travel; its places stay chosen until they arrive, so a
     // failed send comes back with every place, crumb and + still working.
     setSending(from)
     from.onSending?.()
-    const result = await deliverDraft(draft, { task, show, deliver, start })
+    const { keep, send: sendOwn } = from
+    const result = await deliverDraft(draft, { task, show, deliver, start, keep, send: sendOwn })
     setSending(null)
     if (result.status === "failed") {
       from.onSettled?.("failed")
       setStatus(null)
-      setAnnounce(`${agentName} did not get it. Your words and files are kept.`)
+      setAnnounce(notDelivered(from, agentName))
       setFailed({
         mark: from,
         text: draft.text,
@@ -159,7 +175,7 @@ export function QuickAskHost({
       })
       return
     }
-    from.onSettled?.(result.status === "staged" ? "staged" : "sent")
+    from.onSettled?.(outcomeOf(result))
     dropDraft()
     closeQuickAsk(from)
     // Staged words show in the agent panel that just opened: no second note over the page.

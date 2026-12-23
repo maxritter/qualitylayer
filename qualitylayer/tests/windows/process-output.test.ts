@@ -52,7 +52,7 @@ for (const code of [0, 1]) {
       await parent.exited
       removeOwnedFixtureDirectory(root)
     }
-  }, 15_000)
+  })
 }
 
 test("a running owned parent is not reported finished before its release", async () => {
@@ -99,4 +99,4 @@ test("a running owned parent is not reported finished before its release", async
     await parent.exited
     removeOwnedFixtureDirectory(root)
   }
-}, 15_000)
+})

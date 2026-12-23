@@ -19,7 +19,7 @@ import {
 import { finishPlannerForOutsideBuild } from "../handoff/outside.ts"
 import { implementPrompt } from "../handoff/prompt.ts"
 import { humanNeedBlockedTasks } from "../open-items.ts"
-import { consumePendingWakes, readPendingWakes } from "../run/pending-wake.ts"
+import { consumePendingWakes, dropWakes, readPendingWakes } from "../run/pending-wake.ts"
 import { sessionKey } from "../task/binding.ts"
 import { advance } from "../task/machine.ts"
 import type { Question } from "../task/question.ts"
@@ -348,6 +348,8 @@ export async function buildDone(
     checked === total && unproven.length === 0 ? "tasks_complete" : "work_deferred",
   )
   if (!advanced.ok) return advanced
+  // A request that sent the change back here has been worked: its wake has nothing left to say.
+  await dropWakes(ctx, task, "build-done", ({ kind }) => kind === "gate-changes")
   if (defer !== null && open.length + unproven.length > 0)
     await appendEvent(ctx, advanced.data, {
       event: "build_deferred",

@@ -11,6 +11,7 @@ import { createDemoApi } from "../../src/ui/demo/api.ts"
 import { LARGE, largeAsked, withLargeData } from "../../src/ui/demo/scale.ts"
 import { TASK_AGENT_FILES, TASK_FILES } from "../../src/ui/demo/task/index.ts"
 import type { Moment } from "../../src/ui/demo/task/moments.ts"
+import { SLICES } from "../../src/ui/demo/task/story-data.ts"
 
 const BILLING = DEMO_TASK_ID
 const LARGE_ADDRESS = "?scale=large"
@@ -191,12 +192,7 @@ describe("the three-step task", () => {
     const asking = large("plan-q")
     const task = await asking.task(BILLING)
     expect(task.batch?.members).toHaveLength(LARGE.questions)
-    expect(task.items).toHaveLength(LARGE.questions)
     const planning = large("plan-approve")
-    const plan = await planning.task(BILLING)
-    expect(plan.items?.filter((item) => item.id.startsWith("plan:decision:"))).toHaveLength(
-      LARGE.decisions,
-    )
     const text = await planning.doc(BILLING, TASK_FILES.plan)
     expect(text.markdown.match(/^### \d+\. /gm)).toHaveLength(LARGE.doneMeans)
     expect(text.markdown.match(/ql:decide d\d+ /g)).toHaveLength(LARGE.decisions)
@@ -208,7 +204,6 @@ describe("the three-step task", () => {
     const verifying = await large("verify-checking").task(BILLING)
     const done = verifying.checklist?.groups.find((group) => group.id === "done")
     expect(done?.rows).toHaveLength(LARGE.doneMeans)
-    expect(verifying.quality[0]?.findings?.length).toBeGreaterThanOrEqual(14)
     const reviewing = large("verify")
     const change = await reviewing.changes(BILLING)
     expect(change.files.length).toBeGreaterThanOrEqual(LARGE.changedFiles - 10)
@@ -237,7 +232,7 @@ describe("the three-step task", () => {
   test("the task is the demo's own without the address", async () => {
     const { api } = createDemoApi(() => {}, "plan", {}, "now")
     const task = await api.task(BILLING)
-    expect(task.slices).toHaveLength(11)
-    expect(task.progress?.total).toBe(28)
+    expect(task.slices).toHaveLength(SLICES.length)
+    expect(task.progress?.total).toBe(SLICES.flatMap((slice) => slice.tasks).length)
   })
 })

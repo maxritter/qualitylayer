@@ -8,7 +8,6 @@ import {
   type Comment,
   type DiffAnchor,
   diffAnchor,
-  putDrafts,
   readComments,
   reviewAsk,
 } from "../core/gate/comments.ts"
@@ -17,9 +16,11 @@ import { flattenItems } from "../core/items.ts"
 import { taskItems } from "../core/task/items.ts"
 import type { Task } from "../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
+import { saveDocumentDrafts, waitingStop } from "./api-comments-stop.ts"
 import { answerQuestions } from "./api-detail-helpers.ts"
 import { locate } from "./api-projects.ts"
 import type { CommentsBody } from "./api-types.ts"
+import { type WakeOutcome, wakeTaskSession } from "./task-wake.ts"
 import { ownsWorkflowAnchor, workflowProjection } from "./workflow-review.ts"
 
 const knownDoc = (doc: string): boolean =>
@@ -45,7 +46,7 @@ async function validateFinalAnchors(
   )
   if (anchored.length === 0) return ok(null)
   const current = new Map((await readComments(ctx, task)).map((c) => [c.id, c]))
-  const scoped = await workflowProjection(ctx, task, { untraced: true })
+  const scoped = await workflowProjection(ctx, task, { metadata: true, untraced: true })
   for (const draft of anchored) {
     const anchor = diffAnchor(draft.anchor)
     if (!anchor) {
@@ -97,6 +98,9 @@ function mapDraftComment(doc: string, c: Record<string, unknown>, known: Map<str
   const quote = typeof c.quote === "string" ? c.quote.slice(0, 2000) : ""
   return {
     id: typeof c.id === "string" ? c.id : undefined,
+    ...(typeof c.section === "string" ? { section: c.section.slice(0, 200) } : {}),
+    ...(typeof c.before === "string" ? { before: c.before.slice(0, 2000) } : {}),
+    ...(typeof c.after === "string" ? { after: c.after.slice(0, 2000) } : {}),
     quote: quote === "" && item !== undefined ? (known.get(item) ?? "").slice(0, 2000) : quote,
     remark: typeof c.remark === "string" ? c.remark.slice(0, 8000) : "",
     ...buildFinalAnchorFields(doc, c),
@@ -122,7 +126,8 @@ export async function putComments(
   }
   const found = await locate(ctx, id)
   if (!found.ok) return found
-  if (!knownDoc(body.doc)) {
+  const stop = await waitingStop(ctx, found.data.task)
+  if (!knownDoc(body.doc) && !(stop && body.doc === `stage:${stop.id}`)) {
     return err({ code: "bad_args", message: `the task has no document "${body.doc}"` })
   }
   const raw = body.comments.filter(
@@ -135,25 +140,41 @@ export async function putComments(
   const known = await loadItemQuotes(ctx, found.data.task, raw)
   const doc = body.doc
   const drafts = raw.map((c) => mapDraftComment(doc, c, known))
-  const saved = await putDrafts(ctx, found.data.task, doc, drafts)
+  const saved = await saveDocumentDrafts(ctx, found.data.task, stop, doc, drafts)
   await answerQuestions(ctx, found.data.task, saved)
   return ok({ comments: saved })
 }
 
+/**
+ * A comment on an item of the build, stored until an agent takes it. One on a line of the code also
+ * reaches the agent now: an idle session is woken, a busy one hears of it at its next turn.
+ */
 export async function postBuildComment(
   ctx: Ctx,
   id: string,
-  body: { kind?: unknown; id?: unknown; quote?: unknown; line?: unknown; remark?: unknown },
-): Promise<Result<{ comment: Comment }>> {
+  body: Record<string, unknown>,
+): Promise<Result<{ comment: Comment; wake?: WakeOutcome }>> {
   const anchor = buildAnchor(body)
   const remark = typeof body.remark === "string" ? body.remark.trim().slice(0, 8000) : ""
   if (anchor === undefined || remark === "") {
     return err({
       code: "bad_args",
-      message: `expected { kind: ${BUILD_KINDS.join(" | ")}, id, quote?, line?, remark }`,
+      message: `expected { kind: ${BUILD_KINDS.join(" | ")}, id, quote?, line?, end?, side?, remark, hold? }`,
     })
   }
   const found = await locate(ctx, id)
   if (!found.ok) return found
-  return ok({ comment: await addBuildComment(ctx, found.data.task, anchor, remark) })
+  const { task } = found.data
+  const stop = anchor.kind === "diff" ? await waitingStop(ctx, task) : null
+  const comment = await addBuildComment(ctx, task, anchor, remark, stop?.id)
+  // At a stop it goes back with the decision, which wakes the agent itself.
+  if (stop || body.hold === true || anchor.kind !== "diff") return ok({ comment })
+  const wake = await wakeTaskSession(ctx, task, {
+    kind: "feedback-batch",
+    step: "implement",
+    commentIds: [comment.id],
+    count: 1,
+    summary: `${anchor.id}${anchor.line === undefined ? "" : `:${anchor.line}`}`,
+  })
+  return ok({ comment, wake })
 }

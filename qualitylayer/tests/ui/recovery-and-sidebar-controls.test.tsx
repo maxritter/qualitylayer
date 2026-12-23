@@ -348,7 +348,6 @@ test("useTaskSidebar opens Files by default for outside tasks once without fight
     onCopy: async () => true,
     loadArtifact: async () => "",
     loadEvidence: async () => ({ kind: "text", text: "" }) as never,
-    handoff: {} as never,
     onOpenAgent: () => {
       openedAgent++
     },

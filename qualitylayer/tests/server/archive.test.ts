@@ -88,7 +88,7 @@ describe("archive and delete", () => {
     expect((await repo.run(["status", "--session", "fresh-session"])).json.task).toBeNull()
     // `next` only reads: it finds the restored task and binds no session.
     expect((await repo.run(["next"])).json.task).toBe(slug)
-  }, 60_000)
+  })
 
   test("deleting an archived task removes its plan and state for good, and nothing else", async () => {
     await data(`/api/tasks/${taskId}/archive`, {
@@ -121,7 +121,7 @@ describe("archive and delete", () => {
     expect((await listed()).map((task) => task.slug)).toEqual([task.slug])
     expect(boundSlug(ctx, project.data.id, keyOf("late-session"))).toBeNull()
     expect(boundSlug(ctx, project.data.id, keyOf("archive-owner"))).toBe(task.slug)
-  }, 60_000)
+  })
 
   test.each(["shipped", "abandoned"] as const)(
     "%s clears every binding for that task",

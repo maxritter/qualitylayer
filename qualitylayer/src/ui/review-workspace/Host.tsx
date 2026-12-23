@@ -1,40 +1,50 @@
-// The task page's holder of the Review workspace. Anything on the page can ask for it (open.ts): the
-// Review page's cards, a Files row, a Conversation chip, ⌘K. It reads the change when it is asked, so a
-// task page that never opens it never reads it, and opens at the file that was asked for.
+// The task page's holder of its code. It reads the change once for everything that names it
+// (useTaskCode.ts) and draws the Review workspace over the page when anything asks for it (open.ts): the
+// Code side of a stage, a step, a Files row, a Conversation chip, ⌘K. What it opened stands still while
+// agents write; the workspace says when a newer version is there.
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useMemo, useState } from "react"
 import { createPortal } from "react-dom"
 import { findingFileStamp, findingRequest } from "../../core/review/line-drafts.ts"
-import type { Walkthrough as WalkthroughView } from "../../core/review/walkthrough.ts"
+import type { Walkthrough } from "../../core/review/walkthrough.ts"
 import type { TaskDetail } from "../api.ts"
 import { openInEditor, useEditor } from "../files/editor.ts"
 import { Disclosure } from "../kit/Fold.tsx"
 import { offersHostActions } from "../machines/framed.ts"
-import type { StepLive } from "../step-page/live.ts"
-import { useWalkthrough } from "../steps/verify/use-walkthrough.ts"
-import { rowsOf } from "../timeline/Walkthrough.tsx"
+import type { QuickAskMark } from "../quick-ask/store.ts"
+import { stepIsWorking } from "../steps/readiness.ts"
 import type { WalkthroughApi } from "../timeline/walkthrough-api.ts"
+import { useSwitchWord } from "./CodeSwitch.tsx"
 import { useFocusLayer } from "./focus.ts"
+import { filesIn, findingsFor, NOTHING_NEWER, newerThan, takeFiles } from "./freshness.ts"
 import { lineComments, lineDraftsAfter } from "./line-drafts.ts"
-import { publishWorkspaceShown, useReviewWorkspaceOpener } from "./open.ts"
+import { commentNotes, draftedNotes, findingNotes } from "./line-notes.ts"
+import { finalReviewOpen, lineRoute, stopOpen } from "./line-route.ts"
+import { useReviewWorkspaceOpener } from "./open.ts"
 import { type CodeMark, ExitButton, ReviewWorkspace } from "./ReviewWorkspace.tsx"
+import { useShownCode } from "./shown-code.ts"
+import { useTaskCodeRead } from "./useTaskCode.ts"
+
+/** How the words on a marked line travel: kept for the decision, or stored and sent now. */
+export type MarkRoute = Pick<QuickAskMark, "keep" | "send">
 
 type Props = {
   task: TaskDetail
   api: WalkthroughApi
-  live: StepLive | undefined
+  /** Moves whenever the task's agents did something: the change is read again then. */
+  activity: number
   reload: (() => void) | undefined
-  /** Lines marked in the code: the quick field opens there, whenever the workspace is open. */
-  onMark?: (mark: CodeMark) => void
+  /** Lines marked in the code: the quick field opens there. */
+  onMark?: (mark: CodeMark, route: MarkRoute) => void
 }
 
-/** The workspace for one opening: the change is read first, then drawn at the file asked for. */
-function ReadFailure({
+/** The workspace's frame before there is a change to draw: it is being read, or could not be. */
+function Opening({
   reason,
   retry,
   close,
 }: {
-  reason: string
+  reason: string | null
   retry: () => void
   close: () => void
 }) {
@@ -58,83 +68,72 @@ function ReadFailure({
       <header className="rw-top">
         <b>Code</b>
         <span className="rw-sp" />
-        <span>— Changes unreadable</span>
-        <ExitButton onClick={close} primary />
+        <ExitButton onClick={close} />
       </header>
-      <main className="rw-main" role="alert">
-        <div className="rw-note">
-          <h2>Couldn't load changes</h2>
-          <p>Try again or exit.</p>
-          <button type="button" className="rw-btn" onClick={retry}>
-            Try again
-          </button>
-          <Disclosure head="Details">
-            <p>{reason}</p>
-          </Disclosure>
-        </div>
-      </main>
+      {reason === null ? (
+        <main className="rw-main">
+          <p className="rw-note" role="status">
+            Reading the changes…
+          </p>
+        </main>
+      ) : (
+        <main className="rw-main" role="alert">
+          <div className="rw-note">
+            <h2>Couldn't load changes</h2>
+            <p>Try again or exit.</p>
+            <button type="button" className="rw-btn" onClick={retry}>
+              Try again
+            </button>
+            <Disclosure head="Details">
+              <p>{reason}</p>
+            </Disclosure>
+          </div>
+        </main>
+      )}
     </div>,
     document.body,
   )
 }
 
-function Opened({
-  file,
-  slice,
-  checked,
-  onClose,
-  ...page
-}: Props & {
-  file: string | null
-  slice: number | null
-  checked?: string | undefined
-  onClose: () => void
-}) {
-  const view = useWalkthrough(page.api, page.task.id, "workspace", checked)
-  if (view.error !== null)
-    return <ReadFailure reason={view.error.message} retry={view.reload} close={onClose} />
-  return view.data === null ? null : (
-    <Workspace
-      {...page}
-      view={view.data}
-      file={file}
-      slice={slice}
-      checked={checked}
-      onClose={onClose}
-    />
-  )
-}
+type Asked = { file: string | null; slice: number | null; n: number }
 
-function isFinalGateDeciding(task: TaskDetail): boolean {
-  return (
-    task.gate !== null &&
-    task.gate.target === "final" &&
-    task.gate.decision === "pending" &&
-    !task.gate.settled
-  )
-}
+type Finding = Parameters<NonNullable<Parameters<typeof ReviewWorkspace>[0]["onFinding"]>>[0]
 
 async function recordFindingDecision(params: {
   api: WalkthroughApi
   task: TaskDetail
-  walkthrough: WalkthroughView
-  finding: Parameters<NonNullable<Parameters<typeof ReviewWorkspace>[0]["onFinding"]>>[0]
+  change: Walkthrough
+  finding: Finding
   kind: "adopted" | "dismissed"
   reason?: string
-  reload?: () => void
 }): Promise<void> {
-  const { api, task, walkthrough, finding: f, kind, reason, reload } = params
+  const { api, task, change, finding, kind, reason } = params
   if (kind === "adopted") {
-    const files = rowsOf(walkthrough).flatMap((row) => row.files)
-    const stamp = findingFileStamp(files.find((item) => item.path === f.file))
+    const stamp = findingFileStamp(filesIn(change).find((item) => item.path === finding.file))
     await api.putComments(
       task.id,
       "final",
-      lineDraftsAfter(task, { add: findingRequest(f, stamp) }),
+      lineDraftsAfter(task, { add: findingRequest(finding, stamp) }),
     )
   }
-  await api.finding(task.id, f.id, { kind, ...(reason !== undefined ? { reason } : {}) })
-  reload?.()
+  await api.finding(task.id, finding.id, { kind, ...(reason !== undefined ? { reason } : {}) })
+}
+
+/** The change as it was opened, what is newer beside it, and the ways to take the newer one over. */
+function useStillChange(latest: Walkthrough, refresh: () => void) {
+  const [shown, setShown] = useState(latest)
+  // Registered history and commits someone named never move.
+  const fixed = shown.changeScope?.history !== undefined || shown.changeScope?.range !== undefined
+  const newer = useMemo(
+    () => (fixed ? NOTHING_NEWER : newerThan(shown, latest)),
+    [fixed, shown, latest],
+  )
+  const take = useCallback(
+    (paths: readonly string[]) => setShown((before) => takeFiles(before, latest, paths)),
+    [latest],
+  )
+  const showNewest = useCallback(() => setShown(latest), [latest])
+  return { shown, fixed, fresh: { newer, take, showNewest, refresh } }
 }
 
 function Workspace({
@@ -142,118 +141,123 @@ function Workspace({
   api,
   reload,
   onMark,
-  view: walkthrough,
-  file,
-  slice,
-  checked,
+  asked,
+  latest,
+  readAgain,
   onClose,
-}: Props & {
-  view: WalkthroughView
-  file: string | null
-  slice: number | null
-  checked?: string | undefined
+}: Omit<Props, "activity"> & {
+  asked: Asked
+  latest: Walkthrough
+  readAgain: () => void
   onClose: () => void
 }) {
   const { editor } = useEditor(api)
+  const { shown, fixed, fresh } = useStillChange(latest, readAgain)
+  const word = useSwitchWord()
+  const shownCode = useShownCode()
+  const deciding = !fixed && finalReviewOpen(task)
   const comments = useMemo(() => lineComments(task), [task])
-  const readOnly = walkthrough.changeScope?.history !== undefined || checked !== undefined
-  const deciding = !readOnly && isFinalGateDeciding(task)
-  const openAction =
-    !readOnly && offersHostActions()
-      ? { open: { editor, run: (path: string) => void openInEditor(api, task.id, editor, path) } }
-      : {}
-  const clearAction =
-    !readOnly && typeof api.clearTaskChanges === "function"
-      ? {
-          onClearChanges: async () => {
-            await api.clearTaskChanges?.(task.id)
-            reload?.()
-            onClose()
-          },
-        }
-      : {}
-  const loadDiff = (path: string, signal?: AbortSignal, revision?: string, since?: string) =>
-    api.fileDiff(task.id, path, {
-      signal,
-      ...(walkthrough.changeScope && revision && !since ? { revision } : {}),
-      ...(checked ? { checked } : {}),
-      ...(since ? { since } : {}),
-    })
+  const { newer } = fresh
+  const notes = useMemo(() => {
+    const paths = filesIn(shown).map((file) => file.path)
+    return [
+      ...findingNotes(findingsFor(shown, latest, newer) ?? []),
+      ...commentNotes(task),
+      ...draftedNotes(task, paths),
+    ]
+  }, [shown, latest, newer, task])
+  const range = shown.changeScope?.range
+  const settled = () => {
+    reload?.()
+    readAgain()
+  }
+  const clearChanges = async () => {
+    await api.clearTaskChanges?.(task.id)
+    settled()
+    onClose()
+  }
+  const removeComment = async (id: string) => {
+    await api.putComments(task.id, "final", lineDraftsAfter(task, { remove: id }))
+    reload?.()
+  }
 
   return (
     <ReviewWorkspace
       taskId={task.id}
       title={task.title}
-      view={walkthrough}
+      word={task.type === "chat" ? "Chat" : word}
+      view={shown}
+      fresh={fresh}
       comments={comments}
+      notes={notes}
       deciding={deciding}
-      {...(!readOnly && onMark ? { onMark } : {})}
-      loadDiff={loadDiff}
-      loadSource={(request) => api.reviewFileSource(task.id, request, checked)}
-      {...openAction}
-      {...(!readOnly && task.findings !== undefined ? { findings: task.findings } : {})}
-      onFinding={(finding, kind, reason) =>
-        recordFindingDecision({ api, task, walkthrough, finding, kind, reason, reload })
+      fixing={task.reviewOnly?.start?.mine !== false && stepIsWorking(task)}
+      shown={shownCode}
+      oneFile={!stopOpen(task) && ["implement", "verify"].includes(task.stage)}
+      {...(!fixed && onMark
+        ? {
+            onMark: (mark: CodeMark) =>
+              onMark(mark, lineRoute({ api, task, change: shown, mark, reload })),
+          }
+        : {})}
+      loadDiff={(path, signal, revision, since) =>
+        api.fileDiff(task.id, path, {
+          signal,
+          ...(revision && !since ? { revision } : {}),
+          ...(range ? { checked: range } : {}),
+          ...(since ? { since } : {}),
+        })
       }
-      file={file}
-      initialSlice={slice}
+      loadSource={(request) => api.reviewFileSource(task.id, request, range)}
+      {...(!fixed && offersHostActions()
+        ? { open: { editor, run: (path: string) => void openInEditor(api, task.id, editor, path) } }
+        : {})}
+      {...(deciding
+        ? {
+            onFinding: (finding, kind, reason) =>
+              recordFindingDecision({ api, task, change: shown, finding, kind, reason }).then(
+                settled,
+              ),
+            onRemoveComment: removeComment,
+          }
+        : {})}
+      file={asked.file}
+      initialSlice={asked.slice}
       onClose={onClose}
-      {...clearAction}
+      {...(!fixed && typeof api.clearTaskChanges === "function"
+        ? { onClearChanges: clearChanges }
+        : {})}
     />
   )
 }
 
-export function ReviewWorkspaceHost(props: Props) {
-  const [asked, setAsked] = useState<{
-    file: string | null
-    slice: number | null
-    n: number
-    walkthrough?: WalkthroughView
-    checked?: string
-  } | null>(null)
+export function ReviewWorkspaceHost({ activity, ...page }: Props) {
+  const { task, api } = page
+  const [asked, setAsked] = useState<Asked | null>(null)
+  const [closed, setClosed] = useState(0)
+  const code = useTaskCodeRead({ api, task, activity, marked: closed })
   useReviewWorkspaceOpener(
-    props.task.id,
+    task.id,
     useCallback(
-      (
-        file: string | null,
-        checked?: string,
-        slice?: number | null,
-        walkthrough?: WalkthroughView,
-      ) =>
-        setAsked((was) => ({
-          file,
-          slice: slice ?? null,
-          n: (was?.n ?? 0) + 1,
-          ...(checked ? { checked } : {}),
-          ...(walkthrough ? { walkthrough } : {}),
-        })),
+      (file: string | null, slice: number | null) =>
+        setAsked((was) => ({ file, slice, n: (was?.n ?? 0) + 1 })),
       [],
     ),
   )
-  const onClose = useCallback(() => setAsked(null), [])
-  useEffect(() => {
-    publishWorkspaceShown(asked === null ? null : props.task.id)
-    return () => publishWorkspaceShown(null)
-  }, [asked, props.task.id])
-  if (!asked) return null
-  if (asked.walkthrough)
-    return (
-      <Workspace
-        key={asked.n}
-        {...props}
-        view={asked.walkthrough}
-        file={asked.file}
-        slice={asked.slice}
-        onClose={onClose}
-      />
-    )
+  const onClose = useCallback(() => {
+    setAsked(null)
+    setClosed((n) => n + 1)
+  }, [])
+  if (asked === null) return null
+  if (code.change === null)
+    return <Opening reason={code.error?.message ?? null} retry={code.reload} close={onClose} />
   return (
-    <Opened
+    <Workspace
       key={asked.n}
-      {...props}
-      file={asked.file}
-      slice={asked.slice}
-      checked={asked.checked}
+      {...page}
+      asked={asked}
+      latest={code.change}
+      readAgain={code.reload}
       onClose={onClose}
     />
   )

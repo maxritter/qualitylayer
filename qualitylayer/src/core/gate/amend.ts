@@ -189,7 +189,7 @@ async function userDecisionGuardError(
     code: "bad_args",
     message:
       `${why === "" ? "" : `${why}\n`}this amendment changes what the person approved (the Problem, the Scope or a Done means point in ${plan}, ` +
-      `or its ${DECIDED_BY_YOU}), which only they change. Put those passages back as approved; adding a step under a point is yours. ` +
+      `its ${DECIDED_BY_YOU} or the drawn page), which only they change. Put those passages back as approved; adding a step under a point is yours. ` +
       "Complete the approved promise; if it requires a decision only the person can make, ask them through the question flow " +
       "and record their answer before amending.",
   })
@@ -210,7 +210,7 @@ async function recordAmendment(input: {
 }): Promise<Result<AmendResult>> {
   const { ctx, task, options, plan, note, cards, taskIds, stale, baseline, reopened, decided } =
     input
-  const changed = await rebindAmendedDocs(ctx, task, stale)
+  const changed = await rebindAmendedDocs(ctx, task, stale, options.by)
   if (options.by === "user") await writeBaseline(ctx, task)
   else await rebaseCommands(ctx, task)
 
@@ -291,7 +291,7 @@ export async function amendWithin(
     decided.length === 0 &&
     !(await commandsMoved(ctx, task, baseline))
   if (nothingChanged) return emptyAmendResult(plan, options.by)
-  if (options.by === "agent" && (baseline === null || moved.agreed || moved.decided))
+  if (options.by === "agent" && (baseline === null || moved.agreed || moved.decided || moved.page))
     return userDecisionGuardError(ctx, task, plan)
 
   const validated = await validateAmendedDocs(ctx, task, stale)

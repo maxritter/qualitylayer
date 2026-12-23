@@ -52,4 +52,4 @@ for (const width of [1440, 390])
       } finally {
         await browser.close()
       }
-    }, 60_000)
+    })

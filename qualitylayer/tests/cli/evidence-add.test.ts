@@ -2,10 +2,12 @@ import { afterEach, expect, test } from "bun:test"
 import { join } from "node:path"
 import { crc32, deflateSync } from "node:zlib"
 import { evidenceCmd } from "../../src/cli/commands/evidence.ts"
+import { folderDoc } from "../../src/core/docs/names.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
-import { evidenceByRun } from "../../src/core/review/screens.ts"
+import { evidenceByRun, screenPairs } from "../../src/core/review/screens.ts"
 import { createTask, patchReadme } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"
+import { replaceBody } from "../helpers/taskDocs.ts"
 import { type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 let repo: TmpRepo
@@ -197,4 +199,54 @@ test("evidence add distinguishes missing, non-regular, and oversize (>2 MB) file
     expect(oversize.error.message).toContain("shorter command-output excerpt")
   }
   expect(await evidenceByRun(f.ctx, f.task)).toEqual([])
+})
+
+test("--screen names what an own picture shows, so it stands beside the planned drawing", async () => {
+  const f = await fixture()
+  const plan = join(f.task.dir, folderDoc("plan"))
+  await Bun.write(
+    plan,
+    replaceBody(
+      await Bun.file(plan).text(),
+      '# Plan\n\n## Interface\n\n```wireframe\nname: settings\nsurface: desktop\n\n<div class="screen">Settings</div>\n```\n',
+    ),
+  )
+  const added = await evidenceCmd(f.ctx, [
+    "add",
+    ...flags("r1", "scripted"),
+    "--screen",
+    "settings",
+    "--theme",
+    "dark",
+    f.picture,
+  ])
+  if (!added.ok) throw new Error(added.error.message)
+  expect(added.data).toMatchObject({ key: "settings", theme: "dark", outcome: "captured" })
+  const [pair] = await screenPairs(f.ctx, f.task)
+  expect(pair).toMatchObject({ key: "settings", outcome: "captured", stale: false })
+  expect(pair?.file).toBe((added.data as { file: string }).file)
+  for (const args of [
+    ["--screen", "../x", f.picture],
+    ["--screen", "settings", f.output],
+    ["--screen", "settings", "--theme", "blue", f.picture],
+  ])
+    expect((await evidenceCmd(f.ctx, ["add", ...flags("r1", "scripted"), ...args])).ok).toBe(false)
+})
+
+test("a picture a drawn page shows is kept, however many runs come after it", async () => {
+  const f = await fixture()
+  const shown = await evidenceCmd(f.ctx, ["add", ...flags("r0", "scripted"), f.picture])
+  if (!shown.ok) throw new Error(shown.error.message)
+  const { file } = shown.data as { file: string }
+  await Bun.write(
+    join(f.task.dir, "artifacts", "page-verify.html"),
+    `<!doctype html><html lang="en"><body><img data-ql-evidence="${file}" alt="Built"></body></html>`,
+  )
+  for (let n = 1; n <= 5; n++) {
+    const output = join(repo.root, `later-${n}.txt`)
+    await Bun.write(output, `run ${n}\n`)
+    expect((await evidenceCmd(f.ctx, ["add", ...flags(`r${n}`, "scripted"), output])).ok).toBe(true)
+  }
+  expect((await evidenceByRun(f.ctx, f.task)).map(({ run }) => run)).toContain("r0")
+  expect(await Bun.file(join(f.task.dir, file)).exists()).toBe(true)
 })

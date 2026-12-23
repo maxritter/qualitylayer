@@ -44,6 +44,8 @@ export type ShotDiagnostics = {
   errors: string[]
   blocked: string[]
   unresponsive?: true
+  /** The page is light although it was drawn in the dark theme (only with `probeResponsive`). */
+  staysLight?: true
   clipped?: { pageHeight: number; capturedHeight: number }
 }
 
@@ -129,6 +131,7 @@ export function diagnosticsCollector() {
   const errors: string[] = []
   const blocked = new Set<string>()
   let unresponsive = false
+  let staysLight = false
   const clip = (text: string) => text.slice(0, DIAGNOSTIC_CHARS)
   const sink: Sink = {
     requested: new Map<string, string>(),
@@ -150,10 +153,14 @@ export function diagnosticsCollector() {
     markUnresponsive: () => {
       unresponsive = true
     },
+    markLight: () => {
+      staysLight = true
+    },
     result: (): ShotDiagnostics => ({
       errors,
       blocked: [...blocked],
       ...(unresponsive ? { unresponsive: true as const } : {}),
+      ...(staysLight ? { staysLight: true as const } : {}),
     }),
   }
 }

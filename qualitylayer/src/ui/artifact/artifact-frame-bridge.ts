@@ -1,12 +1,14 @@
-import { ARTIFACT_PAGE_NAME } from "../../core/artifact/format.ts"
+import { ARTIFACT_PAGE_NAME, type ArtifactRect } from "../../core/artifact/format.ts"
 import type {
+  ArtifactColumn,
   ArtifactLayout,
   ArtifactMark,
-  ArtifactPart,
   ArtifactScroll,
   ArtifactSnapshotItem,
+  LocatedPlace,
 } from "./ArtifactPageFrame.tsx"
-import { plainLine, readMarkOrSelection } from "./artifact-frame-mark.ts"
+import { isCodePath, num, readLayout, within } from "./artifact-frame-layout.ts"
+import { readMarkOrSelection } from "./artifact-frame-mark.ts"
 
 export type BridgeMessage =
   | { kind: "layout"; layout: ArtifactLayout }
@@ -18,11 +20,9 @@ export type BridgeMessage =
   | { kind: "mark"; mark: ArtifactMark }
   | { kind: "selection"; selection: ArtifactMark | null }
   | { kind: "snapshot"; items: ArtifactSnapshotItem[] }
-
-const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null)
-
-const within = (value: number | null, most: number) =>
-  value === null ? null : Math.min(Math.max(value, -most), most)
+  | { kind: "code"; path: string }
+  | { kind: "located"; places: LocatedPlace[] }
+  | { kind: "column"; column: ArtifactColumn }
 
 const inBounds = (value: number | null, max: number): value is number =>
   value !== null && value >= 0 && value <= max
@@ -48,77 +48,31 @@ function readPageLink(d: Record<string, unknown>): BridgeMessage | null {
   }
 }
 
-function readPartFocus(raw: unknown): ArtifactPart["focus"] | undefined {
-  const f = (raw ?? {}) as Record<string, unknown>
-  const top = within(num(f.top), 200_000)
-  const left = within(num(f.left), 8_000)
-  const width = within(num(f.width), 8_000)
-  const height = within(num(f.height), 200_000)
-  if (top === null || left === null) return undefined
-  if (width === null || height === null || width <= 0 || height <= 0) return undefined
-  return { top, left, width, height }
+const PLACE_FOUND = new Set(["element", "section", "gone"])
+
+const BOX_LIMITS = { x: 8_000, y: 200_000, width: 8_000, height: 200_000 }
+
+function readBox(r: Record<string, unknown>): ArtifactRect | null {
+  const sides = Object.entries(BOX_LIMITS).map(([side, most]) => [side, within(num(r[side]), most)])
+  return sides.some(([, value]) => value === null) ? null : Object.fromEntries(sides)
 }
 
-function readPartInk(raw: unknown): ArtifactPart["ink"] | undefined {
-  const k = (raw ?? {}) as Record<string, unknown>
-  const left = within(num(k.left), 8_000)
-  const width = within(num(k.width), 8_000)
-  return left !== null && width !== null && width > 0 ? { left, width } : undefined
-}
-
-function readLayoutPart(raw: unknown): ArtifactPart[] {
-  const s = (raw ?? {}) as Record<string, unknown>
-  const top = num(s.top)
-  if (typeof s.id !== "string" || typeof s.label !== "string" || top === null) return []
-  const ink = readPartInk(s.ink)
-  const focus = readPartFocus(s.focus)
+function readPlace(raw: unknown): LocatedPlace[] {
+  const r = (raw ?? {}) as Record<string, unknown>
+  if (typeof r.key !== "string" || r.key === "" || typeof r.how !== "string") return []
+  if (!PLACE_FOUND.has(r.how)) return []
+  const key = r.key.slice(0, 200)
+  if (r.how === "gone") return [{ key, how: "gone" }]
+  const box = readBox(r)
+  if (box === null) return []
   return [
     {
-      id: s.id.slice(0, 200),
-      label: s.label.slice(0, 200),
-      ...(stateName(s.state) ? { state: s.state } : {}),
-      top,
-      left: num(s.left) ?? 0,
-      width: num(s.width) ?? 0,
-      height: num(s.height) ?? 0,
-      ...(ink ? { ink } : {}),
-      ...(focus ? { focus } : {}),
+      key,
+      how: r.how as "element" | "section",
+      box: { ...box, width: Math.max(0, box.width), height: Math.max(0, box.height) },
+      ...(r.hidden === true ? { hidden: true } : {}),
     },
   ]
-}
-
-function readLayout(d: Record<string, unknown>): BridgeMessage | null {
-  const size = (d.size ?? {}) as Record<string, unknown>
-  const width = num(size.width)
-  const height = num(size.height)
-  if (width === null || height === null) return null
-  const parts = (Array.isArray(d.sections) ? d.sections : []).slice(0, 200).flatMap(readLayoutPart)
-  const contentHeight = num(size.contentHeight)
-  const states = readStates(d.states)
-  const state =
-    states && typeof d.state === "string" && states.includes(d.state) ? d.state : undefined
-  return {
-    kind: "layout",
-    layout: {
-      width: Math.min(Math.max(1, width), 8_000),
-      height: Math.min(Math.max(1, height), 200_000),
-      ...(contentHeight !== null && contentHeight > 0
-        ? { contentHeight: Math.min(height, contentHeight) }
-        : {}),
-      parts,
-      ...(states ? { states } : {}),
-      ...(state ? { state } : {}),
-    },
-  }
-}
-
-const stateName = (v: unknown): v is string =>
-  typeof v === "string" && v.trim() !== "" && v.length <= 40 && plainLine(v) === v
-
-function readStates(raw: unknown): string[] | undefined {
-  if (!Array.isArray(raw)) return undefined
-  const names = [...new Set(raw.slice(0, 12).filter(stateName))]
-  return names.length ? names : undefined
 }
 
 function readSnapshotItem(raw: unknown): ArtifactSnapshotItem[] {
@@ -164,6 +118,13 @@ function readScroll(d: Record<string, unknown>): BridgeMessage | null {
   return { kind: "scroll", scroll: { x, y, unit: d.unit } }
 }
 
+function readColumn(d: Record<string, unknown>): BridgeMessage | null {
+  const left = num(d.left)
+  const width = num(d.width)
+  if (!inBounds(left, 8_000) || !inBounds(width, 8_000) || width === 0) return null
+  return { kind: "column", column: { left, width } }
+}
+
 const BRIDGE_READERS: Record<string, (d: Record<string, unknown>) => BridgeMessage | null> = {
   "runtime-error": readRuntimeError,
   page: readPageLink,
@@ -173,6 +134,12 @@ const BRIDGE_READERS: Record<string, (d: Record<string, unknown>) => BridgeMessa
   mark: readMarkOrSelection,
   selection: readMarkOrSelection,
   snapshot: readSnapshot,
+  code: (d) => (isCodePath(d.path) ? { kind: "code", path: d.path } : null),
+  located: (d) =>
+    Array.isArray(d.places)
+      ? { kind: "located", places: d.places.slice(0, 200).flatMap(readPlace) }
+      : null,
+  column: readColumn,
   key: (d) =>
     typeof d.key === "string" && d.key.length <= 12 ? { kind: "key", key: d.key } : null,
 }

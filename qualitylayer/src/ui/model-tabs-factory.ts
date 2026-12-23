@@ -100,9 +100,18 @@ export function buildFactoryStageTabs(task: TaskDetail, run: ResolvedFactoryRun)
   })
 }
 
+/** The kind of stage an address without a stage names by its document; null for any other file. */
+function surfaceNamed(task: TaskDetail, doc: string | null): StageSurface | null {
+  if (doc === null) return task.action === "implement" ? "plan" : null
+  if (doc === "verify") return "verify"
+  if (doc === "checkpoint" || doc === "implement") return "build"
+  return doc === fileOf(task, "plan") ? "plan" : null
+}
+
 /**
- * The stage whose page the route shows: the one it names, else the one that runs. Once a Plan is
- * approved and nothing builds yet the task still opens on that Plan, so the track marks its stage.
+ * The stage whose page the route shows: the one it names, by id or by its document, else the one that
+ * runs. Once a Plan is approved and nothing builds yet the task still opens on that Plan, so the
+ * track marks its stage. A finished build read while Verify runs is the build's page, not Verify's.
  */
 export function viewedFactoryStage(
   task: TaskDetail,
@@ -110,11 +119,13 @@ export function viewedFactoryStage(
 ): string | undefined {
   const run = task.factoryRun
   if (stageId !== undefined || !run) return stageId
-  const stages = Object.values(run.pinnedSpec.blueprint.stages)
-  const shown =
-    doc === "verify" ? "verify" : doc === null && task.action === "implement" ? "plan" : null
-  const named = stages.find((stage) => stage.surface === shown)?.id ?? run.executingStageId
-  if (named) return named
+  const { stages: byId } = run.pinnedSpec.blueprint
+  const stages = Object.values(byId)
+  const running = run.executingStageId ? byId[run.executingStageId] : undefined
+  const shown = surfaceNamed(task, doc)
+  const named = running?.surface === shown ? running : stages.find((s) => s.surface === shown)
+  const found = named?.id ?? run.executingStageId
+  if (found) return found
   // A factory without a Verify stage (a pull request review) ends on the page of its last one.
   const verifies = stages.some((stage) => stage.surface === "verify")
   const rests = doc === null || doc === "verify"

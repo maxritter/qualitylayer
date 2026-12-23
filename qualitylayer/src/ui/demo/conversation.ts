@@ -9,7 +9,11 @@ import type {
 } from "../../core/conversation/types.ts"
 import type { TurnChanges } from "../../core/run/turn-snapshots.ts"
 import type { RunWindow } from "../run-context.tsx"
-import { galleryConversation, galleryTurnChanges, storyScene } from "./gallery-conversation.ts"
+import { runTaskId } from "../runs-api.ts"
+import { asksForCap, CAP_ANSWER } from "./cap-request.ts"
+import type { DemoScene } from "./conversation-scene.ts"
+import { galleryConversation, galleryTurnChanges } from "./gallery-conversation.ts"
+import { placeOf } from "./story-place.ts"
 
 /** The page's start: every time of the session counts back from it, so reads of it agree with each other. */
 const START = Date.now()
@@ -355,19 +359,25 @@ function usageOf(run: RunWindow): ConversationUsage | undefined {
 /** Messages typed into the demonstration, by run: each adds itself and a note, and no agent reads it. */
 const typed = new Map<string, ConversationEvent[]>()
 
+/** A message belongs to the part of the story it was typed in: the next part has a session of its own. */
+const typedIn = (run: RunWindow): string => `${run.id} ${placeOf(runTaskId(run))?.at ?? ""}`
+
 /** What was typed into a window as a person pastes and presses Enter. */
-export function demoMessage(run: string, input: string) {
+export function demoMessage(run: RunWindow, input: string) {
   const text = input.replace("\x1b[200~", "").replace("\x1b[201~", "").replace(/\r$/, "").trim()
   if (!text) return
-  const list = typed.get(run) ?? []
+  const key = typedIn(run)
+  const list = typed.get(key) ?? []
   const n = list.length / 2
-  typed.set(run, [
+  typed.set(key, [
     ...list,
     { id: `typed-${n}-u`, kind: "user", text, at: new Date().toISOString() },
     {
       id: `typed-${n}-a`,
       kind: "assistant",
-      text: "This demonstration runs no agent, so nothing reads this message.",
+      text: asksForCap(text)
+        ? CAP_ANSWER
+        : "This demonstration runs no agent, so nothing reads this message.",
     },
   ])
 }
@@ -398,28 +408,6 @@ function demoApproval(agent: PendingApproval["agent"]): PendingApproval {
   }
 }
 
-/** What the page's address asks the demonstration to show instead of the usual session. */
-export type DemoScene = { gallery?: string; turns?: number }
-
-/**
- * `?gallery=<name>` picks a gallery session, `?turns=<n>` a session of that many short turns.
- * The demo story (`?story`, story-world.ts) with a moment (`?moment=`) shows the billing
- * task's own session at that step; without it the moment keeps the general session its checks exercise.
- */
-export function demoScene(search: string): DemoScene {
-  const params = new URLSearchParams(search)
-  const turns = Number(params.get("turns"))
-  const moment = params.get("moment")
-  const gallery =
-    params.get("gallery") ?? (moment && params.has("story") ? storyScene(moment) : undefined)
-  return {
-    ...(gallery ? { gallery } : {}),
-    ...(Number.isInteger(turns) && turns > 0 ? { turns: Math.min(turns, MOST_TURNS) } : {}),
-  }
-}
-
-/** Short turns a long session can hold: the most any page of the demonstration draws. */
-const MOST_TURNS = 5000
 /** Events one read of a long session carries; the rest waits behind "Show earlier". */
 const PAGE_EVENTS = 300
 
@@ -459,7 +447,7 @@ export function demoEarlier(turns: number, before: string): ConversationPage | u
 
 /** A message typed here ends the illustrated work, so the reply shows after it. */
 const runningOf = (run: RunWindow) =>
-  run.status === "running" && run.attention !== "waiting" && !typed.has(run.id)
+  run.status === "running" && run.attention !== "waiting" && !typed.has(typedIn(run))
 
 /**
  * What the second turn changed in the worktree, as the server's record of it would say. The Conversation
@@ -504,13 +492,16 @@ export function demoConversation(
     run.status === "running" &&
     !answered.has(run.id)
   const running = runningOf(run)
-  const illustrated = scene.gallery ? galleryConversation(scene.gallery) : undefined
+  const illustrated = scene.gallery ? galleryConversation(scene.gallery, scene.said) : undefined
   const long = scene.turns ? longSession(scene.turns) : undefined
   const events = [
     ...(illustrated?.events ?? long ?? session(running, asks)),
-    ...(typed.get(run.id) ?? []),
+    ...(typed.get(typedIn(run)) ?? []),
   ]
-  const cursor = `demo-${events.length}`
+  // Another part of the story is another record: the reader starts it from the top.
+  const record = `demo-${scene.gallery ?? ""}${scene.said ?? ""}-`
+  const cursor = `${record}${events.length}`
+  const fresh = after === undefined || !after.startsWith(record)
   // A long session sends its newest events; the older ones are read on request.
   const first = long ? Math.max(0, events.length - PAGE_EVENTS) : 0
   const earlier = long ? earlierOf(events, first) : undefined
@@ -520,8 +511,8 @@ export function demoConversation(
     question: null,
     checklist: null,
     events: after === cursor ? [] : events.slice(first),
-    ...(after === undefined ? { reset: true as const } : {}),
-    ...(earlier && after === undefined ? { earlier } : {}),
+    ...(fresh ? { reset: true as const } : {}),
+    ...(earlier && fresh ? { earlier } : {}),
     usage: usageOf(run),
     state: illustrated?.state ?? (running ? "working" : "idle"),
     cursor,

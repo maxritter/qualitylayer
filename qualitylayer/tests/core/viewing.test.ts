@@ -69,4 +69,4 @@ test("viewing validates artifact pages and freshness, and deletion removes its r
   } finally {
     repo.cleanup()
   }
-}, 120_000)
+})

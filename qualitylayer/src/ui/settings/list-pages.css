@@ -33,26 +33,6 @@
   color: var(--ql-text-muted);
   opacity: 1;
 }
-.q-md-person {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 10px;
-}
-.q-md-avatar {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border: 1px solid var(--ql-accent-line);
-  border-radius: 50%;
-  color: var(--ql-accent);
-  background: var(--ql-bg);
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 1;
-}
 .q-md-pages {
   display: flex;
   flex-wrap: wrap;
@@ -88,13 +68,6 @@
   .q-md-find {
     flex: auto;
     height: 44px;
-  }
-  .q-md-person {
-    align-items: start;
-    gap: 8px;
-  }
-  .q-md-avatar {
-    margin-top: 2px;
   }
   .q-md-pages {
     padding: 12px;

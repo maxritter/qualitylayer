@@ -1,0 +1,456 @@
+/* A stop: the line of facts, the quiet lines above the page, and the page or the document. The drawn
+   page brings its own look, so this sheet gives it the whole column and nothing around it. */
+
+@layer components {
+  /* ── The facts, in the header ────────────────────────────── */
+  .stop-facts li[data-tone="danger"] {
+    border-color: var(--ql-danger-line);
+    background: var(--ql-danger-soft);
+  }
+  .stop-facts li[data-tone="warn"] {
+    border-color: var(--ql-amber-line);
+    background: var(--ql-amber-soft);
+  }
+  .stop-facts li[data-tone="danger"] :is(svg, b) {
+    color: var(--ql-danger);
+  }
+  .stop-facts li[data-tone="warn"] :is(svg, b) {
+    color: var(--ql-amber-ink);
+  }
+  .stop-facts svg {
+    flex: none;
+    align-self: center;
+    width: 14px;
+    height: 14px;
+    color: var(--ql-text-dim);
+  }
+  .stop-facts li:has(> .bd-fjump:hover) {
+    border-color: var(--ql-border-strong);
+  }
+  .stop-facts .bd-fjump[aria-expanded="true"] b {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .stop-facts .bd-ticks > i.todo {
+    background: var(--ql-border-strong);
+  }
+  /* What a click in the line opened: the whole width under it, whatever stands beside its button. A list
+     with a frame of its own gets no second one around it. */
+  .stop-panel {
+    order: 1;
+    flex: 1 0 100%;
+    min-width: 0;
+    max-width: 100%;
+    margin-block: 4px 6px;
+    font-size: 13px;
+  }
+  .stop-panel:has(> :is(.stop-decided, .stop-comments, .stop-revision, .q-original)) {
+    padding: 4px 14px;
+    border: 1px solid var(--ql-border);
+    border-radius: 10px;
+  }
+
+  /* ── The points with their proof ─────────────────────────── */
+  /* Under a drawn page it goes on in the page's own column, as the page's last section. */
+  .stop-drawn + .stop-proof-section {
+    margin-top: 18px;
+    padding-bottom: 24px;
+  }
+  .stop-drawn + .stop-proof-section h2 {
+    margin: 0 0 6px;
+    padding: 0;
+    border: 0;
+    font-size: 21px;
+    line-height: 1.25;
+  }
+  .stop-proof {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .stop-proof li + li {
+    border-top: 1px solid var(--ql-line);
+  }
+  .stop-proof-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 14px;
+    align-items: baseline;
+    gap: 16px;
+    width: 100%;
+    padding: 10px 0;
+    border: 0;
+    background: none;
+    color: var(--ql-text);
+    font: inherit;
+    font-size: 14px;
+    line-height: 1.5;
+    text-align: left;
+    cursor: pointer;
+  }
+  .stop-proof-row:hover .stop-proof-title {
+    text-decoration: underline;
+    text-decoration-color: var(--ql-border-strong);
+    text-underline-offset: 3px;
+  }
+  .stop-proof-row:focus-visible {
+    border-radius: 4px;
+    outline: 2px solid var(--ql-accent);
+    outline-offset: 2px;
+  }
+  .stop-proof-row > svg {
+    align-self: center;
+    color: var(--ql-text-dim);
+  }
+  .stop-proof-title {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .stop-proof-title small {
+    display: block;
+    color: var(--ql-text-muted);
+    font-size: 12.5px;
+  }
+  .stop-proof-end {
+    color: var(--ql-text-muted);
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  :is([data-state="proven"], [data-state="confirmed"]) > .stop-proof-end,
+  .stop-proof-end:is([data-state="proven"], [data-state="confirmed"]) {
+    color: var(--ql-pass);
+  }
+  :is([data-state="failed"], [data-state="not-run"]) > .stop-proof-end,
+  .stop-proof-end:is([data-state="failed"], [data-state="not-run"]) {
+    color: var(--ql-danger);
+  }
+
+  /* ── What a click in the line opens ──────────────────────── */
+  /* The button stands in the line and its panel under it: the fold itself has no box between them. */
+  .stop-line {
+    display: contents;
+  }
+  /* On its own: a browser that does not know the part would drop a rule they share. */
+  .stop-line::details-content {
+    display: contents;
+  }
+  .stop-line:not([open]) > .stop-panel {
+    display: none;
+  }
+  .stop-line > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    max-width: 100%;
+    height: 24px;
+    /* The words stand on the line's own spacing; the ground of a hover reaches past them. */
+    margin-inline: -7px;
+    padding-inline: 7px;
+    border-radius: 6px;
+    color: var(--ql-text-muted);
+    font-size: 12.5px;
+    cursor: pointer;
+    list-style: none;
+  }
+  .stop-line > summary::-webkit-details-marker {
+    display: none;
+  }
+  .stop-line > summary:hover {
+    background: var(--ql-surface-2);
+    color: var(--ql-text);
+  }
+  .stop-line[open] > summary {
+    background: var(--ql-surface-2);
+    color: var(--ql-text);
+  }
+  .stop-line > summary:focus-visible {
+    outline: 2px solid var(--ql-accent);
+    outline-offset: 0;
+  }
+  .stop-line > summary > .q-disc-chev {
+    order: 1;
+    margin-inline-start: -2px;
+    transform: rotate(90deg);
+  }
+  .stop-line.q-disc[open] > .q-disc-sum > .q-disc-chev {
+    transform: rotate(-90deg);
+  }
+  .stop-line-word {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .stop-line-n {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+  .stop-line-icon {
+    flex: none;
+    color: var(--ql-text-dim);
+  }
+  .stop-decided,
+  .stop-comments {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .stop-decided li + li,
+  .stop-comments li + li {
+    border-top: 1px solid var(--ql-line);
+  }
+  .stop-decided-row,
+  .stop-comments li {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 8px 0;
+    line-height: 1.55;
+  }
+  .stop-decided-answer {
+    display: block;
+    color: var(--ql-text-muted);
+  }
+  .stop-comment-n {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--ql-accent);
+    color: var(--ql-text-on-accent);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 18px;
+    text-align: center;
+  }
+  .stop-comment-words {
+    display: grid;
+    flex: 1;
+    justify-items: start;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .stop-comment-words :is(small, .q-link) {
+    max-width: 100%;
+    overflow: hidden;
+    color: var(--ql-text-dim);
+    font-size: 12.5px;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .stop-revision h3 {
+    margin: 8px 0 2px;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .stop-revision ul {
+    margin: 0;
+    padding-left: 18px;
+    color: var(--ql-text-muted);
+    line-height: 1.55;
+  }
+  .stop-quiet {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: var(--ql-text-muted);
+    font-size: 13px;
+  }
+  .stop-quiet > svg {
+    flex: none;
+    color: var(--ql-text-dim);
+  }
+  /* Stays in view while the person reads on: the one thing on the page that may wait for them. Its
+     margins take back its height and the column's gap, so nothing moves under their eyes when it comes. */
+  .stop-newer {
+    position: sticky;
+    top: 8px;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    align-self: center;
+    gap: 12px;
+    height: 42px;
+    margin-block: -32px;
+    padding: 6px 6px 6px 14px;
+    border: 1px solid var(--ql-accent-line);
+    border-radius: 999px;
+    background: var(--ql-surface);
+    box-shadow: var(--ql-shadow-sm);
+    font-size: 13px;
+  }
+
+  /* ── The drawn page ──────────────────────────────────────── */
+  .stop-drawn {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+  /* A page that did not open leaves no gap over its document; it still says how wide the column is. */
+  .stop-drawn:empty {
+    margin-bottom: -22px;
+  }
+  /* As far past the column as the page's own padding (page-column.ts): what it draws stands on it. */
+  .stop-frames {
+    position: relative;
+    grid-area: 1 / 1;
+    margin: -12px;
+    overflow: hidden;
+  }
+  .stop-frame iframe {
+    display: block;
+    border: 0;
+    transform-origin: 0 0;
+  }
+  /* The next version is laid out where nobody sees it, then takes the place of the one shown. */
+  .stop-frame[data-behind] {
+    position: absolute;
+    inset: 0 auto auto 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .stop-drawn[data-armed] .stop-frames {
+    border-radius: 6px;
+    box-shadow: 0 0 0 2px var(--ql-accent);
+  }
+  /* Over the page's upper edge and in view while it scrolls: the page itself never moves for it. */
+  .stop-drawn > .dg-mark-hint {
+    position: sticky;
+    left: auto;
+    grid-area: 1 / 1;
+    align-self: start;
+    justify-self: center;
+    margin: -30px 0 0;
+    transform: none;
+  }
+
+  /* ── The same content as a plain document ────────────────── */
+  .stop-document {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    max-width: 820px;
+    min-width: 0;
+  }
+  .stop-document :is(.page, .stop-proof-section, .stop-component) h2 {
+    margin: 26px 0 6px;
+    padding: 0;
+    border: 0;
+    font-size: 18px;
+    line-height: 1.35;
+  }
+  .stop-document > :first-child :is(h2, h3):first-child,
+  .stop-document > :is(.stop-proof-section, .stop-component) h2 {
+    margin-top: 0;
+  }
+
+  /* ── Compare, and the dialogs ────────────────────────────── */
+  .stop-compare {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
+    min-height: 100%;
+    background: var(--ql-line);
+  }
+  .stop-compare-side {
+    min-width: 0;
+    background: var(--ql-bg);
+  }
+  .stop-compare-side > h3 {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: 0;
+    padding: 9px 16px;
+    border-bottom: 1px solid var(--ql-line);
+    background: var(--ql-surface);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .stop-compare-side > h3 small {
+    margin-left: 10px;
+    color: var(--ql-amber-ink);
+    font-size: 12.5px;
+    font-weight: 400;
+  }
+  .stop-compare-page {
+    position: relative;
+    overflow: hidden;
+  }
+  .stop-compare-page iframe {
+    display: block;
+    border: 0;
+    transform-origin: 0 0;
+  }
+  /* The flex column itself is on the element: the dialog's own grid is a utility, which wins over this layer. */
+  .stop-dialog {
+    max-height: min(86vh, 900px);
+  }
+  .stop-dialog-body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 0;
+    overflow: auto;
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  .stop-dialog-body > p {
+    margin: 0;
+  }
+  .stop-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .stop-picture {
+    align-self: flex-start;
+    max-width: 100%;
+    border: 1px solid var(--ql-line);
+    border-radius: 8px;
+  }
+  .stop-output {
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--ql-line);
+    border-radius: 8px;
+    background: var(--ql-bg-sunken);
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+  .stop-dim {
+    margin: 0;
+    color: var(--ql-text-muted);
+  }
+  .stop-note {
+    display: grid;
+    gap: 8px;
+    width: min(400px, calc(100vw - 16px));
+    padding: 14px;
+    font-size: 13px;
+  }
+  .stop-note > label {
+    font-weight: 600;
+  }
+  .stop-note > p {
+    margin: 0;
+    color: var(--ql-text-muted);
+  }
+  .stop-note > button {
+    justify-self: end;
+  }
+}
+
+/* Outside the layer: the task's scroller gives every document in it the reader's margins. */
+.stop-document .page {
+  max-width: none;
+  padding: 0;
+}

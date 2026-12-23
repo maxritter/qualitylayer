@@ -94,7 +94,8 @@ export function fixRoundsOf(events: readonly Record<string, unknown>[]): {
 
 /**
  * What Verify is doing, read from the task's events like the rounds above:
- * - `checking`: no judgement stands and none failed last (the first check, or after the person's amendment);
+ * - `checking`: no judgement stands and none failed last (the first check, or after the person's
+ *   amendment or their request that an earlier stage took up);
  * - `fixing`: the last judgement failed;
  * - `asked`: a real blocker has an exit question;
  * - `yours`: the last judgement passed and stands, so the person reviews;
@@ -117,6 +118,9 @@ export function verifyModeOf(
   for (const event of events) {
     if (event.event === "verify_result") mode = event.passed === true ? "yours" : "fixing"
     else if (event.event === "verify_withdrawn") mode = "fixing"
+    // The person sent the change back to an earlier stage: the next Verify checks it from the start.
+    else if (event.event === "gate.decided" && event.from === "verify" && event.to !== "shipped")
+      mode = "checking"
     else if (mode === "yours" && reopensVerifyReview(event)) mode = "rechecking"
     else if (event.event === "plan_amended" && event.by === "user") mode = "checking"
   }
@@ -127,7 +131,9 @@ type Table = Record<Stage, Partial<Record<TaskEvent, Stage>>>
 
 /**
  * Plan → Implement → Verify. The Plan's approval starts the build; the build's end starts Verify; the
- * final approval ships. Verify never sends a task back: what it does is its mode (`verifyModeOf`).
+ * final approval ships. Nothing Verify finds sends a task back: what it does is its mode
+ * (`verifyModeOf`). Only the person's request for changes does, where the task's factory names an
+ * earlier stage for it (machine.ts, `returnForChanges`).
  */
 export const transitions: Table = {
   chat: { workflow_started: "plan", plan_adopted: "plan", user_abandoned: "abandoned" },

@@ -4,11 +4,9 @@
 // an answer given while no `ask` waits comes back with the next `next`. The person's side is the
 // core the App's route calls. Temp repository, temp HOME.
 
-import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
+import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { realpathSync } from "node:fs"
 import { join } from "node:path"
-
-setDefaultTimeout(60_000)
 
 import { askWaits, BUILD_ALREADY_ASKED, questionCmd } from "../../src/cli/commands/question.ts"
 import { openExit } from "../../src/core/next/verify-exit.ts"

@@ -1,6 +1,6 @@
 {
   "type": "plan",
-  "_comment": "The Plan's documents. 01-plan.md is the task's identity file (its frontmatter holds layout: three, the type, stage and the person's settings) and what the person approves at the one gate before code, in the step page's order: the summary, the problem, Done means with its steps, the scope, the pictures and the approach lead; the folds follow, the Technical ones last. agents/01-plan.md is the agents' working file: the person's request, what to read, the helpers' questions and findings, the contracts, how to start and test, the project checks, rejected approaches, risks and pitfalls. Each fact is written once, in one section of one file. QualityLayer writes only between its markers: Decided with you and Reviews. The slices and cards are Implement's (agents/02-implement.md), never the Plan's.",
+  "_comment": "The Plan's documents. 01-plan.md is the task's identity file (its frontmatter holds the layout, the type, the stage and the person's settings) and the exact agreement: what the person gets, Done means with its steps, the scope and the prerequisites. The person decides on the page the agent draws from it (phases/_page.md); without one they read this file, so Approach is written only then. agents/01-plan.md is the agents' working file: the person's request, what to read, the helpers' questions and findings, the contracts and decisions, how to start and test, the project checks, rejected approaches, risks and pitfalls. Each fact is written once. QualityLayer writes only between its markers: Decided with you and Reviews. The slices and cards are Implement's (agents/02-implement.md), never the Plan's.",
   "frontmatter": {
     "required": ["title", "type", "stage", "layout"],
     "template": null
@@ -13,24 +13,7 @@
       "required": true,
       "show": "lead",
       "writer": "agent",
-      "hint": "one or two plain lines on what the user gets; commands and flags in backticks; source-file paths belong in the working sections, not Summary; then two labelled lines: `**Size:** about N slices and M tasks`, and `**Trust boundary:** none` or what crosses it (network input, auth, files from users, secrets, other processes); it decides whether a security review runs; optional **Risk:** short exposure — possible consequence backed by Done means, and **Integrations:** comma-separated distinct systems named in Approach"
-    },
-    {
-      "heading": "Success measure",
-      "file": "people",
-      "required": false,
-      "show": "lead",
-      "writer": "agent",
-      "hint": "only when what to build was open: how the business will know it worked, as the user decided it"
-    },
-    {
-      "heading": "Problem",
-      "file": "people",
-      "required": false,
-      "show": "lead",
-      "writer": "agent",
-      "when": "whenever the request does not already say who has the problem and what it costs them",
-      "hint": "two to four one-line bullets: who has it, what it costs them today, what is missing; never a solution"
+      "hint": "one or two plain lines on what the user gets; commands and flags in backticks, no source paths; then two labelled lines: `**Size:** about N slices and M tasks`, and `**Trust boundary:** none` or what crosses it (network input, auth, files from users, secrets, other processes); it decides whether a security review runs"
     },
     {
       "heading": "Done means",
@@ -38,64 +21,24 @@
       "required": true,
       "show": "lead",
       "writer": "agent",
-      "hint": "open with `Runs as: <a fixture, a script or a real agent session>` and the setup the steps share; then one `### <n>. <the outcome, at most 10 words>` per point, numbered from 1, with one sentence on how it shows that opens with what will prove it (`By a test:`, `By a screenshot:` or `By you:`) and its steps in a `| Step | Action | Expected |` table; step ids run `A1`, `A2` … across the section and are never reused; every point has a step that can fail while every task passes; a step that proves two points sits under the first and is named under the second (`also A3`); a judgement only the person can make (a design, the wording) is asked now or made when they approve what shows it; a screen a step shows belongs in Interface"
+      "hint": "the results the person approves and Verify proves: open with `Runs as: <a fixture, a script or a real agent session>` and the setup the steps share; then one `### <n>. <a result the person can check, at most 14 words>` per point, numbered from 1, with one sentence on how it shows that opens with what will prove it (`By a test:`, `By a load test:`, `By a screenshot:` or `By you:`) and its steps in a `| Step | Action | Expected |` table; step ids run `A1`, `A2` … across the section and are never reused; every point has a step that can fail while every task passes; a step that proves two points sits under the first and is named under the second (`also A3`); a judgement only the person can make (a design, the wording) is asked now or made when they approve what shows it; what works today and must not break is a point too"
     },
     {
       "heading": "Scope",
       "file": "people",
-      "required": false,
+      "required": true,
       "show": "lead",
       "writer": "agent",
       "hint": "two bullet lists under `### In scope` and `### Out of scope`, at most 6 words an item; Out of scope holds only real boundaries a builder would plausibly cross; a second repository the change edits is named under In scope as `` - **Repository:** `/absolute/path` ``"
     },
     {
-      "heading": "First release",
-      "file": "people",
-      "required": false,
-      "show": "lead-folded",
-      "writer": "agent",
-      "hint": "only when what to build was open: the release the user chose, beside the options they weighed, and what comes later"
-    },
-    {
-      "heading": "Diagrams",
-      "file": "people",
-      "required": false,
-      "show": "lead",
-      "writer": "agent",
-      "when": "whenever the change crosses parts of the system, such as data, server and screen; skip it only for a change inside one part",
-      "hint": "Give each Mermaid diagram a descriptive ### heading. Show the route, decisions and tool calls when the change affects control flow. Choose the orientation for readability and add a caption when it helps."
-    },
-    {
-      "heading": "Interface",
-      "file": "people",
-      "required": false,
-      "show": "lead",
-      "writer": "agent",
-      "hint": "required when the task changes what a user sees: product-fidelity previews of the changed sections, each between `<!-- ql:artifact <reference> -->` and `<!-- /ql:artifact -->`. A reference is a task artifact name or explicit folder/registered project page with an optional #stable-section; use the artifact guide's focused-preview syntax."
-    },
-    {
       "heading": "Approach",
       "file": "people",
-      "required": true,
-      "show": "lead",
-      "writer": "agent",
-      "hint": "three labelled lines, `**Chosen:**` the approach in one sentence, `**Gives:**` what it gives, `**Costs:**` what it costs; then at most five bullets of what changes, each opening with a bold sentence that says what changes (never a label such as Copy or Models), then one sentence; nothing the Summary already said"
-    },
-    {
-      "heading": "Rollout and operations",
-      "file": "people",
       "required": false,
       "show": "lead",
       "writer": "agent",
-      "hint": "only when the change needs more than a normal deploy: the lines that apply of **Rollout:**, **Rollback:**, **Watch:** and **Cost:**"
-    },
-    {
-      "heading": "Must keep working",
-      "file": "people",
-      "required": false,
-      "show": "lead-folded",
-      "writer": "agent",
-      "hint": "what works today that the change must not break, one line each in the user's terms; a line that needs its own proof is a Done means point"
+      "when": "as plain text, only when no page can be drawn",
+      "hint": "how it works, what changes on each screen and why this way: short paragraphs, a `mermaid` diagram where it helps, screens as text or a picture"
     },
     {
       "heading": "Decided with you",
@@ -105,14 +48,6 @@
       "writer": "ql",
       "hint": "QualityLayer writes this section from the Plan's answers and Your calls",
       "skeleton": ["<!-- ql:decided-by-you -->", "<!-- /ql:decided-by-you -->"]
-    },
-    {
-      "heading": "Decisions made for you",
-      "file": "people",
-      "required": false,
-      "show": "lead-folded",
-      "writer": "agent",
-      "hint": "what you settled yourself instead of asking, one bullet each, `**The decision.** Why, in product words.`; the person can overturn any"
     },
     {
       "heading": "Prerequisites",
@@ -132,38 +67,6 @@
       "hint": "the P1… table; every row met (with its records/ file) or granted before the gate; P1 (permission to run the agreed build) is QualityLayer's and says at approval until the Plan is approved"
     },
     {
-      "heading": "Later",
-      "file": "people",
-      "required": false,
-      "show": "lead-folded",
-      "writer": "agent",
-      "hint": "what this task leaves for a later one, one line each with why"
-    },
-    {
-      "heading": "Launch",
-      "file": "people",
-      "required": false,
-      "show": "lead-folded",
-      "writer": "agent",
-      "hint": "the docs, site, release notes and store texts that change with it, whenever the change is user-facing"
-    },
-    {
-      "heading": "Worth it when",
-      "file": "people",
-      "required": false,
-      "show": "lead-folded",
-      "writer": "agent",
-      "hint": "the signal that shows it was worth building; \"nothing to measure\" is an answer"
-    },
-    {
-      "heading": "Reference",
-      "file": "people",
-      "required": false,
-      "show": "lead-folded",
-      "writer": "agent",
-      "hint": "link to a PRD, ticket or design doc, if the user gave one"
-    },
-    {
       "heading": "Reviews",
       "file": "people",
       "required": true,
@@ -179,38 +82,6 @@
       "show": "lead-folded",
       "writer": "ql",
       "hint": "`> [!ADDED] build · <reason>` blocks for what the build added; the final approval lists them"
-    },
-    {
-      "heading": "Current system",
-      "file": "people",
-      "required": false,
-      "show": "lead-folded",
-      "writer": "agent",
-      "hint": "one diagram of the code the request touches, today, each box naming its repository file (```mermaid, with the path on a second label line); then one caption line"
-    },
-    {
-      "heading": "Data and interfaces",
-      "file": "people",
-      "required": false,
-      "show": "lead-folded",
-      "writer": "agent",
-      "hint": "only when the change adds or changes stored data or a public interface: each table or record with its fields, types and keys; each endpoint or command with its request and response"
-    },
-    {
-      "heading": "Engineering decisions",
-      "file": "people",
-      "required": false,
-      "show": "lead-folded",
-      "writer": "agent",
-      "hint": "one `### <decision, as a takeaway>` per decision: two sentences; command and option references use a Markdown table (also valid with `**Kind:** commands`); when relationships or behaviour need a picture, one Mermaid diagram; then `<!-- ql:decide d<n> -->` and `<!-- /ql:decide -->` with nothing between them; a choice that only appeared once a design was drawn gets the line `late: true` and becomes a Your call: it adds the lines `**A:** <option>`, `**B:** <option>` and `**Recommended:** A` (Approve waits for each unresolved call)"
-    },
-    {
-      "heading": "Assumptions",
-      "file": "people",
-      "required": false,
-      "show": "lead-folded",
-      "writer": "agent",
-      "hint": "`- <text> (unconfirmed)`, from Not sure answers and your own"
     },
     {
       "heading": "Your request",
@@ -269,7 +140,17 @@
       "required": false,
       "show": "detail",
       "writer": "agent",
-      "hint": "one H3 per contract between components, named as a takeaway, the delta from today, with its signature, data shape or sequence and the rejected option"
+      "hint": "one H3 per contract or design decision the build relies on, named as a takeaway, the delta from today: its signature, data shape, stored fields or sequence, and the rejected option",
+      "when": "when parts have to agree on something"
+    },
+    {
+      "heading": "Decisions",
+      "file": "agents",
+      "required": false,
+      "show": "detail",
+      "writer": "agent",
+      "when": "when you settled something yourself, or assumed what you could not check",
+      "hint": "one bullet each, `**The decision.** Why.`; an assumption says how the build would notice that it is wrong; what changes what the person gets is a question instead"
     },
     {
       "heading": "Code to imitate",
@@ -332,24 +213,5 @@
       "hint": "the `| Depends on | Proven how | Result |` table, or \"Nothing new: everything this design uses already runs in this repository.\""
     }
   ],
-  "markers": ["decided-by-you", "reviews"],
-  "rules": [
-    "panel-header",
-    "panel-fragment",
-    "panel-labels",
-    "wireframe-header",
-    "wireframe-fragment",
-    "fence-style-safe",
-    "markers-owned",
-    "plan-artifact",
-    "plan-concise",
-    "your-call-count",
-    "done-means-proof",
-    "mermaid-parses",
-    "prerequisites",
-    "deployed-state-checked",
-    "trust-boundary-line",
-    "project-checks",
-    "references-resolve"
-  ]
+  "markers": ["decided-by-you", "reviews"]
 }

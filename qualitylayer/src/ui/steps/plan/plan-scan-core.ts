@@ -49,18 +49,6 @@ export function verdictLength(summary: string): number {
   return start
 }
 
-const CALL_LINE = /^\s*(?:late:\s*true\s*$|\*\*(?:late|A|B|Recommended|Artifact):\*\*)/i
-
-/** `/^\s*(?:late:\s*true|\*\*(?:late|A|B|Recommended|Artifact):\*\*.*)\s*$/i.test(line)`. */
-export function isCallLine(line: string): boolean {
-  const head = CALL_LINE.exec(line)?.[0]
-  if (head === undefined) return false
-  // `.*\s*$`: the rest holds no line break, or only whitespace from its first one on.
-  const rest = line.slice(head.length)
-  const cut = firstBreak(rest)
-  return skipSpace(rest, cut) === rest.length
-}
-
 const ARTIFACT = "**Artifact:"
 
 function sliceArtifactName(text: string, name: number, close: number): string | undefined {

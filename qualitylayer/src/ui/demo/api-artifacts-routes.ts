@@ -9,7 +9,8 @@ import type { DemoArtifacts } from "./artifacts.ts"
 import { PRODUCT_TALL_PAGE, PRODUCT_TASK, PRODUCT_WIREFRAME } from "./fixtures.ts"
 import { FLAGSHIP_ARTIFACTS, planLimits } from "./flagship.ts"
 import { switchPanel } from "./queue-console.ts"
-import { DEMO_TASK_ID } from "./task/index.ts"
+import { demoKeptPage, demoStopHtml } from "./stop-pages.ts"
+import { tellsBilling } from "./story-place.ts"
 
 export type DemoArtifactDeps = {
   get: (id: string) => TaskDetail
@@ -26,7 +27,9 @@ async function readArtifactHtml(deps: DemoArtifactDeps, id: string, name: string
   await Promise.resolve()
   if (id === PRODUCT_TASK)
     return withBridge(name.endsWith("orders-page.html") ? PRODUCT_TALL_PAGE : PRODUCT_WIREFRAME)
-  if (id !== DEMO_TASK_ID) return switchPanel()
+  const drawn = await demoStopHtml(deps.get(id), name)
+  if (drawn !== undefined) return drawn
+  if (!tellsBilling(id)) return switchPanel()
   const page = name.replace(/^artifacts\//, "")
   return withBridge((FLAGSHIP_ARTIFACTS[`artifacts/${page}`] ?? planLimits)())
 }
@@ -35,7 +38,7 @@ async function readTaskArtifacts(deps: DemoArtifactDeps, id: string) {
   const known = deps.get(id)
   await Promise.resolve()
   const drafts = deps.artifactsDemo.draftsOf(id)
-  const own = id === DEMO_TASK_ID ? [...PLAN_DESIGNS, PLAN_LIMITS_ARTIFACT] : []
+  const own = tellsBilling(id) ? [...PLAN_DESIGNS, PLAN_LIMITS_ARTIFACT] : []
   const project = drafts.find((d) => d.draftOn?.project !== undefined)?.draftOn?.project ?? ""
   return {
     task: [...own, ...drafts],
@@ -98,6 +101,8 @@ export function buildArtifactRoutes(deps: DemoArtifactDeps) {
     artifactPage: async (where: { scope: "project" | "task"; id: string }, file: string) =>
       artifactsDemo.page(file) ??
       (where.scope === "task" ? await readArtifactHtml(deps, where.id, file) : "<p></p>"),
+    artifactRevision: async (where: { scope: "project" | "task"; id: string }, file: string) =>
+      demoKeptPage(get(where.id), file),
     artifactContext: async (where: { scope: "project" | "task"; id: string }, file: string) => {
       const source = await demoArtifactSource(deps.apiRef(), { ...where, file })
       return {
@@ -155,6 +160,10 @@ export function buildArtifactRoutes(deps: DemoArtifactDeps) {
     ): Promise<undefined> => {
       const found = lastingNotes.find((c) => c.id === id && c.doc === file)
       if (where.scope === "project" && found !== undefined) found.resolved = Date.now()
+      if (where.scope === "task") {
+        const task = get(where.id)
+        task.comments = task.comments.filter((comment) => comment.id !== id)
+      }
       onChange()
       return undefined
     },

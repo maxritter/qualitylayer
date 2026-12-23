@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="ql:group" content="Task steps">
+  <title>States around a stage</title>
+  <meta name="description" content="What the App says around a stage and its page. First: a request of the build, opened from the banner. ?state= facts (a check red before the change and one kept red), writing (answers while the Plan is written), screens, choice (after two fix rounds), document (the page did not open), drawing (the page is still being drawn), refused (the page moved under the decision), compare, compare-unread, compare-sent (earlier beside now), points and checks-list (a review's counts), comments, checks (the receipt), code (Shown in the result, and back on the page the part of it with its Code tag), fixing and finding (a finding with and without agents on it).">
+  <link rel="stylesheet" href="current-demo.css">
+  <style>
+    body { margin: 0; overflow: hidden }
+    #current-task, #current-demo-root { height: 100dvh }
+  </style>
+</head>
+<body class="source-preview">
+  <div id="current-task" data-screen-label="States around a stage"
+    data-moment="impl-need" data-open="text:Review need"
+    data-states="facts=verify writing=plan-work screens=verify choice=verify-asked document=verify drawing=plan-approve compare=plan-changed compare-unread=plan-changed compare-sent=plan-capped points=verify checks-list=verify comments=verify checks=verify-red code=verify fixing=verify-fixing finding=verify"
+    data-with-facts="red" data-open-facts=""
+    data-open-choice=""
+    data-open-writing="text*:Decided with you"
+    data-with-screens="uncited-screens" data-open-screens="text*:Screens side by side"
+    data-with-document="not-opened" data-open-document=""
+    data-with-drawing="drawing" data-open-drawing=""
+    data-bug-refused="bug" data-with-refused="moved" data-route-refused="#/task/export-timeout" data-open-refused="wait:1500,stage-gate-approve"
+    data-open-compare="text:Plan,wait:800,text:Compare"
+    data-with-compare-unread="approved-unread" data-open-compare-unread="text:Plan,wait:800,text:Compare"
+    data-open-compare-sent="text:Compare"
+    data-with-points="review" data-open-points="text*:of 6"
+    data-with-checks-list="review" data-open-checks-list="text*:All checks"
+    data-with-comments="review-comment" data-open-comments="text*:Your comment"
+    data-with-checks="other-commit" data-open-checks="text*:Project checks"
+    data-open-code="text*:Code · 61,wait:1500,text*:AccountPage.tsx"
+    data-with-fixing="open-finding" data-open-fixing="text*:Code · 61"
+    data-with-finding="review" data-open-finding="text*:Code · 6,wait:1500,text*:totals.ts">
+    <div id="current-demo-root"></div>
+  </div>
+  <script>window.fetch = async () => new Response(null, {status: 503})</script>
+  <script src="current-demo.bundle.js"></script>
+</body>
+</html>

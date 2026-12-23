@@ -2,7 +2,7 @@ import type { Ctx } from "../../ctx.ts"
 import { changeCount, type DecidedItem, flattenItems, targetOf } from "../items.ts"
 import { openItemsOf } from "../open-items.ts"
 import { fixesBuilt } from "../review/triage.ts"
-import { type ClosingPass, passedCommit } from "../ship/closing-record.ts"
+import { type ClosingPass, judgedOn } from "../ship/closing-record.ts"
 import { taskItems } from "../task/items.ts"
 import type { Task } from "../task/store.ts"
 import { passStanding } from "../verification.ts"
@@ -135,8 +135,8 @@ export async function passAtClosing(
   try {
     const standing = await reviewStanding(freshFinalContext(ctx), task)
     if (standing.passStands && !unfinished) return { stands: true }
-    // The commit of the last judgement that passed, not of a judge handed out since.
-    return { stands: false, commit: await passedCommit(ctx, task), code: standing.codeMoved }
+    // What the last judgement that passed was given on, not a judge handed out since.
+    return { stands: false, ...(await judgedOn(ctx, task, standing.codeMoved)) }
   } catch {
     return { stands: false, commit: null, code: true }
   }

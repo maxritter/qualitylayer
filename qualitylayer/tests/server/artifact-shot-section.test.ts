@@ -89,7 +89,6 @@ test.skipIf(chrome === null)(
     expect(results[2]).toBeInstanceOf(Error)
     expect((results[2] as Error).message).toContain("outside the page")
   },
-  60_000,
 )
 
 test.skipIf(chrome === null)(
@@ -115,5 +114,4 @@ test.skipIf(chrome === null)(
     expect(stuck).toBeInstanceOf(Error)
     expect((stuck as Error).message).toContain('part "gone" is hidden')
   },
-  60_000,
 )

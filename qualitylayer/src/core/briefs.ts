@@ -197,7 +197,9 @@ export const briefProgressSection = (id: string, what: string, taskSlug?: string
 const progressSection = briefProgressSection
 
 /** The one rule every helper carries about messages: the session reads only the final report. */
-const MESSAGES = "- Messages: none while you work; your last message is your report."
+const MESSAGES =
+  "- Messages: none while you work; your last message is your report. What you can neither write nor " +
+  "run here goes into it word for word, and the session records it."
 
 /** The rules every helper carries about temporary files, processes and messages, as list items. */
 export const TEMP_FILES = [
@@ -276,7 +278,6 @@ function researchHelperTemplate(): string {
       type: "research-report",
       frontmatter: { required: [], template: null, none: true },
       title: "required",
-      rules: [],
       sections: [
         {
           heading: "Findings",

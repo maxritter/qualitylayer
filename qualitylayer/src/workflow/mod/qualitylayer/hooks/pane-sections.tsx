@@ -70,7 +70,7 @@ export const drawSlicesSection = (ui: Ui, palette: Palette, now: Snapshot, colum
   const titleWidth = Math.max(8, Math.min(32, longest, columns - 6 - widest))
   return (
     <>
-      {paneHeading(ui, 'Slices')}
+      {paneHeading(ui, 'Steps')}
       {now.progress?.words !== undefined && now.task.stage === 'implement' ? (
         <Text dimColor>{buildPlace(now)}</Text>
       ) : null}

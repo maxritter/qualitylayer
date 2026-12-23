@@ -18,7 +18,7 @@ import {
   writePagesRecord,
   writeVerifyLanes,
 } from "./record.ts"
-import { EVIDENCE_HEADING, type PageState, stepFill } from "./render.ts"
+import { EVIDENCE_HEADING, PAGE_HEADING, type PageState, stepFill } from "./render.ts"
 import { pageState } from "./state.ts"
 
 export type Refreshed = { written: string[] }
@@ -55,7 +55,10 @@ async function refresh(ctx: Ctx, task: Task, options: { review?: true }): Promis
       const path = join(task.dir, doc)
       if (!(await ctx.fs.exists(path))) continue
       const text = await ctx.fs.readFile(path)
-      const own = doc === agentFileOf(role) ? withEvidenceSection(text, role, state) : text
+      const own =
+        doc === agentFileOf(role)
+          ? withEvidenceSection(text, role, state)
+          : withPageSection(text, role, state)
       const next = fillDoc(own, doc, stepFill(role, state), record)
       if (next !== text) {
         await ctx.fs.writeFile(path, next)
@@ -90,6 +93,16 @@ export function withEvidenceSection(text: string, role: DocRole, state: PageStat
   if (role !== "plan" || (state.evidence?.length ?? 0) === 0) return text
   if (parseMarkers(text).markers.some((m) => m.name === "evidence")) return text
   return `${text.trimEnd()}\n\n## ${EVIDENCE_HEADING}\n\n<!-- ql:evidence -->\n<!-- /ql:evidence -->\n`
+}
+
+/** Verify's file with its *What changed* section, which QualityLayer adds once the result page is drawn. */
+function withPageSection(text: string, role: DocRole, state: PageState): string {
+  if (role !== "verify" || state.resultStory === undefined) return text
+  if (parseMarkers(text).markers.some((m) => m.name === "page")) return text
+  return text.replace(
+    /^## Code$/m,
+    `## ${PAGE_HEADING}\n\n<!-- ql:page -->\n<!-- /ql:page -->\n\n## Code`,
+  )
 }
 
 /** A document with each marker's text written from the state, where the text is still QualityLayer's. */

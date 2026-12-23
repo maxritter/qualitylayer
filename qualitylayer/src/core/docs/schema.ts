@@ -36,7 +36,7 @@ export type SectionSpec = {
   show?: SectionShow
   /**
    * `points`: the section answers the Plan's Done means step by step (Implement's Proof order). It
-   * stays optional in the schema, since a rule carries the requirement; a template given the Plan's
+   * stays optional in the schema, and a template given the Plan's
    * list (`DocFacts.proof`) asks for it with one line per step.
    */
   plan?: "points"
@@ -80,11 +80,8 @@ export type DocSchema = {
   sections: SectionSpec[]
   /** The `ql:` markers the document must hold, by name; QualityLayer writes their text. */
   markers?: string[]
-  rules: string[]
   /** The `ql:` markers the step's agents' file must hold; unset: none. */
   agentMarkers?: string[]
-  /** The rules the step's agents' file is held to (a record's grammar); unset: none. */
-  agentRules?: string[]
 }
 
 export type DocType = "feature" | "bugfix" | "chat" | "review"
@@ -162,14 +159,13 @@ export function schemaForDoc(name: string, facts: DocFacts): DocSchema | undefin
     .map((s) => (facts.proof !== undefined && s.plan === "points" ? askedFor(s, facts.proof) : s))
   if (file === "people") return { ...whole, sections }
   // An agents' file is plain Markdown under its own headings: no frontmatter. The step names the
-  // markers QualityLayer writes there and the rules that read its records, if any.
+  // markers QualityLayer writes there, if any.
   return {
     type: whole.type,
     frontmatter: { required: [], template: null, none: true },
     title: "required",
     sections,
     ...(whole.agentMarkers !== undefined ? { markers: whole.agentMarkers } : {}),
-    rules: whole.agentRules ?? [],
   }
 }
 
@@ -198,23 +194,17 @@ export function sectionMatches(spec: SectionSpec, heading: string): boolean {
 export { GUIDANCE_PREFIX, templateFrom }
 
 /**
- * Verify's people's file as QualityLayer creates it: *Changed from the Plan* is in every new one
- * (QualityLayer fills its marker), and *Interface* in every one whose change shows a screen.
+ * Verify's people's file as QualityLayer creates it: *Changed from the Plan* is in every new one, so
+ * QualityLayer can fill its marker.
  */
-export function verifyTemplate(
-  task: DocFacts & { ui?: boolean },
-  title: string,
-  schema = schemaForDoc(NAMES.verify, task),
-): string {
+export function verifyTemplate(task: DocFacts, title: string): string {
+  const schema = schemaForDoc(NAMES.verify, task)
   if (schema === undefined) throw new Error("verify schema missing from the build")
   return templateFrom(
     {
       ...schema,
       sections: schema.sections.map((section) =>
-        section.heading === "Changed from the Plan" ||
-        (task.ui === true && section.heading === "Interface")
-          ? { ...section, required: true }
-          : section,
+        section.heading === "Changed from the Plan" ? { ...section, required: true } : section,
       ),
     },
     title,

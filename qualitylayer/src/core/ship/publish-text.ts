@@ -1,9 +1,10 @@
-// The words and the standing a publication starts from: the commit message drafted from the approved
-// Plan, and whether a factory's own stage waits for the person to publish.
+// The words and the standing a publication starts from: the commit message drafted from the page the
+// person approved, and whether a factory's own stage waits for the person to publish.
 
 import type { Ctx } from "../../ctx.ts"
 import type { ResolvedFactoryRun } from "../../factory-contracts.ts"
 import { parseDoc } from "../docs/frontmatter.ts"
+import { drawnLead } from "../stop/lead.ts"
 import { readmePath, type Task, taskDocPath, titleInFull } from "../task/store.ts"
 import { planSummary } from "./pr-body.ts"
 
@@ -40,10 +41,11 @@ export async function publicTitle(ctx: Ctx, task: Task): Promise<string> {
   return typeof request === "string" ? titleInFull(task.title, request) : task.title
 }
 
-/** The commit message the sheet offers: the task's title, then what the approved Plan says it does. */
+/** The commit message the sheet offers: the task's title, then what its page or its Plan says it does. */
 export async function commitMessage(ctx: Ctx, task: Task): Promise<string> {
-  const plan = await ctx.fs.readFile(taskDocPath(task, "plan")).catch(() => "")
-  const summary = planSummary(plan)
+  const summary =
+    (await drawnLead(ctx, task)) ||
+    planSummary(await ctx.fs.readFile(taskDocPath(task, "plan")).catch(() => ""))
   const title = await publicTitle(ctx, task)
   return summary === "" ? title : `${title}\n\n${wrapped(summary)}`
 }

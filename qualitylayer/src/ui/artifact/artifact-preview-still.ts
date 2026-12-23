@@ -5,8 +5,6 @@ export function planStillUrl(task: string, reference: string, version?: number) 
   return `/api/tasks/${encodeURIComponent(task)}/artifacts/${encodeURIComponent(reference)}/plan-still?v=${version ?? 0}`
 }
 
-export const isPlanStill = (url: string) => /\/plan-still\?/.test(url)
-
 export function frozenPlanReference(reference: string) {
   const file = parseArtifactReference(reference)?.file
   return /(?:^|\/)selection-[a-f0-9]{20}\.html$/.test(file ?? "")

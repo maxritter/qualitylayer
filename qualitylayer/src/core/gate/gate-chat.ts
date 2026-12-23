@@ -100,7 +100,7 @@ export async function chatReview(ctx: Ctx, task: Task, target: string): Promise<
         choices: [
           { label: "Approve Plan", detail: "Clears this revision for building." },
           { label: "Give feedback", detail: "Say what should change first." },
-          { label: "Show the Plan", detail: "Print the Plan’s opening here." },
+          { label: "Show the Plan", detail: "Print the Plan here." },
         ],
       },
     ]

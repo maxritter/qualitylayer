@@ -6,6 +6,7 @@ import { agentFileOf, folderDoc } from "../docs/names.ts"
 import { allTasks, type Outline } from "../docs/outline.ts"
 import { validateDoc } from "../docs/validate.ts"
 import type { Task } from "../task/store.ts"
+import { bindApprovedPage } from "./approved-page.ts"
 import type { Baseline } from "./baseline.ts"
 import { approvalFields, documentRevision, gateRevision, reviewTargets } from "./revision.ts"
 import type { StaleStep } from "./stale-steps.ts"
@@ -110,10 +111,13 @@ export async function rebindAmendedDocs(
   ctx: Ctx,
   task: Task,
   stale: readonly string[],
+  by: "agent" | "user",
 ): Promise<string[]> {
   const changed: string[] = []
   for (const name of stale) {
     const path = join(task.dir, name)
+    // Only the person's own amendment approves the page as it is now.
+    if (by === "user") await bindApprovedPage(ctx, task, name, { again: false })
     const revision = await documentRevision(ctx, task, name)
     const content = await ctx.fs.readFile(path)
     if (parseDoc(content).frontmatter?.review_digest !== revision) changed.push(name)

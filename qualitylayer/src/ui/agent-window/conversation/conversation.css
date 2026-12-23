@@ -238,11 +238,6 @@
   font-weight: 400;
   font-size: 11.5px;
 }
-.cv-usage-src {
-  margin: 10px 0 0;
-  color: var(--ql-text-dim);
-  font-size: 11.5px;
-}
 
 /* ── The log ── */
 .cv-logwrap {

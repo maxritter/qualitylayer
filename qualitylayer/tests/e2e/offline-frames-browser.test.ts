@@ -115,4 +115,4 @@ test("the App embedding policy keeps offline artifact, reader and attachment vie
     server?.stop(true)
     await rm(dir, { recursive: true, force: true })
   }
-}, 30_000)
+})

@@ -9,6 +9,7 @@ import { parseDoc } from "../docs/frontmatter.ts"
 import { withoutMarkerText } from "../docs/markers.ts"
 import { folderDoc } from "../docs/names.ts"
 import { type Task, taskDocPath } from "../task/store.ts"
+import { movedPage } from "./approved-page.ts"
 import { changedLines, readApprovedPlan } from "./approved-plan.ts"
 import { agreedOf, type Baseline, DECIDED_BY_YOU, readBaseline, userDecisions } from "./baseline.ts"
 
@@ -63,8 +64,9 @@ export async function movedByUser(
   ctx: Ctx,
   task: Task,
   baseline: Baseline | null,
-): Promise<{ agreed: boolean; decided: boolean }> {
-  if (baseline === null) return { agreed: true, decided: true }
+): Promise<{ agreed: boolean; decided: boolean; page: boolean }> {
+  const page = (await movedPage(ctx, task)) !== null
+  if (baseline === null) return { agreed: true, decided: true, page }
   const now = await userDecisions(ctx, task)
   const approved = await readApprovedPlan(ctx, task)
   const plan = await planNow(ctx, task)
@@ -76,7 +78,7 @@ export async function movedByUser(
     decided =
       flat(withoutMarkerText(sectionText(approved, DECIDED_BY_YOU))) !==
       flat(withoutMarkerText(sectionText(plan, DECIDED_BY_YOU)))
-  return { agreed, decided: decided || answersMoved(baseline, now.answers) }
+  return { agreed, decided: decided || answersMoved(baseline, now.answers), page }
 }
 
 /** Whether the person's planning answers differ from those the Plan was approved with. */
@@ -97,8 +99,14 @@ export async function movedSinceApproval(ctx: Ctx, task: Task): Promise<string> 
   const approved = await readApprovedPlan(ctx, task)
   const plan = (await planNow(ctx, task)) ?? ""
   if (approved === null || withoutDecided(approved) !== withoutDecided(plan)) moved.push("details")
+  const page = await movedPage(ctx, task)
+  if (page !== null) moved.push(`the page they approved (${page.file})`)
   if (moved.length === 0) return ""
   const parts = [`Moved since approval: ${moved.join(", ")}.`]
+  if (page?.copy)
+    parts.push(
+      `The page as approved is in ${page.copy}: put it back, and show what differs on the next page.`,
+    )
   if (approved === null)
     parts.push("No copy of the approved Plan was kept for this task, so there is no diff to show.")
   else {

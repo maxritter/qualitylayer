@@ -178,13 +178,11 @@ export function DiagramFullscreen({
   open,
   onClose,
   caption,
-  title = "Diagram",
 }: {
   svg: string
   open: boolean
   onClose: () => void
   caption: KindCaption
-  title: string | undefined
 }) {
   const pan = usePanZoom()
   const { zoomIn, zoomOut, fit } = pan
@@ -192,7 +190,7 @@ export function DiagramFullscreen({
     <FullscreenDialog
       open={open}
       onClose={onClose}
-      title={title}
+      title="Diagram"
       testId="diagram-fullscreen"
       onKeyDown={pan.onKeyDown}
       bar={

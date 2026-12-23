@@ -1,6 +1,6 @@
 import type { Outline } from "../docs/outline-types.ts"
 import { lineTotal } from "../review/line-counts.ts"
-import type { ChangeHistory, WalkFile, Walkthrough } from "../review/walkthrough.ts"
+import type { ChangeHistory, ChangePart, WalkFile, Walkthrough } from "../review/walkthrough.ts"
 import type { Changes } from "./changes.ts"
 import type { WorkflowProjection } from "./workflow-changes.ts"
 import type { OwnedPart } from "./workflow-parts.ts"
@@ -57,7 +57,12 @@ export function ownedPartOf(
   const file = projection.files.find((file) => file.path === path)
   const part = projection.parts.get(stamp)
   if (!file || !part || part.unavailable) return null
-  if (file.parts?.some((row) => row.stamp === stamp)) return part
+  // A joined part stands for each of its versions: a comment made on one keeps its place.
+  const versions = file.parts?.flatMap((row) => [
+    row.stamp,
+    ...(projection.parts.get(row.stamp)?.net?.map((each) => each.view.stamp) ?? []),
+  ])
+  if (versions?.includes(stamp)) return part
   if (part.before?.kind !== "working" && part.after?.kind !== "working") return null
   const paths = new Set([
     file.path,
@@ -65,6 +70,13 @@ export function ownedPartOf(
     ...(file.parts ?? []).flatMap((row) => [row.path, row.from]),
   ])
   return paths.has(part.view.path) || (part.view.from && paths.has(part.view.from)) ? part : null
+}
+
+/** Whether a commit wrote this part, on its own or as one of the versions it joins. */
+function heldBy(projection: WorkflowProjection, view: ChangePart, sha: string): boolean {
+  const part = projection.parts.get(view.stamp)
+  if (part?.net) return part.net.some((each) => heldBy(projection, each.view, sha))
+  return view.kind === "commit" && (part?.commit === sha || view.label === sha.slice(0, 8))
 }
 
 export function workflowChangesView(
@@ -84,13 +96,7 @@ export function workflowChangesView(
       sha,
       subject: "",
       files: projection.files
-        .filter((file) =>
-          file.parts?.some(
-            (part) =>
-              part.kind === "commit" &&
-              (projection.parts.get(part.stamp)?.commit === sha || part.label === sha.slice(0, 8)),
-          ),
-        )
+        .filter((file) => file.parts?.some((part) => heldBy(projection, part, sha)))
         .map((file) => file.path),
     })),
     uncommitted: projection.workingFiles,

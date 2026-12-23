@@ -499,7 +499,7 @@ describe("Approve and open a pull request, while the agent's next step is alread
       await w.repo.git(["rev-parse", "HEAD"]),
     )
     expect(first.instructions).toContain("pull_request_error")
-  }, 120_000)
+  })
 })
 
 describe("Approve and open a pull request that cannot be opened", () => {
@@ -628,7 +628,7 @@ describe("Approve and open a pull request from a checkout another session switch
     expect(first.phase).toBe("ship")
     expect(first.pull_request_error).toContain(reason)
     expect(first.pull_request_commands?.length).toBe(2)
-  }, 120_000)
+  })
 })
 
 describe("Approve and open a pull request when the push fails", () => {
@@ -665,7 +665,7 @@ describe("Approve and open a pull request when the push fails", () => {
     expect(task.stage).toBe("shipped")
     expect(task.shipped).toMatchObject({ choice: "pull-request", pr: null })
     expect(task.shipped?.prError).toContain("git push failed")
-  }, 120_000)
+  })
 })
 
 describe("Copy the git commands", () => {
@@ -693,5 +693,5 @@ describe("Copy the git commands", () => {
     expect(first.pull_request).toBeUndefined()
     await w.repo.run(["ship"])
     expect((await detail(w)).shipped).toMatchObject({ choice: "commands", pr: null, prError: null })
-  }, 120_000)
+  })
 })

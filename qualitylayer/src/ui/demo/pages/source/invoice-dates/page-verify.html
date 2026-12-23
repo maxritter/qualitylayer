@@ -1,0 +1,12 @@
+<!-- title: Result: invoice dates in the customer's time zone -->
+<!-- describe: What the result page of a small example change shows: the same invoice before and after -->
+<header id="top" data-screen-label="What was built"><h1>Invoices now show the customer’s own date</h1>
+<p class="lead">The invoice made at 5:00 in Tokyo on 1 November says 1 November, on the page, in the PDF and in the email. Built as you approved it.</p></header>
+
+<section id="places" data-screen-label="One invoice, three places"><div class="head"><div><h2>One invoice, three places</h2><p class="sub">Screenshots of Sakura Foods’ invoice INV-2026-1098.</p></div><div class="seg" role="group" aria-label="Before or built" data-switch="dates"><button type="button" data-to="before" aria-pressed="false">Before</button><button type="button" data-to="built" aria-pressed="true">Built</button></div></div>
+<div class="three cards" data-view="dates:before" data-ql-view="Before" hidden><div><div class="cap"><b>Page</b></div>{{shot:date-page-before|The invoice page before: dated 31 Oct 2026.}}</div><div><div class="cap"><b>PDF</b></div>{{shot:date-pdf-before|The PDF before: dated 31 Oct 2026.}}</div><div><div class="cap"><b>Email</b></div>{{shot:date-email-before|The email before: your invoice of 31 Oct 2026.}}</div></div>
+<div class="three cards" data-view="dates:built" data-ql-view="Built"><div><div class="cap"><b>Page</b></div>{{shot:date-page-tokyo@apps/web/src/invoices/InvoicePage.tsx|The invoice page now: dated 1 Nov 2026.}}</div><div><div class="cap"><b>PDF</b></div>{{shot:date-pdf-tokyo@services/invoicing/src/pdf/header.ts|The PDF now: dated 1 Nov 2026.}}</div><div><div class="cap"><b>Email</b></div>{{shot:date-email-tokyo@services/invoicing/src/dates.ts|The email now: your invoice of 1 Nov 2026.}}</div></div></section>
+
+<section id="none" data-screen-label="Without a time zone"><h2>Without a time zone</h2><div class="beside">{{shot:date-page-none@services/invoicing/src/dates.ts|Delta Print’s invoice page: dated 31 Oct 2026 (UTC).}}<p>Delta Print has no time zone in its account. The date stays in UTC, and the invoice says so.</p></div></section>
+
+<section id="prove" data-ql-proof></section>

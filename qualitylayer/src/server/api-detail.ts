@@ -15,6 +15,7 @@ import { profileOf } from "../core/profile/name.ts"
 import { requiredViewIfTaken } from "../core/required-lines.ts"
 import { changesRequested } from "../core/review/notes.ts"
 import { readPlanningStart } from "../core/run/planning-start.ts"
+import { stopViews } from "../core/stop/views.ts"
 import { claimedByOthers } from "../core/task/binding.ts"
 import {
   answeredQuestions,
@@ -188,7 +189,10 @@ async function readTaskDetail(
   ])
   const showFlow =
     outline !== null || task.stage === "implement" || col.summary.gate?.target === folderDoc("plan")
-  const factoryFields = await readFactoryFields(ctx, task)
+  const [factoryFields, stops] = await Promise.all([
+    readFactoryFields(ctx, task),
+    stopViews(ctx, task),
+  ])
   return ok({
     ...col.summary,
     ...placeFields,
@@ -234,6 +238,7 @@ async function readTaskDetail(
     ...shippedDetail,
     me: await profileOf(ctx),
     pages,
+    stops,
     ...factoryFields,
   })
 }

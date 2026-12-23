@@ -238,7 +238,9 @@ describe("what help offers an agent", () => {
       .find((entry) => entry.includes("qualitylayer task start"))
     for (const flag of ["--factory <ref>", "--param <key>=<value>", "--gates", "--from-plan"])
       expect(line).toContain(flag)
-    expect(line).toContain("task start --from-plan <file|-> [--title <words>]")
+    expect(line).toContain(
+      "task start --from-plan <artifact|file.html|file.md|file.txt|-> [--title <words>]",
+    )
   })
 
   test("factory help lists overlay and makes the template optional", async () => {

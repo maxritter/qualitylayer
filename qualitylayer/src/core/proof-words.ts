@@ -82,6 +82,17 @@ export function otherwiseWords(
   return point.instead === undefined ? said : `${said} ${point.instead}`
 }
 
+/** One Done means point's result, as the drawn page, the App and the exports say it. */
+export const RESULT_WORDS = {
+  planned: "Planned",
+  checking: "Being checked",
+  proven: "Proven",
+  failed: "Failed",
+  "not-run": "Not proven",
+  yours: "Yours to confirm",
+  confirmed: "Confirmed by you",
+} as const
+
 /** The steps that ran the other way than the run did: ", A3 in a real agent session"; empty when none. */
 function otherWay(acceptance: AcceptanceAsRun): string {
   const others = acceptance.steps.filter(
@@ -171,13 +182,6 @@ export function readProof(section: string): ReadPoint[] {
   return points
 }
 
-/** Whether a line of the section is one QualityLayer writes over the steps. */
-export const isProofLead = (line: string): boolean =>
-  saysAllProven(line) ||
-  /^(?:No run has passed yet|No fresh reviewer judged these steps: .+|The independent review passed \d+ of \d+ steps|The code or the Plan changed since the recorded checks passed)\.$/.test(
-    line,
-  )
-
 /**
  * The judge's passes were given on an earlier commit than the code the person approved: its short
  * id (null when none is recorded), and whether the code moved since or the Plan and its review did.
@@ -193,12 +197,4 @@ export function judgedOnWords(judged: PassJudgedOn): string {
     return judged.code ? BEFORE_CODE : "passed before the Plan or its review changed"
   const moved = judged.code ? CODE_MOVED : "the Plan or its review changed since"
   return `passed on commit ${judged.commit}; ${moved}`
-}
-
-/** What a Code line says of passes given on earlier code, for a reader of the pull request; else null. */
-export function readJudgedOn(codeLine: string): string | null {
-  const commit = /passed on commit (\S+);/.exec(codeLine)?.[1]
-  if (commit !== undefined && codeLine.includes(CODE_MOVED))
-    return `Checked on commit ${commit}; ${CODE_MOVED}.`
-  return codeLine.includes(BEFORE_CODE) ? "Checked before the code last changed." : null
 }

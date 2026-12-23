@@ -76,7 +76,6 @@ test.skipIf(findChrome((name) => process.env[name]) === null)(
       expect(await briefFor(ctx, task, "plan")).not.toContain(shot)
     }
   },
-  60_000,
 )
 
 test("without Chrome plan draft leaves an honest source-only reviewer brief", async () => {

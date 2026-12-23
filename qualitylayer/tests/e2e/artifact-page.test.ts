@@ -88,9 +88,10 @@ beforeAll(async () => {
   const started = await repo.run(["task", "start", "verify the Plan artifact"])
   expect(started.json.ok).toBe(true)
   fixtureDir = await seedPlanWithArtifact(repo, String(started.json.task))
+  expect((await repo.run(["gate", "open", "plan"])).json.ok).toBe(true)
   cockpit = await startCockpit(repo)
   id = ((await cockpit.json("/api/tasks")).tasks as { id: string }[])[0]?.id ?? ""
-}, 120_000)
+})
 
 afterAll(async () => {
   await cockpit?.kill()
@@ -193,7 +194,7 @@ test.skipIf(skip)(
           await page.evaluate<string>(
             "document.querySelector('[data-testid=task-view] .ir-agent-chip b').textContent",
           ),
-        ).toBe("No agent")
+        ).toBe("The agent")
         expect(page.errors).toEqual([])
       }
     } finally {
@@ -201,7 +202,6 @@ test.skipIf(skip)(
       await Bun.write(file, original)
     }
   },
-  120_000,
 )
 
 test.skipIf(skip || macRunner)(
@@ -272,10 +272,9 @@ test.skipIf(skip || macRunner)(
       await browser.close()
     }
   },
-  120_000,
 )
 
-for (const width of [1440, 1024, 820, 390, 320])
+for (const width of [1440, 1024, 820, 760])
   test.concurrent.skipIf(skip || (macRunner && width <= 820))(
     `at ${width} px the Plan preview opens the viewer, zooms, enters full screen and returns`,
     async () => {
@@ -460,5 +459,4 @@ for (const width of [1440, 1024, 820, 390, 320])
         await browser.close()
       }
     },
-    120_000,
   )

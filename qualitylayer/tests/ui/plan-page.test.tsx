@@ -1,24 +1,25 @@
-// The Plan of a task as the step page draws it: the review line, the answers the Plan rests
-// on, a Your call inline, and the order the sections come in.
-// The pieces read the text QualityLayer wrote; the model functions are pure and read as they are.
+// The Plan's second opinion: the text QualityLayer wrote, read back, and the line and panel that show it.
 
-import { afterAll, afterEach, describe, expect, mock, test } from "bun:test"
+import { afterAll, afterEach, describe, expect, test } from "bun:test"
 import { verdictWords } from "../../src/core/pages/sections/plan.ts"
-import { decisionItems } from "../../src/core/task/items.ts"
-import { cardOf, type ItemCard } from "../../src/ui/step-page/state.ts"
-import {
-  backingOf,
-  reviewOf,
-  slugOf,
-  withoutCallLines,
-} from "../../src/ui/steps/plan/plan-model.ts"
+import { backingOf, reviewOf } from "../../src/ui/steps/plan/plan-reviews.ts"
 import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 
 const rtl: Rtl = await mountDom()
-const { YourCall, ReviewedBy } = await import("../../src/ui/steps/plan/parts.tsx")
+const { SecondOpinionLine } = await import("../../src/ui/steps/stop/StopLines.tsx")
 
 afterEach(() => rtl.cleanup())
 afterAll(() => unmountDom(rtl))
+
+const draw = (written: string) =>
+  rtl.render(
+    <SecondOpinionLine
+      review={reviewOf(written)}
+      before={false}
+      working={false}
+      running={undefined}
+    />,
+  )
 
 describe("the review line", () => {
   const TEXT = `**Second opinion · Codex, GPT-6.1 Sol** · REVISE: 2 items · 1 taken, 1 kept.
@@ -61,28 +62,10 @@ describe("the review line", () => {
   test("says when no second vendor was installed, and draws nothing while no review stands", () => {
     const sonnet = "**Plan review · Sonnet 5.5 (no second vendor installed)** · nothing to change."
     expect(reviewOf(sonnet)?.label).toBe("Plan review · Sonnet 5.5 (no second vendor installed)")
-    const marker = { name: "reviews", args: [], fallback: sonnet } as never
-    const view = rtl.render(
-      <ReviewedBy
-        marker={marker}
-        state={{} as never}
-        mode="live"
-        live={undefined}
-        show={() => {}}
-      />,
-    )
+    const view = draw(sonnet)
     expect(view.getByTestId("reviewed-by").textContent).toContain("no second vendor installed")
     rtl.cleanup()
-    const none = rtl.render(
-      <ReviewedBy
-        marker={{ name: "reviews", args: [], fallback: "" } as never}
-        state={{} as never}
-        mode="live"
-        live={undefined}
-        show={() => {}}
-      />,
-    )
-    expect(none.queryByTestId("reviewed-by")).toBeNull()
+    expect(draw("").queryByTestId("second-opinion")).toBeNull()
   })
 })
 
@@ -94,17 +77,6 @@ describe("a review panel's line", () => {
     "- The cost row can be lost. · Panel: all · Codex, Grok, Pi · Asked of you: one row per reviewer?",
     "- Settings never says what a panel costs. · Panel: one · Pi, second round · Taken: the hint names it",
   ].join("\n")
-
-  const draw = (fallback: string) =>
-    rtl.render(
-      <ReviewedBy
-        marker={{ name: "reviews", args: [], fallback } as never}
-        state={{} as never}
-        mode="live"
-        live={undefined}
-        show={() => {}}
-      />,
-    )
 
   test("reads back the reviewers and, per finding, who backs it, who objects and whose answer is missing", () => {
     const review = reviewOf(PANEL)
@@ -147,8 +119,6 @@ describe("a review panel's line", () => {
     expect(block.querySelector('[data-testid="review-status-pill"]')?.textContent).toBe(
       "4 resolved (2 taken, 1 kept, 1 asked)",
     )
-    expect(view.queryByTestId("review-findings")).toBeNull()
-    rtl.fireEvent.click(view.getByRole("button", { name: "Show 4 findings" }))
     const backing = view.getAllByTestId("finding-backing")
     expect(backing.map((b) => b.getAttribute("data-backing"))).toEqual([
       "all",
@@ -189,498 +159,8 @@ describe("a review panel's line", () => {
       "Codex · GPT-6.1 Sol",
     )
     expect(single.getByTestId("review-status-pill").textContent).toBe("1 resolved (1 taken)")
-    rtl.fireEvent.click(single.getByRole("button", { name: "Show 1 finding" }))
     expect(single.getByTestId("finding").textContent).toContain("The cursor is lost between polls")
     expect(single.getByTestId("finding").textContent).toContain("Taken")
     expect(single.getByTestId("finding").textContent).toContain("kept per session.")
   })
-})
-
-describe("a Your call", () => {
-  const card = (patch: Partial<ItemCard> = {}): ItemCard => ({
-    id: "plan:decision:d4",
-    kind: "decision",
-    kindLabel: "Engineering decision",
-    what: "Home and Team: two places, or one switcher",
-    state: "open",
-    options: [],
-    pins: 0,
-    target: "sp-plan-decision-d4",
-    call: { options: ["Two labelled places.", "One switcher."], recommended: 0 },
-    ...patch,
-  })
-
-  test("offers A and B, marks the recommendation, and sends A as an agreement and B as a change", () => {
-    const answer = mock((_id: string, _answer: unknown) => {})
-    const view = rtl.render(<YourCall card={card()} mode="live" live={{ answer } as never} />)
-    const group = view.getByRole("group", { name: /Your call/ })
-    expect(rtl.within(group).getAllByRole("button")).toHaveLength(2)
-    expect(view.getByText("recommended")).toBeTruthy()
-    rtl.fireEvent.click(view.getByRole("button", { name: /^A/ }))
-    expect(answer.mock.calls[0]?.[0]).toBe("plan:decision:d4")
-    expect(answer.mock.calls[0]?.[1]).toMatchObject({ kind: "agree", note: "A" })
-    rtl.fireEvent.click(view.getByRole("button", { name: /^B/ }))
-    expect(answer.mock.calls[1]?.[1]).toMatchObject({ kind: "change", note: "B" })
-  })
-
-  test("after a pick it says which, and Undo takes it back", () => {
-    const answer = mock((_id: string, _answer: unknown) => {})
-    const picked = card({ state: "chosen", answer: { kind: "change", label: "Change" } })
-    const view = rtl.render(<YourCall card={picked} mode="live" live={{ answer } as never} />)
-    expect(view.getByTestId("your-call").dataset.state).toBe("answered")
-    expect(view.getByRole("button", { name: /^B/ }).getAttribute("aria-pressed")).toBe("true")
-    expect(view.getByText(/You chose B/).textContent).toContain("folds B into the Plan")
-    rtl.fireEvent.click(view.getByRole("button", { name: "Undo" }))
-    expect(answer).toHaveBeenCalledWith("plan:decision:d4", null)
-  })
-
-  test("a B recommendation is accepted as B and its alternative still names A", () => {
-    const answer = mock((_id: string, _answer: unknown) => {})
-    const call = {
-      options: ["Two labelled places.", "One switcher."] as [string, string],
-      recommended: 1 as const,
-    }
-    const view = rtl.render(
-      <YourCall card={card({ call })} mode="live" live={{ answer } as never} />,
-    )
-    rtl.fireEvent.click(view.getByRole("button", { name: /^B/ }))
-    expect(answer.mock.calls[0]?.[1]).toMatchObject({ kind: "agree", note: "B" })
-    rtl.fireEvent.click(view.getByRole("button", { name: /^A/ }))
-    expect(answer.mock.calls[1]?.[1]).toMatchObject({ kind: "change", note: "A" })
-    view.unmount()
-    const picked = rtl.render(
-      <YourCall
-        card={card({ call, state: "chosen", answer: { kind: "agree", note: "B", label: "Agree" } })}
-        mode="live"
-        live={{ answer } as never}
-      />,
-    )
-    expect(picked.getByRole("button", { name: /^B/ }).getAttribute("aria-pressed")).toBe("true")
-    expect(picked.getByText(/You chose B/).textContent).not.toContain("Send changes")
-  })
-
-  test("the real card projection keeps a recorded B when the recommendation later changes", () => {
-    const [item] = decisionItems(
-      `## Engineering decisions\n\n### Account mode\n\nlate: true\n\n**A:** Two places.\n**B:** One switcher.\n**Recommended:** A\n\n<!-- ql:decide d4 -->\n<!-- /ql:decide -->`,
-    )
-    if (!item) throw new Error("missing Your call")
-    const projected = cardOf(item, { [item.id]: { kind: "agree", note: "B", at: 1 } }, [])
-    expect(projected.answer?.note).toBe("B")
-    const view = rtl.render(
-      <YourCall card={projected} mode="live" live={{ answer: mock(() => {}) } as never} />,
-    )
-    expect(view.getByRole("button", { name: /^B/ }).getAttribute("aria-pressed")).toBe("true")
-  })
-
-  test("is read-only where nothing can act (a shared link)", () => {
-    const view = rtl.render(<YourCall card={card()} mode="plain" live={undefined} />)
-    for (const button of view.getAllByRole("button"))
-      expect(button.hasAttribute("disabled")).toBe(true)
-  })
-})
-
-describe("the page's sections", () => {
-  test("the lines that only describe a Your call are left to the call, code fences kept as written", () => {
-    const text =
-      "late: true\n\n**A:** one\n**B:** two\n**Recommended:** B\n\n```text\nlate: true\n```\nBody."
-    expect(withoutCallLines(text)).toBe("\n\n```text\nlate: true\n```\nBody.")
-    expect(slugOf("System design contracts")).toBe("system-design-contracts")
-  })
-})
-
-// ---------------------------------------------------------------- the top of the page and the decisions
-
-const { PlanStepPage } = await import("../../src/ui/steps/plan/Page.tsx")
-const { stepDocumentOf } = await import("../../src/ui/step-page/document.ts")
-const { stepState } = await import("../../src/ui/step-page/state.ts")
-const { DEMO_TASK_ID, demoTask, taskSections, TASK_FILES } = await import(
-  "../../src/ui/demo/task/index.ts"
-)
-const { pageOf } = await import("../helpers/stepPageFixture.ts")
-
-const words = (el: Element | null | undefined) =>
-  (el?.textContent ?? "").replace(/\s+/g, " ").trim()
-
-/** A Plan with only the sections these tests read, drawn as the page draws it. */
-function planPage(markdown: string) {
-  const task = demoTask("plan-approve")
-  const base = stepDocumentOf(task, "plan")
-  if (base === null) throw new Error("no plan document")
-  const doc = { ...base, markdown, ...pageOf(markdown) }
-  return rtl.render(
-    <PlanStepPage
-      task={task}
-      document={doc}
-      sections={taskSections(TASK_FILES.plan, markdown) ?? null}
-      state={stepState(task, doc, { mode: "live" })}
-      mode="live"
-      live={undefined}
-    />,
-  )
-}
-
-// ---------------------------------------------------------------- the page in the Workflow model's order
-
-const PLAN = `# Plan: count each request once and bill it
-
-## Summary
-
-- The gateway emits one meter event per billable request.
-- A window closes every five minutes and is written once.
-
-**Size:** about 7 slices and 39 tasks
-
-**Trust boundary:** none
-
-## Done means
-
-Runs as: a scripted run on a fixture repository
-
-### 1. A retried request counts once.
-
-| Step | Action | Expected |
-|---|---|---|
-| A1 | Send one request ten times | the ledger holds one entry |
-
-### 2. Finance previews before it switches.
-
-| Step | Action | Expected |
-|---|---|---|
-| A2 | Open the billing mode page | it shows both invoices |
-
-## Diagrams
-
-### Before and after
-
-\`\`\`mermaid
-flowchart LR
-  a --> b
-\`\`\`
-
-One new path beside the request.
-
-### A retried request counts once
-
-\`\`\`mermaid
-sequenceDiagram
-  A->>B: hi
-\`\`\`
-
-The retry carries the same id.
-
-## Interface
-
-<!-- ql:artifact billing-mode -->
-<!-- /ql:artifact -->
-
-<!-- ql:artifact usage-invoice -->
-<!-- /ql:artifact -->
-
-## Decisions made for you
-
-- A window closes every five minutes — usage shows soon.
-
-## Decided with you
-
-<!-- ql:decided-by-you -->
-- Plan · Bill from the first request? — A free allowance per plan
-<!-- /ql:decided-by-you -->
-
-## Reviews
-
-<!-- ql:reviews -->
-**Second opinion · Codex, GPT-6.1 Sol** · asked for 2 changes · 2 findings: 2 taken, 0 kept.
-<!-- /ql:reviews -->
-
-## Current system
-
-The gateway passes every billable request once.
-
-## Engineering decisions
-
-### Count at the gateway, keyed by request id
-
-Every billable request passes the gateway once.
-
-<!-- ql:decide d1 -->
-<!-- /ql:decide -->
-`
-
-const partOf = (view: { container: HTMLElement }, title: string) =>
-  view.container.querySelector(`[data-testid=step-part][aria-label="${title}"]`) as HTMLElement
-
-describe("the Plan page", () => {
-  test("Success measure is one line under the Summary; First release a fold beside Scope; Details opens Done means", () => {
-    const md = PLAN.replace(
-      "## Done means",
-      "## Success measure\n\nInvoices within 0.1 % of the real ones.\n\n## Done means",
-    ).replace(
-      "## Diagrams",
-      "## Scope\n\n**In scope:**\n\n- Gateway metering\n\n**Out of scope:**\n\n- SMS alerts\n\n## First release\n\nAPI customers only.\n\n## Diagrams",
-    )
-    const view = planPage(md)
-    const summary = view.getByTestId("step-summary").parentElement as HTMLElement
-    expect(words(rtl.within(summary).getByTestId("success-measure"))).toContain(
-      "Invoices within 0.1 % of the real ones.",
-    )
-    expect(partOf(view, "Success measure")).toBeNull()
-    expect(partOf(view, "First release")).toBeNull()
-    const fold = view.getByTestId("first-release").querySelector("details")
-    expect(fold?.getAttribute("data-fold")).toBe("First release")
-    expect(fold?.open).toBe(false)
-    const done = partOf(view, "Done means")
-    rtl.fireEvent.click(rtl.within(done).getByRole("button", { name: "Details" }))
-    expect([...done.querySelectorAll("details")].every((d) => d.open)).toBe(true)
-  })
-
-  test("the agent's decisions use the same closed, labelled disclosure as the person's answers", () => {
-    const view = planPage(PLAN)
-    const made = view.getByTestId("made-for-you") as HTMLDetailsElement
-    const decided = view.getByTestId("decided-with-you") as HTMLDetailsElement
-    expect(made.open).toBe(false)
-    expect(decided.open).toBe(false)
-    expect(made.className).toBe(decided.className)
-    for (const fold of [made, decided]) {
-      expect(fold.querySelector("summary svg")).not.toBeNull()
-      expect(fold.querySelector("summary b")).not.toBeNull()
-      expect(fold.querySelector("summary .q-disc-n")?.textContent).toBe("1")
-    }
-    rtl.fireEvent.click(made.querySelector("summary") as HTMLElement)
-    expect(made.open).toBe(true)
-    expect(decided.open).toBe(false)
-  })
-
-  test("the header has no size chip; the Summary is the first section, its bullets under the heading", () => {
-    const view = planPage(PLAN)
-    const gist = view.getByTestId("step-gist")
-    expect(gist.querySelectorAll("[data-testid=fact-row] li")).toHaveLength(0)
-    // No label row beside the bullets: they are a section like the others.
-    expect(view.container.querySelector(".bd-lbl")).toBeNull()
-    expect(gist.querySelector(".bd-bul")).toBeNull()
-    const summary = view.getByTestId("step-summary")
-    expect(words(summary.closest(".bd-part")?.querySelector("h2"))).toBe("Summary")
-    expect(summary.closest(".bd-sec")?.getAttribute("data-section")).toBe("Summary")
-    expect([...summary.querySelectorAll(".bd-bul li")].map((li) => words(li))).toEqual([
-      "The gateway emits one meter event per billable request.",
-      "A window closes every five minutes and is written once.",
-    ])
-    expect(words(gist.querySelector("[data-testid=step-meta]"))).toContain(
-      "Codex reviewed it, 2 changes taken",
-    )
-    expect(view.queryByTestId("plan-oracle")).toBeNull()
-    expect(view.queryByTestId("plan-risk")).toBeNull()
-  })
-
-  test("Summary, Interface, Diagrams and Done means show visuals first, before the folds", () => {
-    const view = planPage(PLAN)
-    const parts = [...view.getByTestId("step-core").querySelectorAll("[data-testid=step-part]")]
-    expect(parts.map((part) => part.getAttribute("aria-label"))).toEqual([
-      "Summary",
-      "Interface",
-      "Diagrams",
-      "Done means",
-    ])
-    const tabs = (part: Element) =>
-      [...part.querySelectorAll("[role=tab]")].map((tab) => words(tab))
-    // Named in words from the reference when no title gives one, never its path.
-    expect(tabs(parts[1] as Element)).toEqual(["Billing mode", "Usage invoice"])
-    expect(tabs(parts[2] as Element)).toEqual(["Before and after", "A retried request counts once"])
-    // Done means is a numbered list, not tabs: no tab, no More popover.
-    const done = parts[3] as Element
-    expect(tabs(done)).toEqual([])
-    const rows = [...done.querySelectorAll("[data-testid=numbered-row]")]
-    expect(rows.map((row) => words(row.querySelector(".dsc-no")))).toEqual(["1", "2"])
-    // How the test runs is one mark in the heading; the whole sentence is its tooltip.
-    const mark = view.getByTestId("acceptance-runs")
-    expect(words(mark)).toBe("proven by a scripted run")
-    expect(mark.getAttribute("title")).toContain("a fixture repository")
-  })
-
-  test("Interface shows the authored caption for the selected artifact or output", () => {
-    const view = planPage(
-      PLAN.replace(
-        "<!-- ql:artifact billing-mode -->\n<!-- /ql:artifact -->\n",
-        "<!-- ql:artifact billing-mode -->\n<!-- /ql:artifact -->\n\nSettings gains a billing mode section: both invoices before the switch.\n\n### Agent picker\n\n```text\n1. Seats\n2. Usage\n```\n\nThe picker gains the usage choice.\n",
-      ),
-    )
-    const part = partOf(view, "Interface")
-    const tabs = [...part.querySelectorAll("[role=tab]")]
-    expect(tabs.map((tab) => words(tab))).toEqual(["Billing mode", "Agent picker", "Usage invoice"])
-    expect(part.querySelector("[data-testid=artifact-slot]")).not.toBeNull()
-    const selected = () => part.querySelector("[role=tabpanel]:not([hidden])")
-    expect(words(selected()?.querySelector(".gal-fig-below .pl-cap") ?? null)).toBe(
-      "Settings gains a billing mode section: both invoices before the switch.",
-    )
-    // A picker's output is not a card: its one line still says what it shows.
-    rtl.fireEvent.click(tabs[1] as Element)
-    expect(part.querySelector("[data-testid=plan-output]")).not.toBeNull()
-    expect(words(selected()?.querySelector(".gal-fig-below .pl-cap") ?? null)).toBe(
-      "The picker gains the usage choice.",
-    )
-  })
-
-  test("Done means reads from the one list of proof: a row per point with its steps, the run mark from the Runs as line", () => {
-    const view = planPage(PLAN)
-    const rows = [...partOf(view, "Done means").querySelectorAll("[data-testid=numbered-row]")]
-    expect(rows.map((row) => words(row.querySelector(".dsc-no")))).toEqual(["1", "2"])
-    expect(rows.map((row) => words(row.querySelector(".dsc-head b")))).toEqual([
-      "A retried request counts once",
-      "Finance previews before it switches",
-    ])
-    expect(rows.map((row) => words(row.querySelector(".pl-ssteps")))).toEqual([
-      "Send one request ten timesthe ledger holds one entry",
-      "Open the billing mode pageit shows both invoices",
-    ])
-    expect(words(view.getByTestId("acceptance-runs"))).toBe("proven by a scripted run")
-  })
-
-  test("every Done means row starts closed", () => {
-    const view = planPage(PLAN)
-    const rows = [...partOf(view, "Done means").querySelectorAll("[data-testid=numbered-row]")]
-    expect((rows[0]?.querySelector("details") as HTMLDetailsElement | null)?.open).toBe(false)
-    expect((rows[1]?.querySelector("details") as HTMLDetailsElement | null)?.open).toBe(false)
-  })
-
-  test("all five diagrams can be selected by name in the desktop list and compact picker", () => {
-    const many = PLAN.replace(
-      "## Interface",
-      "### Third\n\n```mermaid\nflowchart LR\n  c --> d\n```\n\n### Fourth\n\n```mermaid\nflowchart LR\n  e --> f\n```\n\n### Fifth\n\n```mermaid\nflowchart LR\n  g --> h\n```\n\n## Interface",
-    )
-    const view = planPage(many)
-    const tabs = [...partOf(view, "Diagrams").querySelectorAll("[role=tab]")].map((tab) =>
-      words(tab),
-    )
-    const names = ["Before and after", "A retried request counts once", "Third", "Fourth", "Fifth"]
-    expect(tabs).toEqual(names)
-    const picker = partOf(view, "Diagrams").querySelector("select") as HTMLSelectElement
-    expect([...picker.options].map((option) => option.text)).toEqual(names)
-    rtl.fireEvent.change(picker, { target: { value: picker.options[4]?.value } })
-    expect(words(partOf(view, "Diagrams").querySelector("[role=tab][aria-selected=true]"))).toBe(
-      "Fifth",
-    )
-  })
-
-  test("a legacy tab-indented top-to-bottom graph keeps its author’s vertical layout", () => {
-    const source = PLAN.replace("flowchart LR", "%% orientation note\r\n\r\n  graph\tTB")
-    const view = planPage(source)
-    const drawings = partOf(view, "Diagrams")
-    expect(
-      drawings.querySelector("[data-diagram-gallery]")?.getAttribute("data-diagram-gallery"),
-    ).toBe("natural")
-    rtl.fireEvent.click(
-      rtl.within(drawings).getByRole("tab", { name: "A retried request counts once" }),
-    )
-    expect(
-      drawings
-        .querySelector("[role=tabpanel]:not([hidden]) [data-diagram-gallery]")
-        ?.getAttribute("data-diagram-gallery"),
-    ).toBe("fit")
-  })
-
-  test("Technical is closed folds in the file's order, and Details opens every one", () => {
-    const view = planPage(PLAN)
-    const folds = [
-      ...view.getByTestId("plan-technical").querySelectorAll("[data-testid=step-fold]"),
-    ]
-    expect(folds.map((fold) => fold.getAttribute("data-fold"))).toEqual([
-      "Current system",
-      "Engineering decisions",
-    ])
-    expect(folds.every((fold) => !(fold as HTMLDetailsElement).open)).toBe(true)
-    const technical = partOf(view, "Technical")
-    rtl.fireEvent.click(rtl.within(technical).getByRole("button", { name: "Details" }))
-    expect(folds.every((fold) => (fold as HTMLDetailsElement).open)).toBe(true)
-    expect(rtl.within(technical).getByRole("button", { name: "Hide details" })).toBeTruthy()
-  })
-
-  test("Decided with you is one fold of questions and answers; the Reviews join its group", () => {
-    const view = planPage(PLAN)
-    const decided = view.getByTestId("decided-with-you")
-    // The Summary's bullets: the question bold, the answer after it.
-    const rows = decided.querySelector("[data-testid=decided-rows]")
-    expect(rows?.querySelector("ul.bd-bul > li > span > strong")?.textContent).toBe(
-      "Bill from the first request?",
-    )
-    expect(words(rows)).toBe("Bill from the first request? A free allowance per plan")
-    expect(view.getByTestId("reviewed-by")).toBeTruthy()
-    // One fold shape (Workflow model: Plan): Decided with you, Decisions made for you and the Reviews
-    // stand in one bordered group after Approach; Technical keeps its heading and its own group.
-    const ids = (parent: Element | undefined) =>
-      [...(parent?.children ?? [])].map((el) => el.getAttribute("data-testid") ?? el.className)
-    const root = view.getByTestId("plan-below")
-    expect(ids(root)).toEqual(["bd-foldgroup", "step-part", "file-row"])
-    const groups = root.querySelectorAll(":scope > .bd-foldgroup")
-    expect(ids(groups[0])).toEqual(["decided-with-you", "made-for-you", "step-fold"])
-  })
-
-  test("the file row ends the page and Read opens the whole file in the Reader", () => {
-    const view = planPage(PLAN)
-    const row = view.getByTestId("file-row")
-    expect(words(row)).toContain("01-plan.md")
-    expect(words(row)).not.toContain("whole file")
-    window.location.hash = `#/task/${DEMO_TASK_ID}`
-    rtl.fireEvent.click(rtl.within(row).getByRole("button", { name: /Read/ }))
-    expect(window.location.hash).toBe(`#/task/${DEMO_TASK_ID}/01-plan.md`)
-    expect(view.queryByTestId("more-in-document")).toBeNull()
-  })
-})
-
-const BUG = `# Plan: keep a wrapped Objective whole
-
-## Summary
-
-- Cards cut fields at the first line.
-- The fix joins a wrapped line onto the field above it.
-
-**Size:** about 1 slice and 2 tasks
-
-## What breaks
-
-| | |
-|---|---|
-| When | a task card's Objective wraps |
-| Today | the Objective ends after the first line |
-| Expected | the Objective reads whole |
-
-## Why
-
-In the card parser, an indented line starts a new field instead of continuing the one above it.
-
-## Done means
-
-Runs as: a fixture task on the built App
-
-### 1. A wrapped Objective reads whole.
-
-| Step | Action | Before the fix | After the fix |
-|---|---|---|---|
-| A1 | Open a card whose Objective wraps | the sentence stops at the first line | it reads whole |
-`
-
-test("a bug's Plan draws What breaks, Why and Done means with each step's Before the fix and After the fix", () => {
-  const task = { ...demoTask("plan-approve"), type: "bugfix" as const }
-  const base = stepDocumentOf(task, "plan")
-  if (base === null) throw new Error("no plan document")
-  const doc = { ...base, markdown: BUG, ...pageOf(BUG) }
-  const view = rtl.render(
-    <PlanStepPage
-      task={task}
-      document={doc}
-      sections={taskSections(TASK_FILES.plan, BUG, "bugfix") ?? null}
-      state={stepState(task, doc, { mode: "live" })}
-      mode="live"
-      live={undefined}
-    />,
-  )
-  const parts = [...view.getByTestId("step-core").querySelectorAll("[data-testid=step-part]")]
-  expect(parts.map((part) => part.getAttribute("aria-label"))).toEqual([
-    "Summary",
-    "What breaks",
-    "Why",
-    "Done means",
-  ])
-  expect(words(view.getByTestId("step-before"))).toContain("the sentence stops at the first line")
-  expect(words(view.getByTestId("step-after"))).toContain("it reads whole")
-  expect(words(view.getByTestId("step-meta"))).toContain("bug fix")
-  expect(view.queryByTestId("fact-row")).toBeNull()
 })

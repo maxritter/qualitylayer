@@ -1,4 +1,4 @@
-// Where a build stands, at a glance: which slice and which task of it ("slice 3 of 10 · task 4 of
+// Where a build stands, at a glance: which step and which task of it ("step 3 of 10 · task 4 of
 // 7 (T13)"), read from the build session's own progress lines and the Plan's boxes.
 
 import type { Ctx } from "../../ctx.ts"
@@ -143,13 +143,13 @@ export function buildProgressOf(input: {
   }
 }
 
-/** "slice 3 of 10 · task 4 of 7 (T13)": where the build is. */
+/** "step 3 of 10 · task 4 of 7 (T13)": where the build is, a slice of the cards called a step. */
 export function placeWords(p: BuildProgress): string {
   const under = underWayWords(p.underWay)
   const place = (() => {
     if (p.slice === null) return `${p.done} of ${p.total} tasks done`
-    const slice = `slice ${p.slice.at} of ${p.slices}`
-    return p.task !== null ? `${slice} · task ${p.task.at} of ${p.task.of} (${p.task.id})` : slice
+    const step = `step ${p.slice.at} of ${p.slices}`
+    return p.task !== null ? `${step} · task ${p.task.at} of ${p.task.of} (${p.task.id})` : step
   })()
   return under !== null ? `${place} · ${under}` : place
 }

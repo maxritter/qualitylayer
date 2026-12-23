@@ -69,72 +69,7 @@ async function inBrowser(
 }
 
 for (const agent of ["claude-code", "codex", "pi", "opencode"])
-  test.concurrent(
-    `native command menus fit ${agent} in both contexts without executing discovery or selection`,
-    () =>
-      inBrowser(async (page, origin, evidence) => {
-        const openCase = async (url: string) => {
-          await page.evaluate(
-            `sessionStorage.clear();history.replaceState(null,"",${JSON.stringify(url)});true`,
-          )
-          await page.reload()
-        }
-        for (const context of ["workflow", "artifact"])
-          for (const theme of ["light", "dark"])
-            for (const width of [320, 520]) {
-              await openCase(`${origin}/?agent=${agent}&context=${context}&width=${width}`)
-              await page.waitFor("!!document.querySelector('textarea')")
-              await page.evaluate(`document.documentElement.dataset.theme='${theme}';true`)
-              const prefix =
-                agent === "codex"
-                  ? "$"
-                  : agent === "pi"
-                    ? "/skill:"
-                    : agent === "opencode"
-                      ? "@"
-                      : "/"
-              await page.type("textarea", prefix)
-              await page.waitFor("!!document.querySelector('.cv-command-menu [role=option]')")
-              expect(await page.evaluate<number>("window.discoveries")).toBe(1)
-              expect(await page.evaluate<number>("window.sent.length+window.commands.length")).toBe(
-                0,
-              )
-              expect(
-                await page.evaluate<boolean>(
-                  "(() => {const menu=document.querySelector('.cv-command-menu'),r=menu.getBoundingClientRect(),p=document.querySelector('#root').firstElementChild.getBoundingClientRect();return menu.scrollWidth<=menu.clientWidth+1&&r.left>=p.left&&r.right<=p.right&&r.top>=0&&r.bottom<=innerHeight})()",
-                ),
-              ).toBe(true)
-              expect(
-                await page.evaluate<boolean>(
-                  "document.querySelector('.cv-command-menu').textContent.includes('deliberately long external skill description')",
-                ),
-              ).toBe(true)
-              if (evidence && agent === "claude-code" && context === "workflow")
-                await Bun.write(
-                  join(evidence, `commands-${agent}-${theme}-${width}.png`),
-                  await page.screenshot(),
-                )
-              await page.evaluate(
-                "[...document.querySelectorAll('.cv-command-menu [role=option]')].find(e=>e.textContent.includes('external-review')).click();true",
-              )
-              expect(await page.evaluate<string>("document.querySelector('textarea').value")).toBe(
-                `${prefix}external-review `,
-              )
-              expect(await page.evaluate<number>("window.sent.length+window.commands.length")).toBe(
-                0,
-              )
-              await page.evaluate(
-                "document.querySelector('textarea').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));true",
-              )
-              expect(await page.evaluate<number>("window.sent.length")).toBe(1)
-            }
-      }),
-    60_000,
-  )
-
-test.concurrent(
-  "a draft over the limit keeps its text and files and offers to switch drafts, in both contexts",
-  () =>
+  test.concurrent(`native command menus fit ${agent} in both contexts without executing discovery or selection`, () =>
     inBrowser(async (page, origin, evidence) => {
       const openCase = async (url: string) => {
         await page.evaluate(
@@ -145,35 +80,88 @@ test.concurrent(
       for (const context of ["workflow", "artifact"])
         for (const theme of ["light", "dark"])
           for (const width of [320, 520]) {
-            await openCase(
-              `${origin}/?agent=claude-code&context=${context}&width=${width}&draft-limit=1`,
-            )
-            await page.waitFor("!!document.querySelector('.cv-problem')")
+            await openCase(`${origin}/?agent=${agent}&context=${context}&width=${width}`)
+            await page.waitFor("!!document.querySelector('textarea')")
             await page.evaluate(`document.documentElement.dataset.theme='${theme}';true`)
+            const prefix =
+              agent === "codex"
+                ? "$"
+                : agent === "pi"
+                  ? "/skill:"
+                  : agent === "opencode"
+                    ? "@"
+                    : "/"
+            await page.type("textarea", prefix)
+            await page.waitFor("!!document.querySelector('.cv-command-menu [role=option]')")
+            expect(await page.evaluate<number>("window.discoveries")).toBe(1)
+            expect(await page.evaluate<number>("window.sent.length+window.commands.length")).toBe(0)
             expect(
               await page.evaluate<boolean>(
-                "[...document.querySelectorAll('.cv-problem,.cv-note')].every(e=>e.scrollWidth<=e.clientWidth+1)",
+                "(() => {const menu=document.querySelector('.cv-command-menu'),r=menu.getBoundingClientRect(),p=document.querySelector('#root').firstElementChild.getBoundingClientRect();return menu.scrollWidth<=menu.clientWidth+1&&r.left>=p.left&&r.right<=p.right&&r.top>=0&&r.bottom<=innerHeight})()",
               ),
             ).toBe(true)
             expect(
               await page.evaluate<boolean>(
-                "document.querySelector('.cv-problem').textContent.includes('existing text and files are kept')",
+                "document.querySelector('.cv-command-menu').textContent.includes('deliberately long external skill description')",
               ),
             ).toBe(true)
-            expect(
-              await page.evaluate<boolean>(
-                "[...document.querySelectorAll('button')].some(e=>e.textContent.includes('Switch drafts'))",
-              ),
-            ).toBe(true)
-            if (evidence && context === "workflow")
+            if (evidence && agent === "claude-code" && context === "workflow")
               await Bun.write(
-                join(evidence, `draft-limit-${theme}-${width}.png`),
+                join(evidence, `commands-${agent}-${theme}-${width}.png`),
                 await page.screenshot(),
               )
+            await page.evaluate(
+              "[...document.querySelectorAll('.cv-command-menu [role=option]')].find(e=>e.textContent.includes('external-review')).click();true",
+            )
+            expect(await page.evaluate<string>("document.querySelector('textarea').value")).toBe(
+              `${prefix}external-review `,
+            )
+            expect(await page.evaluate<number>("window.sent.length+window.commands.length")).toBe(0)
+            await page.evaluate(
+              "document.querySelector('textarea').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));true",
+            )
+            expect(await page.evaluate<number>("window.sent.length")).toBe(1)
           }
-    }),
-  60_000,
-)
+    }))
+
+test.concurrent("a draft over the limit keeps its text and files and offers to switch drafts, in both contexts", () =>
+  inBrowser(async (page, origin, evidence) => {
+    const openCase = async (url: string) => {
+      await page.evaluate(
+        `sessionStorage.clear();history.replaceState(null,"",${JSON.stringify(url)});true`,
+      )
+      await page.reload()
+    }
+    for (const context of ["workflow", "artifact"])
+      for (const theme of ["light", "dark"])
+        for (const width of [320, 520]) {
+          await openCase(
+            `${origin}/?agent=claude-code&context=${context}&width=${width}&draft-limit=1`,
+          )
+          await page.waitFor("!!document.querySelector('.cv-problem')")
+          await page.evaluate(`document.documentElement.dataset.theme='${theme}';true`)
+          expect(
+            await page.evaluate<boolean>(
+              "[...document.querySelectorAll('.cv-problem,.cv-note')].every(e=>e.scrollWidth<=e.clientWidth+1)",
+            ),
+          ).toBe(true)
+          expect(
+            await page.evaluate<boolean>(
+              "document.querySelector('.cv-problem').textContent.includes('existing text and files are kept')",
+            ),
+          ).toBe(true)
+          expect(
+            await page.evaluate<boolean>(
+              "[...document.querySelectorAll('button')].some(e=>e.textContent.includes('Switch drafts'))",
+            ),
+          ).toBe(true)
+          if (evidence && context === "workflow")
+            await Bun.write(
+              join(evidence, `draft-limit-${theme}-${width}.png`),
+              await page.screenshot(),
+            )
+        }
+  }))
 
 test("unconfirmed text can be copied or dismissed without resending or replacing a new draft", async () => {
   const { chromium } = await import("@playwright/test")
@@ -224,4 +212,4 @@ test("unconfirmed text can be copied or dismissed without resending or replacing
   } finally {
     await browser.close()
   }
-}, 60_000)
+})

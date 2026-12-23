@@ -27,6 +27,7 @@ import { hasValidGrant } from "./component-consent.ts"
 import { type ConditionInput, runBoundedParallel, skipReason } from "./conditions.ts"
 import type { SuiteFact } from "./reducer.ts"
 import { regressionTest } from "./regression-test.ts"
+import type { SuiteWatch } from "./suite-progress.ts"
 
 export type SuiteRunInput = {
   scope: ComponentScope
@@ -45,6 +46,8 @@ export type SuiteRunInput = {
   ownOutput?: Readonly<Record<string, string>>
   /** A report the Verify runner already made on this code; without one the suite asks for its own. */
   report?: DeterministicVerifyReport
+  /** Told as each check starts and ends, for the App's list. */
+  watch?: SuiteWatch
   signal?: AbortSignal
 }
 
@@ -343,8 +346,15 @@ export async function runFactorySuite(ctx: Ctx, input: SuiteRunInput): Promise<S
     },
   }
   const { steps, parallel, concurrency } = input.suite
-  const ran = await runBoundedParallel(steps, parallel ? (concurrency?.max ?? 3) : 1, (step) =>
-    runStep(run, step),
+  const ran = await runBoundedParallel(
+    steps,
+    parallel ? (concurrency?.max ?? 3) : 1,
+    async (step) => {
+      await input.watch?.(step.id)
+      const record = await runStep(run, step)
+      await input.watch?.(step.id, record.outcome)
+      return record
+    },
   )
   const end = await candidateState(ctx, input.repoRoot)
   const candidate = end.digest

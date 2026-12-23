@@ -7,9 +7,10 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { addComment, type Comment, readComments, resolveComments } from "../gate/comments.ts"
 import { type GateFile, readGate } from "../gate/gate-types.ts"
 import { resolveRepo } from "../paths.ts"
+import { pageDue } from "../stop/page-due.ts"
 import { isArchived } from "../task/archive.ts"
 import { openQuestion } from "../task/question.ts"
-import { listTasks, loadTask, resolveTask, type Task } from "../task/store.ts"
+import { listTasks, loadTask, readSession, resolveTask, type Task } from "../task/store.ts"
 import { type InboxFolderFiles, scanFolderFiles } from "./folder-files.ts"
 
 export type { InboxFolderFiles }
@@ -59,7 +60,12 @@ async function summarizeTask(ctx: Ctx, task: Task): Promise<InboxItem> {
     (comment) => comment.resolved === undefined && comment.answer === undefined,
   ).length
   const hasOpenQuestion = question !== null
-  const waitingOn = waitingKindOf(gate, hasOpenQuestion, openComments)
+  // Its page is still being drawn: the approval is open, and the person is not called for it yet.
+  const drawing =
+    !hasOpenQuestion && gate?.decision === "pending"
+      ? await pageDue(ctx, task, await readSession(ctx, task))
+      : null
+  const waitingOn = waitingKindOf(drawing ? null : gate, hasOpenQuestion, openComments)
   return {
     slug: task.slug,
     title: task.title,

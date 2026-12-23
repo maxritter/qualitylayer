@@ -18,14 +18,15 @@ const DELIVERED = new Set(["tasks_complete", "work_deferred"])
 
 /**
  * When the current build was delivered, from its events: the first completion after the build
- * (re)started, at the beginning of the task or after Review sent it back to Implement.
+ * (re)started, at the beginning of the task or after its review sent it back to Implement.
  */
 export function deliveryOf(events: readonly Record<string, unknown>[]): number | null {
   let since: number | null = null
   for (const event of events) {
     const at = typeof event.ts === "number" ? event.ts : null
     if (at === null) continue
-    if (event.from === "review" || event.from === "shipped") since = null
+    const back = event.from === "verify" && event.to === "implement"
+    if (back || event.from === "review" || event.from === "shipped") since = null
     if (since === null && typeof event.event === "string" && DELIVERED.has(event.event)) since = at
   }
   return since

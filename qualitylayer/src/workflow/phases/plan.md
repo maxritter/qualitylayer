@@ -1,8 +1,8 @@
-# Plan: agree what to build, visually, before writing code
+# Plan: agree what to build before writing code
 
-Plan is step 1 of 3. Understand the codebase, settle only what the person must decide, show changed screens and flows visually, and get one approval on `{plan_doc}` before code.
+Plan is step 1 of 3. Understand the codebase, settle with the person only what they must decide, write the exact agreement, draw the page they decide on, and get one approval before code.
 
-**Done when** every person-only choice is answered, `{plan_doc}` clearly states what gets built and how it is verified, and the Plan gate is open.
+**Done when** every person-only choice is answered, `{plan_doc}` says what gets built and how each result is proven, the page shows it, and the Plan gate is open.
 
 ## 1. Understand the request (scaled to size)
 
@@ -14,25 +14,24 @@ When the project has Product knowledge, run `qualitylayer product context "<requ
 
 ## 2. Ask only what you cannot decide
 
-Ask early—right after reading the touched code—in order of impact: problem/goal, scope, observable behaviour, then user-visible trade-offs. In `qualitylayer question ask --batch`, `"facts"`, `"diagram"`, and `"evidence"` belong **per choice** (on each choice object, never on the question object). Decide reversible implementation details yourself in an optional `## Decisions made for you` section of `{plan_doc}` with brief reasons, and list any "Not sure" or unconfirmed items in an optional `## Assumptions` section.
+Ask early, right after reading the touched code, in order of impact: problem/goal, scope, observable behaviour, then user-visible trade-offs. Decide reversible implementation details yourself and note them under *Decisions* in `agents/{plan_doc}`; whatever changes what the person gets is a question.
 
-## 3. Write a concise, visual-first Plan
+## 3. Write the agreement
 
-Write plain, scannable Markdown in `{plan_doc}`. Follow **big pictures and little words without withholding key details** — zero boilerplate, zero duplicate mirror docs:
+`{plan_doc}` is the exact text the build and Verify work from. Fill its template in plain, short sentences: concrete names, numbers and observable outcomes. The story, the screens and the drawings belong on the page.
 
-- **Visuals first:** put changed UI mockups, each between `<!-- ql:artifact <name> -->` and `<!-- /ql:artifact -->`, and fenced `mermaid` diagrams right up front before prose. For `ui: true`, draw the changed screens as task artifacts (with `artifact new <name> --on <artifact>` when the project has a lasting one) and show Before and After. Never repeat in prose what a diagram or mockup already shows.
-- **Terse, jargon-free writing:** lead with what the user gets, use concrete names, paths, numbers, and observable outcomes, and explain terms as if the reader is new here. Use short bullets or compact tables; cut filler, slogans, and repeated restatements while keeping every real constraint, edge case, and commitment.
 - **Summary:** one or two plain lines on what the user gets, plus `**Size:**` and `**Trust boundary:**`.
-- **Done means:** the template's shape (`Runs as:`, `### <n>.` points, step tables `A1`, `A2` …); every point has a step that can fail. Open the sentence under each point with what will prove it: `By a test:`, `By a screenshot:`, or `By you:` where only the person can tell. Ask what they must decide now.
-- **Approach & checks:** chosen design, key trade-offs, and affected areas under `## Approach`. Name the repo's runnable test/lint/type/build commands on a `**Project checks:** \`<cmd>\`` line under `## Checks` in `agents/01-plan.md` (or under `## Approach`, never inside `## Done means`) so `check all` and `verify` can run them.
-- **Another checkout:** when the change edits a second repository, add `` - **Repository:** `/absolute/path` `` under `### In scope`; only a named checkout's checks and changes count for the task.
+- **Done means:** the template's shape (`Runs as:`, `### <n>.` points, step tables `A1`, `A2` …); every point has a step that can fail. A point's title is the row the person reads, so write a result they can check. Open the sentence under it with what will prove it: `By a test:`, `By a load test:`, `By a screenshot:`, or `By you:` where only the person can tell.
+- **Scope:** what is in and out. When the change edits a second repository, add `` - **Repository:** `/absolute/path` `` under `### In scope`; only a named checkout's checks and changes count for the task.
+- **For the build,** in `agents/{plan_doc}`: the design with its contracts and data shapes, decisions, and each risk with the test that guards it. Name the repo's runnable test/lint/type/build commands on the `**Project checks:** \`<cmd>\`` line under `## Checks` there (never inside `## Done means`), so `check all` and `verify` can run them.
 
-## 4. Draft, gate, and hand off
+## 4. Draw, draft and hand off
 
-1. Run `qualitylayer plan draft --json`.
-2. Run `qualitylayer gate open plan --json` at once; while a Plan review (`reviews`) runs, the person can read it, and Approve asks whether to wait for the review or approve anyway. When it or an `artifact-check` helper reports, read its report in `{reviews_dir}/`, fold in accepted edits with `Answer: Taken · …` / `Answer: Kept · …` lines, and open the gate again.
-3. In `verify-only` or `autonomous` gate mode, once `gate open plan` returns `autoApproved: true`, do not wait for the person: follow its reply (`build start`, or the fresh build session's handover).
-4. Otherwise announce the Plan; for approval in the agent, present the `chat_review` picker. If the reply names a `wait` command, run it (in the background if your harness wakes on completion); otherwise end your turn and QualityLayer wakes you.
-5. On a wake, run `qualitylayer next --json` and follow its reply. Respect native permission denials. Use `qualitylayer question ask` for any decision the person still needs to make. Later changes to approved scope go through `qualitylayer plan amend --by agent|user --note "<what changed, and why>"`.
+1. Draw the page as *Draw the page* below says. One approval covers it together with the agreement.
+2. Run `qualitylayer plan draft --json`.
+3. Run `qualitylayer gate open plan --json` at once; while a Plan review (`reviews`) runs, the person can read, and Approve asks whether to wait for the review or approve anyway. When the review reports, read it in `{reviews_dir}/`, write `Answer: Taken · …` or `Answer: Kept · …` under each finding, change the agreement and the page where you took one, and open the gate again.
+4. In `verify-only` or `autonomous` gate mode, once `gate open plan` returns `autoApproved: true`, do not wait for the person: follow its reply.
+5. Otherwise announce the Plan; for approval in the agent, present the `chat_review` picker. If the reply names a `wait` command, run it (in the background if your harness wakes on completion); otherwise end your turn and QualityLayer wakes you.
+6. On a wake, run `qualitylayer next --json` and follow its reply. Respect native permission denials. Later changes to approved scope go through `qualitylayer plan amend --by agent|user --note "<what changed, and why>"`.
 
 If the person asks for a plain prompt instead, run `qualitylayer task handback "<reason>" --prompt "<prompt>"`.

@@ -10,6 +10,7 @@ import {
   defaultDoc,
   fileOf,
   resumeCommand,
+  standingStep,
   stepPhase,
   stepView,
   viewedStep,
@@ -30,7 +31,8 @@ export function turnLayoutFor(view: string, api: Api = liveApi, _taskId?: string
   if (api !== liveApi && api.currentTurnLayout !== true) return false
   const step = viewedStep(view)
   if (step === "plan") return PLAN_TURN_READY
-  if (step === "implement" || step === "verify")
+  // A factory's own stage asks like every other one: a question can come anywhere.
+  if (step === "implement" || step === "verify" || view.startsWith("stage:"))
     // These controls come from TaskDetail; waiting for the first turn snapshot remounts
     // the need card and discards any note the person already typed.
     return STEPS_TURN_READY
@@ -206,7 +208,7 @@ function CurrentTurn(props: TaskSurfaceProps) {
   if (props.task.archived || props.task.stage === "shipped" || props.task.stage === "abandoned") {
     return <AgentTurn {...props} />
   }
-  const step = viewedStep(props.view)
+  const step = standingStep(props.task, props.view)
   if (future) return <FutureStepQuiet props={props} step={step} />
   return (
     <ActiveStepTurn props={props} turn={turn} step={step} send={send} readDocument={readDocument} />

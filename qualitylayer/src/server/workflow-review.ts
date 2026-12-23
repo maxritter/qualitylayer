@@ -12,6 +12,7 @@ import { selectedReviewCandidate } from "../core/review-candidate.ts"
 import type { Task } from "../core/task/store.ts"
 import { type Assignment, readAssignment } from "../core/verification.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
+import { reviewedRange } from "./reviewed-range.ts"
 
 const unavailable = () =>
   err({ code: "bad_args", message: "This workflow’s changes could not be read. Try again." })
@@ -31,13 +32,25 @@ export async function checkedReviewRange(ctx: Ctx, task: Task, saved?: Assignmen
   return range ? { task: scoped, range } : null
 }
 
+/**
+ * The commits a reader named by their head: the ones Verify checked, or the ones a review of someone
+ * else's change read. Null when the task has no such commit (any more).
+ */
+export async function namedRange(ctx: Ctx, task: Task, head: string) {
+  const checked = await checkedReviewRange(ctx, task)
+  if (checked?.range.head === head) return checked
+  const range = await reviewedRange(ctx, task)
+  return range?.head === head ? { task, range } : null
+}
+
+/** The task's change as the App reads it: one diff per file (`net`). */
 export async function workflowProjection(
   ctx: Ctx,
   task: Task,
   options: Parameters<typeof workflowChanges>[2] = {},
 ): Promise<Result<WorkflowProjection>> {
   try {
-    return ok(await workflowChanges(ctx, task, options))
+    return ok(await workflowChanges(ctx, task, { net: true, ...options }))
   } catch (cause) {
     if (cause instanceof TaskReviewHistoryError)
       return err({ code: "bad_args", message: cause.message })

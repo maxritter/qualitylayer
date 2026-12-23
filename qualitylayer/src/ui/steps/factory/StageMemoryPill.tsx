@@ -36,12 +36,10 @@ export function StageMemoryPill({
   task,
   stageId,
   api,
-  onOpenMemory,
 }: {
   task: TaskDetail
   stageId: string
   api?: Api
-  onOpenMemory?: () => void
 }): ReactElement | null {
   const fetchActivity = api?.memory?.activity
   const [activity, setActivity] = useState<MemoryActivity | null>(null)
@@ -73,23 +71,20 @@ export function StageMemoryPill({
     counts.saved > 0 ? `${counts.saved} saved` : null,
   ].filter(Boolean)
 
+  // Where the room is short only the number stays (stage-frame.css); the name still says the rest.
   return (
     <button
       type="button"
       className="fs-mem-pill"
+      data-count={counts.used + counts.saved}
+      aria-label={`Memory: ${parts.join(", ")}`}
       data-testid="stage-memory-pill"
       data-stage={stageId}
-      title="Open task memory activity"
-      onClick={() => {
-        if (onOpenMemory) {
-          onOpenMemory()
-          return
-        }
-        setDocumentRecord({ taskId: task.id, path: "memory-activity.md" })
-      }}
+      title={`Memory: ${parts.join(", ")}. Open what this task read and saved.`}
+      onClick={() => setDocumentRecord({ taskId: task.id, path: "memory-activity.md" })}
     >
       <BrainIcon size={13} aria-hidden="true" />
-      <span>Memory · {parts.join(" · ")}</span>
+      <span className="fs-mem-words">Memory · {parts.join(" · ")}</span>
     </button>
   )
 }

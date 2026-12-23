@@ -5,9 +5,7 @@ import { afterAll, afterEach, expect, mock, test } from "bun:test"
 import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 
 const rtl: Rtl = await mountDom()
-const { stepDocumentOrPending } = await import("../../src/ui/step-page/document.ts")
-const { StepPage } = await import("../../src/ui/steps/StepPage.tsx")
-const { stepState } = await import("../../src/ui/step-page/state.ts")
+const { OriginalLine } = await import("../../src/ui/steps/stop/StopLines.tsx")
 const { demoTask } = await import("../../src/ui/demo/task/index.ts")
 
 afterEach(() => {
@@ -23,24 +21,13 @@ const adopted = () => ({
 
 test("the Plan page shows the original read-only", async () => {
   const task = adopted() as never
-  const plan = stepDocumentOrPending(task, "plan")
-  if (!plan) throw new Error("no Plan page")
   const doc = mock(async () => ({
     name: "original-plan.md",
     markdown: "# Plan\r\n- keep me\r\n",
     validation: { valid: true, doc: "original-plan.md", errors: [] },
   }))
-  rtl.render(
-    <StepPage
-      task={task}
-      document={plan}
-      sections={null}
-      state={stepState(task, plan, { answers: {}, mode: "live" })}
-      mode="live"
-      live={undefined}
-      api={{ doc } as never}
-    />,
-  )
+  rtl.render(<OriginalLine task={task} agreement="" api={{ doc } as never} />)
+  rtl.fireEvent.click(rtl.screen.getByText("Your original plan"))
   const original = await rtl.screen.findByTestId("original-plan")
   expect(original.textContent).toContain("original-plan.md")
   await rtl.waitFor(() =>
@@ -101,4 +88,19 @@ test("Files lists the original, read-only, after the Plan", async () => {
     view.getByRole("button", { name: "Original plan original-plan.md, read-only" }),
   )
   expect(open).toHaveBeenCalledWith("original-plan.md")
+})
+
+test("HTML originals open on demand as pages in the artifact sandbox", async () => {
+  const { OriginalPlan } = await import("../../src/ui/adoption/AdoptedPages.tsx")
+  const task = adopted()
+  task.original.file = "original-plan.html"
+  const doc = mock(async () => ({ markdown: "<h1>Billing</h1>" }))
+  rtl.render(<OriginalPlan task={task as never} api={{ doc } as never} />)
+  expect(doc).not.toHaveBeenCalled()
+  rtl.fireEvent.click(rtl.screen.getByRole("button", { name: "Open original plan" }))
+  const frame = await rtl.screen.findByTitle("Original plan")
+  expect(frame.getAttribute("sandbox")).toBe("allow-scripts")
+  expect(frame.getAttribute("srcdoc")).toContain("Billing")
+  expect(frame.getAttribute("srcdoc")).toContain("default-src 'none'")
+  rtl.fireEvent.click(rtl.screen.getByRole("button", { name: "Close fullscreen" }))
 })

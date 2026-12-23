@@ -16,6 +16,7 @@ import { readCards } from "../docs/outline-files.ts"
 import { type YourCallRecord, yourCallsOf } from "../pages/your-calls.ts"
 import { planningQuestionAnswers } from "../task/planning-answers.ts"
 import { planDetailsText, type Task, taskDocPath } from "../task/store.ts"
+import { keepApprovedPage } from "./approved-page.ts"
 import { keepApprovedPlan } from "./approved-plan.ts"
 
 /** The Plan section that holds the person's own decisions. */
@@ -133,6 +134,7 @@ export async function writeBaseline(ctx: Ctx, task: Task): Promise<void> {
     yourCalls: yourCallsOf(await planBody(ctx, task)),
   })
   await keepApprovedPlan(ctx, task)
+  await keepApprovedPage(ctx, task)
 }
 
 /**

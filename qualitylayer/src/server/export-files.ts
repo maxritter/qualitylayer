@@ -1,7 +1,8 @@
 import { hasExistingThemeToggle } from "../core/export/theme-toggle.ts"
-import type { ExportFile, ExportInput } from "../core/export/types.ts"
+import type { ExportFile, ExportInput, ExportPage } from "../core/export/types.ts"
 import { zip } from "../core/export/zip.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
+import { withoutBridge } from "./artifact-bridge.ts"
 import { designBodies } from "./export-design.ts"
 import { htmlDocument, renderHtmlToPdf, renderPagePictures } from "./export-files-html.ts"
 import {
@@ -12,6 +13,8 @@ import {
   utf8Bytes,
 } from "./export-files-validate.ts"
 import { leavesWhole, liveDocument, runsScripts } from "./export-live.ts"
+import { markdownDocument, richDocument } from "./export-markdown.ts"
+import { withAllViews } from "./export-views.ts"
 
 let exporting = false
 
@@ -24,12 +27,20 @@ function exportStem(name: string): string {
   return safe.slice(start, end).slice(0, 100) || "export"
 }
 
-type BuiltExport = { file: Uint8Array; extension: string; type: string; warning?: string }
+const printable = ({ html, kind }: ExportPage) =>
+  kind === "document" ? html : withAllViews(withoutBridge(html))
+
+type BuiltExport = {
+  file: Uint8Array
+  extension: string
+  type: string
+  warning?: string
+}
 
 function buildMarkdownArchive(
   input: ExportInput,
   stem: string,
-  assets: ReturnType<typeof suppliedAssets>,
+  assets: readonly { name: string; bytes: Uint8Array }[],
 ): BuiltExport {
   const manifest = {
     version: 1,
@@ -69,6 +80,33 @@ function packPngExport(pictures: Uint8Array[]): BuiltExport {
   return { file, extension: "zip", type: "application/zip" }
 }
 
+/** A Markdown export: the document the App prepared, or the pages themselves written out. */
+async function buildMarkdown(
+  ctx: Ctx,
+  input: ExportInput,
+  stem: string,
+  assets: ReturnType<typeof suppliedAssets>,
+): Promise<BuiltExport> {
+  if (input.markdown?.trim()) return buildMarkdownArchive(input, stem, assets)
+  if (input.copy) {
+    const { html, warning } = await richDocument(ctx, input)
+    return {
+      file: utf8Bytes(html),
+      extension: "html",
+      type: "text/html;charset=utf-8",
+      ...(warning ? { warning } : {}),
+    }
+  }
+  const { markdown, pictures, warning } = await markdownDocument(
+    ctx,
+    input,
+    ({ name }) => `assets/${name}`,
+  )
+  const named = pictures.map(({ name, bytes }) => ({ name: `assets/${name}`, bytes }))
+  const archive = buildMarkdownArchive({ ...input, markdown }, stem, named)
+  return { ...archive, ...(warning ? { warning } : {}) }
+}
+
 async function buildRenderedExport(
   ctx: Ctx,
   input: ExportInput,
@@ -85,7 +123,12 @@ async function buildRenderedExport(
       type: "text/html;charset=utf-8",
     }
   const hasOwnToggle = input.pages.some((page) => hasExistingThemeToggle(page.html))
-  const { bodies, warning } = await designBodies(ctx, input, assets)
+  // Paper cannot be switched: every alternative of a page's switch is printed.
+  const printed =
+    input.format === "pdf"
+      ? { ...input, pages: input.pages.map((page) => ({ ...page, html: printable(page) })) }
+      : input
+  const { bodies, warning } = await designBodies(ctx, printed, assets)
   const html = htmlDocument(input.title, bodies, "", {
     themeToggle: input.format === "html" && !hasOwnToggle,
   })
@@ -116,7 +159,7 @@ export async function exportFile(ctx: Ctx, value: unknown): Promise<Result<Expor
     const stem = exportStem(input.name)
     const built =
       input.format === "markdown"
-        ? buildMarkdownArchive(input, stem, assets)
+        ? await buildMarkdown(ctx, input, stem, assets)
         : await buildRenderedExport(ctx, input, assets)
     if (built.file.length > MAX_BYTES) throw new Error("Export exceeds 20 MiB")
     return ok({

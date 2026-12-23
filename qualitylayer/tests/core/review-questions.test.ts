@@ -11,8 +11,11 @@ import {
   takeReviewQuestions,
 } from "../../src/core/gate/comments.ts"
 import { open, record, wait } from "../../src/core/gate/gate.ts"
+import { resolveThread } from "../../src/core/interaction-docs/threads.ts"
+import { draftsOf } from "../../src/core/review/line-drafts.ts"
 import { ensureDraftDescription } from "../../src/core/ship/closing-record.ts"
 import { pullRequestNote } from "../../src/core/ship/pr-notes.ts"
+import type { Task } from "../../src/core/task/store.ts"
 import { memCtx } from "../helpers/memCtx.ts"
 import { verifyFixture, writeAgentVerify } from "../helpers/verifyFixture.ts"
 
@@ -72,6 +75,36 @@ describe("what a comment on a line asks for", () => {
     expect(await takeReviewQuestions(ctx, task)).toEqual([])
     const after = await readComments(ctx, task)
     expect(after.find((c) => c.ask === "change")?.delivered).toBeUndefined()
+  })
+
+  test("one asked while the review waits does not wait with it: answered, it is no draft any more", async () => {
+    const { ctx } = memCtx()
+    const task = { runtimeDir: "/runtime/task" }
+    const line = (ask: "question" | "change", at: number) => ({
+      quote: `src/main.ts:${at}  x`,
+      remark: `A ${ask}`,
+      anchor: anchor(at),
+      ask,
+    })
+    await putDrafts(ctx, task, "final", [line("question", 1), line("change", 2)], "verify")
+    const [asked] = await takeReviewQuestions(ctx, task)
+    expect(asked?.remark).toBe("A question")
+    await resolveComments(ctx, task, [String(asked?.id)], "Because.")
+    expect(draftsOf({ comments: await readComments(ctx, task) }).map((c) => c.remark)).toEqual([
+      "A change",
+    ])
+  })
+
+  test("a thread the person resolved is no unsent request, and saving other drafts keeps it", async () => {
+    const { ctx } = memCtx()
+    const task = { runtimeDir: "/runtime/task" }
+    const draft = { quote: "", remark: "Settled", anchor: anchor(1), ask: "change" as const }
+    const [saved] = await putDrafts(ctx, task, "final", [draft], "verify")
+    await resolveThread(ctx, { ...task, stage: "verify" } as Task, String(saved?.id))
+    expect(draftsOf({ comments: await readComments(ctx, task) })).toEqual([])
+    await putDrafts(ctx, task, "final", [{ ...draft, remark: "New" }], "verify")
+    const after = await readComments(ctx, task)
+    expect(after.map((c) => c.remark)).toEqual(["Settled", "New"])
   })
 
   test("a question already handed over survives the person saving their drafts again, and its answer stays", async () => {

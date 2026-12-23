@@ -5,42 +5,13 @@ const rtl: Rtl = await mountDom()
 const { resolvePreviewMetrics } = await import("../../src/ui/artifact/artifact-preview-metrics.ts")
 const { fitScale, fitView, zoomInBounds } = await import("../../src/ui/reader/pan-zoom.ts")
 const { embeddedDialogStyle } = await import("../../src/ui/reader/VisualParts.tsx")
-const { SafeHtml } = await import("../../src/ui/step-page/SafeHtml.tsx")
-const { sectionIcon } = await import("../../src/ui/step-page/step-page-segments.ts")
-const { Board } = await import("../../src/ui/steps/implement/Board.tsx")
-const { StackGraph } = await import("../../src/ui/steps/implement/StackGraph.tsx")
-const { RunKindMark } = await import("../../src/ui/steps/plan/AcceptanceList.tsx")
 const { diagramsOf } = await import("../../src/ui/steps/plan/plan-diagrams.ts")
-const { scopeOf } = await import("../../src/ui/steps/plan/scope-model.ts")
 const { reviewRecord } = await import("../../src/ui/steps/verify/record.ts")
 const { SliceFlowGraph } = await import("../../src/ui/steps/verify/SliceFlowGraph.tsx")
 afterEach(() => rtl.cleanup())
 afterAll(() => unmountDom(rtl))
 
 describe("step-page UI polish", () => {
-  test("SafeHtml keeps mid-sentence bold clauses inline while promoting real lead headlines", () => {
-    const view = rtl.render(
-      <SafeHtml
-        html={
-          "<ul><li><strong>Nothing tells the branch to draw a chart</strong>, and the planner sees no rows.</li>" +
-          "<li><strong>Clear headline.</strong> The supporting sentence follows cleanly.</li></ul>"
-        }
-      />,
-    )
-    const strongs = [...view.container.querySelectorAll("strong")]
-    expect(strongs[0]?.className).toBe("")
-    expect(strongs[1]?.className).toBe("sp-item-lead")
-  })
-
-  test("scopeOf parses inline In/Out bold bullets when subheadings are absent", () => {
-    const parsed = scopeOf(
-      "## Scope\n\n- **In:** backend steps, charts, PDF export.\n- **Out:** panel code and Bitbucket pushes.\n",
-    )
-    expect(parsed.inScope).toEqual(["backend steps, charts, PDF export."])
-    expect(parsed.outOfScope).toEqual(["panel code and Bitbucket pushes."])
-    expect(sectionIcon("Scope")).not.toBe(sectionIcon("Unknown Section"))
-  })
-
   test("diagramsOf derives concise tab titles before a colon instead of duplicating long captions", () => {
     const md =
       "## Diagrams\n\n```mermaid\nflowchart LR\nA --> B\n```\n\nWhat changes: the agent replaces the supervisor and its subgraphs.\n"
@@ -76,22 +47,6 @@ describe("step-page UI polish", () => {
     expect(generic.name).toBe("Settings")
   })
 
-  test("RunKindMark summarizes large mixed runs concisely with full details in tooltip", () => {
-    const view = rtl.render(
-      <RunKindMark
-        kind="scripted run"
-        lead="proven in a"
-        other={{
-          kind: "real agent session",
-          steps: ["A1", "A2", "A4", "A5", "A47", "A50"],
-        }}
-      />,
-    )
-    const mark = view.getByTestId("acceptance-runs")
-    expect(mark.textContent).toBe("scripted + 6 real-session")
-    expect(mark.getAttribute("title")).toContain("A1, A2, A4, A5, A47, A50")
-  })
-
   test("reviewRecord falls back when Why only contains an unfilled placeholder comment", () => {
     const rec = reviewRecord(
       {
@@ -100,28 +55,6 @@ describe("step-page UI polish", () => {
       "Fixes PR #66 regressions across steps, charts, and PDF export.",
     )
     expect(rec.why).toBe("Fixes PR #66 regressions across steps, charts, and PDF export.")
-  })
-
-  test("Board renders a calm numbered pass badge on completed slices", () => {
-    const view = rtl.render(
-      <Board
-        slices={[
-          {
-            n: 1,
-            title:
-              "Long slice title that wraps cleanly across two lines without a stray check mark",
-            summary: "",
-            status: "done",
-            tasks: 2,
-            segs: ["d", "d"],
-          },
-        ]}
-      />,
-    )
-    const badge = view.container.querySelector(".ib-no.done")
-    expect(badge).not.toBeNull()
-    expect(badge?.getAttribute("title")).toBe("Slice 1 completed")
-    expect(badge?.querySelector("svg")).not.toBeNull()
   })
 
   test("SliceFlowGraph renders wave filter controls on multi-wave large tasks", () => {
@@ -147,7 +80,7 @@ describe("step-page UI polish", () => {
         }}
       />,
     )
-    expect(view.getByTestId("slice-flow-bar").textContent).toContain("6 slices")
+    expect(view.getByTestId("slice-flow-bar").textContent).toContain("6 steps")
     expect(view.getAllByTestId("slice-flow-wave").length).toBe(2)
     rtl.fireEvent.click(view.getByRole("button", { name: "Wave 1" }))
     expect(view.getAllByTestId("slice-flow-wave").length).toBe(1)
@@ -178,7 +111,7 @@ describe("step-page UI polish", () => {
     })
   })
 
-  test("StackGraph renders zoom, fit, and fullscreen controls and caps fitScale cleanly", async () => {
+  test("a wide graph fits its pane and zooms within bounds", () => {
     expect(fitScale({ width: 900, height: 360 }, { width: 400, height: 200 }, 24, 1)).toBe(1)
     const wideFit = fitView({ width: 800, height: 360 }, { width: 1400, height: 300 }, 1)
     expect(wideFit.scale).toBeLessThan(1)
@@ -194,35 +127,5 @@ describe("step-page UI polish", () => {
       },
     )
     expect(zoomed.scale).toBeGreaterThan(wideFit.scale)
-
-    const view = rtl.render(
-      <StackGraph
-        slices={[
-          {
-            n: 1,
-            title: "Wave 1 slice",
-            summary: "First slice",
-            status: "done",
-            tasks: 2,
-            segs: ["d", "d"],
-          },
-          {
-            n: 2,
-            title: "Wave 2 slice",
-            summary: "Second slice",
-            status: "run",
-            tasks: 2,
-            segs: ["d", "r"],
-            dependsOn: [1],
-          },
-        ]}
-        onSelect={() => {}}
-      />,
-    )
-    expect(view.getByTestId("implement-stack-bar").textContent).toContain("2 slices")
-    expect(view.getByRole("button", { name: "Zoom in" })).toBeTruthy()
-    expect(view.getByRole("button", { name: "Fit map" })).toBeTruthy()
-    rtl.fireEvent.click(view.getByRole("button", { name: "Open map full size" }))
-    expect(await rtl.screen.findByTestId("graph-fullscreen-dialog")).toBeTruthy()
   })
 })

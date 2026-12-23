@@ -346,7 +346,7 @@ test("real closing preserves current untracked scoped proof without requiring an
   } finally {
     await rm(f.root, { recursive: true, force: true })
   }
-}, 20_000)
+})
 
 test("real closing reads the Plan's artifact live, since git never holds it", async () => {
   const f = await fullGate(false, false, true)
@@ -360,7 +360,7 @@ test("real closing reads the Plan's artifact live, since git never holds it", as
   } finally {
     await rm(f.root, { recursive: true, force: true })
   }
-}, 20_000)
+})
 
 test("real closing keeps the person's approval when the Plan's git-excluded artifact changed after it", async () => {
   const f = await fullGate(false, false, true)
@@ -379,7 +379,7 @@ test("real closing keeps the person's approval when the Plan's git-excluded arti
   } finally {
     await rm(f.root, { recursive: true, force: true })
   }
-}, 20_000)
+})
 
 test("real closing preserves an approved local proof without requiring it in Git", async () => {
   const f = await fullGate(false, "records")
@@ -399,7 +399,7 @@ test("real closing preserves an approved local proof without requiring it in Git
   } finally {
     await rm(f.root, { recursive: true, force: true })
   }
-}, 20_000)
+})
 
 // The person's approval always saves and stays (Max, 10 November 2026): owned code committed after
 // it does not take it back, and closing leaves the shared index and the untracked proof alone.
@@ -422,7 +422,7 @@ test("real closing keeps the approval when owned code changed after it, without 
   } finally {
     await rm(f.root, { recursive: true, force: true })
   }
-}, 20_000)
+})
 
 // Until 10 November 2026 an approved final gate found at Verify was retired into history and a new
 // approval was asked for. A saved approval is never retired (Max): it closes the task from Verify
@@ -464,7 +464,7 @@ test("a final approval left while Verify rechecks closes the task, with nothing 
   } finally {
     await rm(f.root, { recursive: true, force: true })
   }
-}, 20_000)
+})
 
 test("the agent's ship applies a final approval found while Verify rechecks: no second approval is asked for", async () => {
   const f = await fullGate()
@@ -500,7 +500,7 @@ test("the agent's ship applies a final approval found while Verify rechecks: no 
   } finally {
     await rm(f.root, { recursive: true, force: true })
   }
-}, 20_000)
+})
 
 test("a crash after writing the closing record retries the same approval and receipt exactly once", async () => {
   const f = await fullGate()
@@ -550,7 +550,7 @@ test("a crash after writing the closing record retries the same approval and rec
   } finally {
     await rm(f.root, { recursive: true, force: true })
   }
-}, 20_000)
+})
 
 test("an actual remote clone closes its approved record without invoking a rejecting commit hook", async () => {
   const source = await fullGate()
@@ -609,7 +609,7 @@ test("an actual remote clone closes its approved record without invoking a rejec
   } finally {
     await rm(source.root, { recursive: true, force: true })
   }
-}, 20_000)
+})
 
 test("closing writes tracked and new workflow records without staging, committing or running hooks", async () => {
   const f = await fixture()

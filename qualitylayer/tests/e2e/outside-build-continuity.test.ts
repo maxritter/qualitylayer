@@ -220,7 +220,7 @@ for (const compact of [false, true])
           const waiting = page.getByTestId("implement-builds-next")
           await webExpect(waiting.getByRole("heading", { name: "Ready to build" })).toBeVisible()
           await webExpect(waiting).toContainText(
-            /Plan approved(?: \d{2}:\d{2})? · 2 slices, 3 tasks/,
+            /Plan approved(?: \d{2}:\d{2})? · 2 steps, 3 tasks/,
           )
           await webExpect(waiting).toContainText(
             compact ? "Building directly in Claude Code." : "The same conversation will build it.",
@@ -435,5 +435,4 @@ for (const compact of [false, true])
           repo.cleanup()
         }
       },
-      45_000,
     )

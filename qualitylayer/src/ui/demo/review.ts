@@ -10,9 +10,9 @@ import { demoCost } from "./cost.ts"
 
 const MIN = 60_000
 
-/** What the demo's approval leaves: the change is approved and not merged yet, with no commits after it. */
+/** What the demo's approval leaves: agents never commit, so the approved files wait for their commit. */
 export const demoLanding = (
-  task: Pick<TaskDetail, "slug"> & { branch?: string | null },
+  task: Pick<TaskDetail, "slug" | "closing"> & { branch?: string | null },
   /** `?landing=changes` in the address: a commit already came after the approval, to see Approve change. */
   changed = typeof location !== "undefined" &&
     new URLSearchParams(location.search).get("landing") === "changes",
@@ -33,6 +33,7 @@ export const demoLanding = (
         },
       ]
     : [],
+  ...(changed ? {} : { uncommitted: { files: task.closing?.touched ?? [], gone: false } }),
 })
 
 /** The pull request the demo opens for a task. */

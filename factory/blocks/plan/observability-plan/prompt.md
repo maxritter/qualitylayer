@@ -6,5 +6,3 @@ Name the signals that will show this change working, or failing, in production. 
 - **Logs:** event name and fields of one structured line. Never log secrets, tokens or personal data.
 - **Traces and dashboards:** only where the project already has them.
 - **Alerts:** the exact condition, page or ticket, and the runbook it links to. A change with nothing worth paging for says so with an empty list.
-
-Emit one `ql-data` JSON fence matching `data.schema.json`.

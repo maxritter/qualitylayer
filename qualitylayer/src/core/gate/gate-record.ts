@@ -1,14 +1,14 @@
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { changeCount } from "../items.ts"
 import type { Task } from "../task/store.ts"
+import { decidedPage } from "./decided-page.ts"
 import { applyAppDraftSideEffects, validateApprovalGuards } from "./gate-record-guards.ts"
-import { deliverCommentsForDecision, persistRecordedDecision } from "./gate-record-persist.ts"
+import { persistRecordedDecision } from "./gate-record-persist.ts"
 import { checkGateIdentity, resolveRecordableGate } from "./gate-record-resolve.ts"
 import { settle } from "./gate-settle.ts"
 import { unsentAnswers } from "./gate-standing.ts"
 import { FINAL, type Recorded, type RecordOptions, readGate } from "./gate-types.ts"
 import { lockPath } from "./lock.ts"
-import { reviewTargets } from "./revision.ts"
 
 async function recordUnlocked(
   ctx: Ctx,
@@ -46,8 +46,8 @@ async function recordUnlocked(
       message: `this was already decided (${gate.decision}, by ${gate.by ?? "chat"})`,
     })
   }
-  const targets = reviewTargets(gate.target, task)
-  const handed = await deliverCommentsForDecision({ ctx, task, decision, targets, fromApp, unsent })
+  const page = await decidedPage(ctx, task, gate, decision, options)
+  if (!page.ok) return page
   return persistRecordedDecision({
     ctx,
     task,
@@ -55,7 +55,8 @@ async function recordUnlocked(
     decision,
     options,
     approvedRevision: guarded.data,
-    handed,
+    page: page.data,
+    answers: decision === "changes" || fromApp ? unsent : [],
     covered,
     turned: asking > 0,
   })

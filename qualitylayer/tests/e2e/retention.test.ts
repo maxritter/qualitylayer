@@ -103,7 +103,7 @@ test("old home: three months are archived, 2,000 offsets are left and a second s
     skipped: 0,
   })
   expect(readdirSync(join(home, "cost", "offsets"))).toHaveLength(2_000)
-}, 60_000)
+})
 
 test("a date that is not one is refused, and text mode says what was done in plain words", async () => {
   const bad = await repo.run(["retention", "sweep", "--now", "someday"])
@@ -138,4 +138,4 @@ test("an idle server with nothing due starts no child at its first timer", async
   } finally {
     idle.cleanup()
   }
-}, 30_000)
+})

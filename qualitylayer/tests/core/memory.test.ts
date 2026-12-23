@@ -514,5 +514,5 @@ describe("local project memories", () => {
       "registered memory repository changed",
     )
     expect(probes).toBe(2)
-  }, 30_000)
+  })
 })

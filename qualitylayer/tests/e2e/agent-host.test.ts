@@ -70,13 +70,7 @@ afterEach(async () => {
   await Promise.race([Promise.allSettled(hostings.splice(0)), Bun.sleep(budget(20_000))])
 })
 
-// Every budget written here takes the Windows factor there.
-const test = (name: string, body: () => unknown, timeout?: number) =>
-  nativeTest(
-    name,
-    body as () => Promise<unknown>,
-    timeout === undefined ? undefined : budget(timeout),
-  )
+const test = (name: string, body: () => unknown) => nativeTest(name, body as () => Promise<unknown>)
 
 /**
  * Tests that each launch a host of their own and share nothing in this process (no spy, no
@@ -88,11 +82,10 @@ const test = (name: string, body: () => unknown, timeout?: number) =>
 const independent: {
   name: string
   run: () => Promise<unknown>
-  timeout?: number
   slow: boolean
 }[] = []
-function alongside(slow: boolean, name: string, run: () => Promise<unknown>, timeout?: number) {
-  independent.push({ name, run, timeout, slow })
+function alongside(slow: boolean, name: string, run: () => Promise<unknown>) {
+  independent.push({ name, run, slow })
 }
 
 // What the host queued for each socket it wrote to (in this process, where the flood tests host their
@@ -261,7 +254,7 @@ test("host persists precise lead ownership before bind and publishes running onl
     expect(existsSync(readHost(home, run.id)?.socket ?? "")).toBe(false)
     fixture.cleanup()
   }
-}, 30000)
+})
 
 test("output-only ownership scans keep host metadata quiet while a real owned child still publishes and is reaped", async () => {
   const fixture = await tmpRepo()
@@ -397,7 +390,7 @@ writeFileSync(${JSON.stringify(ready)},"ready");
     if (childIdentity) expect(identityState(childIdentity)).toBe("dead")
     fixture.cleanup()
   }
-}, 30000)
+})
 async function launch(
   alt = false,
   trackProcessQueries = false,
@@ -653,7 +646,6 @@ alongside(
       fixture.cleanup()
     }
   },
-  30000,
 )
 
 alongside(
@@ -746,7 +738,6 @@ alongside(
       fixture.cleanup()
     }
   },
-  30000,
 )
 
 for (const changed of ["none", "burst", "input", "screen", "session", "sequence"] as const)
@@ -901,7 +892,6 @@ alongside(
       fixture.cleanup()
     }
   },
-  30000,
 )
 
 alongside(
@@ -987,7 +977,6 @@ alongside(
       fixture.cleanup()
     }
   },
-  20000,
 )
 
 alongside(
@@ -1032,7 +1021,6 @@ alongside(
       fixture.cleanup()
     }
   },
-  20000,
 )
 
 alongside(
@@ -1087,111 +1075,100 @@ alongside(
       }
     }
   },
-  30000,
 )
 
-alongside(
-  true,
-  "Stop cleans a descendant that ignores SIGTERM",
-  async () => {
-    const { fixture, run, connection, frames } = await launch()
-    try {
-      connection.send({ type: "attach", generation: run.generation })
-      connection.send({ type: "input", data: new TextEncoder().encode("\r") })
+alongside(true, "Stop cleans a descendant that ignores SIGTERM", async () => {
+  const { fixture, run, connection, frames } = await launch()
+  try {
+    connection.send({ type: "attach", generation: run.generation })
+    connection.send({ type: "input", data: new TextEncoder().encode("\r") })
+    await until(() =>
+      frames
+        .filter((frame) => frame.type === "output")
+        .map((frame) => new TextDecoder().decode(frame.data))
+        .join("")
+        .includes(`READY RUN:${run.id}`),
+    )
+    connection.send({ type: "input", data: new TextEncoder().encode("\r!children\r") })
+    await until(() => existsSync(join(fixture.root, "events.jsonl.child")))
+    let child: ProcessIdentity | undefined
+    await until(() => {
+      const pid = Number(readFileSync(join(fixture.root, "events.jsonl.child"), "utf8"))
+      child = readHost(fixture.home, run.id)?.descendants?.find((item) => item.pid === pid)
+      return child !== undefined
+    }, 3000)
+    if (!child) throw new Error("The ready descendant has no recorded native identity")
+    expect(identityState(child)).toBe("live")
+    // Signals are POSIX: a process that handles INT and TERM stays alive through them, and Stop
+    // asks politely before it ends it. Windows ends a Job's members outright, so there the
+    // descendant (alive until Stop) is simply gone afterwards.
+    if (process.platform !== "win32") {
+      signalOwned(child, "SIGINT")
       await until(() =>
-        frames
-          .filter((frame) => frame.type === "output")
-          .map((frame) => new TextDecoder().decode(frame.data))
-          .join("")
-          .includes(`READY RUN:${run.id}`),
+        readFileSync(join(fixture.root, "events.jsonl.child"), "utf8").includes("INT"),
       )
-      connection.send({ type: "input", data: new TextEncoder().encode("\r!children\r") })
-      await until(() => existsSync(join(fixture.root, "events.jsonl.child")))
-      let child: ProcessIdentity | undefined
-      await until(() => {
-        const pid = Number(readFileSync(join(fixture.root, "events.jsonl.child"), "utf8"))
-        child = readHost(fixture.home, run.id)?.descendants?.find((item) => item.pid === pid)
-        return child !== undefined
-      }, 3000)
-      if (!child) throw new Error("The ready descendant has no recorded native identity")
       expect(identityState(child)).toBe("live")
-      // Signals are POSIX: a process that handles INT and TERM stays alive through them, and Stop
-      // asks politely before it ends it. Windows ends a Job's members outright, so there the
-      // descendant (alive until Stop) is simply gone afterwards.
-      if (process.platform !== "win32") {
-        signalOwned(child, "SIGINT")
-        await until(() =>
-          readFileSync(join(fixture.root, "events.jsonl.child"), "utf8").includes("INT"),
-        )
-        expect(identityState(child)).toBe("live")
-      }
-      connection.send({ type: "control", action: "stop", generation: run.generation })
-      await until(() => readRun(fixture.home, run.id)?.status === "stopped")
-      expect(readHost(fixture.home, run.id)?.cleanup?.remaining).toEqual([])
-      if (process.platform !== "win32")
-        expect(readFileSync(join(fixture.root, "events.jsonl.child"), "utf8")).toContain("TERM")
-      expect(identityState(child)).toBe("dead")
-      expect(readHost(fixture.home, run.id)?.cleanup?.complete).toBe(true)
-      expect(readFileSync(join(runDir(fixture.home, run.id), "host.json"), "utf8")).toContain(
-        '"complete":true',
-      )
-    } finally {
-      connection.close()
-      fixture.cleanup()
     }
-  },
-  20000,
-)
+    connection.send({ type: "control", action: "stop", generation: run.generation })
+    await until(() => readRun(fixture.home, run.id)?.status === "stopped")
+    expect(readHost(fixture.home, run.id)?.cleanup?.remaining).toEqual([])
+    if (process.platform !== "win32")
+      expect(readFileSync(join(fixture.root, "events.jsonl.child"), "utf8")).toContain("TERM")
+    expect(identityState(child)).toBe("dead")
+    expect(readHost(fixture.home, run.id)?.cleanup?.complete).toBe(true)
+    expect(readFileSync(join(runDir(fixture.home, run.id), "host.json"), "utf8")).toContain(
+      '"complete":true',
+    )
+  } finally {
+    connection.close()
+    fixture.cleanup()
+  }
+})
 
-alongside(
-  true,
-  "Stop cleans a grandchild that called setsid and retained the PTY",
-  async () => {
-    const { fixture, run, connection } = await launch()
-    try {
-      await trust(fixture, connection)
-      connection.send({ type: "input", data: new TextEncoder().encode("\r!escape\r") })
-      // The helper creates its file before it writes its PID into it; wait for the PID.
-      const escapedFile = join(fixture.root, "events.jsonl.escaped")
-      const published = () =>
-        existsSync(escapedFile) ? Number(readFileSync(escapedFile, "utf8")) : 0
-      await until(() => published() > 1)
-      const escaped = published()
-      // The host re-reads its process record after PTY output, at most once a second, and is
-      // silent otherwise: a fork made after the last output joins the record with the next one.
-      // The helper starts as slowly as the machine is busy, so give the host output (the agent
-      // echoes every input) until the record holds the escaped helper.
-      let nudgedAt = 0
-      const recorded = () =>
-        readHost(fixture.home, run.id)?.descendants?.find((p) => p.pid === escaped)
-      await until(() => {
-        if (recorded()) return true
-        if (Date.now() - nudgedAt >= 1200) {
-          nudgedAt = Date.now()
-          connection.send({ type: "input", data: new TextEncoder().encode("\r") })
-        }
-        return false
-      })
-      const identity = recorded()
-      expect(identity?.knownBy).toBe("descendant")
-      connection.send({ type: "control", action: "stop", generation: run.generation })
-      try {
-        await until(() => readRun(fixture.home, run.id)?.status === "stopped")
-      } catch (cause) {
-        const host = readHost(fixture.home, run.id)
-        throw new Error(
-          `${String(cause)}; ${JSON.stringify({ status: host?.status, cleanup: host?.cleanup, escaped: identity && identityState(identity) })}`,
-        )
+alongside(true, "Stop cleans a grandchild that called setsid and retained the PTY", async () => {
+  const { fixture, run, connection } = await launch()
+  try {
+    await trust(fixture, connection)
+    connection.send({ type: "input", data: new TextEncoder().encode("\r!escape\r") })
+    // The helper creates its file before it writes its PID into it; wait for the PID.
+    const escapedFile = join(fixture.root, "events.jsonl.escaped")
+    const published = () =>
+      existsSync(escapedFile) ? Number(readFileSync(escapedFile, "utf8")) : 0
+    await until(() => published() > 1)
+    const escaped = published()
+    // The host re-reads its process record after PTY output, at most once a second, and is
+    // silent otherwise: a fork made after the last output joins the record with the next one.
+    // The helper starts as slowly as the machine is busy, so give the host output (the agent
+    // echoes every input) until the record holds the escaped helper.
+    let nudgedAt = 0
+    const recorded = () =>
+      readHost(fixture.home, run.id)?.descendants?.find((p) => p.pid === escaped)
+    await until(() => {
+      if (recorded()) return true
+      if (Date.now() - nudgedAt >= 1200) {
+        nudgedAt = Date.now()
+        connection.send({ type: "input", data: new TextEncoder().encode("\r") })
       }
-      expect(identity && identityState(identity)).toBe("dead")
-      expect(readHost(fixture.home, run.id)?.cleanup?.complete).toBe(true)
-    } finally {
-      connection.close()
-      fixture.cleanup()
+      return false
+    })
+    const identity = recorded()
+    expect(identity?.knownBy).toBe("descendant")
+    connection.send({ type: "control", action: "stop", generation: run.generation })
+    try {
+      await until(() => readRun(fixture.home, run.id)?.status === "stopped")
+    } catch (cause) {
+      const host = readHost(fixture.home, run.id)
+      throw new Error(
+        `${String(cause)}; ${JSON.stringify({ status: host?.status, cleanup: host?.cleanup, escaped: identity && identityState(identity) })}`,
+      )
     }
-  },
-  20000,
-)
+    expect(identity && identityState(identity)).toBe("dead")
+    expect(readHost(fixture.home, run.id)?.cleanup?.complete).toBe(true)
+  } finally {
+    connection.close()
+    fixture.cleanup()
+  }
+})
 
 async function lateAttach(dropNoiseObserver = false, holdController = false) {
   const launched = await launch(true, false, true, false, false, floodsPiped)
@@ -1406,21 +1383,12 @@ async function lateAttach(dropNoiseObserver = false, holdController = false) {
   }
 }
 
-test(
-  "late attach during an escape sequence waits for its safe boundary and continues exactly once",
-  () => lateAttach(),
-  20000,
-)
-test(
-  "late attach survives a noise observer that drops before receiving NOISE DONE",
-  () => lateAttach(true),
-  20000,
-)
-test(
-  "late attach rebuilds after a reader is held through the drop cutoff",
-  () => lateAttach(false, true),
-  20000,
-)
+test("late attach during an escape sequence waits for its safe boundary and continues exactly once", () =>
+  lateAttach())
+test("late attach survives a noise observer that drops before receiving NOISE DONE", () =>
+  lateAttach(true))
+test("late attach rebuilds after a reader is held through the drop cutoff", () =>
+  lateAttach(false, true))
 
 alongside(
   false,
@@ -1447,7 +1415,6 @@ alongside(
       fixture.cleanup()
     }
   },
-  20000,
 )
 
 alongside(
@@ -1508,74 +1475,69 @@ alongside(
       fixture.cleanup()
     }
   },
-  20000,
 )
 
-test(
-  "a full-screen agent's escape-heavy journal attaches as the rebuilt screen within the budget",
-  async () => {
-    const { fixture, run, connection } = await launch(false, false, false, true, false, floodsPiped)
-    const display = await createHeadlessTerminal({ cols: 30, rows: 8, replay: false })
-    let viewer: HostConnection | undefined
-    try {
-      await trust(fixture, connection)
-      connection.send({ type: "input", data: new TextEncoder().encode("\r!redraw\r") })
-      // The redraw starts after trust. On Windows its pipe shares the host and viewer process.
-      await waitForFloodApplied(fixture, floodsPiped ? 60_000 : budget(10000)).catch((cause) => {
-        const evidence = readFileSync(join(fixture.root, "events.jsonl"), "utf8")
-        expect(
-          evidence.includes('"event":"synthetic-redraw-ready"'),
-          "PTY read the redraw command",
-        ).toBe(true)
-        expect(
-          evidence.includes('"event":"synthetic-redraw-flushed"'),
-          "producer flushed the redraw",
-        ).toBe(true)
-        expect(
-          evidence.includes('"event":"synthetic-flood-applied"'),
-          "host acknowledged the redraw",
-        ).toBe(true)
-        throw cause
-      })
-      viewer = await connectHost(fixture.home, run.id, budget(LIMITS.helloMs))
-      expect(viewer.ready).toMatchObject({
-        generation: connection.ready.generation,
-        pid: connection.ready.pid,
-        processStart: connection.ready.processStart,
-      })
-      const replay: HostFrame[] = []
-      viewer.onFrame((frame) => {
-        if (
-          frame.type === "replay-begin" ||
-          frame.type === "replay-chunk" ||
-          frame.type === "replay-end"
-        )
-          replay.push(frame)
-      })
-      viewer.send({ type: "attach", generation: run.generation })
-      // This measures replay after Attach, once the producer's output is on the host.
-      await until(() => replay.at(-1)?.type === "replay-end")
-      const begin = replay.find((f) => f.type === "replay-begin")
-      expect(begin?.kind).toBe("rebuild")
-      expect(begin?.truncated).toBe(true)
-      const bytes = replay
-        .filter((f) => f.type === "replay-chunk")
-        .reduce((total, f) => total + f.data.length, 0)
-      expect(bytes).toBeLessThanOrEqual(LIMITS.replayBytes * 2)
-      const receiver = new TerminalReceiver(display)
-      for (const frame of replay) receiver.receive(frame)
-      expect(screenText(display)).toContain("REDRAW DONE")
-      connection.send({ type: "control", action: "stop", generation: run.generation })
-      await until(() => readRun(fixture.home, run.id)?.status === "stopped")
-    } finally {
-      display.dispose()
-      viewer?.close()
-      connection.close()
-      fixture.cleanup()
-    }
-  },
-  floodsPiped ? 40000 : 20000,
-)
+test("a full-screen agent's escape-heavy journal attaches as the rebuilt screen within the budget", async () => {
+  const { fixture, run, connection } = await launch(false, false, false, true, false, floodsPiped)
+  const display = await createHeadlessTerminal({ cols: 30, rows: 8, replay: false })
+  let viewer: HostConnection | undefined
+  try {
+    await trust(fixture, connection)
+    connection.send({ type: "input", data: new TextEncoder().encode("\r!redraw\r") })
+    // The redraw starts after trust. On Windows its pipe shares the host and viewer process.
+    await waitForFloodApplied(fixture, floodsPiped ? 60_000 : budget(10000)).catch((cause) => {
+      const evidence = readFileSync(join(fixture.root, "events.jsonl"), "utf8")
+      expect(
+        evidence.includes('"event":"synthetic-redraw-ready"'),
+        "PTY read the redraw command",
+      ).toBe(true)
+      expect(
+        evidence.includes('"event":"synthetic-redraw-flushed"'),
+        "producer flushed the redraw",
+      ).toBe(true)
+      expect(
+        evidence.includes('"event":"synthetic-flood-applied"'),
+        "host acknowledged the redraw",
+      ).toBe(true)
+      throw cause
+    })
+    viewer = await connectHost(fixture.home, run.id, budget(LIMITS.helloMs))
+    expect(viewer.ready).toMatchObject({
+      generation: connection.ready.generation,
+      pid: connection.ready.pid,
+      processStart: connection.ready.processStart,
+    })
+    const replay: HostFrame[] = []
+    viewer.onFrame((frame) => {
+      if (
+        frame.type === "replay-begin" ||
+        frame.type === "replay-chunk" ||
+        frame.type === "replay-end"
+      )
+        replay.push(frame)
+    })
+    viewer.send({ type: "attach", generation: run.generation })
+    // This measures replay after Attach, once the producer's output is on the host.
+    await until(() => replay.at(-1)?.type === "replay-end")
+    const begin = replay.find((f) => f.type === "replay-begin")
+    expect(begin?.kind).toBe("rebuild")
+    expect(begin?.truncated).toBe(true)
+    const bytes = replay
+      .filter((f) => f.type === "replay-chunk")
+      .reduce((total, f) => total + f.data.length, 0)
+    expect(bytes).toBeLessThanOrEqual(LIMITS.replayBytes * 2)
+    const receiver = new TerminalReceiver(display)
+    for (const frame of replay) receiver.receive(frame)
+    expect(screenText(display)).toContain("REDRAW DONE")
+    connection.send({ type: "control", action: "stop", generation: run.generation })
+    await until(() => readRun(fixture.home, run.id)?.status === "stopped")
+  } finally {
+    display.dispose()
+    viewer?.close()
+    connection.close()
+    fixture.cleanup()
+  }
+})
 
 test("a slow replay attachment drops while the active host and controller survive", async () => {
   const { fixture, run, connection, frames } = await launch(
@@ -1638,7 +1600,7 @@ test("a slow replay attachment drops while the active host and controller surviv
     connection.close()
     fixture.cleanup()
   }
-}, 20000)
+})
 
 /**
  * A viewer of the run that keeps its own account of what it took in: `output` is the bytes of terminal
@@ -1695,7 +1657,7 @@ test("a viewer that acknowledged once and then stops acknowledging is dropped at
     connection.close()
     fixture.cleanup()
   }
-}, 30000)
+})
 
 test("a viewer that keeps acknowledging is sent more than the limit in all and is not dropped", async () => {
   const { fixture, run, connection } = await launch(false, false, false, false, false, floodsPiped)
@@ -1712,7 +1674,7 @@ test("a viewer that keeps acknowledging is sent more than the limit in all and i
     connection.close()
     fixture.cleanup()
   }
-}, 30000)
+})
 
 test("a viewer that never acknowledges is judged by its socket as before: one that reads promptly is not dropped", async () => {
   const { fixture, run, connection } = await launch(false, false, false, false, false, floodsPiped)
@@ -1729,7 +1691,7 @@ test("a viewer that never acknowledges is judged by its socket as before: one th
     connection.close()
     fixture.cleanup()
   }
-}, 30000)
+})
 
 test("a replay larger than the limit is sent to a viewer that acknowledges as it takes it in, and is not a backlog", async () => {
   const { fixture, run, connection } = await launch(false, false, false, false, false, floodsPiped)
@@ -1746,7 +1708,7 @@ test("a replay larger than the limit is sent to a viewer that acknowledges as it
     connection.close()
     fixture.cleanup()
   }
-}, 30000)
+})
 
 alongside(
   false,
@@ -1834,7 +1796,6 @@ const host=await startHost(home,run.id,[${JSON.stringify(BINARY)},"agent-host","
       fixture.cleanup()
     }
   },
-  20000,
 )
 
 /**
@@ -1978,79 +1939,74 @@ for (const [name, delay, escaped] of [
   ["silent later same-group fork", 0.9, false],
   ["silent later setsid fork", 0.9, true],
 ] as const) {
-  alongside(
-    true,
-    `natural lead exit cleans a ${name} with no PTY output`,
-    async () => {
-      const family = await quietFamily(delay, escaped)
-      const failures: unknown[] = []
+  alongside(true, `natural lead exit cleans a ${name} with no PTY output`, async () => {
+    const family = await quietFamily(delay, escaped)
+    const failures: unknown[] = []
+    try {
       try {
-        try {
-          const deadline = Date.now() + 15000
-          let captured = false
-          while (readRun(family.fixture.home, family.run.id)?.status !== "stopped") {
-            const host = readHost(family.fixture.home, family.run.id)
-            if (!captured && host?.cleanup?.errors.length) {
-              captured = true
-              const observedAt = new Date().toISOString()
-              const pids = [
-                ...new Set(
-                  host.cleanup.errors.flatMap((error) => {
-                    const match = /native process identity unavailable for (\d+)/.exec(error)
-                    return match ? [Number(match[1])] : []
-                  }),
-                ),
-              ]
-              const processes = await Promise.all(
-                pids.map(async (pid) => ({ pid, readings: await nativeProcessEvidence(pid) })),
-              )
-              const ledger = {
-                observedAt,
-                cleanup: host.cleanup,
-                lead: family.lead,
-                helper: family.helper,
-                processes,
-              }
-              writeFileSync(
-                join(family.fixture.root, "native-cleanup-ledger.json"),
-                JSON.stringify(ledger, null, 2),
-              )
-              console.error(`first native cleanup failure ledger: ${JSON.stringify(ledger)}`)
-            }
-            if (Date.now() >= deadline) throw new Error("timed out waiting for host evidence")
-            await Bun.sleep(20)
-          }
-        } catch (cause) {
+        const deadline = Date.now() + 15000
+        let captured = false
+        while (readRun(family.fixture.home, family.run.id)?.status !== "stopped") {
           const host = readHost(family.fixture.home, family.run.id)
-          const helperState = identityState(family.helper)
-          throw new Error(
-            `${String(cause)}; ${JSON.stringify({ status: host?.status, cleanup: host?.cleanup, lead: identityState(family.lead), helper: helperState, markerMatches: helperState === "dead" ? "gone" : process.platform === "win32" ? "no marker on Windows" : processOwnerHash(family.helper.pid) === host?.ownerHash, hostExited: family.proc.exitCode })}`,
-          )
+          if (!captured && host?.cleanup?.errors.length) {
+            captured = true
+            const observedAt = new Date().toISOString()
+            const pids = [
+              ...new Set(
+                host.cleanup.errors.flatMap((error) => {
+                  const match = /native process identity unavailable for (\d+)/.exec(error)
+                  return match ? [Number(match[1])] : []
+                }),
+              ),
+            ]
+            const processes = await Promise.all(
+              pids.map(async (pid) => ({ pid, readings: await nativeProcessEvidence(pid) })),
+            )
+            const ledger = {
+              observedAt,
+              cleanup: host.cleanup,
+              lead: family.lead,
+              helper: family.helper,
+              processes,
+            }
+            writeFileSync(
+              join(family.fixture.root, "native-cleanup-ledger.json"),
+              JSON.stringify(ledger, null, 2),
+            )
+            console.error(`first native cleanup failure ledger: ${JSON.stringify(ledger)}`)
+          }
+          if (Date.now() >= deadline) throw new Error("timed out waiting for host evidence")
+          await Bun.sleep(20)
         }
-        expect(await family.proc.exited).toBe(0)
-        const host = readHost(family.fixture.home, family.run.id)
-        expect(host?.lastScreen).toBe("")
-        expect(host?.cleanup?.complete).toBe(true)
-        expect(host?.cleanup?.remaining).toEqual([])
-        expect(host?.cleanup?.unverified).toEqual([])
-        expect(host?.cleanup?.errors).toEqual([])
-        expect(identityState(family.helper)).toBe("dead")
-        expect(identityState(family.lead)).toBe("dead")
-        expect(existsSync(host?.socket ?? "")).toBe(false)
-        expect(existsSync(join(runDir(family.fixture.home, family.run.id), "token"))).toBe(false)
       } catch (cause) {
-        failures.push(cause)
+        const host = readHost(family.fixture.home, family.run.id)
+        const helperState = identityState(family.helper)
+        throw new Error(
+          `${String(cause)}; ${JSON.stringify({ status: host?.status, cleanup: host?.cleanup, lead: identityState(family.lead), helper: helperState, markerMatches: helperState === "dead" ? "gone" : process.platform === "win32" ? "no marker on Windows" : processOwnerHash(family.helper.pid) === host?.ownerHash, hostExited: family.proc.exitCode })}`,
+        )
       }
-      try {
-        await family.dispose(failures.length > 0)
-      } catch (cleanup) {
-        failures.push(cleanup)
-      }
-      if (failures.length > 1) throw new AggregateError(failures, failures.map(String).join("; "))
-      if (failures.length === 1) throw failures[0]
-    },
-    25000,
-  )
+      expect(await family.proc.exited).toBe(0)
+      const host = readHost(family.fixture.home, family.run.id)
+      expect(host?.lastScreen).toBe("")
+      expect(host?.cleanup?.complete).toBe(true)
+      expect(host?.cleanup?.remaining).toEqual([])
+      expect(host?.cleanup?.unverified).toEqual([])
+      expect(host?.cleanup?.errors).toEqual([])
+      expect(identityState(family.helper)).toBe("dead")
+      expect(identityState(family.lead)).toBe("dead")
+      expect(existsSync(host?.socket ?? "")).toBe(false)
+      expect(existsSync(join(runDir(family.fixture.home, family.run.id), "token"))).toBe(false)
+    } catch (cause) {
+      failures.push(cause)
+    }
+    try {
+      await family.dispose(failures.length > 0)
+    } catch (cleanup) {
+      failures.push(cleanup)
+    }
+    if (failures.length > 1) throw new AggregateError(failures, failures.map(String).join("; "))
+    if (failures.length === 1) throw failures[0]
+  })
 }
 
 alongside(
@@ -2086,7 +2042,6 @@ alongside(
       await family.dispose()
     }
   },
-  25000,
 )
 
 // Side by side: each launches a host of its own and shares nothing in this process. The ones that
@@ -2097,7 +2052,7 @@ const side = process.platform === "win32" ? describe : describe.concurrent
 for (const slow of [true, false])
   side(slow ? "hosts that wait out a SIGTERM grace" : "independent hosts", () => {
     for (const row of independent.filter((candidate) => candidate.slow === slow))
-      test(row.name, row.run, row.timeout)
+      test(row.name, row.run)
   })
 
 // Last: it needs the minute that began with the file.
@@ -2106,4 +2061,4 @@ test("an idle host leaves its record untouched and polls no registry", async () 
   const report = await idle
   expect(report.hostRecordUntouched).toBe(true)
   expect(report.queriesUnchanged).toBe(true)
-}, 90000)
+})

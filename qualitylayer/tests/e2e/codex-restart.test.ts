@@ -98,4 +98,4 @@ test("a server starting and restarting beside a live Codex ask reads disk signal
     await server?.kill()
     repo.cleanup()
   }
-}, 60_000)
+})

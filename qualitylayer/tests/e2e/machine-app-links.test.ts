@@ -48,4 +48,4 @@ test("a served machine's replies carry no 127.0.0.1 link; this computer's still 
     await cockpit.kill()
     repo.cleanup()
   }
-}, 120_000)
+})

@@ -4,7 +4,8 @@ import type { CanvasRequest } from "../../core/artifact/canvas-assignment-types.
 // draws it.
 
 import { useSyncExternalStore } from "react"
-import type { ContextualRequest } from "../agent-window/conversation/context-draft.ts"
+import type { ContextualRequest, MessageDraft } from "../agent-window/conversation/context-draft.ts"
+import type { QuickAskResult } from "./deliver.ts"
 
 export type ScreenBox = { x: number; y: number; width: number; height: number }
 
@@ -45,6 +46,10 @@ export type QuickAskMark = {
   prefill?: string
   /** A field drawn in its own layer (the Plan's artifact preview dialog), not over the page. */
   surface?: string
+  /** At a stop the words are kept as a comment that goes back with the decision, and not sent now. */
+  keep?(draft: MessageDraft): Promise<QuickAskResult>
+  /** Another way to the agent than the open session's composer (a line of the code: stored, then sent). */
+  send?(draft: MessageDraft): Promise<QuickAskResult>
   /** The words leave for the agent; then where they went: to the agent, into its panel, or nowhere. */
   onSending?(): void
   onSettled?(outcome: SendOutcome): void

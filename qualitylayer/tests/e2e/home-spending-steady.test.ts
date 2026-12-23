@@ -68,4 +68,4 @@ test("Home never flashes recorded spending when the task list changes", async ()
     await server.kill()
     repo.cleanup()
   }
-}, 60_000)
+})

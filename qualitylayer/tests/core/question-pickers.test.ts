@@ -152,5 +152,5 @@ describe("qualitylayer doctor", () => {
     expect(message).toContain("Codex: question picker off (default_mode_request_user_input = false")
     expect(message).toContain("Pi: question picker ready")
     expect(message).toContain("Cursor: questions are numbered choices")
-  }, 60_000)
+  })
 })

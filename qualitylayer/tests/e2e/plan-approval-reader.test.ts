@@ -225,5 +225,4 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
       await browser.close()
     }
   },
-  120_000,
 )

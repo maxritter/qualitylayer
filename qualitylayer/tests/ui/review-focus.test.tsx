@@ -50,7 +50,7 @@ async function host(
   const api = Object.assign(demo.api, { walkthrough: read, openIn })
   if (options.fileDiff) api.fileDiff = options.fileDiff
   const draw = () =>
-    rtl.render(<ReviewWorkspaceHost task={task} api={api} live={undefined} reload={undefined} />)
+    rtl.render(<ReviewWorkspaceHost task={task} api={api} activity={0} reload={undefined} />)
   const view = options.mounted === false ? null : draw()
   return { view, draw, task, api, read, openIn }
 }
@@ -130,13 +130,13 @@ test("the actual Implement Conversation chip opens its uniquely owned hook path 
 })
 
 describe("the workspace on the task page", () => {
-  test("nothing is drawn or read until the workspace is asked for", async () => {
+  test("the page reads the change once, and nothing is drawn until the workspace is asked for", async () => {
     const { read } = await host()
+    await rtl.waitFor(() => expect(read).toHaveBeenCalledTimes(1))
     expect(document.querySelector('[data-testid="review-workspace"]')).toBeNull()
-    expect(read).not.toHaveBeenCalled()
   })
 
-  test("asked at a file, it reads the change once and opens at that file", async () => {
+  test("asked at a file, it opens at that file without reading the change again", async () => {
     const { read } = await host()
     await rtl.act(async () => openReviewWorkspace(DEMO_TASK_ID, DEMO_DIFF_FILE))
     await workspace()
@@ -185,10 +185,9 @@ describe("the workspace on the task page", () => {
   })
 
   test("an ask for another task is not this page's", async () => {
-    const { read } = await host()
+    await host()
     await rtl.act(async () => openReviewWorkspace("other-task", "src/a.ts"))
     expect(document.querySelector('[data-testid="review-workspace"]')).toBeNull()
-    expect(read).not.toHaveBeenCalled()
   })
 
   test("a page that was still opening takes an ask made a moment before it mounted", async () => {
@@ -308,36 +307,4 @@ describe("Finish code review", () => {
       expect(document.querySelector('[data-testid="review-workspace"]')).toBeNull(),
     )
   })
-})
-
-test("Verify opens the displayed change and each slice immediately, even when a fresh read stalls", async () => {
-  const { CodeRow } = await import("../../src/ui/steps/verify/CodeRow.tsx")
-  const { publishCodeSummary } = await import("../../src/ui/review-workspace/open.ts")
-  const { task, read } = await host({ walkthrough: () => new Promise(() => {}) })
-  const data = walkthroughView()
-  publishCodeSummary({ taskId: task.id, files: 4, read: 0, comments: 0 })
-  const view = rtl.render(
-    <CodeRow taskId={task.id} view={{ data, error: null, loading: false, reload: () => {} }} />,
-  )
-  const button = view.getByRole("button", { name: "Review the code" })
-  button.focus()
-  rtl.fireEvent.click(button)
-  expect(read).not.toHaveBeenCalled()
-  expect(rtl.screen.getByRole("dialog", { name: "Review the code" })).toBeDefined()
-  rtl.fireEvent.keyDown(rtl.screen.getByTestId("review-workspace"), { key: "Escape" })
-  expect(document.activeElement).toBe(button)
-  rtl.fireEvent.click(view.getByTestId("review-stack-slice-2"))
-  expect(rtl.screen.getByTestId("review-workspace")).toBeDefined()
-  expect(read).not.toHaveBeenCalled()
-  expect(current()).toBe(data.slices[1]?.files[0]?.path ?? null)
-  publishCodeSummary(null)
-})
-
-test("a checked commit never opens from Verify's live file list", async () => {
-  const { task, read } = await host()
-  rtl.act(() =>
-    openReviewWorkspace(task.id, { checked: "reviewed-commit", walkthrough: walkthroughView() }),
-  )
-  await workspace()
-  expect(read).toHaveBeenCalledTimes(1)
 })

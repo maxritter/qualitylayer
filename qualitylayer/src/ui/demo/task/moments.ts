@@ -14,30 +14,37 @@ export const MOMENT_IDS = [
   "plan-q",
   /** Plan waits for an answer: the choices the code leaves open, each resting on a finding. */
   "plan-choices",
-  /** A small change at Plan: the quiet row that says how the task runs, with its one choice (`light.ts`). */
-  "plan-small",
   /** A change the agent handed back as too small: the task is closed at Plan with its ready prompt (`handback.ts`). */
   "plan-handed-back",
   /** Planned outside the App: Claude Code asks in the person's terminal; the App follows (`outside.ts`). */
   "plan-outside",
+  /** The questions are answered and the agent draws the page. */
   "plan-work",
-  /** The Plan before its first draft is on disk: the page shows the quiet state (`StepQuiet`). */
+  /** The Plan before anything is written: the page shows the quiet state (`StepQuiet`). */
   "plan-quiet",
+  /** The page is drawn; a second opinion reads it. */
   "plan-findings",
+  /** The last question, before the page is drawn: what happens at the limit. */
   "plan-decide",
-  /** Plan waits for approval. */
+  /** The page is drawn and waits for approval. */
   "plan-approve",
+  /** The person asked for a cap on the extra: the page is drawn again, the earlier one is kept (`stops.ts`). */
+  "plan-capped",
+  /** The Plan of a small change waits for approval (`light.ts`). */
   "plan-light",
+  /** The page changed after the approval, while the build runs: Compare shows both. */
+  "plan-changed",
   /** The Plan is approved; the build waits to be started. */
   "impl-start",
   /** The same start card with the checkout on the main line (the demo's branch is in `branch.ts`). */
   "impl-start-main",
   /** The start card of a light task: the flow line says what it skips (`light.ts`). */
   "impl-start-light",
+  /** The build a few minutes in, on its first step: where Approve & start leads. */
+  "impl-first",
+  /** The build of a small change, on its one step. */
+  "impl-light",
   "impl-stopped",
-  /** The build session fixes a check that failed itself; the next slice goes on after it (`implement.ts`). */
-  "impl-fix",
-  "impl-checks",
   "impl-need",
   "impl-quiet",
   /** Planned in the App, built outside it: the Agent tab follows Codex in a terminal (`outside.ts`). */
@@ -48,12 +55,14 @@ export const MOMENT_IDS = [
   "verify-checking",
   /** A project check was already red: it reaches the independent review as context (`verify.ts`). */
   "verify-red",
-  /** The first judgement failed: the build session fixed, and Verify rechecks (`verify.ts`). */
+  /** The first judgement failed: the build session fixed, and Verify looks at the fix (`verify.ts`). */
   "verify-fixing",
   /** The fix rounds are spent: one question asks the person how Verify goes on. */
   "verify-asked",
   /** Verify of a small change: one fresh reviewer, two rounds (`light.ts`, `verify.ts`). */
   "verify-light",
+  /** The small change is proven and waits for the person's review. */
+  "verify-light-ready",
   /** Verify is yours: every point passed, the person reviews and approves. */
   "verify",
   /** Your comment reopened a standing pass: the fix is rechecked, Approve stays (`review.ts`). */
@@ -78,11 +87,13 @@ export type Moment = (typeof MOMENT_IDS)[number]
 
 /** Verify turned to the person (yours or rechecking), including a build outside the App. */
 export const atReview = (moment: Moment): boolean =>
-  moment === "verify" || moment === "verify-rechecking" || moment === "verify-outside"
+  ["verify", "verify-rechecking", "verify-outside", "verify-light-ready"].includes(moment)
 
-/** The moments that draw a light task: a small change with one fresh reviewer and two rounds. */
+/** The moments of the small change, with one fresh reviewer. */
 export const isLight = (moment: Moment): boolean =>
-  moment === "impl-start-light" || moment === "verify-light"
+  ["plan-light", "impl-start-light", "impl-light", "verify-light", "verify-light-ready"].includes(
+    moment,
+  )
 
 export type Where = {
   stage: Stage
@@ -102,7 +113,7 @@ export type Where = {
 }
 
 export const MOMENTS: Record<Moment, Where> = {
-  now: { stage: "implement", session: "busy", words: "building slice 6 · T16" },
+  now: { stage: "implement", session: "busy", words: "building step 3 of 4" },
   "plan-reading": {
     stage: "plan",
     absent: ["plan"],
@@ -123,12 +134,6 @@ export const MOMENTS: Record<Moment, Where> = {
     session: "waiting",
     words: "waits for your choices",
   },
-  "plan-small": {
-    stage: "plan",
-    absent: ["plan"],
-    session: "waiting",
-    words: "no questions needed · reading the code",
-  },
   "plan-handed-back": {
     stage: "plan",
     session: "quiet",
@@ -141,20 +146,32 @@ export const MOMENTS: Record<Moment, Where> = {
     session: "waiting",
     words: "asks you in your own agent",
   },
-  "plan-work": { stage: "plan", session: "busy", words: "writing the decisions" },
+  "plan-work": { stage: "plan", absent: ["plan"], session: "busy", words: "drawing the page" },
   "plan-quiet": { stage: "plan", absent: ["plan"], session: "busy", words: "writing the Plan" },
   "plan-findings": {
     stage: "plan",
     session: "busy",
-    words: "folding in 9 findings · Approve unlocks after",
+    words: "a second opinion reads the Plan",
   },
-  "plan-decide": { stage: "plan", waits: "plan", session: "waiting", words: "waits for your call" },
+  "plan-decide": {
+    stage: "plan",
+    absent: ["plan"],
+    session: "waiting",
+    words: "waits for your answer",
+  },
   "plan-approve": {
     stage: "plan",
     waits: "plan",
     session: "waiting",
     words: "waits for your decision · answers feedback as it comes",
   },
+  "plan-capped": {
+    stage: "plan",
+    waits: "plan",
+    session: "waiting",
+    words: "waits for your decision · your cap is in the page",
+  },
+  "plan-changed": { stage: "implement", session: "busy", words: "building step 3 of 4" },
   "plan-light": {
     stage: "plan",
     waits: "plan",
@@ -184,28 +201,24 @@ export const MOMENTS: Record<Moment, Where> = {
     session: "waiting",
     words: "Plan approved · start the build",
   },
+  "impl-first": { stage: "implement", session: "busy", words: "building step 1 of 4" },
+  "impl-light": { stage: "implement", session: "busy", words: "building the change" },
   "impl-stopped": {
     stage: "implement",
     session: "stopped",
-    words: "stopped in slice 6",
+    words: "stopped in step 3",
   },
-  "impl-fix": {
-    stage: "implement",
-    session: "busy",
-    words: "fixing the proration test in slice 4 · slice 6 goes on after",
-  },
-  "impl-checks": { stage: "implement", session: "busy", words: "running all checks" },
   "impl-need": {
     stage: "implement",
     session: "busy",
-    words: "building slices 5, 6, 8 · slice 4 waits for you",
+    words: "building step 3 of 4 · step 4 needs a test key from you",
   },
   "impl-quiet": {
     stage: "implement",
     session: "quiet",
     words: "quiet 7 min · last: running tests",
   },
-  "impl-outside": { stage: "implement", session: "busy", words: "slice 6 of 11 · outside the App" },
+  "impl-outside": { stage: "implement", session: "busy", words: "step 3 of 4 · outside the App" },
   "impl-outside-waits": {
     stage: "implement",
     session: "waiting",
@@ -220,31 +233,38 @@ export const MOMENTS: Record<Moment, Where> = {
     stage: "verify",
     mode: "checking",
     session: "busy",
-    words: "the review is checking point 6 · the security review beside it",
+    words: "the independent review is at the fourth result of six",
   },
   "verify-red": {
     stage: "verify",
     mode: "checking",
     session: "busy",
-    words: "the review is checking point 6 · one project check was already red",
+    words: "the independent review is at the fourth result · one project check was already red",
   },
   "verify-fixing": {
     stage: "verify",
     mode: "fixing",
     session: "busy",
-    words: "the review is rechecking point 6 after the fix round",
+    words: "the independent review looks at the fix",
   },
   "verify-asked": {
     stage: "verify",
     mode: "asked",
     session: "waiting",
-    words: "waits for your answer · 1 point open after 2 fix rounds",
+    words: "waits for your answer · one result is open after two fix rounds",
   },
   "verify-light": {
     stage: "verify",
     mode: "checking",
     session: "busy",
-    words: "checking point 2 of 3",
+    words: "checking the second result of three",
+  },
+  "verify-light-ready": {
+    stage: "verify",
+    mode: "yours",
+    waits: "final",
+    session: "waiting",
+    words: "waits for your review",
   },
   verify: {
     stage: "verify",
@@ -265,7 +285,7 @@ export const MOMENTS: Record<Moment, Where> = {
     mode: "rechecking",
     waits: "final",
     session: "busy",
-    words: "rechecking the proration fix after your feedback",
+    words: "checking the email at 100 % again after your comment",
   },
   "approved-opening": { stage: "shipped", session: "waiting", words: "opening the pull request" },
   approved: { stage: "shipped", session: "waiting", words: "approved · not merged yet" },

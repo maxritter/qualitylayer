@@ -88,6 +88,13 @@ export async function ignoredPaths(ctx: Ctx, root: string, paths: string[]): Pro
   return ignored
 }
 
+/**
+ * The blob a commit of this working text would make, as Git stores text: a checkout with Windows line
+ * endings is committed without them. A repository with other filters gets another name; then its
+ * committed file reads as changed, never the other way round.
+ */
+export const blobOf = (text: string, like = "") => blobId(text.replaceAll("\r\n", "\n"), like)
+
 /** Git's own object id of these bytes: equal ids need no read of the committed side. */
 export const blobId = (text: string, like: string) => {
   const bytes = Buffer.from(text)

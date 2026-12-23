@@ -1,51 +1,6 @@
-import { type RefObject, useEffect, useRef } from "react"
+import { type RefObject, useEffect } from "react"
 import { passageSection, selectedContextPassage } from "../reader/selected-passage.ts"
 import type { StepLive } from "./live.ts"
-import type { Mode, StepState } from "./state.ts"
-
-const OPEN_OVERLAY_SELECTOR =
-  '[role="dialog"][data-open], [data-slot="select-positioner"][data-open]'
-
-function isEditableElement(target: EventTarget | null): boolean {
-  const el = target as HTMLElement | null
-  if (el === null) return false
-  return el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName)
-}
-
-function canTriggerPlanApprove(state: StepState, live: StepLive | undefined): live is StepLive {
-  const approve = state.plan?.approve
-  if (live === undefined || live.busy || state.outside === true) return false
-  return approve?.phase === "open" && approve.locked === null
-}
-
-function handlePlanShortcut(
-  event: KeyboardEvent,
-  state: StepState,
-  live: StepLive | undefined,
-): void {
-  if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || event.defaultPrevented) return
-  if (isEditableElement(event.target) || document.querySelector(OPEN_OVERLAY_SELECTOR) !== null) {
-    return
-  }
-  if (!canTriggerPlanApprove(state, live)) return
-  const approve = state.plan?.approve
-  if (approve === undefined) return
-  event.preventDefault()
-  live.decide(approve.main.kind === "changes" ? "changes" : "approved")
-}
-
-/** ⌘↵ and Ctrl+Enter approve the Plan from anywhere on its page, unless a field or dialog has the key. */
-export function usePlanShortcut(state: StepState, mode: Mode, live: StepLive | undefined) {
-  const latest = useRef({ state, live })
-  latest.current = { state, live }
-  useEffect(() => {
-    if (mode !== "live") return
-    const on = (event: KeyboardEvent) =>
-      handlePlanShortcut(event, latest.current.state, latest.current.live)
-    window.addEventListener("keydown", on)
-    return () => window.removeEventListener("keydown", on)
-  }, [mode])
-}
 
 function selectionMarkPayload(root: HTMLElement | null) {
   const picked = window.getSelection()

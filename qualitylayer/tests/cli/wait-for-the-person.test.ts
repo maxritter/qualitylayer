@@ -105,7 +105,7 @@ describe("a wait without a limit", () => {
     ])
     await setArchived(w.ctx, w.task, true)
     for (const reply of await waits) expect(String(data(reply).then)).toContain("next")
-  }, 60_000)
+  })
 
   test.skipIf(process.platform === "win32")(
     "takes no answer once its agent is gone, and hands it over while the agent is there",
@@ -137,6 +137,5 @@ describe("a wait without a limit", () => {
       const kept = start()
       expect(await new Response(kept.stdout).text()).toContain('"answered_meanwhile"')
     },
-    60_000,
   )
 })

@@ -49,7 +49,7 @@ const live = (patch: Partial<LiveReport> = {}): LiveReport => ({
     done: 3,
     total: 12,
     underWay: 0,
-    words: { place: "slice 2 of 5 · task 2 of 3 (T5)" },
+    words: { place: "step 2 of 5 · task 2 of 3 (T5)" },
   },
   needs: [],
   refusal: null,
@@ -262,7 +262,7 @@ describe("the sidebar rows", () => {
       "Stripe test key · build goes on",
     ])
     expect(running.map((r) => r.querySelector(".sub")?.textContent)).toEqual([
-      "Building slice 2 of 5 · 1 agent",
+      "Building step 2 of 5 · 1 agent",
       "Plan refused · being fixed",
     ])
     expect(running[1]?.querySelector(".sub")?.className).toContain("red")

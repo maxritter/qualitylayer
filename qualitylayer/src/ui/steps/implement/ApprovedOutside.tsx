@@ -30,7 +30,7 @@ export function ApprovedOutside({
   const compactLine = `Building directly in ${agent}.`
   const plan = task.implementStart
   const size = [
-    plan && plan.slices > 0 ? `${plan.slices} ${plan.slices === 1 ? "slice" : "slices"}` : "",
+    plan && plan.slices > 0 ? `${plan.slices} ${plan.slices === 1 ? "step" : "steps"}` : "",
     plan && plan.tasks > 0 ? `${plan.tasks} ${plan.tasks === 1 ? "task" : "tasks"}` : "",
   ]
     .filter(Boolean)

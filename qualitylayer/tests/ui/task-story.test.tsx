@@ -1,90 +1,71 @@
-// One story at every moment: the demo's Done means list, its slices and what the build
-// decided are the App Model's usage-billing story ("Usage-based billing"), not the flagship demo
-// task's own build lines.
+// One story at every moment: the demo's points, its steps and what the build settled on its own are the
+// usage-billing story (demo/task/story-data.ts), and no list says something else than the page beside it.
 
-import { afterAll, describe, expect, test } from "bun:test"
-import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
+import { describe, expect, test } from "bun:test"
+import { demoTask } from "../../src/ui/demo/task/index.ts"
+import { BUILD_DECISIONS, DONE_MEANS, SLICES } from "../../src/ui/demo/task/story-data.ts"
+import { demoLanes, demoVerifyAgents } from "../../src/ui/demo/task/verify.ts"
 
-const rtl: Rtl = await mountDom()
-const { demoTask } = await import("../../src/ui/demo/task/index.ts")
-const { demoLanes, demoVerifyAgents } = await import("../../src/ui/demo/task/verify.ts")
-const { BUILD_DECISIONS, DONE_MEANS, SLICES } = await import("../../src/ui/demo/task/story-data.ts")
-afterAll(() => unmountDom(rtl))
+type Moment = Parameters<typeof demoTask>[0]
+const proof = (moment: Moment) => demoTask(moment).stops?.verify?.proof ?? []
+const inState = (moment: Moment, state: string) =>
+  proof(moment)
+    .filter((row) => row.state === state)
+    .map((row) => row.point)
 
-const points = DONE_MEANS.filter((p) => !p.withdrawn)
-const rows = (moment: Parameters<typeof demoTask>[0]) =>
-  demoTask(moment).checklist?.groups.find((g) => g.id === "done")?.rows ?? []
-
-describe("Done means", () => {
-  test("the story has 12 agreed points and one withdrawn", () => {
-    expect(points).toHaveLength(12)
-    expect(DONE_MEANS.filter((p) => p.withdrawn)).toHaveLength(1)
-  })
+describe("the points of the story", () => {
+  const all = DONE_MEANS.map((point) => point.n)
 
   for (const moment of ["verify", "verify-outside", "pr-open", "pr-threads", "pr-merged"] as const)
-    test(`${moment}: all 12 points are settled, including the illustrative Finance answer`, () => {
-      const task = demoTask(moment)
-      const list = rows(moment)
-      expect(list.map((r) => r.label)).toEqual(points.map((p) => p.text))
-      expect(list.filter((r) => r.state === "passed")).toHaveLength(12)
-      expect(list.filter((r) => r.state === "user")).toEqual([])
-      expect(list.find((r) => r.id === "done:7")?.text).toContain("Illustrative confirmation")
-      expect(
-        task.answeredQuestions?.find((answer) => answer.id === "demo-finance-confirmation"),
-      ).toMatchObject({
-        via: "app",
-        delivered: true,
-        choice: expect.stringContaining("Illustrative confirmation"),
-      })
+    test(`${moment}: every point the person approved is proven`, () => {
+      expect(proof(moment).map((row) => row.title)).toEqual(DONE_MEANS.map((point) => point.text))
+      expect(inState(moment, "proven")).toEqual(all)
     })
 
-  test("Verify while it works: 4 passed, the rest wait or run", () => {
-    const list = rows("verify-checking")
-    expect(list.map((r) => r.label)).toEqual(points.map((p) => p.text))
-    expect(list.filter((r) => r.state === "passed")).toHaveLength(4)
+  test("while agents check, the first points are proven and the rest are checked now", () => {
+    const [proven, checking] = [
+      inState("verify-checking", "proven"),
+      inState("verify-checking", "checking"),
+    ]
+    expect(proven.length).toBeGreaterThan(0)
+    expect(checking.length).toBeGreaterThan(0)
+    expect([...proven, ...checking]).toEqual(all)
   })
 
-  test("finished Verify records all twelve settled points and labels the simulated confirmation", () => {
-    expect(demoLanes("yours").find((lane) => lane.id === "judge")?.result).toContain("12 of 12")
-    const record = demoVerifyAgents("yours")
-    expect(record).toContain("Illustrative confirmation")
-    expect(record).toContain("confirmed by you")
-    expect(record).not.toContain("yours to confirm")
+  test("after the person's comment only the point it is about is checked again", () => {
+    expect(inState("verify-rechecking", "checking")).toHaveLength(1)
+    expect(inState("verify-rechecking", "proven")).toHaveLength(all.length - 1)
   })
 
-  test("Verify while it works: Done means 3 failed in round 1, 6 is checked now, 7 is yours", () => {
-    const list = rows("verify-checking")
-    expect(list.filter((r) => r.state === "failed").map((r) => r.id)).toEqual(["done:3"])
-    expect(list.filter((r) => r.state === "running").map((r) => r.id)).toEqual(["done:6"])
-    expect(list.filter((r) => r.state === "user").map((r) => r.id)).toEqual(["done:7"])
-  })
-
-  test("your feedback: the proration fix is being rechecked and the other eleven points stay settled", () => {
-    const list = rows("verify-rechecking")
-    expect(list.filter((r) => r.state === "running").map((r) => r.id)).toEqual(["done:3"])
-    expect(list.filter((r) => r.state === "failed" || r.state === "user")).toEqual([])
-    expect(list.filter((r) => r.state === "passed")).toHaveLength(11)
+  test("the agents' checklist and records say what the page says", () => {
+    for (const moment of ["verify", "verify-checking", "verify-rechecking"] as const) {
+      const rows = demoTask(moment).checklist?.groups.find((group) => group.id === "done")?.rows
+      expect(rows?.map((row) => row.state === "passed")).toEqual(
+        proof(moment).map((row) => row.state === "proven"),
+      )
+    }
+    const judge = demoLanes("yours").find((lane) => lane.id === "judge")
+    expect(judge?.result).toContain(`${all.length} of ${all.length}`)
+    expect(demoVerifyAgents("yours")).not.toContain("yours to confirm")
   })
 })
 
 describe("decided while building", () => {
-  test("the build's lines are the model's, none from the flagship's own build", () => {
-    const task = demoTask("verify")
-    const notes = task.timeline?.notes.filter((n) => n.kind !== "baseline") ?? []
-    expect(notes.map((n) => n.text)).toEqual(BUILD_DECISIONS.map((d) => d.what))
-    expect(JSON.stringify(task.timeline?.notes)).not.toContain("route tag")
+  const timeline = demoTask("verify").timeline
+  const notes = timeline?.notes.filter((note) => note.kind !== "baseline") ?? []
+
+  test("the build's lines are the story's, each under the step it was settled in", () => {
+    expect(notes.map((note) => note.text)).toEqual(BUILD_DECISIONS.map((decision) => decision.what))
+    const steps = notes.map(
+      (note) =>
+        timeline?.slices.find((step) => step.tasks.some((task) => task.id === note.task))?.n,
+    )
+    expect(steps).toEqual(BUILD_DECISIONS.map((decision) => decision.step))
   })
 
-  test("a line of a slice names that slice's task, so Verify words it as that slice", () => {
-    const task = demoTask("verify")
-    const slice9 = SLICES.find((s) => s.n === 9)
-    const note = task.timeline?.notes.find((n) => n.text.startsWith("The backfill reads"))
-    expect(note?.task).toBe(slice9?.tasks[0]?.split(" ")[0] ?? "")
-    const owner = task.timeline?.slices.find((s) => s.tasks.some((t) => t.id === note?.task))
-    expect(owner?.n).toBe(9)
-  })
-
-  test("the slices are the model's eleven", () => {
-    expect(demoTask("now").timeline?.slices.map((s) => s.n)).toEqual(SLICES.map((s) => s.n))
+  test("the build runs the story's steps", () => {
+    expect(demoTask("now").timeline?.slices.map((step) => step.n)).toEqual(
+      SLICES.map((step) => step.n),
+    )
   })
 })

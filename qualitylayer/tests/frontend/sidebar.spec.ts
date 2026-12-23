@@ -107,7 +107,7 @@ for (const [width, height] of SIZES)
         if ((await fold.getAttribute("aria-expanded")) === "false") await fold.click()
       const previews = rows.filter({ hasText: "Cache invoice previews" })
       await expect(previews.getByTestId("task-item-pr")).toHaveAccessibleName(
-        "Pull request #431 · checks running",
+        "Pull request #419 · checks running",
       )
       await expect(previews.locator(".tm-dot")).toBeVisible()
       const header = rows.filter({ hasText: "Send Retry-After on refusals" })

@@ -5,13 +5,13 @@ or the task's Done means. You are read-only: pictures go to the supplied paths o
 and the only other file you write is your report (one report for a draft with several pages).
 
 1. **Establish the reference**: the request, the artifact's purpose and *What this shows*, the product
-   system; for a task's Plan, its artifact references for the exact pages and section ids.
+   system.
 2. **Take the four pictures first, then open each**: the capture files do not exist until you run the supplied capture commands (else `qualitylayer artifact
    shot <name> --matrix`, with `--page <page>` for a folder), and `artifact check <name> --render`. A
    `runtime-error`, `blocked-request`, `unresponsive-page` or an `errors`/`blocked` entry is a defect,
    reported with width and theme; a blank, stale, clipped or broken picture is a finding by itself.
-   Capture each Plan-referenced section with `--section <id>` in both themes before judging content
-   missing. Without Chrome, say so and mark every visual point not checked.
+   Follow a representative action and a recovery. Give the starting screen, action and observed result. Check that the selected state, project rules and existing export options survive the change.
+   Capture a referenced section with `--section <id>` before judging it missing. Without Chrome, say so and mark every visual point not checked.
 3. **Hold the pictures against the acceptance points**: a point the artifact does not show is the most
    serious finding; one only the finished program can prove is not a finding. **Then against the craft** (`qualitylayer artifact guide`, if not in context): reading order, grouping,
    consistency with real components and exact source metrics, truthful content (no filler cards or invented

@@ -10,8 +10,9 @@ import { terminalTheme } from "../agent-window/view.ts"
 import type { RunWindow } from "../run-context.tsx"
 import { SYNTHETIC_AGENT_OUTPUT } from "./agent-window-fixture.ts"
 import { authority, type RunDemoMoment } from "./agent-window-runs.ts"
-import { renderClaudeTerminal } from "./claude-terminal.ts"
+import { renderClaudeTerminal, TERMINAL_META, type TerminalMeta } from "./claude-terminal.ts"
 import { demoMessage } from "./conversation.ts"
+import { storyTerminal } from "./story-terminal.ts"
 
 const LIGHT_PALETTE = {
   muted: "#626262",
@@ -71,25 +72,16 @@ function statusOutputText(next: RunWindow): string | undefined {
   return next.attention === "waiting" ? SYNTHETIC_AGENT_OUTPUT.waiting : undefined
 }
 
-function syntheticOutputText(
+/** What the window shows while its agent runs: its task's story, or one of the scenes the address asks for. */
+function sessionShown(
   next: RunWindow,
   initial: RunDemoMoment | undefined,
-  building: boolean,
-): string {
-  const byStatus = statusOutputText(next)
-  if (byStatus !== undefined) return byStatus
-  if (initial === "plan-asking") return SYNTHETIC_AGENT_OUTPUT.questions
-  if (initial === "artifact-working") return SYNTHETIC_AGENT_OUTPUT.artifact
-  return building ? SYNTHETIC_AGENT_OUTPUT.implement : SYNTHETIC_AGENT_OUTPUT.running
-}
-
-function claudeSceneFor(
-  initial: RunDemoMoment | undefined,
-  building: boolean,
-): "questions" | "artifact" | "implement" | "plan" {
-  if (initial === "plan-asking") return "questions"
-  if (initial === "artifact-working") return "artifact"
-  return building ? "implement" : "plan"
+): { text: string; meta: TerminalMeta } {
+  if (initial === "plan-asking")
+    return { text: SYNTHETIC_AGENT_OUTPUT.questions, meta: TERMINAL_META.questions }
+  if (initial === "artifact-working")
+    return { text: SYNTHETIC_AGENT_OUTPUT.artifact, meta: TERMINAL_META.artifact }
+  return storyTerminal(next) ?? { text: SYNTHETIC_AGENT_OUTPUT.running, meta: TERMINAL_META.plan }
 }
 
 function renderSyntheticOutput(
@@ -97,15 +89,13 @@ function renderSyntheticOutput(
   next: RunWindow,
   initial: RunDemoMoment | undefined,
 ): void {
-  const params = new URLSearchParams(typeof location === "undefined" ? "" : location.search)
-  const building = params.has("story") && /^(impl-|now$)/.test(params.get("moment") ?? "")
-  const text = syntheticOutputText(next, initial, building)
-  const claude =
-    next.agent === "claude-code" && next.status === "running" && next.attention !== "waiting"
+  const status = statusOutputText(next)
+  const claude = status === undefined && next.agent === "claude-code" && next.status === "running"
+  const { text, meta } = sessionShown(next, initial)
   output.style.height = claude ? "100%" : "auto"
   output.style.whiteSpace = claude ? "normal" : "pre-wrap"
-  if (claude) renderClaudeTerminal(output, text, claudeSceneFor(initial, building))
-  else output.textContent = text
+  if (claude) renderClaudeTerminal(output, text, meta)
+  else output.textContent = status ?? text
 }
 
 export function syntheticView(
@@ -165,7 +155,7 @@ export function syntheticView(
     },
     sendInput(text) {
       if (!connected || !canType) return false
-      demoMessage(run.id, text)
+      demoMessage(run, text)
       for (const listener of inputs) listener(text)
       return true
     },

@@ -11,7 +11,7 @@ compat:
   qlProfile: 1
 planBlock:
   after: approach
-  hint: Name each number that must not regress, today's baseline, the budget, and the command that measures it.
+  hint: Name each number that must not regress, today's baseline, the budget, and how it is measured.
 data:
   source: fence
 render:

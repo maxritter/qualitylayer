@@ -8,19 +8,16 @@ import {
   FactoryIcon,
   NetworkIcon,
   RadioIcon,
-  ScanEyeIcon,
   ShieldCheckIcon,
-  UserRoundIcon,
 } from "lucide-react"
 import { type KeyboardEvent, useLayoutEffect, useRef, useState } from "react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import type { FlowStepId } from "../../core/flow.ts"
 import type { StageTab } from "../model.ts"
-import { StepRing } from "../sidebar/StepMark.tsx"
-import { APPROVES, ApprovesIcon } from "./approves.tsx"
+import { StageMark, StepTabButton } from "./StepTabButton.tsx"
 import "./step-track.css"
 
-const STEP_ICON = {
+export const STEP_ICON = {
   plan: NetworkIcon,
   implement: CodeXmlIcon,
   verify: ShieldCheckIcon,
@@ -30,18 +27,6 @@ const STEP_ICON = {
 export function StepGlyph({ step, className }: { step: FlowStepId; className?: string }) {
   const Icon = STEP_ICON[step]
   return <Icon className={className} aria-hidden="true" />
-}
-
-const TONE_WHO: Record<string, string> = {
-  you: "you",
-  live: "agent",
-  done: "done",
-  bad: "stop",
-}
-
-const TONE_FILL: Record<string, number> = {
-  done: 1,
-  todo: 0,
 }
 
 export type LiveStageJump = {
@@ -92,79 +77,6 @@ function isTabCurrent(tab: StageTab, step: FlowStepId | null, activeKey?: string
   return tab.stageId === undefined && tab.step === step
 }
 
-function StepTabButton({
-  tab,
-  current,
-  approves,
-  look,
-  onOpen,
-}: {
-  tab: StageTab
-  current: boolean
-  approves: boolean
-  look: "header" | "strip"
-  onOpen: (key: string) => void
-}) {
-  // A step's own ring: empty before it is reached, half filled while it runs, checked once done.
-  const fill = TONE_FILL[tab.tone] ?? 0.5
-  const note = tab.note !== undefined ? <small className="ir-step-note">{tab.note}</small> : null
-  const isCustomStrip = look === "strip" && tab.stageId !== undefined
-  const ariaParts = [
-    tab.label,
-    tab.round && tab.round > 1 ? `round ${tab.round}` : null,
-    tab.skipped ? "skipped" : tab.state || null,
-    tab.hasHumanGate ? "human approval gate" : null,
-  ].filter(Boolean)
-  // The label replaces what the button holds, the person's mark too, so the mark is said here.
-  const marked = !isCustomStrip && approves && tab.approves !== false && tab.step in APPROVES
-  return (
-    <button
-      type="button"
-      className="q-tab"
-      aria-description={
-        marked ? ["You approve here", tab.title].filter(Boolean).join(". ") : undefined
-      }
-      data-tone={tab.tone}
-      data-step={tab.step}
-      data-stage={tab.stageId}
-      data-executing={tab.executing ? "true" : undefined}
-      data-skipped={tab.skipped ? "true" : undefined}
-      data-gate={tab.hasHumanGate ? "true" : undefined}
-      aria-current={current ? "step" : undefined}
-      aria-label={ariaParts.join(", ")}
-      title={[tab.title, isCustomStrip ? tab.state : null].filter(Boolean).join(" · ")}
-      onClick={() => onOpen(tab.key)}
-    >
-      <span
-        className="ir-step-symbol"
-        aria-hidden="true"
-        data-step={tab.step}
-        data-who={TONE_WHO[tab.tone] ?? "todo"}
-      >
-        {tab.review ? (
-          <ScanEyeIcon size={look === "header" ? 14 : 16} />
-        ) : (
-          <StepRing fill={fill} size={look === "header" ? 14 : 16} />
-        )}
-      </span>
-      <span className="ir-track-label">
-        {tab.label}
-        {tab.round !== undefined && tab.round > 1 ? (
-          <small className="ir-stage-round">R{tab.round}</small>
-        ) : null}
-        {note}
-      </span>
-      {isCustomStrip && tab.hasHumanGate ? (
-        <span className="ir-stage-gate-mark" title="Human approval gate" aria-hidden="true">
-          <UserRoundIcon size={11} />
-        </span>
-      ) : marked ? (
-        <ApprovesIcon step={tab.step} />
-      ) : null}
-    </button>
-  )
-}
-
 function AllStagesPopover({
   tabs,
   step,
@@ -202,14 +114,7 @@ function AllStagesPopover({
                     setOpen(false)
                   }}
                 >
-                  <span
-                    className="ir-step-symbol"
-                    aria-hidden="true"
-                    data-step={tab.step}
-                    data-who={TONE_WHO[tab.tone] ?? "todo"}
-                  >
-                    <StepRing fill={TONE_FILL[tab.tone] ?? 0.5} size={13} />
-                  </span>
+                  <StageMark tab={tab} size={13} />
                   <span className="ir-all-stages-name">{tab.label}</span>
                   {tab.round && tab.round > 1 ? (
                     <span className="ir-stage-round">R{tab.round}</span>
@@ -257,8 +162,16 @@ export function StepTrack({
   // person sees where they are (Verify on a phone sits past the right edge otherwise).
   const row = useRef<HTMLElement>(null)
   const isFactoryStrip = look === "strip" && tabs.length >= 4
+  // A sidebar that opens narrows the row, so it is brought back into view then too.
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new step or a new set of steps moves the current one
-  useLayoutEffect(() => scrollCurrentStepIntoView(row.current), [step, activeKey, tabs.length])
+  useLayoutEffect(() => {
+    const nav = row.current
+    scrollCurrentStepIntoView(nav)
+    if (nav === null || typeof ResizeObserver === "undefined") return
+    const watch = new ResizeObserver(() => scrollCurrentStepIntoView(nav))
+    watch.observe(nav)
+    return () => watch.disconnect()
+  }, [step, activeKey, tabs.length])
   // An earlier task has no steps to draw.
   if (tabs.length === 0) return null
 

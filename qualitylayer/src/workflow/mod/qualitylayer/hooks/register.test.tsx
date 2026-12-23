@@ -55,7 +55,7 @@ const BOARD = {
     count: 4,
   },
   running: {
-    rows: [row('p~search', 'Search index', 'Building slice 3 of 5', { agent: 'Codex', progress: { done: 9, total: 17 } })],
+    rows: [row('p~search', 'Search index', 'Building step 3 of 5', { agent: 'Codex', progress: { done: 9, total: 17 } })],
     count: 1,
   },
   prs: { rows: [row('p~orders', 'Order history paging', 'Pull request · open · checks passed', { pr: { number: 418, url: 'https://github.com/o/r/pull/418', readAt: 0 } })], count: 1 },
@@ -218,14 +218,14 @@ test('the step is bold, QL is dim, the title is normal, and a whole request wins
   }
 })
 
-test('100 and 60 columns retain the slice, measured task count, distinct bar glyphs and Details', async ($, on) => {
+test('100 and 60 columns retain the step, measured task count, distinct bar glyphs and Details', async ($, on) => {
   world(on, SAMPLE_BUILD)
   await start($)
   for (const columns of [100, 60]) {
     const ui = await band($, columns)
     const text = await bandText(ui)
     expect(text.length).toBe(columns - 5)
-    expect(text).toContain(columns === 100 ? '1 of 2 slices' : '1/2 slices')
+    expect(text).toContain(columns === 100 ? '1 of 2 steps' : '1/2 steps')
     expect(text).toContain(columns === 100 ? '━━━━━━···· 3/5 tasks' : '━━━·· 3/5 tasks')
     expect(text).toContain('d: Details')
     expect(await ui.find({ type: 'Text', text: '↑' })).toBeUndefined()
@@ -386,7 +386,7 @@ test('every failed status read replaces stale progress with a red row and Detail
     await start($)
     expect(await bandText(ui)).toMatch(/^QL · Status unavailable\s+d: Details$/)
     expect((await leafText(ui, 'Status unavailable'))?.props.color).toBe('#c9292f')
-    expect(await bandText(ui)).not.toMatch(/tasks|slice|↑/)
+    expect(await bandText(ui)).not.toMatch(/tasks|step |↑/)
     await ui.press({ key: 'ql-details' })
     const details = await pane($)
     expect(await details.find({ type: 'Text', text: /qualitylayer status/ })).toBeDefined()
@@ -546,7 +546,7 @@ test('a failed first read shows the error row, and a later failure cancels an al
   expect(await bandText(ui)).toContain('↑')
   seen.exitCode = 1
   await start($)
-  expect(await bandText(ui)).not.toMatch(/↑|tasks|slice/)
+  expect(await bandText(ui)).not.toMatch(/↑|tasks|steps/)
   await clock.advance(900)
   expect(await bandText(ui)).toContain('Status unavailable')
   await ui.unmount()
@@ -601,7 +601,7 @@ test('a cue left in session state by a reload is cleared on the first read, incl
   await ui.unmount()
 })
 
-test('the pane shows the kind, the three steps, slices with bars, the security review, subagents and the second opinion', async ($, on) => {
+test('the pane shows the kind, the three stages, the steps of the build with bars, the security review, subagents and the second opinion', async ($, on) => {
   world(on, { ...at('verify') })
   await start($)
   await $.command.run({ command: 'task-pane' } as any)
@@ -720,7 +720,7 @@ test('the band goes at the first refresh after the gate was decided in the App',
   await ui.unmount()
 })
 
-test('a build shows its slice and a task-labelled bar, and no checkpoint', async ($, on) => {
+test('a build shows its step and a task-labelled bar, and no checkpoint', async ($, on) => {
   world(on, {
     ...at('implement'),
     build: {
@@ -733,7 +733,7 @@ test('a build shows its slice and a task-labelled bar, and no checkpoint', async
   await start($)
   const ui = await band($)
   expect(await leafText(ui, '○ Implement')).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /1 of 2 slices/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /1 of 2 steps/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /checkpoint/ })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /^━{6}$/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /^·{4}$/ })).toBeDefined()
@@ -777,7 +777,7 @@ test("the band takes the App's colours for Claude Code's theme: blue while agent
   await named.unmount()
 })
 
-test('a narrow band gives up the title, and keeps the step, the slice and the bar', async ($, on) => {
+test('a narrow band gives up the title, and keeps the stage, the steps and the bar', async ($, on) => {
   world(on, {
     ...at('implement'),
     task: { ...WAITING.task, stage: 'implement', title: 'Document header and team asks' },
@@ -790,7 +790,7 @@ test('a narrow band gives up the title, and keeps the step, the slice and the ba
   })
   await start($)
   const narrow = await band($, 60)
-  expect(await bandText(narrow)).toContain('QL ○ Implement 1/2 slices')
+  expect(await bandText(narrow)).toContain('QL ○ Implement 1/2 steps')
   expect(await bandText(narrow)).not.toContain('Document')
   expect(await narrow.find({ type: 'Text', text: /3\/5 tasks/ })).toBeDefined()
   await narrow.unmount()
@@ -800,9 +800,9 @@ test('a narrow band gives up the title, and keeps the step, the slice and the ba
  * The report's progress during a build. The band takes the task from it and counts the finished
  * slices itself, as the App's Implement page does: the fixture's two slices are both unfinished.
  */
-const PROGRESS = { words: { place: 'slice 3 of 10 · task 4 of 7 (T13)' } }
+const PROGRESS = { words: { place: 'step 3 of 10 · task 4 of 7 (T13)' } }
 
-test('wide bands show the build place; smaller bands keep the slice and measured count', async ($, on) => {
+test('wide bands show the build place; smaller bands keep the steps and measured count', async ($, on) => {
   world(on, { ...at('implement'), progress: PROGRESS })
   await start($)
   const wide = await $.ui.mount({
@@ -811,22 +811,22 @@ test('wide bands show the build place; smaller bands keep the slice and measured
     component: 'AbovePrompt',
     props: { hasSurvey: false, isWorking: false, maxRows: 10, bodyColumns: 200 } as any,
   } as any)
-  expect(await bandText(wide)).toContain('QL ○ Implement · Version flag · 0 of 2 slices · task 4 of 7 (T13)')
-  expect(await bandText(wide)).not.toContain('slice 3 of 10')
+  expect(await bandText(wide)).toContain('QL ○ Implement · Version flag · 0 of 2 steps · task 4 of 7 (T13)')
+  expect(await bandText(wide)).not.toContain('step 3 of 10')
   expect(await bandText(wide)).not.toMatch(/min left|checkpoint/)
   await wide.unmount()
   const ui = await band($)
-  expect(await bandText(ui)).toContain('0 of 2 slices')
+  expect(await bandText(ui)).toContain('0 of 2 steps')
   expect(await bandText(ui)).toContain('1/7 tasks')
   await ui.unmount()
 })
 
-test('the pane gives the build its place, with no time left or slice minutes', async ($, on) => {
+test('the pane gives the build its place, with no time left or minutes', async ($, on) => {
   world(on, { ...at('implement'), progress: PROGRESS })
   await start($)
   await $.command.run({ command: 'task-pane' } as any)
   const ui = await pane($)
-  expect(await ui.find({ type: 'Text', text: /^0 of 2 slices · task 4 of 7 \(T13\)$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^0 of 2 steps · task 4 of 7 \(T13\)$/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: / min$|min left/ })).toBeUndefined()
   await ui.unmount()
 })
@@ -836,7 +836,7 @@ test('during the build the band never names a question, even a stale one', async
   await start($)
   const ui = await band($)
   expect(await ui.find({ type: 'Text', text: /asks next|Approve the Plan/ })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: /0 of 2 slices/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /0 of 2 steps/ })).toBeDefined()
   await ui.unmount()
   seen.report = { ...at('verify'), question: 'Approve the Plan?' }
   await start($)
@@ -926,7 +926,7 @@ test('an open question, gate or need keeps the band on needs you, whatever the r
   await need.unmount()
 })
 
-test('a build that has not planned its slices says that agents are building', async ($, on) => {
+test('a build that has not planned its steps says that agents are building', async ($, on) => {
   world(on, { ...at('implement'), build: null })
   await start($)
   const ui = await band($)
@@ -1040,7 +1040,7 @@ test('the pane keeps to the App\'s words: no glyph for a wait, no checkpoint, Ch
   expect(await ui.find({ type: 'Text', text: /^Agents working$/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /^final check · reading the diff/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /^agent · a test/ })).toBeDefined()
-  // The slice's own row (the innermost Box that holds its title) is its mark, title and bar only.
+  // The step's own row (the innermost Box that holds its title) is its mark, title and bar only.
   const rows = (await ui.findAll({ type: 'Box' })).map((row: any) => JSON.stringify(row.children))
   const slice = rows.filter((row: string) => row.includes('Config and models')).sort((a, b) => a.length - b.length)[0]
   expect(slice).toMatch(/0\/4/)

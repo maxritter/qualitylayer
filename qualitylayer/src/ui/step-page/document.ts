@@ -8,7 +8,7 @@ import { parseArtifactReference } from "../../core/artifact/reference.ts"
 import type { DocBlock } from "../../core/docs/markers.ts"
 import { NAMES } from "../../core/docs/names.ts"
 import type { FlowStepId } from "../../core/flow.ts"
-import { flattenItems, type Item } from "../../core/items.ts"
+import type { Item } from "../../core/items.ts"
 import type { PageMarker, StepPage as ServedPage } from "../../core/pages/detail.ts"
 import type { TaskDetail } from "../api.ts"
 
@@ -24,9 +24,6 @@ export type StepDocument = {
   markers: PageMarker[]
   blocks: DocBlock[]
 }
-
-/** Our own name for a marker, as the pages key it. */
-export type StepMarker = PageMarker
 
 /** One step's document, or null when the step's file is not written yet. */
 export function stepDocumentOf(
@@ -64,18 +61,6 @@ export function stepDocumentOrPending(
 
 // ---------------------------------------------------------------- a marker's state
 
-/** The Plan's decision a `ql:decide <id>` marker stands over: `plan:decision:<id>`, else the Nth for `d<N>`. */
-export function decisionItem(items: readonly Item[], id: string): Item | undefined {
-  // "Decided with you" is a decision item too, but a record, not one of the Plan's.
-  const decisions = items.filter(
-    (i) => i.step === "plan" && i.kind === "decision" && i.id.startsWith("plan:decision:"),
-  )
-  const exact = decisions.find((i) => i.id === `plan:decision:${id}`)
-  if (exact !== undefined) return exact
-  const nth = /^d(\d+)$/.exec(id)?.[1]
-  return nth !== undefined ? decisions[Number(nth) - 1] : undefined
-}
-
 const artifactName = (media: Item["media"]) =>
   media?.kind === "artifact" ? (media.name.split("/").pop() ?? "").replace(/\.html$/, "") : ""
 
@@ -104,10 +89,6 @@ export const artifactFile = (name: string, item: Item | undefined): string => {
     : (reference?.file ?? `artifacts/${name}.html`)
 }
 
-/** The Plan's "Decisions made for you": the members of the agent's decided group. */
-export const madeForYouItems = (items: readonly Item[]): Item[] =>
-  items.find((i) => i.step === "plan" && i.kind === "decided")?.children ?? []
-
 const isGroupAgreed = (group: Item | undefined): group is Item =>
   group?.answer?.kind === "agree" && group.updated !== true && group.changedSinceReview !== true
 
@@ -124,12 +105,3 @@ export function donePointItems(items: readonly Item[]): Item[] {
       : point,
   )
 }
-
-/**
- * Verify's items: what the checks found and what only the person can confirm. A stop is a need of
- * the build, drawn apart.
- */
-export const checkItems = (items: readonly Item[]): Item[] =>
-  flattenItems(items).filter(
-    (i) => i.step === "verify" && (i.kind === "found" || i.kind === "confirm"),
-  )

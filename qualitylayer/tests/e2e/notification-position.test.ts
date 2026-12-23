@@ -112,7 +112,7 @@ test("a focused Home question toasts once with Answer and its own task stays qui
     await server.kill()
     repo.cleanup()
   }
-}, 120_000)
+})
 
 test("browser notification permission is requested in Settings", async () => {
   await ensureBuilt()
@@ -147,4 +147,4 @@ test("browser notification permission is requested in Settings", async () => {
     await cockpit?.kill()
     repo.cleanup()
   }
-}, 120_000)
+})

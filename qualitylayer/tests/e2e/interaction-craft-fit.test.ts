@@ -60,30 +60,26 @@ async function craftFixture() {
   return fixture
 }
 
-const test = (name: string, body: () => unknown, timeout?: number) =>
-  bunTest.concurrent(
-    name,
-    async () => {
-      const mine: Own = {}
-      try {
-        await running.run(mine, async () => body())
-      } finally {
-        const owned = mine.repo && {
-          root: mine.repo.root,
-          serverPid: mine.server?.pid,
-          browserPid: mine.browser?.pid,
-        }
-        await mine.browser?.close()
-        await mine.server?.kill()
-        mine.repo?.cleanup()
-        if (owned) {
-          cleaned.push(owned)
-          assertCraftCleanup(owned)
-        }
+const test = (name: string, body: () => unknown) =>
+  bunTest.concurrent(name, async () => {
+    const mine: Own = {}
+    try {
+      await running.run(mine, async () => body())
+    } finally {
+      const owned = mine.repo && {
+        root: mine.repo.root,
+        serverPid: mine.server?.pid,
+        browserPid: mine.browser?.pid,
       }
-    },
-    timeout,
-  )
+      await mine.browser?.close()
+      await mine.server?.kill()
+      mine.repo?.cleanup()
+      if (owned) {
+        cleaned.push(owned)
+        assertCraftCleanup(owned)
+      }
+    }
+  })
 afterAll(() => {
   for (const owned of cleaned) assertCraftCleanup(owned)
 })
@@ -141,15 +137,15 @@ test("a compact artifact's label and opening link remain separate at desktop and
     // 100-200 ms on a slow machine); the bar is judged where the layout has settled.
     await page.waitFor(
       `(() => {
-      const bar=document.querySelector('[data-testid=step-part][aria-label=Interface] [data-testid=figure-card] .gal-fig-head');
-      const label=bar?.querySelector('h3')?.getBoundingClientRect();
+      const bar=document.querySelector('[data-testid=stop-document] [data-testid=figure-card] .gal-fig-head');
+      const label=bar?.querySelector('.gal-tab-label')?.getBoundingClientRect();
       const link=bar?.querySelector('[data-testid=preview-actions] button')?.getBoundingClientRect();
       return label&&link&&label.width>0&&link.width>0&&(link.left>=label.right+4||link.top>=label.bottom+4)
     })()`,
       10_000,
     )
   }
-}, 120000)
+})
 test("a settled Plan has the same single waiting approval in its header and navigation", async () => {
   own().repo = await craftFixture()
   const trace = await runAgent(repo, "check the settled approval count", {
@@ -210,7 +206,7 @@ test("a settled Plan has the same single waiting approval in its header and navi
       await page.screenshot(),
     )
   expect(page.errors).toEqual([])
-}, 120000)
+})
 test("phone keeps the selected phase while reading and Files exposes all three steps", async () => {
   own().repo = await craftFixture()
   const trace = await runAgent(repo, "verify compact phase navigation", {
@@ -300,7 +296,7 @@ test("phone keeps the selected phase while reading and Files exposes all three s
     await page.evaluate<number>("document.querySelectorAll('.ir-inline-steps button').length"),
   ).toBe(3)
   expect(page.errors).toEqual([])
-}, 120000)
+})
 
 test("artifact previews retain readable card widths when both sidebars are open", async () => {
   own().repo = await craftFixture()
@@ -356,12 +352,13 @@ test("artifact previews retain readable card widths when both sidebars are open"
     ),
   ).toBe(true)
   const files: string[] = []
-  // The Plan's Interface is one tab per screen: each card is measured while its tab is the one on show.
-  const gallery = "[data-testid=gallery-tabs]:has([role=tablist][aria-label=Interface])"
-  for (const [index, name] of ["version-view", "help-view"].entries()) {
-    await page.waitFor(`document.querySelector(${JSON.stringify(gallery)})`)
-    await page.click(`${gallery} [role=tablist] button[role=tab]:nth-of-type(${index + 1})`)
+  for (const name of ["version-view", "help-view"]) {
     const selector = `[data-testid=step-page] [data-testid=artifact-preview][data-file="artifacts/${name}.html"]`
+    await page.waitFor(`document.querySelector(${JSON.stringify(selector)})`)
+    // A preview draws its screen only once it is near the view.
+    await page.evaluate(
+      `document.querySelector(${JSON.stringify(selector)}).scrollIntoView({block:'center'});true`,
+    )
     // An idle preview shows the picture kept of the page; the live page stands in while there is none.
     await page.waitFor(
       `(()=>{const shown=document.querySelector(${JSON.stringify(`${selector} :is(iframe,img)`)});return shown&&(shown.tagName==='IFRAME'||shown.naturalWidth>0)})()`,
@@ -378,7 +375,7 @@ test("artifact previews retain readable card widths when both sidebars are open"
     ).toBe(true)
     expect(
       await page.evaluate<boolean>(
-        `[...document.querySelectorAll(${JSON.stringify(`${gallery} [role=tab][aria-selected=true] .gal-tab-label,${gallery} [data-testid=preview-actions] .meta`)})].every(el=>el.scrollWidth<=el.clientWidth+1)`,
+        `(()=>{const card=document.querySelector(${JSON.stringify(selector)}).closest('[data-testid=figure-card]');return [...card.querySelectorAll('.gal-tab-label,[data-testid=preview-actions] .meta')].every(el=>el.scrollWidth<=el.clientWidth+1)})()`,
       ),
     ).toBe(true)
   }
@@ -389,4 +386,4 @@ test("artifact previews retain readable card widths when both sidebars are open"
       await page.screenshot(),
     )
   expect(page.errors).toEqual([])
-}, 120000)
+})

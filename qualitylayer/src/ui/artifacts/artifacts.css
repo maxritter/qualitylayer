@@ -38,10 +38,6 @@
     white-space: nowrap;
     cursor: pointer;
   }
-  .ds-seg.vt button {
-    width: 30px;
-    padding: 0;
-  }
   .ds-seg button svg {
     width: 14px;
     height: 14px;
@@ -484,10 +480,6 @@
     }
     .ds-seg button {
       min-height: 32px;
-    }
-    .ds-seg.vt button {
-      min-width: 44px;
-      min-height: 44px;
     }
     .ds-new-form .q-btn {
       min-height: 44px;

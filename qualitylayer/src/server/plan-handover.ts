@@ -189,6 +189,8 @@ export function buildGateWakeArgs(
     handover?: "continue" | "fresh" | "manual"
     gateId?: string
     startFresh?: FreshBuildLauncher
+    /** The stage a request for changes sent the task back to. */
+    stage?: string
   },
 ) {
   const trimmed =
@@ -198,6 +200,7 @@ export function buildGateWakeArgs(
       kind: decision === "approved" ? ("gate-approved" as const) : ("gate-changes" as const),
       target,
       ...(trimmed !== undefined ? { remark: trimmed } : {}),
+      ...(opts.stage !== undefined && decision !== "approved" ? { stage: opts.stage } : {}),
     },
     options: {
       ...(opts.handover !== undefined ? { handover: opts.handover } : {}),

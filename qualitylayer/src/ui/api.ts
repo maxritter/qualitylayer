@@ -61,6 +61,7 @@ import type { DocSections } from "../server/doc-sections-split.ts"
 import type { ProjectFolder } from "../server/projects.ts"
 import type { ReviewedCode } from "../server/reviewed-code.ts"
 import type { SetupState } from "../server/setup.ts"
+import type { WakeOutcome } from "../server/task-wake.ts"
 import type { AgentHistoryApi } from "./agent-history-api.ts"
 import { artifactApi, artifactThumbUrl } from "./api-artifacts.ts"
 import { activateLicence, automationsApi, interactionApi, memoryApi } from "./api-endpoints.ts"
@@ -130,7 +131,7 @@ export type Identity = {
   name?: string
 }
 
-export type { DocSection, DocSections } from "../server/doc-sections-split.ts"
+export type { DocSections } from "../server/doc-sections-split.ts"
 
 export type DocPayload = {
   name: string
@@ -295,6 +296,8 @@ export const api = {
       gateKey: import("../factory-contracts.ts").GateKey
       decision: "approved" | "changes-requested"
       remark?: string
+      /** The version of the stop's page on the screen, null without one; another one there by now is a conflict. */
+      pageDigest?: string | null
     },
   ) =>
     call<{
@@ -463,12 +466,15 @@ export const api = {
     call<{ comments: Comment[] }>(`/api/tasks/${enc(id)}/comments/${enc(commentId)}/ask-again`, {
       method: "POST",
     }).then((r) => r.comments),
-  /** Feedback on an item of the Build tab; the build session hears it with its next `comments take`. */
-  buildComment: (id: string, anchor: BuildAnchor, remark: string) =>
-    call<{ comment: Comment }>(`/api/tasks/${enc(id)}/comments/build`, {
+  /**
+   * A comment on a line of the code, stored on the task and brought to the agent; `wake` says how.
+   * With `hold` it waits for the person's decision.
+   */
+  buildComment: (id: string, anchor: BuildAnchor, remark: string, options: { hold?: true } = {}) =>
+    call<{ comment: Comment; wake?: WakeOutcome }>(`/api/tasks/${enc(id)}/comments/build`, {
       method: "POST",
-      body: JSON.stringify({ ...anchor, remark }),
-    }).then((r) => r.comment),
+      body: JSON.stringify({ ...anchor, ...options, remark }),
+    }),
   /** Say something in the Review: a thread, a reply, resolving it, asking a reviewer again. */
   review: (id: string, action: ReviewAction) =>
     call<{ review: unknown }>(`/api/tasks/${enc(id)}/review`, {
@@ -483,7 +489,13 @@ export const api = {
       gateId?: string,
       /** The final approval's choice: open the pull request, approve only, or the git commands to run yourself. Never a merge. */
       ship?: "pull-request" | "only" | "commands",
-      options?: { revision?: string; force?: boolean; handover?: "continue" | "fresh" | "manual" },
+      options?: {
+        revision?: string
+        /** The version of the stop's page on the screen (`seenAtGate`). */
+        pageDigest?: string | null
+        force?: boolean
+        handover?: "continue" | "fresh" | "manual"
+      },
     ]
   ) => {
     const [id, decision, remark, gateId, ship, options] = args
@@ -494,6 +506,7 @@ export const api = {
         remark,
         gateId,
         ...(options?.revision !== undefined ? { revision: options.revision } : {}),
+        ...(options?.pageDigest !== undefined ? { pageDigest: options.pageDigest } : {}),
         ...(options?.force === true ? { force: true } : {}),
         ...(options?.handover !== undefined ? { handover: options.handover } : {}),
         ...(ship !== undefined ? { ship } : {}),
@@ -614,7 +627,13 @@ export const api = {
   /** Build in that session: approve the Plan and choose the planner waiting in the person's terminal. */
   buildHere: (
     id: string,
-    body: { gateId?: string; agent?: string | null; compact?: boolean; remark?: string },
+    body: {
+      gateId?: string
+      pageDigest?: string | null
+      agent?: string | null
+      compact?: boolean
+      remark?: string
+    },
   ) =>
     call<GateResult>(`/api/tasks/${enc(id)}/build-here`, {
       method: "POST",

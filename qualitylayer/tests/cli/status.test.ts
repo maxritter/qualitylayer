@@ -106,7 +106,7 @@ describe("qualitylayer status --json", () => {
         minutes: 1,
       },
     ])
-  }, 60_000)
+  })
 
   test("at an open Plan gate a script reads the step and that the person is waited for", async () => {
     const left = await runAgent(repo, "add a --version flag to the cli", { gate: leaveAtPlan })
@@ -122,7 +122,7 @@ describe("qualitylayer status --json", () => {
     })
     expect(typeof (status.json.waiting_on as { reason: unknown }).reason).toBe("string")
     expect((status.json.task as { id: string }).id).toEndWith(`~${left.taskSlug}`)
-  }, 60_000)
+  })
 
   test("at the start of the build: the cards' slices and the quality pass rows", async () => {
     await runAgent(repo, "add a --version flag to the cli", { build: true, stopAt: "implement" })
@@ -140,14 +140,14 @@ describe("qualitylayer status --json", () => {
     })
     // The quality pass is the security review, only across a trust boundary: this Plan crosses none.
     expect(status.json.quality).toEqual([{ step: "security", state: "off" }])
-  }, 60_000)
+  })
 
   test("a bug takes the same three steps", async () => {
     await runAgent(repo, "fix the crash in the pager", { type: "bugfix", stopAt: "plan" })
     const status = await repo.run(["status"])
     expect(status.json.task).toMatchObject({ kind: "Bug fix", stage: "plan" })
     expect(status.json.track).toEqual(TRACK("plan"))
-  }, 60_000)
+  })
 
   test("--session: the session that works on the task sees it; another session in the same repository sees none", async () => {
     // The task is started in the owner's Claude Code session, which binds it.
@@ -162,7 +162,7 @@ describe("qualitylayer status --json", () => {
     const other = await repo.run(["status", "--session", "video-session"])
     expect(other.code).toBe(0)
     expect(other.json).toMatchObject({ ok: true, task: null })
-  }, 60_000)
+  })
 
   test("--session needs an id", async () => {
     const status = await repo.run(["status", "--session"])
@@ -223,7 +223,7 @@ describe("qualitylayer status --json", () => {
       await rm(details, { recursive: true, force: true })
       await rename(backup, details)
     }
-  }, 60_000)
+  })
 
   test("it makes at most one git call", async () => {
     await runAgent(repo, "add a --version flag to the cli", { gate: leaveAtPlan })
@@ -246,5 +246,5 @@ describe("qualitylayer status --json", () => {
     expect(await proc.exited).toBe(0)
     const calls = (await Bun.file(log).text()).trim().split("\n")
     expect(calls).toHaveLength(1)
-  }, 60_000)
+  })
 })

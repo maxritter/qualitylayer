@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import type { Api, TaskDetail } from "../api.ts"
+import { OriginalPage } from "./OriginalPage.tsx"
 import "./adoption.css"
 
 /** A line range of the original a passage of the Plan cites: `original-plan.md, lines 70–71`. */
@@ -141,7 +142,8 @@ export function OriginalPlan({
   agreement?: string
 }) {
   const original = task.original
-  const { text, problem } = useOriginalText(api, task.id, original)
+  const html = original?.file === "original-plan.html"
+  const { text, problem } = useOriginalText(html ? undefined : api, task.id, original)
   const [focus, setFocus] = useState<SourceRef | null>(null)
   if (!original) return null
   const refs = sourceRefs(agreement)
@@ -162,7 +164,9 @@ export function OriginalPlan({
         approve here.
       </p>
       {text !== null ? <OriginalRefs refs={refs} onSelect={setFocus} /> : null}
-      {text !== null ? (
+      {html ? (
+        <OriginalPage key={task.id} api={api} id={task.id} file={original.file} />
+      ) : text !== null ? (
         <OriginalTextRegion file={original.file} text={text} focus={focus} />
       ) : (
         <p className="q-original-note">{problem ?? "Reading the original…"}</p>

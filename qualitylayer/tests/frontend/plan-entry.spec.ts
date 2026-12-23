@@ -2,31 +2,15 @@ import { PLAN_LONG_ANSWER } from "../../src/ui/demo/task/plan-entry.ts"
 import { expect, geometry, test } from "./fixtures.ts"
 import { accessibleWithin, openFiles, openMoment, tooltipsSettled } from "./task-helpers.ts"
 
-test("Plan keeps approval material readable: the pictures first, the technical sections folded", async ({
+test("Approve waits for a word in the build dialog, and the Plan's file opens in the Reader", async ({
   page,
 }) => {
   await openMoment(page, "plan-approve", "01-plan.md")
   const step = page.getByTestId("step-page")
-  // The Done means heading carries the mark of how it runs (scripted run or real agent session).
-  for (const title of ["Diagrams", "Interface", "Done means"]) {
-    await expect(step.getByRole("heading", { name: new RegExp(`^${title}`) })).toBeVisible()
-  }
-  // Technical's heading carries its Details switch.
-  await expect(step.getByRole("heading", { name: /^Technical/ })).toBeVisible()
-  await expect(step.locator('[data-testid="needs-index"]')).toHaveCount(0)
-  // Nothing labels a risk or asks the person to look: the folds are plain sections.
+  await expect(step.getByTestId("artifact-page-frame")).toBeVisible()
+  // Nothing labels a risk or asks the person to look.
+  await expect(step.getByTestId("needs-index")).toHaveCount(0)
   await expect(step.getByTestId("look-here")).toHaveCount(0)
-  const technical = step.getByTestId("plan-technical")
-  await step.getByRole("radio", { name: /Out of scope/ }).click()
-  await expect(
-    step.getByTestId("scope").getByText("Real-time spend alerts by SMS", { exact: true }),
-  ).toBeVisible()
-  const data = technical.locator('[data-fold="Data and interfaces"]')
-  await expect(data).not.toHaveAttribute("open", "")
-  await data.locator(":scope > summary").press("Enter")
-  await expect(data).toHaveAttribute("open", "")
-  await expect(data).toContainText("Kafka topic")
-  await expect(data.locator(":scope > summary")).toBeFocused()
   const actions = page.getByRole("group", { name: "Plan review actions" })
   await expect(actions.getByRole("button", { name: "Give feedback" })).toHaveCount(0)
   await actions.getByRole("button", { name: "Approve Plan" }).click()
@@ -39,8 +23,7 @@ test("Plan keeps approval material readable: the pictures first, the technical s
   await accessibleWithin(page, '[data-testid="step-page"]')
   const files = await openFiles(page)
   await files.getByRole("button", { name: "Plan 01-plan.md", exact: true }).click()
-  const reader = page.getByTestId("doc-reader")
-  await expect(reader).toBeVisible()
+  await expect(page.getByTestId("doc-reader")).toBeVisible()
 })
 
 test("Plan review locks show the review badge on Approve and open confirmation instead of submitting", async ({
@@ -56,10 +39,7 @@ test("Plan review locks show the review badge on Approve and open confirmation i
     const approve = actions.getByRole("button", { name: /Approve Plan/ })
     await expect(approve).toBeVisible()
     await expect(actions.getByTestId("approve-review-badge")).toContainText(badge ?? "")
-    await expect(page.getByTestId("step-fold").filter({ hasText: "Reviews" })).toHaveAttribute(
-      "open",
-      "",
-    )
+    await expect(page.getByTestId("second-opinion")).toBeVisible()
     await page.keyboard.press("Control+Enter")
     await expect(page.getByTestId("approve-anyway-dialog")).toBeVisible()
     await page.keyboard.press("Escape")
@@ -81,6 +61,7 @@ test("a review panel shows its round, its reviewers as marks and who backs each 
   const step = page.getByTestId("step-page")
   await expect(step).toContainText("reviewing Plan · round 2 of 2")
   const reviewed = page.getByTestId("reviewed-by")
+  await page.getByTestId("second-opinion").locator(":scope > summary").click()
   await expect(reviewed.getByTestId("review-status-pill")).toContainText("Reviewing")
   await expect(reviewed.getByTestId("review-panel").locator("[data-agent-mark]")).toHaveCount(3)
   await expect(
@@ -91,12 +72,14 @@ test("a review panel shows its round, its reviewers as marks and who backs each 
   // Folded in: the tally, and under each finding who backs it before the planner's answer.
   await page.goto("/app-demo/?moment=plan-approve&plan-entry=panel-findings#/task/demo/01-plan.md")
   const done = page.getByTestId("reviewed-by")
+  await expect(page.getByTestId("second-opinion")).toContainText(
+    "3 reviewers read it, 2 changes taken",
+  )
+  await page.getByTestId("second-opinion").locator(":scope > summary").click()
   await expect(done.getByTestId("review-status-pill")).toHaveText(
     "4 resolved (2 taken, 1 kept, 1 asked)",
   )
-  await expect(page.getByTestId("step-page")).toContainText("3 reviewers read it, 2 changes taken")
-  // The findings are folded under the pill, with their number in view.
-  await done.getByRole("button", { name: "Show 4 findings" }).click()
+  // The opened line shows the findings at once.
   const backing = done.getByTestId("finding-backing")
   await expect(backing).toHaveCount(4)
   await expect(backing.nth(0)).toContainText("All three")
@@ -122,14 +105,14 @@ test("an authored long answer remains complete and stays within a narrow Plan", 
   await page.goto("/app-demo/?moment=plan-approve&plan-entry=long-answer#/task/demo/01-plan.md")
   const record = page.getByTestId("decided-with-you")
   await record.locator(":scope > summary").click()
-  const full = record.getByTestId("decided-rows")
+  const full = record.locator(".stop-decided")
   await expect(full).toContainText("Original ending retained exactly.")
   expect((await full.textContent())?.trim().split(/\s+/).length).toBeGreaterThan(800)
   expect(PLAN_LONG_ANSWER).toContain(
     "Preserve the second authored list item and its qualification.",
   )
   await expect(full).toContainText("Preserve the second authored list item and its qualification.")
-  const escaped = await record.locator("ul.bd-bul > li").evaluateAll((rows) =>
+  const escaped = await record.locator("ul.stop-decided > li").evaluateAll((rows) =>
     rows.some((row) => {
       const list = row.closest("ul")?.getBoundingClientRect()
       const bounds = row.getBoundingClientRect()
@@ -146,10 +129,8 @@ test("the Plan review reader returns to the Plan without submitting a decision",
 }) => {
   await openMoment(page, "plan-approve", "01-plan.md")
   const step = page.getByTestId("step-page")
-  const reviews = step.getByText("Reviews", { exact: true }).first()
-  const link = step.getByRole("button", { name: "Full review" })
-  if (!(await link.isVisible())) await reviews.click()
-  await link.click()
+  await step.getByTestId("second-opinion").locator(":scope > summary").click()
+  await step.getByRole("button", { name: "Full review" }).click()
   await expect(page.getByRole("button", { name: "Back to Plan", exact: true })).toBeVisible()
   await page.getByRole("button", { name: "Back to Plan", exact: true }).focus()
   await page.keyboard.press("Enter")

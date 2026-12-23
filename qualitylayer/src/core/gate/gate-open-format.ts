@@ -72,6 +72,12 @@ export function resolveReviewedCoverage(input: {
   return { reviewed, shownCoverage }
 }
 
+/** The person approves in this chat: it is their turn, and how the page's words are printed here. */
+export function chatTurn(target: string): string {
+  const [what, doc] = target === FINAL ? ["change", NAMES.verify] : ["Plan", NAMES.plan]
+  return `${TERMINAL_YOUR_TURN} To print the ${what} here, run \`qualitylayer read ${doc} --lead\`.`
+}
+
 type ReviewRun = Awaited<ReturnType<typeof readRun>>
 type PlannerWork = Awaited<ReturnType<typeof planReviewWork>>
 
@@ -93,12 +99,9 @@ function openGateBody(input: {
   if (plannerWork !== null && plannerWork.pending.length > 0) {
     return `${reviewerOf(plannerWork.run)}'s review is in and needs planner work in ${plannerWork.file}: read it, write an Answer line under each finding (Answer: Taken · <what changed>, Answer: Kept · <why>, or Answer: Ask · <the question>), then open the gate again.${unanimousKeptLine(plannerWork.unanimousKept)}`
   }
-  if (approvesInAgent(task)) {
-    const doc = target === FINAL ? NAMES.verify : NAMES.plan
-    return `${TERMINAL_YOUR_TURN} Read the ${target === FINAL ? "change" : "Plan"} with qualitylayer read ${doc} --lead.`
-  }
+  if (approvesInAgent(task)) return chatTurn(target)
   if (input.unwritten !== null) return "The Plan's approval is open in the App."
-  return `${target === FINAL ? "The build" : target} is ready for the person in the App.`
+  return `${target === FINAL ? "The change" : "The Plan"} is ready for the person in the App.`
 }
 
 export function formatOpenGateMessage(input: {

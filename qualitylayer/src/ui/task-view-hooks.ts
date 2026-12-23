@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react"
+import { standardSurface } from "../core/factory-runtime/stage-hold.ts"
 import { flowStepOf } from "../core/flow.ts"
 import type { TaskDetail } from "./api.ts"
 import { setDocumentFullSize, setDocumentRecord, setDocumentReturn } from "./docs/mode.ts"
 import type { TurnFocusRequest } from "./interaction/props.ts"
 import { statusOf } from "./live-status.ts"
 import { defaultDoc, stepView } from "./model.ts"
-import { jumpTo as jumpToPart } from "./step-page/StepPage.tsx"
-import { jumpId } from "./step-page/state.ts"
+import { jumpId, jumpTo as jumpToPart } from "./step-page/jump.ts"
 import { humanQuestions } from "./turn/ApproveCard.tsx"
 import { useTurnSnapshot } from "./turn/projection.ts"
 
@@ -42,6 +42,14 @@ export function usePinnedHeader(scroller: HTMLElement | null): boolean {
     return () => scroller.removeEventListener("scroll", onScroll)
   }, [scroller])
   return pinned
+}
+
+/** The factory's own stage the task stands on now; null on the Plan, the build and Verify. */
+function ownStageAt({ factoryRun: run }: TaskDetail): string | null {
+  const stage = run?.executingStageId
+    ? run.pinnedSpec.blueprint.stages[run.executingStageId]
+    : undefined
+  return stage === undefined || standardSurface(stage) ? null : stage.id
 }
 
 function hasMatchingFocusQuestion(
@@ -127,9 +135,11 @@ export function useTaskTurnFocus(opts: {
   const revealQuestion = (origin?: HTMLElement, replace = false) => {
     const current = flowStepOf(task.stage)
     if (!focusQuestions.length || !current) return false
-    const destination = stepView(task, current)
+    // A factory's own stage asks on its own page; its route stands on the task's default document.
+    const own = ownStageAt(task)
+    const destination = own === null ? stepView(task, current) : defaultDoc(task)
     const focusAtRequest = document.activeElement
-    open(destination, replace)
+    open(own === null ? destination : `stage:${own}`, replace)
     setTurnFocus({
       task: task.id,
       view: destination,

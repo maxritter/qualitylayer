@@ -1,390 +1,77 @@
 {
-  "$comment": "The Workflow model's data, checked by `bun run check:models` against core/flow.ts (steps, APPROVAL_STEPS), core/task/stages.ts (exits), core/docs/names.ts (files) and src/workflow/schemas: plan.json, plan-bugfix.json (bug), implement.json and verify.json. Three steps: Plan (the agent prepares, the person answers and approves; enforced concise by `plan-concise` with Interface/Diagrams prioritized visually after Summary), Implement (agents), Verify (agents check, then the person reviews and ships). Sections follow each page's Two files and Who writes what (and agent-files.html, bugfix.html); a section the pages do not draw stays as the schemas have it. w is the writer (agent, ql, help, mixed); s is where it shows: lead (drawn on the step page), fold (a closed fold on the page), detail (the Reader only). people is NN-step.md, agents is agents/NN-step.md. bug is the bug variant of the Plan; Implement and Verify use the feature's schemas for a bug. A Plan adopted from the person's own file (plan-adopted.json) is not drawn and not compared. Verify is one stage with a mode read from the record (checking, fixing, asked, yours, rechecking); its exit is the final approval. proposed lists each difference from the schemas with the slice that removes it; the check reports them as planned, and an entry is removed when its difference is gone. Typed answers preserve the person\u2019s choice: equivalent labels remain ambiguous after politeness is removed; only an explicit unambiguous label or numbered choice selects one. A person\u2019s note beside a selected gate question choice is retained with both the answer history and the decision or confirmation it records. v16.0.0-beta.1 adds optional layout: factory-v1 (OFS v0.2.0 + x-qualitylayer profile 1) alongside unchanged v15 3-step Plan/Implement/Verify tasks and read-only earlier 7-step tasks.",
+  "$comment": "The Workflow model's data, checked by `bun run check:models` against core/flow.ts (steps, APPROVAL_STEPS), core/task/stages.ts (exits), core/docs/names.ts (files) and src/workflow/schemas: plan.json, plan-bugfix.json (bug), implement.json and verify.json. The person decides on the page the agent draws at a stop (`page`: a task artifact with that name, core/stop/names.ts); the sections below are the Markdown files beside it: people is NN-step.md, the exact agreement or result and the plain document where no page was drawn, and agents is agents/NN-step.md. w is the writer (agent, ql, help, mixed); s is where the plain document shows a section: lead, fold (closed), detail (the Reader and agents only). bug is the bug variant of the Plan; Implement and Verify use the feature's schemas for a bug. A Plan adopted from the person's own file (plan-adopted.json) is not compared. A step without a page is a working stage: it shows the closed list (implement.html). Another factory's stages follow the same two rules (factories.html). proposed lists each difference from the schemas with the slice that removes it; the check reports them as planned, and an entry is removed when its difference is gone.",
   "steps": [
     {
       "id": "plan",
       "name": "Plan",
       "file": "01-plan.md",
+      "page": "page-plan",
       "approve": true,
       "approvedBy": "person",
-      "approves": "the Plan: what will be built and how it is proven, once, before any code",
+      "approves": "the page and the agreement: what will be built and how it is proven, once, before any code",
       "exit": {
         "event": "gate_approved",
         "to": "Implement"
       },
       "people": [
-        {
-          "h": "Summary",
-          "w": "agent",
-          "s": "lead"
-        },
-        {
-          "h": "Success measure",
-          "w": "agent",
-          "s": "lead"
-        },
-        {
-          "h": "Problem",
-          "w": "agent",
-          "s": "lead"
-        },
-        {
-          "h": "Done means",
-          "w": "agent",
-          "s": "lead"
-        },
-        {
-          "h": "Scope",
-          "w": "agent",
-          "s": "lead"
-        },
-        {
-          "h": "First release",
-          "w": "agent",
-          "s": "fold"
-        },
-        {
-          "h": "Diagrams",
-          "w": "agent",
-          "s": "lead"
-        },
-        {
-          "h": "Interface",
-          "w": "agent",
-          "s": "lead"
-        },
-        {
-          "h": "Approach",
-          "w": "agent",
-          "s": "lead"
-        },
-        {
-          "h": "Rollout and operations",
-          "w": "agent",
-          "s": "lead"
-        },
-        {
-          "h": "Must keep working",
-          "w": "agent",
-          "s": "fold"
-        },
-        {
-          "h": "Decided with you",
-          "w": "ql",
-          "s": "fold"
-        },
-        {
-          "h": "Decisions made for you",
-          "w": "agent",
-          "s": "fold"
-        },
-        {
-          "h": "Prerequisites",
-          "w": "agent",
-          "s": "fold"
-        },
-        {
-          "h": "Later",
-          "w": "agent",
-          "s": "fold"
-        },
-        {
-          "h": "Launch",
-          "w": "agent",
-          "s": "fold"
-        },
-        {
-          "h": "Worth it when",
-          "w": "agent",
-          "s": "fold"
-        },
-        {
-          "h": "Reference",
-          "w": "agent",
-          "s": "fold"
-        },
-        {
-          "h": "Reviews",
-          "w": "ql",
-          "s": "fold"
-        },
-        {
-          "h": "Added while building",
-          "w": "ql",
-          "s": "fold"
-        },
-        {
-          "h": "Current system",
-          "w": "agent",
-          "s": "fold"
-        },
-        {
-          "h": "Data and interfaces",
-          "w": "agent",
-          "s": "fold"
-        },
-        {
-          "h": "Engineering decisions",
-          "w": "agent",
-          "s": "fold"
-        },
-        {
-          "h": "Assumptions",
-          "w": "agent",
-          "s": "fold"
-        }
+        { "h": "Summary", "w": "agent", "s": "lead" },
+        { "h": "Done means", "w": "agent", "s": "lead" },
+        { "h": "Scope", "w": "agent", "s": "lead" },
+        { "h": "Approach", "w": "agent", "s": "lead" },
+        { "h": "Decided with you", "w": "ql", "s": "fold" },
+        { "h": "Prerequisites", "w": "agent", "s": "fold" },
+        { "h": "Reviews", "w": "ql", "s": "fold" },
+        { "h": "Added while building", "w": "ql", "s": "fold" }
       ],
       "agents": [
-        {
-          "h": "Your request",
-          "w": "agent",
-          "s": "detail"
-        },
-        {
-          "h": "Read first",
-          "w": "agent",
-          "s": "detail"
-        },
-        {
-          "h": "Constraints",
-          "w": "agent",
-          "s": "detail"
-        },
-        {
-          "h": "Questions for helpers",
-          "w": "agent",
-          "s": "detail"
-        },
-        {
-          "h": "Findings",
-          "w": "agent",
-          "s": "detail"
-        },
-        {
-          "h": "Evidence behind the choices",
-          "w": "ql",
-          "s": "detail"
-        },
-        {
-          "h": "Contracts",
-          "w": "agent",
-          "s": "detail"
-        },
-        {
-          "h": "Code to imitate",
-          "w": "agent",
-          "s": "detail"
-        },
-        {
-          "h": "Start and test",
-          "w": "agent",
-          "s": "detail"
-        },
-        {
-          "h": "Checks",
-          "w": "agent",
-          "s": "detail"
-        },
-        {
-          "h": "Rejected approaches",
-          "w": "agent",
-          "s": "detail"
-        },
-        {
-          "h": "Risks",
-          "w": "agent",
-          "s": "detail"
-        },
-        {
-          "h": "Pitfalls",
-          "w": "agent",
-          "s": "detail"
-        },
-        {
-          "h": "Proven before the gate",
-          "w": "agent",
-          "s": "detail"
-        }
+        { "h": "Your request", "w": "agent", "s": "detail" },
+        { "h": "Read first", "w": "agent", "s": "detail" },
+        { "h": "Constraints", "w": "agent", "s": "detail" },
+        { "h": "Questions for helpers", "w": "agent", "s": "detail" },
+        { "h": "Findings", "w": "agent", "s": "detail" },
+        { "h": "Evidence behind the choices", "w": "ql", "s": "detail" },
+        { "h": "Contracts", "w": "agent", "s": "detail" },
+        { "h": "Decisions", "w": "agent", "s": "detail" },
+        { "h": "Code to imitate", "w": "agent", "s": "detail" },
+        { "h": "Start and test", "w": "agent", "s": "detail" },
+        { "h": "Checks", "w": "agent", "s": "detail" },
+        { "h": "Rejected approaches", "w": "agent", "s": "detail" },
+        { "h": "Risks", "w": "agent", "s": "detail" },
+        { "h": "Pitfalls", "w": "agent", "s": "detail" },
+        { "h": "Proven before the gate", "w": "agent", "s": "detail" }
       ],
       "bug": {
         "people": [
-          {
-            "h": "Summary",
-            "w": "agent",
-            "s": "lead"
-          },
-          {
-            "h": "What breaks",
-            "w": "agent",
-            "s": "lead"
-          },
-          {
-            "h": "Why",
-            "w": "agent",
-            "s": "lead"
-          },
-          {
-            "h": "Done means",
-            "w": "agent",
-            "s": "lead"
-          },
-          {
-            "h": "Scope",
-            "w": "agent",
-            "s": "lead"
-          },
-          {
-            "h": "Approach",
-            "w": "agent",
-            "s": "lead"
-          },
-          {
-            "h": "Must keep working",
-            "w": "agent",
-            "s": "fold"
-          },
-          {
-            "h": "Decided with you",
-            "w": "ql",
-            "s": "fold"
-          },
-          {
-            "h": "Decisions made for you",
-            "w": "agent",
-            "s": "fold"
-          },
-          {
-            "h": "Prerequisites",
-            "w": "agent",
-            "s": "fold"
-          },
-          {
-            "h": "Later",
-            "w": "agent",
-            "s": "fold"
-          },
-          {
-            "h": "Reference",
-            "w": "agent",
-            "s": "fold"
-          },
-          {
-            "h": "Reviews",
-            "w": "ql",
-            "s": "fold"
-          },
-          {
-            "h": "Added while building",
-            "w": "ql",
-            "s": "fold"
-          },
-          {
-            "h": "Current system",
-            "w": "agent",
-            "s": "fold"
-          },
-          {
-            "h": "Data and interfaces",
-            "w": "agent",
-            "s": "fold"
-          },
-          {
-            "h": "Engineering decisions",
-            "w": "agent",
-            "s": "fold"
-          },
-          {
-            "h": "Assumptions",
-            "w": "agent",
-            "s": "fold"
-          }
+          { "h": "Summary", "w": "agent", "s": "lead" },
+          { "h": "What breaks", "w": "agent", "s": "lead" },
+          { "h": "Why", "w": "agent", "s": "lead" },
+          { "h": "Done means", "w": "agent", "s": "lead" },
+          { "h": "Scope", "w": "agent", "s": "lead" },
+          { "h": "Approach", "w": "agent", "s": "lead" },
+          { "h": "Decided with you", "w": "ql", "s": "fold" },
+          { "h": "Prerequisites", "w": "agent", "s": "fold" },
+          { "h": "Reviews", "w": "ql", "s": "fold" },
+          { "h": "Added while building", "w": "ql", "s": "fold" }
         ],
         "agents": [
-          {
-            "h": "Your request",
-            "w": "agent",
-            "s": "detail"
-          },
-          {
-            "h": "Read first",
-            "w": "agent",
-            "s": "detail"
-          },
-          {
-            "h": "Constraints",
-            "w": "agent",
-            "s": "detail"
-          },
-          {
-            "h": "Questions for helpers",
-            "w": "agent",
-            "s": "detail"
-          },
-          {
-            "h": "Findings",
-            "w": "agent",
-            "s": "detail"
-          },
-          {
-            "h": "Root cause in code",
-            "w": "agent",
-            "s": "detail"
-          },
-          {
-            "h": "Investigation",
-            "w": "agent",
-            "s": "detail"
-          },
-          {
-            "h": "Full reproduction output",
-            "w": "agent",
-            "s": "detail"
-          },
-          {
-            "h": "Evidence behind the choices",
-            "w": "ql",
-            "s": "detail"
-          },
-          {
-            "h": "Contracts",
-            "w": "agent",
-            "s": "detail"
-          },
-          {
-            "h": "Code to imitate",
-            "w": "agent",
-            "s": "detail"
-          },
-          {
-            "h": "Start and test",
-            "w": "agent",
-            "s": "detail"
-          },
-          {
-            "h": "Checks",
-            "w": "agent",
-            "s": "detail"
-          },
-          {
-            "h": "Rejected approaches",
-            "w": "agent",
-            "s": "detail"
-          },
-          {
-            "h": "Risks",
-            "w": "agent",
-            "s": "detail"
-          },
-          {
-            "h": "Pitfalls",
-            "w": "agent",
-            "s": "detail"
-          },
-          {
-            "h": "Proven before the gate",
-            "w": "agent",
-            "s": "detail"
-          }
+          { "h": "Your request", "w": "agent", "s": "detail" },
+          { "h": "Read first", "w": "agent", "s": "detail" },
+          { "h": "Constraints", "w": "agent", "s": "detail" },
+          { "h": "Questions for helpers", "w": "agent", "s": "detail" },
+          { "h": "Findings", "w": "agent", "s": "detail" },
+          { "h": "Root cause in code", "w": "agent", "s": "detail" },
+          { "h": "Investigation", "w": "agent", "s": "detail" },
+          { "h": "Full reproduction output", "w": "agent", "s": "detail" },
+          { "h": "Evidence behind the choices", "w": "ql", "s": "detail" },
+          { "h": "Contracts", "w": "agent", "s": "detail" },
+          { "h": "Decisions", "w": "agent", "s": "detail" },
+          { "h": "Code to imitate", "w": "agent", "s": "detail" },
+          { "h": "Start and test", "w": "agent", "s": "detail" },
+          { "h": "Checks", "w": "agent", "s": "detail" },
+          { "h": "Rejected approaches", "w": "agent", "s": "detail" },
+          { "h": "Risks", "w": "agent", "s": "detail" },
+          { "h": "Pitfalls", "w": "agent", "s": "detail" },
+          { "h": "Proven before the gate", "w": "agent", "s": "detail" }
         ]
       }
     },
@@ -392,6 +79,7 @@
       "id": "implement",
       "name": "Implement",
       "file": "02-implement.md",
+      "page": null,
       "approve": false,
       "approvedBy": null,
       "exit": {
@@ -399,200 +87,59 @@
         "to": "Verify"
       },
       "people": [
-        {
-          "h": "Summary",
-          "w": "ql",
-          "s": "lead"
-        },
-        {
-          "h": "Slices",
-          "w": "ql",
-          "s": "lead"
-        },
-        {
-          "h": "Decided while building",
-          "w": "ql",
-          "s": "fold"
-        },
-        {
-          "h": "Known limits",
-          "w": "ql",
-          "s": "fold"
-        },
-        {
-          "h": "Program design",
-          "w": "agent",
-          "s": "fold"
-        }
+        { "h": "Summary", "w": "ql", "s": "lead" },
+        { "h": "Slices", "w": "ql", "s": "lead" },
+        { "h": "Decided while building", "w": "ql", "s": "fold" },
+        { "h": "Known limits", "w": "ql", "s": "fold" },
+        { "h": "Program design", "w": "agent", "s": "fold" }
       ],
       "agents": [
-        {
-          "h": "Task cards",
-          "w": "agent",
-          "s": "detail"
-        },
-        {
-          "h": "Proof order",
-          "w": "agent",
-          "s": "detail"
-        },
-        {
-          "h": "Modules",
-          "w": "agent",
-          "s": "detail"
-        },
-        {
-          "h": "Resume",
-          "w": "agent",
-          "s": "detail"
-        },
-        {
-          "h": "Environment",
-          "w": "agent",
-          "s": "detail"
-        },
-        {
-          "h": "Tried and dropped",
-          "w": "agent",
-          "s": "detail"
-        },
-        {
-          "h": "Notes",
-          "w": "agent",
-          "s": "detail"
-        },
-        {
-          "h": "For Verify",
-          "w": "agent",
-          "s": "detail"
-        },
-        {
-          "h": "Checks",
-          "w": "ql",
-          "s": "detail",
-          "legacy": true
-        }
+        { "h": "Task cards", "w": "agent", "s": "detail" },
+        { "h": "Proof order", "w": "agent", "s": "detail" },
+        { "h": "Modules", "w": "agent", "s": "detail" },
+        { "h": "Resume", "w": "agent", "s": "detail" },
+        { "h": "Environment", "w": "agent", "s": "detail" },
+        { "h": "Tried and dropped", "w": "agent", "s": "detail" },
+        { "h": "Notes", "w": "agent", "s": "detail" },
+        { "h": "For Verify", "w": "agent", "s": "detail" },
+        { "h": "Checks", "w": "ql", "s": "detail", "legacy": true }
       ]
     },
     {
       "id": "verify",
       "name": "Verify",
       "file": "03-verify.md",
+      "page": "page-verify",
       "approve": true,
       "approvedBy": "person",
-      "approves": "the change before it ships, once the agents' checks stand",
+      "approves": "the finished change, read on the result page and in Code, once the agents' checks stand",
       "exit": {
         "event": "gate_approved",
         "to": "Shipped"
       },
       "people": [
-        {
-          "h": "Why",
-          "w": "agent",
-          "s": "lead"
-        },
-        {
-          "h": "Code",
-          "w": "ql",
-          "s": "lead"
-        },
-        {
-          "h": "Diagrams",
-          "w": "agent",
-          "s": "lead"
-        },
-        {
-          "h": "Interface",
-          "w": "agent",
-          "s": "lead"
-        },
-        {
-          "h": "Done means",
-          "w": "ql",
-          "s": "lead"
-        },
-        {
-          "h": "Checks",
-          "w": "ql",
-          "s": "fold"
-        },
-        {
-          "h": "Changed from the Plan",
-          "w": "ql",
-          "s": "fold"
-        },
-        {
-          "h": "Ship",
-          "w": "ql",
-          "s": "lead"
-        }
+        { "h": "Why", "w": "agent", "s": "lead" },
+        { "h": "What changed", "w": "ql", "s": "lead" },
+        { "h": "Code", "w": "ql", "s": "lead" },
+        { "h": "Done means", "w": "ql", "s": "lead" },
+        { "h": "Checks", "w": "ql", "s": "fold" },
+        { "h": "Changed from the Plan", "w": "ql", "s": "fold" },
+        { "h": "Ship", "w": "ql", "s": "lead" }
       ],
       "agents": [
-        {
-          "h": "For the fix round",
-          "w": "ql",
-          "s": "detail"
-        },
-        {
-          "h": "Done means, checked",
-          "w": "ql",
-          "s": "detail"
-        },
-        {
-          "h": "Findings",
-          "w": "ql",
-          "s": "detail"
-        },
-        {
-          "h": "Commands",
-          "w": "ql",
-          "s": "detail"
-        },
-        {
-          "h": "Security",
-          "w": "help",
-          "s": "detail"
-        },
-        {
-          "h": "Second opinion",
-          "w": "ql",
-          "s": "detail"
-        },
-        {
-          "h": "Fix rounds",
-          "w": "ql",
-          "s": "detail"
-        },
-        {
-          "h": "Verification",
-          "w": "help",
-          "s": "detail"
-        },
-        {
-          "h": "Ship steps",
-          "w": "agent",
-          "s": "detail"
-        },
-        {
-          "h": "Fixes during your review",
-          "w": "agent",
-          "s": "detail"
-        },
-        {
-          "h": "Follow-ups",
-          "w": "agent",
-          "s": "detail"
-        },
-        {
-          "h": "Lessons to save",
-          "w": "agent",
-          "s": "detail"
-        },
-        {
-          "h": "Drafts to delete",
-          "w": "agent",
-          "s": "detail"
-        }
+        { "h": "For the fix round", "w": "ql", "s": "detail" },
+        { "h": "Done means, checked", "w": "ql", "s": "detail" },
+        { "h": "Findings", "w": "ql", "s": "detail" },
+        { "h": "Commands", "w": "ql", "s": "detail" },
+        { "h": "Security", "w": "help", "s": "detail" },
+        { "h": "Second opinion", "w": "ql", "s": "detail" },
+        { "h": "Fix rounds", "w": "ql", "s": "detail" },
+        { "h": "Verification", "w": "help", "s": "detail" },
+        { "h": "Ship steps", "w": "agent", "s": "detail" },
+        { "h": "Fixes during your review", "w": "agent", "s": "detail" },
+        { "h": "Follow-ups", "w": "agent", "s": "detail" },
+        { "h": "Lessons to save", "w": "agent", "s": "detail" },
+        { "h": "Drafts to delete", "w": "agent", "s": "detail" }
       ]
     }
   ],

@@ -23,7 +23,7 @@ test("a program of one name and one source is compiled once and copied after", a
     builds.mockRestore()
     for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
   }
-}, 60_000)
+})
 
 test("a program another process of the run compiled is copied from the run's shared folder, under any name", () => {
   const shared = mkdtempSync(join(tmpdir(), "ql-fake-exe-shared-"))
@@ -60,4 +60,4 @@ fakeExecutable(process.env.FIRST_DIR, "first", ${JSON.stringify(source)}, { nati
     else process.env.QUALITYLAYER_TEST_SHARED_DIR = before
     for (const dir of [shared, ...dirs]) rmSync(dir, { recursive: true, force: true })
   }
-}, 60_000)
+})

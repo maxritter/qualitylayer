@@ -1,5 +1,0 @@
-import { createContext, useContext } from "react"
-
-// A document gives up its controls only when the ready Plan workspace owns them.
-export const PlanNowContext = createContext(false)
-export const usePlanNow = () => useContext(PlanNowContext)

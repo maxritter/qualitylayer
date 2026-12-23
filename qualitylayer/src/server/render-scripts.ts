@@ -13,6 +13,21 @@ export function readySelectorScript(waitFor: string): string {
   return `(() => { const selector = ${JSON.stringify(waitFor)} || document.querySelector('meta[name="ql:ready-selector"]')?.content; if (!selector) return true; if (selector.length > 512) return false; try { const e = document.querySelector(selector); return !!e && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().height > 0 && getComputedStyle(e).visibility !== 'hidden'; } catch (_) { return false; } })()`
 }
 
+/** Whether the page stands on a light ground, or writes in dark ink on none of its own. */
+export const LIGHT_GROUND_SCRIPT = `(() => {
+  const paint = document.createElement("canvas").getContext("2d");
+  if (!paint || !document.body) return false;
+  const read = color => { paint.clearRect(0, 0, 1, 1); paint.fillStyle = color; paint.fillRect(0, 0, 1, 1); return paint.getImageData(0, 0, 1, 1).data; };
+  const bright = rgb => (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255;
+  for (const el of [document.body, document.documentElement]) {
+    const css = getComputedStyle(el);
+    if (css.backgroundImage !== "none") return false;
+    const own = read(css.backgroundColor);
+    if (own[3] > 200) return bright(own) > 0.6;
+  }
+  return bright(read(getComputedStyle(document.body).color)) < 0.4;
+})()`
+
 export const VISIBLE_CONTENT_SCRIPT = `(() => {
   const body = document.body;
   if (!body) return false;

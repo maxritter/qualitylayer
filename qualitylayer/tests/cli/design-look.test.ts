@@ -67,5 +67,4 @@ test.skipIf(findChrome() === null)(
     expect(await shot("dark", "--theme", "dark")).toContain("drawn in light only")
     expect(await shot("none", "--section", "screen:nowhere")).toBe("This screen is unavailable.")
   },
-  60_000,
 )

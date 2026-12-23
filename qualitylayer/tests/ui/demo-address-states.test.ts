@@ -14,55 +14,38 @@ import { DEMO_TASK_ID } from "../../src/ui/demo/identity.ts"
 const world = () => createDemoApi(() => {}, "plan", {}, "plan-approve")
 const BILLING = DEMO_TASK_ID
 
-describe("the current Plan question and approval fixture", () => {
-  test("the genuine call uses graded per-option context, not the legacy shared item diagram", async () => {
-    const { api } = createDemoApi(() => {}, "plan", {}, "plan-decide")
-    const task = await api.task(BILLING)
-    const question = task.question
-    expect(question).toMatchObject({
-      grade: 3,
-      gate: "01-plan.md",
-      item: "plan:decision:d4",
-      recommended: 0,
-    })
-    expect(question?.choices).toHaveLength(2)
-    for (const choice of question?.choices ?? []) {
-      expect(choice.facts?.length).toBeGreaterThan(0)
-      expect(choice.evidence?.length).toBeGreaterThan(0)
-      expect(choice.diagram).toContain("flowchart LR")
+describe("the last question before the page is drawn, and the Plan that waits", () => {
+  test("each option carries its own facts, evidence and diagram, and either one settles it", async () => {
+    for (const choice of [0, 1]) {
+      const { api } = createDemoApi(() => {}, "plan", {}, "plan-decide")
+      const question = (await api.task(BILLING)).question
+      if (!question) throw new Error("missing the open question")
+      expect(question).toMatchObject({ grade: 3, recommended: 0 })
+      expect(question.choices).toHaveLength(2)
+      for (const option of question.choices) {
+        expect(option.facts?.length).toBeGreaterThan(0)
+        expect(option.evidence?.length).toBeGreaterThan(0)
+        expect(option.diagram).toContain("flowchart LR")
+      }
+      await api.answerQuestion(BILLING, { id: question.id, choice })
+      const answered = await api.task(BILLING)
+      expect(answered.question).toBeNull()
+      expect(answered.answeredQuestions?.find((answer) => answer.id === question.id)?.choice).toBe(
+        question.choices[choice]?.label,
+      )
     }
-    expect(task.items?.find((item) => item.id === question?.item)?.media).toBeUndefined()
-    if (!question) throw new Error("missing Plan call")
-    await api.answerQuestion(BILLING, { id: question.id, choice: 0 })
-    const answered = await api.task(BILLING)
-    expect(answered.question).toBeNull()
-    expect(answered.items?.find((item) => item.id === question.item)).toMatchObject({
-      state: "settled",
-      answer: { kind: "agree", note: "A" },
-    })
   })
 
-  test("the other call choice remains a change request, and ready Plan has no unresolved question", async () => {
-    const { api } = createDemoApi(() => {}, "plan", {}, "plan-decide")
-    const question = (await api.task(BILLING)).question
-    if (!question) throw new Error("missing Plan call")
-    await api.answerQuestion(BILLING, { id: question.id, choice: 1 })
-    expect((await api.task(BILLING)).comments).toContainEqual(
-      expect.objectContaining({ kind: "change", item: question.item, remark: "B" }),
-    )
+  test("a Plan ready for approval has no open question and nothing of the build", async () => {
     const ready = await createDemoApi(() => {}, "plan", {}, "plan-approve").api.task(BILLING)
-    expect(ready.question).toBeNull()
-    expect(ready.items?.find((item) => item.id === "plan:decision:d4")?.state).toBe("settled")
+    expect(ready.question ?? null).toBeNull()
     expect(
       ready.answeredQuestions?.find((answer) => answer.id === "plan-limit-call"),
     ).toMatchObject({ delivered: true, via: "app" })
-    // The slices and cards are Implement's: nothing of it is written before the approval.
-    expect(ready.files.find((file) => file.role === "implement")?.exists).toBe(false)
     const light = await createDemoApi(() => {}, "plan", {}, "plan-light").api.task(BILLING)
-    expect(light.files.find((file) => file.role === "implement")?.exists).toBe(false)
-    expect(light.pages?.find((page) => page.step === "plan")?.body).toContain(
-      "about 2 slices and 5 tasks",
-    )
+    // The slices and cards are Implement's: nothing of it is written before the approval.
+    for (const task of [ready, light])
+      expect(task.files.find((file) => file.role === "implement")?.exists).toBe(false)
   })
 })
 
@@ -181,16 +164,12 @@ describe("the illustrative session settings boundary", () => {
   })
 })
 
-describe("the review after the last round and the capped build", () => {
+describe("the review after the last round", () => {
   for (const moment of ["verify", "verify-outside"] as const)
-    test(`${moment} does not inherit the opt-in Finance confirmation fixture`, async () => {
+    test(`${moment} leaves nothing for the person but the decision`, async () => {
       const task = await createDemoApi(() => {}, "plan", {}, moment).api.task(BILLING)
-      expect(
-        task.items?.filter((item) => item.kind === "confirm" && item.state === "open"),
-      ).toEqual([])
-      expect(
-        task.answeredQuestions?.find((answer) => answer.id === "demo-finance-confirmation")?.choice,
-      ).toContain("Illustrative confirmation")
+      expect(task.items?.filter((item) => item.state === "open")).toEqual([])
+      expect(task.stops?.verify?.proof.every((row) => row.state === "proven")).toBe(true)
     })
 
   test("verify-rechecking rechecks feedback in Verify while Approve stays and saves", async () => {

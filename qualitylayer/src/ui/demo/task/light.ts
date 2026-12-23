@@ -1,20 +1,27 @@
-// The demo's small change, at the App Model's `impl-start-light`, `verify-light` and `plan-small`
-// ("Show invoice dates in the customer's time zone", one build step, no trust boundary, one
-// existing screen's wording at most). It runs on the demo task with only what makes it small changed:
-// the Plan's quiet row says how the task runs, the start card's flow line says what the build
-// skips, and Verify draws the Security review and the Second opinion as not run, the project checks
-// as done, and the one independent review (it adds the missing tests) checking 3 points in two rounds.
+// The demo's small change, "Show invoice dates in the customer's time zone": one build step, no trust boundary.
+// It runs on the demo task with only what makes it small changed: its Plan page says so, the start card names
+// what the build skips, and one independent reviewer checks its three results.
 
-import type { Checklist, CheckRow } from "../../../core/checklist.ts"
 import { type LaneRow, laneResult } from "../../../core/pages/lanes.ts"
 import type { Flow } from "../../../core/scaling.ts"
+import type { ProofRow, ProofRowState } from "../../../core/stop/types.ts"
 import type { TaskDetail } from "../../api.ts"
+import { liveReportOf, signalsOf, todoOf } from "../live-rows.ts"
+import type { DemoPageKey } from "../pages/index.ts"
+import { ACCEPTANCE_OUTPUT } from "../pictures.ts"
+import { screenFile } from "../recorded-screens.ts"
+import { invoiceDatesWalkthrough } from "../small-changes.ts"
+import { smallTimeline } from "../small-timeline.ts"
+import { type DemoPoint, proofRow } from "../stops.ts"
 import type { Area } from "./area.ts"
-import { isLight, type Moment } from "./moments.ts"
+import { sideOf } from "./base.ts"
+import { isLight, MOMENTS, type Moment } from "./moments.ts"
+import { stepPage } from "./page.ts"
+import { checklistOf } from "./proof.ts"
 
 /** The agent's one line when the build starts; the last clause is what a light task adds. */
 const FLOW_LINE =
-  "One build step in this session, no second opinion on the change (small), small change: no Plan review, and the independent reviewer also adds the missing tests, in two rounds."
+  "One build step in this session. A small change: no second opinion, and one independent reviewer."
 
 const TITLE = "Show invoice dates in the customer's time zone"
 
@@ -38,13 +45,13 @@ const LIGHT_SCANS = [
 ]
 
 /** The six lanes of a small change while the judge reads: the lanes that do not apply are not run. */
-export function lightLanes(scansOff = false): LaneRow[] {
+export function lightLanes(scansOff = false, done = false): LaneRow[] {
   return [
     {
       id: "checks",
       who: "QualityLayer itself · no agent",
       state: "done",
-      result: laneResult("done", ["372 files pass", "2 reused"]),
+      result: laneResult("done", ["372 test files pass"]),
     },
     scansOff
       ? {
@@ -58,7 +65,7 @@ export function lightLanes(scansOff = false): LaneRow[] {
           id: "scans",
           who: "QualityLayer itself · no agent",
           state: "done",
-          result: laneResult("done", ["no findings", "2 not needed"]),
+          result: laneResult("done", ["nothing blocking"]),
         },
     {
       id: "security",
@@ -70,8 +77,10 @@ export function lightLanes(scansOff = false): LaneRow[] {
     {
       id: "judge",
       who: "Claude Code · Opus 5.6 · never saw the build",
-      state: "running",
-      result: laneResult("running", ["point 2 of 3", "1 test added"]),
+      state: done ? "done" : "running",
+      result: done
+        ? laneResult("done", ["3 of 3 results proven"])
+        : laneResult("running", ["result 2 of 3"]),
     },
     {
       id: "second",
@@ -84,12 +93,112 @@ export function lightLanes(scansOff = false): LaneRow[] {
   ]
 }
 
-/** Done means, checked, for a small change: one point passed, the judge on the second, the third waiting. */
-export const LIGHT_PROOF = `| Done means | Proof | |
-|---|---|---|
-| 1. The invoice shows its date in the customer's time zone | an account in Tokyo: the invoice read "1 Nov 2026" where UTC still said 31 Oct | passed |
-| 2. An account without a time zone shows UTC and says so | the agent renders an invoice for an account with no time zone | checking |
-| 3. The PDF and the email show the same date | | waiting |`
+export const LIGHT_PAGES: Record<"plan" | "verify", DemoPageKey> = {
+  plan: "invoice-dates/plan",
+  verify: "invoice-dates/verify",
+}
+
+const POINTS: DemoPoint[] = [
+  {
+    n: 1,
+    title: "An invoice shows the date where the customer is",
+    how: "An invoice made at 5:00 in Tokyo on 1 November says 1 November.",
+    label: "Test",
+    evidence: [{ file: `records/${ACCEPTANCE_OUTPUT.dates}`, kind: "output" }],
+  },
+  {
+    n: 2,
+    title: "The page, the PDF and the email show the same date",
+    how: "One invoice, read in all three places.",
+    label: "Screenshot",
+    evidence: (["date-page-tokyo", "date-pdf-tokyo", "date-email-tokyo"] as const).map((name) => ({
+      file: screenFile(name),
+      kind: "picture" as const,
+    })),
+  },
+  {
+    n: 3,
+    title: "Without a time zone the date stays in UTC and says so",
+    how: "An account that has no time zone set.",
+    label: "Screenshot",
+    evidence: [{ file: screenFile("date-page-none"), kind: "picture" }],
+  },
+]
+
+/** The first is proven while the reviewer is on the second. */
+const stateOf = (n: number, at: Moment | "planned"): ProofRowState => {
+  if (at === "planned" || MOMENTS[at].stage !== "verify") return "planned"
+  return at === "verify-light" && n > 1 ? "checking" : "proven"
+}
+
+export const lightRows = (at: Moment | "planned"): ProofRow[] =>
+  POINTS.map((point) => proofRow(point, stateOf(point.n, at)))
+
+const WORD: Partial<Record<ProofRowState, string>> = { proven: "passed", checking: "checking" }
+
+/** *Done means*, checked, as Verify's file writes it. */
+export const lightProof = (at: Moment): string =>
+  [
+    "| Done means | Proof | |",
+    "|---|---|---|",
+    ...lightRows(at).map(
+      (row) =>
+        `| ${row.point}. ${row.title} | acceptance A${row.point} | ${WORD[row.state] ?? ""} |`,
+    ),
+  ].join("\n")
+
+/** The one step of the small change while it is built, and once it is. */
+const lightSide = (moment: Moment) =>
+  sideOf(
+    smallTimeline(
+      invoiceDatesWalkthrough().slices,
+      moment === "impl-light" ? 2 : 4,
+      "showing the date on the invoice page",
+    ),
+  )
+
+const building = (now: number): TaskDetail["live"] =>
+  liveReportOf(
+    signalsOf("claude-code", now, {
+      tool: { at: now - 2_000, words: "Editing apps/web/src/invoices/InvoicePage.tsx" },
+      todo: todoOf(
+        invoiceDatesWalkthrough().slices.flatMap(({ tasks }) => tasks.map(({ title }) => title)),
+        2,
+        now,
+      ),
+    }),
+  )
+
+const LIGHT_PLAN = `---
+title: ${TITLE}
+type: feature
+stage: plan
+layout: three
+---
+
+# Plan: show an invoice's date where the customer is
+
+## Summary
+
+An invoice carries the date of the server's clock. After this change the page, the PDF and the email show the date in the customer's time zone.
+
+**Size:** 1 slice and 4 tasks.
+**Trust boundary:** none
+
+## Done means
+
+${POINTS.map(
+  ({ n, title, how, label }) =>
+    `### ${n}. ${title}\n\nBy a ${label.toLowerCase()}: ${how}\n\n| Step | Action | Expected |\n|---|---|---|\n| A${n} | ${how} | ${title} |\n`,
+).join("\n")}
+Runs as: a scripted run on the built App
+
+## Scope
+
+### Out of scope
+
+- Asking customers for their time zone. Without one the date stays in UTC and says so.
+`
 
 export const LIGHT_SECOND = "**Second opinion** · not run: the change is small."
 
@@ -105,46 +214,11 @@ export const lightChecks = (
 - all · a41c9e2 · \`bun run typecheck\` · exit 0 · 21.1s · reused
 - all · a41c9e2 · \`bun run lint\` · exit 0 · 8.6s · reused${scansOff ? "" : `\n${LIGHT_SCANS.join("\n")}`}`
 
-/** The three points of Done means: one passed, the judge on the second, the third waiting. */
-const LIGHT_POINTS: CheckRow[] = [
-  {
-    id: "done:1",
-    label: "The invoice shows its date in the customer's time zone",
-    state: "passed",
-    text: 'an account in Tokyo: the invoice read "1 Nov 2026" where UTC still said 31 Oct',
-  },
-  {
-    id: "done:2",
-    label: "An account without a time zone shows UTC and says so",
-    state: "running",
-    who: "Checking",
-    text: "the agent renders an invoice for an account with no time zone",
-  },
-  { id: "done:3", label: "The PDF and the email show the same date", state: "waiting" },
-]
-
-/** Verify's checklist of a small change: only its three points; no Security review. */
-function lightChecklist(base: Checklist | null | undefined): Checklist | null | undefined {
-  if (base === undefined || base === null) return base
-  return {
-    ...base,
-    groups: [{ id: "done", title: "Done means", rows: LIGHT_POINTS }],
-    total: LIGHT_POINTS.length,
-    passed: 1,
-    failed: 0,
-    user: [],
-    minutes: { checks: 3, checking: 2 },
-    agents: 1,
-    // A small change's rounds: two judge runs, the first under way.
-    budget: { rounds: { used: 1, limit: null }, since: Date.now() - 9 * 60_000 },
-  }
-}
-
 export const light: Area = {
   patch: (task: TaskDetail, moment: Moment): TaskDetail => {
-    // The Plan of a small change: the quiet row under the gist, the system's pick and its one choice.
-    if (moment === "plan-small")
-      return {
+    // The Plan of a small change: the system's pick and its one choice, until the approval.
+    if (moment === "plan-light")
+      task = {
         ...task,
         intake: {
           pick: "small",
@@ -157,19 +231,24 @@ export const light: Area = {
     return {
       ...task,
       title: TITLE,
+      branch: "fix/invoice-dates",
       flow: LIGHT_FLOW,
-      ...(task.stage === "verify" ? { checklist: lightChecklist(task.checklist) } : {}),
-      // The Security review does not run: the quality pass is empty.
-      quality: [],
+      answeredQuestions: [],
+      pages: task.pages?.map((page) =>
+        page.step === "plan" ? stepPage("plan", LIGHT_PLAN) : page,
+      ),
+      ...(moment !== "plan-light" && moment !== "impl-start-light" ? lightSide(moment) : {}),
+      ...(moment === "impl-light" ? { live: building(Date.now()) } : {}),
+      ...(task.stage === "verify"
+        ? {
+            checklist: checklistOf(lightRows(moment)),
+            verifyLanes: lightLanes(false, moment === "verify-light-ready"),
+          }
+        : {}),
       implementStart:
         task.implementStart === null
           ? null
-          : {
-              ...task.implementStart,
-              slices: 1,
-              tasks: 4,
-              flowLine: FLOW_LINE,
-            },
+          : { ...task.implementStart, slices: 1, tasks: 4, flowLine: FLOW_LINE },
     }
   },
 }

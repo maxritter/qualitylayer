@@ -9,12 +9,14 @@
 .ses-box {
   position: relative;
 }
+/* The toggle and the agent's mark stand on the third line's own middle: 7 px of the row lie under it. */
 /* The row's own third line ends where the toggle begins (its measured width): the branch and the pull
    request are clipped first. The agent's mark keeps the far end. */
 .ses-box > .q-sitem {
   position: relative;
 }
 .ses-card .tmeta {
+  height: 20px;
   margin-right: var(--ses-pad);
   overflow: hidden;
 }
@@ -36,13 +38,13 @@
 .ses-card .tmeta > .tm-agent {
   position: absolute;
   right: 10px;
-  bottom: 7px;
+  bottom: 11px;
   margin: 0;
 }
 .ses-sum {
   position: absolute;
   right: 26px;
-  bottom: 3px;
+  bottom: 7px;
   z-index: 1;
   /* Leaves the row's step mark and branch about 40 px; the toggle's own bars shrink first. */
   max-width: calc(100% - 140px);
@@ -84,18 +86,7 @@
     transition: none;
   }
 }
-.ses-strip {
-  display: inline-flex;
-  flex: 0 1 46px;
-  gap: 2px;
-  width: 46px;
-  min-width: 24px;
-}
-.ses-strip i {
-  flex: 1;
-  min-width: 0;
-}
-.ses-sum > :not(.ses-strip) {
+.ses-sum > * {
   flex: none;
 }
 .ses-bots {
@@ -197,11 +188,4 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-/* The narrowest sidebar drops the toggle's bars; the count, the helpers and the chevron stay. The
-   container's content box leaves out the sidebar's 10 px of padding each side. */
-@container side (max-width: 199px) {
-  .ses-strip[data-droppable="bars"] {
-    display: none;
-  }
 }

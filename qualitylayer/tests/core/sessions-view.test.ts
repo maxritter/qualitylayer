@@ -366,7 +366,7 @@ test("a working session says which slice of the build it is on, read only for a 
     )
     const idle = view.sessions.find((row) => row.run === f.run.id)
     const working = view.sessions.find((row) => row.run === second.id)
-    expect(working?.words).toBe("Working · slice 6 of 11")
+    expect(working?.words).toBe("Working · step 6 of 11")
     expect(idle?.words).toBe("Idle")
     expect(asked).toEqual([second.id])
   } finally {

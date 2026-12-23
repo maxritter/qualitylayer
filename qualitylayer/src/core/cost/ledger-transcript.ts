@@ -16,7 +16,7 @@ type Offset = {
 }
 type StoredOffset = Offset & { path: string; reading?: number }
 /** Raised when a transcript is read differently, so what an earlier version kept is read again. */
-const READING = 3
+const readingOf = (agent: TranscriptAgent) => (agent === "codex" ? 4 : 3)
 type TranscriptAgent = "claude-code" | "codex" | "pi" | "opencode"
 
 /**
@@ -130,7 +130,7 @@ export async function indexedTranscript(
     const file = offsetFile(ctx, path)
     const stored = await readJsonFile<StoredOffset | null>(ctx, file, null)
     const matched: Offset | undefined =
-      stored?.path === path && stored.reading === READING ? stored : undefined
+      stored?.path === path && stored.reading === readingOf(agent) ? stored : undefined
     const stat = await ctx.fs.stat?.(path)
     if (matched && stat && stat.size === matched.size && stat.mtimeMs === matched.mtimeMs)
       return matched.parsed
@@ -152,7 +152,7 @@ export async function indexedTranscript(
       parsed,
       codex,
       path,
-      reading: READING,
+      reading: readingOf(agent),
     }
     await ctx.fs.mkdir(offsetsFolder(ctx), { mode: 0o700 })
     await ctx.fs.atomicWrite(file, `${JSON.stringify(entry)}\n`)

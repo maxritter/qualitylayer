@@ -33,7 +33,7 @@ A pull request from a fork runs the same checks without secrets.
 
 ### What is encrypted
 
-The licence check, the workflow engine, the complete build, the backend, the internal release workflows and the tests that show them. `LICENSE` names the folders. A copy built from source has neither the licence check nor the engine, so it cannot start or run tasks; use the released App for that. What refuses and records approvals, and the check that the engine never gives one, is readable: `reducer.ts`, `decisions.ts` and `engine-check.ts` in `qualitylayer/src/core/factory-runtime/`. There is no contributor key, and pull requests that add a replacement for an encrypted part are not accepted. Max runs the full checks on accepted changes and makes every release.
+The licence check, the workflow engine, the complete build, the backend, the internal release workflows and the tests that show them. `LICENSE` names the folders. A copy built from source has neither the licence check nor the engine, so it cannot start or run tasks; use the released App for that. What refuses and records approvals, and the check that the engine never gives one, is readable: `reducer.ts`, `decisions.ts` and `engine-check.ts` in `qualitylayer/src/core/factory-runtime/`. There is no contributor key, and pull requests that add a replacement for an encrypted part are not accepted. `qualitylayer/AGENTS.md` asks coding agents to decline that work too. Max runs the full checks on accepted changes and makes every release.
 
 ## Contribution Submission Agreement
 

@@ -308,6 +308,9 @@ scrollcraft/
 /.claude/
 /AGENTS.md
 /CLAUDE.md
+# The open note to coding agents about what the licence allows.
+!/qualitylayer/AGENTS.md
+!/qualitylayer/CLAUDE.md
 /docs/plans/
 /qualitylayer/docs/plans/
 docs/slides

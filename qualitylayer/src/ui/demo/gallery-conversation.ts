@@ -177,14 +177,14 @@ const scenes: Record<string, Scene> = {
   "billing-plan": {
     followup: [
       "Why is the limit question yours and not mine to decide?",
-      "Because it changes what your customers' products do at the limit: blocking protects their budget but can stop them mid-month. The Plan recommends A and shows both paths.",
+      "Because it changes what your customers' products do at the limit: blocking protects their budget but can stop them mid-month. The Plan recommends the first answer and shows both paths.",
     ],
     request: "Turn the answers and the reading into a Plan I can approve.",
     reads: ["docs/plans/usage-based-billing/plan.md", "reviews/plan.md"],
     command: "qualitylayer plan",
     result: "Plan ready · one call is yours",
     answer:
-      "The Plan counts each request once at the gateway, writes each five-minute window once and sends usage lines through the existing invoice outbox.\n\nOne call is yours before you can approve: what happens when a customer reaches their limit. I recommend A, keep serving and alert at 80 % and 100 %. The Codex review is folded in: 7 taken, 1 kept, 1 asked of you.",
+      "The Plan counts each request once at the gateway, writes each five-minute window once and sends usage lines through the existing invoice outbox.\n\nOne call is yours before you can approve: what happens when a customer reaches their limit. I recommend the first answer: keep serving and alert at 80 % and 100 %. The Codex review is folded in: 7 taken, 1 kept, 1 asked of you.",
     changed: [["docs/plans/usage-based-billing/01-plan.md", 212, 0]],
   },
   "billing-plan-ready": {

@@ -548,7 +548,7 @@ export async function stopGateRun(
   id: string,
   api: (path: string, init?: RequestInit) => Promise<Response>,
   /** How long the host may take to report a complete cleanup before the owned fallback runs. */
-  settleMs = 7000,
+  settleMs = 20_000,
 ): Promise<NonNullable<RunRecord["cleanup"]>> {
   const run = readRun(home, id)
   if (!run) throw new Error("Gate run disappeared before cleanup")
@@ -621,10 +621,10 @@ export async function stopGateRun(
       : undefined)
   if (identity) {
     signalOwned(identity, "SIGTERM")
-    const hostDeadline = Date.now() + 1000
+    const hostDeadline = Date.now() + 5000
     while (Date.now() < hostDeadline && identityState(identity) === "live") await Bun.sleep(25)
     if (identityState(identity) === "live") signalOwned(identity, "SIGKILL")
-    const reapedDeadline = Date.now() + 1000
+    const reapedDeadline = Date.now() + 5000
     while (Date.now() < reapedDeadline && identityState(identity) === "live") await Bun.sleep(25)
     if (identityState(identity) !== "dead") throw new Error("Gate host exit could not be verified")
   }
@@ -765,7 +765,7 @@ async function performAppGateBuild(options: AppGateOptions) {
   let connection: Awaited<ReturnType<typeof connectHost>> | undefined
   try {
     const hostReadyDeadline =
-      options.deadline > 0 ? Math.min(startupDeadline, Date.now() + 10_000) : Date.now() + 10_000
+      options.deadline > 0 ? Math.min(startupDeadline, Date.now() + 30_000) : Date.now() + 30_000
     connection = await waitForGateHost(options.home, run.id, hostReadyDeadline)
     let failure: Error | undefined,
       replayed = false

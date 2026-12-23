@@ -4,8 +4,8 @@ import { FILMS } from "./films.js";
 export const DEEP_DIVE_PATH = "/inside";
 export const DEEP_DIVE_TITLE = "Inside QualityLayer";
 export const DEEP_DIVE_SPEAKER = "Max Ritter";
-/** The final render runs 25:52. */
-export const DEEP_DIVE_MINUTES = 26;
+/** The final render runs 27:53. */
+export const DEEP_DIVE_MINUTES = 28;
 export const DEEP_DIVE_POSTER = `/inside/inside-qualitylayer.webp`;
 /**
  * The full video on our own media host under a fixed name, so a new cut replaces the file and links already

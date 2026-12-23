@@ -33,7 +33,7 @@ QualityLayer works with Claude Code, Codex, OpenCode, Pi, Oh My Pi, Cursor, Grok
 
 ## Guides
 
-- [Inside QualityLayer](https://qualitylayer.dev/inside): a 26 minute deep dive into building software with coding agents
+- [Inside QualityLayer](https://qualitylayer.dev/inside): a 28 minute deep dive into building software with coding agents
 - [Software factories as code](https://qualitylayer.dev/blog/software-factories-as-code): why a factory is a file in your repository, with one bug from start to finish
 
 ## Source

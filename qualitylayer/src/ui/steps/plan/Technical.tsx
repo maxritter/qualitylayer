@@ -387,6 +387,7 @@ export function DecidedWithYou({
 export function Reviews({
   title = "Reviews",
   working,
+  running,
   section,
   taskId,
   open,
@@ -397,6 +398,7 @@ export function Reviews({
   taskId?: string
   open: boolean
   working?: boolean
+  running?: boolean
 }) {
   const review = reviewOf(bodyOf(section.markdown))
   if (review === null) return null
@@ -410,7 +412,7 @@ export function Reviews({
       gist={gist}
       open={open}
     >
-      <ReviewBlock review={review} working={working} taskId={taskId} />
+      <ReviewBlock review={review} working={working} running={running} taskId={taskId} />
     </TechFold>
   )
 }

@@ -257,9 +257,9 @@ export function PlanStepPage(props: StepPageProps) {
     acts !== undefined && approve?.phase === "open"
       ? (card: ItemCard) => acts.answer(card.id, null)
       : undefined
-  const reviewsOpen =
-    task.helpers.find((helper) => helper.id === "review-plan")?.state === "running" ||
-    (approve?.locked ?? null) !== null
+  const reviewRun = task.helpers.find((helper) => helper.id === "review-plan")
+  const reviewRunning = reviewRun && reviewRun.state === "running"
+  const reviewsOpen = reviewRunning === true || (approve?.locked ?? null) !== null
 
   const siblingVisuals =
     api !== undefined && page === null ? (
@@ -296,6 +296,7 @@ export function PlanStepPage(props: StepPageProps) {
                 commenting: open ? live : undefined,
                 reopen,
                 reviewsOpen,
+                reviewRunning,
                 plannerWorking,
                 writing: approve?.phase === "writing",
               })}
@@ -367,6 +368,7 @@ export function PlanStepPage(props: StepPageProps) {
               file={document.file}
               reopen={reopen}
               reviewsOpen={reviewsOpen}
+              reviewRunning={reviewRunning}
               plannerWorking={plannerWorking}
               where={where}
             />

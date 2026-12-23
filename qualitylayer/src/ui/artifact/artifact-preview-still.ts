@@ -13,7 +13,13 @@ export function frozenPlanReference(reference: string) {
 }
 
 /** What a picture is of: its address without the counter that moves with every event of the task. */
-const subjectOf = (url: string) => url.replace(/([?&])v=\d+&?/, "$1")
+export const subjectOf = (url: string) => url.replace(/([?&])v=\d+&?/, "$1")
+
+/** That counter; 0 for an address without one. */
+export const stillVersion = (url: string) => Number(/[?&]v=(\d+)/.exec(url)?.[1] ?? 0)
+
+/** How long a request that got no answer waits before its one other try. */
+const RETRY_MS = 1_000
 
 type Still = { subject: string; blob: Blob | null; src: string | null }
 
@@ -31,7 +37,10 @@ async function readStill(url: string, signal: AbortSignal): Promise<Blob | null>
   return response.blob()
 }
 
-/** Asks for the picture and shows it, unless it has the bytes of the one already shown. */
+/**
+ * Asks for the picture and shows it, unless it has the bytes of the one already shown. After a second
+ * request without an answer the old picture goes, and the page draws the design itself.
+ */
 async function refreshStill(
   url: string,
   signal: AbortSignal,
@@ -39,11 +48,13 @@ async function refreshStill(
   show: (next: Still) => void,
 ): Promise<void> {
   const none: Still = { subject: subjectOf(url), blob: null, src: null }
-  const blob = await readStill(url, AbortSignal.any([signal, AbortSignal.timeout(10_000)])).catch(
-    // Without an answer the picture already shown stays; only a first request shows that there is none.
-    () => (held()?.src ? undefined : null),
-  )
-  if (blob === undefined) return
+  const ask = () => readStill(url, AbortSignal.any([signal, AbortSignal.timeout(10_000)]))
+  const blob = await ask().catch(async () => {
+    if (signal.aborted) return null
+    if (!held()?.src) show(none)
+    await new Promise((resolve) => setTimeout(resolve, RETRY_MS))
+    return signal.aborted ? null : ask().catch(() => null)
+  })
   const same = blob !== null && (await sameBytes(held()?.blob ?? null, blob))
   if (signal.aborted || same) return
   show(blob === null ? none : { ...none, blob, src: URL.createObjectURL(blob) })
@@ -59,13 +70,36 @@ function useHeldStill(url: string | null, subject: string | null, near: boolean)
     held.current = next
     setResult(next)
   }, [])
-  // Leaving the reading area, another artifact and the page's end let the picture go.
-  useEffect(() => (near && subject !== null ? () => show(null) : undefined), [near, subject, show])
+  const wanted = useRef(url)
+  const refresh = useRef<(() => Promise<void>) | null>(null)
   useEffect(() => {
+    if (!near || subject === null) return
     const controller = new AbortController()
-    if (near && url !== null) void refreshStill(url, controller.signal, () => held.current, show)
-    return () => controller.abort()
-  }, [near, url, show])
+    const { signal } = controller
+    let asked: string | null = null
+    let running = false
+    refresh.current = async () => {
+      if (running) return
+      running = true
+      // An event during a request lets it finish; one more request then covers all that came meanwhile.
+      while (!signal.aborted && wanted.current !== null && asked !== wanted.current) {
+        asked = wanted.current
+        await refreshStill(asked, signal, () => held.current, show)
+      }
+      running = false
+    }
+    // Leaving the reading area, another artifact and the page's end let the picture go.
+    return () => {
+      controller.abort()
+      refresh.current = null
+      show(null)
+    }
+  }, [near, subject, show])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: coming near starts the first request
+  useEffect(() => {
+    wanted.current = url
+    void refresh.current?.()
+  }, [near, url])
   return { result, show }
 }
 

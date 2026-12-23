@@ -590,6 +590,7 @@ export function PlanBelow({
   file,
   reopen,
   reviewsOpen,
+  reviewRunning,
   plannerWorking,
   where,
 }: {
@@ -599,6 +600,7 @@ export function PlanBelow({
   file: string
   reopen: ((card: ItemCard) => void) | undefined
   reviewsOpen: boolean
+  reviewRunning?: boolean
   plannerWorking?: boolean
   where: Where
 }) {
@@ -619,7 +621,13 @@ export function PlanBelow({
           <Prerequisites section={prerequisites} taskId={taskId} {...where} />
         ) : null}
         {reviews !== undefined ? (
-          <Reviews section={reviews} taskId={taskId} open={reviewsOpen} working={plannerWorking} />
+          <Reviews
+            section={reviews}
+            taskId={taskId}
+            open={reviewsOpen}
+            working={plannerWorking}
+            running={reviewRunning}
+          />
         ) : null}
       </FoldedGroup>
       <TechnicalPart sections={sections} taskId={taskId} {...where} />

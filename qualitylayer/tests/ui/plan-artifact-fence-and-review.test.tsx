@@ -1,6 +1,9 @@
 import { afterAll, afterEach, describe, expect, test } from "bun:test"
+import type { PageState, PlanReviewState } from "../../src/core/pages/render.ts"
+import { designReviewedText, reviewedByText } from "../../src/core/pages/sections/plan.ts"
 import { planPictureRefs } from "../../src/core/plan-assets.ts"
 import { interfaceOf } from "../../src/ui/steps/plan/plan-items.ts"
+import { reviewOf } from "../../src/ui/steps/plan/plan-reviews.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
 
 const rtl = await mountDom()
@@ -53,26 +56,42 @@ describe("Plan Interface artifact fences, ReviewBlock auto-incorporation, and Di
     expect(view.getByRole("button", { name: "Full review" })).toBeTruthy()
   })
 
-  test("a review that has not answered offers nothing to open", () => {
-    for (const summary of ["Codex is reviewing", "did not complete"]) {
-      const view = rtl.render(
-        <ReviewBlock
-          review={{ label: "Second opinion · Codex, GPT-6.3 Astra", summary, findings: [] }}
-        />,
-      )
-      expect(view.queryByRole("button", { name: "Full review" })).toBeNull()
-      view.unmount()
+  test("the full review opens however the review ended, and not while it runs", () => {
+    const label = "Second opinion · Codex, GPT-6.3 Astra"
+    const base = { label, verdict: null, findings: [] }
+    const draw = (planReview: PlanReviewState, running?: boolean) => {
+      rtl.cleanup()
+      // The words QualityLayer writes into the Plan, read back as the page reads them.
+      const review = reviewOf(reviewedByText({ planReview } as PageState) ?? "")
+      if (review === null) throw new Error("no review line")
+      const view = rtl.render(<ReviewBlock review={review} running={running} />)
+      return {
+        opens: view.queryByRole("button", { name: "Full review" }) !== null,
+        pill: view.getByTestId("review-status-pill").textContent,
+      }
     }
-    const passed = rtl.render(
-      <ReviewBlock
-        review={{
-          label: "Second opinion · Codex, GPT-6.3 Astra",
-          summary: "nothing found",
-          findings: [],
-        }}
-      />,
+    expect(draw({ ...base, state: "running" })).toEqual({ opens: false, pill: "Reviewing…" })
+    expect(draw({ ...base, state: "running", round: 2 }).opens).toBe(false)
+    expect(draw({ ...base, state: "done", verdict: "APPROVE" }).opens).toBe(true)
+    expect(draw({ ...base, state: "done", verdict: "REVISE: 1 items" }).opens).toBe(true)
+    expect(draw({ ...base, state: "failed", reason: "Codex stopped while running" })).toEqual({
+      opens: true,
+      pill: "Codex stopped while running.",
+    })
+    expect(draw({ ...base, state: "timed_out" })).toEqual({
+      opens: true,
+      pill: "ran out of time; no findings.",
+    })
+    // The review's record is ahead of the document.
+    expect(draw({ ...base, state: "done", verdict: "APPROVE" }, true).opens).toBe(false)
+    const design = reviewOf(
+      designReviewedText({ designReview: { findings: 0 } } as PageState) ?? "",
     )
-    expect(passed.getByRole("button", { name: "Full review" })).toBeTruthy()
+    if (design === null) throw new Error("no design line")
+    rtl.cleanup()
+    expect(
+      rtl.render(<ReviewBlock review={design} />).queryByRole("button", { name: "Full review" }),
+    ).toBeNull()
   })
 
   test("Diagrams gallery omits duplicate figure heading when multiple tabs are shown, keeps it for single item", () => {

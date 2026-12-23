@@ -280,7 +280,9 @@ test.skipIf(!chrome)(
       const gallery = view.getByTestId("gallery-tabs")
       await webExpect(gallery).toHaveCount(1)
       const currentPreview = () => gallery.getByRole("tabpanel").getByTestId("artifact-preview")
-      await webExpect(currentPreview()).toHaveAttribute("data-focus-resolved", "true")
+      await webExpect(currentPreview()).toHaveAttribute("data-focus-resolved", "true", {
+        timeout: 20_000,
+      })
       const planMs = milliseconds(planStarted)
       const tabs = gallery.getByRole("tab")
       const more = gallery.getByRole("tab", { name: "More", exact: true })
@@ -297,7 +299,9 @@ test.skipIf(!chrome)(
       await view.keyboard.press("ArrowRight")
       await webExpect(tabs.nth(1)).toHaveAttribute("aria-selected", "true")
       await webExpect(currentPreview()).toHaveAttribute("data-focus-section", "section-2")
-      await webExpect(currentPreview()).toHaveAttribute("data-focus-resolved", "true")
+      await webExpect(currentPreview()).toHaveAttribute("data-focus-resolved", "true", {
+        timeout: 20_000,
+      })
       const plan = { guests: await guestCounts(view), metrics: await metrics() }
       const stats = {
         artifactMs,

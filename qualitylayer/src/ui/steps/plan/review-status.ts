@@ -61,10 +61,18 @@ function resolvedLabel(total: number, tally: { taken: number; kept: number; aske
   return `${total} resolved (${parts.join(", ")})`
 }
 
+/** Whether the document says the review still runs, in the two lines QualityLayer writes for that. */
+export const reviewRuns = (review: ReviewView): boolean =>
+  /^(?:round [12] of 2\b|reading .+ now\b)/.test(review.summary.trim())
+
 /** Semantic status pill for a Plan review, derived from its recorded summary and findings. */
-export function reviewStatusOf(review: ReviewView, working = false): ReviewStatus {
+export function reviewStatusOf(
+  review: ReviewView,
+  working = false,
+  running = reviewRuns(review),
+): ReviewStatus {
   const summary = review.summary.trim()
-  if (/\b(running|reviewing|round [12] of 2)\b/i.test(summary)) {
+  if (running) {
     return { tone: "running", label: "Reviewing…", needsWake: false }
   }
   const tally = review.findings.length ? { taken: 0, kept: 0, asked: 0 } : reviewTally(summary)
@@ -79,7 +87,7 @@ export function reviewStatusOf(review: ReviewView, working = false): ReviewStatu
       ? { tone: "running", label: "Incorporating…", needsWake: false }
       : { tone: "waiting", label: `${pending} pending`, needsWake: false }
   const answeredTotal = tally.taken + tally.kept + tally.asked
-  if (review.findings.length === 0 && /\b(nothing found|approve|no findings)\b/i.test(summary)) {
+  if (review.findings.length === 0 && /\b(nothing found|approved?)\b/i.test(summary)) {
     return { tone: "done", label: "Passed", needsWake: false }
   }
   if (answeredTotal > 0) {

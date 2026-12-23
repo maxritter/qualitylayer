@@ -18,6 +18,7 @@ import {
   type FindingStance,
   parseFindingAnswer,
   parseReviewerIdentity,
+  reviewRuns,
   reviewStatusOf,
 } from "./review-status.ts"
 
@@ -148,15 +149,18 @@ function FindingRow({ finding }: { finding: ReviewView["findings"][number] }) {
 export function ReviewBlock({
   review,
   working = false,
+  running = reviewRuns(review),
 }: {
   review: ReviewView
   taskId?: string
   working?: boolean
+  /** The review's own record, where the page has it; else what the document says. */
+  running?: boolean
 }) {
   const [expanded, setExpanded] = useState(false)
   const count = review.findings.length
   const Chevron = expanded ? ChevronDownIcon : ChevronRightIcon
-  const status = reviewStatusOf(review, working)
+  const status = reviewStatusOf(review, working, running)
 
   return (
     <div className="pl-review" id="pl-reviewed" data-testid="reviewed-by">
@@ -183,8 +187,8 @@ export function ReviewBlock({
               {expanded ? "Hide findings" : `Show ${count} ${count === 1 ? "finding" : "findings"}`}
             </button>
           ) : null}
-          {/* The review's file is written when the reviewer has answered. */}
-          {count > 0 || status.tone === "done" ? (
+          {/* The review's file is written when the review ends, however it ends; a design review alone has none. */}
+          {!running && review.label !== "Design reviewed" ? (
             <button type="button" className="q-link" onClick={() => readIn("reviews/plan.md", "")}>
               Full review
             </button>

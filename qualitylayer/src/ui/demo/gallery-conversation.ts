@@ -197,7 +197,7 @@ const scenes: Record<string, Scene> = {
     command: "qualitylayer plan",
     result: "Plan ready for your approval",
     answer:
-      "You chose A: keep serving, bill the overage and alert at 80 % and 100 %. The Plan is ready for your approval.\n\nAfter approval, the build session cuts it into slices and builds them.",
+      "You chose to keep serving, bill the overage and alert at 80 % and 100 %. The Plan is ready for your approval.\n\nAfter approval, the build session cuts it into slices and builds them.",
     changed: [["docs/plans/usage-based-billing/01-plan.md", 14, 3]],
   },
   "billing-verify-checking": {

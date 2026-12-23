@@ -36,6 +36,7 @@ export type PlanPartsInput = {
   commenting?: StepLive | undefined
   reopen?: ((card: ItemCard) => void) | undefined
   reviewsOpen?: boolean
+  reviewRunning?: boolean
   plannerWorking?: boolean
   /** The planner still writes: what is not there yet is not missing. */
   writing?: boolean
@@ -106,6 +107,7 @@ export function planParts(input: PlanPartsInput) {
             taskId={taskId}
             open={input.reviewsOpen === true}
             working={input.plannerWorking}
+            running={input.reviewRunning}
           />
         ),
       }

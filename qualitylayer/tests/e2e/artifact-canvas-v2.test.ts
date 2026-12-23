@@ -179,8 +179,12 @@ test.skipIf(!chrome)(
         await view.locator(".av-grip").last().click()
         await webExpect(button("Product context")).toHaveCount(installed ? 1 : 0)
         await button("Preview").click()
-        await view.frameLocator(".av-live iframe").locator("#st-paid").click()
-        await webExpect(view.frameLocator(".av-live iframe").locator("#st-default")).toBeVisible()
+        // A click before the fresh frame listens is lost; a person clicks again.
+        const live = view.frameLocator(".av-live iframe")
+        await webExpect(async () => {
+          await live.locator("#st-paid").click({ timeout: 2000 })
+          await webExpect(live.locator("#st-default")).toBeVisible({ timeout: 2000 })
+        }).toPass({ timeout: 30_000 })
         await button("Side by side").click()
         await view.locator(".av-grip").last().click()
         await view.unroute(integration)

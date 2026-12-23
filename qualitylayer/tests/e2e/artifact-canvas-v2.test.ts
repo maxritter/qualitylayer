@@ -17,6 +17,22 @@ async function pick(view: Page, field: string, option: string) {
   await view.getByRole("option", { name: option, exact: true }).click()
 }
 
+/** Clicks where a mouse would: the driver misplaces elements of a scaled frame in Chrome 159. */
+async function press(view: Page, selector: string) {
+  const inside = await view
+    .frameLocator(".av-live iframe")
+    .locator(selector)
+    .evaluate((node) => {
+      const box = node.getBoundingClientRect()
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    })
+  const frame = await view.locator(".av-live iframe").evaluate((node: HTMLIFrameElement) => {
+    const box = node.getBoundingClientRect()
+    return { x: box.x, y: box.y, scale: box.width / node.offsetWidth }
+  })
+  await view.mouse.click(frame.x + inside.x * frame.scale, frame.y + inside.y * frame.scale)
+}
+
 async function entered(view: Page) {
   for (let attempt = 0; attempt < 50; attempt++) {
     if (await view.locator('[data-testid="tour"] button.skip').isVisible())
@@ -64,10 +80,10 @@ test.skipIf(!chrome)(
       const live = view.frameLocator(".av-live iframe")
       // A click before the page inside listens selects nothing; a person clicks again.
       await webExpect(async () => {
-        await live.locator("#pay").click()
+        await press(view, "#pay")
         await webExpect(view.getByLabel("Selected text")).toHaveValue("Pay", { timeout: 1000 })
       }).toPass({ timeout: 15_000 })
-      await live.locator("#script-pay").click()
+      await press(view, "#script-pay")
       await webExpect(view.getByLabel("Selected text")).toHaveCount(0)
       await webExpect(
         view.getByRole("alert").filter({ hasText: "Choose the exact element" }),

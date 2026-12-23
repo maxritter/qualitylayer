@@ -191,10 +191,10 @@ for (const width of [1440, 1024])
             ).json()
           ).deletedAt,
         ).toBeUndefined()
-        await page.waitFor(
-          "document.querySelector('[data-testid=artifact-header] button.ds-crumb-link')",
-        )
-        await page.click("[data-testid=artifact-header] button.ds-crumb-link")
+        // In a small window the back arrow stands for the Artifacts link.
+        const back = `[data-testid=artifact-header] button.${width === 1024 ? "back" : "ds-crumb-link"}`
+        await page.waitFor(`document.querySelector(${JSON.stringify(back)})?.offsetWidth>0`)
+        await page.click(back)
         await page.waitFor("document.querySelector('[data-testid=artifacts-page]')")
         await page.waitFor(
           "document.activeElement === document.querySelector('.lib-views button[aria-pressed=\"true\"]')",

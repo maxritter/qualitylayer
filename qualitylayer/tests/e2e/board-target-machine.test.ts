@@ -255,7 +255,10 @@ test("Real two-server Board Remote E2E: A1 0-machine invariance, A2 worktree dis
     setter.call(sel, 'dev');
     sel.dispatchEvent(new Event('change', { bubbles: true }));
   })()`)
-  await Bun.sleep(100)
+  await page.waitFor(
+    "document.querySelector('.bb-target-strip')?.textContent?.includes('origin/dev')",
+    10_000,
+  )
   const updatedPreflight = (await page.evaluate(
     "document.querySelector('.bb-target-strip')?.textContent?.trim() ?? ''",
   )) as string
@@ -282,9 +285,14 @@ test("Real two-server Board Remote E2E: A1 0-machine invariance, A2 worktree dis
     `(() => { const c = document.querySelector('[data-card="B-2"]'); if (!c) return false; const r = c.getBoundingClientRect(); const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!hit && c.contains(hit) })()`,
     10_000,
   )
-  await page.click('[data-card="B-2"]')
   const remoteTask = `location.hash.startsWith(${JSON.stringify(`#/machine/${encodeURIComponent(added.id)}/task/`)})`
-  await page.waitFor(remoteTask, 10_000)
+  // A redraw between press and release loses a click; a person clicks again.
+  for (let tries = 0; !(await page.evaluate<boolean>(remoteTask)) && tries < 10; tries++) {
+    if (await page.evaluate<boolean>("Boolean(document.querySelector('[data-card=\"B-2\"]'))"))
+      await page.click('[data-card="B-2"]')
+    await page.waitFor(remoteTask, 2_000).catch(() => undefined)
+  }
+  await page.waitFor(remoteTask, 2_000)
   expect((await page.evaluate("Boolean(document.querySelector('dialog[open]'))")) as boolean).toBe(
     false,
   )

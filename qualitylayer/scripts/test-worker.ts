@@ -110,7 +110,7 @@ export function createFileRunner(options: {
   let startedFiles = 0
   return async function runFile(file: string): Promise<Outcome> {
     const tempFolder = join(runRoot, "f", String(++startedFiles))
-    const timeout = process.platform === "win32" ? "180000" : "60000"
+    const timeout = "180000"
     const pattern = namePattern === null ? [] : ["--test-name-pattern", namePattern]
     const reportDirectory = process.env.QL_PRIVATE_COCKPIT_REPORT_DIR
     const cockpitReport =

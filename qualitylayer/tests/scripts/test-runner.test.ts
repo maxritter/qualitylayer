@@ -909,7 +909,7 @@ test("-t and --test-name-pattern select tests by name and reach every bun test p
     expect(result.code).toBe(0)
     expect(result.output).toContain("Selected 1 test files")
     const calls = (await Bun.file(trace).text()).trim().split("\n")
-    const timeout = process.platform === "win32" ? "180000" : "60000"
+    const timeout = "180000"
     const concurrency = Math.max(2, Math.min(8, Math.floor(cpus().length / 2)))
     expect(calls).toContain(
       `test --timeout ${timeout} --max-concurrency ${concurrency} --test-name-pattern Scenario 1 --preload ${join(realpathSync(root), "scripts/test-ui-preload.ts")} ./tests/core/one.test.ts`,

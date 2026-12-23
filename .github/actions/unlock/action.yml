@@ -22,7 +22,8 @@ runs:
         b78b31c8b49f8030254423e09f73587bf421f16eb748cff2755eaaf0077edb49  setup-git-crypt.sh
         SUMS
         )"
-        if command -v sha256sum > /dev/null; then sha256sum -c <<< "$sums"; else shasum -a 256 -c <<< "$sums"; fi
+        # The dash names standard input: the sha256sum macOS ships reads nothing without a file.
+        if command -v sha256sum > /dev/null; then sha256sum -c - <<< "$sums"; else shasum -a 256 -c - <<< "$sums"; fi
 
     # Ubuntu's archive key and Homebrew's bottle checksum verify the download.
     - name: Install git-crypt

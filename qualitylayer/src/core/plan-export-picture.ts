@@ -178,14 +178,18 @@ function predicted(filter: number | undefined, left: number, up: number, upLeft:
 
 /**
  * The Mermaid bundle as a classic script: a page loaded with no network cannot import it, so its
- * `export default` becomes a global. Null when the bundle does not end the way the App's does.
+ * `export default` becomes a global. It keeps a scope of its own: the bundler's short names would
+ * otherwise replace the page's own functions. Null when the bundle ends another way than the App's.
  */
 export function classicMermaid(script: string): string | null {
   const tail = script.slice(-400)
   const exported = /export\s*\{\s*([\w$]+)\s+as\s+default\s*\}\s*;?\s*$/.exec(tail)
   if (exported === null) return null
   const body = script.slice(0, script.length - tail.length + exported.index)
-  return `${body}globalThis.__qlMermaid=${exported[1]};`.replaceAll("</script", "<\\/script")
+  return `(()=>{"use strict";${body}\nglobalThis.__qlMermaid=${exported[1]};})();`.replaceAll(
+    "</script",
+    "<\\/script",
+  )
 }
 
 export const DIAGRAM_WIDTH = 1000

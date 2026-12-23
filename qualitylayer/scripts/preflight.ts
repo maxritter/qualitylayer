@@ -106,7 +106,7 @@ async function preflight(): Promise<void> {
         "sh /tmp/ql-rustup-init.sh -y --profile minimal --default-toolchain 1.99.0 --no-modify-path; " +
         'export PATH="$HOME/.cargo/bin:$PATH"; cargo --version; rustc --version; ' +
         'bash /work/.github/workflows/scripts/setup-claude-code.sh "$HOME"; ' +
-        'export QUALITYLAYER_ACTIVATION_CLAUDE=$HOME/.local/share/claude/versions/2.1.292; test -x "$QUALITYLAYER_ACTIVATION_CLAUDE"; ' +
+        'export QUALITYLAYER_ACTIVATION_CLAUDE=$HOME/.local/share/claude/versions/2.1.357; test -x "$QUALITYLAYER_ACTIVATION_CLAUDE"; ' +
         "cd /work/docs/site; npm ci --ignore-scripts; cd /work/qualitylayer; bun install --frozen-lockfile; bun run test --all",
     ],
     root,

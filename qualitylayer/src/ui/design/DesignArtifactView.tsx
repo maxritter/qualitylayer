@@ -267,7 +267,7 @@ function DesignTools({
           onClick={onPlay}
         >
           <PlayIcon aria-hidden="true" />
-          Play
+          <span className="av-play-word">Play</span>
         </button>
       </div>
     </div>

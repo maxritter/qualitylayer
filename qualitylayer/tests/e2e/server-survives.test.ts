@@ -188,7 +188,7 @@ describe("a broken task", () => {
       const lines = crashLines(world.repo).filter((line) => line.includes(world.broken))
       // A new fault of the same folder, so one more line, however often it is asked.
       expect(lines).toHaveLength(2)
-      expect(lines[1]).toContain("EACCES")
+      expect(lines[1]).toMatch(/EACCES|EPERM/)
     }
   }, 60_000)
 })

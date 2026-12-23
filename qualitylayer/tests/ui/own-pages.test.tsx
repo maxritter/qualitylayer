@@ -389,6 +389,7 @@ describe("Verify", () => {
       />,
     )
     await view.findByTestId("review-code-row")
+    await rtl.waitFor(() => expect(view.queryByText("Reading the output…")).toBeNull())
     return view.container
   }
   /** The header and Done means as drawn, apart from the part's own title. */

@@ -130,6 +130,11 @@
     display: none;
   }
 }
+@container bar (max-width: 540px) {
+  .av-play-word {
+    display: none;
+  }
+}
 /* An action of its own at the bar's end, apart from the sets that change the view. */
 .av-chrome button.av-outlined {
   border: 1px solid var(--ql-border);

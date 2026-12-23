@@ -118,8 +118,8 @@ export const CHAPTERS = [
     url: "?screen=first-run&story",
     beats: [
       {
-        note: "The whole idea on one line: you answer and approve, agents do the work in between.",
-        act: (d) => d.focus(testid(d, "flow-strip")),
+        note: "Type what you want to build. You answer the questions and approve; agents do the work in between.",
+        act: (d) => d.focus(testid(d, "quick-task")),
       },
     ],
   },

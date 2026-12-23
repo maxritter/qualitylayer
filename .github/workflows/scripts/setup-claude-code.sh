@@ -3,7 +3,7 @@
 set -euo pipefail
 
 ql_claude_home="${1:?usage: setup-claude-code.sh <isolated home>}"
-ql_claude_version=2.1.292
+ql_claude_version=2.1.357
 ql_claude_scratch="$(mktemp -d)"
 trap 'rm -rf "${ql_claude_scratch:?}"' EXIT
 mkdir -p "$ql_claude_home"

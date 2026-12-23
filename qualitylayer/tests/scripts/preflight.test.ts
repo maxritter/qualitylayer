@@ -487,7 +487,7 @@ test.skipIf(process.platform === "win32")(
   "native mod setup pins the isolated executable and rejects an empty installer",
   () => {
     const installer =
-      '#!/bin/sh\n[ "$1" = 2.1.292 ] || exit 1\nmkdir -p "$HOME/.local/share/claude/versions"\nprintf "#!/bin/sh\\nprintf \'2.1.292 (Claude Code)\\\\n\'\\n" > "$HOME/.local/share/claude/versions/2.1.292"\nchmod +x "$HOME/.local/share/claude/versions/2.1.292"\n'
+      '#!/bin/sh\n[ "$1" = 2.1.357 ] || exit 1\nmkdir -p "$HOME/.local/share/claude/versions"\nprintf "#!/bin/sh\\nprintf \'2.1.357 (Claude Code)\\\\n\'\\n" > "$HOME/.local/share/claude/versions/2.1.357"\nchmod +x "$HOME/.local/share/claude/versions/2.1.357"\n'
     fakeExecutable(
       join(root, "bin"),
       "curl",
@@ -502,7 +502,7 @@ test.skipIf(process.platform === "win32")(
     ]
     const setup = Bun.spawnSync(command, { env: { ...env, GITHUB_ENV: githubEnv } })
     expect(setup.exitCode).toBe(0)
-    expect(setup.stdout.toString()).toContain("2.1.292 (Claude Code)")
+    expect(setup.stdout.toString()).toContain("2.1.357 (Claude Code)")
     expect(Bun.file(githubEnv).size).toBeGreaterThan(0)
     const empty = Bun.spawnSync(command, { env: { ...env, QL_EMPTY_INSTALLER: "1" } })
     expect(empty.exitCode).not.toBe(0)

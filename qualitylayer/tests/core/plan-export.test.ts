@@ -246,7 +246,7 @@ test("the exported Plan swaps live blocks for pictures and keeps the rest byte f
     [1000, "details"],
     [1000, "picture"],
   ])
-  expect(calls[2]?.html).toContain("mermaidLoaded=1;var m={};\nglobalThis.__qlMermaid=m;")
+  expect(calls[2]?.html).toContain("mermaidLoaded=1;var m={};\n\nglobalThis.__qlMermaid=m;")
   expect(calls[2]?.html).not.toContain("export{")
 
   const manifest = await manifestOf(out)
@@ -757,10 +757,10 @@ test("a layout the check cannot decode is refused with its reason, never passed"
 
 test("the Mermaid bundle becomes a classic script only when it ends the way the App's does", () => {
   expect(classicMermaid("var a=1;\nexport{x3i as default};\n  ")).toBe(
-    "var a=1;\nglobalThis.__qlMermaid=x3i;",
+    '(()=>{"use strict";var a=1;\n\nglobalThis.__qlMermaid=x3i;})();',
   )
   expect(classicMermaid("var a='</script>';export{q as default}")).toBe(
-    "var a='<\\/script>';globalThis.__qlMermaid=q;",
+    "(()=>{\"use strict\";var a='<\\/script>';\nglobalThis.__qlMermaid=q;})();",
   )
   expect(classicMermaid("var a=1;export{a};")).toBeNull()
 })

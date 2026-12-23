@@ -31,14 +31,27 @@ async function readStill(url: string, signal: AbortSignal): Promise<Blob | null>
   return response.blob()
 }
 
-/**
- * The retained picture of a Plan's artifact. It is asked for again after every event of the task,
- * and stays on the page meanwhile: only a picture with other bytes, or none, takes its place.
- */
-export function usePlanStill(url: string | null, near: boolean) {
-  const subject = url === null ? null : subjectOf(url)
+/** Asks for the picture and shows it, unless it has the bytes of the one already shown. */
+async function refreshStill(
+  url: string,
+  signal: AbortSignal,
+  held: () => Still | null,
+  show: (next: Still) => void,
+): Promise<void> {
+  const none: Still = { subject: subjectOf(url), blob: null, src: null }
+  const blob = await readStill(url, AbortSignal.any([signal, AbortSignal.timeout(10_000)])).catch(
+    // Without an answer the picture already shown stays; only a first request shows that there is none.
+    () => (held()?.src ? undefined : null),
+  )
+  if (blob === undefined) return
+  const same = blob !== null && (await sameBytes(held()?.blob ?? null, blob))
+  if (signal.aborted || same) return
+  show(blob === null ? none : { ...none, blob, src: URL.createObjectURL(blob) })
+}
+
+/** The picture on the page, whose address is given back when another takes its place. */
+function useHeldStill(url: string | null, subject: string | null, near: boolean) {
   const [result, setResult] = useState<Still | null>(null)
-  const [image, setImage] = useState<{ subject: string; width: number; height: number }>()
   const held = useRef<Still | null>(null)
   const show = useCallback((next: Still | null) => {
     const old = held.current?.src
@@ -47,25 +60,23 @@ export function usePlanStill(url: string | null, near: boolean) {
     setResult(next)
   }, [])
   // Leaving the reading area, another artifact and the page's end let the picture go.
+  useEffect(() => (near && subject !== null ? () => show(null) : undefined), [near, subject, show])
   useEffect(() => {
-    if (!near || subject === null) return
-    return () => show(null)
-  }, [near, subject, show])
-  useEffect(() => {
-    if (!near || url === null) return
     const controller = new AbortController()
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)])
-    const none: Still = { subject: subjectOf(url), blob: null, src: null }
-    void (async () => {
-      const blob = await readStill(url, signal)
-      const same = blob !== null && (await sameBytes(held.current?.blob ?? null, blob))
-      if (controller.signal.aborted || same) return
-      show(blob === null ? none : { ...none, blob, src: URL.createObjectURL(blob) })
-    })().catch(() => {
-      if (!controller.signal.aborted && !held.current?.src) show(none)
-    })
+    if (near && url !== null) void refreshStill(url, controller.signal, () => held.current, show)
     return () => controller.abort()
   }, [near, url, show])
+  return { result, show }
+}
+
+/**
+ * The retained picture of a Plan's artifact. It is asked for again after every event of the task,
+ * and stays on the page meanwhile: only a picture with other bytes, or none, takes its place.
+ */
+export function usePlanStill(url: string | null, near: boolean) {
+  const subject = url === null ? null : subjectOf(url)
+  const { result, show } = useHeldStill(url, subject, near)
+  const [image, setImage] = useState<{ subject: string; width: number; height: number }>()
   const current = result?.subject === subject ? result : null
   const src = current?.src ?? null
   const dimensions = image?.subject === subject ? image : undefined

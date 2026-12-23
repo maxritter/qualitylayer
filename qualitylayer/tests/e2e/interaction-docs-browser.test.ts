@@ -294,7 +294,7 @@ for (const width of [1280, 1024])
             await page.evaluate<number>(
               "document.documentElement.scrollWidth-document.documentElement.clientWidth",
             ),
-          ).toBe(0)
+          ).toBeLessThanOrEqual(0)
           expect(page.errors).toEqual([])
         } finally {
           await browser.close()

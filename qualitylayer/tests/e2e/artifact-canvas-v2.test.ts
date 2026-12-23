@@ -62,8 +62,11 @@ test.skipIf(!chrome)(
       await webExpect(button("Screen map")).toHaveCount(0)
       await view.getByRole("radio", { name: /^Variations/ }).click({ timeout: 5000 })
       const live = view.frameLocator(".av-live iframe")
-      await live.locator("#pay").click()
-      await webExpect(view.getByLabel("Selected text")).toHaveValue("Pay")
+      // A click before the page inside listens selects nothing; a person clicks again.
+      await webExpect(async () => {
+        await live.locator("#pay").click()
+        await webExpect(view.getByLabel("Selected text")).toHaveValue("Pay", { timeout: 1000 })
+      }).toPass({ timeout: 15_000 })
       await live.locator("#script-pay").click()
       await webExpect(view.getByLabel("Selected text")).toHaveCount(0)
       await webExpect(

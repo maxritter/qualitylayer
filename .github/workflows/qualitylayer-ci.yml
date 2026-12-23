@@ -184,15 +184,19 @@ jobs:
               'Native Windows runtime (windows-2025, shard 5/6)',
               'Native Windows runtime (windows-2025, shard 6/6)',
               'Native ConPTY (x64)',
-              'Typecheck, lint, test (ubuntu-latest, shard 1/8)',
-              'Typecheck, lint, test (ubuntu-latest, shard 2/8)',
-              'Typecheck, lint, test (ubuntu-latest, shard 2/8 companion)',
-              'Typecheck, lint, test (ubuntu-latest, shard 3/8)',
-              'Typecheck, lint, test (ubuntu-latest, shard 4/8)',
-              'Typecheck, lint, test (ubuntu-latest, shard 5/8)',
-              'Typecheck, lint, test (ubuntu-latest, shard 6/8)',
-              'Typecheck, lint, test (ubuntu-latest, shard 7/8)',
-              'Typecheck, lint, test (ubuntu-latest, shard 8/8)',
+              'Typecheck, lint, test (ubuntu-latest, shard 1/12)',
+              'Typecheck, lint, test (ubuntu-latest, shard 2/12)',
+              'Typecheck, lint, test (ubuntu-latest, shard 2/12 companion)',
+              'Typecheck, lint, test (ubuntu-latest, shard 3/12)',
+              'Typecheck, lint, test (ubuntu-latest, shard 4/12)',
+              'Typecheck, lint, test (ubuntu-latest, shard 5/12)',
+              'Typecheck, lint, test (ubuntu-latest, shard 6/12)',
+              'Typecheck, lint, test (ubuntu-latest, shard 7/12)',
+              'Typecheck, lint, test (ubuntu-latest, shard 8/12)',
+              'Typecheck, lint, test (ubuntu-latest, shard 9/12)',
+              'Typecheck, lint, test (ubuntu-latest, shard 10/12)',
+              'Typecheck, lint, test (ubuntu-latest, shard 11/12)',
+              'Typecheck, lint, test (ubuntu-latest, shard 12/12)',
             ];
             const runs = await github.paginate(github.rest.checks.listForRef, {
               ...context.repo,
@@ -285,7 +289,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.full_regression && inputs.diagnostic && '[{"os":"ubuntu-latest","shard":2,"shards":8,"part":"1/2"},{"os":"ubuntu-latest","shard":2,"shards":8,"part":"2/2","companion":true},{"os":"ubuntu-latest","shard":8,"shards":8}]' || '[{"os":"ubuntu-latest","shard":1,"shards":8},{"os":"ubuntu-latest","shard":2,"shards":8,"part":"1/2"},{"os":"ubuntu-latest","shard":2,"shards":8,"part":"2/2","companion":true},{"os":"ubuntu-latest","shard":3,"shards":8},{"os":"ubuntu-latest","shard":4,"shards":8},{"os":"ubuntu-latest","shard":5,"shards":8},{"os":"ubuntu-latest","shard":6,"shards":8},{"os":"ubuntu-latest","shard":7,"shards":8},{"os":"ubuntu-latest","shard":8,"shards":8}]') }}
+        include: ${{ fromJSON(inputs.full_regression && inputs.diagnostic && '[{"os":"ubuntu-latest","shard":2,"shards":12,"part":"1/2"},{"os":"ubuntu-latest","shard":2,"shards":12,"part":"2/2","companion":true},{"os":"ubuntu-latest","shard":8,"shards":12}]' || '[{"os":"ubuntu-latest","shard":1,"shards":12},{"os":"ubuntu-latest","shard":2,"shards":12,"part":"1/2"},{"os":"ubuntu-latest","shard":2,"shards":12,"part":"2/2","companion":true},{"os":"ubuntu-latest","shard":3,"shards":12},{"os":"ubuntu-latest","shard":4,"shards":12},{"os":"ubuntu-latest","shard":5,"shards":12},{"os":"ubuntu-latest","shard":6,"shards":12},{"os":"ubuntu-latest","shard":7,"shards":12},{"os":"ubuntu-latest","shard":8,"shards":12},{"os":"ubuntu-latest","shard":9,"shards":12},{"os":"ubuntu-latest","shard":10,"shards":12},{"os":"ubuntu-latest","shard":11,"shards":12},{"os":"ubuntu-latest","shard":12,"shards":12}]') }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803

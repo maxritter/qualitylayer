@@ -170,7 +170,7 @@ for (const width of [390, 1280])
         )
         expect(
           await page.evaluate<number>(
-            "document.querySelectorAll('[data-testid=question-batch], [data-testid=home-question], textarea').length",
+            "document.querySelectorAll('[data-testid=question-batch], [data-testid=home-question], textarea:not([data-testid=quick-task] textarea)').length",
           ),
         ).toBe(0)
         expect(await page.evaluate<string>("document.body.textContent")).not.toContain(

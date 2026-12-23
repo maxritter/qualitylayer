@@ -503,7 +503,7 @@ jobs:
         QL_RELEASE_EXPORTS: "{}"
         QL_RELEASE_METADATA_CONTROL: 'true'
       run: python3 "${{ github.workspace }}/.github/scripts/release-private-command.py"
-        bash "${{ github.workspace }}/.github/private-workflows/release-commands/97f40c959bb6990c8d785db660d35062f9888f235aa649c2aa854ead862e7ff0.sh"
+        bash "${{ github.workspace }}/.github/private-workflows/release-commands/e4c4b2bb870455f85eac7ad85098f91b89a12916f90ba94e9ee3af19a522c3c6.sh"
       shell: bash
   backend-compat-preflight:
     name: Verify backend compatibility record before building

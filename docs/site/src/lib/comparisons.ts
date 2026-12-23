@@ -58,7 +58,7 @@ const COMPARISON_ENTRIES: ComparisonEntry[] = [
     strengths: "Spec Kit is an open source toolkit with project principles, specifications, technical plans and implementation tasks. Extensions, presets and workflows let teams adapt the process to their own standards.",
     agents: "Spec Kit supports both Claude Code and Codex, alongside other coding agents. QualityLayer also works in those sessions. The decision is about the process you want around the agent.",
     chooseOther: "Choose Spec Kit if you want a toolkit you can customize around your repository's own specification and review conventions. Its convergence checks go beyond generating a plan.",
-    chooseQualityLayer: "Choose QualityLayer if you want the App to carry visual planning, human approval and recorded outcome checks into one review flow, including follow-up on the pull request.",
+    chooseQualityLayer: "Choose QualityLayer if you want to read and approve one page before the build and one with the recorded proof after it, including follow-up on the pull request.",
     checked: "2026-12-21",
     runsInSource: 3,
   },
@@ -69,7 +69,7 @@ const COMPARISON_ENTRIES: ComparisonEntry[] = [
     bestFor: "Evolving specs in an existing repository",
     plansWith: "Change proposals with spec deltas, design and tasks",
     runsIn: "Claude Code, Codex and other coding tools",
-    lead: "OpenSpec organizes a change around a proposal, requirements, a design and tasks. QualityLayer puts visual planning and outcome evidence into an approval flow. Both help you agree on the work before implementation.",
+    lead: "OpenSpec organizes a change around a proposal, requirements, a design and tasks. QualityLayer draws the Plan and the result as one page each, which you approve. Both help you agree on the work before implementation.",
     strengths: "OpenSpec is an open source option for evolving an existing codebase. Each change has its own planning artifacts, and archiving folds spec updates into the main specifications. You can revise artifacts as your understanding changes.",
     agents: "OpenSpec supports Claude Code and Codex through tool-specific commands or skills. QualityLayer works with both too; compare how each process checks and closes the change.",
     chooseOther: "Choose OpenSpec if maintaining evolving specifications and small change proposals in your repository is the main goal. Its flexible artifact editing fits work where requirements change during implementation.",
@@ -162,7 +162,7 @@ const COMPARISON_ENTRIES: ComparisonEntry[] = [
     bestFor: "A quick plan before a change, with nothing to install",
     plansWith: "A text plan Claude writes and you can edit",
     runsIn: "Claude Code",
-    lead: "Plan mode is built into Claude Code: Claude explores and proposes a plan before editing. QualityLayer runs inside Claude Code too and adds the steps after the plan, from slices to recorded verification and review.",
+    lead: "Plan mode is built into Claude Code: Claude explores and proposes a plan before editing. QualityLayer runs inside Claude Code too and draws the plan as a page. After you approve it, it adds the build, recorded checks and a second page with the result.",
     strengths: "Plan mode needs no setup. Claude explores, then presents a plan you can edit before approving. Its docs recommend skipping planning for a one-sentence diff. Separate verification tools include evaluator-checked goals, hooks and review subagents.",
     agents: "Plan mode is part of Claude Code. QualityLayer starts and works inside Claude Code as well, and also with Codex and other agents.",
     chooseOther: "Choose plan mode alone for small, well-understood changes where a quick written plan is enough.",
@@ -349,7 +349,7 @@ export const COMPARISON_PATHS = ["/compare", ...COMPARISONS.map(({ slug }) => `/
 export const ROUNDUP_FAQS = [
   {
     question: "Which spec-driven development tool is best?",
-    answer: "Choose by the work you need to coordinate. Spec Kit offers customizable processes; OpenSpec manages evolving change proposals; HumanLayer coordinates shared agent work; Kiro integrates specs into its environment. QualityLayer emphasizes visual planning, human approval and recorded outcome evidence. This guide compares documented capabilities, not benchmark scores.",
+    answer: "Choose by the work you need to coordinate. Spec Kit offers customizable processes; OpenSpec manages evolving change proposals; HumanLayer coordinates shared agent work; Kiro integrates specs into its environment. QualityLayer emphasizes one page to read at every stop, human approval and recorded outcome evidence. This guide compares documented capabilities, not benchmark scores.",
   },
   {
     question: "Do these tools work inside Claude Code and Codex?",

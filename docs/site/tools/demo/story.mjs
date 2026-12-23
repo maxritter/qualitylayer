@@ -32,6 +32,22 @@ const REQUEST =
 const button = (d, name) => d.page.getByRole("button", { name, exact: true }).first()
 const testid = (d, id) => d.page.getByTestId(id).first()
 
+/**
+ * The part of a spotlight target that is on screen, or null until there is one. A line of a step page ("Second
+ * opinion", "Decided with you", "Screens") is laid out by its parent and has no box of its own: the ring goes around
+ * what it opens, once that is drawn, or around its button while it is closed.
+ */
+export function drawnPart(element) {
+  const drawn = (part) => {
+    const box = part.getBoundingClientRect()
+    return box.width > 0 && box.height > 0
+  }
+  if (drawn(element)) return element
+  const parts = [...element.children].filter(drawn)
+  const opened = parts.find((part) => part.tagName !== "SUMMARY")
+  return opened ?? (element.open ? null : (parts[0] ?? null))
+}
+
 /** Scroll the spotlight target, keeping the task header in frame for the storyboard's named beats. */
 export function scrollSpotlight(element, { behavior, taskPane }) {
   const pane = taskPane ? element.closest('[data-testid="task-scroll"]') : null
@@ -58,13 +74,14 @@ const peek = async (d, trigger, ms = 1600) => {
   await d.wait(300)
   if ((await d.page.locator('[role="menu"], [role="listbox"]').count()) > 0) await trigger.click().catch(() => {})
 }
-/** A folded part of a step page, opened: the <details> whose summary starts with `heading`. */
-const fold = async (d, heading) => {
-  const part = d.page.locator("details").filter({ has: d.page.locator("summary").filter({ hasText: heading }) }).first()
-  await part.evaluate((element) => {
-    element.open = true
-  })
-  return part
+/** A closed line of a step page ("Second opinion", "Decided with you", "Screens") by its test id, opened or closed. */
+const fold = async (d, id, open = true) => {
+  const line = testid(d, id)
+  await line.evaluate((element, wanted) => {
+    const part = element.closest("details") ?? element.querySelector("details")
+    if (part) part.open = wanted
+  }, open)
+  return line
 }
 // On a phone (the guided web demo opened on one) the App folds its navigation into Menu, the right sidebar
 // behind its header button and the task's actions into More: below 900 px wide, as App.tsx's NAV_MIN.
@@ -257,7 +274,7 @@ export const CHAPTERS = [
     beats: [
       {
         short: true,
-        note: "Plan. While helpers read the code in parallel, the agent asks only what the code cannot answer and only I can decide: scope and what done means, starting with the 400 customers who pay by seat today.",
+        note: "Plan. While helpers read the code in parallel, the agent asks only what the code cannot answer and only I can decide: the scope and the agreed result, starting with the 400 customers who pay by seat today.",
         act: (d) => d.focus(testid(d, "focus-card")),
       },
       {
@@ -295,7 +312,7 @@ export const CHAPTERS = [
       },
       {
         short: true,
-        note: "One choice is mine before approval: keep serving and bill the overage, or block at the limit.",
+        note: "One more choice is mine: past the limit, keep serving and bill the extra, or stop answering.",
         act: async (d) => {
           await d.go(at("plan-decide"))
           await d.focus(testid(d, "focus-card"))
@@ -303,83 +320,82 @@ export const CHAPTERS = [
       },
       {
         short: true,
-        note: "I keep customers running: A. That was the only thing the Plan needed from me.",
+        note: "I keep customers running. Now the agent has everything it needs.",
         act: (d) => d.click(testid(d, "focus-card").getByTestId("focus-choice-choose").first()),
       },
       {
-        note: "The Plan itself: what changes, how big, the screens and Done means. All decisions are settled before approval.",
+        short: true,
+        note: "The Plan is one page: what changes and for whom, how it works, and every new screen to try. This is what I approve.",
         act: async (d) => {
           await d.go(at("plan-approve"))
-          await d.focus(testid(d, "step-gist").locator("xpath=.."))
+          await d.focus(testid(d, "stop-page"), { taskPane: true })
         },
       },
       {
         short: true,
-        note: "The designs sit right in the Plan, as working pages: Finance's billing-mode screen, then the invoice with usage lines.",
-        act: (d) => d.focus(testid(d, "artifact-slot"), { taskPane: true }),
+        note: "Its last part says how each result will be proven: a test, a load test or a screenshot. The same six rows come back when it is built.",
+        act: (d) => d.focus(testid(d, "stop-proof"), { taskPane: true }),
       },
       {
-        note: "How a request flows after the change: one asynchronous metering path beside the response. A second tab shows how retries keep their identity.",
-        act: (d) =>
-          d.focus(d.page.getByRole("heading", { name: "Diagrams", exact: true }).first().locator("xpath=..")),
+        note: "A second agent from another vendor read it. Codex found nine points; seven changed the Plan.",
+        act: async (d) => d.focus(await fold(d, "second-opinion"), { taskPane: true }),
       },
       {
-        note: "Technical decisions fold to their takeaways. Each keeps the chosen approach and what was rejected; the agents' file keeps the guarding tests.",
-        act: async (d) => d.focus(await fold(d, /^Engineering decisions/)),
-      },
-      {
-        note: "Mark the Plan, then write quick feedback. I send the request to the agent before approving the revised Plan.",
+        note: "What I decided stays beside the page. One click changes an answer.",
         act: async (d) => {
-          const text = "Say what happens to an open window when the aggregator restarts."
-          await testid(d, "step-gist").locator("p").first().click({ clickCount: 3 })
+          await fold(d, "second-opinion", false)
+          await d.focus(await fold(d, "decided-with-you"), { taskPane: true })
+        },
+      },
+      {
+        short: true,
+        note: "Something is missing: an extra bill without an end. Annotate, click the place on the page, and say it there.",
+        // The guided web demo cannot reach into the page's sandboxed frame: the visitor points at it.
+        webNote: "Something is missing: an extra bill without an end. Annotate is on: click any part of the page and ask for a cap there.",
+        web: async (d) => {
+          await d.go(at("plan-approve"))
+          await d.click(testid(d, "stop-annotate"))
+          await d.focus(testid(d, "stop-page"), { taskPane: true })
+          // The page takes the keyboard while Annotate is on; the guide's arrow keys need it back.
+          await testid(d, "artifact-page-frame").evaluate((frame) => frame.blur())
+        },
+        act: async (d) => {
+          await d.go(at("plan-approve"))
+          await d.click(testid(d, "stop-annotate"))
+          await d.focus(testid(d, "stop-page"), { taskPane: true })
+          await d.clickSpot(d.page.frameLocator('[data-testid="artifact-page-frame"]').getByText("At the limit we keep serving and bill the extra.").first())
           const field = testid(d, "quick-ask")
-          await d.type(field.getByRole("textbox"), text)
-          await d.click(field.getByRole("button", { name: /^Send to / }))
+          await field.waitFor({ state: "visible", timeout: 15000 })
+          await d.type(field.getByRole("textbox").first(), "Put a cap on the extra. A script could run up any bill.")
+          await d.focus(field)
         },
       },
       {
         short: true,
-        note: "Every step is a Markdown file in my repository. Here is the Plan as the file.",
+        note: "The agent draws the page again. Compare shows what I read before beside what it says now: the extra ends at 50 %.",
         act: async (d) => {
-          const sidebar = await side(d)
-          await d.click(sidebar.getByRole("tab", { name: /^Files/ }).first())
-          await d.click(sidebar.getByText("01-plan.md", { exact: true }).first())
-          await d.focus(d.page.locator("main").first())
-        },
-      },
-      {
-        note: "And it copies out as plain Markdown.",
-        act: async (d) => {
-          // The document's own Copy menu, under the reader's toolbar (the top bar has a copy icon of its own).
-          const toolbar = d.page.getByRole("button", { name: "On this page", exact: true }).first().locator("xpath=..")
-          await d.click(toolbar.getByRole("button", { name: /^Copy/ }).first())
-          await d.focus(d.page.getByRole("menu").first())
-        },
-      },
-      {
-        note: "A second agent from another vendor reviewed it. Codex found nine issues; seven changed the Plan.",
-        act: async (d) => {
-          await d.go(at("plan-approve"))
-          await d.focus(await fold(d, /^Reviews/))
-        },
-      },
-      {
-        short: true,
-        note: "Before approving, I can choose where to build: the agent, the lead's model and effort, a cheaper default for its helpers, the files it starts from, and the branch.",
-        act: async (d) => {
-          // Without a planning session open, approve opens the choose-where-to-build dialog.
-          await d.go(at("plan-approve", task, { quiet: true }))
-          await d.click(button(d, "Approve Plan"))
+          await d.go(at("plan-capped"))
+          await d.click(testid(d, "stop-compare-open"))
           await d.focus(d.page.getByRole("dialog").first())
         },
       },
       {
-        short: true,
-        note: "Approved: the Plan says so, and the build is ready to start.",
+        note: "The agents work from Markdown files in my repository. Here is the Plan's.",
         act: async (d) => {
           await d.page.keyboard.press("Escape")
-          await d.go(at("impl-start", `${task}/01-plan.md`))
-          await d.focus(d.page.getByText(/^approved · /).first())
+          const sidebar = await side(d)
+          await d.click(sidebar.getByRole("tab", { name: /^Files/ }).first())
+          await d.focus(sidebar.getByText("01-plan.md", { exact: true }).first())
+        },
+      },
+      {
+        short: true,
+        note: "Approve Plan is the first of my two decisions. I can choose where to build: the agent, the lead's model and effort, and the branch.",
+        act: async (d) => {
+          // Without a planning session open, approve opens the choose-where-to-build dialog.
+          await d.go(at("plan-capped", task, { quiet: true }))
+          await d.click(button(d, "Approve Plan"))
+          await d.focus(d.page.getByRole("dialog").first())
         },
       },
     ],
@@ -387,60 +403,44 @@ export const CHAPTERS = [
   {
     id: "implement",
     title: "Implement",
-    line: "Slices, cards and the build as it runs",
+    line: "A short list while agents build",
     url: at("impl-start"),
     beats: [
       {
-        short: true,
-        note: "Start build hands the approved Plan to the agent. It is all the build needs: slices, decisions and Done means.",
-        act: (d) => d.focus(d.page.locator("main").first()),
+        note: "The Plan is approved. Start build hands it to the agent, with nothing left to explain.",
+        act: (d) => d.focus(testid(d, "attention-banner")),
       },
       {
         short: true,
-        note: "The build as it runs: slices in a list, or as a graph of what runs in parallel and what each one waits for. Commits stay mine; the agents never commit.",
+        note: "While agents build, one short list: four steps, two done, one under way. I am not needed. Commits stay mine; the agents never commit.",
         act: async (d) => {
           await d.go(at("now"))
-          const graphTab = d.page.getByRole("radio", { name: "Graph", exact: true }).first()
-          if ((await graphTab.count()) > 0) {
-            await d.click(graphTab)
-            await d.focus(testid(d, "implement-stack-graph"), { taskPane: true })
-            await d.wait(1100)
-            const listTab = d.page.getByRole("radio", { name: "List", exact: true }).first()
-            if ((await listTab.count()) > 0) await d.click(listTab)
-          } else {
-            await d.focus(testid(d, "board"), { taskPane: true })
-          }
+          await d.focus(testid(d, "stage-list"), { taskPane: true })
+        },
+      },
+      {
+        note: "A step opens to its tasks. Each starts with a failing test, then the code that makes it pass.",
+        act: async (d) => {
+          const step = d.page.getByTestId("stage-item").filter({ hasText: "Show usage to Finance and customers" }).first()
+          await d.click(step.getByRole("button").first())
+          await d.focus(step, { taskPane: true })
         },
       },
       {
         short: true,
-        note: "The slices show their task cards. This one keeps retries and Kafka outages from changing the count. Each task starts with a failing test, then the code that makes it pass.",
+        note: "Progress and Code are two sides of one page. The code so far is one click away: 27 files, grouped by step.",
         act: async (d) => {
-          // Only a slice with task cards opens; prefer the retries slice when it has them.
-          const slices = d.page.getByTestId("slice").filter({ has: d.page.locator("button.ib-head[aria-expanded]") })
-          const named = slices.filter({ hasText: "Survive retries" })
-          const slice = (await named.count()) > 0 ? named.first() : slices.first()
-          const toggle = slice.locator("button.ib-head[aria-expanded]").first()
-          if ((await toggle.evaluate((element) => element.getAttribute("aria-expanded"))) !== "true")
-            await d.click(toggle)
-          await d.focus(slice, { taskPane: true })
-        },
-      },
-      {
-        note: "Small calls the agent made while building are written down for me, each with where and why.",
-        act: async (d) => d.focus(await fold(d, /^Decided while building/)),
-      },
-      {
-        note: "Checks run in the background. One test is red; the agent is already on it.",
-        act: async (d) => {
-          await d.go(at("impl-fix"))
-          await d.focus(testid(d, "step-gist"))
+          await d.click(testid(d, "code-switch").getByRole("button", { name: /^Code/ }).first())
+          const code = testid(d, "review-workspace")
+          await code.waitFor({ state: "visible", timeout: 10000 })
+          await d.focus(code)
         },
       },
       {
         short: true,
         note: "Beside it, the agent's own session: the conversation, or the same session as a terminal.",
         act: async (d) => {
+          await d.go(at("now"))
           const sidebar = await side(d)
           await d.click(sidebar.getByRole("tab", { name: "Conversation", exact: true }))
           await d.focus(sidebar)
@@ -463,7 +463,7 @@ export const CHAPTERS = [
         },
       },
       {
-        note: "Prefer your own terminal or IDE? Any agent builds there, here Codex, and the App follows every slice.",
+        note: "Prefer your own terminal or IDE? Any agent builds there, here Codex, and the App follows every step.",
         act: async (d) => {
           await d.go(at("impl-outside", task, { quiet: true }))
           const sidebar = await side(d)
@@ -473,7 +473,7 @@ export const CHAPTERS = [
         },
       },
       {
-        note: "The build keeps going on independent slices while the Stripe test key is missing. The agent checks that dependency before Verify hands the change to me.",
+        note: "The build keeps going on the other steps while the Stripe test key is missing. The agent checks that dependency before Verify hands the change to me.",
         act: async (d) => {
           await d.go(at("impl-need"))
           await d.focus(d.page.locator("main").first())
@@ -488,131 +488,97 @@ export const CHAPTERS = [
     url: at("verify-checking"),
     beats: [
       {
-        note: "Verify. Every Done means point gets its proof from a recorded check: QualityLayer's own checks first, then fresh agents that never saw the build.",
+        short: true,
+        note: "Verify. The project's own checks and the security scans run first, with no agent. Then fresh agents that never saw the build review it.",
         act: async (d) => {
           // Implement's last beats leave the session as a terminal; its conversation says what Verify does now.
           if (!phone(d)) {
             const sidebar = await side(d)
             await d.click(sidebar.getByRole("tab", { name: "Conversation", exact: true }))
           }
-          await d.focus(testid(d, "verify-board"))
+          await d.focus(testid(d, "stage-list"), { taskPane: true })
         },
       },
       {
-        note: "The project's own checks, with no agent: tests, types, lint and build, and the commands that ran.",
-        // A lane's name may follow its round number.
-        act: (d) => d.focus(d.page.getByTestId("board-check").filter({ hasText: "Project checks" }).first()),
-      },
-      {
-        short: true,
-        note: "Security scans run on this computer, also with no agent: secrets, vulnerable packages, unsafe workflows and risky code. Each finding goes to the independent review.",
-        act: async (d) => {
-          await d.focus(d.page.getByTestId("board-check").filter({ hasText: "Security scans" }).first())
-        },
-      },
-      {
-        short: true,
-        note: "A failed check does not stop the work. This red project check goes to the independent review as context.",
-        act: async (d) => {
-          await d.go(at("verify-red"))
-          await d.focus(testid(d, "verify-board"))
-        },
-      },
-      {
-        short: true,
-        note: "The agent fixes it and rechecks what changed. Anything only I can settle comes as a question.",
+        note: "What fails, the agents fix and check again on their own. I am not asked.",
         act: async (d) => {
           await d.go(at("verify-fixing"))
-          await d.focus(testid(d, "verify-board"))
-        },
-      },
-      {
-        note: "Every Done means point with its proof, and which check said so.",
-        act: async (d) => {
-          await d.click(d.page.getByRole("button", { name: /Read the record/ }).first())
-          const agents = testid(d, "reader-agents")
-          await d.click(agents.getByRole("button", { name: "Show", exact: true }))
-          await d.focus(agents)
+          await d.focus(testid(d, "stage-list"), { taskPane: true })
         },
       },
       {
         short: true,
-        note: "After the fix round, all twelve points are settled and Verify turns to me. This example labels its simulated Finance confirmation; no real customer account was checked.",
-        act: async (d) => {
-          // Verify as it stands once it is yours: every lane done, the recheck passed.
-          await d.go(at("verify"))
-          await d.focus(testid(d, "step-gist"))
-        },
-      },
-      {
-        note: "The code comes first, ordered by slice, with what I have viewed. The files I have viewed stay marked when I return.",
-        act: (d) => d.focus(testid(d, "review-change-stack"), { taskPane: true }),
-      },
-      {
-        short: true,
-        note: "Open the code by slice, scope to one slice, hide the tree in Focus mode, or switch to Since R1 after a fix round. Mark lines to send the agent a request with their file and revision.",
-        act: async (d) => {
-          await d.click(button(d, "Review the code"))
-          const rw = testid(d, "review-workspace")
-          await rw.waitFor({ state: "visible", timeout: 10000 })
-          const slice2 = rw.getByRole("button", { name: /Slice 2/ }).first()
-          if ((await slice2.count()) > 0) {
-            await d.click(slice2)
-            await d.wait(700)
-          }
-          const sinceBtn = rw.getByRole("button", { name: /^Since R\d+/ }).first()
-          if ((await sinceBtn.count()) > 0) {
-            await d.click(sinceBtn)
-            await d.wait(800)
-          }
-          await d.focus(rw)
-        },
-      },
-      {
-        note: "What changed is drawn in diagrams, one subject per tab: how a request flows now, and the order of the calls.",
+        note: "Now it is mine: one page with the finished change. The real screens beside what I approved, what was measured, and how to try it.",
         act: async (d) => {
           await d.go(at("verify"))
-          const region = d.page.getByRole("region", { name: "Diagrams", exact: true })
-          await d.focus(region, { taskPane: true })
+          await d.focus(testid(d, "stop-page"), { taskPane: true })
         },
       },
       {
         short: true,
-        note: "The screens it built, with their recorded sizes, themes and source revisions.",
-        act: (d) => d.focus(testid(d, "screen-compare")),
+        note: "Two facts on top, from QualityLayer's own records: six of six results proven, all checks passed.",
+        act: (d) => d.focus(testid(d, "stop-facts"), { taskPane: true }),
       },
       {
-        note: "The Done means test follows the Plan's numbered steps and says how it ran, with recorded output and pictures.",
-        act: (d) => d.focus(d.page.getByRole("region", { name: "Done means", exact: true })),
+        note: "The same six rows I approved in the Plan, now each with its proof.",
+        act: (d) => d.focus(testid(d, "stop-proof"), { taskPane: true }),
       },
       {
-        note: "Something to change? Mark the text and write quick feedback, or mark the affected lines in the code.",
+        short: true,
+        note: "A click opens what was recorded: here the run that reached the cap, and both emails.",
         act: async (d) => {
-          await testid(d, "step-gist").locator("p").first().click({ clickCount: 3 })
-          await d.focus(testid(d, "quick-ask"))
+          await d.click(testid(d, "proof-rows").getByRole("button", { name: /^At 225,000 requests/ }).first())
+          await d.focus(testid(d, "proof-dialog"))
         },
       },
       {
-        short: true,
-        note: "If someone else approves, I press Request review on GitHub. Once I approve here, Create pull request shows what it will commit and push. Merging stays with me.",
+        note: "The built screens beside their designs, at a size to compare them.",
         act: async (d) => {
           await d.page.keyboard.press("Escape")
+          await d.focus(await fold(d, "stop-screens"), { taskPane: true })
+        },
+      },
+      {
+        short: true,
+        note: "The switch turns the page to its code: all 61 files, grouped by step, with a line on why each one changed. I mark what I have viewed, and a comment goes on any line.",
+        act: async (d) => {
+          await d.click(testid(d, "code-switch").getByRole("button", { name: /^Code/ }).first())
+          const code = testid(d, "review-workspace")
+          await code.waitFor({ state: "visible", timeout: 10000 })
+          await d.focus(code)
+        },
+      },
+      {
+        short: true,
+        note: "My second decision: Approve, or Request changes with my comments. If someone else approves, Request review on GitHub.",
+        act: async (d) => {
+          await d.go(at("verify"))
           await d.focus(testid(d, "review-approval-actions"))
         },
       },
       {
-        note: "After approval: the pull request and its checks stay on the task; a failing check comes back to the agent.",
+        short: true,
+        note: "Create pull request shows what it will push and a description to edit. Nothing is pushed before that click.",
         act: async (d) => {
+          await d.go(at("approved"))
+          await d.click(await action(d, "Create pull request"))
+          await d.focus(d.page.getByRole("dialog").first())
+        },
+      },
+      {
+        note: "After that, the pull request and its checks stay on the task; a failing check comes back to the agent.",
+        act: async (d) => {
+          await d.page.keyboard.press("Escape")
           await d.go(at("pr-threads"))
-          await d.focus(testid(d, "pull-request-card"))
+          await d.focus(testid(d, "pull-request-turn"), { taskPane: true })
         },
       },
       {
         short: true,
-        note: "Merged on GitHub. The task keeps the whole story: what was asked, decided, built and proved.",
+        note: "Merged on GitHub. The task keeps the whole story: what was asked, decided, built and proven.",
         act: async (d) => {
           await d.go(at("pr-merged"))
-          await d.focus(testid(d, "pull-request-top"))
+          await d.focus(testid(d, "stop-page"), { taskPane: true })
         },
       },
     ],

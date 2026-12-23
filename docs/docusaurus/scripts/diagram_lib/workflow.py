@@ -1,43 +1,5 @@
-"""Workflow step, slice, and pull-request diagrams."""
-from .primitives import GATES, STEPS, STEPS_PR, T, Theme, arrow, button, card, curve, diamond, node, svg, vmark
-from .task_window import task_example
-
-
-def _track_node(c: Theme, x: float, step_info: tuple[str, str], state: str) -> list[str]:
-    name, col = step_info
-    gate = name in GATES
-    if state == 'current':
-        marker = diamond(c, (x, 52), 9, fill='amber', stroke='amber') if gate else f'<circle cx="{x}" cy="52" r="9" fill="{c[col]}"/>'
-        return [
-            f'<circle cx="{x}" cy="52" r="17" fill="{c[col]}" fill-opacity="0.16"/>',
-            marker,
-            T(c, (x, 88), name, size=13, fill='text', weight=700, anchor='middle'),
-            T(c, (x, 106), 'This page', size=11, fill=col, weight=600, anchor='middle'),
-        ]
-    if state == 'past':
-        marker = diamond(c, (x, 52), 5.5, fill='blue', stroke='blue') if gate else f'<circle cx="{x}" cy="52" r="6" fill="{c["blue"]}"/>'
-    else:
-        marker = diamond(c, (x, 52), 5.5, fill='bg', stroke='line') if gate else f'<circle cx="{x}" cy="52" r="6" fill="{c["bg"]}" stroke="{c["line"]}" stroke-width="2"/>'
-    return [marker, T(c, (x, 88), name, size=12, fill='muted', weight=500, anchor='middle')]
-
-
-def track(here: str):
-    """The steps and the pull request on one line, with the page's own step highlighted."""
-    def draw(c: Theme) -> str:
-        W, H = 1000, 112
-        xs = [112 + i * 258 for i in range(4)]
-        cur = [n for n, _ in STEPS_PR].index(here)
-        b = [
-            T(c, (0, 16), 'The workflow', size=12, fill='muted', weight=600),
-            f'<line x1="{xs[0]}" y1="52" x2="{xs[-1]}" y2="52" stroke="{c["line"]}" stroke-width="2"/>',
-        ]
-        if cur:
-            b.append(f'<line x1="{xs[0]}" y1="52" x2="{xs[cur]}" y2="52" stroke="{c["blue"]}" stroke-width="2.5"/>')
-        for i, step_info in enumerate(STEPS_PR):
-            state = 'current' if i == cur else ('past' if i < cur else 'future')
-            b.extend(_track_node(c, xs[i], step_info, state))
-        return svg((W, H), ''.join(b), f'The workflow, with {here} highlighted')
-    return draw
+"""The steps of a task and what follows its approval."""
+from .primitives import GATES, STEPS_PR, T, Theme, arrow, diamond, svg
 
 
 def _flow_cells(c: Theme, cx: list[float], bw: float, row_spec: tuple) -> list[str]:
@@ -55,18 +17,18 @@ def _flow_cells(c: Theme, cx: list[float], bw: float, row_spec: tuple) -> list[s
     return out
 
 
-def flow(c: Theme, pr: bool = False) -> str:
-    """The three steps; with `pr`, the pull request as a fourth column (the README and the website count it)."""
-    steps = STEPS_PR if pr else STEPS
+def flow(c: Theme) -> str:
+    """The three steps and the pull request: where you read a page, and what agents do between."""
+    steps = STEPS_PR
     W, H = 1000, 280
-    x0, cw, bw = (130, 216, 196) if pr else (130, 290, 260)
+    x0, cw, bw = 130, 216, 196
     cx = [x0 + i * cw + cw / 2 for i in range(len(steps))]
     b = [f'<line x1="{cx[0]}" y1="62" x2="{cx[-1]}" y2="62" stroke="{c["line"]}" stroke-width="2"/>']
     for i, (n, col) in enumerate(steps):
         b.append(T(c, (cx[i], 30), n, size=15, fill='text', weight=700, anchor='middle'))
         b.append(diamond(c, (cx[i], 62), 10) if n in GATES else f'<circle cx="{cx[i]}" cy="62" r="10" fill="{c[col]}"/>')
-    you = ['Answer, approve the Plan', None, 'Approve the change'] + (['Merge it'] if pr else [])
-    agent = ['Writes the Plan', 'Builds test first', 'Agents check it'] + (['Drafts replies'] if pr else [])
+    you = ['Read the page, approve', None, 'Read the page, approve', 'Merge it']
+    agent = ['Asks, then draws the Plan', 'Builds, test first', 'Checks, draws the result', 'Fixes checks, drafts replies']
     b.extend(_flow_cells(c, cx, bw, (0, 'You', 'amber', 100, you)))
     b.extend(_flow_cells(c, cx, bw, (1, 'Your agent', 'blue', 166, agent)))
     ly = H - 8
@@ -74,95 +36,17 @@ def flow(c: Theme, pr: bool = False) -> str:
     b.append(T(c, (x0 + 24, ly), 'You approve here', size=13, fill='muted'))
     b.append(f'<circle cx="{x0 + 178}" cy="{ly - 5}" r="7" fill="{c["blue"]}"/>')
     b.append(T(c, (x0 + 192, ly), 'Your agent works on its own', size=13, fill='muted'))
-    if pr:
-        return svg((W, H), ''.join(b), 'The steps of a QualityLayer task: Plan, Implement, Verify and the pull request. You approve the Plan before any code and the finished change in Verify, and you merge the pull request; your agent does the rest')
-    return svg((W, H), ''.join(b), 'The three steps of a QualityLayer task: Plan, Implement and Verify. You approve the Plan before any code and the finished change in Verify; your agent does the rest')
+    return svg((W, H), ''.join(b), 'The steps of a QualityLayer task: Plan, Implement, Verify and the pull request. You read and approve one page in Plan, before any code, and one in Verify, and you merge the pull request; your agent does the work between')
 
-
-
-def plan_ill(c: Theme) -> str:
-    return task_example(c, 0, [
-        ('heading', 'Interface'), ('row', 'Read the full-size artifact and comment on a spot.'),
-        ('heading', 'Engineering decisions'), ('agreed', '✓ The Plan determines what each agent builds.'),
-        ('heading', 'Done means · proposed'), ('row', '1 · Every setting names what it changes.'),
-        ('row', '2 · A risky Plan gets a second opinion.'),
-        ('heading', 'Slices and checks'), ('row', '1 · Simplify the settings · types, tests and build.'),
-        ('row', '2 · Keep every link working · end-to-end scenarios.'),
-        ('proof', 'Plan review recorded · read the evidence for who checked it'),
-    ], [], 'Ready for review')
-
-
-def implement_ill(c: Theme) -> str:
-    return task_example(c, 1, [
-        ('heading', 'The build'), ('agreed', '✓ Slice 1 · Clearer settings · committed'),
-        ('row', 'Slice 2 · Sign-in · waiting for your login'),
-        ('row', 'Slice 3 · Links · building and checking'),
-        ('heading', 'Decided while building'), ('row', 'Kept the current settings file · Ask why'),
-        ('heading', 'Checks'), ('proof', 'Slice 1 · tests, types and lint passed'),
-        ('row', 'Other slices keep building while your login waits.'),
-    ], [
-        ('Slice 2 · Only you can provide', ['Sign in to the test service.', 'Set the login in your environment.'], ['Done, it’s set']),
-    ], 'Building slice 3')
-
-
-def verify_ill(c: Theme) -> str:
-    return task_example(c, 2, [
-        ('heading', 'Done means · 1'), ('row', 'Every setting names what it changes.'),
-        ('proof', 'Passed · scenario 1 · open output and screenshot'),
-        ('heading', 'Done means · 2'), ('row', 'A risky Plan gets a second opinion.'),
-        ('row', 'Checking now · scenario 2 on the running program'),
-        ('heading', 'Done means · 3'), ('row', 'Every link opens the right page.'),
-        ('row', 'Waiting · scenarios 3 and 4'),
-        ('heading', 'Project checks and agent reviews'), ('proof', 'Types, lint and tests passed · open the evidence'),
-    ], [], 'Checking point 2')
-
-
-def review_ill(c: Theme) -> str:
-    """Verify turned to you: every point settled, your questions and the one approval."""
-    return task_example(c, 2, [
-        ('heading', 'What changed'), ('row', 'Settings are clearer and links keep their destination.'),
-        ('heading', 'How to try it'), ('row', 'Open Settings, then follow a link to a task.'),
-        ('heading', 'Done means · 1'), ('row', 'Every setting names what it changes.'),
-        ('proof', 'Passed · scenario 1 · output and screenshot'),
-        ('heading', 'Done means · 2'), ('row', 'A risky Plan gets a second opinion.'),
-        ('proof', 'Passed · scenario 2 · recorded command'),
-        ('heading', 'Done means · 3'), ('row', 'Every link opens the right page.'),
-        ('proof', 'Passed · scenarios 3 and 4 · evidence available'),
-    ], [
-        ('Only you can confirm · point 1', ['Do the settings read clearly to you?'], ['I confirm', 'Change']),
-        ('Final approval', ['After settling the open items:', 'approve and open a pull request.'], ['Approve only']),
-    ], 'Waits for you')
-
-
-def comments_ill(c: Theme) -> str:
-    W, H = 1000, 330
-    b = [card(c, (0, 0, 640, 326)), T(c, (20, 32), 'Review the change', size=18, fill='text', weight=650)]
-    for y, text in [(64, 'Read the code and the recorded acceptance test.'),
-                    (96, 'Select a passage or code line and choose Ask agent.'),
-                    (128, 'The context opens as an editable Conversation draft.'),
-                    (160, 'Check it, edit it, then explicitly send it.'),
-                    (218, 'Approve the displayed change separately.'),
-                    (250, 'A request never approves scope or the final approval.')]:
-        b.append(T(c, (20, y), text, size=14, fill='text'))
-    b.extend([
-        card(c, (660, 0, 340, 326)),
-        T(c, (678, 30), 'Conversation', size=15, fill='text', weight=650),
-        T(c, (678, 68), 'Draft · settings.tsx:42', size=12, fill='muted'),
-        T(c, (678, 110), 'Explain why this check runs here.', size=13, fill='text'),
-        T(c, (678, 146), 'Selected context and revision attached', size=11.5, fill='muted'),
-        button(c, (678, 190, 110, 34), 'Send', primary=True),
-        T(c, (678, 256), 'Or use the explicit terminal handoff.', size=12, fill='muted'),
-    ])
-    return svg((W, H), ''.join(b), 'Ask agent prepares an editable contextual draft in Conversation; you send it explicitly and approve separately')
 
 
 def pull_request_ill(c: Theme) -> str:
     """After Verify: you confirm the files and branch to publish on GitHub. QualityLayer follows it and brings back what waits; you merge."""
     W, H = 1000, 316
     b = []
-    top = [(0, 'After approval', ['Choose Create pull', 'request… on Verify'], 'amber', 'amberf'),
+    top = [(0, 'After approval', ['Press Create pull', 'request in the header'], 'amber', 'amberf'),
            (207, 'Confirm the PR', ['Check the files and', 'branch before you push'], 'blue', 'bluef'),
-           (414, 'QualityLayer follows it', ['Checks and reviewers,', 'every two minutes'], 'cardline', 'card'),
+           (414, 'QualityLayer follows it', ['Checks and comments,', 'every two minutes'], 'cardline', 'card'),
            (621, 'You merge it', ['On GitHub, your own way.', 'QualityLayer never merges'], 'amber', 'amberf'),
            (828, 'The task closes', ['Its documents and its', 'cost stay in your repo'], 'violet', 'card')]
     for x, title, sub, col, fill in top:

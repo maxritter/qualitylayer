@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Files and privacy · Documentation model</title><meta name="description" content="Documentation review using QualityLayer’s existing Docusaurus palette and type, with selected current App illustrations."><link rel="stylesheet" href="documentation/docs.css"><script src="documentation/docs.js" defer></script></head><body><nav aria-label="Website model" style="font:inherit;padding:10px 16px;border-bottom:1px solid var(--ql-border,#e6e6e6)">Model pages: <a href="index.html">Website</a> · <a href="docs--intro.html">Documentation guides</a></nav><a class="skip" href="#main">Skip to main content</a><aside class="prototype-note">Local Docs model · Guide copy with selected current App illustrations. Example projects and people are fictional.</aside><header class="navbar"><a class="brand" href="docs--intro.html">QualityLayer</a><a href="docs--intro.html">Docs</a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="docs-nav">Browse docs</button><button type="button" class="theme-toggle" aria-label="Switch to dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.2A8.3 8.3 0 0 1 9.8 4a8.3 8.3 0 1 0 10.2 10.2Z"/></svg></button></header><div class="docs-layout"><nav id="docs-nav" class="docs-nav" aria-label="Docs sidebar"><section><h2>Get started</h2><a href="docs--intro.html">Overview</a><a href="docs--install.html">Install</a><a href="docs--machines.html">Machines</a><a href="docs--first-task.html">First task</a><a href="docs--work-in-your-agent.html">In your agent</a><a href="docs--agents--native.html">Supported agents</a><a href="docs--agents--other.html">Other agents</a></section><section><h2>Workflow</h2><a href="docs--steps--plan.html">Plan</a><a href="docs--steps--implement.html">Implement</a><a href="docs--steps--verify.html">Verify</a><a href="docs--steps--pull-request.html">Pull request</a></section><section><h2>App and projects</h2><a href="docs--app.html">The App</a><a href="docs--chat.html">Chat</a><a href="docs--artifacts.html">Artifacts</a><a href="docs--reference--code-health.html">Code health</a><a href="docs--index.html">Project memory</a><a href="docs--automations.html">Automations</a></section><section><h2>Reference</h2><a href="docs--reference--commands.html">Commands</a><a href="docs--reference--settings.html">Settings</a><a href="docs--reference--files.html" aria-current="page">Files and privacy</a><a href="docs--reference--antivirus.html">Setup under antivirus</a><a href="docs--changelog.html">Changelog</a></section></nav><main id="main" tabindex="-1"><div class="breadcrumbs">Documentation</div><article id="docs-page" class="markdown" data-screen-label="Files and privacy"><h1 id="files-and-privacy">Files and privacy</h1><p>What a task writes into your repository, what stays on your computer, and what leaves it.</p>
-<h2 id="a-tasks-files">A task&#39;s files</h2><p><a class="ql-diagram" data-illustration-theme="light" href="documentation/assets/files-light.svg" target="_blank" rel="noopener noreferrer" aria-label="Open illustration full size: A task folder in docs/plans: three documents with their agents' files, local interactive artifacts, reviews, command output, and evidence pictures and recordings"><img src="documentation/assets/files-light.svg" alt="A task folder in docs/plans: three documents with their agents' files, local interactive artifacts, reviews, command output, and evidence pictures and recordings"><span>Open full size</span></a>
-<a class="ql-diagram" data-illustration-theme="dark" href="documentation/assets/files-dark.svg" target="_blank" rel="noopener noreferrer" aria-label="Open illustration full size: A task folder in docs/plans: three documents with their agents' files, local interactive artifacts, reviews, command output, and evidence pictures and recordings"><img src="documentation/assets/files-dark.svg" alt="A task folder in docs/plans: three documents with their agents' files, local interactive artifacts, reviews, command output, and evidence pictures and recordings"><span>Open full size</span></a></p>
-<p>Each task gets a folder in <code>docs/plans/</code>, in plain Markdown. Uninstalling never touches it.</p>
+<h2 id="a-tasks-files">A task&#39;s files</h2><p><a class="ql-diagram" data-illustration-theme="light" href="documentation/assets/files-light.svg" target="_blank" rel="noopener noreferrer" aria-label="Open illustration full size: A task folder in docs/plans: the pages you read, the exact agreement and result with the agents' files, reviews, command output and evidence"><img src="documentation/assets/files-light.svg" alt="A task folder in docs/plans: the pages you read, the exact agreement and result with the agents' files, reviews, command output and evidence"><span>Open full size</span></a>
+<a class="ql-diagram" data-illustration-theme="dark" href="documentation/assets/files-dark.svg" target="_blank" rel="noopener noreferrer" aria-label="Open illustration full size: A task folder in docs/plans: the pages you read, the exact agreement and result with the agents' files, reviews, command output and evidence"><img src="documentation/assets/files-dark.svg" alt="A task folder in docs/plans: the pages you read, the exact agreement and result with the agents' files, reviews, command output and evidence"><span>Open full size</span></a></p>
+<p>Each task gets a folder in <code>docs/plans/</code>. Uninstalling never touches it.</p>
 <div class="kit-callout kit-note" role="note"><span class="kit-callout-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span><div><span class="kit-sr">Note: </span>You decide whether to commit these files; QualityLayer never stages or commits them.</div></div><table>
 <thead>
 <tr>
@@ -18,12 +18,12 @@
 <td>Research notes, when the Plan needed them</td>
 </tr>
 <tr>
-<td><code>original-plan.md</code></td>
+<td><code>original-plan.md</code> or <code>.html</code></td>
 <td>A plan you brought in, or saved in Chat, unchanged</td>
 </tr>
 <tr>
 <td><code>artifacts/</code></td>
-<td>HTML mockups, Mermaid diagrams and their revisions</td>
+<td>The pages you read, one file per stop such as <code>page-plan.html</code>, and the task&#39;s mockups. They stay on this computer, out of Git</td>
 </tr>
 <tr>
 <td><code>reviews/</code></td>
@@ -42,7 +42,7 @@
 <td>A <a href="docs--chat.html">Chat</a>&#39;s saved plan and its build outline</td>
 </tr>
 </tbody></table>
-<h2 id="documents">Task documents</h2><p>Each step has one Markdown file for you and one in <code>agents/</code> for the agents. Mockups sit inline between <code>ql:artifact</code> markers; diagrams are Mermaid blocks. Edit any file: QualityLayer reads what is on disk.</p>
+<h2 id="documents">Pages and documents</h2><p>You read and approve the page of a stop. Beside it, each step has a Markdown document with the exact content, and one in <code>agents/</code> with everything only agents need: paths, commands, build steps, decisions and risks. One approval covers the page and the documents. Edit any file: QualityLayer reads what is on disk.</p>
 <table>
 <thead>
 <tr>
@@ -51,18 +51,23 @@
 </tr>
 </thead>
 <tbody><tr>
+<td><code>artifacts/page-&lt;stop&gt;.html</code></td>
+<td>The page of a stop, such as <code>page-plan.html</code> or <code>page-verify.html</code>. Each round draws over it; QualityLayer keeps the version you last saw and the one you approved</td>
+</tr>
+<tr>
 <td><code>01-plan.md</code></td>
-<td>What you approve: the goal, <strong>Done means</strong>, scope, decisions, mockups and diagrams</td>
+<td>The exact agreement: <strong>Done means</strong> with the test behind each result, scope, how it works and your decisions</td>
 </tr>
 <tr>
 <td><code>02-implement.md</code></td>
-<td>The build&#39;s task cards and what was decided while building</td>
+<td>The steps of the build and what was decided on the way</td>
 </tr>
 <tr>
 <td><code>03-verify.md</code></td>
-<td>The pull request description: why, the check results, Before/After screens and <strong>Done means</strong> as it ran</td>
+<td>The result in words, the check results and how each result was proven</td>
 </tr>
 </tbody></table>
+<p>Without a page, you read <code>01-plan.md</code> and <code>03-verify.md</code> in its place.</p>
 <p>Questions, answers and approvals are kept in one <code>gate.json</code> under <code>~/.qualitylayer/projects/</code>, outside the repository.</p>
 <h2 id="lasting">Lasting artifacts</h2><table>
 <thead>
@@ -137,4 +142,4 @@
 <p>Personal lessons, private session attribution, credentials, transcripts and terminal streams never go into project memory exports. Tasks, answers, approval records, artifacts and sessions stay local. Retired annotations and attachments are read-only private records; they never approve anything or send a message to an agent.</p>
 <p>QualityLayer’s own service handles licences, trials and billing; your work never passes through it. The <a href="https://qualitylayer.dev/privacy">privacy policy</a> describes those records.</p>
 <h2 id="feedback">Report a problem</h2><p><strong>Report bug / idea</strong> in the sidebar foot (<strong>Bug / idea</strong> in a narrow sidebar) opens a prefilled GitHub issue on <code>maxritter/qualitylayer</code> in your browser. Review it, add screenshots and submit it there. For confidential details, write to <a href="mailto:hello@qualitylayer.dev">hello@qualitylayer.dev</a>. A report adds the QualityLayer version, operating system, architecture, agent version, current page and error count; never your account name, email, repository paths or terminal logs.</p>
-<nav class="kit-next" aria-label="Next steps"><p class="kit-next-label">Next</p><div class="kit-cards kit-cols-2"><a class="kit-card kit-card-link" href="docs--reference--settings.html"><span class="kit-card-head"><span class="kit-card-title">Settings</span><span class="kit-card-arrow"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span></span><span class="kit-card-body">Where each of these is configured.</span></a><a class="kit-card kit-card-link" href="docs--index.html"><span class="kit-card-head"><span class="kit-card-title">Project memory</span><span class="kit-card-arrow"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span></span><span class="kit-card-body">What travels through Git and what stays local.</span></a></div></nav></article><footer><a href="docs--intro.html">Overview</a> · <a href="docs--reference--commands.html">Command reference</a><p id="retained-history">Historical changelog entries stay unchanged at their existing production URLs.</p></footer></main><nav class="toc" aria-label="On this page"><a href="#a-tasks-files">A task&#39;s files</a><a href="#documents">Task documents</a><a href="#lasting">Lasting artifacts</a><a href="#privacy">What stays on your computer, and what leaves it</a><a href="#feedback">Report a problem</a></nav></div></body></html>
+<nav class="kit-next" aria-label="Next steps"><p class="kit-next-label">Next</p><div class="kit-cards kit-cols-2"><a class="kit-card kit-card-link" href="docs--reference--settings.html"><span class="kit-card-head"><span class="kit-card-title">Settings</span><span class="kit-card-arrow"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span></span><span class="kit-card-body">Where each of these is configured.</span></a><a class="kit-card kit-card-link" href="docs--index.html"><span class="kit-card-head"><span class="kit-card-title">Project memory</span><span class="kit-card-arrow"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span></span><span class="kit-card-body">What travels through Git and what stays local.</span></a></div></nav></article><footer><a href="docs--intro.html">Overview</a> · <a href="docs--reference--commands.html">Command reference</a><p id="retained-history">Historical changelog entries stay unchanged at their existing production URLs.</p></footer></main><nav class="toc" aria-label="On this page"><a href="#a-tasks-files">A task&#39;s files</a><a href="#documents">Pages and documents</a><a href="#lasting">Lasting artifacts</a><a href="#privacy">What stays on your computer, and what leaves it</a><a href="#feedback">Report a problem</a></nav></div></body></html>

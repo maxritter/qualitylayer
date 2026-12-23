@@ -75,11 +75,11 @@ Add one in **Your instructions** › **Steps**, ask your agent ("Add a Wiz scan 
 
 ### Independent review {#independent-review}
 
-A fresh agent that did not write the code checks each **Done means** point in [Verify](../steps/verify.mdx).
+A fresh agent that did not write the code checks each result you approved in [Verify](../steps/verify.mdx).
 
-- **Auto** (default): skips small tasks; reviews full tasks and changes that touch sign-in, secrets, billing or other trust boundaries. On a small task your agent's own recorded checks prove each **Done means** step, and Verify says so.
+- **Auto** (default): skips small tasks; reviews full tasks and changes that touch sign-in, secrets, billing or other trust boundaries. On a small task your agent's own recorded checks prove each result, and the independent review shows as **not needed**.
 - **Always**: every Verify round.
-- **Off**: Verify shows the review as skipped.
+- **Off**: Verify shows the review as not needed.
 
 With an agent's `helpers` model set to `session` ([Models](#models)), the lead session reviews its own work and Verify marks the review as not independent.
 
@@ -88,7 +88,7 @@ With an agent's `helpers` model set to `session` ([Models](#models)), the lead s
 Another installed agent reads the work without editing files.
 
 - **Off** (default): only for a task that asks, with `+second-opinion`.
-- **Auto**: risky Plans and changes (sign-in, secrets, outside input, or a Plan or slice marked risky).
+- **Auto**: risky Plans and changes (sign-in, secrets, outside input, or a Plan or build step marked risky).
 - **Always**: every Plan and every Verify change.
 
 The reviewer is the first agent here from another model family, so GPT reviews Claude and Claude reviews GPT. To pick the agent, model and effort yourself, use **Second opinion** in [Models](#models) or run `qualitylayer settings set secondOpinion.reviewers.claude-code '{"agent":"codex","model":"gpt-6.3-astra","effort":"high"}'`; if that agent is not installed or signed in, the default reviews.
@@ -100,7 +100,7 @@ The reviewer is the first agent here from another model family, so GPT reviews C
 
 - Pi, Oh My Pi and OpenCode count by the model they run; Cursor's Auto never counts as another family.
 - Agents that enforce read-only come first, then Claude Code, Codex, Grok, Pi, Oh My Pi, OpenCode, Cursor, Antigravity, GitHub Copilot. Cursor and Antigravity review a disposable copy.
-- When every agent here runs the same family, a fresh session reviews on its agent's second-opinion model. **Reviewed by** in the Plan names who read it.
+- When every agent here runs the same family, a fresh session reviews on its agent's second-opinion model. **Second opinion** above the Plan names who read it.
 
 </details>
 
@@ -211,7 +211,7 @@ Send task events to a URL or a command. See [Automations](../automations.mdx).
 
 ## Notifications {#notifications}
 
-**Tell me when a task needs me**: a question, approval or stopped agent raises a system notification that brings you to the task. **Play a sound with it** (on by default) adds a sound, never while you type.
+**Tell me when a task needs me**: a question, approval or stopped agent raises a system notification that brings you to the task. An approval waits until your agent has drawn its page, ten minutes at most. **Play a sound with it** (on by default) adds a sound, never while you type.
 
 ## Appearance {#appearance}
 

@@ -13,7 +13,7 @@ Every blueprint, Plan block, check, review, stage and skill that ships with Qual
 
 | Kind | Purpose | Key sidecar files |
 | --- | --- | --- |
-| `plan-block` | Structured Plan section rendered natively (Tier 1) or sandboxed (Tier 2) | `data.schema.json`, `example.json`, optional `view.html` |
+| `plan-block` | Something the Plan page must show, such as a threat matrix | `prompt.md`, `data.schema.json`, `example.json`, optional `view.html` |
 | `check` | Deterministic 0-token command check returning JSON or SARIF | `example-result.json` |
 | `review` | Read-only review rubric or command reviewer | `brief.md` |
 | `stage` | Reusable workflow stage inserted into a factory | `stage.yaml`, `prompt.md` |
@@ -54,9 +54,9 @@ This adds the block reference to `.qualitylayer/factories/delivery/factory.yaml`
   </Step>
 </Steps>
 
-## Example: Tier 1 Plan block {#example-plan-block}
+## Example: Plan block {#example-plan-block}
 
-Tier 1 blocks use native primitives (`metrics-strip`, `table`, `fold`, `diagram`) with zero HTML or JavaScript.
+Your agent draws the block on the Plan page from its `hint` and `prompt.md`, in a form that fits the page. `render` describes a second drawing, for the preview and for the plain document people read when there is no page. A Tier 1 block uses native primitives there (`metrics-strip`, `table`, `fold`, `diagram`), with zero HTML or JavaScript.
 
 ```yaml
 protocol: 1

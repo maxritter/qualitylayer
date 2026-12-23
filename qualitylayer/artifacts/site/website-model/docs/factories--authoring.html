@@ -10,132 +10,35 @@ qualitylayer factory init team-delivery --mode custom --template delivery
 qualitylayer factory inspect ql/blueprint/delivery
 </code></pre>
 <p>The built-in <code>factory-authoring</code> skill has your agent read the pinned schemas first, with <code>qualitylayer factory schema --list</code>.</p>
-<h2 id="pages">Your own Plan, Implement and Verify pages</h2><p>A page is one Markdown file. Each <code>##</code> heading is a section, in your order, at most 24 of them. The parentheses behind it say how it looks and when it may be left out; the words under it tell your agent what to write.</p>
+<h2 id="pages">The page at each stop</h2><p>A stage with a gate stops for you, and your agent draws one page for that stop. The gate&#39;s <code>prompt</code> says what you review there. It is also what the page is for, so write it as a sentence to a person:</p>
+<pre><code class="language-yaml">blueprint:
+  stages:
+    plan:
+      gates:
+        plan:
+          prompt: Review the root cause, the fix and how it will be proven.
+</code></pre>
+<p>A stage of your own needs nothing else. Stages without a gate show their progress as a short list.</p>
+<h3 id="page-sections">Sections a page always has</h3><p>When a page must never miss something, name it in a Markdown file. Each <code>##</code> heading is a section, in your order, at most 24 of them. The words under it tell your agent what belongs there. The agent chooses how each section looks.</p>
 <pre><code class="language-md"># Plan
 
 Short enough to read in two minutes.
 
-## Goal (summary)
+## Scope
 
-## Scope (columns: In, Out)
+Say what changes and what stays as it is.
 
-At most six words an item.
+## Screens (only if the UI changes)
 
-## Screens (artifact, only if the UI changes)
+## Threats (block: ql/plan/threat-matrix)
 
-## Risks (table: Risk, What we do, only if needed)
+# Operations
 
-## How we prove it (done means)
+## Rollback
 
-# Operations (icon: terminal)
-
-## Rollback (steps, half)
-
-## Rollout (timeline, half)
+## Rollout (only if it needs more than a deploy)
 </code></pre>
-<p>Ask your agent (“Using QualityLayer, put Rollback before Scope on our Plan page”), edit the file, or open a stage in <strong>Factories</strong> and choose <strong>Edit page</strong>: the outline stands beside the page it draws, and <strong>Add section</strong> shows every format as a picture. The three <a href="https://github.com/maxritter/qualitylayer/tree/main/factory/examples/pages/">example pages</a> are ready to copy.</p>
-<h3 id="page-places">Where a page lives</h3><p>The first file found counts, for each page on its own:</p>
-<ol>
-<li>The factory&#39;s file, named by its stage: <code>x-qualitylayer: { surface: plan, page: pages/plan.md }</code>. Implement&#39;s surface is <code>build</code>.</li>
-<li><code>.qualitylayer/pages/plan.md</code>, <code>implement.md</code> or <code>verify.md</code>: every factory in this repository without a page of its own, Standard included.</li>
-<li>The same names in <code>~/.qualitylayer/pages/</code>: you, in every repository.</li>
-<li>Standard&#39;s page.</li>
-</ol>
-<p>A task keeps the page it started with; the next one takes your change.</p>
-<h3 id="page-formats">Formats</h3><p>A section without a format is plain text. A diagram or an artifact works in any section.</p>
 <table>
-<thead>
-<tr>
-<th>Format</th>
-<th>What it looks like</th>
-</tr>
-</thead>
-<tbody><tr>
-<td><code>text</code></td>
-<td>Paragraphs</td>
-</tr>
-<tr>
-<td><code>note</code>, <code>warning</code></td>
-<td>A quiet box; <code>warning</code> has an amber triangle</td>
-</tr>
-<tr>
-<td><code>tabs: A, B</code></td>
-<td>One tab a part</td>
-</tr>
-<tr>
-<td><code>bullets</code></td>
-<td>A list, each item opening in bold</td>
-</tr>
-<tr>
-<td><code>steps</code></td>
-<td>Numbered rows that open</td>
-</tr>
-<tr>
-<td><code>checklist</code></td>
-<td>Boxes, ticked or not. A tick is not proof</td>
-</tr>
-<tr>
-<td><code>columns: In, Out</code></td>
-<td>Lists side by side</td>
-</tr>
-<tr>
-<td><code>cards: A, B</code></td>
-<td>Small cards with a line or a picture</td>
-</tr>
-<tr>
-<td><code>options</code></td>
-<td>Choices side by side, the chosen one marked</td>
-</tr>
-<tr>
-<td><code>timeline</code></td>
-<td>Points on a line</td>
-</tr>
-<tr>
-<td><code>numbers: A, B</code></td>
-<td>Large figures with a label</td>
-</tr>
-<tr>
-<td><code>facts: A, B</code></td>
-<td>Label and value rows</td>
-</tr>
-<tr>
-<td><code>table: A, B</code></td>
-<td>A table with your columns</td>
-</tr>
-<tr>
-<td><code>diagram</code></td>
-<td>A diagram you can open full size</td>
-</tr>
-<tr>
-<td><code>pictures</code></td>
-<td>A gallery</td>
-</tr>
-<tr>
-<td><code>artifact</code></td>
-<td>A live <a href="artifacts.html">artifact</a>, such as a screen</td>
-</tr>
-<tr>
-<td><code>compare</code></td>
-<td>Two pictures, before and after</td>
-</tr>
-<tr>
-<td><code>snippet</code></td>
-<td>Coloured code with its file</td>
-</tr>
-<tr>
-<td><code>diff</code></td>
-<td>Changed lines</td>
-</tr>
-<tr>
-<td><code>files</code></td>
-<td>Paths; one the build changed opens in the review</td>
-</tr>
-<tr>
-<td><code>block: ql/plan/threat-matrix</code></td>
-<td>A <a href="factories--components.html">building block</a>, built in or your own</td>
-</tr>
-</tbody></table>
-<h3 id="page-options">Options</h3><table>
 <thead>
 <tr>
 <th>Write</th>
@@ -144,54 +47,28 @@ At most six words an item.
 </thead>
 <tbody><tr>
 <td><code>only if needed</code>, <code>only if the UI changes</code></td>
-<td>The agent may leave the section out and notes why in its own file</td>
+<td>The agent may leave the section out</td>
 </tr>
 <tr>
-<td><code>folded</code></td>
-<td>Closed until you open it. Also on a group</td>
-</tr>
-<tr>
-<td><code>half</code></td>
-<td>Beside the next <code>half</code> section on a wide page</td>
-</tr>
-<tr>
-<td><code>icon: shield</code></td>
-<td>Another icon. Also on a group</td>
+<td><code>block: ql/plan/threat-matrix</code></td>
+<td>A <a href="factories--components.html">building block</a>, built in or your own, says what belongs there</td>
 </tr>
 <tr>
 <td><code># Operations</code></td>
 <td>A second <code>#</code> heading groups the sections after it</td>
 </tr>
-<tr>
-<td><code># Plan (wide)</code>, <code># Plan (compact)</code></td>
-<td>A wider page, or sections closer together</td>
-</tr>
 </tbody></table>
-<details>
-<summary>Icon names</summary><p><code>accessibility</code>, <code>activity</code>, <code>alert-circle</code>, <code>alert-triangle</code>, <code>arrow-right</code>, <code>badge-check</code>, <code>blocks</code>, <code>book-open</code>, <code>book-open-check</code>, <code>bot</code>, <code>brain</code>, <code>bug</code>, <code>bug-play</code>, <code>build</code>, <code>calendar-clock</code>, <code>check</code>, <code>check-check</code>, <code>check-circle-2</code>, <code>circle-check</code>, <code>circle-dashed</code>, <code>circle-off</code>, <code>circle-x</code>, <code>clipboard-check</code>, <code>clipboard-list</code>, <code>clock</code>, <code>code-xml</code>, <code>contrast</code>, <code>cpu</code>, <code>database</code>, <code>database-backup</code>, <code>database-zap</code>, <code>eraser</code>, <code>eye</code>, <code>eye-off</code>, <code>factory</code>, <code>fast-forward</code>, <code>file-code</code>, <code>file-diff</code>, <code>file-json</code>, <code>file-search</code>, <code>file-text</code>, <code>flag</code>, <code>flame</code>, <code>flask-conical</code>, <code>folder</code>, <code>gauge</code>, <code>git-branch</code>, <code>git-commit</code>, <code>git-compare</code>, <code>git-compare-arrows</code>, <code>git-fork</code>, <code>git-merge</code>, <code>git-pull-request</code>, <code>git-pull-request-arrow</code>, <code>git-pull-request-draft</code>, <code>globe</code>, <code>grid-3x3</code>, <code>hammer</code>, <code>hand</code>, <code>image</code>, <code>info</code>, <code>key-round</code>, <code>languages</code>, <code>layers</code>, <code>link-2</code>, <code>list-checks</code>, <code>list-tree</code>, <code>lock</code>, <code>megaphone</code>, <code>message-square-code</code>, <code>message-square-reply</code>, <code>network</code>, <code>newspaper</code>, <code>package</code>, <code>package-search</code>, <code>palette</code>, <code>pen-line</code>, <code>plan</code>, <code>play</code>, <code>puzzle</code>, <code>radar</code>, <code>refresh-cw</code>, <code>repeat</code>, <code>review</code>, <code>rocket</code>, <code>scale</code>, <code>scan-eye</code>, <code>scan-search</code>, <code>scissors</code>, <code>shield</code>, <code>shield-alert</code>, <code>shield-check</code>, <code>shield-half</code>, <code>sliders-horizontal</code>, <code>sparkles</code>, <code>split</code>, <code>square-pen</code>, <code>square-terminal</code>, <code>table-2</code>, <code>target</code>, <code>terminal</code>, <code>terminal-square</code>, <code>trash-2</code>, <code>triangle-alert</code>, <code>undo-2</code>, <code>users</code>, <code>verify</code>, <code>workflow</code>, <code>wrench</code>, <code>zap</code></p>
-</details><h3 id="page-parts">What always stays</h3><p>You can move and rename QualityLayer&#39;s own parts, as in <code>## How we prove it (done means)</code>. One you leave out comes back, so you never approve without it.</p>
-<table>
-<thead>
-<tr>
-<th>Page</th>
-<th>Always there</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>Plan</td>
-<td>Summary, Done means, Decided with you, Reviews when one ran</td>
-</tr>
-<tr>
-<td>Implement</td>
-<td>Slices; Known limits and Decided while building when there are any</td>
-</tr>
-<tr>
-<td>Verify</td>
-<td>Code, Done means, Checks; Interface when a screen changed</td>
-</tr>
-</tbody></table>
-<p>Verify&#39;s Why and Diagrams are optional. Your own Verify sections also go into the pull request description.</p>
-<h3 id="page-errors">When something is wrong</h3><p><code>qualitylayer factory validate</code> names the file, the line and the fix, and so does the editor. A shared page with a mistake is skipped for the next one in the order; the task&#39;s page and its start say so. A section your agent did not write shows as <strong>not written</strong> and never blocks an approval.</p>
+<p>Ask your agent (“Using QualityLayer, always show a rollback on our Plan page”), edit the file, or open a stage in <strong>Factories</strong> and choose <strong>Edit page</strong> to add, rename and move sections. The three <a href="https://github.com/maxritter/qualitylayer/tree/main/factory/examples/pages/">example pages</a> are ready to copy.</p>
+<p>You can name sections for Plan, Implement and Verify. Those for Implement stand on the page of the next stop, because a build stage has no page of its own. Your Verify sections also go into the pull request description.</p>
+<h3 id="page-places">Where the file lives</h3><p>The first file found counts, for each stage on its own:</p>
+<ol>
+<li>The factory&#39;s file, named by its stage: <code>x-qualitylayer: { surface: plan, page: pages/plan.md }</code>. Implement&#39;s surface is <code>build</code>.</li>
+<li><code>.qualitylayer/pages/plan.md</code>, <code>implement.md</code> or <code>verify.md</code>: every factory in this repository without a file of its own, Standard included.</li>
+<li>The same names in <code>~/.qualitylayer/pages/</code>: you, in every repository.</li>
+</ol>
+<p>Without a file, your agent chooses the sections. A task keeps the file it started with; the next one takes your change.</p>
+<h3 id="page-parts">What QualityLayer adds</h3><p><strong>How we prove it</strong>, its results and the line of facts come from QualityLayer&#39;s own records on every page. If a page leaves the rows out, they are added at the end. Your decisions and the code stand beside the page in every factory. A page that is missing or can&#39;t be drawn never holds up a stop: you read the same content as a plain document.</p>
+<p><code>qualitylayer factory validate</code> names the line and the fix when a file has a mistake, and so does the editor. A shared file with a mistake is skipped for the next one in the order; the task says so when it starts.</p>
 <h2 id="validate">Validate before committing</h2><ol class="kit-steps"><li class="kit-step"><p class="kit-step-title">Check syntax and profile rules</p><div class="kit-step-body"><pre><code class="language-sh">qualitylayer factory validate delivery
 </code></pre>
 <p>Pass <code>--json</code> for structured line-level errors and fix hints.</p>
@@ -221,7 +98,7 @@ qualitylayer factory check-ignore delivery --apply
 <tr>
 <td><code>.qualitylayer/pages/</code></td>
 <td>Yes</td>
-<td>Plan, Implement and Verify pages for every factory in this repository</td>
+<td>The sections your pages always have, for every factory in this repository</td>
 </tr>
 <tr>
 <td><code>~/.qualitylayer/projects/&lt;id&gt;/factories.local.json</code></td>
@@ -234,4 +111,4 @@ qualitylayer factory check-ignore delivery --apply
   model: ql/role
 </code></pre>
 <p>Each role runs on an agent you have installed. To choose another one, open <strong>Settings › Models</strong>, pick the agent and press its button, for example <strong>Use Codex for this role</strong>. So one person runs Claude Code and another Codex on the same factory file.</p>
-<div class="kit-callout kit-tip" role="note"><span class="kit-callout-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg></span><div><span class="kit-sr">Tip: </span>Keep personal memory records, credentials and approval bypass flags out of committed factory files.</div></div><nav class="kit-next" aria-label="Next steps"><p class="kit-next-label">Next</p><div class="kit-cards kit-cols-2"><a class="kit-card kit-card-link" href="reference--factory-schema.html"><span class="kit-card-head"><span class="kit-card-title">Factory schema reference</span><span class="kit-card-arrow"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span></span><span class="kit-card-body">Complete OFS v0.2.0 and Profile v1 key reference.</span></a><a class="kit-card kit-card-link" href="factories--triggers.html"><span class="kit-card-head"><span class="kit-card-title">Scheduled and event triggers</span><span class="kit-card-arrow"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span></span><span class="kit-card-body">Get reports on your open pull requests.</span></a></div></nav></article><footer><a href="intro.html">Overview</a> · <a href="reference--commands.html">Command reference</a><p id="retained-history">Historical changelog entries stay unchanged at their existing production URLs.</p></footer></main><nav class="toc" aria-label="On this page"><a href="#authoring">Agent-first authoring</a><a href="#pages">Your own Plan, Implement and Verify pages</a><a href="#validate">Validate before committing</a><a href="#git-sharing">Share through Git (watch <code>.gitignore</code>)</a><a href="#agent-roles">Teammate agent roles</a></nav></div></body></html>
+<div class="kit-callout kit-tip" role="note"><span class="kit-callout-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg></span><div><span class="kit-sr">Tip: </span>Keep personal memory records, credentials and approval bypass flags out of committed factory files.</div></div><nav class="kit-next" aria-label="Next steps"><p class="kit-next-label">Next</p><div class="kit-cards kit-cols-2"><a class="kit-card kit-card-link" href="reference--factory-schema.html"><span class="kit-card-head"><span class="kit-card-title">Factory schema reference</span><span class="kit-card-arrow"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span></span><span class="kit-card-body">Complete OFS v0.2.0 and Profile v1 key reference.</span></a><a class="kit-card kit-card-link" href="factories--triggers.html"><span class="kit-card-head"><span class="kit-card-title">Scheduled and event triggers</span><span class="kit-card-arrow"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span></span><span class="kit-card-body">Get reports on your open pull requests.</span></a></div></nav></article><footer><a href="intro.html">Overview</a> · <a href="reference--commands.html">Command reference</a><p id="retained-history">Historical changelog entries stay unchanged at their existing production URLs.</p></footer></main><nav class="toc" aria-label="On this page"><a href="#authoring">Agent-first authoring</a><a href="#pages">The page at each stop</a><a href="#validate">Validate before committing</a><a href="#git-sharing">Share through Git (watch <code>.gitignore</code>)</a><a href="#agent-roles">Teammate agent roles</a></nav></div></body></html>

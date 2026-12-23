@@ -23,7 +23,7 @@ Coming from version 15? Nothing changes: every project runs on Standard with the
 
 ## Blueprint flow {#blueprint}
 
-Every factory has a Blueprint: your agent does each stage, and the amber points wait for you. QualityLayer runs a stage's checks itself: a red required check sends the change back, and one that cannot run reads **Not run**, never passed. Each review goes to a fresh agent; after a fix, only the reviews that failed run again.
+Every factory has a Blueprint: your agent does each stage, and the amber points wait for you. At each of them you read one page, drawn for that stop; between them you see a short list. It works the same for three stages and for ten. QualityLayer runs a stage's checks itself: a red required check sends the change back, and one that cannot run reads **Not run**, never passed. Each review goes to a fresh agent; after a fix, only the reviews that failed run again.
 
 ![A Blueprint: Start, Plan with your approval, Implement, Checks and reviews with a way back for fixes, Verify with your approval, then the pull request](pathname:///img/diagrams/factory-blueprint-light.svg)
 ![A Blueprint: Start, Plan with your approval, Implement, Checks and reviews with a way back for fixes, Verify with your approval, then the pull request](pathname:///img/diagrams/factory-blueprint-dark.svg)
@@ -99,7 +99,7 @@ Add blocks to any stage without rewriting prompts.
 | --- | --- | --- |
 | [Checks](https://github.com/maxritter/qualitylayer/tree/main/factory/checks) (0 tokens) | `ql/check/openapi-breaking-diff`, `license-compliance`, `i18n-key-parity`, `dead-code-check`, `qlty`, `betterleaks`, `osv-scanner`, `zizmor`, `opengrep`, `sonar`, `tla-ts`, `regression-test`, `project-checks` … | In a checks stage and at Verify |
 | [Reviews](https://github.com/maxritter/qualitylayer/tree/main/factory/reviews) | `ql/review/concurrency-and-races`, `sql-query-plan`, `prompt-injection-audit`, `accessibility-audit`, `security`, `independent`, `api-breaking`, `second-opinion` … | Parallel read-only review lanes |
-| [Plan blocks](https://github.com/maxritter/qualitylayer/tree/main/factory/blocks/plan) | `ql/plan/blast-radius-map`, `backward-compat-matrix`, `observability-plan`, `threat-matrix`, `migration-rollback`, `performance-budget`, `release-notes-preview` | Plan sections |
+| [Plan blocks](https://github.com/maxritter/qualitylayer/tree/main/factory/blocks/plan) | `ql/plan/blast-radius-map`, `backward-compat-matrix`, `observability-plan`, `threat-matrix`, `migration-rollback`, `performance-budget`, `release-notes-preview` | On the Plan page |
 
 [Stages](https://github.com/maxritter/qualitylayer/tree/main/factory/stages) and skills are reusable too. To write your own block, see [Building blocks](/docs/factories/components).
 

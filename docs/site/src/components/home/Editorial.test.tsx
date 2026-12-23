@@ -114,7 +114,7 @@ it("opens a feature again when its link is followed after another feature was pi
 
 it("keeps an honest caption when an image fails", () => {
   render(<MemoryRouter><Editorial /></MemoryRouter>);
-  fireEvent.error(screen.getByRole("img", { name: /Plan's limit question/ }));
+  fireEvent.error(screen.getByRole("img", { name: /^The Plan page for usage-based billing/ }));
   expect(screen.getByText("Plan image unavailable. Open the preview to retry.")).toBeTruthy();
 });
 

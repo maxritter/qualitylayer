@@ -61,7 +61,8 @@
 <td>Self-contained HTML view (<code>&lt;= 512 KiB</code>) for Tier 2 renderers</td>
 </tr>
 </tbody></table>
-<h2 id="tier-1">Tier 1: declarative native blocks</h2><p>Tier 1 components render with zero HTML, zero JavaScript, and zero network calls using 14 native primitives addressed by RFC 6901 JSON Pointers (<code>from</code>, <code>when</code>):</p>
+<h2 id="tier-1">Tier 1: declarative native blocks</h2><p>On the page of a stop, the agent draws a block from its prompt. The rendering below is for the preview, for the plain document and for stages without a page.</p>
+<p>Tier 1 components render with zero HTML, zero JavaScript, and zero network calls using 14 native primitives addressed by RFC 6901 JSON Pointers (<code>from</code>, <code>when</code>):</p>
 <p><code>text</code> · <code>key-rows</code> · <code>bullets</code> · <code>numbered</code> · <code>table</code> · <code>gallery</code> · <code>fold</code> · <code>cards</code> · <code>checklist</code> · <code>diff</code> · <code>metrics-strip</code> · <code>diagram</code> · <code>callout</code> · <code>tabs</code>.</p>
 <p>Data arrives via <code>data.source</code>: <code>&quot;markdown&quot;</code>, <code>&quot;fence&quot;</code> (a <code>ql-data</code> JSON block <code>&lt;= 24 KiB</code>), or <code>&quot;file&quot;</code> (<code>data/&lt;stage&gt;.json</code> <code>&lt;= 256 KiB</code>). Missing or invalid data falls back to readable Markdown.</p>
 <h2 id="tier-2">Tier 2: sandboxed <code>view.html</code> and <code>ql:component-v1</code> bridge</h2><p>Every Tier 2 component must declare a complete Tier 1 <code>fallback</code> tree. The App uses the fallback for PDF export, print, CLI, PR bodies and crash recovery.</p>

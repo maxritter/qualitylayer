@@ -2,6 +2,9 @@ import type { Plugin } from "vite";
 import path from "node:path";
 
 const COCKPIT_SOURCE = path.resolve(import.meta.dirname, "../../qualitylayer/src/ui");
+const DEMO_PAGES = path.join(COCKPIT_SOURCE, "demo/pages");
+/** The options of `import("./page.html", { with: { type: "text" } })`, which Bun needs. */
+const TEXT_ATTRIBUTE = /,\s*\{\s*with:\s*\{\s*type:\s*"text"\s*,?\s*\}\s*,?\s*\}/g;
 const GUIDE_DIALOG = "\0qualitylayer-guide-dialog";
 const DIALOG_SOURCE = path.join(COCKPIT_SOURCE, "components/ui/dialog.tsx");
 
@@ -58,6 +61,9 @@ export default function cockpitDemo(): Plugin {
       if (source === "@base-ui/react/dialog" && from !== undefined && path.normalize(from) === DIALOG_SOURCE)
         return GUIDE_DIALOG;
       if (source === "/qualitylayer-cockpit-demo.tsx") return path.join(COCKPIT_SOURCE, "demo/main.tsx");
+      // The demo's drawn pages are imported as text (`with { type: "text" }`), which Vite spells `?raw`.
+      if (from !== undefined && source.endsWith(".html") && path.dirname(path.normalize(from)) === DEMO_PAGES)
+        return `${path.join(DEMO_PAGES, source)}?raw`;
       if (!source.startsWith("@/")) return null;
       // Vite names importers with forward slashes; on Windows the folder is spelled with backslashes.
       const base = importer !== undefined && path.normalize(importer).startsWith(COCKPIT_SOURCE) ? COCKPIT_SOURCE : path.resolve(import.meta.dirname, "src");
@@ -65,6 +71,12 @@ export default function cockpitDemo(): Plugin {
     },
     load(id) {
       if (id === GUIDE_DIALOG) return guideDialog;
+    },
+    // Each page is loaded when a stop shows it. `?raw` makes it a script already: left in the import, the
+    // attribute would have the browser read that script itself as the text.
+    transform(code, id) {
+      if (path.dirname(path.normalize(id.split("?")[0])) !== DEMO_PAGES || !id.includes("index.ts")) return;
+      return { code: code.replace(TEXT_ATTRIBUTE, ""), map: null };
     },
     transformIndexHtml: {
       order: "post",

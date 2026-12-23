@@ -144,12 +144,12 @@ test("the workflow has three steps and the pull request, named as the App names 
 
 test("Plan, Implement and Verify explain the current questions, approvals and review", () => {
   const plan = text("steps/plan/");
-  for (const phrase of ["Your turn", "one question at a time", "Use all recommended", "your own answer", "Send", "Tell me more", "Your call", "Approve Plan", "Choose where to build", "Answering a question does not approve the Plan", "Done means"]) assert.ok(plan.includes(phrase), `Plan: ${phrase}`);
+  for (const phrase of ["Your turn", "one question at a time", "Use all recommended", "your own answer", "Send", "Tell me more", "Your call", "Approve Plan", "Choose where to build", "Answering a question does not approve the Plan", "one page", "Annotate", "Compare", "How we prove it", "you read this document instead"]) assert.ok(plan.includes(phrase), `Plan: ${phrase}`);
   const implement = text("steps/implement/");
-  for (const phrase of ["Approve Plan", "Start the build", "Approve & start", "Approve and copy", "Copy prompt", "Build model", "effort", "Subagent model", "Workspace", "In my own agent"]) assert.ok(implement.includes(phrase), `Implement: ${phrase}`);
+  for (const phrase of ["Approve Plan", "Start the build", "Approve & start", "Approve and copy", "Copy prompt", "Build model", "effort", "Subagent model", "Workspace", "In my own agent", "Progress", "at its next step"]) assert.ok(implement.includes(phrase), `Implement: ${phrase}`);
   assert.doesNotMatch(implement, /Start with (?:Codex|Claude Code)|Hand over|hand it to a teammate/);
   const verify = text("steps/verify/");
-  for (const phrase of ["Done means", "fills in with its evidence", "Review the code", "Pull request", "rechecking"]) assert.ok(verify.includes(phrase), `Verify: ${phrase}`);
+  for (const phrase of ["How it was proven", "QualityLayer's records", "One approval covers", "Before, Planned, Built", "Create pull request"]) assert.ok(verify.includes(phrase), `Verify: ${phrase}`);
 });
 
 test("no guide nests a link inside a link, which browsers split and React then fails to hydrate", () => {
@@ -163,6 +163,14 @@ test("no guide nests a link inside a link, which browsers split and React then f
       assert.ok(open < 2, `${file}: a link sits inside another link`);
     }
   }
+});
+
+test("no guide names a part the pages replaced", () => {
+  for (const route of [...guides, "factories/", "factories/authoring/", "factories/components/", "factories/triggers/", "reference/factory-schema/"]) {
+    assert.doesNotMatch(text(route), /Graph shows|Program design|Task cards|Not committed yet|Compare rev|half, |key-rows, bullets/, route || "/");
+  }
+  const authoring = text("factories/authoring/");
+  for (const phrase of ["your agent draws one page for that stop", "The agent chooses how each section looks", "on the page of the next stop"]) assert.ok(authoring.includes(phrase), `Authoring: ${phrase}`);
 });
 
 test("the settings reference keeps its old anchor and names the shipped controls", () => {
@@ -205,8 +213,9 @@ test("anchors that the App, README and other pages link to still exist", () => {
     "steps/implement/": ["start-implement", "where-it-lands", "while-the-agent-builds"],
     "steps/verify/": ["lanes", "items", "when-it-stops", "approve"],
     "steps/pull-request/": ["watch", "waits"],
-    "app/": ["home", "questions", "agent-runs", "cost", "comments-and-artifacts"],
-    "artifacts/": ["lasting", "keep", "fold-in"],
+    "app/": ["home", "questions", "stage-page", "agent-runs", "cost", "comments-and-artifacts"],
+    "artifacts/": ["lasting", "keep", "fold-in", "start-a-task"],
+    "factories/authoring/": ["pages", "page-sections", "page-places", "git-sharing"],
     "reference/files/": ["privacy", "documents"],
     "reference/settings/": ["second-opinion", "step-checks", "machines", "defaults", "workflow", "git-and-editor", "licence", "licence-updates"],
     "reference/commands/": ["session-messaging", "artifacts", "code-health", "memory", "commands-by-group"],

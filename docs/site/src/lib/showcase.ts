@@ -1,6 +1,7 @@
 /**
- * The hero showcase's timeline: the App walking through the billing example, from the idea on Board to the pull request, on real
- * captures, with a camera, a cursor and highlights. Every frame is a pure function of time, so a
+ * The hero showcase's timeline: the App walking through the billing example on real captures, with a
+ * camera, a cursor and highlights. An idea moves to an agent; you read the Plan and approve it, watch the
+ * list, look into the code, read the result, approve it and create the pull request. Every frame is a pure function of time, so a
  * station can seek to its step and a capture can render any frame. Points and rectangles are
  * percentages of the App window (the capture without its 50 px frame); a camera is a centre and a zoom.
  *
@@ -12,7 +13,8 @@
 import BOARD from "./board-geometry.json";
 import GEOMETRY from "./tour-geometry.json";
 
-export type Shot = "board-idea" | "board-planning" | "plan" | "implement" | "verify" | "pull-request";
+export type Shot = "board-idea" | "board-planning" | "plan" | "plan-screen" | "implement" | "implement-code"
+  | "verify" | "verify-proof" | "approved" | "pull-request";
 export type Point = { x: number; y: number };
 export type Rect = Point & { w: number; h: number };
 export type Camera = Point & { s: number };
@@ -28,7 +30,7 @@ type Beat =
 export type Chapter = { id: string; dur: number; beats: Beat[] };
 
 type Box = [number, number, number, number];
-type Measured = { rail: Record<string, Box>; targets: Record<string, Box> };
+type Measured = { targets: Record<string, Box> };
 const G = GEOMETRY as unknown as { window: { width: number; height: number }; shots: Record<Shot, Measured> };
 
 /** A measured box as a rectangle of the window, with a little air around it. */
@@ -45,16 +47,11 @@ function windowRect([x, y, w, h]: number[], pad = 0): Rect {
 const centre = (r: Rect): Point => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
 /** Where the cursor rests to point at a highlight: its right end, where rows keep their chevrons and counts. */
 const tip = (r: Rect): Point => ({ x: r.x + r.w - Math.min(2.5, r.w / 4), y: r.y + Math.min(r.h / 2, 3.5) });
-/** Where to press a step on the rail of the screen showing: its icon. */
-function rail(shot: Shot, step: string): Point {
-  const [x, y, w, h] = G.shots[shot].rail[step];
-  return { x: ((x + w / 2) / G.window.width) * 100, y: ((y + h * 0.36) / G.window.height) * 100 };
-}
 /** The App's sidebar is 232 px wide; the work area starts where it ends. */
 const SIDEBAR = (232 / G.window.width) * 100;
 /**
  * The work area beside the sidebar: the zoom just drops the sidebar. It stays at the top, where the
- * step rail is, and moves down only as far as the lowest of `rects` needs.
+ * header's buttons are, and moves down only as far as the lowest of `rects` needs.
  */
 function work(...rects: Rect[]): Camera {
   const s = 100 / (100 - SIDEBAR), seen = 100 / s;
@@ -68,58 +65,65 @@ const picked = centre(idea);
 // The card lands where the agents lane shows it, which can be higher than the idea stood.
 const dropped = { x: centre(planning).x, y: picked.y + planning.y - idea.y };
 const same = (a: Camera, b: Camera) => Math.abs(a.y - b.y) < 0.01;
+/** One highlight around two parts that belong together. */
+const around = (a: Rect, b: Rect): Rect => {
+  const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+  return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+};
 
 /**
  * Board positions come from the handoff captured with record-showcase.mjs --board.
- * The walkthrough opens on the whole App and moves into the work area, where it stays: each chapter
- * clicks its step on the rail, points at what the step shows (moving down only when that sits low)
- * and comes back up to the rail. After the pull request it shows the whole App again.
+ * The walkthrough opens on the whole App and moves into the work area, where it stays, except for Code,
+ * which fills the window. The approval in the header leads from step to step. After the pull request it
+ * shows the whole App again.
  */
 function build(): Chapter[] {
   const r = rect;
-  const planChoice = r("plan", "choice", 2), choose = r("plan", "choose", 3);
-  const task = r("implement", "task", 2), testFirst = r("implement", "testFirst", 3);
-  const facts = r("verify", "facts"), review = r("verify", "review"), approve = r("verify", "approve", 3), pullRequest = r("verify", "pullRequest", 3);
-  const merged = r("pull-request", "merged"), card = r("pull-request", "card");
-  // Each chapter's rail click lands on the screen the previous chapter ended on.
-  const into = (from: Shot, step: string): Beat[] => [[0, "cur", rail(from, step), 650], [700, "click"], [800, "shot", step as Shot], [800, "say", step as Caption]];
-  // The cursor moves to point at what lights up, so it never rests on the step it clicked.
+  const lead = around(r("plan", "title"), r("plan", "lead")), views = r("plan-screen", "views"), approvePlan = r("plan-screen", "approve", 3);
+  const item = r("implement", "item", 1), code = r("implement", "code", 3), diff = r("implement-code", "diff", -4);
+  const facts = r("verify", "facts"), proof = r("verify-proof", "proof", 8), approve = r("verify-proof", "approve", 3);
+  const create = r("approved", "create", 3), list = r("pull-request", "list", 3);
+  // The cursor moves to point at what lights up, so it never rests on the button it clicked.
   const show = (at: number, target: Rect): Beat[] => [[at - 250, "cur", tip(target), 650], [at, "mark", target]];
-  // Down to what sits low, and back up to the rail before the next step; nothing when it all shows from the top.
+  // Down to what sits low; nothing when it shows from the top.
   const down = (at: number, cam: Camera): Beat[] => (same(cam, TOP) ? [] : [[at, "cam", cam, 650]]);
-  const up = (at: number, cam: Camera): Beat[] => (same(cam, TOP) ? [] : [[at, "cam", TOP, 650]]);
-  const planCam = work(planChoice, choose), implementCam = work(task, testFirst);
+  // To a button in the header: the highlight goes first, then the camera comes back up from `cam`.
+  const press = (at: number, target: Rect, cam: Camera = TOP): Beat[] => [
+    [at, "mark", null], ...(same(cam, TOP) ? [] : [[at + 50, "cam", TOP, 650] as Beat]),
+    [at + 50, "cur", centre(target), 750], [at + 900, "click"]];
+  const screenCam = work(views), proofCam = work(proof), listCam = work(list);
   return [
     // Dragging an idea to With agents starts the Plan.
-    { id: "plan", dur: 10100, beats: [
+    { id: "plan", dur: 12400, beats: [
       [0, "shot", "board-idea"], [0, "say", "board"],
       [0, "cur", picked, 620], [180, "mark", windowRect(BOARD.idea, 3)],
       [700, "click"], [800, "cam", TOP, 750], [1150, "mark", null],
       [1400, "cur", dropped, 1100], [2500, "shot", "board-planning"],
       [2620, "mark", windowRect(BOARD.planning, 3)], [3480, "mark", null],
       [3670, "click"], [3900, "shot", "plan"], [3900, "say", "plan"],
-      ...down(4100, planCam), ...show(5200, planChoice),
-      [6600, "cur", centre(choose), 800], [7500, "click"], [7600, "mark", choose],
-      [8900, "mark", null], ...up(9000, planCam)] },
-    { id: "implement", dur: 6400, beats: [
-      ...into("plan", "implement"),
-      ...down(1000, implementCam),
-      // One slice, task by task; its test is written first.
-      ...show(2100, task),
-      ...show(3500, testFirst),
-      [5200, "mark", null], ...up(5300, implementCam)] },
-    { id: "verify", dur: 11800, beats: [
-      ...into("implement", "verify"),
-      // Recorded progress, then the code to read.
-      ...show(1700, facts),
-      ...show(2900, review),
-      // Approve saves the decision; Pull request is the separate action that starts publication.
-      [4100, "mark", null],
-      [4200, "cur", centre(approve), 750], [5100, "click"], [5200, "mark", approve], [5600, "mark", null],
-      [5700, "cur", centre(pullRequest), 650], [6500, "click"], [6600, "mark", pullRequest], [6800, "shot", "pull-request"], [6800, "say", "pull-request"], [6900, "mark", null],
-      ...show(8000, merged),
-      ...show(9300, card),
-      [10300, "mark", null], [10500, "cam", null, 1100]] },
+      // The page from its title, then further down at the screen it draws.
+      ...show(4900, lead),
+      [6700, "mark", null], [6900, "shot", "plan-screen"], ...down(6900, screenCam),
+      ...show(7700, views),
+      ...press(10100, approvePlan, screenCam), [11200, "mark", approvePlan], [12050, "mark", null]] },
+    { id: "implement", dur: 8600, beats: [
+      [0, "shot", "implement"], [0, "say", "implement"],
+      // One short list, and the code beside it while the agents work.
+      ...show(1000, item),
+      ...press(3000, code), [4000, "shot", "implement-code"], [4000, "cam", null, 650],
+      ...show(5000, diff),
+      [8000, "mark", null], [8100, "cam", TOP, 480]] },
+    { id: "verify", dur: 14600, beats: [
+      [0, "shot", "verify"], [0, "say", "verify"],
+      ...show(1000, facts),
+      [2700, "mark", null], [2900, "shot", "verify-proof"], ...down(2900, proofCam),
+      ...show(3700, proof),
+      // Approve saves the decision; Create pull request is the separate action that publishes.
+      ...press(6000, approve, proofCam), [7000, "shot", "approved"],
+      [7500, "mark", create], ...press(8600, create),
+      [9600, "shot", "pull-request"], [9600, "say", "pull-request"],
+      ...down(9800, listCam), ...show(10700, list),
+      [12900, "mark", null], [13100, "cam", null, 1100]] },
   ];
 }
 
@@ -232,7 +236,7 @@ export const stillFrame = (step: number): Frame => ({
   from: CHAPTERS[step].id as Shot, to: CHAPTERS[step].id as Shot, fade: 1,
 });
 
-/** Where a station starts its step: as its screen comes in, after the rail click. */
+/** Where a station starts its step: as its screen comes in. */
 export function seekTime(step: number): number {
   const shot = CHAPTERS[step].beats.find((b) => b[1] === "shot" && b[2] === CHAPTERS[step].id);
   return STARTS[step] + (shot ? shot[0] : 0);
@@ -240,4 +244,4 @@ export function seekTime(step: number): number {
 
 /** Each shot's capture; all share the 50 px frame and the 1280 px App width, so one crop fits them. */
 export const shotSrc = (shot: Shot, theme: "light" | "dark") => `/product/${shot}-${theme}.webp`;
-export const SHOTS: Shot[] = ["board-idea", "board-planning", "plan", "implement", "verify", "pull-request"];
+export const SHOTS: Shot[] = ["board-idea", "board-planning", "plan", "plan-screen", "implement", "implement-code", "verify", "verify-proof", "approved", "pull-request"];

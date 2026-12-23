@@ -29,7 +29,7 @@ describe("FAQ", () => {
 
   it("explains local plans without hiding the coding agent's provider", () => {
     const answer = FAQS.find(({ question }) => question === "Where do my code and plans live?")?.answer;
-    expect(answer).toContain("plans as Markdown files in your project");
+    expect(answer).toContain("pages, plans and evidence as files in your project");
     expect(answer).toContain("doesn’t host your code or project work");
     expect(answer).toContain("provider under your own account and settings");
   });

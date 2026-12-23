@@ -106,7 +106,7 @@
 </tr>
 <tr>
 <td><code>page</code></td>
-<td>On a <code>plan</code>, <code>build</code> or <code>verify</code> stage: the Markdown outline of its page, for example <code>pages/plan.md</code>. It takes the place of <code>sections</code> and the Plan&#39;s <code>blocks</code>. <a href="docs--factories--authoring.html#pages">Formats and options</a></td>
+<td>On a <code>plan</code>, <code>build</code> or <code>verify</code> stage: a Markdown file with the sections its page always has, for example <code>pages/plan.md</code>. It takes the place of <code>sections</code> and the Plan&#39;s <code>blocks</code>. Those of a <code>build</code> stage stand on the page of the next stop. Words for a format or layout in the headings of older files are ignored (<a href="docs--factories--authoring.html#page-sections">sections</a>)</td>
 </tr>
 <tr>
 <td><code>suite</code></td>
@@ -114,7 +114,7 @@
 </tr>
 <tr>
 <td><code>sections</code></td>
-<td>Under <code>blueprint.stages.plan.x-qualitylayer.sections</code>, add a block with <code>- { component: ql/plan/blast-radius-map, after: approach }</code>. For a text section use <code>- { add: risks, title: Risks, as: text, after: approach }</code>; <code>as</code> also takes <code>key-rows</code>, <code>bullets</code>, <code>numbered</code>, <code>table</code>, <code>gallery</code> and <code>fold</code></td>
+<td>Under <code>blueprint.stages.plan.x-qualitylayer.sections</code>, add a block with <code>- { component: ql/plan/blast-radius-map, after: approach }</code>. For a section of your own use <code>- { add: risks, title: Risks, as: text, after: approach }</code>. The schema needs <code>as</code>; it no longer changes how the page looks</td>
 </tr>
 <tr>
 <td><code>parallel</code></td>
@@ -135,6 +135,7 @@
 </tbody></table>
 <p>Some keys only describe the factory; QualityLayer does not act on them: <code>workspace</code>, <code>permissions.unattendedMax</code>, a stage&#39;s <code>concurrency</code>, <code>questions</code>, <code>session</code>, <code>uses</code> and <code>artifacts</code>, a review&#39;s <code>isolation</code>, and <code>whileBuilding</code>, which older files may still hold. It checks <code>benchmarks/</code> and <code>scorers/</code> folders against their schema and does not run them.</p>
 <p><code>taskTypes</code> with one entry decides the kind of task. A stage&#39;s and a worker&#39;s text, and the Plan sections and blocks, reach the agent in the brief of the stage they belong to, read from the version pinned to the task.</p>
+<p>A gate stands under <code>blueprint.stages.&lt;id&gt;.gates.&lt;gate&gt;</code>. Its <code>prompt</code> says what the person reviews there, and the agent draws the page of that stop for it (<a href="docs--factories--authoring.html#pages">the page at each stop</a>).</p>
 <h2 id="blocks-catalog">Built-in building blocks</h2><table>
 <thead>
 <tr>

@@ -206,7 +206,7 @@ describe("release media freshness", () => {
     const f = fixture();
     f.put("backend.txt", "Backend-only fix"); f.git("add", "backend.txt"); f.git("commit", "-qm", "Backend fix");
     expect(captureSource(f.root).sourceCommit).not.toBe(f.source.sourceCommit);
-    expect(f.check()).toMatchObject({ ok: true, staleScenes: [], demoNeedsCheck: false, checkedImages: 6 });
+    expect(f.check()).toMatchObject({ ok: true, staleScenes: [], demoNeedsCheck: false, checkedImages: 4 });
   });
 
   it("reuses original capture provenance after a version-only bump", () => {
@@ -229,11 +229,13 @@ describe("release media freshness", () => {
     if (kind === "missing") rmSync(join(f.root, path)); else f.put(path, "not the captured bytes");
     expect(f.check().issues).toContainEqual(expect.objectContaining({ kind: "asset-bytes", file: "plan-light.webp" }));
   });
-  it("includes the existing mobile Hero images outside the product folder", () => {
+  it("checks the phone Hero outside the product folder with the question it shows", () => {
     const f = fixture();
     f.put("docs/site/public/hero/your-turn-light.webp", "old Hero");
-    expect(f.check().issues).toContainEqual(expect.objectContaining({ kind: "asset-bytes", file: "your-turn-light.webp" }));
-    expect(f.check().staleScenes).toEqual(["plan"]);
+    const checked = checkCaptures(f.root, { scenes: ["question"], chapterIds: ["intro"] });
+    expect(checked.issues).toContainEqual(expect.objectContaining({ kind: "asset-bytes", file: "your-turn-light.webp" }));
+    expect(checked.staleScenes).toEqual(["question"]);
+    expect(f.check().ok).toBe(true);
   });
 
   it("detects a missing referenced docs copy and a stale existing docs copy", () => {

@@ -1,13 +1,13 @@
 ---
 title: In your agent
-description: Run the three steps in your coding agent's chat, and answer and approve there without opening the App.
+description: Run the three steps in your coding agent's chat, and answer and approve there. The pages you read open in your browser.
 mdx:
   format: mdx
 ---
 
 import { Card, CardGroup, Steps, Step, Tabs, Tab, Tip, Note, Flow, Screenshot, NextSteps } from "@site/src/components/kit";
 
-Plan, Implement and Verify run in your agent's chat. You answer the questions and approve the Plan and the finished change there. Open the App only when you want to read the documents or review the code.
+Plan, Implement and Verify run in your agent's chat. You answer the questions and approve the Plan and the finished change there. The page you decide on opens in your browser.
 
 Your agent can do the rest of the App's work too: "set up a factory for hotfixes", "schedule this build for tonight", "stop the idle agents". Approving, deleting and publishing need your own words in the chat, and a few steps, such as switching on a [trigger](factories/triggers.mdx), stay with you in the App.
 
@@ -16,7 +16,7 @@ Your agent can do the rest of the App's work too: "set up a factory for hotfixes
   nodes={[
     { icon: "message-square", label: "You ask", detail: "In plain words" },
     { icon: "network", label: "Plan", detail: "Questions in the agent's picker", tone: "plan" },
-    { icon: "code-xml", label: "Implement", detail: "Slices, test first", tone: "implement" },
+    { icon: "code-xml", label: "Implement", detail: "Step by step, test first", tone: "implement" },
     { icon: "shield-check", label: "Verify", detail: "Your final approval", tone: "verify" },
   ]}
 />
@@ -61,17 +61,19 @@ Approvals work in both places either way: the first answer counts. Tasks you sta
 
 <Steps>
   <Step title="Questions">In Plan, in the agent's own picker.</Step>
-  <Step title="The Plan">A short summary and the path of the full file, any **Your call** to settle, then **Approve Plan**, **Give feedback** or **Show the Plan**. Your agent waits with `qualitylayer gate wait`.</Step>
+  <Step title="The Plan">The page opens in your browser. The chat shows a short summary, any **Your call** to settle, then **Approve Plan**, **Give feedback** or **Show the Plan**, which prints it in the chat. Your agent waits with `qualitylayer gate wait`.</Step>
   <Step title="The build">After approval your agent builds in the same session. With a fresh session chosen in [Standard's defaults](reference/settings.mdx#standard-defaults) or under **Approve ▾**, it first offers that session's prompt to paste into a new session or another agent.</Step>
-  <Step title="Verify">The final approval, once every point is proven.</Step>
+  <Step title="Verify">The result page opens the same way, and you give the final approval in the chat.</Step>
 </Steps>
+
+Where no browser can open, such as over SSH or in CI, the chat names the link or the page's file instead.
 
 Only your own pick or words count as an answer or an approval. The Plan in a fictional task:
 
 ```text
 Plan ready: Add a CSV export to the Orders page
 Adds an Export button that downloads the rows you filtered.
-Full text: docs/plans/csv-export/01-plan.md
+The page is open in your browser.
 
   Approve Plan
   Give feedback

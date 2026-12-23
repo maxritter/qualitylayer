@@ -15,7 +15,7 @@ Read the task on the left and work with your agent on the right. The App runs on
   <Card title="Sidebar" icon="list-todo" href="#sidebar">Home, Board, Factories, Artifacts and your tasks by project.</Card>
   <Card title="Board" icon="lightbulb" href="#board">Decide what to build next and hand ideas to your agents.</Card>
   <Card title="Factories" icon="spline" href="/docs/factories">Each factory's Blueprint beside your agent or its YAML, and **Runs** with the time and tokens of every stage.</Card>
-  <Card title="Step page" icon="network" href="/docs/steps/plan">Answer questions and review plans, changes and evidence.</Card>
+  <Card title="Task page" icon="network" href="/docs/steps/plan">Answer questions, read the page your agent drew and look into the code.</Card>
 </CardGroup>
 
 The **Right dock** keeps **Conversation**, **Terminal** and **Files** beside the page. With five or more custom stages, the header's step strip takes two rows.
@@ -124,22 +124,33 @@ When nothing waits for you, describe the next change right here and press **Star
 
 </details>
 
-## Documents and your agent {#comments-and-artifacts}
+## The page of a stage {#stage-page}
+
+Every stage of every factory looks the same, whatever it is called.
 
 <CardGroup cols={2}>
-  <Card title="Files" icon="file-text">Everything the task made: documents, designs, diagrams, screenshots, the changed files and the [pull request](steps/pull-request.mdx). **Records** opens `records/` and `evidence/`.</Card>
+  <Card title="While agents work" icon="list-todo">One short list: the steps of the build, or the checks and reviews. Every row is closed until you open it.</Card>
+  <Card title="When you are needed" icon="file-text">One page, drawn by your agent for this stop. Above it stands a line of facts from QualityLayer's own records.</Card>
+</CardGroup>
+
+Once code has changed, a switch in the header leads to **Code**: from **Progress** while agents work, from **Result** when the page is there. Your decision is always in the header.
+
+## Pages, files and your agent {#comments-and-artifacts}
+
+<CardGroup cols={2}>
+  <Card title="Files" icon="file-text">Everything the task made: documents, designs, screenshots, the changed files and the [pull request](steps/pull-request.mdx). **Records** opens `records/` and `evidence/`. The agents' files, with the build steps and every decision, are here too.</Card>
   <Card title="Reader" icon="app-window">A whole document, with **On this page** and **Copy document**.</Card>
 </CardGroup>
 
-**Copy as Markdown** keeps Mermaid and picture names; **Copy formatted** includes the pictures. Working artifacts are compact entries in **Files**; **Open full size** shows the whole page.
+**Copy as Markdown** and **Copy formatted** take a page or document with you, the second with its pictures. Working artifacts are compact entries in **Files**; **Open full size** shows the whole page.
 
-Compare screens with **Before / Split / Side-by-Side / After**, and click a built screen or artifact to pin a note on it. Select a passage or mark code lines, add files or paste an image, and send it to your agent's Conversation or Terminal. A request never approves a Plan, changes the approved scope or settles the final approval.
+Press **Annotate** and click a spot on a page, select a passage, or mark code lines. Write what should change, add files or paste an image, and send it. On the Plan your agent hears it at once; on a finished change your comments go back with your decision. **Compare** puts the page you last saw beside the new one. A comment never approves anything or changes the approved scope.
 
 ## Code review {#code-review}
 
-<Screenshot name="verify-review" alt="The code review: the changed files grouped beside the diff, with why each file changed" />
+<Screenshot name="verify-review" alt="Code in the App: the changed files grouped by the steps of the Plan, beside the diff" />
 
-Open **Changes** in the header, or **Review the code** in Verify or Files. Read one file or all, as **Unified** or **Split** diffs, or pick **Full file › Version** for an exact revision. **Mark all viewed** and **Reset viewed** track your progress; filter the list first to apply them to matching files only. **Exit** returns you where you were; while your approval waits, it reads **Finish code review**.
+Switch to **Code** in the header, or open the changed files under **Files**. Read one file or all, as **Unified** or **Split** diffs, or pick **Full file › Version** for an exact revision. **Mark all viewed** and **Reset viewed** track your progress; filter the list first to apply them to matching files only. **Exit** returns you where you were.
 
 ## What it costs {#cost}
 
@@ -176,6 +187,6 @@ The band above your prompt shows only the task attached to that Claude Code sess
 
 <NextSteps items={[
   { title: "Your first task", href: "/docs/first-task", text: "Plan, build and review one small change." },
-  { title: "Artifacts", href: "/docs/artifacts", text: "The diagrams and clickable screens your agent draws." },
+  { title: "Artifacts", href: "/docs/artifacts", text: "The mockups and clickable screens your agent draws." },
   { title: "Settings", href: "/docs/reference/settings", text: "Workflow, agents, memory and usage." },
 ]} />

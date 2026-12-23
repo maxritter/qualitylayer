@@ -138,7 +138,7 @@ def factory_stack(theme="light"):
     layers = [
         ("Factories as code", [
             ("factory.yaml", "Stages and approvals"),
-            ("Blocks", "Plan sections"),
+            ("Blocks", "For the Plan page"),
             ("Checks", "Commands"),
             ("Reviews", "Briefs for agents"),
             ("Automations", "Schedules"),
@@ -159,7 +159,7 @@ def factory_stack(theme="light"):
         ]),
         ("Stages and approvals", [
             ("Blueprint", "Every stage in one picture"),
-            ("You decide", "Approve the Plan and the change"),
+            ("You decide", "Read one page at each stop"),
         ]),
         ("Where work starts", [
             ("App and command line", "macOS, Windows, Linux"),
@@ -215,10 +215,10 @@ def factory_blueprint(theme="light"):
     # (role colour, soft fill, name, what happens there, your approval)
     stages = [
         (p["blue"], p["blue_soft"], "Start", "A task, an issue or a schedule", None),
-        (p["blue"], p["blue_soft"], "Plan", "Questions, diagrams and mockups", "You approve the Plan"),
-        (p["blue"], p["blue_soft"], "Implement", "Built test first, slice by slice", None),
+        (p["blue"], p["blue_soft"], "Plan", "Questions, then one page to read", "You approve the Plan"),
+        (p["blue"], p["blue_soft"], "Implement", "Built step by step, test first", None),
         (p["violet"], p["violet_soft"], "Checks and reviews", "Your checks, then agent reviews", None),
-        (p["amber_dot"], p["amber_soft"], "Verify", "Proof for each agreed point", "You approve the change"),
+        (p["amber_dot"], p["amber_soft"], "Verify", "One page: what was built and proven", "You approve the change"),
     ]
     gap, y = 40, 28
     spans = []
@@ -288,9 +288,9 @@ def factory_cycle(theme="light"):
         out.append(_t(x, y, name, p["text"], size=20, weight=600, anchor=anchor))
         out.append(_t(x, y + 23, line, p["muted"], size=15, anchor=anchor))
 
-    stage(cx + 142, cy - 104, "Plan", "Questions, diagrams, mockups", "start")
+    stage(cx + 142, cy - 104, "Plan", "Questions, then one page", "start")
     stage(cx + 142, cy + 104, "Implement", "Built test first", "start")
-    stage(cx - 142, cy + 104, "Verify", "Checks and reviews", "end")
+    stage(cx - 142, cy + 104, "Verify", "Checks, reviews, one page", "end")
     stage(cx - 142, cy - 104, "Watch and remember", "Pull requests and lessons", "end")
 
     def decision(bx, by, bw, label, x1, y1, x2, y2):
@@ -330,10 +330,10 @@ def factory_system(theme="light"):
     out.append(_t(616, top + 43, "QualityLayer moves the work along", engine, size=17, weight=650, anchor="middle"))
     out.append(_t(616, top + 63, "Fixed rules, no model tokens", p["muted"], size=14, anchor="middle"))
     stages = [
-        ("Plan", p["blue"], "Questions and", "a visual Plan"),
-        ("Implement", p["blue"], "Built test first,", "slice by slice"),
+        ("Plan", p["blue"], "Questions, then", "one page to read"),
+        ("Implement", p["blue"], "Built step by", "step, test first"),
         ("Checks, reviews", p["violet"], "Your checks, then", "agent reviews"),
-        ("Verify", p["amber_dot"], "Proof for each", "agreed point"),
+        ("Verify", p["amber_dot"], "One page: built", "and proven"),
     ]
     sw_c, sg, sy, sh = 145, 16, top + 104, 142
     centers = []

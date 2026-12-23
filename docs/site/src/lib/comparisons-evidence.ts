@@ -4,84 +4,84 @@ import { PRICE_SUMMARY } from "./pricing.ts";
 type RowTuple = [topic: string, qualitylayer: string, other: string, source: number];
 type SourceTuple = [label: string, url: string];
 
-const CHECK_RESULT = "Verify records evidence for each agreed outcome. Verify then shows the finished change and its proof.";
-const VISUAL_PLAN = "A visual Plan with diagrams and clickable artifacts, written once your agent has read the code. You approve it before code.";
+const CHECK_RESULT = "Verify records evidence for each agreed outcome. Then you read one page: what was built and how it was proven, with the code beside it.";
+const VISUAL_PLAN = "One page, drawn once your agent has read the code: what changes, the screens before and after, and how it will be proven. You approve it before code.";
 
 const ROWS_BY_SLUG: Record<string, RowTuple[]> = {
   superpowers: [
-    ["Agree on the change", "Review architecture diagrams and clickable artifacts, then approve the Plan before code.", "Brainstorming proposes two or three approaches, writes a design document and is meant to build nothing until you approve it.", 2],
-    ["Build it", "Slices are built test first, with the agreed outcomes kept beside each slice.", "A plan of two-to-five-minute tasks, each with file paths, code and verification steps, run by subagents.", 1],
-    ["Check the result", "Verify records output, screenshots or files for each agreed outcome, then brings the finished change to your review.", "Code review against the plan blocks on critical issues; finishing a branch verifies tests and offers merge, pull request, keep or discard.", 1],
+    ["Agree on the change", "Read the Plan as one page, with screens you can click, then approve it before code.", "Brainstorming proposes two or three approaches, writes a design document and is meant to build nothing until you approve it.", 2],
+    ["Build it", "The Plan's steps are built test first. You see them as one short list, with the code beside it.", "A plan of two-to-five-minute tasks, each with file paths, code and verification steps, run by subagents.", 1],
+    ["Check the result", "Verify records output, screenshots or files for each agreed outcome, then shows you one page with the result, and the code beside it.", "Code review against the plan blocks on critical issues; finishing a branch verifies tests and offers merge, pull request, keep or discard.", 1],
     ["Price and licence", PRICE_SUMMARY, "Free, open source under the MIT licence.", 3],
   ],
   "spec-kit": [
-    ["Define the work", "Plan visually with diagrams and clickable artifacts; approve the Plan before implementation.", "Create a constitution, specification, technical plan and dependency-ordered tasks.", 1],
+    ["Define the work", "Read the Plan as one page, with screens you can click; approve it before implementation.", "Create a constitution, specification, technical plan and dependency-ordered tasks.", 1],
     ["Check the artifacts", "Keep the agreed outcomes with the task through Implement and Verify.", "Use clarification, requirements checklists and cross-artifact analysis as quality checks.", 2],
     ["Check the implementation", CHECK_RESULT, "Converge assesses code against spec, plan and tasks, appending remaining work. The bug-fixing extension records verification too.", 1],
-    ["Adapt the process", "Use the documented Plan, Implement and Verify flow in the App and your agent.", "Customize with extensions, presets, workflows and project-local overrides.", 1],
+    ["Adapt the process", "Use the Standard factory with Plan, Implement and Verify, or define your own stages, checks and stops in YAML.", "Customize with extensions, presets, workflows and project-local overrides.", 1],
     ["Price and licence", PRICE_SUMMARY, "Free, open source under the MIT licence.", 4],
   ],
   openspec: [
-    ["Plan a change", "Review diagrams and clickable artifacts in the App, then approve the Plan.", "Create a proposal with spec deltas, design and tasks; revise artifacts as needed.", 1],
+    ["Plan a change", "Read the Plan as one page, with screens you can click, then approve it.", "Create a proposal with spec deltas, design and tasks; revise artifacts as needed.", 1],
     ["Verify the code", "Record evidence from the running program for each agreed outcome, with independent review enabled by default.", "The optional verify skill reports completeness, correctness and coherence against the artifacts.", 2],
-    ["Finish the change", "Review the evidence and recorded checks; approve locally, or ask QualityLayer to open and follow a pull request.", "Archive the change and sync its spec updates. Archive warns about incomplete artifacts or tasks.", 2],
+    ["Finish the change", "Read the result page and the code beside it, then approve both at once. One button opens the pull request.", "Archive the change and sync its spec updates. Archive warns about incomplete artifacts or tasks.", 2],
     ["Price and licence", PRICE_SUMMARY, "Free, open source under the MIT licence.", 4],
   ],
   "bmad-method": [
-    ["Plan the work", "A visual Plan you approve; Implement cuts it into slices.", "Choose a planning path by size: a brief, PRD, architecture, UX documents and stories in tickets.toml.", 2],
+    ["Plan the work", "One page you approve, drawn at the size of the change; Implement builds it step by step.", "Choose a planning path by size: a brief, PRD, architecture, UX documents and stories in tickets.toml.", 2],
     ["Approve", "Approve the Plan before code and the result at Verify.", "Approve the build plan or ask for changes; when the build is done, marking it done is yours.", 4],
-    ["Check the result", "Verify records evidence for each agreed outcome; failing or blocked checks stay visible in your review.", "Several reviewers examine the diff in parallel; findings are sorted into patch, defer and decision needed. A separate skill generates API and end-to-end tests.", 3],
+    ["Check the result", "Verify records evidence for each agreed outcome; the page you approve names every check that failed or did not run.", "Several reviewers examine the diff in parallel; findings are sorted into patch, defer and decision needed. A separate skill generates API and end-to-end tests.", 3],
     ["Price and licence", PRICE_SUMMARY, "Free, open source under the MIT licence.", 5],
   ],
   gsd: [
-    ["Agree on the change", "A visual Plan you approve before code.", "Discuss captures implementation decisions; a plan checker confirms plans are complete, consistent and in scope.", 2],
+    ["Agree on the change", "One page you read and approve before code.", "Discuss captures implementation decisions; a plan checker confirms plans are complete, consistent and in scope.", 2],
     ["Check the result", "Verify records evidence for each agreed outcome on the running program.", "A verifier checks requirement coverage; a walkthrough logs issues per deliverable, then plans the fixes.", 3],
-    ["Ship", "Review the evidence and recorded checks, then approve; QualityLayer can open and follow the pull request.", "Ship creates the pull request from the plan and verification status.", 3],
+    ["Ship", "Read the result page and the code beside it, then approve; QualityLayer can open and follow the pull request.", "Ship creates the pull request from the plan and verification status.", 3],
     ["Price and licence", PRICE_SUMMARY, "GSD Core is free and open source under the MIT licence.", 5],
   ],
   kiro: [
-    ["Shape the specification", "Use visual architecture and clickable artifacts, with a human-approved Plan.", "Generate requirements, design and tasks; start from requirements or a technical design.", 1],
+    ["Shape the specification", "One page with the screens before and after and how it works, which you approve.", "Generate requirements, design and tasks; start from requirements or a technical design.", 1],
     ["Verify behavior", "Check each agreed outcome on the running program and retain the evidence for your review.", "In the IDE, derive executable properties from specs and test generated inputs for counterexamples.", 2],
-    ["Review planning", "Approve the Plan before code, then inspect outcome evidence at the final review.", "Review spec documents with comments on exact passages. Quick Spec can generate artifacts without approval steps.", 3],
+    ["Review planning", "Approve the Plan before code, then read the result page with the evidence for each outcome.", "Review spec documents with comments on exact passages. Quick Spec can generate artifacts without approval steps.", 3],
     ["Price", PRICE_SUMMARY, "Kiro Free includes 50 credits a month; paid plans cost $20 to $200 a month.", 4],
   ],
   traycer: [
-    ["Plan a feature", "A visual Plan you approve, then Implement cuts it into slices.", "Skills write an epic brief, core flows, a tech plan and a ticket breakdown you approve.", 2],
+    ["Plan a feature", "One page you approve, then Implement builds it step by step.", "Skills write an epic brief, core flows, a tech plan and a ticket breakdown you approve.", 2],
     ["Check the result", CHECK_RESULT, "Execution checks each batch against the plan; a review skill writes prioritized findings, and an autobuild mode iterates against a grading rubric with a separate evaluator.", 3],
     ["Follow the process", "The steps run in order, each with its approval or recorded check.", "The steps are skills you pick yourself; Traycer does not enforce them as an automatic pipeline.", 3],
     ["Price and licence", PRICE_SUMMARY, "Free, open source under the MIT licence.", 6],
   ],
   "compound-engineering": [
-    ["Plan", "A visual Plan, written once your agent has read the code, that you approve before code.", "Brainstorm writes requirements; plan turns them into implementation-ready plans, and by default standard and deep plans stop for you to confirm the scope.", 2],
-    ["Review", "Verify records evidence for each agreed outcome; you approve the result at Verify.", "By default, a report-only multi-agent review checks the diff against the plan's requirements, with P0 to P3 findings.", 3],
+    ["Plan", "One page, drawn once your agent has read the code, that you approve before code.", "Brainstorm writes requirements; plan turns them into implementation-ready plans, and by default standard and deep plans stop for you to confirm the scope.", 2],
+    ["Review", "Verify records evidence for each agreed outcome; you read the result page with the code beside it and approve both at once.", "By default, a report-only multi-agent review checks the diff against the plan's requirements, with P0 to P3 findings.", 3],
     ["Learn", "Lessons from each task are saved and offered to later tasks.", "A compound step writes learnings to docs/solutions for the next plan.", 1],
     ["Price and licence", PRICE_SUMMARY, "Free, open source under the MIT licence.", 4],
   ],
   "claude-code-plan-mode": [
-    ["Plan", "A visual Plan with diagrams and clickable artifacts, written once your agent has read the code.", "Claude explores without editing source, then presents a text plan you can edit.", 1],
+    ["Plan", "One page, drawn once your agent has read the code: what changes, the screens before and after, and how it will be proven.", "Claude explores without editing source, then presents a text plan you can edit.", 1],
     ["Approve", "Approve the Plan before code and the result at Verify.", "Approve and start, approve with manual edit approval, or keep planning.", 1],
-    ["Check the result", "Verify records evidence for each agreed outcome; then the same page shows the finished change and its proof.", "Verification is separate from plan mode: tests, goals, hooks, review subagents and the bundled /verify, which builds and runs your app.", 2],
+    ["Check the result", "Verify records evidence for each agreed outcome; then you read a second page with the result and its proof.", "Verification is separate from plan mode: tests, goals, hooks, review subagents and the bundled /verify, which builds and runs your app.", 2],
   ],
   "cursor-plan-mode": [
-    ["Plan", "A visual Plan with diagrams and clickable artifacts, written once your agent has read the code.", "The agent asks questions, researches the codebase and writes a plan you edit before building.", 1],
-    ["Larger work", "Implement cuts the approved Plan into slices that agents build test first.", "Projects (beta): a coordinator plans and directs agents that implement and test parts in parallel.", 2],
-    ["Check the result", "Verify records evidence for each agreed outcome; then the same page shows the finished change and its proof before approval.", "Bugbot, billed separately by usage, reviews pull requests for bugs, security issues and code quality.", 3],
+    ["Plan", "One page, drawn once your agent has read the code: what changes, the screens before and after, and how it will be proven.", "The agent asks questions, researches the codebase and writes a plan you edit before building.", 1],
+    ["Larger work", "Implement builds the approved Plan step by step, test first; independent steps can go to subagents.", "Projects (beta): a coordinator plans and directs agents that implement and test parts in parallel.", 2],
+    ["Check the result", "Verify records evidence for each agreed outcome; then you read a second page with the result and its proof before you approve.", "Bugbot, billed separately by usage, reviews pull requests for bugs, security issues and code quality.", 3],
     ["Price", PRICE_SUMMARY, "Cursor Free has limited usage; paid plans cost $8 to $200 a month as part of The X Subscription.", 4],
   ],
   "codex-plan-mode": [
-    ["Plan", "A visual Plan with diagrams and clickable artifacts, written once your agent has read the code, saved as Markdown in your repository.", "Codex reads the repository, asks clarifying questions and proposes a plan in the session.", 2],
-    ["Approve", "Approve the Plan before code and the result at Verify; ask your agent to revise selected passages.", "You read the plan in the terminal session and tell Codex to implement it.", 1],
+    ["Plan", "One page, drawn once your agent has read the code, with screens you can click. It is a file in your repository.", "Codex reads the repository, asks clarifying questions and proposes a plan in the session.", 2],
+    ["Approve", "Approve the Plan before code and the result at Verify; comment on any part of the page and your agent redraws it.", "You read the plan in the terminal session and tell Codex to implement it.", 1],
     ["Check the result", CHECK_RESULT, "Checking the result is up to you, your tests and any review step you add after plan mode.", 1],
   ],
   humanlayer: [
-    ["Agree on the change", "Review architecture diagrams and clickable artifacts, then approve the Plan before code.", "Use structured planning phases and collaborative design documents.", 1],
+    ["Agree on the change", "Read the Plan as one page, with screens you can click, then approve it before code.", "Use structured planning phases and collaborative design documents.", 1],
     ["Work in your agent", "Use your coding agent, with the App for planning and review.", "Use portable RPI skills in Claude Code or Codex, or work in the HumanLayer app.", 2],
     ["Check the result", "Verify records evidence for each agreed outcome; independent review is enabled by default and can be turned off in Settings.", "RPI works from local documents, with fresh sessions for its phases by default.", 2],
     ["Price and licence", PRICE_SUMMARY, "Open source under the Apache 2.0 licence. Hosted HumanLayer shut down on December 4, 2026; you run it yourself.", 3],
   ],
   "task-master": [
     ["Plan", VISUAL_PLAN, "Parse a PRD into tasks, analyze their complexity and expand the complex ones into subtasks.", 2],
-    ["Build it", "Implement cuts the approved Plan into slices built test first, each kept beside its agreed outcomes.", "The next command picks a pending task whose dependencies are done, and your agent implements it.", 2],
+    ["Build it", "Implement builds the approved Plan step by step, test first. You see one short list, with the code beside it.", "The next command picks a pending task whose dependencies are done, and your agent implements it.", 2],
     ["Check the result", CHECK_RESULT, "Each task carries a test strategy that describes how to verify it.", 2],
     ["Price and licence", PRICE_SUMMARY, "Free under the MIT licence with the Commons Clause, which does not allow selling it.", 3],
   ],
@@ -93,7 +93,7 @@ const ROWS_BY_SLUG: Record<string, RowTuple[]> = {
   ],
   aider: [
     ["Plan", VISUAL_PLAN, "Ask mode discusses without editing. Architect mode has one model propose the change and an editor model apply it.", 1],
-    ["Build it", "Implement cuts the approved Plan into slices built test first.", "Aider edits the files in the chat and commits each change to git.", 3],
+    ["Build it", "Implement builds the approved Plan step by step, test first.", "Aider edits the files in the chat and commits each change to git.", 3],
     ["Check the result", CHECK_RESULT, "Aider lints edited files by default. Tests run when you use /test or turn on auto test, and Aider tries to fix what fails.", 2],
     ["Price and licence", PRICE_SUMMARY, "Free, open source under the Apache 2.0 licence.", 4],
   ],
@@ -106,7 +106,7 @@ const ROWS_BY_SLUG: Record<string, RowTuple[]> = {
   devin: [
     ["Plan", VISUAL_PLAN, "Ask mode explores the code and scopes the task, then builds a prompt you send to an Agent session.", 2],
     ["Check the result", "Except on small routine tasks, an agent that did not write the code checks each agreed outcome and records evidence.", "After the pull request, Devin writes a short test plan for one main flow, runs it in a browser and sends a recording.", 3],
-    ["Review", "Verify shows the finished change and its evidence, and you approve before the pull request.", "Devin Review organizes the diff, flags likely bugs by confidence and syncs comments to GitHub.", 4],
+    ["Review", "You read one page with the result and how it was proven, with the code beside it, and approve before the pull request.", "Devin Review organizes the diff, flags likely bugs by confidence and syncs comments to GitHub.", 4],
     ["Price", PRICE_SUMMARY, "Devin Cloud, the cloud agent compared here, needs Pro at $20 a month or a higher plan.", 5],
   ],
   "claude-squad": [

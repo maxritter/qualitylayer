@@ -63,7 +63,10 @@ blueprint:
   start: { to: plan }
   stages:
     plan:
-      outputs: Visual Plan and Done means
+      outputs: The Plan, and how we prove it
+      gates:
+        plan:
+          prompt: Review what changes and how it is proven.
       x-qualitylayer: { surface: plan, memory: auto }
     implement:
       to: simplify
@@ -78,9 +81,10 @@ blueprint:
         surface: reviews
         parallel: [code, security]
     verify:
-      outputs: Proof of each Done means point
+      outputs: The result, and how it was proven
       x-qualitylayer: { surface: verify, suite: pre-pr }`,
     notes: [
+      "The prompt says what you review there. Your agent draws the page for it.",
       "QualityLayer runs the checks itself; fresh agents do the reviews.",
       "A blocking finding goes back to Implement, at most maxRounds times.",
     ],

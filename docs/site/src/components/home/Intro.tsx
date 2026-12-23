@@ -34,8 +34,8 @@ const MODELS: Chip[] = [
 const CHAIN: { icon: LucideIcon | "mark"; title: string; text: string; chips: string[]; ql?: true }[] = [
   { icon: Laptop, title: "Where you work", text: "Your task on the left, your agent on the right.", chips: ["QualityLayer App", "Browser"] },
   { icon: KeyRound, title: "Your agent", text: "It runs as its own program in its own terminal.", chips: ["Your login", "Your models"] },
-  { icon: "mark", title: "QualityLayer", text: "Plan, answer and review beside your agent.", chips: ["Visual plans", "Conversation"], ql: true },
-  { icon: FileText, title: "Your repository", text: "Every step is a Markdown file you can read, diff and commit.", chips: ["Plan", "Test runs"] },
+  { icon: "mark", title: "QualityLayer", text: "Questions, pages and code beside your agent.", chips: ["Pages", "Conversation"], ql: true },
+  { icon: FileText, title: "Your repository", text: "Pages, plans and test runs are files you can read, diff and commit.", chips: ["Plan", "Test runs"] },
 ];
 
 /** The other skills, each with something a person would say to their agent (Max approved the section, 2 November 2026). */

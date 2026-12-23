@@ -25,7 +25,7 @@ Name **QualityLayer** or **QL** in a request; your agent picks the matching [ski
 
 ## Existing plans {#existing-plans}
 
-Run `qualitylayer task start --from-plan ./plan.md` with a Markdown or plain-text plan. Use `-` for standard input. To name the task, add `--title "Retry failed webhooks"`. Your file stays unchanged ([Plan](../steps/plan.mdx#a-bug)).
+Run `qualitylayer task start --from-plan ./plan.md` with a Markdown, plain-text or HTML plan, or name an artifact of the project: `--from-plan billing-screens`. Use `-` for standard input. To name the task, add `--title "Retry failed webhooks"`. Your file stays unchanged ([Plan](../steps/plan.mdx#a-bug)).
 
 ## From a ticket {#from-a-ticket}
 
@@ -70,7 +70,7 @@ Keep a task's questions and approvals in your agent's chat ([In your agent](../w
 | `settings set perm own` | Each agent asks as its own settings say. Only Setup and **Settings › Agents** turn the prompts off |
 | `settings set offerWorkflow false` | Your agent stops offering QualityLayer when you ask it to plan |
 | `settings set herdr off` | Removes the [panel in Herdr Desktop](../work-in-your-agent.mdx#herdr); `on` places it again |
-| `read 01-plan.md [--lead]` · `read artifact <name>` | Read a document or artifact page as text |
+| `read 01-plan.md [--lead]` · `read artifact <name>` | Read a document, or a page such as `page-plan`, as text |
 | `plan export --out <folder>` | Export the Plan with its agents' file and pictures, and list any picture it could not make |
 | `plan export --format html\|pdf\|markdown [--out <file>]` · `verify export --format html\|pdf\|markdown [--out <file>]` | Export the Plan or the Review as the App does. Markdown comes as a ZIP with its pictures. Needs Chrome |
 
@@ -117,7 +117,7 @@ Outside the App, `gate wait` holds your agent at the Plan approval, a running re
 | `artifact show\|open <name> [--page <page>] [--section <id>] [--browser]` | Show the latest version, or open an exact page |
 | `artifact keep <name> [--to <name>] [--pages <page>,…] [--only-here]` | Make a draft, or some of its pages, a lasting artifact |
 | `artifact list` · `artifact list --all` · `artifact list --deleted` | List this project's artifacts, every project's, or **Recently deleted** with the command that restores each |
-| `artifact export <name> --format html\|pdf\|png [--page <page> \| --all-pages] [--section <id>] [--state <name>] [--out <file>]` | Export pages as the App does. Several PNG pages become one ZIP |
+| `artifact export <name> --format html\|pdf\|png\|markdown [--page <page> \| --all-pages] [--section <id>] [--state <name>] [--out <file>]` | Export pages as the App does. Several PNG pages become one ZIP. The page of a stop is an artifact too, for example `page-plan` |
 | `artifact inspect\|shot <name> --revision <id>` · `artifact pull <name> --revision <id> --out <file>` | Look at an earlier version from `artifact history <name>` without restoring it |
 | `artifact check\|shot <name> [--page <page>]` · `artifact shot <name> --matrix` · `artifact review <name>` | Check the HTML or a structured design, take pictures (`--matrix`: its width and 390 px, light and dark; `--clean`: without `data-ql-controls` prototype controls; `--frame`: a variation on its canvas), or brief a design review |
 | `artifact tokens <name> [--refresh]` | Fix values that differ from the project's design file |

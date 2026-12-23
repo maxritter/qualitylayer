@@ -1,6 +1,6 @@
 ---
 title: Software factories as code
-description: With QualityLayer 16, the way your coding agents work is a file in your repository. The eleven factories are open source, and you can now buy QualityLayer once.
+description: With QualityLayer 16, the way your coding agents work is a file in your repository. Wherever they need you, you get one page to read instead of a long document.
 slug: software-factories-as-code
 date: 2026-12-23
 category: Announcement
@@ -12,7 +12,7 @@ mdx:
   format: mdx
 ---
 
-import { FactoryAsCode, RunTimeline, Screenshot } from "@site/src/components/blog";
+import { FactoryAsCode, Screenshot } from "@site/src/components/blog";
 
 Give a coding agent the same bug on Monday and again on Thursday. On Monday it reproduces the problem, writes a test and makes a small fix. On Thursday it edits five files and tells you that everything works. During the review you find out that it never ran the tests.
 
@@ -20,7 +20,7 @@ Give a coding agent the same bug on Monday and again on Thursday. On Monday it r
 
 The model is rarely what went wrong. What is missing is the part a good team puts around every change: what has to be shown first, who looks at the code, and when somebody asks you. Most of us keep that in our heads, or in a long prompt that the agent follows on good days.
 
-With QualityLayer 16 you write it down. A factory is a YAML file in your repository that names the stages a change goes through, the checks between them and the points where a person decides. Your own agents do the work. QualityLayer moves the change from stage to stage, runs the checks itself and stops when it is your turn.
+With QualityLayer 16 you write it down. A factory is a YAML file in your repository that names the stages a change goes through, the checks between them and the points where a person decides. Your own agents do the work. QualityLayer moves the change from stage to stage, runs the checks itself and stops when it is your turn. There the agent hands you one page, drawn for this change.
 
 <FactoryAsCode caption="The Bugfix factory, shortened, and the path it draws. The agent waits at every stage you approve." />
 
@@ -46,11 +46,49 @@ In the App you see both sides at once. Copy a factory into your repository and e
 
 **You decide early.** A plan takes minutes to read. Turning around a finished pull request with 2,000 changed lines takes an afternoon. So the questions come before the code, and you see the finished change once more before it ships.
 
+## You read pages, agents do the work between {#pages}
+
+I kept approving Plans I had not really read. Everything was in them, in sections I left folded. For my own work I had started to ask for something else: one page with the screen before and after, how it works and what is left out. Those pages I understood, so now they are what QualityLayer gives you.
+
+Wherever a factory stops for you, the agent draws one page about this change. It follows one real case from your project, shows what people will see before and after, and says what is left out. A Plan ends with how the result will be proven.
+
+<Screenshot
+  name="software-factories-as-code/plan-page"
+  alt="A drawn Plan in the QualityLayer App for a sample billing change: the account page after the change with its new parts outlined, a switch to the page before, and Approve Plan at the top"
+  width={2256}
+  height={2100}
+  caption="A Plan from the demo project. You read it from top to bottom, comment on any part, and approve it in the header."
+/>
+
+Five rules hold for every factory, with three stages or with ten:
+
+- **Every stage shows its progress.** While agents work, you see one short list. It looks the same for building, checking, reviewing or a stage of your own.
+- **A stage that needs you ends in a page.** The factory already says where it stops for you, and what you review there. That sentence is what the agent draws.
+- **Once code has changed, every stage has a Code side.** Look into it from the first build step on, live. At a stop it stands beside the page, and one approval covers both.
+- **What one page promises, later stages prove.** "How we prove it" is written before the build. Checks, reviews and the last stage fill in the results.
+- **Facts come from QualityLayer.** Ticks, results, files and times are its own records. The agent draws the story, never the proof.
+
+After the build you get a second page. It starts with what is different from the Plan and shows the finished screens as screenshots. The rows you approved are there again, now with their results. If a check did not run, a line above the page says so before you approve.
+
+<Screenshot
+  name="software-factories-as-code/result-page"
+  alt="The result page of the same sample task: what is different from the Plan, the finished account page as a screenshot, and one line with what was proven"
+  width={2256}
+  height={2100}
+  caption="The result of the same task. Result and Code sit side by side in the switch, and the line of facts comes from QualityLayer."
+/>
+
+I tried this on my own work first. Fresh agents drew six pages from one short instruction. Two of those pages turned up three mistakes in what I had built that day, and every check had passed.
+
+**What you give up.** The fixed sections of the Plan and Verify pages are gone, and so is the graph of the build steps. Sizes, counts, task cards and program design now stand only in the agents' files. If your team always wants a certain section, your factory names it and the agent chooses how it looks. Tasks from before stay readable as documents.
+
+A page also takes time. The six took between 5 and 16 minutes each, including reading the code. Claude Opus drew all of them, and a weaker model may draw a weaker page. If an agent can't draw a good one, you get the same content as a plain document.
+
 ## One bug, start to finish
 
-This is a run from my release tests. A small project turns a CSV file into invoices, and one customer with `12.5` in the file was billed 12.05 euros instead of 12.50. I gave the bug to the Bugfix factory, with Claude Code and Sonnet 5.6 doing the work.
+This is a run from my release tests, made before the drawn pages. A small project turns a CSV file into invoices, and one customer with `12.5` in the file was billed 12.05 euros instead of 12.50. I gave the bug to the Bugfix factory, with Claude Code and Sonnet 5.6 doing the work.
 
-The agent showed the wrong amount on the unchanged code, and then it stopped. It had not touched the code yet. That stop is there because you often know something the agent does not. In this project it was the credit notes, which are negative amounts in the same file. So the question went back: what happens with those?
+The agent showed the wrong amount on the unchanged code, and then it stopped. That stop is there because you often know something the agent does not. Here it was the credit notes, which are negative amounts in the same file. So the question went back: what happens with those?
 
 The answer was worse than the bug in the ticket.
 
@@ -62,19 +100,7 @@ The answer was worse than the bug in the ticket.
 
 Somebody who should have got 50 cents back had to pay them instead. Both mistakes sat in the same function, so one small fix covered them, with a test that failed before it and passes now.
 
-<RunTimeline
-  parts={[
-    { name: "Reproduce", seconds: 27, tone: "plan" },
-    { name: "Root cause", seconds: 46, tone: "plan" },
-    { name: "Fix", seconds: 24, tone: "implement" },
-    { name: "Verify", seconds: 152, tone: "verify" },
-  ]}
-  caption="The four stages of this run, drawn to scale."
-/>
-
-Writing the fix took 24 seconds. Showing that it is right took two and a half minutes: the project's tests, a scan for secrets, a scan for risky code, and a review by a fresh agent that had not seen the fix being written. I like that ratio.
-
-The whole run took less than five minutes and cost about $1.47 at API list prices. The same bug on the finished version took a little over seven minutes and $2.19, so expect some spread. And a script played my part and answered at once. Add the time you need to read and think.
+Writing the fix took 24 seconds. Showing that it is right took two and a half minutes: the project's tests, a scan for secrets, a scan for risky code, and a review by a fresh agent that had not seen the fix being written. A script played my part and answered at once, so add the time for drawing the pages and for reading them.
 
 ## Eleven factories to start from
 
@@ -90,7 +116,7 @@ You do not have to write one. **Standard** works without any file and takes ever
 
 All eleven are open source under Apache-2.0. Copy the closest one and change it, or ask your agent to write one for your repository.
 
-If you come from version 15, nothing changes for you. Your projects run on Standard with the settings you had, and you try other factories when you feel like it.
+If you come from version 15, your projects run on Standard with the settings you had, and you try other factories when you feel like it. The drawn pages come with every factory. You will see the first one with your next Plan.
 
 ## Open factories, and a price you pay once {#price}
 
@@ -104,7 +130,8 @@ It still runs on your own computer, with the agents you already pay for.
 
 ## Also new in version 16
 
-- **Create pull request.** You approve the change, read the exact text, and one click commits, pushes and opens it. Agents never open one on their own. Once it is open, your agent fixes failing checks and pushes the fixes.
+- **Create pull request.** You approve the change and read the exact text, which comes from the result page. One click then commits, pushes and opens it. Agents never open one on their own. Once it is open, your agent fixes failing checks and pushes the fixes.
+- **Start from a page you have.** An existing plan or artifact can be the start of a task. Every page exports as HTML, PDF and Markdown, and for Jira and Confluence.
 - **Variations for designs.** Point at a part of a screen and say what should change, or try it as a variation beside the page. Compare them and keep the better one.
 - **Your agent can do what you can.** Almost everything you do in the App also works by command. Approving, deleting and publishing still need your words.
 - **Product, with MakeKit.** On a Mac with MakeKit installed, your product brief, stories and personas show in the App, and your agents read them when they plan.
@@ -113,7 +140,7 @@ The [changelog](/docs/changelog) has the full list.
 
 ## Try it on a bug you know
 
-Take a bug you already know the answer to and give it to the Bugfix factory. You will see quickly whether it asks the right questions.
+Take a bug you already know the answer to and give it to the Bugfix factory. You will see quickly whether it asks the right questions, and whether you understand its page in one read.
 
 [Download QualityLayer](https://qualitylayer.dev/download) for macOS, Windows or Linux, or start with the [guide to factories](/docs/factories). If something gets in your way, [open an issue](https://github.com/maxritter/qualitylayer/issues). I read every one.
 

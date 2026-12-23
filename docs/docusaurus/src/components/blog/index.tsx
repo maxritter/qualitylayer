@@ -1,10 +1,10 @@
-import React, { type CSSProperties, type ReactNode } from "react";
+import React, { type ReactNode } from "react";
 import useBaseUrl from "@docusaurus/useBaseUrl";
 import styles from "./blog.module.css";
 
 /*
  * Pictures for blog posts, wider than the text. Import them in an .mdx post:
- *   import { Figure, Screenshot, FactoryAsCode, RunTimeline } from "@site/src/components/blog";
+ *   import { Figure, Screenshot, FactoryAsCode } from "@site/src/components/blog";
  */
 
 /** A picture and the one line that says what it shows. */
@@ -90,27 +90,6 @@ export function FactoryAsCode({ caption }: { caption: ReactNode }): ReactNode {
           ))}
         </ol>
       </div>
-    </Figure>
-  );
-}
-
-type Part = { name: string; seconds: number; tone: Tone };
-
-const clock = (seconds: number): string => seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
-
-/** How long each stage of one run took, drawn to scale. */
-export function RunTimeline({ parts, caption }: { parts: Part[]; caption: ReactNode }): ReactNode {
-  const total = parts.reduce((sum, part) => sum + part.seconds, 0);
-  return (
-    <Figure caption={caption}>
-      <ol className={styles.run}>
-        {parts.map((part) => (
-          <li key={part.name} data-tone={part.tone} style={{ "--share": `${(100 * part.seconds) / total}%` } as CSSProperties}>
-            <strong>{part.name}</strong>
-            <span>{clock(part.seconds)}</span>
-          </li>
-        ))}
-      </ol>
     </Figure>
   );
 }

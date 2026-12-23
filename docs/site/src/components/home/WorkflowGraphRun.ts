@@ -10,16 +10,16 @@ type Node = { id: NodeId; name: string; who: Who; icon: LucideIcon; about: strin
 /** What each node is in the Standard factory. */
 export const NODES: Record<NodeId, Node> = {
   ask: { id: "ask", name: "You ask", who: "you", icon: MessageSquare, about: "Describe the change in plain words, or start from an issue link." },
-  plan: { id: "plan", name: "Plan", who: "agent", icon: Network, about: "Your agent reads the code, asks what only you can answer and writes one Plan with diagrams and clickable screens." },
-  approve: { id: "approve", name: "You approve", who: "you", icon: Check, about: "The one approval before any code." },
-  implement: { id: "implement", name: "Implement", who: "agent", icon: CodeXml, about: "Slice by slice, a failing test before each change. Commits stay yours." },
+  plan: { id: "plan", name: "Plan", who: "agent", icon: Network, about: "Your agent reads the code, asks what only you can answer and draws one page: what changes, how it works and how we prove it." },
+  approve: { id: "approve", name: "You approve", who: "you", icon: Check, about: "Read the page, comment on any part of it, then approve. The one approval before any code." },
+  implement: { id: "implement", name: "Implement", who: "agent", icon: CodeXml, about: "Step by step, a failing test before each change. You see one short list, with Code beside it. Commits stay yours." },
   checks: { id: "checks", name: "Checks", who: "check", icon: FlaskConical, about: "Tests, types, linters, qlty and security scans run without model tokens. Every result is recorded." },
   security: { id: "security", name: "Security review", who: "check", icon: ShieldCheck, about: "A separate agent checks inputs, access and secrets." },
-  review: { id: "review", name: "Independent review", who: "check", icon: ScanEye, about: "An agent that did not write the code runs the change against every Done means point." },
+  review: { id: "review", name: "Independent review", who: "check", icon: ScanEye, about: "An agent that did not write the code runs the change against every point you approved, and reads the result page beside the code." },
   design: { id: "design", name: "Design review", who: "check", icon: Palette, about: "A separate agent checks each finished design." },
   second: { id: "second", name: "Second opinion", who: "check", icon: Users, about: "Another coding agent reads the change. Optional." },
-  look: { id: "look", name: "Approve", who: "you", icon: Eye, about: "Review the diff, the screens Before and After, and the proof for each point." },
-  pr: { id: "pr", name: "Create PR", who: "agent", icon: GitPullRequest, about: "One confirmation commits, pushes and opens it. Your agent then fixes failing checks and drafts replies to reviewers." },
+  look: { id: "look", name: "Approve", who: "you", icon: Eye, about: "Read the result page: what was built, what differs from the Plan and how it was proven. One approval covers the page and the code beside it." },
+  pr: { id: "pr", name: "Create PR", who: "agent", icon: GitPullRequest, about: "The one button after you approve. You read the text, taken from the result page, and confirm. Your agent then fixes failing checks and drafts replies to reviewers." },
   merge: { id: "merge", name: "You merge", who: "you", icon: GitMerge, about: "Merging stays yours." },
 };
 
@@ -28,7 +28,7 @@ const CUSTOM_LABELS: Partial<Record<NodeId, { name?: string; about?: string }>> 
   checks: { name: "Your checks", about: "Your own list of checks, run without model tokens." },
   review: { name: "Code review", about: "Findings name the file and line. It runs beside the other reviews." },
   second: { name: "Extra review", about: "Runs when you mark the change as risky." },
-  look: { name: "Approve", about: "You see the proof for the final code before anything is published." },
+  look: { name: "Approve", about: "Any stage can stop for you. You then get one page for that decision, and once code has changed, Code stands beside it." },
   pr: { name: "Create PR", about: "You confirm; it commits, pushes and opens the pull request." },
 };
 
@@ -48,24 +48,24 @@ type Beat = { now: NodeId[]; back?: NodeId; rail?: Rail; who: Who; say: string }
 
 const STANDARD_RUN: Beat[] = [
   { now: ["ask"], who: "you", say: "You ask for usage-based billing." },
-  { now: ["plan"], who: "agent", say: "Your agent reads the code, asks four questions and writes the Plan." },
-  { now: ["approve"], who: "you", say: "You approve the Plan." },
-  { now: ["implement"], who: "agent", say: "Your agent works through the checklist, a failing test before each change." },
+  { now: ["plan"], who: "agent", say: "Your agent reads the code, asks four questions and draws one page." },
+  { now: ["approve"], who: "you", say: "You read the page and approve the Plan." },
+  { now: ["implement"], who: "agent", say: "Your agent works through a short list of steps, a failing test before each change." },
   { now: ["checks"], who: "check", say: "Tests, types, linters, qlty and security scans run without model tokens." },
   { now: ["security", "review", "design", "second"], who: "check", say: "Agents that did not write the code run the change against twelve points." },
   { now: [], back: "review", rail: "review", who: "check", say: "Independent review sends it back: a retried request was metered twice." },
   { now: ["implement"], rail: "review", who: "agent", say: "The build agent fixes it and adds a regression test." },
   { now: ["checks"], who: "check", say: "The checks run again." },
   { now: ["review"], who: "check", say: "Only the failed point and the changed lines are reviewed again." },
-  { now: ["look"], who: "you", say: "Twelve of twelve points proven. You approve the verified change." },
-  { now: ["pr"], who: "agent", say: "You confirm the files and branch. Pull request #412 opens." },
+  { now: ["look"], who: "you", say: "One page: twelve of twelve points proven. You read it, look into the code and approve." },
+  { now: ["pr"], who: "agent", say: "You press Create pull request and confirm. Pull request #412 opens." },
   { now: ["merge"], who: "you", say: "You merge." },
 ];
 
 const CUSTOM_RUN: Beat[] = [
   { now: ["ask"], who: "you", say: "A Jira link starts Feature delivery." },
-  { now: ["plan"], who: "agent", say: "Your agent writes the Plan with your factory's own sections and mockups." },
-  { now: ["approve"], who: "you", say: "You approve the Plan." },
+  { now: ["plan"], who: "agent", say: "Your agent draws the Plan page with the sections your factory asks for." },
+  { now: ["approve"], who: "you", say: "You read the page and approve the Plan." },
   { now: ["implement"], who: "agent", say: "Your agent builds the change, then simplifies it." },
   { now: ["checks"], who: "check", say: "Your own list of checks runs without model tokens." },
   { now: ["security", "review", "design", "second"], who: "check", say: "The reviews run side by side." },
@@ -73,7 +73,7 @@ const CUSTOM_RUN: Beat[] = [
   { now: ["implement"], rail: "review", who: "agent", say: "Your agent fixes it and adds a regression test." },
   { now: ["checks"], who: "check", say: "The checks run again." },
   { now: ["review"], who: "check", say: "Only the review that failed reads it again." },
-  { now: ["look"], who: "you", say: "You approve the verified change." },
+  { now: ["look"], who: "you", say: "You read the result page, look into the code and approve." },
   { now: ["pr"], who: "agent", say: "You confirm the pull request. Your agent watches its checks." },
   { now: ["merge"], who: "you", say: "You merge. Agents never do." },
 ];

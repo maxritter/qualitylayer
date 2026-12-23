@@ -49,8 +49,8 @@ function ComparisonCards({ current }: { current?: string }) {
 }
 
 const QUALITYLAYER_ROW = {
-  bestFor: "Approving a visual Plan, then reviewing evidence that the change works",
-  plansWith: "A Plan with diagrams and clickable artifacts, written once your agent has read the code",
+  bestFor: "Reading one page before the build and one with the proof after it",
+  plansWith: "One drawn page: what changes, the screens before and after, and how it will be proven",
   runsIn: "Claude Code, Codex, Cursor, Grok, Antigravity, Pi, Oh My Pi, OpenCode and GitHub Copilot, with the App",
 };
 
@@ -100,8 +100,8 @@ function ProofAndReview() {
     <section className="cp-proof" aria-labelledby="proof">
       <h2 id="proof">How QualityLayer carries proof into review</h2>
       <ul>
-        <li><b>Before code</b><span>You approve the Plan: what changes, what stays, and how you will know it works.</span></li>
-        <li><b>After the build</b><span><a href="/docs/steps/verify">Verify</a> records output, screenshots or files for each outcome. Failed and blocked checks stay visible in <a href="/docs/steps/verify#items">your review</a>. An agent that did not write the code checks the change, unless it is small and routine or you turn that review off.</span></li>
+        <li><b>Before code</b><span>You read one page and approve it: what changes, what stays, and how it will be proven.</span></li>
+        <li><b>After the build</b><span><a href="/docs/steps/verify">Verify</a> records output, screenshots or files for each outcome. You then read <a href="/docs/steps/verify#items">one page with the result</a>, with the code beside it. It names every check that failed or did not run. An agent that did not write the code checks the change, unless it is small and routine or you turn that review off.</span></li>
         <li><b>Until it merges</b><span>With GitHub's <code>gh</code> CLI, QualityLayer <a href="/docs/steps/pull-request">follows PR checks and reviews</a>. You control the merge.</span></li>
       </ul>
     </section>
@@ -252,7 +252,7 @@ function Roundup() {
             <thead><tr><th scope="col">Tool</th><th scope="col">Consider it for</th><th scope="col">What the docs describe</th><th scope="col">Price and licence</th></tr></thead>
             <tbody>
               {SPEC_TOOLS.map(({ slug, name, bestFor, plansWith, sources, rows, runsIn }) => <tr key={slug}><th scope="row"><Link to={`/compare/${slug}`}>{name}</Link></th><td>{bestFor}</td><td>Plans with: {plansWith}. <a href={sources[0].url}>Docs</a></td><td>{priceCell(rows, sources, runsIn)}</td></tr>)}
-              <tr><th scope="row"><Link to="/">QualityLayer</Link></th><td>Visual planning and human review with recorded proof</td><td>Approve the Plan, check agreed outcomes in Verify and review the evidence before opening a pull request. <a href="/docs/steps/verify">Docs</a></td><td>{PRICE_SUMMARY} <Link to="/pricing">Pricing</Link></td></tr>
+              <tr><th scope="row"><Link to="/">QualityLayer</Link></th><td>One page to read before the build, and one with the proof after it</td><td>Approve the Plan page, let agents build and check it, then approve the result page with the code beside it. <a href="/docs/steps/verify">Docs</a></td><td>{PRICE_SUMMARY} <Link to="/pricing">Pricing</Link></td></tr>
             </tbody>
           </table>
         </div>

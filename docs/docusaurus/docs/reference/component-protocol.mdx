@@ -37,6 +37,8 @@ Manifests never declare arbitrary file paths. Sidecars use fixed names:
 
 ## Tier 1: declarative native blocks {#tier-1}
 
+On the page of a stop, the agent draws a block from its prompt. The rendering below is for the preview, for the plain document and for stages without a page.
+
 Tier 1 components render with zero HTML, zero JavaScript, and zero network calls using 14 native primitives addressed by RFC 6901 JSON Pointers (`from`, `when`):
 
 `text` · `key-rows` · `bullets` · `numbered` · `table` · `gallery` · `fold` · `cards` · `checklist` · `diff` · `metrics-strip` · `diagram` · `callout` · `tabs`.

@@ -85,7 +85,7 @@ export default function WorkflowGraph() {
         <p className="wg-sr">A point that fails in a review, or a failing check on the pull request, goes back to Implement for a fix and is checked again.</p>
         <NowLine line={run.line} />
       </div>
-      <div className="ed-outcome"><p>You get the change back with the evidence for each point.</p><div><a className="ed-link" href="/docs/steps/verify">How Verify works</a></div></div>
+      <div className="ed-outcome"><p>You get one page back, with the proof for each point.</p><div><a className="ed-link" href="/docs/steps/verify">How Verify works</a></div></div>
     </section>
   );
 }

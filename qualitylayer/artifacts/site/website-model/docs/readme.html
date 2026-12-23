@@ -6,7 +6,7 @@
   <img src="assets/readme-source-light.svg" alt="Open-source factories · Source-available" width="367" height="36">
 </picture></a></p>
 <h1>QualityLayer<br><sub>Software factories as code, with you in the loop</sub></h1><p><strong>Turn an idea into a reviewed change with your coding agent.</strong><br>
-Approve the plan, let your agent build it, then review the result.</p>
+You read pages. Agents do the work between.</p>
 <p><strong>Version 16 is out:</strong> <a href="https://qualitylayer.dev/blog/software-factories-as-code">Software factories as code, with 11 open-source blueprints</a></p>
 <p><a href="https://github.com/maxritter/qualitylayer/releases"><img src="assets/readme-latest.svg" alt="Latest release"></a>
 <a href="https://github.com/maxritter/qualitylayer/releases"><img src="assets/readme-downloads.svg" alt="Downloads"></a>
@@ -44,7 +44,7 @@ Approve the plan, let your agent build it, then review the result.</p>
 </thead>
 <tbody><tr>
 <td><strong>You decide</strong></td>
-<td>Approve the Plan before any code, then the finished change. You merge.</td>
+<td>Read one page before any code and one with the result, with the code beside it. Approve each. You merge.</td>
 </tr>
 <tr>
 <td><strong>Your agents</strong></td>
@@ -52,7 +52,7 @@ Approve the plan, let your agent build it, then review the result.</p>
 </tr>
 <tr>
 <td><strong>Your computer</strong></td>
-<td>QualityLayer saves plans and evidence in your repository.</td>
+<td>QualityLayer saves pages, plans and evidence in your repository.</td>
 </tr>
 <tr>
 <td><strong>Your factory</strong></td>
@@ -60,7 +60,7 @@ Approve the plan, let your agent build it, then review the result.</p>
 </tr>
 </tbody></table>
 <hr>
-<h2 id="factories">Software factories as code</h2><p>A factory is a folder of YAML: the stages, the checks and reviews between them, and the points where you approve. Start from a blueprint, change it by asking your agent beside its drawing, and commit it next to your code. A Markdown file per page sets what your Plan, Implement and Verify show. It runs on your computer, and moving between stages uses no model tokens. <a href="https://qualitylayer.dev/docs/factories">Factories guide</a></p>
+<h2 id="factories">Software factories as code</h2><p>A factory is a folder of YAML: the stages, the checks and reviews between them, and the points where you approve. Start from a blueprint, change it by asking your agent beside its drawing, and commit it next to your code. Wherever it stops for you, your agent draws one page for that decision. A Markdown file can name the sections your Plan and Verify pages always have. It runs on your computer, and moving between stages uses no model tokens. <a href="https://qualitylayer.dev/docs/factories">Factories guide</a></p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/product-factories-dark.webp">
   <img src="assets/product-factories-light.webp" alt="The Standard factory in the App: Plan, Implement and Verify as a drawing, beside its settings." width="1000">
@@ -105,7 +105,7 @@ Approve the plan, let your agent build it, then review the result.</p>
 </details><h3 id="quick-start">Quick start</h3><p>In the App, choose <strong>+ New → Task</strong>, pick your repository and agent, and try:</p>
 <pre><code class="language-text">Retry failed webhooks up to three times.
 </code></pre>
-<p>Answer its questions, approve the plan, then review the diff and screenshots. In a terminal or IDE, ask your agent <em>“Using QualityLayer, retry failed webhooks up to three times.”</em> QualityLayer runs only when you ask for it.</p>
+<p>Answer its questions, read the Plan page and approve it. When the change is built, read the result page, look into the code beside it and approve. In a terminal or IDE, ask your agent <em>“Using QualityLayer, retry failed webhooks up to three times.”</em> QualityLayer runs only when you ask for it.</p>
 <p><a href="https://qualitylayer.dev/docs/first-task">First task</a> · <a href="https://qualitylayer.dev/docs/factories">Custom factories</a> · <a href="https://qualitylayer.dev/docs/chat">Chat</a></p>
 <details>
 <summary><b>Five agent skills</b></summary><table>
@@ -138,23 +138,23 @@ Approve the plan, let your agent build it, then review the result.</p>
 </tbody></table>
 <p><a href="https://qualitylayer.dev/docs/agents/native#the-six-skills">More about the skills</a></p>
 </details><hr>
-<h2 id="features">The workflow</h2><p>Start with an issue or a request. The amber steps wait for your approval.</p>
+<h2 id="features">The workflow</h2><p>Start with an issue, a request or an artifact you already have. The amber steps wait for your approval.</p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/factory-cycle-dark.svg">
   <img src="assets/factory-cycle-light.svg" alt="A cycle: a new idea, bug or trigger, then Plan, Implement, Verify, and Watch and remember. You approve the Plan, review the change, and open and merge the pull request." width="960">
-</picture><h3 id="1-plan">1 · Plan</h3><p>Your agent reads the code and asks what only you can decide. Review the Plan, its diagrams and mockups, then approve. <a href="https://qualitylayer.dev/docs/steps/plan">Plan guide</a></p>
+</picture><h3 id="1-plan">1 · Plan</h3><p>Your agent reads the code and asks what only you can decide. Then it draws one page: what changes, the screens before and after, how it works and how we prove it. Comment on any part, then approve. <a href="https://qualitylayer.dev/docs/steps/plan">Plan guide</a></p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/product-plan-dark.webp">
-  <img src="assets/product-plan-light.webp" alt="The Plan asks what happens when a customer reaches their limit, with a recommendation and a diagram, beside the agent." width="1000">
-</picture><h3 id="2-implement">2 · Implement</h3><p>Your agent builds in small slices, a failing test before each change. Nothing is committed unless you ask. <a href="https://qualitylayer.dev/docs/steps/implement">Implement guide</a></p>
+  <img src="assets/product-plan-light.webp" alt="The Plan page for usage-based billing: what changes and for whom, how it works, and Approve Plan at the top, beside the agent." width="1000">
+</picture><h3 id="2-implement">2 · Implement</h3><p>Your agent builds step by step, a failing test before each change. You see one short list, with the code beside it from the first step. Nothing is committed unless you ask. <a href="https://qualitylayer.dev/docs/steps/implement">Implement guide</a></p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/product-implement-dark.webp">
-  <img src="assets/product-implement-light.webp" alt="Implement shows the slices of the change and the agent at work beside them." width="1000">
-</picture><h3 id="3-verify">3 · Verify</h3><p>Your tests, <a href="https://qualitylayer.dev/docs/reference/code-health">code health</a> checks and security scans run locally. On larger or security-sensitive changes, a separate agent reviews the result. You review the diff and the evidence before you approve. <a href="https://qualitylayer.dev/docs/steps/verify">Verify guide</a></p>
+  <img src="assets/product-implement-light.webp" alt="Implement shows the build as one short list of steps, with the switch to Code above it and the agent at work beside it." width="1000">
+</picture><h3 id="3-verify">3 · Verify</h3><p>Your tests, <a href="https://qualitylayer.dev/docs/reference/code-health">code health</a> checks and security scans run locally. On larger or security-sensitive changes, a separate agent reviews the result. Then you read one page: what was built, what differs from the Plan and how it was proven. The code stands beside it, and one approval covers both. <a href="https://qualitylayer.dev/docs/steps/verify">Verify guide</a></p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/product-verify-dark.webp">
-  <img src="assets/product-verify-light.webp" alt="Verify shows what was proven and the changed code, with Approve at the top." width="1000">
-</picture><p><strong>Then the pull request, if you want one.</strong> After approval, choose <strong>Create pull request…</strong> to review the files and branch. Confirm what to commit and push. Your agent fixes failing checks and drafts replies to reviewers. You merge. <a href="https://qualitylayer.dev/docs/steps/pull-request">Pull request guide</a></p>
+  <img src="assets/product-verify-light.webp" alt="The result page shows what is different from the Plan and the screens as built, with the switch to Code and Approve at the top." width="1000">
+</picture><p><strong>Then the pull request, if you want one.</strong> After you approve, one button is left: <strong>Create pull request</strong>. Its text comes from the result page. Check the files and branch, then confirm what to commit and push. Your agent fixes failing checks and drafts replies to reviewers. You merge. <a href="https://qualitylayer.dev/docs/steps/pull-request">Pull request guide</a></p>
 <hr>
 <h2 id="qualitylayer-app">QualityLayer App</h2><picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/product-board-dark.webp">
@@ -172,11 +172,11 @@ Approve the plan, let your agent build it, then review the result.</p>
 </tr>
 <tr>
 <td><a href="https://qualitylayer.dev/docs/app#home"><strong>Home</strong></a></td>
-<td>See questions and approvals waiting for you, with desktop notifications.</td>
+<td>See the questions and pages waiting for you, with desktop notifications.</td>
 </tr>
 <tr>
 <td><a href="https://qualitylayer.dev/docs/artifacts"><strong>Artifacts</strong></a></td>
-<td>Click through mockups, point at a spot to ask for a change, or try a variation beside it.</td>
+<td>Click through mockups, point at a spot to ask for a change, or try a variation beside it. Start a task from one.</td>
 </tr>
 <tr>
 <td><a href="https://qualitylayer.dev/docs/reference/settings#usage"><strong>Usage</strong></a></td>

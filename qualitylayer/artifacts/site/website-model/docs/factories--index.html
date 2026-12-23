@@ -34,7 +34,7 @@
 </tr>
 </tbody></table>
 <p>Coming from version 15? Nothing changes: every project runs on Standard with the workflow settings you had, until you choose another factory.</p>
-<h2 id="blueprint">Blueprint flow</h2><p>Every factory has a Blueprint: your agent does each stage, and the amber points wait for you. QualityLayer runs a stage&#39;s checks itself: a red required check sends the change back, and one that cannot run reads <strong>Not run</strong>, never passed. Each review goes to a fresh agent; after a fix, only the reviews that failed run again.</p>
+<h2 id="blueprint">Blueprint flow</h2><p>Every factory has a Blueprint: your agent does each stage, and the amber points wait for you. At each of them you read one page, drawn for that stop; between them you see a short list. It works the same for three stages and for ten. QualityLayer runs a stage&#39;s checks itself: a red required check sends the change back, and one that cannot run reads <strong>Not run</strong>, never passed. Each review goes to a fresh agent; after a fix, only the reviews that failed run again.</p>
 <p><a class="ql-diagram" data-illustration-theme="light" href="assets/factory-blueprint-light.svg" target="_blank" rel="noopener noreferrer" aria-label="Open illustration full size: A Blueprint: Start, Plan with your approval, Implement, Checks and reviews with a way back for fixes, Verify with your approval, then the pull request"><img src="assets/factory-blueprint-light.svg" alt="A Blueprint: Start, Plan with your approval, Implement, Checks and reviews with a way back for fixes, Verify with your approval, then the pull request"><span>Open full size</span></a>
 <a class="ql-diagram" data-illustration-theme="dark" href="assets/factory-blueprint-dark.svg" target="_blank" rel="noopener noreferrer" aria-label="Open illustration full size: A Blueprint: Start, Plan with your approval, Implement, Checks and reviews with a way back for fixes, Verify with your approval, then the pull request"><img src="assets/factory-blueprint-dark.svg" alt="A Blueprint: Start, Plan with your approval, Implement, Checks and reviews with a way back for fixes, Verify with your approval, then the pull request"><span>Open full size</span></a></p>
 <h2 id="blueprints">11 blueprints</h2><p>Start from one, then extend it. <strong>Preview</strong> in Factories marks a blueprint still being tested, and says what is missing. All are open source (Apache-2.0) in <a href="https://github.com/maxritter/qualitylayer/tree/main/factory/blueprints"><code>factory/blueprints/</code></a>. Writing, checking and previewing a factory needs no licence; running one needs a trial or a <a href="reference--settings.html#licence">licence</a>.</p>
@@ -180,7 +180,7 @@ blueprint:
 <tr>
 <td><a href="https://github.com/maxritter/qualitylayer/tree/main/factory/blocks/plan">Plan blocks</a></td>
 <td><code>ql/plan/blast-radius-map</code>, <code>backward-compat-matrix</code>, <code>observability-plan</code>, <code>threat-matrix</code>, <code>migration-rollback</code>, <code>performance-budget</code>, <code>release-notes-preview</code></td>
-<td>Plan sections</td>
+<td>On the Plan page</td>
 </tr>
 </tbody></table>
 <p><a href="https://github.com/maxritter/qualitylayer/tree/main/factory/stages">Stages</a> and skills are reusable too. To write your own block, see <a href="factories--components.html">Building blocks</a>.</p>

@@ -7,13 +7,13 @@ mdx:
 
 import { Card, CardGroup, Steps, Step, Note, Screenshot, NextSteps } from "@site/src/components/kit";
 
-A pull request is optional. Once you approve the change on [Verify](verify.mdx#approve), **Create pull request…** opens a sheet with the files it will commit, the commit message, the branches, the title and the description. Review the files and destination. The confirmation button names the actions, for example **Commit, push and create PR**. Nothing is committed or pushed until you confirm. You merge it.
+A pull request is optional. Once you [approve the change](verify.mdx#approve), **Create pull request** in the header opens a sheet with the files it will commit, the commit message, the branches, the title and the description. Review the files and destination. The confirmation button names the actions, for example **Commit, push and create PR**. Nothing is committed or pushed until you confirm. You merge it.
 
 For a report on your open pull requests, their checks and comments on a schedule, use the built-in [`watcher` blueprint](../factories/triggers.mdx).
 
-<Screenshot name="pull-request" alt="The merged pull request: its checks, its reviewers and the time from the first question to the approval" caption="An example task in a fictional project." />
+<Screenshot name="pull-request" alt="An open pull request in the App: its checks and comments as one short list, with Open on GitHub in the header" caption="An example task in a fictional project." />
 
-| Your repository | What **Create pull request** does |
+| Your repository | What it does |
 | --- | --- |
 | GitHub.com | Commits the change, pushes the branch and creates the pull request with your `gh`. Without a signed-in `gh` it says so, commits and pushes, and offers **Copy draft** |
 | GitLab, Bitbucket, GitHub Enterprise or another host | Commits the change and pushes the branch. **Copy draft** gives you the title and description to paste on your host; **Open** goes to the repository |
@@ -21,13 +21,13 @@ For a report on your open pull requests, their checks and comments on a schedule
 
 It commits only the files you approved, with your own Git hooks, signing and author; the sheet names other changed files, and they stay as they are. A change built on the base branch gets a new branch first, with a name you can edit. If a hook, a push or GitHub refuses, you see its output, and trying again continues from there. If an approved file changed since, press **Back to review** and approve the change first.
 
-**Pull request** on Verify and in **Files** opens it as the reviewer reads it: why, what changed and how it was proven, with the diagrams, then its checks and comments. Before you send it, the page shows what will go out; afterwards it shows the text on GitHub, edits included. The screens and the evidence behind each point show on your computer only. A copied draft leaves the approval in QualityLayer.
+The description is the text of your result page: what was built, what is different from the Plan and how it was proven. You can edit it in the sheet before you send it. Its pictures and the evidence stay on your computer unless you share them. **Pull request** in **Files** opens it as the reviewer reads it, with later edits from GitHub.
 
-**Someone else approves?** Before you approve, **Request review on GitHub…** on Verify pushes the branch and opens GitHub's prefilled page, where you create the pull request. It needs the change committed: while files are not, it names them and pushes nothing. An approving review there, by someone with write access, approves the change; comments stay on the pull request.
+**Someone else approves?** Before you approve, **Request review on GitHub…** pushes the branch and opens GitHub's prefilled page, where you create the pull request. It needs the change committed: while files are not, it names them and pushes nothing. An approving review there, by someone with write access, approves the change; comments stay on the pull request.
 
-## How Verify follows it {#following}
+## Checks and comments {#following}
 
-On GitHub.com, QualityLayer finds the pull request by its branch; the button then reads **#N · open**, or **#N · update** once the code moved. While the App is open, Verify reads checks and reviewers through `gh` every two minutes. With the App closed, the task stays open until a pull or fetch brings the merge into local Git, or you mark it merged.
+On GitHub.com, QualityLayer finds the pull request by its branch. Its checks, reviewers and comments are the last list of the task, and the header links to GitHub. While the App is open, the list is read through `gh` every two minutes. With the App closed, the task stays open until a pull or fetch brings the merge into local Git, or you mark it merged.
 
 ## Your agent watches the checks {#watch}
 
@@ -47,7 +47,7 @@ Your agent runs `qualitylayer pr watch` until the checks pass:
 ![Review the files, confirm the pull request, push fixes for review comments and merge on GitHub](pathname:///img/diagrams/pull-request-light.svg)
 ![Review the files, confirm the pull request, push fixes for review comments and merge on GitHub](pathname:///img/diagrams/pull-request-dark.svg)
 
-Failing checks, review threads and conflicts appear in **Needs you** while the App is open. A thread or comment from someone who cannot write to the repository stays under **Reviews** until you press **Hand to agent** (or run `qualitylayer pr hand <id>`). With [Watch pull requests](../reference/settings.mdx#git-and-editor) on, a failing check, a conflict or new comments can also wake your agent while you are away. It commits its fix, and the push is yours.
+Failing checks, review threads and conflicts appear in **Needs you** while the App is open. A thread or comment from someone who cannot write to the repository stays in the list as **held for you** until you open it and press **Hand to agent** (or run `qualitylayer pr hand <id>`). With [Watch pull requests](../reference/settings.mdx#git-and-editor) on, a failing check, a conflict or new comments can also wake your agent while you are away. It commits its fix, and the push is yours.
 
 <Steps>
   <Step title="Ask your agent">"Using QualityLayer, review task retry-webhooks", with your task's name.</Step>
@@ -57,7 +57,7 @@ Failing checks, review threads and conflicts appear in **Needs you** while the A
 
 ## When you merge {#merged}
 
-The task moves to **Recently finished** on Home, with what it cost. Squash and rebase merges count too; while no pull request is open, **Mark as merged** covers any other case. Its documents stay in `docs/plans/`. Further work starts with **Start a follow-up**.
+The task moves to **Recently finished** on Home, with what it cost. Squash and rebase merges count too; while no pull request is open, **More › Mark as merged** covers any other case. Its documents stay in `docs/plans/`. Further work starts with **Start a follow-up**.
 
 <NextSteps items={[
   { title: "Verify", href: "/docs/steps/verify", text: "The checks and your review before the pull request." },

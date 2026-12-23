@@ -123,17 +123,17 @@
 </tr>
 </tbody></table>
 <p>Add one in <strong>Your instructions</strong> › <strong>Steps</strong>, ask your agent (&quot;Add a Wiz scan to Verify&#39;s step checks&quot;), or run <code>qualitylayer instructions add verify &quot;&lt;line&gt;&quot;</code>. A task keeps the checks it started with. Commands use the logins already on your computer.</p>
-<h3 id="independent-review">Independent review</h3><p>A fresh agent that did not write the code checks each <strong>Done means</strong> point in <a href="docs--steps--verify.html">Verify</a>.</p>
+<h3 id="independent-review">Independent review</h3><p>A fresh agent that did not write the code checks each result you approved in <a href="docs--steps--verify.html">Verify</a>.</p>
 <ul>
-<li><strong>Auto</strong> (default): skips small tasks; reviews full tasks and changes that touch sign-in, secrets, billing or other trust boundaries. On a small task your agent&#39;s own recorded checks prove each <strong>Done means</strong> step, and Verify says so.</li>
+<li><strong>Auto</strong> (default): skips small tasks; reviews full tasks and changes that touch sign-in, secrets, billing or other trust boundaries. On a small task your agent&#39;s own recorded checks prove each result, and the independent review shows as <strong>not needed</strong>.</li>
 <li><strong>Always</strong>: every Verify round.</li>
-<li><strong>Off</strong>: Verify shows the review as skipped.</li>
+<li><strong>Off</strong>: Verify shows the review as not needed.</li>
 </ul>
 <p>With an agent&#39;s <code>helpers</code> model set to <code>session</code> (<a href="#models">Models</a>), the lead session reviews its own work and Verify marks the review as not independent.</p>
 <h3 id="second-opinion">Second opinion</h3><p>Another installed agent reads the work without editing files.</p>
 <ul>
 <li><strong>Off</strong> (default): only for a task that asks, with <code>+second-opinion</code>.</li>
-<li><strong>Auto</strong>: risky Plans and changes (sign-in, secrets, outside input, or a Plan or slice marked risky).</li>
+<li><strong>Auto</strong>: risky Plans and changes (sign-in, secrets, outside input, or a Plan or build step marked risky).</li>
 <li><strong>Always</strong>: every Plan and every Verify change.</li>
 </ul>
 <p>The reviewer is the first agent here from another model family, so GPT reviews Claude and Claude reviews GPT. To pick the agent, model and effort yourself, use <strong>Second opinion</strong> in <a href="#models">Models</a> or run <code>qualitylayer settings set secondOpinion.reviewers.claude-code &#39;{&quot;agent&quot;:&quot;codex&quot;,&quot;model&quot;:&quot;gpt-6.3-astra&quot;,&quot;effort&quot;:&quot;high&quot;}&#39;</code>; if that agent is not installed or signed in, the default reviews.</p>
@@ -141,7 +141,7 @@
 <summary>How the default reviewer is picked</summary><ul>
 <li>Pi, Oh My Pi and OpenCode count by the model they run; Cursor&#39;s Auto never counts as another family.</li>
 <li>Agents that enforce read-only come first, then Claude Code, Codex, Grok, Pi, Oh My Pi, OpenCode, Cursor, Antigravity, GitHub Copilot. Cursor and Antigravity review a disposable copy.</li>
-<li>When every agent here runs the same family, a fresh session reviews on its agent&#39;s second-opinion model. <strong>Reviewed by</strong> in the Plan names who read it.</li>
+<li>When every agent here runs the same family, a fresh session reviews on its agent&#39;s second-opinion model. <strong>Second opinion</strong> above the Plan names who read it.</li>
 </ul>
 </details><h3 id="security-scans">Security scans</h3><p>Scans run on your computer and cost no model tokens.</p>
 <table>
@@ -329,7 +329,7 @@
 <h2 id="permissions">Permissions</h2><p>What local components, commands, views and automations may run in a checkout. It has no row in the sidebar: search for it (or for <strong>component trust</strong>), or choose <strong>Permissions</strong> in a repository factory&#39;s <strong>⋯</strong> menu, which opens that checkout. Every factory in a checkout shares its permissions. Each grant shows its SHA-256 digest to copy, what it may do, when you granted it, and <strong>Revoke</strong>. A changed file asks again; revoking stops queued runs that hold the older approval.</p>
 <p><span id="automations"></span></p>
 <h2 id="webhooks">Webhooks</h2><p>Send task events to a URL or a command. See <a href="docs--automations.html">Automations</a>.</p>
-<h2 id="notifications">Notifications</h2><p><strong>Tell me when a task needs me</strong>: a question, approval or stopped agent raises a system notification that brings you to the task. <strong>Play a sound with it</strong> (on by default) adds a sound, never while you type.</p>
+<h2 id="notifications">Notifications</h2><p><strong>Tell me when a task needs me</strong>: a question, approval or stopped agent raises a system notification that brings you to the task. An approval waits until your agent has drawn its page, ten minutes at most. <strong>Play a sound with it</strong> (on by default) adds a sound, never while you type.</p>
 <h2 id="appearance">Appearance</h2><table>
 <thead>
 <tr>

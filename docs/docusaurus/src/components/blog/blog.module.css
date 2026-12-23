@@ -31,19 +31,10 @@
 .factory li .stage { z-index: 1; }
 .factory li + li .stage { z-index: 2; }
 
-.run { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; }
-.run.run li { flex: 0 1 var(--share); margin: 0; padding: 0; color: var(--ql-text-muted); font-size: 14px; line-height: 1.45; white-space: nowrap; }
-.run li::before { content: ""; display: block; height: 36px; margin-bottom: 12px; border-radius: 6px; background: var(--tone); }
-.run li[data-tone="plan"]::before { background: var(--ql-amber); }
-.run strong { display: block; color: var(--ql-text); font-weight: 600; }
-
 @media (max-width: 860px) {
   .factory { padding: 18px; }
   .factoryHead { display: none; }
   .factory li { grid-template-columns: minmax(0, 1fr); row-gap: 10px; }
   .factory pre { overflow-x: auto; font-size: 12.5px; }
   .factory pre::after, .factory li:not(:last-child) .stage::after { display: none; }
-  .run { flex-direction: column; gap: 14px; }
-  .run.run li { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 12px; }
-  .run li::before { flex: 0 0 100%; width: var(--share); max-width: var(--share); height: 14px; margin: 0 max(0px, 100% - var(--share)) 6px 0; }
 }

@@ -10,6 +10,8 @@ import { Card, CardGroup, Note, Tip, Screenshot, NextSteps } from "@site/src/com
 
 QualityLayer takes a change through three steps with your own coding agent: **Plan**, **Implement** and **Verify**. You approve the Plan before any code, and the finished change at the end.
 
+You read pages. Agents do the work between. Wherever a factory needs you, your agent draws one page you understand in one read. Wherever agents work, you see a short list.
+
 This is the **Standard factory**, and it needs no setup. To change the stages, checks or approvals, commit a [custom factory](factories/index.mdx) to Git. [The story of version 16](/blog/software-factories-as-code)
 
 <Screenshot name="home" alt="Home in the QualityLayer App: two tasks wait for you, one is building" />
@@ -28,12 +30,12 @@ This is the **Standard factory**, and it needs no setup. To change the stages, c
 ![The workflow from Plan to the pull request; you approve the Plan and the finished change, and merge](pathname:///img/diagrams/flow-pr-dark.svg)
 
 <CardGroup cols={3}>
-  <Card title="Plan" icon="network" tone="plan" href="/docs/steps/plan">Your agent reads the code, asks what only you can answer and writes the Plan. **You approve it.**</Card>
+  <Card title="Plan" icon="network" tone="plan" href="/docs/steps/plan">Your agent reads the code, asks what only you can answer and draws the Plan as one page. **You approve it.**</Card>
   <Card title="Implement" icon="code-xml" tone="implement" href="/docs/steps/implement">Your agent builds the approved Plan, tests first. Nothing is committed unless you ask.</Card>
-  <Card title="Verify" icon="shield-check" tone="verify" href="/docs/steps/verify">Your checks run locally. On larger or security-sensitive changes, a separate agent reviews the result. **You review and approve.**</Card>
+  <Card title="Verify" icon="shield-check" tone="verify" href="/docs/steps/verify">Your checks run locally. On larger or security-sensitive changes, a separate agent reviews the result. A second page shows what was built and how it was proven. **You approve it.**</Card>
 </CardGroup>
 
-<Tip>A [pull request](steps/pull-request.mdx) is optional. After approval, choose **Create pull request…** to review the files and confirm what to publish. You merge it on your host.</Tip>
+<Tip>A [pull request](steps/pull-request.mdx) is optional. After approval, press **Create pull request** to review the files and confirm what to publish. You merge it on your host.</Tip>
 
 <figure className="ql-film">
   <a href="/app-demo/?story&guide">
@@ -53,7 +55,7 @@ This is the **Standard factory**, and it needs no setup. To change the stages, c
 
 <CardGroup cols={2}>
   <Card title="Feature" icon="lightbulb">Something new, through the three steps. Start fresh or from a plan you already have.</Card>
-  <Card title="Bugfix" icon="bug">The three steps; the Plan names the cause and starts with a failing test.</Card>
+  <Card title="Bugfix" icon="bug">The three steps; the Plan shows the cause, and the fix starts with a failing test.</Card>
   <Card title="Review" icon="shield-check" href="/docs/steps/verify#review-only">Review the current branch or a pull request. The Pull request review factory asks you to approve draft comments.</Card>
   <Card title="Chat" icon="message-square" href="/docs/chat">A conversation without steps. Move it into the workflow when it grows.</Card>
 </CardGroup>
@@ -62,7 +64,7 @@ This is the **Standard factory**, and it needs no setup. To change the stages, c
 
 Claude Code, Codex, Cursor, Grok, Antigravity, Pi, Oh My Pi, OpenCode and GitHub Copilot [run natively](agents/native.mdx). Any other agent [uses the CLI](agents/other.mdx). Each keeps its own login and provider.
 
-<Note><span id="how-it-fits-together"></span>Each task lives in a folder under `docs/plans/`: one Markdown file per step, with its mockups and diagrams inline. Files stay on disk when you uninstall ([files and privacy](reference/files.mdx#documents)).</Note>
+<Note><span id="how-it-fits-together"></span>Each task lives in a folder under `docs/plans/`: the pages you read, and the exact agreement and records in Markdown. Files stay on disk when you uninstall ([files and privacy](reference/files.mdx#documents)).</Note>
 
 <NextSteps items={[
   { title: "Custom factories", href: "/docs/factories", text: "Start from a blueprint and shape the stages, checks and approvals." },

@@ -12,7 +12,7 @@ export function FactoryCycle() {
     <section id="factory-cycle" className="ed-section mx-wrap" aria-labelledby="fc-h">
       <div className="ed-head">
         <h2 id="fc-h">Your local software factory</h2>
-        <p>A factory defines the steps, checks and approvals for a change. Standard needs no YAML.</p>
+        <p>A factory defines the steps, the checks and where it stops for you. Every stop is one page to read. Standard needs no YAML.</p>
       </div>
       <figure className="fd-frame" aria-label="Your local software factory cycle">
         <img
@@ -47,7 +47,7 @@ export function FactoryArchitecture() {
     <section id="architecture" className="ed-section mx-wrap" aria-labelledby="fa-h">
       <div className="ed-head">
         <h2 id="fa-h">Everything runs on your computer</h2>
-        <p>QualityLayer runs the factory and stores plans and evidence in your repository. Your agent may send context to its provider.</p>
+        <p>QualityLayer runs the factory and stores pages, plans and evidence in your repository. Your agent may send context to its provider.</p>
       </div>
       <div className="fd-tabs" role="tablist" aria-label="Factory architecture views">
         {ARCH.map(([id, label], i) => (

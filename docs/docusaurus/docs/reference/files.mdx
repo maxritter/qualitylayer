@@ -11,10 +11,10 @@ What a task writes into your repository, what stays on your computer, and what l
 
 ## A task's files {#a-tasks-files}
 
-![A task folder in docs/plans: three documents with their agents' files, local interactive artifacts, reviews, command output, and evidence pictures and recordings](pathname:///img/diagrams/files-light.svg)
-![A task folder in docs/plans: three documents with their agents' files, local interactive artifacts, reviews, command output, and evidence pictures and recordings](pathname:///img/diagrams/files-dark.svg)
+![A task folder in docs/plans: the pages you read, the exact agreement and result with the agents' files, reviews, command output and evidence](pathname:///img/diagrams/files-light.svg)
+![A task folder in docs/plans: the pages you read, the exact agreement and result with the agents' files, reviews, command output and evidence](pathname:///img/diagrams/files-dark.svg)
 
-Each task gets a folder in `docs/plans/`, in plain Markdown. Uninstalling never touches it.
+Each task gets a folder in `docs/plans/`. Uninstalling never touches it.
 
 <Note>You decide whether to commit these files; QualityLayer never stages or commits them.</Note>
 
@@ -22,22 +22,25 @@ Each task gets a folder in `docs/plans/`, in plain Markdown. Uninstalling never 
 | --- | --- |
 | **Step documents** | `01-plan.md`, `02-implement.md`, `03-verify.md`, and their agents' files in `agents/` ([below](#documents)) |
 | `research/` | Research notes, when the Plan needed them |
-| `original-plan.md` | A plan you brought in, or saved in Chat, unchanged |
-| `artifacts/` | HTML mockups, Mermaid diagrams and their revisions |
+| `original-plan.md` or `.html` | A plan you brought in, or saved in Chat, unchanged |
+| `artifacts/` | The pages you read, one file per stop such as `page-plan.html`, and the task's mockups. They stay on this computer, out of Git |
 | `reviews/` | Independent review and second-opinion reports |
 | `records/` | `qualitylayer verify` results, command output and `pull-request-body.md` |
 | `evidence/` | Pictures and recordings the checks made |
 | `chat-plan.md`, `chat-slices.md` | A [Chat](../chat.mdx)'s saved plan and its build outline |
 
-## Task documents {#documents}
+## Pages and documents {#documents}
 
-Each step has one Markdown file for you and one in `agents/` for the agents. Mockups sit inline between `ql:artifact` markers; diagrams are Mermaid blocks. Edit any file: QualityLayer reads what is on disk.
+You read and approve the page of a stop. Beside it, each step has a Markdown document with the exact content, and one in `agents/` with everything only agents need: paths, commands, build steps, decisions and risks. One approval covers the page and the documents. Edit any file: QualityLayer reads what is on disk.
 
 | File | What it holds |
 | --- | --- |
-| `01-plan.md` | What you approve: the goal, **Done means**, scope, decisions, mockups and diagrams |
-| `02-implement.md` | The build's task cards and what was decided while building |
-| `03-verify.md` | The pull request description: why, the check results, Before/After screens and **Done means** as it ran |
+| `artifacts/page-<stop>.html` | The page of a stop, such as `page-plan.html` or `page-verify.html`. Each round draws over it; QualityLayer keeps the version you last saw and the one you approved |
+| `01-plan.md` | The exact agreement: **Done means** with the test behind each result, scope, how it works and your decisions |
+| `02-implement.md` | The steps of the build and what was decided on the way |
+| `03-verify.md` | The result in words, the check results and how each result was proven |
+
+Without a page, you read `01-plan.md` and `03-verify.md` in its place.
 
 Questions, answers and approvals are kept in one `gate.json` under `~/.qualitylayer/projects/`, outside the repository.
 

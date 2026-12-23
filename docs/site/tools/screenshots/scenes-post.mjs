@@ -1,31 +1,15 @@
-import { conversationText, TOUR_TARGETS } from "./config.mjs";
-import { fitDesktopDiagram, fitPhonePlanDiagram, fitPhoneQuestion, fitQuestionCard, positionInScroller } from "./layout.mjs";
+import { conversationText, drawnPage } from "./config.mjs";
 
 async function openConversationSidebar(page, scene) {
   const agent = page.getByRole("tab", { name: "Conversation", exact: true });
   if (!(await agent.isVisible())) await page.getByTestId("sidebar-button").click();
   await agent.click();
-  await page.getByTestId("agent-window").waitFor({ state: "visible" });
+  const agentWindow = page.getByTestId("agent-window");
   await page.locator('[data-testid="agent-window"][data-view="conversation"]').waitFor({ state: "visible" });
-  await page.getByTestId("agent-window").locator("#conversation-view").getByText(conversationText[scene], { exact: false }).waitFor({ state: "visible" });
-  const reads = page.getByTestId("agent-window").locator("#conversation-view").getByRole("button", { name: /^Read \d+ files/ });
-  if (await reads.count()) await reads.first().click();
-  const latest = page.getByTestId("agent-window").getByRole("button", { name: "Jump to latest", exact: true });
+  await agentWindow.locator("#conversation-view").getByText(conversationText[scene], { exact: false }).waitFor({ state: "visible" });
+  const latest = agentWindow.getByRole("button", { name: "Jump to latest", exact: true });
   if (await latest.isVisible()) await latest.click();
   return "conversation";
-}
-
-async function openFilesSidebar(page) {
-  const filesTab = page.getByRole("tab", { name: /^Files/ });
-  if (!(await filesTab.isVisible())) await page.getByTestId("sidebar-button").click();
-  await filesTab.click();
-  await page.getByTestId("files-tab").getByTestId("document-row").first().waitFor({ state: "visible" });
-  await page.waitForFunction(() => {
-    const view = document.querySelector('[data-testid="task-view"]');
-    const tab = document.querySelector("#rs-tab-files");
-    return view?.getAttribute("data-rail") === "open" && tab?.getAttribute("aria-selected") === "true" && parseFloat(getComputedStyle(view).gridTemplateColumns.split(" ").at(-1)) > 0;
-  });
-  return "files";
 }
 
 async function verifyConversationComposer(page, scene) {
@@ -38,62 +22,58 @@ async function verifyConversationComposer(page, scene) {
   await page.getByTestId("agent-window").getByRole("button", { name: "Jump to latest", exact: true }).waitFor({ state: "hidden" });
 }
 
+/** The drawn page has reported its length, so nothing below it moves any more. */
+export async function pageDrawn(page) {
+  await drawnPage(page).locator("h1").waitFor({ state: "visible", timeout: 15000 });
+  const height = () => page.getByTestId("stop-page").evaluate((element) => element.getBoundingClientRect().height);
+  for (let last = -1, now = await height(); now !== last || now < 1000; last = now, now = await height()) await page.waitForTimeout(250);
+}
+
+/** Scrolls the stage so that a part of the page, inside the frame or under it, starts `margin` px below its top. */
+export async function scrollPageTo(page, target, margin) {
+  const [box, view] = [await target.boundingBox(), await page.getByTestId("task-scroll").boundingBox()];
+  if (!box || !view) throw new Error("The page's part has no bounds");
+  await page.getByTestId("task-scroll").evaluate((element, by) => element.scrollBy({ top: by, behavior: "instant" }), box.y - view.y - margin);
+}
+
 const POST_HANDLERS = {
-  review: async (page, phone) => {
-    await page.getByRole("heading", { name: "Review", exact: true, level: 1 }).waitFor({ state: "visible" });
-    const proof = page.getByRole("region", { name: "Acceptance test" });
-    await proof.getByTestId("acceptance-output").first().waitFor({ state: "visible", timeout: 15000 });
-    if (!phone) await positionInScroller(proof, 20);
+  // From the page's own title on: with Approve Plan above it, that is the picture. The hero shows the stage's header too.
+  plan: async (page) => {
+    await pageDrawn(page);
+    await scrollPageTo(page, drawnPage(page).locator("h1"), 53);
   },
-  "review-code": async (page) => {
-    await page.getByRole("button", { name: "Review the code", exact: true }).click();
-    await page.getByTestId("review-workspace").waitFor({ state: "visible" });
-    await page.getByRole("main", { name: "Diff", exact: true }).waitFor({ state: "visible" });
-    await page.getByRole("main", { name: "Diff", exact: true }).getByRole("status").waitFor({ state: "hidden", timeout: 15000 });
-    return "code-review";
+  hero: pageDrawn,
+  verify: pageDrawn,
+  "plan-screen": async (page) => {
+    await pageDrawn(page);
+    await scrollPageTo(page, drawnPage(page).locator("#screen-account h2"), 24);
   },
-  "review-approved": async (page) => {
+  "verify-proof": async (page) => {
+    await pageDrawn(page);
+    await page.getByTestId("stop-proof").scrollIntoViewIfNeeded();
+    await page.getByTestId("task-scroll").evaluate((element) => element.scrollTo({ top: element.scrollHeight, behavior: "instant" }));
+  },
+  approved: async (page) => {
+    await pageDrawn(page);
     await page.getByRole("button", { name: "Approve", exact: true }).click();
-    const card = page.getByTestId("landing-card");
-    await card.getByText("Not merged yet").waitFor({ state: "visible" });
+    // The example holds one unsent comment on a line of code, and Approve asks about it first.
+    const discard = page.getByRole("button", { name: "Discard notes and approve", exact: true });
+    const create = page.getByTestId("open-create-pr-sheet");
+    await discard.or(create).first().waitFor({ state: "visible" });
+    if (await discard.isVisible()) await discard.click();
+    await create.waitFor({ state: "visible" });
     await page.locator("[data-sonner-toast]").first().waitFor({ state: "detached", timeout: 15000 });
-    await card.evaluate((element) => {
-      element.style.scrollMarginTop = "20px";
-      element.scrollIntoView({ block: "start", inline: "nearest", behavior: "instant" });
-    });
-    await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
   },
   "pull-request": async (page) => {
-    const card = page.getByTestId("pull-request-top");
-    await card.waitFor({ state: "visible" });
-    await positionInScroller(card, 20);
-  },
-  outline: async (page, phone) => {
-    if (phone) return;
-    const slices = page.getByTestId("slices");
-    await slices.waitFor({ state: "visible" });
-    for (const open of await slices.locator('.ol-head[aria-expanded="true"]').all()) await open.click();
-    await positionInScroller(slices, 54);
-  },
-  implement: async (page, phone) => {
-    if (!phone) await positionInScroller(TOUR_TARGETS.implement.slice(page), 0);
+    await page.getByTestId("pull-request-top").getByTestId("stage-item").first().waitFor({ state: "visible" });
+    await pageDrawn(page);
   },
 };
 
-export async function finalizeScene(page, opts) {
-  const { scene, theme, phone, agentCrop, desktopHeight, reviewOutput, rawOutput } = opts;
-  let sidebarContext = opts.sidebarContext;
-  if ((!phone || agentCrop) && conversationText[scene]) sidebarContext = await openConversationSidebar(page, scene);
-  if (!phone && scene === "implement-start") sidebarContext = await openFilesSidebar(page);
-  if (!phone && (scene === "plan" || scene === "hero" || scene === "research")) await fitDesktopDiagram(page, scene);
-  if (scene === "terminal" && !phone) {
-    await page.getByTestId("artifact-slot").first().frameLocator("iframe").getByText(/Every switch is audited/).first().waitFor({ state: "visible" });
-  }
-  if (sidebarContext === "conversation") await verifyConversationComposer(page, scene);
-  const nextContext = await POST_HANDLERS[scene]?.(page, phone);
-  if (nextContext) sidebarContext = nextContext;
-  if (scene === "plan" && phone) await fitPhonePlanDiagram(page);
-  if (!phone) await fitQuestionCard(page, { scene, theme, desktopHeight, reviewOutput, rawOutput });
-  if (phone && (scene === "discuss" || scene === "research")) await fitPhoneQuestion(page);
-  return sidebarContext;
+export async function finalizeScene(page, { scene, phone, sidebarContext }) {
+  const context = !phone && conversationText[scene] ? await openConversationSidebar(page, scene) : sidebarContext;
+  if (context === "conversation") await verifyConversationComposer(page, scene);
+  await POST_HANDLERS[scene]?.(page);
+  await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
+  return context;
 }

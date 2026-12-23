@@ -19,8 +19,8 @@ export async function positionInScroller(locator, margin = 20) {
   }, margin);
 }
 
-export async function fitPhoneQuestion(page, testId = "focus-card") {
-  const card = page.getByTestId(testId).first();
+async function fitPhoneQuestion(page) {
+  const card = page.getByTestId("focus-card").first();
   await card.waitFor({ state: "visible" });
   for (let attempt = 0; attempt < 4; attempt++) {
     await positionInScroller(card, 20).catch(() => {});
@@ -28,11 +28,11 @@ export async function fitPhoneQuestion(page, testId = "focus-card") {
     const overflow = await card.evaluate((element) => element.getBoundingClientRect().bottom - (innerHeight - 64));
     if (overflow <= 0) return;
     const height = page.viewportSize().height + Math.ceil(overflow);
-    if (height > 1800) throw new Error("Discuss phone: complete question exceeds the 1800px capture bound");
+    if (height > 1800) throw new Error("Phone question: the complete card exceeds the 1800px capture bound");
     await page.setViewportSize({ width: 390, height });
     await page.evaluate(() => document.fonts.ready);
   }
-  throw new Error("Discuss phone: question and actions do not fit the native viewport");
+  throw new Error("Phone question: card and actions do not fit the native viewport");
 }
 
 export async function presentationFrame(context, png, { phone, theme }) {
@@ -75,9 +75,9 @@ export async function mobileHero(page, theme, output, rawOutput) {
   console.log(`hero/${file} ${raw.width}x${raw.height}`);
   return {
     file,
-    scene: "plan",
+    scene: "question",
     assetGroup: "hero",
-    story: storyUrl("plan"),
+    story: storyUrl("question"),
     width: raw.width,
     height: raw.height,
     sha256: createHash("sha256").update(bytes).digest("hex"),
@@ -86,79 +86,4 @@ export async function mobileHero(page, theme, output, rawOutput) {
     sourceViewport: page.viewportSize(),
     capture: "mobile-hero-question",
   };
-}
-
-export async function fitDesktopDiagram(page, scene) {
-  const diagram = page.getByTestId("mermaid").first();
-  await diagram.locator(".mermaid-body svg").waitFor({ state: "visible" });
-  await positionInScroller(page.getByTestId("focus-card").first(), 20);
-  const thumbnail = (await diagram.getAttribute("data-enlarge")) === "true";
-  if (!thumbnail) await diagram.getByRole("button", { name: "Fit", exact: true }).click();
-  await page.waitForTimeout(80);
-  const fits = async () => {
-    const drawing = await diagram.locator(".mermaid-body svg").boundingBox();
-    const body = await diagram.locator(".mermaid-body").boundingBox();
-    return Boolean(drawing && body && drawing.x + drawing.width <= body.x + body.width + 1);
-  };
-  for (let step = 0; !thumbnail && step < 3 && !(await fits()); step++) {
-    const before = (await diagram.locator(".mermaid-body svg").boundingBox())?.width;
-    await diagram.getByRole("button", { name: "Zoom out", exact: true }).click();
-    await page.waitForFunction(
-      ([selector, width]) => document.querySelector(selector)?.getBoundingClientRect().width !== width,
-      ['[data-testid="mermaid"] .mermaid-body svg', before],
-    );
-  }
-  if (!(await fits())) throw new Error(scene + ": the diagram does not fit its local width");
-}
-
-function diagramFitsBody(body) {
-  const svg = body.querySelector("svg")?.getBoundingClientRect();
-  const box = body.getBoundingClientRect();
-  if (!svg) return false;
-  return [svg.left >= box.left + 8, svg.right <= box.right - 8, body.scrollWidth <= body.clientWidth + 1, body.dataset.more !== "right"].every(Boolean);
-}
-
-export async function fitPhonePlanDiagram(page) {
-  const diagram = page.getByTestId("mermaid").first();
-  if ((await diagram.getAttribute("data-enlarge")) === "true") {
-    await fitPhoneQuestion(page);
-    return;
-  }
-  await diagram.getByRole("button", { name: "Fit", exact: true }).click();
-  await diagram.locator(".mermaid-body").evaluate((body) => body.scrollTo({ left: body.scrollWidth, behavior: "instant" }));
-  await page.waitForTimeout(80);
-  const fit = () => diagram.locator(".mermaid-body").evaluate(diagramFitsBody);
-  for (let i = 0; i < 8 && !(await fit()); i++) {
-    await diagram.getByRole("button", { name: "Zoom out", exact: true }).click();
-    await page.waitForTimeout(60);
-  }
-  if (!(await fit())) throw new Error("Phone Plan: diagram overflows or its right-edge fade remains active");
-  await diagram.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
-}
-
-export async function fitQuestionCard(page, { scene, theme, desktopHeight, reviewOutput, rawOutput }) {
-  const fitScene = { plan: { frame: "focus-card", zooms: 8 }, hero: { frame: "focus-card", zooms: 8 }, research: { frame: "focus-card", end: "focus-choice", zooms: 8 } }[scene];
-  if (!fitScene) return;
-  const diagram = page.getByTestId("mermaid").first();
-  const frame = page.getByTestId(fitScene.frame).first();
-  const last = page.getByTestId(fitScene.end ?? fitScene.frame).first();
-  const bounds = async () => {
-    const top = await frame.boundingBox();
-    const end = await last.boundingBox();
-    return top && end ? { ...top, height: end.y + end.height - top.y } : null;
-  };
-  for (let n = 0; n < fitScene.zooms; n++) {
-    await positionInScroller(frame, scene === "hero" ? 0 : 20);
-    const box = await bounds();
-    if (box && box.y + box.height <= desktopHeight - 24) break;
-    if ((await diagram.getAttribute("data-enlarge")) === "true") break;
-    await diagram.getByRole("button", { name: "Zoom out", exact: true }).click();
-    await page.waitForTimeout(80);
-  }
-  const box = await bounds();
-  if (!box || box.y < 48 || box.y + box.height > desktopHeight - 16) {
-    if (reviewOutput) await page.screenshot({ path: resolve(rawOutput, `${scene}-${theme}-bounds-failed.png`), animations: "disabled" });
-    throw new Error(scene + ": the complete " + fitScene.frame + " does not fit the capture: " + JSON.stringify(box));
-  }
-  await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
 }

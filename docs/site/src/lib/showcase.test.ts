@@ -23,9 +23,9 @@ it("zooms only as far as the work area beside the App's sidebar, and ends on the
   expect(frameAt(DURATION - 1).view).toEqual({ s: 1, tx: 0, ty: 0 });
 });
 
-it("keeps the card or step in view at the first click", () => {
-  for (const start of STARTS) {
-    const f = frameAt(start + 700);
+it("presses only what the camera shows", () => {
+  for (const [i, c] of CHAPTERS.entries()) for (const [at] of c.beats.filter((b) => b[1] === "click")) {
+    const f = frameAt(STARTS[i] + at);
     expect(f.press).toBe(true);
     expect(f.cursor.y).toBeGreaterThanOrEqual(-f.view.ty / f.view.s);
   }
@@ -41,27 +41,37 @@ it("never moves the camera outside the window", () => {
   }
 });
 
-it("shows each step on its own screen, followed by the pull request", () => {
+/** The screens a chapter shows, in order. */
+const screensOf = (id: string) => CHAPTERS.find((c) => c.id === id)!.beats.filter((b) => b[1] === "shot").map((b) => b[2]);
+
+it("tells the whole way: read, approve, watch, look into the code, read, approve, create the pull request", () => {
   for (const [i, c] of CHAPTERS.entries()) expect(frameAt(seekTime(i) + 400).to).toBe(c.id);
-  const review = CHAPTERS.findIndex((c) => c.id === "verify");
-  const shots = new Set<string>();
-  for (let t = STARTS[review] + 900; t < STARTS[review] + CHAPTERS[review].dur; t += 100) shots.add(frameAt(t).to);
-  expect([...shots]).toEqual(["verify", "pull-request"]);
+  expect(screensOf("plan")).toEqual(["board-idea", "board-planning", "plan", "plan-screen"]);
+  expect(screensOf("implement")).toEqual(["implement", "implement-code"]);
+  expect(screensOf("verify")).toEqual(["verify", "verify-proof", "approved", "pull-request"]);
 });
 
-it("keeps Verify after approval until the separate Pull request action", () => {
-  const index = CHAPTERS.findIndex((c) => c.id === "verify");
-  const chapter = CHAPTERS[index];
-  const actions = chapter.beats.filter((b) => b[1] === "click" && b[0] > 1000);
-  expect(actions).toHaveLength(2);
-  const [approval, request] = actions.map((b) => frameAt(STARTS[index] + b[0]));
-  expect(approval.to).toBe("verify");
-  expect(request.to).toBe("verify");
-  expect(approval.cursor.x).toBeGreaterThan(request.cursor.x);
-  const landing = chapter.beats.find((b) => b[1] === "shot" && b[2] === "pull-request")!;
-  expect(landing[0]).toBeGreaterThan(actions[1][0]);
-  expect(frameAt(STARTS[index] + landing[0] - 1).caption).toBe("verify");
-  expect(frameAt(STARTS[index] + landing[0]).caption).toBe("pull-request");
+it("moves on from a decision only after its button was pressed", () => {
+  const pressedBefore = (id: string, shot: string) => {
+    const i = CHAPTERS.findIndex((c) => c.id === id);
+    const at = CHAPTERS[i].beats.find((b) => b[1] === "shot" && b[2] === shot)![0];
+    const click = CHAPTERS[i].beats.filter((b) => b[1] === "click" && b[0] < at).at(-1)!;
+    return frameAt(STARTS[i] + click[0]).to;
+  };
+  expect(pressedBefore("implement", "implement-code")).toBe("implement");
+  expect(pressedBefore("verify", "approved")).toBe("verify-proof");
+  expect(pressedBefore("verify", "pull-request")).toBe("approved");
+  // The Plan's approval is what ends its chapter.
+  const plan = CHAPTERS.findIndex((c) => c.id === "plan");
+  const approval = CHAPTERS[plan].beats.filter((b) => b[1] === "click").at(-1)!;
+  expect(frameAt(STARTS[plan] + approval[0]).to).toBe("plan-screen");
+});
+
+it("captions the pull request once it is created", () => {
+  const i = CHAPTERS.findIndex((c) => c.id === "verify");
+  const landing = CHAPTERS[i].beats.find((b) => b[1] === "shot" && b[2] === "pull-request")!;
+  expect(frameAt(STARTS[i] + landing[0] - 1).caption).toBe("verify");
+  expect(frameAt(STARTS[i] + landing[0]).caption).toBe("pull-request");
 });
 
 it("keeps every highlight and click inside the part of the window the camera shows", () => {

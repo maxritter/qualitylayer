@@ -19,7 +19,7 @@ Ask "Using QL, show two layouts for the settings page." No workflow starts. A ta
 
 ### Ask about a spot {#full-size}
 
-In the full-size viewer, **Feedback** selects the element you click and shows its path. Click a part of the path to widen the selection, or Shift-click (or **+**) to add another place. Type the change in the field beside it and send it to the artifact's agent. With no agent on the artifact yet, pick one in the field (agent, model, effort); Send starts it with your words. On a Plan preview, the pager or arrow keys step through the screens, and **Annotate** sends your words to the planner.
+In the full-size viewer, **Feedback** selects the element you click and shows its path. Click a part of the path to widen the selection, or Shift-click (or **+**) to add another place. Type the change in the field beside it and send it to the artifact's agent. With no agent on the artifact yet, pick one in the field (agent, model, effort); Send starts it with your words. On the page of a Plan or a result, **Annotate** does the same and sends your words to the task's agent.
 
 When the agent's edit lands, the changed parts glow and a chip names the change, with **Show** and **Undo**. A page with several states (`data-ql-state`) shows them in one strip above it; **+** asks the agent for another.
 
@@ -38,6 +38,10 @@ Switch between **Light** and **Dark**, **Desktop** and **Phone**; **F** goes ful
 **Preview** lets you click through one version, and **Screen map** shows the page beside its sections and states. **Links** connects the views into a click-through.
 
 A design made of screens opens with a list of them. **Flow** shows the screens as a storyboard, and **Play** lets you click from one to the next.
+
+## Start a task from an artifact {#start-a-task}
+
+A page you worked out can be the plan. In **New task**, choose **Existing plan** and press **Choose artifact**, or attach an HTML file. By command: `qualitylayer task start --from-plan <artifact or page.html>`. The page is kept exactly as it is, up to 4 MB with its fonts and pictures, and your agent draws the [Plan](steps/plan.mdx#a-bug) from it.
 
 ## The Library {#artifacts-place}
 
@@ -77,5 +81,5 @@ Artifacts from earlier versions keep working. Their old share-link details, note
 
 <NextSteps items={[
   { title: "Artifact commands", href: "/docs/reference/commands#artifacts", text: "Create, open and copy artifacts by command." },
-  { title: "Plan", href: "/docs/steps/plan", text: "Where artifacts show the screens you approve." },
+  { title: "Plan", href: "/docs/steps/plan", text: "The page that shows the screens you approve." },
 ]} />

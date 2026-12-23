@@ -55,7 +55,7 @@ async function stageTourGeometry({ site, reviewOutput, destination, output, rece
   if (!tourReceipts.length) return null;
   const geometryPath = reviewOutput ? resolve(destination, "tour-geometry.json") : resolve(site, "src/lib/tour-geometry.json");
   const geometry = existsSync(geometryPath) ? JSON.parse(readFileSync(geometryPath, "utf8")) : { window: TOUR_WINDOW, shots: {} };
-  const boxes = (t) => [...Object.values(t.rail), ...Object.values(t.targets)].flat();
+  const boxes = (t) => Object.values(t.targets).flat();
   for (const receipt of tourReceipts.filter((r) => r.file.endsWith("-light.webp"))) {
     const dark = tourReceipts.find((other) => other.scene === receipt.scene && other.file.endsWith("-dark.webp"));
     if (dark && boxes(dark.tour).some((v, i) => Math.abs(v - boxes(receipt.tour)[i]) > 2)) {
@@ -74,8 +74,7 @@ async function refreshDocsPictures({ repo, destination, reviewOutput, receipts }
   for (const receipt of receipts) {
     if (reviewOutput || receipt.assetGroup === "hero") continue;
     for (const name of [receipt.file, DOCS_ALIASES[receipt.file]].filter(Boolean)) {
-      const shouldCopy = existsSync(resolve(docsImages, name)) || DOCS_SCENES.includes(receipt.scene)
-        || name.startsWith("chat-") || name.startsWith("review-approved-");
+      const shouldCopy = existsSync(resolve(docsImages, name)) || DOCS_SCENES.includes(receipt.scene) || name.startsWith("chat-");
       if (shouldCopy) {
         await copyFile(resolve(destination, receipt.file), resolve(docsImages, name));
         copied++;

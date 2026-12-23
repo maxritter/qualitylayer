@@ -1,15 +1,15 @@
 ---
 title: Implement
-description: Start the build in the App or in your own agent. Your agent builds the approved Plan test first, in slices, and never commits on its own.
+description: Start the build in the App or in your own agent. Your agent builds the approved Plan step by step, test first, and never commits on its own.
 mdx:
   format: mdx
 ---
 
 import { Card, CardGroup, Steps, Step, Tabs, Tab, Tip, Note, Screenshot, Flow, NextSteps } from "@site/src/components/kit";
 
-Your agent builds the approved Plan in ordered **Slices**, test first. You choose when to commit.
+Your agent builds the approved Plan step by step, test first. You see one short list and can look into the code at any time. You choose when to commit.
 
-<Screenshot name="implement" alt="Implement in the App: the build slices and task progress, beside the agent's conversation" caption="An example task in a fictional project." />
+<Screenshot name="implement" alt="Implement in the App: the steps of the build as one short list, with Progress and Code in the header and the agent's conversation beside it" caption="An example task in a fictional project." />
 
 ## Start the build {#start-implement}
 
@@ -49,33 +49,33 @@ A new branch or worktree starts at this checkout's HEAD. A worktree's name sets 
 ## While the agent builds {#while-the-agent-builds}
 
 <Flow
-  label="For each slice: write a failing test, build, make it pass; then run every Done means step and hand over to Verify"
+  label="For each step: write a failing test, build, make it pass; then prove every result on the built code and hand over to Verify"
   nodes={[
-    { icon: "list-todo", label: "Slices", detail: "In the Plan's order", tone: "implement" },
+    { icon: "list-todo", label: "Steps", detail: "From the Plan", tone: "implement" },
     { icon: "bug", label: "Failing test", detail: "Written first", tone: "implement" },
     { icon: "code-xml", label: "Build", detail: "Until the test passes", tone: "implement" },
-    { icon: "badge-check", label: "Done means", detail: "Run on the built code", tone: "implement" },
+    { icon: "badge-check", label: "Every result", detail: "Tried on the built code", tone: "implement" },
     { icon: "shield-check", label: "Verify", tone: "verify" },
   ]}
 />
 
-<Steps>
-  <Step title="Slices">Your agent breaks the Plan into ordered **Slices** and task cards. For a bug, the reproduction comes before the repair.</Step>
-  <Step title="Test first">For each card it writes a failing test, builds the change and fixes what fails. It may hand independent work to subagents.</Step>
-  <Step title="Done means">Each **Done means** step runs on the built code before Verify starts.</Step>
-</Steps>
+Your agent splits the Plan into steps. For each one it writes a failing test, builds the change and fixes what fails; for a bug, the reproduction comes before the repair. It may hand independent work to subagents. Before Verify starts, it tries every result from **How we prove it** on the built code.
 
 <CardGroup cols={3}>
-  <Card title="Slices and Graph" icon="list-todo">Only the active slice is open. **Graph** shows which slices run together; **View diff** opens a finished slice's change.</Card>
-  <Card title="Under the slices" icon="file-text">**Decided while building** and **Program design**. A decision says whether it only orders the build or amends what you approved.</Card>
+  <Card title="Progress" icon="list-todo">One row for each step, closed until you open it. Steps that are built at the same time all show it. A finished step links to its files.</Card>
+  <Card title="Code" icon="code-xml">Switch from **Progress** to **Code** as soon as the first file changed. Comment on a line, and your agent takes it in at its next step. You don't have to; the build goes on without it.</Card>
   <Card title="Your part" icon="message-square">A matter only you can settle comes as one question; the build goes on while you answer.</Card>
 </CardGroup>
 
-<Note>You can [write this page yourself](../factories/authoring.mdx#pages), for example with a section on how to try the change. Your agent fixes failing checks, so the page does not flag them; the final approval still refuses a red check. Custom factories can insert extra build stages and cap fix loops with `loop.maxRounds` ([schema](../reference/factory-schema.mdx)). A login, secret or other prerequisite only you can provide never counts as passed. If it is still missing at the end of [Verify's checks](verify.mdx#when-it-stops), it reaches you as one question; the App never takes the secret.</Note>
+While you read a file, it stays as you opened it. When your agent changed it since, Code offers the newer version.
+
+What the agent decided on its own stays in the agents' file. What changes your approval or limits the result stands first on the page you read at the end.
+
+<Note>A factory of your own can add stages, such as a clean-up, checks or reviews, and limit fix rounds with `loop.maxRounds` ([schema](../reference/factory-schema.mdx)). Every stage shows the same kind of list. Your agent fixes failing checks itself; the final approval still refuses a red check. A login, secret or other prerequisite only you can provide never counts as passed. If it is still missing at the end of [Verify's checks](verify.mdx#when-it-stops), it reaches you as one question; the App never takes the secret.</Note>
 
 ## When the build is done {#when-done}
 
-The session decides when the build is ready for Verify. QualityLayer never commits on its own: Verify reads your commits, your working tree and untracked files together. A push needs your approval. Unticked cards and open needs stay open in Verify.
+The session decides when the build is ready for Verify. QualityLayer never commits on its own: Verify reads your commits, your working tree and untracked files together. A push needs your approval. Unfinished steps and anything still missing stay open in Verify.
 
 <NextSteps items={[
   { title: "Verify", href: "/docs/steps/verify", text: "Checks and a review by another agent, then yours." },

@@ -1,25 +1,25 @@
 ---
 title: Plan
-description: "Your agent reads the code, asks what only you can answer and writes one Plan. You approve it before any code."
+description: "Your agent reads the code, asks what only you can answer and draws the Plan as one page. You approve it before any code."
 mdx:
   format: mdx
 ---
 
 import { Card, CardGroup, Steps, Step, Tabs, Tab, Tip, Note, Screenshot, Flow, NextSteps } from "@site/src/components/kit";
 
-Your agent reads the code, asks only what you must decide and writes one visual Plan. You approve it before any code changes, in the App or in your agent's chat.
+Your agent reads the code, asks only what you must decide and draws the Plan as one page. You read it from top to bottom and approve it before any code changes, in the App or in your agent's chat.
 
 <Flow
-  label="Your agent reads the code, asks you the open choices, writes the Plan, and you approve it before the build"
+  label="Your agent reads the code, asks you the open choices, draws the Plan, and you approve it before the build"
   nodes={[
     { icon: "search", label: "Reads the code", detail: "And past lessons" },
     { icon: "message-square", label: "Asks you", detail: "Open choices only", tone: "plan" },
-    { icon: "file-text", label: "Writes the Plan", detail: "Diagrams and screens", tone: "plan" },
+    { icon: "file-text", label: "Draws the Plan", detail: "One page to read", tone: "plan" },
     { icon: "badge-check", label: "You approve", detail: "Then the build starts", tone: "implement" },
   ]}
 />
 
-<Screenshot name="plan" alt="A Plan in the App: one open decision with its diagram, the Plan below it, and the agent's conversation beside it" caption="An example task in a fictional project." />
+<Screenshot name="plan" alt="A Plan in the App: the page the agent drew, Approve Plan in the header and the agent's conversation beside it" caption="An example task in a fictional project." />
 
 ## Start a Plan {#start}
 
@@ -52,16 +52,22 @@ Your agent asks only about choices the code leaves open, each with a recommendat
 
 <Tip>Your agent keeps reading the code while you answer. A new question comes only when an answer opens a new decision.</Tip>
 
-## What the Plan shows {#items}
+## Read the Plan {#items}
+
+The Plan is one page, drawn for this change. A small change fits on about one screen; a large one gets the room it needs.
 
 <CardGroup cols={2}>
-  <Card title="Summary" icon="file-text">What users get, with its size and the systems it touches.</Card>
-  <Card title="Done means" icon="badge-check">The numbered results you accept the change by, each marked with what will prove it: a test, a screenshot or you. Verify shows each one as it ran.</Card>
-  <Card title="Diagrams" icon="spline">The request, decision or tool flow. Open any diagram full size.</Card>
-  <Card title="Interface" icon="shapes">The changed screens, Before and After, with any linked Product rules the design uses. **Annotate** lets you point at a spot, and the [artifact](../artifacts.mdx) opens the full page.</Card>
+  <Card title="Before and after" icon="shapes">Every screen, message or number that changes, as it is today and as it will be. New parts are marked, and you can click the mockups to try them.</Card>
+  <Card title="How it works" icon="spline">A few plain steps, with the new part marked.</Card>
+  <Card title="What is in, and what is not" icon="list-todo">What you decided, what is left out and why.</Card>
+  <Card title="How we prove it" icon="badge-check">One row for each result you can check, with what will prove it, such as a test, a screenshot or you. [Verify](verify.mdx#items) fills in the results.</Card>
 </CardGroup>
 
-<Note>The Plan is one file, `01-plan.md`, with its screens and diagrams inline. You can [write the page yourself](../factories/authoring.mdx#pages): your sections, in your order, for a factory, a repository or only for you. Answers update the Plan live. **Export** saves it as PDF, Markdown with pictures or a web page; by command, `qualitylayer plan export --out <folder>`.</Note>
+Your agent chooses the sections and how each one looks. You can [name the sections it always includes](../factories/authoring.mdx#pages), for a factory, a repository or only for you. **Decided with you**, above the page, opens all your answers.
+
+<Note>Behind the page stands `01-plan.md`, the exact agreement your agents build and check against, with **Done means** as the full text of each result. One approval covers both. If your agent can't draw a page, you read this document instead and approve as usual.</Note>
+
+**Copy** and **Export** take the page with you: as formatted text for Confluence, as Markdown for Jira, or as an HTML, PDF, picture or Markdown file.
 
 ## Approve {#answering}
 
@@ -69,11 +75,11 @@ Your agent asks only about choices the code leaves open, each with a recommendat
 
 <Steps>
   <Step title="Settle your calls">A choice only you can make shows as **Your call**. If a [second opinion](../reference/settings.mdx#second-opinion) is still reading, you can read the Plan already; your agent folds its findings in. Approving before then asks you to confirm.</Step>
-  <Step title="Ask for changes">Select a passage, diagram or screen, write what should change and send it. **Compare rev** shows what changed since the last revision.</Step>
+  <Step title="Ask for changes">Press **Annotate** and click a spot, or select some words, then write what should change and send it. Your agent redraws the page, and **Compare** puts the version you last saw beside the new one.</Step>
   <Step title="Approve">
     <Tabs groupId="where">
       <Tab value="app" label="In the App">**Approve Plan** in the header. The build starts the way [**Session mode**](../reference/settings.mdx#standard-defaults) says, or pick another way under **▾**.</Tab>
-      <Tab value="agent" label="In my own agent">Pick **Approve Plan** in your agent's chat, or approve in the App: both stay live and the first answer counts. Your agent waits with `qualitylayer gate wait`, then builds the way you chose.</Tab>
+      <Tab value="agent" label="In my own agent">The page opens in your browser. Pick **Approve Plan** in your agent's chat, or approve in the App: both stay live and the first answer counts.</Tab>
     </Tabs>
   </Step>
 </Steps>
@@ -87,7 +93,7 @@ Your agent asks only about choices the code leaves open, each with a recommendat
 
 The menu leaves out the option the button already uses. With [**Plan approval**](../reference/settings.mdx#standard-defaults) on **Skip**, the Plan is approved for you and the build starts the same way.
 
-Answering a question does not approve the Plan; changes after approval show on Verify as amendments.
+Answering a question does not approve the Plan. If the page changes after you approved it, it says so, and **View the change** shows what is different.
 
 ## Other kinds of Plan {#a-bug}
 
@@ -96,7 +102,7 @@ Answering a question does not approve the Plan; changes after approval show on V
 <Tabs groupId="plan-kind">
   <Tab value="bugfix" label="Bug">
 
-The Plan finds the cause in the code first, then states the bug in four parts. **Done means** starts with a test that fails today. For example:
+Your agent makes the bug happen and finds the cause before it plans the fix. The first result to prove is a test that fails today. The page shows the bug on one real case, for example:
 
 <CardGroup cols={2}>
   <Card title="When">Someone opens `/reports?page=2`.</Card>
@@ -107,13 +113,13 @@ The Plan finds the cause in the code first, then states the bug in four parts. *
 
   </Tab>
   <Tab value="small" label="Small">
-    A short Plan and a direct build. Ask for a plain prompt instead, and your agent hands one back and closes the task.
+    A short page and a direct build. Until you approve, one line above the page switches between **Small change** and **Full workflow**. Ask for a plain prompt instead, and your agent hands one back and closes the task.
   </Tab>
   <Tab value="prd" label="No ticket">
-    Ask for a PRD, or leave what to build open: the Plan adds a success measure and a first release.
+    Ask for a PRD, or leave what to build open: your agent settles the problem and the scope with you first, then draws the Plan.
   </Tab>
   <Tab value="existing" label="Your plan">
-    Start from **Existing plan**, or **Saved plan** in a Chat. Your plan stays as given in `original-plan.md`; your agent writes `01-plan.md` from it and asks only what it leaves open.
+    Start from **Existing plan**: paste it, attach a Markdown, text or HTML file, or press **Choose artifact**. A Chat offers its **Saved plan**. Your plan stays exactly as given; your agent draws the Plan from it and asks only what it leaves open.
   </Tab>
 </Tabs>
 

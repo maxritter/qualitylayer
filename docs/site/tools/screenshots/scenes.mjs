@@ -1,21 +1,15 @@
-import { artifactFeedback, newTaskRequest } from "./config.mjs";
+import { artifactFeedback, codeButton, newTaskRequest } from "./config.mjs";
 import { positionInScroller } from "./layout.mjs";
 
+async function openCode(page) {
+  await codeButton(page).click();
+  await page.getByTestId("review-workspace").waitFor({ state: "visible" });
+  const diff = page.getByRole("main", { name: "Diff", exact: true });
+  await diff.waitFor({ state: "visible" });
+  await diff.getByRole("status").waitFor({ state: "hidden", timeout: 15000 });
+}
+
 const INITIAL_HANDLERS = {
-  terminal: async (page) => {
-    const reveal = page.getByRole("button", { name: /^Show Files and Feedback/ });
-    if (await reveal.isVisible()) await reveal.click();
-    await page.getByRole("tab", { name: "Conversation", exact: true }).click();
-    await page.getByTestId("agent-window").waitFor({ state: "visible" });
-    await page.getByRole("tab", { name: "Conversation", exact: true }).waitFor({ state: "visible" });
-    await page.locator('[data-testid="agent-window"][data-view="conversation"]').waitFor({ state: "visible" });
-  },
-  "implement-start": async (page) => {
-    const card = page.getByTestId("implement-start");
-    await card.waitFor({ state: "visible" });
-    await card.locator("section.q-start-context").waitFor({ state: "visible" });
-    await card.getByRole("button", { name: "Start the build", exact: true }).waitFor({ state: "visible" });
-  },
   chat: async (page) => {
     await page.getByTestId("chat-page").waitFor({ state: "visible" });
     await page.getByRole("radio", { name: "Conversation", exact: true }).click();
@@ -24,10 +18,6 @@ const INITIAL_HANDLERS = {
 };
 
 const READY_HANDLERS = {
-  discuss: async (page) => {
-    await page.getByTestId("batch-strip-item").nth(2).click();
-    await page.getByTestId("focus-card").getByText(/^Late events older than seven days/).waitFor({ state: "visible" });
-  },
   memory: async (page, phone) => {
     const heading = page.getByRole("heading", { name: "Memory", exact: true });
     await heading.waitFor({ state: "visible" });
@@ -43,13 +33,6 @@ const READY_HANDLERS = {
     await card.waitFor({ state: "visible" });
     await card.getByRole("textbox").first().fill(artifactFeedback);
     return "artifact-conversation";
-  },
-  team: async (page, phone) => {
-    if (phone) await page.getByRole("button", { name: "Menu" }).first().click();
-    await page.getByTestId("sidebar").getByRole("button", { name: /^Team/ }).click();
-    if (phone) await page.keyboard.press("Escape");
-    await page.locator(".q-team-space").waitFor({ state: "visible" });
-    await page.getByTestId("mermaid").first().locator(".mermaid-body svg").waitFor({ state: "visible", timeout: 20000 });
   },
   artifacts: async (page) => {
     await page.getByTestId("artifacts-page").waitFor({ state: "visible" });
@@ -96,10 +79,9 @@ const READY_HANDLERS = {
     await page.getByRole("heading", { name: "Webhooks", exact: true }).waitFor({ state: "visible" });
   },
   "code-health": async (page) => {
-    const checks = page.locator('details[data-fold="Checks"]').first();
-    await checks.locator("summary").first().click();
-    await checks.getByText("Security scans", { exact: true }).waitFor({ state: "visible" });
-    await positionInScroller(checks, 40);
+    // The checks open under the header from the line of facts.
+    await page.getByTestId("stop-facts").getByRole("button", { name: /checks?/i }).first().click();
+    await page.getByTestId("stop-checks").getByText("Security scans", { exact: true }).waitFor({ state: "visible" });
   },
   question: async (page) => {
     const card = page.getByTestId("focus-card").first();
@@ -114,11 +96,12 @@ const READY_HANDLERS = {
     await studio.getByTestId("standard-config").getByText("Session mode", { exact: true }).waitFor({ state: "visible" });
     await studio.getByText("Final approval", { exact: true }).first().waitFor({ state: "visible" });
   },
+  "implement-code": openCode,
   "verify-review": async (page) => {
-    await page.getByRole("button", { name: "Review the code", exact: true }).click();
-    await page.getByTestId("review-workspace").waitFor({ state: "visible" });
-    await page.getByRole("main", { name: "Diff", exact: true }).waitFor({ state: "visible" });
-    await page.getByRole("main", { name: "Diff", exact: true }).getByRole("status").waitFor({ state: "hidden", timeout: 15000 });
+    await openCode(page);
+    // The file with the person's comment on a line.
+    await page.getByTestId("review-workspace").locator('.rw-row[data-path$="/src/meter.ts"] .rw-file-go').first().click();
+    await page.getByTestId("comment-thread").first().waitFor({ state: "visible" });
   },
 };
 

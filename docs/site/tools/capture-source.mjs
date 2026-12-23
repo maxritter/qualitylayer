@@ -5,9 +5,10 @@ import { resolve } from "node:path";
 
 const INPUTS = [
   "qualitylayer/src/ui", "qualitylayer/src/workflow", "qualitylayer/src/core/conversation/types.ts",
+  "qualitylayer/src/core/stop", "qualitylayer/src/core/proof-words.ts",
   "qualitylayer/src/core/config.ts", "qualitylayer/src/core/config-values.ts", "qualitylayer/scripts/ui-dev.ts",
   "qualitylayer/package.json", "qualitylayer/bun.lock", "docs/site/package.json", "docs/site/package-lock.json",
-  "docs/site/vite.config.ts", "docs/site/vite-plugin-cockpit.ts", "docs/site/app-demo/index.html", "docs/site/tools/website-screenshots.mjs",
+  "docs/site/vite.config.ts", "docs/site/vite-plugin-cockpit.ts", "docs/site/app-demo/index.html", "docs/site/tools/website-screenshots.mjs", "docs/site/tools/screenshots",
   "docs/site/tools/capture-source.mjs", "docs/site/tools/capture-scenes.mjs", "docs/site/tools/capture-publish.mjs", "docs/site/tools/demo",
   "docs/site/src/app-demo-guide",
 ];

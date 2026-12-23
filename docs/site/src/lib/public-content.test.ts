@@ -17,8 +17,8 @@ describe("current public illustrations and guides", () => {
       const run = spawnSync("python3", [join(repo, "docs/docusaurus/scripts/diagrams.py"), output], { encoding: "utf8" });
       expect(run.status, run.stderr).toBe(0);
       const images = readdirSync(output).filter((name) => name.endsWith(".svg"));
-      // About sixty since the seven-step and team guides left; each one is compared below.
-      expect(images.length).toBeGreaterThan(50);
+      // Twelve drawings in two themes; each one is compared below.
+      expect(images.length).toBe(24);
       for (const name of images) {
         const svg = readFileSync(join(output, name), "utf8");
         expect(svg, `${name} is stale; regenerate diagrams.py`).toBe(readFileSync(join(diagrams, name), "utf8"));

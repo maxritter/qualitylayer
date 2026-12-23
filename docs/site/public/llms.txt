@@ -1,8 +1,8 @@
 # QualityLayer
 
-> Software factories as code, with you in the loop. You approve the Plan before any code, agents build it and check the result, and you approve the finished change; a pull request is optional. QualityLayer is paid and source-available: a 14-day trial, then €149 once for one person or €29 a seat a month for companies. The blueprints and building blocks in `factory/` are open source under Apache-2.0.
+> Software factories as code, with you in the loop. You read pages, agents do the work between. You approve one page with the Plan before any code, agents build and check the change, and you approve one page with the result, with the code beside it. A pull request is optional. QualityLayer is paid and source-available: a 14-day trial, then €149 once for one person or €29 a seat a month for companies. The blueprints and building blocks in `factory/` are open source under Apache-2.0.
 
-QualityLayer works with Claude Code, Codex, OpenCode, Pi, Oh My Pi, Cursor, Grok, Antigravity and GitHub Copilot. The Standard factory takes a change through three steps: Plan, Implement and Verify. A factory is a folder of YAML in your repository; start from one of 11 blueprints and change its stages, checks, reviews and approvals. The agent builds test first, and the result is checked against every agreed outcome. Plans and evidence are Markdown files in your repository.
+QualityLayer works with Claude Code, Codex, OpenCode, Pi, Oh My Pi, Cursor, Grok, Antigravity and GitHub Copilot. The Standard factory takes a change through three steps: Plan, Implement and Verify. A factory is a folder of YAML in your repository; start from one of 11 blueprints and change its stages, checks, reviews and approvals. Wherever a factory stops for a person, the agent draws one HTML page for that decision. The agent builds test first, and the result is checked against every agreed outcome. Pages, plans and evidence are files in your repository.
 
 ## Docs
 
@@ -10,9 +10,9 @@ QualityLayer works with Claude Code, Codex, OpenCode, Pi, Oh My Pi, Cursor, Grok
 - [Install](https://qualitylayer.dev/docs/install): one command on macOS, Windows and Linux
 - [Pricing](https://qualitylayer.dev/pricing): €149 once with a year of updates, another year for €79; Business per seat; 14-day trial without a card
 - [First task](https://qualitylayer.dev/docs/first-task): run a change from request to pull request
-- [Plan step](https://qualitylayer.dev/docs/steps/plan): the Plan you approve before code
-- [Implement step](https://qualitylayer.dev/docs/steps/implement): slices built test first
-- [Verify step](https://qualitylayer.dev/docs/steps/verify): how each agreed outcome is checked with evidence, and approving the finished change
+- [Plan step](https://qualitylayer.dev/docs/steps/plan): the page you read and approve before code
+- [Implement step](https://qualitylayer.dev/docs/steps/implement): built step by step, test first, with the code beside a short list
+- [Verify step](https://qualitylayer.dev/docs/steps/verify): how each agreed outcome is checked with evidence, and the result page you approve
 - [Custom factories](https://qualitylayer.dev/docs/factories): blueprints, building blocks and factories as YAML in Git
 - [Supported agents](https://qualitylayer.dev/docs/agents/native): Claude Code, Codex, OpenCode, Pi and more
 

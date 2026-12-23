@@ -1,6 +1,6 @@
 ---
 title: Authoring and Git sharing
-description: Create factory files with your agent, give Plan, Implement and Verify your own page, validate locally, share through Git and bind agent roles.
+description: Create factory files with your agent, say what each stop shows you, validate locally, share through Git and bind agent roles.
 mdx:
   format: mdx
 ---
@@ -26,108 +26,70 @@ qualitylayer factory inspect ql/blueprint/delivery
 
 The built-in `factory-authoring` skill has your agent read the pinned schemas first, with `qualitylayer factory schema --list`.
 
-## Your own Plan, Implement and Verify pages {#pages}
+## The page at each stop {#pages}
 
-A page is one Markdown file. Each `##` heading is a section, in your order, at most 24 of them. The parentheses behind it say how it looks and when it may be left out; the words under it tell your agent what to write.
+A stage with a gate stops for you, and your agent draws one page for that stop. The gate's `prompt` says what you review there. It is also what the page is for, so write it as a sentence to a person:
+
+```yaml
+blueprint:
+  stages:
+    plan:
+      gates:
+        plan:
+          prompt: Review the root cause, the fix and how it will be proven.
+```
+
+A stage of your own needs nothing else. Stages without a gate show their progress as a short list.
+
+### Sections a page always has {#page-sections}
+
+When a page must never miss something, name it in a Markdown file. Each `##` heading is a section, in your order, at most 24 of them. The words under it tell your agent what belongs there. The agent chooses how each section looks.
 
 ```md
 # Plan
 
 Short enough to read in two minutes.
 
-## Goal (summary)
+## Scope
 
-## Scope (columns: In, Out)
+Say what changes and what stays as it is.
 
-At most six words an item.
+## Screens (only if the UI changes)
 
-## Screens (artifact, only if the UI changes)
+## Threats (block: ql/plan/threat-matrix)
 
-## Risks (table: Risk, What we do, only if needed)
+# Operations
 
-## How we prove it (done means)
+## Rollback
 
-# Operations (icon: terminal)
-
-## Rollback (steps, half)
-
-## Rollout (timeline, half)
+## Rollout (only if it needs more than a deploy)
 ```
-
-Ask your agent (“Using QualityLayer, put Rollback before Scope on our Plan page”), edit the file, or open a stage in **Factories** and choose **Edit page**: the outline stands beside the page it draws, and **Add section** shows every format as a picture. The three [example pages](https://github.com/maxritter/qualitylayer/tree/main/factory/examples/pages/) are ready to copy.
-
-### Where a page lives {#page-places}
-
-The first file found counts, for each page on its own:
-
-1. The factory's file, named by its stage: `x-qualitylayer: { surface: plan, page: pages/plan.md }`. Implement's surface is `build`.
-2. `.qualitylayer/pages/plan.md`, `implement.md` or `verify.md`: every factory in this repository without a page of its own, Standard included.
-3. The same names in `~/.qualitylayer/pages/`: you, in every repository.
-4. Standard's page.
-
-A task keeps the page it started with; the next one takes your change.
-
-### Formats {#page-formats}
-
-A section without a format is plain text. A diagram or an artifact works in any section.
-
-| Format | What it looks like |
-| --- | --- |
-| `text` | Paragraphs |
-| `note`, `warning` | A quiet box; `warning` has an amber triangle |
-| `tabs: A, B` | One tab a part |
-| `bullets` | A list, each item opening in bold |
-| `steps` | Numbered rows that open |
-| `checklist` | Boxes, ticked or not. A tick is not proof |
-| `columns: In, Out` | Lists side by side |
-| `cards: A, B` | Small cards with a line or a picture |
-| `options` | Choices side by side, the chosen one marked |
-| `timeline` | Points on a line |
-| `numbers: A, B` | Large figures with a label |
-| `facts: A, B` | Label and value rows |
-| `table: A, B` | A table with your columns |
-| `diagram` | A diagram you can open full size |
-| `pictures` | A gallery |
-| `artifact` | A live [artifact](../artifacts.mdx), such as a screen |
-| `compare` | Two pictures, before and after |
-| `snippet` | Coloured code with its file |
-| `diff` | Changed lines |
-| `files` | Paths; one the build changed opens in the review |
-| `block: ql/plan/threat-matrix` | A [building block](components.mdx), built in or your own |
-
-### Options {#page-options}
 
 | Write | Effect |
 | --- | --- |
-| `only if needed`, `only if the UI changes` | The agent may leave the section out and notes why in its own file |
-| `folded` | Closed until you open it. Also on a group |
-| `half` | Beside the next `half` section on a wide page |
-| `icon: shield` | Another icon. Also on a group |
+| `only if needed`, `only if the UI changes` | The agent may leave the section out |
+| `block: ql/plan/threat-matrix` | A [building block](components.mdx), built in or your own, says what belongs there |
 | `# Operations` | A second `#` heading groups the sections after it |
-| `# Plan (wide)`, `# Plan (compact)` | A wider page, or sections closer together |
 
-<details>
-<summary>Icon names</summary>
+Ask your agent (“Using QualityLayer, always show a rollback on our Plan page”), edit the file, or open a stage in **Factories** and choose **Edit page** to add, rename and move sections. The three [example pages](https://github.com/maxritter/qualitylayer/tree/main/factory/examples/pages/) are ready to copy.
 
-`accessibility`, `activity`, `alert-circle`, `alert-triangle`, `arrow-right`, `badge-check`, `blocks`, `book-open`, `book-open-check`, `bot`, `brain`, `bug`, `bug-play`, `build`, `calendar-clock`, `check`, `check-check`, `check-circle-2`, `circle-check`, `circle-dashed`, `circle-off`, `circle-x`, `clipboard-check`, `clipboard-list`, `clock`, `code-xml`, `contrast`, `cpu`, `database`, `database-backup`, `database-zap`, `eraser`, `eye`, `eye-off`, `factory`, `fast-forward`, `file-code`, `file-diff`, `file-json`, `file-search`, `file-text`, `flag`, `flame`, `flask-conical`, `folder`, `gauge`, `git-branch`, `git-commit`, `git-compare`, `git-compare-arrows`, `git-fork`, `git-merge`, `git-pull-request`, `git-pull-request-arrow`, `git-pull-request-draft`, `globe`, `grid-3x3`, `hammer`, `hand`, `image`, `info`, `key-round`, `languages`, `layers`, `link-2`, `list-checks`, `list-tree`, `lock`, `megaphone`, `message-square-code`, `message-square-reply`, `network`, `newspaper`, `package`, `package-search`, `palette`, `pen-line`, `plan`, `play`, `puzzle`, `radar`, `refresh-cw`, `repeat`, `review`, `rocket`, `scale`, `scan-eye`, `scan-search`, `scissors`, `shield`, `shield-alert`, `shield-check`, `shield-half`, `sliders-horizontal`, `sparkles`, `split`, `square-pen`, `square-terminal`, `table-2`, `target`, `terminal`, `terminal-square`, `trash-2`, `triangle-alert`, `undo-2`, `users`, `verify`, `workflow`, `wrench`, `zap`
+You can name sections for Plan, Implement and Verify. Those for Implement stand on the page of the next stop, because a build stage has no page of its own. Your Verify sections also go into the pull request description.
 
-</details>
+### Where the file lives {#page-places}
 
-### What always stays {#page-parts}
+The first file found counts, for each stage on its own:
 
-You can move and rename QualityLayer's own parts, as in `## How we prove it (done means)`. One you leave out comes back, so you never approve without it.
+1. The factory's file, named by its stage: `x-qualitylayer: { surface: plan, page: pages/plan.md }`. Implement's surface is `build`.
+2. `.qualitylayer/pages/plan.md`, `implement.md` or `verify.md`: every factory in this repository without a file of its own, Standard included.
+3. The same names in `~/.qualitylayer/pages/`: you, in every repository.
 
-| Page | Always there |
-| --- | --- |
-| Plan | Summary, Done means, Decided with you, Reviews when one ran |
-| Implement | Slices; Known limits and Decided while building when there are any |
-| Verify | Code, Done means, Checks; Interface when a screen changed |
+Without a file, your agent chooses the sections. A task keeps the file it started with; the next one takes your change.
 
-Verify's Why and Diagrams are optional. Your own Verify sections also go into the pull request description.
+### What QualityLayer adds {#page-parts}
 
-### When something is wrong {#page-errors}
+**How we prove it**, its results and the line of facts come from QualityLayer's own records on every page. If a page leaves the rows out, they are added at the end. Your decisions and the code stand beside the page in every factory. A page that is missing or can't be drawn never holds up a stop: you read the same content as a plain document.
 
-`qualitylayer factory validate` names the file, the line and the fix, and so does the editor. A shared page with a mistake is skipped for the next one in the order; the task's page and its start say so. A section your agent did not write shows as **not written** and never blocks an approval.
+`qualitylayer factory validate` names the line and the fix when a file has a mistake, and so does the editor. A shared file with a mistake is skipped for the next one in the order; the task says so when it starts.
 
 ## Validate before committing {#validate}
 
@@ -163,7 +125,7 @@ qualitylayer factory check-ignore delivery --apply
 | --- | --- | --- |
 | `.qualitylayer/factories/<name>/` | Yes | `factory.yaml`, stage prompts, worker briefs |
 | `.qualitylayer/components/<name>/` | Yes | Shared custom building blocks |
-| `.qualitylayer/pages/` | Yes | Plan, Implement and Verify pages for every factory in this repository |
+| `.qualitylayer/pages/` | Yes | The sections your pages always have, for every factory in this repository |
 | `~/.qualitylayer/projects/<id>/factories.local.json` | No (local) | Your agent roles and command/Tier 2 trust consent |
 
 ## Teammate agent roles {#agent-roles}

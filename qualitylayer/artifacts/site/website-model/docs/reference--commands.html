@@ -28,7 +28,7 @@
 <td>Opens that artifact page and section</td>
 </tr>
 </tbody></table>
-<h2 id="existing-plans">Existing plans</h2><p>Run <code>qualitylayer task start --from-plan ./plan.md</code> with a Markdown or plain-text plan. Use <code>-</code> for standard input. To name the task, add <code>--title &quot;Retry failed webhooks&quot;</code>. Your file stays unchanged (<a href="steps--plan.html#a-bug">Plan</a>).</p>
+<h2 id="existing-plans">Existing plans</h2><p>Run <code>qualitylayer task start --from-plan ./plan.md</code> with a Markdown, plain-text or HTML plan, or name an artifact of the project: <code>--from-plan billing-screens</code>. Use <code>-</code> for standard input. To name the task, add <code>--title &quot;Retry failed webhooks&quot;</code>. Your file stays unchanged (<a href="steps--plan.html#a-bug">Plan</a>).</p>
 <h2 id="from-a-ticket">From a ticket</h2><p><code>qualitylayer task start --from &lt;link&gt;</code> starts at Plan from a GitHub or GitLab issue or pull request, a Jira issue or a Confluence page; the task keeps the link. GitHub and GitLab are read with your own <code>gh</code> or <code>glab</code>: the title and text become the request, images and attachments stay links. QualityLayer signs in to nothing, so your agent reads a Jira or Confluence link with its own tools. In the App, paste the link into <strong>New task</strong>.</p>
 <h2 id="approve-on-github">Approve on GitHub</h2><p>On a GitHub.com repository, <code>qualitylayer gate open final --via github</code> (or <strong>Request review on GitHub…</strong> on Verify) pushes the task&#39;s branch and opens GitHub&#39;s compare page with the pull request description; you create the pull request there. It refuses while files of the change are not committed.</p>
 <p>An approving review there, by someone else with write access, approves the change. Comments stay on the pull request.</p>
@@ -112,7 +112,7 @@
 </tr>
 <tr>
 <td><code>read 01-plan.md [--lead]</code> · <code>read artifact &lt;name&gt;</code></td>
-<td>Read a document or artifact page as text</td>
+<td>Read a document, or a page such as <code>page-plan</code>, as text</td>
 </tr>
 <tr>
 <td><code>plan export --out &lt;folder&gt;</code></td>
@@ -238,8 +238,8 @@
 <td>List this project&#39;s artifacts, every project&#39;s, or <strong>Recently deleted</strong> with the command that restores each</td>
 </tr>
 <tr>
-<td><code>artifact export &lt;name&gt; --format html|pdf|png [--page &lt;page&gt; | --all-pages] [--section &lt;id&gt;] [--state &lt;name&gt;] [--out &lt;file&gt;]</code></td>
-<td>Export pages as the App does. Several PNG pages become one ZIP</td>
+<td><code>artifact export &lt;name&gt; --format html|pdf|png|markdown [--page &lt;page&gt; | --all-pages] [--section &lt;id&gt;] [--state &lt;name&gt;] [--out &lt;file&gt;]</code></td>
+<td>Export pages as the App does. Several PNG pages become one ZIP. The page of a stop is an artifact too, for example <code>page-plan</code></td>
 </tr>
 <tr>
 <td><code>artifact inspect|shot &lt;name&gt; --revision &lt;id&gt;</code> · <code>artifact pull &lt;name&gt; --revision &lt;id&gt; --out &lt;file&gt;</code></td>

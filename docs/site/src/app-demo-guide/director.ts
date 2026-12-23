@@ -1,4 +1,4 @@
-import { scrollSpotlight } from "../../tools/demo/story.mjs"
+import { drawnPart, scrollSpotlight } from "../../tools/demo/story.mjs"
 import { type Locator, centerOf, page, replay, sleep } from "./locator.ts"
 
 export type DemoOverlay = {
@@ -58,9 +58,22 @@ async function typeIntoTarget(locator: Locator, text: string, hooks: DirectorHoo
   if (!hooks.fast) await sleep(300)
 }
 
+/** The element to ring, waiting for it as every action of the storyboard does. */
+async function spotTarget(locator: Locator, timeout = 8000): Promise<Element> {
+  const until = Date.now() + timeout
+  for (;;) {
+    for (const element of locator.all()) {
+      const part = drawnPart(element) as Element | null
+      if (part) return part
+    }
+    if (Date.now() > until) throw new Error(`Timed out waiting for something to ring (${timeout} ms)`)
+    await sleep(60)
+  }
+}
+
 async function focusTarget(locator: Locator, taskPane: boolean, hooks: DirectorHooks) {
   if (replay.skipping) return
-  const element = await locator.element()
+  const element = await spotTarget(locator)
   if (hooks.fast) return
   hooks.showPage()
   scrollSpotlight(element, { behavior: "smooth", taskPane })

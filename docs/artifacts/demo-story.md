@@ -1,147 +1,90 @@
 # The demo story
 
-The one task the App Model (`qualitylayer/artifacts/app/app-model/data.jsx`) and the source demo (`qualitylayer/src/ui/demo/seven/`)
-open, and the generic tasks around it. Both tell this story; the website gallery
-(`qualitylayer/src/ui/demo/website-gallery.ts`) and the flagship demo (`qualitylayer/src/ui/demo/flagship.ts`) already do.
-Never put QualityLayer's own releases, betas, internal items or people's real names into it.
+One task runs through the source demo (`qualitylayer/src/ui/demo/task/`), the website gallery
+(`website-gallery.ts`), the guided tour (`docs/site/tools/demo/story.mjs`) and the pictures. The data is
+`task/story-data.ts`; this page says what every surface must agree on. Never put QualityLayer's own releases,
+betas, internal items or people's real names into it.
 
-The live product demo (`docs/site/tools/demo/`, `npm run demo` in `docs/site`) plays this story
-chapter by chapter on the demo's story world (`?story`, `qualitylayer/src/ui/demo/story-world.ts`): only
-one ordinary day's tasks, so Home fits on one screen, and each step's Claude Code session doing its
-billing work (`gallery-conversation.ts`). After changing the story, run `npm run demo:check`.
-
-## v16 Factories chapter (starts the interactive website demo)
-
-- **Factory view (`#/factories`):** Opens on the **Standard factory** (`ql/standard`, Plan → Implement → Verify) alongside a custom repo factory built from open-source `factory-components/` blocks (`OFS v0.2.0` + `QL Component Protocol v1`).
-- **Blueprint & Split YAML:** Shows colored live run squares, inline amber human gates (`Plan approval`, `Final review`), `onSlice: ql/check/qlty`, parallel reviews, and `pr-watcher` sleep-safe triggers — with 1-click jump into Plan, Implement, Verify, Board, Artifacts, and Memory.
+`npm run demo` in `docs/site` plays the story on the demo's story world (`?story`,
+`qualitylayer/src/ui/demo/story-world.ts`): one ordinary day's tasks, so Home fits on one screen, and each
+step's Claude Code session doing its billing work (`gallery-conversation.ts`). After changing the story, run
+`npm run demo:check`. `?tasks=all` shows the full list of example tasks.
 
 ## The task
 
-- **Title:** Usage-based billing · kind feature · project `acme/platform`
-- **Slug:** `2026-10-07-usage-based-billing`
-- **Request:** "Bill API customers for usage while keeping seat customers on the invoices they
-  know, and keep the gateway fast."
-- **Problem:** nine services touch a request. Retries, outages and late events must not turn it
-  into a duplicate or a missing charge.
-- **People:** you (Sam Rivera), Anna Keller, Ben Ortiz, Chen Wu and Dana Moore (team Acme; Ben's
-  GitHub login is `ben-ortiz`).
-- **Agents:** Claude Code builds; Codex gives the second opinion.
+- **Title:** Usage-based billing · project `acme/platform` · branch `feat/usage-billing` · pull request #412
+- **Request:** "Bill API customers for usage while keeping seat customers on the invoices they know, and keep
+  the gateway fast."
+- **People:** you (Sam Rivera), Anna Keller, Ben Ortiz, Chen Wu, Dana Moore. In the product: Priya Shah
+  (Finance), Tom Becker (support), Lena Brandt.
+- **Agents:** Claude Code plans and builds; Codex gives the second opinion.
 
-## Done means (12; one withdrawn)
+## The pages
 
-1. Every billable request counts exactly once
-2. Usage appears within five minutes
-3. Tiered invoices prorate a mid-cycle change
-4. Seat invoices stay unchanged
-5. A replay rebuilds ninety days of usage
-6. Gateway overhead stays below two milliseconds
-7. Finance controls each account's billing mode *(only you can confirm: needs a Finance login on
-   the live admin)*
-8. Every invoice line traces to its usage windows
-9. A retry storm or a Kafka outage never changes the count
-10. Customers see their use per meter against their plan limit
-11. Customers are alerted at 80 % of a limit
-12. Every billing-mode switch leaves an audit entry
+Each stop shows one drawn page from `qualitylayer/src/ui/demo/pages/` (written by `pages/source/build.ts`,
+loaded only when a stop opens it). The App draws the proof rows under it and the facts above it.
 
-Withdrawn during Implement: "Usage is shown in the customer's own currency" (the person moved it
-to a later task).
+| Stop | Page | Moments |
+|---|---|---|
+| Plan | `usage-billing/page-plan` | `plan-findings`, `plan-approve` |
+| Plan, drawn again with the cap | the same page, `cap.ts` | `plan-capped`, `plan-changed`, everything after |
+| Verify | `usage-billing/page-verify` | `verify`, `verify-rechecking`, `approved…`, `pr-…` |
+| Small change, Plan and Verify | `invoice-dates/…` | `plan-light`, `verify-light-ready` |
+| Bugfix, Reproduce to Verify | `export-timeout/…` | `?state=bug`, `bug-cause`, `bug-fix`, `bug-verify` |
+| Review of a pull request or branch | `usage-export/page-review` | `?review=pr`, `?review=branch` |
+| Hourly report | `pull-requests/page-report` | the Pull request watcher's run |
+
+## The six results
+
+1. The same request sent five times is billed once
+2. Ninety days of logs give invoices within 0.1 % of the real ones
+3. A seat invoice is the same, byte for byte
+4. Counting adds less than 2 ms to a request
+5. At 225,000 requests the API answers 429, and the customer got both emails. Before the person asks for a cap:
+   Past the limit the API keeps answering, and the customer got both emails
+6. Finance can switch an account, and support staff can't
+
+## The four steps (29 tasks, 61 files and 3 generated ones)
+
+1. Count every request once: 9 tasks, 18 files
+2. Compare with ninety days of real invoices: 3 tasks, 5 files
+3. Show usage to Finance and customers: 8 tasks
+4. Switch on, account by account: 9 tasks
+
+While building (`now`): two steps done, the third under way at its second task, 27 files. One commit for each step.
+
+## The numbers
+
+- Northwind Traders is account 42 on the Growth plan: 14 of 15 seats at $59 = $826.00.
+- October: 138,320 billable requests; the first 10,000 are free. On usage: 138,320 × $0.0080 = $1,106.56 plus
+  the platform fee of $77.84 = $1,184.40.
+- November so far: 121,604 of 150,000 requests (81 %), 41 of 250 GB. Emails at 80 % and 100 %.
+- December's example invoice: 140,000 × $0.0080 = $1,120.00, 12,400 past the limit = $99.20, a correction for
+  28 November of $0.40, the platform fee: $1,297.44.
+- The cap: 50 % above the limit, 225,000 requests, then 429 until the month ends.
+- Measured: 1.4 ms of 2 ms, 3 min 56 s of 5 min, 0.04 % of 0.1 %.
 
 ## Questions
 
-Discuss batch "Scope and what done means" (answers given):
+Scope: seat customers stay on seats until Finance moves them; every plan has free requests; a late request goes
+on the next invoice; the customer's own currency is a later task. From the code: count at the gateway by request
+id; close a total every five minutes; rebuild ninety days in this task. Last: past the limit keep serving, bill
+the extra, and send an email at 80 % and at 100 %.
 
-1. Existing seat customers: move them, or keep them on seats? → **Keep them on seats until Finance
-   moves them** (also: Move everyone at renewal · Offer both plans side by side). First, because
-   only a person can decide what happens to the customers who pay by seat today.
-2. Bill usage from the first request, or after a free allowance? → **A free allowance per plan**
-   (also: From the first request · Let Finance set it per account)
-3. Late events older than seven days: rebill, or correct the next invoice? → **Correct the next
-   invoice** (also: Reissue the closed invoice · Drop them)
-4. Usage in the customer's own currency: now, or a later task? → **A later task** (also: In this
-   task · Not at all)
+## Verify
 
-Research batch "Choices the code leaves open":
+The project's four checks pass, 372 test files. Security: one high finding fixed (support staff could switch the
+billing mode), two medium ones listed. The second opinion has four findings, three taken. One fix round: the
+email at 100 % waited for the next five-minute total. On the pull request, one check fails (a window closed at
+midnight UTC was written twice) and two threads wait.
 
-5. Count a request at the gateway, or from the access logs? Finding: *Request IDs survive
-   retries, so they can key the meter*. → **At the gateway, keyed by request id** (also: From the
-   access logs every hour, usage up to an hour late · Both, compared nightly)
-6. Close a usage window on the clock, or when its events stop? Finding: *Kafka delivers events
-   out of order, up to seven days late*. → **Every five minutes; late events correct the next
-   invoice** (also: When events stop arriving · Every hour)
-7. About eleven slices: keep one task, or split the backfill off? Finding: *The access logs keep
-   ninety days*. → **Keep one task** (also: Split the backfill off · Drop the backfill)
+## The other stories
 
-Plan's late "Your call" (d4): Where does Finance switch an account's billing mode? **A:** on the
-account page, with both invoices previewed (recommended). **B:** a bulk list in the admin.
-
-## Plan decisions
-
-- d1 Count at the gateway, keyed by request id (risky: every request passes through it)
-- d2 The ledger writes each window once (state: open → closed → invoiced)
-- d3 Usage invoices go through the existing invoice outbox (architecture)
-- Made for you: a window closes every five minutes; the plan is cached for 60 s at the gateway.
-- Not doing: usage in the customer's own currency; real-time SMS spend alerts.
-- Interface: the account page gains a billing-mode field (wireframe `account-billing-mode`).
-- Risky: the gateway's meter middleware, which every request passes through.
-- Trust boundary: the Finance-only billing-mode switch.
-
-## Slices (11, 28 tasks)
-
-| # | Slice | Tasks | Depends | Risky |
-|---|---|---|---|---|
-| 1 | Meter one request end to end | T1 Emit a meter event per billable request · T2 Close usage windows every five minutes · T3 Store a usage entry in the ledger | – | |
-| 2 | Survive retries and broker outages | T4 Count a retry storm once · T5 Drop duplicate events by request id · T6 Write each window to the ledger once · T7 Keep serving requests through a Kafka outage | 1 | every request passes through it |
-| 3 | Keep metering under two milliseconds | T8 Cache the plan at the gateway for 60 s · T9 Benchmark metering at p99 | 2 | |
-| 4 | Bill usage tiers with proration | T10 Price usage at the tier boundaries · T11 Send usage lines through the invoice outbox · T12 Prorate a mid-cycle plan change | 1 | |
-| 5 | Keep seat invoices unchanged | T13 Compare seat invoices byte for byte · T14 Route seat accounts around the usage path | 4 | |
-| 6 | Let customers set plans and limits | T15 Return use per meter and plan limit · T16 Save limits on the Plan and limits page · T17 Apply a saved limit within five minutes | 1 | |
-| 7 | Alert customers at 80 % of a limit | T18 Send the 80 % alert once per cycle · T19 Show the alert on the Plan and limits page | 6 | |
-| 8 | Move accounts at the next renewal | T20 Change billing mode at the next cycle · T21 Preview both invoices in the account page · T22 Write an audit entry for every switch | 4 | |
-| 9 | Rebuild ninety days of history | T23 Rebuild windows from the access logs · T24 Run dark invoices next to the real ones · T25 Report parity within 0.1 % | 2 | rewrites history |
-| 10 | Trace every invoice line to its windows | T26 Link each invoice line to its windows · T27 Show the windows behind a line | 4, 9 | |
-| 11 | Simplify the whole change | T28 Simplify the whole change | all | |
-
-Waves: [1] · [2, 4, 6] · [3, 5, 7, 8] · [9, 10] · [11]. Checkpoints after slices 2 and 9.
-
-Decided while building (a few): Slice 2 · a late event older than seven days goes to the
-correction queue instead of the live window. Slice 4 · proration rounds to the cent per line,
-matching the seat invoices. Slice 6 · a limit saved mid-window applies from the next window.
-Slice 9 · the backfill reads the logs in daily batches so the warehouse stays responsive.
-
-## Implement moments
-
-- Now: slice 6 of 11, task T16; 14 of 28 tasks done; "about 2 h left"; checkpoint after slice 9.
-- The one need: "A Stripe test key for the usage products" (Stripe's test mode; the agent cannot
-  create it).
-- Background checks: `npm test`, 142 of 372 files.
-
-## Verify and Review
-
-- Judge: Claude Code · Opus 5.6; second opinion: Codex · GPT-6.1 Sol.
-- Hold after 2 fix rounds: "2 proration tests still fail" (a mid-cycle downgrade). Round 1 fixed 3
-  failing tests; round 2 the duplicate window write; round 3, the person's choice, the proration.
-- Security: S1 high, a non-Finance role could switch the billing mode (fixed); S2 medium, the usage
-  export link carries the account id; S3 medium, the replay job reads the logs with a broad bucket
-  role.
-- Second opinion: a retry after the window closed counted twice (taken) · proration rounded half a
-  cent down (taken) · a test mirrored the pricing table (taken) · the gateway reads the plan on
-  every request (kept: cached 60 s).
-- Why: API customers pay for what they use, while seat customers keep the invoices they know.
-- Open item at review: a late event exactly seven days old has no test case of its own.
-- Pull request #412 "Usage-based billing" on `acme/platform`; threads from Anna Keller on
-  `services/gateway/src/meter.ts:7` ("Does a retry with a new request id count twice?") and
-  ben-ortiz on `services/ledger/src/write-once.ts:142` ("The window key includes the region, so a
-  failover writes a new key. Intended?"); failing check: a window closed at midnight UTC was
-  written twice (`tests/aggregator/late-event.test.ts`).
-
-## The light task
-
-"Show invoice dates in the customer's time zone": 2 slices, 5 tasks, no trust boundary, not risky.
-Done means: the invoice shows its date in the customer's time zone · an account without a time
-zone shows UTC and says so · the PDF and the email show the same date.
-
-## The other tasks
-
-Deliver webhooks reliably · Provision users from the identity provider · Move jobs to the new
-queue · Queue routing interface · Rotate API keys without downtime · Export invoices as CSV. Spread
-them across `acme/platform`, `acme/web`, `acme/mobile` and `acme/infra`.
+- **Small change:** "Show invoice dates in the customer's time zone", 1 step, 4 tasks, 4 files. Sakura Foods in
+  Tokyo reads 1 Nov 2026 where the invoice said 31 Oct.
+- **Bug:** Harbor Supply's export of 120,000 orders ends in an empty file after 30 s; the limit is near 107,000.
+  100,000 orders took 28.1 s. After the fix 120,000 take 2.4 s.
+- **Review:** pull request #431 by dana-k, "Usage export as CSV": 5 of 6 promises hold. An account without usage
+  gets an error. With the server on UTC, an account in Auckland misses the first 13 hours of its month and gets
+  13 hours of the next.
+- **Report:** three open pull requests in `acme/payments`; #417 has Anna Keller's question.

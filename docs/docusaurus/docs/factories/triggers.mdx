@@ -13,7 +13,7 @@ Triggers are opt-in per machine (`localActivation: required`). Pulling a factory
 
 ## Continuous automation without Tasks {#continuous}
 
-With `dispatchMode: run-log`, each check that finds a change adds one run in the factory's **Runs** tab and opens no Task. An agent (Codex or Claude Code) reads the changes and writes down what needs you; it pushes, posts and merges nothing. With `dispatchMode: task`, each change opens a Task instead.
+With `dispatchMode: run-log`, each check that finds a change adds one run in the factory's **Runs** tab and opens no Task. An agent (Codex or Claude Code) reads the changes and writes down what needs you. When the stage's own words ask for a page, the agent draws the report as one; **Open report** shows it and **Export HTML** saves it. It pushes, posts and merges nothing. With `dispatchMode: task`, each change opens a Task instead.
 
 ```yaml
 x-qualitylayer:
@@ -48,10 +48,10 @@ x-qualitylayer:
 
 ## Built-in automation blueprints {#blueprints}
 
-| Blueprint | Reports on | When |
-| --- | --- | --- |
-| `continuous-pr-maintainer` | All open pull requests, in the repositories you list | Every hour, at minute 13 UTC |
-| `watcher` | Your own open pull requests | Every five minutes |
+| Blueprint | Reports on | When | You get |
+| --- | --- | --- | --- |
+| `continuous-pr-maintainer` | All open pull requests, in the repositories you list | Every hour, at minute 13 UTC | A page |
+| `watcher` | Your own open pull requests | Every five minutes | A few short lines, so it stays fast and cheap |
 
 Both have one stage, `triage`, and no gate. Neither acts on a pull request; you do.
 
@@ -63,7 +63,7 @@ A scheduled prompt that only reports can move to an automation factory. Keep one
 | --- | --- |
 | `"cron": "13 * * * *"` | `schedule: { cron: "13 * * * *" }` in `automation.md` |
 | The prompt | The text of the `triage` stage |
-| "report a short table" | The run log in the factory's **Runs** tab |
+| "report a short table" | Short lines in the factory's **Runs** tab, or a page if you ask for one |
 
 <Steps>
   <Step title="Write the factory">Ask your agent: *"Using QualityLayer, turn the scheduled task in .claude/scheduled_tasks.json into an automation factory."* Keep `enabledLocally: false`.</Step>

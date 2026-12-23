@@ -29,8 +29,8 @@ Docs registration does not delete that directory, its assets or its guide conten
 
 Open the App Model in QualityLayer Artifacts. For a browser preview, run
 `bun run dev:models` (or `bun artifacts/app/serve.ts`) from `qualitylayer/`, then open
-`http://127.0.0.1:8766/app-model/index.html`. Workflow (the three step pages Plan, Implement and Verify, their two files and who writes what; `model.json`
-and `coverage.json` are checked by `bun run check:models`, its generated pictures and App parts by `generator/`) is at
+`http://127.0.0.1:8766/app-model/index.html`. Workflow (the drawn page of a stop, the list while agents work, the Code side, the header after the approval, every factory, and which file holds what; `model.json`
+and `coverage.json` are checked by `bun run check:models`) is at
 `http://127.0.0.1:8766/workflow/index.html`. The Website (`/website/<page>.html`), the docs
 (`/docs/<page>.html`) and the backend model (`/collaboration-data-model/<page>.html`)
 are served the same way: a reviewer whose browser refuses `file://` pages reads

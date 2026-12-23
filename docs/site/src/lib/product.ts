@@ -27,7 +27,7 @@ export const AUTHOR_NAME = "Max Ritter";
 /** The hero's first line ends on the agents; on the page it names them one after another. */
 export const LEDE_LEAD = "Plan, implement and verify software with";
 export const LEDE_AGENTS = "your favorite coding agents";
-export const LEDE_REST = "Start with the Standard factory, or define your own stages and checks in YAML.";
+export const LEDE_REST = "You read pages. Agents do the work between.";
 export const DESCRIPTION = `${LEDE_LEAD} ${LEDE_AGENTS}. ${LEDE_REST}`;
 /** The line under the name wherever the product is introduced: the hero, page titles, the README and the CLI. */
 export const SLOGAN = "Software factories as code, with you in the loop";

@@ -7,20 +7,11 @@ Used by the README and the docs. Regenerate after a change:
 import os
 import sys
 
-from diagram_lib.around import (
-    agents_mix_ill,
-    agents_other_ill,
-    architecture,
-    artifacts_flow,
-    attention_ill,
-    band_ill,
-    feedback_ill,
-    firsttask_ill,
-)
+from diagram_lib.around import agents_mix_ill, agents_other_ill, firsttask_ill
 from diagram_lib.factory_v16 import FACTORY_DIAGRAMS
-from diagram_lib.guides import decision_ill, diagnose_ill, files_ill, home_ill, install_ill, items_ill, remote_ill
-from diagram_lib.primitives import STEPS_PR, Theme
-from diagram_lib.workflow import comments_ill, flow, implement_ill, plan_ill, pull_request_ill, review_ill, track, verify_ill
+from diagram_lib.guides import files_ill, install_ill, remote_ill
+from diagram_lib.primitives import Theme
+from diagram_lib.workflow import flow, pull_request_ill
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else 'static/img/diagrams'
 
@@ -36,30 +27,15 @@ THEMES: dict[str, Theme] = {
 }
 
 DRAWINGS = [
-    ('architecture', architecture),
-    ('flow-pr', lambda c: flow(c, pr=True)),
-    ('home', home_ill),
-    ('items', items_ill),
-    ('decision', decision_ill),
-    ('implement', implement_ill),
-    ('diagnose', diagnose_ill),
-    ('plan', plan_ill),
-    ('verify', verify_ill),
-    ('review', review_ill),
-    ('comments', comments_ill),
+    ('flow-pr', flow),
     ('pull-request', pull_request_ill),
-    ('band', band_ill),
-    ('attention', attention_ill),
-    ('feedback', feedback_ill),
     ('agents-other', agents_other_ill),
     ('agents-mix', agents_mix_ill),
     ('install', install_ill),
     ('remote', remote_ill),
     ('firsttask', firsttask_ill),
     ('files', files_ill),
-    ('artifacts', artifacts_flow),
 ]
-DRAWINGS += [(f'track-{n.lower().replace(" ", "-")}', track(n)) for n, _ in STEPS_PR]
 
 os.makedirs(OUT, exist_ok=True)
 for name, fn in DRAWINGS:

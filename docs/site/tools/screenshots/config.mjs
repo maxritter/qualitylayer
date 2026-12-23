@@ -6,15 +6,20 @@ export const desktopWidth = 1280;
 export const newTaskRequest = "Email Finance when an account switches its billing mode";
 export const artifactFeedback = "Show who switched this account last, right under the button.";
 export const TOUR_WINDOW = { width: 1280, height: 780.75 };
-const RAIL_STEPS = ["Plan", "Implement", "Verify"];
 
 export const STORY = {
-  plan: ["plan-decide", task, { run: true }],
-  hero: ["plan-decide", task, { run: true }],
+  // The drawn Plan ready to approve; the hero is the same page with the whole App around it.
+  plan: ["plan-approve", task, { run: true }],
+  hero: ["plan-approve", task, { run: true }],
+  "plan-screen": ["plan-approve", task, { run: true }],
   implement: ["now", task, { run: true }],
+  "implement-code": ["now", task, { run: true }],
   verify: ["verify", task, { run: true }],
+  "verify-proof": ["verify", task, { run: true }],
+  approved: ["verify", task, { run: true }],
   "verify-checking": ["verify-checking", task, { run: true }],
-  "pull-request": ["pr-merged", task, { run: true }],
+  // Open, not merged: the last list stands on the page only until the merge.
+  "pull-request": ["pr-open", task, { run: true }],
   artifact: ["plan-approve", "#/artifact/platform/.qualitylayer%2Fartifacts%2Fbilling-admin%2Fbilling-mode.html"],
   home: ["plan-approve", "#/"],
   board: ["plan-approve", "#/board/pay"],
@@ -39,7 +44,7 @@ export function storyUrl(scene, phone = false) {
 
 export const ELEMENT_CROPS = {
   question: { find: (page) => page.getByTestId("focus-card").first(), bottom: 16 },
-  "code-health": { find: (page) => page.locator('details[data-fold="Checks"]').first(), bottom: 0 },
+  "code-health": { find: (page) => page.getByTestId("stop-checks").first(), bottom: 16 },
 };
 
 function boxFitsViewport(box, view, bottom) {
@@ -59,49 +64,47 @@ export async function elementClip(page, scene) {
   return { x: Math.floor(box.x - 16), y: Math.floor(box.y - 16), width: Math.ceil(box.width + 32), height: Math.floor(box.height + 16 + bottom) };
 }
 
+/** Words of the agent's answer, so a picture never shows a conversation that is still loading. */
+const PLAN_SAID = "The Plan is one page: what changes";
+const RESULT_SAID = "All six results are proven";
 export const conversationText = {
-  discuss: "The first question is yours to decide",
-  research: "The request id survives retries",
-  plan: "The Plan counts each request once at the gateway",
-  hero: "The Plan counts each request once at the gateway",
-  terminal: "You chose A: keep serving",
-  outline: "The first slices meter one request end to end",
-  implement: "T15 is done",
-  verify: "The change is ready for your review",
-  "verify-checking": "the independent review is reading point",
-  review: "The change is ready for code review and approval",
-  "pull-request": "Pull request #412 is merged",
+  plan: PLAN_SAID,
+  hero: PLAN_SAID,
+  "plan-screen": PLAN_SAID,
+  implement: "The usage API now returns each account's use",
+  verify: RESULT_SAID,
+  "verify-proof": RESULT_SAID,
+  approved: RESULT_SAID,
+  "verify-checking": "Three of the six results are proven",
+  "pull-request": "Pull request #412 is open",
 };
 
 export const desktopHeights = {
-  board: 824, discuss: 780, research: 780, plan: 960, outline: 780, implement: 780, verify: 780, review: 780,
-  "review-approved": 780, "pull-request": 780, team: 960, artifact: 920, "artifacts-open": 920,
-  "implement-start": 780, chat: 780, memory: 1080, "new-task": 780, automations: 820,
-  "code-health": 1200, question: 1400, "verify-review": 780, factories: 860,
+  board: 824, plan: 960, "plan-screen": 780, implement: 780, "implement-code": 780, verify: 780, "verify-proof": 780,
+  approved: 780, "verify-checking": 780, "pull-request": 780, artifact: 920, "artifacts-open": 920, chat: 780,
+  memory: 1080, "new-task": 780, automations: 820, "code-health": 1200, question: 1400, "verify-review": 780, factories: 860,
 };
 
-const turn = (page) => page.locator("#conversation-view .cv-turn").last();
+/** The page the agent drew, inside its frame. */
+export const drawnPage = (page) => page.getByTestId("stop-page").frameLocator("iframe").first();
+export const codeButton = (page) => page.getByTestId("code-switch").first().getByRole("button", { name: /^Code/ });
+const approvePlan = (page) => page.getByRole("button", { name: "Approve Plan", exact: true }).first();
+const approve = (page) => page.getByRole("button", { name: "Approve", exact: true }).first();
+
+/** What the walkthrough points at on each picture (src/lib/showcase.ts). */
 export const TOUR_TARGETS = {
-  discuss: { question: (page) => page.getByTestId("focus-card").first().getByRole("heading", { level: 3 }).first(), choice: (page) => page.getByTestId("focus-choice").first(), diagram: (page) => page.getByTestId("mermaid").first(), choose: (page) => page.getByTestId("focus-card").getByRole("button", { name: "Choose this", exact: true }).first(), turn },
-  research: { question: (page) => page.getByTestId("focus-card").first().getByRole("heading", { level: 3 }).first(), choice: (page) => page.getByTestId("focus-choice").first(), diagram: (page) => page.getByTestId("mermaid").first(), choose: (page) => page.getByTestId("focus-card").getByRole("button", { name: "Choose this", exact: true }).first(), turn },
-  plan: { choice: (page) => page.getByTestId("focus-card").first().locator(".cl-row").first(), diagram: (page) => page.getByTestId("mermaid").first(), choose: (page) => page.getByTestId("focus-card").getByRole("button", { name: "Choose this", exact: true }).first() },
-  outline: { slices: (page) => page.getByTestId("slices"), scenario: (page) => page.getByTestId("scenarios").getByTestId("numbered-row").first(), turn },
-  implement: { slice: (page) => page.locator('[data-testid="slice"][data-status="run"]').first(), task: (page) => page.locator('[data-testid="slice"][data-status="run"] .sp-task-row[aria-expanded="true"]').first(), testFirst: (page) => page.locator('[data-testid="slice"][data-status="run"]').getByRole("button", { name: "Test first", exact: true }).first(), turn },
-  verify: { facts: (page) => page.getByTestId("fact-row").first(), review: (page) => page.getByTestId("review-code-row").first(), approve: (page) => page.getByRole("button", { name: "Approve", exact: true }).first(), pullRequest: (page) => page.getByTestId("read-pull-request").first(), turn },
-  review: { proof: (page) => page.getByRole("region", { name: "Acceptance test" }).getByTestId("numbered-row").first(), output: (page) => page.getByTestId("acceptance-output").first(), approve: (page) => page.getByRole("button", { name: "Approve", exact: true }).first(), turn },
-  "review-approved": { landing: (page) => page.getByTestId("landing-card").first(), pr: (page) => page.getByRole("button", { name: "Open a pull request", exact: true }).first() },
-  "pull-request": { merged: (page) => page.getByTestId("pull-request-top").first(), card: (page) => page.getByTestId("pull-request-card").first(), turn },
+  plan: { title: (page) => drawnPage(page).locator("#top h1"), lead: (page) => drawnPage(page).locator("#top p").first() },
+  "plan-screen": { views: (page) => drawnPage(page).locator("#screen-account .head").getByRole("button", { name: "After", exact: true }).locator("xpath=.."), approve: approvePlan },
+  implement: { item: (page) => page.locator('[data-testid="stage-item"][data-state="working"]').first(), code: codeButton },
+  "implement-code": { diff: (page) => page.getByRole("main", { name: "Diff", exact: true }) },
+  verify: { facts: (page) => page.getByTestId("stop-facts").getByRole("button").first() },
+  "verify-proof": { proof: (page) => page.getByTestId("proof-rows").first(), approve },
+  approved: { create: (page) => page.getByTestId("open-create-pr-sheet").first() },
+  "pull-request": { list: (page) => page.getByTestId("pull-request-top").getByTestId("stage-list").first() },
 };
 
 export async function measureTour(page, scene) {
   const round = (box) => [box.x, box.y, box.width, box.height].map((v) => Math.round(v * 10) / 10);
-  const rail = {};
-  for (const name of RAIL_STEPS) {
-    const tab = page.getByTestId("task-view").locator("button.q-tab:visible", { hasText: new RegExp(`^${name}`) }).first();
-    const box = await tab.boundingBox();
-    if (!box) throw new Error(`${scene}: the step rail's ${name} has no bounds`);
-    rail[name.toLowerCase()] = round(box);
-  }
   const targets = {};
   for (const [name, find] of Object.entries(TOUR_TARGETS[scene])) {
     const box = await find(page).boundingBox();
@@ -111,7 +114,7 @@ export async function measureTour(page, scene) {
     }
     targets[name] = round(box);
   }
-  return { rail, targets };
+  return { targets };
 }
 
 export function parseScreenshotArgs(args) {

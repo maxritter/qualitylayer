@@ -154,8 +154,10 @@ test("an agent whose sign-in can't be read, folded away, never makes the step ti
   expect(step(h.view).querySelector(".n.you")).not.toBeNull()
   expect(step(h.view).textContent).not.toContain("ready")
   expect(h.onReady).not.toHaveBeenCalledWith("oh-my-pi")
-  expect(h.onReady.mock.calls.at(-1)?.[0]).toBeNull()
-  expect(h.onReadiness.mock.calls.at(-1)?.[0]).toEqual({ agent: null, installed: true })
+  await rtl.waitFor(() => expect(h.onReady.mock.calls.at(-1)?.[0]).toBeNull())
+  await rtl.waitFor(() =>
+    expect(h.onReadiness.mock.calls.at(-1)?.[0]).toEqual({ agent: null, installed: true }),
+  )
   // The visible rows are Claude Code and Codex, each with one action; the rest fold under one line.
   const visible = [...step(h.view).querySelectorAll(".q-machine-agent-list > .q-machine-agent")]
   expect(visible.map((el) => el.getAttribute("data-agent"))).toEqual(["claude-code", "codex"])
@@ -175,7 +177,7 @@ test("a signed-in agent ticks the step, names it, shows its plan and hands itsel
   expect(step(h.view).querySelector(".n.ok")).not.toBeNull()
   expect(row(h.view, "claude-code").textContent).toContain("Claude Max")
   expect(row(h.view, "claude-code").querySelector("button, a")).toBeNull()
-  expect(h.onReady.mock.calls.at(-1)?.[0]).toBe("claude-code")
+  await rtl.waitFor(() => expect(h.onReady.mock.calls.at(-1)?.[0]).toBe("claude-code"))
 })
 
 test("Claude Code and Codex come before the others, and a ready agent elsewhere is shown, never folded", async () => {
@@ -197,7 +199,9 @@ test("Claude Code and Codex come before the others, and a ready agent elsewhere 
   await rtl.waitFor(() =>
     expect(none.view.getByRole("button", { name: "Install Claude Code" })).toBeTruthy(),
   )
-  expect(none.onReadiness.mock.calls.at(-1)?.[0]).toEqual({ agent: null, installed: false })
+  await rtl.waitFor(() =>
+    expect(none.onReadiness.mock.calls.at(-1)?.[0]).toEqual({ agent: null, installed: false }),
+  )
   expect(row(none.view, "claude-code").textContent).toContain("Not installed")
   expect(row(none.view, "claude-code").textContent).not.toContain("PATH")
 })
@@ -227,7 +231,7 @@ test("Sign in opens the terminal with what to do, the row waits, then updates an
   await rtl.waitFor(() => expect(row(h.view, "claude-code").textContent).toContain("Claude Max"))
   await rtl.waitFor(() => expect(h.slot.textContent).toBe(""))
   expect(h.view.getByTestId("agents-ready").textContent).toContain("Claude Code ready")
-  expect(h.onReady.mock.calls.at(-1)?.[0]).toBe("claude-code")
+  await rtl.waitFor(() => expect(h.onReady.mock.calls.at(-1)?.[0]).toBe("claude-code"))
 })
 
 test("an agent whose sign-in can't be read counts once the person signed in to it here", async () => {
@@ -264,7 +268,7 @@ test("a cancelled sign-in is no pick: an agent whose sign-in can't be read stays
   rtl.fireEvent.click(cancel)
   h.stopAll()
   await rtl.waitFor(() => expect(h.slot.textContent).toContain("Ended"))
-  expect(h.onReady.mock.calls.at(-1)?.[0]).toBeNull()
+  await rtl.waitFor(() => expect(h.onReady.mock.calls.at(-1)?.[0]).toBeNull())
   expect(step(h.view).querySelector(".n.ok")).toBeNull()
   expect(h.view.queryByTestId("agents-ready")).toBeNull()
 })

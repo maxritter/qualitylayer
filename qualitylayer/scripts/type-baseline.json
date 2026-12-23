@@ -195,6 +195,13 @@
     "span.bd-lead > span.dsc-no 11.5px",
     "span.dsc-no > span 11.5px",
     "small.bb-id > span.pj-tile 7.5px",
-    "span.bb-next-meta > span.pj-tile 7.5px"
+    "span.bb-next-meta > span.pj-tile 7.5px",
+    "button.q-project-trigger > span.pj-tile 7.5px",
+    "span.hp-project > span.pj-tile 7.5px",
+    "div.q-nt-ask > label 16px",
+    "header.hf-section-header > h2 15px",
+    "header.hf-section-header > button.hq-fold 15px",
+    "div.q-onb-card > p 13.5px",
+    "dd.fac-path-wrap > span 11.5px"
   ]
 }

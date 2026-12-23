@@ -2,7 +2,6 @@
 // what to run, so an agent working from old instructions corrects itself.
 
 import { afterEach, beforeAll, expect, test } from "bun:test"
-import { createMakekitFinder } from "../../src/ctx-real-makekit.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 let repo: TmpRepo
@@ -26,13 +25,8 @@ test("`design` is refused with one line naming the artifact command, and nothing
     },
   })
   expect(await Bun.file(`${repo.repo}/docs/artifacts/settings.html`).exists()).toBe(false)
-  // With MakeKit installed on this machine, bare `design` is the design command itself.
-  if (await createMakekitFinder(repo.home)()) return
+  // Bare, it lists its own commands for structured designs.
   const bare = await repo.run(["design"])
-  expect(bare.code).not.toBe(0)
-  expect((bare.json.error as { message: string }).message).toBe(
-    '"design" is now "artifact": run qualitylayer artifact',
-  )
-  const help = await repo.run(["design", "--help"])
-  expect(help.code).not.toBe(0)
+  expect(bare.code).toBe(0)
+  expect(String(bare.json.usage)).toContain("qualitylayer design <init|")
 })

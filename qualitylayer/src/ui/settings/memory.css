@@ -366,6 +366,9 @@
     font-size: 12px;
     font-weight: 500;
   }
+  .q-mem-boundary strong {
+    font-weight: 600;
+  }
   .q-mem-boundary code {
     font: 12px var(--font-mono);
     color: var(--ql-text);

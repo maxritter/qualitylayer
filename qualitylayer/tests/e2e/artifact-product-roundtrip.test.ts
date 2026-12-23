@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import { cp, readdir, rename } from "node:fs/promises"
+import { homedir } from "node:os"
 import { join } from "node:path"
 import { chromium, type Page, expect as playwrightExpect } from "@playwright/test"
 import { addArtifactThread } from "../../src/core/artifact/feedback.ts"
@@ -10,6 +11,7 @@ import { recordScreen, screenSurfaces } from "../../src/core/review/screens.ts"
 import { readPendingWakes } from "../../src/core/run/pending-wake.ts"
 import { loadTask } from "../../src/core/task/store-identity.ts"
 import { realCtx } from "../../src/ctx.ts"
+import { createMakekitFinder } from "../../src/ctx-real-makekit.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { runAgent } from "../helpers/scriptedAgent.ts"
@@ -192,7 +194,10 @@ Booking with family members.
   await addStory("itm_01M91BXW85R9QQN98PNMG490C0", "See requirements before booking linked visits")
 }
 
-test.skipIf(!chrome)(
+// The App links a product only on a Mac that has MakeKit, as the person's own copy of it decides.
+const makekit = await createMakekitFinder(homedir())()
+
+test.skipIf(!chrome || !makekit)(
   "Canvas keeps the selected booking control while following an exact MakeKit claim and retaining a different excerpt",
   async () => {
     const repo = await tmpRepo()

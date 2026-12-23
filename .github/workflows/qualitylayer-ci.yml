@@ -747,6 +747,6 @@ jobs:
           QUALITYLAYER_REQUIRE_WINDOWS_NATIVE: "1"
           QUALITYLAYER_EXPECT_ARCH: ${{ matrix.arch }}
           QL_RELEASE_EXPORTS: "{}"
-        run: python "${{ github.workspace }}/.github/scripts/release-private-command.py" pwsh "${{ github.workspace }}/.github/private-workflows/ci-commands/8ddbce549a39af350fd503051010d819cdbf4a2abf915afb3dfedb7288f0ebbf.ps1"
+        run: python "${{ github.workspace }}/.github/scripts/release-private-command.py" pwsh "${{ github.workspace }}/.github/private-workflows/ci-commands/7abe38937102bd04fb5d1d5570b3c23ac43db085215588a7b947cbc70ec104d9.ps1"
         shell: pwsh
     if: github.repository == 'maxritter/qualitylayer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') && needs.reuse-check.outputs.reuse != 'true' && !(inputs.full_regression && inputs.diagnostic)

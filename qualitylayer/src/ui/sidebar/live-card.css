@@ -22,9 +22,10 @@
 .ses-card .tmeta > .tm-pr {
   flex: 0 0 auto;
 }
-/* A step's name with no room for a few letters wraps out of the line: the ring alone, never "I…". */
+/* A step's name with no room for a few letters wraps out of the line: the ring alone, never "I…". It wraps
+   upwards, so the hidden name stays inside the row. */
 .ses-card .tm-step > .ql-step-mark {
-  flex-wrap: wrap;
+  flex-wrap: wrap-reverse;
   height: 1.3em;
   overflow: hidden;
 }

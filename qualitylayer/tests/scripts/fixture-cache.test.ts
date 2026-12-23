@@ -37,9 +37,16 @@ test("a file's fixture copies and restored folders are gone when its tests end",
     mkdirSync(temp)
     const suite = join(scratch, "suite.test.ts")
     writeFileSync(suite, SUITE)
+    // The binary this run already built: building another takes longer than one test may.
+    const { QUALITYLAYER_TEST_BINARY: binary } = process.env
     const run = Bun.spawnSync(["bun", "test", suite], {
       cwd: scratch,
-      env: { PATH: process.env.PATH ?? "", HOME: scratch, TMPDIR: temp },
+      env: {
+        PATH: process.env.PATH ?? "",
+        HOME: scratch,
+        TMPDIR: temp,
+        ...(binary ? { QUALITYLAYER_TEST_BINARY: binary } : {}),
+      },
       stdout: "pipe",
       stderr: "pipe",
     })

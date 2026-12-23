@@ -157,7 +157,7 @@ test.skipIf(!chrome)(
     const tall =
       '<div style="height:3000px"></div><h2 id="down">Down</h2><div style="height:2000px"></div>'
     const first = `<!doctype html><html><body><a id="here" href="#down">Here</a> <a id="there" href="two.html#down">There</a>${tall}${REPORT("scrollY")}<script>addEventListener("message",e=>{if(e.data&&e.data.press)document.getElementById(e.data.press).click()})</script></body></html>`
-    const second = `<!doctype html><html><body>${tall}<script>const width=document.documentElement.clientWidth</script>${REPORT("[width,scrollY]")}</body></html>`
+    const second = `<!doctype html><html><body>${tall}${REPORT("[document.documentElement.clientWidth,scrollY]")}</body></html>`
     const file = await html([
       page("One", first, { file: "one.html" }),
       page("Two", second, { file: "two.html" }),

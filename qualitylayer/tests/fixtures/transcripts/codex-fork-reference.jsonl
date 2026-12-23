@@ -1,0 +1,8 @@
+{"timestamp":"2026-12-23T15:30:02.397Z","type":"session_meta","payload":{"id":"reference","history_mode":"paginated","cwd":"/repo","forked_from_id":"base","history_base":{"thread_id":"base","end_ordinal_exclusive":14,"end_byte_offset":36283},"forked_from_ordinal_exclusive":14}}
+{"timestamp":"2026-12-23T15:30:02.397Z","type":"event_msg","payload":{"type":"thread_settings_applied","thread_id":"reference","thread_settings":{"model":"gpt-5.4-mini"}}}
+{"timestamp":"2026-12-23T15:30:02.417Z","type":"event_msg","payload":{"type":"thread_settings_applied","thread_id":"reference","thread_settings":{"model":"gpt-5.4-mini"}}}
+{"timestamp":"2026-12-23T15:30:02.421Z","type":"event_msg","payload":{"type":"task_started","turn_id":"t1"}}
+{"timestamp":"2026-12-23T15:30:02.425Z","type":"turn_context","payload":{"model":"gpt-5.4-mini","turn_id":"t1"}}
+{"timestamp":"2026-12-23T15:30:02.443Z","type":"token_usage_record","payload":{"thread_id":"reference","model":"gpt-5.4-mini","usage":{"input_tokens":4001,"cached_input_tokens":300,"output_tokens":11},"turn_id":"t1"}}
+{"timestamp":"2026-12-23T15:30:02.444Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":7002,"cached_input_tokens":500,"output_tokens":22},"last_token_usage":{"input_tokens":4001,"cached_input_tokens":300,"output_tokens":11}}}}
+{"timestamp":"2026-12-23T15:30:02.447Z","type":"event_msg","payload":{"type":"task_complete","turn_id":"t1"}}

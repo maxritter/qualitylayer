@@ -248,7 +248,8 @@ test("only old Grok usage caches are invalidated by the pricing revision", async
   const file = { path: "/grok/updates.jsonl", size: 100, mtimeMs: AT }
   const indexed = { size: 100, mtimeMs: AT, models: [MODEL], calls: [], stride: STRIDE }
   expect(await saveStored(ctx, file, indexed)).toBe(true)
-  expect(await loadStored(ctx, file, "codex")).toEqual(indexed)
+  expect(await loadStored(ctx, file, "claude-code")).toEqual(indexed)
+  expect(await loadStored(ctx, file, "codex")).toBeNull() // read again since forked helpers changed
   expect(await loadStored(ctx, file, "grok")).toBeNull()
   expect(await saveStored(ctx, file, indexed, undefined, "grok")).toBe(true)
   expect(await loadStored(ctx, file, "grok")).toEqual(indexed)

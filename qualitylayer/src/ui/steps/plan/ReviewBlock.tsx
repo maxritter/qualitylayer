@@ -183,9 +183,12 @@ export function ReviewBlock({
               {expanded ? "Hide findings" : `Show ${count} ${count === 1 ? "finding" : "findings"}`}
             </button>
           ) : null}
-          <button type="button" className="q-link" onClick={() => readIn("reviews/plan.md", "")}>
-            Full review
-          </button>
+          {/* The review's file is written when the reviewer has answered. */}
+          {count > 0 || status.tone === "done" ? (
+            <button type="button" className="q-link" onClick={() => readIn("reviews/plan.md", "")}>
+              Full review
+            </button>
+          ) : null}
         </div>
       </div>
       {expanded && count > 0 ? (

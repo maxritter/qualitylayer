@@ -296,12 +296,12 @@
  },
  "outputs": {
   "app-parts-01.js": {
-   "sha256": "83e24b1223377d9aa338b65f24bdd7c3cbca258c2d469bdd742e1dc608ce3a0d",
+   "sha256": "5a9876085025748d3446c9269b31f327821c10fc2391f14105c5efc5a683449d",
    "bytes": 921635
   },
   "app-parts-02.js": {
-   "sha256": "3db40f4c52d337eb5ccc08359790236413e5c7811c2f119bebbec470f03fe04e",
-   "bytes": 655719
+   "sha256": "b336f6a9338082d61804adddb277be6f6ab97ae49d0c008fe527f250d5f85b2c",
+   "bytes": 654591
   },
   "app-parts.js": {
    "sha256": "2535707565c511135a7516a541041bfc92c263dc2ff4205d3315192ed7ec2e66",

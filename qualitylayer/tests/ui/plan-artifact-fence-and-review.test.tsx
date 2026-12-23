@@ -53,6 +53,28 @@ describe("Plan Interface artifact fences, ReviewBlock auto-incorporation, and Di
     expect(view.getByRole("button", { name: "Full review" })).toBeTruthy()
   })
 
+  test("a review that has not answered offers nothing to open", () => {
+    for (const summary of ["Codex is reviewing", "did not complete"]) {
+      const view = rtl.render(
+        <ReviewBlock
+          review={{ label: "Second opinion · Codex, GPT-6.3 Astra", summary, findings: [] }}
+        />,
+      )
+      expect(view.queryByRole("button", { name: "Full review" })).toBeNull()
+      view.unmount()
+    }
+    const passed = rtl.render(
+      <ReviewBlock
+        review={{
+          label: "Second opinion · Codex, GPT-6.3 Astra",
+          summary: "nothing found",
+          findings: [],
+        }}
+      />,
+    )
+    expect(passed.getByRole("button", { name: "Full review" })).toBeTruthy()
+  })
+
   test("Diagrams gallery omits duplicate figure heading when multiple tabs are shown, keeps it for single item", () => {
     const many = rtl.render(
       <GalleryTabs

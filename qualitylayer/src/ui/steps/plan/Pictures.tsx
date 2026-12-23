@@ -22,6 +22,7 @@ import { headingSlug } from "../../../core/docs/anchor.ts"
 import { fenceHeaderName } from "../../../core/docs/fence-header.ts"
 import { useGalleryThumbnails } from "../../artifact/ArtifactPreview.tsx"
 import type { PreviewScreenEntry } from "../../artifact/ArtifactPreviewDialog.tsx"
+import { isPlanStill, usePlanStill } from "../../artifact/artifact-preview-still.ts"
 import { InlineMarkdown } from "../../reader/DocReader.tsx"
 import { MermaidBlock, usePageTheme } from "../../reader/MermaidBlock.tsx"
 import { WireframeBlock } from "../../reader/WireframeBlock.tsx"
@@ -189,11 +190,17 @@ function Screen({
   )
 }
 
+/** A tab's small picture; while the task moves on it stays until another one has arrived. */
 function ArtifactMiniature({ src, fallback }: { src: string; fallback: ReactNode }) {
   const [failed, setFailed] = useState<string>()
-  if (failed === src) return fallback
-  // biome-ignore lint/performance/noImgElement: the App serves a pre-sized thumbnail from its own artifact cache
-  return <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(src)} />
+  const retained = isPlanStill(src)
+  const { still } = usePlanStill(retained ? src : null, true)
+  const shown = retained ? still?.url : src
+  if (shown === undefined || failed === shown) return fallback
+  return (
+    // biome-ignore lint/performance/noImgElement: the App serves a pre-sized thumbnail from its own artifact cache
+    <img src={shown} alt="" loading="lazy" decoding="async" onError={() => setFailed(shown)} />
+  )
 }
 
 /** One selected preview with its existing card and full-size destination. */

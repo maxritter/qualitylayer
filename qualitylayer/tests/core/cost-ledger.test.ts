@@ -374,6 +374,34 @@ test("Codex discovery reads only a header from unrelated rollouts", async () => 
   expect(await fs.exists(offsetFile(ctx, parent))).toBe(true)
 })
 
+test("a forked Codex helper keeps its own identity when its history repeats the parent's header", async () => {
+  const { ctx, fs } = memCtx({ env: { HOME: "/home/test", CODEX_THREAD_ID: "thread-parent" } })
+  const task = {
+    runtimeDir: `${ctx.home}/projects/p/tasks/t`,
+    repoId: "p",
+    slug: "t",
+    stage: "plan",
+  } as Task
+  await noteCostSession(ctx, task)
+  const [header = "", ...rest] = fixture("codex-rollout.jsonl").split("\n").filter(Boolean)
+  const named = (id: string, source: unknown) => {
+    const row = JSON.parse(header)
+    return JSON.stringify({ ...row, payload: { ...row.payload, id, source } })
+  }
+  const parent = named("thread-parent", "exec")
+  const spawn = { subagent: { thread_spawn: { parent_thread_id: "thread-parent" } } }
+  const file = (id: string) => `/home/test/.codex/sessions/rollout-${id}.jsonl`
+  await fs.writeFile(file("thread-parent"), `${[parent, ...rest].join("\n")}\n`)
+  await fs.writeFile(file("fork"), `${[named("fork", spawn), parent, ...rest].join("\n")}\n`)
+  // The repeated header can also arrive in a later read of the same file.
+  await fs.writeFile(file("late"), `${named("late", spawn)}\n`)
+  await taskCost(ctx, task)
+  await fs.append(file("late"), `${[parent, ...rest].join("\n")}\n`)
+  const cost = await taskCost(ctx, task)
+  expect(cost.total.all).toBe(3 * 2180)
+  expect(cost.helpers).toHaveLength(2)
+})
+
 test("an appended report cannot change an indexed helper's own identity", async () => {
   const { ctx, fs } = memCtx({ env: { HOME: "/home/test", CLAUDE_CODE_SESSION_ID: "s1" } })
   const task = {

@@ -72,7 +72,9 @@ type CodexAccumulator = {
   commands: string[]
 }
 
+/** The first header is the rollout's own: a forked helper repeats its parent's after it. */
 function applyCodexMeta(payload: Record<string, unknown>, acc: CodexAccumulator): void {
+  if (acc.id !== null) return
   if (typeof payload.id === "string") acc.id = payload.id
   if (acc.cwd === null && typeof payload.cwd === "string" && payload.cwd !== "")
     acc.cwd = payload.cwd

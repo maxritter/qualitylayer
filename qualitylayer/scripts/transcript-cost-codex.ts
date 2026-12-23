@@ -31,7 +31,9 @@ type CodexState = {
   lastTurn: number | null
 }
 
+/** The first header is the rollout's own: a forked helper repeats its parent's after it. */
 function applyCodexMeta(payload: Record<string, unknown>, state: CodexState): void {
+  if (state.id !== null) return
   if (typeof payload.id === "string") state.id = payload.id
   const spawn = (payload.source as { subagent?: { thread_spawn?: Record<string, unknown> } })
     ?.subagent?.thread_spawn

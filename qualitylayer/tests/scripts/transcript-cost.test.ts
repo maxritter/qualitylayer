@@ -352,7 +352,9 @@ describe("transcript-cost", () => {
             JSON.stringify("source") +
               ":" +
               JSON.stringify({ subagent: { thread_spawn: { parent_thread_id: id } } }),
-          ),
+          )
+          // A forked helper repeats its parent's header after its own.
+          .replace("\n", `\n${rollout.split("\n", 1)[0]}\n`),
       )
       writeFileSync(
         join(sessions, "rollout-unrelated.jsonl"),

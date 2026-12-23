@@ -16,7 +16,7 @@ type Offset = {
 }
 type StoredOffset = Offset & { path: string; reading?: number }
 /** Raised when a transcript is read differently, so what an earlier version kept is read again. */
-const READING = 2
+const READING = 3
 type TranscriptAgent = "claude-code" | "codex" | "pi" | "opencode"
 
 /**
@@ -32,8 +32,8 @@ const TRANSCRIPT_CHUNK = 8 * 1024 * 1024
 
 /** Text read later in the same transcript, folded into what was read before it. */
 function mergeParsed(prior: Parsed, parsed: Parsed): Parsed {
-  parsed.id ??= prior.id
-  parsed.parent ??= prior.parent
+  parsed.id = prior.id ?? parsed.id
+  parsed.parent = prior.parent ?? parsed.parent
   parsed.cwd ??= prior.cwd
   parsed.prompt = prior.prompt ?? parsed.prompt
   parsed.ownHelper = prior.ownHelper ?? parsed.ownHelper

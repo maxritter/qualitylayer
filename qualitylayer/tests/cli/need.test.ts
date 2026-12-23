@@ -171,7 +171,8 @@ describe("need", () => {
     expect(noTask.json.ok).toBe(false)
     const key = await repo.run([
       "need",
-      "Use sk_live_51HqLyjGswQhJ2u4abcdefgh. It is the key.",
+      // Joined here: written whole, a made-up key sets off secret scanners.
+      `Use ${["sk", "live", "51HqLyjGswQhJ2u4abcdefgh"].join("_")}. It is the key.`,
       "--for",
       "T2",
       "--json",

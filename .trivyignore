@@ -32,3 +32,9 @@ CVE-2026-93687
 # @docusaurus/core -> update-notifier -> got -> cacheable-request, the build's
 # check for a newer Docusaurus on the npm registry. Not shipped to users.
 CVE-2026-93748
+
+# domutils DoS on deeply nested documents - fixed only in 4.1.0, which cheerio does not take
+# yet (its newest release, 1.2.0, breaks on it: "adapter.isTag is not a function"). Build-time only in the
+# docs: Docusaurus' blog and search plugins read the pages they just built. Nothing of it ships.
+CVE-2026-145164
+CVE-2026-145165

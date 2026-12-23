@@ -20,6 +20,11 @@ TURNS = "qualitylayer/tests/frontend/conversation-turns.spec.ts"
 NONCE = "raw-private-history-canary"
 
 
+# Without the key the command is still encrypted; a checkout that has it runs these tests.
+LOCKED = (ROOT / sealer.HISTORY_COMMAND).read_bytes().startswith(b"\0GITCRYPT")
+
+
+@unittest.skipIf(LOCKED, "the private folders are encrypted here")
 class SealedHistoryMetadataTest(unittest.TestCase):
     def setUp(self):
         home = tempfile.TemporaryDirectory()

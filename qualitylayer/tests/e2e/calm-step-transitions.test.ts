@@ -96,8 +96,10 @@ for (const theme of ["light", "dark"] as const)
           const person = join(folder, "02-implement.md")
           const verifyFile = join(folder, "03-verify.md")
           await page.route(`**${path}`, async (route) => {
-            const response = await route.fetch()
-            const body = await response.json()
+            // A page that moves on or closes takes its open requests with it; there is nobody to answer.
+            const response = await route.fetch().catch(() => null)
+            const body = await response?.json().catch(() => null)
+            if (!response || !body) return route.abort().catch(() => {})
             const current = body.task as TaskDetail
             // After 15 s an approval no agent took shows Wake agent first; this is about Start build.
             delete current.pendingWake
@@ -142,7 +144,7 @@ for (const theme of ["light", "dark"] as const)
               })),
               verification: current.verifyLanes,
             })
-            await route.fulfill({ response, json: body })
+            await route.fulfill({ response, json: body }).catch(() => {})
           })
           const capture = async (name: string) => {
             await geometry(page)
@@ -353,6 +355,7 @@ for (const theme of ["light", "dark"] as const)
           }
           throw error
         } finally {
+          await page.unrouteAll({ behavior: "ignoreErrors" })
           await browser.close()
           await server.kill()
           repo.cleanup()

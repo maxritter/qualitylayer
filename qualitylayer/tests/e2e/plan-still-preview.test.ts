@@ -249,7 +249,10 @@ test.skipIf(!chrome)(
         await browserExpect(frame.locator("#" + key + " h1")).toHaveText(title)
         await browserExpect(frame.locator("#" + key)).toBeVisible()
         await overlay.getByTestId("annotate-mode-arm").click()
-        await frame.getByRole("button", { name: label }).click()
+        // The page hears of the mode by message; its crosshair says a click now marks a place.
+        const target = frame.getByRole("button", { name: label })
+        await browserExpect(target).toHaveCSS("cursor", "crosshair")
+        await target.click()
         const ask = view.getByTestId("quick-ask")
         await browserExpect(ask).toBeVisible()
         await ask

@@ -107,6 +107,10 @@ test("all 2,000 Conversation pairs remain reachable through Show earlier and Tur
       new URL(route.request().url()).hostname === "127.0.0.1" ? route.continue() : route.abort(),
     )
     await page.goto(`/app-demo/?moment=now&run=plan-ready&turns=${TURNS}#/task/demo`)
+    // A server that starts without its cache reloads the page while it prepares the packages. A
+    // script running in the page would break, so nothing is measured before the page has settled.
+    await expect(log.getByText(`Question ${TURNS}:`).first()).toBeVisible({ timeout: 60_000 })
+    await page.waitForLoadState("networkidle")
     await pair(TURNS)
 
     const earlier = page.getByRole("button", { name: /^Show \d+ earlier messages$/ })

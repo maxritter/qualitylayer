@@ -10,9 +10,9 @@ import { test as bunTest, describe, expect } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { mkdirSync } from "node:fs"
 import { join } from "node:path"
-import { chromium } from "@playwright/test"
 import type { Config } from "../../src/core/config-values.ts"
 import { findChrome, launchChrome, type Page, pairedUrl, skipAppTour } from "../helpers/chrome.ts"
+import { chromium } from "../helpers/chromium.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import {
   openOptionsScript,

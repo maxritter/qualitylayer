@@ -5,9 +5,9 @@
 
 import { afterEach, beforeAll, describe, expect, test } from "bun:test"
 import { join } from "node:path"
-import { chromium } from "@playwright/test"
 import { TOUR_CONTENT_REVISION } from "../../src/ui/tour/session.ts"
 import { findChrome, launchChrome, pairedUrl } from "../helpers/chrome.ts"
+import { chromium } from "../helpers/chromium.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { leaveAtPlan, runAgent, SCRIPTED_PLAN, taskFolder } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"

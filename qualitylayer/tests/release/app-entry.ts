@@ -4,7 +4,6 @@ import { join, sep } from "node:path"
 import {
   type Browser,
   expect as browserExpect,
-  chromium,
   type Locator,
   type Page,
   type Request,
@@ -47,6 +46,7 @@ import { readSession } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { locate } from "../../src/server/api.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
+import { chromium } from "../helpers/chromium.ts"
 import { openOptions } from "../helpers/launch-options.ts"
 import { EvalDocuments, type EvidenceRun } from "./eval-documents.ts"
 import { type CursorModelWitness, readCursorQualificationModel } from "./extra-native-profile.ts"

@@ -1,8 +1,9 @@
 import { join } from "node:path"
-import { chromium, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 import type { ArtifactAnchor } from "../../src/core/artifact/format.ts"
 import type { StopView } from "../../src/core/stop/types.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
+import { chromium } from "../helpers/chromium.ts"
 
 export type AppAddress = { base: string; token: string }
 export type StopPictures = {

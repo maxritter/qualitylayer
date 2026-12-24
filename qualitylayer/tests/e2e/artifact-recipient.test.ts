@@ -1,10 +1,10 @@
 import { test } from "bun:test"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
-import { chromium } from "@playwright/test"
 import { realCtx } from "../../src/ctx.ts"
 import { chooseProjectFolder } from "../../src/server/projects.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
+import { chromium } from "../helpers/chromium.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
 

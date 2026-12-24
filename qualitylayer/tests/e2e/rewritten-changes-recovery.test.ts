@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
-import { chromium } from "@playwright/test"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
+import { chromium } from "../helpers/chromium.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { leaveAtPlan, runAgent } from "../helpers/scriptedAgent.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"

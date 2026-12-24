@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
-import { chromium } from "@playwright/test"
 import { findChrome } from "../helpers/chrome.ts"
+import { chromium } from "../helpers/chromium.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { runAgent } from "../helpers/scriptedAgent.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"

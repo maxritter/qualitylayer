@@ -1,6 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import { chromium, expect } from "@playwright/test"
+import { expect } from "@playwright/test"
+import { chromium } from "../helpers/chromium.ts"
 import { ensureInstalledServer, installedAPI } from "./installed-ui-api.ts"
 import { assertInstalledCandidate, type InstalledUIFixture } from "./installed-ui-fixture.ts"
 

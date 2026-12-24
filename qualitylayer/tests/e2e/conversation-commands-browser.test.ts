@@ -164,7 +164,7 @@ test.concurrent("a draft over the limit keeps its text and files and offers to s
   }))
 
 test("unconfirmed text can be copied or dismissed without resending or replacing a new draft", async () => {
-  const { chromium } = await import("@playwright/test")
+  const { chromium } = await import("../helpers/chromium.ts")
   const chrome = findChrome()
   if (!chrome) throw new Error("Chrome required")
   const origin = (server as ReturnType<typeof Bun.serve>).url.origin

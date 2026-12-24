@@ -1,7 +1,8 @@
 import { afterAll, expect, test } from "bun:test"
-import { mkdtempSync, readdirSync, rmSync } from "node:fs"
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { findChrome, renderArtifacts } from "../../src/server/render.ts"
 import { fakeExecutable } from "../helpers/fakeExecutable.ts"
 
 const root = mkdtempSync(join(tmpdir(), "ql-render-startup-"))
@@ -52,3 +53,35 @@ catch(error) { console.log(JSON.stringify({message:error.message})) }
     await child.exited
   }
 })
+
+const chrome = findChrome((name) => process.env[name])
+
+/** A browser killed at its first `kills` starts; after that it is the real one. */
+function killedAtStart(name: string, kills: number) {
+  const path = join(root, name)
+  const starts = join(root, `${name}-starts`)
+  writeFileSync(
+    path,
+    `#!/bin/sh
+echo start >> '${starts}'
+[ "$(wc -l < '${starts}')" -le ${kills} ] && kill -9 $$
+exec '${chrome}' "$@"
+`,
+    { mode: 0o755 },
+  )
+  return { path, starts: async () => (await Bun.file(starts).text()).trim().split("\n").length }
+}
+
+test.skipIf(chrome === null || process.platform === "win32")(
+  "a browser killed while it starts is started once more, and only once",
+  async () => {
+    const page = [{ html: "<h1>Test</h1>", spec: { width: 390, theme: "light" as const } }]
+    const once = killedAtStart("killed-once", 1)
+    const [picture] = await renderArtifacts(once.path, page)
+    expect(picture).toBeInstanceOf(Uint8Array)
+    expect(await once.starts()).toBe(2)
+    const always = killedAtStart("killed-always", 9)
+    await expect(renderArtifacts(always.path, page)).rejects.toThrow("SIGKILL")
+    expect(await always.starts()).toBe(2)
+  },
+)

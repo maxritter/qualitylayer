@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
-import { chromium, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
+import { chromium } from "../helpers/chromium.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
 import { walkTaskTo } from "../helpers/taskWalk.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"

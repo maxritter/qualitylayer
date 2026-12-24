@@ -2,10 +2,11 @@ import { expect, test } from "bun:test"
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { cpus, tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
-import { chromium, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 import { TOUR_STOPS, type TourStop, tourStops } from "../../src/ui/tour/stops.ts"
 import { builtUiAssetPath } from "../helpers/built-assets.ts"
 import { findChrome } from "../helpers/chrome.ts"
+import { chromium } from "../helpers/chromium.ts"
 import { webExpect as playwrightExpect } from "../helpers/webExpect.ts"
 
 // Starting, pausing and ending the tour are page loads (`window.location.assign` and `replace` in

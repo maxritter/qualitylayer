@@ -6,8 +6,8 @@
 // QUALITYLAYER_SHOT=<prefix> saves a screenshot of every state.
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { chromium } from "@playwright/test"
 import { findChrome, launchChrome, type Page, pairedUrl } from "../helpers/chrome.ts"
+import { chromium } from "../helpers/chromium.ts"
 import { type Cockpit, startCockpit } from "../helpers/cockpit.ts"
 import { leaveAtPlan, runAgent } from "../helpers/scriptedAgent.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"

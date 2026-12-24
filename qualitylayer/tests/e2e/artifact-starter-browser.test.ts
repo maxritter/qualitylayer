@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
-import { chromium } from "@playwright/test"
 import { findChrome } from "../helpers/chrome.ts"
+import { chromium } from "../helpers/chromium.ts"
 import { type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 let fixture: TmpRepo

@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test"
-import { chromium } from "@playwright/test"
 import type { TerminalView } from "../../src/ui/agent-window/view.ts"
 import { terminalScrollFixture } from "../frontend/terminal-scroll-fixture.ts"
 import { findChrome } from "../helpers/chrome.ts"
+import { chromium } from "../helpers/chromium.ts"
 
 type TestWindow = Window & {
   presentation: string[]

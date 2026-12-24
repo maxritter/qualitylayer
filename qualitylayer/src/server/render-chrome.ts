@@ -1,3 +1,4 @@
+import { join } from "node:path"
 import { devtoolsAddress, endWithThisProcess, stopOwnedSubprocess } from "../core/platform.ts"
 import { createDevtoolsClient } from "./render-chrome-client.ts"
 
@@ -46,6 +47,9 @@ async function drainReader(reader: ReadableStreamDefaultReader<Uint8Array>): Pro
   } catch {}
 }
 
+/** The system ended the browser before it was up: no fault of the page or the settings, so worth another start. */
+class ChromeKilled extends Error {}
+
 async function formatStartupExitError(child: Bun.Subprocess, seen: string): Promise<Error> {
   const code = await child.exited
   const signal = child.signalCode
@@ -53,7 +57,8 @@ async function formatStartupExitError(child: Bun.Subprocess, seen: string): Prom
   const suffix = detail
     ? `: ${detail}`
     : "; no startup diagnostics were produced. If your agent sandbox restricts Chrome, use its approved browser or request rendering outside that sandbox."
-  return new Error(
+  const Reason = signal === "SIGKILL" ? ChromeKilled : Error
+  return new Reason(
     `Chrome stopped before it was ready (exit ${code}${signal ? `, ${signal}` : ""})${suffix}`,
   )
 }
@@ -114,7 +119,7 @@ async function openDevtoolsSocket(address: string): Promise<WebSocket> {
   }
 }
 
-export async function startChrome(
+async function launchChrome(
   executable: string,
   profile: string,
   onExit: () => void,
@@ -161,4 +166,40 @@ export async function startChrome(
   }
   openBrowsers.add(stop)
   return { send, stop }
+}
+
+/**
+ * A browser that is up. Now and then one is killed while it starts; it is started once more, with a
+ * profile of its own inside the same folder. `onExit` is called once the browser that counts has ended.
+ */
+export async function startChrome(
+  executable: string,
+  profile: string,
+  onExit: () => void,
+  options: string[] = [],
+) {
+  let ended = false
+  let counts = false
+  const settle = () => {
+    counts = true
+    if (ended) onExit()
+  }
+  try {
+    const browser = await launchChrome(
+      executable,
+      profile,
+      () => {
+        ended = true
+        if (counts) onExit()
+      },
+      options,
+    )
+    settle()
+    return browser
+  } catch (cause) {
+    if (cause instanceof ChromeKilled)
+      return launchChrome(executable, join(profile, "again"), onExit, options)
+    settle()
+    throw cause
+  }
 }

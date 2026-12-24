@@ -2,9 +2,9 @@ import { afterEach, expect, test } from "bun:test"
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
-import { chromium } from "@playwright/test"
 import { builtUiAssetPath } from "../helpers/built-assets.ts"
 import { findChrome } from "../helpers/chrome.ts"
+import { chromium } from "../helpers/chromium.ts"
 
 const roots: string[] = []
 const resources: (() => Promise<unknown>)[] = []

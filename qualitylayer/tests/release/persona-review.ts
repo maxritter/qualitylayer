@@ -11,7 +11,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { chromium } from "@playwright/test"
+import { chromium } from "../helpers/chromium.ts"
 import { WORKFLOW_TEST_MODELS } from "./native-profile.ts"
 import { claudeTokenFile, nativeExecutables } from "./persona-setup.ts"
 

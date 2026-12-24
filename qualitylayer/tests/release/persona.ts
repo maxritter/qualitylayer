@@ -44,10 +44,11 @@
 import { appendFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { type Browser, chromium, type Page } from "@playwright/test"
+import type { Browser, Page } from "@playwright/test"
 import { AGENT_NAMES } from "../../src/core/agents/ids.ts"
 import { listRuns } from "../../src/core/run/registry.ts"
 import { pairedUrl } from "../helpers/chrome.ts"
+import { chromium } from "../helpers/chromium.ts"
 import { approvalPhrasing, choicePhrasing } from "./persona-phrasings.ts"
 import {
   captureStep,

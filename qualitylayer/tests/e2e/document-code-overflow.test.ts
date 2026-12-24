@@ -2,9 +2,10 @@ import { expect, test } from "bun:test"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
-import { chromium, webkit } from "@playwright/test"
+import { webkit } from "@playwright/test"
 import { builtUiAssetPath } from "../helpers/built-assets.ts"
 import { findChrome } from "../helpers/chrome.ts"
+import { chromium } from "../helpers/chromium.ts"
 
 for (const engine of (process.env.QUALITYLAYER_UI_WEBKIT === "1"
   ? ["chromium", "webkit"]

@@ -2,7 +2,6 @@ import { expect, test } from "bun:test"
 import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { chromium } from "@playwright/test"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { findChrome } from "../../scripts/chrome.ts"
@@ -20,6 +19,7 @@ import {
 } from "../../scripts/qualify-conversation.ts"
 import type { ConversationChecklist, ConversationEvent } from "../../src/core/conversation/types.ts"
 import { ViewSwitch } from "../../src/ui/agent-window/conversation/ViewSwitch.tsx"
+import { chromium } from "../helpers/chromium.ts"
 
 const base = { at: "2026-01-01T00:00:00.000Z" }
 

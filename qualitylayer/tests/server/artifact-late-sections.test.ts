@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test"
-import { chromium, type Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 import { withBridge } from "../../src/server/artifact-bridge.ts"
 import { findChrome } from "../helpers/chrome.ts"
+import { chromium } from "../helpers/chromium.ts"
 
 type Layout = { sections: { id: string; label: string }[]; size: { width: number; height: number } }
 type Receipts = {

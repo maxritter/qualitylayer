@@ -15,6 +15,7 @@ import {
   updateRun,
   writeHost,
 } from "../../src/core/run/registry.ts"
+import { awaitStopped } from "../../src/core/run/sessions-view.ts"
 import { settleDeadHost } from "../../src/core/run/settle.ts"
 import { saveStage } from "../../src/core/task/store.ts"
 import { world } from "../helpers/lastingWorld.ts"
@@ -522,5 +523,40 @@ test("admission and doctor repair preserve live, unverified, missing or mismatch
     } finally {
       await f.w.cleanup()
     }
+  }
+})
+
+test("a stop whose host has written its last record but is still exiting waits for it, then frees the checkout", async () => {
+  const f = await fixture()
+  const exiting = Bun.spawn(["sleep", "600"], { stdin: "ignore", stdout: "ignore" })
+  try {
+    const host = processIdentity(exiting.pid, "host")
+    if (!host) throw new Error("missing exiting host identity")
+    const cleanup = { ...f.host.cleanup, complete: true, errors: [] }
+    const { pid, processStart, pidDomain } = host
+    writeHost(f.w.home, f.run.id, { ...f.host, pid, processStart, pidDomain, cleanup })
+    updateRun(f.w.home, f.run.id, 1, { host, cleanup })
+    const run = readRun(f.w.home, f.run.id)
+    if (!run) throw new Error("missing run")
+    let outcome = "waiting"
+    const stopped = awaitStopped(f.repo.ctx, run).then(
+      () => {
+        outcome = "stopped"
+      },
+      (cause) => {
+        outcome = String(cause)
+      },
+    )
+    await Bun.sleep(100)
+    expect(outcome).toBe("waiting")
+    expect(await f.leases()).toHaveLength(1)
+    exiting.kill()
+    await stopped
+    expect(outcome).toBe("stopped")
+    expect(await f.leases()).toEqual([])
+  } finally {
+    exiting.kill()
+    await exiting.exited
+    await f.w.cleanup()
   }
 })

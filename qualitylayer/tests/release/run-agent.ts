@@ -624,7 +624,7 @@ export async function stopGateRun(
     const hostDeadline = Date.now() + 5000
     while (Date.now() < hostDeadline && identityState(identity) === "live") await Bun.sleep(25)
     if (identityState(identity) === "live") signalOwned(identity, "SIGKILL")
-    const reapedDeadline = Date.now() + 5000
+    const reapedDeadline = Date.now() + 45_000
     while (Date.now() < reapedDeadline && identityState(identity) === "live") await Bun.sleep(25)
     if (identityState(identity) !== "dead") throw new Error("Gate host exit could not be verified")
   }

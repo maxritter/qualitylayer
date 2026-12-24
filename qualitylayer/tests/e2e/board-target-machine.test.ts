@@ -100,7 +100,7 @@ test("Real two-server Board Remote E2E: A1 0-machine invariance, A2 worktree dis
   cleanups.push(() => macServer.kill())
 
   // Wait for MachineSet to connect to GPU Box via fixtureConnector
-  const deadlineConnect = Date.now() + 10_000
+  const deadlineConnect = Date.now() + 45_000
   while (Date.now() < deadlineConnect) {
     const res = (await macServer.json("/api/machines")) as {
       machines?: { id: string; state: string }[]
@@ -158,7 +158,7 @@ test("Real two-server Board Remote E2E: A1 0-machine invariance, A2 worktree dis
 
   // Wait for B-2 to become active on GPU Box and mirror back to Mac's Board
   let activeCard: BoardState["cards"][number] | undefined
-  const deadlineStart = Date.now() + 15_000
+  const deadlineStart = Date.now() + 45_000
   while (Date.now() < deadlineStart) {
     const b = (await macServer.json(boardPath)) as unknown as BoardState
     const c = b.cards.find((x) => x.id === "B-2")

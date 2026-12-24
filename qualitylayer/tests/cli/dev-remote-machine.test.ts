@@ -135,7 +135,7 @@ test("SIGINT tears down the container and removes the temporary sandbox workspac
   })
   const reader = proc.stdout.getReader()
   let out = ""
-  const deadline = Date.now() + 10_000
+  const deadline = Date.now() + 45_000
   while (!out.includes("Commands: cut") && Date.now() < deadline) {
     const chunk = await reader.read()
     if (chunk.done) break

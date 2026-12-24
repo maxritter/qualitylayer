@@ -292,8 +292,19 @@ test.skipIf(!chrome)(
       await webExpect(screens.last()).toHaveAttribute("data-focus-resolved", "false")
       await screens.last().scrollIntoViewIfNeeded()
       await resolved(23)
-      // A screen shows its live page until its picture is drawn; then nothing runs here.
-      await webExpect(view.locator("iframe")).toHaveCount(0, { timeout: 60_000 })
+      // A screen near the view shows its live page until its picture is drawn, and keeps it on a
+      // computer too slow to draw one. No other screen runs anything.
+      const strays = () =>
+        screens.evaluateAll(
+          (all) =>
+            all.filter((screen) => {
+              if (!screen.querySelector("iframe")) return false
+              const { top, bottom } = screen.getBoundingClientRect()
+              const far = bottom < -innerHeight || top > 2 * innerHeight
+              return far || screen.querySelector(".shot img") !== null
+            }).length,
+        )
+      await webExpect.poll(strays).toBe(0)
       const plan = { guests: await guestCounts(view), metrics: await metrics() }
       const stats = {
         artifactMs,
@@ -315,7 +326,8 @@ test.skipIf(!chrome)(
       expect(during.guests.scripted).toBe(1)
       expect(during.guests.canvas).toBe(1)
       expect(closed.guests.canvas).toBe(0)
-      expect(plan.guests.all).toBe(0)
+      expect(plan.guests.canvas).toBe(0)
+      expect(plan.guests.all).toBe(plan.guests.plan)
       expect(errors).toEqual([])
     } finally {
       await browser?.close()

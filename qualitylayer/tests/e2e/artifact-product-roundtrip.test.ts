@@ -376,6 +376,13 @@ test.skipIf(!chrome || !makekit)(
       const productScroll = page.locator(".ql-prod-scroll")
       const before = await productScroll.evaluate((node) => node.scrollTop)
       expect(before).toBeGreaterThan(0)
+      // The App notes the position with the next drawn frame, which a person has always seen.
+      await page.evaluate(
+        () =>
+          new Promise((done) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => done(true))),
+          ),
+      )
       await screen.press("Enter")
       await chip(page, "Back to Product").click()
       await webExpect(productSearch).toHaveValue("linked visits")

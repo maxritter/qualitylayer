@@ -149,7 +149,11 @@ test("the Plan shows focused canonical and --on folder sections and opens their 
       return screen(index)
     }
     try {
-      for (const index of [1, 2, 3]) await show(index, true)
+      // Its picture sets the height, and with it where everything below stands.
+      for (const index of [1, 2, 3])
+        await page.waitFor(
+          `document.querySelector(${JSON.stringify(`${await show(index, true)} .shot img`)})?.naturalWidth>0`,
+        )
     } catch (cause) {
       const out = process.env.QUALITYLAYER_FOCUSED_EVIDENCE
       if (out) {
@@ -173,7 +177,7 @@ test("the Plan shows focused canonical and --on folder sections and opens their 
     )
     const before = await page.evaluate<unknown[]>(scrolled)
     expect(before.length).toBeGreaterThan(0)
-    await show(4, false)
+    await page.waitFor(`document.querySelector(${JSON.stringify(`${screen(4)} .shot`)})`)
     await page.evaluate("new Promise(r=>setTimeout(r,800))")
     expect(
       await page.evaluate<number>("document.querySelector('.q-terminal-workspace')?.scrollTop"),

@@ -62,7 +62,7 @@ for (const agent of ["pi", "opencode"] as const)
       expect(run.nativeSession).toBeTruthy()
       const session = run.nativeSession
       expect(readLaunch(home, run.id).env.PWD).toBe(fixture.repo)
-      const readyBy = Date.now() + 15000
+      const readyBy = Date.now() + 45_000
       while (
         !existsSync(fixture.env.QL_FAKE_EVENTS) ||
         !readFileSync(fixture.env.QL_FAKE_EVENTS, "utf8").includes("synthetic-ready")

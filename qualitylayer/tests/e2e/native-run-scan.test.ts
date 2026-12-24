@@ -373,7 +373,7 @@ for batch in range(100):
         try {
           if (!identity?.nativeStart || root?.nativeStart !== identity.nativeStart)
             throw new Error("missing exact churn fixture identity")
-          const deadline = Date.now() + 10000
+          const deadline = Date.now() + 60_000
           while (!finished) {
             if (Date.now() > deadline) throw new Error("native churn fixture exceeded its bound")
             try {

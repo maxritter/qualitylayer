@@ -199,8 +199,13 @@ export async function awaitStopOrRefusal(
     if (refused()) return false
     const current = readRun(ctx.home, run.id)
     if (current?.status === "stopped" && readHost(ctx.home, run.id)?.cleanup?.complete) {
-      await releaseRunLeases(ctx, run.id, run.generation)
-      return true
+      // The host writes the final record just before exiting; wait until its process is gone.
+      try {
+        await releaseRunLeases(ctx, run.id, run.generation)
+        return true
+      } catch {
+        /* recheck */
+      }
     }
     await Bun.sleep(25)
   }

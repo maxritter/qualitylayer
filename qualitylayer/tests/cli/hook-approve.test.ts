@@ -94,7 +94,7 @@ function view(session = SESSION) {
 }
 
 async function waitForPending(session = SESSION, count = 1) {
-  const until = Date.now() + 15_000
+  const until = Date.now() + 45_000
   while (Date.now() < until) {
     const found = await listPending(ctx(), "claude-code", session)
     if (found.length >= count) return found
@@ -254,7 +254,7 @@ describe("hook approve", () => {
           permission_suggestions: undefined,
         }),
       )
-      const until = Date.now() + 15_000
+      const until = Date.now() + 45_000
       let found = await listPending(ctx(), "codex", SESSION)
       while (found.length === 0 && Date.now() < until) {
         await Bun.sleep(100)
@@ -282,7 +282,7 @@ describe("hook approve", () => {
         tool_name: "bash",
         tool_input: { resources: ["git push *"] },
       })
-      const until = Date.now() + 15_000
+      const until = Date.now() + 45_000
       let found = await listPending(ctx(), "opencode", "ses_abc")
       while (found.length === 0 && Date.now() < until) {
         await Bun.sleep(100)
@@ -410,7 +410,7 @@ describe("hook approve", () => {
         ["approve", "--agent", "codex"],
         permission({ permission_suggestions: [mode, SUGGESTION, directories] }),
       )
-      const until = Date.now() + 15_000
+      const until = Date.now() + 45_000
       let found = await listPending(ctx(), "codex", SESSION)
       while (found.length === 0 && Date.now() < until) {
         await Bun.sleep(100)

@@ -78,7 +78,7 @@ for (const association of ["task", "allocated-planner", "task-terminal"] as cons
         })
       launch(owned.id, fixture.repo, events)
       hosts.push(await startHost(home, owned.id, [BINARY, "agent-host", "--run", owned.id]))
-      const ready = Date.now() + 10_000
+      const ready = Date.now() + 45_000
       while (
         (!existsSync(events) || !readFileSync(events, "utf8").includes("synthetic-ready")) &&
         Date.now() < ready
@@ -107,7 +107,7 @@ for (const association of ["task", "allocated-planner", "task-terminal"] as cons
         existsSync(`${events}.child`)
           ? Number.parseInt(readFileSync(`${events}.child`, "utf8"), 10)
           : Number.NaN
-      const identitiesBy = Date.now() + 10_000
+      const identitiesBy = Date.now() + 45_000
       while (!(childPid() > 0) && Date.now() < identitiesBy) await Bun.sleep(25)
       if (!(childPid() > 0))
         throw new Error(

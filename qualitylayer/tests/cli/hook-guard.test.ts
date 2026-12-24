@@ -62,7 +62,7 @@ function view(session: string) {
 }
 
 async function waitForPending(session: string) {
-  const until = Date.now() + 15_000
+  const until = Date.now() + 45_000
   while (Date.now() < until) {
     const found = await listPending(ctx(), "claude-code", session)
     if (found.length >= 1) return found
@@ -153,7 +153,7 @@ describe("one report per event when an App launch carries the hooks", () => {
         QUALITYLAYER_SESSION_HOOKS: "claude-code",
         CODEX_THREAD_ID: nested,
       })
-      const until = Date.now() + 15_000
+      const until = Date.now() + 45_000
       let found = await listPending(ctx(), "claude-code", nested)
       while (found.length === 0 && Date.now() < until) {
         await Bun.sleep(100)

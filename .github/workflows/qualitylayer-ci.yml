@@ -375,7 +375,7 @@ jobs:
     if: (github.repository == 'maxritter/qualitylayer' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')) && (github.event_name == 'workflow_dispatch' && inputs.full_regression && (inputs.macos || inputs.diagnostic))
     name: ${{ inputs.full_regression && inputs.diagnostic && 'Diagnostic · ' || '' }}Typecheck, lint, test (${{ matrix.os }}, shard ${{ matrix.shard }}/${{ matrix.shards }}${{ matrix.companion && ' companion' || '' }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 40
     needs: plaintext-guard
     strategy:
       fail-fast: false
@@ -455,7 +455,7 @@ jobs:
         env:
           QUALITYLAYER_REQUIRE_RENDER: "1"
           QUALITYLAYER_TEST_RETRIES: "0"
-          QUALITYLAYER_TEST_WORKERS: "2"
+          QUALITYLAYER_TEST_WORKERS: "1"
           QL_RELEASE_EXPORTS: "{}"
           QL_CI_INPUT_1: ${{ matrix.shard }}
           QL_CI_INPUT_2: ${{ matrix.shards }}

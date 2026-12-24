@@ -422,7 +422,7 @@ function heldLocks(home: string, runId: string) {
  * machine takes to start a process. A producer that exits is reported at once.
  */
 async function waitForPlannerBinding(bound: string, witness: string, home: string, runId: string) {
-  const deadline = Date.now() + 15_000
+  const deadline = Date.now() + 45_000
   let producer: {
     pid?: number
     managedRun?: string

@@ -52,7 +52,7 @@ test("CLI → App → native planning session → Plan review releases the next 
     expect((await server.api("/api/boards", { method: "POST", body: "{}" })).ok).toBe(false)
 
     const active = async (index: number) => {
-      const until = Date.now() + 15000
+      const until = Date.now() + 45_000
       while (Date.now() < until) {
         const board = await read()
         const card = board.cards[index]

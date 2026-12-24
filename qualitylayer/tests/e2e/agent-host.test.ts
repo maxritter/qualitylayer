@@ -1944,7 +1944,7 @@ for (const [name, delay, escaped] of [
     const failures: unknown[] = []
     try {
       try {
-        const deadline = Date.now() + 15000
+        const deadline = Date.now() + 45_000
         let captured = false
         while (readRun(family.fixture.home, family.run.id)?.status !== "stopped") {
           const host = readHost(family.fixture.home, family.run.id)

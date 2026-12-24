@@ -100,22 +100,32 @@ export default function qualitylayer(pi: any) {
         const choices = [...question.options.map((option: any) => option.description ? `${option.label}: ${option.description}` : option.label), "Other"]
         let picked: string[] | undefined
         if (question.multi) {
-          const { Key, matchesKey, wrapTextWithAnsi } = await import("{{PI_TUI_MODULE}}")
+          // Pi's module has `wrapTextWithAnsi` and `matchesKey`. Oh My Pi's has `wrap` and no key helper, so
+          // its raw input is matched here: legacy and kitty sequences, with any lock keys, not releases.
+          const { matchesKey, wrapTextWithAnsi, wrap = wrapTextWithAnsi }: any = await import("{{PI_TUI_MODULE}}")
+          const lock = "(;(1|65|129|193)(:[12])?)?"
+          const keys: Record<string, RegExp> = {
+            escape: new RegExp(`^\\x1b(\\[27${lock}u)?$`),
+            enter: new RegExp(`^(\\r|\\n|\\x1b\\[(13|57414)${lock}u)$`),
+            up: new RegExp(`^\\x1b(OA|\\[(1${lock})?A)$`),
+            down: new RegExp(`^\\x1b(OB|\\[(1${lock})?B)$`),
+          }
+          const pressed = (data: string, key: string) => matchesKey ? matchesKey(data, key) : keys[key].test(data)
           picked = await ctx.ui.custom((tui: any, _theme: any, _keys: any, done: any) => {
             let cursor = 0
             const selected = new Set<number>()
             return {
               render(width: number) {
                 const lines = [question.question, ...choices.map((choice, i) => `${i === cursor ? ">" : " "} [${selected.has(i) ? "x" : " "}] ${choice}`), "Space selects; Enter submits; Esc cancels."]
-                return lines.flatMap((line) => wrapTextWithAnsi(line, Math.max(1, width)))
+                return lines.flatMap((line) => wrap(line, Math.max(1, width)))
               },
               invalidate() {},
               handleInput(key: string) {
-                if (matchesKey(key, Key.escape)) { done(undefined); return }
-                if (matchesKey(key, Key.up)) cursor = Math.max(0, cursor - 1)
-                else if (matchesKey(key, Key.down)) cursor = Math.min(choices.length - 1, cursor + 1)
+                if (pressed(key, "escape")) { done(undefined); return }
+                if (pressed(key, "up")) cursor = Math.max(0, cursor - 1)
+                else if (pressed(key, "down")) cursor = Math.min(choices.length - 1, cursor + 1)
                 else if (key === " ") { if (selected.has(cursor)) selected.delete(cursor); else selected.add(cursor) }
-                else if (matchesKey(key, Key.enter) && selected.size) { done([...selected].sort((a, b) => a - b).map((i) => choices[i])); return }
+                else if (pressed(key, "enter") && selected.size) { done([...selected].sort((a, b) => a - b).map((i) => choices[i])); return }
                 tui.requestRender()
               },
             }

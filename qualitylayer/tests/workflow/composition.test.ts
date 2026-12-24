@@ -44,6 +44,61 @@ describe("canonical workflow source composition", () => {
       )
   })
 
+  // Stand-ins for each host's UI module: Oh My Pi exports `wrap` and no key helper.
+  const hosts = {
+    pi: `const names = { "\\x1b": "escape", "\\r": "enter", "\\x1b[A": "up", "\\x1b[B": "down" }
+      export const Key = { escape: "escape", enter: "enter", up: "up", down: "down" }
+      export const matchesKey = (data, key) => names[data] === key
+      export const wrapTextWithAnsi = (line) => [line]`,
+    "oh-my-pi": "export const wrap = (line) => [line]",
+  }
+  test.each(Object.entries(hosts))("asks a multi-select question in %s", async (agent, host) => {
+    const scratch = await mkdtemp(join(tmpdir(), "ql-question-"))
+    try {
+      const template = await readFile(join(PACKAGE_ROOT, "src/workflow/native/pi.ts.tmpl"), "utf8")
+      await writeFile(join(scratch, "host.js"), host)
+      await writeFile(
+        join(scratch, "index.ts"),
+        template
+          .replace("{{PI_TUI_MODULE}}", "./host.js")
+          .replace('"{{MEMORY_TOOLS}}"', "[]")
+          .replace('"{{QUALITYLAYER_LAUNCH}}"', "false")
+          .replace(
+            'import { Type } from "typebox"',
+            "const Type: any = new Proxy({}, { get: () => () => ({}) })",
+          ),
+      )
+      const tools: any[] = []
+      const methods: any = { registerTool: (tool: any) => tools.push(tool) }
+      const extension = await import(join(scratch, "index.ts"))
+      await extension.default(new Proxy(methods, { get: (all, key) => all[key] ?? (() => {}) }))
+      const tool = tools.find((entry) => /question/i.test(entry.label ?? entry.name))
+      const options = ["A", "B", "C"].map((label) => ({ label }))
+      const answer = async (...keys: string[]) => {
+        const custom = (create: any) =>
+          new Promise((done) => {
+            const dialog = create({ requestRender() {} }, {}, {}, done)
+            expect(dialog.render(80)).toContain("> [ ] A")
+            for (const key of keys) dialog.handleInput(key)
+          })
+        const context = { hasUI: true, ui: { custom } }
+        const questions = [{ id: "pick", question: "Which?", multi: true, options }]
+        const result = await tool.execute("1", { questions }, undefined, undefined, context)
+        return result.isError ? "cancelled" : result.details.answers.pick
+      }
+      const [up, down] = ["\x1b[A", "\x1b[B"]
+      expect(await answer(" ", down, down, up, " ", "\r")).toEqual(["A", "B"])
+      expect(await answer(" ", "\x1b")).toBe("cancelled")
+      if (agent === "pi") return
+      // Application-mode arrows, kitty key codes, lock keys, and a key release that must do nothing.
+      expect(await answer("\x1bOB", "\x1b[1;1:3B", " ", "\x1b[13u")).toEqual(["B"])
+      expect(await answer("\x1b[1;129B", " ", "\x1b[13;65u")).toEqual(["B"])
+      expect(await answer("\x1b[27u")).toBe("cancelled")
+    } finally {
+      await rm(scratch, { recursive: true, force: true })
+    }
+  })
+
   test("includes every phase/schema/template/skill source and has stable repeated output", async () => {
     const inputs = new Set(ASSET_DEFINITIONS.flatMap((entry) => entry.sources))
     for (const glob of [

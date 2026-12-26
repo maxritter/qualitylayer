@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test
 import { join } from "node:path"
 import { assetName } from "../../src/core/install/download.ts"
 import { diff, snapshot } from "../helpers/homeSnapshot.ts"
-import { makeSigner, sumsOf } from "../helpers/releaseSigning.ts"
+import { makeSigner, sumsOf, versionLine } from "../helpers/releaseSigning.ts"
 import { BINARY, ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 import { seedV11Home } from "../helpers/v11Home.ts"
 
@@ -20,6 +20,8 @@ let binary: Uint8Array
 const signer = makeSigner()
 let tamper = false
 let fixtureVersion = VERSION
+/** The version the signed list names, when it is another release's. */
+let listedVersion: string | undefined
 let requests: string[] = []
 let server: ReturnType<typeof Bun.serve>
 let repo: TmpRepo
@@ -28,8 +30,10 @@ beforeAll(async () => {
   await ensureBuilt()
   binary = await Bun.file(BINARY).bytes()
   // The binary is hashed once: every release the server hands out is this same file.
-  const goodSums = sumsOf({ [ASSET]: binary })
-  const sums = (bad: boolean) => (bad ? `${"0".repeat(64)}  ${ASSET}\n` : goodSums)
+  const goodLine = sumsOf({ [ASSET]: binary })
+  const sums = (bad: boolean) =>
+    (bad ? `${"0".repeat(64)}  ${ASSET}\n` : goodLine) +
+    versionLine(listedVersion ?? fixtureVersion)
   server = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
@@ -58,6 +62,7 @@ afterAll(() => server?.stop(true))
 afterEach(() => {
   tamper = false
   fixtureVersion = VERSION
+  listedVersion = undefined
   requests = []
   repo?.cleanup()
 })
@@ -134,6 +139,18 @@ describe("install.sh", () => {
     const installed = join(repo.home, ".qualitylayer", "bin", "qualitylayer")
     expect(Bun.hash(await Bun.file(installed).bytes())).toBe(Bun.hash(binary))
     expect(await Bun.file(join(repo.home, ".qualitylayer", "manifest.json")).exists()).toBe(true)
+  })
+
+  test("a genuinely signed older release offered under a newer number installs nothing", async () => {
+    fixtureVersion = "99.0.0"
+    listedVersion = "16.0.0"
+    repo = await tmpRepo({ licence: "none" })
+    const result = await runScript(repo)
+    expect(result.code).toBe(1)
+    expect(result.err).toContain("is for another version than 99.0.0; nothing was installed")
+    expect(await Bun.file(join(repo.home, ".qualitylayer", "bin", "qualitylayer")).exists()).toBe(
+      false,
+    )
   })
 
   test("the public installer leaves Pilot Shell 11 installed alongside QualityLayer", async () => {

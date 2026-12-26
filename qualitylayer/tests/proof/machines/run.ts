@@ -25,7 +25,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { systemSshProgram } from "../../../src/server/machines/ssh.ts"
-import { makeSigner } from "../../helpers/releaseSigning.ts"
+import { makeSigner, versionLine } from "../../helpers/releaseSigning.ts"
 import { type Machine, must, run, type Setup } from "./machine.ts"
 import { dockerMachine, type Variant } from "./machine-docker.ts"
 import { selfMachine } from "./machine-self.ts"
@@ -241,7 +241,7 @@ try {
     .update(new Uint8Array(await Bun.file(binary).arrayBuffer()))
     .digest("hex")
   const signer = makeSigner()
-  const sums = `${digest}  ${asset}\n`
+  const sums = `${digest}  ${asset}\n${versionLine(VERSION)}`
   writeFileSync(join(mirror, "download", `v${VERSION}`, "SHA256SUMS"), sums)
   writeFileSync(join(mirror, "download", `v${VERSION}`, "SHA256SUMS.sig"), signer.sign(sums))
 

@@ -327,7 +327,9 @@ say "By default, agents edit files and run commands without asking, including Cl
 base="${RELEASE_BASE}/download/v${VERSION}"
 
 # signed_sums: the release's SHA256SUMS and its signature, fetched once, and the signature checked
-# against the key built into this script before any line of the sums is trusted.
+# against the key built into this script before any line of the sums is trusted. The command line's
+# file name carries no version, so the list must also name this version's Windows setup, as every
+# release does: an older release's signed list, offered under a newer number, does not.
 signed_sums() {
 	[ -f "$work/SHA256SUMS.verified" ] && return 0
 	command -v ssh-keygen >/dev/null 2>&1 || fail "ssh-keygen is required to verify the release signature; nothing was installed"
@@ -336,6 +338,8 @@ signed_sums() {
 	printf '%s namespaces="%s" %s\n' "$SIGNER_ID" "$SIGNER_NAMESPACE" "$SIGNER_KEY" >"$work/allowed_signers"
 	ssh-keygen -Y verify -f "$work/allowed_signers" -I "$SIGNER_ID" -n "$SIGNER_NAMESPACE" -s "$work/SHA256SUMS.sig" <"$work/SHA256SUMS" >/dev/null 2>&1 ||
 		fail "the release's SHA256SUMS is not signed by QualityLayer; nothing was installed"
+	awk -v name="QualityLayer-${VERSION}-x64-setup.exe" '$2 == name {found = 1} END {exit !found}' "$work/SHA256SUMS" ||
+		fail "the release's SHA256SUMS is for another version than ${VERSION}; nothing was installed"
 	: >"$work/SHA256SUMS.verified"
 }
 

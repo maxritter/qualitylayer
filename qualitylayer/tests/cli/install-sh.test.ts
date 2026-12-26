@@ -22,7 +22,7 @@ import { tmpdir } from "node:os"
 import { basename, delimiter, join } from "node:path"
 import { assetName } from "../../src/core/install/download.ts"
 import { diff, snapshot } from "../helpers/homeSnapshot.ts"
-import { makeSigner } from "../helpers/releaseSigning.ts"
+import { makeSigner, versionLine } from "../helpers/releaseSigning.ts"
 import { BINARY, ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 const SCRIPT = join(import.meta.dir, "..", "..", "..", "install.sh")
@@ -75,6 +75,7 @@ function seal(
   const dir = join(mirror, "download", `v${version}`)
   const sums = Object.entries(signedHashes.get(version) ?? {})
     .map(([name, hash]) => `${hash}  ${name}\n`)
+    .concat(versionLine(version))
     .join("")
   const signature = (how === "wrong key" ? makeSigner() : signer).sign(sums)
   // "edited": one character of the sums changes after signing, as a forger who owns the mirror would.

@@ -10,7 +10,7 @@ import { createHash } from "node:crypto"
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { makeSigner } from "../helpers/releaseSigning.ts"
+import { makeSigner, versionLine } from "../helpers/releaseSigning.ts"
 import { reachThroughForward, startForward, toLocalPort } from "./forward.ts"
 import { toWslPath } from "./wsl-path.ts"
 
@@ -138,7 +138,7 @@ try {
   if ((await built.exited) !== 0) throw new Error("building the Linux CLI failed")
   // The release's checksums, signed by a throwaway key that install.sh is told to trust.
   const signer = makeSigner()
-  const sums = `${await sha256(asset)}  qualitylayer-linux-x64\n`
+  const sums = `${await sha256(asset)}  qualitylayer-linux-x64\n${versionLine(VERSION)}`
   writeFileSync(join(mirror, "download", `v${VERSION}`, "SHA256SUMS"), sums)
   writeFileSync(join(mirror, "download", `v${VERSION}`, "SHA256SUMS.sig"), signer.sign(sums))
 

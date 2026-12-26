@@ -843,7 +843,9 @@ $qlWork = Join-Path ([IO.Path]::GetTempPath()) ("qualitylayer-install-" + [Guid]
 $script:qlKeepWork = $false
 
 # Confirm-SignedSums: the release's SHA256SUMS and its signature, fetched once, and the signature
-# checked against the key built into this script before any line of the sums is trusted.
+# checked against the key built into this script before any line of the sums is trusted. The command
+# line's file name carries no version, so the list must also name this version's setup, as every
+# release does: an older release's signed list, offered under a newer number, does not.
 $script:qlSums = $null
 $script:qlVerifiedHashes = @{}
 function Confirm-SignedSums {
@@ -870,6 +872,8 @@ function Confirm-SignedSums {
         if ($qlVerifyOutput.Length -gt 1024) { $qlVerifyOutput = $qlVerifyOutput.Substring($qlVerifyOutput.Length - 1024) }
         throw "The release's SHA256SUMS is not signed by QualityLayer; nothing was installed. Verifier: $($qlKeygen.Source); exit: $qlVerifyExit; stderr: $qlVerifyError; stdout: $qlVerifyOutput"
     }
+    $qlNamed = @(Get-Content -LiteralPath $qlSumsFile | Where-Object { ($_.Trim() -split '\s+')[1] -eq "QualityLayer-$Version-x64-setup.exe" })
+    if (-not $qlNamed) { throw "The release's SHA256SUMS is for another version than $Version; nothing was installed." }
     $script:qlSums = $qlSumsFile
 }
 

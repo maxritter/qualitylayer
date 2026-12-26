@@ -117,7 +117,8 @@ async function releases(badChecksum = false): Promise<string> {
     port: 0,
     hostname: "127.0.0.1",
     fetch(request) {
-      const name = new URL(request.url).pathname.split("/").at(-1) ?? ""
+      const [version = "", name = ""] = new URL(request.url).pathname.split("/").slice(-2)
+      if (name.startsWith("SHA256SUMS")) asked.add(`QualityLayer-${version.slice(1)}-x64-setup.exe`)
       if (name === "SHA256SUMS") return new Response(sums())
       if (name === "SHA256SUMS.sig") return new Response(signer.sign(sums()))
       asked.add(name)

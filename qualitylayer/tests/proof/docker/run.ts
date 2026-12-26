@@ -14,7 +14,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { entitleState } from "../../helpers/entitled.ts"
-import { makeSigner } from "../../helpers/releaseSigning.ts"
+import { makeSigner, versionLine } from "../../helpers/releaseSigning.ts"
 import { reachThroughForward, startForward, type Upstream } from "../forward.ts"
 
 const root = join(import.meta.dir, "..", "..", "..")
@@ -74,7 +74,7 @@ try {
     .digest("hex")
   // The release's checksums, signed by a throwaway key that install.sh is told to trust.
   const signer = makeSigner()
-  const sums = `${digest}  ${asset}\n`
+  const sums = `${digest}  ${asset}\n${versionLine(VERSION)}`
   writeFileSync(join(mirror, "download", `v${VERSION}`, "SHA256SUMS"), sums)
   writeFileSync(join(mirror, "download", `v${VERSION}`, "SHA256SUMS.sig"), signer.sign(sums))
 

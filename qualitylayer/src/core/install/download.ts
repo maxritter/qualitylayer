@@ -162,6 +162,27 @@ async function fetchBytes(ctx: Ctx, url: string): Promise<Uint8Array> {
 const releaseSigner = (ctx: Ctx) =>
   addressOverride(ctx.env, "QUALITYLAYER_RELEASE_SIGNER") ?? RELEASE_SIGNER
 
+/**
+ * The hash a signed SHA256SUMS names for a file. The command line's own file name carries no version;
+ * the Windows setup's does, and every release lists it: an older release's signed list, offered under
+ * a newer number, does not name this version's.
+ */
+function signedHash(sums: string, version: string, asset: string): Result<string> {
+  const lines = sums.split("\n").map((line) => line.trim().split(/\s+/))
+  if (!lines.some((fields) => fields[1] === `QualityLayer-${version}-x64-setup.exe`))
+    return err({
+      code: "bad_args",
+      message: `the release's SHA256SUMS is for another version than ${version}; nothing was installed`,
+    })
+  const hash = lines.find((fields) => fields[1] === asset)?.[0] ?? ""
+  return /^[0-9a-f]{64}$/.test(hash)
+    ? ok(hash)
+    : err({
+        code: "bad_args",
+        message: `SHA256SUMS holds no checksum for ${asset}; nothing was installed`,
+      })
+}
+
 /** Download one release binary and verify it against its line in the release's signed SHA256SUMS. */
 export async function downloadBinary(
   ctx: Ctx,
@@ -185,23 +206,13 @@ export async function downloadBinary(
       message: "the release's SHA256SUMS is not signed by QualityLayer; nothing was installed",
     })
   }
-  const line = new TextDecoder()
-    .decode(sums)
-    .split("\n")
-    .map((l) => l.trim().split(/\s+/))
-    .find((fields) => fields[1] === asset)
-  const expected = line?.[0] ?? ""
-  if (!/^[0-9a-f]{64}$/.test(expected)) {
-    return err({
-      code: "bad_args",
-      message: `SHA256SUMS holds no checksum for ${asset}; nothing was installed`,
-    })
-  }
+  const expected = signedHash(new TextDecoder().decode(sums), version, asset)
+  if (!expected.ok) return expected
   const actual = sha256(bytes)
-  if (actual !== expected) {
+  if (actual !== expected.data) {
     return err({
       code: "bad_args",
-      message: `checksum mismatch for ${asset} (expected ${expected}, got ${actual}); nothing was installed`,
+      message: `checksum mismatch for ${asset} (expected ${expected.data}, got ${actual}); nothing was installed`,
     })
   }
   return ok({ bytes, sha256: actual })

@@ -512,7 +512,8 @@ test("temporary distribution install/refresh/uninstall preserve canonical facts 
   const signer = makeSigner()
   const asset = assetName()
   if (!asset) throw new Error("The installer fixture has no native release asset")
-  const sums = sumsOf({ [asset]: bytes })
+  const version = (await bob.run(["--version"])).stdout.trim()
+  const sums = sumsOf({ [asset]: bytes }, version)
   const requests: string[] = []
   const updateServer = Bun.serve({
     hostname: "127.0.0.1",
@@ -529,7 +530,6 @@ test("temporary distribution install/refresh/uninstall preserve canonical facts 
   })
   try {
     const base = `http://127.0.0.1:${updateServer.port}`
-    const version = (await bob.run(["--version"])).stdout.trim()
     const updated = data(
       await bob.run(["update", "--force", "--version", version], {
         cwd: bob.home,

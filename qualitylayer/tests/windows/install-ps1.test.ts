@@ -30,7 +30,7 @@ const VERSION = "13.0.0-test.1"
 const files = new Map<string, Uint8Array>()
 // What the mirror does to the release: serves it as published, signs a hash that is not the file's,
 // leaves the signature out, or signs with another key.
-type Fault = "none" | "tamper" | "no signature" | "wrong key"
+type Fault = "none" | "tamper" | "no signature" | "wrong key" | "another version"
 let fault: Fault = "none"
 const signer = makeSigner()
 let server: ReturnType<typeof Bun.serve> | undefined
@@ -64,6 +64,7 @@ function trace(phase: string, fields: Record<string, string | number> = {}) {
 
 /** The sums the mirror serves for this fault. */
 function sums(): string {
+  if (fault === "another version") return publishedSums.replace(`-${VERSION}-`, "-12.0.0-")
   return fault === "tamper"
     ? publishedSums.replace(/^[0-9a-f]{64}/gm, "0".repeat(64))
     : publishedSums
@@ -310,6 +311,15 @@ for (const shell of SHELLS) {
       // PowerShell keeps its own caches in the home, so the check is for what QualityLayer would add.
       expect(existsSync(result.app)).toBe(false)
       expect(existsSync(join(repo.home, ".qualitylayer"))).toBe(false)
+    }, 180_000)
+
+    test("a genuinely signed release of another version installs no command line", async () => {
+      repo = await tmpRepo({ licence: "none" })
+      fault = "another version"
+      const result = await install(repo, ["-NonInteractive", "-CliOnly"])
+      expect(result.code).toBe(1)
+      expect(result.err + result.out).toContain("is for another version than")
+      expect(result.calls).toEqual([])
     }, 180_000)
 
     test("a user part that starts like a loopback address keeps the built-in key", async () => {

@@ -36,8 +36,8 @@ function releases(files: Record<string, string | Uint8Array | null>) {
 }
 
 /** A release as the workflow publishes it: the binary, its SHA256SUMS and the signature over it. */
-function signedRelease(binary: Uint8Array = BYTES) {
-  const sums = sumsOf({ [ASSET]: BYTES, "install.sh": "#!/bin/sh\n" })
+function signedRelease(binary: Uint8Array = BYTES, version = "12.0.0") {
+  const sums = sumsOf({ [ASSET]: BYTES, "install.sh": "#!/bin/sh\n" }, version)
   return { [ASSET]: binary, SHA256SUMS: sums, "SHA256SUMS.sig": signer.sign(sums) }
 }
 
@@ -69,6 +69,13 @@ describe("download", () => {
     expect(result.ok && result.data.bytes).toEqual(BYTES)
   })
 
+  test("a genuinely signed release offered under another version is refused", async () => {
+    for (const version of ["11.9.0", "12.0.0-beta.1"]) {
+      const result = await download(signedRelease(BYTES, version))
+      expect(result.ok ? "" : result.error.message).toContain("is for another version than 12.0.0")
+    }
+  })
+
   test("a missing signature is refused", async () => {
     const result = await download({ ...signedRelease(), "SHA256SUMS.sig": null })
     expect(result.ok).toBe(false)
@@ -90,13 +97,13 @@ describe("download", () => {
   })
 
   test("a release whose signed sums name no line for the binary is refused", async () => {
-    const sums = sumsOf({ "install.sh": "#!/bin/sh\n" })
+    const sums = sumsOf({ "install.sh": "#!/bin/sh\n" }, "12.0.0")
     const result = await download({
       [ASSET]: BYTES,
       SHA256SUMS: sums,
       "SHA256SUMS.sig": signer.sign(sums),
     })
-    expect(result.ok).toBe(false)
+    expect(result.ok ? "" : result.error.message).toContain("holds no checksum")
   })
 
   test("the newest v12 release carrying this platform's asset wins; v11 and drafts never do", async () => {

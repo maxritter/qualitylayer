@@ -57,9 +57,14 @@ export function makeSigner(): Signer {
   }
 }
 
-/** A release's SHA256SUMS: one `<hash>  <name>` line per file. */
-export function sumsOf(files: Record<string, string | Uint8Array>): string {
-  return Object.entries(files)
+/** The line that says which version a signed list is for: every release lists its Windows setup. */
+export const versionLine = (version: string): string =>
+  `${"0".repeat(64)}  QualityLayer-${version}-x64-setup.exe\n`
+
+/** A release's SHA256SUMS: one `<hash>  <name>` line per file; `version` when no setup is among them. */
+export function sumsOf(files: Record<string, string | Uint8Array>, version?: string): string {
+  const lines = Object.entries(files)
     .map(([name, bytes]) => `${createHash("sha256").update(bytes).digest("hex")}  ${name}\n`)
     .join("")
+  return version === undefined ? lines : lines + versionLine(version)
 }

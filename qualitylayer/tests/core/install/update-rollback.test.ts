@@ -30,7 +30,7 @@ test.skipIf(process.platform === "win32")(
     const failing = new TextEncoder().encode(
       "#!/bin/sh\necho 'cannot write the skills' >&2\nexit 1\n",
     )
-    const sums = sumsOf({ [asset]: failing })
+    const sums = sumsOf({ [asset]: failing }, "99.0.0")
     const files: Record<string, Uint8Array | string> = {
       [asset]: failing,
       SHA256SUMS: sums,

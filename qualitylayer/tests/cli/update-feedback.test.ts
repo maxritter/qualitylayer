@@ -60,7 +60,7 @@ describe("qualitylayer update", () => {
     expect((await repo.run(["install"])).json.ok).toBe(true)
     const bytes = await Bun.file(BINARY).arrayBuffer()
     const signer = makeSigner()
-    const sums = sumsOf({ [assetName() ?? ""]: new Uint8Array(bytes) })
+    const sums = sumsOf({ [assetName() ?? ""]: new Uint8Array(bytes) }, "12.0.0-beta.99")
     releases = Bun.serve({
       port: 0,
       hostname: "127.0.0.1",

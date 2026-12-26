@@ -33,9 +33,9 @@ function PrimaryAction({ factory }: { factory: NewFactory }) {
     )
   const words = form.path === "copy" ? "Create copy" : `Save to ${project?.name ?? "repository"}`
   return (
-    <Button size="sm" disabled={blocked} onClick={() => void create()}>
+    <Button size="sm" className="fac-save-to" disabled={blocked} onClick={() => void create()}>
       <CheckIcon size={13} aria-hidden="true" />
-      <span>{busy === "create" ? "Writing…" : words}</span>
+      <span title={words}>{busy === "create" ? "Writing…" : words}</span>
     </Button>
   )
 }

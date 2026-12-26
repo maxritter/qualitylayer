@@ -14,6 +14,8 @@ import { Fold } from "./kit/Fold.tsx"
 import { WhoMark } from "./kit/WhoMark.tsx"
 import { PREF, usePref } from "./prefs.ts"
 import { historyAt as closedAt } from "./shell/lines.ts"
+import { useProjectLooks } from "./sidebar/look-context.tsx"
+import { projectLabel } from "./sidebar/project-model.ts"
 
 /** How a task closed, in a few words. */
 const howClosed = (task: TaskSummary) =>
@@ -149,6 +151,7 @@ export function ShippedLately({
   onAll: () => void
 }) {
   const [open, setOpen] = usePref(PREF.homeShipped, "open", ["open", "folded"] as const)
+  const looks = useProjectLooks()
   if (shipped.length === 0) return null
   const expanded = open === "open"
   return (
@@ -181,6 +184,7 @@ export function ShippedLately({
           {shipped.map((task) => {
             const { chip, state } = doneWords(task, howClosed(task))
             const Icon = task.factory?.kind === "review" ? ScanEyeIcon : GitMergeIcon
+            const project = projectLabel({ id: task.project, name: task.projectName }, looks)
             return (
               <li key={task.id} data-testid="shipped-row" data-task-id={task.id}>
                 <button
@@ -197,9 +201,7 @@ export function ShippedLately({
                     </span>
                   ) : null}
                   <span className="hq-meta">
-                    {[task.projectName, state, dayWord(closedAt(task), now)]
-                      .filter(Boolean)
-                      .join(" · ")}
+                    {[project, state, dayWord(closedAt(task), now)].filter(Boolean).join(" · ")}
                   </span>
                 </button>
               </li>

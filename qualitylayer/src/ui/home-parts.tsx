@@ -16,6 +16,8 @@ import { Queue, QueueRow, SHOW_MORE } from "./shell/HomeQueue.tsx"
 import { NeedsYouBeacon } from "./shell/NeedsYouBeacon.tsx"
 import { useNeedsYouInbox } from "./shell/needs-you-count.tsx"
 import { Hint } from "./sidebar/Hint.tsx"
+import { useProjectLooks } from "./sidebar/look-context.tsx"
+import { projectLabel } from "./sidebar/project-model.ts"
 import { StepMark } from "./sidebar/StepMark.tsx"
 
 export function ForYouRow({
@@ -121,7 +123,9 @@ export function HomeHeader({
   // for a question that belongs to no task.
   const listsNeeds = need === "" || need === "you"
   const asksElsewhere = useNeedsYouInbox().questions.some((entry) => entry.question !== null)
-  const name = project && (tasks.find((task) => task.project === project)?.projectName ?? project)
+  const looks = useProjectLooks()
+  const known = tasks.find((task) => task.project === project)?.projectName
+  const name = project && projectLabel({ id: project, name: known ?? project }, looks)
   const scope = headScope(need, name, shippedCount, archivedCount)
   return (
     <PageHead
@@ -253,6 +257,7 @@ export function NoAgentSection({
   go: (route: Route) => void
 }) {
   const [shown, setShown] = useState(IDLE_FIRST)
+  const looks = useProjectLooks()
   if (tasks.length === 0) return null
   const left = tasks.length - shown
   return (
@@ -271,7 +276,8 @@ export function NoAgentSection({
       </header>
       <ul className="hq-list">
         {tasks.slice(0, shown).map((task) => {
-          const { step, words } = idleRow(task, now)
+          const project = projectLabel({ id: task.project, name: task.projectName }, looks)
+          const { step, words } = idleRow(task, now, project)
           return (
             <li key={task.id} data-testid="no-agent-line" data-task-id={task.id}>
               <button

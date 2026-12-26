@@ -9,6 +9,14 @@ import { draftedFactoryIds } from "../factory-drafts.ts"
 import type { StudioProps } from "./studio-props.ts"
 import type { Studio } from "./use-studio.ts"
 
+/** The list was read before the open factory was edited: its name is the definition's. */
+function namedFactories({ factories, activeFactoryId, detail: { spec } }: Studio) {
+  if (!spec || spec.builtIn || !spec.name) return factories
+  return factories.map((entry) =>
+    entry.id === activeFactoryId ? { ...entry, name: spec.name } : entry,
+  )
+}
+
 function StudioHead({ props, studio }: { props: StudioProps; studio: Studio }) {
   const { nav, navigate, projects, defaultFor, onNewTask, onNewFactory } = props
   const { activeFactoryId, projectId, project, requestedCheckout, detail, view } = studio
@@ -21,7 +29,7 @@ function StudioHead({ props, studio }: { props: StudioProps; studio: Studio }) {
   return (
     <FactoryStudioHead
       factoryId={activeFactoryId || STANDARD_FACTORY_ID}
-      factories={studio.factories}
+      factories={namedFactories(studio)}
       drafted={draftedFactoryIds(projectId, studio.checkoutId)}
       spec={detail.spec}
       readiness={detail.readiness}

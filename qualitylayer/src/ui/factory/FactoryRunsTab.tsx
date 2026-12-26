@@ -6,6 +6,8 @@ import { ReportPage } from "../automations/ReportPage.tsx"
 import { FieldSelect } from "../kit/FieldSelect.tsx"
 import { PageEmpty, PageNoMatch } from "../kit/PageHead.tsx"
 import { InlineMarkdown } from "../reader/DocReader.tsx"
+import { useProjectLooks } from "../sidebar/look-context.tsx"
+import { projectLabel } from "../sidebar/project-model.ts"
 import { FactoryRunsTable } from "./FactoryRunsTable.tsx"
 import { FactoryStageOverview } from "./FactoryStageOverview.tsx"
 import {
@@ -141,16 +143,19 @@ function Escalations({ escalations }: Pick<AutomationRun, "escalations">) {
 
 export function FactoryRunsTab({
   spec,
-  runs,
+  runs: read,
   onOpenTask,
   stageId = null,
   onStage,
 }: FactoryRunsTabProps): ReactElement {
+  const looks = useProjectLooks()
+  const runs = read.map((run) => {
+    const name = run.projectName ?? run.projectId
+    return { ...run, projectName: projectLabel({ id: run.projectId, name }, looks) }
+  })
   const [statusFilter, setStatusFilter] = useState<string>("all")
   const [repoFilter, setRepoFilter] = useState<string>("all")
-  const repos = [
-    ...new Map(runs.map((r) => [r.projectId, r.projectName ?? r.projectId] as const)).entries(),
-  ]
+  const repos = [...new Map(runs.map((r) => [r.projectId, r.projectName] as const)).entries()]
   const strip = computeTelemetryStrip(runs.filter((r) => !r.automationRun))
   const inRepos = runs.filter((r) => repoFilter === "all" || r.projectId === repoFilter)
   const filteredRuns = inRepos.filter(

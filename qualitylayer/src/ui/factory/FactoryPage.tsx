@@ -4,6 +4,7 @@
 // store of this browser keyed by checkout and factory, so leaving Factories or reloading keeps them
 // (P0-08, P1-34). Asking for a change puts the agent beside the drawing, which then shows its draft.
 import { type ReactElement, useCallback, useEffect, useState } from "react"
+import type { ProjectLooks } from "../../core/project-look.ts"
 import {
   type ComponentSectionView,
   type FactoryBrowserApi,
@@ -20,6 +21,8 @@ import type { FactoryStudioTab } from "../hooks-route.ts"
 import { PageBoundary } from "../kit/PageBoundary.tsx"
 import { keepRequest } from "../run/request-draft.ts"
 import type { RunStanding } from "../run-standing.ts"
+import { useProjectLooks } from "../sidebar/look-context.tsx"
+import { projectLabel } from "../sidebar/project-model.ts"
 import { type AskSettings, askScope } from "./FactoryAgentPanel.tsx"
 import { blueprintName, type StartFactory } from "./FactoryCards.tsx"
 import { type CopyRequest, FactoryCopyDialog } from "./FactoryCopyDialog.tsx"
@@ -110,14 +113,13 @@ function useBuiltins(api: FactoryBrowserApi): readonly FactoryDiscoveryEntry[] {
   return builtins
 }
 
-/** The registered repositories, or the one a standalone page was opened for. */
-function projectsOf({
-  projects = [],
-  projectId,
-  projectName,
-  checkoutId,
-}: FactoryPageProps): FactoryProject[] {
-  if (projects.length > 0 || !projectId) return [...projects]
+/** The registered repositories as the person named them, or the one a standalone page was opened for. */
+function projectsOf(
+  { projects = [], projectId, projectName, checkoutId }: FactoryPageProps,
+  looks: ProjectLooks,
+): FactoryProject[] {
+  if (projects.length > 0 || !projectId)
+    return projects.map((project) => ({ ...project, name: projectLabel(project, looks) }))
   return [{ id: projectId, name: projectName ?? projectId, ...(checkoutId ? { checkoutId } : {}) }]
 }
 
@@ -193,7 +195,8 @@ function FactoryPageInner(props: FactoryPageProps): ReactElement {
   const [newFactory, setNewFactory] = useState<NewFactoryRequest | null>(null)
   const [copyRequest, setCopyRequest] = useState<CopyRequest | null>(null)
   const [panel, setPanel] = useState<SidePanel | null>(null)
-  const projects = projectsOf(props)
+  const looks = useProjectLooks()
+  const projects = projectsOf(props, looks)
   const defaultFor = props.defaultFor ?? (() => STANDARD_FACTORY_ID)
 
   const openFactory = (projectId: string, factoryId: string) =>

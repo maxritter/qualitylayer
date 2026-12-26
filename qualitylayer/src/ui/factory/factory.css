@@ -2066,6 +2066,7 @@
 /* Standard Config */
 .fac-cfg {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   padding: 0 14px 18px;
 }
@@ -2079,7 +2080,6 @@
 }
 .fac-cfg-filter [data-slot="segmented"] {
   width: 100%;
-  flex-wrap: nowrap;
 }
 .fac-cfg-filter [data-slot="segmented-item"] {
   flex: 1 1 auto;
@@ -2192,7 +2192,6 @@
 }
 .fac-cfg-row [data-slot="segmented"] {
   width: 100%;
-  flex-wrap: nowrap;
 }
 .fac-cfg-row [data-slot="segmented-item"] {
   flex: 1 1 auto;
@@ -2323,6 +2322,7 @@
   font-weight: 600;
 }
 .fac-sheet {
+  grid-template-columns: minmax(0, 1fr);
   max-height: min(88vh, 860px);
   overflow: auto;
 }
@@ -2532,6 +2532,16 @@
   align-items: center;
   gap: 6px;
   font-size: 12.5px;
+}
+/* A long repository name gives way inside the button; the sentence beside it keeps its room. */
+.fac-save-to {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 50%;
+}
+.fac-save-to > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .fac-change h3 > span {
   font-size: 12px;

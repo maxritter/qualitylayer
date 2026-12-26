@@ -46,7 +46,9 @@ function Drawing({
         })
       }
       onYamlSave={edits.commit}
-      onYamlReload={() => yaml.load(true)}
+      onYamlReload={async () => {
+        await Promise.all([yaml.load(true), studio.refresh()])
+      }}
       onOpenAutomations={() => view.setTab("automations")}
       onOpenDefinitionFile={studio.openDefinitionFile}
     />

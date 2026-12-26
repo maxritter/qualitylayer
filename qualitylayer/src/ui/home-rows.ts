@@ -181,6 +181,8 @@ export function runningRow(
 export function idleRow(
   task: TaskSummary,
   now: number,
+  /** Its project as the person named it. */
+  project = task.projectName,
 ): { step: FlowStepId | null; words: string } {
   const at = stepOf(task)
   const step = at === "artifact" || at === "chat" || at === "review" ? null : at
@@ -188,7 +190,7 @@ export function idleRow(
   const stage = stageLabel ?? (step === null ? sentence(at) : stepLabel(step))
   return {
     step,
-    words: [task.projectName, factory?.name, stage, elapsedWords(now - task.created)]
+    words: [project, factory?.name, stage, elapsedWords(now - task.created)]
       .filter(Boolean)
       .join(" · "),
   }

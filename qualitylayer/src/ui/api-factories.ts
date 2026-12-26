@@ -67,6 +67,7 @@ async function commitAnswer(response: Response): ReturnType<FactoryBrowserApi["c
       response.status,
       error.code ?? "http",
       error.url,
+      payload.diagnostics,
     )
   }
   const ok = payload as unknown as CommitSuccess

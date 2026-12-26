@@ -1,6 +1,7 @@
 // Quiet Home: All clear in place of two empty lists, the unfinished New task request, and Recently finished.
 
 import { afterAll, afterEach, expect, mock, test } from "bun:test"
+import { NO_LOOKS, type ProjectLooks } from "../../src/core/project-look.ts"
 import type { Api } from "../../src/ui/api.ts"
 import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 import { detail, pendingGate, summary } from "../helpers/uiFixtures.ts"
@@ -8,6 +9,7 @@ import { detail, pendingGate, summary } from "../helpers/uiFixtures.ts"
 const rtl: Rtl = await mountDom()
 const { Home } = await import("../../src/ui/Home.tsx")
 const { PREF } = await import("../../src/ui/prefs.ts")
+const { ProjectLooksContext } = await import("../../src/ui/sidebar/look-context.tsx")
 
 afterEach(() => {
   rtl.cleanup()
@@ -45,22 +47,28 @@ const shipped = (id: string, title: string, daysAgo: number) =>
     },
   })
 
-function home(tasks: ReturnType<typeof summary>[], props: Record<string, unknown> = {}) {
+function home(
+  tasks: ReturnType<typeof summary>[],
+  props: Record<string, unknown> = {},
+  looks: ProjectLooks = NO_LOOKS,
+) {
   const api = { task: mock(async (id: string) => detail({ id, items: [], comments: [] })) }
   return rtl.render(
-    <Home
-      api={api as unknown as Api}
-      tasks={tasks}
-      project=""
-      agent=""
-      need=""
-      go={() => {}}
-      now={NOW}
-      onNeed={() => {}}
-      onCopy={() => {}}
-      reload={() => {}}
-      {...props}
-    />,
+    <ProjectLooksContext.Provider value={looks}>
+      <Home
+        api={api as unknown as Api}
+        tasks={tasks}
+        project=""
+        agent=""
+        need=""
+        go={() => {}}
+        now={NOW}
+        onNeed={() => {}}
+        onCopy={() => {}}
+        reload={() => {}}
+        {...props}
+      />
+    </ProjectLooksContext.Provider>,
   )
 }
 
@@ -161,4 +169,14 @@ test("Recently finished folds from its header and stays folded", () => {
 test("without shipped tasks there is no Recently finished", () => {
   const view = home([])
   expect(view.queryByTestId("shipped-lately")).toBeNull()
+})
+
+test("the rows say a project's name as the person set it", () => {
+  const done = shipped("p~done", "Shipped it", 1)
+  const idle = summary({ id: "p~idle", title: "Waits for an agent", projectName: "platform" })
+  const looks = { order: [], projects: { [done.project]: { label: "Harbour" } } }
+  const view = home([idle, done], {}, looks)
+  for (const row of ["no-agent-line", "shipped-row"])
+    expect(view.getByTestId(row).textContent).toContain("Harbour · ")
+  expect(view.container.textContent).not.toContain("platform")
 })

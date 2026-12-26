@@ -10,6 +10,8 @@ const rtl: Rtl = await mountDom()
 const { FactoryPage } = await import("../../src/ui/factory/FactoryPage.tsx")
 const { addStagePageInYaml } = await import("../../src/ui/factory/factory-helpers.ts")
 const { resetDrafts } = await import("../../src/ui/factory/factory-drafts.ts")
+const { createFactoryBrowserApi } = await import("../../src/ui/api-factories.ts")
+const { ProjectLooksContext } = await import("../../src/ui/sidebar/look-context.tsx")
 const { demoFactoryApi, demoStandardDefaultsApi } = await import("../../src/ui/demo/factory-api.ts")
 
 beforeEach(() => resetDrafts())
@@ -69,6 +71,69 @@ describe("a factory's own page", () => {
     expect(drafts[0]?.files.map(({ relPath }) => relPath)).toEqual(["pages/plan.md"])
     expect(drafts[0]?.files[0]?.content).toEndWith("## Costs\n")
   })
+})
+
+describe("factory.yaml in the Studio", () => {
+  const yaml = async (view: ReturnType<typeof rtl.render>) => {
+    rtl.fireEvent.click(await view.findByRole("button", { name: "YAML" }))
+    return (await view.findByRole("textbox", { name: /factory\.yaml/ })) as HTMLTextAreaElement
+  }
+  const change = (field: HTMLTextAreaElement, value: string) =>
+    rtl.fireEvent.change(field, { target: { value } })
+
+  test("a save that is refused lists what is wrong and where, as Validate does", async () => {
+    const realFetch = globalThis.fetch
+    const error = { code: "validation_failed", message: "Factory draft failed validation." }
+    const problem = { message: "Flow sequence must end with a ]", file: "factory.yaml", line: 3 }
+    globalThis.fetch = (async () =>
+      Response.json(
+        { ok: false, error, diagnostics: [problem] },
+        { status: 422 },
+      )) as unknown as typeof fetch
+    try {
+      const { commitDraft } = createFactoryBrowserApi()
+      const { view, save } = await studio("acme-delivery", { commitDraft })
+      change(await yaml(view), "worker: [broken\n")
+      save()
+      await view.findByText(/Flow sequence must end with a \]/)
+      expect(text(view.container)).toContain("Not valid · 1 problem in this text")
+    } finally {
+      globalThis.fetch = realFetch
+    }
+  })
+
+  test("a new name shows in the header once it is saved", async () => {
+    const { view, save } = await studio("acme-delivery", {
+      commitDraft: async (draft) => {
+        const saved = await demoFactoryApi.commitDraft(draft)
+        return "conflict" in saved ? saved : { ...saved, spec: { ...saved.spec, name: "Renamed" } }
+      },
+    })
+    const field = await yaml(view)
+    await rtl.waitFor(() => expect(field.value).not.toBe(""))
+    change(field, `${field.value}\n`)
+    save()
+    await rtl.waitFor(() =>
+      expect(view.getByRole("heading", { level: 1 }).textContent).toBe("Renamed"),
+    )
+  })
+})
+
+test("the factories say a project's name as the person set it", async () => {
+  const view = rtl.render(
+    <ProjectLooksContext.Provider
+      value={{ order: [], projects: { platform: { label: "Harbour" } } }}
+    >
+      <FactoryPage
+        projectId="platform"
+        projects={[{ id: "platform", name: "platform" }]}
+        showDirectory
+        api={demoFactoryApi}
+      />
+    </ProjectLooksContext.Provider>,
+  )
+  await rtl.waitFor(() => expect(text(view.container)).toContain("Harbour"))
+  expect(text(view.container)).not.toContain("platform")
 })
 
 describe("editing the sections", () => {

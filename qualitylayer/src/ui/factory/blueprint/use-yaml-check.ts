@@ -1,6 +1,7 @@
 // The last check and save of the edited factory.yaml, and the files that changed on disk meanwhile.
 import { useState } from "react"
 import type { FactoryDiagnostic } from "../../../factory-contracts.ts"
+import { ApiError } from "../../http.ts"
 import { errorWords, plural } from "../factory-format.ts"
 
 export type YamlConflict = { relPath: string; diskDigest: string; diskContent: string }
@@ -20,6 +21,12 @@ const validationWords = ({ valid, diagnostics }: YamlValidation): string =>
     ? "Valid · this exact text"
     : `Not valid · ${plural(diagnostics.length, "problem")} in this text`
 
+/** The problems a refused save names; null when it failed for another reason. */
+function refusedFor(cause: unknown): readonly FactoryDiagnostic[] | null {
+  const refused = cause instanceof ApiError && cause.code === "validation_failed"
+  return refused && Array.isArray(cause.detail) && cause.detail.length > 0 ? cause.detail : null
+}
+
 /** What to say of the last check or save, now that the text may have moved on. */
 function currentMessage(message: string | null, checked: string | null, content: string) {
   const stale = checked !== null && checked !== content
@@ -37,15 +44,17 @@ export function useYamlCheck(content: string, { onValidate, onSave, onReload }: 
   const [saveMessage, setSaveMessage] = useState<string | null>(null)
   const [conflicts, setConflicts] = useState<ReadonlyArray<YamlConflict> | null>(null)
 
+  function checked(text: string, result: YamlValidation) {
+    setDiagnostics(result.diagnostics)
+    setCheckedText(text)
+    setSaveMessage(validationWords(result))
+  }
+
   async function validate() {
     setValidating(true)
     setSaveMessage(null)
-    const checking = content
     try {
-      const res = await onValidate()
-      setDiagnostics(res.diagnostics)
-      setCheckedText(checking)
-      setSaveMessage(validationWords(res))
+      checked(content, await onValidate())
     } catch (err) {
       setSaveMessage(errorWords(err, "Validation failed."))
     } finally {
@@ -65,7 +74,9 @@ export function useYamlCheck(content: string, { onValidate, onSave, onReload }: 
       } else setSaveMessage("Saved factory.yaml.")
       setCheckedText(null)
     } catch (err) {
-      setSaveMessage(errorWords(err, "Could not save factory.yaml."))
+      const diagnostics = refusedFor(err)
+      if (diagnostics) checked(content, { valid: false, diagnostics })
+      else setSaveMessage(errorWords(err, "Could not save factory.yaml."))
     } finally {
       setSaving(false)
     }

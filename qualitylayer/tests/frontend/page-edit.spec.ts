@@ -82,6 +82,19 @@ for (const colorScheme of ["light", "dark"] as const)
       }
     })
 
+/** How far under the title row the note about a newer version stands. */
+const noteBelowRow = (page: Page) =>
+  page.evaluate(() => {
+    const el = document.createElement("div")
+    el.className = "stop-newer"
+    el.textContent = "A newer version of this page is here."
+    document.querySelector("[data-testid=step-core]")?.prepend(el)
+    const box = el.getBoundingClientRect()
+    const head = document.querySelector(".stage-head")?.getBoundingClientRect()
+    el.remove()
+    return box.top - (head?.bottom ?? 0)
+  })
+
 test("Done stays in view while a text far down the page is edited", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   for (const address of [PLAN, VERIFY]) {
@@ -95,18 +108,14 @@ test("Done stays in view while a text far down the page is edited", async ({ pag
     await expect(page.getByTestId("edit-count")).toHaveText("1 change")
     await expect(page.getByTestId("edit-done")).toBeInViewport({ ratio: 1 })
     expect(Math.abs(((await row.boundingBox())?.y as number) - top)).toBeLessThanOrEqual(12)
-    // The note about a newer version stands below the row, not under it.
-    const note = await page.evaluate(() => {
-      const el = document.createElement("div")
-      el.className = "stop-newer"
-      el.textContent = "A newer version of this page is here."
-      document.querySelector("[data-testid=stop-page]")?.prepend(el)
-      const box = el.getBoundingClientRect()
-      const head = document.querySelector(".stage-head")?.getBoundingClientRect()
-      el.remove()
-      return box.top - (head?.bottom ?? 0)
-    })
-    expect(note).toBeGreaterThanOrEqual(0)
+    expect(await noteBelowRow(page)).toBe(8)
+    // A stage with a long name in a narrow window takes two rows: the note stands below both.
+    const title = page.locator(".stage-head > h1")
+    await title.evaluate((el) => el.append(" of the migration on both versions"))
+    await page.locator(".stage-frame").evaluate((el) => el.style.setProperty("max-width", "480px"))
+    await expect.poll(async () => (await row.boundingBox())?.height).toBeGreaterThan(50)
+    await expect.poll(() => noteBelowRow(page)).toBeCloseTo(8, 0)
+    await page.locator(".stage-frame").evaluate((el) => el.style.removeProperty("max-width"))
     await page.getByRole("button", { name: "Undo", exact: true }).click()
     await expect(page.getByTestId("edit-count")).not.toHaveText("1 change")
   }

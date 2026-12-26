@@ -5,7 +5,7 @@
 
 import { GitBranchIcon, type LucideIcon } from "lucide-react"
 import { type ReactElement, type ReactNode, type Ref, useLayoutEffect, useRef } from "react"
-import { watchFolds } from "../kit/tool-folds.ts"
+import { watchFolds, watchRow } from "../kit/tool-folds.ts"
 import { useStepSupporting } from "./context.ts"
 import "./stage-frame.css"
 
@@ -42,12 +42,24 @@ export type StageFrameProps = {
  */
 const FOLDS = 7
 
-/** Keeps title and tools on one row at the width there is. Measured, because every stage has other tools. */
+/**
+ * Keeps title and tools on one row at the width there is. Measured, because every stage has other tools.
+ * Its height goes to the frame's styles: what stays in view below it stands clear of a second row.
+ */
 function useToolFold() {
   const row = useRef<HTMLDivElement | null>(null)
   useLayoutEffect(() => {
     const el = row.current
-    return el === null ? undefined : watchFolds(el, FOLDS)
+    if (el === null) return
+    const unfold = watchFolds(el, FOLDS)
+    const tell = () =>
+      el.parentElement?.parentElement?.style.setProperty("--stage-head", `${el.offsetHeight}px`)
+    tell()
+    const leave = watchRow(el, tell)
+    return () => {
+      leave()
+      unfold()
+    }
   }, [])
   return row
 }

@@ -136,6 +136,8 @@ function runArgv(
       resolve({ exit, timedOut, output: keepEnd(output + extra) })
     }
     child.on("error", (cause) => done(127, `${String(cause)}\n`))
+    // What it left running may hold its output open: its own result does not wait for that.
+    child.on("exit", (code) => setTimeout(() => done(code), LAST_OUTPUT_MS).unref())
     child.on("close", (code) => done(code))
   })
 }

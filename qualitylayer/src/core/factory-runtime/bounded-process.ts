@@ -1,6 +1,7 @@
 // One check's process: a group of its own, bounded in time and output, ended as a group.
 
 import { MAX_CHECK_OUTPUT_BYTES } from "../factory/components/result.ts"
+import { endLeftRunning, leftRunningWords } from "../left-running.ts"
 
 const KILL_GRACE_MS = 1500
 
@@ -96,10 +97,13 @@ export async function runBounded(
   let timedOut = false
   let outputExceeded = false
   const readers = { stdout: proc.stdout.getReader(), stderr: proc.stderr.getReader() }
+  const letGo = () => {
+    for (const reader of Object.values(readers)) reader.cancel().catch(() => {})
+  }
   // Something the check left in a session of its own can hold the output open for good.
   const end = async () => {
     await killProcessGroup(proc.pid)
-    for (const reader of Object.values(readers)) reader.cancel().catch(() => {})
+    letGo()
   }
   const stop = () => {
     timedOut = true
@@ -113,14 +117,17 @@ export async function runBounded(
   else options.signal?.addEventListener("abort", stop, { once: true })
   const timer = setTimeout(stop, options.timeoutMs)
   try {
-    const [stdout, stderr, exitCode] = await Promise.all([
+    const drained = Promise.all([
       readBoundedStream(readers.stdout, MAX_CHECK_OUTPUT_BYTES, overflow),
       readBoundedStream(readers.stderr, MAX_CHECK_OUTPUT_BYTES, overflow),
-      proc.exited,
     ])
+    const exitCode = await proc.exited
+    clearTimeout(timer)
+    const left = timedOut ? undefined : await endLeftRunning(proc.pid, drained, letGo)
+    const [stdout, stderr] = await drained
     return {
       stdout: stdout.text,
-      stderr: stderr.text,
+      stderr: left ? `${stderr.text}\n${leftRunningWords(left)}\n` : stderr.text,
       exitCode,
       timedOut,
       outputExceeded: outputExceeded || stdout.bytes + stderr.bytes > MAX_CHECK_OUTPUT_BYTES,

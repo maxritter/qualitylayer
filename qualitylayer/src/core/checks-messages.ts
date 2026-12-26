@@ -5,6 +5,7 @@ import type { Ctx } from "../ctx.ts"
 import { type CheckResult, type CheckScope, type Ran, RED_CHECK_MOVES } from "./checks-runner.ts"
 import { type ParsedScriptRun, parseScriptRun, resolveScriptDir } from "./checks-script-parse.ts"
 import { notIsolatedWords } from "./git/slice-tree.ts"
+import { leftRunningLines } from "./left-running.ts"
 
 /** A whole output line saying the command could not run, or the test run selected nothing. */
 const REFUSALS = [
@@ -165,7 +166,7 @@ export function buildCheckReplyMessages(params: {
     out.push(
       `Passed on a clean copy: ${cleanPassed.map((command) => `\`${command}\``).join(", ")} failed in this checkout and passed on HEAD plus this ${whose}'s own files, without the ${leftOut}. The pass is recorded and nothing is left to fix for it; the log keeps both outputs.`,
     )
-  out.push(...rerunNotes, ...failed)
+  out.push(...rerunNotes, ...failed, ...leftRunningLines(results))
   if (results.some(red)) out.push(scope.kind === "all" ? RED_CHECK_MOVES : LATER_CARD_MOVE)
   if (scope.kind === "all" && results.some((result) => result.notRun !== undefined))
     out.push(

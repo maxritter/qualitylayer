@@ -3,7 +3,7 @@
 // one that trusts the exit code alone: `bun run test x.test.ts` with no project file exits 0.
 
 import { describe, expect, onTestFinished, test } from "bun:test"
-import { mkdtempSync, rmSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import {
@@ -30,6 +30,39 @@ test.skipIf(process.platform === "win32")(
       rmSync(cwd, { recursive: true, force: true })
     }
   },
+)
+
+test.skipIf(process.platform === "win32")(
+  "a check counts by its own result, and the program it left behind is stopped and named",
+  async () => {
+    const run = async (exit: number) => {
+      const cwd = mkdtempSync(join(tmpdir(), "ql-check-left-"))
+      onTestFinished(() => rmSync(cwd, { recursive: true, force: true }))
+      const left = join(cwd, "left.pid")
+      const command = `sleep 60 & echo $! > left.pid; echo done; exit ${exit}`
+      const { f, reply } = await checkT1(command, (line, _cwd, _limit, stream) =>
+        shellRunner(line, cwd, 45_000, stream),
+      )
+      const pid = Number(readFileSync(left, "utf8"))
+      expect(() => process.kill(pid, 0)).toThrow()
+      return { reply, line: await f.ctx.fs.readFile(join(f.task.dir, CHECKS_RECORD)), command }
+    }
+    const passed = await run(0)
+    expect(passed.reply.results[0]).toMatchObject({ exit: 0, passed: true })
+    expect(passed.reply.results[0]?.timedOut).toBeUndefined()
+    expect(passed.reply.message).toBe(
+      `\`${passed.command}\` passed. It left a program running, which QualityLayer stopped.`,
+    )
+    expect(passed.line).toMatch(
+      / · exit 0 · .* · it left a program running, which QualityLayer stopped$/m,
+    )
+    const failed = await run(3)
+    expect(failed.reply.results[0]).toMatchObject({ exit: 3, passed: false })
+    expect(failed.reply.message).toContain(
+      `\`${failed.command}\` failed. It left a program running, which QualityLayer stopped.`,
+    )
+  },
+  30_000,
 )
 
 async function checkT1(command: string, runner: CommandRunner) {

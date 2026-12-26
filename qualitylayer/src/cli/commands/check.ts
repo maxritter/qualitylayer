@@ -18,7 +18,7 @@ const USAGE =
   "usage: qualitylayer check slice <n> | task T<n> [--repo <approved checkout>] | step A<n> [-- <program> <args…>] | all [--background] | all --base\n" +
   "`step A<n> -- <program> <args…>` runs that command on the built tree and records its exit code and output under records/: each argument reaches the program as given (`-- bun test tests/cli.test.ts`, `-- bash -c '<script>'`); one argument alone runs as a shell line (`-- 'bun test && bun run lint'`). Without `--` it runs the backticked command on the step's *Proof order* line; the Plan's Action is prose and never runs.\n" +
   "`all --base` runs the same project checks on a copy of the task's base commit and excuses only the failing tests that also fail there.\n" +
-  "Checks have a 15-minute limit. Set QUALITYLAYER_CHECK_TIMEOUT_MS to an explicit budget in milliseconds (up to 2 hours) for a slower approved command."
+  "Checks have a 15-minute limit. Set QUALITYLAYER_CHECK_TIMEOUT_MS to an explicit budget in milliseconds (up to 2 hours) for a slower approved command. A command that ended counts by its own exit code; a program it left running is stopped and named."
 
 type LoadedTask = Awaited<ReturnType<typeof requireTask>> extends Result<infer T> ? T : never
 

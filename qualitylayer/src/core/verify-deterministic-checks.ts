@@ -5,6 +5,7 @@ import { commandsFor } from "./checks-commands.ts"
 import { notRunReason } from "./checks-messages.ts"
 import { runCheck } from "./checks-run.ts"
 import { type CommandRunner, shellRunner } from "./checks-runner.ts"
+import type { LeftRunning } from "./left-running.ts"
 import type { Task } from "./task/store.ts"
 
 export type DeterministicCheckItem = {
@@ -13,6 +14,7 @@ export type DeterministicCheckItem = {
   exitCode: number | null
   elapsedMs: number
   output: string
+  leftRunning?: LeftRunning
 }
 
 export type DeterministicCheckOptions = {
@@ -56,6 +58,7 @@ async function runSingleCheck(
     exitCode,
     elapsedMs: Math.round(ran.ms),
     output: combined.slice(-2000),
+    ...(ran.leftRunning ? { leftRunning: ran.leftRunning } : {}),
   }
 }
 
@@ -98,6 +101,7 @@ async function runRecordedChecks(
       exitCode: r.exit,
       elapsedMs: Math.round(r.secs * 1000),
       output: r.log === null ? (r.notRun ?? "") : await tailOf(ctx, r.log),
+      ...(r.leftRunning ? { leftRunning: r.leftRunning } : {}),
     })),
   )
 }

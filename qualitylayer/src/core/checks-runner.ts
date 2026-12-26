@@ -4,6 +4,7 @@ import { join } from "node:path"
 import type { Ctx } from "../ctx.ts"
 import { capturedOutput } from "./bounded-log.ts"
 import type { CheckProgress } from "./check-progress.ts"
+import { endLeftRunning, type LeftRunning } from "./left-running.ts"
 import { mergedPath, processLoginPath, toolchainFolders } from "./login-path.ts"
 import { killProcessTree } from "./platform.ts"
 import { LAST_OUTPUT_MS } from "./probe.ts"
@@ -32,6 +33,8 @@ export type Ran = {
   ms: number
   output: string
   timedOut?: true
+  /** It ended by itself and left a program behind: its exit code is its result all the same. */
+  leftRunning?: LeftRunning
   isolated?: string[]
   strays?: string[]
   first?: { exit: number | null; output: string }
@@ -67,6 +70,7 @@ export type CheckResult = {
   log: string | null
   passed: boolean
   notRun?: string
+  leftRunning?: LeftRunning
 }
 
 export type CheckReply = {
@@ -229,12 +233,14 @@ async function drainPipe(
   if (tail && stream) await stream.output(tail)
 }
 
+const windows = process.platform === "win32"
+const shellArgv = (command: string) =>
+  windows ? ["cmd", "/d", "/s", "/c", `"${command}"`] : ["sh", "-c", command]
+
 /** The real runner: the platform's shell, input closed, stopped at the time limit. */
 export const shellRunner: CommandRunner = async (command, cwd, timeoutMs, stream) => {
   const started = Date.now()
-  const windows = process.platform === "win32"
-  const shell = windows ? ["cmd", "/d", "/s", "/c", `"${command}"`] : ["sh", "-c", command]
-  const proc = Bun.spawn(shell, {
+  const proc = Bun.spawn(shellArgv(command), {
     cwd,
     ...checkProcessOptions(),
     windowsVerbatimArguments: windows,
@@ -258,13 +264,21 @@ export const shellRunner: CommandRunner = async (command, cwd, timeoutMs, stream
   }, timeoutMs)
   const sink = { output: "", writes: Promise.resolve() }
   const consumers = readers.map((reader) => drainPipe(reader, sink, stream))
+  const drained = Promise.all(consumers)
+  const endLeft = async () => {
+    await proc.exited
+    if (timedOut) return undefined
+    clearTimeout(timer)
+    return endLeftRunning(proc.pid, drained, letGo)
+  }
   try {
-    const [code] = await Promise.all([proc.exited, ...consumers])
+    const [code, leftRunning] = await Promise.all([proc.exited, endLeft(), drained])
     return {
       exit: timedOut ? null : code,
       ms: Date.now() - started,
       output: sink.output,
       ...(timedOut ? { timedOut: true as const } : {}),
+      ...(leftRunning ? { leftRunning } : {}),
     }
   } catch (cause) {
     forceKillProcess(proc)

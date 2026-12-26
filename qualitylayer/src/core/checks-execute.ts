@@ -8,6 +8,7 @@ import type { checkKeys } from "./checks-keys.ts"
 import { failedLine, notRunReason, runOutcome } from "./checks-messages.ts"
 import type { RunLoopState } from "./checks-records.ts"
 import { checkTimeoutMs, type Ran } from "./checks-runner.ts"
+import { leftRunningWords } from "./left-running.ts"
 import type { Task } from "./task/store.ts"
 
 export {
@@ -82,6 +83,11 @@ function outcomeSummaryText(
   if (notRun !== null) return `failed: ${notRun}`
   if (ran.timedOut) return `stopped at the time limit (${timeoutMs}ms)`
   return ran.exit === null ? "stopped without an exit result" : `exit ${ran.exit}`
+}
+
+function leftRunningNote(ran: Ran): string {
+  if (ran.leftRunning === undefined) return ""
+  return ` · ${leftRunningWords(ran.leftRunning).replace("It", "it").replace(/\.$/, "")}`
 }
 
 function isolatedCopyNote(ran: Ran, whose: "task" | "slice"): string {
@@ -195,12 +201,13 @@ async function appendOutcomeRecord(
     passed: exitCode === 0,
     ...timeout,
     ...(notRun !== null ? { notRun } : {}),
+    ...(ran.leftRunning ? { leftRunning: ran.leftRunning } : {}),
   })
   const checkedTree =
     ran.isolated === undefined ? state.workingTree : `isolated copy (${state.base})`
   const text = outcomeSummaryText(ran, unsettled, notRun, timeoutMs)
   state.lines.push(
-    `- ${state.name} · ${checkedTree} · \`${command}\` · ${text} · ${secs}s${isolatedCopyNote(ran, state.whose)}`,
+    `- ${state.name} · ${checkedTree} · \`${command}\` · ${text} · ${secs}s${leftRunningNote(ran)}${isolatedCopyNote(ran, state.whose)}`,
   )
   await recordOutcomeNotes(ctx, task, state, {
     command,

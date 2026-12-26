@@ -192,6 +192,7 @@ async function runOnBase(
       passed: exit === 0,
       ...(ran.timedOut ? { timedOut: true as const, timeoutMs } : {}),
       ...(notRun !== null ? { notRun } : {}),
+      ...(ran.leftRunning ? { leftRunning: ran.leftRunning } : {}),
     },
   }
 }

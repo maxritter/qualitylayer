@@ -34,10 +34,23 @@ const cases: {
     answer: { exit: null, timedOut: true, output: "1.2.3\n" },
   },
   {
+    name: "a check that ended",
+    then: "exits",
+    run: (path) =>
+      shellRunner(`"${path}"`, dir, 60_000, { env, isolated: true, output: async () => {} }),
+    answer: { exit: 0, output: "1.2.3\n", leftRunning: "running" },
+  },
+  {
     name: "a factory check",
     then: "loops",
     run: (path) => runBounded([path], { cwd: dir, env, timeoutMs: LIMIT_MS }),
     answer: { timedOut: true, stdout: "1.2.3\n" },
+  },
+  {
+    name: "a factory check that ended",
+    then: "exits",
+    run: (path) => runBounded([path], { cwd: dir, env, timeoutMs: 60_000 }),
+    answer: { timedOut: false, exitCode: 0, stdout: "1.2.3\n" },
   },
   {
     name: "a setup command",

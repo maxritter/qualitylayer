@@ -91,6 +91,26 @@ describe("verdict run", () => {
     }
   })
 
+  test.skipIf(process.platform === "win32")(
+    "a command that leaves a program running answers with its own result",
+    async () => {
+      const f = await judged()
+      try {
+        await writeFile(join(f.repo.repo, "leaves.sh"), "sleep 60 &\necho tests passed\n")
+        const ran = await judgeRun(f.ctx, f.task, {
+          assignment: f.assignment,
+          argv: ["sh", "leaves.sh"],
+        })
+        if (!ran.ok) throw Error(ran.error.message)
+        expect(ran.data.exit).toBe(0)
+        expect(ran.data.tail).toContain("tests passed")
+      } finally {
+        f.repo.cleanup()
+      }
+    },
+    30_000,
+  )
+
   test("a command that could not be started is no evidence: nothing is recorded, and the reply names the checks as they run", async () => {
     const f = await judged()
     try {

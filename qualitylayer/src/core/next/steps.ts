@@ -12,6 +12,7 @@ import { backticked } from "../docs/commands.ts"
 import { agentFileOf, RECORDS_DIR } from "../docs/names.ts"
 import type { ProofStep } from "../docs/proof-list.ts"
 import { buildRevision } from "../gate/revision.ts"
+import { leftRunningWords } from "../left-running.ts"
 import { selectedReviewCandidate } from "../review-candidate.ts"
 import { shellQuote } from "../shell.ts"
 import { readStepRuns, type StepRun, stepRunsPath } from "../step-proof.ts"
@@ -48,7 +49,7 @@ export type StepReply = {
   passed: boolean
   log: string
   timed_out?: true
-  /** The code changed while the command ran, so its result is about neither version. */
+  /** What the exit code alone does not say: the code moved meanwhile, or a program was left running. */
   note?: string
 }
 
@@ -115,6 +116,14 @@ export async function runStep(
     `$ ${command}\n${ran.output}${ran.output.endsWith("\n") ? "" : "\n"}exit ${ran.exit ?? "at the time limit"}\n`,
   )
   const moved = (await revisionNow()) !== before
+  const notes = [
+    ...(moved
+      ? [
+          `The code changed while this ran, so it proves nothing about ${step.id} as the code is now. Run it again once the files stand still.`,
+        ]
+      : []),
+    ...(ran.leftRunning ? [leftRunningWords(ran.leftRunning)] : []),
+  ]
   const run: StepRun = {
     step: step.id,
     command,
@@ -137,10 +146,6 @@ export async function runStep(
     passed: ran.exit === 0,
     log,
     ...(ran.timedOut === true ? { timed_out: true as const } : {}),
-    ...(moved
-      ? {
-          note: `The code changed while this ran, so it proves nothing about ${step.id} as the code is now. Run it again once the files stand still.`,
-        }
-      : {}),
+    ...(notes.length > 0 ? { note: notes.join(" ") } : {}),
   })
 }

@@ -57,11 +57,11 @@ export function endWithThisProcess(child: OwnedChild, endedByShutdown = false): 
   }
 }
 
-async function exitedWithin(child: Pick<Bun.Subprocess, "exited">, ms: number): Promise<boolean> {
+export async function settlesWithin(work: Promise<unknown>, ms: number): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     return await Promise.race([
-      child.exited.then(() => true),
+      work.then(() => true),
       new Promise<boolean>((resolve) => {
         timer = setTimeout(() => resolve(false), ms)
       }),
@@ -76,26 +76,26 @@ export async function stopOwnedSubprocess(
   child: Pick<Bun.Subprocess, "kill" | "exited">,
   gracefulClose?: () => void,
 ) {
-  if (await exitedWithin(child, 0)) return
+  if (await settlesWithin(child.exited, 0)) return
   if (gracefulClose) {
     try {
       gracefulClose()
     } catch {
       // A disconnected control socket still requires owned-process cleanup.
     }
-    if (await exitedWithin(child, 2000)) return
+    if (await settlesWithin(child.exited, 2000)) return
   }
   const signal = async (kind?: "SIGKILL") => {
     try {
       child.kill(kind)
     } catch (error) {
-      if (!(await exitedWithin(child, 100))) throw error
+      if (!(await settlesWithin(child.exited, 100))) throw error
     }
   }
   await signal()
-  if (await exitedWithin(child, 2000)) return
+  if (await settlesWithin(child.exited, 2000)) return
   await signal("SIGKILL")
-  if (!(await exitedWithin(child, 3000)))
+  if (!(await settlesWithin(child.exited, 3000)))
     throw new Error("The owned process did not exit after SIGKILL")
 }
 

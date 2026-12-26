@@ -7,14 +7,16 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { FINAL, readGate } from "../../src/core/gate/gate.ts"
-import { writeGate } from "../../src/core/gate/gate-types.ts"
+import { ensureFinalReview, FINAL, readGate } from "../../src/core/gate/gate.ts"
 import { readSent, recordOutsideApproval, sendFinal } from "../../src/core/integrations/approval.ts"
 import { outsideState, sendFromApp } from "../../src/core/integrations/approval-app.ts"
+import { writeSent } from "../../src/core/integrations/approval-store.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { readShipRecord } from "../../src/core/ship/choice.ts"
+import { advance } from "../../src/core/task/machine.ts"
 import { appendEvent, listTasks, type Task } from "../../src/core/task/store.ts"
 import { type Ctx, realCtx } from "../../src/ctx.ts"
+import { startCockpit } from "../helpers/cockpit.ts"
 import { type FakeGitHub, fakeGitHub } from "../helpers/fakeGitHub.ts"
 import { leaveAtPlan, runAgent } from "../helpers/scriptedAgent.ts"
 import { type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
@@ -221,7 +223,16 @@ test("a writer's approval of the sent commit settles the final review and ships 
     { id: "R2", author: { login: "klee" }, state: "APPROVED", commit: "head" },
     { id: "R9", author: { login: "klee" }, state: "COMMENTED", commit: "head" },
   ])
-  await look()
+  // A file of the task is edited while the approval closes it: no reviewer saw that.
+  const edited = join(repo.repo, "src/main.ts")
+  const pushed = readFileSync(edited, "utf8")
+  const atomicWrite: Ctx["fs"]["atomicWrite"] = async (path, text, options) => {
+    if (path.endsWith("closing-pending")) writeFileSync(edited, `${pushed}\n// unseen\n`)
+    return ctx.fs.atomicWrite(path, text, options)
+  }
+  await recordOutsideApproval({ ...ctx, fs: { ...ctx.fs, atomicWrite } }, task)
+  expect(readFileSync(edited, "utf8")).toContain("// unseen")
+  writeFileSync(edited, pushed)
   const decided = await readGate(ctx, task)
   expect(decided).toMatchObject({
     target: FINAL,
@@ -230,10 +241,52 @@ test("a writer's approval of the sent commit settles the final review and ships 
     outside: { via: "github", login: "klee", revision: (await readSent(ctx, task))?.head },
   })
   expect(await readShipRecord(ctx, task)).toMatchObject({ choice: "pull-request", url: PR })
-  // The same review does not approve a later review of the task on the same commit.
-  if (decided === null) throw new Error("no gate")
-  const { decided: _at, by: _by, outside: _outside, settled: _settled, ...opened } = decided
-  await writeGate(ctx, task, { ...opened, id: "the-next-review", decision: "pending" })
-  await look()
-  expect((await readGate(ctx, task))?.decision).toBe("pending")
+  const landing = JSON.parse(readFileSync(join(task.runtimeDir, "landing.json"), "utf8"))
+  expect(landing.approvedHead).toBe(decided?.approvedHead)
+  expect(landing.change).toEqual({ committed: true, open: {} })
+  expect(decided?.approvedHead).toBe((await readSent(ctx, task))?.head)
 })
+
+test("the same review does not approve a later round on its commit, also when it was never marked as counted", async () => {
+  // The process stopped after the approval was saved and before the review was marked.
+  const sent = await readSent(ctx, await taskNow())
+  if (sent === null) throw new Error("nothing was sent")
+  await writeSent(ctx, await taskNow(), { ...sent, seen: [] })
+  for (const event of ["follow_up", "tasks_complete"] as const) {
+    const moved = await advance(ctx, await taskNow(), event)
+    if (!moved.ok) throw new Error(moved.error.message)
+  }
+  await appendEvent(ctx, await taskNow(), { event: "verify_result", passed: true, iteration: 2 })
+  const next = await ensureFinalReview(ctx, await taskNow())
+  expect(next?.decision).toBe("pending")
+  await look()
+  expect(await readGate(ctx, await taskNow())).toEqual(next)
+  // Another review of the same commit is one of its own.
+  github.setPr([
+    { id: "R2", author: { login: "klee" }, state: "APPROVED", commit: "head" },
+    { id: "R10", author: { login: "klee" }, state: "APPROVED", commit: "head" },
+  ])
+  // This time the process stops once the approval is saved, before the task closes.
+  const atomicWrite: Ctx["fs"]["atomicWrite"] = async (path, text, options) => {
+    if (path.endsWith("closing-pending")) throw new Error("stopped")
+    return ctx.fs.atomicWrite(path, text, options)
+  }
+  await recordOutsideApproval({ ...ctx, fs: { ...ctx.fs, atomicWrite } }, await taskNow())
+  expect((await taskNow()).stage).toBe("verify")
+  const approved = await readGate(ctx, await taskNow())
+  expect(approved).toMatchObject({
+    ...{ decision: "approved", settled: true },
+    outside: { url: `${PR}#pullrequestreview-R10` },
+  })
+  // The App closes the task as it starts, with no page open. The one the agent's build started ends first.
+  await (await startCockpit(repo)).stop()
+  const app = await startCockpit(repo)
+  try {
+    for (let tries = 0; tries < 200 && (await taskNow()).stage !== "shipped"; tries++)
+      await Bun.sleep(100)
+    expect((await taskNow()).stage).toBe("shipped")
+    expect(await readGate(ctx, await taskNow())).toEqual(approved)
+  } finally {
+    await app.stop()
+  }
+}, 60_000)

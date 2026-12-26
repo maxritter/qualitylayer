@@ -1,7 +1,7 @@
 import type { Ctx } from "../../ctx.ts"
 import * as gate from "../gate/gate.ts"
 import { clearShipRecord, readShipRecord, writeShipRecord } from "../ship/choice.ts"
-import type { Task } from "../task/store.ts"
+import { readEvents, type Task } from "../task/store.ts"
 import { requestFor } from "./approval-git.ts"
 import { type Read, type Review, readGitHub } from "./approval-github.ts"
 import { readSent, type Sent, writeSent } from "./approval-store.ts"
@@ -17,13 +17,28 @@ function lastWords(reviews: readonly Review[]): Review[] {
   return [...last.values()]
 }
 
+/**
+ * The reviews that approved an earlier round of this task, by their link: a decision keeps it with the
+ * approval, so it holds where the process stopped before the review was marked as seen.
+ */
+async function countedLinks(ctx: Ctx, task: Task): Promise<Set<string | undefined>> {
+  const events = await readEvents(ctx, task)
+  return new Set(
+    events.map((event) => (event.approvedReview as gate.GateFile | undefined)?.outside?.url),
+  )
+}
+
 /** The first review that approves the pushed commit: not the sender's, not counted before, by a writer. */
-async function approvingReview(sent: NamedSent, read: Read): Promise<Review | null> {
+async function approvingReview(
+  sent: NamedSent,
+  read: Read,
+  counted: Set<string | undefined>,
+): Promise<Review | null> {
   if (read.head !== sent.head) return null
   for (const review of lastWords(read.reviews)) {
     if (review.state !== "APPROVED" || review.commit !== sent.head) continue
-    if (review.login === "" || review.login === sent.sender || sent.seen.includes(review.id))
-      continue
+    if (review.login === "" || review.login === sent.sender) continue
+    if (sent.seen.includes(review.id) || counted.has(review.url)) continue
     if (await read.canWrite(review.login)) return review
   }
   return null
@@ -59,6 +74,6 @@ export async function recordOutsideApproval(ctx: Ctx, task: Task): Promise<void>
   const read = await readGitHub(ctx, task.repoRoot, sent)
   if (read === null) return
   if (!read.open) return writeSent(ctx, task, { ...sent, closed: true })
-  const review = await approvingReview(sent, read)
+  const review = await approvingReview(sent, read, await countedLinks(ctx, task))
   if (review !== null) await settleOutside(ctx, task, sent, review)
 }

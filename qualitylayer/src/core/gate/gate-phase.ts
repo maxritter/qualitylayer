@@ -1,5 +1,8 @@
 import { type Ctx, ok, type Result } from "../../ctx.ts"
+import { readTaskFactoryRun } from "../factory-runtime/pin-store.ts"
+import { standardSurface } from "../factory-runtime/stage-hold.ts"
 import { shipStatePath } from "../ship/closing-record.ts"
+import { standingOf } from "../task/factory-transition.ts"
 import { verifyModeOf } from "../task/stages.ts"
 import {
   appendEvent,
@@ -9,7 +12,15 @@ import {
   type Task,
 } from "../task/store.ts"
 import { readVerifyMode } from "../task/verify-mode.ts"
-import { FINAL, type GateFile, openGate, PLAN_TARGET, readGate, writeGate } from "./gate-types.ts"
+import {
+  FINAL,
+  type GateFile,
+  gateStageConverged,
+  openGate,
+  PLAN_TARGET,
+  readGate,
+  writeGate,
+} from "./gate-types.ts"
 import { lockPath } from "./lock.ts"
 
 /**
@@ -23,6 +34,38 @@ export async function invalidateGate(ctx: Ctx, task: Task): Promise<void> {
     if (gate && !gate.settled) await writeGate(ctx, task, { ...gate, settled: true })
     await patchReadme(ctx, task, { gate: null })
   })
+}
+
+/**
+ * Whether a follow-up reopened the task after this approval, which then covers an earlier version.
+ * Version 15 left no mark on the gate: the task's events say it.
+ */
+export async function followedUp(ctx: Ctx, task: Task, gate: GateFile): Promise<boolean> {
+  if (gate.reopened === true) return true
+  const since = gate.decided ?? gate.opened
+  return (await readEvents(ctx, task)).some(
+    (event) => event.event === "follow_up" && Number(event.ts) >= since,
+  )
+}
+
+/** The factory took the final approval and is at what comes after it, such as a staged pull request. */
+async function pastFinalApproval(ctx: Ctx, task: Task): Promise<boolean> {
+  const run = await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null)
+  const { stage, gate } = standingOf(run)
+  return stage !== undefined && (!standardSurface(stage) || gate?.kind === "publish")
+}
+
+/**
+ * A decision still to be applied: saved and not settled, or an approval settled by a process that
+ * stopped before the task moved. Null where a follow-up or a later stage of the factory took over.
+ */
+export async function pendingDecision(ctx: Ctx, task: Task): Promise<GateFile | null> {
+  const gate = await readGate(ctx, task)
+  if (gate === null || gate.decision === "pending") return null
+  if (gate.settled !== true) return gate
+  if (gate.decision !== "approved" || gateStageConverged(task, gate)) return null
+  if (await followedUp(ctx, task, gate)) return null
+  return gate.target === FINAL && (await pastFinalApproval(ctx, task)) ? null : gate
 }
 
 /**

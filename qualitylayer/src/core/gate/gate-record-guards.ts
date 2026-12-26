@@ -100,10 +100,14 @@ export async function checkOutsideCommit(
 ): Promise<Result<undefined>> {
   if (outside === undefined) return ok(undefined)
   const head = await headNow(ctx, task)
-  if (head === null || head === outside.revision) return ok(undefined)
+  if (head === outside.revision) return ok(undefined)
+  const approved = `${outside.name ?? outside.login} approved ${outside.revision.slice(0, 7)}`
   return err({
     code: "review_pending",
-    message: `${outside.name ?? outside.login} approved ${outside.revision.slice(0, 7)}; the change moved since (${head.slice(0, 7)}). Send it again (qualitylayer gate open final --via ${outside.via}).`,
+    message:
+      head === null
+        ? `${approved}; Git cannot say which commit is here now, so the approval waits.`
+        : `${approved}; the change moved since (${head.slice(0, 7)}). Send it again (qualitylayer gate open final --via ${outside.via}).`,
   })
 }
 

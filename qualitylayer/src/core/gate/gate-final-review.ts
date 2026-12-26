@@ -9,7 +9,7 @@ import { isArchived } from "../task/archive.ts"
 import { appendEvent, patchReadme, readEvents, type Task } from "../task/store.ts"
 import { readAssignment, verificationContextRevision } from "../verification.ts"
 import { buildFinalGate } from "./final-review-build.ts"
-import { approvalPhase, freshFinalContext, reviewPhase } from "./gate-phase.ts"
+import { approvalPhase, followedUp, freshFinalContext, reviewPhase } from "./gate-phase.ts"
 import { FINAL, type GateFile, gateKey, readGate, writeGate } from "./gate-types.ts"
 import { lockPath } from "./lock.ts"
 import { buildRevision, gateRevision } from "./revision.ts"
@@ -81,19 +81,23 @@ async function readFinalRevision(
   return { reading, revision }
 }
 
+/**
+ * Whether a settled approval is over, so the person is asked again: only a follow-up ends it. One cut
+ * off before the task closed is applied as it is (`pendingDecision`).
+ */
+async function approvalOver(ctx: Ctx, task: Task, approved: GateFile): Promise<boolean> {
+  if (!(await followedUp(ctx, task, approved))) return false
+  return !ownStageActive(await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null))
+}
+
 async function canRefreshFinalReview(
   ctx: Ctx,
   task: Task,
   stored: GateFile | null,
 ): Promise<boolean> {
-  const live = await reviewPhase(ctx, task)
-  if (stored?.target === FINAL && stored.settled && live === "shipped") return false
-  if (live !== "review") return false
-  // The factory goes on after the approved review (a staged pull request): the approval stands.
-  if (stored?.target === FINAL && stored.settled && stored.decision === "approved") {
-    const run = await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null)
-    if (ownStageActive(run)) return false
-  }
+  if ((await reviewPhase(ctx, task)) !== "review") return false
+  const approved = stored?.target === FINAL && stored.settled && stored.decision === "approved"
+  if (approved && !(await approvalOver(ctx, task, stored))) return false
   const handed = await readAssignment(ctx, task)
   if (handed === null || handed.result === "pass") return true
   const events = await readEvents(ctx, task)

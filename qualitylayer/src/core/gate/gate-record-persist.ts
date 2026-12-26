@@ -131,7 +131,7 @@ export async function persistRecordedDecision(input: {
       ? { handover: options.handover }
       : {}),
     ...approvedOnOf(gate, decision, options),
-    ...(await approvedHeadOf(ctx, task, gate, decision)),
+    ...(await approvedHeadOf(ctx, task, gate, decision, options)),
   }
   const handed = await recordGateRound(ctx, task, recorded, answers)
   await writeDecisionSideRecords({

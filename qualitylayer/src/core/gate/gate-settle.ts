@@ -148,7 +148,7 @@ export async function settle(
   ctx: Ctx,
   task: Task,
   gate: GateFile,
-  options: { app?: boolean; force?: boolean } = {},
+  options: { app?: boolean; force?: boolean; waitMs?: number } = {},
 ): Promise<Result<GateOutcome>> {
   let shipping = task
   const settled = await ctx.fs.withLock(
@@ -177,7 +177,7 @@ export async function settle(
       }
       return settleUnlocked(ctx, shipping, current, options.app === true, options.force === true)
     },
-    { waitMs: SETTLE_WAIT_MS },
+    { waitMs: options.waitMs ?? SETTLE_WAIT_MS },
   )
   if (settled.ok && gate.target === FINAL && options.app !== true) {
     const { openChosenPullRequest } = await import("../../server/api.ts")

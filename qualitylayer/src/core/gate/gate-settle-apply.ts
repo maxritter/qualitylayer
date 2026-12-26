@@ -55,7 +55,8 @@ async function advanceGateStage(ctx: Ctx, task: Task, gate: GateFile): Promise<R
                 ? { pass, passNow: () => passAtClosing(ctx, task, unfinished) }
                 : {}),
               ...(gate.approvedHead !== undefined ? { approvedHead: gate.approvedHead } : {}),
-              duringWork: gate.approvedDuring !== undefined,
+              // Files no commit holds were not in what they saw, on GitHub neither.
+              duringWork: gate.approvedDuring !== undefined || gate.outside !== undefined,
             }),
         }
       : {}

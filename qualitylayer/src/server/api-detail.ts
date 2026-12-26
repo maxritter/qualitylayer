@@ -4,7 +4,14 @@ import { readConfig } from "../core/config.ts"
 import { type TaskCost, taskCost } from "../core/cost/index.ts"
 import { readBuildRecord } from "../core/docs/build-log.ts"
 import { folderDoc } from "../core/docs/names.ts"
-import { ensureFinalReview, FINAL, type GateFile, markGateShown } from "../core/gate/gate.ts"
+import {
+  ensureFinalReview,
+  FINAL,
+  type GateFile,
+  markGateShown,
+  pendingDecision,
+  settle,
+} from "../core/gate/gate.ts"
 import { builtPlace, outsideLead, plannedPlace } from "../core/handoff/outside.ts"
 import { readStart } from "../core/handoff/start.ts"
 import { buildLine } from "../core/helpers.ts"
@@ -16,6 +23,7 @@ import { requiredViewIfTaken } from "../core/required-lines.ts"
 import { changesRequested } from "../core/review/notes.ts"
 import { readPlanningStart } from "../core/run/planning-start.ts"
 import { stopViews } from "../core/stop/views.ts"
+import { isArchived } from "../core/task/archive.ts"
 import { claimedByOthers } from "../core/task/binding.ts"
 import {
   answeredQuestions,
@@ -23,7 +31,7 @@ import {
   projectedQuestion,
   readHeartbeat,
 } from "../core/task/question.ts"
-import { isCurrentLayout, isTerminal, type Task } from "../core/task/store.ts"
+import { isCurrentLayout, isTerminal, loadTask, type Task } from "../core/task/store.ts"
 import { intakeOf, taskFlow } from "../core/task-flow.ts"
 import { readAssignment } from "../core/verification.ts"
 import { readVerifyActivity } from "../core/verify-activity.ts"
@@ -116,6 +124,28 @@ async function readTaskPlacesAndState(
   }
 }
 
+// When this server last tried to apply an approval of a task: one that cannot be applied yet is not
+// tried on every read of its page.
+const lastApplied = new Map<string, number>()
+const APPLY_AGAIN_MS = 20_000
+/** A read shows the task as it is once another process holds its gate this long. */
+const APPLY_WAIT_MS = 3_000
+
+/** The task, closed now if the person's final approval was saved and the process stopped before that. */
+async function withApprovalApplied(ctx: Ctx, task: Task): Promise<Task> {
+  const saved = await pendingDecision(ctx, task)
+  if (saved?.target !== FINAL || saved.decision !== "approved") return task
+  const now = ctx.clock.now()
+  if (now - (lastApplied.get(task.runtimeDir) ?? -APPLY_AGAIN_MS) < APPLY_AGAIN_MS) return task
+  if (await isArchived(ctx, task)) return task
+  lastApplied.set(task.runtimeDir, now)
+  const applied = await settle(ctx, task, saved, { app: true, waitMs: APPLY_WAIT_MS }).catch(
+    () => null,
+  )
+  if (applied?.ok) lastApplied.delete(task.runtimeDir)
+  return (await loadTask(ctx, { root: task.repoRoot, id: task.repoId }, task.slug)) ?? task
+}
+
 async function readTaskDetail(
   ctx: Ctx,
   id: string,
@@ -123,9 +153,10 @@ async function readTaskDetail(
 ): Promise<Result<TaskDetail>> {
   const found = await locate(ctx, id)
   if (!found.ok) return found
-  const { project, task } = found.data
-  if (task.type === "chat" || task.type === "review")
-    return ok(await readChatTaskDetail(ctx, project, task))
+  const { project } = found.data
+  if (found.data.task.type === "chat" || found.data.task.type === "review")
+    return ok(await readChatTaskDetail(ctx, project, found.data.task))
+  const task = await withApprovalApplied(ctx, found.data.task)
   const [docs, record, flowed, cachedLog] = await Promise.all([
     taskDocs(ctx, task),
     readBuildRecord(ctx, task),
@@ -294,9 +325,13 @@ export async function postNeedSet(ctx: Ctx, id: string, need: string, body: unkn
 
 const WARMED_TASKS = 5
 
+/** As the App starts: what waits for the person is read ahead, and an approval cut off is applied. */
 export async function warmTasks(ctx: Ctx): Promise<void> {
-  const waiting = (await listAllTasks(ctx)).filter(
-    (t) => t.gate !== null && t.gate.decision === "pending" && !t.gate.settled,
+  const tasks = await listAllTasks(ctx)
+  const approved = tasks.filter(
+    (t) => t.stage === "verify" && t.gate?.target === FINAL && t.gate.decision === "approved",
   )
-  for (const task of waiting.slice(0, WARMED_TASKS)) await taskDetail(ctx, task.id)
+  const waiting = tasks.filter((t) => t.gate?.decision === "pending" && !t.gate.settled)
+  for (const task of [...approved, ...waiting.slice(0, WARMED_TASKS)])
+    await taskDetail(ctx, task.id)
 }

@@ -58,17 +58,17 @@ async function openFinalGate(ctx: Ctx, task: Task): Promise<Result<OpenResult>> 
     })
   }
   const gate = await ensureFinalReviewUnlocked(ctx, task)
-  if (gate === null || gate.settled === true) {
-    return err({
-      code: "bad_args",
-      message: "no gate can be opened: Verify is checking the change again",
-    })
-  }
-  if (gate.decision === "approved") {
+  if (gate?.decision === "approved") {
     return err({
       code: "bad_args",
       message:
         "The approval is already recorded; do not approve again. Run `qualitylayer ship` to complete it.",
+    })
+  }
+  if (gate === null || gate.settled === true) {
+    return err({
+      code: "bad_args",
+      message: "no gate can be opened: Verify is checking the change again",
     })
   }
   const page = await notedPage(ctx, task, await finalStop(ctx, task))

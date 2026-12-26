@@ -396,15 +396,6 @@ export function gateStageConverged(
   return false
 }
 
-/** A decided-but-unsettled gate (or an atomically settled approval whose stage has not yet converged), for `next` to apply. */
-export async function pendingDecision(ctx: Ctx, task: Task): Promise<GateFile | null> {
-  const gate = await readGate(ctx, task)
-  if (gate === null || gate.decision === "pending") return null
-  if (gate.settled !== true) return gate
-  if (gate.decision === "approved" && !gate.reopened && !gateStageConverged(task, gate)) return gate
-  return null
-}
-
 /** The currently open, undecided gate, if any. */
 export async function openGate(ctx: Ctx, task: Pick<Task, "runtimeDir">): Promise<GateFile | null> {
   const gate = await readGate(ctx, task)

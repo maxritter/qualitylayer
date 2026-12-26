@@ -22,6 +22,7 @@ export {
   approvalFloor,
   invalidateGate,
   markGateShown,
+  pendingDecision,
   recheckedReview,
   reopenVerify,
 } from "./gate-phase.ts"
@@ -42,7 +43,6 @@ export {
   isApproval,
   NOT_SHOWN_YET,
   ONE_GATE,
-  pendingDecision,
   questionIsOf,
   type ReviewStanding,
   readGate,

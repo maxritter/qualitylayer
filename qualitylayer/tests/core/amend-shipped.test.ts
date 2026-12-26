@@ -6,7 +6,8 @@
 import { describe, expect, test } from "bun:test"
 import { join } from "node:path"
 import { amendPlan } from "../../src/core/gate/amend.ts"
-import { pendingDecision, writeGate } from "../../src/core/gate/gate-types.ts"
+import { type GateFile, pendingDecision, readGate } from "../../src/core/gate/gate.ts"
+import { writeGate } from "../../src/core/gate/gate-types.ts"
 import { shippedPayload } from "../../src/core/next/ship.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { landingPath } from "../../src/core/ship/landing.ts"
@@ -89,6 +90,11 @@ describe("a shipped task without a pull request", () => {
     if (!amended.ok) throw new Error(amended.error.message)
     // Verify's verbs give way to a decision that still has to be applied; this one is history.
     expect(await pendingDecision(w.ctx, { ...(await w.reload()), stage: "verify" })).toBeNull()
+    // Version 15 left no mark on the approval: the task's events say it was reopened.
+    const { reopened: _mark, ...unmarked } = (await readGate(w.ctx, w.task)) as GateFile
+    await writeGate(w.ctx, w.task, unmarked)
+    for (const stage of ["implement", "verify"] as const)
+      expect(await pendingDecision(w.ctx, { ...(await w.reload()), stage })).toBeNull()
   })
 
   test("an amendment that changes nothing leaves the task shipped", async () => {

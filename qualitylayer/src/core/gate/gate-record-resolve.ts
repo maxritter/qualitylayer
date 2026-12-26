@@ -38,17 +38,18 @@ export function approvedOnOf(
 
 /**
  * The commit the checkout is on when the person approves the final Review: what their approval
- * covers. The closing record binds the approval to it, whenever the approval is applied; a commit
- * made after it is a change since the approval.
+ * covers; for a review given outside, the commit that review names. The closing record binds the
+ * approval to it, whenever the approval is applied; a commit made after it is a change since.
  */
 export async function approvedHeadOf(
   ctx: Ctx,
   task: Task,
   gate: GateFile,
   decision: "approved" | "changes",
+  { outside }: RecordOptions,
 ): Promise<Pick<GateFile, "approvedHead">> {
   if (decision !== "approved" || gate.target !== FINAL) return {}
-  const head = await headNow(ctx, task)
+  const head = outside?.revision ?? (await headNow(ctx, task))
   return head !== null ? { approvedHead: head } : {}
 }
 
@@ -130,7 +131,7 @@ async function approveDuringRecheck(
     ...(options.ship !== undefined ? { ship: options.ship } : {}),
     ...sourceOf(options),
     ...approvedOnOf(gate, "approved", options),
-    ...(await approvedHeadOf(ctx, task, gate, "approved")),
+    ...(await approvedHeadOf(ctx, task, gate, "approved", options)),
   })
   await appendEvent(ctx, task, {
     event: "gate_decided",

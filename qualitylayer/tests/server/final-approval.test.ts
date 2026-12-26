@@ -42,6 +42,7 @@ import {
   postGate,
   postQuestionAnswer,
   taskDetail,
+  warmTasks,
 } from "../../src/server/api.ts"
 import { runAgent } from "../helpers/scriptedAgent.ts"
 import { tmpRepo } from "../helpers/tmpRepo.ts"
@@ -966,6 +967,117 @@ test("while the agents check a newer commit, an approval on GitHub of the one be
     approvedDuring: "verify",
     outside: { login: "ada", revision: "head-1" },
   })
+})
+
+for (const during of ["review", "recheck"] as const)
+  test(`an approval on GitHub covers the commit it names, wherever a commit lands while it is saved in ${during}`, async () => {
+    const outcomes = new Set<string>()
+    for (let reads = 1, moved = true; moved; reads++) {
+      const f = await shownReview()
+      if (during === "recheck") await recheckAfterChange(f)
+      const approvedCommit = during === "recheck" ? "head-1" : "head"
+      const task = await f.reload()
+      const { run } = f.ctx.git
+      let seen = 0
+      f.ctx.git.run = async (cwd, args, options) => {
+        const answer = await run(cwd, args, options)
+        // Another session commits right after this reading of the checkout's commit.
+        if (args.join(" ") === "rev-parse HEAD" && ++seen === reads) f.commitCode()
+        return answer
+      }
+      const saved = await saveDecision(f.ctx, task, "approved", onGitHub(approvedCommit))
+      moved = seen >= reads
+      const gate = await readGate(f.ctx, f.task)
+      outcomes.add(saved.ok ? "saved" : "refused")
+      if (saved.ok) expect(gate?.approvedHead).toBe(approvedCommit)
+      else expect(gate?.decision).toBe("pending")
+    }
+    expect([...outcomes]).toContain("saved")
+  })
+
+test("an approval on GitHub is not taken while git cannot say which commit is here", async () => {
+  for (const recheck of [false, true]) {
+    const f = await shownReview()
+    if (recheck) await recheckAfterChange(f)
+    const task = await f.reload()
+    const { run } = f.ctx.git
+    f.ctx.git.run = async (cwd, args, options) =>
+      args.join(" ") === "rev-parse HEAD"
+        ? { code: 128, stdout: "", stderr: "fatal: index file corrupt" }
+        : run(cwd, args, options)
+    const refused = await record(f.ctx, task, "approved", onGitHub("head"))
+    expect(refused).toMatchObject({ ok: false, error: { code: "review_pending" } })
+    expect((await readGate(f.ctx, f.task))?.decision).toBe("pending")
+  }
+})
+
+/** The process stops once the approval is saved as settled, before the task closes. */
+async function cutOffAtClosing(f: Awaited<ReturnType<typeof shownReview>>) {
+  const { atomicWrite } = f.ctx.fs
+  f.ctx.fs.atomicWrite = async (path, text, options) => {
+    if (path.endsWith("closing-pending")) throw new Error("stopped")
+    return atomicWrite(path, text, options)
+  }
+  expect((await record(f.ctx, await f.reload(), "approved", { by: "outside" })).ok).toBe(true)
+  f.ctx.fs.atomicWrite = atomicWrite
+  const cut = await readGate(f.ctx, f.task)
+  expect(cut).toMatchObject({ decision: "approved", settled: true })
+  expect((await f.reload()).stage).toBe("verify")
+  return cut
+}
+
+const closedOnce = async (f: Awaited<ReturnType<typeof shownReview>>, id: string | undefined) => {
+  expect((await f.reload()).stage).toBe("shipped")
+  expect(await readGate(f.ctx, f.task)).toMatchObject({ id, decision: "approved", settled: true })
+  expect(await superseded(f)).toBe(false)
+  const events = await readEvents(f.ctx, f.task)
+  expect(events.filter((event) => event.event === "gate_decided")).toHaveLength(1)
+  expect(events.filter((event) => event.event === "task_shipped")).toHaveLength(1)
+}
+
+for (const during of ["review", "recheck"] as const)
+  test(`an approval cut off before the task closed in ${during} closes it as the App opens the task`, async () => {
+    const f = await shownReview()
+    if (during === "recheck") await recheckAfterChange(f)
+    const cut = await cutOffAtClosing(f)
+    // Whoever reads or opens the review first finds the approval, never a new review to approve.
+    expect(await ensureFinalReview(f.ctx, await f.reload())).toEqual(cut)
+    expect((await open(f.ctx, await f.reload(), "final")).ok).toBe(false)
+    expect(await readGate(f.ctx, f.task)).toEqual(cut)
+    const detail = await taskDetail(f.ctx, f.id, { proofFiles: false })
+    expect(detail.ok && detail.data.stage).toBe("shipped")
+    await closedOnce(f, cut?.id)
+  })
+
+test("an approval saved and not applied at all closes the task as the App starts", async () => {
+  const f = await shownReview()
+  expect((await saveDecision(f.ctx, f.task, "approved", { by: "outside" })).ok).toBe(true)
+  await warmTasks(f.ctx)
+  await closedOnce(f, f.shown.id)
+})
+
+test("an approval the App cannot apply yet stays, and the task still opens", async () => {
+  const f = await shownReview()
+  const cut = await cutOffAtClosing(f)
+  const { atomicWrite } = f.ctx.fs
+  let tries = 0
+  f.ctx.fs.atomicWrite = async (path, text, options) => {
+    if (path.endsWith("closing-pending") && ++tries) throw new Error("disk full")
+    return atomicWrite(path, text, options)
+  }
+  const stage = async () => {
+    const detail = await taskDetail(f.ctx, f.id, { proofFiles: false })
+    return detail.ok ? detail.data.stage : detail.error
+  }
+  expect(await stage()).toBe("verify")
+  // A page that reads the task again and again does not try each time.
+  expect(await stage()).toBe("verify")
+  expect(tries).toBe(1)
+  expect(await readGate(f.ctx, f.task)).toEqual(cut)
+  f.ctx.fs.atomicWrite = atomicWrite
+  f.clock.set(f.clock.now() + 60_000)
+  expect(await stage()).toBe("shipped")
+  await closedOnce(f, cut?.id)
 })
 
 test("an approval saved during a recheck claims no pass, also when the recheck passes before it is applied", async () => {

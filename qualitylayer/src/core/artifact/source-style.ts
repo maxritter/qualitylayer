@@ -25,10 +25,26 @@ const escapeAttribute = (text: string) =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
 
+const CLOSING: Record<string, string> = { '"': '"', "'": "'", "(": ")" }
+
 /** The declarations of a style attribute; a `;` inside quotes or brackets (a data: URL) ends none. */
 export function declarationsOf(style: string): string[] {
-  const found = style.match(/(?:"[^"]*"|'[^']*'|\([^)]*\)|[^;"'(]|["'(])+/g) ?? []
-  return found.map((rule) => rule.trim()).filter(Boolean)
+  const found: string[] = []
+  // An opening character that is never closed is one like any other, and so is every later one of its kind.
+  const unclosed = new Set<string>()
+  let from = 0
+  for (let at = 0; at < style.length; at++) {
+    const closing = CLOSING[style.charAt(at)]
+    if (closing !== undefined && !unclosed.has(closing)) {
+      const end = style.indexOf(closing, at + 1)
+      if (end === -1) unclosed.add(closing)
+      else at = end
+    } else if (style[at] === ";") {
+      found.push(style.slice(from, at))
+      from = at + 1
+    }
+  }
+  return [...found, style.slice(from)].map((rule) => rule.trim()).filter(Boolean)
 }
 
 const nameOf = (declaration: string) => declaration.split(":")[0]?.trim().toLowerCase()

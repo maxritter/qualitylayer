@@ -6,6 +6,8 @@
 import { trimEndWhile } from "./text-boundaries.ts"
 
 const MAX_QUESTION = 140
+/** A question mark before this many characters closes no question ("Why?"). */
+const MIN_BEFORE_MARK = 4
 
 /** Words that put the person in the third person: "Max must confirm …", "his recorded choices". */
 const THIRD_PERSON =
@@ -14,11 +16,11 @@ const THIRD_PERSON =
 /** The question a judge's line opens with, and what follows it; no question when none opens it. */
 export function splitAsk(text: string): { ask: string | null; rest: string } {
   const line = text.replace(/\s+/g, " ").trim()
-  const first = line.match(/^(.{4,}?\?)(?:\s+|$)(.*)$/)
-  const ask = first?.[1]
-  if (ask === undefined || ask.length > MAX_QUESTION || THIRD_PERSON.test(ask))
+  const mark = line.slice(MIN_BEFORE_MARK).search(/\?(?: |$)/)
+  const ask = line.slice(0, MIN_BEFORE_MARK + mark + 1)
+  if (mark === -1 || ask.length > MAX_QUESTION || THIRD_PERSON.test(ask))
     return { ask: null, rest: line }
-  return { ask, rest: (first?.[2] ?? "").trim() }
+  return { ask, rest: line.slice(ask.length).trim() }
 }
 
 /** Whether a line is short and plain enough to be asked in its own words: "confirm using the live account". */

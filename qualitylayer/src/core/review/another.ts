@@ -146,7 +146,7 @@ export async function startAnotherReview(
 
 /** The reviewer's reply: one `## F<n> path:line` section per finding on a line of a changed file. */
 export function findingsIn(reply: string, files: readonly string[]): AskedFinding[] {
-  const parts = reply.split(/^##\s+F(\d+)\s+(.+)$/m)
+  const parts = reply.split(/^##\s+F(\d+)\s+(\S.*|)$/m)
   const found: AskedFinding[] = []
   for (let i = 1; i + 2 < parts.length; i += 3) {
     const at = anchorIn(parts[i + 1] as string, files)

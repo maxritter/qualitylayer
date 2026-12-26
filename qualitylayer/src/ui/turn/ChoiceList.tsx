@@ -23,7 +23,7 @@ export { leftToRight, Thumbnail }
 
 /** A fact as the card lists it: "Tests run on: main's runtime" is a term and its value. */
 function factParts(fact: string): { term?: string; value: string } {
-  const split = fact.match(/^([^:]{1,28}):\s+(.+)$/s)
+  const split = fact.match(/^([^:]{1,28}):\s(.+)$/s)
   return split?.[1] !== undefined && split[2] !== undefined
     ? { term: split[1].trim(), value: split[2].trim() }
     : { value: fact }

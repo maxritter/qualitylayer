@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog"
 import { LASTING_NAME_MAX } from "../../core/artifact/format.ts"
 import { type Config, DEFAULT_CONFIG } from "../../core/config-values.ts"
+import { dashedName } from "../../core/dashed-name.ts"
 import { defaultPermissionChoice } from "../../core/run/launch-spec.ts"
 import type { KeepResult, NewArtifactRequest, Project, SubagentModels } from "../api.ts"
 import { type ArtifactFeedbackApi, artifactFeedbackApi } from "../artifact/feedback-api.ts"
@@ -38,12 +39,7 @@ import "../project-picker.css"
 
 /** The folder name an artifact's name makes: lower-case letters, digits and dashes. */
 export function artifactSlug(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, LASTING_NAME_MAX)
-    .replace(/-+$/, "")
+  return dashedName(name, LASTING_NAME_MAX)
 }
 
 function initialTarget(projects: Project[], initialProject: string): ProjectTarget | null {

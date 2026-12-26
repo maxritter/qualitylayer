@@ -52,7 +52,7 @@ function candidates(root: Element): Element[] {
  * "Decided with you 6", the "· 8" of an item's kind line).
  */
 const headingKey = (text: string): string =>
-  withoutTrailingDigits(norm(text).replace(/\s*·.*$/, ""))
+  withoutTrailingDigits((norm(text).split("·")[0] ?? "").trimEnd())
 
 /** Where in a block a marker reads best: its text, when the block keeps it apart (a point, a row). */
 const textPart = (el: Element): Element =>

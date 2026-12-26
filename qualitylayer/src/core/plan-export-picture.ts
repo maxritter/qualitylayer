@@ -183,7 +183,7 @@ function predicted(filter: number | undefined, left: number, up: number, upLeft:
  */
 export function classicMermaid(script: string): string | null {
   const tail = script.slice(-400)
-  const exported = /export\s*\{\s*([\w$]+)\s+as\s+default\s*\}\s*;?\s*$/.exec(tail)
+  const exported = /export\s*\{\s*([\w$]+)\s+as\s+default\s*\}\s*(?:;\s*)?$/.exec(tail)
   if (exported === null) return null
   const body = script.slice(0, script.length - tail.length + exported.index)
   return `(()=>{"use strict";${body}\nglobalThis.__qlMermaid=${exported[1]};})();`.replaceAll(

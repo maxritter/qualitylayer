@@ -2,11 +2,13 @@ import { marked, type Token } from "marked"
 import { parseDoc } from "./frontmatter.ts"
 
 export function headingSlug(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[`*_]/g, "")
-    .replace(/[^\p{L}\p{M}\p{N}]+/gu, "-")
-    .replace(/^-+|-+$/g, "")
+  const words =
+    text
+      .toLowerCase()
+      .replace(/[`*_]/g, "")
+      .match(/[\p{L}\p{M}\p{N}]+/gu) ?? []
+  return words
+    .join("-")
     .slice(0, 80)
     .replace(/[\uD800-\uDBFF]$/, "")
 }

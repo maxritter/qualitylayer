@@ -2,7 +2,7 @@
 // words behind it, and whether a commit after the judged one touched what a finding names.
 
 import type { Ctx } from "../../ctx.ts"
-import { trimEndCharacters } from "../text-boundaries.ts"
+import { trimEndCharacters, trimEndWhile } from "../text-boundaries.ts"
 
 const HEADLINE_MAX = 120
 
@@ -56,7 +56,8 @@ export function headline(text: string): string {
   if (capital.length <= HEADLINE_MAX) return capital
   const cut = capital.slice(0, HEADLINE_MAX - 1)
   const space = cut.lastIndexOf(" ")
-  return `${(space > HEADLINE_MAX / 2 ? cut.slice(0, space) : cut).replace(/[\s,;:]+$/, "")}…`
+  const whole = space > HEADLINE_MAX / 2 ? cut.slice(0, space) : cut
+  return `${trimEndWhile(whole, (character) => /[\s,;:]/.test(character))}…`
 }
 
 /** The files a verdict's text names in backticks, without line numbers and without its own evidence. */

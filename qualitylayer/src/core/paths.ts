@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto"
 import { basename, dirname, join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
+import { dashedName } from "./dashed-name.ts"
 import { sessionKey } from "./task/binding.ts"
 
 export type RepoRef = {
@@ -18,12 +19,7 @@ export type RepoRef = {
 export function repoIdFrom(commonDir: string): string {
   const hash = createHash("sha256").update(commonDir).digest("hex").slice(0, 12)
   const name = basename(commonDir) === ".git" ? basename(dirname(commonDir)) : basename(commonDir)
-  const slug =
-    name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "") || "repo"
-  return `${slug}-${hash}`
+  return `${dashedName(name) || "repo"}-${hash}`
 }
 
 export async function resolveRepo(ctx: Ctx): Promise<Result<RepoRef>> {

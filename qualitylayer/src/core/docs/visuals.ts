@@ -1,6 +1,7 @@
 // Visuals are part of the document contract. One fence extraction feeds the App's renderer.
 
 import { posix } from "node:path"
+import { dashedName } from "../dashed-name.ts"
 import type { Fence } from "./fence-scanner.ts"
 
 export { extractFences, type Fence } from "./fence-scanner.ts"
@@ -77,11 +78,5 @@ export function artifactPath(fence: Fence): { path: string } | { error: string }
 
 /** The name of the page a "show me <topic>" answer may make. */
 export function showMeName(topic: string): string {
-  const slug = topic
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 40)
-    .replace(/-+$/g, "")
-  return `show-me-${slug || "view"}`
+  return `show-me-${dashedName(topic, 40) || "view"}`
 }

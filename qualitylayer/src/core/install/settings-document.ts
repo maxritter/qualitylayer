@@ -1,5 +1,7 @@
 // Pure edits of individual settings keys; callers own files, backups and rollback records.
 
+import { trimEndCharacters } from "../text-boundaries.ts"
+
 export function jsonGet(doc: unknown, path: string[]): unknown {
   let node = doc
   for (const part of path) {
@@ -102,9 +104,6 @@ export function tomlSet(
   if (value === null) removeTomlKey(lines, at, table, dropTableIfEmpty)
   else if (at !== -1) lines[at] = `${key} = ${value}`
   else insertTomlKey(lines, range, table, `${key} = ${value}`)
-  const joined = lines
-    .join("\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .replace(/\n+$/, "")
+  const joined = trimEndCharacters(lines.join("\n").replace(/\n{3,}/g, "\n\n"), "\n")
   return { text: `${joined}\n`, createdTable }
 }

@@ -38,15 +38,17 @@ export function cutChars(text: string, max: number): string {
 /** Folders and extensions that name every other file of a project: too common to find a lesson by. */
 const COMMON_PATH_WORDS = new Set(["src", "lib", "app", "dist", "test", "tests", "index"])
 
+/** The file a run of name characters holds: from its first letter or digit to its last known extension. */
+const FILE_IN_RUN =
+  /^[.@-]*(\w.*\.(?:tsx?|jsx?|go|rs|py|md|jsonc?|toml|ya?ml|css|html|sh|sql|txt|svg|png|webp))\b/
+
 export function queryPaths(query: string): string[] {
   const text = query.replaceAll("\\", "/")
-  const path = /(?:[\w.@-]+\/)+[\w.@-]+/g
-  const files =
-    text
-      .replace(path, " ")
-      .match(
-        /\b[\w.@-]+\.(?:tsx?|jsx?|go|rs|py|md|jsonc?|toml|ya?ml|css|html|sh|sql|txt|svg|png|webp)\b/g,
-      ) ?? []
+  // A path is found from the start of its first folder only, so a long text is read once.
+  const path = /(?<![\w.@-])[\w.@-]+(?:\/[\w.@-]+)+/g
+  const files = (text.replace(path, " ").match(/[\w.@-]+/g) ?? []).flatMap(
+    (run) => FILE_IN_RUN.exec(run)?.[1] ?? [],
+  )
   return [...new Set([...(text.match(path) ?? []), ...files])].slice(0, 8)
 }
 
@@ -74,7 +76,7 @@ export function matchesPaths(paths: readonly string[], files: readonly string[])
  * then the content words, at most 20 in all.
  */
 export function searchWords(query: string): string[] {
-  const paths = /(?:[\w.-]+\/)+[\w.-]+/g
+  const paths = /(?<![\w.-])[\w.-]+(?:\/[\w.-]+)+/g
   const fromPaths = (query.match(paths) ?? []).flatMap((path) =>
     trimEndCharacters(path, ".-")
       .replace(/\.[A-Za-z0-9]{1,8}$/, "")

@@ -1,7 +1,8 @@
 // The moves open in each state of a task: one table that `next`, `status` and every refusal read, so
-// the three can never disagree (plan §3.7). Free of imports beyond types.
+// the three can never disagree (plan §3.7). It reads no files and imports only small pure helpers.
 
 import { ownValue } from "../own-value.ts"
+import { parseStart } from "../task/intake.ts"
 import type { VerifyMode } from "../task/stages.ts"
 
 export type Move = {
@@ -337,11 +338,10 @@ const STATIC_MEANT_VERBS: Record<string, string> = {
  */
 export function meantVerb(words: string, state: MoveState): string | null {
   const said = words.trim()
-  const start = said.match(/^start\s+(feature|bug|bugfix|chat)\s*:\s*([\s\S]+)$/i)
+  const start = parseStart(said)
   if (start !== null) {
-    const type = (start[1] ?? "").toLowerCase()
-    const suffix = type === "feature" ? "" : type === "chat" ? " --type chat" : " --type bug"
-    return `qualitylayer task start ${JSON.stringify((start[2] ?? "").trim())}${suffix}`
+    const suffix = { feature: "", chat: " --type chat", bugfix: " --type bug" }[start.type]
+    return `qualitylayer task start ${JSON.stringify(start.problem)}${suffix}`
   }
   if (/^hand\s*back\b/i.test(said))
     return 'qualitylayer task handback "<reason>" --prompt "<prompt>"'

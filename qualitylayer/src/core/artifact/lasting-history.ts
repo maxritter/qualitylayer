@@ -30,7 +30,7 @@ async function resolveGitDirs(
   const kind = (await ctx.fs.lstat?.(dotGit))?.kind
   if (kind === "directory") return { gitDir: dotGit, common: dotGit }
   if (kind !== "file") return null
-  const pointer = /^gitdir:\s*(.+)$/m.exec(await ctx.fs.readFile(dotGit))?.[1]?.trim()
+  const pointer = /^gitdir:(.+)$/m.exec(await ctx.fs.readFile(dotGit))?.[1]?.trim()
   if (pointer === undefined) return null
   const gitDir = resolve(root, pointer)
   const common = await ctx.fs

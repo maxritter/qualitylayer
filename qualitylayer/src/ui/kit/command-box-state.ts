@@ -9,7 +9,7 @@ import { openReviewWorkspace } from "../review-workspace/open.ts"
 import type { FileEntry } from "./command-files.ts"
 import { CHORD, pressed } from "./command-keys.ts"
 import type { Mode } from "./command-query.ts"
-import type { Act, CommandRow, Group } from "./command-types.ts"
+import type { Act, CommandFactory, CommandRow, Group } from "./command-types.ts"
 
 /** What choosing a row asks of the App. */
 type Handlers = {
@@ -123,6 +123,18 @@ export function useTaskFiles(
     }
   }, [open, wanted, taskId, canLoad, readTask])
   return files?.task === taskId ? files.entries : []
+}
+
+/** The built-in blueprints, read when the box opens. */
+export function useBuiltInFactories(
+  open: boolean,
+  load: (() => Promise<readonly CommandFactory[]>) | undefined,
+) {
+  const [factories, setFactories] = useState<readonly CommandFactory[]>([])
+  useEffect(() => {
+    if (open) load?.().then(setFactories, () => {})
+  }, [open, load])
+  return factories
 }
 
 const GROUPS: Group[] = ["Actions", "Projects", "Tasks", "Files", "Settings"]

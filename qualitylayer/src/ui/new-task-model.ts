@@ -1,36 +1,24 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react"
+import { useId, useMemo, useRef, useState } from "react"
 import type { AgentHealth } from "../core/agents/health-types.ts"
 import type { HistorySession } from "../core/agents/history-sessions.ts"
-import type {
-  Config,
-  DefaultsAgent,
-  PlanningDefaults,
-  PlanningLaunch,
-} from "../core/config-values.ts"
+import type { Config, DefaultsAgent, PlanningLaunch } from "../core/config-values.ts"
 import { pickProblem } from "../core/interaction-docs/attachment-rules.ts"
-import { reviewTarget } from "../core/review/review-only.ts"
-import type {
-  FactoryBrowserApi,
-  FactoryLaunchSelection,
-  FactorySpec,
-} from "../factory-contracts.ts"
+import type { FactoryBrowserApi } from "../factory-contracts.ts"
 import { type AgentHistoryApi, agentHistoryApi } from "./agent-history-api.ts"
 import type { Project, SubagentModels } from "./api.ts"
-import { factoryApi as defaultFactoryApi } from "./api-factories.ts"
 import type { FactoryStart } from "./app-workspace.ts"
 import { runNewTaskCopy, runNewTaskResume, runNewTaskStart } from "./new-task-actions.ts"
-import { formatNewTaskPrompt, type NewTaskKind, type NewTaskStart } from "./new-task-copy.tsx"
+import { formatNewTaskPrompt, type NewTaskKind } from "./new-task-copy.tsx"
 import { deriveNewTaskComputed } from "./new-task-derived.ts"
-import { useTaskFactory } from "./new-task-factory.ts"
+import { useFactoryChoice } from "./new-task-factory-choice.ts"
+import { useNewTaskFields } from "./new-task-fields.ts"
 import { type TicketApi, ticketApi, useTicket, workName } from "./new-task-link.tsx"
 import {
-  firstTarget,
   type NewTaskDraft,
   PASTED_PLAN_FILE,
   unfinishedNewTaskDraft,
   useFolderBranch,
   useFolderSessions,
-  useRequestText,
   useSavedPaths,
   withPick,
 } from "./new-task-state.ts"
@@ -38,7 +26,6 @@ import type { ProjectFolderApi, ProjectTarget } from "./ProjectPicker.tsx"
 import { rememberedStart } from "./planning-start.ts"
 import type { AgentLaunchValue } from "./run/AgentLaunchFields.tsx"
 import type { PlannerPick } from "./run/ExtraPlanners.tsx"
-import { INITIAL_BRANCH_STATE, type LaunchBranchState } from "./run/LaunchBranch.tsx"
 import { type RunWindow, useOptionalRuns } from "./run-context.tsx"
 import type { RunSupport } from "./runs-api.ts"
 import { uploadHandoffAttachments } from "./runs-api.ts"
@@ -77,114 +64,6 @@ export type NewTaskProps = {
   inApp?: boolean
   /** Optional FactoryBrowserApi override (defaults to live HTTP client; silent on Day-1 repos). */
   factoryApi?: FactoryBrowserApi
-}
-
-function useNewTaskFields(
-  props: NewTaskProps,
-  chatCard: boolean,
-  held: NewTaskDraft | null,
-  remembered: PlanningLaunch | undefined,
-) {
-  const [prompt, onPrompt] = useRequestText(chatCard, props.prompt, props.onPrompt)
-  const [taskKind, setKind] = useState<"feature" | "bugfix">(
-    held?.kind === "bugfix" ? "bugfix" : "feature",
-  )
-  // A Chat and a Review card are their own kind: no Feature or Bugfix row, no kept draft.
-  const kind: NewTaskKind = chatCard
-    ? props.initialKind === "review"
-      ? "review"
-      : "chat"
-    : taskKind
-  const [startMode, setStartMode] = useState<NewTaskStart>(held?.start ?? "plan")
-  const [chosenWhere, setChosenWhere] = useState<"app" | "terminal">(
-    props.initialAgent === "other"
-      ? "terminal"
-      : props.inApp || props.initialFactory
-        ? "app"
-        : (held?.where ?? remembered?.runWhere ?? "app"),
-  )
-  const [files, setFiles] = useState<File[]>(held?.files ?? [])
-  const [fileRevision, setFileRevision] = useState(0)
-  const [asked, setAsked] = useState<DefaultsAgent | null>(
-    props.initialAgent && props.initialAgent !== "other"
-      ? props.initialAgent
-      : (held?.agent ?? null),
-  )
-  const [picks, setPicks] = useState<Partial<Record<DefaultsAgent, Partial<PlanningDefaults>>>>(
-    held?.picks ?? {},
-  )
-  const [target, setTarget] = useState<ProjectTarget | null>(() =>
-    firstTarget(props.projects, props.project, props.selectedTarget),
-  )
-  const [branchState, setBranchState] = useState<LaunchBranchState>(
-    held?.branch ?? { ...INITIAL_BRANCH_STATE, works: remembered?.works ?? "checkout" },
-  )
-  const [factoryId, setFactoryId] = useState<string>(
-    props.initialFactory?.id ?? held?.factoryId ?? "",
-  )
-  const [factoryParams, setFactoryParams] = useState<Record<string, string | boolean | number>>(
-    // Kept overrides belong to the factory they were made for.
-    (props.initialFactory?.id ?? held?.factoryId) === held?.factoryId
-      ? (held?.factoryParams ?? {})
-      : {},
-  )
-  useEffect(() => {
-    if (chatCard) return
-    props.onDraft?.(
-      unfinishedNewTaskDraft(prompt, {
-        request: prompt,
-        where: chosenWhere,
-        kind,
-        start: startMode,
-        files,
-        agent: asked,
-        picks,
-        branch: branchState,
-        ...(factoryId ? { factoryId } : {}),
-        ...(Object.keys(factoryParams).length > 0 ? { factoryParams } : {}),
-      }),
-    )
-  }, [
-    chatCard,
-    props.onDraft,
-    prompt,
-    chosenWhere,
-    kind,
-    startMode,
-    files,
-    asked,
-    picks,
-    branchState,
-    factoryId,
-    factoryParams,
-  ])
-  return {
-    prompt,
-    onPrompt,
-    taskKind,
-    setKind,
-    kind,
-    startMode,
-    setStartMode,
-    chosenWhere,
-    setChosenWhere,
-    files,
-    setFiles,
-    fileRevision,
-    setFileRevision,
-    asked,
-    setAsked,
-    picks,
-    setPicks,
-    target,
-    setTarget,
-    branchState,
-    setBranchState,
-    factoryId,
-    setFactoryId,
-    factoryParams,
-    setFactoryParams,
-  }
 }
 
 function addLaunchFiles(opts: {
@@ -261,13 +140,6 @@ function targetPath(target: ProjectTarget | null): string | null {
   return target && target.available !== false ? target.path : null
 }
 
-/** A factory made for one kind of work decides it: Hotfix always starts a bug fix. */
-function decidedKind(
-  spec: Partial<Pick<FactorySpec, "taskTypes">> | null | undefined,
-): "feature" | "bugfix" | undefined {
-  return spec?.taskTypes?.length === 1 ? spec.taskTypes[0] : undefined
-}
-
 export function useNewTaskModel(props: NewTaskProps) {
   const {
     config,
@@ -303,54 +175,13 @@ export function useNewTaskModel(props: NewTaskProps) {
   const [choosingFolder, setChoosingFolder] = useState(false)
   const branchPath = targetPath(fields.target)
   const shownBranch = useFolderBranch(folderApi?.projectFolder, branchPath, currentBranch)
-  const factoriesClient = props.factoryApi ?? defaultFactoryApi
-  // A Chat runs on no factory. A review is offered one once a pull request is named, and a review
-  // factory already chosen waits for that pull request.
-  const reviewed = initialKind === "review" ? reviewTarget(fields.prompt) : null
-  const namesPullRequest = reviewed !== null && "pr" in reviewed
-  const reviewFactory = initialKind === "review" && fields.factoryId !== ""
-  const takesFactory = !chatCard || namesPullRequest || reviewFactory
-  const factoryTarget = takesFactory && branchPath !== null ? fields.target : null
-  const targetProjectId = factoryTarget?.project.id ?? null
-
-  const factoryState = useTaskFactory(
-    factoriesClient,
-    targetProjectId,
-    fields.factoryId,
-    factoryTarget?.path,
-    chatCard ? "review" : "task",
-    props.initialFactory,
-  )
-  const { id: effectiveFactoryId, catalog, detail } = factoryState
-  // The factory the card was opened for says so itself, before a repository is chosen.
-  const opened = props.initialFactory?.id === fields.factoryId ? props.initialFactory : undefined
-  // Its own agent gets a chosen factory by name; without one the repository's default is the App's.
-  const runsFactory = !chatCard && (fields.chosenWhere === "app" || fields.factoryId !== "")
-  const onlyKind = runsFactory ? decidedKind(detail?.spec ?? opened) : undefined
-  const kind: NewTaskKind = onlyKind ?? fields.kind
-  const explicit =
-    takesFactory &&
-    fields.chosenWhere === "app" &&
-    Boolean(fields.factoryId || Object.keys(fields.factoryParams).length)
-  const needsPullRequest = explicit && reviewFactory && !namesPullRequest
-  const factoryBlocked = explicit && (!detail || needsPullRequest)
-  const factorySelection: FactoryLaunchSelection | undefined =
-    explicit && targetProjectId && catalog && detail
-      ? {
-          ref: {
-            projectId: targetProjectId,
-            checkoutId: catalog.checkoutId,
-            factoryId: effectiveFactoryId,
-          },
-          definitionDigest: detail.treeDigest,
-          overlayRevision: detail.overlayRevision ?? "",
-          parameters: fields.factoryParams,
-        }
-      : undefined
-
-  const setFactoryParam = (id: string, value: string | boolean | number) => {
-    fields.setFactoryParams((prev) => ({ ...prev, [id]: value }))
-  }
+  const { factoryState, factorySelection, ...factory } = useFactoryChoice({
+    props,
+    fields,
+    chatCard,
+    onDisk: branchPath !== null,
+  })
+  const kind: NewTaskKind = factory.onlyKind ?? fields.kind
   const [planners, setPlanners] = useState<PlannerPick[]>([])
   const [copied, setCopied] = useState<{ key: string; text: string } | null>(null)
   const fieldId = useId()
@@ -411,7 +242,7 @@ export function useNewTaskModel(props: NewTaskProps) {
     setProblem,
   })
   const start = () =>
-    computed.startBlocked || factoryBlocked
+    computed.startBlocked || factory.blocked
       ? Promise.resolve()
       : runNewTaskStart({
           agent: computed.agent,
@@ -474,10 +305,10 @@ export function useNewTaskModel(props: NewTaskProps) {
     ...computed,
     ...fields,
     kind,
-    onlyKind,
-    needsPullRequest,
-    reviewFactory,
-    startBlocked: computed.startBlocked || factoryBlocked,
+    onlyKind: factory.onlyKind,
+    needsPullRequest: factory.needsPullRequest,
+    reviewFactory: factory.reviewFactory,
+    startBlocked: computed.startBlocked || factory.blocked,
     supported,
     canStart,
     canConfigure,
@@ -502,9 +333,9 @@ export function useNewTaskModel(props: NewTaskProps) {
     addFiles,
     changeAgent,
     factoryState,
-    selectedFactorySpec: detail?.spec ?? null,
-    effectiveFactoryId,
-    setFactoryParam,
+    selectedFactorySpec: factoryState.detail?.spec ?? null,
+    effectiveFactoryId: factoryState.id,
+    setFactoryParam: factory.setFactoryParam,
     start,
     resume,
     copy,

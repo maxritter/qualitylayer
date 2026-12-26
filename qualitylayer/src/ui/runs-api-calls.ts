@@ -24,46 +24,51 @@ export async function readRecord<T>(
   return (await response.json()) as T
 }
 
+/** The request as JSON, or as a form when files go with it. */
+function runRequestBody(
+  request: unknown,
+  files?: readonly File[],
+): Pick<RequestInit, "headers" | "body"> {
+  if (!files?.length)
+    return { headers: { "content-type": "application/json" }, body: JSON.stringify(request) }
+  const upload = new FormData()
+  upload.set("request", JSON.stringify(request))
+  for (const file of files) upload.append("file", file, file.name)
+  return { body: upload }
+}
+
+function jsonOrNull(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
+/** Why the App refused a run call, as the error the page shows. */
+function runRefusal(status: number, payload: unknown, text: string): Error {
+  const missing = missingNativeSettings(payload)
+  if (missing) return new NativeSettingsUnknown(missing)
+  const reason = payload && typeof payload === "object" && "error" in payload ? payload.error : text
+  if (status === 402 && typeof reason === "object" && reason !== null) return licenceRefusal(reason)
+  return new Error(
+    typeof reason === "string" && reason ? reason : "The agent run could not be loaded.",
+  )
+}
+
 export async function callRunApi<T>(
   fetcher: FetchRun,
   path: string,
   request?: unknown,
   files?: readonly File[],
 ): Promise<T> {
-  let upload: FormData | undefined
-  if (files?.length) {
-    upload = new FormData()
-    upload.set("request", JSON.stringify(request))
-    for (const file of files) upload.append("file", file, file.name)
-  }
   const response = await fetcher(
     path,
-    request === undefined
-      ? undefined
-      : {
-          method: "POST",
-          ...(upload ? {} : { headers: { "content-type": "application/json" } }),
-          body: upload ?? JSON.stringify(request),
-        },
+    request === undefined ? undefined : { method: "POST", ...runRequestBody(request, files) },
   )
   const text = await response.text()
-  let payload: unknown = null
-  try {
-    payload = JSON.parse(text)
-  } catch {
-    payload = null
-  }
-  if (!response.ok) {
-    const missing = missingNativeSettings(payload)
-    if (missing) throw new NativeSettingsUnknown(missing)
-    const reason =
-      payload && typeof payload === "object" && "error" in payload ? payload.error : text
-    if (response.status === 402 && typeof reason === "object" && reason !== null)
-      throw licenceRefusal(reason)
-    throw new Error(
-      typeof reason === "string" && reason ? reason : "The agent run could not be loaded.",
-    )
-  }
+  const payload = jsonOrNull(text)
+  if (!response.ok) throw runRefusal(response.status, payload, text)
   if (payload === null) throw new Error("The App returned an unreadable agent run.")
   return payload as T
 }

@@ -1578,6 +1578,8 @@
         "qualitylayer/src/ui/settings/memory-repository/CompareVersions.tsx",
         "qualitylayer/src/ui/settings/memory.css",
         "qualitylayer/src/ui/docs/MemoryRecord.tsx",
+        "qualitylayer/src/ui/docs/MemoryStepSection.tsx",
+        "qualitylayer/src/ui/docs/memory-buckets.ts",
         "qualitylayer/src/ui/api.ts",
         "qualitylayer/src/core/memory/settings.ts",
         "qualitylayer/src/core/memory/search/index.ts",
@@ -1604,7 +1606,9 @@
     "task-memory-record.html": {
       "status": "planned",
       "files": [
-        "qualitylayer/src/ui/docs/MemoryRecord.tsx"
+        "qualitylayer/src/ui/docs/MemoryRecord.tsx",
+        "qualitylayer/src/ui/docs/MemoryStepSection.tsx",
+        "qualitylayer/src/ui/docs/memory-buckets.ts"
       ],
       "demo": null,
       "note": "The task's Memory record: each step's Used and Saved lessons by title, a lesson about you marked Yours; Review's saves, revised, retired and still-holding lessons are rows of Kept at Review with their reasons, and the count line adds revised, retired and still holds when there are any. Sync 2, 31 October 2026: the record now draws as RecordReader.tsx and MemoryRecord.tsx do: the record's crumb (Back to the step, the file, Read only), a 680 px column at 12 px, step headings of 14 px, Used and Saved rows with a 48 px label, Kept at Review rows with rules. Compared with the source and tests/ui/memory-record.test.tsx; the demo has no task that holds a Memory record.",
@@ -1781,7 +1785,13 @@
       "status": "planned",
       "files": [
         "qualitylayer/src/ui/Setup.tsx",
+        "qualitylayer/src/ui/SetupFooter.tsx",
+        "qualitylayer/src/ui/SetupMilestones.tsx",
         "qualitylayer/src/ui/setup-flow.ts",
+        "qualitylayer/src/ui/setup-finish.ts",
+        "qualitylayer/src/ui/setup-flags.ts",
+        "qualitylayer/src/ui/setup-page-api.ts",
+        "qualitylayer/src/ui/setup-progress.ts",
         "qualitylayer/src/ui/machines/MachineAgents.tsx",
         "qualitylayer/src/ui/machines/MachineAgentRow.tsx",
         "qualitylayer/src/ui/machines/MachineProject.tsx",
@@ -1796,7 +1806,13 @@
       "status": "planned",
       "files": [
         "qualitylayer/src/ui/Setup.tsx",
+        "qualitylayer/src/ui/SetupFooter.tsx",
+        "qualitylayer/src/ui/SetupMilestones.tsx",
         "qualitylayer/src/ui/setup-flow.ts",
+        "qualitylayer/src/ui/setup-finish.ts",
+        "qualitylayer/src/ui/setup-flags.ts",
+        "qualitylayer/src/ui/setup-page-api.ts",
+        "qualitylayer/src/ui/setup-progress.ts",
         "qualitylayer/src/ui/machines/MachineAgents.tsx",
         "qualitylayer/src/ui/machines/MachineAgentRow.tsx",
         "qualitylayer/src/ui/machines/MachineProject.tsx",
@@ -1811,6 +1827,8 @@
       "status": "built",
       "files": [
         "qualitylayer/src/ui/Setup.tsx",
+        "qualitylayer/src/ui/SetupFooter.tsx",
+        "qualitylayer/src/ui/SetupMilestones.tsx",
         "qualitylayer/src/ui/machines/MachineAgents.tsx",
         "qualitylayer/src/ui/machines/MachineProject.tsx",
         "qualitylayer/src/ui/machines/MachineSetupTerminal.tsx",
@@ -1919,9 +1937,17 @@
       "status": "planned",
       "files": [
         "qualitylayer/src/ui/Setup.tsx",
+        "qualitylayer/src/ui/SetupFooter.tsx",
+        "qualitylayer/src/ui/SetupMilestones.tsx",
         "qualitylayer/src/ui/SetupPrompts.tsx",
         "qualitylayer/src/ui/setup-parts.tsx",
+        "qualitylayer/src/ui/setup-agents.tsx",
+        "qualitylayer/src/ui/setup-licence.tsx",
         "qualitylayer/src/ui/setup-flow.ts",
+        "qualitylayer/src/ui/setup-finish.ts",
+        "qualitylayer/src/ui/setup-flags.ts",
+        "qualitylayer/src/ui/setup-page-api.ts",
+        "qualitylayer/src/ui/setup-progress.ts",
         "qualitylayer/src/ui/machines/MachineAgents.tsx",
         "qualitylayer/src/ui/machines/MachineAgentRow.tsx",
         "qualitylayer/src/ui/machines/MachineProject.tsx",
@@ -1962,6 +1988,8 @@
       "status": "planned",
       "files": [
         "qualitylayer/src/ui/run-attention.ts",
+        "qualitylayer/src/ui/run-attention-groups.ts",
+        "qualitylayer/src/ui/run-attention-items.ts",
         "qualitylayer/src/ui/live-notify.ts",
         "qualitylayer/src/ui/shell/AttentionBanner.tsx",
         "qualitylayer/src/ui/shell/attention-banner.css",
@@ -2726,6 +2754,8 @@
       "status": "built",
       "files": [
         "qualitylayer/src/ui/Setup.tsx",
+        "qualitylayer/src/ui/SetupFooter.tsx",
+        "qualitylayer/src/ui/SetupMilestones.tsx",
         "qualitylayer/src/ui/machines/MachineAgents.tsx",
         "qualitylayer/src/ui/machines/MachineProject.tsx",
         "qualitylayer/src/ui/machines/MachineSetupTerminal.tsx",
@@ -2738,6 +2768,8 @@
       "status": "planned",
       "files": [
         "qualitylayer/src/ui/Setup.tsx",
+        "qualitylayer/src/ui/SetupFooter.tsx",
+        "qualitylayer/src/ui/SetupMilestones.tsx",
         "qualitylayer/src/ui/machines/MachineAgents.tsx",
         "qualitylayer/src/ui/machines/MachineAgentRow.tsx",
         "qualitylayer/src/ui/machines/MachineProject.tsx",
@@ -2799,6 +2831,7 @@
       "status": "built",
       "files": [
         "qualitylayer/src/ui/product/useProductWorkspace.ts",
+        "qualitylayer/src/ui/product/workspace-actions.ts",
         "qualitylayer/src/ui/product/ProductPage.tsx",
         "qualitylayer/src/ui/product/ProductPrdTab.tsx",
         "qualitylayer/src/ui/product/ProductBriefTab.tsx",
@@ -2827,6 +2860,7 @@
         "qualitylayer/src/ui/product/product-library.css",
         "qualitylayer/src/ui/api-product.ts",
         "qualitylayer/src/ui/demo/product-library.ts",
+        "qualitylayer/src/ui/demo/product-library-copies.ts",
         "qualitylayer/src/ui/board/ProjectPicker.tsx",
         "qualitylayer/src/ui/board/bridge.tsx",
         "qualitylayer/src/ui/product/ProductComponentKit.tsx",
@@ -2919,7 +2953,9 @@
         "qualitylayer/src/ui/NewTaskArtifact.tsx",
         "qualitylayer/src/ui/NewTask.tsx",
         "qualitylayer/src/ui/new-task-copy.tsx",
-        "qualitylayer/src/ui/new-task-model.ts"
+        "qualitylayer/src/ui/new-task-model.ts",
+        "qualitylayer/src/ui/new-task-factory-choice.ts",
+        "qualitylayer/src/ui/new-task-fields.ts"
       ],
       "demo": null,
       "note": "The page mounts the App with the demo task (current-demo.build.ts), so it shows what the App draws. Approved by Max 23 December 2026: a task can start from an artifact you already have."

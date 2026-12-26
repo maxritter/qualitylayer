@@ -31,7 +31,7 @@ function ticketStart(opts: {
     : { prompt }
 }
 
-export async function runNewTaskStart(opts: {
+type NewTaskStartOptions = {
   agent: DefaultsAgent
   own: Exclude<DefaultsAgent, "other"> | null
   target: ProjectTarget | null
@@ -59,18 +59,14 @@ export async function runNewTaskStart(opts: {
   onDraft?: (draft: NewTaskDraft | null) => void
   onStarted?: (run: RunWindow) => void
   onClose: () => void
-}): Promise<void> {
-  if (opts.own === null || opts.target === null || opts.runs === null) {
-    opts.setProblem(
-      "This window cannot start an agent yet. Choose a project and an agent, or copy the prompt and run it in your own agent.",
-    )
-    return
-  }
-  const asked = ticketStart(opts)
-  if (asked.problem !== undefined) {
-    opts.setProblem(asked.problem)
-    return
-  }
+}
+
+/** The run a start asks for, with the permissions this agent was last started with. */
+function newTaskRequest(
+  opts: NewTaskStartOptions,
+  cwd: string,
+  asked: Extract<TicketStart, { prompt: string }>,
+) {
   // Work from a link has no words of its own to be named after, nor has a factory's review.
   const named = asked.from !== undefined || (opts.kind === "review" && opts.factory !== undefined)
   const request = startRequest({
@@ -83,7 +79,7 @@ export async function runNewTaskStart(opts: {
         }
       : {}),
     kind: opts.kind,
-    cwd: opts.target.path,
+    cwd,
     resolved: opts.resolved,
     values: opts.values,
     ...(opts.fromPlan !== undefined ? { fromPlan: opts.fromPlan } : {}),
@@ -95,6 +91,22 @@ export async function runNewTaskStart(opts: {
       perm: opts.remembered.perm,
       ...(opts.remembered.permMode ? { permMode: opts.remembered.permMode } : {}),
     })
+  return request
+}
+
+export async function runNewTaskStart(opts: NewTaskStartOptions): Promise<void> {
+  if (opts.own === null || opts.target === null || opts.runs === null) {
+    opts.setProblem(
+      "This window cannot start an agent yet. Choose a project and an agent, or copy the prompt and run it in your own agent.",
+    )
+    return
+  }
+  const asked = ticketStart(opts)
+  if (asked.problem !== undefined) {
+    opts.setProblem(asked.problem)
+    return
+  }
+  const request = newTaskRequest(opts, opts.target.path, asked)
   const key = JSON.stringify([
     request,
     opts.fileRevision,

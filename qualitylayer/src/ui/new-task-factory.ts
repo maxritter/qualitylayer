@@ -10,22 +10,13 @@ import { factoryLabel } from "./factory/factory-helpers.ts"
 type Catalog = Awaited<ReturnType<FactoryBrowserApi["list"]>>
 type Detail = Awaited<ReturnType<FactoryBrowserApi["get"]>> & { overlayRevision?: string }
 
-export function useTaskFactory(
-  api: FactoryBrowserApi,
-  project: string | null,
-  choice: string,
-  checkout?: string,
-  /** A review's own factories start only when one is chosen; there is no default among them. */
-  kind: "task" | "review" = "task",
-  /** The factory the card was opened for, named before a repository is chosen. */
-  opened?: { id: string; name: string } | null,
-) {
+/** The repository's factories; undefined while they are read, null when they could not be. */
+function useFactoryCatalog(api: FactoryBrowserApi, project: string | null, checkout?: string) {
   const [list, setList] = useState<{
     project: string
     checkout?: string
     catalog: Catalog | null
   }>()
-  const [loaded, setLoaded] = useState<{ catalog: Catalog; id: string; detail: Detail | null }>()
   useEffect(() => {
     if (!project) return
     let active = true
@@ -37,11 +28,17 @@ export function useTaskFactory(
       active = false
     }
   }, [api, project, checkout])
-  const catalog =
-    list && list.project === project && list.checkout === checkout ? list.catalog : undefined
-  const entries = catalog?.factories.filter((entry) => entry.kind === kind) ?? []
-  const defaultId = catalog?.defaultFactory || STANDARD_FACTORY_ID
-  const id = choice || (kind === "task" ? defaultId : "")
+  return list && list.project === project && list.checkout === checkout ? list.catalog : undefined
+}
+
+/** One factory of that catalog; undefined while it is read, null when it could not be. */
+function useFactoryDetail(
+  api: FactoryBrowserApi,
+  project: string | null,
+  catalog: Catalog | null | undefined,
+  id: string,
+) {
+  const [loaded, setLoaded] = useState<{ catalog: Catalog; id: string; detail: Detail | null }>()
   useEffect(() => {
     if (!project || !catalog || !id) return
     let active = true
@@ -55,8 +52,28 @@ export function useTaskFactory(
       active = false
     }
   }, [api, project, catalog, id])
-  const detail =
-    loaded && loaded.catalog === catalog && loaded.id === id ? loaded.detail : undefined
+  return loaded && loaded.catalog === catalog && loaded.id === id ? loaded.detail : undefined
+}
+
+type FactoryUse = {
+  /** A review's own factories start only when one is chosen; there is no default among them. */
+  kind?: "task" | "review"
+  /** The factory the card was opened for, named before a repository is chosen. */
+  opened?: { id: string; name: string } | null
+}
+
+export function useTaskFactory(
+  api: FactoryBrowserApi,
+  project: string | null,
+  choice: string,
+  checkout?: string,
+  { kind = "task", opened }: FactoryUse = {},
+) {
+  const catalog = useFactoryCatalog(api, project, checkout)
+  const entries = catalog?.factories.filter((entry) => entry.kind === kind) ?? []
+  const defaultId = catalog?.defaultFactory || STANDARD_FACTORY_ID
+  const id = choice || (kind === "task" ? defaultId : "")
+  const detail = useFactoryDetail(api, project, catalog, id)
   const name = (key: string) => {
     if (key === STANDARD_FACTORY_ID) return "Standard"
     const entry = entries.find((each) => each.id === key)

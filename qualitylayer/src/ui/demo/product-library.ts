@@ -1,127 +1,73 @@
-import type { ProductChange, ProductLibraryStatus } from "../../core/product/library-types.ts"
-import type { ProductWorkspaceResponse } from "../api-product.ts"
+import type { ProductChange } from "../../core/product/library-types.ts"
 import type { createDemoBoard } from "./board.ts"
-import { demoBoardProduct } from "./board-product.ts"
+import {
+  createProductCopies,
+  folder,
+  sample,
+  success,
+  unavailable,
+} from "./product-library-copies.ts"
 
-type Workspace = Extract<ProductWorkspaceResponse, { initialized: true }>
-const base = demoBoardProduct("pay") as Workspace
-const sample = {
-  ...base,
-  product: { ...base.product, name: "Website checkout" },
-  contextId: "checkout",
-}
-const folder = "/MakeKit/Website checkout"
 const source = { ...sample, sourceDir: folder, screens: 2, flows: 1 }
-const success = (data: object) => Response.json({ ok: true, ...data })
-const unavailable = () =>
-  Response.json(
-    { ok: false, error: { message: "Choose a sample product in the App Model." } },
-    { status: 400 },
-  )
+
+/** MakeKit's own routes, which name no project; null for any other address. */
+function makekitRoute(path: string, body: Record<string, string>): Response | null {
+  if (path === "/api/makekit/preview") return body.sourceDir === folder ? success(source) : null
+  if (path === "/api/projects/folders/pick") return success({ folder: { path: folder } })
+  if (path === "/api/makekit/open")
+    return success({ opened: false, reason: "The App Model leaves MakeKit closed." })
+  if (path !== "/api/makekit/recent") return null
+  return success({
+    folders: [
+      {
+        name: sample.product.name,
+        sourceDir: folder,
+        available: true,
+        screens: 2,
+        stories: sample.prd.stories.length,
+      },
+    ],
+  })
+}
+
+const compareMakekit = () =>
+  success({
+    productName: sample.product.name,
+    changes: [],
+    stories: 2,
+    screens: 2,
+    flows: 1,
+    components: 0,
+    revision: "demo",
+  })
+
+/** A story of the sample product as a new idea on the board. */
+function previewIdea(board: ReturnType<typeof createDemoBoard>, project: string, storyId?: string) {
+  const story = sample.prd.stories.find((s) => s.id === storyId)
+  if (!story) return unavailable()
+  const result = board.write(project, {
+    op: "create",
+    title: story.title,
+    context: [{ kind: "note", source: sample.product.name, text: story.summary }],
+  })
+  return success({ id: result.cards.at(-1)?.id })
+}
 
 /** Keep the App Model's entire Product library in its own tab. Never call a native folder or project route. */
 export function demoProductLibrary(board?: ReturnType<typeof createDemoBoard>) {
-  const active = new Map<string, Workspace>([["pay", base]])
-  const saved = new Map<string, Workspace>()
-  const history = new Map<string, ProductLibraryStatus["copies"]>()
-  let version = 0
-  function status(id: string) {
-    const ws = active.get(id)
-    return success({
-      revision: String(version),
-      copies: history.get(id) ?? [],
-      active: ws
-        ? {
-            name: ws.product.name,
-            identity: ws.contextId ?? "legacy",
-            origin: ws === base ? "legacy" : ws.contextId === "checkout" ? "makekit" : "local",
-            ...(ws.contextId === "checkout" ? { sourceDir: folder } : {}),
-          }
-        : null,
-    })
-  }
-  function change(projectId: string, input: ProductChange) {
-    const previous = active.get(projectId)
-    if (input.revision !== String(version)) return unavailable()
-    const next =
-      input.action === "restore"
-        ? saved.get(input.copyId)
-        : input.action === "switch"
-          ? { ...sample, projectId }
-          : input.action === "new"
-            ? {
-                ...base,
-                projectId,
-                contextId: "new",
-                product: { ...base.product, name: input.name, brief: "" },
-                prd: { ...base.prd, stories: [], epics: [] },
-                research: [],
-                initiatives: [],
-              }
-            : undefined
-    if (!next && input.action !== "remove") return unavailable()
-    const id = String(++version)
-    if (previous) {
-      saved.set(id, previous)
-      history.set(projectId, [
-        {
-          id,
-          at: new Date().toISOString(),
-          reason: next ? "Switched" : "Removed",
-          name: previous.product.name,
-        },
-        ...(history.get(projectId) ?? []),
-      ])
-    }
-    if (next) active.set(projectId, next)
-    else active.delete(projectId)
-    return status(projectId)
-  }
+  const copies = createProductCopies()
   return (path: string, method: string, body: Record<string, string>) => {
-    if (path === "/api/makekit/recent")
-      return success({
-        folders: [
-          {
-            name: sample.product.name,
-            sourceDir: folder,
-            available: true,
-            screens: 2,
-            stories: sample.prd.stories.length,
-          },
-        ],
-      })
-    if (path === "/api/makekit/preview" && body.sourceDir === folder) return success(source)
-    if (path === "/api/projects/folders/pick") return success({ folder: { path: folder } })
-    if (path === "/api/makekit/open")
-      return success({ opened: false, reason: "The App Model leaves MakeKit closed." })
+    const makekit = makekitRoute(path, body)
+    if (makekit !== null) return makekit
     const match = /^\/api\/projects\/([^/]+)\/product(?:\/([^/]+))?$/.exec(path)
     if (!match?.[1]) return null
     const id = decodeURIComponent(match[1])
     const action = match[2]
     if (!action)
-      return success(active.get(id) ?? { initialized: false, projectId: id, projectName: id })
+      return success(copies.shown(id) ?? { initialized: false, projectId: id, projectName: id })
     if (action === "library")
-      return method === "GET" ? status(id) : change(id, body as ProductChange)
-    if (action === "compare-makekit")
-      return success({
-        productName: sample.product.name,
-        changes: [],
-        stories: 2,
-        screens: 2,
-        flows: 1,
-        components: 0,
-        revision: "demo",
-      })
-    if (action === "preview-idea" && board) {
-      const story = sample.prd.stories.find((s) => s.id === body.storyId)
-      if (!story) return unavailable()
-      const result = board.write(id, {
-        op: "create",
-        title: story.title,
-        context: [{ kind: "note", source: sample.product.name, text: story.summary }],
-      })
-      return success({ id: result.cards.at(-1)?.id })
-    }
-    return unavailable()
+      return method === "GET" ? copies.status(id) : copies.change(id, body as ProductChange)
+    if (action === "compare-makekit") return compareMakekit()
+    return action === "preview-idea" && board ? previewIdea(board, id, body.storyId) : unavailable()
   }
 }

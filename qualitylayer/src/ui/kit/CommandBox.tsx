@@ -9,6 +9,7 @@ import { SearchIcon, XIcon } from "lucide-react"
 import {
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
   useEffect,
   useId,
   useMemo,
@@ -27,6 +28,7 @@ import {
   headingOf,
   keyAction,
   placeholderOf,
+  useBuiltInFactories,
   useContentSearch,
   useTaskFiles,
 } from "./command-box-state.ts"
@@ -195,6 +197,48 @@ function ResultList({
   )
 }
 
+/** What an opening starts with: the file finder's "/" means nothing where no task is open. */
+const openingQuery = (start: string, taskOpen: boolean): string =>
+  taskOpen || !start.startsWith("/") ? start : ""
+
+/** The box's input: it keeps the focus and names the chosen row as its active option. */
+function SearchField({
+  field,
+  list,
+  option,
+  placeholder,
+  value,
+  onType,
+  onKeyDown,
+}: {
+  field: RefObject<HTMLInputElement | null>
+  list: string
+  option: string | undefined
+  placeholder: string
+  value: string
+  onType: (value: string) => void
+  onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void
+}) {
+  return (
+    <div className="q-cmd-input">
+      <SearchIcon className="size-4 flex-none text-muted-foreground" aria-hidden="true" />
+      <input
+        type="text"
+        role="combobox"
+        aria-expanded="true"
+        aria-controls={list}
+        aria-activedescendant={option}
+        ref={field}
+        aria-label="Search or jump"
+        placeholder={placeholder}
+        value={value}
+        onChange={(event) => onType(event.target.value)}
+        onKeyDown={onKeyDown}
+      />
+    </div>
+  )
+}
+
 export function CommandBox({
   open,
   onOpenChange,
@@ -250,16 +294,12 @@ export function CommandBox({
     openId,
     loadFiles,
   )
-
-  const [factories, setFactories] = useState<readonly CommandFactory[]>([])
-  useEffect(() => {
-    if (open) loadFactories?.().then(setFactories, () => {})
-  }, [open, loadFactories])
+  const factories = useBuiltInFactories(open, loadFactories)
 
   // Each opening starts clean: what the caller asks for typed, the first entry chosen.
   useEffect(() => {
     if (!open) return
-    setQuery(openId !== null || !start.startsWith("/") ? start : "")
+    setQuery(openingQuery(start, openId !== null))
     clear()
     setActive(0)
   }, [open, start, openId, clear])
@@ -332,22 +372,15 @@ export function CommandBox({
           task.
         </DialogDescription>
         <div className="q-cmd-box" data-testid="command-box">
-          <div className="q-cmd-input">
-            <SearchIcon className="size-4 flex-none text-muted-foreground" aria-hidden="true" />
-            <input
-              type="text"
-              role="combobox"
-              aria-expanded="true"
-              aria-controls={list}
-              aria-activedescendant={rows[clamped] !== undefined ? `${list}-${clamped}` : undefined}
-              ref={input}
-              aria-label="Search or jump"
-              placeholder={placeholderOf(mode, openId !== null)}
-              value={query}
-              onChange={(event) => type(event.target.value)}
-              onKeyDown={onKeyDown}
-            />
-          </div>
+          <SearchField
+            field={input}
+            list={list}
+            option={rows[clamped] !== undefined ? `${list}-${clamped}` : undefined}
+            placeholder={placeholderOf(mode, openId !== null)}
+            value={query}
+            onType={type}
+            onKeyDown={onKeyDown}
+          />
           <ResultList
             id={list}
             rows={rows}

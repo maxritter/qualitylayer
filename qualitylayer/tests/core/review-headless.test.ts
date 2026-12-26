@@ -25,6 +25,7 @@ import { BINARY_VARIABLES } from "../../src/core/agents/binary.ts"
 import {
   BINARIES,
   isNativeAgent,
+  NATIVE_AGENTS,
   type NativeAgent,
   readOnlyEnforced,
 } from "../../src/core/agents/ids.ts"
@@ -798,6 +799,14 @@ describe("which agents are offered, picked and listed for a review", () => {
       expect(await installedAgents(mem.ctx)).toEqual(["cursor", "grok", "antigravity"])
       await writeConfig(mem.ctx, { agents: { grok: { enabled: false } } })
       expect(await installedAgents(mem.ctx)).toEqual(["cursor", "antigravity"])
+    },
+  )
+
+  test.skipIf(process.platform === "win32")(
+    "every supported agent that is set up is offered for a review and as an extra planner",
+    async () => {
+      const offered = await installedAgents(machine(NATIVE_AGENTS).ctx)
+      expect(offered.toSorted()).toEqual(NATIVE_AGENTS.toSorted())
     },
   )
 

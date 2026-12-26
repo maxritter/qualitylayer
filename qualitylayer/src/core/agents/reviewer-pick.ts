@@ -133,8 +133,8 @@ function pickNamedReviewer(
  * the change; `auto` is Other model family: among the installed agents other than the builder that
  * are not known to be signed out, one whose model is of another maker than the builder's (an unknown
  * maker never counts as another), an enforced read-only review before a detected one, then the order
- * Claude Code, Codex, Grok, Pi, OpenCode, Copilot, Cursor, Antigravity. When no maker differs, a fresh agent
- * of the same maker, marked `sameFamily`. Null when no agent can.
+ * Claude Code, Codex, Grok, Pi, Oh My Pi, OpenCode, Copilot, Cursor, Antigravity. When no maker differs, a
+ * fresh agent of the same maker, marked `sameFamily`. Null when no agent can.
  */
 export function pickReviewer(
   working: string,

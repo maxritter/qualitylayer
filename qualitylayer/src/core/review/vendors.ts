@@ -18,7 +18,8 @@ import { liveSessionModel } from "./session-model.ts"
 
 /**
  * Agents that are set up (their config folder exists, where Settings says it is) and can be
- * started (on PATH, or where the login shell and the usual install folders find it): every one of the seven can run a review.
+ * started (on PATH, or where the login shell and the usual install folders find it). Every
+ * supported agent can run a review.
  */
 export async function installedAgents(ctx: Ctx): Promise<Reviewer[]> {
   const dirs = roots(await withAgentFolders(ctx))
@@ -28,14 +29,15 @@ export async function installedAgents(ctx: Ctx): Promise<Reviewer[]> {
     "claude-code": dirs.claude,
     codex: dirs.codex,
     pi: dirs.pi,
+    "oh-my-pi": dirs.omp,
     opencode: dirs.opencode,
     cursor: dirs.cursor,
     grok: dirs.grok,
     copilot: dirs.copilot,
     antigravity: dirs.antigravity,
-  } as const
+  } satisfies Record<NativeAgent, string>
   const out: Reviewer[] = []
-  for (const agent of Object.keys(folders) as (keyof typeof folders)[])
+  for (const agent of Object.keys(folders) as NativeAgent[])
     if (
       agents[agent].enabled &&
       (await ctx.fs.exists(folders[agent])) &&

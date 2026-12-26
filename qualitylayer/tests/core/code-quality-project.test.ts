@@ -27,6 +27,7 @@ import type {
   QualityInput,
   QualityResult,
 } from "../../src/core/code-quality/types.ts"
+import { writeConfig } from "../../src/core/config.ts"
 import { QUALITY_PROJECTS_MAX } from "../../src/core/home-caps.ts"
 import { type Ctx, realCtx } from "../../src/ctx.ts"
 import { type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
@@ -401,6 +402,13 @@ test("disabled project checks never invoke the engine and can be re-enabled", as
   await setQualityEnabled(f.ctx, true)
   expect((await f.check()).status).toBe("complete")
   expect(f.calls).toHaveLength(1)
+})
+
+test("status names the secrets scan at the end of a turn only when security scans are Always", async () => {
+  const f = await fixture()
+  expect((await qualityStatus(f.ctx)).automatic).not.toContain("secrets scan")
+  await writeConfig(f.ctx, { securityScans: { mode: "always" } })
+  expect((await qualityStatus(f.ctx)).automatic).toContain("secrets scan")
 })
 
 test("manual lint requires an enabled project linter and includes test source without caching", async () => {

@@ -4,6 +4,7 @@ import type { Ctx } from "../../ctx.ts"
 import { byCode } from "../code-order.ts"
 import { QUALITY_PROJECTS_MAX } from "../home-caps.ts"
 import { WorkflowStateBusy } from "../lock-busy.ts"
+import { securityScansModeOf } from "../review-modes.ts"
 import type { Deadline } from "./deadline.ts"
 import { runQuality } from "./engine.ts"
 import { type CaptureScope, captureSources, projectInventory } from "./project-capture.ts"
@@ -35,6 +36,7 @@ import {
   toolEnvironment,
   verifyLintStability,
 } from "./project-snapshot.ts"
+import { scanSettings } from "./scanners/settings.ts"
 import { scannerStatus } from "./scanners/setup.ts"
 import { qualityToolPath } from "./setup.ts"
 
@@ -134,6 +136,7 @@ export async function setQualityEnabled(ctx: Ctx, enabled: boolean): Promise<voi
 export async function qualityStatus(ctx: Ctx) {
   const project = await qualityProject(ctx, { inspect: true })
   const binary = qualityToolPath(ctx)
+  const scansEachTurn = securityScansModeOf({ securityScans: await scanSettings(ctx) }) === "always"
   return {
     engine: "qlty",
     binary,
@@ -141,7 +144,7 @@ export async function qualityStatus(ctx: Ctx) {
     project: project?.root ?? null,
     reportDirectory: project && (await ctx.fs.exists(project.folder)) ? project.folder : null,
     enabled: project ? (await controls(ctx, project.folder)).enabled : null,
-    automatic: "Edited files at turn completion: structure checks and the secrets scan",
+    automatic: `Edited files at turn completion: structure checks${scansEachTurn ? " and the secrets scan" : ""}`,
     scanners: await scannerStatus(ctx),
   }
 }

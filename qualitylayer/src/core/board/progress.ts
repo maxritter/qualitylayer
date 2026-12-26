@@ -3,9 +3,11 @@ import type { Ctx } from "../../ctx.ts"
 import { livenessOf } from "../live/liveness.ts"
 import { readLive } from "../live/read.ts"
 import { projectRuntimeDir, type RepoRef, taskDir, taskRuntimeDir } from "../paths.ts"
-import { STOPPED_LABEL, stoppedReason } from "../run/contracts.ts"
+import { type RunRecord, STOPPED_LABEL, stoppedReason } from "../run/contracts.ts"
+import { plannerExited } from "../run/planner-exit.ts"
 import { listRuns } from "../run/registry.ts"
-import { loadTask } from "../task/store.ts"
+import { asksInAgent } from "../task/sides.ts"
+import { loadTask, readSession, type Task } from "../task/store.ts"
 import { revivesFailedPlan, sameProgress } from "./remote-status.ts"
 import { type BoardCard, type BoardState, REVIEW_STAGE } from "./types.ts"
 import { stageCalls, workflowState } from "./workflow-state.ts"
@@ -72,16 +74,30 @@ async function heldFor(ctx: Ctx, repo: RepoRef, card: BoardCard): Promise<string
   const task = await linkedTask(ctx, repo, card.task)
   if (!task) return null
   if (await stageCalls(ctx, task)) return REVIEW_STAGE
-  if (stoppedReason(latestBuild(ctx, card.task)?.intent) !== null) return STOPPED_LABEL
-  const signals = await readLive(ctx, task).catch(() => null)
-  const ended = signals !== null && livenessOf(signals, ctx.clock.now()).state === "stopped"
+  const run = latestRun(ctx, card.task)
+  const ended = stoppedReason(run?.intent) !== null || (await agentEnded(ctx, task, run))
   return ended ? STOPPED_LABEL : null
 }
 
-/** A newer build of the task supersedes what an earlier one stopped on. */
-const latestBuild = (ctx: Ctx, ref: string) =>
+async function agentEnded(ctx: Ctx, task: Task, run: RunRecord | undefined): Promise<boolean> {
+  const signals = await readLive(ctx, task).catch(() => null)
+  const state = signals === null ? "none" : livenessOf(signals, ctx.clock.now()).state
+  if (state === "stopped") return true
+  // A planner that ended before it gave a sign of its own is known by its run alone.
+  if (state === "turn-end" || state === "permission") return false
+  if (run === undefined || task.stage !== "plan" || asksInAgent(task)) return false
+  const agent = signals?.agent ?? (await readSession(ctx, task))?.agent
+  return plannerExited(run, { session: signals?.sessionId, agent })
+}
+
+/** The task a run works for, also one it was started to make. */
+const taskOf = ({ purpose, task }: RunRecord) =>
+  purpose.kind === "task" ? purpose.task : purpose.kind === "new-task" ? task : undefined
+
+/** A newer run of the task supersedes what an earlier one stopped on. */
+const latestRun = (ctx: Ctx, ref: string) =>
   listRuns(ctx.home)
-    .filter((run) => run.purpose.kind === "task" && run.purpose.task === ref)
+    .filter((run) => taskOf(run) === ref)
     .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))[0]
 
 export async function readProgress(ctx: Ctx, repo: RepoRef, state: BoardState) {

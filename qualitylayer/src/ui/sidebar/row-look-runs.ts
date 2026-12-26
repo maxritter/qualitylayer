@@ -1,6 +1,7 @@
 import { type LiveRow, type LiveRowState, liveRow } from "../../core/interaction-shell/status.ts"
 import { agentName } from "../../core/live/liveness.ts"
 import { STOPPED_LABEL } from "../../core/run/contracts.ts"
+import { plannerExited } from "../../core/run/planner-exit.ts"
 import type { TaskSummary } from "../api.ts"
 import type { StatusRow } from "../live-status.ts"
 import { runsOutside } from "../outside.ts"
@@ -93,13 +94,8 @@ export function stoppedPlanner(
   if (task.stage !== "plan" || task.type === "chat" || runsOutside(task)) return undefined
   const signals = task.live?.signals
   const run = taskAgentRuns(runs, task.id).find((candidate) => !candidate.pendingFresh)
-  if (run?.status !== "stopped" || run.handedOff !== undefined || !run.nativeSession)
-    return undefined
-  if (run.purpose.kind === "task" && run.purpose.phase !== "planning") return undefined
-  if (run.fresh?.generation === run.generation && run.fresh.state !== "started") return undefined
-  const session = signals?.sessionId ?? run.nativeSession
-  const agent = signals?.agent ?? task.session?.agent ?? run.agent
-  return session === run.nativeSession && agent === run.agent ? run : undefined
+  const now = { session: signals?.sessionId, agent: signals?.agent ?? task.session?.agent }
+  return run !== undefined && plannerExited(run, now) ? run : undefined
 }
 
 export function waitingRunLook(

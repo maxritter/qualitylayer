@@ -1,5 +1,5 @@
 // The Plan approval's own state: a decision being sent and why it failed, and the question before
-// approving while a second opinion is out.
+// approving while a second opinion is out or the planner takes in an edit.
 
 import { useEffect, useState } from "react"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
@@ -47,7 +47,7 @@ export function useReviewConfirm(
   const [confirmRoute, setConfirmRoute] = useState<DecisionRoute | null>(null)
 
   const handleDecision = (decision: "approved" | "changes", route?: DecisionRoute) => {
-    if (decision === "approved" && state.reviewPending && state.changes === 0) {
+    if (decision === "approved" && state.waitsForAgents && state.changes === 0) {
       setConfirmRoute(route ?? defaultRoute)
       return
     }
@@ -57,7 +57,7 @@ export function useReviewConfirm(
   const handleApproveAnyway = () => {
     const route = confirmRoute ?? undefined
     setConfirmRoute(null)
-    void decide("approved", undefined, route, true)
+    void decide("approved", undefined, route, state.reviewPending)
   }
 
   return {

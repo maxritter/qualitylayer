@@ -101,6 +101,71 @@ describe("Plan approval with pending second opinion and autonomous cadence", () 
     )
   })
 
+  const editedAt = Date.now() - 20_000
+  const edited = (gate: Record<string, unknown>, live?: object) => {
+    const made = makeSurface("done")
+    const { task } = made.surface
+    task.helpers = []
+    task.gate = {
+      ...task.gate,
+      locked: null,
+      edited: { at: editedAt, ...gate },
+    } as TaskDetail["gate"]
+    if (live) {
+      const quiet = {
+        tool: null,
+        cli: null,
+        question: null,
+        process: "alive",
+        end: null,
+        agents: [],
+      }
+      const hook = { at: Date.now(), event: "PostToolUse", words: "Edit" }
+      const signals = { agent: "codex", hook, transcript: Date.now(), ...quiet, ...live }
+      task.live = { signals } as unknown as TaskDetail["live"]
+    }
+    const decide = mock(async () => {})
+    made.surface.live = { busy: false, decide } as unknown as TaskSurfaceProps["live"]
+    return { ...made, decide }
+  }
+
+  test("after an edit on the page Approve waits for the planner, with a way out", async () => {
+    const { surface, decide } = edited({})
+    const view = rtl.render(<ApproveCard items={[]} busy={false} surface={surface} />)
+    const badge = view.getByTestId("approve-review-badge")
+    expect(badge.textContent).toBe("Taking in your edit")
+    expect(badge.querySelector("[data-running='true']")).toBeTruthy()
+
+    rtl.fireEvent.click(view.getByRole("button", { name: /Approve Plan/ }))
+    const dialog = await rtl.waitFor(() => view.getByTestId("approve-anyway-dialog"))
+    expect(dialog.textContent).toContain("Taking in your edit")
+    expect(dialog.textContent).toContain(
+      "Wait until the Plan’s text says the same as the page, or approve now?",
+    )
+    rtl.fireEvent.click(view.getByRole("button", { name: "Wait for agent" }))
+    expect(decide).not.toHaveBeenCalled()
+
+    rtl.fireEvent.click(view.getByRole("button", { name: /Approve Plan/ }))
+    rtl.fireEvent.click(await rtl.waitFor(() => view.getByTestId("approve-anyway-confirm")))
+    await rtl.waitFor(() => expect(decide).toHaveBeenCalledWith("approved"))
+  })
+
+  test("the wait ends when the planner is done: its text is written and it rests, or its turn is over", () => {
+    const waits = (gate: Record<string, unknown>, live?: object) => {
+      const { surface } = edited(gate, live)
+      const view = rtl.render(<ApproveCard items={[]} busy={false} surface={surface} />)
+      const badge = view.queryByTestId("approve-review-badge") !== null
+      view.unmount()
+      return badge
+    }
+    expect(waits({ written: true }, {})).toBe(true)
+    expect(waits({ written: true })).toBe(false)
+    expect(waits({}, {})).toBe(true)
+    const over = (at: number) => ({ end: { at, kind: "turn-end" } })
+    expect(waits({}, over(editedAt + 1000))).toBe(false)
+    expect(waits({}, over(editedAt - 1000))).toBe(true)
+  })
+
   test("Autonomous cadence hides the Plan Approve button and shows quiet status instead", () => {
     const { surface } = makeSurface("done")
     surface.task.gateMode = "autonomous"

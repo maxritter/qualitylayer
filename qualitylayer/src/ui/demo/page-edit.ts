@@ -6,6 +6,9 @@ import type { PageEditState } from "../../core/artifact/page-edit.ts"
 import { changePageStyle, changePageText, inlineRuns } from "../../core/artifact/page-text.ts"
 import { pageUnits } from "../../core/artifact/page-units.ts"
 import type { PageStyle } from "../../core/artifact/source-style.ts"
+import { stopPageName, stopPageOfFile } from "../../core/stop/names.ts"
+import type { TaskDetail } from "../api.ts"
+import type { DemoPages } from "./fetch-artifacts.ts"
 import { DemoRefusal } from "./refusal.ts"
 
 type Where = { scope: "task" | "project"; id: string }
@@ -57,11 +60,29 @@ function change(page: Edited, op: Record<string, unknown>) {
   page.html = html
 }
 
+const TAKEN_IN_MS = 12_000
+
+/** The demo's planner brings the Plan's text in line a moment after it was told. */
+export const demoPlanner =
+  (get: (id: string) => TaskDetail, onChange: () => void) =>
+  (id: string): void => {
+    const { gate } = get(id)
+    if (gate?.decision !== "pending") return
+    const edited = { at: Date.now() }
+    gate.edited = edited
+    onChange()
+    setTimeout(() => {
+      if (gate.edited !== edited) return
+      delete gate.edited
+      onChange()
+    }, TAKEN_IN_MS)
+  }
+
 /** The answer to one request about editing a page, or null for any other request. */
 export async function demoPageEdit(
   pathname: string,
   op: () => Promise<Record<string, unknown>>,
-  read: (where: Where, file: string) => Promise<string>,
+  { artifactPage: read, planEdited }: Pick<DemoPages, "artifactPage" | "planEdited">,
 ): Promise<object | null> {
   const [, scope, id, encoded] = EDIT.exec(pathname) ?? []
   if (scope === undefined || id === undefined || encoded === undefined) return null
@@ -74,5 +95,6 @@ export async function demoPageEdit(
   if (asked.kind === undefined) return stateOf(page)
   edits.set(key, page)
   change(page, asked)
+  if (asked.kind === "told" && stopPageOfFile(file) === stopPageName("plan")) planEdited?.(where.id)
   return asked.kind === "told" ? stateOf(page) : { ...stateOf(page), html: page.html }
 }

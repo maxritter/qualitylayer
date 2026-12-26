@@ -7,6 +7,7 @@ import { join } from "node:path"
 import { runCanvas } from "../../src/core/artifact/canvas.ts"
 import type { InlineRun } from "../../src/core/artifact/page-text.ts"
 import { listedComments, roundFeedback } from "../../src/core/gate/comment-listing.ts"
+import { resolveComments } from "../../src/core/gate/comments.ts"
 import { open, record } from "../../src/core/gate/gate.ts"
 import { approvalCurrent } from "../../src/core/gate/revision.ts"
 import { shownVersion } from "../../src/core/stop/page-stamp.ts"
@@ -15,6 +16,8 @@ import { finalStop } from "../../src/core/stop/stops.ts"
 import { setArchived } from "../../src/core/task/archive.ts"
 import { advance } from "../../src/core/task/machine.ts"
 import { patchReadme } from "../../src/core/task/store.ts"
+import type { Ctx } from "../../src/ctx.ts"
+import { taskDetail } from "../../src/server/api.ts"
 import { postArtifactComment } from "../../src/server/artifacts.ts"
 import { taskHome } from "../../src/server/artifacts-list.ts"
 import {
@@ -25,6 +28,10 @@ import { editPage, type PageEditReply, pageEditState } from "../../src/server/pa
 import { approve, cleanWorlds, draw, planned, unwrap, viewOf, world } from "../helpers/stopWorld.ts"
 
 afterEach(cleanWorlds)
+
+/** The task's gate as the App reads it. */
+const taskGate = async (ctx: Ctx, repo: { id: string }, slug: string) =>
+  unwrap(await taskDetail(ctx, `${repo.id}~${slug}`)).gate
 
 const PAGE = `<!doctype html><html><head><title>Plan</title></head><body><main>
 <h1>Bill what they use</h1>
@@ -129,6 +136,54 @@ describe("a text changed on the Plan's page", () => {
     expect(refused.error.message).toContain("The page changed while you were reading.")
     unwrap(await decide(revision))
     expect(await approvalCurrent(w.ctx, await w.load(task.slug), "01-plan.md")).toBe(true)
+  })
+})
+
+describe("the Plan's text after an edit of its page", () => {
+  const PLAN = "01-plan.md"
+
+  async function told() {
+    const made = await plan()
+    const { w, task, text, edit } = made
+    const gate = () => taskGate(w.ctx, w.repo, task.slug)
+    unwrap(await open(w.ctx, await w.load(task.slug), PLAN))
+    const { revision } = await text("Bill what they use", ["Bill usage"])
+    // Nobody was told yet: nothing is on its way.
+    expect((await gate())?.edited).toBeUndefined()
+    const before = Date.now()
+    await edit({ kind: "told", revision })
+    const at = (await gate())?.edited?.at ?? 0
+    expect(at).toBeGreaterThanOrEqual(before)
+    expect((await gate())?.edited).toEqual({ at })
+    return { ...made, gate, at }
+  }
+
+  test("is on its way until the planner writes it, and approving stays possible", async () => {
+    const { w, task, gate, at } = await told()
+    const file = join(task.dir, PLAN)
+    // A picture drawn again, or what QualityLayer writes into the head, is not the Plan's text.
+    await patchReadme(w.ctx, await w.load(task.slug), { answers: "terminal" })
+    expect((await gate())?.edited).toEqual({ at })
+    await writeFile(file, (await Bun.file(file).text()).replace("One help line.", "One line."))
+    expect((await gate())?.edited).toEqual({ at, written: true })
+    unwrap(await record(w.ctx, await w.load(task.slug), "approved", { by: "cockpit" }))
+    expect((await gate())?.edited).toBeUndefined()
+  })
+
+  test("is settled once the planner opens the approval again, also when nothing had to change", async () => {
+    const { w, task, gate } = await told()
+    unwrap(await open(w.ctx, await w.load(task.slug), PLAN))
+    expect((await gate())?.edited).toBeUndefined()
+  })
+
+  test("is settled once the planner answers the note it got", async () => {
+    const { w, task, id, gate, at } = await told()
+    const { comment } = unwrap(
+      await postArtifactComment(w.ctx, "task", id, FILE, { remark: "I changed the page" }),
+    )
+    expect((await gate())?.edited).toEqual({ at })
+    await resolveComments(w.ctx, await w.load(task.slug), [comment.id], "The Plan says it already.")
+    expect((await gate())?.edited).toBeUndefined()
   })
 })
 

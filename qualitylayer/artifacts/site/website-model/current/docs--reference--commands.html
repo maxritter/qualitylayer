@@ -31,7 +31,7 @@
 <h2 id="existing-plans">Existing plans</h2><p>Run <code>qualitylayer task start --from-plan ./plan.md</code> with a Markdown, plain-text or HTML plan, or name an artifact of the project: <code>--from-plan billing-screens</code>. Use <code>-</code> for standard input. To name the task, add <code>--title &quot;Retry failed webhooks&quot;</code>. Your file stays unchanged (<a href="docs--steps--plan.html#a-bug">Plan</a>).</p>
 <h2 id="from-a-ticket">From a ticket</h2><p><code>qualitylayer task start --from &lt;link&gt;</code> starts at Plan from a GitHub or GitLab issue or pull request, a Jira issue or a Confluence page; the task keeps the link. GitHub and GitLab are read with your own <code>gh</code> or <code>glab</code>: the title and text become the request, images and attachments stay links. QualityLayer signs in to nothing, so your agent reads a Jira or Confluence link with its own tools. In the App, paste the link into <strong>New task</strong>.</p>
 <h2 id="approve-on-github">Approve on GitHub</h2><p>On a GitHub.com repository, <code>qualitylayer gate open final --via github</code> (or <strong>Request review on GitHub…</strong> on Verify) pushes the task&#39;s branch and opens GitHub&#39;s compare page with the pull request description; you create the pull request there. It refuses while files of the change are not committed.</p>
-<p>An approving review there, by someone else with write access, approves the change. Comments stay on the pull request.</p>
+<p>An approving review there, by someone else with write access, approves the change, unless another such reviewer still asks for changes. Then it waits until they approve or their request is dismissed on GitHub; you can still approve in the App. Comments stay on the pull request.</p>
 <h2 id="chat">Chat</h2><p>&quot;Using QualityLayer, chat about retrying failed webhooks&quot; starts a <a href="docs--chat.html">Chat</a>.</p>
 <table>
 <thead>
@@ -537,7 +537,7 @@ qualitylayer inbox --json
 qualitylayer inbox show &lt;task&gt; --json
 qualitylayer verify --json
 </code></pre>
-<p>Only you can approve a task. Like <code>gate decide</code>, <code>inbox approve</code> accepts your decision in your own terminal or your exact words passed with <code>--asked</code>. You can also approve in the App.</p>
+<p>Only you can approve a task. Like <code>gate decide</code>, <code>inbox approve</code> accepts your decision in your own terminal or your exact words passed with <code>--asked</code>. You can also approve in the App. A script that calls the App&#39;s server with its key can read a task, not approve it or answer for you.</p>
 <table>
 <thead>
 <tr>

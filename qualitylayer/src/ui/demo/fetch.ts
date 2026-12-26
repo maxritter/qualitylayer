@@ -79,7 +79,7 @@ async function editAnswer(
 ): Promise<Response | null> {
   if (pages === undefined) return null
   try {
-    const done = await demoPageEdit(url.pathname, body, pages.artifactPage)
+    const done = await demoPageEdit(url.pathname, body, pages)
     return done === null ? null : json({ ok: true, ...done })
   } catch (reason) {
     return json({ ok: false, error: { code: "bad_args", message: refusalWords(reason) } }, 400)

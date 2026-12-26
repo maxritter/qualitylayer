@@ -165,9 +165,9 @@ export function ApproveCard({
   if (autonomousWaiting) {
     return (
       <AutonomousPlanStatus
-        reviewing={state.review?.state === "running"}
+        reviewing={state.reviewRunning}
         working={state.working}
-        reviewLabel={state.reviewLabel}
+        reviewLabel={state.waitLabel}
       />
     )
   }
@@ -190,8 +190,8 @@ export function ApproveCard({
           <ApproveStatusNotice
             taskId={surface.task.id}
             reviewPending={false}
-            reviewRunning={state.review?.state === "running"}
-            reviewLabel={state.reviewLabel}
+            reviewRunning={state.reviewRunning}
+            reviewLabel={state.waitLabel}
             explanation={explanation}
             waiting={state.waiting}
             callsLeft={state.callsLeft}
@@ -205,9 +205,9 @@ export function ApproveCard({
             notReady={state.notReady}
             second={state.unwritten}
             changes={state.changes}
-            reviewPending={state.reviewPending}
-            reviewRunning={state.review?.state === "running"}
-            reviewLabel={state.reviewLabel}
+            waitsForAgents={state.waitsForAgents}
+            agentsBusy={state.agentsBusy}
+            waitLabel={state.waitLabel}
             reason={state.reason}
             waiting={state.waiting}
             explanation={explanation}
@@ -221,6 +221,7 @@ export function ApproveCard({
       </fieldset>
       <ApproveAnywayDialog
         open={confirm.open}
+        editing={state.editing}
         working={state.working}
         reviewState={state.review?.state}
         saving={saving}

@@ -6,6 +6,7 @@ import type { TaskFile } from "../core/docs/names.ts"
 import type { PageSurface } from "../core/factory/page-outline.ts"
 import type { SuiteProgress } from "../core/factory-runtime/suite-progress.ts"
 import type { Comment } from "../core/gate/comments.ts"
+import type { PlanEdit } from "../core/gate/edit-told.ts"
 import type { Changes } from "../core/git/changes.ts"
 import type { OutsideLead, StepPlace } from "../core/handoff/outside.ts"
 import type { StartRecord } from "../core/handoff/start-values.ts"
@@ -127,6 +128,8 @@ export type TaskSummary = TaskFactoryIdentity & {
     /** The Plan's gate is open while its file still holds only the template. */
     unwritten?: true
     folding?: number
+    /** The person's edit of the Plan's page that the planner has yet to take into its text. */
+    edited?: PlanEdit
     reviewedBefore?: true
     reviewInputUnknown?: true
     round?: number

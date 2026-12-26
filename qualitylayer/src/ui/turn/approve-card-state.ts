@@ -7,6 +7,7 @@ import type { TaskDetail } from "../api.ts"
 import type { TaskSurfaceProps } from "../interaction/props.ts"
 import { approvalLockReason, pendingGate } from "../model.ts"
 import { approvesOutside } from "../outside.ts"
+import { editOnItsWay } from "../steps/stop/plan-approval.ts"
 
 export const ANOTHER_AGENT_LABEL = "Another session or agent…"
 
@@ -75,6 +76,11 @@ function reviewLabelOf(state: string | undefined, working: boolean): string {
   if (state === "running") return "Reviewing"
   if (state === "done") return working ? "Incorporating…" : "Waiting for the planner"
   return "Review paused"
+}
+
+const TAKING_EDIT = {
+  label: "Taking in your edit",
+  explanation: "The planner brings the Plan's text in line with the page. Click to approve anyway.",
 }
 
 export const SAVING_DECISION = "Saving your decision."
@@ -147,10 +153,13 @@ export function computeApproveCardState(
     locked,
     reviewPending,
   )
+  const reason = approvalReasonOf(surface.task, open.length, questions.length)
+  const reviewRunning = review?.state === "running"
+  /** Nothing else holds the Plan: only its text is behind the page the person changed. */
+  const editing = !notReady && !reviewPending && changes === 0 && editOnItsWay(surface.task, now)
   const disabled = busy || surface.live.busy || notReady || Boolean(surface.buildHere?.waiting)
   const calls = open.filter((item) => item.call !== undefined)
   const callsLeft = calls.length > 0 && calls.length === open.length && questions.length === 0
-  const reason = approvalReasonOf(surface.task, open.length, questions.length)
   const buildHere = surface.buildHere
   const skipsPlan = skipsPlanGate(surface.task.gateMode ?? "two-gates")
   return {
@@ -167,9 +176,16 @@ export function computeApproveCardState(
     reason,
     review,
     reviewPending,
+    reviewRunning,
     working,
-    reviewLabel: reviewLabelOf(review?.state, working),
-    explanation: explanationOf(locked, review?.state, reason, busy || surface.live.busy, working),
+    /** A click asks first: the agents are still at the Plan. */
+    editing,
+    waitsForAgents: reviewPending || editing,
+    agentsBusy: reviewRunning || editing,
+    waitLabel: editing ? TAKING_EDIT.label : reviewLabelOf(review?.state, working),
+    explanation: editing
+      ? TAKING_EDIT.explanation
+      : explanationOf(locked, review?.state, reason, busy || surface.live.busy, working),
     buildHere,
     here: buildHere?.available === true,
     waiting: buildHere?.waiting,

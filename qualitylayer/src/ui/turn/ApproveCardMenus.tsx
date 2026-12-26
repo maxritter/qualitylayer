@@ -313,7 +313,7 @@ function ApproveSplitMenu({
   )
 }
 
-/** The second opinion still out, said on the button that would approve without it. */
+/** What the agents are still at, said on the button that would approve without it. */
 function ReviewBadge({ running, label }: { running: boolean; label: string }) {
   return (
     <span className="ir-approve-review-pill" data-testid="approve-review-badge">
@@ -346,9 +346,9 @@ export function ApprovePrimaryControl({
   notReady,
   second,
   changes,
-  reviewPending,
-  reviewRunning,
-  reviewLabel,
+  waitsForAgents,
+  agentsBusy,
+  waitLabel,
   reason,
   waiting,
   explanation,
@@ -365,9 +365,9 @@ export function ApprovePrimaryControl({
   /** Another move comes first: Approve stands beside it, plain. */
   second: boolean
   changes: number
-  reviewPending: boolean
-  reviewRunning: boolean
-  reviewLabel: string
+  waitsForAgents: boolean
+  agentsBusy: boolean
+  waitLabel: string
   reason: string | null
   waiting: string | undefined
   explanation: string
@@ -379,7 +379,7 @@ export function ApprovePrimaryControl({
 }) {
   const lockedButton = disabled || saving
   const split = Boolean(buildHere && !changes)
-  const showReviewBadge = reviewPending && changes === 0 && !lockedButton
+  const showReviewBadge = waitsForAgents && changes === 0 && !lockedButton
   const tooltipBody = approveTooltip({ lockedButton, showReviewBadge, waiting, explanation })
   return (
     <TooltipProvider>
@@ -411,7 +411,7 @@ export function ApprovePrimaryControl({
               here={here}
             />
             {approveLabel}
-            {showReviewBadge ? <ReviewBadge running={reviewRunning} label={reviewLabel} /> : null}
+            {showReviewBadge ? <ReviewBadge running={agentsBusy} label={waitLabel} /> : null}
           </Button>
           <ApproveSplitMenu
             second={second}

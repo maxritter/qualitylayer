@@ -186,6 +186,24 @@ test.skipIf(chrome === null && process.env.QUALITYLAYER_REQUIRE_RENDER !== "1")(
         expect(told).toContain(words)
       await shot(page, "real-plan-done")
 
+      // Approve says what it waits for; a click asks first. The planner writes the Plan's text
+      // and opens the approval again, which ends the wait.
+      const taking = page.getByTestId("approve-review-badge")
+      await webExpect(taking).toHaveText("Taking in your edit")
+      await page.getByRole("button", { name: /^Approve Plan/ }).click()
+      const asks = page.getByTestId("approve-anyway-dialog")
+      await webExpect(asks).toContainText("Wait until the Plan’s text says the same as the page")
+      await shot(page, "real-plan-waits")
+      await asks.getByRole("button", { name: "Wait for agent" }).click()
+      await webExpect(taking).toBeVisible()
+      const text = join(dirname(dirname(at.file)), "01-plan.md")
+      await Bun.write(
+        text,
+        (await Bun.file(text).text()).replace("One help line.", "Nothing else."),
+      )
+      value(await open(at.ctx, await at.load(), "01-plan.md"))
+      await webExpect(taking).toHaveCount(0, { timeout: 45_000 })
+
       // The agent draws it again and takes that back: the person's own version is on the screen again.
       await Bun.write(at.file, wanted.replace("Print the version", "Print it"))
       await webExpect(frame.locator("h1")).toHaveText("Print it", { timeout: 45_000 })

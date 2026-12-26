@@ -25,10 +25,12 @@ import { createDemoArtifacts, type DemoArtifacts } from "./artifacts.ts"
 import { createDemoAutomations } from "./automations.ts"
 import { createDemoBoard } from "./board.ts"
 import { addDemoBoardPlans, boardPlan } from "./board-plans.ts"
+import type { DemoPages } from "./fetch-artifacts.ts"
 import { PROJECTS, QUIET_TASKS } from "./fixtures.ts"
 import { FLAGSHIP_MOMENT, type FlagshipStage } from "./flagship.ts"
 import { CROWD_TASKS, type DemoVariant } from "./items.ts"
 import { createDemoMemory } from "./memory.ts"
+import { demoPlanner } from "./page-edit.ts"
 import { demoReviewCandidate } from "./review-candidate.ts"
 import { showTasksInRuns } from "./run-tasks.ts"
 import { createDemoSessions } from "./sessions.ts"
@@ -261,7 +263,10 @@ export function createDemoApi(...args: DemoApiArgs) {
     onChange,
   })
 
-  const api: WalkthroughApi & ScreenEvidenceApi & { docsRoute: typeof interactionApi.taskRoute } = {
+  const api: WalkthroughApi &
+    ScreenEvidenceApi &
+    Pick<DemoPages, "planEdited"> & { docsRoute: typeof interactionApi.taskRoute } = {
+    planEdited: demoPlanner(get, onChange),
     ...demoReviewCandidate(),
     wakeTask: async () => ({ wake: { status: "delivered", mode: "injected" } }),
     wakeReview: async () => ({ wake: { status: "no-wake-needed" } }),

@@ -3,6 +3,7 @@
 
 import { pageAhead } from "../../../core/factory-runtime/stage-hold.ts"
 import { flattenItems, type ItemAnswer } from "../../../core/items.ts"
+import { livenessOf } from "../../../core/live/liveness.ts"
 import type { TaskDetail } from "../../api.ts"
 import { pendingGate, reviewGate } from "../../model-core.ts"
 
@@ -45,6 +46,19 @@ export function planApproval(task: TaskDetail): PlanApproval {
       ...(at !== undefined ? { at } : {}),
     },
   }
+}
+
+/**
+ * Whether the planner has yet to bring the Plan's text in line with the person's edit of its page: it
+ * has not ended a turn since it was told, and what it wrote it may still be writing.
+ */
+export function editOnItsWay(task: TaskDetail, now: number): boolean {
+  const edited = pendingGate(task) === null ? undefined : task.gate?.edited
+  if (edited === undefined) return false
+  const signals = task.live?.signals
+  if (signals?.end?.kind === "turn-end" && signals.end.at > edited.at) return false
+  const working = signals != null && livenessOf(signals, now).state === "working"
+  return working || !edited.written
 }
 
 /** The Plan's own calls the person has not answered yet, a pick not sent yet counted as answered. */

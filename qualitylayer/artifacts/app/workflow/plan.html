@@ -29,7 +29,7 @@
 <tr><td>Variations, Source and history</td><td>The artifact viewer's own: another version beside the page, the HTML source, and every saved version to compare or restore, with the current one marked.</td></tr>
 <tr><td>Done</td><td>The planner gets each text as it was and as you wrote it, and makes the document say the same. It arrives like a comment on the page: in the open session, or as a note that wakes the planner. Leaving the page or deciding without Done tells it too.</td></tr>
 <tr><td>When it is gone</td><td>Once you approved the Plan its page is fixed, and so is the page of a closed task. The agent's own commands are refused there as well.</td></tr></tbody></table>
-<p class="note">Your own save is the version on your screen at once, so your approval covers it. An approval of the version before it is refused. “Older than the code” counts from when the agent drew the page, not from your edit.</p></section>
+<p class="note">Your own save is the version on your screen at once, so your approval covers it. An approval of the version before it is refused. After Done, Approve waits in amber, <b>Taking in your edit</b>, until the planner has brought the Plan’s text in line; a click asks whether to wait or approve anyway. “Older than the code” counts from when the agent drew the page, not from your edit.</p></section>
 
 <section><h2>What stands above the page</h2>
 <div class="seg" role="group" aria-label="Show"><button type="button" data-show="lines:decided" aria-pressed="true">Decided with you</button><button type="button" data-show="lines:second" aria-pressed="false">Second opinion</button></div>
@@ -84,6 +84,7 @@
 <table><tbody><tr><td>Reading</td><td>reading the code · 2 helpers at work</td></tr><tr><td>Your turn</td><td>ready to approve after your calls</td></tr>
 <tr><td>Drawing</td><td>the page is being drawn</td></tr>
 <tr><td>Being reviewed</td><td>Second opinion is reading it. You can read too; Approve asks whether to wait for the agent or approve anyway</td></tr>
+<tr><td>You edited the page</td><td>Approve says “Taking in your edit” until the planner opens the approval again or ends its turn; it never locks</td></tr>
 <tr><td>Ready</td><td>ready to approve</td></tr><tr><td>Changed after the review</td><td>Second opinion says “before the last change”</td></tr><tr><td>Approved</td><td>approved, with the time; an approval on GitHub names who gave it</td></tr>
 <tr><td>Nothing proves it</td><td>A Plan without a point is never called proven. The page, the draft reply and <code>next</code> say so. Where only the template is written, the header offers Ask for the Plan before Approve</td></tr></tbody></table>
 <p class="note">Before the first page, the Plan shows the same list as any working stage: what the agent reads, asks and draws. See <a href="implement.html">While agents work</a>.</p></section>

@@ -3,7 +3,10 @@
 
 import type { Api } from "../api.ts"
 
-export type DemoPages = Pick<Api, "artifactsOverview" | "artifactPage">
+export type DemoPages = Pick<Api, "artifactsOverview" | "artifactPage"> & {
+  /** The planner was told of a change on this task's Plan page. */
+  planEdited?: (task: string) => void
+}
 
 const PICKED = /^\/api\/(task|project)s\/([^/]+)\/artifacts\/([^/]+)\/original-plan$/
 

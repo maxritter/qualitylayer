@@ -3,6 +3,7 @@
 // so a variation taken as the page and a text typed on it undo in one line.
 
 import { type Ctx, ok, type Result } from "../../ctx.ts"
+import { noteEditTold } from "../gate/edit-told.ts"
 import { keptText, restoreOriginal, writeOriginal } from "./canvas-original.ts"
 import {
   type CanvasStep,
@@ -14,7 +15,7 @@ import {
 } from "./canvas-steps.ts"
 import { type OpenCanvas, withCanvas, writeCanvas } from "./canvas-store.ts"
 import { type PageChange, pageChanges } from "./page-changes.ts"
-import { pageLock } from "./page-lock.ts"
+import { pageLock, stopPageAt } from "./page-lock.ts"
 import { changePageStyle, changePageText, inlineRuns } from "./page-text.ts"
 import { type PageUnit, pageUnits } from "./page-units.ts"
 import type { PageStyle } from "./source-style.ts"
@@ -118,8 +119,11 @@ function changed(canvas: OpenCanvas, op: Record<string, unknown>): string | null
 /** Its agent heard of the changes up to this version; later ones stay to be told. */
 async function told(canvas: OpenCanvas, revision: unknown): Promise<Result<ArtifactSource>> {
   if (canvas.source.revision === revision && canvas.saved.hand !== undefined) {
+    const { ctx, home, file } = canvas
     canvas.saved.hand = undefined
     await writeCanvas(canvas)
+    const at = await stopPageAt(ctx, home, file)
+    if (at?.stop.surface === "plan") await noteEditTold(ctx, at.task, file)
   }
   return ok(canvas.source)
 }

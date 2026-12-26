@@ -4,6 +4,7 @@ import { parseOutline, progress } from "../core/docs/outline.ts"
 import { cardsPath } from "../core/docs/outline-files.ts"
 import { ownStageActive } from "../core/factory-runtime/stage-hold.ts"
 import { readDecided } from "../core/gate/decided.ts"
+import { planEdit } from "../core/gate/edit-told.ts"
 import type { GateFile } from "../core/gate/gate.ts"
 import { reviewTargets } from "../core/gate/revision.ts"
 import { activity } from "../core/helpers.ts"
@@ -77,6 +78,7 @@ export async function buildReviewGateSummary(
   const reviewInputUnknown =
     gateFile.planReviewCoverage === "unknown" ||
     (gateFile.planReviewCoverage === undefined && gateFile.reviewed !== undefined)
+  const edited = await planEdit(ctx, task, gateFile)
   return {
     id: gateFile.id,
     revision: gateFile.revision,
@@ -101,6 +103,7 @@ export async function buildReviewGateSummary(
     ...(gateFile.approvedDuring !== undefined ? { approvedDuring: gateFile.approvedDuring } : {}),
     ...(await planGateLock(ctx, task, gateFile)),
     ...(await planGateWritten(ctx, task, gateFile)),
+    ...(edited === null ? {} : { edited }),
     ...(gateFile.planReviewCoverage === "earlier" ? { reviewedBefore: true as const } : {}),
     ...(reviewInputUnknown ? { reviewInputUnknown: true as const } : {}),
     round:

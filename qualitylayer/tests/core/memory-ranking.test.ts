@@ -34,6 +34,20 @@ test("agent results preserve relevance when the best lesson's source changed", (
   ])
   expect(relevant.sources.state).toBe("changed")
 })
+
+test("a lesson that holds every word typed leads a page of any size", () => {
+  const rows = (...ids: string[]) => ids.map((id) => ({ id }))
+  const page = (repo: string[], you: string[], limit: number, exact: string[]) =>
+    composeHits(rows(...repo), rows(...you), limit, exact).map(({ id }) => id)
+  expect(page(["related"], ["kestrel"], 1, ["kestrel"])).toEqual(["kestrel"])
+  expect(page(["related"], ["kestrel"], 2, ["kestrel"])).toEqual(["kestrel", "related"])
+  // Between two that hold it, the repository's comes first, and the person's keep their slots.
+  expect(page(["r1"], ["y1"], 1, ["r1", "y1"])).toEqual(["r1"])
+  expect(page(["r1", "r2", "r3"], ["y1", "y2", "y3"], 4, ["y1", "y2", "y3"])).toEqual([
+    ...["y1", "y2", "y3", "r1"],
+  ])
+  expect(page(["r1", "r2", "r3"], ["y1"], 3, ["r1", "r2", "r3"])).toEqual(["r1", "r2", "y1"])
+})
 afterAll(() => embedder.close())
 const cleanups: (() => Promise<void>)[] = []
 afterEach(async () => {

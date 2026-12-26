@@ -191,7 +191,8 @@ export function strongPersonalHit(query: string, gist: string, similarity: numbe
  * One page from two ranked lists: the repository's relevance order, then the person's. Source
  * freshness remains a fact on each hit, not a new relevance order. The person keeps up to `PERSONAL_SLOTS` slots,
  * but never the page's last repository slot when it has more than one, and gets what the repository
- * leaves free. The total stays within `limit`. On the page, lessons in `exact` lead whoever they are about.
+ * leaves free. The total stays within `limit`. Lessons in `exact` lead whoever they are about, so the
+ * person's take every slot that is not left to one of the repository's.
  */
 export function composeHits<T extends { id: string; sources?: { state: string } }>(
   repo: T[],
@@ -199,8 +200,13 @@ export function composeHits<T extends { id: string; sources?: { state: string } 
   limit: number,
   exact: readonly string[] = [],
 ): T[] {
-  const kept = Math.min(you.length, PERSONAL_SLOTS, Math.max(limit - 1, 0))
+  const leads = new Set(exact)
+  const leading = (rows: T[]) => rows.filter(({ id }) => leads.has(id)).length
+  const kept = Math.max(
+    Math.min(you.length, PERSONAL_SLOTS, Math.max(limit - 1, 0)),
+    Math.min(leading(you), limit - leading(repo)),
+  )
   const first = repo.slice(0, limit - kept)
   const page = [...first, ...you.slice(0, limit - first.length)]
-  return exactFirst(page, new Set(exact), ({ id }) => id)
+  return exactFirst(page, leads, ({ id }) => id)
 }

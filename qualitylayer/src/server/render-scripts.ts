@@ -1,12 +1,13 @@
+import { PAGE_PAINT } from "../core/artifact/page-paint.ts"
+import { SET_PAGE_THEME } from "../core/artifact/page-theme.ts"
 import { STATE_NAME_MAX } from "../core/artifact/states.ts"
 
 /**
- * What ArtifactPageFrame sets on the page: `data-theme`, the `dark` class and `color-scheme` on the root,
- * as soon as the root exists and before the page's own scripts. The root may not exist yet at this point.
+ * The theme as ArtifactPageFrame gives it to the page, as soon as the root exists and before the page's
+ * own scripts. The root may not exist yet at this point.
  */
 export function themeSignalsScript(theme: "light" | "dark"): string {
-  const t = JSON.stringify(theme)
-  return `(() => { const set = () => { const root = document.documentElement; if (!root) return false; root.dataset.theme = ${t}; root.classList.toggle("dark", ${t} === "dark"); root.style.colorScheme = ${t}; return true }; if (!set()) { const watch = new MutationObserver(() => { if (set()) watch.disconnect() }); watch.observe(document, { childList: true }) } })()`
+  return `(() => { const set = () => { if (!document.documentElement) return false; ${SET_PAGE_THEME}(${JSON.stringify(theme)}); return true }; if (!set()) { const watch = new MutationObserver(() => { if (set()) watch.disconnect() }); watch.observe(document, { childList: true }) } })()`
 }
 
 export function readySelectorScript(waitFor: string): string {
@@ -28,20 +29,7 @@ export const LIGHT_GROUND_SCRIPT = `(() => {
   return bright(read(getComputedStyle(document.body).color)) < 0.4;
 })()`
 
-export const VISIBLE_CONTENT_SCRIPT = `(() => {
-  const body = document.body;
-  if (!body) return false;
-  const visible = element => {
-    const box = element.getBoundingClientRect();
-    if (box.width <= 0 || box.height <= 0) return false;
-    for (let node=element;node;node=node.parentElement) {
-      const style=getComputedStyle(node);
-      if (style.display==='none'||style.visibility==='hidden'||Number(style.opacity)===0) return false;
-    }
-    return true;
-  };
-  return [body,...body.querySelectorAll('*')].some(element => !['SCRIPT','STYLE','NOSCRIPT','TEMPLATE','META','LINK'].includes(element.tagName) && visible(element) && (element instanceof HTMLImageElement ? element.complete && element.naturalWidth > 0 : element instanceof HTMLCanvasElement ? element.width > 0 && element.height > 0 : element.tagName.toLowerCase()==='svg' ? element.childElementCount > 0 : [...element.childNodes].some(node=>node.nodeType===Node.TEXT_NODE && node.textContent.trim().length > 0) || (element.getAttribute('aria-label') || element.value || '').trim().length > 0));
-})()`
+export const VISIBLE_CONTENT_SCRIPT = `${PAGE_PAINT}().shows`
 
 export function targetBoxScript(width: number, section: string, crop: string): string {
   return `(() => {

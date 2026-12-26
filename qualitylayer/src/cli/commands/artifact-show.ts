@@ -19,6 +19,7 @@ import { textFence } from "../../core/terminal/render.ts"
 import { sketch } from "../../core/terminal/sketch.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { appCmd, artifactAppRoute } from "./app.ts"
+import { blankNotice } from "./artifact-blank.ts"
 import { formatShowMessage, isTerminalShow, type TerminalShowView } from "./artifact-render.ts"
 import {
   type ArtifactFlags,
@@ -108,6 +109,7 @@ async function finalizeShow(
   const opened =
     !terminal && flags.open === true && route !== null ? await appCmd(ctx, [route]) : null
   if (opened !== null && !opened.ok) return opened
+  const blank = await blankNotice(ctx, at, home, entry)
   return ok({
     artifact: entry.name,
     file: entry.file,
@@ -133,14 +135,15 @@ async function finalizeShow(
             .map((n) => `line ${n.line}: ${n.what}; the App shows nothing from the network`),
         }
       : {}),
-    message: formatShowMessage({
-      terminalView,
-      openedOk: opened?.ok === true,
-      source,
-      entry,
-      fresh,
-      unbound,
-    }),
+    message:
+      formatShowMessage({
+        terminalView,
+        openedOk: opened?.ok === true,
+        source,
+        entry,
+        fresh,
+        unbound,
+      }) + blank,
     ...(unbound
       ? { then: 'qualitylayer plan amend --by agent --note "<what changed and why>"' }
       : {}),

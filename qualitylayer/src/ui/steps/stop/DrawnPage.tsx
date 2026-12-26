@@ -2,7 +2,6 @@
 // second scrollbar. Annotate or selected words open the quick field on the spot.
 
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react"
-import { shownVersion } from "../../../core/stop/page-stamp.ts"
 import { FeedbackHint, SelectionChip } from "../../artifact/ArtifactFeedback.tsx"
 import {
   type ArtifactColumn,
@@ -20,6 +19,7 @@ import { LoadingState } from "../../kit/LoadingState.tsx"
 import { QuickAskHost } from "../../quick-ask/QuickAsk.tsx"
 import { type PageJumps, pageJumps, readAt, scrollerOf } from "./page-jumps.ts"
 import { inAppLook, PAGE_BLEED, usePageLook } from "./page-look.ts"
+import { useBlankPage } from "./use-blank-page.ts"
 import { type DrawnVersion, useDrawnPage } from "./use-drawn-page.ts"
 import { type KeepComment, usePageAsk } from "./use-page-ask.ts"
 import { useVersionLayouts } from "./use-version-layouts.ts"
@@ -39,7 +39,7 @@ export type DrawnPageHandle = PageJumps & {
   column: ArtifactColumn | null
   /** A version drawn since the person began to read. */
   newer: (() => void) | null
-  /** Nothing of the page could be read: reads it again. */
+  /** Nothing of the page could be read, or it shows nothing: reads it again. */
   failed: (() => void) | null
 }
 
@@ -139,6 +139,44 @@ function VersionFrame({
   )
 }
 
+/** The page, with its next version behind it. Out of sight while its document stands in for it. */
+function Versions({
+  shown,
+  next,
+  layouts,
+  attempt,
+  blank,
+  ...frame
+}: Pick<FrameProps, "title" | "width" | "height" | "theme"> & {
+  shown: DrawnVersion | null
+  next: DrawnVersion | null
+  layouts: ReturnType<typeof useVersionLayouts>["layouts"]
+  attempt: number
+  blank: boolean
+  worn: NonNullable<ReturnType<typeof usePageLook>>
+  laidOut: (version: DrawnVersion, said: ArtifactLayout) => void
+  own: (version: DrawnVersion) => Partial<FrameProps>
+}) {
+  const { height, laidOut, own, ...each } = frame
+  const versions = [shown, next].filter((version) => version !== null)
+  if (versions.length === 0) return null
+  return (
+    <div className="stop-frames" data-blank={blank || undefined} style={{ height }}>
+      {versions.map((version) => (
+        <VersionFrame
+          key={`${version.n}:${attempt}`}
+          {...each}
+          version={version}
+          front={version === shown}
+          height={layouts[version.n]?.height ?? height}
+          onLayout={(said) => laidOut(version, said)}
+          own={own(version)}
+        />
+      ))}
+    </div>
+  )
+}
+
 export function DrawnPage({
   host,
   file,
@@ -186,15 +224,13 @@ export function DrawnPage({
   })
   const { shown, next, newer, promote, showNewer } = page
   const html = shown?.html
-  useEffect(() => {
-    if (html !== undefined) onSeen(shownVersion(html))
-  }, [html, onSeen])
+  const blank = useBlankPage(shown, page.retry, onSeen)
   const ask = usePageAsk({
     ask: host.ask ?? undefined,
     keep,
     file,
     title,
-    html: shown?.html ?? "",
+    html: html ?? "",
   })
   writing.current = ask.armed || ask.places > 0
   const [selection, setSelection] = useSelectedWords(box)
@@ -210,11 +246,11 @@ export function DrawnPage({
     },
   })
 
-  const failed = shown === null && page.error !== null ? page.retry : null
+  const failed = shown === null && page.error !== null ? page.retry : blank.retry
   handleRef.current = {
     ...pageJumps(box, layout, (data) => ask.tellRef.current?.(data)),
     failed,
-    annotate: annotateOf(ask, shown),
+    annotate: annotateOf(ask, blank.retry === null ? shown : null),
     html,
     layout,
     column: inApp(column),
@@ -224,7 +260,24 @@ export function DrawnPage({
   useEffect(onHandle, [ask.armed, ask.canAsk, layout, newer, column, failed, html])
 
   const height = layout?.height ?? host.cache?.shape(file)?.height ?? UNKNOWN_LENGTH
-  const versions = [shown, next].filter((version) => version !== null)
+  const own = (version: DrawnVersion): Partial<FrameProps> => ({
+    blank: written ? "none" : "card",
+    onTrouble: (trouble) => blank.onTrouble(version, trouble),
+    onAsk: ask.onMark,
+    armed: ask.armed,
+    tellRef: ask.tellRef,
+    pins,
+    places,
+    onLocated,
+    onColumn: setColumn,
+    code: code.files,
+    onCode: code.open,
+    onSelection: setSelection,
+    onKey: (key) => {
+      if (key === "Escape" && writing.current) ask.handleEscape()
+    },
+    ...(ask.onMark !== undefined ? { onMark: ask.onMark } : {}),
+  })
   return (
     <div
       className="stop-drawn"
@@ -236,37 +289,21 @@ export function DrawnPage({
       {shown === null && !(written && failed !== null) ? (
         <Opening error={page.error} retry={page.retry} />
       ) : null}
-      {width > 0 && versions.length > 0 && worn !== null ? (
-        <div className="stop-frames" style={{ height }}>
-          {versions.map((version) => (
-            <VersionFrame
-              key={version.n}
-              version={version}
-              front={version === shown}
-              worn={worn}
-              title={title}
-              width={width + 2 * PAGE_BLEED}
-              height={layouts[version.n]?.height ?? height}
-              theme={host.theme}
-              onLayout={(said) => laidOut(version, said)}
-              own={{
-                armed: ask.armed,
-                tellRef: ask.tellRef,
-                pins,
-                places,
-                onLocated,
-                onColumn: setColumn,
-                code: code.files,
-                onCode: code.open,
-                onSelection: setSelection,
-                onKey: (key) => {
-                  if (key === "Escape" && writing.current) ask.handleEscape()
-                },
-                ...(ask.onMark !== undefined ? { onMark: ask.onMark } : {}),
-              }}
-            />
-          ))}
-        </div>
+      {width > 0 && worn !== null ? (
+        <Versions
+          shown={shown}
+          next={next}
+          layouts={layouts}
+          attempt={blank.attempt}
+          blank={written && blank.retry !== null}
+          worn={worn}
+          title={title}
+          width={width + 2 * PAGE_BLEED}
+          height={height}
+          theme={host.theme}
+          laidOut={laidOut}
+          own={own}
+        />
       ) : null}
       {host.ask ? (
         <QuickAskHost

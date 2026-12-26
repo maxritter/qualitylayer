@@ -473,26 +473,29 @@ export function ArtifactPage({
       }
     : undefined
   useShowAdding(selection, mark, withControls)
-  /** + on the States strip: the field opens on the page, ready to ask for another state. */
-  const askForState = (anchor: DOMRect) => {
-    if (!mark) return
-    const said: ArtifactMark = {
-      mark: "spot",
-      x: 0,
-      y: 0,
-      quote: shownState ?? layout?.states?.[0] ?? title,
-      path: [title, `States · ${(layout?.states ?? []).join(", ")}`],
-      boxes: [{ x: anchor.left, y: anchor.top, width: anchor.width, height: anchor.height }],
-    }
+  /** The field about the page as a whole: no part to widen to and no place to add. */
+  const askAbout = (said: ArtifactMark, prefill?: string) => {
     selection.clear()
-    // Not a place on the page: no part to widen to and no place to add.
     const {
       widen: _widen,
       add: _add,
       ...controls
-    } = withControls([said], `state-${Date.now()}`, "Add a state: ")
-    mark(said, controls)
+    } = withControls([said], `page-${Date.now()}`, prefill)
+    mark?.(said, controls)
   }
+  /** + on the States strip: the field opens on the page, ready to ask for another state. */
+  const askForState = (anchor: DOMRect) =>
+    askAbout(
+      {
+        mark: "spot",
+        x: 0,
+        y: 0,
+        quote: shownState ?? layout?.states?.[0] ?? title,
+        path: [title, `States · ${(layout?.states ?? []).join(", ")}`],
+        boxes: [{ x: anchor.left, y: anchor.top, width: anchor.width, height: anchor.height }],
+      },
+      "Add a state: ",
+    )
   const pins = useMemo(() => [...selection.pins, ...changes.pins], [selection.pins, changes.pins])
 
   const updated =
@@ -692,6 +695,8 @@ export function ArtifactPage({
           }}
           onLayout={setLayout}
           onRuntimeError={setRuntimeError}
+          onTheme={setTheme}
+          onAsk={mark ? askAbout : undefined}
           paged={folder.paged}
           pages={folder.pages}
           entryPage={folder.entryPage}

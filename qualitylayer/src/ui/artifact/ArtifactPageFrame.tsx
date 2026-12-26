@@ -8,6 +8,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import type { ArtifactElementRef, ArtifactRect } from "../../core/artifact/format.ts"
 import { type BridgeMessage, onScreen, readBridge } from "./artifact-frame-bridge.ts"
 import { buildFrameSource } from "./artifact-frame-source.ts"
+import { BlankPage } from "./BlankPage.tsx"
+import type { PageTheme, PageTrouble } from "./page-watch.ts"
+import { usePagePaint, useWornTheme } from "./use-page-paint.ts"
 
 export { onScreen, readBridge }
 
@@ -171,6 +174,16 @@ type Props = FrameHandlers & {
   places?: readonly ArtifactPlace[]
   /** The files whose parts open (`onCode`), as the page names them; a stable array. */
   code?: readonly string[]
+  /**
+   * What stands here while the page shows nothing: a card with a way on, only the words (`line`, for a
+   * small picture of the page), or nothing (`none`) where the caller says it (`onTrouble`).
+   */
+  blank?: "card" | "line" | "none"
+  onTrouble?: (trouble: PageTrouble | null) => void
+  /** Shows the page in the other theme with the caller's own switch; without it only this frame changes. */
+  onTheme?: ((theme: PageTheme) => void) | undefined
+  /** Asks the page's agent about it. */
+  onAsk?: ((mark: ArtifactMark) => void) | undefined
 }
 
 const NO_CODE: readonly string[] = []
@@ -310,20 +323,26 @@ export function ArtifactPageFrame({
   onLocated,
   onColumn,
   className,
-  theme,
+  theme: given,
   still = false,
   full = false,
   look,
   places,
   code = NO_CODE,
+  blank = "line",
+  onTrouble,
+  onTheme,
+  onAsk,
 }: Props) {
   const frame = useRef<HTMLIFrameElement | null>(null)
+  const [theme, wear] = useWornTheme(given, html)
   const initialTheme = useRef(theme)
   initialTheme.current = theme
   const source = useMemo(
     () => buildFrameSource(html, query, still, initialTheme.current),
     [html, query, still],
   )
+  const { attempt, trouble, retry } = usePagePaint({ frame, source, onTrouble })
   const handlers = useRef<FrameHandlers>({
     onSnapshot,
     onLayout,
@@ -406,20 +425,33 @@ export function ArtifactPageFrame({
     if (armed && marking) frame.current?.focus({ preventScroll: true })
   }, [armed, marking])
   return (
-    <iframe
-      ref={frame}
-      title={title}
-      className={className}
-      sandbox="allow-scripts"
-      referrerPolicy="no-referrer"
-      srcDoc={source}
-      onLoad={() => {
-        tell()
-        findPlaces()
-      }}
-      style={{ width, height, transform: `scale(${scale})` }}
-      data-testid="artifact-page-frame"
-      data-theme={theme}
-    />
+    <>
+      <iframe
+        key={attempt}
+        ref={frame}
+        title={title}
+        className={className}
+        sandbox="allow-scripts"
+        referrerPolicy="no-referrer"
+        srcDoc={source}
+        onLoad={() => {
+          tell()
+          findPlaces()
+        }}
+        style={{ width, height, transform: `scale(${scale})` }}
+        data-testid="artifact-page-frame"
+        data-theme={theme}
+      />
+      {trouble !== null && blank !== "none" ? (
+        <BlankPage
+          trouble={trouble}
+          size={{ width: width * scale, height: height * scale }}
+          look={blank}
+          onTheme={onTheme ?? wear}
+          onRetry={retry}
+          onAsk={onAsk}
+        />
+      ) : null}
+    </>
   )
 }

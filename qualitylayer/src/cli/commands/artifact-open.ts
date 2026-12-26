@@ -4,6 +4,7 @@ import { basename } from "node:path"
 import { registerProject } from "../../core/task/store.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { appCmd, artifactAppRoute } from "./app.ts"
+import { blankNotice } from "./artifact-blank.ts"
 import {
   type ArtifactFlags,
   badArgs,
@@ -42,10 +43,13 @@ export async function openCmd(
   const route = openRouteFor(at, found.data.home.scope, selected.data.file, flags)
   if (!route.ok) return route
   if (found.data.home.scope === "project") await registerProject(ctx, at.repo)
-  const opened = await appCmd(ctx, [
-    ...(flags.browser === true ? ["pair"] : []),
-    route.data,
-    ...(flags["no-open"] === true ? ["--no-open"] : []),
+  const [opened, blank] = await Promise.all([
+    appCmd(ctx, [
+      ...(flags.browser === true ? ["pair"] : []),
+      route.data,
+      ...(flags["no-open"] === true ? ["--no-open"] : []),
+    ]),
+    blankNotice(ctx, at, found.data.home, selected.data),
   ])
   if (!opened.ok) return opened
   return ok({
@@ -56,6 +60,6 @@ export async function openCmd(
     ...(typeof flags.query === "string" ? { query: flags.query } : {}),
     route: route.data,
     opened: opened.data,
-    message: `${flags["no-open"] === true ? "Prepared a link to" : "Opened"} the requested artifact page. The viewer jumps to an exact section match, first showing the declared state that section belongs to, and reports missing or ambiguous sections.`,
+    message: `${flags["no-open"] === true ? "Prepared a link to" : "Opened"} the requested artifact page. The viewer jumps to an exact section match, first showing the declared state that section belongs to, and reports missing or ambiguous sections.${blank}`,
   })
 }

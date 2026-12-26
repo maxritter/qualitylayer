@@ -43,6 +43,7 @@
 
 /* Failed: the outline steps back; one card says what happened and what to do. */
 .ql .ld-over{position:absolute;inset:0;display:grid;place-items:start center;padding:72px 16px 16px}
+.ql .ld-blank{display:grid;place-items:start center;box-sizing:border-box;width:100%;min-height:min(816px,calc(100vh - 140px));padding:72px 16px 16px;border:1px solid var(--line);border-radius:10px;background:var(--sunk)}
 .ql .ld-fail{width:100%;max-width:440px;padding:18px 20px 16px;border:1px solid var(--border);border-radius:12px;background:var(--bg);box-shadow:var(--pop)}
 .ql .ld-fail h2{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:14px;font-weight:600}
 .ql .ld-fail h2 i{width:8px;height:8px;border-radius:50%;background:var(--danger)}

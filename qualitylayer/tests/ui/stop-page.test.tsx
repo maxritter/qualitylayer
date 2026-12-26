@@ -267,6 +267,39 @@ describe("a page that does not open", () => {
   })
 })
 
+describe("a page that opens and shows nothing", () => {
+  const paints = (shown: ReturnType<typeof show>["shown"], state: string) => {
+    const frame = shown.getByTestId("artifact-page-frame") as HTMLIFrameElement
+    const said = new MessageEvent("message", { data: { type: "ql:paint", state } })
+    Object.defineProperty(said, "source", { value: frame.contentWindow })
+    rtl.act(() => void window.dispatchEvent(said))
+  }
+  test("gives way to the document until it shows", async () => {
+    const version = "b".repeat(64)
+    const task = { ...stepTask("verify"), gate: { target: "final" } } as unknown as TaskDetail
+    const { shown, load, again } = show(stop())
+    load.mockImplementation(async () => `${HTML}${versionMark(version)}`)
+    again(stop({ page: page({ revision: version }) }))
+    await shown.findByTestId("artifact-page-frame")
+    paints(shown, "blank")
+    expect(shown.getByTestId("stop-quiet").textContent).toContain("did not open")
+    expect(shown.getAllByTestId("stop-document")).toHaveLength(1)
+    expect(shown.queryByTestId("blank-page")).toBeNull()
+    await rtl.waitFor(() =>
+      expect(seenAtGate(task)).toEqual({ pageDigest: unopenedVersion(version) }),
+    )
+    paints(shown, "drawn")
+    expect(shown.queryByTestId("stop-document")).toBeNull()
+    await rtl.waitFor(() => expect(seenAtGate(task)).toEqual({ pageDigest: version }))
+    // Another try loads the page anew.
+    paints(shown, "blank")
+    const before = shown.getByTestId("artifact-page-frame")
+    rtl.fireEvent.click(shown.getByRole("button", { name: "Try again" }))
+    expect(shown.getByTestId("artifact-page-frame")).not.toBe(before)
+    expect(shown.queryByTestId("stop-document")).toBeNull()
+  })
+})
+
 describe("Compare", () => {
   const names = () =>
     rtl.screen

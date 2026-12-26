@@ -3,6 +3,7 @@
 // the page, and a small script, the frame's only way to speak, that tells the App the page's natural
 // size, its parts, the words selected and, once the person arms Feedback, the spot or area they marked.
 
+import { SET_PAGE_THEME } from "../core/artifact/page-theme.ts"
 import { CODE_LINKS, PAGE_HEADINGS, PAGE_HEIGHT, PAGE_PLACES } from "./artifact-bridge-page.ts"
 
 /** What an artifact may load: nothing from anywhere; inline styles and scripts, `data:` pictures and fonts.
@@ -32,6 +33,7 @@ export function withPolicy(html: string): string {
  * panning, full length, the files that open; and for the places to find.
  */
 export const BRIDGE = `(() => {
+  const setTheme = ${SET_PAGE_THEME};
   const post = (data) => parent.postMessage(Object.assign({ type: "ql:artifact" }, data), "*");
   const failed = (value) => { let message; try { message = String(value && value.message || value || "The artifact's script failed"); } catch (_) { message = "The artifact's script failed"; } post({ kind: "runtime-error", message: message.slice(0, 600) }); };
   addEventListener("error", (event) => { if (event.message) failed(event.message); });
@@ -603,9 +605,7 @@ ${PAGE_PLACES}  const describe = (raw) => {
     showFull(data.full === true);
     setCodePaths(data.code);
     if (data.theme === "light" || data.theme === "dark") {
-      document.documentElement.dataset.theme = data.theme;
-      document.documentElement.classList.toggle("dark", data.theme === "dark");
-      document.documentElement.style.colorScheme = data.theme;
+      setTheme(data.theme);
       if (typeof CustomEvent === "function") dispatchEvent(new CustomEvent("ql:artifact-mode", { detail: { theme: data.theme } }));
     }
     reportSelection();

@@ -1,5 +1,6 @@
 import { GripHorizontalIcon } from "lucide-react"
 import {
+  type CSSProperties,
   type PointerEvent,
   type ReactNode,
   useLayoutEffect,
@@ -100,6 +101,7 @@ function LiveFrame({
         armed={!play}
         select={!play}
         multi
+        blank="card"
         onMark={(m) => onPick(m.quote, m.canvasElement)}
         onPage={onPage}
         onKey={(key) => {
@@ -277,12 +279,15 @@ export function CanvasStage(props: Props) {
               <div className="av-window" style={{ height: f.height * scale }}>
                 {active.id === f.id && !f.note ? (
                   <div
-                    style={{
-                      width: f.width,
-                      height: f.height,
-                      transform: `scale(${scale})`,
-                      transformOrigin: "top left",
-                    }}
+                    style={
+                      {
+                        width: f.width,
+                        height: f.height,
+                        transform: `scale(${scale})`,
+                        transformOrigin: "top left",
+                        "--unscale": 1 / scale,
+                      } as CSSProperties
+                    }
                   >
                     <LiveFrame {...props} html={marked} />
                   </div>

@@ -1,3 +1,5 @@
+import { SET_PAGE_THEME } from "../artifact/page-theme.ts"
+
 const DARK_ICON =
   '<svg class="ql-theme-ic ql-theme-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>'
 const LIGHT_ICON =
@@ -57,7 +59,8 @@ const CLI_TOGGLE_SNIPPET =
   'if(window.parent!==window){btn.hidden=true;btn.style.display="none";return;}' +
   'var key="ql-export-theme";' +
   'function saved(){try{var v=localStorage.getItem(key);return v==="dark"||v==="light"?v:null}catch(_){return null}}' +
-  'function apply(t,persist){document.documentElement.dataset.theme=t;document.documentElement.classList.toggle("dark",t==="dark");document.documentElement.style.colorScheme=t;btn.setAttribute("aria-pressed",t==="dark"?"true":"false");if(persist){try{localStorage.setItem(key,t)}catch(_){}}try{window.dispatchEvent(new CustomEvent("ql:artifact-mode",{detail:{theme:t}}))}catch(_){}}' +
+  `function apply(t,persist){${SET_PAGE_THEME}(t);` +
+  'btn.setAttribute("aria-pressed",t==="dark"?"true":"false");if(persist){try{localStorage.setItem(key,t)}catch(_){}}try{window.dispatchEvent(new CustomEvent("ql:artifact-mode",{detail:{theme:t}}))}catch(_){}}' +
   'var initial=saved()||(document.documentElement.dataset.theme==="dark"?"dark":document.documentElement.dataset.theme==="light"?"light":document.documentElement.classList.contains("dark")?"dark":(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));' +
   "apply(initial,false);" +
   'btn.addEventListener("click",function(){apply(document.documentElement.dataset.theme==="dark"?"light":"dark",true)});' +

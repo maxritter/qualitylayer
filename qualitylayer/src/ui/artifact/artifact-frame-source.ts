@@ -1,11 +1,13 @@
+import { SET_PAGE_THEME } from "../../core/artifact/page-theme.ts"
 import { withCsp } from "../reader/ArtifactFrame.tsx"
+import { PAGE_WATCH } from "./page-watch.ts"
 
 /**
  * Runs before the page's own scripts and markup: focus, scrollIntoView and autofocus do nothing.
  * The frame runs authored scripts, so the host's `inert` cannot stop them; a focused element in a
  * frame scrolls every ancestor to show it.
  */
-export const STILL_GUARD = `<script>(() => {
+export const STILL_GUARD = `<script data-ql>(() => {
   const none = function () {};
   for (const proto of [HTMLElement.prototype, window.SVGElement && SVGElement.prototype, window.MathMLElement && MathMLElement.prototype]) if (proto) proto.focus = none;
   Element.prototype.scrollIntoView = none;
@@ -21,7 +23,7 @@ export const STILL_GUARD = `<script>(() => {
 
 // Change media queries in the live document; changing srcdoc would discard authored state.
 // Keep each original query so a second theme choice can reverse the first one.
-const MEDIA_THEME = `<script>(() => {
+const MEDIA_THEME = `<script data-ql>(() => {
   const originals = new WeakMap();
   const query = (owner, text, theme) => {
     if (!originals.has(owner)) {
@@ -46,11 +48,11 @@ const MEDIA_THEME = `<script>(() => {
   });
 })();</script>`
 
+/** At the start of the head; a page without one keeps its doctype first. */
 function injectHead(html: string, snippet: string): string {
-  if (!snippet) return html
-  return /<head\b[^>]*>/i.test(html)
-    ? html.replace(/<head\b[^>]*>/i, (match) => match + snippet)
-    : snippet + html
+  const place = /<head\b[^>]*>/i.exec(html) ?? /^\s*<!doctype[^>]*>/i.exec(html)
+  const at = place === null ? 0 : place.index + place[0].length
+  return html.slice(0, at) + snippet + html.slice(at)
 }
 
 export function buildFrameSource(
@@ -60,15 +62,16 @@ export function buildFrameSource(
   choice: "light" | "dark" | undefined,
 ): string {
   const seed =
+    PAGE_WATCH +
     (still ? STILL_GUARD : "") +
     (query === undefined
       ? ""
-      : `<script>window.QL_PREVIEW_QUERY=${JSON.stringify(query).replaceAll("<", "\\u003c")};</script>`)
+      : `<script data-ql>window.QL_PREVIEW_QUERY=${JSON.stringify(query).replaceAll("<", "\\u003c")};</script>`)
   const page = injectHead(html, seed)
   if (!choice) return withCsp(`${page}${MEDIA_THEME}`)
-  const start = `<script>document.documentElement.dataset.theme=${JSON.stringify(choice)};document.documentElement.classList.toggle("dark",${JSON.stringify(choice)}==="dark");document.documentElement.style.colorScheme=${JSON.stringify(choice)};</script>`
+  const start = `<script data-ql>${SET_PAGE_THEME}(${JSON.stringify(choice)});</script>`
   const themed = injectHead(page, start)
   return withCsp(
-    `${themed}${MEDIA_THEME}<script>dispatchEvent(new CustomEvent("ql:artifact-mode",{detail:{theme:${JSON.stringify(choice)}}}));</script>`,
+    `${themed}${MEDIA_THEME}<script data-ql>dispatchEvent(new CustomEvent("ql:artifact-mode",{detail:{theme:${JSON.stringify(choice)}}}));</script>`,
   )
 }

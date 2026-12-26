@@ -189,9 +189,9 @@
       if(window.QL_CONVERSATION_FOOTER){state.railOpen=true;state.railTab="agent";state.railWidth=Number(new URLSearchParams(window.QL_PREVIEW_QUERY??location.search).get("sidebar")) || 520;}
       // Focused pages open one state directly: an open ⌘K, the limits popover, a Settings section.
       if (window.QL_PAGE_PRESET) { const p = window.QL_PAGE_PRESET; Object.assign(state, p, p.route ? { route: Object.assign({}, state.route, p.route) } : {}, p.config ? { config: Object.assign({}, state.config, p.config) } : {}); }
-      // A task or an artifact while it opens: ?state=opening|finding|slow|failed picks the loading state on a page that has one.
+      // A task or an artifact while it opens: ?state=opening|finding|slow|failed|blank|blank-dark picks the loading state on a page that has one.
       const loadingState = new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("state");
-      if (state.loading && ["opening", "finding", "slow", "failed"].includes(loadingState)) state.loading = loadingState;
+      if (state.loading && ["opening", "finding", "slow", "failed", "blank", "blank-dark"].includes(loadingState)) state.loading = loadingState;
       if (state.route.view === "lasting" && state.route.artifactName && !state.lib.some((item) => item.id === state.route.artifactName)) { const named = state.lib.find((item) => item.name === state.route.artifactName); if (named) state.route.artifactName = named.id; }
       // The first route opens with its own sidebars at once, so nothing jumps after the first paint.
       if (!(window.QL_PAGE_PRESET && ("navOpen" in window.QL_PAGE_PRESET || "railOpen" in window.QL_PAGE_PRESET)) && ["task", "lasting"].includes(state.route.view) && window.QL_PAGE_PRESET) Object.assign(state, sidebarsFor(state.route));

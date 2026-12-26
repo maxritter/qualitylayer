@@ -113,6 +113,30 @@ function LoadingOutline({ kind }: { kind: LoadingStateProps["kind"] }) {
   return kind === "task" ? <PageOutline /> : <ListOutline />
 }
 
+/** The one card of something that did not open or shows nothing: what happened and what to do. */
+export function FailedCard({
+  title,
+  why,
+  children,
+}: {
+  title: string
+  why: string
+  children: ReactNode
+}) {
+  return (
+    <div className="q-ld-over">
+      <section className="q-ld-fail" role="alert">
+        <h2>
+          <span className="q-ld-mark" aria-hidden="true" />
+          {title}
+        </h2>
+        <p>{why}</p>
+        <div className="q-ld-act">{children}</div>
+      </section>
+    </div>
+  )
+}
+
 function LoadingFailure({
   kind,
   error,
@@ -127,27 +151,18 @@ function LoadingFailure({
   back?: LoadingStateProps["back"]
 }) {
   return (
-    <div className="q-ld-over">
-      <section className="q-ld-fail" role="alert">
-        <h2>
-          <span className="q-ld-mark" aria-hidden="true" />
-          {failedTitle ?? "This didn't open"}
-        </h2>
-        <p>{error.message}</p>
-        <div className="q-ld-act">
-          {onRetry ? (
-            <button type="button" className="q-btn primary" onClick={onRetry}>
-              {kind === "artifact" ? "Reload" : "Try again"}
-            </button>
-          ) : null}
-          {back ? (
-            <button type="button" className="q-btn quiet" onClick={back.onClick}>
-              {back.label}
-            </button>
-          ) : null}
-        </div>
-      </section>
-    </div>
+    <FailedCard title={failedTitle ?? "This didn't open"} why={error.message}>
+      {onRetry ? (
+        <button type="button" className="q-btn primary" onClick={onRetry}>
+          {kind === "artifact" ? "Reload" : "Try again"}
+        </button>
+      ) : null}
+      {back ? (
+        <button type="button" className="q-btn quiet" onClick={back.onClick}>
+          {back.label}
+        </button>
+      ) : null}
+    </FailedCard>
   )
 }
 

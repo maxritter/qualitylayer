@@ -49,7 +49,7 @@ screens, and the card shows the picture where the person answers. For a workflow
 each point comment from `artifact comments <name>` after correcting its part (standalone project artifact
 feedback is retired). `artifact check <name> --render` once a page is drawn, and
 after a batch of changes, loads every changed page (`--page <page>` for one) at its authored and compact widths in both themes. The 390 px phone check is for products people open on a phone; for a desktop-only product (its PRODUCT.md or DESIGN.md says so) declare `<meta name="ql:surface" content="desktop">` so the second width is a real desktop one (1024 or 1440 px). `runtime-error`,
-`blocked-request`, `render-failed` and `unresponsive-page` are defects. `artifact shot <name> --matrix`
+`blocked-request`, `render-failed`, `blank-page` and `unresponsive-page` are defects. `artifact shot <name> --matrix`
 takes the four pictures (`--page`, `--width`, `--theme`, `--section`); open them and reject a blank, stale
 or clipped render. If a picture reaches the 16,000 px height limit, capture the remaining sections with `--section`.
 Mark prototype-only controls (state switches that are not part of the design) `data-ql-controls`;

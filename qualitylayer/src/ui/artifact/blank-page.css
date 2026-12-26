@@ -1,0 +1,23 @@
+/* A page that shows nothing: the App's words stand over its empty area (BlankPage.tsx). */
+.dg-blank {
+  position: absolute;
+  inset: 0 auto auto 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--ql-bg-sunken);
+  color: var(--ql-text);
+}
+/* Inside a scaled canvas the words keep their size. */
+.dg-blank > .q-ld-over {
+  zoom: var(--unscale, 1);
+}
+.dg-blank-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px;
+  color: var(--ql-text-muted);
+  font-size: 13px;
+  text-align: center;
+}

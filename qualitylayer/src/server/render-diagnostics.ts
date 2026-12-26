@@ -26,6 +26,8 @@ export type ShotSpec = {
   onDiagnostics?: (found: ShotDiagnostics) => void
   /** After the picture, ask the page once whether its main thread still answers (needs `onDiagnostics`). */
   probeResponsive?: boolean
+  /** After the picture, look whether the page shows anything (needs `onDiagnostics`). */
+  probeBlank?: boolean
 }
 
 export type UrlShotSpec = ShotSpec & {
@@ -46,6 +48,8 @@ export type ShotDiagnostics = {
   unresponsive?: true
   /** The page is light although it was drawn in the dark theme (only with `probeResponsive`). */
   staysLight?: true
+  /** The page shows nothing (only with `probeBlank`): why, or "" when it cannot be told. */
+  blank?: string
   clipped?: { pageHeight: number; capturedHeight: number }
 }
 
@@ -132,6 +136,7 @@ export function diagnosticsCollector() {
   const blocked = new Set<string>()
   let unresponsive = false
   let staysLight = false
+  let blank: string | undefined
   const clip = (text: string) => text.slice(0, DIAGNOSTIC_CHARS)
   const sink: Sink = {
     requested: new Map<string, string>(),
@@ -156,11 +161,15 @@ export function diagnosticsCollector() {
     markLight: () => {
       staysLight = true
     },
+    markBlank: (cause: string) => {
+      blank = cause
+    },
     result: (): ShotDiagnostics => ({
       errors,
       blocked: [...blocked],
       ...(unresponsive ? { unresponsive: true as const } : {}),
       ...(staysLight ? { staysLight: true as const } : {}),
+      ...(blank === undefined ? {} : { blank }),
     }),
   }
 }

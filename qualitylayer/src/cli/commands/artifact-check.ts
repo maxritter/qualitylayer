@@ -8,6 +8,7 @@ import type { ArtifactFile } from "../../core/artifact/store.ts"
 import { stopOfFile } from "../../core/stop/stops.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { findChrome, NO_CHROME } from "../../server/render.ts"
+import { blankWords } from "./artifact-blank.ts"
 import { designCheck, isDesign } from "./artifact-design.ts"
 import {
   type ArtifactFlags,
@@ -53,7 +54,7 @@ async function renderCheck<S extends Source>(
       chrome,
       html,
       matrixViews(artifactMeta(html).width ?? 1280, html),
-      { probeResponsive: true },
+      { probeResponsive: true, probeBlank: true },
       (drawnHtml) => {
         rendered = drawnHtml
       },
@@ -107,6 +108,8 @@ function collectRenderFindings(drawn: Awaited<ReturnType<typeof drawViews>>) {
           ? `${where}: ${url} was blocked; folder artifacts pack only statically referenced assets into the page — reference it in static HTML/CSS or inline it as a data: URL`
           : `${where}: ${url} was blocked; the page may load nothing from the network, so embed it`,
       })
+    if (each.blank !== undefined)
+      findings.push({ rule: "blank-page", message: `${where}: ${blankWords(each)}` })
     if (each.unresponsive)
       findings.push({
         rule: "unresponsive-page",

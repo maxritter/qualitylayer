@@ -292,7 +292,8 @@
     min-width: 0;
   }
   /* A page that did not open leaves no gap over its document; it still says how wide the column is. */
-  .stop-drawn:empty {
+  .stop-drawn:empty,
+  .stop-drawn:has(> .stop-frames[data-blank]) {
     margin-bottom: -22px;
   }
   /* As far past the column as the page's own padding (page-column.ts): what it draws stands on it. */
@@ -301,6 +302,14 @@
     grid-area: 1 / 1;
     margin: -12px;
     overflow: hidden;
+  }
+  /* It shows nothing and its document stands below: still drawn, so the page can say when it shows. */
+  .stop-frames[data-blank] {
+    position: absolute;
+    inset: 0 0 auto;
+    max-height: 320px;
+    opacity: 0;
+    pointer-events: none;
   }
   .stop-frame iframe {
     display: block;

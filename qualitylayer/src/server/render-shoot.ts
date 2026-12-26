@@ -1,4 +1,5 @@
 import { pathToFileURL } from "node:url"
+import { capturePdf, capturePng, type TargetBox } from "./render-capture.ts"
 import type { Send } from "./render-chrome.ts"
 import {
   diagnosticsCollector,
@@ -7,10 +8,9 @@ import {
   type UrlShotSpec,
 } from "./render-diagnostics.ts"
 import { loopbackUrl } from "./render-locate.ts"
+import { type EvalFn, probeAfterPicture } from "./render-probes.ts"
 import {
   decodeAssetsScript,
-  LIGHT_GROUND_SCRIPT,
-  PDF_IMAGE_PAGES_SCRIPT,
   RENDERED_DOM_SCRIPT,
   readySelectorScript,
   selectStateScript,
@@ -19,18 +19,6 @@ import {
   VISIBLE_CONTENT_SCRIPT,
 } from "./render-scripts.ts"
 import { openStates } from "./render-states.ts"
-
-/** The tallest picture drawn; a longer page is cut there. */
-const MAX_HEIGHT = 16_000
-/**
- * The responsiveness probe: a moment for scripts that start after the picture (a lazy section, an
- * observer), then the time a trivial evaluation may take. A healthy page answers in milliseconds.
- */
-const PROBE_SETTLE_MS = 750
-const PROBE_ANSWER_MS = 2_000
-
-type EvalFn = <T>(expression: string) => Promise<T>
-type TargetBox = { x: number; y: number; w: number; h: number }
 
 async function setupTarget(
   send: Send,
@@ -139,93 +127,6 @@ async function resolveCaptureBox(
   return box
 }
 
-async function capturePdf(
-  send: Send,
-  sessionId: string,
-  evaluate: EvalFn,
-  imagePages: boolean | undefined,
-): Promise<Uint8Array> {
-  if (imagePages && !(await evaluate<boolean>(PDF_IMAGE_PAGES_SCRIPT)))
-    throw new Error("The export page exceeds the PDF size limit")
-  const printed = (await send(
-    "Page.printToPDF",
-    {
-      printBackground: true,
-      preferCSSPageSize: true,
-      displayHeaderFooter: false,
-      marginTop: 0,
-      marginBottom: 0,
-      marginLeft: 0,
-      marginRight: 0,
-    },
-    sessionId,
-  )) as { data: string }
-  return Uint8Array.from(Buffer.from(printed.data, "base64"))
-}
-
-async function capturePng(
-  send: Send,
-  sessionId: string,
-  spec: ShotSpec,
-  box: TargetBox,
-): Promise<{ png: Uint8Array; clipped?: ShotDiagnostics["clipped"] }> {
-  if (spec.refuseClipped && (box.h > MAX_HEIGHT || box.w > 8_000)) {
-    throw new Error("This page is too large for a complete image export; use a paginated document")
-  }
-  const height = Math.max(
-    1,
-    Math.min(spec.height ?? Math.ceil(box.h), MAX_HEIGHT, Math.ceil(box.h) || 1),
-  )
-  const clipped =
-    spec.height === undefined && height < Math.ceil(box.h)
-      ? { pageHeight: Math.ceil(box.h), capturedHeight: height }
-      : undefined
-  const shot = (await send(
-    "Page.captureScreenshot",
-    {
-      format: "png",
-      captureBeyondViewport: true,
-      clip: {
-        x: Math.max(0, box.x),
-        y: Math.max(0, box.y),
-        width: Math.max(1, Math.min(Math.ceil(box.w), 8_000)),
-        height,
-        scale: spec.scale ?? 1,
-      },
-    },
-    sessionId,
-  )) as { data: string }
-  return { png: Uint8Array.from(Buffer.from(shot.data, "base64")), clipped }
-}
-
-async function probePageResponsive(evaluate: EvalFn): Promise<boolean> {
-  // A script that keeps the main thread busy (often one reacting to its own DOM changes) still
-  // draws a picture, but the viewer can neither scroll it nor stop it using a whole CPU core.
-  await Bun.sleep(PROBE_SETTLE_MS)
-  return Promise.race([
-    evaluate<number>("1").then(
-      () => true,
-      () => true,
-    ),
-    Bun.sleep(PROBE_ANSWER_MS).then(() => false),
-  ])
-}
-
-/** What only a drawn page can tell. False once it stopped answering: then nothing more can be asked. */
-async function probeAfterPicture(
-  evaluate: EvalFn,
-  spec: ShotSpec,
-  collector: ReturnType<typeof diagnosticsCollector>,
-): Promise<boolean> {
-  if (!spec.probeResponsive) return true
-  if (!(await probePageResponsive(evaluate))) {
-    collector.markUnresponsive()
-    return false
-  }
-  if (spec.theme === "dark" && (await evaluate<boolean>(LIGHT_GROUND_SCRIPT))) collector.markLight()
-  return true
-}
-
 async function navigateAndLoad(
   send: Send,
   sessionId: string,
@@ -269,6 +170,16 @@ async function showOneState(evaluate: EvalFn, spec: ShotSpec): Promise<void> {
     )
 }
 
+/** What the page shows, for whoever asked for it. True when that is enough and no picture is due. */
+async function readShown(evaluate: EvalFn, spec: ShotSpec): Promise<boolean> {
+  if (spec.requireVisibleContent && !(await evaluate<boolean>(VISIBLE_CONTENT_SCRIPT)))
+    throw new Error("The artifact did not render visible content. Nothing new was shared.")
+  if (!spec.onRendered && !spec.textEnough) return false
+  const shown = await evaluate<string>(RENDERED_DOM_SCRIPT)
+  spec.onRendered?.(shown)
+  return spec.textEnough?.(shown) === true
+}
+
 export async function shootOne(
   send: Send,
   page: string,
@@ -291,13 +202,7 @@ export async function shootOne(
     if (!(await stillHere())) throw new Error("The artifact navigated away before its picture")
     if (!capture) await showOneState(evaluate, spec)
     const box = await resolveCaptureBox(evaluate, spec, capture, deadline)
-    if (spec.requireVisibleContent && !(await evaluate<boolean>(VISIBLE_CONTENT_SCRIPT)))
-      throw new Error("The artifact did not render visible content. Nothing new was shared.")
-    if (spec.onRendered || spec.textEnough) {
-      const shown = await evaluate<string>(RENDERED_DOM_SCRIPT)
-      spec.onRendered?.(shown)
-      if (spec.textEnough?.(shown)) return new Uint8Array()
-    }
+    if (await readShown(evaluate, spec)) return new Uint8Array()
     if (spec.format === "pdf") return await capturePdf(send, sessionId, evaluate, spec.imagePages)
     const captured = await capturePng(send, sessionId, spec, box)
     clipped = captured.clipped

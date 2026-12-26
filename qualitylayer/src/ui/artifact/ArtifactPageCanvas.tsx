@@ -127,6 +127,8 @@ export function ArtifactPageCanvas({
   onClearRuntimeError,
   onLayout,
   onRuntimeError,
+  onTheme,
+  onAsk,
   paged,
   pages,
   entryPage,
@@ -172,6 +174,9 @@ export function ArtifactPageCanvas({
   onClearRuntimeError: () => void
   onLayout: (next: ArtifactLayout) => void
   onRuntimeError: (message: string) => void
+  onTheme: (theme: "light" | "dark") => void
+  /** Opens the field that asks the page's agent about it. */
+  onAsk?: (said: ArtifactMark) => void
   paged: boolean
   pages: readonly ArtifactPageInfo[]
   entryPage: ArtifactPageInfo | undefined
@@ -287,6 +292,9 @@ export function ArtifactPageCanvas({
               {...(shownState !== undefined ? { state: shownState } : {})}
               onLayout={onLayout}
               onRuntimeError={onRuntimeError}
+              blank="card"
+              onTheme={onTheme}
+              onAsk={onAsk}
               onPage={handleFramePage}
               onKey={onKey}
               onAnchor={({ x, y }) => {

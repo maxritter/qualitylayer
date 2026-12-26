@@ -374,6 +374,8 @@ export function ArtifactPreviewDialog({
                 tellRef={point.tellRef}
                 pins={point.canAsk ? point.pins : undefined}
                 onMark={point.onMark}
+                blank="card"
+                onAsk={point.onMark}
                 state={focused?.state}
                 onLayout={setCurrent}
                 onKey={onFrameKey}

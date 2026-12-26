@@ -1211,18 +1211,33 @@
   }
 
   /* ── Opening a task, an artifact, the Artifacts list or Home: the App's own frame stays; only the content waits as a quiet outline under one status line.
-     s.loading is "opening", "finding" (an artifact whose own details have not arrived), "slow" (after five seconds, with the time) or "failed" (a card with Try again). ?state= picks one. ── */
+     s.loading is "opening", "finding" (an artifact whose own details have not arrived), "slow" (after five seconds, with the time) or "failed" (a card with Try again). An opened artifact page that shows nothing is "blank" (in both themes) or "blank-dark". ?state= picks one. ── */
   const LOADING_STATES = [["opening", "Opening"], ["slow", "Slow"], ["failed", "Failed"]];
   const FINDING = ["finding", "Finding it"];
+  const BLANK = [["blank", "Shows nothing"], ["blank-dark", "Nothing in Dark"]];
   function LoadingSwitch({ app, kind }) {
     const [target, setTarget] = useState(null);
     useEffect(() => { setTarget(document.querySelector(".pstrip-bar")); }, []);
-    const states = kind === "artifact" ? [LOADING_STATES[0], FINDING].concat(LOADING_STATES.slice(1)) : LOADING_STATES;
+    const states = kind === "artifact" ? [LOADING_STATES[0], FINDING].concat(LOADING_STATES.slice(1), BLANK) : LOADING_STATES;
     return target ? ReactDOM.createPortal(<label className="pstrip-k">Loading <select aria-label="Loading state" value={app.s.loading} onChange={(e) => app.set({ loading: e.target.value })}>{states.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>, target) : null;
+  }
+  /** The page opened and shows nothing: one card stands in its place, with a way on. It leaves by itself once the page shows. */
+  function BlankPage({ app, dark }) {
+    const ask = () => app.toast("The question field opens beside the button with the request and its cause written, ready to send.");
+    return (
+      <div className="ld-blank">
+        <section className="ld-fail" role="alert">
+          <h2><i aria-hidden="true" />This page shows nothing{dark ? " in Dark" : ""}</h2>
+          <p>{dark ? "Its own styles hide it here. It shows in Light." : "Its script failed: steps is undefined"}</p>
+          <div className="ld-act"><Btn pri onClick={() => app.set({ loading: null })}>{dark ? "Show it in Light" : "Try again"}</Btn><Btn quiet onClick={ask}>Ask the agent to fix it</Btn></div>
+        </section>
+      </div>
+    );
   }
   /** The content while it loads. kind "task" draws a step page's outline; "artifact" a framed page on the canvas; "library" two project groups of rows. */
   function LoadingState({ app, kind, what, why, back }) {
     const state = app.s.loading;
+    if (kind === "artifact" && state.startsWith("blank")) return <><LoadingSwitch app={app} kind={kind} /><BlankPage app={app} dark={state === "blank-dark"} /></>;
     const slow = state === "slow", failed = state === "failed";
     const retry = () => app.set({ loading: "opening" });
     const bar = (w, extra) => <div className={"ld-bar " + w + (extra ? " " + extra : "")} />;

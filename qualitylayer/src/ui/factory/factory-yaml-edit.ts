@@ -24,11 +24,15 @@ export function updateParameterDefaultInYaml(
   return setEntryKey(yaml, { section: "parameters", entry: paramId, key: "default" }, scalar(value))
 }
 
-/** Words YAML 1.1 reads as true or false when they stand without quotes. */
-const BOOLEAN_WORDS: ReadonlySet<unknown> = new Set(["off", "on", "yes", "no"])
+/** Words YAML reads as true, false or nothing when they stand without quotes. */
+const YAML_WORD = /^(?:true|false|null|yes|no|on|off|y|n)$/i
+/** Text that means itself without quotes, in a block and between `{ … }`. */
+const PLAIN_TEXT = /^[a-z][\w./-]*(?: [\w./-]+)*$/i
 
 const scalar = (value: string | boolean | number): string =>
-  BOOLEAN_WORDS.has(value) ? `"${value}"` : String(value)
+  typeof value === "string" && (YAML_WORD.test(value) || !PLAIN_TEXT.test(value))
+    ? JSON.stringify(value)
+    : String(value)
 
 /** One key of one entry in a section: `memory` of `plan` under `stages:`. */
 type EntryKey = { section: string; entry: string; key: string }

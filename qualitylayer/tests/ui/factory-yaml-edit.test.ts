@@ -111,6 +111,29 @@ describe("one value of factory.yaml", () => {
     expect(updateParameterDefaultInYaml(factory(before), "last", false)).toBe(factory(after))
   })
 
+  test.each([
+    ['{ type: string, default: "AGPL-*, GPL-*", scope: task }', "MIT"],
+    ["{ type: string, default: 'it''s, x', scope: task }", "MIT"],
+    ["{ type: string, default: x, scope: task }", "a, b"],
+    ["{ type: string, default: x, scope: task }", ""],
+    ['{ type: string, label: "a, default: q", default: x }', "MIT"],
+    ['{ "type": "string", "default": "x, y" }', 'say "a", {b}'],
+  ])("a text parameter on one line, %s, set to %j keeps its other keys", (entry, value) => {
+    const factory = `x-qualitylayer:\n  parameters:\n    deny: ${entry}\n`
+    const next = updateParameterDefaultInYaml(factory, "deny", value)
+    expect(read(next)["x-qualitylayer"].parameters).toEqual({
+      deny: { ...(parseYaml(entry) as object), default: value },
+    })
+  })
+
+  test.each(["a: b", "x # y", "[a", "*", "", "5", "true"])(
+    "a text parameter over several lines set to %j stays that text",
+    (value) => {
+      const next = updateParameterDefaultInYaml(FACTORY, "first", value)
+      expect(read(next)["x-qualitylayer"].parameters).toMatchObject({ first: { default: value } })
+    },
+  )
+
   test("a parameter the file does not have changes nothing", () => {
     expect(updateParameterDefaultInYaml(FACTORY, "plan", true)).toBe(FACTORY)
   })

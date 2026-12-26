@@ -35,12 +35,20 @@ export function setStageKeyInYaml(
   return lines.join("\n")
 }
 
+const QUOTED = `"(?:[^"\\\\]|\\\\.)*"|'(?:[^']|'')*'`
+
 /** The one-line `{ … }` with the key's value in it: in place of the old one, or as its first. */
 export function inlineKey(line: string, key: string, value: string): string {
-  const standing = new RegExp(`([{,]\\s*${escapeRegExp(key)}:\\s*)(?:\\{[^}]*\\}|[^,{}]*[^,{}\\s])`)
-  return standing.test(line)
-    ? line.replace(standing, (_, before: string) => `${before}${value}`)
-    : line.replace("{", () => `{ ${key}: ${value},`)
+  const old = `(?:${QUOTED}|\\{[^}]*\\}|[^,{}]*[^,{}\\s])`
+  // Quoted text is passed over whole: what looks like the key inside it is not the key.
+  const parts = new RegExp(
+    `([{,]\\s*["']?${escapeRegExp(key)}["']?:\\s*)${old}|[{,:[]\\s*(?:${QUOTED})`,
+    "g",
+  )
+  const standing = [...line.matchAll(parts)].find(([, before]) => before !== undefined)
+  if (!standing) return line.replace("{", () => `{ ${key}: ${value},`)
+  const [whole, before] = standing
+  return `${line.slice(0, standing.index)}${before}${value}${line.slice(standing.index + whole.length)}`
 }
 
 /** The line of `key` directly under line `parent`; -1 when it is not there. */

@@ -3,12 +3,8 @@
 import { BotMessageSquareIcon, SquareTerminalIcon } from "lucide-react"
 import { useRef } from "react"
 import type { AgentView } from "../../../core/config-values.ts"
-import {
-  moveSidebarTab,
-  optionTabId,
-  optionTitle,
-  useCompactSwitch,
-} from "./view-switch-helpers.ts"
+import { openTabForKey } from "../../kit/tab-keys.ts"
+import { optionTabId, optionTitle, useCompactSwitch } from "./view-switch-helpers.ts"
 
 const OPTIONS = [
   { id: "conversation", label: "Conversation", Icon: BotMessageSquareIcon },
@@ -128,7 +124,7 @@ export function ViewSwitch({
           }}
           onSelect={onChange}
           onArrowKey={(event) => {
-            if (tabs) moveSidebarTab(event)
+            if (tabs) openTabForKey(event)
             else move(event, index)
           }}
         />

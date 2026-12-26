@@ -2,7 +2,7 @@ import { FilesIcon, XIcon } from "lucide-react"
 import { type ReactNode, useEffect, useRef } from "react"
 import { useTerminalLayout } from "../agent-window/layout.tsx"
 import { TerminalResizer } from "../agent-window/TerminalResizer.tsx"
-import { navigateSidebarTabs } from "./sidebar-keys.ts"
+import { openTabForKey } from "../kit/tab-keys.ts"
 
 export function StandaloneArtifactSidebar({
   title,
@@ -45,12 +45,7 @@ export function StandaloneArtifactSidebar({
         inert={!open}
       >
         <div className="rs-top">
-          <div
-            className="rs-seg rs-view-tabs"
-            role="tablist"
-            aria-label="Artifact views"
-            onKeyDown={navigateSidebarTabs}
-          >
+          <div className="rs-seg rs-view-tabs" role="tablist" aria-label="Artifact views">
             <span className="rs-agent-view-tabs" ref={open ? layout?.views : undefined} />
             <button
               type="button"
@@ -60,6 +55,7 @@ export function StandaloneArtifactSidebar({
               aria-selected={files}
               tabIndex={files ? 0 : -1}
               onClick={() => layout?.setPanel("files")}
+              onKeyDown={openTabForKey}
             >
               <FilesIcon className="tab-ic" aria-hidden="true" />
               <span className="rs-tab-label">Files</span>

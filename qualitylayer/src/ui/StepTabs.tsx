@@ -6,8 +6,9 @@
 // reached yet still opens: its page is the one sentence of what will happen there.
 
 import { cn } from "cn"
-import { Fragment, type KeyboardEvent, type ReactNode, useRef } from "react"
+import { Fragment, type ReactNode } from "react"
 import { type Item, openCount } from "../core/items.ts"
+import { tabForKey } from "./kit/tab-keys.ts"
 import { WhoMark } from "./kit/WhoMark.tsx"
 import { type StageTab, type TabTone, viewedStep } from "./model.ts"
 import { ApprovesIcon } from "./shell/approves.tsx"
@@ -69,6 +70,7 @@ function StepTabButton({
         data-tone={tone}
         className="q-tab"
         onClick={() => onOpen(tab.key)}
+        onKeyDown={(event) => tabForKey(event)?.focus()}
       >
         <WhoMark who={MARK[tone]} running={tone === "live"} />
         {tab.label}
@@ -91,22 +93,6 @@ function StepTabButton({
       </button>
     </Fragment>
   )
-}
-
-function moveTabFocus(row: HTMLDivElement | null, key: string): boolean {
-  const keys = ["ArrowLeft", "ArrowRight", "Home", "End"]
-  if (!keys.includes(key)) return false
-  const buttons = [...(row?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])]
-  const here = buttons.indexOf(document.activeElement as HTMLButtonElement)
-  if (here === -1 || buttons.length === 0) return false
-  const next =
-    key === "Home"
-      ? 0
-      : key === "End"
-        ? buttons.length - 1
-        : (here + (key === "ArrowRight" ? 1 : -1) + buttons.length) % buttons.length
-  buttons[next]?.focus()
-  return true
 }
 
 export function StepTabs({
@@ -140,24 +126,13 @@ export function StepTabs({
   approves?: boolean
 }) {
   const at = viewedStep(view)
-  const row = useRef<HTMLDivElement | null>(null)
-  // ← and → move between the steps; Home and End go to the first and the last.
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (moveTabFocus(row.current, event.key)) event.preventDefault()
-  }
   // One stop in the Tab order: the step in view, or the first step.
   const stop = tabs.find((tab) => tab.step === at) ?? tabs[0]
   // An earlier task has no steps to draw.
   if (tabs.length === 0) return null
   return (
     <div className="q-tabs" data-testid="stage-tabs">
-      <div
-        ref={row}
-        role="tablist"
-        aria-label="The task's steps"
-        className="flex items-end gap-1"
-        onKeyDown={onKeyDown}
-      >
+      <div role="tablist" aria-label="The task's steps" className="flex items-end gap-1">
         {tabs.map((tab) => {
           const asked = items !== undefined ? openCount(items, tab.step) : 0
           const need = needs !== null && needs.step === tab.step ? needs : null

@@ -7,31 +7,11 @@ import {
   SquareTerminalIcon,
   XIcon,
 } from "lucide-react"
-import type { KeyboardEvent } from "react"
 import type { useTerminalLayout } from "../agent-window/layout.tsx"
+import { openTabForKey } from "../kit/tab-keys.ts"
 import { Hint } from "./Hint.tsx"
 
 type TerminalLayout = NonNullable<ReturnType<typeof useTerminalLayout>>
-
-function handleTabListKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return
-  const tabs = [
-    ...event.currentTarget.querySelectorAll<HTMLButtonElement>(
-      '[role="tab"]:not(:disabled):not([aria-disabled="true"])',
-    ),
-  ]
-  const index = tabs.indexOf(event.target as HTMLButtonElement)
-  if (index < 0) return
-  event.preventDefault()
-  const next =
-    event.key === "Home"
-      ? 0
-      : event.key === "End"
-        ? tabs.length - 1
-        : (index + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length
-  tabs[next]?.click()
-  tabs[next]?.focus()
-}
 
 function FilesTabBadge({
   artifactsNew,
@@ -72,6 +52,7 @@ function TerminalOrAgentTab({
       tabIndex={shown === "terminal" ? 0 : -1}
       aria-controls="terminal-right-panel"
       onClick={() => terminalLayout.setPanel("terminal")}
+      onKeyDown={openTabForKey}
     >
       {taskAgent ? (
         <BotIcon className="tab-ic" aria-hidden="true" />
@@ -153,6 +134,7 @@ export function RightSidebarHeader({
       tabIndex={shown === "files" ? 0 : -1}
       aria-controls="rs-panel"
       onClick={onChooseFiles}
+      onKeyDown={openTabForKey}
     >
       <FolderIcon className="tab-ic" aria-hidden="true" />
       <span className="rs-tab-label">Files</span>
@@ -176,7 +158,6 @@ export function RightSidebarHeader({
         aria-label={label}
         data-files={shared ? "true" : undefined}
         data-files-first={filesFirst ? "true" : undefined}
-        onKeyDown={handleTabListKeyDown}
       >
         {filesFirst ? (
           <>

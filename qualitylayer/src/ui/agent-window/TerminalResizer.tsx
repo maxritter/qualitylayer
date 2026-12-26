@@ -1,6 +1,9 @@
 import type { KeyboardEvent } from "react"
-import { useResizeDrag } from "../useResizeDrag.ts"
+import { useSplitter } from "../useSplitter.ts"
 import { useTerminalLayout } from "./layout.tsx"
+
+/** The narrowest the sidebar goes before it collapses. */
+const MIN_WIDTH = 320
 
 function isPlainEnter(event: KeyboardEvent): boolean {
   const noModifiers = !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey
@@ -33,7 +36,7 @@ function handleResizerKey(
   }
   if (event.key === "Home" || event.key === "End") {
     event.preventDefault()
-    options.resize(event.key === "Home" ? 320 : options.maxWidth)
+    options.resize(event.key === "Home" ? MIN_WIDTH : options.maxWidth)
   }
 }
 
@@ -46,48 +49,41 @@ export function TerminalResizer({
 }) {
   const layout = useTerminalLayout()
   const size = layout?.width ?? 520
-  const drag = useResizeDrag({
-    axis: "x",
-    size,
+  const splitter = useSplitter({
+    label: sidebar ? "Resize sidebar width" : "Resize terminal width",
+    title: onCollapse
+      ? "Drag towards the outer edge to collapse; Enter collapses; double-click resets"
+      : "Drag to resize; use arrow keys or double-click to reset",
+    value: size,
+    min: MIN_WIDTH,
+    max: layout?.maxWidth ?? size,
     direction: -1,
     onResize: (next) => {
       if (onCollapse && next <= 80) {
-        drag.cancel()
+        splitter.cancel()
         onCollapse()
         return
       }
-      layout?.resize(Math.max(320, next))
+      layout?.resize(Math.max(MIN_WIDTH, next))
+    },
+    onReset: () => layout?.reset(),
+    onKeyDown: (event) => {
+      if (!layout) return
+      handleResizerKey(event, {
+        size,
+        maxWidth: layout.maxWidth,
+        resize: layout.resize,
+        cancelDrag: splitter.cancel,
+        ...(onCollapse ? { onCollapse } : {}),
+      })
     },
   })
   if (!layout) return null
   return (
-    // biome-ignore lint/a11y/useSemanticElements: the focusable window splitter carries an adjustable value, unlike a static rule
     <div
-      role="separator"
-      className={`q-terminal-resizer vertical${drag.active ? " dragging" : ""}`}
-      tabIndex={0}
+      {...splitter.props}
+      className={`q-terminal-resizer vertical${splitter.dragging ? " dragging" : ""}`}
       data-terminal-sidebar-resizer={sidebar ? "" : undefined}
-      aria-label={sidebar ? "Resize sidebar width" : "Resize terminal width"}
-      aria-orientation="vertical"
-      aria-valuenow={size}
-      aria-valuemin={320}
-      aria-valuemax={layout.maxWidth}
-      title={
-        onCollapse
-          ? "Drag towards the outer edge to collapse; Enter collapses; double-click resets"
-          : "Drag to resize; use arrow keys or double-click to reset"
-      }
-      onDoubleClick={layout.reset}
-      onPointerDown={drag.start}
-      onKeyDown={(event) =>
-        handleResizerKey(event, {
-          size,
-          maxWidth: layout.maxWidth,
-          resize: layout.resize,
-          cancelDrag: drag.cancel,
-          ...(onCollapse ? { onCollapse } : {}),
-        })
-      }
     />
   )
 }

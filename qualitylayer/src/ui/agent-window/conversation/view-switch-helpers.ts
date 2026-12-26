@@ -14,28 +14,6 @@ const GAP = 12
 /** The Chat header's width below which the switch shows its icons alone. */
 const NARROW_BAR = 900
 
-export function moveSidebarTab(event: React.KeyboardEvent<HTMLButtonElement>) {
-  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return
-  const list = event.currentTarget.closest('[role="tablist"]')
-  const tabs = [
-    ...(list?.querySelectorAll<HTMLButtonElement>(
-      '[role="tab"]:not(:disabled):not([aria-disabled="true"])',
-    ) ?? []),
-  ]
-  const from = tabs.indexOf(event.currentTarget)
-  if (from < 0) return
-  event.preventDefault()
-  event.stopPropagation()
-  const next =
-    event.key === "Home"
-      ? 0
-      : event.key === "End"
-        ? tabs.length - 1
-        : (from + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length
-  tabs[next]?.click()
-  tabs[next]?.focus()
-}
-
 /** What a tab needs to show its name and count uncut, however wide the row stretches it. */
 function tabNeed(tab: HTMLElement) {
   const range = document.createRange()

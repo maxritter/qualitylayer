@@ -4,7 +4,7 @@
 import { cn } from "cn"
 import { useCallback, useRef, useState } from "react"
 import { applyResizerDrag, handleResizerKeyDown, resizerTitle } from "./resizer-helpers.ts"
-import { useResizeDrag } from "./useResizeDrag.ts"
+import { useSplitter } from "./useSplitter.ts"
 
 export type StoredWidth = {
   width: number
@@ -79,9 +79,13 @@ export function Resizer({
   expandedWidth = width,
 }: Props) {
   const beforeDrag = useRef(expandedWidth)
-  const drag = useResizeDrag({
-    axis: "x",
-    size: width,
+  const splitter = useSplitter({
+    label,
+    title: resizerTitle(label, collapsed, Boolean(onCollapse)),
+    value: width,
+    min: collapsed ? width : min,
+    max,
+    valueText: collapsed ? "Collapsed; drag outward or press Enter to expand" : undefined,
     direction: side === "right" ? 1 : -1,
     onResize: (next) =>
       applyResizerDrag(next, {
@@ -91,46 +95,33 @@ export function Resizer({
         onResize,
         onCollapse,
         onExpand,
-        cancelDrag: () => drag.cancel(),
+        cancelDrag: () => splitter.cancel(),
       }),
     onDragging: (active) => {
       if (active) beforeDrag.current = expandedWidth
       onDragging?.(active)
     },
+    onReset: () => {
+      onReset()
+      if (collapsed) onExpand?.()
+    },
+    onKeyDown: (event) =>
+      handleResizerKeyDown(event, {
+        side,
+        width,
+        collapsed,
+        expandedWidth,
+        onResize,
+        onCollapse,
+        onExpand,
+        cancelDrag: () => splitter.cancel(),
+      }),
+    focusOnPress: Boolean(onCollapse || onExpand),
   })
 
   return (
-    // biome-ignore lint/a11y/useSemanticElements: the ARIA window-splitter pattern is a focusable separator; <hr> cannot hold focus or a value
     <div
-      role="separator"
-      aria-orientation="vertical"
-      aria-label={label}
-      aria-valuenow={width}
-      aria-valuemin={collapsed ? width : min}
-      aria-valuetext={collapsed ? "Collapsed; drag outward or press Enter to expand" : undefined}
-      aria-valuemax={max}
-      tabIndex={0}
-      title={resizerTitle(label, collapsed, Boolean(onCollapse))}
-      onPointerDown={(event) => {
-        if (onCollapse || onExpand) event.currentTarget.focus({ preventScroll: true })
-        drag.start(event)
-      }}
-      onDoubleClick={() => {
-        onReset()
-        if (collapsed) onExpand?.()
-      }}
-      onKeyDown={(e) =>
-        handleResizerKeyDown(e, {
-          side,
-          width,
-          collapsed,
-          expandedWidth,
-          onResize,
-          onCollapse,
-          onExpand,
-          cancelDrag: () => drag.cancel(),
-        })
-      }
+      {...splitter.props}
       className={cn(
         "group absolute top-0 bottom-0 z-20 w-4 touch-none cursor-col-resize outline-none",
         side === "right" ? "-right-2" : "-left-2",
@@ -140,7 +131,7 @@ export function Resizer({
       <span
         className={cn(
           "absolute top-0 bottom-0 left-1/2 w-px -translate-x-1/2 bg-transparent transition-colors group-hover:bg-mint-line group-focus-visible:bg-mint",
-          drag.active && "bg-mint",
+          splitter.dragging && "bg-mint",
         )}
       />
     </div>

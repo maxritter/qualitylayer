@@ -1,7 +1,7 @@
 // A shared plan becomes a task at Plan: its page (or its text) is the original the planner maps, its
 // designs and text stand beside it, and nothing in it is approved.
 
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { TASK_ARTIFACTS } from "../artifact/format.ts"
 import { excludeArtifacts } from "../artifact/store.ts"
@@ -12,10 +12,17 @@ import type { RepoRef } from "../paths.ts"
 import { stopPageName } from "../stop/names.ts"
 import { escapeHtml } from "../stop/splice.ts"
 import { planStop } from "../stop/stops.ts"
-import { adoptExistingPlan, replaceSharedPlan, type SharedOriginal } from "../task/adoption.ts"
+import {
+  adoptExistingPlan,
+  type OriginalSource,
+  replaceSharedPlan,
+  type SharedOriginal,
+} from "../task/adoption.ts"
 import type { Task } from "../task/store.ts"
 import { type Bundle, PLAN_TEXT, textOf } from "./bundle.ts"
+import { readBundle } from "./bundle-read.ts"
 import { commentsText, placeWords } from "./comments.ts"
+import { SHARE_PAGE_MAX_BYTES } from "./limits.ts"
 import { saveSharedPage, taskPage } from "./records.ts"
 import { shareRefused } from "./refusal.ts"
 import type { SharedComment } from "./types.ts"
@@ -90,27 +97,62 @@ async function rememberPlan(ctx: Ctx, task: Task, { title, lineage, comments }: 
   })
 }
 
+type PlanOptions = { type?: "feature" | "bugfix"; title?: string; answers?: Answers }
+type Started = { task: Task; created: boolean }
+
+async function startShared(
+  ctx: Ctx,
+  repo: RepoRef,
+  bundle: Bundle,
+  { type = bundle.type, title = bundle.title, answers }: PlanOptions,
+): Promise<Result<Started>> {
+  const source = sharedOriginal(bundle)
+  if (!source.ok) return source
+  const adopted = await adoptExistingPlan(ctx, repo, source.data, {
+    title,
+    ...(type ? { type } : {}),
+    ...(answers ? { answers } : {}),
+  })
+  if (adopted.ok && adopted.data.created) {
+    await copyDesigns(ctx, repo, adopted.data.task, bundle)
+    await rememberPlan(ctx, adopted.data.task, bundle)
+  }
+  return adopted
+}
+
 export async function openAsPlan(
   ctx: Ctx,
   repo: RepoRef,
   bundle: Bundle,
   options: { answers?: Answers } = {},
 ): Promise<Result<Task>> {
-  const source = sharedOriginal(bundle)
-  if (!source.ok) return source
-  const { title, type } = bundle
-  const adopted = await adoptExistingPlan(ctx, repo, source.data, {
-    title,
-    ...(type ? { type } : {}),
-    ...options,
-  })
-  if (!adopted.ok) return adopted
-  const { task, created } = adopted.data
-  if (created) {
-    await copyDesigns(ctx, repo, task, bundle)
-    await rememberPlan(ctx, task, bundle)
-  }
-  return ok(task)
+  const started = await startShared(ctx, repo, bundle, options)
+  return started.ok ? ok(started.data.task) : started
+}
+
+/** The plan in a file that Share made; null for any other file, which is the person's own plan. */
+async function planInFile(ctx: Ctx, source: OriginalSource): Promise<Result<Bundle | null>> {
+  if (source.kind !== "file" || !/\.html$/i.test(source.path) || !ctx.fs.readRegularFile)
+    return ok(null)
+  const path = resolve(ctx.env.cwd(), source.path)
+  const bytes = await ctx.fs.readRegularFile(path, SHARE_PAGE_MAX_BYTES).catch(() => null)
+  const read = bytes === null ? null : await readBundle(new TextDecoder().decode(bytes))
+  if (read === null || (read.ok && read.data.bundle?.kind !== "plan")) return ok(null)
+  return read.ok ? ok(read.data.bundle) : read
+}
+
+/** Starts a task from a plan: the person's own as it is, a shared one with all that came with it. */
+export async function adoptPlan(
+  ctx: Ctx,
+  repo: RepoRef,
+  source: OriginalSource,
+  options: PlanOptions = {},
+): Promise<Result<Started>> {
+  const shared = await planInFile(ctx, source)
+  if (!shared.ok) return shared
+  return shared.data === null
+    ? adoptExistingPlan(ctx, repo, source, options)
+    : startShared(ctx, repo, shared.data, options)
 }
 
 /** The next version of a shared plan, in the task that is still planning the earlier one. */

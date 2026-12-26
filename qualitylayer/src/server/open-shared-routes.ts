@@ -73,10 +73,17 @@ async function shownPage(ctx: Ctx, url: URL): Promise<Result<{ html: string }>> 
   return read.ok ? ok({ html: withBridge(read.data.page) }) : read
 }
 
-/** `/api/shared/<action>`: look at a link or a file, show its page, open it. */
+/** The page as it came, with its data: New task takes a shared plan along as a file. */
+function wholePage(ctx: Ctx, url: URL): Result<{ html: string }> {
+  const html = readingOf(ctx, url.searchParams.get("ticket") ?? "")
+  return html === null ? gone() : ok({ html })
+}
+
+/** `/api/shared/<action>`: look at a link or a file, show its page, take it along, open it. */
 export async function openSharedCall(call: ShareCall, action: string | undefined, url: URL) {
   const { method } = call.request
   if (action === "page") return method === "GET" ? json(await shownPage(call.ctx, url)) : null
+  if (action === "file") return method === "GET" ? json(wholePage(call.ctx, url)) : null
   if (method !== "POST") return null
   return action === "preview" ? preview(call) : json(await open(call))
 }

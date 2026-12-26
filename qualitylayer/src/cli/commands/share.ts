@@ -1,7 +1,7 @@
 // `artifact share`, `plan share` and `verify share`: the App's Share, by command. A link cannot be
 // taken back, so what looks like a key stops the command before anything is sent.
 
-import { newPassword } from "../../core/share/password.ts"
+import { newPassword } from "../../core/share/new-password.ts"
 import type { ShareContents } from "../../core/share/types.ts"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import type { ShareTarget } from "../../server/share-page.ts"
@@ -70,7 +70,8 @@ export async function shareTarget(
     password.data === undefined ? {} : { password: password.data },
   )
   if (!shared.ok) return shared
-  const { link, round, contents, warning } = shared.data
+  const { link, round, contents } = shared.data
+  const warning = [shared.data.warning, shared.data.note].filter(Boolean).join(" ")
   return ok({
     url: link.url,
     ends: new Date(link.ends).toISOString(),

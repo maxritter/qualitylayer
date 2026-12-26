@@ -10,7 +10,7 @@ import { body, json } from "./http-result.ts"
 import { openSharedCall } from "./open-shared-routes.ts"
 import { ArtifactBodyError } from "./request-body.ts"
 import { sharedFile, sharePage, shareState } from "./share.ts"
-import type { ShareTarget } from "./share-page.ts"
+import type { ShareChoice, ShareTarget } from "./share-page.ts"
 import { targetOfFile, targetOfStop } from "./share-target.ts"
 
 export type ShareCall = { ctx: Ctx; request: Request; mayChange: boolean; onOpened: () => void }
@@ -19,7 +19,7 @@ export type ShareCall = { ctx: Ctx; request: Request; mayChange: boolean; onOpen
 const SHARE =
   /^\/api\/(tasks|projects)\/([^/]+)\/(?:artifacts\/([^/]+)\/share|share\/([a-z0-9-]+))(\/file)?$/
 
-const OPENING = /^\/api\/shared\/(preview|open|page)$/
+const OPENING = /^\/api\/shared\/(preview|open|page|file)$/
 
 async function targetOf(ctx: Ctx, path: RegExpExecArray): Promise<Result<ShareTarget>> {
   const [, scope, id = "", file, step = ""] = path
@@ -31,8 +31,12 @@ async function targetOf(ctx: Ctx, path: RegExpExecArray): Promise<Result<ShareTa
 }
 
 /** The HTML export that carries its source, as the App hands any export to the browser. */
-async function exportedFile(ctx: Ctx, target: ShareTarget): Promise<Result<ExportFile>> {
-  const page = await sharedFile(ctx, target)
+async function exportedFile(
+  ctx: Ctx,
+  target: ShareTarget,
+  choice: ShareChoice,
+): Promise<Result<ExportFile>> {
+  const page = await sharedFile(ctx, target, choice)
   if (!page.ok) return page
   const { html, title, warning } = page.data
   return ok({
@@ -49,12 +53,18 @@ async function shareCall(
 ): Promise<Response | null> {
   const target = await targetOf(ctx, path)
   if (!target.ok) return json(target)
-  if (path[5] !== undefined)
-    return request.method === "POST" ? json(await exportedFile(ctx, target.data)) : null
-  if (request.method === "GET") return json(await shareState(ctx, target.data))
+  const asFile = path[5] !== undefined
+  if (request.method === "GET" && !asFile) return json(await shareState(ctx, target.data))
   if (request.method !== "POST") return null
-  const { password } = await body(request)
-  return json(await sharePage(ctx, target.data, typeof password === "string" ? { password } : {}))
+  const { password, comments } = await body(request)
+  const choice = { comments: comments !== false }
+  if (asFile) return json(await exportedFile(ctx, target.data, choice))
+  return json(
+    await sharePage(ctx, target.data, {
+      ...choice,
+      ...(typeof password === "string" ? { password } : {}),
+    }),
+  )
 }
 
 export async function shareRoute(call: ShareCall, url: URL): Promise<Response | null> {

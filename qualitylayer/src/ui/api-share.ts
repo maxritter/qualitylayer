@@ -1,6 +1,7 @@
 // Share and Open shared, as the App calls them. The types are the server's own.
 
 import type { ExportFile } from "../core/export/types.ts"
+import { SHARED_PLAN_FILE } from "../core/interaction-docs/attachment-rules.ts"
 import type {
   OpenedShare,
   OpenShared,
@@ -37,15 +38,15 @@ export const shareApi = {
     call<ShareState>(shareUrl(place), { signal: signal ?? AbortSignal.timeout(LONG_MS) }),
 
   /** Makes a link to the page as it is now; one made before stays until it ends. */
-  link: (place: SharePlace, password?: string) =>
+  link: (place: SharePlace, { password, comments }: { password?: string; comments: boolean }) =>
     call<ShareState & { link: ShareLink }>(shareUrl(place), {
       method: "POST",
-      ...sent(password ? { password } : {}),
+      ...sent({ comments, ...(password ? { password } : {}) }),
     }),
 
   /** The whole page as an HTML file that QualityLayer opens again: Export's HTML, all pages. */
-  file: (place: SharePlace) =>
-    call<ExportFile>(`${shareUrl(place)}/file`, { method: "POST", ...sent({}) }),
+  file: (place: SharePlace, comments: boolean, signal?: AbortSignal) =>
+    call<ExportFile>(`${shareUrl(place)}/file`, { method: "POST", ...sent({ comments }, signal) }),
 }
 
 export const openSharedApi = {
@@ -68,6 +69,12 @@ export const openSharedApi = {
   /** The page of a preview, for the frame artifacts are shown in. */
   page: async (ticket: string) =>
     (await call<{ html: string }>(`/api/shared/page?ticket=${enc(ticket)}`)).html,
+
+  /** A shared plan as the file New task starts from, with everything that came with it. */
+  planFile: async (ticket: string) => {
+    const { html } = await call<{ html: string }>(`/api/shared/file?ticket=${enc(ticket)}`)
+    return new File([html], SHARED_PLAN_FILE, { type: "text/html" })
+  },
 
   /** Opens what was looked at, as the person chose. */
   open: (asked: OpenShared) =>

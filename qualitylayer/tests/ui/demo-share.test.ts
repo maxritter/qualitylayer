@@ -24,10 +24,10 @@ const refusalOf = (asked: Promise<unknown>) => asked.then(() => "opened", shareR
 
 test("a link made in the demo is there when the card opens again", async () => {
   expect(await shareApi.state(PLACE)).toMatchObject({ link: null, round: 1 })
-  const { link } = await shareApi.link(PLACE, "slack-water")
+  const { link } = await shareApi.link(PLACE, { password: "slack-water", comments: true })
   expect(link).toMatchObject({ password: "slack-water" })
   expect((await shareApi.state(PLACE)).link).toEqual(link)
-  expect((await shareApi.file(PLACE)).name).toBe("tide.html")
+  expect((await shareApi.file(PLACE, true)).name).toBe("tide.html")
   expect(await shareApi.state({ task: "platform~demo", step: "plan" })).toMatchObject({
     link: null,
   })

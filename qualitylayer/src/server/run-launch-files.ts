@@ -1,5 +1,6 @@
 import { lstat } from "node:fs/promises"
 import { join } from "node:path"
+import { uploadLimit } from "../core/interaction-docs/attachment-rules.ts"
 import {
   type Attachment,
   attachmentProblem,
@@ -39,7 +40,7 @@ export async function readLaunchBody(
   if (
     !parts.length ||
     parts.length > MAX_ATTACHMENTS ||
-    parts.some((part) => typeof part === "string" || part.size > MAX_ATTACHMENT_BYTES)
+    parts.some((part) => typeof part === "string" || part.size > uploadLimit(part.name, true))
   )
     throw new Error("Attach one to six files, each 10 MB or smaller.")
   const files: Incoming[] = []
@@ -75,7 +76,7 @@ async function readRegisteredLaunchEntries(
       throw new Error(
         "The original launch file receipt changed. The previous conversation is kept.",
       )
-    const bytes = await boundedLaunchFile(saved.path, MAX_ATTACHMENT_BYTES)
+    const bytes = await boundedLaunchFile(saved.path, uploadLimit(saved.name, true))
     if (bytes.length !== saved.size || saved.missing)
       throw new Error(
         "An original launch file is missing or changed. The previous conversation is kept.",

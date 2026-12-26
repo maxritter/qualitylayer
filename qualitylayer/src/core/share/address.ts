@@ -4,17 +4,11 @@
 
 import type { Ctx, Http } from "../../ctx.ts"
 import { addressOverride } from "../install/address-policy.ts"
+import { sharedPageUrl } from "./link.ts"
+
+export { sharedPageUrl }
 
 export const SHIP_API = "https://api.shipstatic.com"
-const LINK = /^https:\/\/([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.shipstatic\.com(?:[/?#]\S*)?$/i
-/** ShipStatic's own sites, which hold no shared page. */
-const THEIRS = new Set(["api", "www", "my", "docs", "mcp", "screenshots", "status", "blog"])
-
-/** The page a link names, or null when it is no link to one. */
-export function sharedPageUrl(pasted: string): string | null {
-  const label = LINK.exec(pasted.trim())?.[1]?.toLowerCase()
-  return label === undefined || THEIRS.has(label) ? null : `https://${label}.shipstatic.com/`
-}
 
 /** Test builds only: a local server that stands in for ShipStatic. Shipped builds ignore it. */
 const STAND_IN = "QUALITYLAYER_SHIPSTATIC_URL"

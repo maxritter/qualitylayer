@@ -7,9 +7,11 @@ import { ok, type Result } from "../../ctx.ts"
 import { beforeBodyEnd } from "../export/theme-toggle.ts"
 import { attrOf, type Element, elementsOf, splice } from "../stop/splice.ts"
 import { SHARE_PACKED_MAX_BYTES, SHARE_UNPACKED_MAX_BYTES } from "./limits.ts"
+import { BUNDLE_TYPE } from "./link.ts"
 import { damaged, shareRefused } from "./refusal.ts"
 
-export const BUNDLE_TYPE = "application/vnd.qualitylayer.bundle"
+export { BUNDLE_TYPE }
+
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/
 
 /** The block for `value`, or null when it is larger than a page may carry. */

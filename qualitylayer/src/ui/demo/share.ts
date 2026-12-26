@@ -22,7 +22,13 @@ const refused = (reason: ShareReason, message: string) =>
 
 const shares = new Map<string, NonNullable<ShareState["link"]>>()
 
+const kindOf = (key: string): ShareState["kind"] => {
+  if (key.endsWith("/share/plan")) return "plan"
+  return key.endsWith("/share/verify") ? "verify" : "artifact"
+}
+
 const stateOf = (key: string, title: string): ShareState => ({
+  kind: kindOf(key),
   link: shares.get(key) ?? null,
   changed: false,
   round: 1,
@@ -122,6 +128,7 @@ export async function demoShareAnswer(
   const share = SHARE.exec(pathname)
   if (share) return shareAnswer(request, share)
   if (pathname === "/api/shared/preview") return lookedAt(request)
-  if (pathname === "/api/shared/page") return json({ ok: true, html: PAGE })
+  if (pathname === "/api/shared/page" || pathname === "/api/shared/file")
+    return json({ ok: true, html: PAGE })
   return pathname === "/api/shared/open" ? opened(request, pages) : null
 }

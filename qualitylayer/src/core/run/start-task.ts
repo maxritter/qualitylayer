@@ -2,7 +2,8 @@ import { type Ctx, err, ok } from "../../ctx.ts"
 import { keepLink, linkedRequest, taskFromLink } from "../integrations/start.ts"
 import { type RepoRef, resolveRepo } from "../paths.ts"
 import { startReviewTask } from "../review/review-only-start.ts"
-import { adoptExistingPlan, PASTED_PLAN_FILE } from "../task/adoption.ts"
+import { adoptPlan } from "../share/open-plan.ts"
+import { PASTED_PLAN_FILE } from "../task/adoption.ts"
 import { withTaskLaunch } from "../task/factory-start.ts"
 import { startTask } from "../task/startup.ts"
 import { loadTask, type Task } from "../task/store.ts"
@@ -60,7 +61,7 @@ async function createPlanningTask(
   // any other new task starts at Discuss through the same startup journal.
   const created =
     original !== undefined
-      ? await adoptExistingPlan(startup, repo, await planSource(startup, original), {
+      ? await adoptPlan(startup, repo, await planSource(startup, original), {
           title: run.purpose.title,
           type: run.purpose.type === "bugfix" ? "bugfix" : "feature",
           answers: run.settings?.answers,

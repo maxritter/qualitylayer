@@ -8,10 +8,10 @@ import { sniffImage } from "../image-sniff.ts"
 import type { Task } from "../task/store.ts"
 
 import {
-  MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENTS,
   PLAN_ATTACHMENT,
   TEXT_EXTENSIONS,
+  uploadLimit,
 } from "./attachment-rules.ts"
 
 export { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS } from "./attachment-rules.ts"
@@ -98,7 +98,7 @@ export function attachmentProblem(
 ): string | null {
   if (files.length > MAX_ATTACHMENTS) return `Attach at most ${MAX_ATTACHMENTS} files to a comment.`
   for (const file of files) {
-    if (file.bytes.length > MAX_ATTACHMENT_BYTES)
+    if (file.bytes.length > uploadLimit(file.name, options.plan))
       return `${safeName(file.name)} is larger than 10 MB.`
     if (file.bytes.length === 0) return `${safeName(file.name)} is empty.`
     if (!options.allowAnyType && attachmentType(file.name, file.bytes, options.plan) === null)

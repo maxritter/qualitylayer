@@ -52,10 +52,13 @@ export type ShareLink = {
   password?: string
   /** ShipStatic's page that keeps the link for good. */
   claim?: string
+  /** The open comments stayed here, as the sender chose. */
+  comments?: false
 }
 
 /** The share of one page, as its card shows it. */
 export type ShareState = {
+  kind: ShareKind
   /** The latest link; null when none was made yet or it has ended. */
   link: ShareLink | null
   /** The page or its open comments changed since that link was made. */
@@ -63,8 +66,10 @@ export type ShareState = {
   /** The version the next link carries. */
   round: number
   contents: ShareContents
-  /** What the sender should look at before sharing: a likely key, or source that does not travel. */
+  /** What the sender should look at before sharing: a likely key. */
   warning?: string
+  /** What the link that was just made could not carry. */
+  note?: string
   /** This page was opened from someone else's share. */
   received?: { at: number; comments: SharedComment[] }
 }
@@ -111,6 +116,8 @@ export type SharePreview = {
   ticket: string
   /** `page`: a page without QualityLayer's data, which opens as one plain page. */
   kind: ShareKind | "page"
+  /** What a plan is for. */
+  type?: "feature" | "bugfix"
   title: string
   purpose: string
   round: number | null

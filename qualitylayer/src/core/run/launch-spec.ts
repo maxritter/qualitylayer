@@ -84,7 +84,7 @@ export type LaunchSpec = {
 }
 export type LaunchSpecInput = {
   /** Validated server-owned paths, retained with the managed run for recovery. */
-  launchFiles?: readonly { path: string }[]
+  launchFiles?: readonly { path: string; name?: string }[]
   answers?: "app" | "terminal"
   agent: AgentKind
   purpose: RunPurpose

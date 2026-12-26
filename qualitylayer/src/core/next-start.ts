@@ -15,7 +15,8 @@ import { onceText } from "./next-brief.ts"
 import type { RepoRef } from "./paths.ts"
 import { reviewBrief } from "./review/review-only-brief.ts"
 import { startReviewTask } from "./review/review-only-start.ts"
-import { adoptExistingPlan, type OriginalSource, originalFile } from "./task/adoption.ts"
+import { adoptPlan } from "./share/open-plan.ts"
+import { type OriginalSource, originalFile } from "./task/adoption.ts"
 import { startTask } from "./task/startup.ts"
 import type { Task, TaskType } from "./task/store.ts"
 
@@ -42,7 +43,7 @@ export async function startFromPlan(
   source: OriginalSource,
   options: StartOptions,
 ): Reply {
-  const adopted = await adoptExistingPlan(ctx, repo, source, {
+  const adopted = await adoptPlan(ctx, repo, source, {
     type: options.type === "feature" || options.type === "bugfix" ? options.type : undefined,
     title: options.title,
     answers: options.answers,

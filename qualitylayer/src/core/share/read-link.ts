@@ -4,6 +4,7 @@
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { sharedPageUrl, shipFetch } from "./address.ts"
 import { SHARE_PAGE_MAX_BYTES, SHARE_PASSWORD_MAX, SHARE_READ_MS } from "./limits.ts"
+import { NOT_A_LINK } from "./link.ts"
 import { shareRefused } from "./refusal.ts"
 
 const tooLarge = () => shareRefused("too_large", "This page is larger than QualityLayer opens.")
@@ -80,11 +81,7 @@ export async function readLink(
   password?: string,
 ): Promise<Result<string>> {
   const url = sharedPageUrl(pasted)
-  if (url === null)
-    return shareRefused(
-      "not_a_link",
-      "This is not a ShipStatic link. Save the page and choose the file instead.",
-    )
+  if (url === null) return shareRefused("not_a_link", NOT_A_LINK)
   const deadline = AbortSignal.timeout(SHARE_READ_MS)
   const send = shipFetch(ctx)
   const visit: Visit = (init) => send(url, { ...init, redirect: "manual", signal: deadline })

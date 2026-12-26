@@ -13,15 +13,12 @@ import { type Ctx, ok, type Result } from "../ctx.ts"
 import {
   buildSharePage,
   currentVersion,
+  digestAs,
+  type ShareChoice,
   type SharedVersion,
   type SharePage,
   type ShareTarget,
 } from "./share-page.ts"
-
-const said = (...parts: (string | undefined)[]) => {
-  const text = parts.filter(Boolean).join(" ")
-  return text === "" ? {} : { warning: text }
-}
 
 /** Every text that would leave, by the name a person knows it under. */
 function keyIn({ readable, comments, ...bundle }: Gathered): string | undefined {
@@ -37,20 +34,21 @@ function keyIn({ readable, comments, ...bundle }: Gathered): string | undefined 
 
 function stateOf(
   ctx: Ctx,
-  { gathered, content, lineage }: SharedVersion,
+  { gathered, lineage }: SharedVersion,
   kept: SharedPage | undefined,
-  warning?: string,
 ): ShareState {
   const link = kept?.link && kept.link.ends > ctx.clock.now() ? kept.link : null
+  const warning = keyIn(gathered)
   return {
+    kind: gathered.kind,
     link,
-    changed: link !== null && kept?.linked !== content,
+    changed: link !== null && kept?.linked !== digestAs(gathered, link),
     round: lineage.round,
     contents: contentsOf(
       gathered,
       gathered.readable.length > 0 ? gathered.readable.map(({ title }) => title) : [gathered.title],
     ),
-    ...said(keyIn(gathered), warning),
+    ...(warning ? { warning } : {}),
     ...(kept?.received ? { received: kept.received } : {}),
   }
 }
@@ -70,34 +68,44 @@ const receivedStill = (before: SharedPage | undefined, { revision }: Lineage) =>
 export async function sharePage(
   ctx: Ctx,
   target: ShareTarget,
-  asked: { password?: string },
+  asked: ShareChoice & { password?: string },
 ): Promise<Result<ShareState & { link: ShareLink }>> {
   const password = asked.password === undefined ? ok(undefined) : checkPassword(asked.password)
   if (!password.ok) return password
-  const version = await currentVersion(ctx, target)
+  const version = await currentVersion(ctx, target, asked)
   if (!version.ok) return version
   const page = await buildSharePage(ctx, target, version.data)
   if (!page.ok) return page
   const link = await publishPage(ctx, page.data.html, password.data)
   if (!link.ok) return link
   const before = await sharedPage(ctx, target.repoId, target.page)
-  const kept: SharedPage = {
+  const kept: SharedPage & { link: ShareLink } = {
     page: target.page,
     title: version.data.gathered.title,
     at: ctx.clock.now(),
     lineage: version.data.lineage,
     content: version.data.content,
-    link: link.data,
+    link: { ...link.data, ...(asked.comments === false ? { comments: false } : {}) },
     linked: version.data.content,
     ...receivedStill(before, version.data.lineage),
   }
   await saveSharedPage(ctx, target.repoId, kept)
-  return ok({ ...stateOf(ctx, version.data, kept, page.data.warning), link: link.data })
+  // Read again: comments that stayed here are still counted for the next link.
+  const now = asked.comments === false ? await currentVersion(ctx, target) : version
+  return ok({
+    ...stateOf(ctx, now.ok ? now.data : version.data, kept),
+    ...(page.data.warning ? { note: page.data.warning } : {}),
+    link: kept.link,
+  })
 }
 
 /** The exported HTML file with the data that opens it again; the version it carries is remembered. */
-export async function sharedFile(ctx: Ctx, target: ShareTarget): Promise<Result<SharePage>> {
-  const version = await currentVersion(ctx, target)
+export async function sharedFile(
+  ctx: Ctx,
+  target: ShareTarget,
+  choice: ShareChoice = {},
+): Promise<Result<SharePage>> {
+  const version = await currentVersion(ctx, target, choice)
   if (!version.ok) return version
   const page = await buildSharePage(ctx, target, version.data, { own: true })
   if (!page.ok) return page

@@ -39,24 +39,34 @@ const notProtected = () =>
   )
 
 /** The request as it may leave: no sign-in of any kind, and no way to another address. */
-function anonymous(ctx: Ctx) {
+function anonymous(ctx: Ctx, wait: { seconds: number }) {
   const send = shipFetch(ctx)
-  return (input: string | URL | Request, init: RequestInit = {}) => {
+  return async (input: string | URL | Request, init: RequestInit = {}) => {
     const headers = new Headers(init.headers)
     headers.delete("authorization")
     const { credentials: _credentials, ...rest } = init
-    return send(String(input), { ...rest, headers, redirect: "error" })
+    const answer = await send(String(input), { ...rest, headers, redirect: "error" })
+    wait.seconds = Number(answer.headers.get("retry-after")) || 0
+    return answer
   }
+}
+
+/** `in 12 minutes`; `later` when ShipStatic did not say, or said more than a day. */
+function whenAgain(seconds: number): string {
+  const minutes = Math.ceil(seconds / 60)
+  if (minutes < 1 || minutes > 1440) return "later"
+  if (minutes === 1) return "in a minute"
+  return minutes < 90 ? `in ${minutes} minutes` : `in ${Math.round(minutes / 60)} hours`
 }
 
 type ShipFailure = { message: string; status?: number; isNetworkError(): boolean }
 
-function refusalOf(cause: unknown): Result<never> {
+function refusalOf(cause: unknown, wait: { seconds: number }): Result<never> {
   const failure = cause as Partial<ShipFailure>
   if (failure.status === 429)
     return shareRefused(
       "busy",
-      "ShipStatic takes no more pages from here for now. Try again later.",
+      `ShipStatic takes no more pages from here for now. Try again ${whenAgain(wait.seconds)}.`,
     )
   if (failure.isNetworkError?.())
     return shareRefused(
@@ -86,13 +96,14 @@ export async function publishPage(
   password: string | undefined,
 ): Promise<Result<ShareLink>> {
   const { Ship } = await import("@shipstatic/ship")
+  const wait = { seconds: 0 }
   // `session` keeps the SDK from taking a token out of the environment; the request carries none.
   const ship = new Ship({
     apiUrl: SHIP_API,
     session: true,
     maxRetries: 0,
     timeout: SHARE_SEND_MS,
-    fetch: anonymous(ctx) as typeof fetch,
+    fetch: anonymous(ctx, wait) as typeof fetch,
   })
   const page = new File([html], "index.html", { type: "text/html" })
   try {
@@ -105,6 +116,6 @@ export async function publishPage(
     if (!link.ok || password === undefined) return link
     return (await isLocked(ctx, link.data.url)) ? link : notProtected()
   } catch (cause) {
-    return refusalOf(cause)
+    return refusalOf(cause, wait)
   }
 }

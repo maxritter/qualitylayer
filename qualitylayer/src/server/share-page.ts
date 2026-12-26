@@ -27,19 +27,37 @@ export type ShareTarget = {
 
 export type SharedVersion = { gathered: Gathered; content: string; lineage: Lineage }
 
+/** What the person chose to leave out: `comments: false` keeps the open ones here. */
+export type ShareChoice = { comments?: boolean }
+
+const withoutComments = (gathered: Gathered): Gathered => ({ ...gathered, comments: [] })
+
+/** What a link made with this choice holds now. */
+export const digestAs = (gathered: Gathered, { comments = true }: ShareChoice): string =>
+  contentDigest(comments ? gathered : withoutComments(gathered))
+
+/** Whether a page is still what it was at `content`, whichever choice that was made with. */
+export const holdsStill = ({ gathered, content: now }: SharedVersion, content: string): boolean =>
+  now === content || digestAs(gathered, { comments: false }) === content
+
 /** The page as it is now, and the version that makes it. */
 export async function currentVersion(
   ctx: Ctx,
   target: ShareTarget,
+  choice: ShareChoice = {},
 ): Promise<Result<SharedVersion>> {
   const gathered =
     "stop" in target
       ? await gatherStop(ctx, target.stop, target.roots)
       : await gatherArtifact(ctx, target.artifact, target.roots)
   if (!gathered.ok) return gathered
-  const content = contentDigest(gathered.data)
+  const content = digestAs(gathered.data, choice)
   const last = await sharedPage(ctx, target.repoId, target.page)
-  return ok({ gathered: gathered.data, content, lineage: nextVersion(last, content) })
+  return ok({
+    gathered: choice.comments === false ? withoutComments(gathered.data) : gathered.data,
+    content,
+    lineage: nextVersion(last, content),
+  })
 }
 
 /** The rows of proof with the day they were read. The version stays what it was without the date. */

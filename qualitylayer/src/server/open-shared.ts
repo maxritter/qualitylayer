@@ -22,7 +22,7 @@ import { locate } from "./api-locate.ts"
 import { listProjects } from "./api-projects.ts"
 import type { Project } from "./api-types.ts"
 import { findProject, projectHomes } from "./artifacts-list.ts"
-import { currentVersion, type ShareTarget } from "./share-page.ts"
+import { currentVersion, holdsStill, type ShareTarget } from "./share-page.ts"
 import { targetOfFile, targetOfRecord } from "./share-target.ts"
 
 /** A page as it was read: checked, nothing written. */
@@ -40,7 +40,7 @@ const titleOf = ({ page, bundle }: ReadShare): string =>
 async function changedHere(ctx: Ctx, target: ShareTarget, { content }: SharedPage) {
   if (content === "") return false
   const now = await currentVersion(ctx, target).catch(() => null)
-  return now?.ok === true && now.data.content !== content
+  return now?.ok === true && !holdsStill(now.data, content)
 }
 
 /** The place of a copy that is here; null when it is gone. */
@@ -105,6 +105,7 @@ export async function previewShared(
   const empty = { files: [], canvases: [], designs: [], comments: [] }
   return {
     kind: bundle?.kind ?? "page",
+    ...(bundle?.kind === "plan" && bundle.type ? { type: bundle.type } : {}),
     title,
     purpose: bundle?.purpose ?? "",
     round: bundle?.lineage.round ?? null,

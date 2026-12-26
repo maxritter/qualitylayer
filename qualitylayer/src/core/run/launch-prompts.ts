@@ -1,5 +1,6 @@
 import { BINARIES, isNativeAgent } from "../agents/ids.ts"
 import { factoryDraftPrompt } from "../factory/draft-prompt.ts"
+import { SHARED_PLAN_FILE } from "../interaction-docs/attachment-rules.ts"
 import type { AgentKind, RunPurpose } from "./contracts.ts"
 import { AGENT_CAPABILITIES, type AgentCapabilities } from "./launch-permissions.ts"
 import type { LaunchSpec, LaunchSpecInput } from "./launch-spec.ts"
@@ -93,8 +94,10 @@ function purposePrompt(input: LaunchSpecInput): string {
 /** What the start types for the person, or nothing for a plain terminal. */
 export function launchPrompt(input: LaunchSpecInput): string {
   const prompt = purposePrompt(input)
-  if (!prompt || !input.launchFiles?.length) return prompt
-  return `${prompt}\n\nRead these files attached to this request before starting:\n${input.launchFiles.map((file) => JSON.stringify(file.path)).join("\n")}`
+  // Somebody else's plan reaches the agent quoted, with the Plan's brief, never as a file to follow.
+  const files = (input.launchFiles ?? []).filter(({ name }) => name !== SHARED_PLAN_FILE)
+  if (!prompt || files.length === 0) return prompt
+  return `${prompt}\n\nRead these files attached to this request before starting:\n${files.map((file) => JSON.stringify(file.path)).join("\n")}`
 }
 
 /** A shell view only; managed starts use the raw program and argument array. */

@@ -1018,7 +1018,7 @@ async function cutOffAtClosing(f: Awaited<ReturnType<typeof shownReview>>) {
     if (path.endsWith("closing-pending")) throw new Error("stopped")
     return atomicWrite(path, text, options)
   }
-  expect((await record(f.ctx, await f.reload(), "approved", { by: "outside" })).ok).toBe(true)
+  expect((await record(f.ctx, await f.reload(), "approved", { by: "cockpit" })).ok).toBe(true)
   f.ctx.fs.atomicWrite = atomicWrite
   const cut = await readGate(f.ctx, f.task)
   expect(cut).toMatchObject({ decision: "approved", settled: true })
@@ -1051,7 +1051,7 @@ for (const during of ["review", "recheck"] as const)
 
 test("an approval saved and not applied at all closes the task as the App starts", async () => {
   const f = await shownReview()
-  expect((await saveDecision(f.ctx, f.task, "approved", { by: "outside" })).ok).toBe(true)
+  expect((await saveDecision(f.ctx, f.task, "approved", { by: "cockpit" })).ok).toBe(true)
   await warmTasks(f.ctx)
   await closedOnce(f, f.shown.id)
 })

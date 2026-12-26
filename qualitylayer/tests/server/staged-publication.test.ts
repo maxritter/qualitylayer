@@ -17,9 +17,17 @@ import { recordApproval } from "../../src/core/ship/landing.ts"
 import type { StepResult } from "../../src/core/ship/publish.ts"
 import type { PublishFacts } from "../../src/core/ship/publish-facts.ts"
 import { setArchived } from "../../src/core/task/archive.ts"
+import { gateKeyOf, standingOf } from "../../src/core/task/factory-transition.ts"
 import { advance } from "../../src/core/task/machine.ts"
-import { loadTask, patchReadme, registerProject, type Task } from "../../src/core/task/store.ts"
+import {
+  appendEvent,
+  loadTask,
+  patchReadme,
+  registerProject,
+  type Task,
+} from "../../src/core/task/store.ts"
 import { type Result, realCtx } from "../../src/ctx.ts"
+import { taskDetail } from "../../src/server/api-detail.ts"
 import { taskDecisionRoute } from "../../src/server/task-decision-route.ts"
 
 const roots: string[] = []
@@ -110,27 +118,53 @@ const STAGED = `    staged-pr:
       x-qualitylayer: { surface: stage }
 `
 
-/** The repository's own migration factory: Plan, build, Verify, and the pull request as a last stage. */
-async function stagedFactory({ ctx, cwd, git }: World) {
+/** A sign-off on staging after the final review, which can send the change back to `back`. */
+const signOff = (back: string) => `    staging:
+      displayName: Staging sign-off
+      worker: lead
+      prompt: { file: stages/verify.md }
+      gates:
+        staging:
+          prompt: Try it on staging.
+          outputs: Sign off, or send it back.
+          x-qualitylayer: { kind: approve }
+      to:
+        - stage: ${back}
+          when: The person sent it back.
+          x-qualitylayer: { fact: gate.changes-requested, gate: staging }
+        - stage: end
+          when: The person signed off.
+          x-qualitylayer: { fact: gate.approved, gate: staging }
+      x-qualitylayer: { surface: stage }
+`
+
+/** The repository's own migration factory: Plan, build, Verify, and `last` as its last stage. */
+async function stagedFactory({ ctx, cwd, git }: World, last: string) {
   const init = ["init", "staged", "--template", "migration-zero-downtime", "--mode", "eject"]
   unwrap(await factoryCmd(ctx, init))
   const file = join(cwd, ".qualitylayer/factories/staged/factory.yaml")
   const text = await Bun.file(file).text()
-  const own = text
+  const whole = last.includes("publish.done")
+    ? text
+    : text.replace(/^ {2}pr:\n[\s\S]*?(?=^ {2}triggers:)/m, "")
+  const own = whole
     .replace(/^ {4}dry-run:\n[\s\S]*?(?=^ {4}verify:\n)/m, "")
     .replace("to: dry-run", "to: verify")
     .replace(/ {8}publish:\n(?: {10}.*\n)+/, "")
-    .replace(/- stage: end\n( +when: The person approved the change\.)/, "- stage: staged-pr\n$1")
-  await Bun.write(file, `${own.trimEnd()}\n${STAGED}`)
+    .replace(
+      /- stage: end\n( +when: The person approved the change\.)/,
+      `- stage: ${/^ {4}(\S+):/.exec(last)?.[1]}\n$1`,
+    )
+  await Bun.write(file, `${own.trimEnd()}\n${last}`)
   await git("add", "-A")
   await git("commit", "-qm", "factory")
   await git("branch", "-f", "main")
 }
 
 /** The migration task approved in its final review, with its change only in the working tree. */
-async function atStagedPullRequest(w: World) {
+async function atLastStage(w: World, last = STAGED) {
   const { ctx, repo, cwd } = w
-  await stagedFactory(w)
+  await stagedFactory(w, last)
   const args = ["Add a table", "--factory", "staged", "--app"]
   const { task: slug } = unwrap(await startTaskCmd(ctx, args)) as { task: string }
   const load = async (): Promise<Task> => {
@@ -182,7 +216,7 @@ async function publish({ ctx, repo }: World, slug: string, body?: Record<string,
 
 test("the approval stands at the staged pull request, whose sheet publishes it and ends the task", async () => {
   const w = await world()
-  const { slug, load, run } = await atStagedPullRequest(w)
+  const { slug, load, run } = await atLastStage(w)
   expect((await run()).executingStageId).toBe("staged-pr")
   // Opening the page looks at the final review: it is approved, and no new one opens over it.
   await ensureFinalReview(w.ctx, await load())
@@ -224,7 +258,7 @@ test("the approval stands at the staged pull request, whose sheet publishes it a
 
 test("approved files that changed again are not published from there either", async () => {
   const w = await world()
-  const { slug } = await atStagedPullRequest(w)
+  const { slug } = await atLastStage(w)
   await Bun.write(join(w.cwd, "table.sql"), "three\n")
   const facts = await publish(w, slug)
   expect(facts.blocked).toMatchObject({ review: true })
@@ -240,7 +274,7 @@ test("approved files that changed again are not published from there either", as
 
 test("an archived task publishes nothing until it is restored", async () => {
   const w = await world()
-  const { slug, load } = await atStagedPullRequest(w)
+  const { slug, load } = await atLastStage(w)
   const { revision, to } = await publish(w, slug)
   const click = { step: "commit", revision, to, message: "Add the table" }
   await setArchived(w.ctx, await load(), true)
@@ -249,3 +283,35 @@ test("an archived task publishes nothing until it is restored", async () => {
   await setArchived(w.ctx, await load(), false)
   expect((await publish(w, slug, click)).result).toMatchObject({ done: true })
 })
+
+for (const back of ["implement", "verify"])
+  test(`a change sent back to ${back} after its final review is approved by the person again`, async () => {
+    const w = await world()
+    const { ctx } = w
+    const { slug, load, run } = await atLastStage(w, signOff(back))
+    const now = await run()
+    const { attempt, gate } = standingOf(now)
+    if (!attempt || !gate) throw new Error("Nothing waits on staging")
+    const sent = await advance(ctx, await load(), {
+      expectedRevision: now.revision,
+      inputId: "sent-back",
+      event: {
+        type: "gate.decided",
+        decision: "changes-requested",
+        decidedBy: "app",
+        gateKey: gateKeyOf(now, attempt, gate),
+      },
+    })
+    if (!sent.ok) throw new Error(sent.message)
+    await Bun.write(join(w.cwd, "table.sql"), "never seen by the person\n")
+    if (back === "implement") unwrap(await advance(ctx, await load(), "tasks_complete"))
+    await appendEvent(ctx, await load(), { event: "verify_result", passed: true, iteration: 2 })
+    expect((await run()).executingStageId).toBe("verify")
+
+    const detail = unwrap(await taskDetail(ctx, `${w.repo.id}~${slug}`, { proofFiles: false }))
+    expect(detail.stage).toBe("verify")
+    expect((await run()).executingStageId).toBe("verify")
+    const asked = await readGate(ctx, await load())
+    expect(asked).toMatchObject({ target: "final", decision: "pending" })
+    expect(asked?.id).not.toBe("approved-review")
+  }, 20_000)

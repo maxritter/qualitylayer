@@ -12,6 +12,7 @@ import {
   pendingDecision,
   settle,
 } from "../core/gate/gate.ts"
+import { gateKey } from "../core/gate/gate-types.ts"
 import { builtPlace, outsideLead, plannedPlace } from "../core/handoff/outside.ts"
 import { readStart } from "../core/handoff/start.ts"
 import { buildLine } from "../core/helpers.ts"
@@ -52,6 +53,7 @@ import {
   readShippedDetail,
 } from "./api-detail-helpers.ts"
 import { locate, taskBroken } from "./api-projects.ts"
+import { openChosenPullRequest } from "./api-ship-open.ts"
 import { listAllTasks } from "./api-summary.ts"
 import {
   currentTaskGate,
@@ -124,10 +126,11 @@ async function readTaskPlacesAndState(
   }
 }
 
-// When this server last tried to apply an approval of a task: one that cannot be applied yet is not
-// tried on every read of its page.
-const lastApplied = new Map<string, number>()
+// From when this server tries again to apply an approval that could not be applied: a while later, or
+// never again where the task refused it.
+const applyFrom = new Map<string, number>()
 const APPLY_AGAIN_MS = 20_000
+const REFUSED = new Set(["illegal_transition", "earlier_layout", "no_gate"])
 /** A read shows the task as it is once another process holds its gate this long. */
 const APPLY_WAIT_MS = 3_000
 
@@ -135,14 +138,15 @@ const APPLY_WAIT_MS = 3_000
 async function withApprovalApplied(ctx: Ctx, task: Task): Promise<Task> {
   const saved = await pendingDecision(ctx, task)
   if (saved?.target !== FINAL || saved.decision !== "approved") return task
-  const now = ctx.clock.now()
-  if (now - (lastApplied.get(task.runtimeDir) ?? -APPLY_AGAIN_MS) < APPLY_AGAIN_MS) return task
-  if (await isArchived(ctx, task)) return task
-  lastApplied.set(task.runtimeDir, now)
+  const key = `${task.runtimeDir}#${gateKey(saved)}`
+  if (ctx.clock.now() < (applyFrom.get(key) ?? 0) || (await isArchived(ctx, task))) return task
+  applyFrom.set(key, ctx.clock.now() + APPLY_AGAIN_MS)
   const applied = await settle(ctx, task, saved, { app: true, waitMs: APPLY_WAIT_MS }).catch(
     () => null,
   )
-  if (applied?.ok) lastApplied.delete(task.runtimeDir)
+  // The page does not wait for GitHub; the ship record says how the opening went.
+  if (applied?.ok) void openChosenPullRequest(ctx, task)
+  else if (applied && REFUSED.has(applied.error.code)) applyFrom.set(key, Number.POSITIVE_INFINITY)
   return (await loadTask(ctx, { root: task.repoRoot, id: task.repoId }, task.slug)) ?? task
 }
 

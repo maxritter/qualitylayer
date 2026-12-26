@@ -1,14 +1,13 @@
 import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { detectAgent } from "../agents/detect.ts"
-import { hasReviewCandidate, selectedReviewCandidate } from "../review-candidate.ts"
 import { currentTaskRecordOwner } from "../task/answer-migration.ts"
-import { appendEvent, loadTask, type Task, touchSession } from "../task/store.ts"
+import { appendEvent, type Task, touchSession } from "../task/store.ts"
 import { asComment, takenSince } from "../team/comments.ts"
 import { recoverRound } from "./comment-round.ts"
 import { delivered, takeImmediate } from "./comments.ts"
 import { planApprovalLock } from "./gate-late.ts"
-import { applyApprovedDecision, applyChangesDecision } from "./gate-settle-apply.ts"
+import { applyApprovedDecision, applyChangesDecision, taskToSettle } from "./gate-settle-apply.ts"
 import {
   FINAL,
   type GateFile,
@@ -156,25 +155,9 @@ export async function settle(
     async () => {
       const current = await readGate(ctx, task)
       if (current === null || current.id !== gate.id) return replaced(gate.target)
-      const saved = await loadTask(ctx, { root: task.repoRoot, id: task.repoId }, task.slug)
-      if (saved === null)
-        return err({ code: "no_gate", message: "The task is no longer available" })
-      if (
-        current.target === FINAL &&
-        current.decision === "approved" &&
-        (await hasReviewCandidate(ctx, saved))
-      ) {
-        const selected = await selectedReviewCandidate(ctx, saved).catch(() => null)
-        if (!selected || current.approvedHead !== selected.choice.head) {
-          return err({
-            code: "no_gate",
-            message: "The approved candidate moved. Its approval remains in the record.",
-          })
-        }
-        shipping = { ...saved, repoRoot: selected.choice.checkout }
-      } else {
-        shipping = saved
-      }
+      const saved = await taskToSettle(ctx, task, current)
+      if (!saved.ok) return saved
+      shipping = saved.data
       return settleUnlocked(ctx, shipping, current, options.app === true, options.force === true)
     },
     { waitMs: options.waitMs ?? SETTLE_WAIT_MS },

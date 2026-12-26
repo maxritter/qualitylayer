@@ -19,7 +19,7 @@ import {
   nameJudgedCommit,
   passOf,
 } from "./closing-pass.ts"
-import { recordApproval } from "./landing.ts"
+import { type Approved, recordApproval } from "./landing.ts"
 import { markUnknown } from "./landing-record.ts"
 import { pullRequestBodyFile } from "./pr-body.ts"
 
@@ -117,13 +117,8 @@ export async function closeTask(
     pass?: ClosingPass
     /** The same reading, taken again once the record is written; without it the task's own records are read. */
     passNow?: () => Promise<ClosingPass>
-    /**
-     * The commit the checkout was on when the person approved: what the approval covers. Without
-     * it the head at this write is taken (an approval applied where it was given).
-     */
-    approvedHead?: string
-    /** The person approved while the agents were changing the code again. */
-    duringWork?: boolean
+    /** What the person approved; without it, what is here at this write. */
+    approved?: Approved
   } = {},
 ): Promise<Result<ClosingRecord>> {
   const existing = await reuseExistingClosing(ctx, task)
@@ -162,12 +157,11 @@ export async function closeTask(
 
   // What the approval covers, for the landing state after it. Bookkeeping: it never fails the close,
   // but a failure is kept in the task's events, since without the record the task reads as closed.
-  // An approval applied later than it was given keeps the head at the click, so what was committed
+  // An approval applied later than it was given keeps what was there at the click, so what changed
   // after it is listed as a change since the approval and never counts as approved.
-  await recordApproval(ctx, task, record.branch, {
-    head: options.approvedHead,
-    duringWork: options.duringWork,
-  }).catch((cause: unknown) => landingRecordFailed(ctx, task, cause))
+  await recordApproval(ctx, task, record.branch, options.approved).catch((cause: unknown) =>
+    landingRecordFailed(ctx, task, cause),
+  )
 
   // `verified` was read before these writes. The pass is read once more at the write that the
   // shipped record is made from: code that moved in between closes as `approved`, with its commit named.
@@ -194,7 +188,7 @@ export async function closeTask(
             // Counted once, here: the header reads how many commits the passes did not cover.
             pass: {
               ...pass,
-              after: await commitsAfter(ctx, task, pass.commit, options.approvedHead),
+              after: await commitsAfter(ctx, task, pass.commit, options.approved?.head),
             },
           }),
     })}\n`,

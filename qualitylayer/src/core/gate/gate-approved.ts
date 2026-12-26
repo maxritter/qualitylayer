@@ -1,0 +1,48 @@
+// What a final approval stands on: the Review its page showed, and the work it covers.
+
+import type { Ctx } from "../../ctx.ts"
+import { approvedChange } from "../ship/approved-change.ts"
+import type { Task } from "../task/store.ts"
+import { freshFinalContext, headNow } from "./gate-phase.ts"
+import { FINAL, type GateFile, gateKey, type RecordOptions } from "./gate-types.ts"
+
+/** Which earlier opening the approving page showed, when it was not the gate's own. */
+export function approvedOnOf(
+  gate: GateFile,
+  decision: "approved" | "changes",
+  options: RecordOptions,
+): Pick<GateFile, "approvedOn" | "shownHead"> {
+  if (decision !== "approved" || gate.target !== FINAL) return {}
+  const named = options.gateId
+  const earlier = named !== undefined && named !== gateKey(gate)
+  const shown = earlier ? gate.earlierHeads?.[named] : gate.head
+  return {
+    ...(earlier ? { approvedOn: named } : {}),
+    ...(shown !== undefined ? { shownHead: shown } : {}),
+  }
+}
+
+/**
+ * What the person's final approval covers: the commit the checkout is on as they approve, with the
+ * task's files no commit holds as they are then; for a review given outside, the commit that review
+ * names and nothing else. The closing record binds the approval to it, whenever the approval is
+ * applied; what comes after it is a change since. Files the agents were changing again (`rechecking`)
+ * were not in what the person saw beside committed work.
+ */
+export async function approvedWorkOf(
+  ctx: Ctx,
+  task: Task,
+  { outside }: RecordOptions,
+  rechecking = false,
+): Promise<Pick<GateFile, "approvedHead" | "approvedChange">> {
+  if (outside !== undefined)
+    return { approvedHead: outside.revision, approvedChange: { committed: true, open: {} } }
+  const head = await headNow(ctx, task)
+  if (head === null) return {}
+  const work = await approvedChange(freshFinalContext(ctx), task, head).catch(() => null)
+  if (work === null) return { approvedHead: head }
+  return {
+    approvedHead: head,
+    approvedChange: rechecking && work.committed ? { committed: true, open: {} } : work,
+  }
+}

@@ -5,7 +5,7 @@ import type { PageStamp } from "../stop/page-stamp.ts"
 import { appendEvent, type Task } from "../task/store.ts"
 import type { Comment } from "./comments.ts"
 import { writeDecided } from "./decided.ts"
-import { approvedHeadOf, approvedOnOf } from "./gate-record-resolve.ts"
+import { approvedOnOf, approvedWorkOf } from "./gate-approved.ts"
 import { recordGateRound } from "./gate-record-round.ts"
 import {
   FINAL,
@@ -131,7 +131,9 @@ export async function persistRecordedDecision(input: {
       ? { handover: options.handover }
       : {}),
     ...approvedOnOf(gate, decision, options),
-    ...(await approvedHeadOf(ctx, task, gate, decision, options)),
+    ...(decision === "approved" && gate.target === FINAL
+      ? await approvedWorkOf(ctx, task, options)
+      : {}),
   }
   const handed = await recordGateRound(ctx, task, recorded, answers)
   await writeDecisionSideRecords({

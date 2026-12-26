@@ -4,7 +4,7 @@
 import { join } from "node:path"
 import { readComments } from "../core/gate/comments.ts"
 import { FINAL, readGate, settle } from "../core/gate/gate.ts"
-import type { GateFile } from "../core/gate/gate-types.ts"
+import { approvedCommit, type GateFile } from "../core/gate/gate-types.ts"
 import { baseBranchRefusal, baseWhenOn } from "../core/git/branch.ts"
 import { currentBranch } from "../core/git/repo.ts"
 import { shipBlockers } from "../core/review/summary.ts"
@@ -35,10 +35,11 @@ async function closeBeforePush(ctx: Ctx, task: Task): Promise<Result<null>> {
 }
 
 /** Whether the checkout or the push stood elsewhere on the page the person approved from. */
-function movedSince({ approvedOn, approvedHead, shownHead, pushTo, earlierPlaces }: GateFile) {
+function movedSince(gate: GateFile) {
+  const { approvedOn, shownHead, pushTo, earlierPlaces } = gate
   const place = approvedOn === undefined ? pushTo?.id : earlierPlaces?.[approvedOn]
   return (
-    (shownHead !== undefined && shownHead !== approvedHead) ||
+    (shownHead !== undefined && shownHead !== approvedCommit(gate)) ||
     (place !== undefined && place !== pushTo?.id)
   )
 }
@@ -53,7 +54,7 @@ async function openPullRequest(ctx: Ctx, task: Task) {
         "The branch or the place it goes to changed after this question was asked. Nothing was pushed. Create pull request… in the App shows what goes where before it sends it.",
     })
   const made = await createPullRequest(ctx, task, {
-    head: approved?.approvedHead,
+    head: approved ? approvedCommit(approved) : undefined,
     to: approved?.pushTo?.id,
     branch: approved?.pushTo?.branch,
   })

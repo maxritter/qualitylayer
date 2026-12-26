@@ -3,6 +3,7 @@
 import { type Ctx, ok, type Result } from "../ctx.ts"
 import { markPicked } from "./gate/comments.ts"
 import { FINAL, type GateOutcome, readGate, reopenVerify } from "./gate/gate.ts"
+import { approvedCommit } from "./gate/gate-types.ts"
 import { matchingStartRoute, readStart } from "./handoff/start.ts"
 import { moveStateOf } from "./next/compass.ts"
 import { implementStop } from "./next/implement.ts"
@@ -52,9 +53,9 @@ async function landing(ctx: Ctx, found: Task, repo: RepoRef): Reply {
   const ship = await pendingShip(ctx, repo, task.slug)
   if (ship === null) return ok({ ...(await shippedPayload(ctx, task)), already: true })
   const gate = await readGate(ctx, task)
-  const approvedFinal =
-    gate?.target === FINAL && gate.decision === "approved" && gate.approvedHead !== undefined
-  return ok(approvedFinal ? { ...ship, approved_commit: gate.approvedHead } : ship)
+  const approved =
+    gate?.target === FINAL && gate.decision === "approved" ? approvedCommit(gate) : undefined
+  return ok(approved === undefined ? ship : { ...ship, approved_commit: approved })
 }
 
 /**

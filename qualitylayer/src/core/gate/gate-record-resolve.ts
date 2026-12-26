@@ -3,8 +3,9 @@ import { hasReviewCandidate, selectedReviewCandidate } from "../review-candidate
 import { appendEvent, readmeFrontmatter, type Task } from "../task/store.ts"
 import { readAssignment } from "../verification.ts"
 import { decidedPage } from "./decided-page.ts"
+import { approvedOnOf, approvedWorkOf } from "./gate-approved.ts"
 import { ensureFinalReviewUnlocked } from "./gate-final-review.ts"
-import { approvalPhase, headNow, reviewPhase } from "./gate-phase.ts"
+import { approvalPhase, reviewPhase } from "./gate-phase.ts"
 import { checkOutsideCommit } from "./gate-record-guards.ts"
 import { recordGateRound } from "./gate-record-round.ts"
 import {
@@ -19,39 +20,6 @@ import {
   readGate,
   sourceOf,
 } from "./gate-types.ts"
-
-/** Which earlier opening the approving page showed, when it was not the gate's own. */
-export function approvedOnOf(
-  gate: GateFile,
-  decision: "approved" | "changes",
-  options: RecordOptions,
-): Pick<GateFile, "approvedOn" | "shownHead"> {
-  if (decision !== "approved" || gate.target !== FINAL) return {}
-  const named = options.gateId
-  const earlier = named !== undefined && named !== gateKey(gate)
-  const shown = earlier ? gate.earlierHeads?.[named] : gate.head
-  return {
-    ...(earlier ? { approvedOn: named } : {}),
-    ...(shown !== undefined ? { shownHead: shown } : {}),
-  }
-}
-
-/**
- * The commit the checkout is on when the person approves the final Review: what their approval
- * covers; for a review given outside, the commit that review names. The closing record binds the
- * approval to it, whenever the approval is applied; a commit made after it is a change since.
- */
-export async function approvedHeadOf(
-  ctx: Ctx,
-  task: Task,
-  gate: GateFile,
-  decision: "approved" | "changes",
-  { outside }: RecordOptions,
-): Promise<Pick<GateFile, "approvedHead">> {
-  if (decision !== "approved" || gate.target !== FINAL) return {}
-  const head = outside?.revision ?? (await headNow(ctx, task))
-  return head !== null ? { approvedHead: head } : {}
-}
 
 async function candidateApprovalCheckout(
   ctx: Ctx,
@@ -131,7 +99,7 @@ async function approveDuringRecheck(
     ...(options.ship !== undefined ? { ship: options.ship } : {}),
     ...sourceOf(options),
     ...approvedOnOf(gate, "approved", options),
-    ...(await approvedHeadOf(ctx, task, gate, "approved", options)),
+    ...(await approvedWorkOf(ctx, task, options, true)),
   })
   await appendEvent(ctx, task, {
     event: "gate_decided",

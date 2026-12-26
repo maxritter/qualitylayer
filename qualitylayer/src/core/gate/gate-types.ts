@@ -7,6 +7,7 @@ import { ANNOTATION_RECORD_BYTES, jsonBytes } from "../records/contract.ts"
 import { readOptionalRecordBytes, writeRecordText } from "../records/files.ts"
 import type { ReviewHandle } from "../review/cross.ts"
 import type { PlanReviewCoverage } from "../review/plan-input.ts"
+import type { ApprovedChange } from "../ship/approved-change.ts"
 import type { ShipChoice } from "../ship/choice.ts"
 import type { SeenPage } from "../stop/decision.ts"
 import type { PageStamp } from "../stop/page-stamp.ts"
@@ -60,6 +61,8 @@ export type GateDecisionOrigin = {
 export type OutsideApproval = {
   via: "github"
   url: string
+  /** The review's own id there: it approves one round of the task. */
+  id?: string
   login: string
   name?: string
   revision: string
@@ -135,8 +138,10 @@ export type GateFile = {
    * approval stands on the Review they saw and closes the task from that step.
    */
   approvedDuring?: string
-  /** The commit the checkout was on when the person approved the final Review: what the approval covers. */
+  /** The commit the checkout was on when the person approved the final Review (`approvedCommit`). */
   approvedHead?: string
+  /** What that approval covers beside its commit: the task's files no commit held at that moment. */
+  approvedChange?: ApprovedChange
   /**
    * How the person chose to ship with an approval saved during a recheck (`approvedDuring`): part
    * of their approval, kept here for the record; applying the approval makes it the ship record.
@@ -295,6 +300,10 @@ export type PickedAnswer = {
   notes?: string
   proof?: SessionProof
 }
+
+/** The commit a final approval covers: the one its review on GitHub names, else the one it was given on. */
+export const approvedCommit = (gate: GateFile): string | undefined =>
+  gate.outside?.revision ?? gate.approvedHead
 
 export const gateKey = (gate: GateFile): string => gate.id ?? String(gate.opened)
 

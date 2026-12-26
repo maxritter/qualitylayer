@@ -1,7 +1,5 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
-import { readTaskFactoryRun } from "../factory-runtime/pin-store.ts"
-import { ownStageActive } from "../factory-runtime/stage-hold.ts"
 import { WorkflowStateBusy } from "../lock-busy.ts"
 import { dropWakes } from "../run/pending-wake.ts"
 import { closingReadyPath, shipStatePath } from "../ship/closing-record.ts"
@@ -9,7 +7,7 @@ import { isArchived } from "../task/archive.ts"
 import { appendEvent, patchReadme, readEvents, type Task } from "../task/store.ts"
 import { readAssignment, verificationContextRevision } from "../verification.ts"
 import { buildFinalGate } from "./final-review-build.ts"
-import { approvalPhase, followedUp, freshFinalContext, reviewPhase } from "./gate-phase.ts"
+import { approvalOver, approvalPhase, freshFinalContext, reviewPhase } from "./gate-phase.ts"
 import { FINAL, type GateFile, gateKey, readGate, writeGate } from "./gate-types.ts"
 import { lockPath } from "./lock.ts"
 import { buildRevision, gateRevision } from "./revision.ts"
@@ -79,15 +77,6 @@ async function readFinalRevision(
     revision = await gateRevision(reading, task, FINAL)
   }
   return { reading, revision }
-}
-
-/**
- * Whether a settled approval is over, so the person is asked again: only a follow-up ends it. One cut
- * off before the task closed is applied as it is (`pendingDecision`).
- */
-async function approvalOver(ctx: Ctx, task: Task, approved: GateFile): Promise<boolean> {
-  if (!(await followedUp(ctx, task, approved))) return false
-  return !ownStageActive(await readTaskFactoryRun(ctx, task.runtimeDir).catch(() => null))
 }
 
 async function canRefreshFinalReview(

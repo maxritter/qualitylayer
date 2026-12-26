@@ -6,7 +6,7 @@ import { applyOverrides } from "../scaling.ts"
 import { taskItems } from "../task/items.ts"
 import { openQuestion } from "../task/question.ts"
 import { readBatch } from "../task/question-batch.ts"
-import { patchReadme, type Task } from "../task/store.ts"
+import { patchReadme, readEvents, type Task } from "../task/store.ts"
 import type { Comment } from "./comments.ts"
 import { lateAnswerLock, validatedPlanRevision } from "./gate-late.ts"
 import { headNow } from "./gate-phase.ts"
@@ -14,6 +14,7 @@ import {
   CONFIRM_ITEM,
   FINAL,
   type GateFile,
+  type OutsideApproval,
   PLAN_INVALID,
   PLAN_TARGET,
   type RecordOptions,
@@ -92,13 +93,40 @@ async function checkPlanQuestionsAndItems(
   return ok(undefined)
 }
 
-/** An approval given on GitHub covers the commit it names, whatever the agents do here meanwhile. */
+type GivenReview = Pick<OutsideApproval, "id" | "url">
+
+/**
+ * Whether a review on GitHub approved an earlier round of this task: each approves one. A decision
+ * keeps its review, so this holds where the process stopped before the review was marked as seen.
+ */
+export async function reviewsCounted(
+  ctx: Ctx,
+  task: Task,
+): Promise<(review: GivenReview) => boolean> {
+  const counted = (await readEvents(ctx, task)).flatMap(
+    (event) => (event.approvedReview as GateFile | undefined)?.outside ?? [],
+  )
+  return ({ id, url }) =>
+    counted.some((each) =>
+      each.id !== undefined && id !== undefined ? each.id === id : each.url === url,
+    )
+}
+
+/**
+ * An approval given on GitHub covers the commit it names, whatever the agents do here meanwhile, and
+ * approves one round. Asked under the gate's lock: another look may have counted it a moment ago.
+ */
 export async function checkOutsideCommit(
   ctx: Ctx,
   task: Task,
   { outside }: RecordOptions,
 ): Promise<Result<undefined>> {
   if (outside === undefined) return ok(undefined)
+  if ((await reviewsCounted(ctx, task))(outside))
+    return err({
+      code: "review_pending",
+      message: `${outside.name ?? outside.login}'s review approved an earlier round of this task; this one needs a review of its own.`,
+    })
   const head = await headNow(ctx, task)
   if (head === outside.revision) return ok(undefined)
   const approved = `${outside.name ?? outside.login} approved ${outside.revision.slice(0, 7)}`

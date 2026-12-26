@@ -10,7 +10,7 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { branchState } from "../git/branch.ts"
 import { headSha } from "../git/repo.ts"
 import type { Task } from "../task/store.ts"
-import { approvedChange } from "./approved-change.ts"
+import { type ApprovedChange, approvedChange, holdsWork } from "./approved-change.ts"
 import type { LandingCommit } from "./landing-commits.ts"
 import {
   type LandingRecord,
@@ -37,9 +37,13 @@ export { approveChange } from "./landing-approve.ts"
 export type { LandingCommit, LandingState }
 export { landingPath, noteOwnCommit }
 
+/** What a final approval covers, as its gate keeps it; `change` is null where that was not kept. */
+export type Approved = { head: string | undefined; change: ApprovedChange | null }
+
 /**
- * The closing record calls this after saving the final decision. The approval covers `given`, the
- * head the person approved on (else HEAD), and the task's files no commit holds yet as they are now.
+ * The closing record calls this after saving the final decision. The approval covers `given`: its
+ * commit, and the task's files no commit held as they were then. Without what those files held, only
+ * its commit counts. An approval given at this moment covers what is here now.
  * Workflow documents stay on disk. A task reopened and shipped again keeps its earlier approvals and
  * starts landing again.
  */
@@ -47,17 +51,16 @@ export async function recordApproval(
   ctx: Ctx,
   task: Task,
   branch: string | null,
-  given: { head?: string | undefined; duringWork?: boolean | undefined } = {},
+  given?: Approved,
 ): Promise<void> {
   const cycle = randomUUID()
   try {
-    const now = await headSha(ctx, task.repoRoot)
-    if (now === null) throw new Error("The approved head could not be read")
-    const head = given.head || now
+    const head = given ? given.head : await headSha(ctx, task.repoRoot)
+    if (!head) throw new Error("The approved head could not be read")
     const base = (await branchState(ctx, task)).base
-    const covered = await approvedChange(ctx, task, head)
-    // What the agents were changing while the person approved was not in what they saw.
-    const change = given.duringWork && covered.committed ? { ...covered, open: {} } : covered
+    const change = given
+      ? (given.change ?? { committed: await holdsWork(ctx, task, head), open: {} })
+      : await approvedChange(ctx, task, head)
     await updateRecord(ctx, task, async (previous) => {
       await ctx.fs.remove(unknownPath(task)).catch(() => undefined)
       return {

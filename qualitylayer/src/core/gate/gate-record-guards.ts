@@ -92,27 +92,32 @@ async function checkPlanQuestionsAndItems(
   return ok(undefined)
 }
 
-async function checkOutsideApprovalRevision(
+/** An approval given on GitHub covers the commit it names, whatever the agents do here meanwhile. */
+export async function checkOutsideCommit(
+  ctx: Ctx,
+  task: Task,
+  { outside }: RecordOptions,
+): Promise<Result<undefined>> {
+  if (outside === undefined) return ok(undefined)
+  const head = await headNow(ctx, task)
+  if (head === null || head === outside.revision) return ok(undefined)
+  return err({
+    code: "review_pending",
+    message: `${outside.name ?? outside.login} approved ${outside.revision.slice(0, 7)}; the change moved since (${head.slice(0, 7)}). Send it again (qualitylayer gate open final --via ${outside.via}).`,
+  })
+}
+
+/** The Plan's revision an approval stands on; for the final review, whether an outside one still fits. */
+async function approvedRevision(
   ctx: Ctx,
   task: Task,
   gate: GateFile,
   options: RecordOptions,
 ): Promise<Result<string | undefined>> {
-  if (gate.target === PLAN_TARGET) {
-    const revision = await validatedPlanRevision(ctx, task)
-    if (revision === null) return err({ code: "review_pending", message: PLAN_INVALID })
-    return ok(revision)
-  }
-  if (gate.target === FINAL && options.outside !== undefined) {
-    const head = await headNow(ctx, task)
-    if (head !== null && head !== options.outside.revision) {
-      return err({
-        code: "review_pending",
-        message: `${options.outside.name ?? options.outside.login} approved ${options.outside.revision.slice(0, 7)}; the change moved since (${head.slice(0, 7)}). Send it again (qualitylayer gate open final --via ${options.outside.via}).`,
-      })
-    }
-  }
-  return ok(undefined)
+  if (gate.target === FINAL) return checkOutsideCommit(ctx, task, options)
+  if (gate.target !== PLAN_TARGET) return ok(undefined)
+  const revision = await validatedPlanRevision(ctx, task)
+  return revision === null ? err({ code: "review_pending", message: PLAN_INVALID }) : ok(revision)
 }
 
 export async function validateApprovalGuards(
@@ -121,8 +126,8 @@ export async function validateApprovalGuards(
   gate: GateFile,
   options: RecordOptions,
 ): Promise<Result<string | undefined>> {
-  const outsideCheck = await checkOutsideApprovalRevision(ctx, task, gate, options)
-  if (!outsideCheck.ok) return outsideCheck
+  const revision = await approvedRevision(ctx, task, gate, options)
+  if (!revision.ok) return revision
   if (!options.force && gate.target !== FINAL && gate.waitsFor !== undefined) {
     const run = await readRun(ctx, task, gate.waitsFor)
     return err({
@@ -137,5 +142,5 @@ export async function validateApprovalGuards(
     const checked = await checkPlanQuestionsAndItems(ctx, task, gate, options.force === true)
     if (!checked.ok) return checked
   }
-  return ok(outsideCheck.data)
+  return revision
 }

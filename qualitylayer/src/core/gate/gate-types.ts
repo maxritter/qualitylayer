@@ -254,6 +254,17 @@ export type RecordOptions = {
   handover?: GateFile["handover"]
 }
 
+/** Where a decision came from, as the gate keeps it: a question's receipt, their words, who approved outside. */
+export const sourceOf = ({
+  origin,
+  asked,
+  outside,
+}: RecordOptions): Pick<GateFile, "origin" | "asked" | "outside"> => ({
+  ...(origin !== undefined ? { origin } : {}),
+  ...(asked !== undefined ? { asked } : {}),
+  ...(outside !== undefined ? { outside } : {}),
+})
+
 /** What the final approval and the agent's next move both read, from one place. */
 export type ReviewStanding = {
   /** The counted pass covers the code, the Plan and the deviations as they are, and no agreed fix is waiting for a fresh look. */

@@ -14,6 +14,7 @@ import {
   markGateShown,
   readGate,
   recheckedReview,
+  record,
   recordChatApproval,
 } from "../../src/core/gate/gate.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
@@ -125,4 +126,11 @@ test("the App's page read marks the open final gate shown; other reads do not", 
   const shown = await taskDetail(ctx, id, { shown: true })
   expect(shown.ok, JSON.stringify(shown)).toBe(true)
   expect(((await readGate(ctx, task)) as GateFile).shown).toBe(mem.clock.now())
+})
+
+test("the final approval waits until the Review is written, also from the App", async () => {
+  const { ctx, task, gate } = await finalGate(true)
+  const refused = await record(ctx, task, "approved", { by: "cockpit", gateId: gate.id })
+  expect(!refused.ok && refused.error.message).toBe("The Review is still being written.")
+  expect(((await readGate(ctx, task)) as GateFile).decision).toBe("pending")
 })

@@ -14,6 +14,7 @@ import {
   PLAN_TARGET,
   type Recorded,
   type RecordOptions,
+  sourceOf,
 } from "./gate-types.ts"
 import { snapshotPlan } from "./plan-diff.ts"
 import { gateRevision } from "./revision.ts"
@@ -125,9 +126,7 @@ export async function persistRecordedDecision(input: {
     decided: decidedAt,
     ...(requestChanges ? { requestChanges } : {}),
     by: options.by ?? "chat",
-    ...(options.origin !== undefined ? { origin: options.origin } : {}),
-    ...(options.asked !== undefined ? { asked: options.asked } : {}),
-    ...(options.outside !== undefined ? { outside: options.outside } : {}),
+    ...sourceOf(options),
     ...(decision === "approved" && gate.target === PLAN_TARGET && options.handover !== undefined
       ? { handover: options.handover }
       : {}),

@@ -5,6 +5,7 @@ import { readAssignment } from "../verification.ts"
 import { decidedPage } from "./decided-page.ts"
 import { ensureFinalReviewUnlocked } from "./gate-final-review.ts"
 import { approvalPhase, headNow, reviewPhase } from "./gate-phase.ts"
+import { checkOutsideCommit } from "./gate-record-guards.ts"
 import { recordGateRound } from "./gate-record-round.ts"
 import {
   answersTo,
@@ -16,6 +17,7 @@ import {
   type Recorded,
   type RecordOptions,
   readGate,
+  sourceOf,
 } from "./gate-types.ts"
 
 /** Which earlier opening the approving page showed, when it was not the gate's own. */
@@ -112,6 +114,8 @@ async function approveDuringRecheck(
   stage: string,
   options: RecordOptions,
 ): Promise<Result<Recorded>> {
+  const fits = await checkOutsideCommit(ctx, task, options)
+  if (!fits.ok) return fits
   const { settled: _invalidated, ...review } = gate
   const by = options.by ?? "chat"
   const page = await decidedPage(ctx, task, gate, "approved", options)
@@ -124,8 +128,7 @@ async function approveDuringRecheck(
     approvedDuring: stage,
     ...(page.data === undefined ? {} : { page: page.data }),
     ...(options.ship !== undefined ? { ship: options.ship } : {}),
-    ...(options.origin !== undefined ? { origin: options.origin } : {}),
-    ...(options.asked !== undefined ? { asked: options.asked } : {}),
+    ...sourceOf(options),
     ...approvedOnOf(gate, "approved", options),
     ...(await approvedHeadOf(ctx, task, gate, "approved")),
   })

@@ -410,6 +410,33 @@ test("code changed after the saved approval does not take it back: the person's 
   )
 })
 
+test("a saved request for changes is kept when the code moves and the review is read again", async () => {
+  const f = await legacyReview()
+  await ensureFinalReview(f.ctx, f.task)
+  const asked = { ...(await f.body()), by: "cockpit", remark: "Rename the flag" }
+  expect((await saveDecision(f.ctx, f.task, "changes", asked)).ok).toBe(true)
+  const saved = await readGate(f.ctx, f.task)
+  f.commitCode()
+  expect(await ensureFinalReview(f.ctx, f.task)).toEqual(saved)
+  expect(saved).toMatchObject({ decision: "changes", requestChanges: { text: "Rename the flag" } })
+})
+
+/** What the look at the pull request records for an approving review of `revision`. */
+const onGitHub = (revision: string) => ({
+  by: "outside",
+  outside: { via: "github" as const, url: "https://github.com/a/b/pull/1", login: "ada", revision },
+})
+
+test("an approval on GitHub counts only for the commit that is here now", async () => {
+  const f = await legacyReview()
+  await ensureFinalReview(f.ctx, f.task)
+  const refused = await record(f.ctx, f.task, "approved", onGitHub("0".repeat(40)))
+  expect(refused).toMatchObject({ ok: false, error: { code: "review_pending" } })
+  expect((await readGate(f.ctx, f.task))?.decision).toBe("pending")
+  expect((await record(f.ctx, f.task, "approved", onGitHub("head"))).ok).toBe(true)
+  expect(await readGate(f.ctx, f.task)).toMatchObject({ outside: { login: "ada" } })
+})
+
 test("owned source changed while the closing begins does not undo the person's approval", async () => {
   const f = await legacyReview()
   await ensureFinalReview(f.ctx, f.task)
@@ -926,6 +953,32 @@ test("a recheck that did not finish closes as approved even while the earlier pa
   expect(closing.closing.status).toBe("approved")
   const review = await f.ctx.fs.readFile(join(f.task.dir, "03-verify.md"))
   expect(review).toContain(`passed on commit ${judged.slice(0, 7)}; `)
+})
+
+test("while the agents check a newer commit, an approval on GitHub of the one before is refused", async () => {
+  const f = await shownReview()
+  await recheckAfterChange(f)
+  const refused = await record(f.ctx, await f.reload(), "approved", onGitHub("head"))
+  expect(!refused.ok && refused.error.message).toContain("the change moved since (head-1)")
+  expect((await readGate(f.ctx, f.task))?.decision).toBe("pending")
+  expect((await record(f.ctx, await f.reload(), "approved", onGitHub("head-1"))).ok).toBe(true)
+  expect(await readGate(f.ctx, f.task)).toMatchObject({
+    approvedDuring: "verify",
+    outside: { login: "ada", revision: "head-1" },
+  })
+})
+
+test("an approval saved during a recheck claims no pass, also when the recheck passes before it is applied", async () => {
+  const f = await shownReview()
+  expect((await reopenVerify(f.ctx, f.task))?.ok).toBe(true)
+  const { gateId, revision } = f.approve
+  const saved = await saveDecision(f.ctx, f.task, "approved", { by: "cockpit", gateId, revision })
+  expect(saved.ok).toBe(true)
+  await appendEvent(f.ctx, f.task, { event: "verify_result", passed: true, iteration: 2 })
+  const gate = await readGate(f.ctx, f.task)
+  if (gate?.approvedDuring === undefined) throw new Error("Not approved during a recheck")
+  expect((await settle(f.ctx, await f.reload(), gate, { app: true })).ok).toBe(true)
+  expect((await readmeFrontmatter(f.ctx, await f.reload())).status).toBe("approved")
 })
 
 for (const ship of ["pull-request", "commands"] as const)

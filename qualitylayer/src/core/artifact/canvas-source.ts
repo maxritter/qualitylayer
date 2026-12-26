@@ -136,8 +136,10 @@ export function changeCanvasText(html: string, element: string, text: string) {
 export function changeCanvasStyle(html: string, element: string, property: string, value: string) {
   const index = canvasIndex(html)
   const tag = index.tags.get(element)
-  if (!isPageStyle(property, value) || !tag || !index.locations.has(element))
+  const offered = property !== "padding-top" && isPageStyle(property, value)
+  if (!offered || !tag || !index.locations.has(element))
     throw Error("Choose alignment or spacing on an editable element.")
+  if (/url\(|["']/.test(tag.style ?? "")) throw Error("Use the source editor for a complex style.")
   return withStyle(html, tag, property as PageStyle, value)
 }
 

@@ -80,7 +80,7 @@ export async function expectedSource(
   const current = old === null ? "0" : sourceRevision(old)
   if (change.expected !== current)
     return bad(
-      "The artifact changed since it was read. Read its source and revision again before writing.",
+      `The artifact changed since it was read. Read its source and revision again before ${change.action === "delete" ? "deleting it" : "writing"}.`,
     )
   return old === null && !CREATES.has(change.action)
     ? bad("This artifact does not exist")

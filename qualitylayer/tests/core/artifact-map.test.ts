@@ -11,6 +11,17 @@ test("literal styles use declared properties only and preserve neighboring contr
   expect(() => changeCanvasStyle(html, first, "background", "url(test)")).toThrow()
   expect(() => changeCanvasStyle(html, first, "text-align", "left;position:absolute")).toThrow()
 })
+test("the canvas leaves a complex style and the space inside an element to other tools", () => {
+  const change = (style: string, property: string, value: string) => () => {
+    const html = `<html><body><p style="${style}">hello</p></body></html>`
+    const id = canvasIndex(html).screens[0]?.elements[0]?.id ?? ""
+    return changeCanvasStyle(html, id, property, value)
+  }
+  expect(change("background:url(a.png)", "text-align", "center")).toThrow("complex style")
+  expect(change("font-family:'Inter'", "margin-top", "16px")).toThrow("complex style")
+  expect(change("color:red", "padding-top", "16px")).toThrow("Choose alignment or spacing")
+  expect(change("color:red", "margin-top", "16px")()).toContain("color:red;margin-top:16px")
+})
 test("thumbnail cache budgets decoded pixels and retains recently reused screens", async () => {
   const { PictureCache } = await import("../../src/ui/artifact/canvas/picture-cache.ts")
   const cache = new PictureCache()

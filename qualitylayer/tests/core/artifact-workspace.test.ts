@@ -11,7 +11,9 @@ import {
   artifactHistory,
   mutateArtifact,
   readArtifactSource,
+  sourceRevision,
 } from "../../src/core/artifact/workspace.ts"
+import { historyDir } from "../../src/core/artifact/workspace-history.ts"
 import {
   ARTIFACT_HISTORY_MAX_BYTES,
   ARTIFACT_REVISIONS_KEPT,
@@ -295,6 +297,22 @@ describe("native artifact source and revisions", () => {
       ).ok,
     ).toBe(false)
   })
+  test("the history lists versions by the time they were made, not by the name of their file", async () => {
+    const { ctx } = memCtx()
+    const dir = historyDir(ctx, home)
+    const keep = async (named: number, at: number, title: string) => {
+      const html = page(title)
+      const id = `${named}-${sourceRevision(html)}`
+      const saved = { id, at, file, title, action: "saved", revision: sourceRevision(html), html }
+      await ctx.fs.writeFile(`${dir}/${id}.json`, JSON.stringify(saved))
+    }
+    await keep(1_700_000_000_001, 1_700_000_009_999, "Later")
+    await keep(1_700_000_000_002, 1_700_000_000_002, "Earlier")
+    const read = await artifactHistory(ctx, home, file)
+    if (!read.ok) throw new Error(read.error.message)
+    expect(read.data.revisions.map(({ title }) => title)).toEqual(["Later", "Earlier"])
+  })
+
   test("a task's artifact cannot follow a symbolic link in its plans ancestry", async () => {
     const { ctx } = memCtx()
     const stat = ctx.fs.lstat

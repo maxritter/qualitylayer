@@ -86,7 +86,7 @@ async function readHistoryEntries(ctx: Ctx, home: ArtifactHome): Promise<Artifac
     const parsed = await readHistoryEntry(ctx, historyDir(ctx, home), name)
     if (parsed !== null) all.push(parsed)
   }
-  return all
+  return all.sort((a, b) => b.at - a.at || b.id.localeCompare(a.id))
 }
 
 /** Whether the newest version kept of this page is this very text. Reads no further than to that one. */

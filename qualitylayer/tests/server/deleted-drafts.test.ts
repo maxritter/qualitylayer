@@ -7,6 +7,30 @@ import {
 } from "../../src/server/artifacts-workspace.ts"
 import { page, world } from "../helpers/lastingWorld.ts"
 
+test("a folder in the old place that changed since it was read is not moved, nor another in its name", async () => {
+  const w = await world({ offline: true })
+  try {
+    const repo = await w.repo("old-folder")
+    const task = await repo.task("Plan")
+    const id = `${repo.ref.id}~${task.slug}`
+    const file = "design/flow/index.html"
+    const at = (root: string, name: string) => join(task.dir, root, "flow", name)
+    await Bun.write(at("design", "index.html"), page("Booking"))
+    await Bun.write(at("design", ".asset"), "A")
+    const read = await artifactWorkspaceRead(repo.ctx, "task", id, file, "source", true)
+    if (!read.ok) throw new Error(read.error.message)
+    const { folderRevision } = read.data as { folderRevision: string }
+    await Bun.write(at("design", ".asset"), "B")
+    const change = { action: "deleteDraft", expected: folderRevision }
+    const gone = await artifactWorkspaceWrite(repo.ctx, "task", id, file, change)
+    expect(gone).toMatchObject({ ok: false })
+    expect(await Bun.file(at("artifacts", "index.html")).exists()).toBe(false)
+    expect(await Bun.file(at("design", "index.html")).exists()).toBe(true)
+  } finally {
+    await w.cleanup()
+  }
+})
+
 test("task and project folders keep separate recovery entries and refuse changed dependencies", async () => {
   const w = await world({ offline: true })
   try {

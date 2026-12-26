@@ -3,7 +3,7 @@ import { type Ctx, err, ok, type Result } from "../../ctx.ts"
 import { artifactAliasWrite, moveArtifactWithRecords } from "../records/record-aliases.ts"
 import { carryReceived } from "../share/received.ts"
 import { renameSharedArtifact } from "../share/records.ts"
-import { changeDraft } from "./deleted-drafts.ts"
+import { changeDraft, folderRevision } from "./deleted-drafts.ts"
 import { folderArtifactOf, lastingDocOf } from "./format.ts"
 import { LASTING_FIXED } from "./lasting-home.ts"
 import { guardPage } from "./page-lock.ts"
@@ -142,6 +142,24 @@ async function mutateDraft(
   return free.ok ? ok(await changeDraft(ctx, home, file, change)) : free
 }
 
+/**
+ * A page in the old folder must still be what was read before its copy is made: the page of that name in
+ * the artifact folder may be another one, and may hold the very text that was read.
+ */
+async function storedAsRead(
+  ctx: Ctx,
+  home: ArtifactHome,
+  file: string,
+  change: ArtifactMutation,
+): Promise<Result<unknown>> {
+  if (change.action === "restoreDraft") return ok(undefined)
+  if (!isDraftChange(change) || folderArtifactOf(file) === null)
+    return expectedSource(ctx, await checkedPath(ctx, home, file), change)
+  return (await folderRevision(home, file)) === change.expected
+    ? ok(undefined)
+    : bad("This draft changed since it was read. Check the latest version before continuing.")
+}
+
 export async function mutateArtifact(
   ctx: Ctx,
   home: ArtifactHome,
@@ -156,6 +174,8 @@ export async function mutateArtifact(
     if (stored !== null) {
       // A design stored before the rename: the save goes to the artifact folder, copied from it first
       // (its comments come along); the old files stay where they are.
+      const same = await storedAsRead(ctx, home, file, change)
+      if (!same.ok) return same
       const adopted = await adoptStoredArtifact(ctx, home, file, stored, change.expected)
       if (adopted !== null) return mutateArtifact(ctx, home, adopted, change)
     }

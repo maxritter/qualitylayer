@@ -10,7 +10,11 @@ import {
   findArtifact,
   listArtifacts,
 } from "../../src/core/artifact/store.ts"
-import { mutateArtifact, readArtifactSource } from "../../src/core/artifact/workspace.ts"
+import {
+  mutateArtifact,
+  readArtifactSource,
+  sourceRevision,
+} from "../../src/core/artifact/workspace.ts"
 import { parseMarkers } from "../../src/core/docs/markers.ts"
 import { readComments } from "../../src/core/gate/comments.ts"
 import { memCtx } from "../helpers/memCtx.ts"
@@ -58,6 +62,36 @@ describe("a design stored in an old folder", () => {
       ["artifacts/old.html", "Old, edited", 1],
     ])
     expect((await readComments(ctx, task)).map((c) => c.doc)).toEqual(["artifacts/old.html"])
+  })
+
+  test("a change made on an older read of it moves nothing and touches no other page", async () => {
+    const old = "/repo/docs/plans/t/design/a.html"
+    const current = "/repo/docs/plans/t/artifacts/a.html"
+    const comments = JSON.stringify([
+      { id: "a", doc: "design/a.html", quote: "", remark: "x", created: 1 },
+    ])
+    const changes = [
+      { action: "delete" as const },
+      { action: "rename" as const, name: "b" },
+      { action: "copy" as const, name: "b" },
+      { action: "metadata" as const, title: "Mine" },
+      { action: "write" as const, html: page("Mine") },
+      { action: "deleteDraft" as const },
+    ]
+    for (const other of [page("Read"), null])
+      for (const change of changes) {
+        const { ctx, fs } = memCtx()
+        await fs.writeFile(old, page("Newer"))
+        if (other !== null) await fs.writeFile(current, other)
+        await fs.writeFile(`${task.runtimeDir}/comments.json`, comments)
+        const expected = sourceRevision(page("Read"))
+        const done = await mutateArtifact(ctx, task, "design/a.html", { ...change, expected })
+        expect(done, change.action).toMatchObject({ ok: false })
+        if (!done.ok) expect(done.error.message).toContain("changed since it was read")
+        expect(await fs.readFile(old)).toBe(page("Newer"))
+        expect(await fs.readFile(current).catch(() => null)).toBe(other)
+        expect((await readComments(ctx, task)).map((c) => c.doc)).toEqual(["design/a.html"])
+      }
   })
 
   test("a Plan marker that names a page stored in the old folder marks it as in the Plan", async () => {

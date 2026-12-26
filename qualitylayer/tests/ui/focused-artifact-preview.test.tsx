@@ -170,6 +170,7 @@ function report(frame: HTMLIFrameElement, parts: Part[]) {
   rtl.act(() =>
     window.dispatchEvent(
       new MessageEvent("message", {
+        origin: "null",
         source: frame.contentWindow,
         data: {
           type: "ql:artifact",

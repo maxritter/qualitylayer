@@ -1,5 +1,6 @@
 import { SET_PAGE_THEME } from "../../core/artifact/page-theme.ts"
 import { withCsp } from "../reader/ArtifactFrame.tsx"
+import { PAGE_LINE } from "../sandbox-line.ts"
 import { PAGE_WATCH } from "./page-watch.ts"
 
 /**
@@ -49,7 +50,7 @@ const MEDIA_THEME = `<script data-ql>(() => {
 })();</script>`
 
 /** At the start of the head; a page without one keeps its doctype first. */
-function injectHead(html: string, snippet: string): string {
+export function injectHead(html: string, snippet: string): string {
   const place = /<head\b[^>]*>/i.exec(html) ?? /^\s*<!doctype[^>]*>/i.exec(html)
   const at = place === null ? 0 : place.index + place[0].length
   return html.slice(0, at) + snippet + html.slice(at)
@@ -62,6 +63,7 @@ export function buildFrameSource(
   choice: "light" | "dark" | undefined,
 ): string {
   const seed =
+    PAGE_LINE +
     PAGE_WATCH +
     (still ? STILL_GUARD : "") +
     (query === undefined

@@ -42,6 +42,7 @@ test("a panel pin keeps both its region and stable component identity", () => {
   const post = (id: string) =>
     window.dispatchEvent(
       new MessageEvent("message", {
+        origin: "null",
         source: frame.contentWindow,
         data: { type: "qualitylayer:pin", id, label: "Server" },
       }),

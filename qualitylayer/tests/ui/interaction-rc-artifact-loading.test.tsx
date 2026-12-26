@@ -29,6 +29,7 @@ test("the initial turn snapshot keeps an artifact's quick field and its words", 
   rtl.act(() =>
     window.dispatchEvent(
       new MessageEvent("message", {
+        origin: "null",
         source: frame.contentWindow,
         data: {
           type: "ql:artifact",
@@ -207,6 +208,7 @@ function drawn() {
     rtl.act(() =>
       window.dispatchEvent(
         new MessageEvent("message", {
+          origin: "null",
           source: frame.contentWindow,
           data: {
             type: "ql:artifact",

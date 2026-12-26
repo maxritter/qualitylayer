@@ -22,10 +22,12 @@ test("only this sandbox can report a bounded runtime failure; reload keeps the v
   const view = rtl.render(<ArtifactPage {...props} />),
     frame = view.getByTestId("artifact-page-frame") as HTMLIFrameElement
   const error = { type: "ql:artifact", kind: "runtime-error", message: "Fixture StepStrip failed" }
-  window.dispatchEvent(new MessageEvent("message", { data: error, source: window }))
+  window.dispatchEvent(new MessageEvent("message", { origin: "null", data: error, source: window }))
   expect(view.queryByRole("alert")).toBeNull()
   await rtl.act(async () => {
-    window.dispatchEvent(new MessageEvent("message", { data: error, source: frame.contentWindow }))
+    window.dispatchEvent(
+      new MessageEvent("message", { origin: "null", data: error, source: frame.contentWindow }),
+    )
   })
   await rtl.waitFor(() =>
     expect(view.getByRole("alert").textContent).toContain("Fixture StepStrip failed"),

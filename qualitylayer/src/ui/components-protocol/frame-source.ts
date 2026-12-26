@@ -1,9 +1,10 @@
 // Hardened Tier 2 srcDoc builder for QL Component Protocol v1.0.0.
-// Injects no-network CSP FIRST, read-only STILL_GUARD from artifact-frame-source.ts,
+// Injects no-network CSP FIRST, the App's line to the page, read-only STILL_GUARD from artifact-frame-source.ts,
 // closed --ql-* tokens, per-mount correlation token, and bundled bridge-client.js.
 
 import { COMPONENT_BRIDGE_LIMITS } from "../../factory-contracts.ts"
 import { STILL_GUARD } from "../artifact/artifact-frame-source.ts"
+import { PAGE_LINE } from "../sandbox-line.ts"
 import { type ComponentTheme, resolveComponentTokens, sanitizeTokenValue } from "./tokens.ts"
 
 export const COMPONENT_NO_NETWORK_CSP =
@@ -70,7 +71,7 @@ export function buildComponentFrameSource(
   // The policy, the guards and the bridge stand before the first byte of the file, never at a place
   // looked up in it: the parser puts them into the head it makes itself, whatever the file says. Its
   // own doctype and head tags are then ignored, and what its head holds still applies.
-  const first = `${cspMeta}${tokenStyle}${STILL_GUARD}${NAV_AND_POPUP_GUARD}${bootstrap}${clientScript}`
+  const first = `${cspMeta}${tokenStyle}${PAGE_LINE}${STILL_GUARD}${NAV_AND_POPUP_GUARD}${bootstrap}${clientScript}`
   const html = stripAuthorCspMeta(input.html)
   // A piece of a page has no language of its own.
   const root = /<html\b/i.test(html) ? "" : '<html lang="en">'

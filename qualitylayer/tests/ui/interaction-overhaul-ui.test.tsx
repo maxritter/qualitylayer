@@ -174,6 +174,7 @@ test("ArtifactPreviewDialog forwards iframe wheel scroll events to the dialog vi
   // Simulate wheel scroll message coming from the sandboxed iframe bridge.
   window.dispatchEvent(
     new MessageEvent("message", {
+      origin: "null",
       source: iframe.contentWindow,
       data: { type: "ql:artifact", kind: "scroll", x: 0, y: 120, unit: 0 },
     }),

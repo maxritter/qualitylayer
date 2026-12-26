@@ -7,6 +7,7 @@
 
 import { Maximize2Icon, MessageSquarePlusIcon } from "lucide-react"
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react"
+import { hearFrame } from "../sandbox-line.ts"
 import { FullscreenDialog, VisualAction } from "./VisualParts.tsx"
 
 export const ARTIFACT_CSP =
@@ -39,16 +40,14 @@ const MAX_HEIGHT = 2400
 export function useFrameHeight(frame: RefObject<HTMLIFrameElement | null>, initial = 280): number {
   const [height, setHeight] = useState(initial)
   useEffect(() => {
-    const onMessage = (event: MessageEvent) => {
-      // Only this frame's own window may speak, and only about its height.
-      if (frame.current === null || event.source !== frame.current.contentWindow) return
+    // Only this frame's own window may speak, and only about its height.
+    const onHeight = (event: MessageEvent) => {
       const data = event.data as { type?: unknown; height?: unknown } | null
       if (data === null || typeof data !== "object" || data.type !== "qualitylayer:height") return
       if (typeof data.height !== "number" || !Number.isFinite(data.height)) return
       setHeight(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.round(data.height))))
     }
-    window.addEventListener("message", onMessage)
-    return () => window.removeEventListener("message", onMessage)
+    return hearFrame(() => frame.current, onHeight)
   }, [frame])
   return height
 }
@@ -57,15 +56,17 @@ export function useFrameHeight(frame: RefObject<HTMLIFrameElement | null>, initi
 function useFrameEscape(frame: RefObject<HTMLIFrameElement | null>, onEscape?: () => void) {
   const told = useRef(onEscape)
   told.current = onEscape
-  useEffect(() => {
-    const onMessage = ({ source, data }: MessageEvent) => {
-      if (frame.current === null || source !== frame.current.contentWindow) return
-      if (data?.type === "ql:artifact" && data.kind === "key" && data.key === "Escape")
-        told.current?.()
-    }
-    window.addEventListener("message", onMessage)
-    return () => window.removeEventListener("message", onMessage)
-  }, [frame])
+  useEffect(
+    () =>
+      hearFrame(
+        () => frame.current,
+        ({ data }) => {
+          if (data?.type === "ql:artifact" && data.kind === "key" && data.key === "Escape")
+            told.current?.()
+        },
+      ),
+    [frame],
+  )
 }
 
 /** The sandboxed frame itself, sized by its own height messages (or filling its box). */

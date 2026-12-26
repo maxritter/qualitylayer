@@ -79,7 +79,10 @@ test.describe("Tier 2 component frame sandbox invariants", () => {
       const ran = await page.evaluate(
         (srcdoc) =>
           new Promise((resolve) => {
-            addEventListener("message", (event) => resolve(event.data?.ran), { once: true })
+            // The page opens its line to the App first; its own script speaks after that.
+            addEventListener("message", (event) => {
+              if (event.data?.ran !== undefined) resolve(event.data.ran)
+            })
             const frame = document.createElement("iframe")
             frame.setAttribute("sandbox", "allow-scripts")
             frame.srcdoc = srcdoc

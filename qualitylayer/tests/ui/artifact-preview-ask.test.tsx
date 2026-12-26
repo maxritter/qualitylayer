@@ -50,6 +50,7 @@ test("Annotate opens the quick field at the chosen place inside the dialog, with
   await rtl.act(async () => {
     window.dispatchEvent(
       new MessageEvent("message", {
+        origin: "null",
         data: {
           type: "ql:artifact",
           kind: "mark",

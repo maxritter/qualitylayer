@@ -189,6 +189,7 @@ async function snapshot(view: ReturnType<typeof rtl.render>, items: unknown[]) {
   await rtl.act(async () => {
     window.dispatchEvent(
       new MessageEvent("message", {
+        origin: "null",
         data: { type: "ql:artifact", kind: "snapshot", items },
         source: frame.contentWindow,
       }),

@@ -16,7 +16,7 @@ for (const width of [1440]) {
             localStorage.setItem("qualitylayer-rail", "false")
             localStorage.setItem("qualitylayer-nav", "true")
             localStorage.setItem("qualitylayer-folded", JSON.stringify(["web"]))
-            const audit = { dropped: 0, requests: 0, received: [] as number[] }
+            const audit = { dropped: 0, received: [] as number[] }
             ;(window as typeof window & { heightAudit?: typeof audit }).heightAudit = audit
             const dropped = new WeakSet<MessageEventSource>()
             addEventListener(
@@ -26,7 +26,6 @@ for (const width of [1440]) {
                   'iframe[title="Account billing mode"]',
                 )
                 if (event.source !== frame?.contentWindow) return
-                if (event.data?.type === "fixture:measure-received") audit.requests++
                 if (event.data?.type !== "qualitylayer:height" || !event.source) return
                 if (!dropped.has(event.source)) {
                   dropped.add(event.source)
@@ -52,10 +51,6 @@ for (const width of [1440]) {
               })
             }
           }
-          addEventListener("message", (event) => {
-            if (event.source === parent && event.data?.type === "qualitylayer:measure")
-              parent.postMessage({ type: "fixture:measure-received" }, "*")
-          })
         },
         { theme },
       )
@@ -77,17 +72,18 @@ for (const width of [1440]) {
         () =>
           (
             window as typeof window & {
-              heightAudit?: { dropped: number; requests: number; received: number[] }
+              heightAudit?: { dropped: number; received: number[] }
             }
           ).heightAudit,
       )
       expect(audit?.dropped).toBe(1)
-      expect(audit?.requests).toBeGreaterThan(0)
       expect(audit?.received).toContain(contentHeight)
       const geometry = await visual.evaluate((element) => {
-        const frame = element.querySelector("iframe")!
+        const frame = element.querySelector("iframe")
+        const box = frame?.parentElement?.parentElement
+        if (!frame || !box) throw new Error("The wireframe stands in no box")
         const scaled = frame.getBoundingClientRect()
-        const viewport = frame.parentElement!.parentElement!.getBoundingClientRect()
+        const viewport = box.getBoundingClientRect()
         return {
           height: scaled.height,
           available: viewport.height,

@@ -1,4 +1,5 @@
-import { type RefObject, useLayoutEffect } from "react"
+import { type RefObject, useLayoutEffect, useRef } from "react"
+import { hearFrame } from "../../sandbox-line.ts"
 
 /** One active sandbox. Preserve local form edits per view in this tab only.
  * Never send values to an API, log them or expose them to a different source. */
@@ -38,16 +39,6 @@ window.addEventListener("message",e=>{
 window.addEventListener("load",()=>parent.postMessage({type:"ql:view-ready"},"*"))
 })()</script>`
 
-/** The live preview's frame window when it sent this message, else null. The frame is
- * ArtifactPageFrame's sandbox="allow-scripts" frame, so its origin is opaque ("null"). */
-export function previewSender(
-  node: RefObject<HTMLDivElement | null>,
-  event: MessageEvent,
-): Window | null {
-  const guest = node.current?.querySelector("iframe")?.contentWindow
-  return guest && event.source === guest && event.origin === "null" ? guest : null
-}
-
 type ViewInput = { key: string; value: string }
 
 const isText = (value: unknown, longest: number) =>
@@ -68,24 +59,26 @@ function keepInput(values: PreviewInputs, view: string, { key, value }: ViewInpu
   values.set(view, entries)
 }
 
+type Tell = (data: Record<string, unknown>) => void
+
+/** Keeps what is typed into the view, and gives it back when the view loads again: over the line to the
+ * page, which the returned ref takes from the frame. */
 export function usePreviewInputs(
   node: RefObject<HTMLDivElement | null>,
   values: PreviewInputs,
   key: string,
-) {
+): RefObject<Tell | null> {
+  const tellRef = useRef<Tell | null>(null)
   useLayoutEffect(() => {
-    const receive = (event: MessageEvent) => {
-      const guest = previewSender(node, event)
-      if (!guest) return
-      const message = event.data
-      if (message?.type === "ql:view-ready") {
+    const receive = ({ data }: MessageEvent) => {
+      if (data?.type === "ql:view-ready") {
         const entries = values.get(key)
-        if (entries) guest.postMessage({ type: "ql:restore-view", entries: [...entries] }, "*")
+        if (entries) tellRef.current?.({ type: "ql:restore-view", entries: [...entries] })
         return
       }
-      if (isViewInput(message)) keepInput(values, key, message)
+      if (isViewInput(data)) keepInput(values, key, data)
     }
-    window.addEventListener("message", receive)
-    return () => window.removeEventListener("message", receive)
+    return hearFrame(() => node.current?.querySelector("iframe"), receive)
   }, [node, key, values])
+  return tellRef
 }

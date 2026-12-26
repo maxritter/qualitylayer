@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef } from "react"
+import { useLayoutEffect, useRef } from "react"
+import { hearFrame } from "../sandbox-line.ts"
 import { withCsp } from "./ArtifactFrame.tsx"
 
 const PIN_ID_PATTERN = /^(?:[a-z][a-z0-9-]*|(?:[a-z][a-z0-9-]*|\d+)\/[a-z][a-z0-9-]*)$/
@@ -18,12 +19,7 @@ function isValidPinLabel(value: unknown): value is string {
   )
 }
 
-function handleFencedMessage(
-  event: MessageEvent,
-  frame: HTMLIFrameElement | null,
-  handlers: FrameHandlers,
-): void {
-  if (frame === null || event.source !== frame.contentWindow) return
+function handleFencedMessage(event: MessageEvent, handlers: FrameHandlers): void {
   if (event.data === null || typeof event.data !== "object") return
   const message = event.data as Record<string, unknown>
   if (
@@ -65,22 +61,18 @@ export function FencedFrame({
   onPin?: (id: string, label: string) => void
 }) {
   const frame = useRef<HTMLIFrameElement>(null)
-  const requestHeight = useCallback(() => {
-    frame.current?.contentWindow?.postMessage({ type: "qualitylayer:measure" }, "*")
-  }, [])
   // One listener for the frame's life reads the current props, so a pin sent right after feedback mode
   // turns on is not judged by a listener from before it (a passive re-subscription leaves that gap).
   const current = useRef<FrameHandlers>({ comment, ids, onHeight, onPin })
   current.current = { comment, ids, onHeight, onPin }
-  useLayoutEffect(() => {
-    const receive = (event: MessageEvent) =>
-      handleFencedMessage(event, frame.current, current.current)
-    window.addEventListener("message", receive)
-    return () => window.removeEventListener("message", receive)
-  }, [])
-  // A new feedback mode or id set asks the page for its height again, as a fresh listener used to.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the props are the trigger, not inputs
-  useEffect(() => requestHeight(), [comment, ids, onHeight, onPin, requestHeight])
+  useLayoutEffect(
+    () =>
+      hearFrame(
+        () => frame.current,
+        (event) => handleFencedMessage(event, current.current),
+      ),
+    [],
+  )
   return (
     <iframe
       ref={frame}
@@ -88,7 +80,6 @@ export function FencedFrame({
       sandbox="allow-scripts"
       referrerPolicy="no-referrer"
       srcDoc={withCsp(html)}
-      onLoad={requestHeight}
       style={{ display: "block", border: 0, width, height }}
     />
   )

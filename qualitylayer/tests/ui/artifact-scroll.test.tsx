@@ -70,7 +70,9 @@ async function canvasFixture(section?: string) {
   }
   const say = async (data: object) => {
     await rtl.act(async () => {
-      window.dispatchEvent(new MessageEvent("message", { source: iframe.contentWindow, data }))
+      window.dispatchEvent(
+        new MessageEvent("message", { origin: "null", source: iframe.contentWindow, data }),
+      )
     })
   }
   await measure(room)
@@ -192,6 +194,7 @@ test("the card opens at its section and its body scrolls through the whole page"
   rtl.act(() =>
     window.dispatchEvent(
       new MessageEvent("message", {
+        origin: "null",
         source: frame.contentWindow,
         data: {
           type: "ql:artifact",

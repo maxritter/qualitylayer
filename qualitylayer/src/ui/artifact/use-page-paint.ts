@@ -1,4 +1,5 @@
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { hearFrame } from "../sandbox-line.ts"
 import { type PageTheme, type PageTrouble, readPaint } from "./page-watch.ts"
 
 /** A page says how it looks about two seconds after it loaded; one that says nothing this long is stuck. */
@@ -33,17 +34,18 @@ export function usePagePaint({
   useLayoutEffect(() => {
     setTrouble(null)
     const silent = setTimeout(() => setTrouble({ silent: true }), SILENT_AFTER_MS)
-    const hear = (event: MessageEvent) => {
-      if (frame.current === null || event.source !== frame.current.contentWindow) return
-      const said = readPaint(event.data)
-      if (said === undefined) return
-      clearTimeout(silent)
-      setTrouble(said)
-    }
-    window.addEventListener("message", hear)
+    const leave = hearFrame(
+      () => frame.current,
+      ({ data }) => {
+        const said = readPaint(data)
+        if (said === undefined) return
+        clearTimeout(silent)
+        setTrouble(said)
+      },
+    )
     return () => {
       clearTimeout(silent)
-      window.removeEventListener("message", hear)
+      leave()
     }
   }, [frame, source, attempt])
   useEffect(() => told.current?.(trouble), [trouble])

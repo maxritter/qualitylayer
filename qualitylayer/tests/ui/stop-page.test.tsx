@@ -228,7 +228,7 @@ describe("a stop with a drawn page", () => {
 
     const behind = shown.getAllByTestId("artifact-page-frame")[1] as HTMLIFrameElement
     const data = { type: "ql:artifact", kind: "layout", size: { width: 900, height: 700 } }
-    const said = new MessageEvent("message", { data })
+    const said = new MessageEvent("message", { origin: "null", data })
     Object.defineProperty(said, "source", { value: behind.contentWindow })
     rtl.act(() => void window.dispatchEvent(said))
     await rtl.waitFor(async () => expect(await copied(shown)).toContain("# Second version"))
@@ -272,7 +272,7 @@ describe("a page that does not open", () => {
 describe("a page that opens and shows nothing", () => {
   const paints = (shown: ReturnType<typeof show>["shown"], state: string) => {
     const frame = shown.getByTestId("artifact-page-frame") as HTMLIFrameElement
-    const said = new MessageEvent("message", { data: { type: "ql:paint", state } })
+    const said = new MessageEvent("message", { origin: "null", data: { type: "ql:paint", state } })
     Object.defineProperty(said, "source", { value: frame.contentWindow })
     rtl.act(() => void window.dispatchEvent(said))
   }
@@ -414,7 +414,7 @@ describe("a review of somebody's change", () => {
       rtl.fireEvent.click(await shown.findByTestId("stop-annotate"))
       const mark = { mark: "element", x: 1, y: 1, width: 9, height: 9, quote: "Built", boxes: [] }
       const data = { type: "ql:artifact", kind: "mark", place: 1, ...mark }
-      const said = new MessageEvent("message", { data })
+      const said = new MessageEvent("message", { origin: "null", data })
       Object.defineProperty(said, "source", { value: frame.contentWindow })
       rtl.act(() => void window.dispatchEvent(said))
       return openMark.result.current

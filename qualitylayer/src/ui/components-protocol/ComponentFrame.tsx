@@ -4,13 +4,22 @@
 // and mandatory unmount to Tier 1 fallback during active human gate approval or bridge violation.
 
 import { AlertTriangleIcon } from "lucide-react"
-import { type ReactElement, useEffect, useId, useMemo, useRef, useState } from "react"
+import {
+  type ReactElement,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import type {
   ComponentBridgeState,
   ComponentIntent,
   ComponentRenderSpec,
   ComponentSectionView,
 } from "../../factory-contracts.ts"
+import { FrameLine, hearFrame } from "../sandbox-line.ts"
 import { ComponentBridgeGuard, clampFrameHeight } from "./bridge.ts"
 import { buildComponentFrameSource } from "./frame-source.ts"
 import { Tier1Block } from "./Tier1Block.tsx"
@@ -32,15 +41,6 @@ export type ComponentFrameProps = {
   componentKind?: "plan-block" | "stage"
   onIntent?: (intent: ComponentIntent) => void
 }
-
-/** How browsers serialize the origin of a `sandbox="allow-scripts"` frame without allow-same-origin. */
-const OPAQUE_FRAME_ORIGIN = "null"
-/**
- * postMessage cannot name an opaque origin ("null" is rejected as a target), so messages go to this
- * frame's own contentWindow with "*". They carry only what the frame already renders, after its
- * mount-token "ready" passed the guard.
- */
-const OPAQUE_FRAME_TARGET = "*"
 
 function createMountToken(reactId: string): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -97,13 +97,6 @@ function useBridgeGuard(mount: string, render: ComponentFrameProps["render"]) {
   return guardRef.current
 }
 
-/** The sandboxed srcDoc frame has an opaque origin, serialized as "null"; only its own window may speak. */
-function isFromFrame(event: MessageEvent, iframeWindow: Window | null): boolean {
-  return (
-    iframeWindow !== null && event.origin === OPAQUE_FRAME_ORIGIN && event.source === iframeWindow
-  )
-}
-
 type FrameOutcome = ReturnType<ComponentBridgeGuard["handleMessage"]>
 
 /** What the hook does for each thing a frame may say; a message with no outcome changes nothing. */
@@ -150,42 +143,40 @@ function useFrameBridge({
   const [violation, setViolation] = useState<string | null>(null)
   const guard = useBridgeGuard(mount, render)
   const closed = suspended || violation !== null
+  const [line] = useState(() => new FrameLine())
 
-  // Listen to ql:component-v1 messages from this iframe ONLY.
-  useEffect(() => {
+  // Listen to ql:component-v1 messages from this iframe ONLY, from layout: its page opens the line at once.
+  useLayoutEffect(() => {
     if (closed) {
       setReady(false)
       return
     }
     const onMessage = (event: MessageEvent) => {
-      const iframeWindow = iframeRef.current?.contentWindow ?? null
-      if (!isFromFrame(event, iframeWindow)) return
+      if (line.take(event)) return
       const greet = () => {
         const init = guard.nextInitMessage({ id, version, kind }, state)
         if (init.ok) {
           setReady(true)
-          iframeWindow?.postMessage(init.message, OPAQUE_FRAME_TARGET)
+          line.say(init.message)
         } else setViolation(init.reason)
       }
-      answerFrame(guard.handleMessage(event, iframeWindow), {
+      answerFrame(guard.handleMessage(event, iframeRef.current?.contentWindow ?? null), {
         onReady: greet,
         onHeight: setHeight,
         onIntent: onIntentRef.current,
         onViolation: setViolation,
       })
     }
-    window.addEventListener("message", onMessage)
-    return () => window.removeEventListener("message", onMessage)
-  }, [closed, guard, id, version, kind, state])
+    return hearFrame(() => iframeRef.current, onMessage)
+  }, [closed, guard, line, id, version, kind, state])
 
   // Push reactive state updates once the frame has signalled ready.
   useEffect(() => {
-    const iframeWindow = iframeRef.current?.contentWindow
-    if (closed || !ready || !iframeWindow) return
+    if (closed || !ready) return
     const update = guard.nextUpdateMessage(state)
-    if (update.ok) iframeWindow.postMessage(update.message, OPAQUE_FRAME_TARGET)
+    if (update.ok) line.say(update.message)
     else setViolation(update.reason)
-  }, [closed, ready, guard, state])
+  }, [closed, ready, guard, line, state])
 
   return { iframeRef, height, violation }
 }
@@ -252,7 +243,7 @@ export function ComponentFrame({
   const width = useElementWidth(wrapEl)
   const tokens = useMemo(() => resolveComponentTokens(theme), [theme])
 
-  // Build srcDoc once per (html, client, mount) so theme updates flow via postMessage without losing state.
+  // Build srcDoc once per (html, client, mount) so theme updates flow over the line without losing state.
   const initialThemeRef = useRef(theme)
   const built = useMemo(
     () =>

@@ -72,6 +72,7 @@ async function say(data: Record<string, unknown>) {
   rtl.act(() => {
     window.dispatchEvent(
       new MessageEvent("message", {
+        origin: "null",
         data: { type: "ql:artifact", ...data },
         source: frame().contentWindow,
       }),

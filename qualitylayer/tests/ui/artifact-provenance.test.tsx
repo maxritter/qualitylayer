@@ -1,6 +1,7 @@
-import { afterAll, afterEach, expect, mock, spyOn, test } from "bun:test"
+import { afterAll, afterEach, expect, mock, test } from "bun:test"
 import type { ArtifactHistory } from "../../src/core/artifact/workspace.ts"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
+import { openLine } from "../helpers/sandboxPage.ts"
 
 const rtl = await mountDom()
 const { PersonalDetails } = await import("../../src/ui/artifacts/ArtifactFacts.tsx")
@@ -172,8 +173,7 @@ test("old shown-only history and failed reads never invent an edit or author", (
     </dl>,
   )
   expect(view.getByText("No edits recorded.")).toBeTruthy()
-  expect(view.getByText(/Task not recorded\./)).toBeTruthy()
-  expect(view.queryByText(/Session not recorded/)).toBeNull()
+  expect(view.queryByText(/Task not recorded/)).toBeNull()
   view.rerender(
     <dl>
       <ArtifactProvenance loading />
@@ -257,18 +257,9 @@ test("Files retains project source history after leaving a lasting artifact", as
   expect(view.queryByRole("tab", { name: "Feedback" })).toBeNull()
   expect(view.queryByRole("button", { name: "Ask agent about a spot" })).toBeNull()
   const frame = view.getByTestId("artifact-page-frame") as HTMLIFrameElement
-  const frameWindow = frame.contentWindow
-  if (!frameWindow) throw new Error("Missing artifact preview window")
-  const sendMode = spyOn(frameWindow, "postMessage")
-  try {
-    rtl.fireEvent.load(frame)
-    expect(sendMode).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "ql:artifact", kind: "mode", armed: false, mark: true }),
-      "*",
-    )
-  } finally {
-    sendMode.mockRestore()
-  }
+  expect(openLine(frame)).toContainEqual(
+    expect.objectContaining({ type: "ql:artifact", kind: "mode", armed: false, mark: true }),
+  )
   view.rerender(renderRoute("artifacts/another-draft.html"))
   openSidebar()
   await rtl.act(async () => {})

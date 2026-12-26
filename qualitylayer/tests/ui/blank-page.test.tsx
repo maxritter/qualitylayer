@@ -16,7 +16,7 @@ const frameOf = (view: ReturnType<typeof rtl.render>) =>
   view.getByTestId("artifact-page-frame") as HTMLIFrameElement
 
 function say(view: ReturnType<typeof rtl.render>, data: object) {
-  const event = new MessageEvent("message", { data: { type: "ql:paint", ...data } })
+  const event = new MessageEvent("message", { origin: "null", data: { type: "ql:paint", ...data } })
   Object.defineProperty(event, "source", { value: frameOf(view).contentWindow })
   rtl.act(() => void window.dispatchEvent(event))
 }
@@ -94,6 +94,7 @@ test("only the frame's own watcher is heard, and what it says is bounded", () =>
     () =>
       void window.dispatchEvent(
         new MessageEvent("message", {
+          origin: "null",
           data: { type: "ql:paint", state: "blank" },
           source: window,
         }),

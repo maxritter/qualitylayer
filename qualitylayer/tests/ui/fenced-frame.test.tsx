@@ -32,6 +32,7 @@ test("only a checked identity from the frame's own window can pin while Comment 
   const post = (id: unknown, source: MessageEventSource | null = frame.contentWindow) =>
     window.dispatchEvent(
       new MessageEvent("message", {
+        origin: "null",
         source,
         data: { type: "qualitylayer:pin", id, label: "Save" },
       }),
@@ -59,43 +60,40 @@ test("unsafe source stays code with its reason and never mounts a frame", () => 
   expect(fencedPage("wireframe", SOURCE, "dark")).toContain("--paper:#0a0a0a")
 })
 
-test("height measurement is requested after receiver registration and frame load, preserving source and bounds guards", () => {
+test("a page says its own height, within bounds, and is never asked for it", () => {
   const props = {
     html: '<div class="screen">Frame content</div>',
-    title: "height handshake",
+    title: "height",
     width: 840,
     height: 280,
     ids: new Set<string>(),
   }
-  const view = rtl.render(<FencedFrame {...props} />)
-  const frame = view.getByTitle("height handshake") as HTMLIFrameElement
-  const child = frame.contentWindow
-  if (!child) throw new Error("Expected a real frame window")
-  const original = child.postMessage
-  const requests: unknown[][] = []
-  child.postMessage = (...args: unknown[]) => {
-    requests.push(args)
-  }
   const heights: number[] = []
-  try {
-    view.rerender(<FencedFrame {...props} onHeight={(height) => heights.push(height)} />)
-    expect(requests).toEqual([[{ type: "qualitylayer:measure" }, "*"]])
-    rtl.fireEvent.load(frame)
-    expect(requests).toHaveLength(2)
-    const report = (height: unknown, source: MessageEventSource | null = child) =>
-      window.dispatchEvent(
-        new MessageEvent("message", { source, data: { type: "qualitylayer:height", height } }),
-      )
-    report(900, window)
-    report(Number.NaN)
-    report(Number.POSITIVE_INFINITY)
-    report("326")
-    expect(heights).toEqual([])
-    report(512.4)
-    report(1)
-    report(9999)
-    expect(heights).toEqual([512, 120, 2400])
-  } finally {
-    child.postMessage = original
-  }
+  const view = rtl.render(<FencedFrame {...props} />)
+  view.rerender(<FencedFrame {...props} onHeight={(height) => heights.push(height)} />)
+  const child = (view.getByTitle("height") as HTMLIFrameElement).contentWindow
+  if (!child) throw new Error("Expected a real frame window")
+  const report = (
+    height: unknown,
+    { source = child, origin = "null" }: { source?: MessageEventSource; origin?: string } = {},
+  ) =>
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        origin,
+        source,
+        data: { type: "qualitylayer:height", height },
+      }),
+    )
+  report(900, { source: window })
+  report(900, { origin: "https://example.com" })
+  report(Number.NaN)
+  report(Number.POSITIVE_INFINITY)
+  report("326")
+  expect(heights).toEqual([])
+  report(512.4)
+  report(1)
+  report(9999)
+  expect(heights).toEqual([512, 120, 2400])
+  // Once at its end and again when it has loaded, so a measurement made too early is made good.
+  expect(fencedPage("wireframe", SOURCE, "dark")).toContain("addEventListener('load',report)")
 })

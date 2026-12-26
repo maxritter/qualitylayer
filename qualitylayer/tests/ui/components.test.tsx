@@ -558,6 +558,7 @@ describe("an artifact", () => {
     rtl.act(() => {
       window.dispatchEvent(
         new MessageEvent("message", {
+          origin: "null",
           data: { type: "qualitylayer:height", height: 900 },
           source: child,
         }),
@@ -568,6 +569,7 @@ describe("an artifact", () => {
     await rtl.act(async () => {
       window.dispatchEvent(
         new MessageEvent("message", {
+          origin: "null",
           data: { type: "qualitylayer:height", height: 1250 },
           source: window,
         }),

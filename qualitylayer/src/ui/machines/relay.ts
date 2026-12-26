@@ -74,6 +74,7 @@ export function listenForGo(go: (route: string) => void, self: Window = window):
   const frame = machineFrame(self.location, self)
   if (frame === null) return () => {}
   const heard = (event: MessageEvent) => {
+    if (event.origin !== frame.parent) return
     const said = fromParent(event, frame.parent, self.parent)
     if (said?.type === "go" && said.route.startsWith("#/")) go(said.route)
   }

@@ -2,15 +2,17 @@ import type { CanvasRequest } from "../../core/artifact/canvas-assignment-types.
 // An artifact in its sandbox: an iframe with allow-scripts and no allow-same-origin, its page given as
 // srcdoc with the no-network policy first, so it cannot reach the App, its token or the network. The
 // bridge the server put into the page is its only voice: layout, deliberate feedback, selected words
-// and the App's keys pressed inside it, accepted from this frame's own window only.
+// and the App's keys pressed inside it, accepted from this frame's own window only. What the App says
+// goes to the page over its own line (`../sandbox-line.ts`).
 
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react"
+import { useEffect, useMemo, useRef } from "react"
 import type { ArtifactElementRef, ArtifactRect } from "../../core/artifact/format.ts"
 import { type BridgeMessage, onScreen, readBridge } from "./artifact-frame-bridge.ts"
 import { buildFrameSource } from "./artifact-frame-source.ts"
 import { BlankPage } from "./BlankPage.tsx"
 import type { EditSaid, FrameEdit } from "./edit/frame-edit.ts"
 import type { PageTheme, PageTrouble } from "./page-watch.ts"
+import { usePageLine } from "./use-page-line.ts"
 import { usePagePaint, useWornTheme } from "./use-page-paint.ts"
 
 export { onScreen, readBridge }
@@ -199,10 +201,6 @@ export const CANVAS_PAD = 24
 /** The width a page may fill in a canvas `room` px wide: the room less the margin on both sides. */
 export const fitRoom = (room: number): number => Math.max(room - 2 * CANVAS_PAD, room / 2)
 
-/** A sandboxed page has no origin to name; the message goes to this frame's own window. */
-const say = (frame: HTMLIFrameElement | null, message: object) =>
-  frame?.contentWindow?.postMessage(message, "*") // NOSONAR
-
 function dispatchSelectionMessage(
   selection: ArtifactMark | null,
   frame: HTMLIFrameElement,
@@ -359,22 +357,7 @@ export function ArtifactPageFrame({
     [html, query, still],
   )
   const { attempt, trouble, retry } = usePagePaint({ frame, source, onTrouble })
-  const handlers = useRef<FrameHandlers>({
-    onSnapshot,
-    onLayout,
-    onKey,
-    onScroll,
-    onAnchor,
-    onPage,
-    onRuntimeError,
-    onCode,
-    onLocated,
-    onColumn,
-    onEdit,
-    onMark,
-    onSelection,
-  })
-  handlers.current = {
+  const handlers: FrameHandlers = {
     onSnapshot,
     onLayout,
     onKey,
@@ -392,22 +375,10 @@ export function ArtifactPageFrame({
   const marking = onMark !== undefined
   // Marks the page reports are only heard while they are offered: a stray message after Feedback
   // was cancelled opens nothing.
-  const live = useRef({ marking, armed, code })
-  live.current = { marking, armed, code }
-  // Listening from layout, not a passive effect, so a page that reports before effects flush is still heard.
-  useLayoutEffect(() => {
-    const onMessage = (event: MessageEvent) => {
-      if (frame.current === null || event.source !== frame.current.contentWindow) return
-      const said = readBridge(event.data)
-      if (said !== null) dispatchBridgeMessage(said, frame.current, handlers.current, live.current)
-    }
-    window.addEventListener("message", onMessage)
-    return () => window.removeEventListener("message", onMessage)
-  }, [])
-  // The mode is said to the page whenever it changes, and again whenever the page reloads.
-  const tell = () =>
-    say(
-      frame.current,
+  const live = { marking, armed, code }
+  const pan = onScroll !== undefined
+  const mode = useMemo(
+    () =>
       modeMessage({
         marking,
         armed,
@@ -415,30 +386,25 @@ export function ArtifactPageFrame({
         select,
         state,
         theme,
-        pan: onScroll !== undefined,
+        pan,
         full,
         code,
         look,
         pins,
         edit,
       }),
-    )
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the mode and pins are what is said
-  useLayoutEffect(() => {
-    tell()
-  }, [armed, marking, multi, select, state, theme, pins, full, code, look, edit])
-  const findPlaces = () => {
-    if (places !== undefined) say(frame.current, { type: "ql:artifact", kind: "locate", places })
-  }
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the places are what is asked
-  useLayoutEffect(() => findPlaces(), [places])
-  useLayoutEffect(() => {
-    if (!tellRef) return
-    tellRef.current = (data) => say(frame.current, { type: "ql:artifact", ...data })
-    return () => {
-      tellRef.current = null
-    }
-  }, [tellRef])
+    [marking, armed, multi, select, state, theme, pan, full, code, look, pins, edit],
+  )
+  usePageLine({
+    frame,
+    mode,
+    places,
+    tellRef,
+    hear: (data, from) => {
+      const said = readBridge(data)
+      if (said !== null) dispatchBridgeMessage(said, from, handlers, live)
+    },
+  })
   // Armed, the page takes the keyboard: Tab walks its controls, Enter marks, Escape leaves.
   const editing = edit !== undefined
   useEffect(() => {
@@ -457,10 +423,6 @@ export function ArtifactPageFrame({
         sandbox="allow-scripts"
         referrerPolicy="no-referrer"
         srcDoc={source}
-        onLoad={() => {
-          tell()
-          findPlaces()
-        }}
         style={{ width, height, transform: `scale(${scale})` }}
         data-testid="artifact-page-frame"
         data-theme={theme}

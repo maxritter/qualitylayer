@@ -5,6 +5,7 @@
 
 import { afterAll, afterEach, expect, test } from "bun:test"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
+import { openLine } from "../helpers/sandboxPage.ts"
 
 const rtl = await mountDom()
 const { ArtifactPage } = await import("../../src/ui/artifact/ArtifactPage.tsx")
@@ -29,13 +30,16 @@ function setup() {
     />,
   )
   const frame = view.getByTestId("artifact-page-frame") as HTMLIFrameElement
-  const told: Record<string, unknown>[] = []
   const win = frame.contentWindow as Window
-  win.postMessage = ((data: Record<string, unknown>) => told.push(data)) as Window["postMessage"]
+  const told = openLine(frame)
   const say = (data: Record<string, unknown>, source: MessageEventSource | null = win) =>
     rtl.act(async () => {
       window.dispatchEvent(
-        new MessageEvent("message", { data: { type: "ql:artifact", ...data }, source }),
+        new MessageEvent("message", {
+          origin: "null",
+          data: { type: "ql:artifact", ...data },
+          source,
+        }),
       )
     })
   const button = () => view.getByTestId("artifact-feedback")
@@ -165,13 +169,16 @@ function selecting() {
     />,
   )
   const frame = view.getByTestId("artifact-page-frame") as HTMLIFrameElement
-  const told: Record<string, unknown>[] = []
   const win = frame.contentWindow as Window
-  win.postMessage = ((data: Record<string, unknown>) => told.push(data)) as Window["postMessage"]
+  const told = openLine(frame)
   const say = (data: Record<string, unknown>) =>
     rtl.act(async () => {
       window.dispatchEvent(
-        new MessageEvent("message", { data: { type: "ql:artifact", ...data }, source: win }),
+        new MessageEvent("message", {
+          origin: "null",
+          data: { type: "ql:artifact", ...data },
+          source: win,
+        }),
       )
     })
   rtl.fireEvent.click(view.getByTestId("artifact-feedback"))
@@ -268,10 +275,7 @@ test("sent places stay as numbered pins until the agent's revision lands", async
     />,
   )
   const frame = view.getByTestId("artifact-page-frame") as HTMLIFrameElement
-  const again: Record<string, unknown>[] = []
-  ;(frame.contentWindow as Window).postMessage = ((data: Record<string, unknown>) =>
-    again.push(data)) as Window["postMessage"]
-  rtl.fireEvent.load(frame)
+  const again = openLine(frame)
   await rtl.waitFor(() =>
     expect(again.findLast((m) => m.kind === "mode")?.pins).toEqual([
       expect.objectContaining({ kind: "pending", done: true }),

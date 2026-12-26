@@ -43,6 +43,7 @@ test("Escape inside the report closes it, and the button that opened it has the 
   rtl.act(() => {
     window.dispatchEvent(
       new MessageEvent("message", {
+        origin: "null",
         source: frame.contentWindow,
         data: { type: "ql:artifact", kind: "key", key: "Escape" },
       }),

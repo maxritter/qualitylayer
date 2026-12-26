@@ -53,6 +53,7 @@ for (const transition of ["arrival", "refresh"] as const)
     rtl.act(() => {
       window.dispatchEvent(
         new MessageEvent("message", {
+          origin: "null",
           source: (frame as HTMLIFrameElement).contentWindow,
           data: {
             type: "ql:artifact",

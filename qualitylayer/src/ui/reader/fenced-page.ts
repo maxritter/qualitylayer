@@ -83,7 +83,7 @@ function pin(e) {
 document.addEventListener('click',pin);
 document.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')pin(e)});
 const report=()=>parent.postMessage({type:'qualitylayer:height',height:document.body.scrollHeight},'*');
-addEventListener('message',event=>{if(event.source===parent && event.data?.type==='qualitylayer:measure')report()});
+addEventListener('load',report);
 new ResizeObserver(report).observe(document.body);
 report();`
   return `<!doctype html><html lang="en"><head><title>${escapeHtml(parsed.header.title ?? parsed.header.name ?? kind)}</title><style>:root{${tokens}}${wireCSS}${kind === "panel" ? panelCSS : ""}</style></head><body class="surface-${escapeHtml(parsed.header.surface ?? "desktop")}">${fragment}<script>${script}</script></body></html>`

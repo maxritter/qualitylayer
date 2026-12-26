@@ -2,13 +2,9 @@
 
 import { type RefObject, useLayoutEffect, useRef } from "react"
 import type { Placement } from "../../../core/artifact/canvas-types.ts"
+import { hearFrame } from "../../sandbox-line.ts"
 import { type ArtifactLayout, ArtifactPageFrame } from "../ArtifactPageFrame.tsx"
-import {
-  inputMemory,
-  type PreviewInputs,
-  previewSender,
-  usePreviewInputs,
-} from "./preview-inputs.ts"
+import { inputMemory, type PreviewInputs, usePreviewInputs } from "./preview-inputs.ts"
 import { previewLinks, type transitions } from "./preview-links.ts"
 
 type Routes = ReturnType<typeof transitions>
@@ -49,13 +45,12 @@ function useCanvasLinks(
 ) {
   useLayoutEffect(() => {
     if (!play || !routes.length) return
-    const follow = (event: MessageEvent) => {
-      if (!previewSender(node, event) || event.data?.type !== "ql:canvas-link") return
-      const target = routes.find((l) => l.element === event.data.element)?.target
+    const follow = ({ data }: MessageEvent) => {
+      if (data?.type !== "ql:canvas-link") return
+      const target = routes.find((l) => l.element === data.element)?.target
       if (target) navigate(target)
     }
-    window.addEventListener("message", follow)
-    return () => window.removeEventListener("message", follow)
+    return hearFrame(() => node.current?.querySelector("iframe"), follow)
   }, [node, routes, play, navigate])
 }
 
@@ -81,7 +76,7 @@ export function LiveFrame({ active, play, html, inputs, ...props }: LiveFramePro
   const node = useRef<HTMLDivElement>(null)
   const revision = props.revision(active)
   const inputKey = JSON.stringify([active.id, revision, active.section || "", active.state || ""])
-  usePreviewInputs(node, inputs, inputKey)
+  const tellRef = usePreviewInputs(node, inputs, inputKey)
   useViewportMemory(node, inputs, inputKey)
   useCanvasLinks(node, { routes, play, navigate })
   return (
@@ -98,6 +93,7 @@ export function LiveFrame({ active, play, html, inputs, ...props }: LiveFramePro
         armed={!play}
         select={!play}
         multi
+        tellRef={tellRef}
         blank="card"
         onMark={(m) => onPick(m.quote, m.canvasElement)}
         onPage={onPage}

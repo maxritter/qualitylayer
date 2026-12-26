@@ -1,5 +1,5 @@
-import { type CssNode, generate, ident, List, parse as parseCss, walk } from "css-tree"
 import { type DefaultTreeAdapterTypes as Html, parse, serialize } from "parse5"
+import { localArtifactCss } from "./inert-css.ts"
 
 const inertTags = new Set([
   "script",
@@ -26,72 +26,6 @@ const loadingAttributes = new Set([
   "ping",
   "base",
 ])
-
-const localResource = (value: string) =>
-  value.startsWith("#") ||
-  /^data:(?:image\/|font\/|application\/(?:font|x-font|octet-stream))/i.test(value)
-
-/** Resource preparation uses plain syntax trees, so untrusted CSS never reaches a live DOM. */
-export function localArtifactCss(
-  css: string,
-  context: "stylesheet" | "declarationList" = "stylesheet",
-): string {
-  try {
-    const tree = parseCss(css, { context, parseCustomProperty: true })
-    walk(tree, function (node, item, list) {
-      if (
-        node.type === "Atrule" &&
-        ident.decode(node.name).toLowerCase() === "import" &&
-        item &&
-        list
-      ) {
-        list.remove(item)
-        return
-      }
-      if (node.type === "Url" && !localResource(node.value)) node.value = "data:,"
-      if (node.type === "Raw") {
-        if (!this.declaration) {
-          // The parser leaves rules nested in a rule as text: they pass the same check on their own.
-          const nested = this.block ? localArtifactCss(node.value) : ""
-          if (!nested) throw new Error("Unparsed CSS")
-          node.value = nested
-          return this.skip
-        }
-        this.declaration.value = {
-          type: "Value",
-          children: new List<CssNode>().fromArray([{ type: "Identifier", name: "none" }]),
-        }
-        return this.skip
-      }
-      if (
-        node.type === "Function" &&
-        ["image-set", "-webkit-image-set", "image", "src"].includes(
-          ident.decode(node.name).toLowerCase(),
-        )
-      ) {
-        const resource = node.children
-          .toArray()
-          .find(
-            (child) =>
-              (child.type === "Url" || child.type === "String") && localResource(child.value),
-          )
-        if (item && list)
-          list.replace(
-            item,
-            list.createItem(
-              resource && (resource.type === "Url" || resource.type === "String")
-                ? { type: "Url", value: resource.value }
-                : { type: "Identifier", name: "none" },
-            ),
-          )
-        return this.skip
-      }
-    })
-    return generate(tree).replaceAll("<", "\\3c ")
-  } catch {
-    return ""
-  }
-}
 
 function portableWebLink(value: string): boolean {
   try {

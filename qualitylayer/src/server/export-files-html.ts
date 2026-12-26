@@ -1,178 +1,22 @@
-import { type DefaultTreeAdapterTypes as Html, parse, serialize } from "parse5"
-import { prepareSharedArtifact } from "../core/artifact/inert.ts"
-import { scopeArtifactCss } from "../core/export/scope-css.ts"
 import {
   APP_EXPORT_THEME_CONTROL,
   APP_EXPORT_THEME_CSS,
   hasExistingThemeToggle,
 } from "../core/export/theme-toggle.ts"
-import type { ExportInput, ExportPage } from "../core/export/types.ts"
+import type { ExportInput } from "../core/export/types.ts"
 import type { Ctx } from "../ctx.ts"
-import type { ComponentSectionView } from "../factory-contracts.ts"
 import { withoutBridge } from "./artifact-bridge.ts"
-import { figureStyles, readableFigures } from "./export-figures.ts"
-import {
-  escapeHtml,
-  MAX_BYTES,
-  MAX_PIXELS,
-  pngSize,
-  type suppliedAssets,
-} from "./export-files-validate.ts"
+import { documentBody, type SuppliedAsset } from "./export-document-body.ts"
+import { figureStyles } from "./export-figures.ts"
+import { escapeHtml, MAX_BYTES, MAX_PIXELS, pngSize } from "./export-files-validate.ts"
 import { findChrome, NO_CHROME, renderArtifacts } from "./render.ts"
+
+export { documentBody } from "./export-document-body.ts"
+export { renderStaticComponentFallbackHtml } from "./export-live-frames.ts"
 
 const BUDGET = { maxBytes: MAX_BYTES, maxPixels: MAX_PIXELS, timeoutMs: 60_000 }
 const POLICY =
   "default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
-
-type SuppliedAsset = ReturnType<typeof suppliedAssets>[number]
-
-function cellText(node: Html.ChildNode): string {
-  if (node.nodeName === "#text") return (node as Html.TextNode).value
-  return "childNodes" in node ? node.childNodes.map(cellText).join("") : ""
-}
-
-function decorateElement(node: Html.Element, assets: SuppliedAsset[]): void {
-  if (node.tagName === "td" || node.tagName === "th") {
-    node.attrs = node.attrs.filter((attr) => attr.name !== "data-export-short-cell")
-    if (/^\S{1,24}$/u.test(cellText(node).trim()))
-      node.attrs.push({ name: "data-export-short-cell", value: "" })
-  }
-  const src = node.attrs.find((attr) => attr.name === "src")
-  if (!src) return
-  const asset = assets.find(
-    (item) => item.name === src.value || item.name === `assets/${src.value}`,
-  )
-  if (asset) src.value = `data:image/png;base64,${Buffer.from(asset.bytes).toString("base64")}`
-}
-
-function embedAssets(parent: Html.ParentNode, assets: SuppliedAsset[]): void {
-  for (const node of parent.childNodes) {
-    if (!("tagName" in node)) continue
-    decorateElement(node, assets)
-    embedAssets(node, assets)
-    if ("content" in node) embedAssets((node as Html.Template).content, assets)
-  }
-}
-
-type Collected = { body: string; styles: string; classes: Set<string>; style: string }
-
-/** The page's `html` and `body` leave their classes and inline style to the section that replaces them. */
-function collectRoot(node: Html.Element, out: Collected): void {
-  for (const name of attrOf(node, "class")?.split(/\s+/) ?? [])
-    if (name && name !== "document") out.classes.add(name)
-  const style = attrOf(node, "style")
-  if (style) out.style += `${style};`
-}
-
-function collectBodyAndStyles(parent: Html.ParentNode, scopeClass: string, out: Collected): void {
-  for (const node of parent.childNodes) {
-    if (!("tagName" in node)) continue
-    if (node.tagName === "style") {
-      const scoped = scopeArtifactCss(serialize(node), scopeClass, out.classes)
-      const media = attrOf(node, "media")
-      if (scoped)
-        out.styles += `<style${media ? ` media="${escapeHtml(media)}"` : ""}>${scoped}</style>`
-    } else if (node.tagName === "body") out.body = serialize(node)
-    else collectBodyAndStyles(node, scopeClass, out)
-  }
-}
-
-/**
- * Render a component section to inert static Tier 1 HTML for print, PDF, and Share exports.
- * Hard invariant (v16 §3.2): live Tier 2 `view.html` iframes are NEVER serialized into exports.
- */
-export function renderStaticComponentFallbackHtml(section: ComponentSectionView): string {
-  const heading = escapeHtml(section.title || section.component)
-  const markdownLines = (section.fallbackMarkdown || "").split(/\r?\n/)
-  const bodyHtml = markdownLines
-    .map((line) => {
-      const trimmed = line.trim()
-      if (!trimmed) return ""
-      if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
-        return `<p class="ql-component-fallback-item">• ${escapeHtml(trimmed.slice(2))}</p>`
-      }
-      return `<p>${escapeHtml(trimmed)}</p>`
-    })
-    .filter(Boolean)
-    .join("")
-  return `<section class="ql-component-static-fallback" data-component="${escapeHtml(section.component)}"><h3>${heading}</h3>${bodyHtml || "<p>(No structured output)</p>"}</section>`
-}
-
-const attrOf = (node: Html.Element, name: string) => node.attrs.find((a) => a.name === name)?.value
-
-/** The static fallback's nodes for a live component frame that carries its Markdown. */
-function staticReplacementFor(node: Html.Element, fallbackMarkdown: string): Html.ChildNode[] {
-  const refAttr = attrOf(node, "data-ql-component")
-  const replacement = parse(
-    renderStaticComponentFallbackHtml({
-      component: (refAttr ?? "local/component") as ComponentSectionView["component"],
-      componentDigest: "",
-      title: attrOf(node, "data-ql-component-title") ?? refAttr ?? "Component",
-      render: { tier: 1, tree: [] },
-      data: null,
-      fallbackMarkdown,
-      readOnly: true,
-    }),
-  )
-  const bodyNode = replacement.childNodes
-    .filter((n): n is Html.Element => "tagName" in n)
-    .flatMap((n) => n.childNodes)
-    .find((n): n is Html.Element => "tagName" in n && n.tagName === "body")
-  return bodyNode ? bodyNode.childNodes : []
-}
-
-/** Any remaining iframe in export MUST be inert with `sandbox=""` and stripped `src`/`srcdoc` scripts. */
-function makeInert(node: Html.Element): void {
-  node.attrs = [
-    ...node.attrs.filter((a) => a.name !== "sandbox" && a.name !== "srcdoc" && a.name !== "src"),
-    { name: "sandbox", value: "" },
-  ]
-}
-
-/** The nodes that stand in for an element: its static fallback, or the element made safe. */
-function exportedNodes(node: Html.Element): Html.ChildNode[] {
-  const isIframe = node.tagName === "iframe"
-  const isTier2Wrapper = node.attrs.some(
-    (a) => a.name === "data-ql-component-frame" || a.name === "data-ql-tier2",
-  )
-  if (isIframe || isTier2Wrapper) {
-    const fallbackAttr = attrOf(node, "data-ql-fallback-markdown")
-    if (fallbackAttr !== undefined) return staticReplacementFor(node, fallbackAttr)
-    if (isIframe) makeInert(node)
-  }
-  replaceLiveComponentFrames(node)
-  if ("content" in node) replaceLiveComponentFrames((node as Html.Template).content)
-  return [node]
-}
-
-function replaceLiveComponentFrames(parent: Html.ParentNode): void {
-  parent.childNodes = parent.childNodes.flatMap((node) =>
-    "tagName" in node ? exportedNodes(node) : [node],
-  )
-}
-
-export function documentBody(page: ExportPage, assets: SuppliedAsset[], index = 0): string {
-  const source = parse(page.html)
-  replaceLiveComponentFrames(source)
-  embedAssets(source, assets)
-  const safe = parse(prepareSharedArtifact(serialize(source), { links: true }))
-  const scopeClass = `export-page-${index}`
-  const out: Collected = { body: "", styles: "", classes: new Set(), style: "" }
-  for (const root of safe.childNodes.filter((node) => "tagName" in node)) {
-    collectRoot(root, out)
-    for (const node of root.childNodes)
-      if ("tagName" in node && node.tagName === "body") collectRoot(node, out)
-  }
-  collectBodyAndStyles(safe, scopeClass, out)
-  const own = [...out.classes].map((name) => ` ${escapeHtml(name)}`).join("")
-  const inline = out.style ? ` style="${escapeHtml(out.style)}"` : ""
-  const heading =
-    page.kind === "document" && !/<h1(?:\s|>)/i.test(out.body)
-      ? `<h1>${escapeHtml(page.title)}</h1>`
-      : ""
-  const wide = page.kind === "document" ? "" : " artifact-page"
-  return `${out.styles}<section class="document${wide} ${scopeClass}${own}"${inline}>${heading}${readableFigures(out.body, pngSize)}</section>`
-}
 
 export function htmlDocument(
   title: string,

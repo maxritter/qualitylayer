@@ -9,6 +9,7 @@ import { resolveRepo } from "../../src/core/paths.ts"
 import { storyDesign } from "../../src/core/product/design-links.ts"
 import { initProductWithLibrary } from "../../src/core/product/library.ts"
 import { savePrdDocument } from "../../src/core/product/store.ts"
+import { splitBlocks } from "../../src/core/share/block.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { chromium } from "../helpers/chromium.ts"
@@ -70,7 +71,8 @@ test.skipIf(!chrome)(
       const task = encodeURIComponent(`${ref.data.id}~${slug}`)
       await open(`/task/${task}/${encodeURIComponent(FILE)}`)
       await webExpect(page.getByTestId("artifact-page")).toBeVisible()
-      await page.getByTestId("export-trigger").click()
+      await page.getByTestId("share-trigger").click()
+      await page.getByRole("radio", { name: "File", exact: true }).click()
       for (const [choice, extension] of [
         ["HTML Opens offline", "html"],
         ["PDF Document", "pdf"],
@@ -87,6 +89,9 @@ test.skipIf(!chrome)(
         expect(run.code, run.stdout || run.stderr).toBe(0)
         const [app, command] = [Bun.file(saved), Bun.file(out)]
         if (extension === "pdf") expect((await command.text()).startsWith("%PDF")).toBe(true)
+        // The App's HTML also carries the data Open shared reads; the page is the same.
+        else if (extension === "html")
+          expect(splitBlocks(await app.text()).page).toBe(splitBlocks(await command.text()).page)
         else expect(await command.bytes()).toEqual(await app.bytes())
       }
 

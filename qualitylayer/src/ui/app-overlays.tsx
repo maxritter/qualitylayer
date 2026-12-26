@@ -4,9 +4,10 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Toaster } from "@/components/ui/sonner"
 import type { DefaultsAgent } from "../core/config-values.ts"
 import type { LookPatch, ProjectLooks } from "../core/project-look.ts"
+import type { OpenedShare } from "../core/share/types.ts"
 import type { Api, Project, TaskSummary } from "./api.ts"
 import { factoryApi } from "./api-factories.ts"
-import type { FactoryStart } from "./app-workspace.ts"
+import type { FactoryStart, useNewTaskControls } from "./app-workspace.ts"
 import { FeedbackSheet, type FeedbackStart } from "./FeedbackSheet.tsx"
 import type { Route } from "./hooks.ts"
 import { CommandBox } from "./kit/CommandBox.tsx"
@@ -14,6 +15,7 @@ import type { useCommandApp } from "./kit/use-command-app.ts"
 import type { TaskFilter } from "./model.ts"
 import { NewTask } from "./NewTask.tsx"
 import { type NewTaskCard, projectFolderApiFor } from "./new-task-card.ts"
+import { OpenSharedDialog } from "./open-shared/OpenSharedDialog.tsx"
 import type { useOptionalRuns } from "./run-context.tsx"
 import { WorkspaceResize } from "./shell/WorkspaceResize.tsx"
 import { AddProject } from "./sidebar/AddProject.tsx"
@@ -53,6 +55,16 @@ export type AppOverlaysProps = {
   newTaskAgent: DefaultsAgent | null
   newTaskKind: NewKind | undefined
   newTaskFactory: FactoryStart | null
+  /** Open shared, and the plan it handed to New task. */
+  shared: Pick<
+    ReturnType<typeof useNewTaskControls>,
+    | "sharedAsk"
+    | "closeShared"
+    | "openShared"
+    | "openNewTaskFromShared"
+    | "newTaskShared"
+    | "newTaskAnchor"
+  >
   /** The card's shared half; null until the settings are read. */
   newTaskCard: NewTaskCard | null
   runs: ReturnType<typeof useOptionalRuns>
@@ -63,6 +75,14 @@ export type AppOverlaysProps = {
   setLooks: (looks: ProjectLooks) => void
   taskMenuNode: ReactNode
   pointMenu: ReactNode
+}
+
+/** The page of what was opened: its artifact, its task's design, or the task at Plan. */
+function openedRoute(opened: OpenedShare): Route {
+  if (opened.kind === "task") return { view: "task", id: opened.task, doc: null }
+  return opened.task === undefined
+    ? { view: "artifact", project: opened.project, file: opened.file }
+    : { view: "task", id: opened.task, doc: opened.file }
 }
 
 function AppNewTaskAndProjectOverlays({
@@ -87,6 +107,23 @@ function AppNewTaskAndProjectOverlays({
           initialAgent={p.newTaskAgent}
           initialKind={p.newTaskKind}
           initialFactory={p.newTaskFactory}
+          initialShared={p.shared.newTaskShared}
+        />
+      ) : null}
+      {p.shared.sharedAsk !== null && !p.newTaskAfterNav ? (
+        <OpenSharedDialog
+          {...p.shared.sharedAsk}
+          project={p.shared.sharedAsk.project || p.pageProject || card?.selectedTarget?.project.id}
+          projects={p.allProjects}
+          folderApi={folderApi}
+          canChoose={p.runs?.support?.canConfigure === true}
+          anchor={p.shared.newTaskAnchor}
+          onPlan={p.shared.openNewTaskFromShared}
+          onOpened={(opened) => {
+            p.shared.closeShared()
+            p.go(openedRoute(opened))
+          }}
+          onClose={p.shared.closeShared}
         />
       ) : null}
       {p.adding !== null ? (

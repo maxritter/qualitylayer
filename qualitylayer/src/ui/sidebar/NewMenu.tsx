@@ -1,10 +1,10 @@
 // The one + that starts new work, in the sidebar's header and the compact top bar. It opens a small menu
 // that names each kind with an icon and a line: Task (Feature or bug fix, the workflow), Chat (Free-form,
 // no steps) and Review (Current branch or pull request, checked without a Plan or a build). Each opens the same
-// New task card with its kind. The menu is the library's, so the arrows, Enter and Esc work as in any menu
-// and Esc gives focus back to the +. No keyboard shortcut.
+// New task card with its kind; Open shared opens its own dialog. The menu is the library's, so the arrows,
+// Enter and Esc work as in any menu and Esc gives focus back to the +. No keyboard shortcut.
 
-import { ListChecksIcon, MessageSquareIcon, PlusIcon, ScanEyeIcon } from "lucide-react"
+import { ImportIcon, ListChecksIcon, MessageSquareIcon, PlusIcon, ScanEyeIcon } from "lucide-react"
 import { type ReactNode, useRef, useState } from "react"
 import {
   DropdownMenu,
@@ -16,25 +16,33 @@ import "./new-menu.css"
 
 /** What the card is opened for: a Feature or Bugfix (the workflow), a Chat, or a Review of a change that exists. */
 export type NewKind = "task" | "chat" | "review"
+/** What the menu offers: a kind of new work, or a page somebody shared. */
+export type NewPick = NewKind | "shared"
 
-const KINDS: { kind: NewKind; label: string; hint: string; icon: ReactNode }[] = [
+const PICKS: { pick: NewPick; label: string; hint: string; icon: ReactNode }[] = [
   {
-    kind: "task",
+    pick: "task",
     label: "Task",
     hint: "Feature or bug fix",
     icon: <ListChecksIcon aria-hidden="true" />,
   },
   {
-    kind: "chat",
+    pick: "chat",
     label: "Chat",
     hint: "Free-form, no steps",
     icon: <MessageSquareIcon aria-hidden="true" />,
   },
   {
-    kind: "review",
+    pick: "review",
     label: "Review",
     hint: "Current branch or pull request",
     icon: <ScanEyeIcon aria-hidden="true" />,
+  },
+  {
+    pick: "shared",
+    label: "Open shared",
+    hint: "Link or HTML file",
+    icon: <ImportIcon aria-hidden="true" />,
   },
 ]
 
@@ -43,7 +51,7 @@ export function NewMenu({
   cardOpen = false,
 }: {
   /** The + (the card's focus anchor) and the kind picked. */
-  onPick: (anchor: HTMLElement, kind: NewKind) => void
+  onPick: (anchor: HTMLElement, pick: NewPick) => void
   /** The card is open: the + stays marked, as it did while it opened the card directly. */
   cardOpen?: boolean
 }) {
@@ -70,13 +78,13 @@ export function NewMenu({
         className="ses-new-menu min-w-52"
         aria-label="New"
       >
-        {KINDS.map(({ kind, label, hint, icon }) => (
+        {PICKS.map(({ pick, label, hint, icon }) => (
           <DropdownMenuItem
-            key={kind}
+            key={pick}
             className="ses-new-mi gap-2.5 py-1.5"
-            data-kind={kind}
+            data-kind={pick}
             onClick={() => {
-              if (trigger.current !== null) onPick(trigger.current, kind)
+              if (trigger.current !== null) onPick(trigger.current, pick)
             }}
           >
             <span className="ses-new-tile" aria-hidden="true">

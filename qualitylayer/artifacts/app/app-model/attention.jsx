@@ -1116,6 +1116,7 @@
             {blank ? null : <span className="pg-scope"><QL.Select label="Project" value={proj} options={QL.projectChoices(app).map((o) => ({ ...o, icon: o.value ? "folder" : "layout-grid" }))} onChange={(v2) => app.set({ libProject: v2 })} /></span>}
             {blank ? null : <div className="pg-end">
               <label className="qte-find pg-find"><Icon name="search" size={14} /><input type="search" aria-label="Find an artifact" placeholder="Names, pages, projects…" value={s.libQuery || ""} autoComplete="off" spellCheck={false} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape" && s.libQuery) { e.preventDefault(); e.stopPropagation(); setQuery(""); } }} /></label>
+              <Btn icon={QL.ICON["shared.open"]} onClick={() => app.toast("Open shared: open-shared.html")}>Open shared</Btn>
               <Btn icon="plus" pri onClick={() => lib.ask(app, "new", { project: proj })}>New artifact</Btn>
             </div>}
           </div>
@@ -1144,7 +1145,7 @@
               <span className="pg-empty-mark"><Icon name={QL.ICON.library} size={22} /></span>
               <h2>No artifacts yet</h2>
               <p>Designs, diagrams and pages your agents draw. Start one here, or save one from a task’s Files.</p>
-              <div className="pg-empty-actions"><Btn icon="plus" pri onClick={() => lib.ask(app, "new", { project: proj })}>New artifact</Btn></div>
+              <div className="pg-empty-actions"><Btn icon="plus" pri onClick={() => lib.ask(app, "new", { project: proj })}>New artifact</Btn><Btn icon={QL.ICON["shared.open"]} onClick={() => app.toast("Open shared: open-shared.html")}>Open shared</Btn></div>
             </div>
           ) : deleted.length && !showGroups.length ? null : view === "archived" && total === 0 && !q ? (
             <div className="pg-none"><Icon name="archive" size={16} /><h2>Nothing archived</h2></div>

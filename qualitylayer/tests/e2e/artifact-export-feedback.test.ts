@@ -3,6 +3,7 @@ import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import type { Page } from "@playwright/test"
+import { splitBlocks } from "../../src/core/share/block.ts"
 import { findChrome, pairedUrl } from "../helpers/chrome.ts"
 import { chromium } from "../helpers/chromium.ts"
 import { startCockpit } from "../helpers/cockpit.ts"
@@ -210,7 +211,8 @@ test.skipIf(!chrome)(
       expect(await page.locator('[data-testid="quick-ask"]').count()).toBe(0)
 
       for (const format of ["HTML Opens offline", "PDF Document", "Images PNG per page"]) {
-        await page.getByRole("button", { name: "Export", exact: true }).click()
+        await page.getByRole("button", { name: "Share", exact: true }).click()
+        await page.getByRole("radio", { name: "File", exact: true }).click()
         await page.getByRole("radio", { name: format, exact: true }).check()
         if (await page.getByRole("radio", { name: "This page", exact: true }).count())
           await page.getByRole("radio", { name: "This page", exact: true }).check()
@@ -242,11 +244,11 @@ test.skipIf(!chrome)(
         }
         if (proof) await download.saveAs(join(proof, download.suggestedFilename()))
         await webExpect(page.getByText("Download started", { exact: true })).toBeVisible()
-        await page.getByRole("button", { name: "Close export" }).click()
+        await page.getByRole("button", { name: "Close share" }).click()
       }
       for (const width of [1440, 1024, 480]) {
         await page.setViewportSize({ width, height: 950 })
-        await page.getByRole("button", { name: "Export", exact: true }).click()
+        await page.getByRole("button", { name: "Share", exact: true }).click()
         await webExpect(page.locator(".q-export")).toBeVisible()
         await webExpect(page.locator(".q-export")).toHaveAttribute("data-open", "")
         await webExpect(page.locator(".q-export")).toHaveCSS("opacity", "1")
@@ -328,7 +330,8 @@ test.skipIf(!chrome)(
         )
         await entered(page, ".sp-page")
         for (const format of ["HTML Opens offline", "PDF Document", "Markdown With pictures"]) {
-          await page.getByRole("button", { name: "Export", exact: true }).click()
+          await page.getByRole("button", { name: "Share", exact: true }).click()
+          await page.getByRole("radio", { name: "File", exact: true }).click()
           await page.getByRole("radio", { name: format, exact: true }).check()
           const waiting = exportDownload(page)
           await page.locator(".q-export-go").click()
@@ -344,10 +347,13 @@ test.skipIf(!chrome)(
           if (format.startsWith("HTML")) {
             const html = new TextDecoder().decode(data)
             expect(html).toContain("Snapshot ")
-            expect(html).not.toMatch(/<script[\s>]/i)
+            // The one block in it is the page's own data, for Open shared; nothing in it runs.
+            const { page: shown, blocks } = splitBlocks(html)
+            expect(blocks).toHaveLength(1)
+            expect(shown).not.toMatch(/<script[\s>]/i)
           }
           if (proof) await download.saveAs(join(proof, download.suggestedFilename()))
-          await page.getByRole("button", { name: "Close export" }).click()
+          await page.getByRole("button", { name: "Close share" }).click()
         }
         if (proof) await page.screenshot({ path: join(proof, `${file}-exports.png`) })
       }

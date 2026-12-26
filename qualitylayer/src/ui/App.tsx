@@ -420,6 +420,7 @@ function AppPage({
                   openNewTask: nt.openNewTask,
                   openNewTaskOn: nt.openNewTaskOn,
                   openNewTaskWith: nt.openNewTaskWith,
+                  openShared: nt.openShared,
                   setNewTaskAgent: nt.setNewTaskAgent,
                   discardUnfinished: () => {
                     nt.setNewTaskDraft("")
@@ -538,6 +539,7 @@ function AppPage({
             newTaskAgent={nt.newTaskAgent}
             newTaskKind={nt.newTaskKind}
             newTaskFactory={nt.newTaskFactory}
+            shared={nt}
             runs={runs}
             adding={nt.adding}
             setAdding={nt.setAdding}

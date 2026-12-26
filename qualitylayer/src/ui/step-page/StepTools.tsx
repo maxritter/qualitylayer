@@ -6,7 +6,8 @@
 import { useMemo, useRef } from "react"
 import { documentTitle } from "../../core/export/prepare.ts"
 import type { DocSections, TaskDetail } from "../api.ts"
-import { ExportCard } from "../export/ExportCard.tsx"
+import type { SharePlace } from "../api-share.ts"
+import { ShareCard } from "../export/ShareCard.tsx"
 import { workflowExport, workflowFormatted } from "../export/workflow-export.ts"
 import { CopyMenu } from "../reader/CopyMenu.tsx"
 import { agentsPathOf, copyPictureBody, stepCopy } from "../reader/copy-out.ts"
@@ -92,16 +93,18 @@ function copyMenuOptions(doc: StepDocument, dir: string | undefined, live: StepL
   }
 }
 
-function StepExportCard({
+function StepShare({
   doc,
   plain,
   task,
   live,
+  place,
 }: {
   doc: StepDocument
   plain: string
   task: string | undefined
   live: StepLive
+  place: SharePlace | undefined
 }) {
   const isPlan = doc.step === "plan"
   const title = documentTitle(
@@ -109,11 +112,12 @@ function StepExportCard({
     isPlan ? "plan" : "verify",
   )
   return (
-    <ExportCard
+    <ShareCard
       kind={isPlan ? "plan" : "review"}
       title={title}
       disabled={!plain.trim()}
       write={live.exportFile}
+      {...(place ? { place } : {})}
       prepare={async (format, _scope, signal) => {
         if (!live.exportFile) throw new Error("Export is available in the App.")
         return workflowExport({
@@ -135,11 +139,14 @@ export function StepTools({
   doc,
   cut,
   live,
+  place,
   outline,
 }: {
   doc: StepDocument
   cut: DocSections | null | undefined
   live: StepLive | undefined
+  /** The task's page of this step, for a link to it. */
+  place?: SharePlace | undefined
   /** The document as the page shows it, for the places to jump to; none where it shows no text of it. */
   outline?: string | undefined
 }) {
@@ -192,7 +199,9 @@ export function StepTools({
         }}
         {...copyMenuOptions(doc, dir, live)}
       />
-      {canExport ? <StepExportCard doc={doc} plain={plain} task={task} live={live} /> : null}
+      {canExport ? (
+        <StepShare doc={doc} plain={plain} task={task} live={live} place={place} />
+      ) : null}
       {entries.length > 0 ? (
         <OutlineButton
           always

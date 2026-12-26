@@ -107,7 +107,7 @@ async function copied(page: Page): Promise<string> {
   return page.evaluate<string>("window.copiedText")
 }
 
-/** The page inside the request Export sends for an HTML file. */
+/** The page inside the request Share › File sends for the version on the screen. */
 async function exported(page: Page): Promise<string> {
   await page.evaluate(`(() => {
     window.exportedPage = null
@@ -122,7 +122,9 @@ async function exported(page: Page): Promise<string> {
     page.waitFor(
       `(() => { const b = [...document.querySelectorAll('button')].find((each) => each.textContent.trim() === '${name}' && !each.disabled); b?.click(); return b !== undefined })()`,
     )
-  await press("Export")
+  await press("Share")
+  await page.waitFor("document.querySelector('[data-testid=share-held]')")
+  await press("File")
   await press("Export HTML")
   await page.waitFor("window.exportedPage !== null")
   await page.press("Escape")

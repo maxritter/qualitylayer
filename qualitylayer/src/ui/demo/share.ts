@@ -2,7 +2,7 @@
 // to open that somebody else might have sent. Nothing leaves the browser.
 
 import { exportName } from "../../core/export/prepare.ts"
-import type { SharePreview, ShareReason, ShareState } from "../../core/share/types.ts"
+import type { KnownShare, SharePreview, ShareReason, ShareState } from "../../core/share/types.ts"
 import type { DemoPages } from "./fetch-artifacts.ts"
 import { json } from "./fetch-json.ts"
 import { DEMO_TASK_ID } from "./identity.ts"
@@ -11,8 +11,10 @@ const DAY = 86_400_000
 const SHARE =
   /^\/api\/(task|project)s\/([^/]+)\/(?:artifacts\/([^/]+)\/share|share\/([a-z0-9-]+))(\/file)?$/
 const LINK = /^https:\/\/[a-z0-9-]+\.shipstatic\.com(?:[/?#]\S*)?$/i
-/** A link with this word in it asks for the password below, so the demo can show both. */
+/** A link with one of these words in it: it asks for the password below, it is over, or it holds the next version. */
 const LOCKED = "locked"
+const ENDED = "ended"
+const AGAIN = "again"
 export const DEMO_SHARE_PASSWORD = "harbour-moon"
 
 const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Delivery notes on the invoice</title><style>body{font:16px/1.6 system-ui,sans-serif;max-width:640px;margin:48px auto;padding:0 24px;color:#171717}h1{font-size:28px;line-height:1.2}</style></head><body><h1>Delivery notes on the invoice</h1><p>Each invoice shows the notes the driver left, under the line they belong to.</p><h2>What changes</h2><ul><li>Notes appear on the PDF and in the web view.</li><li>An empty note takes no space.</li></ul></body></html>`
@@ -32,7 +34,12 @@ const stateOf = (key: string, title: string): ShareState => ({
   link: shares.get(key) ?? null,
   changed: false,
   round: 1,
-  contents: { pages: [title], files: 1, designs: [], variations: 0, notes: 0, comments: 0 },
+  contents: {
+    ...{ pages: [title], files: 1, variations: 0, notes: 0 },
+    ...(kindOf(key) === "plan"
+      ? { designs: ["usage.html", "invoice.html"], comments: 3 }
+      : { designs: [], comments: 0 }),
+  },
 })
 
 function newLink(key: string, password: unknown): void {
@@ -85,20 +92,52 @@ const preview = (plan: boolean, bytes: number): SharePreview => ({
   known: [],
 })
 
-async function lookedAt({ body }: Asked): Promise<Response> {
+/** The first artifact of the first project that has one. */
+async function firstArtifact(pages: DemoPages | undefined, asked?: unknown) {
+  const projects = (await pages?.artifactsOverview())?.projects ?? []
+  const some = projects.filter(({ personal }) => personal.length > 0)
+  const project = some.find(({ id }) => id === asked) ?? some[0]
+  const artifact = project?.personal[0]
+  return project && artifact ? { project, artifact } : null
+}
+
+/** The next version of a page the demo has: it can take that one's place or stand beside it. */
+async function nextVersion(pages: DemoPages | undefined): Promise<Response> {
+  const here = await firstArtifact(pages)
+  const known: KnownShare[] =
+    here === null
+      ? []
+      : [
+          {
+            ...{ kind: "artifact", project: here.project.id, projectName: here.project.id },
+            ...{ title: here.artifact.title, file: here.artifact.file, round: 1 },
+            ...{ relation: "newer", changedHere: false, earlier: "history" },
+          },
+        ]
+  const title = here?.artifact.title ?? "Delivery notes on the invoice"
+  return json({ ok: true, ...preview(false, 52_000), title, round: 2, known })
+}
+
+function linkRefusal(link: string, password: unknown): [ShareReason, string] | null {
+  if (!LINK.test(link.trim()))
+    return [
+      "not_a_link",
+      "This is not a ShipStatic link. Save the page and choose the file instead.",
+    ]
+  if (link.includes(ENDED)) return ["ended", "This link has ended. Ask for a new one."]
+  if (!link.includes(LOCKED) || password === DEMO_SHARE_PASSWORD) return null
+  return password
+    ? ["wrong_password", "That is not the password."]
+    : ["password", "This page asks for a password."]
+}
+
+async function lookedAt({ body }: Asked, pages: DemoPages | undefined): Promise<Response> {
   const { link, password } = await body()
   // A file has no link: the demo shows the page of an artifact for any.
   if (typeof link !== "string") return json({ ok: true, ...preview(false, 48_000) })
-  if (!LINK.test(link.trim()))
-    return refused(
-      "not_a_link",
-      "This is not a ShipStatic link. Save the page and choose the file instead.",
-    )
-  if (!link.includes(LOCKED)) return json({ ok: true, ...preview(true, 61_000) })
-  if (!password) return refused("password", "This page asks for a password.")
-  return password === DEMO_SHARE_PASSWORD
-    ? json({ ok: true, ...preview(true, 61_000) })
-    : refused("wrong_password", "That is not the password.")
+  const refusal = linkRefusal(link, password)
+  if (refusal !== null) return refused(...refusal)
+  return link.includes(AGAIN) ? nextVersion(pages) : json({ ok: true, ...preview(true, 61_000) })
 }
 
 /** Opening goes to what the demo has: its own task for a plan, a project's first artifact for a page. */
@@ -109,13 +148,12 @@ async function opened({ body }: Asked, pages: DemoPages | undefined): Promise<Re
       ...{ ok: true, kind: "task", project: DEMO_TASK_ID.split("~")[0], task: DEMO_TASK_ID },
       ...{ title: "Delivery notes on the invoice", replaced: false },
     })
-  const projects = (await pages?.artifactsOverview())?.projects ?? []
-  const project = projects.find(({ id }) => id === asked.project) ?? projects[0]
-  const artifact = project?.personal[0]
-  if (!project || !artifact) return refused("refused", "Open a project to use this action.")
-  const { name, file, title } = artifact
+  const first = await firstArtifact(pages, asked.project)
+  if (first === null) return refused("refused", "Open a project to use this action.")
+  const { name, file, title } = first.artifact
   return json({
-    ...{ ok: true, kind: "artifact", project: project.id, name, file, title, replaced: false },
+    ...{ ok: true, kind: "artifact", project: first.project.id, name, file, title },
+    replaced: asked.over !== undefined,
   })
 }
 
@@ -127,7 +165,7 @@ export async function demoShareAnswer(
   const { pathname } = request.url
   const share = SHARE.exec(pathname)
   if (share) return shareAnswer(request, share)
-  if (pathname === "/api/shared/preview") return lookedAt(request)
+  if (pathname === "/api/shared/preview") return lookedAt(request, pages)
   if (pathname === "/api/shared/page" || pathname === "/api/shared/file")
     return json({ ok: true, html: PAGE })
   return pathname === "/api/shared/open" ? opened(request, pages) : null

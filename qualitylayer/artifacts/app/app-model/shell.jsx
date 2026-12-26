@@ -738,6 +738,7 @@
             {row("task", "list-checks", "Task", "Feature or bug fix", () => app.set({ newProject: null, pop: "new" }))}
             {row("chat", QL.ICON["kind.chat"], "Chat", "Free-form, no steps", () => app.set({ pop: "new-chat" }))}
             {row("review", QL.ICON["task.review"], "Review", "Current branch or pull request", () => app.set({ pop: "new-review" }))}
+            {row("shared", QL.ICON["shared.open"], "Open shared", "Link or HTML file", () => { app.set({ pop: null }); app.toast("Open shared: open-shared.html"); })}
           </div>
         </Popover>
       </span>

@@ -1,5 +1,5 @@
 // A structured design's header: the artifact viewer's own bar (ArtifactPageToolbar), with the same
-// back arrow, identity, agent, Feedback, Export, menu and sidebar toggle in the same places.
+// back arrow, identity, agent, Feedback, Share, menu and sidebar toggle in the same places.
 
 import { cn } from "cn"
 import { ArrowLeftIcon } from "lucide-react"
@@ -8,9 +8,10 @@ import { designExportPages } from "../../core/design/export-html.ts"
 import type { ArtifactFidelity, DesignModel, DesignScreen } from "../../core/design/schema.ts"
 import { artifactExportInput } from "../../core/export/prepare.ts"
 import type { ExportFormat, ExportInput } from "../../core/export/types.ts"
+import type { SharePlace } from "../api-share.ts"
 import { FeedbackButton } from "../artifact/ArtifactFeedback.tsx"
 import { RailToggle, ToolbarHost } from "../artifact/ArtifactPageToolbar.tsx"
-import { ExportCard, type ExportScope, type ExportWriter } from "../export/ExportCard.tsx"
+import { type ExportScope, type ExportWriter, ShareCard } from "../export/ShareCard.tsx"
 import { TaskListToggle } from "../shell/TaskListToggle.tsx"
 
 /** Below this the bar keeps icons where it can, as the artifact viewer's does. */
@@ -32,6 +33,8 @@ export type DesignFrame = {
   /** The shell's slot above the design and its sidebar. */
   toolbarHost?: HTMLElement | null
   exportFile?: ExportWriter
+  /** The artifact it is, for a link; a design opened from Product has none. */
+  place?: SharePlace
 }
 
 export type ShownScreen = {
@@ -142,12 +145,13 @@ export function DesignBar({
               onToggle={feedback.onToggle}
             />
           ) : null}
-          <ExportCard
+          <ShareCard
             title={title}
             kind="artifact"
             unit="screen"
             pages={shown ? screens.length : 1}
             write={frame.exportFile}
+            {...(frame.place ? { place: frame.place } : {})}
             prepare={(format, scope) => exportPages(view, scope, format)}
           />
         </span>

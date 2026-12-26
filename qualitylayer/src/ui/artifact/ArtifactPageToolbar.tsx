@@ -353,6 +353,7 @@ function ReadingTools(props: Props & { children: ReactNode }) {
 function MarkTools(props: Props) {
   const { narrow, fold, artifact, exportWidth, editor } = props
   const labelled = !narrow && fold < 5
+  const sharedFile = artifact?.file ?? props.shownFile
   return (
     <span className="dg-mark-tools">
       {props.canMark ? (
@@ -371,6 +372,10 @@ function MarkTools(props: Props) {
         html={props.pageHtml}
         pages={[...props.pages]}
         currentFile={props.shownFile}
+        {...(sharedFile && props.manager
+          ? { place: { where: props.manager.where, file: sharedFile } }
+          : {})}
+        partial={exportWidth !== undefined}
         section={props.exportSection}
         state={props.exportState}
         loadPage={props.loadPage}

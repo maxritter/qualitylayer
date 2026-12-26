@@ -4,7 +4,7 @@ import { parseArtifactReference } from "../../core/artifact/reference.ts"
 import type { Evidence } from "../api.ts"
 import { artifactName } from "../reader/ArtifactFrame.tsx"
 import type { PlainBlock } from "../reader/DocReader.tsx"
-import type { ExportWriter } from "./ExportCard.tsx"
+import type { ExportWriter } from "./ShareCard.tsx"
 
 export type WorkflowContentInput = {
   body: string

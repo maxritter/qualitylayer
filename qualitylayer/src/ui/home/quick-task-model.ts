@@ -38,9 +38,10 @@ function openingFactory(review: boolean, pressed: string | undefined) {
   return pressed === undefined ? null : { id: pressed, name: pressed }
 }
 
-function startLabel(starting: boolean, checking: boolean, review: boolean): string {
-  if (starting) return "Starting…"
+function startLabel(m: ReturnType<typeof useNewTaskModel>, checking: boolean, review: boolean) {
+  if (m.starting) return "Starting…"
   if (checking) return CHECKING
+  if (m.shared) return "Start from this plan"
   return review ? REVIEW.start : "Start planning"
 }
 
@@ -89,7 +90,7 @@ export function useQuickTask(options: QuickTaskOptions) {
   return {
     m,
     targets: card.projects.flatMap((one) => one.paths.map((path) => ({ project: one, path }))),
-    start: startLabel(m.starting, checking, review),
+    start: startLabel(m, checking, review),
     ...useStarts(m, options),
   }
 }

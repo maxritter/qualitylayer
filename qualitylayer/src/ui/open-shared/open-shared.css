@@ -1,0 +1,216 @@
+/* Open shared, and the parts of it New task shows for a plan somebody shared. */
+.os-dialog.os-dialog {
+  width: min(600px, calc(100vw - 32px));
+  max-width: 600px;
+  max-height: calc(100dvh - 40px);
+  gap: 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.os-dialog[data-drop] {
+  outline: 2px solid var(--ql-accent);
+  outline-offset: -2px;
+}
+.os-dialog .q-project-picker {
+  margin: 0;
+}
+.os-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 38px;
+  padding: 0 4px 0 12px;
+  border: 1px solid var(--ql-border-strong);
+  border-radius: 8px;
+  background: var(--ql-bg);
+}
+.os-field:has(input:focus-visible) {
+  outline: 2px solid var(--ql-accent);
+  outline-offset: 1px;
+}
+.os-field:has([aria-invalid="true"]) {
+  border-color: var(--ql-danger-line);
+}
+.os-field > svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--ql-text-muted);
+}
+.os-mono {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ql-text);
+  font: 13px var(--font-mono);
+  text-overflow: ellipsis;
+}
+.os-mono::placeholder {
+  color: var(--ql-text-muted);
+  font-family: var(--font-sans);
+}
+.os-mono[data-file]::placeholder {
+  color: var(--ql-text);
+  font-family: var(--font-mono);
+}
+.os-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--ql-text-muted);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+.os-hint > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.os-problem {
+  color: var(--ql-danger);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+.os-failed {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 20px;
+}
+.os-failed > svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 2.5px;
+  color: var(--ql-amber-ink);
+}
+.os-failed > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.os-facts {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--ql-surface-2);
+}
+.os-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+}
+.os-title > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+}
+.os-title > b {
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.os-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  padding-left: 25px;
+  color: var(--ql-text-muted);
+  font-size: 12.5px;
+  line-height: 19px;
+}
+.os-more {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding-left: 25px;
+}
+.os-more > .q-btn {
+  margin: 0 -10px -4px auto;
+}
+.os-comments {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 28px;
+}
+.os-comments ul {
+  display: grid;
+  gap: 8px;
+  max-height: 180px;
+  margin: 4px 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.os-comments li b {
+  display: block;
+  color: var(--ql-text-muted);
+  font-weight: 500;
+}
+.os-version {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+/* A long name gives way inside its segment; the two choices keep one row. */
+.os-version [data-slot="segmented"] {
+  max-width: 100%;
+  flex-wrap: nowrap;
+}
+.os-version [data-slot="segmented-item"]:first-child {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.os-version [data-slot="segmented-item"]:first-child > svg {
+  display: inline;
+  margin-right: 6px;
+  vertical-align: -2px;
+}
+.os-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 2px;
+}
+.os-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  margin-left: auto;
+}
+.os-actions .q-btn[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
+}
+.os-look {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

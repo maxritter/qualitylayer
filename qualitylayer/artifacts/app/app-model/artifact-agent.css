@@ -62,10 +62,10 @@
 .ql .artifact-feedback-tools{display:inline-flex;align-items:center;gap:6px;flex:none}
 .ql .artifact-model-export{position:relative;display:inline-flex;flex:none}
 .ql .artifact-unified-header .artifact-header-feedback-tools>.artifact-model-export{display:inline-flex}
-.ql .artifact-export-card{position:absolute;right:0;top:calc(100% + 6px);z-index:200;width:320px;max-width:calc(100vw - 16px);padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg);color:var(--text);box-shadow:var(--pop);display:grid;gap:12px;font-size:13px;text-align:left}
+.ql .artifact-export-card{position:absolute;right:0;top:calc(100% + 6px);z-index:200;width:340px;max-width:calc(100vw - 16px);padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg);color:var(--text);box-shadow:var(--pop);display:grid;gap:12px;font-size:13px;text-align:left}
 .ql .artifact-export-head{display:flex;align-items:center;gap:8px;min-width:0}
 .ql .artifact-export-head>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:12px}
-.ql .artifact-export-formats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0;padding:0;border:0}
+.ql .artifact-export-formats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0;padding:0;border:0}
 .ql .artifact-export-formats label{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:12px 4px;border:1px solid var(--border);border-radius:8px;cursor:pointer}
 .ql .artifact-export-formats label[data-selected="true"]{border-color:var(--accent);background:var(--accent-soft)}
 .ql .artifact-export-formats input{position:absolute;opacity:0;width:1px;height:1px}

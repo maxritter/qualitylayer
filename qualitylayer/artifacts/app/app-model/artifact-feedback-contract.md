@@ -4,7 +4,7 @@ Max approved the Opus 5.5 high-effort design on 16 November 2026: “Alright, lo
 
 Clicking, dragging and selecting text on an artifact always use the artifact. Nothing the page shows decides whether a plain click is feedback.
 
-- **Annotate** toolbar button (message-square-plus icon, `aria-pressed`; called Feedback until 26 December 2026) sits before Edit and Export. It is labelled on wide headers, icon-only with its accessible name in compact headers, and never hidden.
+- **Annotate** toolbar button (message-square-plus icon, `aria-pressed`; called Feedback until 26 December 2026) sits before Edit and Share. It is labelled on wide headers, icon-only with its accessible name in compact headers, and never hidden.
 - **Armed, one shot:** the page is held, so no click, key, drag or context menu reaches it. The page shows a crosshair and an accent ring, and a hint pill reads "Click a spot or drag an area" with an Esc chip. One click marks a spot and an 8 px or longer drag marks an area. The quick field opens at the mark and the mode ends.
 - **Keyboard:** while armed, focus moves into the page; Tab moves between its controls; Enter or Space marks the focused element instead of pressing it.
 - **Words:** selecting text keeps normal selection and copy. A small Annotate chip appears by the selection; choosing it marks the passage.

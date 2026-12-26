@@ -15,9 +15,11 @@ function startable({ runSupport, installed, projects }: NewTaskCard): boolean {
 }
 
 /** The request has no choice that only the full card shows; `usual` is where the last task was built. */
-function plain({ where, start, branch }: NewTaskDraft, usual: string): boolean {
+function plain({ where, start, shared, branch }: NewTaskDraft, usual: string): boolean {
   const named = branch.branchEdit !== null || branch.nameEdit !== null
-  return where === "app" && start !== "existing" && branch.works === usual && !named
+  // A plan somebody shared is filled in here too; one of the person's own needs the full card.
+  const shown = start !== "existing" || shared !== undefined
+  return where === "app" && shown && branch.works === usual && !named
 }
 
 /**

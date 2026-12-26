@@ -203,7 +203,7 @@ describe("a stop with a drawn page", () => {
     expect(seenAtGate(task)).toEqual({ pageDigest: read })
   })
 
-  test("Copy and Export give the version on the screen, not the newest the task knows", async () => {
+  test("Copy and a file give the version on the screen, not the newest the task knows", async () => {
     const titled = (words: string) => `<!doctype html><main><h1>${words}</h1></main>`
     const exportFile = mock(async (_input: ExportInput) => ({ name: "", type: "", base64: "" }))
     const { shown, load, again } = show(stop(), {}, { exportFile } as unknown as Api)
@@ -219,8 +219,10 @@ describe("a stop with a drawn page", () => {
     // Read for the frame, and not once more for the tools.
     expect(load.mock.calls.length).toBe(reads + 1)
     expect(await copied(shown)).toContain("# First version")
-    rtl.fireEvent.click(shown.getByRole("button", { name: "Export" }))
-    rtl.fireEvent.click(await rtl.screen.findByRole("button", { name: "Export HTML" }))
+    rtl.fireEvent.click(shown.getByRole("button", { name: "Share" }))
+    rtl.fireEvent.click(await rtl.screen.findByRole("radio", { name: "File" }))
+    rtl.fireEvent.click(await rtl.screen.findByRole("radio", { name: /PDF/ }))
+    rtl.fireEvent.click(rtl.screen.getByRole("button", { name: "Export PDF" }))
     await rtl.waitFor(() => expect(exportFile).toHaveBeenCalledTimes(1))
     expect(exportFile.mock.calls[0]?.[0].pages[0]?.html).toContain("First version")
 

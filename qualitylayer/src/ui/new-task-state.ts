@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react"
 import type { NativeAgent } from "../core/agents/ids.ts"
 import type { DefaultsAgent, PlanningDefaults } from "../core/config-values.ts"
 import type { Project, SubagentModels } from "./api.ts"
+import type { SharedPlan } from "./open-shared/OpenSharedDialog.tsx"
 import type { ProjectFolderApi, ProjectTarget } from "./ProjectPicker.tsx"
 import { type AgentLaunchValue, availableLaunchAgents } from "./run/AgentLaunchFields.tsx"
 import type { LaunchBranchState } from "./run/LaunchBranch.tsx"
@@ -103,6 +104,8 @@ export type NewTaskDraft = {
   /** How a Feature or Bugfix starts: planned here, or from the person's existing plan. Kept only with unfinished work. */
   start?: "plan" | "existing"
   files: File[]
+  /** The plan somebody shared that it starts from. */
+  shared?: SharedPlan
   agent: DefaultsAgent | null
   picks: Picks
   branch: LaunchBranchState
@@ -116,9 +119,8 @@ export function unfinishedNewTaskDraft(
   prompt: string,
   draft: NewTaskDraft | null | undefined,
 ): NewTaskDraft | null {
-  return draft && draft.request === prompt && (prompt.trim() !== "" || draft.files.length > 0)
-    ? draft
-    : null
+  if (!draft || draft.request !== prompt) return null
+  return prompt.trim() !== "" || draft.files.length > 0 || draft.shared !== undefined ? draft : null
 }
 
 /** What the card starts with: the planning defaults of the agent, over the picks changed here. */

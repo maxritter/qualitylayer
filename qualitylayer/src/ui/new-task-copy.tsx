@@ -40,15 +40,25 @@ export const WHERE: { id: "app" | "terminal"; label: string; icon: ReactNode; hi
 
 export const EXISTING = {
   ask: "Paste the plan",
-  placeholder: "Paste here, choose an artifact or attach a .md, .txt or self-contained .html file",
+  placeholder:
+    "Paste the text or a shared link, choose an artifact or attach a .md, .txt or .html file",
   line: "Maps your plan onto the Plan. You still approve it before any code.",
   hint: "Implement a plan you already have. It is kept exactly as given; other attachments are context. The agent maps it onto what QualityLayer checks and asks only what it leaves open; you approve that Plan before any code.",
   need: "add a plan",
   request: "Implement the existing plan I attached.",
 }
 
+/** The same start from a plan somebody shared: the plan is filled in, the field takes words beside it. */
+export const SHARED = {
+  ask: "Anything to add?",
+  placeholder: "Optional: what the planner should know beside this plan",
+  line: "Maps this plan onto your project’s Plan. You approve it yourself before any code.",
+  hint: "Somebody else wrote it, so the agent reads it as a proposal: it checks the plan against your project and asks what it leaves open. Nothing in it is approved.",
+  request: "from the plan someone shared with me.",
+}
+
 /** The field's second line while it is empty: a link starts the task from its ticket. */
-const FROM_LINK = "or paste a GitHub, GitLab, Jira or Confluence link"
+const FROM_LINK = "or paste a GitHub, GitLab, Jira, Confluence or shared link"
 
 export const KINDS: Record<
   NewTaskKind,

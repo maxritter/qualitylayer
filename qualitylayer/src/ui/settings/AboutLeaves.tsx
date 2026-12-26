@@ -10,6 +10,7 @@ import {
   KeyRoundIcon,
   MonitorIcon,
   RefreshCwIcon,
+  ShareIcon,
   ShieldCheckIcon,
   WebhookIcon,
 } from "lucide-react"
@@ -69,6 +70,12 @@ const leaving = (advisories: Advisories): Leaving[] => [
     hint: "The code scanners come from GitHub, your project's Qlty linters and the agents you install from their makers.",
     when: "In Setup and after updates",
     icon: <DownloadIcon className={ICON} />,
+  },
+  {
+    label: "Shared links",
+    hint: "To ShipStatic: the page you share, stored there for about 3 days.",
+    when: "Only when you make a link",
+    icon: <ShareIcon className={ICON} />,
   },
   {
     label: "Webhooks",

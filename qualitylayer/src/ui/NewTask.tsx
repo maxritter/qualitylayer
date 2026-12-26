@@ -11,9 +11,10 @@ import { NewTaskArtifact } from "./NewTaskArtifact.tsx"
 import { NewTaskLaunchSection } from "./NewTaskLaunch.tsx"
 import { NewTaskFooter, NewTaskHeader, RequestField } from "./NewTaskParts.tsx"
 import { ReviewSource } from "./NewTaskReview.tsx"
-import { EXISTING, KIND_ICONS, KINDS, REVIEW, STARTS } from "./new-task-copy.tsx"
+import { EXISTING, KIND_ICONS, KINDS, REVIEW, SHARED, STARTS } from "./new-task-copy.tsx"
 import { TicketCard } from "./new-task-link.tsx"
 import { type NewTaskProps, useNewTaskModel } from "./new-task-model.ts"
+import { FilledPlan, PastedShared } from "./new-task-shared.tsx"
 import { LaunchAttachments } from "./run/LaunchAttachments.tsx"
 import { Segmented } from "./Segmented.tsx"
 import { MarkdownPreview } from "./shell/MarkdownPreview.tsx"
@@ -45,7 +46,7 @@ function NewTaskKindControls({ m }: { m: NewTaskModel }) {
         options={STARTS.map((option) => ({ ...option, disabled: busy }))}
         onChange={m.setStartMode}
       />
-      {m.existing && !m.pasted && !m.planFile ? (
+      {m.existing && !m.pasted && !m.planFile && !m.shared ? (
         <NewTaskArtifact
           key={m.target?.path}
           project={m.target?.project.id}
@@ -84,8 +85,11 @@ function dialogWords(m: NewTaskModel) {
   return { ...words, start: m.existing ? "Start from this plan" : "Start planning" }
 }
 
+/** The words around an existing plan: the person's own, or one somebody shared. */
+const planWords = (m: NewTaskModel) => (m.shared ? SHARED : EXISTING)
+
 function placeholderOf(m: NewTaskModel): string {
-  if (m.existing) return EXISTING.placeholder
+  if (m.existing) return planWords(m).placeholder
   return m.reviewFactory && m.inApp ? REVIEW.factoryPlaceholder : KINDS[m.kind].placeholder
 }
 
@@ -107,10 +111,10 @@ function RequestSource({ m }: { m: NewTaskModel }) {
   return (
     <>
       <p className="q-nt-hint">
-        {EXISTING.line}
-        <InfoHint text={EXISTING.hint} />
+        {planWords(m).line}
+        <InfoHint text={planWords(m).hint} />
       </p>
-      {m.prompt.trim() ? (
+      {m.pasted && m.pastedShared.reading.at === "none" ? (
         <Disclosure head="Preview plan" summaryProps={{ className: "q-link cursor-pointer" }}>
           <MarkdownPreview text={m.prompt} />
         </Disclosure>
@@ -131,6 +135,7 @@ export function NewTask(props: NewTaskProps) {
         overlayClassName="bg-black/35 supports-backdrop-filter:backdrop-blur-none"
         data-testid="new-task"
         data-agent={m.agent}
+        initialFocus={() => document.getElementById(m.fieldId) ?? true}
         finalFocus={() => !m.startedChat.current}
       >
         <NewTaskHeader
@@ -138,12 +143,14 @@ export function NewTask(props: NewTaskProps) {
           title={dialog.title}
         />
         <DialogDescription className="sr-only">{dialog.description}</DialogDescription>
-        <div className="q-nt-body" data-existing={m.existing || undefined}>
+        <div className="q-nt-body" data-existing={(m.existing && !m.shared) || undefined}>
+          <FilledPlan m={m} />
           <RequestField
             id={m.fieldId}
-            label={m.existing ? EXISTING.ask : words.ask}
+            label={m.existing ? planWords(m).ask : words.ask}
             value={m.prompt}
             placeholder={placeholderOf(m)}
+            rows={m.shared ? 2 : 3}
             disabled={m.starting}
             onChange={m.onPrompt}
             onFiles={m.addFiles}
@@ -163,6 +170,7 @@ export function NewTask(props: NewTaskProps) {
               lead={m.chatCard ? null : <NewTaskKindControls m={m} />}
             />
           </RequestField>
+          <PastedShared shared={m.pastedShared} onOpen={m.onOpenShared} />
           <RequestSource m={m} />
           <NewTaskLaunchSection props={props} m={m} />
           {m.problem ? (

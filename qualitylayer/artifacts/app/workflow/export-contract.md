@@ -1,5 +1,7 @@
 # Approved compact export card
 
+> **Amended 26 December 2026 (Max):** the button reads **Share** and its card has two sides, Link and File. File is what this contract describes. A link is the one upload there is, made only when the person creates it: `../app-model/share-and-open-contract.md`. The HTML file of a whole page carries its data, so Open shared can open it again.
+
 Max approved the Opus 5.5 high-effort design on16November2026: “looks good, go ahead and implement that”. Approved source: docs/artifacts/artifact-workflow-export/artifact-header.html in the primary checkout.
 
 Export opens a compact anchored card, about320px wide, with three icon-labelled format choices, filename, one export action, and a small result. No destination, appearance, include form or universal format grid. Preserve existing Copy controls.

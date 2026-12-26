@@ -4,7 +4,7 @@
 import type { ItemAnswer } from "../../core/items.ts"
 import type { Evidence } from "../api.ts"
 import type { ClipboardCopy } from "../clipboard.ts"
-import type { ExportWriter } from "../export/ExportCard.tsx"
+import type { ExportWriter } from "../export/ShareCard.tsx"
 import type { QuestionActions } from "../FocusQuestion.tsx"
 import type { ReaderMark } from "../reader/DocReader.tsx"
 

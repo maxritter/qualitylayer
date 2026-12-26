@@ -102,6 +102,7 @@ const ArtifactsRoute: RoutePage<"artifacts"> = ({ p }) => {
       tasks={p.allTasks}
       looks={p.looks}
       go={p.go}
+      onOpenShared={p.openShared}
     />
   )
 }

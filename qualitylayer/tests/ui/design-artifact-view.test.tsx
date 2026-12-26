@@ -195,7 +195,7 @@ describe("DesignArtifactView", () => {
   })
 
   test("opens at High, switches fidelity & tabs, plays hotspots, inspects components, and dispatches rule fixes", () => {
-    const onAskAgent = mock((_prompt: string) => {})
+    const onAskAgent = mock((_prompt: string) => undefined)
     const view = rtl.render(
       <DesignArtifactView
         projectId="stays"
@@ -434,7 +434,7 @@ describe("DesignArtifactView", () => {
     const bar = rtl.within(view.getByRole("toolbar", { name: "Artifact" }))
     rtl.fireEvent.click(bar.getByRole("button", { name: "Back to Product" }))
     expect(onBack).toHaveBeenCalledTimes(1)
-    expect(bar.getByRole("button", { name: "Export" })).toBeTruthy()
+    expect(bar.getByRole("button", { name: "Share" })).toBeTruthy()
     expect(bar.getByRole("button", { name: "Hide artifact sidebar" })).toBeTruthy()
     expect(bar.getByRole("heading", { level: 1 }).textContent).toBe("Stays")
     // Pointing and Play are one choice: the screen's clicks go to one of them.

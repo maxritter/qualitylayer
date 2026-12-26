@@ -71,6 +71,7 @@
         "qualitylayer/src/ui/Sidebar.tsx",
         "qualitylayer/src/ui/app-views.tsx",
         "qualitylayer/src/ui/artifacts/LastingArtifactView.tsx",
+        "qualitylayer/src/ui/artifacts/LastingDesign.tsx",
         "qualitylayer/src/ui/makekit-availability.ts",
         "qualitylayer/src/ui/board/BoardLinks.tsx",
         "qualitylayer/src/ui/board/BoardLists.tsx",
@@ -716,6 +717,7 @@
         "qualitylayer/src/ui/artifact/canvas.css",
         "qualitylayer/src/ui/artifact/artifact.css",
         "qualitylayer/src/ui/artifacts/LastingArtifactView.tsx",
+        "qualitylayer/src/ui/artifacts/LastingDesign.tsx",
         "qualitylayer/src/ui/artifacts/PersonalArtifactView.tsx",
         "qualitylayer/src/ui/artifacts/ArtifactViewerShell.tsx",
         "qualitylayer/src/ui/artifacts/StandaloneArtifactSidebar.tsx",
@@ -816,7 +818,7 @@
         "qualitylayer/src/ui/artifacts/LibraryGroupSection.tsx"
       ],
       "demo": "/app-demo/#/artifacts",
-      "note": "22 December 2026. Delete moves the whole draft to Archived › Recently deleted. Restore keeps any new file or folder safe. Draft rename preserves the revision read before editing. 21 December 2026 (page header): the page uses the shared header; the project picker sits beside the title and the sort beside Active and Archived, so the Filters popover is gone. A Library without artifacts is one empty page with New artifact, and more than three projects without artifacts fold under one line. 21 December 2026: a draft has the menu a kept artifact has (Rename, Duplicate, Delete with Undo); a draft of several pages has Rename. Saved selections stay out of the Library. 11 November 2026, local-first: Active and Archived are the only views; the owner filter (All, Yours, Shared with you), teammates' rows and the Shared with N people line are gone, and a stored view naming the old filter opens Active. UI review, 31 October 2026: Favorites only when starred; one-line empty states; the page also draws `?scale=large` (382 artifacts). UI review final fixes, 31 October 2026: one chip for the tasks changing an artifact: the branch mark and the task's name or the count, amber only when it waits on the person (a clash, or a task that needs them).",
+      "note": "26 December 2026: Open shared stands beside New artifact and in the empty Library; a file dropped on the page opens there (open-shared.html). 22 December 2026. Delete moves the whole draft to Archived › Recently deleted. Restore keeps any new file or folder safe. Draft rename preserves the revision read before editing. 21 December 2026 (page header): the page uses the shared header; the project picker sits beside the title and the sort beside Active and Archived, so the Filters popover is gone. A Library without artifacts is one empty page with New artifact, and more than three projects without artifacts fold under one line. 21 December 2026: a draft has the menu a kept artifact has (Rename, Duplicate, Delete with Undo); a draft of several pages has Rename. Saved selections stay out of the Library. 11 November 2026, local-first: Active and Archived are the only views; the owner filter (All, Yours, Shared with you), teammates' rows and the Shared with N people line are gone, and a stored view naming the old filter opens Active. UI review, 31 October 2026: Favorites only when starred; one-line empty states; the page also draws `?scale=large` (382 artifacts). UI review final fixes, 31 October 2026: one chip for the tasks changing an artifact: the branch mark and the task's name or the count, amber only when it waits on the person (a clash, or a task that needs them).",
       "gap": "Local-first shared shell and native contextual drafts are proposed; current production parity and full-view comparisons remain required."
     },
     "artifacts-loading.html": {
@@ -1248,7 +1250,7 @@
         "qualitylayer/src/ui/new-task-link.tsx"
       ],
       "demo": "/app-demo/?moment=now&open=new-task-button,text*:Current branch or pull request,fill:@new-task-field=https://github.com/acme/platform/pull/431#/home",
-      "note": "22 December 2026. Review accepts the current branch or a pull request. Invalid input hides the copy prompt. 22 December 2026: a review factory's card and Studio say New review and open this card with it chosen; Start waits until a pull request is named. 21 December 2026 (launch polish): the same card and rows as New task: Project, Runs, Reviewer, Permissions; a pull request's worktree line stands where the branch would. 22 December 2026: with a pull request named, a Factory row offers the review factories beside Standard review (NewTaskFactoryRows.tsx ReviewFactoryRow); a chosen one starts its own task and needs no worktree. A signed-out gh is said in our words, not its own help text. The New trigger and dialog use their visible name and matching menu icon. See app-review-contract.md and the current App demo. 5 December 2026, approved by Max from the review-and-graph draft (app-menu.html): + names Task, Chat and Review; Review opens the New task card as New review with one field (a pull request link, or empty for the current branch), the pull request's card read with gh, the worktree line in place of the branch row, and the Reviewer. Captured from the source App demo in both themes at 1440 px; Start review then creates a review task and opens its page (Workflow review-only.html). 6 December 2026 (review-page-redesign, approved by Max): section review-rows draws the review's scan-eye icon on Home, in the sidebar and the header, and a saved review under Needs you as Review ready; captured from the source App demo (?review=pr, ?review=running) in both themes at 1440 px. 19 December 2026: New task's agent picker marks an agent that is not signed in; nothing else changes here.",
+      "note": "26 December 2026: the + menu's fourth entry is Open shared, Link or HTML file (open-shared.html). 22 December 2026. Review accepts the current branch or a pull request. Invalid input hides the copy prompt. 22 December 2026: a review factory's card and Studio say New review and open this card with it chosen; Start waits until a pull request is named. 21 December 2026 (launch polish): the same card and rows as New task: Project, Runs, Reviewer, Permissions; a pull request's worktree line stands where the branch would. 22 December 2026: with a pull request named, a Factory row offers the review factories beside Standard review (NewTaskFactoryRows.tsx ReviewFactoryRow); a chosen one starts its own task and needs no worktree. A signed-out gh is said in our words, not its own help text. The New trigger and dialog use their visible name and matching menu icon. See app-review-contract.md and the current App demo. 5 December 2026, approved by Max from the review-and-graph draft (app-menu.html): + names Task, Chat and Review; Review opens the New task card as New review with one field (a pull request link, or empty for the current branch), the pull request's card read with gh, the worktree line in place of the branch row, and the Reviewer. Captured from the source App demo in both themes at 1440 px; Start review then creates a review task and opens its page (Workflow review-only.html). 6 December 2026 (review-page-redesign, approved by Max): section review-rows draws the review's scan-eye icon on Home, in the sidebar and the header, and a saved review under Needs you as Review ready; captured from the source App demo (?review=pr, ?review=running) in both themes at 1440 px. 19 December 2026: New task's agent picker marks an agent that is not signed in; nothing else changes here.",
       "gap": "21 December 2026 (v16.0.0-beta.1 Wave 2B/2C): integrated Open Factory Spec v0.2.0 and Open Component Protocol v1.0.0 surfaces (Factories navigation & Studio, 14 Tier 1 primitives + hardened Tier 2 srcDoc sandbox, 2-row TaskTopBar for 4+ stages, custom stage surfaces, separated Verify Approve vs Create PR sheet, attempt-grouped MemoryRecord, slim Settings › Interaction/Models/Webhooks/Component trust, and MigrationBanner); whole-view visual parity captures remain pending for Wave 3/4."
     },
     "new-task-link.html": {
@@ -1262,7 +1264,7 @@
         "qualitylayer/src/core/integrations/jira-sync.ts"
       ],
       "demo": "/app-demo/?moment=now&open=new-task-button,text*:Feature or bug fix,fill:@new-task-field=https://github.com/acme/api/issues/241#/home",
-      "note": "21 December 2026 (launch polish): the empty field's second line says a link can be pasted; the hint under the field is gone. Copy prompt stays disabled until the request is ready in an external agent. See app-review-contract.md and the current App demo. 11 November 2026 (WP16b, section 13 C approved): a GitHub or GitLab link in the request is read with the person's own gh or glab and its card shows before Start planning; a Jira or Confluence link shows as the link and its site and the agent reads it with its own tools (QualityLayer keeps no logins, Max 11 Nov). Start sends the link with every other choice in one start (the new-task purpose's from), so the factory, branch and worktree chosen reach the task the server makes from it (22 December 2026). One link per task; the request field takes the person's own words beside it. 7 December 2026: optional local project PAT/CLI Jira read & write-back added alongside zero-login agent fallback.",
+      "note": "26 December 2026: a shared link in the request, on Home too, fills the Plan in and keeps the words beside it (open-shared.html, ?state=task). 21 December 2026 (launch polish): the empty field's second line says a link can be pasted; the hint under the field is gone. Copy prompt stays disabled until the request is ready in an external agent. See app-review-contract.md and the current App demo. 11 November 2026 (WP16b, section 13 C approved): a GitHub or GitLab link in the request is read with the person's own gh or glab and its card shows before Start planning; a Jira or Confluence link shows as the link and its site and the agent reads it with its own tools (QualityLayer keeps no logins, Max 11 Nov). Start sends the link with every other choice in one start (the new-task purpose's from), so the factory, branch and worktree chosen reach the task the server makes from it (22 December 2026). One link per task; the request field takes the person's own words beside it. 7 December 2026: optional local project PAT/CLI Jira read & write-back added alongside zero-login agent fallback.",
       "gap": "The demo has no local server, so its card reads a GitHub link as not readable; the real App reads it."
     },
     "onboarding-done.html": {
@@ -1571,7 +1573,7 @@
         "qualitylayer/src/ui/settings/Rows.tsx"
       ],
       "demo": "/app-demo/#/settings/about",
-      "note": "22 December 2026. A server with system opening disabled explains why Finder did not open. 21 December 2026: What leaves this computer names every connection (your agents, Git and tickets, dependency advisories, update checks, tool downloads, webhooks, your machines, issues you open, no usage events); the advisories row follows Settings › General. Max requested hourly automatic update checks on 26 October 2026. The running desktop App checks when no successful check exists or its last successful check is at least one hour old; Check now remains immediate, downloads stay in the background and restart requires the person's action. CLI notices read cached App state without adding a network poll. Help includes existing-route Replay tour or Continue tour. Report disclosure describes deliberate public GitHub preview, basic App/OS details and reviewed user text/screenshots; no automatic recent-errors claim. Sync 31 October 2026: What's new reads What's new in 12.7.0 with New and Fixed lists; Earlier releases lists 11.9.2 and 11.9.1. About no longer contains a hidden Product switch. 21 December 2026. MakeKit enables the companion integration. Local Product and design work remain available independently. 22 December 2026: Source and author holds Open factories (Apache-2.0) and Built by Max Ritter; What leaves this computer names the licence check; a withheld version has its own row.",
+      "note": "26 December 2026: Shared links names ShipStatic, only when you make a link. 22 December 2026. A server with system opening disabled explains why Finder did not open. 21 December 2026: What leaves this computer names every connection (your agents, Git and tickets, dependency advisories, update checks, tool downloads, webhooks, your machines, issues you open, no usage events); the advisories row follows Settings › General. Max requested hourly automatic update checks on 26 October 2026. The running desktop App checks when no successful check exists or its last successful check is at least one hour old; Check now remains immediate, downloads stay in the background and restart requires the person's action. CLI notices read cached App state without adding a network poll. Help includes existing-route Replay tour or Continue tour. Report disclosure describes deliberate public GitHub preview, basic App/OS details and reviewed user text/screenshots; no automatic recent-errors claim. Sync 31 October 2026: What's new reads What's new in 12.7.0 with New and Fixed lists; Earlier releases lists 11.9.2 and 11.9.1. About no longer contains a hidden Product switch. 21 December 2026. MakeKit enables the companion integration. Local Product and design work remain available independently. 22 December 2026: Source and author holds Open factories (Apache-2.0) and Built by Max Ritter; What leaves this computer names the licence check; a withheld version has its own row.",
       "gap": "Local Settings shell, local instructions and source/licence disclosure are proposed; exact rendered states and current production comparison remain required. No hosted Team instruction authority is retained."
     },
     "settings-agent-models.html": {
@@ -2345,7 +2347,7 @@
         "qualitylayer/src/ui/run/LaunchAttachments.tsx"
       ],
       "demo": "/app-demo/?open=new-task-button,text*:Feature or bug fix,wait:500#/home",
-      "note": "Fresh New task: Feature, Plan with QualityLayer (map icon, Default note) and In the App; Existing plan (file icon); hidden for Chat. Tests: tests/ui/new-task-run.test.tsx, new-task-launch.test.tsx. Sync 2, 31 October 2026: compared with NewTask.tsx at the demo's New task dialog (header, spacing, footer, Existing plan segment); the model dialog is now the App's height.",
+      "note": "26 December 2026: an HTML file that Share made is read as that Plan, with its documents and comments (open-shared.html). Fresh New task: Feature, Plan with QualityLayer (map icon, Default note) and In the App; Existing plan (file icon); hidden for Chat. Tests: tests/ui/new-task-run.test.tsx, new-task-launch.test.tsx. Sync 2, 31 October 2026: compared with NewTask.tsx at the demo's New task dialog (header, spacing, footer, Existing plan segment); the model dialog is now the App's height.",
       "gap": "Local-first shared shell and native contextual drafts are proposed; current production parity and full-view comparisons remain required."
     },
     "existing-plan-intake.html": {
@@ -2886,12 +2888,17 @@
     "artifact-export.html": {
       "status": "built",
       "files": [
-        "qualitylayer/src/ui/export/ExportCard.tsx",
+        "qualitylayer/src/ui/export/ShareCard.tsx",
+        "qualitylayer/src/ui/export/ShareFile.tsx",
+        "qualitylayer/src/ui/export/ShareLinkForm.tsx",
+        "qualitylayer/src/ui/export/ShareLinkMade.tsx",
+        "qualitylayer/src/ui/export/share.css",
+        "qualitylayer/src/ui/share-words.ts",
         "qualitylayer/src/ui/export/ArtifactExport.tsx",
         "qualitylayer/src/ui/step-page/StepTools.tsx"
       ],
-      "demo": null,
-      "note": "Approved compact Export component study: three formats, page scope, filename and result states. Current App/browser/native file generation and keyboard/error behavior qualified separately; Plan/Review model uses the actual production ExportCard. Sample canvas and surrounding study chrome are illustrative, not a full App screen. 21 December 2026. HTML, PNG and PDF retain the selected state. A single page has no Pages choice and always exports the shown view, its focused section and selected state, in all three formats; only All on a several-page artifact exports every page at its default state. Static HTML retains selectable text and safe links. An HTML export of a page with scripts is the page itself: it draws, answers clicks, loads nothing from the network and submits no form; several pages stand behind a row of tabs. A PDF holds scripted pages as drawn, with selectable text. Whole-document export keeps the page order. A page that draws on a canvas is a picture in the PDF, and the card shows one amber line beside the result that says so (state drawn on this page: PDF of a page that draws on a canvas); `artifact export` reports the same as `warning`. A page that shows nothing fails and says so."
+      "demo": "/app-demo/?moment=plan-approve&story&run=plan-ready&open=share-trigger#/task/platform~demo",
+      "note": "26 December 2026, approved by Max (docs/artifacts/share-and-open): Share takes the place of Export. Link makes a page at ShipStatic, with a suggested password unless the person says Anyone with the link; it says what leaves, whether the open comments go along, and where it is kept. A made link stays in the card until it ends, says when the page changed since, and can be renewed. File is the export as it was: four formats, This page or All pages, the shown state and section kept; the HTML of a whole page can be opened again. A scheduled run's report and a stage's own words have no link, only the file. The page mounts the App (current-demo.build.ts). The rules of the files: artifact-export-contract.md."
     },
     "artifact-feedback.html": {
       "status": "built",
@@ -3113,7 +3120,7 @@
         "qualitylayer/src/ui/design/project-component-starters.tsx"
       ],
       "demo": null,
-      "note": "21 December 2026 (v16 polish): the design viewer has the artifact viewer's header (back, place, agent, Feedback, Export card, actions, Archive, Delete, sidebar toggle) and one bar for Screen, Flow, Components, Checks and Play; the screens stand in a list, or in a picker beside an open sidebar; Flow is a storyboard of live screens in small; Checks is one list; results are toasts. No Master chip. The header takes the shared page header's 56 px, 24 px gutter and 19px title, as every artifact opened from Artifacts does. 21 December 2026: designs open at High detail (approved by Max); screens stand in flow order from the first one; an agent's change shows at once on the same screen; Send fix to agent fills the agent panel; the page shows the App's present shell and leaves Product and Settings to their own pages. Approved 27 November 2026 (2026-11-27-integrate-makekit-into-qualitylayer): Structured kind='design' lasting artifact viewer inside Artifacts with Screen/Flow/Components(22 core stays parts + custom SVG)/Checks views, Low/Medium/High fidelity switcher that opens at High, clickable Play hotspots, Breakdown sheet state, inert static HTML export, and Conversation/Terminal/Files right sidebar. Local structured designs work independently. Linked Product tools follow MakeKit availability. 20 December 2026: design screens use the same selection path, place pins and Add a state bar as artifact-feedback.html. 20 December 2026 (accessibility repair, no layout change): while select-and-ask is on, each design part takes keyboard focus (Tab, Enter or Space selects) and shows the selection outline as its focus ring. 20 December 2026 (decisions row 7 B, approved by Max): design screens draw the HTML page's hover tag, corner brackets, numbered places and sent pins (DesignMarks.tsx); the viewer header stays one row beside the sidebar (icon-only buttons below 860 px of header width)."
+      "note": "21 December 2026 (v16 polish): the design viewer has the artifact viewer's header (back, place, agent, Feedback, Share card, actions, Archive, Delete, sidebar toggle) and one bar for Screen, Flow, Components, Checks and Play; the screens stand in a list, or in a picker beside an open sidebar; Flow is a storyboard of live screens in small; Checks is one list; results are toasts. No Master chip. The header takes the shared page header's 56 px, 24 px gutter and 19px title, as every artifact opened from Artifacts does. 21 December 2026: designs open at High detail (approved by Max); screens stand in flow order from the first one; an agent's change shows at once on the same screen; Send fix to agent fills the agent panel; the page shows the App's present shell and leaves Product and Settings to their own pages. Approved 27 November 2026 (2026-11-27-integrate-makekit-into-qualitylayer): Structured kind='design' lasting artifact viewer inside Artifacts with Screen/Flow/Components(22 core stays parts + custom SVG)/Checks views, Low/Medium/High fidelity switcher that opens at High, clickable Play hotspots, Breakdown sheet state, inert static HTML export, and Conversation/Terminal/Files right sidebar. Local structured designs work independently. Linked Product tools follow MakeKit availability. 20 December 2026: design screens use the same selection path, place pins and Add a state bar as artifact-feedback.html. 20 December 2026 (accessibility repair, no layout change): while select-and-ask is on, each design part takes keyboard focus (Tab, Enter or Space selects) and shows the selection outline as its focus ring. 20 December 2026 (decisions row 7 B, approved by Max): design screens draw the HTML page's hover tag, corner brackets, numbered places and sent pins (DesignMarks.tsx); the viewer header stays one row beside the sidebar (icon-only buttons below 860 px of header width)."
     },
     "artifact-workspace-v2.html": {
       "status": "built",
@@ -3181,11 +3188,11 @@
       "files": [
         "qualitylayer/src/ui/automations/ReportPage.tsx",
         "qualitylayer/src/ui/export/page-copy.ts",
-        "qualitylayer/src/ui/export/ExportCard.tsx",
+        "qualitylayer/src/ui/export/ShareCard.tsx",
         "qualitylayer/src/ui/reader/CopyMenu.tsx"
       ],
       "demo": "/app-demo/?open=text:Runs,text:Open report#/factories/pay/pr-watcher",
-      "note": "The page mounts the App with the demo's hourly report (current-demo.build.ts), so it shows what the App draws. It opens sandboxed, without network. ?state=open, copy and export show the report, its Copy menu and its Export card (HTML, PDF, images, Markdown); closing it returns the focus to Open report."
+      "note": "The page mounts the App with the demo's hourly report (current-demo.build.ts), so it shows what the App draws. It opens sandboxed, without network. ?state=open, copy and export show the report, its Copy menu and its Share card, which offers the file only (HTML, PDF, images, Markdown); closing it returns the focus to Open report."
     },
     "stop-states.html": {
       "status": "built",
@@ -3198,6 +3205,21 @@
       ],
       "demo": null,
       "note": "The page mounts the App with the demo task (current-demo.build.ts), so it shows what the App draws. States no demo moment reaches change only the demo's answers (stop-states.ts), which is why the page has no single demo address. The stages' own source is mapped in the Workflow model's coverage.json."
+    },
+    "open-shared.html": {
+      "status": "built",
+      "files": [
+        "qualitylayer/src/ui/open-shared/OpenSharedDialog.tsx",
+        "qualitylayer/src/ui/open-shared/SharedParts.tsx",
+        "qualitylayer/src/ui/open-shared/use-reading.ts",
+        "qualitylayer/src/ui/open-shared/use-file-drop.ts",
+        "qualitylayer/src/ui/open-shared/copies.ts",
+        "qualitylayer/src/ui/open-shared/open-shared.css",
+        "qualitylayer/src/ui/new-task-shared.tsx",
+        "qualitylayer/src/ui/share-words.ts"
+      ],
+      "demo": "/app-demo/?open=text:Open shared,fill:Link=https://quiet-harbour-1a2b3c4.shipstatic.com#/artifacts",
+      "note": "26 December 2026, approved by Max (docs/artifacts/share-and-open). One dialog from Artifacts, its empty state, the + menu and a file dropped on Artifacts. It names the page, what it holds and its open comments before anything is written, and shows the page in the closed frame. A Plan goes on in New task with its project chosen; anything can be kept as an artifact; a copy that is here takes the new version or stays beside it. Password, ended, not a ShipStatic link, damaged, made by a newer version and offline are states of the same dialog. The page mounts the App; the demo keeps the link and the pages it opens in this tab."
     }
   }
 }

@@ -1,11 +1,11 @@
 import { afterAll, afterEach, expect, mock, spyOn, test } from "bun:test"
 import type { ExportFile, ExportFormat, ExportInput } from "../../src/core/export/types.ts"
-import type { ExportScope } from "../../src/ui/export/ExportCard.tsx"
+import type { ExportScope } from "../../src/ui/export/ShareCard.tsx"
 import { mountDom, type Rtl, unmountDom } from "../helpers/dom.ts"
 import { PNG } from "../helpers/images.ts"
 
 const rtl: Rtl = await mountDom()
-const { ExportCard, downloadExport } = await import("../../src/ui/export/ExportCard.tsx")
+const { ShareCard, downloadExport } = await import("../../src/ui/export/ShareCard.tsx")
 const { workflowExport } = await import("../../src/ui/export/workflow-export.ts")
 const file: ExportFile = {
   name: "checkout.pdf",
@@ -70,9 +70,9 @@ test("native cancellation leaves the card ready without a success result", async
     configurable: true,
   })
   const view = rtl.render(
-    <ExportCard title="Plan" kind="plan" write={async () => file} prepare={prepare} />,
+    <ShareCard title="Plan" kind="plan" write={async () => file} prepare={prepare} />,
   )
-  rtl.fireEvent.click(view.getByRole("button", { name: "Export" }))
+  rtl.fireEvent.click(view.getByRole("button", { name: "Share" }))
   rtl.fireEvent.click(await view.findByRole("button", { name: "Export HTML" }))
   await rtl.waitFor(() => expect(click).toHaveBeenCalledTimes(1))
   window.dispatchEvent(
@@ -89,9 +89,9 @@ test("native cancellation leaves the card ready without a success result", async
 test("artifact offers page, paper, picture and text, and retains the selected page scope", async () => {
   const write = mock(async () => file)
   const view = rtl.render(
-    <ExportCard title="Checkout" kind="artifact" pages={3} write={write} prepare={prepare} />,
+    <ShareCard title="Checkout" kind="artifact" pages={3} write={write} prepare={prepare} />,
   )
-  rtl.fireEvent.click(view.getByRole("button", { name: "Export" }))
+  rtl.fireEvent.click(view.getByRole("button", { name: "Share" }))
   const images = await view.findByRole("radio", { name: "Images PNG per page" })
   expect(
     view
@@ -124,7 +124,7 @@ test("a single artifact page exports the shown section and state in every format
       state="Failed"
     />,
   )
-  rtl.fireEvent.click(view.getByRole("button", { name: "Export" }))
+  rtl.fireEvent.click(view.getByRole("button", { name: "Share" }))
   for (const [radio, action] of [
     ["HTML Opens offline", "Export HTML"],
     ["PDF Document", "Export PDF"],
@@ -153,9 +153,9 @@ test("a written export that warns shows the warning beside the result until the 
     "“Workspace” draws on a canvas, so this PDF holds a picture of it with no selectable text."
   const write = mock(async () => ({ ...file, warning }))
   const view = rtl.render(
-    <ExportCard title="Workspace" kind="artifact" write={write} prepare={prepare} />,
+    <ShareCard title="Workspace" kind="artifact" write={write} prepare={prepare} />,
   )
-  rtl.fireEvent.click(view.getByRole("button", { name: "Export" }))
+  rtl.fireEvent.click(view.getByRole("button", { name: "Share" }))
   rtl.fireEvent.click(await view.findByRole("button", { name: "Export HTML" }))
   await view.findByText("Download started")
   expect(view.getByTestId("export-warning").textContent).toBe(warning)
@@ -170,9 +170,9 @@ test("a failed export preserves choices and can be retried", async () => {
     return file
   })
   const view = rtl.render(
-    <ExportCard title="Checkout" kind="review" write={write} prepare={prepare} />,
+    <ShareCard title="Checkout" kind="review" write={write} prepare={prepare} />,
   )
-  rtl.fireEvent.click(view.getByRole("button", { name: "Export" }))
+  rtl.fireEvent.click(view.getByRole("button", { name: "Share" }))
   rtl.fireEvent.click(await view.findByRole("button", { name: "Export HTML" }))
   expect((await view.findByRole("alert")).textContent).toContain("Try again")
   expect(click).not.toHaveBeenCalled()
@@ -190,12 +190,12 @@ test("closing the card aborts a pending export and suppresses a late download", 
       }),
   )
   const view = rtl.render(
-    <ExportCard title="Checkout" kind="plan" write={write} prepare={prepare} />,
+    <ShareCard title="Checkout" kind="plan" write={write} prepare={prepare} />,
   )
-  rtl.fireEvent.click(view.getByRole("button", { name: "Export" }))
+  rtl.fireEvent.click(view.getByRole("button", { name: "Share" }))
   rtl.fireEvent.click(await view.findByRole("button", { name: "Export HTML" }))
   await rtl.waitFor(() => expect(write).toHaveBeenCalledTimes(1))
-  rtl.fireEvent.click(view.getByRole("button", { name: "Close export" }))
+  rtl.fireEvent.click(view.getByRole("button", { name: "Close share" }))
   await rtl.act(async () => {
     resolve(file)
     await new Promise((done) => setTimeout(done, 10))
@@ -205,9 +205,9 @@ test("closing the card aborts a pending export and suppresses a late download", 
 
 test("Plan and Review keep Markdown distinct from artifact images", async () => {
   const view = rtl.render(
-    <ExportCard title="Plan" kind="plan" write={async () => file} prepare={prepare} />,
+    <ShareCard title="Plan" kind="plan" write={async () => file} prepare={prepare} />,
   )
-  rtl.fireEvent.click(view.getByRole("button", { name: "Export" }))
+  rtl.fireEvent.click(view.getByRole("button", { name: "Share" }))
   expect(await view.findByRole("radio", { name: "Markdown With pictures" })).toBeTruthy()
   expect(view.getAllByRole("radio").map((r) => (r as HTMLInputElement).value)).toEqual([
     "html",

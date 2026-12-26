@@ -213,7 +213,8 @@ test.skipIf(!chrome)(
           ["PDF Document", "pdf"],
           ["Markdown With pictures", "zip"],
         ]) {
-          await page.getByRole("button", { name: "Export", exact: true }).click()
+          await page.getByRole("button", { name: "Share", exact: true }).click()
+          await page.getByRole("radio", { name: "File", exact: true }).click()
           await page.getByRole("radio", { name: choice, exact: true }).check()
           const waiting = page.waitForEvent("download", { timeout: 60_000 })
           await page.locator(".q-export-go").click()
@@ -262,7 +263,7 @@ test.skipIf(!chrome)(
             await Bun.write(join(proof, `${step}.md`), markdown)
           }
           await sameByCommand(repo, task.slug, target)
-          await page.getByRole("button", { name: "Close export" }).click()
+          await page.getByRole("button", { name: "Close share" }).click()
         }
         await page.getByRole("button", { name: "Copy document" }).click()
         await page.getByText("Copy formatted", { exact: true }).click()

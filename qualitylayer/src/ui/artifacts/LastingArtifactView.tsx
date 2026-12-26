@@ -1,5 +1,5 @@
 import { InfoIcon } from "lucide-react"
-import { lazy, type ReactNode, Suspense, useCallback, useRef, useState } from "react"
+import { type ReactNode, useCallback, useState } from "react"
 import { toast } from "sonner"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import {
@@ -8,22 +8,15 @@ import {
   lastingDoc,
   lastingDocOf,
 } from "../../core/artifact/format.ts"
-
-const LazyDesignArtifactView = lazy(() =>
-  import("../design/DesignArtifactView.tsx").then((m) => ({ default: m.DesignArtifactView })),
-)
-
 import { useTerminalLayout } from "../agent-window/layout.tsx"
 import { ArtifactAgentChip, useArtifactRecipient } from "../artifact/ArtifactAgentChip.tsx"
 import type { ArtifactManager } from "../artifact/ArtifactManage.tsx"
 import { ArtifactPage } from "../artifact/ArtifactPage.tsx"
 import { BoardLinks } from "../board/BoardLinks.tsx"
 import { useMissingRestoredFallback } from "../hooks.ts"
-import { LoadingState } from "../kit/LoadingState.tsx"
-import { forgetProductDesignOrigin, productDesignOrigin } from "../product/design-origin.ts"
 import { readInstalledAgentsWith } from "../quick-ask/agent-start.ts"
 import { QuickAskHost } from "../quick-ask/QuickAsk.tsx"
-import { closeQuickAsk, openQuickAsk, type QuickAskMark } from "../quick-ask/store.ts"
+import { closeQuickAsk, openQuickAsk } from "../quick-ask/store.ts"
 import type { ProjectFacts } from "../sidebar/project-model.ts"
 import { ArtifactFiles } from "./ArtifactFiles.tsx"
 import {
@@ -35,14 +28,13 @@ import {
 import { ArtifactViewerShell, useArtifactSide } from "./ArtifactViewerShell.tsx"
 import {
   artifactContextTarget,
-  askArtifactAgentAt,
-  designArtifactMark,
   libraryArtifactDelivery,
   libraryArtifactMark,
   libraryAskKey,
 } from "./artifact-context.ts"
 import { FavoriteFeedback, FavoriteMenuItem } from "./FavoriteButton.tsx"
 import { favoriteKey } from "./favorites.ts"
+import { LastingDesign } from "./LastingDesign.tsx"
 import { LibraryActions } from "./LibraryActions.tsx"
 import { originOf } from "./origin.ts"
 import { StandaloneArtifactSidebar } from "./StandaloneArtifactSidebar.tsx"
@@ -126,7 +118,6 @@ export function LastingArtifactView(props: LastingViewerProps) {
   const { api, route, name, overview, go } = props
   // The quick field's agent picker reads the installed agents through this page's API (App or demo).
   readInstalledAgentsWith(api.subagents)
-  const productOrigin = productDesignOrigin(route.project, name, route.at)
   const layout = useTerminalLayout()
   const data = useLastingArtifact(props)
   const { entry, artifact, where, facts, page, history } = data
@@ -134,7 +125,6 @@ export function LastingArtifactView(props: LastingViewerProps) {
   useMissingRestoredFallback(page.data === null ? page.error : null, goHome)
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null)
   const [selectedPage, setSelectedPage] = useState<string | null>(null)
-  const designMark = useRef<QuickAskMark | null>(null)
   const side = useArtifactSide(`${route.project}:${name}`, props.fullScreen)
   const restore = useLibraryRestore(props, entry, facts)
   const from = originOf(route.project, route.file)
@@ -231,15 +221,6 @@ export function LastingArtifactView(props: LastingViewerProps) {
     </LibraryActions>
   )
   const viewerBack = { label: from?.title ?? "Artifacts", onClick: from ? backToTask : back }
-  const designBack = productOrigin
-    ? {
-        label: "Product",
-        onClick: () => {
-          forgetProductDesignOrigin()
-          go(productOrigin)
-        },
-      }
-    : viewerBack
   const askTarget = artifactContextTarget(window.location.href, route.project, shownFile)
   const sidebar = (
     <LastingSidebar
@@ -260,65 +241,19 @@ export function LastingArtifactView(props: LastingViewerProps) {
       sidebar={sidebar}
     >
       {entry.kind === "design" ? (
-        <Suspense
-          fallback={
-            <LoadingState kind="artifact" what={`Opening ${entry.title}`} back={designBack} />
-          }
-        >
-          <LazyDesignArtifactView
-            projectId={route.project}
-            artifactName={entry.name}
-            title={entry.title}
-            revision={`${entry.revision ?? ""}:${entry.updated}`}
-            section={route.at}
-            agent={agent}
-            toolbarHost={toolbar}
-            header={header}
-            actions={actions(moreItems)}
-            notice={notice}
-            menu={props.menu}
-            compact={props.compact}
-            exportFile={api.exportFile}
-            back={designBack}
-            relation={(section) => (
-              <BoardLinks
-                project={route.project}
-                title={entry.title}
-                go={go}
-                target={{ file: shownFile, section }}
-              />
-            )}
-            rail={{ open: side.open, onToggle: () => side.show(!side.open) }}
-            onAskAgent={(prompt) =>
-              askArtifactAgentAt({
-                api,
-                target: artifactContextTarget(window.location.href, route.project, shownFile),
-                title: entry.title,
-                mark: { x: 0, y: 0, quote: prompt, file: shownFile, html: "" },
-                open: openAgent,
-              })
-            }
-            onPlaces={(selection) => {
-              const mark = selection
-                ? designArtifactMark({
-                    api,
-                    target: askTarget,
-                    title: entry.title,
-                    file: shownFile,
-                    selection,
-                  })
-                : null
-              if (mark) {
-                designMark.current = mark
-                openQuickAsk(mark)
-              } else if (designMark.current) {
-                const shown = designMark.current
-                designMark.current = null
-                closeQuickAsk(shown)
-              }
-            }}
-          />
-        </Suspense>
+        <LastingDesign
+          props={props}
+          entry={entry}
+          file={shownFile}
+          back={viewerBack}
+          side={side}
+          openAgent={openAgent}
+          agent={agent}
+          toolbarHost={toolbar}
+          header={header}
+          actions={actions(moreItems)}
+          notice={notice}
+        />
       ) : (
         <ArtifactPage
           title={entry.title}

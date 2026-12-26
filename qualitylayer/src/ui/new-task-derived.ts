@@ -4,6 +4,7 @@ import type {
   PlanningDefaults,
   PlanningLaunch,
 } from "../core/config-values.ts"
+import { SHARED_PLAN_FILE } from "../core/interaction-docs/attachment-rules.ts"
 import { reviewTarget } from "../core/review/review-only.ts"
 import { defaultPermissionChoice } from "../core/run/launch-spec.ts"
 import { branchPrefix, worktreeName } from "../core/run/worktree-plan.ts"
@@ -12,6 +13,7 @@ import { KINDS, type NewTaskKind, type NewTaskStart } from "./new-task-copy.tsx"
 import { startHint } from "./new-task-hint.ts"
 import type { NewTaskProps } from "./new-task-model.ts"
 import { appUnavailable, launchValues, PASTED_PLAN_FILE, PLAN_FILE } from "./new-task-state.ts"
+import type { SharedPlan } from "./open-shared/OpenSharedDialog.tsx"
 import type { ProjectTarget } from "./ProjectPicker.tsx"
 import { launchAgentAvailable, preferredLaunchAgent } from "./run/AgentLaunchFields.tsx"
 import { keptPlanners, type PlannerPick } from "./run/ExtraPlanners.tsx"
@@ -48,13 +50,24 @@ function isNewTaskStartBlocked(opts: {
   return !opts.available || opts.starting || opts.resuming !== null || !opts.hasRuns
 }
 
-function newTaskSource(kind: NewTaskKind, startMode: NewTaskStart, prompt: string, files: File[]) {
+/** Where an existing plan is: shared by somebody, pasted into the field, or an attached file. */
+function planSource(prompt: string, files: File[], shared: boolean) {
+  if (shared) return { pasted: false, planFile: null, fromPlan: SHARED_PLAN_FILE }
+  if (prompt.trim() !== "") return { pasted: true, planFile: null, fromPlan: PASTED_PLAN_FILE }
+  const planFile = files.find((file) => PLAN_FILE.test(file.name)) ?? null
+  return { pasted: false, planFile, fromPlan: planFile?.name }
+}
+
+function newTaskSource(
+  kind: NewTaskKind,
+  startMode: NewTaskStart,
+  { prompt, files, shared }: { prompt: string; files: File[]; shared: boolean },
+) {
   const existing = kind !== "chat" && kind !== "review" && startMode === "existing"
   const plannable = kind === "feature" && !existing
-  const pasted = prompt.trim() !== ""
-  const planFile =
-    existing && !pasted ? (files.find((file) => PLAN_FILE.test(file.name)) ?? null) : null
-  const fromPlan = !existing ? undefined : pasted ? PASTED_PLAN_FILE : planFile?.name
+  const { pasted, planFile, fromPlan } = existing
+    ? planSource(prompt, files, shared)
+    : { pasted: prompt.trim() !== "", planFile: null, fromPlan: undefined }
   // A review's field may stay empty (the current branch); other words wait for a pull request.
   const empty = existing
     ? fromPlan === undefined
@@ -90,6 +103,8 @@ export function deriveNewTaskComputed(opts: {
   /** What the new branch and worktree are named after: the request, or the ticket a link names. */
   named: string
   files: File[]
+  /** A plan somebody shared, filled in. */
+  shared: SharedPlan | null
   asked: DefaultsAgent | null
   picks: Partial<Record<DefaultsAgent, Partial<PlanningDefaults>>>
   target: ProjectTarget | null
@@ -112,8 +127,7 @@ export function deriveNewTaskComputed(opts: {
   const { existing, plannable, pasted, planFile, fromPlan, empty, need } = newTaskSource(
     kind,
     startMode,
-    prompt,
-    files,
+    { prompt, files, shared: opts.shared !== null },
   )
   const appOff = appUnavailable(props.runSupport, runs !== null, props.installed)
   const inApp = appOff === null && opts.chosenWhere === "app"
@@ -153,6 +167,7 @@ export function deriveNewTaskComputed(opts: {
     prompt,
     chosenPlanners,
     files.map((file) => [file.name, file.size, file.lastModified]),
+    opts.shared?.preview.ticket,
   ])
   return {
     agent,

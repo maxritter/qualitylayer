@@ -725,6 +725,11 @@
     container-type: inline-size;
     container-name: library;
   }
+  /* A file held over the page opens in Open shared. */
+  .lib[data-drop] {
+    outline: 2px solid var(--ql-accent);
+    outline-offset: -2px;
+  }
   .lib-favorites {
     margin-bottom: 24px;
   }

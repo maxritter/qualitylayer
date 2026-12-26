@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import { flushSync } from "react-dom"
 import type { DefaultsAgent } from "../core/config-values.ts"
 import type { Config, TaskDetail, TaskSummary } from "./api.ts"
 import type { ArtifactFeedbackAddress } from "./artifact/feedback-api.ts"
 import { useFollowUp } from "./follow-up.ts"
 import type { Route } from "./hooks.ts"
 import type { NewTaskDraft } from "./new-task-state.ts"
+import type { SharedPlan } from "./open-shared/OpenSharedDialog.tsx"
 import type { ProjectTarget } from "./ProjectPicker.tsx"
-import type { NewKind } from "./sidebar/NewMenu.tsx"
+import type { NewKind, NewPick } from "./sidebar/NewMenu.tsx"
+
+/** What Open shared starts with: the project it was opened in, a file dropped there or a pasted link. */
+export type OpenSharedAsk = { project?: string; start?: { file: File } | { text: string } }
 
 /** The project of the page the person is on: New task opened from it starts there. */
 export function pageProject(
@@ -48,8 +53,11 @@ export function useNewTaskControls(opts: {
   const newTaskAnchor = useRef<HTMLElement | null>(null)
   const [newTaskProject, setNewTaskProject] = useState("")
   const [adding, setAdding] = useState<HTMLElement | null>(null)
+  const [newTaskShared, setNewTaskShared] = useState<SharedPlan | null>(null)
+  const [sharedAsk, setSharedAsk] = useState<OpenSharedAsk | null>(null)
   const closeNewTask = useCallback(() => {
     setNewTask(false)
+    setNewTaskShared(null)
     setNewTaskProject("")
     newTaskAnchor.current?.focus()
   }, [])
@@ -58,9 +66,29 @@ export function useNewTaskControls(opts: {
     setNewTaskAfterNav(true)
     setNav("closed")
   }
-  const openNewTask = (button: HTMLElement, kind: NewKind = "task") => {
+  const openShared = (button: HTMLElement | null, ask: OpenSharedAsk = {}) => {
+    newTaskAnchor.current = button
+    closeNavForNewTask()
+    setNewTask(false)
+    setSharedAsk(ask)
+  }
+  /** A plan somebody shared, chosen in Open shared: New task has it filled in, beside an unfinished request. */
+  const openNewTaskFromShared = (plan: SharedPlan, target: ProjectTarget | null) => {
+    // Open shared goes first: its project list gives the focus back as it leaves, and New task takes it after.
+    flushSync(() => setSharedAsk(null))
     setNewTaskFactory(null)
-    setNewTaskKind(kind)
+    setNewTaskKind(undefined)
+    setNewTaskAgent(null)
+    setNewTaskLaunchDraft(null)
+    setNewTaskShared(plan)
+    if (target) setNewTaskTarget(target)
+    setNewTaskProject(target?.project.id ?? "")
+    setNewTask(true)
+  }
+  const openNewTask = (button: HTMLElement, pick: NewPick = "task") => {
+    if (pick === "shared") return openShared(button)
+    setNewTaskFactory(null)
+    setNewTaskKind(pick)
     setNewTaskAgent(null)
     newTaskAnchor.current = button
     closeNavForNewTask()
@@ -115,6 +143,12 @@ export function useNewTaskControls(opts: {
     newTaskTarget,
     setNewTaskTarget,
     newTaskProject,
+    newTaskShared,
+    sharedAsk,
+    closeShared: () => setSharedAsk(null),
+    openShared,
+    openNewTaskFromShared,
+    newTaskAnchor,
     adding,
     setAdding,
     closeNewTask,

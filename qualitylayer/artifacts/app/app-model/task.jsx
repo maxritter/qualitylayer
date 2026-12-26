@@ -1700,14 +1700,35 @@
     );
   }
 
+  /* Share › Link (export/ShareLinkForm.tsx, ShareLinkMade.tsx) in the drawn viewers. artifact-export.html mounts the App's own card. */
+  function ShareLinkModel({ pages }) {
+    const [who, setWho] = useState("password"), [made, setMade] = useState(false);
+    const locked = who === "password", copy = locked ? "Copy link and password" : "Copy link";
+    if (made) return <>
+      <div className="artifact-export-result" role="status"><Icon name="circle-check" size={16}/><span style={{ flex: 1 }}>{locked ? "Link ready, with password" : "Link ready"}</span><Btn sm quiet onClick={() => setMade(false)}><Icon name="link" size={13}/>New link</Btn></div>
+      <span className="artifact-export-file"><span className="mono">quiet-harbour-1a2b3c4.shipstatic.com</span><Icon name="copy" size={14}/><Icon name="external-link" size={14}/></span>
+      {locked ? <span className="artifact-export-file"><span className="mono">6HKdaq-hmvwst-ScSr54-2qktaR</span><Icon name="copy" size={14}/></span> : null}
+      <Btn pri className="artifact-export-go"><Icon name="copy" size={15}/>{copy}</Btn>
+      <span className="artifact-export-file"><Icon name="clock" size={14}/><span>Ends 30 December</span><Btn sm>Keep on ShipStatic<Icon name="external-link" size={13}/></Btn></span>
+    </>;
+    return <>
+      <Seg label="Who can open it" value={who} onChange={setWho} options={[{ value: "anyone", label: "Anyone with the link", icon: "globe" }, { value: "password", label: "With password", icon: "lock" }]}/>
+      {locked ? <span className="artifact-export-file"><span className="mono">6HKdaq-hmvwst-ScSr54-2qktaR</span><Icon name="refresh-cw" size={14}/></span> : null}
+      <span className="artifact-export-file"><Icon name="file-text" size={14}/><span>{pages > 1 ? "All " + pages + " pages" : "The page"}</span></span>
+      <span className="artifact-export-file"><Icon name="clock" size={14}/><span>Stored at ShipStatic for about 3 days</span></span>
+      <Btn pri className="artifact-export-go" onClick={() => setMade(true)}><Icon name="link" size={15}/>Create link</Btn>
+    </>;
+  }
+
   function ArtifactExportModel({ app, title, pages = 1 }) {
     const root = useRef(null), trigger = useRef(null), timer = useRef(null);
     const [format, setFormat] = useState("html"), [scope, setScope] = useState("all"), [status, setStatus] = useState("");
     const [failNext, setFailNext] = useState(new URLSearchParams(window.QL_PREVIEW_QUERY ?? location.search).get("export") === "error");
+    const [way, setWay] = useState("link");
     const open = app.s.pop === "artifact-export";
-    const choices = [["html", "globe", "HTML", "Opens offline"], ["pdf", "file-text", "PDF", "Document"], ["png", "image", "Images", "PNG per page"]];
+    const choices = [["html", "globe", "HTML", "Opens offline"], ["pdf", "file-text", "PDF", "Document"], ["png", "image", "Images", "PNG per page"], ["markdown", "hash", "Markdown", "With pictures"]];
     const selected = choices.find(([id]) => id === format);
-    const extension = format === "png" && scope === "all" && pages > 1 ? "zip" : format;
+    const extension = format === "markdown" || (format === "png" && scope === "all" && pages > 1) ? "zip" : format;
     const filename = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "." + extension;
     const close = () => { clearTimeout(timer.current); app.set({ pop: null }); trigger.current?.focus({ preventScroll: true }); };
     useEffect(() => {
@@ -1719,14 +1740,15 @@
       return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", key, true); clearTimeout(timer.current); };
     }, [open]);
     return <span ref={root} className="artifact-model-export dv-menu">
-      <button ref={trigger} type="button" className="btn sm" aria-haspopup="dialog" aria-expanded={open} onClick={() => app.togglePop("artifact-export")}><Icon name="share" size={14}/>Export</button>
-      {open ? <section className="pop artifact-export-card" role="dialog" aria-label="Export">
-        <div className="artifact-export-head"><b>Export</b><span title={title}>{title}</span><IconBtn icon="x" label="Close export" onClick={close}/></div>
-        <fieldset className="artifact-export-formats" disabled={status === "busy"}><legend className="sr">Format</legend>{choices.map(([id, icon, label, hint]) => <label key={id} data-selected={format === id}><input type="radio" name="artifact-export-format" value={id} checked={format === id} onChange={() => { setFormat(id); setStatus(""); }}/><Icon name={icon} size={20}/><b>{label}</b><small>{hint}</small></label>)}</fieldset>
+      <button ref={trigger} type="button" className="btn sm" aria-haspopup="dialog" aria-expanded={open} onClick={() => app.togglePop("artifact-export")}><Icon name="share" size={14}/>Share</button>
+      {open ? <section className="pop artifact-export-card" role="dialog" aria-label="Share">
+        <div className="artifact-export-head"><b>Share</b><span title={title}>{title}</span><IconBtn icon="x" label="Close share" onClick={close}/></div>
+        <Seg label="Share as" value={way} onChange={setWay} options={[{ value: "link", label: "Link", icon: "link" }, { value: "file", label: "File", icon: "download" }]}/>
+        {way === "link" ? <ShareLinkModel pages={pages}/> : <><fieldset className="artifact-export-formats" disabled={status === "busy"}><legend className="sr">Format</legend>{choices.map(([id, icon, label, hint]) => <label key={id} data-selected={format === id}><input type="radio" name="artifact-export-format" value={id} checked={format === id} onChange={() => { setFormat(id); setStatus(""); }}/><Icon name={icon} size={20}/><b>{label}</b><small>{hint}</small></label>)}</fieldset>
         {pages > 1 ? <fieldset className="artifact-export-scope" disabled={status === "busy"}><legend>Pages</legend>{[["current", "This page"], ["all", "All " + pages]].map(([id, label]) => <label key={id}><input type="radio" name="artifact-export-pages" checked={scope === id} onChange={() => { setScope(id); setStatus(""); }}/>{label}</label>)}</fieldset> : null}
         <div className="artifact-export-file"><Icon name={selected[1]} size={16}/><span title={filename}>{filename}</span><small>{scope === "all" ? pages : 1} {format === "png" ? "image" : "page"}{scope === "all" && pages > 1 ? "s" : ""}</small></div>
         {status === "error" ? <p role="alert" className="artifact-export-error">Could not export. Try again.</p> : null}
-        {status === "done" ? <div className="artifact-export-result" role="status"><Icon name="circle-check" size={16}/><span>Download started · simulated</span><Btn sm quiet onClick={() => setStatus("")}>Export again</Btn></div> : <Btn pri className="artifact-export-go" disabled={status === "busy"} onClick={() => { setStatus("busy"); timer.current = setTimeout(() => { setStatus(failNext ? "error" : "done"); setFailNext(false); }, 350); }}><Icon name="download" size={15}/>{status === "busy" ? "Exporting…" : "Export " + (format === "png" ? "images" : selected[2])}</Btn>}
+        {status === "done" ? <div className="artifact-export-result" role="status"><Icon name="circle-check" size={16}/><span>Download started · simulated</span><Btn sm quiet onClick={() => setStatus("")}>Export again</Btn></div> : <Btn pri className="artifact-export-go" disabled={status === "busy"} onClick={() => { setStatus("busy"); timer.current = setTimeout(() => { setStatus(failNext ? "error" : "done"); setFailNext(false); }, 350); }}><Icon name="download" size={15}/>{status === "busy" ? "Exporting…" : "Export " + (format === "png" ? "images" : selected[2])}</Btn>}</>}
       </section> : null}
     </span>;
   }

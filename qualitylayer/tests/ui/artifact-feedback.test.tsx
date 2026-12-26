@@ -130,7 +130,7 @@ test("a read-only artifact has no Feedback button and hears no marks", async () 
     />,
   )
   expect(view.queryByTestId("artifact-feedback")).toBeNull()
-  expect(view.getByTestId("export-trigger")).toBeTruthy()
+  expect(view.getByTestId("share-trigger")).toBeTruthy()
 })
 
 const element = (place: number, name: string, extra: Record<string, unknown> = {}) => ({

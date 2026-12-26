@@ -1,8 +1,10 @@
 // The + menu: the sidebar's + and the compact top bar's New open a small menu, Task (Feature or bug
 // fix), Chat (Free-form, no steps) and Review (Current branch or pull request), each opening the New task
-// card. No keyboard shortcut; the arrows, Enter and Esc work as in any menu and Esc returns focus to the +.
+// card, and Open shared (Link or HTML file) with its dialog. No keyboard shortcut; the arrows, Enter and
+// Esc work as in any menu and Esc returns focus to the +.
 
 import { afterAll, afterEach, expect, mock, test } from "bun:test"
+import type { NewPick } from "../../src/ui/sidebar/NewMenu.tsx"
 import { mountDom, unmountDom } from "../helpers/dom.ts"
 
 const rtl = await mountDom()
@@ -11,7 +13,7 @@ afterEach(() => rtl.cleanup())
 afterAll(() => unmountDom(rtl))
 
 const open = () => {
-  const onPick = mock((_anchor: HTMLElement, _kind: "task" | "chat" | "review") => {})
+  const onPick = mock((_anchor: HTMLElement, _kind: NewPick) => {})
   const view = rtl.render(<NewMenu onPick={onPick} />)
   return { view, onPick, button: view.getByRole("button", { name: "New" }) }
 }
@@ -26,7 +28,7 @@ test("the + labels the New menu, with the tooltip New and no shortcut", () => {
   expect(button.getAttribute("aria-keyshortcuts")).toBeNull()
 })
 
-test("the menu names Task, Chat and Review, each with its one-line subtitle", async () => {
+test("the menu names Task, Chat, Review and Open shared, each with its one-line subtitle", async () => {
   const { view, button } = open()
   expect(view.queryByRole("menu")).toBeNull()
   rtl.fireEvent.click(button)
@@ -35,7 +37,9 @@ test("the menu names Task, Chat and Review, each with its one-line subtitle", as
     "TaskFeature or bug fix",
     "ChatFree-form, no steps",
     "ReviewCurrent branch or pull request",
+    "Open sharedLink or HTML file",
   ])
+  expect(items[3]?.getAttribute("data-kind")).toBe("shared")
   expect(items[0]?.getAttribute("data-kind")).toBe("task")
   expect(items[1]?.getAttribute("data-kind")).toBe("chat")
   expect(items[2]?.getAttribute("data-kind")).toBe("review")
@@ -45,11 +49,15 @@ test("the menu names Task, Chat and Review, each with its one-line subtitle", as
   expect(items[2]?.querySelector(".ses-new-tile svg.lucide-scan-eye")).not.toBeNull()
 })
 
-test("Review hands the + to the card with its kind", async () => {
+test("Review and Open shared hand the + on with their kind", async () => {
   const { view, onPick, button } = open()
   rtl.fireEvent.click(button)
   rtl.fireEvent.click(await view.findByRole("menuitem", { name: /Review/ }))
   expect(onPick).toHaveBeenLastCalledWith(button, "review")
+  await rtl.waitFor(() => expect(view.queryByRole("menu")).toBeNull())
+  rtl.fireEvent.click(button)
+  rtl.fireEvent.click(await view.findByRole("menuitem", { name: /Open shared/ }))
+  expect(onPick).toHaveBeenLastCalledWith(button, "shared")
 })
 
 test("Task and Chat each hand the + to the card with their kind, and close the menu", async () => {

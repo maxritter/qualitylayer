@@ -20,7 +20,7 @@ import { type RunWindow, useOptionalRuns } from "./run-context.tsx"
 import { buildRunsVersion, runTaskId } from "./runs-api.ts"
 import { ACTIVITY_WINDOWS, type ActivityWindow, matchingTasks } from "./sidebar/activity.ts"
 import { factoryOptions } from "./sidebar/factory-filter.ts"
-import type { NewKind } from "./sidebar/NewMenu.tsx"
+import type { NewPick } from "./sidebar/NewMenu.tsx"
 import { ProjectList } from "./sidebar/ProjectList.tsx"
 import {
   chipWords,
@@ -71,7 +71,7 @@ type Props = {
   /** The feedback sheet is open: its button takes the border. */
   feedbackOpen?: boolean
   /** The + beside the logo opens a menu, Task or Chat; the pick opens New task under it. Absent, no button. */
-  onNewTask?: (button: HTMLElement, kind: NewKind) => void
+  onNewTask?: (button: HTMLElement, pick: NewPick) => void
   newTaskOpen?: boolean
   /** The first read of the tasks and projects has not landed: the list waits as an outline and says nothing is missing. */
   reading?: boolean

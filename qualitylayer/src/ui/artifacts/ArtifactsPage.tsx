@@ -19,10 +19,12 @@ import type {
   SubagentModels,
   TaskSummary,
 } from "../api.ts"
+import type { OpenSharedAsk } from "../app-workspace.ts"
 import type { ArtifactFeedbackApi } from "../artifact/feedback-api.ts"
 import { type Query, type Route, useNow } from "../hooks.ts"
 import { Disclosure } from "../kit/Fold.tsx"
 import { LoadingState } from "../kit/LoadingState.tsx"
+import { useFileDrop } from "../open-shared/use-file-drop.ts"
 import { useOptionalRuns } from "../run-context.tsx"
 import { FavoriteFeedback } from "./FavoriteButton.tsx"
 import { favoriteRows, rowFavoriteKey, useArtifactFavorites } from "./favorites.ts"
@@ -66,6 +68,14 @@ type Props = {
   config?: Config
   installed?: readonly SubagentModels[] | null
   contextApi?: Pick<ArtifactFeedbackApi, "context">
+  /** Opens what somebody shared: from the button, or a file dropped anywhere on the page. */
+  onOpenShared?: (button: HTMLElement | null, ask: OpenSharedAsk) => void
+}
+
+/** A file dropped on the page opens in Open shared, in the project the page shows. */
+function useSharedDrop(onOpenShared: Props["onOpenShared"], project: string) {
+  const { over, drop } = useFileDrop((file) => onOpenShared?.(null, { project, start: { file } }))
+  return onOpenShared === undefined ? {} : { ...drop, "data-drop": over || undefined }
 }
 
 function useLibraryDerived(
@@ -203,6 +213,7 @@ function LibraryContent({
   showMore,
   setQuery,
   setMaking,
+  onOpenShared,
 }: {
   data: ArtifactsOverview | null
   overview: Query<ArtifactsOverview | null>
@@ -224,6 +235,7 @@ function LibraryContent({
   showMore: (g: LibraryGroup) => void
   setQuery: (next: string) => void
   setMaking: (project: string) => void
+  onOpenShared: ((button: HTMLElement) => void) | undefined
 }) {
   if (data === null)
     return (
@@ -244,7 +256,8 @@ function LibraryContent({
         }
       />
     )
-  if (blank) return <LibraryBlank onNew={() => setMaking(state.project)} />
+  if (blank)
+    return <LibraryBlank onNew={() => setMaking(state.project)} onOpenShared={onOpenShared} />
   if (showEmpty)
     return <LibraryEmptyState query={query} view={state.view} onClearQuery={() => setQuery("")} />
   const section = (g: LibraryGroup) => (
@@ -295,6 +308,7 @@ export function ArtifactsPage({
   config,
   installed,
   contextApi,
+  onOpenShared,
 }: Props) {
   const runs = useOptionalRuns()
   const [state, set] = useLibraryState()
@@ -364,8 +378,13 @@ export function ArtifactsPage({
   const blank = data !== null && state.view === "library" && counts.library === 0
   const showFavorites = data !== null && state.view === "library" && favorites.length > 0
 
+  const dropped = useSharedDrop(onOpenShared, state.project)
+  const openShared = onOpenShared
+    ? (button: HTMLElement) => onOpenShared(button, { project: state.project })
+    : undefined
+
   return (
-    <main className="ds-page lib" data-testid="artifacts-page" aria-label="Artifacts">
+    <main className="ds-page lib" data-testid="artifacts-page" aria-label="Artifacts" {...dropped}>
       <LibraryHeader
         hasData={data !== null}
         blank={blank}
@@ -376,6 +395,7 @@ export function ArtifactsPage({
         setQuery={setQuery}
         choices={choices}
         onNew={() => setMaking(state.project)}
+        onOpenShared={openShared}
       />
       <div
         className="ds-body lib-body"
@@ -417,6 +437,7 @@ export function ArtifactsPage({
           showMore={showMore}
           setQuery={setQuery}
           setMaking={setMaking}
+          onOpenShared={openShared}
         />
         {deleted.length > 0 ? (
           <RecentlyDeleted

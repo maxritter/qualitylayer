@@ -35,6 +35,10 @@ test("a link made in the demo is there when the card opens again", async () => {
 
 test("a link of someone else is looked at, its password asked for, and opened", async () => {
   expect(await refusalOf(openSharedApi.lookAtLink("https://evil.test"))).toBe("not_a_link")
+  expect(await refusalOf(openSharedApi.lookAtLink("https://it-ended.shipstatic.com"))).toBe("ended")
+  expect(await openSharedApi.lookAtLink("https://once-again.shipstatic.com")).toMatchObject({
+    ...{ kind: "artifact", round: 2 },
+  })
   const locked = "https://locked-page.shipstatic.com/"
   expect(await refusalOf(openSharedApi.lookAtLink(locked))).toBe("password")
   expect(await refusalOf(openSharedApi.lookAtLink(locked, "guess-it"))).toBe("wrong_password")

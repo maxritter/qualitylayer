@@ -1,5 +1,7 @@
 # Approved standalone public artifact sharing
 
+**Replaced 26 December 2026 (Max)** by `share-and-open-contract.md`: Share makes a link at ShipStatic and Open shared opens it. Nothing below is built.
+
 **Retired 11 November 2026 (Max).** Every `qualitylayer.dev/s/<id>` link now opens one "This shared link has been retired" page; the site's guest surface below (`docs/site/src/pages/Shared.tsx` and its standalone guest component) is deleted. `/api/share` keeps answering older Apps. The App's Share dialog left with the local-first removal; its shared-artifact viewer was deleted on 21 December 2026.
 
 Max approved the corrected public App/Guest direction in call_f2c4e88af5214f50b302bf24968518a6. The frozen correction map and target-preservation delta supersede earlier prototype auto-retarget behavior. Existing private Team and workflow publication remain separate paths.

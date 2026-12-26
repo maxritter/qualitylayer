@@ -14,6 +14,7 @@ import { agoPhrase, type Route } from "../hooks.ts"
 import { PageEmpty, PageNoMatch } from "../kit/PageHead.tsx"
 import { ProjectTile } from "../sidebar/ProjectTile.tsx"
 import type { LibraryProject } from "./LibraryActions.tsx"
+import { OpenSharedButton } from "./LibraryHeader.tsx"
 import { LibraryList } from "./LibraryRow.tsx"
 import type { LibraryState } from "./library-state.ts"
 import { LIBRARY_MORE, type LibraryGroup, type LibraryRow, type LibraryView } from "./model.ts"
@@ -70,7 +71,13 @@ export function LibraryEmptyState({
 }
 
 /** The Library before its first artifact. */
-export function LibraryBlank({ onNew }: { onNew: () => void }) {
+export function LibraryBlank({
+  onNew,
+  onOpenShared,
+}: {
+  onNew: () => void
+  onOpenShared: ((button: HTMLElement) => void) | undefined
+}) {
   return (
     <PageEmpty
       testId="artifacts-nothing"
@@ -82,6 +89,7 @@ export function LibraryBlank({ onNew }: { onNew: () => void }) {
         <PlusIcon aria-hidden="true" size={15} />
         New artifact
       </button>
+      <OpenSharedButton onOpen={onOpenShared} />
     </PageEmpty>
   )
 }

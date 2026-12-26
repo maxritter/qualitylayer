@@ -4,6 +4,7 @@
 import {
   ArchiveIcon,
   ArrowUpDownIcon,
+  ImportIcon,
   LayoutGridIcon,
   ListIcon,
   PlusIcon,
@@ -33,6 +34,29 @@ type HeaderProps = {
   setQuery: (next: string) => void
   choices: LibraryProject[]
   onNew: () => void
+  /** Absent where the page stands without the App's dialogs. */
+  onOpenShared: ((button: HTMLElement) => void) | undefined
+}
+
+/** Open what somebody shared, beside New artifact. */
+export function OpenSharedButton({
+  onOpen,
+  small = false,
+}: {
+  onOpen: HeaderProps["onOpenShared"]
+  small?: boolean
+}) {
+  if (onOpen === undefined) return null
+  return (
+    <button
+      type="button"
+      className={small ? "q-btn sm" : "q-btn"}
+      onClick={(event) => onOpen(event.currentTarget)}
+    >
+      <ImportIcon aria-hidden="true" size={15} />
+      Open shared
+    </button>
+  )
 }
 
 function LibraryTools({ state, set }: Pick<HeaderProps, "state" | "set">) {
@@ -74,7 +98,8 @@ function LibraryTools({ state, set }: Pick<HeaderProps, "state" | "set">) {
 }
 
 export function LibraryHeader(props: HeaderProps) {
-  const { hasData, blank, resultCount, query, state, set, setQuery, choices, onNew } = props
+  const { hasData, blank, resultCount, query, state, set, setQuery, choices } = props
+  const { onNew, onOpenShared } = props
   const summary = `${resultCount} ${resultCount === 1 ? "artifact" : "artifacts"}${query ? " matching your search" : ""}`
   return (
     <PageHead
@@ -106,10 +131,13 @@ export function LibraryHeader(props: HeaderProps) {
       }
       actions={
         blank ? null : (
-          <button type="button" className="q-btn sm primary" onClick={onNew}>
-            <PlusIcon aria-hidden="true" size={15} />
-            New artifact
-          </button>
+          <>
+            <OpenSharedButton onOpen={onOpenShared} small />
+            <button type="button" className="q-btn sm primary" onClick={onNew}>
+              <PlusIcon aria-hidden="true" size={15} />
+              New artifact
+            </button>
+          </>
         )
       }
       tabs={

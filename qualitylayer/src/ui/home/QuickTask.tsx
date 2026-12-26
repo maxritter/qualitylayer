@@ -6,8 +6,9 @@ import { PencilLineIcon, SlidersHorizontalIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 import { RequestField } from "../NewTaskParts.tsx"
 import { ReviewSource } from "../NewTaskReview.tsx"
-import { KINDS, REVIEW } from "../new-task-copy.tsx"
+import { KINDS, REVIEW, SHARED } from "../new-task-copy.tsx"
 import { TicketCard } from "../new-task-link.tsx"
+import { FilledPlan, PastedShared } from "../new-task-shared.tsx"
 import { ProjectFolderSelect } from "../ProjectFolderSelect.tsx"
 import { AgentLaunchFields } from "../run/AgentLaunchFields.tsx"
 import { LaunchAttachments } from "../run/LaunchAttachments.tsx"
@@ -25,11 +26,22 @@ type Props = Pick<QuickTaskOptions, "card" | "project" | "agent"> & {
   checking?: boolean
 }
 
+type Model = ReturnType<typeof useQuickTask>["m"]
+
+/** What the field asks for: a plan somebody shared is filled in already. */
+function words({ kind, shared }: Model, review: boolean) {
+  if (shared) return { label: SHARED.ask, placeholder: SHARED.placeholder }
+  const { ask, placeholder } = KINDS[kind]
+  return { label: ask, placeholder: review ? REVIEW.factoryPlaceholder : placeholder }
+}
+
 /** What the request turned out to name, and what went wrong. */
-function Notes({ m, review }: { m: ReturnType<typeof useQuickTask>["m"]; review: boolean }) {
+function Notes({ m, review }: { m: Model; review: boolean }) {
   return (
     <>
       {review ? null : <TicketCard ticket={m.ticket} />}
+      {m.shared ? <p className="q-nt-hint">{SHARED.line}</p> : null}
+      <PastedShared shared={m.pastedShared} onOpen={m.onOpenShared} />
       {review && m.prompt.trim() ? (
         <ReviewSource
           text={m.prompt}
@@ -67,11 +79,11 @@ function Card({
   return (
     <>
       <div className="hp-composer q-nt" data-testid="quick-task" data-agent={m.agent}>
+        <FilledPlan m={m} />
         <RequestField
           id={m.fieldId}
-          label={KINDS[m.kind].ask}
+          {...words(m, review)}
           value={m.prompt}
-          placeholder={review ? REVIEW.factoryPlaceholder : KINDS[m.kind].placeholder}
           disabled={busy}
           focused={opening.focused}
           rows={2}

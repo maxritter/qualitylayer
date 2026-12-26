@@ -5,10 +5,11 @@ import { type ReactNode, useEffect, useMemo, useState } from "react"
 import type { Artifact } from "../../../core/artifact/format.ts"
 import type { ProofRow, StopView } from "../../../core/stop/types.ts"
 import type { Api, DocSections, TaskDetail } from "../../api.ts"
+import type { SharePlace } from "../../api-share.ts"
 import type { ArtifactHostValue } from "../../artifact/ArtifactPreview.tsx"
 import { ArtifactExport } from "../../export/ArtifactExport.tsx"
-import { ExportCard } from "../../export/ExportCard.tsx"
 import { pageFormatted } from "../../export/page-copy.ts"
+import { ShareCard } from "../../export/ShareCard.tsx"
 import { workflowExport, workflowFormatted } from "../../export/workflow-export.ts"
 import { CopyMenu } from "../../reader/CopyMenu.tsx"
 import { copyPictureBody } from "../../reader/copy-out.ts"
@@ -87,7 +88,12 @@ const documentText = (markdown: string, proof: readonly ProofRow[]) =>
   }).before
 
 /** The drawn page on the screen: the version the person reads, absent until it is there. */
-export type ShownPage = { file: string; html: string | undefined }
+export type ShownPage = {
+  file: string
+  html: string | undefined
+  /** A newer version waits while this one is read. */
+  held?: boolean
+}
 
 type Proven = Pick<StopView, "proof" | "facts">
 
@@ -128,6 +134,7 @@ function PageTools({
   host,
   live,
   api,
+  place,
   draw,
 }: {
   title: string
@@ -136,6 +143,7 @@ function PageTools({
   host: ArtifactHostValue
   live: StepLive
   api: Api | undefined
+  place: SharePlace
   draw: DrawTools
 }) {
   const read = usePageText(page.html, stop)
@@ -158,6 +166,8 @@ function PageTools({
         html={read?.html ?? null}
         pages={[]}
         currentFile={page.file}
+        place={place}
+        held={page.held === true}
       />
     ),
   })
@@ -202,6 +212,7 @@ export function StopTools({
         host={host}
         live={live}
         api={api}
+        place={{ task: task.id, step: view.key }}
         draw={draw}
       />
     )
@@ -213,6 +224,7 @@ export function StopTools({
           doc={document}
           cut={sections}
           live={live}
+          place={{ task: task.id, step: document.step }}
           outline={
             view.body === "list"
               ? undefined
@@ -226,7 +238,7 @@ export function StopTools({
   return draw({
     copy: <TextCopy body={markdown} live={live} />,
     share: (
-      <ExportCard
+      <ShareCard
         kind="document"
         title={name}
         write={write}

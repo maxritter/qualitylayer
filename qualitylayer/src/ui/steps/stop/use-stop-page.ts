@@ -115,7 +115,9 @@ export function useStopPage(props: StopPageProps) {
   const editing = useEditing(drawn, manager)
   /** The page on the screen; null where the document stands there, also in place of one that did not open. */
   const shown: ShownPage | null =
-    page === null || retry !== null ? null : { file: page.file, html: drawn?.html }
+    page === null || retry !== null
+      ? null
+      : { file: page.file, html: drawn?.html, held: (drawn?.newer ?? null) !== null }
   return {
     ...state,
     ...{ now, working: stepIsWorking(task, now), panel, setPanel, point, setPoint },

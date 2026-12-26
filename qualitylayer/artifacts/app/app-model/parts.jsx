@@ -105,7 +105,7 @@
     "tab.files": "folder", "tab.details": "info", "tab.feedback": "messages-square", "feedback": "messages-square",
     // what leaves this computer
     "data.slack": "hash", "data.email": "mail","data.updates": "refresh-cw", "data.reports": "flag", "data.usage": "eye-off",
-    "data.agents": "bot", "data.git": "git-pull-request", "data.advisories": "shield-check", "data.tools": "download", "data.webhooks": "webhook", "data.machines": "monitor",
+    "data.agents": "bot", "data.git": "git-pull-request", "data.advisories": "shield-check", "data.tools": "download", "data.webhooks": "webhook", "data.share": "share", "shared.open": "import", "share.anyone": "globe", "share.password": "lock", "data.machines": "monitor",
     // Settings rows
     "about.disk": "hard-drive", "docs": "book-open", "instructions": "scroll-text", "pr.watch": "git-pull-request", "editor": "external-link", "link.external": "external-link", "groups": "boxes",
     // memory (lessons) and where a lesson lives

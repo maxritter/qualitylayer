@@ -66,7 +66,7 @@ test("the empty field says links work; with one it shows the ticket read", async
   })
   expect(quiet.view.queryByTestId("ticket-card")).toBeNull()
   expect(quiet.view.getByTestId("new-task-field").getAttribute("placeholder")).toContain(
-    "paste a GitHub, GitLab, Jira or Confluence link",
+    "paste a GitHub, GitLab, Jira, Confluence or shared link",
   )
   rtl.cleanup()
   const { view, start } = card(ISSUE, async (url) => ({

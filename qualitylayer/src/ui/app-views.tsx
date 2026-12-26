@@ -8,7 +8,7 @@ import { Logo } from "./Logo.tsx"
 import type { useOptionalRuns } from "./run-context.tsx"
 import { NeedsYouBeacon } from "./shell/NeedsYouBeacon.tsx"
 import { TaskListToggle } from "./shell/TaskListToggle.tsx"
-import { type NewKind, NewMenu } from "./sidebar/NewMenu.tsx"
+import { NewMenu, type NewPick } from "./sidebar/NewMenu.tsx"
 import { TOP_BAR_TOOLS } from "./TaskView.tsx"
 
 export function AppTopChrome({
@@ -30,7 +30,7 @@ export function AppTopChrome({
   navToggle: React.RefObject<HTMLButtonElement | null>
   onOpenNav: () => void
   newTask: boolean
-  openNewTask: (button: HTMLElement, kind?: NewKind) => void
+  openNewTask: (button: HTMLElement, pick?: NewPick) => void
 }) {
   if (!showTopBar) return null
   return (

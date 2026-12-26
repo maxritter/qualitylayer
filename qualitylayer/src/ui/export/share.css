@@ -1,0 +1,137 @@
+/* Share's own parts; the card and its File side keep export.css. */
+.q-share.q-export {
+  width: min(340px, calc(100vw - 16px));
+  max-height: min(640px, var(--available-height, 640px));
+  overflow-y: auto;
+}
+/* Its two switches fill the card, so the choices stand at the same place in both. */
+.q-share [data-slot="segmented"] {
+  width: 100%;
+  flex-wrap: nowrap;
+}
+.q-share [data-slot="segmented-item"] {
+  flex: 1 1 auto;
+}
+.q-share-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 3px 4px 3px 10px;
+  border: 1px solid var(--ql-border);
+  border-radius: 8px;
+  background: var(--ql-bg);
+}
+.q-share-field:has(input:focus-visible) {
+  outline: 2px solid var(--ql-accent);
+  outline-offset: 1px;
+}
+.q-share-field:has([aria-invalid="true"]) {
+  border-color: var(--ql-danger-line);
+}
+.q-share-mono {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 12.5px / 28px var(--font-mono);
+  color: var(--ql-text);
+  user-select: all;
+}
+/* `.q-export input` hides its radios; this one is typed in. */
+.q-share input.q-share-mono {
+  position: static;
+  width: auto;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  opacity: 1;
+  user-select: text;
+}
+.q-share-short {
+  flex-basis: 100%;
+  padding-bottom: 4px;
+  color: var(--ql-danger);
+  font-size: 12px;
+}
+.q-share-row,
+.q-share-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  color: var(--ql-text-muted);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+.q-share-row > svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 1.5px;
+}
+.q-share-row > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.q-share-row[role="status"] {
+  color: var(--ql-text);
+}
+.q-share-row[data-changed] > svg {
+  color: var(--ql-amber-ink);
+}
+.q-share-check {
+  color: var(--ql-text);
+  cursor: pointer;
+}
+.q-share .q-share-check input {
+  position: static;
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 1.5px 0;
+  opacity: 1;
+  accent-color: var(--ql-accent);
+}
+.q-share-wait {
+  color: var(--ql-text-dim);
+}
+.q-share-ok {
+  color: var(--ql-pass);
+}
+.q-share-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+}
+.q-share-actions {
+  display: flex;
+  gap: 8px;
+}
+.q-share-actions .q-export-go {
+  flex: 1;
+  width: auto;
+}
+.q-share-came ul {
+  display: grid;
+  gap: 8px;
+  max-height: 180px;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  font-size: 12.5px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.q-share-came b {
+  display: block;
+  color: var(--ql-text-muted);
+  font-weight: 500;
+}

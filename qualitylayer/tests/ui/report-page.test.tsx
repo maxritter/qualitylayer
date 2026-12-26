@@ -58,7 +58,7 @@ test("a report offers the same ways out as every page, each kind of file and cop
   expect(await inside.findByRole("button", { name: "Copy document" })).toBeTruthy()
   const save = spyOn(api, "exportFile").mockRejectedValue(new Error("No browser here"))
   try {
-    rtl.fireEvent.click(inside.getByTestId("export-trigger"))
+    rtl.fireEvent.click(inside.getByTestId("share-trigger"))
     for (const name of [/^HTML/, /^PDF/, /^Images/, /^Markdown/])
       expect(await rtl.screen.findByRole("radio", { name })).toBeTruthy()
     rtl.fireEvent.click(rtl.screen.getByRole("radio", { name: /^PDF/ }))

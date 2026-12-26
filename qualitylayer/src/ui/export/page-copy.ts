@@ -3,7 +3,7 @@
 
 import { artifactExportInput } from "../../core/export/prepare.ts"
 import type { Formatted } from "../reader/copy-out.ts"
-import type { ExportWriter } from "./ExportCard.tsx"
+import type { ExportWriter } from "./ShareCard.tsx"
 
 const textOf = (base64: string): string =>
   new TextDecoder().decode(Uint8Array.from(atob(base64), (char) => char.charCodeAt(0)))

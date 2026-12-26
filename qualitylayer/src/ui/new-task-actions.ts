@@ -2,7 +2,7 @@ import type { HistorySession } from "../core/agents/history-sessions.ts"
 import type { DefaultsAgent, PlanningDefaults, PlanningLaunch } from "../core/config-values.ts"
 import type { FactoryLaunchSelection } from "../factory-contracts.ts"
 import type { AgentHistoryApi } from "./agent-history-api.ts"
-import { EXISTING, type NewTaskKind } from "./new-task-copy.tsx"
+import { EXISTING, type NewTaskKind, SHARED } from "./new-task-copy.tsx"
 import { ticketIn, type useTicket, workName } from "./new-task-link.tsx"
 import { type NewTaskDraft, resumeRequest, startRequest } from "./new-task-state.ts"
 import type { ProjectTarget } from "./ProjectPicker.tsx"
@@ -38,6 +38,8 @@ type NewTaskStartOptions = {
   runs: ReturnType<typeof useOptionalRuns>
   existing: boolean
   pasted: boolean
+  /** The plan is one somebody shared; the field holds the words beside it. */
+  shared: boolean
   prompt: string
   kind: NewTaskKind
   resolved: LaunchBranchResolved
@@ -54,12 +56,16 @@ type NewTaskStartOptions = {
   startedChat: React.RefObject<boolean>
   setStarting: (v: boolean) => void
   setProblem: (v: string | null) => void
-  setFiles: (f: File[]) => void
+  clearFiles: () => void
   onPrompt: (text: string) => void
   onDraft?: (draft: NewTaskDraft | null) => void
   onStarted?: (run: RunWindow) => void
   onClose: () => void
 }
+
+/** What the planner is asked with an existing plan; beside a shared one the person can add words. */
+const planRequest = ({ shared, prompt }: NewTaskStartOptions): string =>
+  shared ? `${SHARED.request} ${prompt.trim()}`.trim() : EXISTING.request
 
 /** The run a start asks for, with the permissions this agent was last started with. */
 function newTaskRequest(
@@ -71,7 +77,7 @@ function newTaskRequest(
   const named = asked.from !== undefined || (opts.kind === "review" && opts.factory !== undefined)
   const request = startRequest({
     agent: opts.agent,
-    prompt: opts.existing ? EXISTING.request : asked.prompt,
+    prompt: opts.existing ? planRequest(opts) : asked.prompt,
     ...(asked.from !== undefined ? { from: asked.from } : {}),
     ...(named
       ? {
@@ -125,7 +131,7 @@ export async function runNewTaskStart(opts: NewTaskStartOptions): Promise<void> 
       opts.launchFiles,
     )
     opts.startedChat.current = opts.kind === "chat"
-    opts.setFiles([])
+    opts.clearFiles()
     opts.onPrompt("")
     if (!opts.chatCard) opts.onDraft?.(null)
     opts.onStarted?.(run)

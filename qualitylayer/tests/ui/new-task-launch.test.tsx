@@ -149,7 +149,7 @@ async function choose(view: ReturnType<typeof card>["view"], label: string, opti
 const branch = (view: ReturnType<typeof card>["view"], option: string) =>
   choose(view, "New task: branch", option)
 
-const LINK = "or paste a GitHub, GitLab, Jira or Confluence link"
+const LINK = "or paste a GitHub, GitLab, Jira, Confluence or shared link"
 
 test("the kind sets the request label, placeholder and concise missing-request footer", () => {
   const { view } = card({}, { prompt: "" })

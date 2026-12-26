@@ -13,6 +13,7 @@ import { deriveNewTaskComputed } from "./new-task-derived.ts"
 import { useFactoryChoice } from "./new-task-factory-choice.ts"
 import { useNewTaskFields } from "./new-task-fields.ts"
 import { type TicketApi, ticketApi, useTicket, workName } from "./new-task-link.tsx"
+import { useNewTaskShared } from "./new-task-shared.tsx"
 import {
   type NewTaskDraft,
   PASTED_PLAN_FILE,
@@ -22,6 +23,7 @@ import {
   useSavedPaths,
   withPick,
 } from "./new-task-state.ts"
+import type { SharedPlan } from "./open-shared/OpenSharedDialog.tsx"
 import type { ProjectFolderApi, ProjectTarget } from "./ProjectPicker.tsx"
 import { rememberedStart } from "./planning-start.ts"
 import type { AgentLaunchValue } from "./run/AgentLaunchFields.tsx"
@@ -38,6 +40,10 @@ export type NewTaskProps = {
   initialKind?: "task" | "chat" | "review"
   /** The factory whose page opened the card: chosen from the start, in the App that runs it. */
   initialFactory?: Pick<FactoryStart, "id" | "name" | "taskTypes"> | null
+  /** The plan chosen in Open shared: the card opens with it filled in. */
+  initialShared?: SharedPlan | null
+  /** A pasted link that is no plan goes on in Open shared. */
+  onOpenShared?: (link: string) => void
   projects: Project[]
   project?: string
   prompt: string
@@ -140,6 +146,40 @@ function targetPath(target: ProjectTarget | null): string | null {
   return target && target.available !== false ? target.path : null
 }
 
+/** What the request names: a plan somebody shared, a ticket behind a link, or the person's own words. */
+function useStartingPoint(
+  fields: ReturnType<typeof useNewTaskFields>,
+  opts: {
+    chatCard: boolean
+    /** A Chat reads no link. */
+    reads: boolean
+    tickets: TicketApi
+    onProblem: (problem: string | null) => void
+  },
+) {
+  const { chatCard, reads, tickets, onProblem } = opts
+  const existing = !chatCard && fields.startMode === "existing"
+  const pastedShared = useNewTaskShared(fields, { enabled: !chatCard, onProblem })
+  const shared = existing ? fields.shared : null
+  const ticket = useTicket(reads && !existing ? fields.prompt : "", tickets)
+  const named = shared?.preview.title ?? workName(fields.prompt, ticket)
+  return { pastedShared, shared, ticket, named }
+}
+
+/** The attached files, after the plan the task starts from. */
+function useLaunchFiles(
+  shared: SharedPlan | null,
+  { existing, pasted }: { existing: boolean; pasted: boolean },
+  { prompt, files }: { prompt: string; files: File[] },
+): File[] {
+  return useMemo(() => {
+    if (shared) return [shared.file, ...files]
+    return existing && pasted
+      ? [new File([prompt], PASTED_PLAN_FILE, { type: "text/plain" }), ...files]
+      : files
+  }, [shared, existing, pasted, prompt, files])
+}
+
 export function useNewTaskModel(props: NewTaskProps) {
   const {
     config,
@@ -185,10 +225,12 @@ export function useNewTaskModel(props: NewTaskProps) {
   const [planners, setPlanners] = useState<PlannerPick[]>([])
   const [copied, setCopied] = useState<{ key: string; text: string } | null>(null)
   const fieldId = useId()
-  const pastes = !chatCard && fields.startMode === "existing"
-  const ticket = useTicket(kind === "chat" || pastes ? "" : fields.prompt, tickets)
+  const { pastedShared, shared, ticket, named } = useStartingPoint(fields, {
+    ...{ chatCard, tickets, reads: kind !== "chat", onProblem: setProblem },
+  })
   const computed = deriveNewTaskComputed({
-    named: workName(fields.prompt, ticket),
+    named,
+    shared,
     props,
     kind,
     startMode: fields.startMode,
@@ -208,13 +250,7 @@ export function useNewTaskModel(props: NewTaskProps) {
     copying,
     copied,
   })
-  const launchFiles = useMemo(
-    () =>
-      computed.existing && computed.pasted
-        ? [new File([fields.prompt], PASTED_PLAN_FILE, { type: "text/plain" }), ...fields.files]
-        : fields.files,
-    [computed.existing, computed.pasted, fields.prompt, fields.files],
-  )
+  const launchFiles = useLaunchFiles(shared, computed, fields)
   const credits = useCreditsNote(computed.own ?? undefined)
   const sessions = useFolderSessions(historyApi, branchPath, kind === "chat" && computed.inApp)
   const savedPaths = useSavedPaths(launchFiles, saveAttachments)
@@ -223,7 +259,7 @@ export function useNewTaskModel(props: NewTaskProps) {
       attached,
       existing: computed.existing,
       pasted: computed.pasted,
-      planFile: computed.planFile,
+      planFile: shared?.file ?? computed.planFile,
       launchFiles,
       kind,
       chosenPlanners: computed.chosenPlanners,
@@ -251,6 +287,7 @@ export function useNewTaskModel(props: NewTaskProps) {
           runs,
           existing: computed.existing,
           pasted: computed.pasted,
+          shared: shared !== null,
           prompt: fields.prompt,
           kind,
           resolved: computed.resolved,
@@ -267,7 +304,10 @@ export function useNewTaskModel(props: NewTaskProps) {
           startedChat,
           setStarting,
           setProblem,
-          setFiles: fields.setFiles,
+          clearFiles: () => {
+            fields.setFiles([])
+            fields.setShared(null)
+          },
           onPrompt: fields.onPrompt,
           onDraft,
           onStarted,
@@ -304,6 +344,10 @@ export function useNewTaskModel(props: NewTaskProps) {
   return {
     ...computed,
     ...fields,
+    /** The shared plan the task starts from, while an existing plan is what it starts from. */
+    shared,
+    pastedShared,
+    onOpenShared: props.onOpenShared,
     kind,
     onlyKind: factory.onlyKind,
     needsPullRequest: factory.needsPullRequest,

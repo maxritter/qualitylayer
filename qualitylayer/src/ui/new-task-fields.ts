@@ -11,8 +11,48 @@ import {
   unfinishedNewTaskDraft,
   useRequestText,
 } from "./new-task-state.ts"
+import type { SharedPlan } from "./open-shared/OpenSharedDialog.tsx"
 import type { ProjectTarget } from "./ProjectPicker.tsx"
 import { INITIAL_BRANCH_STATE, type LaunchBranchState } from "./run/LaunchBranch.tsx"
+
+/** What the card starts from: the unfinished draft, or the plan Open shared handed over. */
+function firstWork(
+  held: NewTaskDraft | null,
+  given: SharedPlan | null | undefined,
+): { kind: "feature" | "bugfix"; shared: SharedPlan | null; start: NewTaskStart } {
+  return {
+    kind: (held?.kind ?? given?.preview.type) === "bugfix" ? "bugfix" : "feature",
+    shared: held?.shared ?? given ?? null,
+    start: held?.start ?? (given ? "existing" : "plan"),
+  }
+}
+
+function firstWhere(
+  { initialAgent, inApp, initialFactory }: NewTaskProps,
+  held: NewTaskDraft | null,
+  remembered: PlanningLaunch | undefined,
+): "app" | "terminal" {
+  if (initialAgent === "other") return "terminal"
+  return inApp || initialFactory ? "app" : (held?.where ?? remembered?.runWhere ?? "app")
+}
+
+function firstAgent({ initialAgent }: NewTaskProps, held: NewTaskDraft | null) {
+  return initialAgent && initialAgent !== "other" ? initialAgent : (held?.agent ?? null)
+}
+
+type Work = ReturnType<typeof firstWork>
+
+/** What the card makes, and what that starts from. */
+function useWork(props: NewTaskProps, chatCard: boolean, held: NewTaskDraft | null) {
+  const [first] = useState<Work>(() => firstWork(held, props.initialShared))
+  const [taskKind, setKind] = useState(first.kind)
+  const [shared, setShared] = useState(first.shared)
+  const [startMode, setStartMode] = useState(first.start)
+  // A Chat and a Review card are their own kind: no Feature or Bugfix row, no kept draft.
+  const ownKind = props.initialKind === "review" ? "review" : "chat"
+  const kind: NewTaskKind = chatCard ? ownKind : taskKind
+  return { taskKind, setKind, kind, shared, setShared, startMode, setStartMode }
+}
 
 export function useNewTaskFields(
   props: NewTaskProps,
@@ -21,30 +61,12 @@ export function useNewTaskFields(
   remembered: PlanningLaunch | undefined,
 ) {
   const [prompt, onPrompt] = useRequestText(chatCard, props.prompt, props.onPrompt)
-  const [taskKind, setKind] = useState<"feature" | "bugfix">(
-    held?.kind === "bugfix" ? "bugfix" : "feature",
-  )
-  // A Chat and a Review card are their own kind: no Feature or Bugfix row, no kept draft.
-  const kind: NewTaskKind = chatCard
-    ? props.initialKind === "review"
-      ? "review"
-      : "chat"
-    : taskKind
-  const [startMode, setStartMode] = useState<NewTaskStart>(held?.start ?? "plan")
-  const [chosenWhere, setChosenWhere] = useState<"app" | "terminal">(
-    props.initialAgent === "other"
-      ? "terminal"
-      : props.inApp || props.initialFactory
-        ? "app"
-        : (held?.where ?? remembered?.runWhere ?? "app"),
-  )
+  const work = useWork(props, chatCard, held)
+  const { kind, startMode, shared } = work
+  const [chosenWhere, setChosenWhere] = useState(() => firstWhere(props, held, remembered))
   const [files, setFiles] = useState<File[]>(held?.files ?? [])
   const [fileRevision, setFileRevision] = useState(0)
-  const [asked, setAsked] = useState<DefaultsAgent | null>(
-    props.initialAgent && props.initialAgent !== "other"
-      ? props.initialAgent
-      : (held?.agent ?? null),
-  )
+  const [asked, setAsked] = useState<DefaultsAgent | null>(() => firstAgent(props, held))
   const [picks, setPicks] = useState<Partial<Record<DefaultsAgent, Partial<PlanningDefaults>>>>(
     held?.picks ?? {},
   )
@@ -72,6 +94,7 @@ export function useNewTaskFields(
         kind,
         start: startMode,
         files,
+        ...(shared ? { shared } : {}),
         agent: asked,
         picks,
         branch: branchState,
@@ -87,6 +110,7 @@ export function useNewTaskFields(
     kind,
     startMode,
     files,
+    shared,
     asked,
     picks,
     branchState,
@@ -96,11 +120,7 @@ export function useNewTaskFields(
   return {
     prompt,
     onPrompt,
-    taskKind,
-    setKind,
-    kind,
-    startMode,
-    setStartMode,
+    ...work,
     chosenWhere,
     setChosenWhere,
     files,

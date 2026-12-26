@@ -18,7 +18,7 @@ import { Logo } from "./Logo.tsx"
 import { MachineSwitch, type SwitchView } from "./machines/MachineSwitch.tsx"
 import { NEED_WORD, type TaskFilter } from "./model.ts"
 import type { RunWindow } from "./run-context.tsx"
-import { type NewKind, NewMenu } from "./sidebar/NewMenu.tsx"
+import { NewMenu, type NewPick } from "./sidebar/NewMenu.tsx"
 import type { ProjectFacts, RowGroup } from "./sidebar/project-model.ts"
 import { SearchRow } from "./sidebar/SearchRow.tsx"
 import { RunRow, TaskRow } from "./sidebar/TaskRow.tsx"
@@ -73,7 +73,7 @@ export function SidebarTopChrome({
   machines: SwitchView | null
   onHome: () => void
   onHide: () => void
-  onNewTask?: (button: HTMLElement, kind: NewKind) => void
+  onNewTask?: (button: HTMLElement, pick: NewPick) => void
   newTaskOpen?: boolean
   onOpenSearch: () => void
   route: Route

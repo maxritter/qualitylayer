@@ -1,7 +1,7 @@
 // The tools of a document: what the page around it adds, and Copy.
 
 import type { Evidence } from "../api.ts"
-import type { ExportWriter } from "../export/ExportCard.tsx"
+import type { ExportWriter } from "../export/ShareCard.tsx"
 import { workflowFormatted } from "../export/workflow-export.ts"
 import { CopyMenu } from "./CopyMenu.tsx"
 import { agentsPathOf, copyPictureBody, type Rasterise, type StepFile } from "./copy-out.ts"

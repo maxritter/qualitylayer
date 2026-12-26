@@ -484,9 +484,9 @@
 
 <section id="design-artifact-viewer" data-screen-label="Design artifact viewer">
   <h2>A structured design in Artifacts</h2>
-  <p>A design has the artifact viewer's header: the same back arrow, place, agent, Feedback, Export, menu and sidebar toggle. One bar under it holds the views (<strong>Screen</strong>, <strong>Flow</strong>, <strong>Components</strong>, <strong>Checks</strong>) and <strong>Play</strong>. The screens stand in a list in flow order; beside an open sidebar the list becomes a picker in the bar and the views keep their icons. A design with one screen shows neither.</p>
+  <p>A design has the artifact viewer's header: the same back arrow, place, agent, Annotate, Share, menu and sidebar toggle. One bar under it holds the views (<strong>Screen</strong>, <strong>Flow</strong>, <strong>Components</strong>, <strong>Checks</strong>) and <strong>Play</strong>. The screens stand in a list in flow order; beside an open sidebar the list becomes a picker in the bar and the views keep their icons. A design with one screen shows neither.</p>
   <p>The screen fills the room under its States strip and opens as drawn (<strong>High</strong>). <strong>Feedback</strong> is on when a design opens: a click chooses the part it lands on, with a tag naming it, corner brackets, and numbers when Shift-click adds more. Play turns Feedback off and the screen's links lead to their screens; Feedback turns Play off. Flow draws every flow as a storyboard of its screens in small, in order, wrapping onto the next line; a card opens its screen.</p>
-  <p>Export is the artifact viewer's card: HTML, PDF or Images, of this screen in its state and detail or of every screen. <strong>Send fix to agent</strong> puts the finding in the agent panel and a toast says so. When an agent changes the design, the open view follows and stays on the same screen.</p>
+  <p>Share is the artifact viewer's card: a link, or a file (HTML, PDF, images or Markdown) of this screen in its state and detail or of every screen. <strong>Send fix to agent</strong> puts the finding in the agent panel and a toast says so. When an agent changes the design, the open view follows and stays on the same screen.</p>
   <div class="scroll-x">
     <div class="app-shell closed">
       <nav class="sidebar" aria-label="Artifacts navigation">
@@ -528,7 +528,7 @@
           <div class="pane-actions" style="gap:6px">
             <button type="button" class="btn sm" style="border-radius:999px"><span class="agent-dot" aria-hidden="true"></span>Claude Code</button>
             <button type="button" class="btn sm" id="btn-feedback" aria-pressed="true"><i data-ic="message-square-plus" data-sz="14"></i>Feedback</button>
-            <button type="button" class="btn sm" id="btn-export-inert"><i data-ic="share" data-sz="14"></i>Export</button>
+            <button type="button" class="btn sm" id="btn-export-inert"><i data-ic="share" data-sz="14"></i>Share</button>
             <button type="button" class="ib" aria-label="Artifact actions" title="Artifact actions"><i data-ic="ellipsis" data-sz="15"></i></button>
             <span class="vline"></span>
             <button type="button" class="ib" aria-label="Archive" title="Archive"><i data-ic="archive" data-sz="15"></i></button>
@@ -682,7 +682,7 @@ window.__QL_ICONS = {"panel-left":[["rect",{"width":"18","height":"18","x":"3","
     }
 
     var expBtn = document.getElementById("btn-export-inert");
-    if (expBtn) expBtn.addEventListener("click", function () { showToast("d-toast", "The Export card opens (artifact-export.html)"); });
+    if (expBtn) expBtn.addEventListener("click", function () { showToast("d-toast", "The Share card opens (artifact-export.html)"); });
 
     // Right-rail Conversation / Terminal / Files switcher
     document.querySelectorAll(".right-rail").forEach(function (rail) {

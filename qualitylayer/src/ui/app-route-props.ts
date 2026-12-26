@@ -17,7 +17,7 @@ import type {
   TaskDetail,
   TaskSummary,
 } from "./api.ts"
-import type { FactoryStart } from "./app-workspace.ts"
+import type { FactoryStart, OpenSharedAsk } from "./app-workspace.ts"
 import type { ArtifactFeedbackAddress, ArtifactFeedbackApi } from "./artifact/feedback-api.ts"
 import type { useArtifactsOverview } from "./artifacts/useArtifacts.ts"
 import type { ClipboardText } from "./clipboard.ts"
@@ -30,7 +30,7 @@ import type { AgentLaunchValue } from "./run/AgentLaunchFields.tsx"
 import type { AgentTabMode } from "./run/AgentTabMenu.tsx"
 import type { RunWindow, useOptionalRuns } from "./run-context.tsx"
 import type { SetupPageApi } from "./Setup.tsx"
-import type { NewKind } from "./sidebar/NewMenu.tsx"
+import type { NewPick } from "./sidebar/NewMenu.tsx"
 import type { Updates } from "./Updates.tsx"
 
 export type AppRoutesProps = {
@@ -63,9 +63,10 @@ export type AppRoutesProps = {
   newTaskCard: NewTaskCard | null
   newTaskDraft: string
   newTaskTargetName: string | undefined
-  openNewTask: (button: HTMLElement, kind?: NewKind) => void
+  openNewTask: (button: HTMLElement, pick?: NewPick) => void
   openNewTaskOn: (projectId: string, request: string, button: HTMLElement) => void
   openNewTaskWith: (factory: FactoryStart, button: HTMLElement) => void
+  openShared: (button: HTMLElement | null, ask?: OpenSharedAsk) => void
   setNewTaskAgent: (agent: DefaultsAgent | null) => void
   discardUnfinished: () => void
   onTour: (at: number) => void

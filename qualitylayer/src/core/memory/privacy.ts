@@ -1,9 +1,12 @@
 import type { MemoryRecord } from "../../memory-contracts.ts"
+import { knownKeyIn } from "../need/key.ts"
 import { skipWhitespace } from "../text-boundaries.ts"
+
 export function safeText(text: string): void {
   if (Buffer.from(text, "utf8").toString("utf8") !== text || text.includes(String.fromCharCode(0)))
     throw new Error("Memory must contain valid text")
   if (
+    knownKeyIn(text) !== null ||
     /(?:-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\b(?:sk-(?:proj-)?|gh[pousr]_)[A-Za-z0-9_-]{16,}|\bAKIA[A-Z0-9]{16}\b|(?:password|passwd|secret|token|api[_-]?key)\s*[:=]\s*["']?[^\s"']{8,})/i.test(
       text,
     ) ||

@@ -6,6 +6,7 @@ const KEY_PATTERNS: readonly RegExp[] = [
   /\b(sk|sk-ant|sk-proj)-[A-Za-z0-9_-]{16,}/,
   /\bgh[pousr]_[A-Za-z0-9]{20,}/,
   /\bgithub_pat_[A-Za-z0-9_]{20,}/,
+  /\bglpat-[A-Za-z0-9_-]{20,}/,
   /\bxox[abposr]-[A-Za-z0-9-]{10,}/,
   /\bAKIA[0-9A-Z]{16}\b/,
   /\bAIza[0-9A-Za-z_-]{30,}/,
@@ -30,7 +31,7 @@ export function knownKeyIn(text: string): string | null {
 }
 
 /**
- * Something that looks like a key, which the App never takes: a known prefix (Stripe, GitHub,
+ * Something that looks like a key, which the App never takes: a known prefix (Stripe, GitHub, GitLab,
  * Slack, OpenAI, Anthropic, AWS, Google), a JWT, a private key, or a long run of random characters.
  */
 export function looksLikeKey(text: string): boolean {

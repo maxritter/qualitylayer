@@ -3,6 +3,8 @@
 // task archive | restore | delete | rename | jira-sync
 
 import { folderDoc } from "../../core/docs/names.ts"
+import { gateModeOf, skipsPlanGate } from "../../core/flow.ts"
+import { isTheirPlan } from "../../core/gate/plan-approval.ts"
 import { taskAbandon, taskHandback } from "../../core/next.ts"
 import { ownValue } from "../../core/own-value.ts"
 import { applyOverrides } from "../../core/scaling.ts"
@@ -118,6 +120,25 @@ function setRefusal(task: Pick<Task, "stage" | "type">, pairs: string[]): string
   return null
 }
 
+/** What these pairs set on this task, or why they may not. */
+async function allowedPatch(
+  ctx: Ctx,
+  task: Task,
+  pairs: string[],
+): Promise<ReturnType<typeof parseSetPairs>> {
+  const refused = setRefusal(task, pairs)
+  if (refused !== null) return err({ code: "bad_args", message: refused })
+  const parsed = parseSetPairs(pairs)
+  if (!parsed.ok || !skipsPlanGate(gateModeOf(parsed.data.gate_mode))) return parsed
+  return (await isTheirPlan(ctx, task))
+    ? err({
+        code: "bad_args",
+        message:
+          "This plan came from someone else, so the person approves it here: gates stays two-gates.",
+      })
+    : parsed
+}
+
 function scopeSetTask(ctx: Ctx, rawPairs: string[]): Result<{ ctx: Ctx; pairs: string[] }> {
   const extracted = extractTaskFlag(rawPairs)
   if (extracted.bad) return err({ code: "bad_args", message: "--task needs a task slug" })
@@ -135,11 +156,9 @@ async function setTaskCmd(ctx: Ctx, rawPairs: string[]): Promise<Result<unknown>
   const { ctx: scoped, pairs } = extracted.data
   const task = await requireTask(scoped)
   if (!task.ok) return task
-  const refused = setRefusal(task.data, pairs)
-  if (refused !== null) return err({ code: "bad_args", message: refused })
-  const parsed = parseSetPairs(pairs)
-  if (!parsed.ok) return parsed
-  const patch = parsed.data
+  const allowed = await allowedPatch(scoped, task.data, pairs)
+  if (!allowed.ok) return allowed
+  const patch = allowed.data
   await patchReadme(scoped, task.data, patch, "task_set")
   // The document's heading is the title the App shows above it.
   if (typeof patch.title === "string") {

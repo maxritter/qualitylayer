@@ -18,7 +18,7 @@ import { staff } from "../helper-staff.ts"
 import { helperResults, startHelpers } from "../helpers.ts"
 import { handleOf, readRun } from "../review/cross.ts"
 import { isAdopted, originalFile, originalPath } from "../task/adoption.ts"
-import { originalPlanContext } from "../task/adoption-context.ts"
+import { originalPlanContext, titleForAgent } from "../task/adoption-context.ts"
 import { type Task, withoutBareSlots } from "../task/store.ts"
 import { taskFlow } from "../task-flow.ts"
 import {
@@ -106,6 +106,16 @@ function planTemplate(task: Task, planContent: string): string | undefined {
 }
 
 /**
+ * The agents' file, headed by the task's title. Someone else's title comes beside it instead, quoted:
+ * the template's front matter keeps it as written, since the planner writes that back.
+ */
+async function agentsFileFields(ctx: Ctx, task: Task): Promise<NextPayload> {
+  const title = await titleForAgent(ctx, task)
+  if (title === task.title) return agentsFields(ctx, task, "plan", `Plan: ${title}`)
+  return { title, ...(await agentsFields(ctx, task, "plan", "Plan")) }
+}
+
+/**
  * `brief plan`: the Plan's text, its two files' templates while they are unwritten, the research
  * helpers once their questions are written, and the artifact checks that are due. Its move is
  * `plan draft`, then `gate open plan`.
@@ -143,7 +153,7 @@ export async function planPayload(
     ...(exists && writtenPlan(planContent)
       ? { existing: true }
       : { template: planTemplate(task, planContent) }),
-    ...(await agentsFields(ctx, task, "plan", `Plan: ${task.title}`)),
+    ...(await agentsFileFields(ctx, task)),
     ci_workflows: await ciWorkflows(ctx, task.repoRoot),
     context: await contextOf(ctx, "plan", task, original ? [originalPath(task, original)] : []),
     ...(original ? await originalPlanContext(ctx, task) : {}),

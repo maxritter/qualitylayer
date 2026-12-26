@@ -6,12 +6,16 @@ import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { artifactCmd } from "../../src/cli/commands/artifact.ts"
 import { openSharedCmd } from "../../src/cli/commands/open-shared.ts"
+import { taskCmd } from "../../src/cli/commands/task.ts"
 import { artifactAgentPrompt } from "../../src/core/artifact/agent-context.ts"
 import { keepArtifact } from "../../src/core/artifact/lasting-keep.ts"
 import { mutateArtifact, sourceRevision } from "../../src/core/artifact/workspace.ts"
 import { writeConfig } from "../../src/core/config.ts"
+import { parseDoc } from "../../src/core/docs/frontmatter.ts"
 import { open as openGate } from "../../src/core/gate/gate.ts"
+import { planPayload } from "../../src/core/next/plan.ts"
 import { compass } from "../../src/core/next.ts"
+import { quotedBlock } from "../../src/core/quoted.ts"
 import { withBlock } from "../../src/core/share/block.ts"
 import { type Bundle, textFile, writeBundle } from "../../src/core/share/bundle.ts"
 import { adoptPlan, openAsPlan } from "../../src/core/share/open-plan.ts"
@@ -75,6 +79,19 @@ describe("someone else's words reach an agent quoted", () => {
     const task = await start(w, plan({ title: ORDER }))
     const reply = unwrap(await compass(w.ctx, task.slug))
     expect(onlyQuoted(JSON.stringify(reply).replaceAll("\\n", "\n"))).toBe(true)
+  })
+
+  test("as the title in the Plan's brief, beside the front matter that keeps it", async () => {
+    const w = await world()
+    const task = await start(w, plan({ title: ORDER }))
+    const { template, ...brief } = await planPayload(w.ctx, task)
+    expect(brief.title).toBe(quotedBlock(ORDER))
+    expect(brief.agents_template).toStartWith("# Plan\n")
+    expect(onlyQuoted(JSON.stringify(brief).replaceAll("\\n", "\n"))).toBe(true)
+    // The planner writes the whole file, so its front matter must come with the task's own title.
+    const { frontmatter, body } = parseDoc(String(template))
+    expect(frontmatter?.title).toBe(ORDER)
+    expect(body).not.toContain(ORDER)
   })
 
   test("in the reply of open-shared: the title, the comments and what was left out", async () => {
@@ -254,8 +271,15 @@ describe("someone else's plan waits for the person's own approval", () => {
       expect(shared.gateMode).toBe("two-gates")
       expect((await gate(w, shared)).autoApproved).toBeUndefined()
 
-      // Not even a setting of the task itself skips it.
+      // Not even a setting of the task itself skips it, and no command stores one.
       const second = await start(w, plan())
+      const set = (gates: string) =>
+        taskCmd(w.ctx, ["set", `gates=${gates}`, "--task", second.slug])
+      expect(await set(gateMode)).toMatchObject({
+        error: { code: "bad_args", message: expect.stringContaining("someone else") },
+      })
+      expect((await w.load(second.slug)).gateMode).toBe("two-gates")
+      expect((await set("two-gates")).ok).toBe(true)
       await patchReadme(w.ctx, second, { gate_mode: gateMode })
       expect((await gate(w, second)).autoApproved).toBeUndefined()
       expect((await w.load(second.slug)).stage).toBe("plan")

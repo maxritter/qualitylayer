@@ -5,6 +5,7 @@ import { afterAll, describe, expect, test } from "bun:test"
 import { readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { openSharedCmd } from "../../src/cli/commands/open-shared.ts"
+import { taskCmd } from "../../src/cli/commands/task.ts"
 import { artifactHistory } from "../../src/core/artifact/workspace.ts"
 import { writeConfig } from "../../src/core/config.ts"
 import { listedComments, roundFeedback } from "../../src/core/gate/comment-listing.ts"
@@ -166,6 +167,8 @@ test("a returned Plan asks although Settings skip it", async () => {
   unwrap(await open(anna, back, into(anna, task)))
   const again = await anna.load(task.slug)
   expect(again.gateMode).toBe("two-gates")
+  const set = ["set", "gates=verify-only", "--task", task.slug]
+  expect(await taskCmd(anna.ctx, set)).toMatchObject({ ok: false, error: { code: "bad_args" } })
   await patchReadme(anna.ctx, again, { gate_mode: "verify-only" })
   const gate = unwrap(await openGate(anna.ctx, await anna.load(task.slug), "01-plan.md"))
   expect(gate.autoApproved).toBeUndefined()
@@ -278,5 +281,9 @@ test("a result that comes back takes its page's place and stays as old as its co
   expect(await older()).toEqual(["app.ts"])
   unwrap(await open(anna, back, { page: "verify", task: `${anna.repo.id}~${task.slug}` }))
   expect(await readFile(join(task.dir, "artifacts/page-verify.html"), "utf8")).toContain("and date")
+  expect(await older()).toEqual(["app.ts"])
+  // Sent back again with a comment alone, the page is written with the bytes it has already.
+  const again = later(back, { comments: [{ remark: "Fine by me" }] })
+  unwrap(await open(anna, again, { page: "verify", task: `${anna.repo.id}~${task.slug}` }))
   expect(await older()).toEqual(["app.ts"])
 }, 60_000)

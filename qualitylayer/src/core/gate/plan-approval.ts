@@ -18,8 +18,12 @@ async function cameBack(ctx: Ctx, task: Task): Promise<boolean> {
   return page?.received !== undefined
 }
 
+/** Someone else wrote this task's plan or changed it: no setting skips the person's approval. */
+export const isTheirPlan = async (ctx: Ctx, task: Task): Promise<boolean> =>
+  isForeign(await readAdoption(ctx, task)) || (await cameBack(ctx, task))
+
 /** The approvals this task takes: its own setting, else Settings'; someone else's words always ask. */
 export async function approvalsOf(ctx: Ctx, task: Task): Promise<GateMode> {
-  if (isForeign(await readAdoption(ctx, task)) || (await cameBack(ctx, task))) return "two-gates"
+  if (await isTheirPlan(ctx, task)) return "two-gates"
   return task.gateMode ?? (await readConfig(ctx)).gateMode
 }

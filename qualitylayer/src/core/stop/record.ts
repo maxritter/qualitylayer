@@ -96,7 +96,10 @@ export async function stampStopPage(
   return page
 }
 
-/** The page as it is now stands for the version stamped before it: changed by hand, not drawn again. */
+/**
+ * The page as it is now stands for the version stamped before it: written by hand, not drawn again. The
+ * same bytes written once more count too, since their file is newer.
+ */
 export async function carryStamp(
   ctx: Ctx,
   task: Task,
@@ -104,7 +107,7 @@ export async function carryStamp(
   before: StopPageFile,
 ): Promise<void> {
   const page = await readStopPage(ctx, task, stop.id)
-  if (page === null || page.digest === before.digest) return
+  if (page === null || (page.digest === before.digest && page.drawnAt === before.drawnAt)) return
   await change(ctx, task, stop.id, (record) =>
     record === null || !sameVersion(record, before)
       ? { ...record, file: page.file }

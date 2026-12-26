@@ -2,14 +2,35 @@
 // erase the fact that the reviewer had an earlier page, or substitute one drawn too late.
 import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs"
 import { join } from "node:path"
-import { stopPageOfFile } from "../../src/core/stop/names.ts"
+import { readHelperFile, readPastSets, reportedSpan } from "../../src/core/helpers-store.ts"
+import { stopPageName, stopPageOfFile } from "../../src/core/stop/names.ts"
 import { readStopPage } from "../../src/core/stop/page.ts"
 import { readShown } from "../../src/core/stop/shown.ts"
 import type { Task } from "../../src/core/task/store.ts"
 import { type Ctx, realCtx } from "../../src/ctx.ts"
 
 type Witness = { slug: string; stop: string; digest: string; drawnAt: number }
-export type JudgeRead = { at: number; page?: Witness }
+/** `checks`: when the agent checked this stop's page, each a moment at which the page stood. */
+export type JudgeRead = { at: number; page?: Witness; checks?: number[] }
+
+const seenAt = (dir: string, prefix: string) =>
+  readdirSync(dir)
+    .filter((name) => name.startsWith(prefix) && /^[a-zA-Z0-9]+$/.test(name.slice(prefix.length)))
+    .map((name) => ({ name, at: statSync(join(dir, name)).mtimeMs }))
+
+/** The first work report of a reviewer handed out since; asking for its brief starts none. */
+export async function reviewerBegan(
+  ctx: Ctx,
+  task: Pick<Task, "runtimeDir">,
+  from: number,
+): Promise<number | null> {
+  const now = await readHelperFile(ctx, task)
+  const running = now?.role === "judge" ? reportedSpan(now)?.started : undefined
+  const past = (await readPastSets(ctx, task)).filter((set) => set.role === "judge")
+  const begun = [...past.map((set) => set.started), ...(running === undefined ? [] : [running])]
+  const since = begun.filter((at) => at >= from)
+  return since.length === 0 ? null : Math.min(...since)
+}
 
 export function firstJudge(
   dir: string,
@@ -17,20 +38,18 @@ export function firstJudge(
   slug: string,
   stop: string,
 ): JudgeRead | null {
-  const first = readdirSync(dir)
-    .filter((name) => /^judge\.[a-zA-Z0-9]+$/.test(name))
-    .map((name) => ({ name, at: statSync(join(dir, name)).mtimeMs }))
-    .filter((m) => m.at >= from)
-    .sort((a, b) => a.at - b.at)[0]
+  const since = (prefix: string) => seenAt(dir, prefix).filter((mark) => mark.at >= from)
+  const first = since("judge.").sort((a, b) => a.at - b.at)[0]
   if (!first) return null
+  const checks = stop === "" ? [] : since(`${stopPageName(stop)}.check.`).map((mark) => mark.at)
   try {
     const pages = JSON.parse(readFileSync(`${join(dir, first.name)}.json`, "utf8")) as Witness[]
     const page = pages.find((p) => p.slug === slug && p.stop === stop)
-    if (page) return { at: first.at, page }
+    if (page) return { at: first.at, page, checks }
   } catch {
     /* No earlier version is inferred without a receipt. */
   }
-  return { at: first.at }
+  return { at: first.at, checks }
 }
 
 export async function versionAtJudge(

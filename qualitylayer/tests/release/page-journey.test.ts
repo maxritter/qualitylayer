@@ -31,7 +31,7 @@ import {
   reviewFoundBoundary,
 } from "./page-fixtures.ts"
 import { PageJourney } from "./page-journey.ts"
-import { versionAtJudge } from "./page-judge.ts"
+import { reviewerBegan, versionAtJudge } from "./page-judge.ts"
 import { releaseTaskFixture } from "./task-fixture.ts"
 
 const roots: string[] = []
@@ -127,6 +127,30 @@ test("the first judge saw a real page even if the agent later redrew it", async 
   expect(await versionAtJudge(ctx, task, "verify", first, 0)).toBe(original)
   expect(await versionAtJudge(ctx, task, "verify", first, first.at)).toBeNull()
   expect(judge(0, "other", "verify")?.page).toBeUndefined()
+})
+
+test("asking for the brief starts no reviewer: the page has to stand by its first report", async () => {
+  const { root, ctx } = fixture()
+  const env = { PATH: process.env.PATH ?? "" }
+  const judge = observeJudge(root, "/usr/bin/true", env)
+  const call = (...args: string[]) =>
+    expect(Bun.spawnSync([join(root, "observed/qualitylayer"), ...args], { env }).exitCode).toBe(0)
+  call("verify", "judge")
+  call("artifact", "check", "page-verify", "--render")
+  call("artifact", "check", "page-plan", "--render")
+  const read = judge(0, "test", "verify")
+  if (!read) throw new Error("Missing judge")
+  expect(read.checks).toHaveLength(1)
+  const task = { runtimeDir: join(root, "runtime") }
+  mkdirSync(task.runtimeDir, { recursive: true })
+  expect(await reviewerBegan(ctx, task, read.at)).toBeNull()
+  const sets = [
+    { role: "judge", stage: "verify", started: read.at - 5000, ended: read.at - 4000 },
+    { role: "security", stage: "verify", started: read.at + 1000, ended: read.at + 2000 },
+    { role: "judge", stage: "verify", started: read.at + 3000, ended: read.at + 4000 },
+  ]
+  writeFileSync(join(task.runtimeDir, "helper-sets.json"), JSON.stringify(sets))
+  expect(await reviewerBegan(ctx, task, read.at)).toBe(read.at + 3000)
 })
 
 test("page timing isolates the observed creation and check and leaves unpriced usage unknown", async () => {

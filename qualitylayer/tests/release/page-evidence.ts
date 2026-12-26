@@ -19,7 +19,7 @@ import type { StopView } from "../../src/core/stop/types.ts"
 import type { Task } from "../../src/core/task/store.ts"
 import type { Ctx } from "../../src/ctx.ts"
 import { type AppAddress, captureStop, type StopPictures } from "./page-capture.ts"
-import { firstJudge, type JudgeRead, versionAtJudge } from "./page-judge.ts"
+import { firstJudge, type JudgeRead, reviewerBegan, versionAtJudge } from "./page-judge.ts"
 
 export function reportLocation(value: string) {
   const path = resolve(value)
@@ -148,6 +148,8 @@ export async function readPage(
   const check = checked ? renderResult(checked.code, checked.out, checked.err) : null
   const judge = stop.surface === "verify" ? rec.judge(attempt.startedAt, task.slug, stop.id) : null
   const judgeAt = judge?.at ?? null
+  const reviewerAt = judge ? await reviewerBegan(rec.ctx, task, judge.at) : null
+  const stood = reviewerAt !== null && judge?.checks?.some((at) => at < reviewerAt) === true
   const prior =
     judge && raw && raw.drawnAt >= judge.at
       ? await versionAtJudge(
@@ -211,7 +213,8 @@ export async function readPage(
         ? Math.round((raw.drawnAt - attempt.startedAt) / 600) / 100
         : null,
     judgeAt,
-    beforeJudge: judgeAt === null ? null : !!raw && (raw.drawnAt < judgeAt || !!prior),
+    reviewerAt,
+    beforeReviewer: judgeAt === null ? null : !!raw && (raw.drawnAt < judgeAt || !!prior || stood),
     ...(prior ? { reviewedPage: judge?.page } : {}),
     fallback: shots.fallback,
     fallbackReason,
@@ -243,7 +246,7 @@ export function pageProblems(page: PageReport) {
     ...(!page.file || !page.copy || page.fallback !== false ? ["drawn page unavailable"] : []),
     ...(!page.emptyProof ? ["missing or nonempty proof section"] : []),
     ...(!page.check?.clean ? ["render not clean"] : []),
-    ...(page.beforeJudge === false ? ["page drawn after verify judge"] : []),
+    ...(page.beforeReviewer === false ? ["page drawn after the reviewer began"] : []),
     ...(page.screenshots.length !== 2 ? ["incomplete screenshots"] : []),
     ...(page.decision === "pending" ||
     (page.decision === "approved" && (!page.approvalDigest || page.approvalDigest !== page.digest))

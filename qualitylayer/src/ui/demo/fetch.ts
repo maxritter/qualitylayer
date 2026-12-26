@@ -14,6 +14,7 @@ import { REPORT_RUN } from "./identity.ts"
 import { createDemoOutsideApproval } from "./outside-approval.ts"
 import { DEMO_PAGES } from "./pages/index.ts"
 import { demoProductLibrary } from "./product-library.ts"
+import { refusalWords } from "./refusal.ts"
 import { demoShareAnswer } from "./share.ts"
 
 const DEMO_PULL_REQUEST = {
@@ -79,9 +80,8 @@ async function canvasAnswer(
   if (url.pathname.endsWith("/plan-still")) return new Response(null, { status: 404 })
   try {
     return json({ ok: true, ...(await canvas(url, await body())) })
-  } catch (e) {
-    const message = e instanceof Error ? e.message : "Open a project to use this action."
-    return json({ ok: false, error: { code: "bad_args", message } }, 400)
+  } catch (reason) {
+    return json({ ok: false, error: { code: "bad_args", message: refusalWords(reason) } }, 400)
   }
 }
 

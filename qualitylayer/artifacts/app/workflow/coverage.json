@@ -187,6 +187,10 @@
       "status": "built",
       "files": [
         "qualitylayer/src/core/factory/page-outline.ts",
+        "qualitylayer/src/core/factory/outline-section.ts",
+        "qualitylayer/src/core/factory/outline-tags.ts",
+        "qualitylayer/src/core/factory/outline-problems.ts",
+        "qualitylayer/src/core/factory/page-parts.ts",
         "qualitylayer/src/core/factory/page-schema.ts",
         "qualitylayer/src/core/factory/page-sources.ts",
         "qualitylayer/src/core/factory-runtime/stage-text.ts"

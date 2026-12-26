@@ -15,6 +15,8 @@ const LINK = /^https:\/\/[a-z0-9-]+\.shipstatic\.com(?:[/?#]\S*)?$/i
 const LOCKED = "locked"
 const ENDED = "ended"
 const AGAIN = "again"
+/** The demo task's own Plan, refined by somebody and sent back. */
+const RETURNED = "returned"
 export const DEMO_SHARE_PASSWORD = "harbour-moon"
 
 const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Delivery notes on the invoice</title><style>body{font:16px/1.6 system-ui,sans-serif;max-width:640px;margin:48px auto;padding:0 24px;color:#171717}h1{font-size:28px;line-height:1.2}</style></head><body><h1>Delivery notes on the invoice</h1><p>Each invoice shows the notes the driver left, under the line they belong to.</p><h2>What changes</h2><ul><li>Notes appear on the PDF and in the web view.</li><li>An empty note takes no space.</li></ul></body></html>`
@@ -118,6 +120,18 @@ async function nextVersion(pages: DemoPages | undefined): Promise<Response> {
   return json({ ok: true, ...preview(false, 52_000), title, round: 2, known })
 }
 
+/** The Plan of the demo's task comes back: it goes into that task. */
+function returnedPlan(): Response {
+  const project = DEMO_TASK_ID.split("~")[0] ?? ""
+  const known: KnownShare[] = [
+    {
+      ...{ kind: "task", project, projectName: project, task: DEMO_TASK_ID, page: "plan" },
+      ...{ title: "Usage billing", round: 1, relation: "newer", replace: true, changedHere: true },
+    },
+  ]
+  return json({ ok: true, ...preview(true, 61_000), title: "Usage billing", round: 2, known })
+}
+
 function linkRefusal(link: string, password: unknown): [ShareReason, string] | null {
   if (!LINK.test(link.trim()))
     return [
@@ -137,6 +151,7 @@ async function lookedAt({ body }: Asked, pages: DemoPages | undefined): Promise<
   if (typeof link !== "string") return json({ ok: true, ...preview(false, 48_000) })
   const refusal = linkRefusal(link, password)
   if (refusal !== null) return refused(...refusal)
+  if (link.includes(RETURNED)) return returnedPlan()
   return link.includes(AGAIN) ? nextVersion(pages) : json({ ok: true, ...preview(true, 61_000) })
 }
 
@@ -146,7 +161,7 @@ async function opened({ body }: Asked, pages: DemoPages | undefined): Promise<Re
   if (asked.as === "plan")
     return json({
       ...{ ok: true, kind: "task", project: DEMO_TASK_ID.split("~")[0], task: DEMO_TASK_ID },
-      ...{ title: "Delivery notes on the invoice", replaced: false },
+      ...{ title: "Delivery notes on the invoice", replaced: asked.over !== undefined },
     })
   const first = await firstArtifact(pages, asked.project)
   if (first === null) return refused("refused", "Open a project to use this action.")

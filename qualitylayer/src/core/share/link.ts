@@ -1,5 +1,7 @@
 // A link to a shared page in what a person pastes, for the server and the App alike.
 
+import { trimEndCharacters } from "../text-boundaries.ts"
+
 const LINK = /^https:\/\/([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.shipstatic\.com(?:[/?#]\S*)?$/i
 /** ShipStatic's own sites, which hold no shared page. */
 const THEIRS = new Set(["api", "www", "my", "docs", "mcp", "screenshots", "status", "blog"])
@@ -27,7 +29,7 @@ export type PastedShare = { link: string; password?: string; rest: string }
 /** The first shared page in a text, its password when it stands there too, and the words beside them. */
 export function sharedIn(text: string): PastedShare | null {
   for (const [found] of text.matchAll(/https:\/\/\S+/g)) {
-    const address = found.replace(/[),.;]+$/, "")
+    const address = trimEndCharacters(found, "),.;")
     const link = sharedPageUrl(address)
     if (link === null) continue
     const said = PASSWORD.exec(text)

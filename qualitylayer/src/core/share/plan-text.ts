@@ -61,7 +61,7 @@ function withoutPrivateSections(body: string): string {
 }
 
 /** `[dial]: evidence/dial.png`, the place a picture or a link names further up. */
-const LOCAL_PLACE = /^ {0,3}\[([^\]\n]+)\]:[ \t]*\n?[ \t]*<?(?!https?:|data:|mailto:|#)\S.*$/gim
+const LOCAL_PLACE = /^ {0,3}\[([^\]\n]+)\]:[ \t]*(?:\n[ \t]*)?<?(?!https?:|data:|mailto:|#)\S.*$/gim
 const PICTURE = /!\[((?:[^[\]]|\[[^\]]*\])*)\](?:\((?:[^()]|\([^()]*\))*\)|\[([^\]]*)\])?/g
 const ONLINE = /^!\[[\s\S]*\]\(\s*<?(?:https?|data):/i
 const labelOf = (text: string): string => text.trim().replace(/\s+/g, " ").toLowerCase()

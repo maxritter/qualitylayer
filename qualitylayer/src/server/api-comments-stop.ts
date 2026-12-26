@@ -1,6 +1,7 @@
 import type { ArtifactAnchor } from "../core/artifact/format.ts"
 import { folderDoc } from "../core/docs/names.ts"
 import { stageGateHold } from "../core/factory-runtime/stage-hold.ts"
+import { addPageComment } from "../core/gate/comment-places.ts"
 import {
   addArtifactComment,
   type Comment,
@@ -9,8 +10,9 @@ import {
   readComments,
 } from "../core/gate/comments.ts"
 import { readGate } from "../core/gate/gate-types.ts"
+import { startAnswering } from "../core/review/answers.ts"
 import { stopPageName, stopPageOfFile } from "../core/stop/names.ts"
-import { taskStops } from "../core/stop/stops.ts"
+import { type Stop, taskStops } from "../core/stop/stops.ts"
 import type { Task } from "../core/task/store.ts"
 import type { Ctx } from "../ctx.ts"
 import { tellOutsideAgent } from "./comment-wake.ts"
@@ -45,6 +47,24 @@ export async function savePageComment(
     spot,
   )
   if (stop?.surface === "plan") await wakePlanner(ctx, task, file, [comment], [])
+  return comment
+}
+
+/**
+ * A page someone sent back is in place: its agent gets their changes the way it gets a comment. The
+ * planner hears of it at once, also between two approvals; at any other stop it goes with the decision.
+ */
+export async function savePageReturned(
+  ctx: Ctx,
+  task: Task,
+  { stop, file }: { stop: Pick<Stop, "id" | "surface">; file: string },
+  said: { remark: string; from_someone_else: string },
+): Promise<Comment> {
+  const held = (await waitingStop(ctx, task))?.id === stop.id
+  const holder = held ? { ...task, stop: stop.id } : task
+  const comment = await addPageComment(ctx, holder, file, said)
+  if (stop.surface === "plan") await wakePlanner(ctx, task, file, [comment], [])
+  else if (!held) await startAnswering(ctx, task).catch(() => {})
   return comment
 }
 

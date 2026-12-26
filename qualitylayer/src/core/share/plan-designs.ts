@@ -59,13 +59,16 @@ async function placeCopies(ctx: Ctx, task: Task, bundle: Bundle): Promise<Copy[]
   return copies
 }
 
-/** Writes them, or none of them. What it gives back takes them away again. */
+/** `undo` takes them away again; `files` are where they stand in the task's folder. */
+export type PutDesigns = { undo: () => Promise<void>; files: string[] }
+
+/** Writes them, or none of them. */
 export async function putDesigns(
   ctx: Ctx,
   repo: RepoRef,
   task: Task,
   bundle: Bundle,
-): Promise<Result<() => Promise<void>>> {
+): Promise<Result<PutDesigns>> {
   const home = {
     ...{ scope: "task" as const, dir: task.dir, runtimeDir: task.runtimeDir },
     root: task.repoRoot,
@@ -100,5 +103,5 @@ export async function putDesigns(
       { repoId: task.repoId, page: taskPage(task.slug, name) },
       { title: name, received, from: bundle.lineage.id },
     )
-  return ok(undo)
+  return ok({ undo, files: copies.map(({ name }) => `${TASK_ARTIFACTS}/${name}.html`) })
 }

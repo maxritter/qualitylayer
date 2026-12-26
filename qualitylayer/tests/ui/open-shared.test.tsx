@@ -319,13 +319,55 @@ describe("where it goes", () => {
     expect(shared.onPlan).not.toHaveBeenCalled()
   })
 
+  test("a Plan that came back goes into the task it was shared from, or stays beside it", async () => {
+    const { file: _file, earlier: _earlier, ...rest } = HERE
+    const mine = { ...rest, kind: "task" as const, task: "t~two", replace: true, page: "plan" }
+    const known: KnownShare[] = [{ ...mine, changedHere: true }]
+    const shared = open({}, { lookAtLink: async () => ({ ...PLAN, known }) })
+    paste(shared, LINK)
+    const choice = await shared.view.findByTestId("shared-version")
+    expect(choice.textContent).toContain("New version of Delivery notes")
+    expect(choice.textContent).toContain(
+      "Version 2 is here, and you changed it since. Your page is kept in History.",
+    )
+    expect(shared.view.getByTestId("open-shared").textContent).toContain(
+      "Its agent brings the Plan in line. You approve it yourself.",
+    )
+    rtl.fireEvent.click(shared.view.getByRole("radio", { name: "Separate copy" }))
+    expect(choice.textContent).toContain("It stays as it is.")
+    expect(shared.view.getByRole("button", { name: "Start from this plan" })).toBeTruthy()
+    rtl.fireEvent.click(shared.view.getByRole("radio", { name: /New version of/ }))
+    rtl.fireEvent.click(shared.view.getByRole("button", { name: "Update the task" }))
+    await rtl.waitFor(() => expect(shared.open).toHaveBeenCalledTimes(1))
+    expect(shared.open.mock.calls[0]?.[0]).toEqual({
+      ...{ ticket: "t1", project: "two", as: "plan" },
+      over: { page: "plan", task: "t~two" },
+    })
+  })
+
+  test("a result that came back goes into its task, and nothing is approved by it", async () => {
+    const { file: _file, earlier: _earlier, ...rest } = HERE
+    const mine = { ...rest, kind: "task" as const, task: "t~two", replace: true, page: "verify" }
+    const result = { ...PAGE, kind: "verify" as const, known: [HERE, mine] }
+    const shared = open({}, { lookAtLink: async () => result })
+    paste(shared, LINK)
+    await shared.view.findByTestId("shared-version")
+    expect(shared.view.getByTestId("open-shared").textContent).toContain("Nothing is approved.")
+    rtl.fireEvent.click(shared.view.getByRole("button", { name: "Save as new version" }))
+    await rtl.waitFor(() => expect(shared.open).toHaveBeenCalledTimes(1))
+    expect(shared.open.mock.calls[0]?.[0]).toMatchObject({
+      ...{ as: "page", over: { page: "verify", task: "t~two" } },
+    })
+  })
+
   test("a task that takes no other version is named, and this one starts a task of its own", async () => {
     const { file: _file, earlier: _earlier, ...rest } = HERE
-    const known: KnownShare[] = [{ ...rest, kind: "task", task: "t~two", replace: false }]
+    const why = "That Plan is approved already."
+    const known: KnownShare[] = [{ ...rest, kind: "task", task: "t~two", replace: false, why }]
     const shared = open({}, { lookAtLink: async () => ({ ...PLAN, known }) })
     paste(shared, LINK)
     expect((await shared.view.findByTestId("shared-beside")).textContent).toBe(
-      "Version 2 is here, in “Delivery notes”. This starts a task of its own.",
+      "Version 2 is here, in “Delivery notes”. That Plan is approved already.",
     )
     expect(shared.view.queryByTestId("shared-version")).toBeNull()
     expect(shared.view.getByRole("button", { name: "Start from this plan" })).toBeTruthy()

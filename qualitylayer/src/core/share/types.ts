@@ -116,8 +116,16 @@ export type KnownShare = {
       /** Where a new version leaves the one that is here: in its History, or as a copy beside it. */
       earlier: "history" | "copy"
     }
-  /** `replace`: its Plan is still being written, so the opened version can take the original's place. */
-  | { kind: "task"; task: string; replace: boolean }
+  | {
+      kind: "task"
+      task: string
+      /** The opened version can go into this task. */
+      replace: boolean
+      /** The task's own page it goes to; without one it takes the place of the plan the task started from. */
+      page?: string
+      /** Why the task takes it no more, in a sentence. */
+      why?: string
+    }
 )
 
 /** What a link or a file holds, before anything is written. */
@@ -142,8 +150,14 @@ export type SharePreview = {
   known: KnownShare[]
 }
 
-/** The copy a version is put over: an artifact by its file, or the plan of a task by the task's id. */
-export type ShareOver = { artifact: string; task?: string } | { plan: string }
+/**
+ * The copy a version is put over: an artifact by its file, the plan a task started from by the task's
+ * id, or a task's own page by its name.
+ */
+export type ShareOver =
+  | { artifact: string; task?: string }
+  | { plan: string }
+  | { page: string; task: string }
 
 export type OpenShared = {
   ticket: string

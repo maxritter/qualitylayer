@@ -166,6 +166,10 @@ export async function planInput(
   }
 }
 
+/** How a request names the original it starts from. */
+export const originalNamed = (file: string, digest: string): string =>
+  `${file} (sha256 ${digest.slice(0, 12)})`
+
 /** The task's request: the plan it starts from, then what the person wrote beside it. */
 export const startingRequest = (plan: string, file: string, digest: string, words = ""): string =>
-  `Implement the ${plan} in ${file} (sha256 ${digest.slice(0, 12)}).\n\n${words.trim()}`.trim()
+  `Implement the ${plan} in ${originalNamed(file, digest)}.\n\n${words.trim()}`.trim()

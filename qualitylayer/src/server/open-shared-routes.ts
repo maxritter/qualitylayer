@@ -40,8 +40,9 @@ const gone = () =>
   )
 
 function overOf(value: unknown): ShareOver | undefined {
-  const { artifact, task, plan } = (value ?? {}) as Record<string, unknown>
+  const { artifact, task, plan, page } = (value ?? {}) as Record<string, unknown>
   if (typeof plan === "string") return { plan }
+  if (typeof page === "string" && typeof task === "string") return { page, task }
   if (typeof artifact !== "string") return undefined
   return { artifact, ...(typeof task === "string" ? { task } : {}) }
 }

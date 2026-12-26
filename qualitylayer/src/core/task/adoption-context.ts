@@ -24,6 +24,10 @@ async function pageText(html: string): Promise<{ text: string; sections: string[
   return { text: pageMarkdown(html), sections }
 }
 
+/** The task's title; a plan someone else wrote brought theirs. */
+export const titleForAgent = async (ctx: Ctx, task: Task): Promise<string> =>
+  isForeign(await readAdoption(ctx, task)) ? quotedBlock(task.title) : task.title
+
 /** What came with a shared plan, all of it quoted: its text, and the names its designs have. */
 async function sharedFields(ctx: Ctx, task: Task, record: AdoptionRecord) {
   if (!isForeign(record)) return {}

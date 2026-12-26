@@ -96,7 +96,8 @@ function changeLines(change: PageChange, at: number): string {
 /** A comment holds 8000 characters: the rest is read on the page. */
 const LIST_MAX = 7000
 
-function listed(changes: readonly PageChange[]): string {
+/** Each change with its place, before and after. */
+export function listed(changes: readonly PageChange[]): string {
   const lines: string[] = []
   let length = 0
   for (const [at, change] of changes.entries()) {

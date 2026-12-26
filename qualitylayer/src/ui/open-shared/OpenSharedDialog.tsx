@@ -18,6 +18,7 @@ import {
   copyProject,
   copyWords,
   firstVersion,
+  isReturned,
   overCopy,
   taskBeside,
   type Version,
@@ -98,14 +99,18 @@ function usePlacing(preview: SharePreview, props: OpenSharedProps) {
     const over = way === "plan" ? planCopy : pageCopy
     return over && version === "new" ? { over: overCopy(over) } : {}
   }
-  const beside = isPlan && planCopy === undefined ? taskBeside(preview, id) : undefined
+  const beside = copy?.kind === "task" ? undefined : taskBeside(preview, id)
   return { isPlan, target, setTarget, copy, planCopy, beside, version, setChosen, overOf }
 }
 
 type Placing = ReturnType<typeof usePlacing>
 
-function footLine({ isPlan, target, planCopy, version }: Placing): string | null {
+function footLine({ isPlan, target, copy, planCopy, version }: Placing): string | null {
   if (target === null) return "Choose the project it goes to."
+  if (isReturned(copy) && version === "new")
+    return isPlan
+      ? "Its agent brings the Plan in line. You approve it yourself."
+      : "The page goes into the task. Nothing is approved."
   if (!isPlan) return null
   return planCopy && version === "new"
     ? "The task takes this version. You approve it yourself."
@@ -193,7 +198,7 @@ function Opening({ preview, props }: { preview: SharePreview; props: OpenSharedP
       {placing.beside ? (
         <p className="os-hint" data-testid="shared-beside">
           <HistoryIcon aria-hidden="true" />
-          {besideWords(placing.beside)}
+          {besideWords(placing.beside, placing.isPlan)}
         </p>
       ) : null}
       {placing.copy ? (

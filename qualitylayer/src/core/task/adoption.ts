@@ -253,7 +253,7 @@ export async function readValidatedSource(
 }
 
 /** Someone else's plan waits for the person's own approval, whatever Settings skip for their work. */
-async function approvedByPerson(ctx: Ctx, task: Task): Promise<Task> {
+export async function approvedByPerson(ctx: Ctx, task: Task): Promise<Task> {
   if (task.stage !== "plan" || task.gateMode === "two-gates") return task
   await patchReadme(ctx, task, { gate_mode: "two-gates" })
   return { ...task, gateMode: "two-gates" }

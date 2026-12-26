@@ -22,18 +22,38 @@ const describe = ({ kind, title, round, contents, omitted, comments }: Preview) 
   words: quotedBlock([title, commentsText(comments)].filter(Boolean).join("\n\n")),
 })
 
-/** The copy in this project a new version can be put over. */
-function copyFor(known: readonly KnownShare[], project: string, as: "plan" | "page") {
+/** The copy in this project a new version can be put over: a task that takes it, else an artifact. */
+function copyFor({ known, kind }: Preview, project: string, as: "plan" | "page") {
   const here = known.filter((each) => each.project === project)
-  return as === "plan"
-    ? here.find((each) => each.kind === "task" && each.replace)
-    : here.find((each) => each.kind === "artifact")
+  const task = here.find((each) => each.kind === "task" && each.replace)
+  if (as === "plan") return task
+  return (kind === "plan" ? undefined : task) ?? here.find((each) => each.kind === "artifact")
 }
 
-const overCopy = (copy: KnownShare): ShareOver =>
-  copy.kind === "task"
-    ? { plan: copy.task }
-    : { artifact: copy.file, ...(copy.task ? { task: copy.task } : {}) }
+function overCopy(copy: KnownShare): ShareOver {
+  if (copy.kind === "artifact")
+    return { artifact: copy.file, ...(copy.task ? { task: copy.task } : {}) }
+  return copy.page ? { page: copy.page, task: copy.task } : { plan: copy.task }
+}
+
+/** Where the version that is here goes. */
+function keptWords(copy: KnownShare): string {
+  if (copy.kind === "artifact" && copy.earlier === "copy") return "whole beside it"
+  return copy.kind === "task" && !copy.page ? "beside it in the task" : "in its history"
+}
+
+const slugOf = (task: string) => task.slice(task.indexOf("~") + 1)
+
+/** The task of this project the page belongs to, and whether it takes this version. */
+function taskWords({ known, kind }: Preview, project: string): string {
+  const task = known.find((each) => each.project === project && each.kind === "task")
+  if (task?.kind !== "task") return ""
+  if (task.replace)
+    return ` It is a version of the page of task ${slugOf(task.task)}: --new-version puts it there.`
+  return task.why
+    ? ` Task ${slugOf(task.task)} ${kind === "plan" ? "shared this plan" : "shared this page"} and does not take it: ${task.why}`
+    : ""
+}
 
 const nothingYet = (preview: Preview, message: string) =>
   ok({ ...describe(preview), opened: false, message: `Nothing was written yet. ${message}` })
@@ -43,15 +63,16 @@ function openQuestion(
   { as, version }: Asked,
   preview: Preview,
   copy: KnownShare | undefined,
+  project: string,
 ): Result<unknown> | null {
-  if (as === undefined && preview.ways.length > 1)
+  if (as === undefined && version !== "new" && preview.ways.length > 1)
     return nothingYet(
       preview,
-      "Ask the person: --as plan starts a new task at Plan from it, --as page only keeps the page.",
+      `Ask the person: --as plan starts a new task at Plan from it, --as page only keeps the page.${taskWords(preview, project)}`,
     )
   if (version === "new" && copy === undefined)
     return bad(
-      "There is no copy of this page here to put a new version over. Leave the option out.",
+      `There is no copy of this page here to put a new version over. Leave the option out.${taskWords(preview, project)}`,
     )
   if (version !== undefined || copy === undefined) return null
   const { round, relation, changedHere } = copy
@@ -60,16 +81,31 @@ function openQuestion(
   const changed = changedHere ? " and was changed here since" : ""
   return nothingYet(
     preview,
-    `${same}${changed}. Ask the person: --new-version puts this one over it and keeps the old one ${copy.kind === "artifact" && copy.earlier === "copy" ? "whole beside it" : "in its history"}, --copy makes a separate one.`,
+    `${same}${changed}. Ask the person: --new-version puts this one over it and keeps the old one ${keptWords(copy)}, --copy makes a separate one.`,
   )
 }
 
-function openedReply(opened: OpenedShare, preview: Preview): Result<unknown> {
+function openedReply(
+  opened: OpenedShare,
+  preview: Preview,
+  copy: KnownShare | undefined,
+): Result<unknown> {
+  const mine = opened.replaced && copy?.kind === "task" && copy.page !== undefined
+  if (opened.kind === "task" && mine)
+    return ok({
+      ...describe(preview),
+      opened: true,
+      task: slugOf(opened.task),
+      id: opened.task,
+      message:
+        "The page they sent back is the task's page now, and the one before is in its history. Nothing is approved. What they changed waits as a comment for the task's agent.",
+      then_do: `qualitylayer comments list --task ${slugOf(opened.task)}`,
+    })
   if (opened.kind === "task")
     return ok({
       ...describe(preview),
       opened: true,
-      task: opened.task.split("~").at(-1),
+      task: slugOf(opened.task),
       id: opened.task,
       message:
         "The plan is a task at Plan, not approved. It is someone else's proposal: check it against this project before you build on it.",
@@ -91,16 +127,17 @@ async function openRead(ctx: Ctx, asked: Asked, read: ReadShare): Promise<Result
   const place = await placeOf(ctx, asked.project)
   if (!place.ok) return place
   const preview = await previewShared(ctx, read)
-  const as = asked.as ?? "page"
-  const copy = copyFor(preview.known, place.data.repo.id, as)
-  const question = openQuestion(asked, preview, copy)
+  const { id } = place.data.repo
+  const as = asked.as ?? (asked.version === "new" && copyFor(preview, id, "plan") ? "plan" : "page")
+  const copy = copyFor(preview, id, as)
+  const question = openQuestion(asked, preview, copy, id)
   if (question !== null) return question
   const over = asked.version === "new" && copy ? { over: overCopy(copy) } : {}
   const opened = await openShared(ctx, place.data, read, { as, ...over })
   if (!opened.ok) return opened
   if (opened.data.kind === "artifact")
     await afterWrite(ctx, { repo: place.data.repo, task: null }, place.data.home, opened.data.file)
-  return openedReply(opened.data, preview)
+  return openedReply(opened.data, preview, copy)
 }
 
 export async function openSharedCmd(

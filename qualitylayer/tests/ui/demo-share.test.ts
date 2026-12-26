@@ -39,6 +39,9 @@ test("a link of someone else is looked at, its password asked for, and opened", 
   expect(await openSharedApi.lookAtLink("https://once-again.shipstatic.com")).toMatchObject({
     ...{ kind: "artifact", round: 2 },
   })
+  expect(await openSharedApi.lookAtLink("https://returned-plan.shipstatic.com")).toMatchObject({
+    known: [{ kind: "task", task: "platform~demo", page: "plan", replace: true }],
+  })
   const locked = "https://locked-page.shipstatic.com/"
   expect(await refusalOf(openSharedApi.lookAtLink(locked))).toBe("password")
   expect(await refusalOf(openSharedApi.lookAtLink(locked, "guess-it"))).toBe("wrong_password")

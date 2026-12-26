@@ -249,9 +249,6 @@
     .dg-bar.tools.compact[data-testid="artifact-header"] > .dg-vs {
       display: none;
     }
-    .dg-bar.tools.compact[data-testid="artifact-header"] > .dg-share-slot {
-      display: none;
-    }
   }
   .dg-vs {
     flex: none;

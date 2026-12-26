@@ -37,7 +37,6 @@ export type ArtifactPageProps = {
   /** The artifact's agent: the chip that opens its conversation. */
   agent?: ReactNode
   /** The Share control after the agent: Share, Shared, or Shared with newer edits waiting. */
-  share?: ReactNode
   onOpenBrowser: (location: { file?: string; section?: string }) => void
   /** The right sidebar's button in the bar; a task's artifact has the shell header's instead. */
   rail?: { open: boolean; onToggle: () => void; what?: string }

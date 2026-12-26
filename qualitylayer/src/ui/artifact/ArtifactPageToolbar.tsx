@@ -286,7 +286,6 @@ type Props = {
   onViewport: (next: "desktop" | "phone") => void
   rail?: { open: boolean; onToggle: () => void; what?: string }
   agent?: ReactNode
-  share?: ReactNode
   canMark: boolean
   feedbackButton: RefObject<HTMLButtonElement | null>
   armed: boolean
@@ -320,7 +319,7 @@ type Props = {
 
 /** What stands to the right of the artifact's name while it is read: its views, marks and exports. */
 function ReadingTools(props: Props & { children: ReactNode }) {
-  const { views, narrow, fold, agent, share, actions, header, fullScreen, children } = props
+  const { views, narrow, fold, agent, actions, header, fullScreen, children } = props
   return (
     <>
       {views ? <ViewSwitch {...views} narrow={narrow || fold >= 6} /> : null}
@@ -339,7 +338,6 @@ function ReadingTools(props: Props & { children: ReactNode }) {
       )}
       <span className="dg-vs" aria-hidden="true" />
       {agent}
-      {share ? <span className="dg-share-slot">{share}</span> : null}
       <MarkTools {...props} />
       {actions && header !== undefined && !fullScreen ? (
         actions(children)

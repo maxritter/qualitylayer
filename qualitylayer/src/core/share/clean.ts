@@ -53,7 +53,7 @@ export function withoutFolders(ctx: Ctx, roots: readonly string[] = []): Cleaner
 }
 
 /** Without the mark; what stood beside it stays apart. */
-function withoutMarks(text: string): string {
+export function withoutMarks(text: string): string {
   return text.replace(FILE_MARKS, (mark: string, at: number) =>
     /^\s/.test(mark) && /[^\s/>]/.test(text[at + mark.length] ?? ">") ? " " : "",
   )

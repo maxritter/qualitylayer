@@ -162,7 +162,7 @@ export async function openOverPlan(
   if (!designs.ok) return designs
   const replaced = await replaceSharedPlan(ctx, task, source.data)
   if (!replaced.ok) {
-    await designs.data()
+    await designs.data.undo()
     return replaced
   }
   await rememberPlan(ctx, task, bundle)

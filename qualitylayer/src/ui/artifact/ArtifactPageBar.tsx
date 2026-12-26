@@ -46,7 +46,7 @@ export function ArtifactPageBar({
   const narrow = compact || (!joined && barRoom > 0 && barRoom < 1100)
   const foldKey = [
     ...[viewer.toolbarRoom, title, folder.current?.file ?? "", fullScreen, narrow],
-    ...[Boolean(props.share), Boolean(props.agent), joined ? Math.round(barRoom / 8) : ""],
+    ...[Boolean(props.agent), joined ? Math.round(barRoom / 8) : ""],
     ...[viewer.variations.count, viewer.inCanvas, editing],
   ].join("|")
   const fold = useToolbarFold(viewer.toolbar, barRoom, foldKey, mostFolds(joined, editing))
@@ -82,7 +82,6 @@ export function ArtifactPageBar({
       onViewport={view.onViewport}
       rail={props.rail}
       agent={props.agent}
-      share={props.share}
       canMark={feedback.marks}
       feedbackButton={feedback.button}
       armed={feedback.armed}

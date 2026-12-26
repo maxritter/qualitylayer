@@ -116,12 +116,23 @@ export async function addBuildComment(
  * Store a comment on an artifact. Stop drafts wait for the decision. `holder` is the task, or the
  * project's artifacts folder for an artifact outside a task.
  */
-export async function addArtifactComment(
+export const addArtifactComment = (
   ctx: Ctx,
-  holder: Pick<Task, "runtimeDir"> & { stop?: string },
+  holder: Holder,
   file: string,
   remark: string,
   spot?: ArtifactAnchor,
+): Promise<Comment> =>
+  addPageComment(ctx, holder, file, { remark, ...(spot !== undefined ? { spot } : {}) })
+
+type Holder = Pick<Task, "runtimeDir"> & { stop?: string }
+
+/** The same with what came from someone else beside the person's words. */
+export async function addPageComment(
+  ctx: Ctx,
+  holder: Holder,
+  file: string,
+  { spot, ...said }: Pick<Comment, "remark" | "spot" | "from_someone_else">,
 ): Promise<Comment> {
   return ctx.fs.withLock(join(holder.runtimeDir, "comments.lock"), async () => {
     const current = await readComments(ctx, holder)
@@ -130,7 +141,7 @@ export async function addArtifactComment(
       doc: file,
       quote: spot?.quote || spot?.section || spot?.target?.text || "",
       ...(holder.stop ? { stop: holder.stop } : {}),
-      remark,
+      ...said,
       created: ctx.clock.now(),
       ...(spot !== undefined ? { spot } : {}),
     }

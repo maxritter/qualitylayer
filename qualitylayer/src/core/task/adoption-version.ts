@@ -1,6 +1,6 @@
 // A later version of the shared plan a task started from.
 
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import type { Lineage } from "../share/types.ts"
 import {
@@ -15,8 +15,8 @@ import {
 } from "./adoption.ts"
 import { HTML_ORIGINAL } from "./adoption-page.ts"
 import { freeOriginalName, ORIGINAL_FOLDER } from "./adoption-shared.ts"
-import { isHtml } from "./adoption-source.ts"
-import type { Task } from "./store.ts"
+import { isHtml, originalNamed } from "./adoption-source.ts"
+import { readmePath, type Task } from "./store.ts"
 
 /** Whether this task still takes `lineage` as the next version of its plan: the same plan, still at Plan. */
 export async function takesVersion(
@@ -76,5 +76,19 @@ export async function replaceSharedPlan(
     )
   }
   if (next !== path) await ctx.fs.remove(path)
+  await nameNewOriginal(ctx, task, [original.file, original.sha256], [basename(next), read.digest])
   return ok(undefined)
+}
+
+/** The task's request names the original it starts from, so it names the new one now. */
+async function nameNewOriginal(
+  ctx: Ctx,
+  task: Task,
+  before: [file: string, digest: string],
+  now: [file: string, digest: string],
+): Promise<void> {
+  const path = readmePath(task)
+  const text = await ctx.fs.readFile(path)
+  const next = text.replaceAll(originalNamed(...before), originalNamed(...now))
+  if (next !== text) await ctx.fs.atomicWrite(path, next)
 }

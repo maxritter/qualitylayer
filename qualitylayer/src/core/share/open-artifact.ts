@@ -19,6 +19,7 @@ import { mutateArtifact } from "../artifact/workspace.ts"
 import { ensureProjectRegistered, workspaceFolder } from "../artifact/workspace-adopt.ts"
 import { exportName } from "../export/prepare.ts"
 import { ARTIFACT_SOURCE_MAX_BYTES } from "../home-caps.ts"
+import { trimEndCharacters } from "../text-boundaries.ts"
 import { type Bundle, type SharedFile, textOf } from "./bundle.ts"
 import { type NextCanvas, nextCanvas, type OpenedCanvas, readCanvas } from "./open-canvas.ts"
 import { shareRefused } from "./refusal.ts"
@@ -65,9 +66,7 @@ export const RESERVED = /^(?:page|selection|show-me)-/
 
 /** A free name for the page. The Library's names count too: one name finds one artifact. */
 async function freeName(ctx: Ctx, home: ProjectHome, title: string): Promise<string> {
-  const plain = exportName(title)
-    .slice(0, LASTING_NAME_MAX - 8)
-    .replace(/-+$/, "")
+  const plain = trimEndCharacters(exportName(title).slice(0, LASTING_NAME_MAX - 8), "-")
   const base = RESERVED.test(plain) ? `shared-${plain}` : plain || "shared-page"
   const folder = join(home.root, PROJECT_ARTIFACTS)
   for (let count = 1; ; count++) {

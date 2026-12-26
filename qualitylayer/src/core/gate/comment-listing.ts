@@ -45,7 +45,8 @@ function placeOf({ anchor, build, quote, spot, section }: Comment): string {
 
 export const lineOf = (comment: Comment): string => {
   const said = comment.remark.trim() || (comment.kind ? ANSWER_LABEL[comment.kind] : "")
-  return `- ${comment.id}${placeOf(comment)}: ${said}`
+  const theirs = comment.from_someone_else ? `\n${comment.from_someone_else}` : ""
+  return `- ${comment.id}${placeOf(comment)}: ${said}${theirs}`
 }
 
 /** The planner hears a page or passage while the gate is open. Other drafts stay with the person. */

@@ -9,6 +9,7 @@ import { artifactMeta, LASTING_CONFIG, LASTING_NAME_MAX, withTitle } from "../ar
 import { appearing, listFiles, taken } from "../artifact/lasting-files.ts"
 import { artifactFolder } from "../artifact/store.ts"
 import { rememberRevision } from "../artifact/workspace-history.ts"
+import { trimEndCharacters } from "../text-boundaries.ts"
 import type { SharedArtifact } from "./gather.ts"
 import { canvasPath } from "./gather-canvas.ts"
 import type { OpenedPage } from "./open-artifact.ts"
@@ -68,7 +69,7 @@ const day = new Intl.DateTimeFormat("en-GB", { dateStyle: "long" })
 
 async function freeCopyName(folder: string, name: string, at: number): Promise<string> {
   const date = new Date(at).toLocaleDateString("sv-SE")
-  const base = `${name.slice(0, LASTING_NAME_MAX - 22).replace(/-+$/, "")}-before-${date}`
+  const base = `${trimEndCharacters(name.slice(0, LASTING_NAME_MAX - 22), "-")}-before-${date}`
   for (let count = 1; ; count++) {
     const free = count === 1 ? base : `${base}-${count}`
     if (!(await taken(join(folder, free))) && !(await taken(join(folder, `${free}.html`))))

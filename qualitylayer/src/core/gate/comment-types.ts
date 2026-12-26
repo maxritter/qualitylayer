@@ -62,6 +62,8 @@ export type Comment = {
   ambiguous?: boolean
   where?: { section: string | null; original: string | null; moved: boolean; ambiguous: boolean }
   remark: string
+  /** What came with it from someone else, already quoted: a proposal its remark asks to check. */
+  from_someone_else?: string
   created: number
   /** A comment on the diff at the final approval: the file, the side and the line it is on. */
   anchor?: DiffAnchor

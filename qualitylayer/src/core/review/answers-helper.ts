@@ -59,6 +59,7 @@ function formatDocumentComment(c: Comment): string {
     `Document: ${c.doc}${section}`,
     c.quote !== "" ? `The passage: ${c.quote}` : "",
     `Comment: ${c.remark}`,
+    ...(c.from_someone_else ? [c.from_someone_else] : []),
   ]
     .filter((l) => l !== "")
     .join("\n")

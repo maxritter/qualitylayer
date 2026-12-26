@@ -143,6 +143,8 @@ const ACTIONS: Record<string, string> = {
   "api.ts viewing": "app: which page this window shows",
   "api.ts wakeReview": "task wake",
   "api.ts wakeTask": "task wake",
+  "artifact/edit/page-edit-api.ts changePage":
+    "app: writes a page's file; agents edit the file (docs: artifacts)",
   "artifact/feedback-api.ts helper":
     "app: starts a helper for a comment; the agent answers it itself",
   "artifact/feedback-api.ts post": "artifact comments",

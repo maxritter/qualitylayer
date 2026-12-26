@@ -12,6 +12,10 @@ export async function appFontFace(): Promise<string> {
     : ""
 }
 
+/** The page as its agent writes it, without the type that was put in for whoever reads it. */
+export const withoutPageFont = (html: string): string =>
+  html.replace(/<style>@font-face\{font-family:Geist;[^{}<]*\}<\/style>/g, "")
+
 /** A page set in the start's own type (`--page-font`), with that type in it. */
 export async function withPageFont(html: string): Promise<string> {
   if (!html.includes("--page-font")) return html

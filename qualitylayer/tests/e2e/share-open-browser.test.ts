@@ -8,6 +8,7 @@ import { dirname, join } from "node:path"
 import type { BrowserContext, Locator, Page, Route } from "@playwright/test"
 import { startTaskCmd } from "../../src/cli/commands/task-start.ts"
 import { addArtifactComment } from "../../src/core/gate/comment-places.ts"
+import { resolveComments } from "../../src/core/gate/comments.ts"
 import { open } from "../../src/core/gate/gate.ts"
 import { resolveRepo } from "../../src/core/paths.ts"
 import { linkText } from "../../src/core/share/link.ts"
@@ -347,7 +348,7 @@ test.skipIf(!on)(
     expect(await slugs(there)).toEqual([copy])
     await shot(page, "task-updated")
 
-    // The other project changes it and sends it back: the author's own task is named beside it.
+    // The other project changes it and sends it back.
     await plans(there, copy, "Print the version, the date and the commit")
     await goTo(at, planHash(there, copy))
     await webExpect(page.getByTestId("stop-page")).toBeVisible()
@@ -360,22 +361,60 @@ test.skipIf(!on)(
     await shot(page, "plan-you-were-sent")
     await page.keyboard.press("Escape")
     await page.keyboard.press("Escape")
-    const back = await openShared(at, await shareLink(page, "plan-share-back"))
+    const returned = await shareLink(page, "plan-share-back")
+
+    // It goes into the author's own task, which says first that she changed the page since.
+    const mine = await here.load(slug)
+    const changed = planPage("Print the version and the date, small")
+    await Bun.write(join(mine.dir, "artifacts/page-plan.html"), changed)
+    const back = await openShared(at, returned)
     expect(await facts(back)).toContain("version 3")
-    await into(page, back, here)
-    await webExpect(back.getByTestId("shared-beside")).toContainText("Version 2 is here")
+    const choice = back.getByTestId("shared-version")
+    await webExpect(choice).toContainText(`New version of ${mine.title}`)
+    await webExpect(choice).toContainText("Version 2 is here, and you changed it since.")
     await shot(page, "open-plan-back")
-    await back.getByRole("button", { name: "Save as artifact" }).click()
-    await webExpect(page.getByTestId("artifact-page")).toBeVisible()
+    await back.getByRole("button", { name: "Update the task" }).click()
+    await webExpect(back).toHaveCount(0)
     await webExpect(
-      page
-        .getByTestId("artifact-page")
-        .locator("iframe")
-        .first()
-        .contentFrame()
-        .locator("h1")
-        .first(),
+      page.getByTestId("stop-page").locator("iframe").first().contentFrame().locator("h1"),
     ).toContainText("and the commit")
+    await webExpect(page.getByTestId("stop-comments")).toBeVisible()
+    await page.getByText("Your comments", { exact: true }).click()
+    await shot(page, "plan-came-back")
+    expect(await slugs(here)).toEqual([slug])
+
+    // Its planner reads what changed, quoted, brings the Plan in line and asks again; she approves.
+    const told = await at.repo.run(["comments", "list", "--task", slug, "--json"], {
+      env: at.repo.env,
+    })
+    const { comments } = JSON.parse(told.stdout) as {
+      comments: { id: string; from_someone_else?: string }[]
+    }
+    const [comment] = comments.filter((each) => each.from_someone_else !== undefined)
+    expect(comment?.from_someone_else).toContain("Before: Print the version and the date, small")
+    expect(comment?.from_someone_else).toContain(
+      "After: Print the version, the date and the commit",
+    )
+    expect(comment?.from_someone_else).toStartWith("Quoted:")
+    const ids = comments.map(({ id }) => id)
+    await resolveComments(here.ctx, mine, ids, "Taken into the Plan", true)
+    value(await open(here.ctx, await here.load(slug), "01-plan.md"))
+    expect((await here.load(slug)).stage).toBe("plan")
+    await goTo(at, planHash(here, slug))
+    await page.getByRole("button", { name: "Approve Plan", exact: true }).click()
+    await page.getByRole("button", { name: "Approve & start", exact: true }).click()
+    await webExpect.poll(async () => (await here.load(slug)).stage).toBe("implement")
+
+    // Once approved it takes no other version, and says why.
+    await goTo(at, planHash(there, copy))
+    await webExpect(page.getByTestId("stop-page")).toBeVisible()
+    await plans(there, copy, "Print everything")
+    await page.reload()
+    const late = await openShared(at, await shareLink(page, "plan-share-late"))
+    await facts(late)
+    await into(page, late, here)
+    await webExpect(late.getByTestId("shared-beside")).toContainText("approved already")
+    await shot(page, "open-plan-late")
     expect(at.errors).toEqual([])
   },
   240_000,

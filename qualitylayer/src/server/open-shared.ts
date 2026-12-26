@@ -6,23 +6,18 @@ import type { Answers } from "../core/config-values.ts"
 import type { RepoRef } from "../core/paths.ts"
 import type { Bundle } from "../core/share/bundle.ts"
 import { readBundle } from "../core/share/bundle-read.ts"
-import { contentsOf, type SharedArtifact } from "../core/share/gather.ts"
+import { contentsOf } from "../core/share/gather.ts"
 import { SHARE_TITLE_MAX } from "../core/share/limits.ts"
-import { firstVersion } from "../core/share/lineage.ts"
-import { type OpenedPage, openAsNew, openedPage, plainPage } from "../core/share/open-artifact.ts"
+import { type OpenedPage, openedPage, plainPage } from "../core/share/open-artifact.ts"
 import { openAsPlan, openOverPlan } from "../core/share/open-plan.ts"
-import { openOver } from "../core/share/open-version.ts"
-import { saveReceived } from "../core/share/received.ts"
-import { isLibraryPage, saveSharedPage, sharedPage } from "../core/share/records.ts"
-import { shareRefused } from "../core/share/refusal.ts"
 import type { OpenedShare, ShareOver, SharePreview } from "../core/share/types.ts"
 import { oneLine } from "../core/share/words.ts"
 import type { Task } from "../core/task/store.ts"
 import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import { locate } from "./api-locate.ts"
 import { findProject, projectHomes } from "./artifacts-list.ts"
-import { currentVersion, type ShareTarget } from "./share-page.ts"
-import { targetOfFile } from "./share-target.ts"
+import { elsewhere, openPage, openPageOver } from "./open-shared-page.ts"
+import { openReturned } from "./returned-page.ts"
 import { knownCopies, taskIdOf } from "./shared-copies.ts"
 
 /** A page as it was read: checked, nothing written. */
@@ -63,30 +58,6 @@ export async function previewShared(
     ways: bundle?.kind === "plan" ? ["plan", "page"] : ["page"],
     known: await knownCopies(ctx, bundle),
   }
-}
-
-/**
- * Remembers which version stands here, so the next one is recognised and a share of it goes on. A page
- * without QualityLayer's data starts a history of its own; it is someone else's all the same.
- */
-async function rememberOpened(
-  ctx: Ctx,
-  target: ShareTarget,
-  title: string,
-  bundle: Bundle | null,
-): Promise<void> {
-  const version = await currentVersion(ctx, target)
-  const content = version.ok ? version.data.content : ""
-  const at = ctx.clock.now()
-  const { link, linked } = (await sharedPage(ctx, target.repoId, target.page)) ?? {}
-  await saveSharedPage(ctx, target.repoId, {
-    page: target.page,
-    ...{ title, at, content },
-    lineage: bundle?.lineage ?? firstVersion(content),
-    ...(link ? { link } : {}),
-    ...(linked ? { linked } : {}),
-    received: { at, comments: bundle?.comments ?? [] },
-  })
 }
 
 export type OpenPlace = {
@@ -133,76 +104,6 @@ async function openPlan(
   })
 }
 
-async function openPage(
-  ctx: Ctx,
-  { repo, home }: OpenPlace,
-  page: OpenedPage,
-  bundle: Bundle | null,
-): Promise<Result<OpenedShare>> {
-  const opened = await openAsNew(ctx, home, page)
-  if (!opened.ok) return opened
-  const { name, file } = opened.data
-  const target = await targetOfFile(ctx, "project", repo.id, file)
-  if (target.ok) await rememberOpened(ctx, target.data, page.title, bundle)
-  return ok({
-    ...{ kind: "artifact", project: repo.id, name, file, title: page.title, replaced: false },
-  })
-}
-
-const elsewhere = () =>
-  shareRefused(
-    "refused",
-    "The page here is not an earlier version of this one. Open it as a separate copy instead.",
-  )
-
-/** The copy a version may be put over: this project's, no page of the Library, and the same page. */
-async function copyToReplace(
-  ctx: Ctx,
-  repo: RepoRef,
-  { artifact, task }: { artifact: string; task?: string },
-  { lineage }: Bundle,
-): Promise<Result<ShareTarget & { artifact: SharedArtifact }>> {
-  const target = await targetOfFile(ctx, task ? "task" : "project", task ?? repo.id, artifact)
-  if (!target.ok) return target
-  const { data } = target
-  if (!("artifact" in data))
-    return err({ code: "bad_args", message: "A task's own page is drawn there, not opened over." })
-  if (data.repoId !== repo.id || isLibraryPage(data.page)) return elsewhere()
-  const here = await sharedPage(ctx, repo.id, data.page)
-  return here?.lineage.id === lineage.id ? ok(data) : elsewhere()
-}
-
-/** The new version over the copy it is a version of. */
-async function openPageOver(
-  ctx: Ctx,
-  { repo }: OpenPlace,
-  page: OpenedPage,
-  { bundle, over }: { bundle: Bundle; over: { artifact: string; task?: string } },
-): Promise<Result<OpenedShare>> {
-  const found = await copyToReplace(ctx, repo, over, bundle)
-  if (!found.ok) return found
-  const { artifact, page: here } = found.data
-  const before = await sharedPage(ctx, repo.id, here)
-  const opened = await openOver(ctx, artifact, page)
-  if (!opened.ok) return opened
-  const { file, earlier } = opened.data
-  const { task } = over
-  // Its first page can have another name now, so the copy is looked up again.
-  const target = await targetOfFile(ctx, task ? "task" : "project", task ?? repo.id, file)
-  if (!target.ok) return target
-  await rememberOpened(ctx, target.data, page.title, bundle)
-  if (earlier && before?.received)
-    await saveReceived(
-      ctx,
-      { repoId: repo.id, page: here.replace(/[^:/]+$/, earlier.name) },
-      { title: earlier.title, received: before.received },
-    )
-  return ok({
-    ...{ kind: "artifact", project: repo.id, ...opened.data, title: page.title, replaced: true },
-    ...(task ? { task } : {}),
-  })
-}
-
 /** Writes what was read, once the person said as what and where. */
 export async function openShared(
   ctx: Ctx,
@@ -211,12 +112,24 @@ export async function openShared(
   asked: { as: "plan" | "page"; over?: ShareOver; answers?: Answers },
 ): Promise<Result<OpenedShare>> {
   const { bundle, page: html } = read
+  if (bundle && asked.over && "page" in asked.over)
+    return openReturned(ctx, place.repo, bundle, asked.over)
   if (asked.as === "plan")
-    return bundle?.kind === "plan" ? openPlan(ctx, place, bundle, asked) : onlyPlans()
+    return bundle?.kind === "plan"
+      ? openPlan(ctx, place, bundle, asked)
+      : Promise.resolve(onlyPlans())
   const page = bundle ? openedPage(bundle, html) : plainPage(html, titleOf(read))
-  if (!page.ok) return page
-  const { over } = asked
-  if (over === undefined || bundle === null) return openPage(ctx, place, page.data, bundle)
-  if ("plan" in over) return onlyPlans()
-  return openPageOver(ctx, place, page.data, { bundle, over })
+  return page.ok ? openAsPage(ctx, place, { page: page.data, bundle }, asked.over) : page
+}
+
+function openAsPage(
+  ctx: Ctx,
+  place: OpenPlace,
+  { page, bundle }: { page: OpenedPage; bundle: Bundle | null },
+  over: ShareOver | undefined,
+): Promise<Result<OpenedShare>> {
+  if (over === undefined || bundle === null) return openPage(ctx, place, page, bundle)
+  return "artifact" in over
+    ? openPageOver(ctx, place, page, { bundle, over })
+    : Promise.resolve(onlyPlans())
 }

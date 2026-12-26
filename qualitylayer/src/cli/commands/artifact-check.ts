@@ -5,6 +5,8 @@ import { artifactMeta } from "../../core/artifact/format.ts"
 import { missingTargets } from "../../core/artifact/missing-targets.ts"
 import { pageSections, plainArtifactCheck } from "../../core/artifact/plain-check.ts"
 import type { ArtifactFile } from "../../core/artifact/store.ts"
+import { quotedBlock } from "../../core/quoted.ts"
+import { isReceivedAt } from "../../core/share/received.ts"
 import { stopOfFile } from "../../core/stop/stops.ts"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
 import { findChrome, NO_CHROME } from "../../server/render.ts"
@@ -144,6 +146,12 @@ async function checkDesign(
   })
 }
 
+/** The names of the parts of someone else's page are their words. */
+const withTheirSections = <T extends { sections?: unknown }>(result: T) =>
+  result.sections === undefined
+    ? result
+    : { ...result, sections: quotedBlock(JSON.stringify(result.sections)) }
+
 export async function checkArtifactCmd(
   ctx: Ctx,
   at: Where,
@@ -195,17 +203,20 @@ export async function checkArtifactCmd(
         : sourceCheck(ctx, source),
     )
   }
+  const told = (await isReceivedAt(ctx, found.data.entry.path))
+    ? results.map(withTheirSections)
+    : results
   // Several changed pages: one verdict, each finding with its page, each page's own result below.
   return ok(
-    results.length === 1
-      ? results[0]
+    told.length === 1
+      ? told[0]
       : {
           scope: found.data.home.scope,
           valid: results.every((each) => each.valid),
           findings: results.flatMap((each) =>
             each.findings.map((finding) => ({ page: each.page, ...finding })),
           ),
-          pages: results,
+          pages: told,
         },
   )
 }

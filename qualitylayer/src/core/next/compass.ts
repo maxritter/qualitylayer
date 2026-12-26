@@ -16,6 +16,7 @@ import { hasBriefBeenSeen } from "../next-once.ts"
 import { type RepoRef, resolveRepo } from "../paths.ts"
 import { reviewCompass } from "../review/review-only-brief.ts"
 import { openPageFields, type PageField } from "../stop/reply.ts"
+import { titleForAgent } from "../task/adoption-context.ts"
 import { isArchived } from "../task/archive.ts"
 import { sessionKey } from "../task/binding.ts"
 import type { VerifyMode } from "../task/stages.ts"
@@ -174,7 +175,7 @@ async function taskCompass(ctx: Ctx, task: Task, words: string): Promise<Result<
   const plan = await planNotes(ctx, task, state, findingQuestion !== null)
   return ok({
     task: task.slug,
-    title: task.title,
+    title: await titleForAgent(ctx, task),
     ...(state.stage === "chat"
       ? { request: String((await readmeFrontmatter(ctx, task)).request ?? task.title) }
       : {}),

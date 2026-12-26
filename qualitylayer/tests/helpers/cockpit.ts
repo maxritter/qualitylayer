@@ -69,16 +69,31 @@ export function testPort(): number {
   return port
 }
 
-/** The calls a browser makes to a running Cockpit: the launch token and its own origin. */
+/** The cookie of a browser the server's key signed in: approvals and answers need one. */
+export async function browserCookie(base: string, token: string): Promise<string> {
+  const headers = { "x-qualitylayer-token": token, origin: base }
+  const answer = await fetch(`${base}/api/session`, { method: "POST", headers })
+  return answer.headers.get("set-cookie")?.split(";")[0] ?? ""
+}
+
+/** The calls a browser makes to a running Cockpit: its session, the launch token and its own origin. */
 function connect(lock: { port: number; token: string }) {
   const { port, token } = lock
   const base = `http://127.0.0.1:${port}`
-  const api = (path: string, init: RequestInit = {}) =>
+  let signedIn: Promise<string> | undefined
+  /** What the person does on a task needs their browser's session. */
+  const session = async (path: string, method = "GET"): Promise<Record<string, string>> => {
+    if (method === "GET" || !path.startsWith("/api/tasks/")) return {}
+    signedIn ??= browserCookie(base, token)
+    return { cookie: await signedIn }
+  }
+  const api = async (path: string, init: RequestInit = {}) =>
     fetch(`${base}${path}`, {
       ...init,
       headers: {
         "x-qualitylayer-token": token,
         origin: base,
+        ...(await session(path, init.method)),
         ...(init.body !== undefined ? { "content-type": "application/json" } : {}),
         ...(init.headers as Record<string, string> | undefined),
       },

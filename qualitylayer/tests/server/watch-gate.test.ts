@@ -123,12 +123,12 @@ test("it reads, and the App's own browser and this computer's key go on changing
 })
 
 test("a body past the limit of its kind is refused before a route reads it", async () => {
-  const key = { "x-qualitylayer-token": TOKEN }
+  const person = await cookieOf(true)
   const send = (path: string, bytes: number, headers: Record<string, string> = {}) =>
     handler(
       new Request(`${BASE}${path}`, {
         method: "POST",
-        headers: { host: `127.0.0.1:${PORT}`, origin: BASE, ...key, ...headers },
+        headers: { host: `127.0.0.1:${PORT}`, origin: BASE, ...person, ...headers },
         // A stream names no length, so only what arrives can be counted.
         body: new ReadableStream({
           start(controller) {

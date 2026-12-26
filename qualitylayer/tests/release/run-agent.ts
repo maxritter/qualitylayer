@@ -93,6 +93,7 @@ import { loadTask } from "../../src/core/task/store.ts"
 import { realCtx } from "../../src/ctx.ts"
 import { locate } from "../../src/server/api.ts"
 import { TerminalReceiver } from "../../src/ui/agent-window/transport.ts"
+import { browserCookie } from "../helpers/cockpit.ts"
 import { entitleState } from "../helpers/entitled.ts"
 import { BINARY, ensureBuilt } from "../helpers/tmpRepo.ts"
 import { placeAntigravityIntegration } from "./antigravity-prompt.ts"
@@ -2646,6 +2647,7 @@ async function main(): Promise<void> {
     running?.kill("SIGTERM")
     throw new Error(message)
   }
+  let signedIn: string | undefined
   const api = async (path: string, init: RequestInit = {}) => {
     if (init.method === "POST" && !path.endsWith("/stop")) selectedSet?.assertContinuity()
     if (accessState.stop)
@@ -2655,12 +2657,14 @@ async function main(): Promise<void> {
       return failCockpit(`The evaluation Cockpit exited with code ${cockpit.exitCode}`)
     let response: Response
     try {
+      if (!pairedApi) signedIn ??= await browserCookie(base, lock?.token ?? "")
       response = pairedApi
         ? await pairedApi(path, init)
         : await fetch(`${base}${path}`, {
             ...init,
             headers: {
               "x-qualitylayer-token": lock?.token ?? "",
+              cookie: signedIn ?? "",
               origin: base,
               "content-type": "application/json",
             },

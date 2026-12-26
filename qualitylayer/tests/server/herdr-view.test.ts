@@ -369,7 +369,7 @@ describe("herdrView board and task payloads", () => {
     const url = new URL(
       `http://127.0.0.1:41999/api/herdr/view?folder=${encodeURIComponent(app.dir)}`,
     )
-    const response = await herdrRoute(app.ctx, new Request(url), url)
+    const response = await herdrRoute(app.ctx, { port: 41999, token: "key" }, new Request(url), url)
     expect(response).not.toBeNull()
     expect(response?.status).toBe(200)
     const payload = (await response?.json()) as { ok: true } & HerdrView

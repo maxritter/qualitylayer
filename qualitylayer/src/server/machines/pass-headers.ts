@@ -4,7 +4,13 @@
 
 import type { IncomingHttpHeaders, IncomingMessage, OutgoingHttpHeaders } from "node:http"
 
-import { type GuardConfig, hasKeyHeader, type Refusal, sessionAuthority } from "../guard.ts"
+import {
+  type GuardConfig,
+  hasKeyHeader,
+  type Refusal,
+  SESSION_HEADER,
+  sessionAuthority,
+} from "../guard.ts"
 
 /** Where ssh's forward to the machine ends on this computer; never a port on 127.0.0.1. */
 export type LocalEnd = { socket: string } | { host: string; port: number }
@@ -41,7 +47,14 @@ export const NOT_CONNECTED: Refusal = { status: 502, reason: "the machine is not
 export const FOREIGN_HOST: Refusal = { status: 403, reason: "foreign host" }
 
 /** What the browser sent to prove who it is; the machine gets its own proof instead. */
-const NEVER_PASSED = new Set(["cookie", "host", "origin", "referer", "x-qualitylayer-token"])
+const NEVER_PASSED = new Set([
+  "cookie",
+  "host",
+  "origin",
+  "referer",
+  "x-qualitylayer-token",
+  SESSION_HEADER,
+])
 
 const headerValue = (value: string | string[] | undefined): string | null =>
   value === undefined ? null : Array.isArray(value) ? value.join(", ") : value

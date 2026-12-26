@@ -11,6 +11,7 @@ import { reachPlanGate } from "../cli/build-session.ts"
 import { admitted } from "../helpers/admission.ts"
 import { present } from "../helpers/present"
 import { leaveAtPlan, runAgent } from "../helpers/scriptedAgent.ts"
+import { signedIn } from "../helpers/signedIn.ts"
 import { keepRequest, replaceBody, TASK_PLAN, TASK_PLAN_AGENTS } from "../helpers/taskDocs.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 import { typedInChat } from "../helpers/typedInChat.ts"
@@ -45,7 +46,10 @@ async function world(options: Parameters<typeof runAgent>[2] | "plan-gate"): Pro
   const ctx = realCtx({ env: repo.env, cwd: repo.repo })
   const { createHandler } = await import("../../src/server/serve.ts")
   const { Hub } = await import("../../src/server/watch.ts")
-  const handle = createHandler(admitted(ctx), { port: PORT, token: TOKEN }, new Hub())
+  const handle = signedIn(
+    createHandler(admitted(ctx), { port: PORT, token: TOKEN }, new Hub()),
+    TOKEN,
+  )
   const call = (path: string, init: RequestInit = {}) =>
     handle(
       new Request(`${BASE}${path}`, {

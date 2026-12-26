@@ -1,5 +1,6 @@
-// Talks to QualityLayer's App server on this computer with the App's own key, as the App does: the
-// panel's answers and approvals are the person's, and they wake the agent like an App click.
+// Talks to QualityLayer's App server on this computer. The panel signs in with the App's key once and
+// then carries a session of its own, as a paired browser does: the server takes the person's answers
+// and approvals only with one, and they wake the agent like an App click.
 import { exec, readTextFile } from "herdr";
 import { artifactOpenArgs, artifactRoute } from "./model.js";
 
@@ -26,17 +27,45 @@ export async function ensureServer() {
   await ql(["app", "ensure"], { timeout: 60_000 }).catch(() => null);
 }
 
+/** This panel's session, by the key it signed in with: another key is another server. */
+let signedIn = { key: null, session: null };
+
+async function newSession({ port, token }) {
+  const headers = { "x-qualitylayer-token": token };
+  const response = await fetch(`http://127.0.0.1:${port}/api/herdr/session`, { method: "POST", headers });
+  return (await response.json()).session;
+}
+
+function signIn(found) {
+  signedIn = { key: found.token, session: newSession(found) };
+  signedIn.session.catch(() => {
+    signedIn = { key: null, session: null };
+  });
+}
+
+/** Sends one request with the panel's session, and signs in again when the server no longer knows it. */
+async function send(found, path, init) {
+  const ask = async session =>
+    fetch(`http://127.0.0.1:${found.port}${path}`, {
+      ...init,
+      headers: { ...init.headers, "x-qualitylayer-session": await session },
+    });
+  if (signedIn.key !== found.token) signIn(found);
+  const held = signedIn.session;
+  const response = await ask(held);
+  if (response.status !== 401) return response;
+  if (signedIn.session === held) signIn(found);
+  return ask(signedIn.session);
+}
+
 /** One call to the App server; `{ ok: false, offline: true }` while it does not run. */
 export async function call(method, path, body) {
   const found = await lock();
   if (found === null) return { ok: false, offline: true, message: "QualityLayer's App server is not running." };
   try {
-    const response = await fetch(`http://127.0.0.1:${found.port}${path}`, {
+    const response = await send(found, path, {
       method,
-      headers: {
-        "x-qualitylayer-token": found.token,
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
-      },
+      headers: body === undefined ? {} : { "content-type": "application/json" },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const data = await response.json().catch(() => null);

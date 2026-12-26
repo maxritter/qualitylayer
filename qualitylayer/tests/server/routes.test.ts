@@ -17,6 +17,7 @@ import type { Hub as HubType } from "../../src/server/watch.ts"
 import { admitted } from "../helpers/admission.ts"
 import { cardsOfSlices } from "../helpers/fixtures.ts"
 import { leaveAtPlan, runAgent } from "../helpers/scriptedAgent.ts"
+import { signedIn } from "../helpers/signedIn.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 const TOKEN = "test-token-test-token-test-token"
@@ -74,7 +75,7 @@ beforeAll(async () => {
   const { createHandler } = await import("../../src/server/serve.ts")
   const { Hub } = await import("../../src/server/watch.ts")
   hub = new Hub()
-  handle = createHandler(admitted(ctx), { port: PORT, token: TOKEN }, hub)
+  handle = signedIn(createHandler(admitted(ctx), { port: PORT, token: TOKEN }, hub), TOKEN)
 
   const listed = await data("/api/tasks")
   taskId = encodeURIComponent((listed.body.tasks as { id: string }[])[0]?.id ?? "")
@@ -692,7 +693,10 @@ describe("a task in Verify: its quality pass", () => {
     const there = realCtx({ env: verifying.env, cwd: verifying.repo })
     const { createHandler } = await import("../../src/server/serve.ts")
     const { Hub } = await import("../../src/server/watch.ts")
-    const own = createHandler(admitted(there), { port: PORT, token: TOKEN }, new Hub())
+    const own = signedIn(
+      createHandler(admitted(there), { port: PORT, token: TOKEN }, new Hub()),
+      TOKEN,
+    )
     const request = (path: string) =>
       own(
         new Request(`${BASE}${path}`, {
@@ -794,10 +798,13 @@ describe("pairing: a browser holds a session cookie, never the key", () => {
     let at = Date.now()
     const { createHandler } = await import("../../src/server/serve.ts")
     const { Hub } = await import("../../src/server/watch.ts")
-    const timed = createHandler(
-      admitted({ ...ctx, clock: { ...ctx.clock, now: () => at } }),
-      { port: PORT, token: TOKEN },
-      new Hub(),
+    const timed = signedIn(
+      createHandler(
+        admitted({ ...ctx, clock: { ...ctx.clock, now: () => at } }),
+        { port: PORT, token: TOKEN },
+        new Hub(),
+      ),
+      TOKEN,
     )
     const first = await code(false, timed)
     at += 59_000
@@ -856,10 +863,13 @@ describe("pairing: a browser holds a session cookie, never the key", () => {
     const { createHandler } = await import("../../src/server/serve.ts")
     const { loadSessions } = await import("../../src/server/sessions.ts")
     const { Hub } = await import("../../src/server/watch.ts")
-    const restarted = createHandler(
-      admitted(ctx),
-      { port: PORT, token: TOKEN, sessions: await loadSessions(ctx) },
-      new Hub(),
+    const restarted = signedIn(
+      createHandler(
+        admitted(ctx),
+        { port: PORT, token: TOKEN, sessions: await loadSessions(ctx) },
+        new Hub(),
+      ),
+      TOKEN,
     )
     expect((await visit("/api/tasks", withCookie(cookie), restarted)).status).toBe(200)
   })
@@ -870,7 +880,10 @@ describe("pairing: a browser holds a session cookie, never the key", () => {
     const { createHandler } = await import("../../src/server/serve.ts")
     const { Hub } = await import("../../src/server/watch.ts")
     const otherToken = "other-token-other-token-other-token"
-    const other = createHandler(admitted(ctx), { port: PORT, token: otherToken }, new Hub())
+    const other = signedIn(
+      createHandler(admitted(ctx), { port: PORT, token: otherToken }, new Hub()),
+      TOKEN,
+    )
     const otherCode = async () => {
       const made = await other(
         new Request(`${BASE}/api/pair`, {

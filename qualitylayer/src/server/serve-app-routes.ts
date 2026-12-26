@@ -142,7 +142,7 @@ export async function handleAppSubsystemRoutes(
     (await catalogRoute(ctx, request, url, mayChange)) ??
     (await machinesRoute(request, machineConfig, () => mayChange)) ??
     (await projectLookRoute(ctx, checked, request, () => hub.publish({ type: "task-changed" }))) ??
-    (await herdrRoute(ctx, request, url)) ??
+    (await herdrRoute(ctx, checked, request, url)) ??
     (await diskUseRoute(ctx, checked, request)) ??
     (await serverPortRoute(checked, request, deps.server)) ??
     (await deps.memory(request, keyPaired)) ??

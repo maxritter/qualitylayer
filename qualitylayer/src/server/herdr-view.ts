@@ -13,6 +13,7 @@ import { type Ctx, err, ok, type Result } from "../ctx.ts"
 import type { QuestionBatch } from "../interaction/contracts.ts"
 import { listAllTasks, listProjects, type TaskDetail, type TaskSummary, taskDetail } from "./api.ts"
 import { locate } from "./api-locate.ts"
+import { type GuardConfig, hasKeyHeader } from "./guard.ts"
 import { herdrArtifacts } from "./herdr-view-artifacts.ts"
 import { herdrMemory } from "./herdr-view-memory.ts"
 import { projectForFolder, taskForFolder } from "./herdr-view-model.ts"
@@ -317,8 +318,20 @@ const HERDR_ROUTES = new Map<string, HerdrHandler>([
   ["/api/herdr/memory", (ctx, params) => herdrMemory(ctx, params.get("folder"))],
 ])
 
-/** Read-only Herdr Desktop routes: `/api/herdr/{view,artifacts,memory}`. */
-export async function herdrRoute(ctx: Ctx, request: Request, url: URL): Promise<Response | null> {
+/**
+ * Herdr Desktop's routes: `GET /api/herdr/{view,artifacts,memory}`, and `POST /api/herdr/session`,
+ * where the panel trades the App's key for a session of its own. The person's clicks there carry it.
+ */
+export async function herdrRoute(
+  ctx: Ctx,
+  checked: GuardConfig,
+  request: Request,
+  url: URL,
+): Promise<Response | null> {
+  if (request.method === "POST" && url.pathname === "/api/herdr/session") {
+    if (!checked.sessions || !hasKeyHeader(request, checked)) return null
+    return json(ok({ session: await checked.sessions.start(true, "interactive") }))
+  }
   if (request.method !== "GET") return null
   const handler = HERDR_ROUTES.get(url.pathname)
   if (!handler) return null

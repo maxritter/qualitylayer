@@ -13,6 +13,7 @@ import {
 } from "../../src/server/api.ts"
 import { admitted } from "../helpers/admission.ts"
 import { approvedTask, type LandingWorld, landingWorld } from "../helpers/landingTask.ts"
+import { signedIn } from "../helpers/signedIn.ts"
 import { type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 let repo: TmpRepo
@@ -254,7 +255,10 @@ describe("the routes", () => {
   async function call(path: string, init: RequestInit & { token?: boolean } = {}) {
     const { createHandler } = await import("../../src/server/serve.ts")
     const { Hub } = await import("../../src/server/watch.ts")
-    const handle = createHandler(admitted(world.ctx), { port: PORT, token: TOKEN }, new Hub())
+    const handle = signedIn(
+      createHandler(admitted(world.ctx), { port: PORT, token: TOKEN }, new Hub()),
+      TOKEN,
+    )
     const { token = true, ...rest } = init
     return handle(
       new Request(`${BASE}${path}`, {

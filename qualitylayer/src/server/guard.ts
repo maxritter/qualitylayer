@@ -15,11 +15,16 @@ export type GuardConfig = {
 
 export type Refusal = { status: number; reason: string }
 
+/** Where the Herdr panel, which keeps no cookies, carries the session it signed in for. */
+export const SESSION_HEADER = "x-qualitylayer-session"
+
 /**
- * The session id the request's cookie carries for the server that holds `token`, or null. Another
- * server's cookie (same host name, other port) is not ours and is never read.
+ * The session id the request carries for the server that holds `token`, or null: the panel's header,
+ * else the cookie. Another server's cookie (same host name, other port) is not ours and is never read.
  */
 export function sessionOf(request: Request, token: string): string | null {
+  const panel = request.headers.get(SESSION_HEADER)
+  if (panel !== null) return panel
   const own = sessionCookieName(token)
   for (const part of (request.headers.get("cookie") ?? "").split(";")) {
     const [name, ...value] = part.trim().split("=")

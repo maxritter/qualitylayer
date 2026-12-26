@@ -15,6 +15,7 @@ import { createHandler } from "../../src/server/serve.ts"
 import { Hub } from "../../src/server/watch.ts"
 import { admitted } from "../helpers/admission.ts"
 import { planWithDoneMeans, writePlanBody } from "../helpers/scriptedAgent.ts"
+import { signedIn } from "../helpers/signedIn.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 const base = "http://127.0.0.1:41971"
@@ -31,7 +32,7 @@ async function world() {
   const found = await resolveRepo(ctx)
   if (!found.ok) throw new Error(found.error.message)
   const task = await createTask(ctx, found.data, "answer with supporting files", { answers: "app" })
-  const handler = createHandler(admitted(ctx), { port: 41971, token }, new Hub())
+  const handler = signedIn(createHandler(admitted(ctx), { port: 41971, token }, new Hub()), token)
   const path = `/api/tasks/${encodeURIComponent(`${found.data.id}~${task.slug}`)}`
   const request = (suffix: string, body?: BodyInit, authorized = true) =>
     handler(

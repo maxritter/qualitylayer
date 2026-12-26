@@ -102,7 +102,7 @@ describe("herdrArtifacts", () => {
 
   test("serves /api/herdr/artifacts via herdrRoute with null project on unmatched folder", async () => {
     const url = new URL("http://127.0.0.1:41999/api/herdr/artifacts?folder=/unmatched")
-    const response = await herdrRoute(app.ctx, new Request(url), url)
+    const response = await herdrRoute(app.ctx, { port: 41999, token: "key" }, new Request(url), url)
     expect(response?.status).toBe(200)
     const body = (await response?.json()) as { ok: true } & HerdrArtifactsReply
     expect(body.ok).toBe(true)
@@ -233,7 +233,12 @@ describe("herdrMemory", () => {
       const url = new URL(
         `http://127.0.0.1:41999/api/herdr/memory?folder=${encodeURIComponent(app.dir)}`,
       )
-      const response = await herdrRoute(app.ctx, new Request(url), url)
+      const response = await herdrRoute(
+        app.ctx,
+        { port: 41999, token: "key" },
+        new Request(url),
+        url,
+      )
       expect(response?.status).toBe(200)
       const body = (await response?.json()) as { ok: true } & HerdrMemoryReply
       expect(body).toEqual({

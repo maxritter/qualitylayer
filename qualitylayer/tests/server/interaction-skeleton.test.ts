@@ -4,12 +4,13 @@ import { realCtx } from "../../src/ctx.ts"
 import { createHandler } from "../../src/server/serve.ts"
 import { Hub } from "../../src/server/watch.ts"
 import { admitted } from "../helpers/admission.ts"
+import { signedIn } from "../helpers/signedIn.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 const base = "http://127.0.0.1:41979"
 const token = "interaction-skeleton-test-token"
 let repo: TmpRepo
-let handle: ReturnType<typeof createHandler>
+let handle: ReturnType<typeof signedIn>
 let id: string
 
 function request(path: string, method = "GET", authenticated = true) {
@@ -29,10 +30,13 @@ beforeAll(async () => {
   await ensureBuilt()
   repo = await tmpRepo()
   expect((await repo.run(["task", "start", "show a shared interaction frame"])).json.ok).toBe(true)
-  handle = createHandler(
-    admitted(realCtx({ env: repo.env, cwd: realpathSync(repo.repo) })),
-    { port: 41979, token },
-    new Hub(),
+  handle = signedIn(
+    createHandler(
+      admitted(realCtx({ env: repo.env, cwd: realpathSync(repo.repo) })),
+      { port: 41979, token },
+      new Hub(),
+    ),
+    token,
   )
   const list = await request("/api/tasks")
   id = ((await list.json()) as { tasks: { id: string }[] }).tasks[0]?.id ?? ""

@@ -7,6 +7,7 @@ import { reachPlanGate } from "../cli/build-session.ts"
 import { admitted } from "../helpers/admission.ts"
 import { present } from "../helpers/present"
 import { planWithDoneMeans, writePlanBody } from "../helpers/scriptedAgent.ts"
+import { signedIn } from "../helpers/signedIn.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 let repo: TmpRepo
@@ -21,10 +22,13 @@ test("bulk agreement rejects all stale points and keeps an existing change reque
     planWithDoneMeans(["Outcome one", "Outcome two", "Outcome three"]),
   )
   const base = "http://127.0.0.1:41978"
-  const handle = createHandler(
-    admitted(realCtx({ env: repo.env, cwd: realpathSync(repo.repo) })),
-    { port: 41978, token: "bulk-test" },
-    new Hub(),
+  const handle = signedIn(
+    createHandler(
+      admitted(realCtx({ env: repo.env, cwd: realpathSync(repo.repo) })),
+      { port: 41978, token: "bulk-test" },
+      new Hub(),
+    ),
+    "bulk-test",
   )
   const request = (path: string, body?: unknown) =>
     handle(
@@ -86,10 +90,13 @@ test("Undo reopens a Plan decision even when its agreement was already picked up
   repo = await tmpRepo()
   const trace = { taskSlug: (await reachPlanGate(repo, "add a --version flag")).slug }
   const base = "http://127.0.0.1:41978"
-  const handle = createHandler(
-    admitted(realCtx({ env: repo.env, cwd: realpathSync(repo.repo) })),
-    { port: 41978, token: "undo-test" },
-    new Hub(),
+  const handle = signedIn(
+    createHandler(
+      admitted(realCtx({ env: repo.env, cwd: realpathSync(repo.repo) })),
+      { port: 41978, token: "undo-test" },
+      new Hub(),
+    ),
+    "undo-test",
   )
   const request = (path: string, body?: unknown) =>
     handle(
@@ -148,10 +155,13 @@ test("real CLI publishes a nonblocking batch and polls each App answer, then rec
   // Independent agent work succeeds with both questions open.
   expect(await repo.git(["status", "--porcelain"])).toBeString()
   const base = "http://127.0.0.1:41978"
-  const handle = createHandler(
-    admitted(realCtx({ env: repo.env, cwd: realpathSync(repo.repo) })),
-    { port: 41978, token: "turn-test" },
-    new Hub(),
+  const handle = signedIn(
+    createHandler(
+      admitted(realCtx({ env: repo.env, cwd: realpathSync(repo.repo) })),
+      { port: 41978, token: "turn-test" },
+      new Hub(),
+    ),
+    "turn-test",
   )
   const request = (path: string, body?: unknown) =>
     handle(
@@ -192,10 +202,13 @@ test("per-point agreement is enabled on real core items and stale wording is ref
   const started = await repo.run(["task", "start", "per-point agreements"])
   await writePlanBody(repo.repo, String(started.json.task))
   const base = "http://127.0.0.1:41978"
-  const handle = createHandler(
-    admitted(realCtx({ env: repo.env, cwd: realpathSync(repo.repo) })),
-    { port: 41978, token: "turn-test" },
-    new Hub(),
+  const handle = signedIn(
+    createHandler(
+      admitted(realCtx({ env: repo.env, cwd: realpathSync(repo.repo) })),
+      { port: 41978, token: "turn-test" },
+      new Hub(),
+    ),
+    "turn-test",
   )
   const request = (path: string, body?: unknown) =>
     handle(
@@ -248,10 +261,13 @@ test("cancel-more ends one member's Tell me more request, keeps every answer, an
   }
   expect((await repo.run(["question", "ask", "--batch", JSON.stringify(batch)])).json.ok).toBe(true)
   const base = "http://127.0.0.1:41978"
-  const handle = createHandler(
-    admitted(realCtx({ env: repo.env, cwd: realpathSync(repo.repo) })),
-    { port: 41978, token: "cancel-more-test" },
-    new Hub(),
+  const handle = signedIn(
+    createHandler(
+      admitted(realCtx({ env: repo.env, cwd: realpathSync(repo.repo) })),
+      { port: 41978, token: "cancel-more-test" },
+      new Hub(),
+    ),
+    "cancel-more-test",
   )
   const request = (path: string, body?: unknown) =>
     handle(

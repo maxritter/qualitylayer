@@ -20,6 +20,7 @@ import { reachBuild } from "../cli/build-session.ts"
 import { admitted } from "../helpers/admission.ts"
 import { cardsOfSlices } from "../helpers/fixtures.ts"
 import { leaveAtPlan, runAgent } from "../helpers/scriptedAgent.ts"
+import { signedIn } from "../helpers/signedIn.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 const TOKEN = "test-token-test-token-test-token"
@@ -46,7 +47,10 @@ async function world(): Promise<World> {
   const ctx = realCtx({ env: repo.env, cwd: repo.repo })
   const { createHandler } = await import("../../src/server/serve.ts")
   const { Hub } = await import("../../src/server/watch.ts")
-  const handle = createHandler(admitted(ctx), { port: PORT, token: TOKEN }, new Hub())
+  const handle = signedIn(
+    createHandler(admitted(ctx), { port: PORT, token: TOKEN }, new Hub()),
+    TOKEN,
+  )
   const call = (path: string, init: RequestInit = {}) =>
     handle(
       new Request(`${BASE}${path}`, {
@@ -167,7 +171,7 @@ describe("a copied start after approving the Plan in the App", () => {
   let otherId: string
   let task: Task
   let baseline: string
-  let handle: ReturnType<typeof createHandler>
+  let handle: ReturnType<typeof signedIn>
   const choice = {
     agent: "claude-code",
     orchestrator: "opus",
@@ -268,7 +272,7 @@ describe("a copied start after approving the Plan in the App", () => {
       cpSync(join(baseline, name), target, { recursive: true })
     }
     ctx = realCtx({ env: repo.env, cwd: repo.repo })
-    handle = createHandler(admitted(ctx), { port: PORT, token: TOKEN }, new Hub())
+    handle = signedIn(createHandler(admitted(ctx), { port: PORT, token: TOKEN }, new Hub()), TOKEN)
     task = await currentTask()
   })
   afterAll(() => repo?.cleanup())

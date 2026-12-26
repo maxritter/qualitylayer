@@ -11,6 +11,7 @@ import { createHandler } from "../../src/server/serve.ts"
 import { Hub } from "../../src/server/watch.ts"
 import { admitted } from "../helpers/admission.ts"
 import { displayedGate } from "../helpers/gateSnapshot.ts"
+import { signedIn } from "../helpers/signedIn.ts"
 import { verifyFixture, writeAgentVerify } from "../helpers/verifyFixture.ts"
 
 const PORT = 41997
@@ -78,7 +79,10 @@ async function reviewing(twoConfirmations = false) {
     join(f.ctx.home, "projects", task.repoId, "project.json"),
     JSON.stringify({ id: task.repoId, paths: [task.repoRoot], name: "fixture" }),
   )
-  const handle = createHandler(admitted(f.ctx), { port: PORT, token: TOKEN }, new Hub())
+  const handle = signedIn(
+    createHandler(admitted(f.ctx), { port: PORT, token: TOKEN }, new Hub()),
+    TOKEN,
+  )
   const id = encodeURIComponent(`${task.repoId}~${task.slug}`)
   const call = (path: string, method = "GET", body?: unknown) =>
     handle(

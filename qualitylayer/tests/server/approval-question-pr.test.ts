@@ -15,6 +15,7 @@ import { locate, openChosenPullRequest, postGate } from "../../src/server/api.ts
 import { admitted } from "../helpers/admission.ts"
 import { FAKE_PULL_URL, type FakeGh, installFakeGh } from "../helpers/fakeGh.ts"
 import { runAgent } from "../helpers/scriptedAgent.ts"
+import { signedIn } from "../helpers/signedIn.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 const TOKEN = "test-token-test-token-test-token"
@@ -47,7 +48,10 @@ beforeAll(async () => {
   ctx = realCtx({ env, cwd: repo.repo })
   const { createHandler } = await import("../../src/server/serve.ts")
   const { Hub } = await import("../../src/server/watch.ts")
-  const handle = createHandler(admitted(ctx), { port: PORT, token: TOKEN }, new Hub())
+  const handle = signedIn(
+    createHandler(admitted(ctx), { port: PORT, token: TOKEN }, new Hub()),
+    TOKEN,
+  )
   call = (route, init = {}) =>
     handle(
       new Request(`${BASE}${route}`, {
@@ -157,7 +161,10 @@ describe("Approve and open a pull request during a recheck", () => {
     const { createHandler } = await import("../../src/server/serve.ts")
     const { Hub } = await import("../../src/server/watch.ts")
     const port = PORT + 1
-    const handle = createHandler(admitted(laterCtx), { port, token: TOKEN }, new Hub())
+    const handle = signedIn(
+      createHandler(admitted(laterCtx), { port, token: TOKEN }, new Hub()),
+      TOKEN,
+    )
     const request = (route: string, init: RequestInit = {}) =>
       handle(
         new Request(`http://127.0.0.1:${port}${route}`, {

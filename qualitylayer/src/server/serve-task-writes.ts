@@ -1,6 +1,6 @@
 import { readConfig } from "../core/config.ts"
 import { ownValue } from "../core/own-value.ts"
-import { type Ctx, ok } from "../ctx.ts"
+import { type Ctx, err, ok } from "../ctx.ts"
 import * as api from "./api.ts"
 import { type GuardConfig, hasKeyHeader, sessionAuthority } from "./guard.ts"
 import { body, json } from "./http-result.ts"
@@ -80,6 +80,22 @@ async function handleTaskSpecialRoutes(
   return null
 }
 
+/** The person's approvals and answers on a task. */
+const BY_PERSON = new Set(["gate", "build-here", "factory-gate", "landing", "question"])
+const ONLY_PERSON =
+  "Only the person approves and answers: in the App, or in their agent's chat. The App's key does not do it for them."
+
+/** Whether this is an approval or an answer from a program that only holds the key: it never signed in. */
+function decidesWithoutPerson(deps: TaskRouteDeps, parts: string[], request: Request): boolean {
+  const theirs =
+    BY_PERSON.has(parts[3] ?? "") || (parts[3] === "interaction" && parts[4] === "turn")
+  return (
+    theirs &&
+    request.method !== "GET" &&
+    sessionAuthority(request, deps.checked)?.keyPaired !== true
+  )
+}
+
 export async function handleTasksApiRoute(
   deps: TaskRouteDeps,
   parts: string[],
@@ -88,6 +104,8 @@ export async function handleTasksApiRoute(
 ): Promise<Response | null> {
   const id = parts[2]
   if (id === undefined) return handleTaskCollectionRoute(deps, request, url)
+  if (decidesWithoutPerson(deps, parts, request))
+    return json(err({ code: "not_owner", message: ONLY_PERSON }))
   const mayChange =
     sessionAuthority(request, deps.checked)?.keyPaired === true ||
     hasKeyHeader(request, deps.checked)

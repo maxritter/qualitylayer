@@ -13,6 +13,7 @@ import { type Ctx, realCtx } from "../../src/ctx.ts"
 import { taskSummary } from "../../src/server/api.ts"
 import { admitted } from "../helpers/admission.ts"
 import { seedLegacyHomeBatch } from "../helpers/legacyHomeBatch.ts"
+import { signedIn } from "../helpers/signedIn.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 const TOKEN = "test-token-test-token-test-token"
@@ -65,7 +66,7 @@ beforeAll(async () => {
   ctx = realCtx({ env: repo.env, cwd: realpathSync(repo.repo) })
   const { createHandler } = await import("../../src/server/serve.ts")
   const { Hub } = await import("../../src/server/watch.ts")
-  handle = createHandler(admitted(ctx), { port: PORT, token: TOKEN }, new Hub())
+  handle = signedIn(createHandler(admitted(ctx), { port: PORT, token: TOKEN }, new Hub()), TOKEN)
   const listed = await handle(
     new Request(`${BASE}/api/tasks`, {
       headers: { host: `127.0.0.1:${PORT}`, origin: BASE, "x-qualitylayer-token": TOKEN },
@@ -103,7 +104,10 @@ test("the server follows q1 to q2 for Codex with a missing anchor; an unrelated 
     if (runtime === null) throw new Error("no task")
     const { createHandler } = await import("../../src/server/serve.ts")
     const { Hub } = await import("../../src/server/watch.ts")
-    const handler = createHandler(admitted(local), { port: PORT, token: TOKEN }, new Hub())
+    const handler = signedIn(
+      createHandler(admitted(local), { port: PORT, token: TOKEN }, new Hub()),
+      TOKEN,
+    )
     const id = encodeURIComponent(`${found.data.id}~${runtime.slug}`)
     const answer = async (qid: string) =>
       handler(

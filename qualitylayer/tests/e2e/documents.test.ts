@@ -13,6 +13,7 @@ import { type Ctx, realCtx } from "../../src/ctx.ts"
 import type { Opener } from "../../src/server/open-file.ts"
 import { admitted } from "../helpers/admission.ts"
 import { runAgent, SCRIPTED_PLAN, taskFolder } from "../helpers/scriptedAgent.ts"
+import { signedIn } from "../helpers/signedIn.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 const TOKEN = "test-token-test-token-test-token"
@@ -90,7 +91,10 @@ beforeAll(async () => {
   ctx = realCtx({ env: repo.env, cwd: repo.repo })
   const { createHandler } = await import("../../src/server/serve.ts")
   const { Hub } = await import("../../src/server/watch.ts")
-  handle = createHandler(admitted(ctx), { port: PORT, token: TOKEN }, new Hub(), { opener })
+  handle = signedIn(
+    createHandler(admitted(ctx), { port: PORT, token: TOKEN }, new Hub(), { opener }),
+    TOKEN,
+  )
 }, 120_000)
 
 afterAll(() => repo?.cleanup())

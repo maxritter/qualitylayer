@@ -17,6 +17,7 @@ import { admitted } from "../helpers/admission.ts"
 import { type FakeGh, installFakeGh } from "../helpers/fakeGh.ts"
 import { displayedGate } from "../helpers/gateSnapshot.ts"
 import { runAgent } from "../helpers/scriptedAgent.ts"
+import { signedIn } from "../helpers/signedIn.ts"
 import { ensureBuilt, type TmpRepo, tmpRepo } from "../helpers/tmpRepo.ts"
 
 const TOKEN = "test-token-test-token-test-token"
@@ -68,7 +69,10 @@ async function world(options: { shared?: boolean } = {}): Promise<World> {
   const ctx = realCtx({ env, cwd: repo.repo })
   const { createHandler } = await import("../../src/server/serve.ts")
   const { Hub } = await import("../../src/server/watch.ts")
-  const handle = createHandler(admitted(ctx), { port: PORT, token: TOKEN }, new Hub())
+  const handle = signedIn(
+    createHandler(admitted(ctx), { port: PORT, token: TOKEN }, new Hub()),
+    TOKEN,
+  )
   const call = (route: string, init: RequestInit = {}) =>
     handle(
       new Request(`${BASE}${route}`, {

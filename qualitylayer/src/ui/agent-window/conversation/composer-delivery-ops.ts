@@ -36,14 +36,14 @@ export async function deliverComposerDraft(
     onSent(text: string, transmitted: string): void
   },
 ): Promise<boolean> {
-  if (options.messageBlocked.current) return false
-  const matches = () =>
-    contextMatchesOwner(
+  const stopped = () =>
+    options.messageBlocked.current ||
+    !contextMatchesOwner(
       item.context,
       options.deliveryOwner.current.target,
       options.deliveryOwner.current.run,
     )
-  if (!matches()) return false
+  if (stopped()) return false
   const attached = item.files.length ? await options.attachFiles?.(item.id, item.files) : []
   if (!options.mounted.current) return false
   if (item.files.length && !attached?.length)
@@ -55,10 +55,10 @@ export async function deliverComposerDraft(
   // each image, or they would go without it and the image would join the next message.
   const pasted =
     !images.length || (await options.pasteImages?.(images.map((file) => file.path))) === true
-  if (!options.mounted.current || options.messageBlocked.current || !matches()) return false
+  if (!options.mounted.current || stopped()) return false
   if (pasted && item.context?.canvas) {
     await prepareCanvasMessage(item.context.canvas, words, options.deliveryOwner.current.run)
-    if (!options.mounted.current || options.messageBlocked.current || !matches()) return false
+    if (!options.mounted.current || stopped()) return false
   }
   if (!pasted || !options.send(words))
     throw new Error(`${options.agentName} didn’t get the message. Your draft is kept; try again.`)

@@ -9,6 +9,21 @@ import { editPendingContextDraft, usePendingContextDraft } from "./context-draft
 import type { RetainedDrafts } from "./draft-handoff.ts"
 import "./context-draft.css"
 
+/** The document's name as its step says it. */
+function documentName(file: string): string {
+  if (/01-plan|^plan$/i.test(file)) return "Plan"
+  if (/03-verify|^verify$/i.test(file)) return "Verify"
+  return file.replace(/\.(md|html)$/, "")
+}
+
+/** A code line under review, or a passage under its document's section. */
+function passagePlace(request: ContextualRequest, file: string): string {
+  if (request.section?.startsWith("line-"))
+    return `Verify › Code line ${request.section.slice(5)} · ${file}`
+  const section = (request.section ?? "Selected passage").replace(/-/g, " ")
+  return `${documentName(file)} › ${section.charAt(0).toUpperCase()}${section.slice(1)}`
+}
+
 export function contextPlace(request: ContextualRequest): string {
   if (request.target.kind === "factory") return `Stage ${request.title}`
   const file = request.page.split(/[\\/]/).pop() ?? request.page
@@ -18,15 +33,7 @@ export function contextPlace(request: ContextualRequest): string {
   if (request.mark === "artifact" && request.place) return request.place
   if (request.spot)
     return `${request.artifact?.title ?? file.replace(/\.html$/, "")} · the spot you picked`
-  if (request.section?.startsWith("line-"))
-    return `Verify › Code line ${request.section.slice(5)} · ${file}`
-  const page = /01-plan|^plan$/i.test(file)
-    ? "Plan"
-    : /03-verify|^verify$/i.test(file)
-      ? "Verify"
-      : file.replace(/\.(md|html)$/, "")
-  const section = (request.section ?? "Selected passage").replace(/-/g, " ")
-  return `${page} › ${section.charAt(0).toUpperCase()}${section.slice(1)}`
+  return passagePlace(request, file)
 }
 
 export function ContextDraftAttachment({

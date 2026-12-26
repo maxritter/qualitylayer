@@ -4,17 +4,11 @@
 // (its "Start and send request"): the words go to the panel as before and the panel starts the chosen
 // agent with them at once. While an agent works on the artifact, the bar sends to it as before.
 
-import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react"
-import {
-  AGENT_NAMES,
-  isNativeAgent,
-  NATIVE_AGENTS,
-  type NativeAgent,
-} from "../../core/agents/ids.ts"
+import { createContext, useContext, useEffect, useState } from "react"
+import { AGENT_NAMES, NATIVE_AGENTS, type NativeAgent } from "../../core/agents/ids.ts"
 import { planModel, startModel } from "../../core/agents/model-values.ts"
-import { folderArtifactOf } from "../../core/artifact/format.ts"
 import { artifactDefault } from "../../core/artifact/recipient.ts"
-import { type Config, DEFAULTS_EFFORTS } from "../../core/config-values.ts"
+import type { Config } from "../../core/config-values.ts"
 import { defaultPermissionChoice } from "../../core/run/launch-spec.ts"
 import type { MessageDraft } from "../agent-window/conversation/context-draft.ts"
 import type { SubagentModels } from "../api.ts"
@@ -27,9 +21,26 @@ import {
 } from "../run/AgentLaunchFields.tsx"
 import { type RunWindow, useOptionalRuns } from "../run-context.tsx"
 import { recommendedModel } from "../settings/Defaults.tsx"
+import {
+  type ArtifactAddress,
+  artifactChoiceKey,
+  changed,
+  forgetArtifactChoice,
+  patchArtifactChoice,
+  rememberArtifactChoice,
+  useArtifactChoice,
+  useStore,
+} from "./artifact-choice.ts"
 import { artifactAskKey, type QuickAskResult, runAskKey } from "./deliver.ts"
 
-export type ArtifactAddress = { scope: "project" | "task"; id: string; file: string }
+export {
+  type ArtifactAddress,
+  artifactChoiceKey,
+  forgetArtifactChoice,
+  patchArtifactChoice,
+  rememberArtifactChoice,
+  useArtifactChoice,
+}
 
 const LIVE = new Set(["starting", "running", "stopping"])
 /** How long the bar waits for the panel to start the agent before leaving the words there. */
@@ -74,117 +85,7 @@ export function defaultArtifactChoice(
         : planModel(agent)
   return { agent, model, effort: "high", runWhere: "app" }
 }
-
-const choiceStorage = "qualitylayer.artifact-recipient"
-const choices = new Map<string, AgentLaunchValue>()
 let installedShared: readonly SubagentModels[] | null = null
-const watchers = new Set<() => void>()
-let version = 0
-
-export function artifactChoiceKey(address: ArtifactAddress) {
-  const folder = folderArtifactOf(address.file)
-  return JSON.stringify([
-    address.scope,
-    address.id,
-    folder ? `${folder.root}/${folder.name}` : address.file,
-  ])
-}
-
-function changed() {
-  version += 1
-  for (const watch of watchers) watch()
-}
-
-function validChoice(value: unknown): value is AgentLaunchValue {
-  if (!value || typeof value !== "object") return false
-  const { agent, model, effort, runWhere } = value as AgentLaunchValue
-  const agentKnown = agent === "other" || isNativeAgent(agent)
-  const modelKnown = typeof model === "string" && model.length <= 160
-  if (!agentKnown || !modelKnown) return false
-  const effortKnown = effort === "" || DEFAULTS_EFFORTS.includes(effort)
-  return effortKnown && (runWhere === "app" || runWhere === "terminal")
-}
-
-function savedChoices(): Record<string, AgentLaunchValue> {
-  try {
-    const value = JSON.parse(window.localStorage.getItem(choiceStorage) ?? "{}")
-    return Object.fromEntries(
-      Object.entries(value).filter(([, choice]) => validChoice(choice)),
-    ) as Record<string, AgentLaunchValue>
-  } catch {
-    return Object.fromEntries(choices)
-  }
-}
-
-function syncPreferences(event: StorageEvent) {
-  if (event.key === choiceStorage) changed()
-}
-
-function listenPreferences(listen: () => void) {
-  watchers.add(listen)
-  if (watchers.size === 1) window.addEventListener("storage", syncPreferences)
-  return () => {
-    watchers.delete(listen)
-    if (!watchers.size) window.removeEventListener("storage", syncPreferences)
-  }
-}
-
-const useStore = () =>
-  useSyncExternalStore(
-    listenPreferences,
-    () => version,
-    () => version,
-  )
-
-export function rememberArtifactChoice(address: ArtifactAddress, choice: AgentLaunchValue): void {
-  const key = artifactChoiceKey(address)
-  const restored = Object.entries(savedChoices()).filter(([old]) => old !== key)
-  restored.push([key, choice])
-  const latest = restored.slice(-32)
-  choices.clear()
-  for (const [choiceKey, value] of latest) choices.set(choiceKey, value)
-  try {
-    window.localStorage.setItem(choiceStorage, JSON.stringify(Object.fromEntries(choices)))
-  } catch {
-    // The preference still works in this App window if local storage is unavailable.
-  }
-  changed()
-}
-
-export function forgetArtifactChoice(address: ArtifactAddress): void {
-  const key = artifactChoiceKey(address)
-  const saved = savedChoices()
-  delete saved[key]
-  choices.delete(key)
-  try {
-    window.localStorage.setItem(choiceStorage, JSON.stringify(saved))
-  } catch {}
-  changed()
-}
-
-/** The agent last chosen for this standalone artifact, in either of its provider controls. */
-export function useArtifactChoice(address: ArtifactAddress | null): AgentLaunchValue | null {
-  useStore()
-  return address ? (savedChoices()[artifactChoiceKey(address)] ?? null) : null
-}
-
-export function patchArtifactChoice(
-  choice: AgentLaunchValue,
-  patch: Partial<AgentLaunchValue>,
-  config?: Config | null,
-): AgentLaunchValue {
-  if (!patch.agent || patch.agent === choice.agent) return { ...choice, ...patch }
-  const defaults = patch.agent === "other" ? undefined : config?.planning.defaults[patch.agent]
-  return {
-    ...choice,
-    ...patch,
-    model:
-      patch.model ??
-      defaults?.model ??
-      (patch.agent === "other" ? "session" : planModel(patch.agent)),
-    effort: defaults?.effort ?? patch.effort ?? "high",
-  }
-}
 
 /** The agents the App found installed, as the agent panel was given them. */
 export function shareInstalledAgents(

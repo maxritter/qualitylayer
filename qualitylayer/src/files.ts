@@ -1,4 +1,5 @@
 import { join } from "node:path"
+import { byCode } from "./core/code-order.ts"
 import type { Fs } from "./ctx.ts"
 
 /** Keep the offending path even when the runtime's read error leaves it out. */
@@ -27,5 +28,5 @@ export async function filesIn(fs: Fs, dir: string, recursive = false): Promise<s
         files.push(`${entry.name}/${file}`)
     }
   }
-  return files.sort()
+  return files.sort(byCode)
 }

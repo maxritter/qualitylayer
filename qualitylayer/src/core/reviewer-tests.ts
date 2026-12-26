@@ -4,6 +4,7 @@
 
 import { join, relative } from "node:path"
 import type { Ctx } from "../ctx.ts"
+import { byCode } from "./code-order.ts"
 import { fileRevision } from "./gate/revision.ts"
 import { foreignEdits } from "./git/session-edits.ts"
 import { readSnapshot } from "./moved.ts"
@@ -55,7 +56,7 @@ export async function reviewerAdditions(
     task.slug,
     changed,
   )
-  return changed.filter((path) => theirs[path] === undefined).sort()
+  return changed.filter((path) => theirs[path] === undefined).sort(byCode)
 }
 
 export type ReviewerTests = { files: string[]; commit: string | null; refused?: string }

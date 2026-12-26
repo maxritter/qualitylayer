@@ -4,6 +4,7 @@
 
 import { join, relative, sep } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { byCode } from "../code-order.ts"
 import { allTasks, type Outline } from "../docs/outline.ts"
 import type { Task } from "../task/store.ts"
 import { covers, stagedPaths, startBlobs, workState } from "./worktree-status.ts"
@@ -56,7 +57,7 @@ export async function recordBuildStart(
       [...state.keys()].filter((path) => !path.startsWith(own)),
     ),
     staged: staged.filter((path) => !path.startsWith(own)),
-    ...(approvedFiles ? { approvedFiles: [...new Set(approvedFiles)].sort() } : {}),
+    ...(approvedFiles ? { approvedFiles: [...new Set(approvedFiles)].sort(byCode) } : {}),
   }
   await ctx.fs.mkdir(task.runtimeDir)
   await ctx.fs.atomicWrite(startPath(task), `${JSON.stringify(start)}\n`)
@@ -82,7 +83,7 @@ export type StagedBaseline = { files: number; named_by_cards: string[] }
 /** The work staged when the build started, when it is large or a card's file is in it; else null. */
 export function stagedBaseline(start: BuildStart, outline: Outline): StagedBaseline | null {
   const files = allTasks(outline).flatMap((t) => t.files)
-  const named = start.staged.filter((path) => files.some((file) => covers(file, path))).sort()
+  const named = start.staged.filter((path) => files.some((file) => covers(file, path))).sort(byCode)
   if (start.staged.length < LARGE_STAGED && named.length === 0) return null
   return { files: start.staged.length, named_by_cards: named }
 }

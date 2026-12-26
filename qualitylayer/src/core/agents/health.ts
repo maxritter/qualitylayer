@@ -1,5 +1,6 @@
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { byCode } from "../code-order.ts"
 import { readConfig } from "../config.ts"
 import { agentEnvironment } from "../run/agent-env.ts"
 import type { BinaryCheckObservation } from "../run/launch-diagnostics.ts"
@@ -222,7 +223,7 @@ export function checkAgentHealth(
   ctx: Ctx,
   selected: readonly NativeAgent[] = NATIVE_AGENTS,
 ): Promise<AgentHealth[]> {
-  const agents = [...new Set(selected)].sort()
+  const agents = [...new Set(selected)].sort(byCode)
   const key = agents.join(",")
   const checks = pending.get(ctx.env) ?? new Map<string, Promise<AgentHealth[]>>()
   pending.set(ctx.env, checks)

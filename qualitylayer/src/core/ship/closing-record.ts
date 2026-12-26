@@ -4,6 +4,7 @@
 
 import { join } from "node:path"
 import { type Ctx, ok, type Result } from "../../ctx.ts"
+import { byCode } from "../code-order.ts"
 import { cardsPath, readCards } from "../docs/outline-files.ts"
 import { verifyTemplate } from "../docs/schema.ts"
 import { buildBase } from "../git/base.ts"
@@ -49,7 +50,7 @@ export function touchedFrom(paths: string[]): string[] {
     const parts = path.split("/")
     touched.add(parts.length <= 2 ? path : `${parts.slice(0, 2).join("/")}/`)
   }
-  return [...touched].sort().slice(0, 12)
+  return [...touched].sort(byCode).slice(0, 12)
 }
 
 export function shipStatePath(task: Pick<Task, "runtimeDir">): string {

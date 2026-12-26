@@ -1,6 +1,7 @@
 import { dirname, join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import { ompSessionDirs, piSessionDirectory } from "../agents/storage.ts"
+import { byCode } from "../code-order.ts"
 import { indexedTranscript } from "./ledger.ts"
 import { opencodeSessions } from "./native-opencode.ts"
 import type { codexCalls } from "./transcripts.ts"
@@ -108,7 +109,7 @@ async function listPiSessionFiles(
   try {
     const all = (await ctx.fs.readdir(root))
       .filter((name) => name.endsWith(".jsonl"))
-      .sort()
+      .sort(byCode)
       .reverse()
     const chosen = (name: string) => selected.has(piId(name) ?? "")
     return [...all.filter(chosen), ...all.filter((name) => !chosen(name)).slice(0, SESSIONS)]

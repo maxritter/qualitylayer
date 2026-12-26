@@ -3,6 +3,7 @@
 
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { byCode } from "../code-order.ts"
 import { folderDoc } from "../docs/names.ts"
 import { plansDir, projectRuntimeDir, type RepoRef, taskDir, taskRuntimeDir } from "../paths.ts"
 import { slugify, type Task, taskTitle } from "./store.ts"
@@ -87,7 +88,7 @@ export async function listHandbacks(ctx: Ctx, repoId: string): Promise<Handback[
   const tasks = join(projectRuntimeDir(ctx, repoId), "tasks")
   if (!(await ctx.fs.exists(tasks))) return []
   const found: Handback[] = []
-  for (const slug of (await ctx.fs.readdir(tasks)).sort()) {
+  for (const slug of (await ctx.fs.readdir(tasks)).sort(byCode)) {
     const record = await readHandback(ctx, { runtimeDir: join(tasks, slug) })
     if (record === null) continue
     const folder = join(plansDir(record.root), record.slug)

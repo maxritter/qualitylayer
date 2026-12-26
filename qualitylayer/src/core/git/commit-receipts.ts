@@ -4,6 +4,7 @@
 
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { byCode } from "../code-order.ts"
 import type { Task } from "../task/store.ts"
 
 const OWNERS = "slice-commit-owners.json"
@@ -73,7 +74,7 @@ export async function commitContent(
     if (meta.length < 5) return null
     rows.push(`${meta[1]} ${meta[3]} ${fields[i + 1]}`)
   }
-  return rows.length > 0 ? rows.sort().join("\n") : null
+  return rows.length > 0 ? rows.sort(byCode).join("\n") : null
 }
 
 export type ReceiptDuplicate = {

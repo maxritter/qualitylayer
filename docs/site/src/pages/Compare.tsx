@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { byCode } from "@ql/core/code-order";
 import Page from "@/components/Page";
 import SEO from "@/components/SEO";
 import { AGENT_TOOLS, COMPARISONS, ROUNDUP_FAQS, ROUNDUP_PATH, SPEC_TOOLS, type Comparison, type ComparisonSource } from "@/lib/comparisons";
@@ -16,7 +17,7 @@ const longDate = (iso: string) => {
 };
 /** The earliest and the latest date these comparisons were checked. */
 const span = (comparisons: Comparison[]) => {
-  const dates = comparisons.map((c) => c.checked).sort();
+  const dates = comparisons.map((c) => c.checked).sort(byCode);
   return { from: dates[0], checked: dates.at(-1)! };
 };
 

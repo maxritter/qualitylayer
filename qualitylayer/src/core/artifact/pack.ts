@@ -16,6 +16,7 @@
 
 import { realpath } from "node:fs/promises"
 import { err, ok, type Result } from "../../ctx.ts"
+import { byCode } from "../code-order.ts"
 import {
   ARTIFACT_PACK_CACHE_ENTRIES,
   ARTIFACT_PACK_CACHE_MAX_BYTES,
@@ -112,7 +113,7 @@ export async function packPageSource(
     })
   return ok({
     html,
-    files: [...packer.files].sort(),
+    files: [...packer.files].sort(byCode),
     left: packer.left,
     dropped: packer.dropped,
     omissions: packer.omissions,

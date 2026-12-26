@@ -5,6 +5,7 @@
 import { randomBytes } from "node:crypto"
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { byCode } from "../code-order.ts"
 import { automationsDir } from "../paths.ts"
 import type { Task } from "../task/store.ts"
 import { publicEventsOf } from "./events.ts"
@@ -132,7 +133,9 @@ function isQueuedEntry(entry: Queued): boolean {
 export async function readQueue(ctx: Ctx): Promise<Queued[]> {
   let names: string[]
   try {
-    names = (await ctx.fs.readdir(queueDir(ctx))).filter((name) => name.endsWith(".json")).sort()
+    names = (await ctx.fs.readdir(queueDir(ctx)))
+      .filter((name) => name.endsWith(".json"))
+      .sort(byCode)
   } catch {
     return []
   }

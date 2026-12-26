@@ -14,6 +14,7 @@ import type { Dirent } from "node:fs"
 import { lstat, readdir, readFile, realpath } from "node:fs/promises"
 import { join, sep } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { byCode } from "../code-order.ts"
 import {
   ARTIFACT_NAME,
   ARTIFACT_PAGE_NAME,
@@ -83,7 +84,7 @@ async function pagesOf(dir: string, entry: string | undefined): Promise<Result<s
   const pages = entries
     .filter((e) => e.isFile() && ARTIFACT_PAGE_NAME.test(e.name))
     .map((e) => e.name)
-    .sort()
+    .sort(byCode)
   if (pages.length === 0) return bad("its folder holds no page (an .html file)")
   const first = entry ?? (pages.includes("index.html") ? "index.html" : (pages[0] as string))
   if (!pages.includes(first)) return bad(`the entry page ${first} is not in its folder`)

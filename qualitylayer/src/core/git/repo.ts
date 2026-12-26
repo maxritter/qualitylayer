@@ -2,6 +2,7 @@
 // root; nothing here writes.
 
 import type { Ctx } from "../../ctx.ts"
+import { byCode } from "../code-order.ts"
 
 /** Wire-format paths for the App parser, independent of the person's Git display settings. */
 export const DIFF_PREFIXES = ["--src-prefix=a/", "--dst-prefix=b/"]
@@ -23,7 +24,7 @@ export async function headSha(ctx: Ctx, cwd: string): Promise<string | null> {
 /** The files git neither tracks nor ignores, sorted; null when git cannot say. */
 export async function untrackedFiles(ctx: Ctx, cwd: string): Promise<string[] | null> {
   const result = await ctx.git.run(cwd, ["ls-files", "--others", "--exclude-standard", "-z"])
-  return result.code === 0 ? result.stdout.split("\0").filter(Boolean).sort() : null
+  return result.code === 0 ? result.stdout.split("\0").filter(Boolean).sort(byCode) : null
 }
 
 /** An untracked file as a patch. Git exits 1 for "a difference", so 0 and 1 are both an answer. */

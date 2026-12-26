@@ -5,6 +5,7 @@
 
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { byCode } from "../code-order.ts"
 import type { Answers } from "../config-values.ts"
 import { parseDoc } from "../docs/frontmatter.ts"
 import { worktrees } from "../git/repo.ts"
@@ -55,7 +56,7 @@ function v11Entry(repo: RepoRef, name: string, path: string, markdown: string): 
 
 async function docsText(ctx: Ctx, dir: string): Promise<string> {
   const parts: string[] = []
-  for (const name of (await ctx.fs.readdir(dir)).sort()) {
+  for (const name of (await ctx.fs.readdir(dir)).sort(byCode)) {
     if (name.endsWith(".md")) parts.push(await ctx.fs.readFile(join(dir, name)))
   }
   return parts.join("\n")

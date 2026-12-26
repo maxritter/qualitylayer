@@ -1,4 +1,5 @@
 import type { Ctx } from "../../ctx.ts"
+import { byCode } from "../code-order.ts"
 import type { Task } from "../task/store.ts"
 import { sliceCommits } from "./build-start.ts"
 import {
@@ -57,7 +58,7 @@ function buildDiffResult(
     ...(stale.size > 0 ? { staleCommits: [...stale] } : {}),
     ...(unavailable.size > 0 ? { unavailableCommits: [...unavailable] } : {}),
     ...(historical && readable.length > 0 ? { historical: true as const } : {}),
-    files: [...files].sort(),
+    files: [...files].sort(byCode),
     command: readable.length
       ? `git ${taskDiffArgs(readable).map(quote).join(" ")}`
       : "No registered task patch changed after the recorded review boundary.",

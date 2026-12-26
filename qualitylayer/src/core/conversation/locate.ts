@@ -1,6 +1,7 @@
 // Where one run's own session record lives: the agent writes it, this only finds it. Claude Code, Codex, Cursor,
 // Grok, Copilot and Antigravity keep a JSONL per session, Pi one per session in a folder named for the checkout, OpenCode
 // one database.
+
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs"
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
@@ -17,6 +18,7 @@ import {
   opencodeDatabase,
   piSessionDirectory,
 } from "../agents/storage.ts"
+import { byCode } from "../code-order.ts"
 import { LIVE_DIR, ownTranscript, type ProcessRow } from "../live/record.ts"
 import { homeVariable } from "../platform.ts"
 import type { RunRecord } from "../run/contracts.ts"
@@ -110,12 +112,12 @@ function codexTranscript(ctx: Ctx, run: RunRecord, session: string): string | nu
     days.add(`${at.getFullYear()}/${pad(at.getMonth() + 1)}/${pad(at.getDate())}`)
     days.add(`${at.getUTCFullYear()}/${pad(at.getUTCMonth() + 1)}/${pad(at.getUTCDate())}`)
   }
-  for (const day of [...days].sort()) {
+  for (const day of [...days].sort(byCode)) {
     const dir = join(sessions, ...day.split("/"))
     // The plain file sorts before its compressed one, which Codex leaves when it resumes the session.
     const found = names(dir)
       .filter((name) => isRolloutOf(name, session))
-      .sort()[0]
+      .sort(byCode)[0]
     if (found !== undefined) return join(dir, found)
   }
   return null

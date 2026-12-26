@@ -14,6 +14,7 @@ import {
   smallChangeModel,
   startsOnOwnModel,
 } from "./agents/model-values.ts"
+import { byCode } from "./code-order.ts"
 import { type GateMode, gateModeOf } from "./flow.ts"
 import {
   DESIGN_REVIEW_INPUTS,
@@ -259,7 +260,7 @@ function hasValidPlanningBase(v: PlanningLaunch): boolean {
     v.at === undefined || (typeof v.at === "number" && Number.isFinite(v.at) && v.at > 0)
   const keys = Object.keys(v)
     .filter((key) => key !== "at")
-    .sort()
+    .sort(byCode)
     .join()
   if (!validAt || keys !== PLANNING_LAUNCH_KEYS) return false
   const validEnums =

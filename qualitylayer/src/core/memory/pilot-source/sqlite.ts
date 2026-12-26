@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { basename, join } from "node:path"
+import { byCode } from "../../code-order.ts"
 import { selectedPath, verifySources } from "./files.ts"
 import { excludedCount, invalid, learning, observation, words } from "./normalize.ts"
 import { streamSource } from "./snapshot.ts"
@@ -101,7 +102,7 @@ function checkoutRows(data: PilotSourceData, db: Database) {
       if (!project || !root) continue
       const roots = data.roots.get(project) ?? []
       if (!roots.includes(root)) roots.push(root)
-      data.roots.set(project, roots.sort())
+      data.roots.set(project, roots.sort(byCode))
     }
   }
 }

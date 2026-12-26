@@ -1,6 +1,7 @@
 import { realpath } from "node:fs/promises"
 import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { byCode } from "../code-order.ts"
 import { QUALITY_PROJECTS_MAX } from "../home-caps.ts"
 import { WorkflowStateBusy } from "../lock-busy.ts"
 import type { Deadline } from "./deadline.ts"
@@ -177,7 +178,7 @@ async function runProjectCheckLocked(check: CheckContext): Promise<QualityProjec
     limit: Math.min(options.limitFiles ?? MAX_FILES, MAX_FILES),
     config,
   })
-  const files = [...sources.keys()].sort()
+  const files = [...sources.keys()].sort(byCode)
   if (!files.length) return { ...empty, status: "no_files" }
   const sourceHashes = Object.fromEntries(
     [...sources].map(([path, source]) => [path, source.sha256]),

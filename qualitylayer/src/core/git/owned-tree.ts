@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import { isAbsolute, join, win32 } from "node:path"
 import type { Ctx } from "../../ctx.ts"
+import { byCode } from "../code-order.ts"
 import { allTasks, parseOutline } from "../docs/outline.ts"
 import { cardsPath, readCardsText } from "../docs/outline-files.ts"
 import { readmeFrontmatter, type Task } from "../task/store.ts"
@@ -178,7 +179,7 @@ export async function ownedTree(
   const scope = revisionPaths(task.repoRoot, planned)
   const paths = [...new Set([...scope.local, ...recordedPaths])]
     .filter((path) => path && !path.startsWith("docs/plans/"))
-    .sort()
+    .sort(byCode)
   requireTree(
     paths.length + scope.external.length > 0 &&
       paths.length + scope.external.length <= 4096 &&
@@ -187,7 +188,7 @@ export async function ownedTree(
   const before = await treeEntriesAt(ctx, task, pin, paths)
   const after = head === pin ? before : await treeEntriesAt(ctx, task, head, paths)
   const delta = [...new Set([...before.keys(), ...after.keys()])]
-    .sort()
+    .sort(byCode)
     .filter((path) => JSON.stringify(before.get(path)) !== JSON.stringify(after.get(path)))
     .map((path) => ({ path, before: before.get(path), after: after.get(path) }))
   return {

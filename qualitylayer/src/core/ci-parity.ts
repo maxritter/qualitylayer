@@ -1,7 +1,9 @@
 // A local green run and remote red run are comparable only at the same commit and local tree.
+
 import { join } from "node:path"
 import type { Ctx } from "../ctx.ts"
 import { readCheckRecords } from "./checks.ts"
+import { byCode } from "./code-order.ts"
 import { projectChecks } from "./docs/commands.ts"
 import { buildRevision } from "./gate/revision.ts"
 import { untrackedFiles } from "./git/repo.ts"
@@ -13,7 +15,7 @@ export async function ciWorkflows(ctx: Ctx, repoRoot: string): Promise<string[]>
   try {
     return (await ctx.fs.readdir(join(repoRoot, ".github/workflows")))
       .filter((name) => /\.ya?ml$/.test(name))
-      .sort()
+      .sort(byCode)
       .map((name) => `.github/workflows/${name}`)
   } catch {
     return []

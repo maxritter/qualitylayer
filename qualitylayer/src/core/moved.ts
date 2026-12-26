@@ -6,6 +6,7 @@
 
 import { join } from "node:path"
 import type { Ctx } from "../ctx.ts"
+import { byCode } from "./code-order.ts"
 import { appendToSection, NOTES } from "./docs/build-log.ts"
 import type { Outline } from "./docs/outline.ts"
 import { fileRevision, within } from "./gate/revision.ts"
@@ -43,7 +44,7 @@ async function filesNow(ctx: Ctx, task: Task): Promise<Record<string, string>> {
     ...codeOnly((await untrackedFiles(ctx, task.repoRoot)) ?? []),
   ])
   const files: Record<string, string> = {}
-  for (const path of [...paths].sort())
+  for (const path of [...paths].sort(byCode))
     files[path] = await fileRevision(ctx, join(task.repoRoot, path))
   return files
 }
@@ -85,7 +86,7 @@ export async function movedSince(
   const now = await filesNow(ctx, task)
   const changed = [...new Set([...Object.keys(before), ...Object.keys(now)])]
     .filter((path) => before[path] !== now[path])
-    .sort()
+    .sort(byCode)
   const base = await buildBase(ctx, task)
   const committed = new Set(
     base !== null ? await lines(ctx, task, ["diff", "--name-only", "-z", base, "HEAD"]) : [],

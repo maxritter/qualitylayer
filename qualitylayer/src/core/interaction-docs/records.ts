@@ -2,6 +2,7 @@ import { join } from "node:path"
 import type { Ctx } from "../../ctx.ts"
 import type { DocEntry } from "../../server/api.ts"
 import { hasChecksRecord, materializeChecksRecord } from "../check-receipts.ts"
+import { byCode } from "../code-order.ts"
 import { CHECKS_RECORD, NAMES, RESEARCH_DIR } from "../docs/names.ts"
 import { prDescription } from "../factory-runtime/pull-request.ts"
 import {
@@ -88,7 +89,7 @@ export async function recordIndex(ctx: Ctx, task: Holder): Promise<DocEntry[]> {
       reports = (await fs.entries(dir))
         .filter((entry) => entry.kind === "file")
         .map((entry) => entry.name)
-        .sort()
+        .sort(byCode)
   } catch {
     /* No helper reported yet. */
   }

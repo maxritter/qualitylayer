@@ -4,6 +4,7 @@ import { createHash } from "node:crypto"
 import { stat } from "node:fs/promises"
 import { join } from "node:path"
 import { type Ctx, err, ok, type Result } from "../../ctx.ts"
+import { byCode } from "../code-order.ts"
 import type { ChangeHistory, ChangePart } from "../review/walkthrough.ts"
 import { BUILD_COMMITS } from "./base.ts"
 import { numstatOf, recountStoredBinaryFiles } from "./changes-numstat.ts"
@@ -118,7 +119,7 @@ export async function changedPaths(
   const names = await ctx.git.run(checkout, ["diff", "--no-renames", "--name-only", "-z", base])
   if (names.code !== 0) return null
   const paths = names.stdout.split("\0").filter((path) => path !== "" && !isPlanPath(path))
-  if (options.since === undefined) return [...new Set(paths)].sort()
+  if (options.since === undefined) return [...new Set(paths)].sort(byCode)
   const [dirty, log] = await Promise.all([
     ctx.git.run(checkout, ["status", "--porcelain=v1", "-z", "--untracked-files=all"]),
     ctx.git.run(checkout, ["log", ...BUILD_COMMITS, "--name-only", "--format=", `${base}..HEAD`]),
@@ -130,7 +131,7 @@ export async function changedPaths(
     new Set(log.stdout.split("\n").filter(Boolean)),
     options.since,
   )
-  return [...new Set(paths.filter((path) => !earlier.has(path)))].sort()
+  return [...new Set(paths.filter((path) => !earlier.has(path)))].sort(byCode)
 }
 
 async function populateDiffFiles(

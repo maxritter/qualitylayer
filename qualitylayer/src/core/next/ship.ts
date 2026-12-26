@@ -5,6 +5,7 @@
 import { join } from "node:path"
 import { phaseText } from "#workflow"
 import type { Ctx } from "../../ctx.ts"
+import { byCode } from "../code-order.ts"
 import { showMeName } from "../docs/visuals.ts"
 import { waitForPathChange } from "../fs-watch.ts"
 import { buildBase } from "../git/base.ts"
@@ -58,7 +59,7 @@ export async function waitingShips(
   const tasksDir = join(projectRuntimeDir(ctx, repo.id), "tasks")
   if (!(await ctx.fs.exists(tasksDir))) return []
   const waiting = []
-  for (const slug of (await ctx.fs.readdir(tasksDir)).sort().reverse()) {
+  for (const slug of (await ctx.fs.readdir(tasksDir)).sort(byCode).reverse()) {
     const statePath = shipStatePath({ runtimeDir: join(tasksDir, slug) })
     if (!(await ctx.fs.exists(statePath))) continue
     const state = JSON.parse(await ctx.fs.readFile(statePath)) as { announced?: boolean }
@@ -105,7 +106,7 @@ async function unsettledShips(
   const tasksDir = join(projectRuntimeDir(ctx, repo.id), "tasks")
   if (!(await ctx.fs.exists(tasksDir))) return []
   const found = []
-  for (const slug of (await ctx.fs.readdir(tasksDir)).sort().reverse()) {
+  for (const slug of (await ctx.fs.readdir(tasksDir)).sort(byCode).reverse()) {
     if (await isUnsettledShip(ctx, repo, tasksDir, slug)) found.push({ slug, tasksDir })
   }
   return found

@@ -18,6 +18,7 @@ import {
   humanQuestions,
   isFinalApprovalQuestion,
   isPlanApprovalQuestion,
+  SAVING_DECISION,
 } from "./approve-card-state.ts"
 import { useTurnSnapshot } from "./projection.ts"
 import { usePlanDecider, useReviewConfirm } from "./use-plan-decider.ts"
@@ -145,6 +146,7 @@ export function ApproveCard({
     state.here,
     state.terminal,
   )
+  const explanation = saving ? SAVING_DECISION : state.explanation
   const confirm = useReviewConfirm(state, defaultRoute, decide)
   // Only while the Plan's review runs does the Plan wait for its auto-approval; any other pending
   // Plan gate keeps Approve, since approving is always the person's to do.
@@ -190,7 +192,7 @@ export function ApproveCard({
             reviewPending={false}
             reviewRunning={state.review?.state === "running"}
             reviewLabel={state.reviewLabel}
-            explanation={state.explanation}
+            explanation={explanation}
             waiting={state.waiting}
             callsLeft={state.callsLeft}
             reason={state.reviewPending ? null : state.reason}
@@ -208,7 +210,7 @@ export function ApproveCard({
             reviewLabel={state.reviewLabel}
             reason={state.reason}
             waiting={state.waiting}
-            explanation={state.explanation}
+            explanation={explanation}
             buildHere={state.buildHere}
             terminal={state.terminal}
             here={state.here}

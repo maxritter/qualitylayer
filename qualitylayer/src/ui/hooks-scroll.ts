@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react"
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react"
 import { parseRoute, type Route, routeHash } from "./hooks-route.ts"
 import { PREF, store, stored, storedScroll, storeScroll } from "./prefs.ts"
 
@@ -48,13 +48,18 @@ function attachScrollMemory(root: HTMLElement, route: string): () => void {
   }
 }
 
-export function useScrollMemory(route: string, ready: boolean): void {
+/** `stage`: the step a task's own address shows. Each step is a page of its own and starts at its top. */
+export function useScrollMemory(route: string, ready: boolean, stage = ""): void {
+  const shown = useRef<{ route: string; stage: string } | null>(null)
   useEffect(() => {
     if (!ready) return
     const root = document.querySelector<HTMLElement>("[data-scroll-root]")
     if (root === null) return
-    return attachScrollMemory(root, route)
-  }, [route, ready])
+    const nextStep = shown.current?.route === route && shown.current.stage !== stage
+    shown.current = { route, stage }
+    if (nextStep) root.scrollTop = 0
+    return attachScrollMemory(root, stage === "" ? route : `${route} ${stage}`)
+  }, [route, ready, stage])
 }
 
 const decidedByInstall = (route: Route): boolean => route.view === "setup"

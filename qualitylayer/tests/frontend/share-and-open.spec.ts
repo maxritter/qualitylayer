@@ -3,6 +3,7 @@
 
 import type { Locator, Page } from "@playwright/test"
 import type { ShareState } from "../../src/core/share/types.ts"
+import { inAppTheme } from "../../src/ui/open-shared/shared-look.ts"
 import { accessible, expect, test } from "./fixtures.ts"
 
 const TASK = "#/task/platform~demo"
@@ -219,6 +220,27 @@ test("Open shared says what a link is, asks for its password and starts a task f
   await accessible(page)
   await card.getByRole("button", { name: "Remove this plan" }).click()
   await expect(card.getByRole("button", { name: "Start planning" })).toBeVisible()
+})
+
+test("a shared page takes the App's theme even while its frame has no width", async ({ page }) => {
+  const file =
+    '<head><script>document.documentElement.dataset.dark=matchMedia("(prefers-color-scheme: dark)").matches</script></head><p>Hello</p>'
+  await page.goto(CHECKOUT)
+  for (const theme of ["light", "dark"] as const) {
+    const said = await page.evaluate(
+      async (source) => {
+        const frame = document.createElement("iframe")
+        frame.style.width = "0"
+        frame.srcdoc = source
+        const loaded = new Promise((done) => frame.addEventListener("load", done))
+        document.body.append(frame)
+        await loaded
+        return frame.contentDocument?.documentElement.dataset.dark
+      },
+      inAppTheme(file, theme),
+    )
+    expect(said).toBe(String(theme === "dark"))
+  }
 })
 
 test("the next version of a page that is here, an ended link and one from elsewhere", async ({

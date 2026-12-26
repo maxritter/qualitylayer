@@ -1070,7 +1070,7 @@ describe("the shell: ⌘K, narrow windows, trouble, the last place", () => {
       JSON.parse(localStorage.getItem(PREF.scroll) ?? "{}") as Record<string, number>
 
     test("reopening a task puts it back where it was scrolled, after the task has loaded", async () => {
-      localStorage.setItem(PREF.scroll, JSON.stringify({ [taskHash]: 640 }))
+      localStorage.setItem(PREF.scroll, JSON.stringify({ [`${taskHash} ${open().stage}`]: 640 }))
       window.history.replaceState(null, "", `/${taskHash}`)
       const { api } = fakeApi({}, { task: async () => open() })
       const view = rtl.render(<App api={api} events={false} />)

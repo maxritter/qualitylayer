@@ -60,6 +60,33 @@ function Probe({ route }: { route: string }) {
   useScrollMemory(route, true)
   return <div key={route} data-scroll-root data-testid="scroll-root" />
 }
+function Task({ stage }: { stage: string }) {
+  useScrollMemory("#/task/r~t", true, stage)
+  return <div data-scroll-root data-testid="scroll-root" />
+}
+test("a task's next step starts at its top, and the step before it keeps its place", () => {
+  const time = clock()
+  const view = rtl.render(<Task stage="plan" />)
+  try {
+    const root = view.getByTestId("scroll-root")
+    shift(root, 900)
+    time.flush()
+    view.rerender(<Task stage="verify" />)
+    expect(root.scrollTop).toBe(0)
+    shift(root, 40)
+    time.flush()
+    view.unmount()
+    const again = rtl.render(<Task stage="verify" />)
+    time.tick(0)
+    expect(again.getByTestId("scroll-root").scrollTop).toBe(40)
+    again.unmount()
+    const plan = rtl.render(<Task stage="plan" />)
+    time.tick(0)
+    expect(plan.getByTestId("scroll-root").scrollTop).toBe(900)
+  } finally {
+    time.restore()
+  }
+})
 function shift(root: HTMLElement, top: number) {
   root.scrollTop = top
   rtl.fireEvent.scroll(root)

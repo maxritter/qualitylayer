@@ -82,6 +82,24 @@ for (const colorScheme of ["light", "dark"] as const)
       }
     })
 
+test("Done stays in view while a text far down the page is edited", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  for (const address of [PLAN, VERIFY]) {
+    await open(page, address)
+    const row = page.locator(".stage-head")
+    const top = (await row.boundingBox())?.y as number
+    await page.getByTestId("stop-edit").click()
+    await drawn(page).locator("p").last().scrollIntoViewIfNeeded()
+    await type(page, drawn(page).locator("p").last(), " And more.")
+    expect((await places(page)).top).toBeLessThan(0)
+    await expect(page.getByTestId("edit-count")).toHaveText("1 change")
+    await expect(page.getByTestId("edit-done")).toBeInViewport({ ratio: 1 })
+    expect(Math.abs(((await row.boundingBox())?.y as number) - top)).toBeLessThanOrEqual(12)
+    await page.getByRole("button", { name: "Undo", exact: true }).click()
+    await expect(page.getByTestId("edit-count")).not.toHaveText("1 change")
+  }
+})
+
 test("a paragraph keeps its bold, a table cell takes words, Undo and Redo go in order", async ({
   page,
 }) => {

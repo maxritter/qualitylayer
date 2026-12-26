@@ -175,6 +175,31 @@
   .stage-line:empty {
     display: none;
   }
+
+  /* While the page is edited its tools stay in view, Done above all; the line below scrolls on. The header
+     gives up its box for that, and the line takes over its rule, so nothing moves. */
+  .stage-frame .bd-gist:has(.edit-tools) {
+    display: contents;
+  }
+  .stage-frame .stage-head:has(.edit-tools) {
+    position: sticky;
+    top: 8px;
+    z-index: 6;
+    background: var(--ql-bg);
+    box-shadow:
+      0 -8px 0 var(--ql-bg),
+      0 4px 0 var(--ql-bg);
+  }
+  .stage-frame .stage-head:has(.edit-tools) + .stage-line {
+    position: relative;
+    margin-block: -10px 7px;
+  }
+  .stage-frame .stage-head:has(.edit-tools) + .stage-line::after {
+    position: absolute;
+    inset: auto 0 -7px;
+    border-bottom: 1px solid var(--ql-line);
+    content: "";
+  }
   .stage-line > .bd-meta {
     margin: 0;
     padding: 3px 0;

@@ -97,3 +97,22 @@ test("a surface without the build-here offer keeps the single Approve Plan butto
   expect(view.getByRole("button", { name: "Approve Plan" })).toBeTruthy()
   expect(view.queryByRole("button", { name: "Other ways to build" })).toBeNull()
 })
+
+test("while the approval is on its way the button says so, not that the Plan is unready", async () => {
+  let saved = (_: boolean) => {}
+  const { surface } = surfaceOf({
+    available: true,
+    lead: "Claude Code · Opus 5.6",
+    start: async () => true,
+  })
+  Object.assign(surface.buildHere as object, {
+    start: () => new Promise<boolean>((done) => (saved = done)),
+  })
+  const view = rtl.render(<ApproveCard items={[]} busy={false} surface={surface} />)
+  await rtl.act(async () => rtl.fireEvent.click(view.getByRole("button", { name: "Approve Plan" })))
+  const why = view.getByRole("group", { name: "Why Approve Plan is unavailable" })
+  await rtl.act(async () => why.focus())
+  await rtl.waitFor(() => expect(document.body.textContent).toContain("Saving your decision."))
+  expect(document.body.textContent).not.toContain("not ready for approval")
+  await rtl.act(async () => saved(true))
+})

@@ -145,7 +145,7 @@ export function useAppPageController(opts: {
   const layout = useAppLayout({
     route,
     config: q.config.data,
-    openTaskLoaded: q.open.data !== null,
+    openTaskStage: q.open.data?.stage ?? null,
     firstRead: q.firstRead,
     usageClock,
     isDefaultApi: api === defaultApi,

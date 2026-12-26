@@ -72,7 +72,8 @@ function useAppQuotaVisibility(opts: {
 export function useAppLayout(opts: {
   route: Route
   config: Config | null
-  openTaskLoaded: boolean
+  /** The open task's step; null until the task is read. */
+  openTaskStage: string | null
   firstRead: boolean
   usageClock: number
   isDefaultApi: boolean
@@ -81,7 +82,7 @@ export function useAppLayout(opts: {
   const {
     route,
     config,
-    openTaskLoaded,
+    openTaskStage,
     firstRead,
     usageClock,
     isDefaultApi,
@@ -113,7 +114,11 @@ export function useAppLayout(opts: {
   const taskRail = railShown(route, compact, fullScreen, navOpen)
   const listToggle = (!navOpen || compact) && !taskRail
   useAppQuotaVisibility({ route, navOpen, config, usageClock, isDefaultApi })
-  useScrollMemory(routeHash(route), isScrollMemoryReady(route, openTaskLoaded, config, firstRead))
+  useScrollMemory(
+    routeHash(route),
+    isScrollMemoryReady(route, openTaskStage !== null, config, firstRead),
+    route.view === "task" && route.doc === null ? (openTaskStage ?? "") : "",
+  )
   const slotShared = !compact && width < SLOT_MIN
   const railAutoOpen = rail === "auto" && !compact && !externalAgentTask
   const railOpen = (rail === "open" || railAutoOpen) && !(slotShared && navOpen)

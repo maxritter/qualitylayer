@@ -77,6 +77,8 @@ function reviewLabelOf(state: string | undefined, working: boolean): string {
   return "Review paused"
 }
 
+export const SAVING_DECISION = "Saving your decision."
+
 function explanationOf(
   locked: string | null | undefined,
   reviewState: string | undefined,
@@ -96,7 +98,7 @@ function explanationOf(
     return locked
   }
   if (reason) return reason
-  return busy ? "Saving your decision." : "The Plan is not ready for approval yet."
+  return busy ? SAVING_DECISION : "The Plan is not ready for approval yet."
 }
 
 function approveLabelOf(changes: number, buildHere: TaskSurfaceProps["buildHere"]): string {
